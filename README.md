@@ -25,7 +25,7 @@ targeted for now.
 - [ ] Recompiled playthrough (default)
 - [ ] Decompiled playthrough, with decompiled functions replacing recompiled ones as the decompilation progresses
 - [ ] On-device recompilation at first setup and after updates, memory-safe on handhelds
-- [ ] USA and Japanese versions with the latest update; European version under review
+- [ ] USA, Japanese and European versions, with German, Italian, Dutch, Russian and Portuguese from the European release
 - [ ] Your own decrypted game dump
 
 ### Graphics
