@@ -90,6 +90,7 @@ struct HostThread {
     // statistics
     std::chrono::steady_clock::time_point acquired;
     std::atomic<uint64_t> held_ns{0}, wait_ns{0};
+    bool is_main = false;
     bool has_self = false;    // self is valid (for CPU time statistics)
     pthread_t self{};
     uint64_t last_cpu_us = 0;
@@ -823,6 +824,7 @@ void run_main(const LoadedModule& m, int argc, uint32_t argv) {
     uint32_t stack = mem::runtime_alloc(stack_size, 0x100);
     uint32_t t = mem::runtime_alloc(osthread::kSize, 8);
     HostThread* ht = create_thread(t, m.entry, argc, argv, stack + stack_size, stack_size, 16, 0x2 /* core 1 */);
+    ht->is_main = true;
     mem::write_cstr(mem::runtime_alloc(16), "{ Main thread }", 16);
     ht->suspend = 0;
     ht->started = true;
@@ -1428,6 +1430,10 @@ HLE(coreinit, OSTicksToCalendarTime) {
 // ---------------------------------------------------------------- save states
 
 namespace threads {
+uint32_t diagnostic_count() {
+    std::lock_guard<std::mutex> lock(g_threads_mutex);
+    return uint32_t(g_threads.size());
+}
 static std::string thread_name(HostThread* t) {
     uint32_t n = ld32(t->guest + osthread::kName);
     std::string s = n >= 0x10000 ? mem::read_cstr(n) : "";
@@ -1483,6 +1489,47 @@ void thaw() {
     HostThread* me = t_self;
     block_end();
     if (me) me->wst.store(kRunning);
+}
+
+void dump_state() {
+    static const char* kinds[] = {"running", "mutex", "event", "message send", "message receive", "sleep queue",
+                                  "join", "rendezvous", "sleep", "service", "entry"};
+    std::unique_lock<std::mutex> lk(g_threads_mutex, std::defer_lock);
+    for (int i = 0; i < 50 && !lk.try_lock(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    LOG("[watchdog] guest threads%s:", lk.owns_lock() ? "" : " (thread list locked: read anyway)");
+    auto guest_ok = [](uint32_t a) { return a >= 0x01000000u && a < 0xF0000000u && !(a & 3); };
+    for (auto& [g, t] : g_threads) {
+        if (!t->started || t->exited) continue;
+        const Cpu& c = t->cpu;
+        char buf[512];
+        const int w = t->wst.load();
+        int n = snprintf(buf, sizeof buf, "[watchdog]   \"%s\"%s core %u prio %d %s, %s", thread_name(t).c_str(),
+                         t->is_main ? " (main)" : "", t->core, t->prio,
+                         t->holds_core ? "holds its core" : "no core",
+                         w == kParked ? (t->wait_kind < 11 ? kinds[t->wait_kind] : "parked") : w == kRunning ? "running" : "requesting");
+        if (n >= (int)sizeof buf) n = (int)sizeof buf - 1;
+        if (w == kParked && t->wait_obj) n += snprintf(buf + n, sizeof buf - n, " %08X", t->wait_obj);
+        if (n >= (int)sizeof buf) n = (int)sizeof buf - 1;
+        n += snprintf(buf + n, sizeof buf - n, "; lr %08X r1 %08X r3 %08X; stack", c.lr, c.r[1], c.r[3]);
+        if (n >= (int)sizeof buf) n = (int)sizeof buf - 1;
+        uint32_t sp = c.r[1];
+        for (int f = 0; f < 10 && guest_ok(sp) && n < (int)sizeof buf - 12; f++) {
+            uint32_t prev = ld32(sp);
+            if (!guest_ok(prev) || prev <= sp) break;
+            n += snprintf(buf + n, sizeof buf - n, " %08X", ld32(prev + 4));
+            sp = prev;
+        }
+        LOG("%s", buf);
+    }
+    for (int core = 0; core < 3; core++) {
+        CoreSched& k = g_sched[core];
+        std::unique_lock<std::mutex> kl(k.m, std::defer_lock);
+        const bool locked = kl.try_lock();
+        std::string ready;
+        for (HostThread* t : k.ready) ready += " \"" + thread_name(t) + "\"";
+        LOG("[watchdog]   core %d: owner %s, waiting:%s%s", core, k.owner ? ("\"" + thread_name(k.owner) + "\"").c_str() : "none",
+            ready.empty() ? " none" : ready.c_str(), locked ? "" : " (core locked: read anyway)");
+    }
 }
 }  // namespace threads
 

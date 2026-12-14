@@ -79,6 +79,8 @@ bool ensure_core();   // service threads entering guest code; true if the core w
 void release_core();
 void set_service_core(uint32_t core);
 void report_sched();  // log per-thread core usage
+uint32_t diagnostic_count();
+void dump_state();
 }  // namespace threads
 struct BlockingScope {
     BlockingScope() { threads::block_begin(); }
