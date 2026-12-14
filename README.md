@@ -10,6 +10,66 @@ and its graphics run on Vulkan.
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
 the game. Nothing here helps you obtain one.
 
+## Project status
+
+Not playable yet. For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): TV picture on the
+top screen, GamePad picture with touch on the bottom screen. Single-screen devices are not
+targeted for now.
+
+## Planned features
+
+### Playthrough, setup and versions
+
+- [ ] Recompiled playthrough (default)
+- [ ] Decompiled playthrough, with decompiled functions replacing recompiled ones as the decompilation progresses
+- [ ] On-device recompilation at first setup and after updates, memory-safe on handhelds
+- [ ] USA and Japanese versions with the latest update; European version under review
+- [ ] Your own decrypted game dump
+
+### Graphics
+
+- [ ] Vulkan renderer
+- [ ] Internal resolution scaling per screen: Auto (native 1080p-class on both screens), up to 4x for future high-resolution dual screens
+- [x] Adaptive resolution
+- [ ] Bottom-screen menus that fill the bottom screen's shape, with a matching background fill as fallback
+- [ ] FXAA and other post-processing from the base projects
+
+### Frame rate
+
+- [ ] Generated 60 fps
+- [ ] LSFG frame generation with the user's own Lossless Scaling DLL
+- [ ] Frame interpolation (later)
+
+### GPU drivers
+
+- [ ] Install custom Adreno drivers (Turnip, AdrenoTools packages)
+- [ ] Bundled high-performance Turnip driver with automatic fallback to the system driver
+
+### Mods and tweaks
+
+- [ ] Cemu graphic packs, with setup offering to download the community graphic packs for Color Splash
+- [ ] Built-in performance fix, on by default
+- [ ] Native code mods (mod SDK) in both playthroughs
+- [ ] Tweaks and cheats list adapted to Color Splash where equivalents exist
+
+### Saves and settings
+
+- [ ] Save states: full snapshots first, portable states later
+- [ ] Settings export and import between devices
+
+### Controls
+
+- [ ] The handhelds' built-in controls
+- [ ] Controller remapping with a first-run setup
+- [ ] Touch controls with editor, blind mode and slide between buttons
+- [ ] Gyro input from the device sensor and from controllers
+
+### Audio and performance overlay
+
+- [ ] Master, music and effects volumes
+- [ ] GamePad speaker sound routed to the device speakers
+- [ ] Performance overlay (SoC, temperature, driver info)
+
 Paint Splash is based on [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp)
 and [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid),
 and is licensed under the Mozilla Public License 2.0 (see `LICENSE`). Third-party components keep
