@@ -24,7 +24,6 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
-#include <variant>
 
 using uint8 = uint8_t;
 using uint16 = uint16_t;

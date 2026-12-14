@@ -3,9 +3,10 @@
 #include "Cafe/HW/Latte/Core/LatteCachedFBO.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
-#include "Cafe/HW/Latte/Renderer/Renderer.h"
 #ifdef ENABLE_METAL
 #include "Cafe/HW/Latte/Renderer/Metal/LatteToMtl.h"
+#else
+#include "Cafe/HW/Latte/Renderer/Renderer.h"
 #endif
 #include "Cafe/HW/Latte/LegacyShaderDecompiler/LatteDecompiler.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -175,9 +176,7 @@ MTL::VertexFormat GetMtlVertexFormat(Latte::E_HWFMT format)
 		return MTL::VertexFormatInvalid;
 	}
 }
-#endif
 
-// byte size of a vertex fetch format (API independent)
 uint32 GetMtlVertexFormatSize(Latte::E_HWFMT format)
 {
     switch (format)
@@ -228,6 +227,7 @@ uint32 GetMtlVertexFormatSize(Latte::E_HWFMT format)
 		return 0;
 	}
 }
+#endif
 
 // LatteFetchShader: we build fetch shaders directly from GX2 attribute descriptions,
 // so the cache machinery of Cemu's FetchShader.cpp is not needed.
@@ -389,6 +389,10 @@ static void InitUniformLayoutFromDecompiler(
     shader->uniform.loc_fragCoordScale = offsets.offset_fragCoordScale;
     for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++)
         shader->uniform.loc_framebufferFetchSize[t] = offsets.offset_framebufferFetchSize[t];
+    for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++)
+        shader->uniform.loc_texLodBias[t] = offsets.offset_texLodBias[t];
+    for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++)
+        shader->uniform.loc_texSharp[t] = offsets.offset_texSharp[t];
 
     // Texture scale uniforms
     shader->uniform.list_ufTexRescale.clear();
@@ -414,11 +418,12 @@ static void InitUniformLayoutFromDecompiler(
     shader->uniform.uniformRangeSize = offsets.offset_endOfBlock;
 }
 
-// resource mapping + uniform layout, as LatteShader_CreateShaderFromDecompilerOutput does for Metal / Vulkan
+// resource mapping + uniform layout, as LatteShader_CreateShaderFromDecompilerOutput does for Metal
 LatteDecompilerShader* FinishDecompiledShader(LatteDecompilerOutput_t& decompilerOutput)
 {
 	LatteDecompilerShader* shader = decompilerOutput.shader;
-	shader->resourceMapping = g_renderer->GetType() == RendererAPI::Metal ? decompilerOutput.resourceMappingMTL : decompilerOutput.resourceMappingVK;
+	shader->resourceMapping = g_renderer->GetType() == RendererAPI::Vulkan
+        ? decompilerOutput.resourceMappingVK : decompilerOutput.resourceMappingMTL;
 	shader->textureUnitMask2 = decompilerOutput.textureUnitMask;
 	shader->streamoutBufferWriteMask = decompilerOutput.streamoutBufferWriteMask;
 	shader->hasStreamoutBufferWrite = decompilerOutput.streamoutBufferWriteMask.any();
