@@ -17,7 +17,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'org.wwhdrecomp.screen'
+        applicationId 'io.github.somecomputerguy.paintsplash.screen'
         minSdk 30
         targetSdk 36
         versionCode((project.findProperty('wwhdVersionCode') ?: '19') as int)

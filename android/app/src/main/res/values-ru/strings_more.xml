@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Russian translation of the texts in values/strings_more.xml. -->
 <resources>
-    <string name="app_name">TLoZ:TWW HD Recompiled</string>
+    <string name="app_name">Paint Splash</string>
     <string name="menu_resolution">Разрешение: %1$s</string>
     <string name="res_title">Разрешение рендера</string>
     <string name="res_restart">Новое разрешение применится при перезапуске игры. Прогресс с последнего сохранения будет потерян.</string>

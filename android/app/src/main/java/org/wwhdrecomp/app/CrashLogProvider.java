@@ -13,11 +13,10 @@ import java.io.FileNotFoundException;
 
 /**
  * Hands the crash logs (CrashLogs) and the game log's zip (About > Share game log) to the app the
- * user shares them with: read only, one file per content://org.wwhdrecomp.app.crashlogs/<name>. Not exported; the share
  * intent grants the receiving app access to the URIs it carries.
  */
 public final class CrashLogProvider extends ContentProvider {
-    static final String AUTHORITY = "org.wwhdrecomp.app.crashlogs";
+    static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".crashlogs";
 
     static Uri uri(File log) { return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(log.getName()).build(); }
 

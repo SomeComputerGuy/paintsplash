@@ -22,7 +22,7 @@ import java.util.List;
  */
 final class CrashLogs {
     private static final int KEEP = 10;
-    private static final String ACTION_SHARED = "org.wwhdrecomp.app.CRASH_LOGS_SHARED";
+    private static final String ACTION_SHARED = BuildConfig.APPLICATION_ID + ".CRASH_LOGS_SHARED";
 
     private CrashLogs() {}
 

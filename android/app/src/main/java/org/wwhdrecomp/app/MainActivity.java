@@ -44,9 +44,7 @@ import java.util.List;
  * composed as the layout setting says), with the on-screen GamePad on top.
  *
  * Game files: the extracted game (code/, content/, meta/ as produced by tools/wudextract.py) goes
- * to Android/data/org.wwhdrecomp.app/files/game, e.g. with `adb push game /sdcard/Android/data/org.wwhdrecomp.app/files/`.
  * Debugging: WWHD_* environment variables (see README) can be set in files/wwhd.env (KEY=VALUE per
- * line) or as intent extras (`adb shell am start -n org.wwhdrecomp.app/.MainActivity --es WWHD_LOG_FRAME 100`).
  */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, ControlsView.Listener {
     private static final String TAG = "wwhd";
@@ -429,8 +427,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Controls > On-screen controls: on by default, off on a TV */
     boolean onscreenControls() { return prefs.getBoolean("onscreen_controls", !tv); }
 
-    /** the folder for game files copied onto the device by hand (adb push, a file manager with access):
-     *  Android/data/org.wwhdrecomp.app/files/import */
     File importDir() { return new File(baseDir(), "import"); }
 
     // ------------------------------------------------------------------ a phone as the GamePad
