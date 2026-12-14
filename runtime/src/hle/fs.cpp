@@ -61,6 +61,47 @@ std::unordered_map<uint32_t, OpenFile> g_files;
 std::unordered_map<uint32_t, OpenDir> g_dirs;
 uint32_t g_next_handle = 1;
 
+struct ClientState {
+    bool registered = false;
+    std::string cwd = "/vol/content";
+};
+std::unordered_map<uint32_t, ClientState> g_clients;
+
+std::string client_cwd(uint32_t client) {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    auto it = g_clients.find(client);
+    return it == g_clients.end() ? std::string("/vol/content") : it->second.cwd;
+}
+
+std::string normalize_guest(const std::string& path) {
+    std::vector<std::string> parts;
+    size_t i = 0;
+    while (i < path.size()) {
+        size_t j = path.find('/', i);
+        if (j == std::string::npos) j = path.size();
+        std::string part = path.substr(i, j - i);
+        if (part == "..") {
+            if (!parts.empty()) parts.pop_back();
+        } else if (!part.empty() && part != ".") {
+            parts.push_back(part);
+        }
+        i = j + 1;
+    }
+    std::string out = "/";
+    for (size_t k = 0; k < parts.size(); k++) {
+        if (k) out += "/";
+        out += parts[k];
+    }
+    return out;
+}
+
+std::string resolve_guest(uint32_t client, const std::string& path) {
+    if (!path.empty() && path[0] == '/') return normalize_guest(path);
+    std::string cwd = client_cwd(client);
+    if (path.empty()) return normalize_guest(cwd);
+    return normalize_guest(cwd + "/" + path);
+}
+
 std::string host_path_exact(const std::string& guest);
 
 // The Wii U's file system ignores case and the game relies on it (it opens
@@ -253,33 +294,194 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
     return FS_OK;
 }
 
+int32_t do_make_dir(uint32_t client, const std::string& path) {
+    std::string resolved = resolve_guest(client, path);
+    std::string hp = host_path(resolved);
+    while (hp.size() > 1 && hp.back() == '/') hp.pop_back();
+    struct stat st;
+    if (stat(hp.c_str(), &st) == 0) return FS_EXISTS;
+    if (mkdir(hp.c_str(), 0777) == 0) return FS_OK;
+    return errno == EEXIST ? FS_EXISTS : errno == ENOENT ? FS_NOT_FOUND : errno == ENOTDIR ? FS_NOT_DIR : FS_ACCESS_ERROR;
+}
+
+int32_t do_change_dir(uint32_t client, const std::string& path) {
+    std::string resolved = resolve_guest(client, path);
+    {
+        std::lock_guard<std::mutex> lk(g_fs_mutex);
+        g_clients[client].cwd = resolved;
+    }
+    return FS_OK;
+}
+
+int32_t do_get_cwd(uint32_t client, uint32_t out, int32_t maxLen) {
+    if (!out || maxLen < 0) return FS_ACCESS_ERROR;
+    std::string cwd = client_cwd(client);
+    size_t n = cwd.size() < (size_t)maxLen ? cwd.size() : (size_t)maxLen;
+    memcpy(mem::ptr(out), cwd.data(), n);
+    if ((size_t)maxLen > cwd.size()) mem::ptr(out)[cwd.size()] = 0;
+    return FS_OK;
+}
+
 }  // namespace
+
+extern "C" void imp_coreinit_OSSendMessage(Cpu* c);
+
+bool cmd_ok(uint32_t cmdBlock) {
+    if (!cmdBlock) return false;
+    uint32_t status = ld32(((cmdBlock + 0x3F) & ~0x3Fu) + 0x93C);
+    return status == 0x0D900A21 || status == 0x0D900A24;
+}
+
+void ret_cmd(Cpu* c, uint32_t cmdBlock, uint32_t v) {
+    st32(((cmdBlock + 0x3F) & ~0x3Fu) + 0x93C, 0x0D900A24);
+    ret(c, v);
+}
+
+bool async_delivery_ok(uint32_t client, uint32_t cmdBlock, uint32_t params) {
+    if (!client || !cmdBlock || !params) return false;
+    if (!cmd_ok(cmdBlock)) return false;
+    uint32_t callback = ld32(params);
+    uint32_t queue = ld32(params + 8);
+    return (callback != 0) != (queue != 0);
+}
+
+int32_t complete_async(Cpu* c, uint32_t client, uint32_t cmdBlock, uint32_t params, int32_t status) {
+    uint32_t callback = ld32(params);
+    uint32_t context = ld32(params + 4);
+    uint32_t queue = ld32(params + 8);
+    uint32_t ar = ((cmdBlock + 0x3F) & ~0x3Fu) + 0x96C;
+    st32(ar, callback);
+    st32(ar + 4, context);
+    st32(ar + 8, queue);
+    st32(ar + 0xC, ar);
+    st32(ar + 0x10, client);
+    st32(ar + 0x14, cmdBlock);
+    st32(ar + 0x18, 8);
+    st32(ar + 0x1C, client);
+    st32(ar + 0x20, cmdBlock);
+    st32(ar + 0x24, (uint32_t)status);
+    st32(((cmdBlock + 0x3F) & ~0x3Fu) + 0x93C, 0x0D900A24);
+    if (queue) {
+        uint32_t s3 = c->r[3], s4 = c->r[4], s5 = c->r[5];
+        c->r[3] = queue;
+        c->r[4] = ar + 0xC;
+        c->r[5] = 1;
+        imp_coreinit_OSSendMessage(c);
+        c->r[3] = s3;
+        c->r[4] = s4;
+        c->r[5] = s5;
+    } else if (callback) {
+        guest_call(c, callback, {client, cmdBlock, (uint32_t)status, context});
+    }
+    return 0;
+}
+
+int32_t do_get_pos_file(uint32_t, uint32_t handle, uint32_t out) {
+    FILE* f = file(handle);
+    if (!f) return -0x400;
+    if (!out) return FS_ACCESS_ERROR;
+    long pos = ftello(f);
+    if (pos < 0) return FS_ACCESS_ERROR;
+    st32(out, (uint32_t)pos);
+    return FS_OK;
+}
+
+int32_t do_rewind_dir(uint32_t, uint32_t handle) {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    auto it = g_dirs.find(handle);
+    if (it == g_dirs.end()) return -0x400;
+    OpenDir& od = it->second;
+    if (od.d) rewinddir(od.d);
+    od.read = 0;
+    od.extraPos = 0;
+    od.seen.clear();
+    return FS_OK;
+}
 
 // ---------------------------------------------------------------- FS
 HLE(coreinit, FSInit) {}
 HLE(coreinit, FSShutdown) {}
-HLE(coreinit, FSAddClient) { ret(c, 0); }
-HLE(coreinit, FSDelClient) { ret(c, 0); }
-HLE(coreinit, FSInitCmdBlock) { memset(mem::ptr(arg(c, 0)), 0, 0xA80); }
-HLE(coreinit, FSSetCmdPriority) { ret(c, 0); }
+HLE(coreinit, FSAddClient) {
+    uint32_t client = arg(c, 0);
+    if (!client) { ret(c, (uint32_t)-0x400); return; }
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    ClientState& st = g_clients[client];
+    if (st.registered) { ret(c, (uint32_t)-0x400); return; }
+    st = ClientState{};
+    st.registered = true;
+    ret(c, 0);
+}
+HLE(coreinit, FSDelClient) {
+    if (!arg(c, 0)) { ret(c, (uint32_t)-0x400); return; }
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    g_clients.erase(arg(c, 0));
+    ret(c, 0);
+}
+HLE(coreinit, FSInitCmdBlock) {
+    if (!arg(c, 0)) return;
+    memset(mem::ptr(arg(c, 0)), 0, 0xA80);
+    st32(((arg(c, 0) + 0x3F) & ~0x3Fu) + 0x93C, 0x0D900A21);
+    st8(((arg(c, 0) + 0x3F) & ~0x3Fu) + 0x9E8, 0x10);
+    st32(((arg(c, 0) + 0x3F) & ~0x3Fu) + 0x9F8, arg(c, 0));
+}
+HLE(coreinit, FSSetCmdPriority) {
+    if (!arg(c, 0)) { ret(c, (uint32_t)-0x400); return; }
+    st8(((arg(c, 0) + 0x3F) & ~0x3Fu) + 0x9E8, (uint8_t)arg(c, 1));
+    ret(c, 0);
+}
 HLE(coreinit, FSSetStateChangeNotification) {}
 HLE(coreinit, FSGetVolumeState) { ret(c, 1); }  // FS_VOLSTATE_READY
 HLE(coreinit, FSGetLastError) { ret(c, 0); }
 HLE(coreinit, FSGetLastErrorCodeForViewer) { ret(c, 0); }
-HLE(coreinit, FSGetCwd) { mem::write_cstr(arg(c, 2), "/vol/content", arg(c, 3)); ret(c, FS_OK); }
+HLE(coreinit, FSUnmount) { if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; } ret_cmd(c, arg(c, 1), 0); }
+HLE(coreinit, FSGetCwd) { if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; } ret_cmd(c, arg(c, 1), (uint32_t)do_get_cwd(arg(c, 0), arg(c, 2), (int32_t)arg(c, 3))); }
+HLE(coreinit, FSGetCwdAsync) {
+    if (!async_delivery_ok(arg(c, 0), arg(c, 1), arg(c, 5))) { ret(c, (uint32_t)-0x400); return; }
+    int32_t s = do_get_cwd(arg(c, 0), arg(c, 2), (int32_t)arg(c, 3));
+    ret(c, (uint32_t)complete_async(c, arg(c, 0), arg(c, 1), arg(c, 5), s));
+}
+HLE(coreinit, FSChangeDir) { if (!arg(c, 0) || !cmd_ok(arg(c, 1)) || !arg(c, 2)) { ret(c, 0); return; } ret_cmd(c, arg(c, 1), (uint32_t)do_change_dir(arg(c, 0), mem::read_cstr(arg(c, 2)))); }
+HLE(coreinit, FSChangeDirAsync) {
+    if (!async_delivery_ok(arg(c, 0), arg(c, 1), arg(c, 4)) || !arg(c, 2)) { ret(c, (uint32_t)-0x400); return; }
+    int32_t s = do_change_dir(arg(c, 0), mem::read_cstr(arg(c, 2)));
+    ret(c, (uint32_t)complete_async(c, arg(c, 0), arg(c, 1), arg(c, 4), s));
+}
+HLE(coreinit, FSMakeDir) { if (!arg(c, 0) || !cmd_ok(arg(c, 1)) || !arg(c, 2)) { ret(c, 0); return; } ret_cmd(c, arg(c, 1), (uint32_t)do_make_dir(arg(c, 0), mem::read_cstr(arg(c, 2)))); }
+HLE(coreinit, FSMakeDirAsync) {
+    if (!async_delivery_ok(arg(c, 0), arg(c, 1), arg(c, 4)) || !arg(c, 2)) { ret(c, (uint32_t)-0x400); return; }
+    int32_t s = do_make_dir(arg(c, 0), mem::read_cstr(arg(c, 2)));
+    ret(c, (uint32_t)complete_async(c, arg(c, 0), arg(c, 1), arg(c, 4), s));
+}
+HLE(coreinit, FSGetPosFile) { if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; } ret_cmd(c, arg(c, 1), (uint32_t)do_get_pos_file(arg(c, 0), arg(c, 2), arg(c, 3))); }
+HLE(coreinit, FSGetPosFileAsync) {
+    if (!async_delivery_ok(arg(c, 0), arg(c, 1), arg(c, 5))) { ret(c, (uint32_t)-0x400); return; }
+    int32_t s = do_get_pos_file(arg(c, 0), arg(c, 2), arg(c, 3));
+    ret(c, (uint32_t)complete_async(c, arg(c, 0), arg(c, 1), arg(c, 5), s));
+}
+HLE(coreinit, FSRewindDir) { if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; } ret_cmd(c, arg(c, 1), (uint32_t)do_rewind_dir(arg(c, 0), arg(c, 2))); }
+HLE(coreinit, FSRewindDirAsync) {
+    if (!async_delivery_ok(arg(c, 0), arg(c, 1), arg(c, 4))) { ret(c, (uint32_t)-0x400); return; }
+    int32_t s = do_rewind_dir(arg(c, 0), arg(c, 2));
+    ret(c, (uint32_t)complete_async(c, arg(c, 0), arg(c, 1), arg(c, 4), s));
+}
 
 HLE(coreinit, FSOpenFile) {
-    ret(c, open_file(mem::read_cstr(arg(c, 2)), mem::read_cstr(arg(c, 3)), arg(c, 4)));
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1)) || !arg(c, 2) || !arg(c, 3) || !arg(c, 4)) { ret(c, 0); return; }
+    uint32_t client = arg(c, 0);
+    int32_t s = open_file(resolve_guest(client, mem::read_cstr(arg(c, 2))), mem::read_cstr(arg(c, 3)), arg(c, 4));
+    ret_cmd(c, arg(c, 1), (uint32_t)s);
 }
 
 HLE(coreinit, FSCloseFile) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(arg(c, 2));
-    if (it != g_files.end()) {
+    bool found = it != g_files.end();
+    if (found) {
         fclose(it->second.f);
         g_files.erase(it);
     }
-    ret(c, FS_OK);
+    ret_cmd(c, arg(c, 1), found ? FS_OK : (uint32_t)-0x400);
 }
 
 // Quest Logs that earlier builds stamped with the time since the start instead of the date (os_time.h)
@@ -309,61 +511,135 @@ void repair_save_blocks(FILE* f, uint64_t start, uint32_t dst, size_t n) {
     }
 }
 
-HLE(coreinit, FSReadFile) {
-    uint32_t dst = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
-    FILE* f = file(arg(c, 5));
-    if (!f || size == 0) { ret(c, 0); return; }
-    const long start = story_file(arg(c, 5)) ? ftell(f) : -1;
+uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
+    FILE* f = file(handle);
+    if (!f) return 0;
+    if (!dst) {
+        size_t done = 0;
+        char buf[8192];
+        for (size_t got; done < bytes && (got = fread(buf, 1, bytes - done < sizeof buf ? bytes - done : sizeof buf, f)) > 0;) done += got;
+        return (uint32_t)done;
+    }
+    const long start = story_file(handle) ? ftell(f) : -1;
     size_t n;
     {
         BlockingScope b;  // the calling thread waits for the disc; others on its core run
-        ss::prepare_host_write(dst, size * count);
+        ss::prepare_host_write(dst, bytes);
         const auto t0 = std::chrono::steady_clock::now();
-        n = fread(mem::ptr(dst), 1, (size_t)size * count, f);
+        n = fread(mem::ptr(dst), 1, bytes, f);
         if (mods::trace_on() && start < 0)
             mods::trace("fs read %zu bytes in %.2f ms", n,
                         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         if (start >= 0) repair_save_blocks(f, (uint64_t)start, dst, n);
         memw::mark(dst, (uint32_t)n);  // DMA on the console: no flush follows
     }
-    ret(c, (uint32_t)(n / size));
+    return (uint32_t)n;
+}
+
+int32_t do_read_with_pos(uint32_t, uint32_t handle, uint32_t dst, size_t bytes, uint32_t pos, uint32_t size) {
+    FILE* f = file(handle);
+    if (!f) return -0x400;
+    fseek(f, (long)pos, SEEK_SET);
+    if (!size) return 0;
+    uint32_t n = do_read_into(handle, dst, bytes);
+    return (int32_t)(n / size);
+}
+
+HLE(coreinit, FSReadFile) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
+    uint32_t dst = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
+    if ((uint64_t)size * count >= 0x80000000 || ((dst & 63) && size && count)) { ret(c, 0); return; }
+    if (!file(arg(c, 5))) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    if (!size) { ret_cmd(c, arg(c, 1), 0); return; }
+    ret_cmd(c, arg(c, 1), do_read_into(arg(c, 5), dst, (size_t)size * count) / size);
+}
+
+HLE(coreinit, FSReadFileWithPos) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
+    uint32_t dst = arg(c, 2), size = arg(c, 3), count = arg(c, 4), pos = arg(c, 5), handle = arg(c, 6);
+    if ((uint64_t)size * count >= 0x80000000 || ((dst & 63) && size && count)) { ret(c, 0); return; }
+    ret_cmd(c, arg(c, 1), (uint32_t)do_read_with_pos(arg(c, 0), handle, dst, (size_t)size * count, pos, size));
+}
+
+HLE(coreinit, FSReadFileWithPosAsync) {
+    uint32_t params = ld32(c->r[1] + 12);
+    if (!async_delivery_ok(arg(c, 0), arg(c, 1), params)) { ret(c, (uint32_t)-0x400); return; }
+    uint32_t dst = arg(c, 2), size = arg(c, 3), count = arg(c, 4), pos = arg(c, 5), handle = arg(c, 6);
+    if ((uint64_t)size * count >= 0x80000000 || ((dst & 63) && size && count)) { ret(c, (uint32_t)-0x400); return; }
+    int32_t s = do_read_with_pos(arg(c, 0), handle, dst, (size_t)size * count, pos, size);
+    ret(c, (uint32_t)complete_async(c, arg(c, 0), arg(c, 1), params, s));
 }
 
 HLE(coreinit, FSWriteFile) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     uint32_t src = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
+    if ((uint64_t)size * count >= 0x80000000 || ((src & 63) && size && count)) { ret(c, 0); return; }
     FILE* f = file(arg(c, 5));
-    if (!f || size == 0) { ret(c, 0); return; }
+    if (!f) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    if (!size) { ret_cmd(c, arg(c, 1), 0); return; }
+    size_t total = (size_t)size * count;
     size_t n;
     {
         BlockingScope b;
-        n = fwrite(mem::ptr(src), 1, (size_t)size * count, f);
+        if (src) {
+            n = fwrite(mem::ptr(src), 1, total, f);
+        } else {
+            static const char zeros[8192] = {};
+            n = 0;
+            while (n < total) {
+                size_t w = fwrite(zeros, 1, total - n < sizeof zeros ? total - n : sizeof zeros, f);
+                if (!w) break;
+                n += w;
+            }
+        }
         fflush(f);
     }
-    ret(c, (uint32_t)(n / size));
+    ret_cmd(c, arg(c, 1), (uint32_t)(n / size));
 }
 
 HLE(coreinit, FSSetPosFile) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     FILE* f = file(arg(c, 2));
-    ret(c, f && fseek(f, arg(c, 3), SEEK_SET) == 0 ? FS_OK : FS_ACCESS_ERROR);
+    if (!f) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    int32_t s = fseek(f, arg(c, 3), SEEK_SET) == 0 ? FS_OK : FS_ACCESS_ERROR;
+    ret_cmd(c, arg(c, 1), (uint32_t)s);
 }
 
-HLE(coreinit, FSGetStat) { ret(c, stat_path(mem::read_cstr(arg(c, 2)), arg(c, 3))); }
+HLE(coreinit, FSGetStat) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
+    uint32_t client = arg(c, 0);
+    int32_t s = stat_path(resolve_guest(client, mem::read_cstr(arg(c, 2))), arg(c, 3));
+    ret_cmd(c, arg(c, 1), (uint32_t)s);
+}
 
 HLE(coreinit, FSGetStatFile) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     FILE* f = file(arg(c, 2));
     struct stat st;
-    if (!f || fstat(fileno(f), &st) != 0) { ret(c, FS_NOT_FOUND); return; }
+    if (!f || fstat(fileno(f), &st) != 0) {
+        ret_cmd(c, arg(c, 1), (uint32_t)FS_NOT_FOUND);
+        return;
+    }
     fill_stat(arg(c, 3), st);
-    ret(c, FS_OK);
+    ret_cmd(c, arg(c, 1), FS_OK);
 }
 
-HLE(coreinit, FSOpenDir) { ret(c, open_dir(mem::read_cstr(arg(c, 2)), arg(c, 3))); }
+HLE(coreinit, FSOpenDir) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1)) || !arg(c, 2) || !arg(c, 3)) { ret(c, 0); return; }
+    uint32_t client = arg(c, 0);
+    int32_t s = open_dir(resolve_guest(client, mem::read_cstr(arg(c, 2))), arg(c, 3));
+    ret_cmd(c, arg(c, 1), (uint32_t)s);
+}
 
 HLE(coreinit, FSReadDir) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     uint32_t out = arg(c, 3);
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_dirs.find(arg(c, 2));
-    if (it == g_dirs.end()) { ret(c, FS_NOT_DIR); return; }
+    if (it == g_dirs.end()) {
+        ret_cmd(c, arg(c, 1), (uint32_t)-0x400);
+        return;
+    }
     OpenDir& od = it->second;
     auto lower = [](std::string s) {
         for (char& ch : s) ch = (char)tolower((unsigned char)ch);
@@ -382,7 +658,7 @@ HLE(coreinit, FSReadDir) {
         fill_stat(out, st);
         mem::write_cstr(out + 0x64, de->d_name, 256);
         od.read++;
-        ret(c, FS_OK);
+        ret_cmd(c, arg(c, 1), FS_OK);
         return;
     }
     while (od.extraPos < od.extra.size()) {  // then what only the mod packs have
@@ -393,20 +669,22 @@ HLE(coreinit, FSReadDir) {
         fill_stat(out, st);
         mem::write_cstr(out + 0x64, e.name.c_str(), 256);
         od.read++;
-        ret(c, FS_OK);
+        ret_cmd(c, arg(c, 1), FS_OK);
         return;
     }
-    ret(c, FS_END);
+    ret_cmd(c, arg(c, 1), (uint32_t)FS_END);
 }
 
 HLE(coreinit, FSCloseDir) {
+    if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_dirs.find(arg(c, 2));
-    if (it != g_dirs.end()) {
+    bool found = it != g_dirs.end();
+    if (found) {
         if (it->second.d) closedir(it->second.d);
         g_dirs.erase(it);
     }
-    ret(c, FS_OK);
+    ret_cmd(c, arg(c, 1), found ? FS_OK : (uint32_t)-0x400);
 }
 
 // ---------------------------------------------------------------- nn_save
@@ -460,6 +738,15 @@ void fs_ss_save(ss::Writer& w) {
         w.str(g_dirs[h].gpath);
         w.u32(g_dirs[h].read);
     }
+    keys.clear();
+    for (auto& [cl, st] : g_clients) keys.push_back(cl);
+    std::sort(keys.begin(), keys.end());
+    w.u32((uint32_t)keys.size());
+    for (uint32_t cl : keys) {
+        w.u32(cl);
+        w.u32(g_clients[cl].registered ? 1 : 0);
+        w.str(g_clients[cl].cwd);
+    }
 }
 
 void fs_ss_load(ss::Reader& r) {
@@ -500,6 +787,14 @@ void fs_ss_load(ss::Reader& r) {
             od.read++;
         }
         g_dirs[h] = od;
+    }
+    g_clients.clear();
+    uint32_t nc = r.u32();
+    for (uint32_t i = 0; i < nc && r.ok; i++) {
+        uint32_t cl = r.u32();
+        uint32_t reg = r.u32();
+        std::string cwd = r.str();
+        if (r.ok) g_clients[cl] = {reg != 0, cwd};
     }
     g_next_handle = std::max(g_next_handle, next);
 }
