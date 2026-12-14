@@ -75,12 +75,12 @@ targeted for now.
 ### Frame rate
 
 - [ ] Generated 60 fps
-- [ ] LSFG frame generation with the user's own Lossless Scaling DLL
+- [x] LSFG frame generation with the user's own Lossless Scaling DLL
 - [ ] Frame interpolation (later)
 
 ### GPU drivers
 
-- [ ] Install custom Adreno drivers (Turnip, AdrenoTools packages)
+- [x] Install custom Adreno drivers (Turnip, AdrenoTools packages)
 - [ ] Bundled high-performance Turnip driver with automatic fallback to the system driver
 
 ### Mods and tweaks
