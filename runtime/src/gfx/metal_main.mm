@@ -251,7 +251,7 @@ void flush() {
 }
 
 // Metal binds guest memory directly: the GPU must be done before the game reuses it
-void draw_done() { wait_idle(); }
+void draw_done(bool) { wait_idle(); }
 
 void wait_idle() {
     end_encoder();

@@ -574,9 +574,9 @@ void wait_idle() {
 // (the caller syncs with it) there is nothing left to wait for. Waiting for the GPU as well would
 // serialize CPU and GPU: WWHD calls this twice a frame, which kept the GPU half idle and at its
 // lowest clock. Frame pacing still waits for finished frames (flips). WWHD_STRICT_DRAWDONE=1 waits.
-void draw_done() {
+void draw_done(bool idle) {
     static const bool strict = getenv("WWHD_STRICT_DRAWDONE") != nullptr;
-    if (strict) wait_idle();
+    if (idle || strict) wait_idle();
     else submit();
     write_back_linear();  // except what the CPU reads: linear targets (the Picto Box picture, issue #22)
 }

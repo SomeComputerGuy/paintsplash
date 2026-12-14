@@ -14,9 +14,16 @@ namespace gx2 {
 constexpr uint32 kNumRegs = 0x10000;
 
 // shader binding helpers (write into an explicit register array)
-void bind_vertex_shader_regs(uint32* regs, uint32 shader);    // GX2VertexShader* (guest address)
-void bind_pixel_shader_regs(uint32* regs, uint32 shader);     // GX2PixelShader*
-void bind_geometry_shader_regs(uint32* regs, uint32 shader);  // GX2GeometryShader*
+void bind_vertex_shader_regs(uint32* regs, uint32 shader);
+void bind_pixel_shader_regs(uint32* regs, uint32 shader);
+struct ShaderBindRegs {
+    static constexpr uint32 kFirst = 0xA000, kCount = 0x300;
+    uint32 words[kCount];
+    uint32& operator[](uint32 reg) { return words[reg - kFirst]; }
+    const uint32* at(uint32 reg) const { return &words[reg - kFirst]; }
+};
+void bind_vertex_shader_regs(ShaderBindRegs& regs, uint32 shader);
+void bind_pixel_shader_regs(ShaderBindRegs& regs, uint32 shader);
 uint32 vertex_shader_program(uint32 shader, uint32* size);
 uint32 pixel_shader_program(uint32 shader, uint32* size);
 

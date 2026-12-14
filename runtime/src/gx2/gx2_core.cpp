@@ -23,6 +23,9 @@
 #include <unistd.h>
 #include <dirent.h>
 #include "mem_writes.h"
+#include "register_blocks.h"
+#include "thread_identity.h"
+#include "vsync_pacing.h"
 
 using namespace Latte;
 
@@ -39,25 +42,7 @@ namespace gx2 {
 static uint32 g_regs[kNumRegs];
 static uint32* g_shadow = nullptr;  // register copy of the active GX2ContextState
 static std::unordered_map<uint32, std::vector<uint32>> g_contexts;
-// Register blocks ever written (in g_regs or any context). Every other block is zero everywhere, so
-// a context switch copies only these instead of the whole 256 KiB register file.
-constexpr uint32 kRegBlock = 64;
-static bool g_reg_touched[kNumRegs / kRegBlock];
-static std::vector<uint16_t> g_reg_blocks;
-static void touch_regs_slow(uint32 first, uint32 n) {
-    for (uint32 b = first / kRegBlock, e = (first + n - 1) / kRegBlock; b <= e && b < kNumRegs / kRegBlock; b++)
-        if (!g_reg_touched[b]) {
-            g_reg_touched[b] = true;
-            g_reg_blocks.push_back((uint16_t)b);
-        }
-}
-__attribute__((always_inline)) static inline void touch_regs(uint32 first, uint32 n) {
-    if (!n) return;
-    uint32 b = first / kRegBlock;  // (mostly one block, touched long ago)
-    if (b == (first + n - 1) / kRegBlock && b < kNumRegs / kRegBlock && g_reg_touched[b]) return;
-    touch_regs_slow(first, n);
-}
-static void touch_all_regs() { touch_regs(0, kNumRegs); }
+static RegisterBlocks<kNumRegs> g_register_blocks;
 static std::recursive_mutex g_exec_mutex;
 
 uint32* regs() { return g_regs; }
@@ -126,20 +111,21 @@ __attribute__((always_inline)) static inline void copy_words(uint32* d, const ui
 }
 // (file scope: no guard check on every call, as a function-local static has)
 static const bool g_coarse_gen = getenv("WWHD_COARSE_SHADER_GEN") != nullptr;  // debug: the old rule
+static bool shader_relevant(uint32 r, uint32 oldv, uint32 newv) {
+    if (!g_shader_reg_filter || g_coarse_gen) return true;
+    const uint8_t* kind = g_shader_reg_kind;
+    if (kind) return kind[r] == kShaderRegAlways || (kind[r] == kShaderRegCheck && g_shader_reg_filter(r, oldv, newv));
+    return g_shader_reg_filter(r, oldv, newv);
+}
 // a write that changes a register (from word i on): which generations it bumps, then the copy
 __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* v, uint32 n, uint32 i) {
-    const bool coarse = g_coarse_gen;
     bool draw = false, shader = false;
-    const uint8_t* kind = coarse ? nullptr : g_shader_reg_kind;
     for (; i < n && !(draw && shader); i++) {
         const uint32 r = first + i;
         if (g_regs[r] == v[i] || g_irrelevant[r]) continue;
         draw = true;  // any state a draw resolves (textures, samplers, targets, ...)
         if (shader) continue;
-        bool relevant;
-        if (!g_shader_reg_filter || coarse) relevant = true;
-        else if (kind) relevant = kind[r] == kShaderRegAlways || (kind[r] == kShaderRegCheck && g_shader_reg_filter(r, g_regs[r], v[i]));
-        else relevant = g_shader_reg_filter(r, g_regs[r], v[i]);
+        bool relevant = shader_relevant(r, g_regs[r], v[i]);
         if (relevant) {
             shader = true;
             if (g_gen_stats) {
@@ -167,8 +153,8 @@ static void reg_stats(uint32 first, uint32 n, bool alu, bool unchanged) {
 }
 
 __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, const uint32* v, uint32 n) {
-    if (first + n > kNumRegs) return;
-    touch_regs(first, n);
+    if (first > kNumRegs || n > kNumRegs - first) return;
+    g_register_blocks.touch(first, n);
     // uniform constants (most of the register traffic): no draw or shader state, nothing to compare
     if (first >= mmSQ_ALU_CONSTANT0_0 && first + n <= mmSQ_ALU_CONSTANT0_0 + 0x1000) {
         if (g_gen_stats) reg_stats(first, n, true, false);
@@ -240,19 +226,14 @@ __attribute__((always_inline)) static inline void apply_regs(uint32 first, const
 // the cores: ~2% of the worker on a Helio G85).
 struct alignas(64) Recording {
     uint32 start = 0, pos = 0, end = 0;
+    uint32 dropped = 0;
 };
-constexpr int kMaxRecorders = 16;
+constexpr int kMaxRecorders = 64;
 alignas(64) static std::atomic<uintptr_t> g_rec_owner[kMaxRecorders];
 static Recording g_recs[kMaxRecorders];
 alignas(64) static std::atomic<int> g_recording{0};  // slots in use
 static std::atomic<int> g_rec_slots{0};  // slots ever claimed (the scan's end)
-static inline uintptr_t self_id() {
-#if defined(__aarch64__) || defined(__x86_64__)
-    return (uintptr_t)__builtin_thread_pointer();
-#else
-    return (uintptr_t)pthread_self();
-#endif
-}
+static inline uintptr_t self_id() { return thread_identity(); }
 static inline Recording* find_rec(uintptr_t id) {
     for (int i = 0, n = g_rec_slots.load(std::memory_order_relaxed); i < n; i++)
         if (g_rec_owner[i].load(std::memory_order_relaxed) == id) return &g_recs[i];
@@ -278,9 +259,16 @@ static Recording* claim_rec() {
     return nullptr;
 }
 static void release_rec(Recording* r) {
-    r->start = r->pos = r->end = 0;
+    *r = Recording{};
     g_rec_owner[r - g_recs].store(0);
     g_recording--;
+}
+static void record_overflow(Recording* rec, uint32 bytes) {
+    if (!rec->dropped) {
+        static std::atomic<unsigned> full{0};
+        if (full.fetch_add(1) < 8) LOG("[gx2] display list at %08X (%u bytes) is full; its further commands are dropped", rec->start, rec->end - rec->start);
+    }
+    rec->dropped += bytes;
 }
 
 static void execute_one(Op op, const uint32* p, uint32 n);
@@ -401,7 +389,7 @@ static inline void emit2(Op op, bool hasHead, uint32 head, const uint32* payload
     }
     uint32 bytes = 4 * (total + 1);
     if (r->pos + bytes > r->end) [[unlikely]] {
-        LOG("[gx2] display list overflow at %08X", r->start);
+        record_overflow(r, bytes);
         return;
     }
     uint32* w = (uint32*)mem::ptr(r->pos);
@@ -479,11 +467,11 @@ static void set_context(uint32 ctx) {
     }
     if (g_shadow == it->second.data() && g_loaded_context == g_shadow) return;
     g_shadow = it->second.data();
-    static const bool init = (touch_regs(REGADDR::VGT_PRIMITIVE_TYPE, 1), true);  // gfx::draw writes it
-    (void)init;
-    for (uint16_t b : g_reg_blocks) memcpy(&g_regs[b * kRegBlock], &g_shadow[b * kRegBlock], kRegBlock * 4);
+    g_register_blocks.touch(uint32(REGADDR::VGT_PRIMITIVE_TYPE), 1);
+    if (g_register_blocks.restore(g_regs, g_shadow, [](uint32 reg, uint32 old, uint32 value) {
+            return !g_irrelevant[reg] && shader_relevant(reg, old, value);
+        })) g_shader_state_gen++;
     g_loaded_context = g_shadow;
-    g_shader_state_gen++;
     g_shader_bulk_gen++;
     g_draw_state_gen++;
     if (g_gen_stats) g_gen_ctx++;
@@ -539,7 +527,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_INVALIDATE: gfx::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
     case OP_FLUSH: gfx::flush(); break;
-    case OP_DRAW_DONE: gfx::draw_done(); break;
+    case OP_DRAW_DONE: gfx::draw_done(n && p[0]); break;
     case OP_SET_PROJ_REGS: {
         uint32 v[16];
         memcpy(v, p + 1, sizeof v);
@@ -641,52 +629,110 @@ static const auto g_vsync_epoch = std::chrono::steady_clock::now();
 static constexpr std::chrono::nanoseconds kVsyncPeriod(16683333);  // 59.94 Hz
 // a flip also waits for the GPU to finish that frame, as on hardware: the game reuses a frame's
 // buffers once its flip has executed
-struct PendingFlip { uint64_t vsync, swap; };
+struct PendingFlip { uint64_t swap; };
 static std::deque<PendingFlip> g_pending_flips;
 static uint64_t g_last_flip_vsync = 0;
 static uint64_t g_last_flip_time = 0;  // timebase
 static int64_t g_count_offset = 0;     // guest-visible swap/flip counts minus ours (set by a loaded save state)
+static constexpr vsync_pacing::Clock kVsyncClock{kVsyncPeriod.count(), 1};
+static std::atomic<int64_t> g_vsync_shift{0};
 
-// The clock can run faster (fast forward, mods/turbo.cpp): the game then flips more often and plays
-// more frames per second, every one calculated and drawn as usual. vsync n is at
-// g_clock_base_time + (n - g_clock_base_index) * period / rate.
 static std::mutex g_clock_mutex;
 static std::chrono::steady_clock::time_point g_clock_base_time = g_vsync_epoch;
-static uint64_t g_clock_base_index = 0;
+static int64_t g_clock_base_virtual = 0;
 static double g_clock_rate = 1.0;
 
-static uint64_t vsync_index() {
+static int64_t vsync_now_ns() {
     std::lock_guard<std::mutex> lk(g_clock_mutex);
-    auto dt = std::chrono::steady_clock::now() - g_clock_base_time;
-    return g_clock_base_index + (uint64_t)(std::chrono::duration<double>(dt).count() * g_clock_rate / std::chrono::duration<double>(kVsyncPeriod).count());
+    auto dt = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - g_clock_base_time).count();
+    return g_clock_base_virtual + (int64_t)(dt * g_clock_rate);
+}
+static uint64_t vsync_index() {
+    return kVsyncClock.index(vsync_now_ns(), g_vsync_shift.load(std::memory_order_relaxed));
 }
 static std::chrono::steady_clock::time_point vsync_time(uint64_t n) {
+    const int64_t virt = kVsyncClock.time(n, g_vsync_shift.load(std::memory_order_relaxed));
     std::lock_guard<std::mutex> lk(g_clock_mutex);
-    double s = (double)(n - g_clock_base_index) * std::chrono::duration<double>(kVsyncPeriod).count() / g_clock_rate;
-    return g_clock_base_time + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(s));
+    double s = (double)(virt - g_clock_base_virtual) / g_clock_rate;
+    return g_clock_base_time + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double, std::nano>(s));
 }
+static std::atomic<int> g_uncapped{-1};
 namespace gx2 {
 void set_clock_rate(double rate) {
-    uint64_t now = vsync_index();
+    const int64_t vnow = vsync_now_ns();
     std::lock_guard<std::mutex> lk(g_clock_mutex);
     if (rate == g_clock_rate) return;
-    g_clock_base_index = now;
+    g_clock_base_virtual = vnow;
     g_clock_base_time = std::chrono::steady_clock::now();
     g_clock_rate = rate;
 }
+static bool uncapped() {
+    int v = g_uncapped.load(std::memory_order_relaxed);
+    if (v < 0) {
+        const char* any = getenv("WWHD_UNCAPPED");
+        const char* vk = getenv("WWHD_VK_UNCAPPED");
+        v = (any && !strcmp(any, "1")) || (vk && !strcmp(vk, "1") && !strcmp(gfx::backend_name(), "Vulkan")) ? 1 : 0;
+        int expected = -1;
+        g_uncapped.compare_exchange_strong(expected, v);
+        v = g_uncapped.load(std::memory_order_relaxed);
+    }
+    return v == 1;
+}
 }  // namespace gx2
+
+static bool uncapped_benchmark() {
+    if (!gx2::uncapped()) return false;
+    std::lock_guard<std::mutex> lk(g_clock_mutex);
+    return g_clock_rate == 1.0;
+}
+
+static uint64_t flip_due() {
+    return g_last_flip_vsync + interp::effective_swap_interval(g_swap_interval);
+}
 
 static void update_flips() {  // g_flip_mutex held
     uint64_t now = vsync_index();
     while (!g_pending_flips.empty()) {
-        uint64_t at = std::max(g_pending_flips.front().vsync + 1, g_last_flip_vsync + interp::effective_swap_interval(g_swap_interval));
-        if (at > now || gfx::frames_completed() < g_pending_flips.front().swap) break;
-        at = now;
+        const bool uncapped = uncapped_benchmark();
+        const uint64_t due = flip_due();
+        if (!uncapped && due > now) break;
+        if (gfx::frames_completed() < g_pending_flips.front().swap) break;
+        uint64_t at = now;
+        if (!uncapped) {
+            int64_t shift = g_vsync_shift.load(std::memory_order_relaxed);
+            at = vsync_pacing::flip_executed(kVsyncClock, shift, due, vsync_now_ns(), 1);
+            g_vsync_shift.store(shift, std::memory_order_relaxed);
+            now = std::max(now, at);
+        }
         g_pending_flips.pop_front();
         g_last_flip_vsync = at;
         g_last_flip_time = timebase::now();
         g_flip_count++;
     }
+}
+static bool late_flip_pending() {
+    if (g_pending_flips.empty()) return false;
+    const auto& front = g_pending_flips.front();
+    return flip_due() <= vsync_index() && gfx::frames_completed() < front.swap;
+}
+static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
+    uint64_t flips;
+    {
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        flips = g_flip_count;
+        update_flips();
+        if (g_flip_count != flips) return true;
+        if (!late_flip_pending()) return false;
+    }
+    constexpr auto kStep = std::chrono::microseconds(250);
+    for (auto now = std::chrono::steady_clock::now(); now < deadline; now = std::chrono::steady_clock::now()) {
+        threads::park_sleep_until(std::min(deadline, now + kStep));
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        update_flips();
+        if (g_flip_count != flips) return true;
+        if (!late_flip_pending()) return false;
+    }
+    return false;
 }
 
 HLE(gx2, GX2Init) {
@@ -721,6 +767,11 @@ HLE(gx2, GX2EndDisplayList) {
     uint32 size = 0;
     if (Recording* r = recording()) {
         size = r->pos - r->start;
+        if (r->dropped) {
+            static std::atomic<unsigned> said{0};
+            if (unsigned old = said.fetch_add(1, std::memory_order_relaxed); old < 32) LOG("[gx2] display list overflow at %08X (%u bytes): %u bytes of commands dropped%s", r->start, r->end - r->start, r->dropped,
+                                                                                          old == 31 ? " (no more of these lines)" : "");
+        }
         release_rec(r);
     }
     ret(c, size);
@@ -910,7 +961,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();
         g_swap_count++;
-        g_pending_flips.push_back({vsync_index(), g_swap_count});
+        g_pending_flips.push_back({g_swap_count});
     }
     if (g_swap_count % 300 == 1) {
         static auto last = std::chrono::steady_clock::now();
@@ -955,7 +1006,16 @@ HLE(gx2, GX2GetSwapStatus) {
 }
 HLE(gx2, GX2SetSwapInterval) { g_swap_interval = std::max<uint32>(arg(c, 0), 1); }
 HLE(gx2, GX2WaitForVsync) {
-    threads::park_sleep_until(vsync_time(vsync_index() + 1));
+    if (uncapped_benchmark()) {
+        BlockingScope b;
+        render_sync();
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        update_flips();
+        return;
+    }
+    const auto deadline = vsync_time(vsync_index() + 1);
+    if (wait_for_late_flip(deadline)) return;
+    threads::park_sleep_until(deadline);
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     update_flips();
     static uint64_t calls = 0;
@@ -1008,7 +1068,7 @@ namespace gfx { void ss_reset_surfaces(); }
 // the game is frozen between frames: finish all queued GPU work and let pending flips execute, so no
 // command reads guest memory while it is replaced and the swap/flip counts agree
 void gx2_ss_drain() {
-    emit_host(OP_DRAW_DONE, {});
+    emit_host(OP_DRAW_DONE, {1});
     render_sync();
     for (int i = 0; i < 300; i++) {
         {
@@ -1054,7 +1114,8 @@ void gx2_ss_load(ss::Reader& r) {
     r.u32();
     r.bytes(g_regs, sizeof g_regs);
     g_shader_bulk_gen++;
-    touch_all_regs();  // a loaded state may use any register
+    g_register_blocks = {};
+    g_register_blocks.include(g_regs);
     g_contexts.clear();
     uint32 n = r.u32();
     for (uint32 i = 0; i < n && r.ok; i++) {
@@ -1062,6 +1123,7 @@ void gx2_ss_load(ss::Reader& r) {
         auto& v = g_contexts[k];
         v.resize(words);
         r.bytes(v.data(), (size_t)words * 4);
+        if (words == kNumRegs) g_register_blocks.include(v.data());
     }
     uint32 active = r.u32();
     auto it = g_contexts.find(active);

@@ -48,5 +48,5 @@ void set_tv_format(uint32_t gx2Format, bool tv);  // GX2SetTVBuffer / GX2SetDRCB
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size);
 void flush();                    // submit queued GPU work
 void wait_idle();                // block until the GPU finished
-void draw_done();                // GX2DrawDone: what the game may rely on once it returns (see the renderers)
+void draw_done(bool idle);
 }  // namespace gfx
