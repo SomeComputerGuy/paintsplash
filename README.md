@@ -34,7 +34,7 @@ and does not use third-party characters or artwork.
 You supply your own copy of Paper Mario: Color Splash, dumped from your own Wii U disc or console.
 Setup accepts one format: a decrypted Cemu archive (`.wua`). If your dump is a disc image
 (`.wux` or `.wud`) with keys, convert it to a decrypted `.wua` first, for example with our
-CIA/NDS Decrypter app.
+[CIA/NDS Decryptor](https://github.com/SomeComputerGuy/cia3dsnds-android) app.
 
 Supported releases:
 
