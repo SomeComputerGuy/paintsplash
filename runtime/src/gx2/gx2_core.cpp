@@ -424,6 +424,7 @@ void framegen_camera(const float v[12]) {
 }
 
 void warm_while_held() { emit_host(OP_WARM, {}); }
+void drain_render() { BlockingScope b; emit_host(OP_DRAW_DONE, {}); render_sync(); }
 
 void set_regs(uint32 first, const uint32* values, uint32 count) {
     if (count) emit2(OP_SET_REGS, true, first, values, count);
@@ -736,6 +737,10 @@ static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
 }
 
 HLE(gx2, GX2Init) {
+    if (!gx2::note_gx2_init()) {
+        LOG("[gx2] GX2Init() called while already initialized");
+        return;
+    }
     set_default_state();
     LOG("[gx2] initialized (native GX2 -> %s)", gfx::backend_name());
 }
@@ -842,6 +847,26 @@ HLE(gx2, GX2CopySurface) {
         BlockingScope b;
         render_sync();
     }
+}
+HLE(gx2, GX2ConvertDepthBufferToTextureSurface) {
+    uint32 depthAddr = arg(c, 0), dstAddr = arg(c, 1);
+    auto* db = (GX2::GX2DepthBuffer*)mem::ptr(depthAddr);
+    auto* dst = (GX2Surface*)mem::ptr(dstAddr);
+    if ((uint32)db->surface.imagePtr == (uint32)dst->imagePtr) { ret(c, 0); return; }
+    uint32 slices = std::max<uint32>((uint32)db->viewNumSlices, 1);
+    for (uint32 i = 0; i < slices; i++) {
+        std::vector<uint32> p;
+        put_struct(p, depthAddr, kSurfaceWords);
+        p.insert(p.end(), {(uint32)db->viewMip, (uint32)db->viewFirstSlice + i});
+        put_struct(p, dstAddr, kSurfaceWords);
+        p.insert(p.end(), {arg(c, 2), arg(c, 3) + i});
+        emit(OP_COPY_SURFACE, p.data(), (uint32)p.size());
+    }
+    if (!recording()) {
+        BlockingScope b;
+        render_sync();
+    }
+    ret(c, 0);
 }
 // seamless houses (mods/turbo.cpp): while set, the scan buffers keep their last picture (the door's scene change is
 // shown as a still picture instead of a fade)
@@ -1032,10 +1057,6 @@ HLE(gx2, GX2SetTVBuffer) {
     gfx::set_tv_format(arg(c, 3), true);
 }
 HLE(gx2, GX2SetDRCBuffer) { gfx::set_tv_format(arg(c, 3), false); }
-HLE(gx2, GX2SetTVScale) {}
-HLE(gx2, GX2SetDRCScale) {}
-HLE(gx2, GX2SetTVEnable) {}
-HLE(gx2, GX2SetDRCEnable) {}
 HLE(gx2, GX2CalcTVSize) {
     // (mode, format, bufferingMode, uint32* size, bool* scaleNeeded)
     uint32 mode = arg(c, 0), buffers = std::max<uint32>(arg(c, 2), 1);
@@ -1049,7 +1070,6 @@ HLE(gx2, GX2CalcDRCSize) {
 }
 
 // ---------------------------------------------------------------- misc queries
-HLE(gx2, GX2TempGetGPUVersion) { ret(c, 2); }
 HLE(gx2, GX2CalcGeometryShaderInputRingBufferSize) { ret(c, arg(c, 0) * 4 * 0x1000); }
 HLE(gx2, GX2CalcGeometryShaderOutputRingBufferSize) { ret(c, arg(c, 0) * 4 * 0x1000); }
 HLE(gx2, GX2CalcFetchShaderSizeEx) {

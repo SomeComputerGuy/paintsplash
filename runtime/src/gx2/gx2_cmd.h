@@ -56,6 +56,7 @@ void set_regs(uint32_t first, const uint32_t* values, uint32_t count);
 // while the game thread holds without drawing (the save state picker at the start): the renderer
 // builds cached shaders and pipelines meanwhile, as it does a few per frame in play
 void warm_while_held();
+void drain_render();
 
 // the live register file used for execution
 uint32_t* regs();
