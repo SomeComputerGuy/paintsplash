@@ -34,7 +34,7 @@ final class GpuDrivers {
     private GpuDrivers() {}
 
     static final class Driver {
-        String id, name, version, description, library, vendor;
+        String id, name, version, description, library, vendor; int minApi;
 
         /** a Turnip (Mesa) build, by the package's vendor or the usual library and package names */
         boolean turnip() {
@@ -73,24 +73,61 @@ final class GpuDrivers {
 
     static Driver find(Context c, String id) {
         if (id == null || id.isEmpty()) return null;
-        return read(new File(root(c), id));
+        Driver d = id.contains("/") || id.contains("\\") || id.equals(".") || id.equals("..") ? null : read(new File(root(c), id)); return d != null && d.minApi <= android.os.Build.VERSION.SDK_INT ? d : null;
     }
+
+    private static String optStr(JSONObject m, String key) { Object v = m.opt(key); return v instanceof String ? (String) v : ""; }
+    private static boolean textOk(String s) { return s.getBytes(StandardCharsets.UTF_8).length <= 512 && s.indexOf('\r') < 0 && s.indexOf('\n') < 0 && s.indexOf('\0') < 0; } private static boolean finite(Object v, int depth) { if (depth > 32) return false; if (v instanceof Number) return Double.isFinite(((Number) v).doubleValue());
+        if (v instanceof JSONObject) for (java.util.Iterator<String> it = ((JSONObject) v).keys(); it.hasNext(); ) if (!finite(((JSONObject) v).opt(it.next()), depth + 1)) return false;
+        if (v instanceof org.json.JSONArray) for (int i = 0; i < ((org.json.JSONArray) v).length(); i++) if (!finite(((org.json.JSONArray) v).opt(i), depth + 1)) return false; return true; }
+    private static boolean strictKeys(String text) { java.util.ArrayList<java.util.HashSet<String>> stack = new java.util.ArrayList<>();
+        for (int i = 0; i < text.length(); ) { char c = text.charAt(i);
+            if (c == '"') {
+                StringBuilder sb = new StringBuilder(); i++;
+                for (; i < text.length(); i++) {
+                    char k = text.charAt(i);
+                    if (k == '"') { i++; break; }
+                    if (k == '\\') {
+                        if (++i >= text.length()) return false;
+                        char e = text.charAt(i);
+                        if (e == 'u') { if (i + 4 >= text.length()) return false; sb.append((char) Integer.parseInt(text.substring(i + 1, i + 5), 16)); i += 4; }
+                        else { int p = "btnfr\"\\/".indexOf(e); if (p < 0) return false; sb.append("\b\t\n\f\r\"\\/".charAt(p)); }
+                    } else if (k < 0x20) return false;
+                    else sb.append(k);
+                }
+                for (int q = 0; q < sb.length(); q++) { char ch = sb.charAt(q); if (ch >= 0xd800 && ch < 0xdc00 && (q + 1 >= sb.length() || sb.charAt(q + 1) < 0xdc00 || sb.charAt(q + 1) > 0xdfff)) return false; if (ch >= 0xdc00 && ch <= 0xdfff && (q == 0 || sb.charAt(q - 1) < 0xd800 || sb.charAt(q - 1) > 0xdbff)) return false; }
+                int j = i; while (j < text.length() && (text.charAt(j) == ' ' || text.charAt(j) == '\t' || text.charAt(j) == '\n' || text.charAt(j) == '\r')) j++; if (j < text.length() && text.charAt(j) == ':' && !stack.isEmpty() && stack.get(stack.size() - 1) != null && !stack.get(stack.size() - 1).add(sb.toString())) return false;
+                continue;
+            } else if (c == '{') stack.add(new java.util.HashSet<>());
+            else if (c == '[') stack.add(null);
+            else if (c == '}' || c == ']') { if (stack.isEmpty()) return false; stack.remove(stack.size() - 1); }
+            i++;
+        }
+        return true; }
+    private static boolean arm64Elf(File f) { try (InputStream in = Files.newInputStream(f.toPath())) { byte[] h = new byte[64]; int n = 0;
+            for (int k; n < h.length && (k = in.read(h, n, h.length - n)) > 0; ) n += k; return n == 64 && h[0] == 127 && h[1] == 'E' && h[2] == 'L' && h[3] == 'F' && h[4] == 2 && h[5] == 1 && h[6] == 1 && h[16] == 3 && h[17] == 0 && (h[18] & 0xff) == 183 && h[19] == 0;
+        } catch (IOException e) { return false; } }
 
     private static Driver read(File dir) {
         try {
-            JSONObject m = new JSONObject(new String(Files.readAllBytes(new File(dir, "meta.json").toPath()), StandardCharsets.UTF_8));
+            File metaFile = new File(dir, "meta.json");
+            if (Files.isSymbolicLink(dir.toPath()) || !metaFile.isFile() || Files.isSymbolicLink(metaFile.toPath()) || metaFile.length() > 16384) return null; String text = new String(Files.readAllBytes(metaFile.toPath()), StandardCharsets.UTF_8); if (text.indexOf('\0') >= 0 || !strictKeys(text)) return null;
+            org.json.JSONTokener tok = new org.json.JSONTokener(text); JSONObject m = new JSONObject(tok);
+            if (tok.nextClean() != 0) return null;
+            Object schema = m.opt("schemaVersion"); if (!(schema instanceof Number) || ((Number) schema).doubleValue() != 1.0 || !finite(m, 0)) return null;
             Driver d = new Driver();
             d.id = dir.getName();
             d.dir = dir;
-            d.library = m.getString("libraryName");
-            d.name = m.optString("name", d.library);
-            d.version = m.optString("driverVersion", m.optString("packageVersion", ""));
-            d.description = m.optString("description", "");
-            d.vendor = m.optString("vendor", "");
+            d.library = m.getString("libraryName"); Object name = m.opt("name"); if (!(name instanceof String)) return null; d.name = (String) name;
+            d.version = optStr(m, "driverVersion"); if (d.version.isEmpty()) d.version = optStr(m, "packageVersion");
+            d.description = optStr(m, "description"); d.vendor = optStr(m, "vendor");
+            if (!textOk(d.library) || !textOk(d.name) || !textOk(d.version) || !textOk(d.vendor)) return null; if (d.name.isEmpty() || d.library.isEmpty() || !d.library.endsWith(".so") || d.library.contains("/") || d.library.contains("\\") || d.library.contains(":")) return null;
+            Object api = m.opt("minApi"); if (!(api instanceof Number)) return null; double a = ((Number) api).doubleValue();
+            if (a < 0 || a > 1000 || a != Math.floor(a)) return null; d.minApi = (int) a;
+            File[] entries = dir.listFiles(); if (entries == null) return null; for (File e : entries) { String n = e.getName();
+                boolean known = n.equals("meta.json") || n.equals(".probe") || n.equals(".pipeline_cache") || n.equals("LICENSE") || n.equals("LICENSE.txt") || n.equals("README.md"); if (Files.isSymbolicLink(e.toPath()) || !e.isFile() || (!known && !n.endsWith(".so")) || (n.endsWith(".so") && !arm64Elf(e))) return null; }
             return new File(dir, d.library).exists() ? d : null;
-        } catch (IOException | JSONException e) {
-            return null;
-        }
+        } catch (IOException | JSONException | NumberFormatException | StackOverflowError e) { return null; }
     }
 
     /** Unpacks a driver package; returns its id. Throws with a message for the user if it isn't one. */
@@ -98,19 +135,19 @@ final class GpuDrivers {
         File tmp = new File(root(c), ".install");
         Backup.deleteTree(tmp);
         if (!tmp.mkdirs()) throw new IOException("cannot create " + tmp);
-        long total = 0;
+        long total = 0, before = 0; int entries = 0; java.util.HashSet<String> seen = new java.util.HashSet<>();
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {
             if (in == null) throw new IOException("no data");
             ZipInputStream zip = new ZipInputStream(in);
             byte[] buf = new byte[1 << 16];
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                 // only meta.json and libraries at the top level; nothing else is needed
-                String n = e.getName();
-                if (e.isDirectory() || n.contains("/") || n.contains("\\") || !(n.equals("meta.json") || n.endsWith(".so"))) continue;
+                String n = e.getName(); before = total;
+                if (++entries > 4096 || !seen.add(n) || e.isDirectory() || n.contains("/") || n.contains("\\") || n.contains(":") || !(n.equals("meta.json") || n.endsWith(".so") || n.equals("LICENSE") || n.equals("LICENSE.txt") || n.equals("README.md"))) throw new IOException(c.getString(R.string.gpu_driver_not_package));
                 try (OutputStream out = new FileOutputStream(new File(tmp, n))) {
                     for (int k; (k = zip.read(buf)) > 0; ) {
                         total += k;
-                        if (total > (512L << 20)) throw new IOException("too large");
+                        if (total - before > (128L << 20) || total > (512L << 20)) throw new IOException("too large");
                         out.write(buf, 0, k);
                     }
                 }
@@ -124,6 +161,7 @@ final class GpuDrivers {
             Backup.deleteTree(tmp);
             throw new IOException(c.getString(R.string.gpu_driver_not_package));
         }
+        if (d.minApi > android.os.Build.VERSION.SDK_INT) { Backup.deleteTree(tmp); throw new IOException("this driver package needs a newer Android version"); }
         // the id: the package's name, made file-safe (installing the same package again replaces it)
         String id = (d.name + "-" + d.version).replaceAll("[^A-Za-z0-9._-]+", "_");
         if (id.length() > 80) id = id.substring(0, 80);
@@ -137,7 +175,7 @@ final class GpuDrivers {
     }
 
     static void remove(Context c, String id) {
-        if (id == null || id.isEmpty()) return;
+        if (id == null || id.isEmpty() || id.contains("/") || id.contains("\\") || id.equals(".") || id.equals("..")) return;
         File cache = pipelineCache(c, id);
         if (cache != null) //noinspection ResultOfMethodCallIgnored
             cache.delete();
