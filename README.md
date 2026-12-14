@@ -1,5 +1,7 @@
 # Paint Splash
 
+![Paint Splash](docs/banner.jpg)
+
 Work in progress: a native Android port of Paper Mario: Color Splash (Wii U) for dual-screen
 handhelds such as the AYN Thor and the AYANEO Pocket DS, made by static recompilation: the game's
 PowerPC code is recompiled to native ARM code, the Wii U system libraries it uses are reimplemented,
