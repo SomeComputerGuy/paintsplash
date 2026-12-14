@@ -12,7 +12,6 @@
 #include "gx2_texture_regs.h"
 #include "mem_writes.h"
 #include "runtime.h"
-#include "area_sample.h"
 #include "texture_levels.h"
 #include "vk.h"
 
@@ -109,6 +108,10 @@ static std::atomic<float> g_res_shown{g_res}, g_tv_kx_shown{1}, g_tv_ky_shown{1}
 
 float resolution_scale() { return g_res; }
 
+static void release_spares(Surface* s);
+static void release_all_spares();
+static void dynres_precreate();
+
 void set_resolution_scale(float v) { g_res_requested = clamp_scale(v); }
 
 void latch_resolution_scale() {
@@ -118,10 +121,16 @@ void latch_resolution_scale() {
         LOG("[gfx] resolution scale setting %.2fx (3D view %.0fx%.0f)", v, 1280 * v, 720 * v);
     }
     v = dynres_scale(g_res_setting);
-    if (v == g_res) return;
-    g_res = v;
-    g_res_shown = v;
-    if (!dynamic_resolution_on()) LOG("[gfx] resolution scale %.2fx (3D view %.0fx%.0f)", v, 1280 * v, 720 * v);
+    if (v != g_res) {
+        g_res = v;
+        g_res_shown = v;
+        if (!dynamic_resolution_on()) LOG("[gfx] resolution scale %.2fx (3D view %.0fx%.0f)", v, 1280 * v, 720 * v);
+    }
+    static bool wasOn = false;
+    const bool on = dynamic_resolution_on();
+    if (!on && wasOn) release_all_spares();
+    wasOn = on;
+    if (on) dynres_precreate();
 }
 
 void resolution_shown(float out[3]) {
@@ -192,15 +201,56 @@ static void target_aspect(const Surface* s, float& ax, float& ay) {
     target_aspect_factors(s->width, s->height, ax, ay);
 }
 
+static float surface_scale(const Surface* s) {
+    if (s && drc_shaped(s->width, s->height)) return 1.0f;
+    return resolution_scale();
+}
+
+static constexpr int kDynresPerFrame = 4;
+static size_t g_preDoneSurfaces = 0;
+static int g_preDoneLevel = -1, g_preDoneLowest = -1;
+static float g_preDoneBase = 0, g_preDoneKx = 0, g_preDoneKy = 0;
+static bool g_preComplete = false;
+
+static void release_spares(Surface* s) {
+    if (!s || s->dynresSpares.empty()) return;
+    std::vector<Image> imgs;
+    imgs.reserve(s->dynresSpares.size());
+    for (auto& sp : s->dynresSpares) imgs.push_back(std::move(sp.img));
+    s->dynresSpares.clear();
+    retire_images(imgs);
+}
+
+static void release_all_spares() {
+    for (auto& [a, sp] : R.surfaces) release_spares(sp.get());
+    g_preComplete = false;
+}
+
 Surface* rescaled(Surface* s) {
     if (!s || !s->img.image || s->img.type != VK_IMAGE_TYPE_2D || s->mips > 1 || !screen_shaped(s)) return s;
-    float want = s->consoleSized ? 1.0f : resolution_scale(), ax, ay;
+    float want = surface_scale(s), ax, ay;
     target_aspect(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
     Image old = s->img;
     float oldScale = s->rscale, oldAx = s->ax, oldAy = s->ay;
     s->img = Image{};
-    if (!create_surface_image(s, true)) {
+    bool tookSpare = false;
+    if (dynamic_resolution_on() && !drc_shaped(s->width, s->height)) {
+        for (size_t i = 0; i < s->dynresSpares.size(); i++) {
+            Surface::DynresSpare& sp = s->dynresSpares[i];
+            if (std::fabs(sp.rscale - want) < 1e-3f && sp.ax == ax && sp.ay == ay) {
+                s->img = std::move(sp.img);
+                s->rscale = sp.rscale;
+                s->ax = sp.ax;
+                s->ay = sp.ay;
+                s->img.pendingClear = Image::PendingClear{};
+                s->dynresSpares.erase(s->dynresSpares.begin() + (std::ptrdiff_t)i);
+                tookSpare = true;
+                break;
+            }
+        }
+    }
+    if (!tookSpare && !create_surface_image(s, true)) {
         s->img = old;
         s->rscale = oldScale;
         s->ax = oldAx;
@@ -240,18 +290,29 @@ Surface* rescaled(Surface* s) {
         vkCmdBlitImage(command_buffer(), old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
-    retire_image(old);
+    if (dynamic_resolution_on() && !drc_shaped(s->width, s->height)) {
+        s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
+        while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
+            retire_image(s->dynresSpares.back().img);
+            s->dynresSpares.pop_back();
+        }
+    } else {
+        retire_image(old);
+    }
     if (Surface* c = s->feedbackCopy) {  // recreated at the new size when next needed
+        release_spares(c);
         retire_image(c->img);
         delete c;
         s->feedbackCopy = nullptr;
     }
     if (Surface* c = s->mipChain) {
+        release_spares(c);
         retire_image(c->img);
         delete c;
         s->mipChain = nullptr;
     }
     if (Surface* c = s->volume) {
+        release_spares(c);
         retire_image(c->img);
         delete c;
         s->volume = nullptr;
@@ -263,7 +324,7 @@ Surface* rescaled(Surface* s) {
     return s;
 }
 
-bool create_surface_image(Surface* s, bool forRendering) {
+bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride) {
     VkImageType type;
     VkImageViewType view;
     uint32_t layers, depth;
@@ -276,7 +337,7 @@ bool create_surface_image(Surface* s, bool forRendering) {
     s->rscale = 1.0f;
     s->ax = s->ay = 1.0f;
     if (forRendering && type == VK_IMAGE_TYPE_2D && screen_shaped(s)) target_aspect(s, s->ax, s->ay);
-    const float scale = s->consoleSized ? 1.0f : resolution_scale();
+    const float scale = scaleOverride >= 0.0f ? scaleOverride : surface_scale(s);
     if (forRendering && type == VK_IMAGE_TYPE_2D && (scale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) && screen_shaped(s)) {
         s->rscale = scale;
         w = std::max<uint32_t>(1, (uint32_t)lroundf(s->width * s->rscale * s->ax));
@@ -294,6 +355,70 @@ bool create_surface_image(Surface* s, bool forRendering) {
     const bool dedicated = dedicatedTextures && !forRendering && (uint64_t)w * h * depth * layers >= 65536;
     return create_image(s->img, type, view, s->fmt.format, w, h, depth, layers, s->mips, usage, cube, s->fmt.depth, s->fmt.stencil,
                         dedicated);
+}
+
+bool create_surface_image(Surface* s, bool forRendering) { return create_surface_image_at(s, forRendering, -1.0f); }
+
+static void dynres_precreate() {
+    const int level = dynamic_resolution_level(), lowest = dynamic_resolution_lowest();
+    const float base = g_res_setting;
+    if (g_preComplete && g_preDoneSurfaces == R.surfaces.size() && g_preDoneLevel == level && g_preDoneLowest == lowest && g_preDoneBase == base && g_preDoneKx == g_aspect_kx &&
+        g_preDoneKy == g_aspect_ky)
+        return;
+    const int lo = std::max(0, level - 1), hi = std::min(lowest, level + 1);
+    int made = 0, dropped = 0;
+    for (auto& [addr, sp] : R.surfaces) {
+        Surface* s = sp.get();
+        if (!s->img.image || !s->gpuWritten || !s->fmt.renderable || s->mips > 1 ||
+            s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) || drc_shaped(s->width, s->height))
+            continue;
+        float ax, ay;
+        target_aspect(s, ax, ay);
+        for (size_t i = s->dynresSpares.size(); i > 0; i--) {
+            const Surface::DynresSpare& k = s->dynresSpares[i - 1];
+            const float r = k.rscale;
+            bool needed = std::fabs(r - s->rscale) < 1e-3f && k.ax == ax && k.ay == ay;
+            for (int l = lo; !needed && l <= hi; l++)
+                if (std::fabs(r - base * dynamic_resolution_level_factor(l)) < 1e-3f && k.ax == ax && k.ay == ay)
+                    needed = true;
+            if (!needed && dropped < kDynresPerFrame) {
+                retire_image(s->dynresSpares[i - 1].img);
+                s->dynresSpares.erase(s->dynresSpares.begin() + (std::ptrdiff_t)(i - 1));
+                dropped++;
+            }
+        }
+        for (int l = lo; l <= hi; l++) {
+            const float want = base * dynamic_resolution_level_factor(l);
+            if (std::fabs(want - s->rscale) < 1e-3f && ax == s->ax && ay == s->ay) continue;
+            bool have = false;
+            for (auto& k : s->dynresSpares)
+                if (std::fabs(k.rscale - want) < 1e-3f && k.ax == ax && k.ay == ay) { have = true; break; }
+            if (have) continue;
+            if (made >= kDynresPerFrame) {
+                g_preComplete = false;
+                return;
+            }
+            Surface tmp = *s;
+            tmp.img = Image{};
+            tmp.dynresSpares.clear();
+            tmp.feedbackCopy = tmp.mipChain = tmp.volume = nullptr;
+            if (!create_surface_image_at(&tmp, true, want)) continue;
+            for (uint32_t layer = 0; layer < tmp.img.layers; layer++) attachment_view(tmp.img, layer);
+            s->dynresSpares.push_back({std::move(tmp.img), tmp.rscale, tmp.ax, tmp.ay});
+            made++;
+        }
+    }
+    if (dropped >= kDynresPerFrame) {
+        g_preComplete = false;
+        return;
+    }
+    g_preComplete = true;
+    g_preDoneSurfaces = R.surfaces.size();
+    g_preDoneLevel = level;
+    g_preDoneLowest = lowest;
+    g_preDoneBase = base;
+    g_preDoneKx = g_aspect_kx;
+    g_preDoneKy = g_aspect_ky;
 }
 
 Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
@@ -408,26 +533,7 @@ static Surface* adopt_newer_alias(Surface* s) {
 // CB_COLORn_BASE holds the full guest address; CB_COLORn_TILE/FRAG hold width/height (our convention).
 constexpr uint32_t kDim2D = 1, kDim2DArray = 5;
 
-// The bloom chain's targets keep the console's size while its passes draw them (area_sample.h
-// size_request; the original project's d3fade20, 51f93711, 59838abe, 710ec2f8, issue #307). Other passes
-// draw into the chain's levels too (a generic pass at PS 44FD8500 every frame), so a draw without a claim
-// returns the target to the internal resolution only once the claim is a few frames old: the game can
-// reuse the address for another target of the same size and format. WWHD_BLOOM_CONSOLE_SIZE=0: off
-static void request_size(Surface* s, uint8_t request) {
-    static const bool off = getenv("WWHD_BLOOM_CONSOLE_SIZE") && !atoi(getenv("WWHD_BLOOM_CONSOLE_SIZE"));
-    constexpr uint64_t kIdleFrames = 10;
-    if (!s || off) return;
-    if (request == vk_area_sample::kSizeClaimConsole) {
-        s->consoleSized = true;
-        s->consoleClaimFrame = R.frame;
-    } else if (s->consoleSized && request == vk_area_sample::kSizeRenewConsole) {
-        s->consoleClaimFrame = R.frame;
-    } else if (s->consoleSized && R.frame - s->consoleClaimFrame > kIdleFrames) {
-        s->consoleSized = false;
-    }
-}
-
-Surface* color_target(const uint32_t* regs, int i, uint32_t* slice, uint8_t sizeRequest) {
+Surface* color_target(const uint32_t* regs, int i, uint32_t* slice) {
     uint32_t base = regs[mmCB_COLOR0_BASE + i];
     if (!base) return nullptr;
     uint32_t size = regs[mmCB_COLOR0_SIZE + i], info = regs[mmCB_COLOR0_INFO + i];
@@ -448,7 +554,6 @@ Surface* color_target(const uint32_t* regs, int i, uint32_t* slice, uint8_t size
     d.slices = slices;
     d.dim = slices > 1 ? kDim2DArray : kDim2D;
     Surface* s = find_or_create_surface(d, true);
-    request_size(s, sizeRequest);
     return adopt_newer_alias(rescaled(s));
 }
 
@@ -616,6 +721,7 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
             s->mipChainLevels = 0;
         }
     } else if (c && (c->img.mips != mips || c->img.width != w || c->img.height != h || c->img.format != s->img.format)) {
+        release_spares(c);
         retire_image(c->img);
         delete c;
         c = s->mipChain = nullptr;
@@ -739,6 +845,7 @@ static Surface* with_volume(Surface* s, const SurfaceDesc& d) {
     const uint32_t w = s->img.width, h = s->img.height, n = s->img.layers;
     Surface* c = s->volume;
     if (c && (c->img.width != w || c->img.height != h || c->img.depth != n || c->img.format != s->img.format)) {
+        release_spares(c);
         retire_image(c->img);
         delete c;
         c = s->volume = nullptr;
@@ -946,6 +1053,8 @@ void evict_unused_textures() {
             continue;
         }
         if (it->second->img.image) imgs.push_back(it->second->img);
+        for (auto& spare : it->second->dynresSpares) imgs.push_back(std::move(spare.img));
+        it->second->dynresSpares.clear();
         it = R.surfaces.erase(it);
     }
     retire_images(imgs);

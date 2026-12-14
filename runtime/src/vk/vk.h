@@ -87,8 +87,6 @@ struct Surface {
     FormatInfo fmt;
     float rscale = 1.0f;              // resolution scale: image size / guest size (render targets only)
     float ax = 1.0f, ay = 1.0f;       // aspect ratio widening (taller) of TV-shaped targets, on top of rscale
-    bool consoleSized = false;        // the bloom chain claimed it: kept at the console's size (color_target)
-    uint64_t consoleClaimFrame = 0;   // ... R.frame of that claim's last draw
     Surface* feedbackCopy = nullptr;  // copy sampled while this surface is a bound attachment
     Surface* mipChain = nullptr;      // a rendered picture with coarser levels, for sampling with mips
     uint64_t mipChainKey[16] = {};    // per level of mipChain: what it was built from (with_mip_chain)
@@ -101,6 +99,11 @@ struct Surface {
     uint64_t lastDrawFrame = ~0ull;   // render targets: the last frame drawn into,
     uint32_t drawStreak = 0;          // and in how many consecutive frames up to it
     bool firstDrawFrame = false;      // lastDrawFrame is the first frame it was drawn into
+    struct DynresSpare {
+        Image img;
+        float rscale = 1.0f, ax = 1.0f, ay = 1.0f;
+    };
+    std::vector<DynresSpare> dynresSpares;
 };
 
 // A display output: the TV or the GamePad screen, composed into the Android surface.
@@ -212,8 +215,7 @@ struct SurfaceDesc {
     bool isDepth = false;
 };
 Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering);
-// sizeRequest: vk_area_sample::SizeRequest of the drawing pixel shader (the bloom chain's console size)
-Surface* color_target(const uint32_t* regs, int index, uint32_t* slice = nullptr, uint8_t sizeRequest = 0);  // from CB_COLOR* registers
+Surface* color_target(const uint32_t* regs, int index, uint32_t* slice = nullptr);
 Surface* depth_target(const uint32_t* regs, uint32_t* slice = nullptr);             // from DB_DEPTH_* registers
 Surface* surface_from_color_buffer(uint32_t gx2ColorBuffer, uint32_t* firstSlice = nullptr, uint32_t* numSlices = nullptr);
 Surface* surface_from_depth_buffer(uint32_t gx2DepthBuffer, uint32_t* firstSlice = nullptr, uint32_t* numSlices = nullptr);
@@ -224,6 +226,7 @@ void write_back_linear();  // GX2DrawDone: render results the CPU reads, to gues
 void upload_surface(Surface* s);
 // a private image like `like` (render targets the game doesn't know about)
 bool create_surface_image(Surface* s, bool forRendering);
+bool create_surface_image_at(Surface* s, bool forRendering, float scale);
 // resolution scale for screen-sized render targets (WWHD_RES_SCALE at startup, then the app's
 // setting); a change requested with set_resolution_scale() takes effect at the next frame
 float resolution_scale();
@@ -236,7 +239,8 @@ void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
 bool dynamic_resolution_on();
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
-void dynres_gpu_busy(double ns);      // a command buffer's GPU time (vk_profile.cpp)
+void dynres_gpu_busy(double ns);
+void dynres_gpu_interval(double startNs, double endNs);
 void benchmark_frame();               // at the swap (render thread)
 // ---- graphics benchmark (vk_dynres.cpp, the app's preset finder): GPU timestamps stay on while it
 // runs; per frame shown: the GPU's busy time and the busiest game / render thread's CPU time
@@ -250,7 +254,10 @@ int work_done();                      // shaders compiled and pipelines built si
 bool low_memory();                    // a device with little RAM (WWHD_LOW_MEMORY=1, set by the app): no pipelines made ahead
 void set_background_compiles_paused(bool on);  // no new cache / head-start compiles (vk_draw.cpp)
 uint64_t skipped_compiling();         // draws left out while compiling, so far (vk_draw.cpp)
-float dynres_scale(float setting);    // at the swap: the scale for the next frame
+float dynres_scale(float setting);
+int dynamic_resolution_level();
+int dynamic_resolution_lowest();
+float dynamic_resolution_level_factor(int level);
 // a render target made at another scale: reallocate it at the current one, keeping its contents
 Surface* rescaled(Surface* s);
 // forget everything that refers to `old` and free it once the GPU is done with it

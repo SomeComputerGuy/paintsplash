@@ -123,6 +123,7 @@ void collect(const std::shared_ptr<CmdProf>& p) {
             // timestamp can come while the GPU still works on the previous one: the sum went past 100%)
             uint64_t from = std::max(first, g_last_end);
             if (last > from) dynres_gpu_busy((last - from) * g_period);
+            if (dynamic_resolution_on()) dynres_gpu_interval((double)first * g_period, (double)last * g_period);
         }
         if (g_last_end && first > g_last_end) g_gap_ns += (first - g_last_end) * g_period;
         g_last_end = last;

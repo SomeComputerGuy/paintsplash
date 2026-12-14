@@ -1,34 +1,12 @@
-// Dynamic resolution (Graphics > Dynamic resolution, WWHD_DYN_RES_MIN): when the GPU holds the game
-// below its frame rate, the resolution scale goes down in steps of 0.05 towards the chosen minimum;
-// when the GPU has room again it goes back up towards the Rendering resolution setting (the upper
-// limit). The game's logic is tied to its frames, so a GPU-bound game runs slower than normal; a
-// lower resolution trades sharpness for speed.
-//
-// "GPU-bound" comes from GPU timestamps: two per command buffer (vk_profile.cpp), summed per wall
-// time (busy share). A game held back by the CPU (game code, shader compiles) leaves the GPU idle,
-// so the resolution stays. Measured in half-second windows, judged over a span of them: a step down
-// once the GPU held the game back for 1 s in a row (far below the frame rate: at once), a step up only
-// after 4 s in a row at the full frame rate with GPU room (one stutter starts the 4 s again: it rose on
-// a single good half second while the game showed 24 fps, Tegra X1, user 2026-11-03); going up also
-// waits until the last step down is a while ago, and that wait doubles when a step up had to be undone
-// (no swinging back and forth; every change reallocates the screen-sized render targets).
-//
-// Memory: when Android's room above its low-memory line (MainActivity every 2 s, and MemAvailable read
-// here every 250 ms) falls under WWHD_DYN_RES_MEM_MB (384), the scale goes down two steps at a time (every
-// second at most; under half the line straight to the minimum) and that becomes the upper limit; devices
-// under 4 GB use a line of 64 MB and never go above 1x (higher scales ran them into the line, and the
-// pipelines freed there cost the CPU they were short of); no step up while the room is under twice the line. The limit goes back
-// up one step per 10 s once the room stays above twice the line for a minute. (Tegra X1, 3 GB, at 2x:
-// the low-memory killer ended the game after 13 min while dynres swung 1.45x <-> 1.50x.)
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
 
+#include "dynres_core.h"
 #include "interp.h"
 #include "platform.h"
 #include "runtime.h"
@@ -45,25 +23,15 @@ std::atomic<float> g_min{[] {
     return v >= 0.25f && v <= 4.0f ? v : 0.0f;
 }()};
 
-constexpr float kStep = 0.05f;
-constexpr double kWindow = 0.5;  // seconds per decision
-constexpr double kHoldBase = 2.0, kHoldMax = 32.0;
-constexpr int kUpWindows = 8;    // windows in a row with room before a step up (4 s)
-constexpr int kDownWindows = 2;  // windows in a row held back by the GPU before a step down (1 s)
+constexpr double kWindow = 0.5;
 
-float g_cur = 0;  // the dynamic scale; 0 = not started (the setting)
-double g_busy_ns = 0;
+dynres::Controller g_ctl;
+dynres::MemoryGuard g_mem;
+dynres::BusyUnion g_busy;
+clk::time_point g_window{}, g_mem_at{};
 int g_frames = 0;
-clk::time_point g_window{}, g_last_down{}, g_last_up{};
-double g_hold = kHoldBase;  // seconds after a step down before going up
-int g_room = 0;             // windows in a row with GPU room
-int g_tight = 0;            // windows in a row held back by the GPU
-bool g_settle = false;      // the window after a change: its frames were partly at the old scale
+bool g_started = false;
 std::atomic<float> g_busy_shown{-1};
-float g_mem_cap = 0;  // upper limit set by low memory; 0 = none
-clk::time_point g_mem_down{}, g_mem_up{}, g_mem_room{};
-
-float snap(float v) { return std::round(v / kStep) * kStep; }
 double since(clk::time_point now, clk::time_point t) {
     return t == clk::time_point{} ? 1e9 : std::chrono::duration<double>(now - t).count();
 }
@@ -86,12 +54,13 @@ clk::time_point g_bench_t0{}, g_bench_last{};
 
 // a command buffer's GPU time (vk_profile.cpp, render thread)
 void dynres_gpu_busy(double ns) {
-    g_busy_ns += ns;
     if (g_bench.load(std::memory_order_relaxed)) {
         std::lock_guard<std::mutex> lk(g_bench_mu);
         g_bench_gpu_ns += ns;
     }
 }
+
+void dynres_gpu_interval(double startNs, double endNs) { g_busy.add(startNs, endNs); }
 
 void set_benchmark(bool on) {
     g_bench = on;
@@ -153,7 +122,6 @@ int meminfo_mb(const char* field) {
 // devices with little memory (under 4 GB; Tegra X1 3 GB) start at 1x at most (2x went over the line in the
 // first area load, 1x played fine) and have a lower line: they play with ~150 MB of room at the title (Tegra X1
 // TV), so 384 held them at the minimum (user 2026-11-02); the cap goes up as below once there is room
-constexpr float kLowRamStart = 1.0f;
 bool low_ram() {
     static const bool v = [] {
         int t = meminfo_mb("MemTotal");
@@ -181,143 +149,86 @@ int headroom(clk::time_point now) {
     if (g_fast_h < 0) return h;
     return h < 0 ? g_fast_h : std::min(h, g_fast_h);
 }
-bool memory_tight() {
-    int h = headroom(clk::now());
-    return h >= 0 && h < 2 * mem_line();
-}
-float upper(float setting) {
-    float u = g_mem_cap > 0 ? std::min(setting, g_mem_cap) : setting;
-    return low_ram() ? std::min(u, kLowRamStart) : u;  // (under 4 GB: 1x at most)
-}
-
-// the low-memory part of dynres_scale: a new scale when memory made one (0 otherwise)
-float memory_step(clk::time_point now, float lo, float setting) {
-    const int h = headroom(now);
-    if (h < 0) return 0;
-    if (h < mem_line()) {
-        g_mem_room = {};
-        // far under the line: straight to the minimum; else two steps, at most every second (the readings
-        // are fresh now, so freed render targets show in the next ones)
-        const bool far = h < mem_line() / 2;
-        if (!far && since(now, g_mem_down) < 1.0) return 0;
-        float before = g_cur;
-        g_cur = far ? lo : std::max(lo, snap(g_cur - 2 * kStep));
-        g_mem_cap = g_cur;
-        g_mem_down = now;
-        if (g_cur == before) return 0;
-        g_last_down = now;
-        g_room = 0;
-        g_settle = true;
-        LOG("[dynres] %.2fx -> %.2fx (memory low: %d MB above the low-memory line, under %d%s; upper limit %.2fx)", before, g_cur, h,
-            mem_line(), far ? ", far under: minimum" : "", g_mem_cap);
-        return g_cur;
-    }
-    if (g_mem_cap <= 0) return 0;
-    if (h < 2 * mem_line()) {
-        g_mem_room = {};
-        return 0;
-    }
-    if (g_mem_room == clk::time_point{}) g_mem_room = now;
-    if (since(now, g_mem_room) < 60.0 || since(now, g_mem_down) < 60.0 || since(now, g_mem_up) < 10.0) return 0;
-    g_mem_up = now;
-    g_mem_cap = snap(g_mem_cap + kStep);
-    if (g_mem_cap >= (low_ram() ? std::min(setting, kLowRamStart) : setting)) {
-        g_mem_cap = 0;
-        LOG("[dynres] memory back (%d MB above the low-memory line): upper limit lifted, %.2fx", h, setting);
-    } else {
-        LOG("[dynres] memory back (%d MB above the low-memory line): upper limit %.2fx", h, g_mem_cap);
-    }
-    return 0;  // (going up is left to the GPU part)
-}
 }  // namespace
 
-// once per frame at the swap (render thread): the scale for the next frame, `setting` or lower
 float dynres_scale(float setting) {
-    float lo = std::min<float>(g_min, setting);
-    if (lo <= 0) g_mem_cap = 0;
-    if (lo <= 0 || !gpu_timestamps()) {
-        g_cur = 0;
-        g_busy_ns = 0;
-        g_frames = 0;
-        g_window = {};
-        g_busy_shown = -1;
+    const float minAbs = g_min.load(std::memory_order_relaxed);
+    if (!(minAbs > 0)) {
+        if (g_started) {
+            g_started = false;
+            g_ctl.reset(0);
+            g_mem = dynres::MemoryGuard{};
+            g_busy = {};
+            g_frames = 0;
+            g_window = {};
+            g_busy_shown = -1;
+        }
         return setting;
     }
-    if (g_cur <= 0) {
-        g_cur = setting;
-        if (low_ram() && setting > kLowRamStart && g_mem_cap <= 0) {
-            g_mem_cap = std::max(lo, kLowRamStart);
-            g_mem_down = clk::now();  // (the cap goes up after a minute with room)
-            LOG("[dynres] under 4 GB of memory: starts at %.2fx at most (setting %.2fx)", g_mem_cap, setting);
+    const int lowest = dynres::lowest_level(std::min(minAbs, setting) / setting);
+    const clk::time_point now = clk::now();
+    if (!g_started) {
+        g_started = true;
+        g_ctl.reset(lowest);
+        g_mem = dynres::MemoryGuard{};
+        g_mem_at = now;
+        g_window = now;
+        g_frames = 0;
+        g_busy = {};
+        if (low_ram()) {
+            const int l = dynres::MemoryGuard::one_x_level(setting, g_ctl.lowest);
+            if (l > 0) {
+                g_mem.start_capped(l);
+                g_ctl.force(l);
+                LOG("[dynres] under 4 GB of memory: starts at %.2fx at most (setting %.2fx)", setting * dynres::kLevels[l], setting);
+            }
         }
     }
-    g_cur = std::max(lo, std::min(upper(setting), g_cur));
-    clk::time_point now = clk::now();
-    if (float m = memory_step(now, lo, setting)) return m;
-    // debug (WWHD_DYN_RES_FLIP=N): one step down and back every N frames, to check the changes for glitches
-    static const int flip = getenv("WWHD_DYN_RES_FLIP") ? atoi(getenv("WWHD_DYN_RES_FLIP")) : 0;
-    if (flip > 0) {
-        static int n = 0;
-        if (++n % flip == 0) {
-            g_cur = g_cur < setting ? setting : std::max(lo, snap(setting - kStep));
-            LOG("[dynres] flip to %.2fx", g_cur);
+    g_ctl.set_lowest(lowest);
+    g_mem.cap = std::clamp(g_mem.cap, 0, lowest);
+    g_mem.floor = std::clamp(g_mem.floor, 0, lowest);
+    {
+        const double dt = std::chrono::duration<double>(now - g_mem_at).count();
+        g_mem_at = now;
+        const int h = headroom(now), line = mem_line();
+        const int was = g_ctl.level;
+        const int to = g_mem.step(dt, h, line, was, g_ctl.lowest);
+        if (to != was) {
+            g_ctl.force(to);
+            LOG("[dynres] %.2fx -> %.2fx (memory low: %d MB above the low-memory line, under %d%s; upper limit %.2fx)",
+                setting * dynres::kLevels[was], setting * dynres::kLevels[to], h, line,
+                h < line / 2 ? ", far under: lowest" : "", setting * dynres::kLevels[g_mem.cap]);
         }
-        return g_cur;
+        g_ctl.upperLimit = g_mem.tight(h, line) ? g_ctl.level : g_mem.cap;
     }
     if (g_window == clk::time_point{}) {
         g_window = now;
-        g_busy_ns = 0;
         g_frames = 0;
-        return g_cur;
+        return setting * g_ctl.factor();
     }
     g_frames++;
-    double el = std::chrono::duration<double>(now - g_window).count();
-    if (el < kWindow) return g_cur;
-    // (frame generation's network is recorded into the frame's command buffer: already in it; adding
-    // fg::gpu_ms() on top counted it twice, and at x4 the 14 ms network alone held the scale at the minimum)
-    double busy = g_busy_ns / 1e6;  // ms
-    double share = busy / (el * 1000.0), fps = g_frames / el;
-    double target = 30.0 * interp::frames_per_step();
+    const double el = std::chrono::duration<double>(now - g_window).count();
+    if (el < kWindow) return setting * g_ctl.factor();
+    const double busyNs = g_busy.take();
+    dynres::Window w;
+    w.seconds = el;
+    w.busyMs = busyNs / 1e6;
+    w.frames = g_frames;
+    w.targetFps = 30.0 * interp::frames_per_step();
     g_window = now;
-    g_busy_ns = 0;
     g_frames = 0;
-    g_busy_shown = (float)std::min(share, 1.0);
-    if (el > 2.0) {  // paused, in the background or loading: no decision, the spans start again
-        g_room = g_tight = 0;
-        return g_cur;
-    }
-    if (g_settle) {  // reallocation and old-scale frames: no decision on this window
-        g_settle = false;
-        return g_cur;
-    }
-    float before = g_cur;
-    const bool gpuBound = fps < target * 0.95 && share > 0.85;
-    g_tight = gpuBound ? g_tight + 1 : 0;
-    if (gpuBound && (g_tight >= kDownWindows || fps < target * 0.8)) {
-        g_tight = 0;
-        // GPU-bound: one step, or far below the frame rate at once to where the pixel count fits
-        // (GPU time taken as proportional to the pixels: scale * sqrt(fps / target))
-        float next = g_cur - kStep;
-        if (fps < target * 0.8) next = std::min(next - kStep, std::floor(g_cur * (float)std::sqrt(fps / target) / kStep) * kStep);
-        g_cur = std::max(lo, snap(next));
-        if (since(now, g_last_up) < 4.0) g_hold = std::min(kHoldMax, g_hold * 2);  // the step up didn't fit
-        if (g_cur != before) g_last_down = now;
-        g_room = 0;
-    } else if (fps >= target * 0.97 && share < 0.70 && g_cur < upper(setting) && !memory_tight()) {
-        if (++g_room >= kUpWindows && since(now, g_last_down) >= g_hold) {
-            g_cur = std::min(upper(setting), snap(g_cur + kStep));
-            g_last_up = now;
-            g_room = 0;
-        }
-    } else {
-        g_room = 0;  // (a stutter, or held back by the GPU but not yet for long enough to step down)
-    }
-    if (since(now, g_last_down) > 30.0) g_hold = kHoldBase;
-    if (g_cur != before) g_settle = true;
-    if (g_cur != before)
-        LOG("[dynres] %.2fx -> %.2fx (game %.1f fps of %.0f, GPU busy %.0f%%, next step up after %.0f s)", before, g_cur, fps, target,
-            share * 100, g_hold);
-    return g_cur;
+    const float beforeAbs = setting * g_ctl.factor();
+    const dynres::Decision d = g_ctl.decide(w);
+    if (w.busyMs > 0 && w.seconds > 0) g_busy_shown = (float)std::min(1.0, w.busyMs / (w.seconds * 1000.0));
+    if (d.changed)
+        LOG("[dynres] %.2fx -> %.2fx (game %.1f fps of %.0f, GPU busy %.0f%%, next step up after %.0f s)", beforeAbs,
+            setting * g_ctl.factor(), d.fps, w.targetFps, d.share * 100, g_ctl.hold);
+    return setting * g_ctl.factor();
 }
 
+int dynamic_resolution_level() { return g_ctl.level; }
+int dynamic_resolution_lowest() { return g_ctl.lowest; }
+float dynamic_resolution_level_factor(int level) {
+    return dynres::kLevels[std::clamp(level, 0, dynres::kLevelCount - 1)];
+}
 }  // namespace gfx

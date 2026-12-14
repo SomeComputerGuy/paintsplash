@@ -494,10 +494,7 @@ struct Shader {
     bool dynamicUbos = false;
     bool used = false;                            // a draw asked for it this session (mark_used)
     uint32_t varsRange = 0;                       // size of the uniform-variable block
-    uint32_t areaUnits = 0;                       // pixel shader units read area-sampled (area_sample.h)
-    uint32_t gatherUnits = 0;                     // pixel shader units it gathers from (area_sample.h gathered_units)
-    bool areaGuest = false;                       // ... its area units read on the console's grid (the bloom extract)
-    uint8_t sizeRequest = 0;                      // pixel shader: what its draws ask of their targets' size (area_sample.h)
+    uint32_t gatherUnits = 0;
     uint32_t blockRange[LATTE_NUM_MAX_UNIFORM_BUFFERS] = {};  // size bound for each uniform block
     std::atomic<int> state{CS_PENDING};       // translation: CS_FAILED, CS_DEFERRED, else see mod
     // depth clamp emulated (devices without the feature, compile_shader): translated for a draw that
@@ -771,8 +768,6 @@ static bool depth_clamp_variant(const std::string& src, bool vertex, std::string
 // defer (the cache replay) a new module is only created, keeping the source, and compiled later
 static void compile_shader(Shader* sh, bool defer = false) {
     std::string src = sh->dec->strBuf_shaderSource->c_str();
-    // the game's Gaussian blur on upscaled targets: each tap covers one guest texel (area_sample.h)
-    if (sh->areaUnits && vk_area_sample::rewrite(src, sh->areaUnits, sh->areaGuest) <= 0) LOG("[gfx] pixel shader: area-sampled taps not applied");
     // Depth-only and shaded variants of the same geometry must rasterize identical positions:
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
@@ -1673,10 +1668,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->state.store(twin->state.load());
             a->clampWanted = twin->clampWanted;
             a->clampMod = twin->clampMod;
-            a->areaUnits = twin->areaUnits;
             a->gatherUnits = twin->gatherUnits;
-            a->areaGuest = twin->areaGuest;
-            a->sizeRequest = twin->sizeRequest;
             g_shaders[key] = a;
             hot = {key, a};
             mark_used(a);
@@ -1716,13 +1708,6 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     if (!vertex && link.linked) {
         opt.linkPSInputsToVS = true;
         opt.vsOutputSemantics = link.exports;
-    }
-    // the game's blur shaders read their units area-sampled on upscaled targets (area_sample.h); a
-    // function of the program alone, so the shader keys stay as they were
-    if (!vertex) {
-        opt.areaSampledTextures = s->areaUnits = vk_area_sample::units_for_pixel_shader(mem::ptr(addr), size);
-        s->areaGuest = vk_area_sample::bloom_extract(mem::ptr(addr), size);
-        s->sizeRequest = vk_area_sample::size_request(mem::ptr(addr), size);
     }
     LatteDecompilerOutput_t out{};
     if (compile_journal_bad(kCjTranslation, key)) {  // it crashed the translator before: left out
@@ -3135,8 +3120,6 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         }
         for (auto& e : dec->uniform.list_ufTexRescale) {  // texel coordinates: guest texels -> image texels
             bool known = e.texUnit < LATTE_NUM_MAX_TEX_UNITS;
-            // area-sampled blur taps (area_sample.h) switched off: scale 1, the game's one sample
-            if (known && e.texUnit < 32 && (sh->areaUnits >> e.texUnit & 1) && !area_blur_enabled()) known = false;
             at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
             at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
         }
@@ -5163,7 +5146,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     uint32_t colorSlices[8] = {}, depthSlice = 0;
     uint8_t mask = LatteMRT::GetActiveColorBufferMask(ps->dec, lcr);
     for (int i = 0; i < 8; i++)
-        if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i], ps->sizeRequest);
+        if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i]);
     Surface* depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
     // "Distant shadows" off (Graphics setting, for weaker GPUs): the far shadow cascade (slice 2 of
     // the game's 3-slice shadow depth array) is not drawn, so it stays clear and casts nothing; the
