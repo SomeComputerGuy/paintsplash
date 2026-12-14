@@ -12,6 +12,23 @@ and its graphics run on Vulkan.
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
 the game. Nothing here helps you obtain one.
 
+## Legal
+
+Paint Splash is an unofficial fan project. It is not affiliated with, endorsed or sponsored by
+Nintendo or Intelligent Systems. "Paper Mario", "Color Splash", "Wii U" and related names are
+trademarks of their respective owners and are used here only to say which game this software
+works with.
+
+This repository contains no game code or game assets: no executables, no recompiled or
+disassembled game code, no textures, models, audio, text or other material from the game, and no
+console keys. It contains only the tools and runtime that run the game from files you supply.
+
+Paint Splash is meant only for playing a copy of the game that you own, dumped by you from your
+own disc or console. We do not condone piracy, and we will not help anyone obtain the game.
+
+All artwork in this repository, including the app icon, is original work made for this project
+and does not use third-party characters or artwork.
+
 ## Project status
 
 Not playable yet. For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): TV picture on the
@@ -79,20 +96,3 @@ their own licences in `runtime/third_party/`.
 
 The previous project's documentation is in [docs/original-readme.md](docs/original-readme.md) and
 [docs/how-it-works.md](docs/how-it-works.md).
-
-## Legal
-
-Paint Splash is an unofficial fan project. It is not affiliated with, endorsed or sponsored by
-Nintendo or Intelligent Systems. "Paper Mario", "Color Splash", "Wii U" and related names are
-trademarks of their respective owners and are used here only to say which game this software
-works with.
-
-This repository contains no game code or game assets: no executables, no recompiled or
-disassembled game code, no textures, models, audio, text or other material from the game, and no
-console keys. It contains only the tools and runtime that run the game from files you supply.
-
-Paint Splash is meant only for playing a copy of the game that you own, dumped by you from your
-own disc or console. We do not condone piracy, and we will not help anyone obtain the game.
-
-All artwork in this repository, including the app icon, is original work made for this project
-and does not use third-party characters or artwork.
