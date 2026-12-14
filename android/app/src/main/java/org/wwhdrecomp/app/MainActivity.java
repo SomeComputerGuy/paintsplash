@@ -926,7 +926,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(1000);
             TextView detail = cardText();
-            setContentView(seaScreen(box, workFooter(bar, detail, GameUi.barButton(this, getString(android.R.string.cancel), v -> {}, false, true))));
+            setContentView(bannerScreen(box, workFooter(bar, detail, GameUi.barButton(this, getString(android.R.string.cancel), v -> {}, false, true))));
             final long t0 = android.os.SystemClock.elapsedRealtime();
             final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.post(new Runnable() {
@@ -936,7 +936,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     int done = (int) (ms * 27 / 60000);
                     bar.setProgress((int) (ms * 1000 / 60000));
                     detail.setText(getString(R.string.compile_detail, done, 27, ms / 60000, ms / 1000 % 60));
-                    if (sea != null) sea.setProgress(ms / 60000f);
                     h.postDelayed(this, 250);
                 }
             });
@@ -1238,22 +1237,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // ------------------------------------------------------------------ setup screens
-    // The setup, extraction and compile screens: their content on a parchment card over an animated
-    // seascape (SeaView), whose boat sails across as the work progresses.
-    private SeaView sea;
+    private View screenRoot;
 
     // ---- the graphics benchmark (Benchmark.java)
-    /** a sea card over the game for the benchmark (the game's picture stays hidden) */
     View coverScreen(LinearLayout content) {
-        View v = seaScreen(content);
-        coverSea = sea;
-        sea = null;  // the game's screen: no work screen of its own
+        View v = bannerScreen(content);
+        screenRoot = null;
         return v;
     }
-
-    private SeaView coverSea;
-
-    SeaView coverSea() { return coverSea; }
 
     void restartForBenchmark() { restartApp(); }
 
@@ -1296,21 +1287,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pickDll();
     }
 
-    private View seaScreen(LinearLayout content) { return seaScreen(content, null); }
+    private View bannerScreen(LinearLayout content) { return bannerScreen(content, null); }
 
     /** footer: shown below the scrolling text, always in view (the work screens' progress and Cancel) */
-    private View seaScreen(LinearLayout content, LinearLayout footer) {
+    private View bannerScreen(LinearLayout content, LinearLayout footer) {
         float d = getResources().getDisplayMetrics().density;
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        sea = new SeaView(this);
-        root.addView(sea, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        screenRoot = root;
+        android.widget.ImageView banner = new android.widget.ImageView(this);
+        banner.setImageResource(R.drawable.setup_banner);
+        banner.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        root.addView(banner, new android.widget.FrameLayout.LayoutParams(-1, -1));
         // the GamePad menus' torn paper (GameUi.GamePaper; drawn parchment until the game files are there): its torn
         // edge and blue line take ~30 of its 48-unit frame
         android.graphics.Rect win = getWindowManager().getCurrentWindowMetrics().getBounds();
         float unit = Math.min(win.width() / 1280f, win.height() / 720f);
         int frame = Math.round(52 * unit);
         styleCardText(content);
-        // at most the upper 60% of the screen (it scrolls inside if longer): the boat sails below it, always in view;
         // the paper behind the scrolling part, so its torn edges stay
         int maxH = (int) (win.height() * 0.6f) - 2 * frame;
         ScrollView sv = new ScrollView(this) {
@@ -1347,7 +1340,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             rlp.topMargin = (int) (4 * d);
             card.addView(rows, rlp);
         }
-        // a card of at most 640 dp, in the upper part so the sea stays visible
         int width = (int) Math.min(getResources().getDisplayMetrics().widthPixels - 32 * d, 640 * d);
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(width, -2,
                 Gravity.CENTER_HORIZONTAL | Gravity.TOP);
@@ -1389,14 +1381,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return v.getBackground() instanceof android.graphics.drawable.StateListDrawable;  // (cardButton, as styleCardText)
     }
 
-    /** a text of a sea card: in the game's text font (until the game files are there: the system's) */
     private TextView cardText() {
         TextView t = GameUi.text(this, true);
         t.setTextSize(13);
         return t;
     }
 
-    /** a button of a sea card: the game's green value button */
     private TextView cardButton(CharSequence text, View.OnClickListener click) {
         TextView b = GameUi.barButton(this, text.toString(), click, true, true);
         b.setMinWidth((int) (150 * getResources().getDisplayMetrics().density));
@@ -1471,11 +1461,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 finish();
             }), cardButtonLp());
         box.addView(cardButton(getText(R.string.menu_about), v -> showLicenses()), cardButtonLp());
-        setContentView(seaScreen(box));
+        setContentView(bannerScreen(box));
     }
 
     private void showGame() {
-        sea = null;
+        screenRoot = null;
         MenuSounds.prepare(this);  // (the options menu's sounds, from the game's sound archive)
         FrameLayout root = new FrameLayout(this);
         surface = new SurfaceView(this);
@@ -1634,9 +1624,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    // The shader cache's replay before the first frame (Native.cacheProgress; seconds with a large
-    // cache): the sea card with its progress over the game picture instead of a black screen. Shown
-    // only when there is a cache file and 300 ms have passed; gone once the replay is done.
     private void showCacheLoading() {
         if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         FrameLayout root = (FrameLayout) surface.getParent();
@@ -1652,10 +1639,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(bar);
         TextView detail = cardText();
         box.addView(detail);
-        View screen = seaScreen(box);
-        final SeaView mySea = sea;
-        mySea.setFrameInterval(66);  // pipelines are being built: the CPU is for them
-        sea = null;  // the game's screen: no work screen of its own
+        View screen = bannerScreen(box);
+        screenRoot = null;
         screen.setVisibility(View.GONE);
         root.addView(screen, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         final long t0 = android.os.SystemClock.uptimeMillis();
@@ -1688,7 +1673,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }
                 if (p[2] > 0) {
                     bar.setProgress((int) Math.min(1000, p[1] * 1000 / p[2]));
-                    mySea.setProgress(Math.min(1f, (float) p[1] / p[2]));
                 }
                 t.setText(p[0] == 3 ? R.string.headstart_building : R.string.cache_loading);
                 detail.setText(p[0] == 3 ? getString(R.string.headstart_building_detail, (int) p[3])
@@ -4135,19 +4119,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             cancel[0].setAlpha(0.5f);
             cancel[0].setText(R.string.compile_stopping);
         }, false, true);
-        setContentView(seaScreen(box, workFooter(bar, detail, cancel[0])));
-        final SeaView mySea = sea;
-        mySea.setFrameInterval(66);  // the CPU is for the work (SeaView)
+        setContentView(bannerScreen(box, workFooter(bar, detail, cancel[0])));
+        final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
             @Override
             public void run() {
-                if (WorkService.Work.running() != kind || sea != mySea) return;  // finished, or another screen
+                if (WorkService.Work.running() != kind || screenRoot != myRoot) return;
                 long[] p = extract ? Native.extractProgress() : Native.compileProgress();
                 long s = WorkService.Work.elapsedSeconds();
                 if (p[1] > 0) {
                     bar.setProgress((int) (p[0] * 1000 / p[1]));
-                    mySea.setProgress((float) p[0] / p[1]);
                 }
                 if (extract) {
                     if (p[1] > 0) detail.setText(getString(R.string.extract_detail, p[0] / 1048576, p[1] / 1048576, s > 0 ? p[0] / 1048576.0 / s : 0));
@@ -4432,7 +4414,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             box.addView(b, cardButtonLp());
             if (n == last && lastOnline == 0) focus = b;
         }
-        setContentView(seaScreen(box));
+        setContentView(bannerScreen(box));
         focus.requestFocus();
         return true;
     }
@@ -4451,9 +4433,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(bar);
         TextView detail = cardText();
         box.addView(detail);
-        setContentView(seaScreen(box));
-        final SeaView mySea = sea;
-        mySea.setFrameInterval(66);
+        setContentView(bannerScreen(box));
         final boolean[] done = {false};
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
@@ -4468,7 +4448,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     } catch (NumberFormatException ignored) {
                     }
                     bar.setProgress(pc);
-                    mySea.setProgress(pc / 100f);
                     detail.setText(p[1]);
                 }
                 h.postDelayed(this, 250);
@@ -4500,7 +4479,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     Randomizer.choose(this, 0);
                     restartApp();
                 }), cardButtonLp());
-                setContentView(seaScreen(b));
+                setContentView(bannerScreen(b));
             });
         }, "randomizer").start();
     }
@@ -4514,7 +4493,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         t.setText(message);
         box.addView(t);
         box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()), cardButtonLp());
-        setContentView(seaScreen(box));
+        setContentView(bannerScreen(box));
     }
 
     // ------------------------------------------------------------------ frame generation
@@ -4806,11 +4785,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }).show();
     }
 
-    // The loading screen over the switch (the sea card, MainActivity.coverScreen): from the player's OK through the
-    // restart, the title and the file select, until the save file's stage shows; the game's sound off meanwhile.
-    // The boat sails across as the start goes on.
     private View packCover;
-    private SeaView packSea;
+    private android.widget.ProgressBar packBar;
 
     private void packLoading(int file, float progress) {
         if (packCover == null) {
@@ -4821,20 +4797,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             t.setText(what != null ? what : getString(R.string.packs_loading, file));
             t.setTextSize(20);
             box.addView(t);
-            packCover = coverScreen(box);
-            packSea = coverSea();
+            LinearLayout footer = new LinearLayout(this);
+            footer.setOrientation(LinearLayout.VERTICAL);
+            packBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            packBar.setMax(1000);
+            footer.addView(packBar, new LinearLayout.LayoutParams(-1, -2));
+            packCover = bannerScreen(box, footer);
+            screenRoot = null;
             ((FrameLayout) getWindow().getDecorView()).addView(packCover, new FrameLayout.LayoutParams(-1, -1));
             Native.setOption("audio_mute", 1);
         }
         packCover.bringToFront();
-        if (packSea != null) packSea.setProgress(progress);
+        if (packBar != null) packBar.setProgress((int) (progress * 1000));
     }
 
     private void packLoadingEnd() {
         if (packCover == null) return;
         ((FrameLayout) getWindow().getDecorView()).removeView(packCover);
         packCover = null;
-        packSea = null;
+        packBar = null;
         Native.setOption("audio_mute", 0);
     }
 
@@ -4861,7 +4842,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         packLoading(file, front == Native.FRONT_BOOT ? 0.25f : front == Native.FRONT_TITLE ? 0.5f : 0.75f);
         if (front == Native.FRONT_OPENING || front == 0) {  // in: done (the file select's handing over checks the file)
             Log.i(TAG, "mod pack restart: save file " + file + " started");
-            if (packSea != null) packSea.setProgress(1f);
+            if (packBar != null) packBar.setProgress(1000);
             autoEnd(false);
             keyHandler.postDelayed(this::packLoadingEnd, 1800);  // (the stage's own fade in under it)
             return;

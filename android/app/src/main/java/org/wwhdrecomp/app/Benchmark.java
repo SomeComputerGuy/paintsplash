@@ -63,7 +63,6 @@ final class Benchmark {
     private View cover;
     private TextView title, detail;
     private ProgressBar bar;
-    private SeaView sea;
     private final StringBuilder log = new StringBuilder();
 
     // per scene: GPU ms per frame at SCALES[0], SCALES[1]; busiest thread ms at SCALES[0]
@@ -433,7 +432,6 @@ final class Benchmark {
         stepStart = SystemClock.uptimeMillis();
         title.setText(step.label);
         bar.setProgress(Math.min(1000, done * 1000 / Math.max(1, total)));
-        if (sea != null) sea.setProgress(Math.min(1f, done / (float) Math.max(1, total)));
         step.begin();
         h.post(this::tick);
     }
@@ -481,7 +479,6 @@ final class Benchmark {
         title.setText(R.string.bench_result_title);
         detail.setText(what);
         bar.setProgress(1000);
-        if (sea != null) sea.setProgress(1);
         table(rows(a, t, fg));
         buttons(new int[] {R.string.bench_keep, R.string.bench_apply}, new Runnable[] {this::closeKeep, () -> {
             applyResult(prefs, t, fg);
@@ -611,8 +608,6 @@ final class Benchmark {
             root.addView(cover, lp);
         } else {
             cover = a.coverScreen(box);
-            sea = a.coverSea();
-            sea.setFrameInterval(250);  // (the measurement: next to nothing for the sea)
             // over the whole window, the strip beside a camera cutout too (the game's view leaves it out)
             ((FrameLayout) a.getWindow().getDecorView()).addView(cover, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -632,13 +627,11 @@ final class Benchmark {
             lp.leftMargin = GameUi.px(a, 8);
             row.addView(b, lp);
         }
-        // on the hidden game's sea card: in the paper's bottom right corner, below the scrolling part (the result's
-        // table is taller than a phone held sideways, and buttons at the end of the scroll were out of sight)
         LinearLayout box = (LinearLayout) detail.getParent();
         if (box.getParent() instanceof android.widget.ScrollView && box.getParent().getParent() instanceof LinearLayout) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = GameUi.px(a, 8);
-            ((LinearLayout) box.getParent().getParent()).addView(row, lp);  // (MainActivity.seaScreen's card)
+            ((LinearLayout) box.getParent().getParent()).addView(row, lp);
         } else {
             box.addView(row);
         }
