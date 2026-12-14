@@ -29,6 +29,27 @@ own disc or console. We do not condone piracy, and we will not help anyone obtai
 All artwork in this repository, including the app icon, is original work made for this project
 and does not use third-party characters or artwork.
 
+## Game files you need
+
+You supply your own copy of Paper Mario: Color Splash, dumped from your own Wii U disc or console.
+Setup accepts:
+
+- a Cemu archive (`.wua`), already decrypted, so no keys are needed;
+- a disc image (`.wux` or `.wud`) together with its disc key and your console's common key, both
+  dumped from your own hardware.
+
+Supported releases:
+
+| Release | Title ID | Version | SHA-256 of `code/main.rpx` |
+| --- | --- | --- | --- |
+| USA | `00050000-1F600A00` | 16 | `0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc` |
+| Japan | `00050000-1F600900` | 16 | `0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc` |
+| Europe | `00050000-1F600B00` | 0 | `6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2` |
+
+The USA and Japanese releases share the same executable. Archives made by different tools differ
+byte for byte, so check the executable rather than the archive: setup computes the SHA-256 of
+`code/main.rpx` and refuses a game that matches none of the rows above.
+
 ## Project status
 
 Not playable yet. For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): TV picture on the
