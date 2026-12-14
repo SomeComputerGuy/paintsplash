@@ -125,7 +125,7 @@ public final class WorkService extends Service {
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(extract ? R.string.work_extracting : R.string.work_compiling))
                 .setContentText(text)
                 .setProgress(1000, p[1] > 0 ? (int) (p[0] * 1000 / p[1]) : 0, p[1] <= 0)
