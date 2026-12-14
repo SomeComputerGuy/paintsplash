@@ -28,6 +28,7 @@
 #include "portable_restart.h"
 #include "portable_state.h"
 
+#include "gameid.h"
 #include "gcmodel/gcm_io.h"
 #include "guest_addr.h"
 #include "mods/mods.h"
@@ -335,7 +336,7 @@ Bytes untile(const Bytes& surface, uint32_t ew, uint32_t eh, uint32_t bpp, int m
 // ---------------------------------------------------------------- the game's identity
 namespace randomizer {
 std::string game_rpx(const std::string& game_dir) { return packs::executable(game_dir); }
-bool compiled_seed() { return packs::executable(config::game_dir) != config::game_dir + "/code/cking.rpx"; }
+bool compiled_seed() { return packs::executable(config::game_dir) != gameid::game_rpx_path(config::game_dir); }
 }  // namespace randomizer
 
 // ---------------------------------------------------------------- the save states' part (savestate.h's online block)

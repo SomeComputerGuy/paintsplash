@@ -33,6 +33,7 @@
 
 #include "../crash_info.h"
 #include "../disc/crypto.h"
+#include "../gameid.h"
 #include "../release.h"
 #include "compile.h"
 #include "locals.h"
@@ -49,7 +50,7 @@ const RecompEntry* g_recomp_funcs = nullptr;
 unsigned g_recomp_func_count = 0;
 const RecompImport* g_recomp_imports = nullptr;
 unsigned g_recomp_import_count = 0;
-uint32_t g_recomp_entry_point = recomp::kSupportedEntryPoint;
+uint32_t g_recomp_entry_point = 0;
 
 void hle_unimplemented(Cpu* c, const char* lib, const char* name);
 extern const char wwhd_hooks[], wwhd_hooks_end[];  // recomp_data.S: the hook lists the code was compiled with
@@ -148,8 +149,8 @@ std::string code_base_key(const std::string& rpxPath, const std::string& feature
                       (features.empty() ? host_features() : features) + "\nopt " + std::to_string(kDefaultOptLevel) + "\n" + code_switches() + "\n";
     // another release: its address map decides the function names
     uint32_t entry = rpx.size() >= 0x1C ? (uint8_t)rpx[0x18] << 24 | (uint8_t)rpx[0x19] << 16 | (uint8_t)rpx[0x1A] << 8 | (uint8_t)rpx[0x1B] : 0;
-    if (release::known_entry(entry) && entry != kSupportedEntryPoint) {
-        std::string map = release::map_text(entry);
+    std::string map = release::map_text(entry);
+    if (!map.empty()) {
         uint8_t hm[20];
         disc::sha1((const uint8_t*)map.data(), map.size(), hm);
         key += "map " + hex(hm, 20) + "\n";
@@ -360,7 +361,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     auto ms = [&] { return (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
     static Program prog;  // the tables point into it
     if (!prog.load(rpxPath, err)) return false;
-    if (!release::select(prog.entry)) {
+    if (!gameid::select(prog.sha256, prog.entry)) {
         err = rpxPath + " is not a supported game version";
         return false;
     }

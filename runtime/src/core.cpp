@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "platform.h"
+#include "rpx_inflate.h"
 #include "recomp_table.h"
 #include "runtime.h"
 
@@ -148,11 +149,15 @@ static uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 1
 static uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 
 bool load_rpx(const std::string& path, LoadedModule& out) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f) return false;
+    if (f.tellg() < 0 || f.tellg() > (std::streampos)(32u << 20)) return false;
+    f.seekg(0);
     std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), {});
+    if (d.size() < 0x34) return false;
     uint32_t shoff = be32(&d[0x20]);
     uint16_t shentsize = be16(&d[0x2E]), shnum = be16(&d[0x30]);
+    if (shentsize < 40 || (uint64_t)shoff + (uint64_t)shnum * shentsize > d.size()) return false;
     out.entry = be32(&d[0x18]);
     out.data_end = 0;
     for (int i = 0; i < shnum; i++) {
@@ -160,10 +165,13 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
         uint32_t type = be32(sh + 4), flags = be32(sh + 8), addr = be32(sh + 12), off = be32(sh + 16), size = be32(sh + 20);
         std::vector<uint8_t> data;
         if (type != 8 && size) {
+            if ((uint64_t)off + size > d.size()) return false;
             if (flags & 0x08000000) {
+                if (size < 4) return false;
                 uLongf dlen = be32(&d[off]);
+                if (dlen > (32u << 20)) return false;
                 data.resize(dlen);
-                if (uncompress(data.data(), &dlen, &d[off + 4], size - 4) != Z_OK) fatal("zlib error in section %d", i);
+                if (!inflate_exact(&d[off + 4], size - 4, data.data(), dlen)) return false;
             } else {
                 data.assign(d.begin() + off, d.begin() + off + size);
             }
@@ -176,6 +184,7 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
         // allocated sections in the text/data regions
         if ((flags & 2) && addr >= 0x02000000 && addr < 0xC0000000) {
             if (type == 8) {
+                if (size > (32u << 20) || (uint64_t)addr + size > 0x100000000ull) return false;
                 memset(mem::ptr(addr), 0, size);
                 out.data_end = std::max(out.data_end, addr + size);
             } else {

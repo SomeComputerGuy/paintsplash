@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <unordered_set>
 
 #include "zstd.h"
 
@@ -131,22 +132,77 @@ bool Archive::open(int fd, std::string& err) {
     }
     if (tree.empty() || tree[0].file) return err = "the archive is empty", false;
 
-    // the game title: a top-level folder 00050000xxxxxxxx_vN with code/cking.rpx (updates are
-    // 0005000E, DLC 0005000C: not used)
+    auto is_rpx_path = [](const std::string& p) {
+        if (p.compare(0, 5, "code/") != 0) return false;
+        std::string name = p.substr(5);
+        return name.find('/') == std::string::npos && name.size() > 4 && name.compare(name.size() - 4, 4, ".rpx") == 0;
+    };
+    auto rpx_rank = [&](const std::string& p) {
+        if (p == "code/main.rpx") return 0;
+        if (p == "code/cking.rpx") return 1;
+        return 2;
+    };
+    auto title_version = [](const std::string& name) {
+        size_t v = name.rfind("_v");
+        if (v == std::string::npos || v + 2 >= name.size()) return -1L;
+        long n = 0;
+        for (size_t i = v + 2; i < name.size(); i++) {
+            if (name[i] < '0' || name[i] > '9') return -1L;
+            if (n < 100000000L) n = n * 10 + (name[i] - '0');
+        }
+        return n;
+    };
     const Node& root = tree[0];
-    for (uint64_t c = root.a; c < root.a + root.b && c < tree.size(); c++) {
-        const Node& t = tree[c];
-        if (t.file || t.name.compare(0, 8, "00050000") != 0 || t.name.size() < 16) continue;
-        files_.clear();
-        collect(tree, (uint32_t)c, "", 0);
-        if (std::any_of(files_.begin(), files_.end(), [](const File& x) { return x.path == "code/cking.rpx"; })) {
-            titleId_ = t.name.substr(0, 16);
-            return true;
+    const Node* bestTitle = nullptr;
+    std::vector<File> bestFiles;
+    for (int pass = 0; pass < 2 && !bestTitle; pass++) {
+        int bestRank = 3;
+        long bestVersion = -1;
+        std::string bestId;
+        for (uint64_t c = root.a; c < root.a + root.b && c < tree.size(); c++) {
+            const Node& t = tree[c];
+            if (t.file || t.name.size() < 16) continue;
+            bool zeroTitle = t.name.compare(0, 16, "0000000000000000") == 0;
+            if (zeroTitle != (pass == 1)) continue;
+            if (!zeroTitle && t.name.compare(0, 8, "00050000") != 0) continue;
+            files_.clear();
+            collect(tree, (uint32_t)c, "", 0);
+            int rank = 3;
+            for (auto& f : files_)
+                if (is_rpx_path(f.path)) rank = rank < rpx_rank(f.path) ? rank : rpx_rank(f.path);
+            if (rank == 3) continue;
+            long version = title_version(t.name);
+            std::string id = t.name.substr(0, 16);
+            if (!bestTitle || rank < bestRank || (rank == bestRank && id == bestId && version > bestVersion)) {
+                bestTitle = &t;
+                bestRank = rank;
+                bestVersion = version;
+                bestId = id;
+                bestFiles = files_;
+            }
         }
     }
+    if (!bestTitle) {
+        files_.clear();
+        err = "the archive holds no game (no code/*.rpx)";
+        return false;
+    }
     files_.clear();
-    err = "the archive holds no Wind Waker HD game (its code/cking.rpx)";
-    return false;
+    std::unordered_set<std::string> seen;
+    for (auto& f : bestFiles)
+        if (seen.insert(f.path).second) files_.push_back(f);
+    titleId_.clear();
+    const std::string& picked = bestTitle->name;
+    if (picked.size() >= 16) {
+        std::string id = picked.substr(0, 16);
+        bool hex = true, zero = true;
+        for (char ch : id) {
+            if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F'))) hex = false;
+            if (ch != '0') zero = false;
+        }
+        if (hex && !zero) titleId_ = id;
+    }
+    return true;
 }
 
 bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t, const std::string&)>& progress,

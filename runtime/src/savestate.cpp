@@ -71,6 +71,7 @@ namespace mods { uint32_t player_model_area(uint32_t* size); uint32_t loot_sword
 #include "gx2/gx2_cmd.h"
 #include "input.h"
 #include "mem_writes.h"
+#include "gameid.h"
 #include "release.h"
 namespace mods { bool save_page_foreign(); void save_page_home(); }  // (mods/warp.cpp: save file pages)
 
@@ -396,7 +397,7 @@ size_t scratch_size() {
 uint64_t game_id() {
     static const uint64_t id = [] {
         uint64_t h = 0xcbf29ce484222325ull;
-        FILE* f = fopen((config::game_dir + "/code/cking.rpx").c_str(), "rb");
+        FILE* f = fopen(gameid::game_rpx_path(config::game_dir).c_str(), "rb");
         if (!f) return h;
         std::vector<uint8_t> buf(1 << 20);
         size_t n;

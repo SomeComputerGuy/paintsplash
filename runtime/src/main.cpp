@@ -31,6 +31,7 @@ const char* gpu_name();
 #include "runtime.h"
 #include "savestate.h"
 #include "crash_info.h"
+#include "gameid.h"
 #include "release.h"
 #include <sys/prctl.h>
 #ifdef WWHD_DEVICE_RECOMP
@@ -284,14 +285,14 @@ void boot_runtime() {
     mem::init();
 
     LoadedModule& m = g_module;
-    std::string rpx = config::game_dir + "/code/cking.rpx";
+    std::string rpx = gameid::game_rpx_path(config::game_dir);
 #ifdef WWHD_DEVICE_RECOMP
     packs::init(config::game_dir);  // mod packs: patched code (compiled with them) and data
     rpx = packs::executable(config::game_dir);  // (the randomizer's, packs.h)
     if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
     packs::apply_memory();
     std::string err;
-    if (!recomp::load_game_code(config::game_dir + "/code/cking.rpx", config::code_dir, err)) fatal("game code: %s", err.c_str());
+    if (!recomp::load_game_code(gameid::game_rpx_path(config::game_dir), config::code_dir, err)) fatal("game code: %s", err.c_str());
 #else
     if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
 #endif
@@ -311,7 +312,7 @@ void boot_runtime() {
 
     g_argv = mem::runtime_alloc(16);
     uint32_t arg0 = mem::runtime_alloc(16);
-    mem::write_cstr(arg0, "cking.rpx", 16);
+    mem::write_cstr(arg0, gameid::game_rpx_name(config::game_dir).c_str(), 16);
     st32(g_argv, arg0);
     crash_info::index_functions();  // game functions in crash logs
     g_game_loaded = true;

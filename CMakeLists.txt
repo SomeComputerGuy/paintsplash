@@ -359,9 +359,9 @@ wwhd_hooks_end:
       target_sources(wwhd PRIVATE runtime/src/recomp/loader.cpp ${CMAKE_BINARY_DIR}/runtime_stubs.cpp)
       # the code cache's version: the recompiler's sources, the instruction semantics (ops.c, the
       # Cpu layout in ppc.h) and LLVM; the hook lists are hashed at runtime (loader.cpp)
-      set(RECOMP_VERSION_FILES runtime/src/recomp/compile.cpp runtime/src/recomp/compile.h runtime/src/recomp/decode.cpp
+      set(RECOMP_VERSION_FILES runtime/src/gameid.cpp runtime/src/gameid.h runtime/src/recomp/compile.cpp runtime/src/recomp/compile.h runtime/src/recomp/decode.cpp
           runtime/src/recomp/decode.h runtime/src/recomp/emit.cpp runtime/src/recomp/emit.h runtime/src/recomp/program.cpp
-          runtime/src/recomp/program.h runtime/src/recomp/locals.cpp runtime/src/recomp/locals.h runtime/src/recomp/ops.c
+          runtime/src/recomp/program.h runtime/src/rpx_inflate.h runtime/src/recomp/locals.cpp runtime/src/recomp/locals.h runtime/src/recomp/ops.c
           runtime/include/ppc.h)
       list(TRANSFORM RECOMP_VERSION_FILES PREPEND ${CMAKE_SOURCE_DIR}/)
       string(REPLACE ";" "|" files_arg "${RECOMP_VERSION_FILES}")

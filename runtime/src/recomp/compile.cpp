@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "../disc/crypto.h"
+#include "../gameid.h"
 #include "../release.h"
 #include "emit.h"
 #include "locals.h"
@@ -140,8 +141,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     auto t0 = std::chrono::steady_clock::now();
     Program prog;
     if (!prog.load(opt.rpxPath, err)) return false;
-    if (!release::select(prog.entry)) {  // before the hooks: their USA addresses are translated
-        err = "this game version is not supported";
+    if (!gameid::select(prog.sha256, prog.entry)) {
+        err = "this game version is not supported (RPX sha256 " + prog.sha256 + ")";
         return false;
     }
     Hooks hooks;

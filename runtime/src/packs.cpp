@@ -20,6 +20,7 @@
 #include <unordered_map>
 
 #include "disc/crypto.h"
+#include "gameid.h"
 #include "recomp/program.h"
 #include "runtime.h"
 #include "wwhd/gpack.h"
@@ -260,7 +261,7 @@ void add_randomizer() {
         recomp::Program vanilla;
         vanilla.patch = nullptr;
         std::string err;
-        if (vanilla.parse(read_bytes(g_gameDir + "/code/cking.rpx"), err)) g_patch.noEabiLo = vanilla.textHi;
+        if (vanilla.parse(read_bytes(gameid::game_rpx_path(g_gameDir)), err)) g_patch.noEabiLo = vanilla.textHi;
     }
     // ("relocs": its code compiled with its relocations' values, Program::relocFixes)
     g_patch.key += std::string(g_patch.key.empty() ? "" : " ") + "rando " + hex + " relocs noeabi";
@@ -291,7 +292,7 @@ uint32_t link_colors_gen() { return g_colorsGen.load(); }
 
 std::string executable(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
-    return g_randoUsed.empty() ? gameDir + "/code/cking.rpx" : g_randoUsed;
+    return g_randoUsed.empty() ? gameid::game_rpx_path(gameDir) : g_randoUsed;
 }
 
 void init(const std::string& gameDir) {
@@ -338,7 +339,7 @@ void init(const std::string& gameDir) {
         else if (f.size() >= 4 && f[0] == "preset") selection[f[1]][f[2]] = f[3];
     }
     if (folders.empty()) return;
-    std::vector<uint8_t> rpx = read_bytes(gameDir + "/code/cking.rpx");
+    std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
     gpack::Module m = gpack::module_info(rpx);
     std::string keyText;
     uint32_t cave = kCodeCave;
@@ -647,7 +648,7 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
     }
     PackFiles pf = pack_files(packDir, rules);
     if (!pf.patches.empty()) {
-        std::vector<uint8_t> rpx = read_bytes(gameDir + "/code/cking.rpx");
+        std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
         gpack::PatchResult pr;
         bool ok = !rpx.empty() && gpack::apply_patches(pf.patches, res.vars, gpack::module_info(rpx), kCodeCave, pr);
         out += "patches\t" + std::to_string(ok ? pr.groups : 0) + "\t" + std::to_string(pr.groupsOther) + "\n";
@@ -698,7 +699,7 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
     }
     // made for another game version (rules.txt titleIds; USA 0005000010143500, EUR ...600, JPN ...400)
     if (!rules.titleIds.empty()) {
-        std::vector<uint8_t> rpx = read_bytes(gameDir + "/code/cking.rpx");
+        std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
         uint32_t crc = gpack::module_crc(rpx);
         uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : 0;
         if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {

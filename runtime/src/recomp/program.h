@@ -46,6 +46,7 @@ struct Program {
     bool load(const std::string& path, std::string& err);
     bool load(const std::vector<uint8_t>& file, std::string& err);
 
+    std::string sha256;
     uint32_t entry = 0;  // ELF entry point
     uint32_t textLo = 0, textHi = 0;
     std::vector<uint32_t> words;  // .text, host order

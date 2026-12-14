@@ -23,6 +23,7 @@
 #include <zlib.h>
 
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
+#include "gameid.h"
 #include "runtime.h"
 
 namespace gfx {
@@ -373,7 +374,7 @@ bool read_pack(const std::string& path, uint64_t fingerprint, size_t programs, B
 uint64_t fingerprint(const Bytes& templateFile) {
     uint64_t h = headstart_hash(templateFile.data(), templateFile.size());
     struct stat st;
-    std::string rpx = config::game_dir + "/code/cking.rpx";
+    std::string rpx = gameid::game_rpx_path(config::game_dir);
     if (stat(rpx.c_str(), &st) == 0) {
         uint64_t id[2] = {(uint64_t)st.st_size, (uint64_t)st.st_mtime};
         h ^= headstart_hash(id, sizeof id) * 31;

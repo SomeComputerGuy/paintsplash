@@ -9,10 +9,11 @@
 
 namespace release {
 
-enum class Id { USA, EUR, JPN };
+enum class Id { USA, EUR, JPN, CS_USA, CS_EUR };
 
 // chooses the release from the executable's entry point; false if it is neither
 bool select(uint32_t entryPoint);
+void select_id(Id id);
 Id id();
 // the release the app named before loading the library (WWHD_RELEASE; USA without it). It is id() from then until
 // select(): addresses worked out while the library loads (upstream's file-level GD() constants, online co-op) are

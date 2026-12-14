@@ -1760,7 +1760,7 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     if (op == 18 || op == 16) {
         uint32_t t = op == 18 ? (uint32_t)(sext_bits(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)site))
                               : (uint32_t)(sext_bits(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)site));
-        bool game_fn = t != site && dispatch::lookup(t) != nullptr && t - 0x02000000u < 0x01000000u;
+        bool game_fn = t != site && dispatch::containing(t) == t;
         if (s.wait_kind == W_ENTRY) {
             if (t != p.final) p.forward = p.final;  // reached through a branch of the function at t
         } else if (game_fn) {

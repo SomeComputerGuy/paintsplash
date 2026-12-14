@@ -1,7 +1,8 @@
 // RPX loading and function discovery (see program.h).
 #include "program.h"
 
-#include <zlib.h>
+#include "../gameid.h"
+#include "../rpx_inflate.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -15,6 +16,10 @@ constexpr uint32_t SHF_RPL_ZLIB = 0x08000000u;
 constexpr uint32_t R_PPC_ADDR32 = 1, R_PPC_ADDR16_LO = 4, R_PPC_ADDR16_HI = 5, R_PPC_ADDR16_HA = 6, R_PPC_REL24 = 10;
 // imported data objects get runtime-owned storage at fixed addresses (as tools/recomp/recomp.py)
 constexpr uint32_t kDataImportBase = 0xC1000000u, kDataImportStride = 0x1000;
+constexpr uint32_t SHF_ALLOC = 2;
+constexpr size_t kMaxFileSize = 32u << 20, kMaxSectionSize = 32u << 20, kMaxInflatedTotal = 64u << 20;
+constexpr uint32_t kMaxSections = 128, kMaxSymbols = 8192, kMaxRelocations = 500000;
+constexpr size_t kMaxNameBytes = 1024, kMaxNameTotal = 1u << 20;
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
@@ -35,10 +40,20 @@ struct Symbol {
     char importKind = 0;  // 'f' or 'd'
 };
 
-std::string cstr(const std::vector<uint8_t>& b, uint32_t off) {
-    std::string s;
-    while (off < b.size() && b[off]) s += (char)b[off++];
-    return s;
+struct NameBudget {
+    size_t total = 0;
+};
+
+bool read_name(const std::vector<uint8_t>& b, uint32_t off, NameBudget& budget, std::string& out) {
+    if (off >= b.size()) return false;
+    size_t remaining = kMaxNameTotal - budget.total;
+    size_t maximum = kMaxNameBytes < remaining ? kMaxNameBytes : remaining;
+    size_t end = off;
+    while (end < b.size() && end - off <= maximum && b[end]) end++;
+    if (end >= b.size() || end - off > maximum) return false;
+    budget.total += end - off;
+    out.assign((const char*)&b[off], end - off);
+    return true;
 }
 
 // static target of a non-linking b/bc (0xFFFFFFFF if none)
@@ -63,7 +78,11 @@ bool Program::load(const std::string& given, std::string& err) {
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
-    std::vector<uint8_t> d(n > 0 ? n : 0);
+    if (n <= 0 || (size_t)n > kMaxFileSize) {
+        fclose(f);
+        return err = "RPX input exceeds size limit (" + path + ")", false;
+    }
+    std::vector<uint8_t> d((size_t)n);
     bool ok = n > 0 && fread(d.data(), 1, n, f) == (size_t)n;
     fclose(f);
     if (!ok) return err = "cannot read " + path, false;
@@ -78,13 +97,20 @@ bool Program::load(const std::vector<uint8_t>& file, std::string& err) {
 
 bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
     if (d.size() < 0x34 || memcmp(d.data(), "\x7F" "ELF", 4) != 0) return err = "not an RPX executable", false;
+    if (d.size() > kMaxFileSize) return err = "RPX input exceeds size limit", false;
+    if (d[4] != 1 || d[5] != 2 || be16(&d[18]) != 20) return err = "not a 32-bit big-endian PowerPC RPX", false;
+    sha256 = gameid::sha256_hex(d.data(), d.size());
     entry = be32(&d[0x18]);
     uint32_t shoff = be32(&d[0x20]);
     uint16_t shentsize = be16(&d[0x2E]), shnum = be16(&d[0x30]), shstrndx = be16(&d[0x32]);
+    if (shnum > kMaxSections) return err = "RPX section count exceeds limit", false;
+    if (shnum == 0 || shentsize < 40 || shstrndx >= shnum) return err = "corrupt section table", false;
+    if ((uint64_t)shoff + (uint64_t)shnum * shentsize > d.size()) return err = "corrupt section table", false;
+    NameBudget nameBudget;
     std::vector<Section> secs(shnum);
+    size_t inflatedTotal = 0;
     for (uint32_t i = 0; i < shnum; i++) {
         size_t o = shoff + (size_t)i * shentsize;
-        if (o + 40 > d.size()) return err = "corrupt section table", false;
         Section& s = secs[i];
         s.nameOff = be32(&d[o]);
         s.type = be32(&d[o + 4]);
@@ -94,19 +120,29 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         s.fileSize = be32(&d[o + 20]);
         s.link = be32(&d[o + 24]);
         s.info = be32(&d[o + 28]);
-        if (s.type == SHT_NOBITS || s.fileSize == 0) continue;
-        if ((size_t)s.offset + s.fileSize > d.size()) return err = "corrupt section", false;
+        if (s.fileSize > kMaxSectionSize) return err = "RPX section exceeds size limit", false;
+        if (s.type == SHT_NOBITS) {
+            inflatedTotal += s.fileSize;
+            if (inflatedTotal > kMaxInflatedTotal) return err = "RPX aggregate inflated size exceeds limit", false;
+            continue;
+        }
+        if (s.fileSize == 0) continue;
+        if ((uint64_t)s.offset + s.fileSize > d.size()) return err = "corrupt section", false;
         if (s.flags & SHF_RPL_ZLIB) {
+            if (s.fileSize < 4) return err = "corrupt compressed section", false;
             uLongf size = be32(&d[s.offset]);
+            if (size > kMaxSectionSize || size > kMaxInflatedTotal - inflatedTotal) return err = "RPX inflated section exceeds size limit", false;
             s.data.resize(size);
-            if (uncompress(s.data.data(), &size, &d[s.offset + 4], s.fileSize - 4) != Z_OK) return err = "corrupt compressed section", false;
-            s.data.resize(size);
+            if (!inflate_exact(&d[s.offset + 4], s.fileSize - 4, s.data.data(), size))
+                return err = "corrupt compressed section", false;
         } else {
             s.data.assign(d.begin() + s.offset, d.begin() + s.offset + s.fileSize);
         }
+        inflatedTotal += s.data.size();
+        if (inflatedTotal > kMaxInflatedTotal) return err = "RPX aggregate inflated size exceeds limit", false;
     }
-    if (shstrndx >= shnum) return err = "corrupt section names", false;
-    for (auto& s : secs) s.name = cstr(secs[shstrndx].data, s.nameOff);
+    for (auto& s : secs)
+        if (!read_name(secs[shstrndx].data, s.nameOff, nameBudget, s.name)) return err = "corrupt section names", false;
     const Section* text = nullptr;
     for (auto& s : secs)
         if (s.name == ".text") text = &s;
@@ -170,12 +206,17 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
 
     // symbols
     std::vector<Symbol> syms;
+    size_t symbolCount = 0;
+    for (auto& s : secs)
+        if (s.type == SHT_SYMTAB) symbolCount += s.data.size() / 16;
+    if (symbolCount > kMaxSymbols) return err = "RPX symbol count exceeds limit", false;
     for (auto& s : secs) {
         if (s.type != SHT_SYMTAB) continue;
+        if (s.link >= secs.size()) return err = "corrupt symbol table", false;
         const auto& strtab = secs[s.link].data;
         for (size_t j = 0; j + 16 <= s.data.size(); j += 16) {
             Symbol y;
-            y.name = cstr(strtab, be32(&s.data[j]));
+            if (!read_name(strtab, be32(&s.data[j]), nameBudget, y.name)) return err = "corrupt symbol names", false;
             y.value = be32(&s.data[j + 4]);
             y.type = s.data[j + 12] & 0xF;
             y.shndx = be16(&s.data[j + 14]);
@@ -196,15 +237,20 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         if (!imp.function) imp.dataAddr = kDataImportBase + n++ * kDataImportStride;
 
     // relocations
+    size_t relocTotal = 0;
+    for (auto& s : secs)
+        if (s.type == SHT_RELA) relocTotal += s.data.size() / 12;
+    if (relocTotal > kMaxRelocations) return err = "RPX relocation count exceeds limit", false;
     std::map<uint32_t, std::vector<std::pair<uint32_t, bool>>> codeRefs;  // target -> (site, site in .text)
     for (auto& s : secs) {
-        if (s.type != SHT_RELA || s.info >= secs.size()) continue;
+        if (s.type != SHT_RELA) continue;
+        if (s.info >= secs.size()) return err = "corrupt relocation section", false;
         const Section& target = secs[s.info];
         for (size_t k = 0; k + 12 <= s.data.size(); k += 12) {
             uint32_t off = be32(&s.data[k]), info = be32(&s.data[k + 4]);
             int32_t addend = (int32_t)be32(&s.data[k + 8]);
             uint32_t typ = info & 0xFF, si = info >> 8;
-            if (si >= syms.size()) continue;
+            if (si >= syms.size()) return err = "corrupt relocation symbol", false;
             const Symbol& y = syms[si];
             if (!y.importLib.empty()) {
                 if (typ == R_PPC_REL24) importCalls[off] = y.value;
@@ -222,21 +268,24 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
                 continue;
             }
             uint32_t tgt = y.value + addend;
-            // the randomizer's executable (CodePatch::rpx) changes code and data through relocations only (its
-            // progressive items' functions, a few constants): a console's loader applies them, so they are applied
-            // here as well (relocFixes; the code's words now, guest memory in packs::apply_memory). The game's own
-            // relocations agree with its bytes, those writes change nothing.
-            if (patch && !patch->rpx.empty() && (typ == R_PPC_ADDR32 || typ == R_PPC_ADDR16_LO || typ == R_PPC_ADDR16_HI || typ == R_PPC_ADDR16_HA)) {
-                uint32_t v = typ == R_PPC_ADDR32 ? tgt : typ == R_PPC_ADDR16_LO ? (tgt & 0xFFFF) : typ == R_PPC_ADDR16_HI ? tgt >> 16 : ((tgt + 0x8000) >> 16) & 0xFFFF;
-                relocFixes.push_back({off, typ == R_PPC_ADDR32 ? 4u : 2u, v});
-                uint32_t site = off & ~3u;
-                if (inText(site) && site >= textLo && (site - textLo) / 4 < words.size()) {
-                    uint32_t& w = words[(site - textLo) / 4];
-                    if (typ == R_PPC_ADDR32 && off == site) w = v;
-                    else if (typ != R_PPC_ADDR32 && (off & 3) == 2) w = (w & 0xFFFF0000u) | v;
+            if ((typ == R_PPC_ADDR32 || typ == R_PPC_ADDR16_LO || typ == R_PPC_ADDR16_HI || typ == R_PPC_ADDR16_HA) && y.shndx > 0 &&
+                y.section && (target.flags & SHF_ALLOC) && target.type != SHT_NOBITS && !target.data.empty()) {
+                uint32_t n = typ == R_PPC_ADDR32 ? 4u : 2u;
+                if (off < target.addr || (uint64_t)(off - target.addr) + n > target.data.size()) {
+                    char buf[128];
+                    snprintf(buf, sizeof buf, "RPX relocation at %08X lies outside section %s", off, target.name.c_str());
+                    return err = buf, false;
                 }
+                uint32_t v = typ == R_PPC_ADDR32 ? tgt : typ == R_PPC_ADDR16_LO ? (tgt & 0xFFFF) : typ == R_PPC_ADDR16_HI ? tgt >> 16 : ((tgt + 0x8000) >> 16) & 0xFFFF;
+                relocFixes.push_back({off, n, v});
+                if (target.name == ".text" && off >= textLo && (uint64_t)(off - textLo) + n <= (uint64_t)words.size() * 4)
+                    for (uint32_t b = 0; b < n; b++) {
+                        uint32_t a = off + b - textLo;
+                        uint32_t shift = 8 * (3 - (a & 3));
+                        words[a >> 2] = (words[a >> 2] & ~(0xFFu << shift)) | (((v >> (8 * (n - 1 - b))) & 0xFF) << shift);
+                    }
             }
-            if (inText(tgt) && (typ == R_PPC_ADDR32 || typ == R_PPC_ADDR16_LO)) codeRefs[tgt].push_back({off, target.name == ".text"});
+            if (y.section && inText(tgt) && (typ == R_PPC_ADDR32 || typ == R_PPC_ADDR16_LO)) codeRefs[tgt].push_back({off, target.name == ".text"});
         }
     }
 

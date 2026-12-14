@@ -18,6 +18,7 @@
 #include "../audio_out.h"
 #include "../disc/wud.h"
 #include "../disc/wua.h"
+#include "../gameid.h"
 #include "../crash_info.h"
 #include "../drc_mirror.h"
 #include "../hud.h"
@@ -226,7 +227,7 @@ namespace sound_volume { void set_music(int percent); void set_effects(int perce
 // null if `gameDir` holds the executable this build was recompiled from, else a message
 
 JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
-    std::string path = jstr(env, gameDir) + "/code/cking.rpx";
+    std::string path = gameid::game_rpx_path(jstr(env, gameDir));
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return env->NewStringUTF(("cannot open " + path).c_str());
     uint8_t h[0x1C];
@@ -235,17 +236,20 @@ JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
     if (n != sizeof h || memcmp(h, "\x7F" "ELF", 4) != 0) return env->NewStringUTF((path + " is not an RPX executable").c_str());
     uint32_t entry = (uint32_t)h[0x18] << 24 | h[0x19] << 16 | h[0x1A] << 8 | h[0x1B];
 #ifdef WWHD_DEVICE_RECOMP
-    // compiled on the device: any release with an address map (release.h)
-    if (!release::known_entry(entry)) return env->NewStringUTF((path + " is not a supported version of the game").c_str());
+    if (!release::known_entry(entry) && !gameid::by_sha256(gameid::sha256_file(path))) return env->NewStringUTF((path + " is not a supported version of the game").c_str());
 #else
-    if (entry != g_recomp_entry_point) return env->NewStringUTF((path + " does not match the recompiled code in this build").c_str());
+    std::string sha = gameid::sha256_file(path);
+    if (!gameid::by_sha256(sha) && entry != g_recomp_entry_point) return env->NewStringUTF((path + " does not match the recompiled code in this build").c_str());
 #endif
     return nullptr;
 }
 
 // the game release in `gameDir`: "USA", "EUR", "JPN", or "" (none or unknown)
 JNI_FN(jstring, gameRelease)(JNIEnv* env, jclass, jstring gameDir) {
-    FILE* f = fopen((jstr(env, gameDir) + "/code/cking.rpx").c_str(), "rb");
+    std::string path = gameid::game_rpx_path(jstr(env, gameDir));
+    const gameid::Build* build = gameid::by_sha256(gameid::sha256_file(path));
+    if (build) return env->NewStringUTF(build->name);
+    FILE* f = fopen(path.c_str(), "rb");
     uint8_t h[0x1C] = {};
     if (f) {
         fread(h, 1, sizeof h, f);
@@ -594,7 +598,7 @@ static std::atomic<bool> g_compile_cancel{false};
 static std::string compile_code(const std::string& gameDir, const std::string& outDir, std::vector<std::string>& objects,
                                  const std::string& features = "", const std::string& tune = "") {
     recomp::CompileOptions opt;
-    opt.rpxPath = gameDir + "/code/cking.rpx";
+    opt.rpxPath = gameid::game_rpx_path(gameDir);
     opt.opsBitcode.assign(wwhd_ops_bc, wwhd_ops_bc_end);
     opt.hooksText.assign(wwhd_hooks, wwhd_hooks_end);
     opt.hotText.assign(wwhd_hot, wwhd_hot_end);
@@ -829,7 +833,7 @@ JNI_FN(jobjectArray, saveNames)(JNIEnv* env, jclass) {
 // true if the game code has to be compiled (first start, new APK or game files)
 JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir) {
     packs::init(jstr(env, gameDir));  // mod packs change the code (packs.h)
-    std::string key = recomp::code_cache_key(jstr(env, gameDir) + "/code/cking.rpx");
+    std::string key = recomp::code_cache_key(gameid::game_rpx_path(jstr(env, gameDir)));
     return !recomp::code_cache_ready(jstr(env, codeDir), key);
 }
 
@@ -837,7 +841,7 @@ JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring cod
 JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir) {
     std::string game = jstr(env, gameDir), dir = jstr(env, codeDir);
     packs::init(game);
-    std::string key = recomp::code_cache_key(game + "/code/cking.rpx");
+    std::string key = recomp::code_cache_key(gameid::game_rpx_path(game));
     if (key.empty()) return env->NewStringUTF("cannot read the game executable");
     recomp::begin_code_cache(dir);
     std::vector<std::string> objects;
@@ -865,7 +869,7 @@ JNI_FN(jstring, cpuModel)(JNIEnv* env, jclass) { return env->NewStringUTF(recomp
 JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir, jstring features, jstring tune) {
     std::string game = jstr(env, gameDir), dir = jstr(env, codeDir), feat = jstr(env, features);
     if (feat.empty()) return env->NewStringUTF("no CPU features");
-    std::string key = recomp::code_cache_key(game + "/code/cking.rpx", feat);
+    std::string key = recomp::code_cache_key(gameid::game_rpx_path(game), feat);
     if (key.empty()) return env->NewStringUTF("cannot read the game executable");
     recomp::begin_code_cache(dir);
     std::vector<std::string> objects;
