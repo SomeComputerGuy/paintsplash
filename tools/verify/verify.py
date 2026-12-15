@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-FP = ["-ffp-contract=off", "-fno-fast-math", "-fno-strict-aliasing"]
+FP = ["-ffp-contract=off", "-fno-fast-math", "-fno-strict-aliasing", "-fwrapv"]
 
 
 def sh(cmd):
@@ -26,7 +26,7 @@ def build(unit):
     out = os.path.join(ROOT, "build", "verify", unit)
     image = os.path.join(ROOT, "build", "verify", "image.bin")
     if not os.path.exists(image):
-        sh([sys.executable, os.path.join(HERE, "mkimage.py"), "game/code/cking.rpx", image])
+        sh([sys.executable, os.path.join(HERE, "mkimage.py"), "game/code/main.rpx", image])
     sh([sys.executable, os.path.join(HERE, "mkunit.py"), unit, "--root", ROOT])
     srcs = []
     for line in open(os.path.join(HERE, "units", unit + ".txt")):
