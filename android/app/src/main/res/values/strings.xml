@@ -847,6 +847,11 @@
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Each frame waits for the screen\'s refresh. Turn it on if the picture stutters badly or turns into a slideshow on your device; it may add a little input lag. Off: only with frame generation</string>
     <string name="st_touch_title">New touch controls</string>
+    <string name="dc_title">Which version to build</string>
+    <string name="dc_text">Recompiled version (recommended): the game code is rebuilt from your copy exactly as it is.\n\nDecompiled version: the functions already rewritten in readable C++ run in place of the recompiled code, the rest stays recompiled. It is available only in a build that has the decompiled functions linked in; without one the game starts recompiled. Randomized games always play the recompiled version.</string>
+    <string name="dc_recomp">Recompiled version</string>
+    <string name="dc_decomp">Decompiled version</string>
+    <string name="dc_missing">The decompiled version is not available in this build (it needs a build with the decompiled functions linked in, and randomized games always play recompiled), so the game will start with the recompiled version.</string>
     <string name="st_touch_text">Try the new touch controls?\n\nThe sticks appear where your thumbs land (on the right the camera turns by swiping), buttons show up only when they do something and say what, items are aimed and shot by tapping, and holding an item button opens a ring of all your items. Minigames are played by touching the picture.\n\nEverything can be changed later under Controls; Classic brings back the fixed on-screen GamePad.</string>
     <string name="st_touch_yes">Use the new controls</string>
     <string name="st_touch_no">Keep Classic</string>

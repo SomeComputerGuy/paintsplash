@@ -147,6 +147,8 @@ final class Native {
     static native void setLinkColors(String dir);  // Mods > Link's colours (LinkColors.needsMaking, make), null for none
     /** Game > Randomizer > Keep the game's own code: its compiled code stays next to the randomized game's. */
     static native void setKeepPlainCode(boolean on);
+    static native void setDecompMode(boolean on);
+    static native boolean hasDecompUnits();
     static native boolean needsCompile(String gameDir, String codeDir);
     /** Compiles the game code into codeDir (resuming an interrupted compile): null, or why not. Blocks. */
     static native String compileGame(String gameDir, String codeDir);

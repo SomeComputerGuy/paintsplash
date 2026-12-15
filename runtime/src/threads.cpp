@@ -1997,6 +1997,10 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
         r.wait_obj = t->wait_obj;
         r.cpu = t->cpu;
         r.cpu.thread = nullptr;
+#ifdef WWHD_DECOMP
+        r.cpu.native_depth = 0;
+        r.cpu.decomp_running = 0;
+#endif
         if (r.started && !r.exited && r.irq_off) {
             why = "thread " + threads::thread_name(t) + " has interrupts disabled";
             return false;
@@ -2348,7 +2352,15 @@ void threads_ss_load(ss::Reader& r) {
             }
             std::lock_guard<std::mutex> l(t->m);
             void* self = t->cpu.thread;
+#ifdef WWHD_DECOMP
+            const uint8_t native_depth = t->cpu.native_depth;
+            const uint16_t decomp_running = t->cpu.decomp_running;
+#endif
             t->cpu = s.cpu;
+#ifdef WWHD_DECOMP
+            t->cpu.native_depth = native_depth;
+            t->cpu.decomp_running = decomp_running;
+#endif
             t->cpu.thread = t;
             t->cpu.preempt = 1;  // (saved by another build, or stale): the first entry check sets it right
             t->cpu.core = t->holds_core ? t->held_core : s.core;

@@ -913,6 +913,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean linkColorsTried;
+    private boolean decompWarned;
+
+    private boolean decompReady() {
+        return !Randomizer.playing(this) && Native.hasDecompUnits();
+    }
 
     private void checkAndStart() {
         if (preview()) return;
@@ -952,6 +957,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!linkColorsTried && LinkColors.needsMaking(this)) {
             linkColorsTried = true;  // (once: a failure doesn't hold the start up)
             withProgress(R.string.look_making, () -> LinkColors.make(this), r -> checkAndStart());
+            return;
+        }
+        if (!prefs.contains("decomp_chosen")) {
+            new GameDialog(this).title(R.string.dc_title).message(R.string.dc_text).cancelable(false)
+                    .button(R.string.dc_recomp, () -> { prefs.edit().putBoolean("decomp_chosen", false).apply(); checkAndStart(); })
+                    .button(R.string.dc_decomp, () -> { prefs.edit().putBoolean("decomp_chosen", true).apply(); checkAndStart(); })
+                    .show();
+            return;
+        }
+        boolean wantDecomp = prefs.getBoolean("decomp_chosen", false);
+        Native.setDecompMode(wantDecomp && decompReady());
+        if (wantDecomp && !decompReady() && !decompWarned) {
+            decompWarned = true;
+            new GameDialog(this).title(R.string.dc_title).message(R.string.dc_missing)
+                    .button(R.string.opt_ok, this::checkAndStart).show();
             return;
         }
         if (Native.needsCompile(gameDir(), codeDir().getAbsolutePath())) {
@@ -1412,6 +1432,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         t.setTextIsSelectable(!tv);  // (on a TV the remote's d-pad goes to the buttons)
         box.addView(t);
+        boolean decomp = prefs.getBoolean("decomp_chosen", false);
+        TextView version = cardButton(getText(decomp ? R.string.dc_decomp : R.string.dc_recomp), v -> {
+            boolean now = !prefs.getBoolean("decomp_chosen", false);
+            prefs.edit().putBoolean("decomp_chosen", now).commit();
+            Native.setDecompMode(now && decompReady());
+            ((TextView) v).setText(now ? R.string.dc_decomp : R.string.dc_recomp);
+        });
+        box.addView(version, cardButtonLp());
         // the files themselves, not their folder: some devices' folder picker lists nothing on the
         // internal storage (Android 16 with AOSP DocumentsUI, on a Snapdragon and a Unisoc device)
         if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()), cardButtonLp());

@@ -37,6 +37,9 @@ const char* gpu_name();
 #ifdef WWHD_DEVICE_RECOMP
 #include "recomp/loader.h"
 #endif
+#ifdef WWHD_DECOMP
+#include "decomp/decomp.h"
+#endif
 
 void mem_setup_heaps(uint32_t data_end);
 void trace_dump(FILE* f, unsigned last);
@@ -315,6 +318,9 @@ void boot_runtime() {
     exception_report::sink.store(+[](const char* message) noexcept {
         LOG("[runtime error] %s", message);
     }, std::memory_order_release);
+#ifdef WWHD_DECOMP
+    decomp::init();
+#endif
     init_data_imports();
     mem_setup_heaps(m.data_end);
     threads::init(m);

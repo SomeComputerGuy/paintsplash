@@ -551,7 +551,6 @@ extern "C" const char wwhd_ops_bc[], wwhd_ops_bc_end[], wwhd_hooks[], wwhd_hooks
 
 static std::atomic<size_t> g_compile_done{0}, g_compile_total{0};
 static std::atomic<bool> g_compile_cancel{false};
-
 // recompiles the game with LLVM on the device into `outDir`, logging time and memory; "" or why not. `features` /
 // `tune`: for another device's CPU (its cpuFeatures / cpuModel), "" for this one
 static std::string compile_code(const std::string& gameDir, const std::string& outDir, std::vector<std::string>& objects,
@@ -609,6 +608,14 @@ JNI_FN(void, setKeepPlainCode)(JNIEnv*, jclass, jboolean on) { recomp::set_keep_
 #else
 JNI_FN(void, setKeepPlainCode)(JNIEnv*, jclass, jboolean) {}
 #endif
+JNI_FN(void, setDecompMode)(JNIEnv*, jclass, jboolean on) { setenv("WWHD_DECOMP", on ? "all" : "none", 1); }
+JNI_FN(jboolean, hasDecompUnits)(JNIEnv*, jclass) {
+#ifdef WWHD_DECOMP_UNITS
+    return true;
+#else
+    return false;
+#endif
+}
 
 // the randomizer's output folder to play (packs.h set_randomizer), null for the game as it is; before
 // needsCompile / compileGame / start

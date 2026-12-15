@@ -70,6 +70,9 @@ android {
                 // -PwwhdDeviceRecomp: no game code in the APK; the app recompiles it on the device
                 if (project.hasProperty('wwhdDeviceRecomp')) arguments '-DWWHD_DEVICE_RECOMP=ON'
                 if (project.hasProperty('wwhdLlvmDir')) arguments "-DWWHD_LLVM_DIR=${project.property('wwhdLlvmDir')}"
+                if (project.hasProperty('wwhdDecomp')) arguments '-DWWHD_DECOMP=ON'
+                if (project.hasProperty('wwhdDecompRuntimeOnly')) arguments '-DWWHD_DECOMP=ON', '-DWWHD_DECOMP_RUNTIME_ONLY=ON'
+                if (project.hasProperty('wwhdDecompDir')) arguments "-DWWHD_DECOMP_DIR=${project.property('wwhdDecompDir')}"
                 // published releases (built from the branches android / release-*, or -PwwhdPublicRelease=true):
                 // developer exports such as WWHD_TEMPLATE_EXPORT are off; every other build (tests) keeps them
                 if (publicRelease) arguments '-DWWHD_PUBLIC_RELEASE=ON'

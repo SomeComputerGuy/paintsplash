@@ -65,6 +65,17 @@ targeted for now.
 - [ ] USA, Japanese and European versions, with German, Italian, Dutch, Russian and Portuguese from the European release
 - [x] Your own decrypted game dump
 
+#### Decompiled version
+
+Setup asks recompiled (default) or decompiled: functions already verified in the separate
+paintsplash-decomp repository run in place of the recompiled code, everything else stays
+recompiled (plain mode only; both versions share saves and settings, and full save states
+carry over because the decomp state is cleared when saving). Build with
+`tools/decomp_build/gen.py`, `tools/recomp/recomp.py --decomp-hooks` and
+`cmake -DWWHD_DECOMP=ON`; that links the decompiled functions into the build. Builds that
+recompile the game on the device itself carry only the decomp runtime and always play
+recompiled. Debugging switches: `WWHD_DECOMP=all|none|<unit>,...`.
+
 ### Graphics
 
 - [ ] Vulkan renderer
