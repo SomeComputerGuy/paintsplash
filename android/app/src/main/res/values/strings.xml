@@ -1256,6 +1256,8 @@
     <string name="compile_stopping">Stopping…</string>
     <string name="compile_cancelled">Preparing the game code was cancelled. It continues where it stopped when you start again.</string>
     <string name="res_original">Original (%1$s)</string>
+    <string name="res_auto">Auto (fits this screen)</string>
+    <string name="opt_drc_resolution">GamePad rendering resolution</string>
     <string name="res_scaled_up">%1$s× (%2$s, more GPU load)</string>
     <string name="res_scaled_down">%1$s× (%2$s, less GPU load)</string>
     <string name="res_restart_now">Restart now</string>

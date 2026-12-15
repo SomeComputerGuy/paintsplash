@@ -224,6 +224,8 @@ final class Native {
     // per frame (0 unknown), worst frame interval ms, draws left out while compiling} (setOption "benchmark" switches it on)
     static native float[] benchmarkSample();
     static native void setDrcAspect(float aspect);
+    static native void setTvPhysical(int w, int h);
+    static native void setDrcPhysical(int w, int h);
     /** the inventory's pages (items x 0, the page right -1280, options +1280): 1 follow (v layout units to the right of
      * where the drag began), 2 glide to x = v, 0 leave them (aspect.h) */
     static native void setItemPageDrag(int mode, float dx);

@@ -2316,7 +2316,7 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
 void clear_color(const uint32_t* regs, uint32_t cb, const float rgba[4]) {
     uint32_t first = 0, num = 1;
     // (at the current resolution scale: the draws that follow use that image)
-    Surface* s = rescaled(surface_from_color_buffer(cb, &first, &num));
+    Surface* s = surface_from_color_buffer(cb, &first, &num);
     if (log_this_frame() && s)
         LOG("[clear] color %08X %ux%u fmt %X -> %.3f %.3f %.3f %.3f", s->addr, s->width, s->height, s->format, rgba[0], rgba[1], rgba[2], rgba[3]);
     clear_surface(s, rgba, false, 0, false, 0, first, num);
@@ -2325,7 +2325,7 @@ void clear_color(const uint32_t* regs, uint32_t cb, const float rgba[4]) {
 void clear_depth_stencil(const uint32_t* regs, uint32_t db, float depth, uint32_t stencil, uint32_t flags) {
     // flags: 1 = depth, 2 = stencil
     uint32_t first = 0, num = 1;
-    Surface* s = rescaled(surface_from_depth_buffer(db, &first, &num));
+    Surface* s = surface_from_depth_buffer(db, &first, &num);
     if (log_this_frame() && s)
         LOG("[clear] depth %08X %ux%ux%u fmt %X vk %d -> depth %.4f stencil %u flags %u slices %u+%u", s->addr, s->width, s->height,
             s->slices, s->format, (int)s->fmt.format, depth, stencil, flags, first, num);

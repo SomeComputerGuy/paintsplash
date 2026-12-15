@@ -935,6 +935,8 @@ JNI_FN(void, setTouch)(JNIEnv*, jclass, jboolean down, jfloat x, jfloat y) { inp
 // the GamePad picture on a second display: its shape (0 = 16:9), and touches on it (u, v in 0..1 of
 // the picture; aspect.cpp maps them to the game's 16:9 touch screen)
 JNI_FN(void, setDrcAspect)(JNIEnv*, jclass, jfloat a) { aspect::set_drc_aspect(a); }
+JNI_FN(void, setTvPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_tv_physical((uint32_t)w, (uint32_t)h); }
+JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(void, setItemPageDrag)(JNIEnv*, jclass, jint mode, jfloat dx) { aspect::item_page_drag(mode, dx); }
 JNI_FN(jboolean, itemPageGliding)(JNIEnv*, jclass) { return aspect::item_page_gliding(); }
 JNI_FN(jfloat, itemPageX)(JNIEnv*, jclass) { return aspect::item_page_x(); }
@@ -996,6 +998,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "steer_resync") mods::set_steer_resync(value);
     else if (n == "capture") gfx::request_capture();
     else if (n == "res_scale") gfx::set_resolution_scale(value / 100.0f);
+    else if (n == "res_scale_drc") gfx::set_drc_resolution_scale(value / 100.0f);
     // dynamic resolution's lowest scale in percent, 0 = off (vk_dynres.cpp)
     else if (n == "dyn_res_min") {
         if (!getenv("WWHD_DYN_RES_MIN")) gfx::set_dynamic_resolution_min(value / 100.0f);  // debug: the env wins

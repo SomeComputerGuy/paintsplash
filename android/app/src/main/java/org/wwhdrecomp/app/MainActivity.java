@@ -247,7 +247,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         ModPacks.seedColorSplashPacks(baseDir(), prefs, PadLink.gameId(new File(gameDir()).getParentFile()));
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
-            setenv("WWHD_RES_SCALE", prefs.getString("res_scale", "1"));  // wwhd.env / intent extras below override
+            setenv("WWHD_RES_SCALE", prefs.getString("res_scale", "auto"));
+            setenv("WWHD_DRC_RES_SCALE", prefs.getString("res_scale_drc", "auto"));
             setenv("WWHD_LANGUAGE", gameLanguage());
             applyFrameGenSettings();
             setenv("WWHD_APP_VERSION", CrashLogs.appVersion(this));  // the crash log's name
@@ -1439,11 +1440,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
         bufScale = bufRequested = 1;
-        try {
-            renderScale = Float.parseFloat(String.valueOf(Os.getenv("WWHD_RES_SCALE")));  // the setting, or wwhd.env's
-        } catch (NumberFormatException e) {
-            renderScale = Float.parseFloat(prefs.getString("res_scale", "1"));
+        String envScale = Os.getenv("WWHD_RES_SCALE");
+        String scale = envScale != null ? envScale : prefs.getString("res_scale", "auto");
+        if (!"auto".equals(scale)) {
+            try {
+                Float.parseFloat(scale);
+            } catch (Exception ignored) {
+                scale = prefs.getString("res_scale", "auto");
+            }
         }
+        renderScale = scaleValue(scale);
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
         itemRing = new ItemRing(this, controls);
@@ -1999,6 +2005,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surfaceW = laidOut ? surface.getWidth() : w;
         surfaceH = laidOut ? surface.getHeight() : h;
         bufScale = Math.min(1f, (float) h / surfaceH);
+        if (!gameOnSecondDisplay()) Native.setTvPhysical(surfaceW, surfaceH);
+        else Native.setDrcPhysical(surfaceW, surfaceH);
         updateBufferSize();  // may ask for another size: surfaceChanged again
         updateLayout();
         Native.surfaceChanged(holder.getSurface());
@@ -2006,6 +2014,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        if (!gameOnSecondDisplay()) Native.setTvPhysical(0, 0);
+        else Native.setDrcPhysical(0, 0);
+        if (!gameOnSecondDisplay() && !drcOnSecondDisplay()) Native.setDrcPhysical(0, 0);
         Native.surfaceDestroyed();
     }
 
@@ -2181,6 +2192,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         Native.setLayout(new float[] {shownTv.left * k, shownTv.top * k, shownTv.right < 0 ? -1 : shownTv.width() * k, shownTv.right < 0 ? -1 : shownTv.height() * k},
                 shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
+        if (shownDrc != null) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
         // the GamePad picture of + takes the TV picture's shape: no jump between the two. The game lays it out in
         // that shape also while it's hidden (no GamePad picture in this layout), so + shows it ready, not 16:9 first
         boolean fillDrc = (drcShown || drc == null) && tvFillsScreen() && !drcForFiles;  // (the file select: its stretched sides flickered)
@@ -3661,12 +3673,31 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // render targets switch to the new size as the game next draws into them
     void setResolution(int i) {
-        if (RES_SCALES[i].equals(prefs.getString("res_scale", "1"))) return;
+        if (RES_SCALES[i].equals(prefs.getString("res_scale", "auto"))) return;
         prefs.edit().putString("res_scale", RES_SCALES[i]).commit();
-        Native.setOption("res_scale", Math.round(Float.parseFloat(RES_SCALES[i]) * 100));
-        renderScale = Float.parseFloat(RES_SCALES[i]);
+        Native.setOption("res_scale", scalePercent(RES_SCALES[i]));
+        renderScale = scaleValue(RES_SCALES[i]);
         updateBufferSize();
         controls.resetPerfAverage();
+    }
+
+    void setDrcResolution(int i) {
+        if (RES_SCALES[i].equals(prefs.getString("res_scale_drc", "auto"))) return;
+        prefs.edit().putString("res_scale_drc", RES_SCALES[i]).commit();
+        Native.setOption("res_scale_drc", scalePercent(RES_SCALES[i]));
+        controls.resetPerfAverage();
+    }
+
+    static int scalePercent(String scale) {
+        return "auto".equals(scale) ? 0 : Math.round(Float.parseFloat(scale) * 100);
+    }
+
+    float scaleValue(String scale) {
+        try {
+            return Float.parseFloat(scale);
+        } catch (Exception ignored) {
+        }
+        return 1f;
     }
 
     // dynamic resolution's lowest scale in percent (0 = off): the Rendering resolution is its upper limit
@@ -3823,17 +3854,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     String onOff(boolean on) { return getString(on ? R.string.on : R.string.off); }
 
     // ------------------------------------------------------------------ resolution
-    static final String[] RES_SCALES = {"0.5", "0.75", "1", "1.5", "2", "3"};
+    static final String[] RES_SCALES = {"auto", "0.5", "0.75", "1", "1.5", "2", "3", "4"};
 
     String resolutionLabel(String scale) {
+        return resolutionLabel(scale, 720);
+    }
+
+    String resolutionLabel(String scale, int guestH) {
+        if ("auto".equals(scale)) return getString(R.string.res_auto);
         float f;
         try {
             f = Float.parseFloat(scale);
         } catch (NumberFormatException e) {
             f = 1;
         }
-        // the game draws its 3D view at 1280x720
-        String view = Math.round(720 * f) + "p";
+        String view = Math.round(guestH * f) + "p";
         if (f == 1) return getString(R.string.res_original, view);
         return getString(f > 1 ? R.string.res_scaled_up : R.string.res_scaled_down, scale, view);
     }

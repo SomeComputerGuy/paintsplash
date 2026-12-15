@@ -14,6 +14,7 @@
 #include "runtime.h"
 #include "texture_levels.h"
 #include "vk.h"
+#include "resscale_core.h"
 
 Latte::E_GX2SURFFMT LatteTexture_ReconstructGX2Format(const Latte::LATTE_SQ_TEX_RESOURCE_WORD1_N&, const Latte::LATTE_SQ_TEX_RESOURCE_WORD4_N&);
 
@@ -94,14 +95,21 @@ static void image_shape(uint32_t dim, uint32_t slices, bool forRendering, VkImag
 // latched at the frame boundary; render targets made at another factor are reallocated when they
 // are next rendered to (rescaled()), keeping their contents.
 static float clamp_scale(float v) { return (v >= 0.25f && v <= 4.0f) ? v : 1.0f; }
+static float env_scale(const char* name) {
+    const char* e = getenv(name);
+    if (!e || !*e || !strcmp(e, "auto")) return 0.0f;
+    return clamp_scale((float)atof(e));
+}
+static std::atomic<float> g_tv_mode{env_scale("WWHD_RES_SCALE")}, g_drc_mode{env_scale("WWHD_DRC_RES_SCALE")};
+static std::atomic<uint32_t> g_tv_phys{0}, g_drc_phys{0};
+static uint32_t g_tv_phys_snap = 0, g_drc_phys_snap = 0;
+static float tv_base_scale();
 static float g_res = [] {
-    const char* e = getenv("WWHD_RES_SCALE");
-    float v = clamp_scale(e ? (float)atof(e) : 1.0f);
-    // the game renders its 3D view at 1280x720 (and copies it to a 1080p scan buffer)
+    float v = resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, 1.0f, 1.0f, 0, 0);
     if (v != 1.0f) LOG("[gfx] resolution scale %.2fx (3D view %.0fx%.0f)", v, 1280 * v, 720 * v);
     return v;
 }();
-static std::atomic<float> g_res_requested{0};
+static std::atomic<float> g_res_requested{0}, g_drc_requested{0};
 static float g_res_setting = g_res;  // the setting; dynamic resolution may go below it
 // for the performance overlay (read from the app's thread)
 static std::atomic<float> g_res_shown{g_res}, g_tv_kx_shown{1}, g_tv_ky_shown{1};
@@ -112,11 +120,31 @@ static void release_spares(Surface* s);
 static void release_all_spares();
 static void dynres_precreate();
 
-void set_resolution_scale(float v) { g_res_requested = clamp_scale(v); }
+void set_resolution_scale(float v) { g_res_requested = v > 0 ? clamp_scale(v) : -1.0f; }
+
+void set_drc_resolution_scale(float v) { g_drc_requested = v > 0 ? clamp_scale(v) : -1.0f; }
+
+static uint32_t pack_phys(uint32_t w, uint32_t h) { return (w && w < 65536 && h && h < 65536) ? (w << 16) | h : 0; }
+
+void set_tv_physical(uint32_t w, uint32_t h) { g_tv_phys = pack_phys(w, h); }
+
+void set_drc_physical(uint32_t w, uint32_t h) { g_drc_phys = pack_phys(w, h); }
 
 void latch_resolution_scale() {
     float v = g_res_requested.exchange(0);
-    if (v > 0 && v != g_res_setting) {
+    if (v < 0)
+        g_tv_mode = 0.0f;
+    else if (v > 0)
+        g_tv_mode = v;
+    v = g_drc_requested.exchange(0);
+    if (v < 0)
+        g_drc_mode = 0.0f;
+    else if (v > 0)
+        g_drc_mode = v;
+    g_tv_phys_snap = g_tv_phys.load(std::memory_order_relaxed);
+    g_drc_phys_snap = g_drc_phys.load(std::memory_order_relaxed);
+    v = tv_base_scale();
+    if (v != g_res_setting) {
         g_res_setting = v;
         LOG("[gfx] resolution scale setting %.2fx (3D view %.0fx%.0f)", v, 1280 * v, 720 * v);
     }
@@ -173,6 +201,10 @@ void set_frame_aspect(float a, float drc) {
     g_drc_kx = kx;
     g_drc_ky = ky;
 }
+static float tv_base_scale() {
+    return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, g_aspect_kx, g_aspect_ky,
+                                 g_tv_phys_snap >> 16, g_tv_phys_snap & 0xFFFF);
+}
 static bool drc_shaped(uint32_t width, uint32_t height) {
     for (uint32_t w = 854, h = 480; w >= 32; w >>= 1, h >>= 1)
         if ((width == w || width == w + 1) && height == h) return true;
@@ -183,16 +215,17 @@ static bool tv_shaped(uint32_t width, uint32_t height) {
     float r = (float)width * 9.0f / ((float)height * 16.0f);
     return r > 0.97f && r < 1.03f;
 }
-bool target_is_tv(uint32_t w, uint32_t h) { return tv_shaped(w, h); }
-bool target_is_drc(uint32_t w, uint32_t h) { return drc_shaped(w, h); }
+static bool is_drc_864(uint32_t w, uint32_t h) { return (w == 864 && h == 480); }
+bool target_is_tv(uint32_t w, uint32_t h) { return tv_shaped(w, h) && !is_drc_864(w, h); }
+bool target_is_drc(uint32_t w, uint32_t h) { return drc_shaped(w, h) || is_drc_864(w, h); }
 bool target_aspect_factors(uint32_t w, uint32_t h, float& kx, float& ky) {
     kx = ky = 1.0f;
-    if (tv_shaped(w, h)) {
-        kx = g_aspect_kx;
-        ky = g_aspect_ky;
-    } else if (drc_shaped(w, h)) {
+    if (drc_shaped(w, h) || is_drc_864(w, h)) {
         kx = g_drc_kx;
         ky = g_drc_ky;
+    } else if (tv_shaped(w, h)) {
+        kx = g_aspect_kx;
+        ky = g_aspect_ky;
     }
     return kx != 1.0f || ky != 1.0f;
 }
@@ -202,8 +235,13 @@ static void target_aspect(const Surface* s, float& ax, float& ay) {
 }
 
 static float surface_scale(const Surface* s) {
-    if (s && drc_shaped(s->width, s->height)) return 1.0f;
-    return resolution_scale();
+    resscale::Which which = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth);
+    if (which == resscale::Which::Tv) return resolution_scale();
+    if (which == resscale::Which::None) return 1.0f;
+    float ax, ay;
+    target_aspect(s, ax, ay);
+    return resscale::effective(g_drc_mode.load(std::memory_order_relaxed), s->width, s->height, ax, ay,
+                                 g_drc_phys_snap >> 16, g_drc_phys_snap & 0xFFFF);
 }
 
 static constexpr int kDynresPerFrame = 4;
@@ -228,6 +266,7 @@ static void release_all_spares() {
 
 Surface* rescaled(Surface* s) {
     if (!s || !s->img.image || s->img.type != VK_IMAGE_TYPE_2D || s->mips > 1 || !screen_shaped(s)) return s;
+    const bool isTv = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) == resscale::Which::Tv;
     float want = surface_scale(s), ax, ay;
     target_aspect(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
@@ -235,7 +274,7 @@ Surface* rescaled(Surface* s) {
     float oldScale = s->rscale, oldAx = s->ax, oldAy = s->ay;
     s->img = Image{};
     bool tookSpare = false;
-    if (dynamic_resolution_on() && !drc_shaped(s->width, s->height)) {
+    if (dynamic_resolution_on() && isTv) {
         for (size_t i = 0; i < s->dynresSpares.size(); i++) {
             Surface::DynresSpare& sp = s->dynresSpares[i];
             if (std::fabs(sp.rscale - want) < 1e-3f && sp.ax == ax && sp.ay == ay) {
@@ -290,7 +329,7 @@ Surface* rescaled(Surface* s) {
         vkCmdBlitImage(command_buffer(), old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
-    if (dynamic_resolution_on() && !drc_shaped(s->width, s->height)) {
+    if (dynamic_resolution_on() && isTv) {
         s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
         while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
             retire_image(s->dynresSpares.back().img);
@@ -340,8 +379,9 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
     const float scale = scaleOverride >= 0.0f ? scaleOverride : surface_scale(s);
     if (forRendering && type == VK_IMAGE_TYPE_2D && (scale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) && screen_shaped(s)) {
         s->rscale = scale;
-        w = std::max<uint32_t>(1, (uint32_t)lroundf(s->width * s->rscale * s->ax));
-        h = std::max<uint32_t>(1, (uint32_t)lroundf(s->height * s->rscale * s->ay));
+        auto sz = resscale::scaled_size(s->width, s->height, s->rscale, s->ax, s->ay);
+        w = sz.first;
+        h = sz.second;
     }
     // a mip chain can't be longer than the size allows
     uint32_t maxMips = 1;
@@ -370,7 +410,8 @@ static void dynres_precreate() {
     for (auto& [addr, sp] : R.surfaces) {
         Surface* s = sp.get();
         if (!s->img.image || !s->gpuWritten || !s->fmt.renderable || s->mips > 1 ||
-            s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) || drc_shaped(s->width, s->height))
+            s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) ||
+            resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv)
             continue;
         float ax, ay;
         target_aspect(s, ax, ay);
@@ -594,7 +635,7 @@ Surface* surface_from_color_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t
     d.pitch = cb->surface.pitch;
     d.format = (uint32_t)cb->surface.format.value();
     d.tileMode = (uint32_t)cb->surface.tileMode.value();
-    return find_or_create_surface(d, true);
+    return rescaled(find_or_create_surface(d, true));
 }
 
 Surface* surface_from_depth_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t* numSlices) {
@@ -612,7 +653,7 @@ Surface* surface_from_depth_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t
     d.format = (uint32_t)db->surface.format.value();
     d.tileMode = (uint32_t)db->surface.tileMode.value();
     d.isDepth = true;
-    return find_or_create_surface(d, true);
+    return rescaled(find_or_create_surface(d, true));
 }
 
 // ---------------------------------------------------------------- sampled textures
@@ -1577,7 +1618,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         } else {
             srcSlice = dstSlice = 0;
         }
-        Surface* dst = find_or_create_surface(dd, true);
+        Surface* dst = rescaled(find_or_create_surface(dd, true));
         if (!dst || dst->img.format != src->img.format) return;
         if (srcSlice >= src->img.layers || dstSlice >= dst->img.layers) return;
         if (dst == src) return;  // same image: only a slice-to-itself copy reaches here in practice

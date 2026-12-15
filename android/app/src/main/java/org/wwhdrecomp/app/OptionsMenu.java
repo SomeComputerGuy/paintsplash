@@ -1294,8 +1294,13 @@ final class OptionsMenu extends Dialog {
             Benchmark.offer(a, null);
         });
         String[] res = new String[MainActivity.RES_SCALES.length];
-        for (int i = 0; i < res.length; i++) res[i] = a.resolutionLabel(MainActivity.RES_SCALES[i]);
-        choice(R.string.opt_resolution, 0, res, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "1"), 2), a::setResolution);
+        String[] resDrc = new String[MainActivity.RES_SCALES.length];
+        for (int i = 0; i < res.length; i++) {
+            res[i] = a.resolutionLabel(MainActivity.RES_SCALES[i]);
+            resDrc[i] = a.resolutionLabel(MainActivity.RES_SCALES[i], 480);
+        }
+        choice(R.string.opt_resolution, 0, res, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0), a::setResolution);
+        choice(R.string.opt_drc_resolution, 0, resDrc, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale_drc", "auto"), 0), a::setDrcResolution);
         int[] rates = a.interpRates();
         String[] rateNames = new String[rates.length + 1];  // the last one: 60 fps (generated)
         int rate = 0;

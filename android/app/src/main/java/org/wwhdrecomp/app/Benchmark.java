@@ -488,7 +488,7 @@ final class Benchmark {
 
     /** writes the result into the settings (read when the game starts again) */
     private static void applyResult(SharedPreferences p, int t, boolean fg) {
-        GraphicsPresets.write(p, t, fg);
+        GraphicsPresets.write(p, t, fg, true);
         SharedPreferences.Editor e = p.edit().putBoolean("fg_enabled", fg).putInt("render_aspect", p.getBoolean(WIDE, false) ? 1 : 0);
         if (fg) e.putInt("fg_multiplier", 2);  // (the multiplier the check ran)
         e.commit();
@@ -505,7 +505,7 @@ final class Benchmark {
         boolean fgNow = p.getBoolean("fg_enabled", false) && a.hasFrameGenDll();
         row(r, a.getString(R.string.opt_framegen), fg ? on + ", ×2" : off, fgNow ? on + ", ×" + p.getInt("fg_multiplier", 2) : off);
         row(r, a.getString(R.string.opt_interp), fpsLabel(a, GraphicsPresets.fps(t, fg)), fpsLabel(a, p.getInt("interp_fps", 0)));
-        row(r, a.getString(R.string.opt_resolution), a.resolutionLabel(GraphicsPresets.res(t, fg)), a.resolutionLabel(p.getString("res_scale", "1")));
+        row(r, a.getString(R.string.opt_resolution), a.resolutionLabel(GraphicsPresets.res(t, fg)), a.resolutionLabel(p.getString("res_scale", "auto")));
         row(r, a.getString(R.string.opt_dyn_res), dynLabel(a, Math.round(GraphicsPresets.dyn(t, fg) * 100)), dynLabel(a, p.getInt("dyn_res_min", 0)));
         String[] aspects = a.getResources().getStringArray(R.array.render_aspect_modes);
         row(r, a.getString(R.string.opt_render_aspect), aspects[p.getBoolean(WIDE, false) ? 1 : 0], aspects[p.getInt("render_aspect", 0) == 1 ? 1 : 0]);

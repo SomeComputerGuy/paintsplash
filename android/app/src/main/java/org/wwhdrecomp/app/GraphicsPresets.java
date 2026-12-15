@@ -57,7 +57,7 @@ final class GraphicsPresets {
     static int current(MainActivity a) { return current(a.prefs, a.frameGenSwitchedOn() && a.hasFrameGenDll()); }
 
     static int current(SharedPreferences p, boolean fg) {
-        String res = p.getString("res_scale", "1");
+        String res = p.getString("res_scale", "auto");
         int dyn = p.getInt("dyn_res_min", 0), fps = p.getInt("interp_fps", 0);
         boolean aniso = p.getBoolean("aniso", false), aoHires = p.getBoolean("ao_hires", true);
         for (int t = 0; t < COUNT; t++) {
@@ -94,9 +94,10 @@ final class GraphicsPresets {
     static int fps(int t, boolean fg) { return fg ? 0 : FPS[t]; }
 
     /** writes step t into the settings before the game starts (the renderer reads them when it starts) */
-    static void write(SharedPreferences p, int t, boolean fg) {
-        SharedPreferences.Editor e = p.edit().putString("res_scale", res(t, fg)).putInt("dyn_res_min", fg ? DYN_FG[t] : DYN[t])
-                .putInt("interp_fps", fps(t, fg)).putBoolean("aniso", ANISO[t]).putBoolean("ao_hires", AO_HIRES[t]);
+    static void write(SharedPreferences p, int t, boolean fg, boolean resScale) {
+        SharedPreferences.Editor e = p.edit();
+        if (resScale) e.putString("res_scale", res(t, fg));
+        e.putInt("dyn_res_min", fg ? DYN_FG[t] : DYN[t]).putInt("interp_fps", fps(t, fg)).putBoolean("aniso", ANISO[t]).putBoolean("ao_hires", AO_HIRES[t]);
         e.commit();
     }
 
@@ -113,7 +114,7 @@ final class GraphicsPresets {
         boolean existing = gameDir.exists();
         Log.i(TAG, "graphics preset: starting guess " + t + " for GPU '" + gpu + "', CPU " + mhz + " MHz, RAM " + ramMb + " MB"
                 + (existing ? " (existing installation: settings kept)" : ""));
-        if (!existing) write(p, t, false);
+        if (!existing) write(p, t, false, false);
         // the guess is kept for the menu's hint either way
         p.edit().putString(STATE, existing ? "existing" : "guess").putInt("preset_guess", t).commit();
     }

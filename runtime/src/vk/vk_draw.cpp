@@ -2679,6 +2679,7 @@ static Surface* feedback_copy(Surface* s) {
         c->mips = s->img.mips;  // (a picture with its mip chain in place: all of it)
         c->format = s->format;
         c->dim = s->dim;
+        c->tileMode = s->tileMode;
         c->isDepth = s->isDepth;
         c->fmt = s->fmt;
         c->gpuWritten = true;

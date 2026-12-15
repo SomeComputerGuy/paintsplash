@@ -1,5 +1,6 @@
 // Android window <-> renderer interface (called from the UI thread through JNI).
 #pragma once
+#include <cstdint>
 
 struct ANativeWindow;
 
@@ -46,6 +47,9 @@ bool driver_fallback();
 
 // rendering resolution scale (the app's setting); applied from the next frame on (any thread)
 void set_resolution_scale(float scale);
+void set_drc_resolution_scale(float scale);
+void set_tv_physical(uint32_t w, uint32_t h);
+void set_drc_physical(uint32_t w, uint32_t h);
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();

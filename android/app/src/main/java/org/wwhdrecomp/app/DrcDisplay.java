@@ -225,12 +225,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         @Override
         public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
             if (tv) {  // the game picture: it takes this display's shape (renderer)
+                Native.setTvPhysical(width, height);
                 Native.tvOutSurfaceChanged(holder.getSurface());
                 return;
             }
             if (remoteActive.getAsBoolean()) return;
             w = width;
             h = height;
+            Native.setDrcPhysical(width, height);
             Native.drcSurfaceChanged(holder.getSurface());
             sizeChanged.run();
         }
@@ -238,10 +240,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
             if (tv) {
+                Native.setTvPhysical(0, 0);
                 Native.tvOutSurfaceChanged(null);
                 return;
             }
-            if (!remoteActive.getAsBoolean()) Native.drcSurfaceChanged(null);  // (else the phone's surface has it now)
+            if (!remoteActive.getAsBoolean()) {
+                Native.drcSurfaceChanged(null);
+                Native.setDrcPhysical(0, 0);
+            }
         }
 
         private View marks;
