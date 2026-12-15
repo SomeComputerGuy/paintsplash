@@ -1,6 +1,7 @@
 package org.wwhdrecomp.app;
 
 import android.content.ContentResolver;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -35,6 +36,11 @@ final class Backup {
     private Backup() {}
 
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
+    static final String KEY_TYPES = "|b:achievement_each_file|i:achievement_filter|b:achievement_link|b:achievement_popup|i:achievement_scope|b:achievement_sound|i:achievement_sound_volume|b:aim_left_stick|b:aniso|b:ao_hires|i:ao_mode|b:area_blur|b:ask_game_at_start|b:asked_notifications|b:auto_hide|i:auto_state|b:auto_stow|b:bench_slow|i:bloom_strength|i:button_ring|b:cam_stick_pitch|i:chart_marks|i:chart_pictures|i:cheat_moon_fly|b:cheat_moon_jump|i:cheat_moon_rise|b:conduct_pads|b:context_buttons|b:controls_blind|i:controls_blind_face|i:controls_classic_face|b:controls_filled|b:controls_grid|s:controls_layout|s:controls_layout_blind|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|l:crash_seen_ms|b:developer|i:display_res|b:distant_shadows|b:drc_fill|b:drc_second_display|i:dyn_res_min|i:effects_volume|l:exit_seen_ms|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_risk_ok|b:fg_ui_detection|b:fps_generated|b:fullmap_deco|i:fullmap_pictures|b:gamepad_sounds|s:gpu_driver|i:grass_distance|b:hearts_combat|i:hit_stop_off|i:interp_fps|i:invert_camera_y_mode|b:item_ring|i:item_ring_pace|b:item_tap|b:item_tap_focus|b:l_drc_pages|s:language|i:layout|b:leave_state|i:link_clothes|i:link_colors_file|b:link_colors_on|b:link_colors_separate|b:link_poses|b:loot_gone|b:loot_pick_button|b:loot_tab|b:loot_test|b:loot_test_outfit|b:loot_test_shield|b:loot_test_unrated|i:loot_test_x|i:loot_test_y|b:loot_world|s:menu_language|b:menu_overlay|b:minigame_touch|b:minimap|i:minimap_arrow_colour|b:minimap_buttons|b:minimap_charts|i:minimap_corner|b:minimap_face|b:minimap_fade|i:minimap_fade_opacity|b:minimap_hd|b:minimap_hidden|i:minimap_mark_size|i:minimap_marks|i:minimap_move_zoom|b:minimap_names|i:minimap_opacity|b:minimap_outline|i:minimap_pictures|b:minimap_round|i:minimap_sea_zoom|i:minimap_size|b:minimap_turn|b:minimap_wind|b:minimap_wind_swipe|f:minimap_x|f:minimap_y|i:mod_camera_speed|b:mod_climb|i:mod_climb_speed|b:mod_ff_cutscenes|b:mod_ff_dialogues|b:mod_jump|b:mod_jump_double|b:mod_jump_noauto|i:mod_leaf_lift_height|b:mod_no_hit_stop|i:mod_run_speed|b:mod_seamless_houses|i:mod_sidle_speed|i:mod_swim_speed|b:mod_text_pauses_off|b:mod_walk_doors_a|b:motion|i:motion_from|i:music_volume|b:onscreen_controls|b:pack_on_|i:packs_active_file|i:packs_auto_file|s:packs_auto_text|i:packs_edit_file|b:packs_per_file|b:packs_per_file_made|i:packs_slots_used|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_letters@|s:pad_map|s:pad_map@|s:pad_name@|s:pad_places@|b:pad_zl_every|b:perf_hud|i:perf_items|f:perf_x|f:perf_y|b:picto_big|b:picto_subject|i:player_model_file|b:postbox_mail|b:postbox_same_day|i:preset_guess|i:progress_filter|b:progress_hud|i:progress_map_kind|i:progress_map_show|i:rando_spoiler_group|b:rando_spoiler_important|i:record_thread|i:render_aspect|s:res_scale|b:ring_baton_button|b:ring_boat_buttons|b:rumble|i:rumble_on|b:rupees_on_change|i:save_name_file|b:save_pages_on|b:second_display_game|i:sing_beat|b:sing_button|i:sing_songs|i:sing_songs_wanted|b:skip_save_message|b:skip_title|i:slot_labels|b:slow_walk|i:slow_walk_share|b:song_list_play|b:song_scene_play|b:start_last_trying|i:start_mode|i:steer_mode|i:steer_resync|b:steer_swing|i:steer_swing_delay|b:stick_follows|i:swipe_boat|f:swipe_speed|b:talk_hold|b:talk_hold_ff|i:touch_camera|i:tv_aspect|i:upscale|b:view_pinch|i:view_zoom|b:vsync|b:warp_test|i:warp_test_auto_secs|i:warp_test_cat|i:warp_test_idx|s:warp_test_pending|i:warp_test_x|i:warp_test_y|b:z_latch|i:zl_after_defeat|b:mod_direct_camera|b:mod_first_person|b:mod_quick_doors|b:mod_fast_scenes|b:mod_song_replay|b:mod_picto_pages|b:mod_leaf_lift|b:mod_walk_doors|b:mod_instant_text|b:mod_run_l3|b:mod_run_l3_hold|b:mod_swim_l3|b:mod_swim_l3_hold|b:mod_climb_l3|b:mod_climb_l3_hold|b:mod_sidle_l3|b:mod_sidle_l3_hold|b:cheat_inf_health|b:cheat_inf_magic|b:cheat_inf_ammo|b:cheat_moon_nofall|b:cheat_moon_anims|b:cheat_inf_rupees|b:cheat_inf_bags|b:cheat_inf_breath|b:cheat_one_hit|b:cheat_fast_push|b:link_colors_on_|b:link_colors_separate_|i:loot_tier_|i:loot_helmet_tier_|i:loot_chest_tier_|i:loot_outfit_tier_|i:loot_shield_tier_|i:loot_sword_file|i:loot_helmet_file|i:loot_chest_file|i:loot_outfit_file|i:loot_shield_file|i:loot_w_|b:loot_broken_|s:loot_quick_|s:loot_sword_|s:loot_helmet_|s:loot_chest_|s:loot_outfit_|s:loot_shield_|s:player_model_|s:save_name_long_|b:start_choice|b:achievement_with_cheats|b:bench_pending|b:bench_fg|b:bench_show|b:bench_wide|b:bench_done|s:bench_stage|i:bench_tier|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|i:rando_game|b:rando_pending|i:rando_remake|b:rando_on|s:preset_state|s:layout_presets|s:original_game_saved|i:save_page|i:save_page_view|i:save_pages_count|b:touch_hints|s:pack_sel_|s:pack_order|b:pack_f1_on_|b:pack_f2_on_|b:pack_f3_on_|s:pack_f1_sel_|s:pack_f2_sel_|s:pack_f3_sel_|s:pack_f1_order|s:pack_f2_order|s:pack_f3_order|i:tour_idx|s:tour_pending|b:starter_done|b:rando_keep_plain|l:trees_from|s:res_scale_drc|b:cs_task_perf|i:save_path|b:decomp_chosen|b:cs_packs_seeded|b:graphic_packs_asked|s:graphic_packs_version|s:graphic_packs_folders|";
+
+    private static boolean deviceOnly(String k) {
+        return k.startsWith("pad_token") || k.equals("pad_address") || k.equals("pad_last_tv") || k.equals("crash_shared") || k.equals("touch_hints_seen") || k.startsWith("loot_owned_") || k.startsWith("loot_chests_open_");
+    }
 
     private static final int MAX_ZIP_ENTRIES = 2048;
     private static final long MAX_SAVE_FILE = 16L * 1024 * 1024;
@@ -48,7 +54,8 @@ final class Backup {
      * 16 with AOSP DocumentsUI), while "save as" works there. The states are stored as they are (already
      * compressed), the save files packed.
      */
-    static void export(ContentResolver cr, Uri file, File base, boolean save, boolean states) throws IOException {
+    static void export(ContentResolver cr, Uri file, File base, boolean save, boolean states, boolean settings,
+                       SharedPreferences prefs) throws IOException {
         try (OutputStream raw = cr.openOutputStream(file, "wt")) {
             if (raw == null) throw new IOException("cannot write " + file);
             ZipOutputStream zip = new ZipOutputStream(raw);
@@ -62,6 +69,14 @@ final class Backup {
                 File[] files = new File(base, "states").listFiles((d, n) -> STATE_FILE.matcher(n).matches());
                 if (files != null)
                     for (File f : files) zipFile(zip, f, "states/" + f.getName());
+            }
+            if (settings && prefs != null) {
+                java.util.Properties p = new java.util.Properties();
+                for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+                    Object v = e.getValue(); String tag = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : v instanceof Long ? "l:" : v instanceof Float ? "f:" : null;
+                    if (tag != null && !deviceOnly(e.getKey())) p.setProperty(e.getKey(), tag + v);
+                }
+                zip.putNextEntry(new ZipEntry("settings.properties")); p.store(zip, null); zip.closeEntry();
             }
             zip.finish();
         }
@@ -96,8 +111,9 @@ final class Backup {
         Map<String, Uri> states = new LinkedHashMap<>();      // slotN.bin / slotN.png -> document
         String saveFrom;                                      // where the game save was found (for the dialog)
         Uri zip;                                              // a backup zip: the maps name its entries
+        boolean hasSettings;
 
-        boolean empty() { return saveUser.isEmpty() && states.isEmpty(); }
+        boolean empty() { return saveUser.isEmpty() && states.isEmpty() && !hasSettings; }
 
         List<Integer> slots() {
             List<Integer> v = new ArrayList<>();
@@ -140,6 +156,7 @@ final class Backup {
                 if (n.startsWith("save/user/") && n.indexOf('/', 10) < 0) f.saveUser.put(n.substring(10), Uri.EMPTY);
                 else if (n.startsWith("save/common/") && n.indexOf('/', 12) < 0) f.saveCommon.put(n.substring(12), Uri.EMPTY);
                 else if (n.startsWith("states/") && STATE_FILE.matcher(n.substring(7)).matches()) f.states.put(n.substring(7), Uri.EMPTY);
+                else if (n.equals("settings.properties")) f.hasSettings = true;
             }
         }
         if (!f.saveUser.containsKey("cking.sav")) {
@@ -150,7 +167,8 @@ final class Backup {
     }
 
     /** Imports from a backup zip in one pass: the game save (if `save`) and the states found (if `states`). */
-    static void importZip(ContentResolver cr, Found f, File base, boolean save, boolean states) throws IOException {
+    static void importZip(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
+                          SharedPreferences prefs) throws IOException {
         File incoming = new File(base, "save-importing"), dir = new File(base, "states");
         deleteTree(incoming);
         File user = new File(incoming, "user"), common = new File(incoming, "common");
@@ -158,6 +176,7 @@ final class Backup {
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         List<String> stateFiles = new ArrayList<>();
+        java.util.Properties pendingSettings = null;
         try (InputStream in = cr.openInputStream(f.zip)) {
             if (in == null) throw new IOException("cannot read " + f.zip);
             ZipInputStream zip = new ZipInputStream(in);
@@ -166,6 +185,7 @@ final class Backup {
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                 if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many entries in the backup zip");
                 String n = e.getName();
+                if (settings && prefs != null && n.equals("settings.properties") && f.hasSettings) { java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); total += copySave(zip, b, total); pendingSettings = new java.util.Properties(); pendingSettings.load(new java.io.ByteArrayInputStream(b.toByteArray())); continue; }
                 File dst = null;
                 boolean saveFile = false;
                 if (save && n.startsWith("save/user/") && f.saveUser.containsKey(n.substring(10))) {
@@ -211,6 +231,23 @@ final class Backup {
             syncDir(dir);
         }
         if (save) putSaveInPlace(base, incoming);
+        if (pendingSettings != null && !applySettings(pendingSettings, prefs)) throw new IOException("cannot write settings");
+    }
+
+    private static boolean applySettings(java.util.Properties p, SharedPreferences prefs) {
+        SharedPreferences.Editor ed = prefs.edit(); Map<String, ?> cur = prefs.getAll(); String[] types = KEY_TYPES.split("\\|");
+        for (String k : p.stringPropertyNames()) {
+            Object o = cur.get(k);
+            if (deviceOnly(k) || o instanceof java.util.Set) continue;
+            String v = p.getProperty(k);
+            Class<?> t = v.startsWith("s:") ? String.class : v.startsWith("b:") ? Boolean.class : v.startsWith("i:") ? Integer.class : v.startsWith("l:") ? Long.class : v.startsWith("f:") ? Float.class : null;
+            if (t == null || (o != null && !t.isInstance(o)) || (t == Boolean.class && !v.equals("b:true") && !v.equals("b:false"))) continue;
+            String want = null, fam = null;
+            for (String e : types) { if (e.length() < 3) continue; String kp = e.substring(2), bp = kp.endsWith("@") ? kp.substring(0, kp.length() - 1) : kp; if (k.equals(kp)) want = e.substring(0, 1); else if (fam == null && k.startsWith(bp) && (kp.endsWith("@") || kp.endsWith("_"))) fam = e.substring(0, 1); }
+            String wt = want != null ? want : fam; if (wt == null || !wt.equals(v.substring(0, 1))) continue;
+            try { if (v.startsWith("s:")) ed.putString(k, v.substring(2)); else if (v.startsWith("b:")) ed.putBoolean(k, Boolean.parseBoolean(v.substring(2))); else if (v.startsWith("i:")) ed.putInt(k, Integer.parseInt(v.substring(2))); else if (v.startsWith("l:")) ed.putLong(k, Long.parseLong(v.substring(2))); else if (v.startsWith("f:") && Float.isFinite(Float.parseFloat(v.substring(2)))) ed.putFloat(k, Float.parseFloat(v.substring(2))); } catch (RuntimeException ignored) {}
+        }
+        return ed.commit();
     }
 
     /** Replaces the game save; the current one is kept in save-before-import. */

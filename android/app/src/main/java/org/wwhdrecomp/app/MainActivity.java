@@ -926,6 +926,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (WorkService.Work.takeFinished(this)) return;
+        File keep = new File(baseDir(), "game-before-extract"); if (new File(gameDir()).exists()) Backup.deleteTree(keep); else if (keep.exists()) keep.renameTo(new File(gameDir()));
         // WWHD_SELFTEST=1: renderer test without game files (runtime/src/android/selftest.cpp)
         String problem = Os.getenv("WWHD_SELFTEST") != null ? null : Native.checkGame(gameDir());
         if (problem != null) {
@@ -1461,6 +1462,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // the files themselves, not their folder: some devices' folder picker lists nothing on the
         // internal storage (Android 16 with AOSP DocumentsUI, on a Snapdragon and a Unisoc device)
         if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()), cardButtonLp());
+        if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder()), cardButtonLp());
         if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir()), cardButtonLp());
         box.addView(cardButton(getText(R.string.setup_retry), v -> checkAndStart()), cardButtonLp());
         // without game files too: this device as another's GamePad or screen (a TV: its screen only; a phone or
@@ -2096,6 +2098,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setDrcOnSecondDisplay(boolean on) {
         prefs.edit().putBoolean("drc_second_display", on).putBoolean("second_display_game", false).apply();
         updateDrcDisplay();
+        if (surfaceW > 0) Native.setTvPhysical(surfaceW, surfaceH);
     }
 
     void setGameOnSecondDisplay() {
@@ -4053,6 +4056,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         startPicker(i, PICK_ARCHIVE_FILES);
     }
 
+    private boolean hasTreePicker() { return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager()) != null; }
+
+    private void pickArchiveFolder() { startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_ARCHIVE_FOLDER); }
+
+    private void extractFromFolder(android.net.Uri tree) {
+        new Thread(() -> {
+            List<String[]> files = new ArrayList<>(); String err = null;
+            try { String[] f = findWua(tree, android.provider.DocumentsContract.getTreeDocumentId(tree), 0); if (f != null) files.add(f); } catch (RuntimeException e) { err = String.valueOf(e.getMessage()); }
+            final String msg = err; runOnUiThread(() -> { if (isFinishing() || isDestroyed()) return; if (msg != null) new AlertDialog.Builder(this).setTitle(R.string.setup_extract).setMessage(msg).setPositiveButton(android.R.string.ok, null).show(); else extractFrom(files); });
+        }, "folder").start();
+    }
+
+    private String[] findWua(android.net.Uri tree, String id, int depth) {
+        if (depth > 64) return null;
+        try (android.database.Cursor c = getContentResolver().query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), new String[] {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                String child = c.getString(0), name = c.getString(1);
+                if (child == null || name == null) continue;
+                String[] f = android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2)) ? findWua(tree, child, depth + 1)
+                        : name.toLowerCase(java.util.Locale.ROOT).endsWith(".wua") ? new String[] {name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, child).toString()} : null;
+                if (f != null) return f;
+            }
+        }
+        return null;
+    }
+
     // the files the user picked (instead of a folder)
     private void startExtraction(List<android.net.Uri> uris) {
         List<String[]> files = new ArrayList<>();
@@ -4108,14 +4137,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void runExtraction(int fd) {
         File base = baseDir(), work = new File(base, "game-extracting"), game = new File(gameDir());
+        File keep = new File(base, "game-before-extract");
         askNotifications();
         boolean ok = WorkService.Work.start(this, WorkService.Work.EXTRACT, () -> {
+            String err = !game.exists() && keep.exists() && !keep.renameTo(game) ? "cannot restore the previous game folder" : null;
             Backup.deleteTree(work);
-            String err = Native.extractArchive(fd, work.getAbsolutePath());
-            if (err == null) {  // complete: swap it in for the old game folder
-                Native.buildWarps(work.getAbsolutePath());  // the developer warp menu's places (a few seconds; logged if not)
-                Backup.deleteTree(game);
-                if (!work.renameTo(game)) err = "cannot move the extracted files into place";
+            if (err != null) { try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); } catch (IOException ignored) {} return err; }
+            err = Native.extractArchive(fd, work.getAbsolutePath());
+            if (err == null) {
+                Native.buildWarps(work.getAbsolutePath());
+                boolean hadGame = false;
+                if (game.exists()) { Backup.deleteTree(keep); hadGame = game.renameTo(keep); }
+                if (!work.renameTo(game)) {
+                    err = "cannot move the extracted files into place";
+                    if (hadGame) keep.renameTo(game);
+                    Backup.deleteTree(work);
+                } else if (hadGame) Backup.deleteTree(keep);
             } else {
                 Backup.deleteTree(work);
             }
@@ -4671,23 +4708,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------------ import / export
     // the game save (files/save) and the save states (files/states) to and from a folder the user picks
-    static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6;
-    private boolean exportSave = true, exportStates = true;
+    static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12;
+    private boolean exportSave = true, exportStates = true, exportSettings = true;
 
     void chooseExport() {
         long states = 0;
         File[] files = new File(baseDir(), "states").listFiles((dir, n) -> Backup.STATE_FILE.matcher(n).matches());
         if (files != null)
             for (File f : files) states += f.length();
-        boolean[] checked = {true, states > 0};
+        boolean[] checked = {true, states > 0, true};
         new GameDialog(this).title(R.string.backup_export_title)
                 .toggle(getString(R.string.backup_game_save), checked[0], on -> checked[0] = on)
                 .toggle(getString(R.string.backup_states, Math.round(states / 1048576.0)), checked[1], on -> checked[1] = on)
+                .toggle(getString(R.string.backup_settings), checked[2], on -> checked[2] = on)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.backup_save_file, () -> {
                     exportSave = checked[0];
                     exportStates = checked[1];
-                    if (!exportSave && !exportStates) return;
+                    exportSettings = checked[2];
+                    if (!exportSave && !exportStates && !exportSettings) return;
                     // one file ("save as"): some devices' folder picker can't choose or make folders
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -5086,7 +5125,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void doExport(android.net.Uri file) {
         withProgress(R.string.backup_exporting, () -> {
-            Backup.export(getContentResolver(), file, baseDir(), exportSave, exportStates);
+            Backup.export(getContentResolver(), file, baseDir(), exportSave, exportStates, exportSettings, prefs);
             return displayName(file);
         }, r -> info(r.startsWith("!") ? getString(R.string.backup_failed, r.substring(1)) : getString(R.string.backup_exported, r)));
     }
@@ -5101,14 +5140,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // what to import: the game save and/or the save states found
     private void chooseWhatToImport(Backup.Found f) {
         List<String> items = new ArrayList<>();
-        List<Boolean> isSave = new ArrayList<>();
+        List<Integer> kind = new ArrayList<>();
         if (!f.saveUser.isEmpty()) {
             items.add(getString(R.string.backup_import_save, f.saveFrom));
-            isSave.add(true);
+            kind.add(0);
         }
         if (!f.slots().isEmpty()) {
             items.add(getString(R.string.backup_import_states, android.text.TextUtils.join(", ", f.slots())));
-            isSave.add(false);
+            kind.add(1);
+        }
+        if (f.hasSettings) {
+            items.add(getString(R.string.backup_import_settings));
+            kind.add(2);
         }
         boolean[] checked = new boolean[items.size()];
         java.util.Arrays.fill(checked, true);
@@ -5118,21 +5161,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             d.toggle(items.get(i), true, on -> checked[k] = on);
         }
         d.button(R.string.opt_cancel, null).button(R.string.backup_import_go, () -> {
-            boolean save = false, states = false;
+            boolean save = false, states = false, settings = false;
             for (int i = 0; i < checked.length; i++) {
                 if (!checked[i]) continue;
-                if (isSave.get(i)) save = true;
-                else states = true;
+                if (kind.get(i) == 0) save = true;
+                else if (kind.get(i) == 1) states = true;
+                else settings = true;
             }
-            runImport(f, save, states);
+            runImport(f, save, states, settings);
         }).show();
     }
 
-    private void runImport(Backup.Found f, boolean save, boolean states) {
-        if (!save && !states) return;
+    private void runImport(Backup.Found f, boolean save, boolean states, boolean settings) {
+        if (!save && !states && !settings) return;
         withProgress(R.string.backup_importing, () -> {
             if (f.zip != null) {
-                Backup.importZip(getContentResolver(), f, baseDir(), save, states);
+                Backup.importZip(getContentResolver(), f, baseDir(), save, states, settings, prefs);
             } else {
                 if (states) Backup.importStates(getContentResolver(), f, baseDir());
                 if (save) Backup.importSave(getContentResolver(), f, baseDir());
@@ -5143,13 +5187,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 info(getString(R.string.backup_failed, r.substring(1)));
                 return;
             }
-            if (!save) {
-                info(getString(R.string.backup_imported_states));
-                return;
+            String msg = settings ? getString(R.string.backup_imported_settings) : "";
+            if (save) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_save);
+            if (states) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_states);
+            if (save || settings) {
+                new GameDialog(this).title(R.string.backup_title).message(msg).cancelable(false)
+                        .button(R.string.res_restart_now, this::restartApp).show();
+            } else {
+                info(msg);
             }
-            // the running game has the old save in memory and would write it back: restart right away
-            new GameDialog(this).title(R.string.backup_title).message(R.string.backup_imported_save).cancelable(false)
-                    .button(R.string.res_restart_now, this::restartApp).show();
         });
     }
 
@@ -5179,6 +5225,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else if (data.getData() != null)
                 uris.add(data.getData());
             startExtraction(uris);
+            return;
+        }
+        if (request == PICK_ARCHIVE_FOLDER && result == RESULT_OK && data != null && data.getData() != null) {
+            extractFromFolder(data.getData());
             return;
         }
         if (request == PICK_IMPORT_FILES) {
