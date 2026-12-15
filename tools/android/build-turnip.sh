@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+MESA_COMMIT="${MESA_COMMIT:-16542c5a33ebdc5ec67b525631918e8b551afe98}"
+GLSLANG_COMMIT="${GLSLANG_COMMIT:-275822a6261ee689aadb1da5f09a0ec2f058685c}"
+API="${API:-30}"
+WORK="${TURNIP_WORK:-${WORK:-$HOME/.cache/paintsplash-turnip/work}}"
+OUT_DIR="${TURNIP_OUT:-${OUT_DIR:-$HOME/.cache/paintsplash-turnip/out}}"
+JOBS="${BUILDQ_JOBS:-2}"
+REPO="$(pwd)"
+TURNIP_DIR="$REPO/tools/android/turnip"
+if [ -n "${ANDROID_NDK_HOME:-}" ]; then
+  NDK_DIR="$ANDROID_NDK_HOME"
+elif [ -n "${ANDROID_NDK:-}" ]; then
+  NDK_DIR="$ANDROID_NDK"
+else
+  NDK_DIR="$(ls -d "$HOME"/Android/Sdk/ndk/*/ 2>/dev/null | sort -V | tail -1)"
+  NDK_DIR="${NDK_DIR%/}"
+fi
+NDK_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+if command -v cmake >/dev/null 2>&1; then
+  CMAKE_BIN="$(command -v cmake)"
+else
+  CMAKE_BIN="$(ls -d "$HOME"/Android/Sdk/cmake/*/bin/cmake 2>/dev/null | sort -V | tail -1)"
+fi
+mkdir -p "$WORK" "$OUT_DIR"
+WORK="$(realpath "$WORK")"
+OUT_DIR="$(realpath "$OUT_DIR")"
+export PATH="$WORK/venv/bin:$WORK/bin:$NDK_BIN:$PATH"
+if [ ! -x "$WORK/venv/bin/meson" ]; then
+  if command -v uv >/dev/null 2>&1; then
+    uv venv --clear "$WORK/venv" --python python3
+    uv pip install -p "$WORK/venv/bin/python" meson ninja mako pyyaml packaging ply
+  else
+    python3 -m venv "$WORK/venv"
+    "$WORK/venv/bin/pip" install meson ninja mako pyyaml packaging ply
+  fi
+fi
+if [ ! -x "$WORK/bin/glslangValidator" ]; then
+  if [ ! -d "$WORK/glslang/.git" ]; then
+    git init -q "$WORK/glslang"
+    git -C "$WORK/glslang" remote add origin https://github.com/KhronosGroup/glslang.git
+  fi
+  if [ "$(git -C "$WORK/glslang" rev-parse HEAD 2>/dev/null || true)" != "$GLSLANG_COMMIT" ]; then
+    git -C "$WORK/glslang" fetch -q --depth 1 origin "$GLSLANG_COMMIT"
+    git -C "$WORK/glslang" checkout -q --detach FETCH_HEAD
+  fi
+  "$CMAKE_BIN" -S "$WORK/glslang" -B "$WORK/glslang/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=OFF -DENABLE_GLSLANG_BINARIES=ON \
+    -DCMAKE_MAKE_PROGRAM="$WORK/venv/bin/ninja" -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc
+  "$CMAKE_BIN" --build "$WORK/glslang/build" -j "$JOBS" --target glslang-standalone
+  mkdir -p "$WORK/bin"
+  if [ -f "$WORK/glslang/build/StandAlone/glslangValidator" ]; then
+    cp "$WORK/glslang/build/StandAlone/glslangValidator" "$WORK/bin/glslangValidator"
+  else
+    cp "$WORK/glslang/build/StandAlone/glslang" "$WORK/bin/glslangValidator"
+  fi
+fi
+glslangValidator --version | head -2
+if [ ! -d "$WORK/mesa/.git" ]; then
+  git init -q "$WORK/mesa"
+  git -C "$WORK/mesa" remote add origin https://gitlab.freedesktop.org/mesa/mesa.git
+fi
+if [ "$(git -C "$WORK/mesa" rev-parse HEAD 2>/dev/null || true)" != "$MESA_COMMIT" ]; then
+  git -C "$WORK/mesa" fetch -q --depth 1 origin "$MESA_COMMIT"
+  git -C "$WORK/mesa" checkout -q --detach FETCH_HEAD
+fi
+git -C "$WORK/mesa" rev-parse HEAD
+cd "$WORK/mesa"
+export CC=clang CXX=clang++ AR=llvm-ar RANLIB=llvm-ranlib STRIP=llvm-strip OBJDUMP=llvm-objdump
+export LDFLAGS="-fuse-ld=lld -Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android"
+export CFLAGS="-D__ANDROID__ -Wno-error -Wno-error=gnu-empty-initializer -Wno-deprecated-declarations -Wno-incompatible-pointer-types-discards-qualifiers -Wno-incompatible-pointer-types"
+export CXXFLAGS="$CFLAGS"
+sed -e "s|@NDK_BIN@|$NDK_BIN|g" -e "s|@API@|$API|g" "$TURNIP_DIR/android-aarch64.cross" > android-aarch64.txt
+cp "$TURNIP_DIR/native-x86_64.txt" native.txt
+rm -rf build-android-aarch64 "$WORK/install"
+meson setup build-android-aarch64 \
+  --cross-file android-aarch64.txt \
+  --native-file native.txt \
+  --prefix "$WORK/install" \
+  --libdir lib \
+  -Dbuildtype=release \
+  -Dstrip=false \
+  -Dplatforms=android \
+  -Dvideo-codecs= \
+  -Dplatform-sdk-version="$API" \
+  -Dandroid-stub=true \
+  -Dgallium-drivers= \
+  -Dvulkan-drivers=freedreno \
+  -Dvulkan-beta=true \
+  -Dfreedreno-kmds=kgsl \
+  -Degl=disabled \
+  -Dandroid-libbacktrace=disabled \
+  -Dandroid-strict=false
+ninja -C build-android-aarch64 -j "$JOBS" install
+SO="$WORK/install/lib/libvulkan_freedreno.so"
+test -f "$SO"
+if [ ! -x "$WORK/bin/patchelf" ]; then
+  curl -fsSL -o "$WORK/patchelf.tar.gz" https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz
+  echo "ce84f2447fb7a8679e58bc54a20dc2b01b37b5802e12c57eece772a6f14bf3f0  $WORK/patchelf.tar.gz" | sha256sum -c -
+  mkdir -p "$WORK/bin"
+  tar xzf "$WORK/patchelf.tar.gz" -C "$WORK/bin" --strip-components=2 ./bin/patchelf
+fi
+cp "$SO" "$WORK/libvulkan_freedreno.so"
+"$WORK/bin/patchelf" --set-rpath '$ORIGIN/../../android_stub' "$WORK/libvulkan_freedreno.so"
+cp "$WORK/libvulkan_freedreno.so" "$WORK/libvulkan_freedreno_stripped.so"
+llvm-strip "$WORK/libvulkan_freedreno_stripped.so"
+cp "$WORK/libvulkan_freedreno_stripped.so" "$OUT_DIR/libvulkan_freedreno.stripped.so"
+python3 - "$OUT_DIR/libvulkan_freedreno.stripped.so" <<'PYEOF'
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+assert d[:4] == b"\x7fELF" and d[4] == 2 and d[5] == 1 and d[6] == 1 and d[16] == 3 and d[17] == 0 and d[19] == 0 and struct.unpack_from("<H", d, 18)[0] == 183
+off, size, num = struct.unpack_from("<Q", d, 32)[0], struct.unpack_from("<H", d, 54)[0], struct.unpack_from("<H", d, 56)[0]
+aligns = [struct.unpack_from("<Q", d, off + i * size + 48)[0] for i in range(num) if struct.unpack_from("<I", d, off + i * size)[0] == 1]
+assert aligns and min(aligns) >= 16384, aligns
+print("ELF64 AArch64, PT_LOAD align:", [hex(a) for a in aligns])
+PYEOF
+cp "$REPO/runtime/third_party/mesa-turnip/LICENSE" "$OUT_DIR/LICENSE"
+SHORT="$(git rev-parse --short=10 HEAD)"
+MESA_VERSION="$(cat VERSION)"
+python3 - "$OUT_DIR" "$SHORT" "$MESA_VERSION" "$API" <<'PYEOF'
+import json, sys, zipfile, pathlib
+out = pathlib.Path(sys.argv[1]); short = sys.argv[2]; version = sys.argv[3]; api = int(sys.argv[4])
+meta = {
+  "schemaVersion": 1,
+  "name": "Turnip for Paint Splash",
+  "description": "Mesa Turnip built from source by Paint Splash (freedreno/kgsl, android-stub)",
+  "author": "Mesa, Paint Splash",
+  "packageVersion": "ps1",
+  "vendor": "Mesa",
+  "driverVersion": f"{version}-{short}-psplash1",
+  "minApi": api,
+  "libraryName": "libvulkan_freedreno.so",
+}
+(out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+with zipfile.ZipFile(out / "turnip_paintsplash.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    z.write(out / "meta.json", "meta.json")
+    z.write(out / "libvulkan_freedreno.stripped.so", "libvulkan_freedreno.so")
+    z.write(out / "LICENSE", "LICENSE")
+print(json.dumps(meta, indent=2))
+PYEOF
+ls -l "$OUT_DIR"
+sha256sum "$SO" "$OUT_DIR/libvulkan_freedreno.stripped.so" "$OUT_DIR/turnip_paintsplash.zip"
