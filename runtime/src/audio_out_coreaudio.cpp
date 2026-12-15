@@ -5,7 +5,9 @@
 
 #include <AudioToolbox/AudioToolbox.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,6 +26,9 @@ int16_t g_ring[kCapacity * 2];
 std::atomic<uint32_t> g_read{0}, g_write{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_flush{false};  // consumer skips everything queued
+std::atomic<float> g_gain{1.0f};
+std::atomic<bool> g_gamepad_sounds{true};
+std::atomic<float> g_gamepad_gain{1.0f};
 AudioComponentInstance g_unit = nullptr;
 
 std::atomic<uint64_t> g_underrun{0}, g_dropped{0};
@@ -65,6 +70,9 @@ OSStatus render(void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt3
         out[i * 2] = g_ring[idx * 2];
         out[i * 2 + 1] = g_ring[idx * 2 + 1];
     }
+    const float volume = g_gain.load(std::memory_order_relaxed);
+    if (volume != 1.0f)
+        for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume);
     if (n < frames) {  // underrun: silence
         memset(out + n * 2, 0, (frames - n) * 4);
         g_underrun += frames - n;
@@ -84,6 +92,9 @@ void init() {
             fseek(g_dump, 44, SEEK_SET);
         }
     }
+    if (const char* v = getenv("WWHD_AUDIO_VOLUME")) { float e = (float)atof(v); g_gain = std::isfinite(e) ? std::clamp(e, 0.0f, 1.0f) : 1.0f; }
+    if (const char* e = getenv("WWHD_AUDIO_GAMEPAD_SOUNDS")) g_gamepad_sounds = strcmp(e, "0") != 0;
+    if (const char* e = getenv("WWHD_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
     if (getenv("WWHD_NO_AUDIO")) return;
 
     AudioComponentDescription desc{};
@@ -108,9 +119,6 @@ void init() {
     AudioUnitSetProperty(g_unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &fmt, sizeof fmt);
     AURenderCallbackStruct cb{render, nullptr};
     AudioUnitSetProperty(g_unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &cb, sizeof cb);
-    // debug: WWHD_AUDIO_VOLUME=0..1 scales the device volume (e.g. silent tests of the real output path)
-    if (const char* v = getenv("WWHD_AUDIO_VOLUME"))
-        AudioUnitSetParameter(g_unit, kHALOutputParam_Volume, kAudioUnitScope_Global, 0, (AudioUnitParameterValue)atof(v), 0);
     if (AudioUnitInitialize(g_unit) != noErr || AudioOutputUnitStart(g_unit) != noErr) {
         LOG("[audio] failed to start output unit");
         return;
@@ -155,5 +163,15 @@ void stats(uint64_t& underrun, uint64_t& dropped) {
 }
 
 void set_paused(bool) {}  // macOS keeps playing in the background
+
+float master_volume() { return g_gain.load(std::memory_order_relaxed); }
+bool master_volume_from_env() { return getenv("WWHD_AUDIO_VOLUME") != nullptr; }
+void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
+bool gamepad_sounds() { return g_gamepad_sounds.load(std::memory_order_relaxed); }
+float gamepad_sounds_volume() { return g_gamepad_gain.load(std::memory_order_relaxed); }
+bool gamepad_sounds_from_env() { return getenv("WWHD_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
+bool gamepad_sounds_volume_from_env() { return getenv("WWHD_AUDIO_GAMEPAD_VOLUME") != nullptr; }
+void set_gamepad_sounds(bool enabled) { g_gamepad_sounds = enabled; }
+void set_gamepad_sounds_volume(float gain, bool) { g_gamepad_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 
 }  // namespace audio

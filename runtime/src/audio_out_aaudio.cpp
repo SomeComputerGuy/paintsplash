@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -30,7 +31,9 @@ std::atomic<bool> g_flush{false};   // consumer skips everything queued (a save 
 std::atomic<bool> g_muted{false};   // silence goes in instead of the game's sound
 std::mutex g_stream_mutex;
 AAudioStream* g_stream = nullptr;
-float g_volume = 1.0f;
+std::atomic<float> g_gain{1.0f};
+std::atomic<bool> g_gamepad_sounds{true};
+std::atomic<float> g_gamepad_gain{1.0f};
 
 std::atomic<uint64_t> g_underrun{0}, g_dropped{0};
 
@@ -71,8 +74,9 @@ aaudio_data_callback_result_t render(AAudioStream*, void*, void* data, int32_t f
         out[i * 2] = g_ring[idx * 2];
         out[i * 2 + 1] = g_ring[idx * 2 + 1];
     }
-    if (g_volume != 1.0f)
-        for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * g_volume);
+    const float volume = g_gain.load(std::memory_order_relaxed);
+    if (volume != 1.0f)
+        for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume);
     if (n < (uint32_t)frames) {  // underrun: silence
         memset(out + n * 2, 0, (frames - n) * 4);
         g_underrun += frames - n;
@@ -146,9 +150,10 @@ void init() {
             fseek(g_dump, 44, SEEK_SET);
         }
     }
+    if (const char* v = getenv("WWHD_AUDIO_VOLUME")) { float e = (float)atof(v); g_gain = std::isfinite(e) ? std::clamp(e, 0.0f, 1.0f) : 1.0f; }
+    if (const char* e = getenv("WWHD_AUDIO_GAMEPAD_SOUNDS")) g_gamepad_sounds = strcmp(e, "0") != 0;
+    if (const char* e = getenv("WWHD_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
     if (getenv("WWHD_NO_AUDIO")) return;
-    // debug: WWHD_AUDIO_VOLUME=0..1 scales the output (e.g. silent tests of the real output path)
-    if (const char* v = getenv("WWHD_AUDIO_VOLUME")) g_volume = std::clamp((float)atof(v), 0.0f, 1.0f);
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     open_stream();
 }
@@ -204,5 +209,15 @@ void set_paused(bool paused) {
         g_active = true;
     }
 }
+
+float master_volume() { return g_gain.load(); }
+bool master_volume_from_env() { return getenv("WWHD_AUDIO_VOLUME") != nullptr; }
+void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
+bool gamepad_sounds() { return g_gamepad_sounds.load(); }
+float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
+bool gamepad_sounds_from_env() { return getenv("WWHD_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
+bool gamepad_sounds_volume_from_env() { return getenv("WWHD_AUDIO_GAMEPAD_VOLUME") != nullptr; }
+void set_gamepad_sounds(bool enabled) { g_gamepad_sounds = enabled; }
+void set_gamepad_sounds_volume(float gain, bool) { g_gamepad_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 
 }  // namespace audio
