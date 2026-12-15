@@ -141,6 +141,13 @@ class Recompiler:
             return "%s(c);" % self.imp_name(slot)
         if addr in self.p.undef_calls:
             return "ppc_unimplemented(c, 0x%08Xu, 0); /* call to undefined symbol */" % addr
+        if tgt == addr + 4:
+            if self.p.word(addr) >> 26 == 18 and tgt == self.cur_end:
+                self.terminated = True
+                if tgt in self.entries:
+                    return "MUSTTAIL return f_%08X(c);" % tgt
+                return "c->pc = 0x%08Xu; MUSTTAIL return ppc_dispatch(c);" % tgt
+            return ""
         if tgt in self.entries:
             return "f_%08X(c);" % tgt
         return "c->pc = 0x%08Xu; ppc_dispatch(c);" % tgt
@@ -171,6 +178,7 @@ class Recompiler:
     def emit_function(self, start):
         self.cur_start, self.cur_end = start, self.func_end(start)
         self.labels = set()
+        self.terminated = False
         self.loop_heads = set()  # targets of backward branches
         body = []
         for a in range(start, self.cur_end, 4):
@@ -201,11 +209,11 @@ class Recompiler:
                 out.append("    site_%08X(c);" % a)
             out.append("    %s /* %08X: %08X */" % (s, a, w))
         # fall through into the next function
-        if self.cur_end < self.p.text_hi:
+        if self.cur_end < self.p.text_hi and not self.terminated:
             # code falling into a hooked function continues with its original code
             nxt = "f_%08X_orig" % self.cur_end if self.cur_end in self.hooks else "f_%08X" % self.cur_end
             out.append("    MUSTTAIL return %s(c);" % nxt)
-        else:
+        elif not self.terminated:
             out.append("    ppc_unimplemented(c, 0x%08Xu, 0); /* fell off end of text */" % self.cur_end)
         out.append("}")
         return "\n".join(out), len(body)

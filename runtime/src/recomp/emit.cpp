@@ -354,6 +354,14 @@ private:
             call_unimplemented(addr, 0);
             return;
         }
+        if (tgt == addr + 4) {
+            if ((P.word(addr) >> 26) == 18 && tgt == end) {
+                if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
+                store32(offsetof(Cpu, pc), tgt);
+                return dispatch(true);
+            }
+            return;
+        }
         if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) {
             B.CreateCall(guest("f_" + sym(tgt)), {c});
             return;
