@@ -68,7 +68,7 @@ targeted for now.
 ### Graphics
 
 - [ ] Vulkan renderer
-- [ ] Internal resolution scaling per screen: Auto (native 1080p-class on both screens), up to 4x for future high-resolution dual screens
+- [x] Internal resolution scaling per screen: Auto (native 1080p-class on both screens), up to 4x for future high-resolution dual screens
 - [x] Adaptive resolution
 - [ ] Bottom-screen menus that fill the bottom screen's shape, with a matching background fill as fallback
 - [ ] FXAA and other post-processing from the base projects
