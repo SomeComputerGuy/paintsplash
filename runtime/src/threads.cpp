@@ -130,6 +130,7 @@ struct HostThread {
     std::vector<uint32_t> chain;                  // saved return addresses, outermost first
     uint32_t chain_root = 0, chain_final = 0;     // the function entered first; the innermost callee
     size_t chain_pos = 0;
+    uint32_t jump_ctr = 0; bool jump_valid = false;
     bool resuming = false;                        // entering the chain (ppc_entry)
     uint32_t forward_to = 0;                      // after the chain: the function to enter (not one on the way)
     bool rejoin = false;                          // re-entering its saved wait: registered there already
@@ -347,6 +348,7 @@ static uint32_t resume_step(HostThread* t, Cpu* c, uint32_t fn, uint32_t size) {
             set_cpu_preempt(*c, true);
         }
     }
+    if (last && t->jump_valid) c->ctr = t->jump_ctr;
     return ra;
 }
 
@@ -524,6 +526,9 @@ static HostThread* host_thread(uint32_t t) {
     return it == g_threads.end() ? nullptr : it->second;
 }
 
+struct ContextJump : HlePassThrough {
+    uint32_t target;
+};
 // ---------------------------------------------------------------- save-state freeze
 // A save state is taken (or restored) while every guest thread is parked: blocked in an HLE wait
 // whose outcome is decided only by HLE objects (re-checked after waking), or idle (service threads).
@@ -744,6 +749,45 @@ __attribute__((noinline)) static uint32_t rebuild_run(HostThread* ht) {
     return c->r[3];
 }
 
+template <typename LD>
+static uint32_t chain_frame(uint32_t sp, uint32_t* ra, LD ld) {
+    uint32_t prev = ld(sp);
+    if (!prev || prev <= sp) return 0;
+    *ra = ld(prev + 4);
+    return prev;
+}
+
+static uint32_t dispatch_with_jumps(HostThread* ht) {
+    Cpu* c = &ht->cpu;
+    for (;;) {
+        if (uint32_t fn = dispatch::containing(c->pc); fn && fn != c->pc) {
+            std::vector<uint32_t> ras{c->pc};
+            uint32_t a = c->r[1];
+            for (int i = 0; a && i < 4096; i++) {
+                uint32_t ra = 0;
+                uint32_t prev = chain_frame(a, &ra, ld32);
+                if (!prev || !ra || !dispatch::containing(ra)) break;
+                ras.push_back(ra);
+                a = prev;
+            }
+            ht->chain.assign(ras.rbegin(), ras.rend());
+            ht->chain_pos = 0; ht->chain_final = c->lr; ht->resuming = true;
+            ht->jump_ctr = c->ctr; ht->jump_valid = true;
+            set_cpu_preempt(*c, true);
+            c->pc = dispatch::containing(ras.back());
+        }
+        try {
+            ppc_dispatch(c);
+            return c->r[3];
+        } catch (const ContextJump& j) {
+            c->pc = j.target; ht->resuming = false; ht->chain_pos = 0;
+        } catch (...) {
+            ht->jump_valid = false;
+            throw;
+        }
+    }
+}
+
 static void* thread_main(void* p) {
     HostThread* ht = (HostThread*)p;
     t_self = ht;
@@ -771,6 +815,8 @@ static void* thread_main(void* p) {
         (int)ld32(ht->guest + osthread::kBasePrio), ld32(ht->guest + osthread::kAffinity));
     if (ht->is_main) mainprof::start(&ht->cpu);
     uint32_t rv = 0;
+    uint32_t jump = 0;
+    bool jump_set = false;
     bool gated = ht->fate == FateRebuild;
     for (;;) {
         try {
@@ -780,13 +826,23 @@ static void* thread_main(void* p) {
                 core_acquire(ht);
                 gated = true;
             }
-            if (ht->fate == FateRebuild) {
+            if (jump_set) {
+                jump_set = false;
+                ht->cpu.pc = jump;
+                jump = 0;
+                rv = dispatch_with_jumps(ht);
+            } else if (ht->fate == FateRebuild) {
                 ht->fate = FateNone;
                 rv = rebuild_run(ht);
             } else {
                 rv = guest_call(&ht->cpu, ht->entry, {ht->argc, ht->argv});
             }
             break;
+        } catch (const ContextJump& j) {
+            ht->resuming = false;
+            ht->chain_pos = 0;
+            jump = j.target;
+            jump_set = true;
         } catch (const GuestExit& e) {
             rv = e.value;
             break;
@@ -860,13 +916,16 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
     ht->entry = entry;
     ht->argc = argc;
     ht->argv = argv;
+    ht->suspend = entry ? 1 : 0;
     memset(mem::ptr(t), 0, osthread::kSize);
     st32(t + 0, 0x4F53436F);  // "OSContxt" tag
     st32(t + 4, 0x6E747874);
-    st8(t + osthread::kState, osthread::READY);
+    st32(t + 0xC, (stack_top & ~7u) - 8);
+    st32(t + 0x320, 0x74487244);
+    st8(t + osthread::kState, entry ? osthread::READY : osthread::NONE);
     st8(t + osthread::kAttr, attr);
     st16(t + osthread::kId, g_next_id++);
-    st32(t + osthread::kSuspend, 1);
+    st32(t + osthread::kSuspend, entry ? 1 : 0);
     st32(t + osthread::kEffPrio, prio);
     st32(t + osthread::kBasePrio, prio);
     st32(t + osthread::kStackBase, stack_top);
@@ -874,6 +933,13 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
     st32(t + osthread::kEntry, entry);
     st32(t + osthread::kAffinity, attr & 7);
     init_cpu(ht->cpu, stack_top);
+    st32(t + 0x10, ht->cpu.r[2]);
+    st32(t + 0x2C, ht->cpu.r[13]);
+    st32(t + 0xB4, ht->cpu.fpscr);
+    for (int i = 0; i < 8; i++) st32(t + 0x1BC + 4 * i, ht->cpu.gqr[i]);
+    st32((stack_top & ~7u) - 4, 0);
+    st32((stack_top & ~7u) - 8, 0);
+    st32(stack_top - stack_size, 0xDEADBABE);
     ht->cpu.thread = ht;
     ht->cpu.preempt = 1;  // the first entry check sets it right (refresh_cpu_preempt)
     ht->core = core_from_affinity(attr, t_self ? t_self->core : 1);
@@ -903,7 +969,7 @@ void run_main(const LoadedModule& m, int argc, uint32_t argv) {
     uint32_t t = mem::runtime_alloc(osthread::kSize, 8);
     HostThread* ht = create_thread(t, m.entry, argc, argv, stack + stack_size, stack_size, 16, 0x2 /* core 1 */);
     ht->is_main = true;
-    mem::write_cstr(mem::runtime_alloc(16), "{ Main thread }", 16);
+    st32(t + osthread::kName, mem::runtime_alloc(16)); mem::write_cstr(ld32(t + osthread::kName), "{ Main thread }", 16);
     ht->suspend = 0;
     ht->started = true;
     start_host_thread(ht);
@@ -1023,12 +1089,8 @@ HLE(coreinit, OSGetDefaultThread) {
         HostThread* ht = create_thread(t, 0, 0, 0, stack + 0x100000, 0x100000, 16, 1u << core);
         ht->started = true;
         ht->service = true;
-        ht->suspend = 0;
         ht->wait_kind = W_SERVICE;
         ht->wst.store(kParked);
-        st8(t + osthread::kState, osthread::NONE);
-        st32(t + osthread::kSuspend, 0);
-        st32(t + 0x320, 0x74487244);
         st32(t + 0x5BC, 2);
         char name[24];
         snprintf(name, sizeof name, "Default Core %u", core);
@@ -1039,6 +1101,51 @@ HLE(coreinit, OSGetDefaultThread) {
     }
     ret(c, defaults[core]);
 }
+HLE(coreinit, OSRunThread) {
+    uint32_t guest = arg(c, 0), fn = arg(c, 1);
+    if (!guest || !fn) { ret(c, 0); return; }
+    uint8_t gs = ld8(guest + osthread::kState);
+    if (gs != osthread::NONE && gs != osthread::MORIBUND) { ret(c, 0); return; }
+    HostThread* ht = host_thread(guest);
+    if (!ht) {
+        uint8_t saved[osthread::kSize];
+        memcpy(saved, mem::ptr(guest), osthread::kSize);
+        uint32_t top = ld32(guest + osthread::kStackBase), bot = ld32(guest + osthread::kStackEnd);
+        if (!top || top <= bot) { top = mem::runtime_alloc(0x100000, 0x100) + 0x100000; bot = top - 0x100000; }
+        ht = create_thread(guest, 0, 0, 0, top, top - bot, (int)ld32(guest + osthread::kBasePrio), ld32(guest + osthread::kAffinity));
+        memcpy(mem::ptr(guest), saved, osthread::kSize);
+        st32(guest + osthread::kStackBase, top);
+        st32(guest + osthread::kStackEnd, bot);
+    }
+    pthread_t old_pt = 0;
+    {
+        std::lock_guard<std::mutex> lk(ht->m);
+        if (ht->exited) old_pt = ht->pt;
+        ht->entry = fn;
+        ht->argc = arg(c, 2);
+        ht->argv = arg(c, 3);
+        ht->suspend = 0;
+        ht->started = true;
+        ht->exited = false;
+        ht->exit_value = 0; ht->fate = FateNone;
+        ht->chain_pos = 0; ht->resuming = false; ht->forward_to = 0;
+        ht->irq_off = false; ht->rejoin = false; ht->woken = false; ht->jump_valid = false;
+        ht->wst.store(kRunning);
+        st8(guest + osthread::kState, osthread::READY);
+        st32(guest + osthread::kSuspend, 0);
+        st32(guest + osthread::kEntry, fn);
+        st32(guest + 0x98, fn);
+        st32(guest + 0x14, ht->argc);
+        st32(guest + 0x18, ht->argv);
+    }
+    if (old_pt) pthread_join(old_pt, nullptr);
+    init_cpu(ht->cpu, ld32(ht->guest + osthread::kStackBase));
+    ht->cpu.thread = ht;
+    ht->cpu.core = ht->core;
+    ht->cpu.preempt = 1;
+    start_host_thread(ht);
+    ret(c, 1);
+}
 HLE(coreinit, OSIsThreadTerminated) {
     uint8_t state = ld8(arg(c, 0) + osthread::kState);
     ret(c, state == osthread::MORIBUND || state == osthread::NONE);
@@ -1046,10 +1153,11 @@ HLE(coreinit, OSIsThreadTerminated) {
 HLE(coreinit, OSSaveContext) {
     uint32_t x = arg(c, 0);
     if (!x) { ret(c, 0); return; }
+    if (t_self && t_self->jump_valid) { t_self->jump_valid = false; return; }
     memset(mem::ptr(x), 0, 0x320);
     st32(x + 0x00, 0x4F53436F);
     st32(x + 0x04, 0x6E747874);
-    for (int i = 0; i < 32; i++) st32(x + 8 + 4 * i, c->r[i]);
+    for (int i = 0; i < 32; i++) st32(x + 8 + 4 * i, i == 3 ? 1 : c->r[i]);
     uint32_t cr = 0;
     for (int i = 0; i < 32; i++) cr |= (uint32_t)(c->cr[i] & 1) << (31 - i);
     st32(x + 0x88, cr);
@@ -1083,6 +1191,13 @@ HLE(coreinit, OSLoadContext) {
     }
     for (int i = 0; i < 8; i++) c->gqr[i] = ld32(x + 0x1BC + 4 * i);
     c->pc = ld32(x + 0x98);
+    throw ContextJump{{}, c->pc};
+}
+HLE(coreinit, OSSwitchStack) {
+    uint32_t stack = arg(c, 0);
+    uint32_t old = c->r[1];
+    c->r[1] = stack;
+    ret(c, old);
 }
 HLE(coreinit, OSSetThreadSpecific) { if (arg(c, 0) < 16) st32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0), arg(c, 1)); }
 HLE(coreinit, OSGetThreadSpecific) { ret(c, arg(c, 0) < 16 ? ld32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0)) : 0); }
@@ -1230,7 +1345,15 @@ static void fastmutex_lock(uint32_t addr) {
         fastmutex_mirror(addr, mx);
         return;
     }
-    park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+    bool contended = t_self && mx->owner;
+    if (contended) st32(t_self->guest + 0x66C, addr);
+    try {
+        park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+    } catch (const ThreadRetire&) {
+        if (contended) st32(t_self->guest + 0x66C, 0);
+        throw;
+    }
+    if (contended) st32(t_self->guest + 0x66C, 0);
     mx->owner = self;
     mx->count = 1;
     fastmutex_mirror(addr, mx);
@@ -2403,6 +2526,8 @@ void threads_ss_load(ss::Reader& r) {
             auto a = act.find(s.guest);
             if (a != act.end() && (a->second == ADrop || a->second == AStart)) {
                 t->started = s.started;  // AStart: set again when its host thread starts
+                t->exited = s.exited;
+            } else if (!t->started) {
                 t->exited = s.exited;
             }
         }
