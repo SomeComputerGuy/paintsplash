@@ -10,6 +10,7 @@ struct GX2DepthBuffer;
 
 namespace gx2 {
 uint32_t color_buffer_address(const GX2::GX2ColorBuffer* cb);
+uint32_t color_buffer_slices(const GX2::GX2ColorBuffer* cb);
 LatteFetchShader* build_fetch_shader(uint32_t program);  // from our encoded fetch "program"
 bool note_gx2_init();
 }  // namespace gx2

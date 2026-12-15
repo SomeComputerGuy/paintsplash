@@ -40,6 +40,12 @@ uint32 color_buffer_address(const GX2::GX2ColorBuffer* cb) {
     if (TM_IsMacroTiled(cb->surface.tileMode) && mip < ((swizzle >> 16) & 0xFF)) base ^= (swizzle & 0xFFFF);
     return base;
 }
+uint32 color_buffer_slices(const GX2::GX2ColorBuffer* cb) {
+    auto dim = cb->surface.dim.value();
+    if (dim == Latte::E_DIM::DIM_2D_ARRAY) return std::max<uint32>(cb->surface.depth, 1);
+    if (dim == Latte::E_DIM::DIM_3D) return std::max<uint32>(cb->surface.depth >> cb->viewMip, 1);
+    return 1;
+}
 }  // namespace gx2
 
 HLE(gx2, GX2SetColorBuffer) {
@@ -49,9 +55,7 @@ HLE(gx2, GX2SetColorBuffer) {
     set_reg(mmCB_COLOR0_SIZE + target, cb->reg_size);
     set_reg(mmCB_COLOR0_VIEW + target, cb->reg_view);
     set_reg(mmCB_COLOR0_INFO + target, cb->reg_info);
-    auto dim = cb->surface.dim.value();
-    uint32 slices = dim == Latte::E_DIM::DIM_2D_ARRAY || dim == Latte::E_DIM::DIM_3D ? std::max<uint32>(cb->surface.depth, 1) : 1;
-    set_reg(mmCB_COLOR0_TILE + target, std::max<uint32>(cb->surface.width >> cb->viewMip, 1) | (slices << 16));
+    set_reg(mmCB_COLOR0_TILE + target, std::max<uint32>(cb->surface.width >> cb->viewMip, 1) | (gx2::color_buffer_slices(cb) << 16));
     set_reg(mmCB_COLOR0_FRAG + target, std::max<uint32>(cb->surface.height >> cb->viewMip, 1));
 }
 
