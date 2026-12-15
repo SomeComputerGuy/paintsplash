@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "ppc.h"
+#include "exception_report.h"
+#include "main_profile.h"
 
 // ---- guest memory layout ----
 namespace mem {
@@ -38,6 +40,8 @@ struct AllocRec { uint32_t addr, size; uint64_t tag; };
 std::vector<AllocRec> runtime_alloc_log();  // sorted by address
 inline uint8_t* ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }
 inline uint32_t guest(const void* p) { return (uint32_t)((const uint8_t*)p - PPC_MEM_BASE); }
+bool game_loaded();
+void set_game_loaded();
 std::string read_cstr(uint32_t ea);
 void write_cstr(uint32_t ea, const std::string& s, uint32_t max);
 }  // namespace mem
@@ -63,6 +67,8 @@ uint32_t containing(uint32_t addr);  // entry of the game function containing ad
 // save states: host functions by name, and one put at a given address (a state's own layout)
 PpcFunc host_by_name(const std::string& name);
 void place_host(uint32_t addr, PpcFunc fn, const std::string& name);
+bool seal_native_text() noexcept;
+bool native_text_sealed() noexcept;
 }  // namespace dispatch
 
 // call a guest function from host code (on the current guest thread)
@@ -93,6 +99,7 @@ void init(const LoadedModule& m);
 void run_main(const LoadedModule& m, int argc, uint32_t argv);  // does not return until the game exits
 Cpu* current();          // Cpu of the calling host thread (null if not a guest thread)
 uint32_t current_thread();  // guest OSThread* of the calling thread
+bool current_stack_bounds(const Cpu* c, uint32_t& bottom, uint32_t& top);
 // a Cpu + guest stack for host-created threads that need to call guest code (alarms, audio)
 Cpu* make_service_cpu(const char* name, uint32_t stack_size = 0x10000);
 // service threads bracket their guest work (callbacks, guest memory access) with these, so a save
@@ -100,7 +107,8 @@ Cpu* make_service_cpu(const char* name, uint32_t stack_size = 0x10000);
 void service_begin();
 void service_end();
 // a blocking sleep that counts as parked for save states (OSSleepTicks, GX2WaitForVsync)
-void park_sleep_until(std::chrono::steady_clock::time_point t);
+void park_sleep_until(std::chrono::steady_clock::time_point t,
+                      bool precise = false, void (*before_resume)() = nullptr);
 
 // ---- save states (savestate.cpp) ----
 // Freeze every other guest thread at a parked point; the caller (the game's main thread, between
@@ -119,6 +127,8 @@ uint64_t now();  // host ticks since boot (monotonic; host-side timing)
 // guest-visible time (OSGetTime, mftb, alarms): host time plus an offset that a loaded save state
 // sets so the guest's clock continues from the moment it was saved
 uint64_t guest_now();
+uint64_t simulation_now();
+void set_clock_rate(unsigned rate);
 uint64_t to_guest(uint64_t host_ticks);
 uint64_t to_host(uint64_t guest_ticks);
 void set_guest_now(uint64_t guest_ticks);
@@ -134,10 +144,19 @@ struct HleReg {
 PpcFunc hle_find(const char* lib, const char* name);  // null if not implemented
 PpcFunc hle_find_any(const char* name);
 
+struct HlePassThrough {};
+struct ThreadRetire : HlePassThrough {};
+struct GuestExit : HlePassThrough { uint32_t value; };
 #define HLE(lib, name)                                                        \
-    extern "C" void imp_##lib##_##name(Cpu* c);                                \
-    static HleReg hle_reg_##lib##_##name(#lib, #name, imp_##lib##_##name);   \
-    extern "C" void imp_##lib##_##name(Cpu* c)
+    static void hle_impl_##lib##_##name(Cpu* c);                               \
+    extern "C" void imp_##lib##_##name(Cpu* c) {                               \
+        mainprof::Mark main_mark_(c, #name);                                  \
+        exception_report::boundary<HlePassThrough>("HLE " #lib "." #name, [&] { \
+            hle_impl_##lib##_##name(c);                                       \
+        });                                                                  \
+    }                                                                        \
+    static HleReg hle_reg_##lib##_##name(#lib, #name, imp_##lib##_##name);       \
+    static void hle_impl_##lib##_##name(Cpu* c)
 
 // argument helpers (PPC SysV ABI)
 inline uint32_t arg(Cpu* c, int i) { return c->r[3 + i]; }
@@ -150,6 +169,9 @@ extern bool g_trace_hle;
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 [[noreturn]] void fatal(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #define LOG(...) log_msg(__VA_ARGS__)
+bool log_flush();
+void log_crash_flush();
+void log_ring_write(int fd, void (*out)(int, const char*, size_t));
 #define TRACE(...) do { if (g_trace_hle) log_msg(__VA_ARGS__); } while (0)
 
 // ---- configuration ----

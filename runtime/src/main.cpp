@@ -46,7 +46,6 @@ static struct sigaction g_prev_action[NSIG];  // handlers before ours (Android: 
 static int g_crash_fd = -1;  // the crash log file being written (captures/tlozwwhd_*.log)
 static timespec g_boot_time;     // for the time since start in a crash log
 static char g_crash_name[64] = "captures/tlozwwhd_%Y%m%d-%H%M%S.log";  // strftime format, with the app version
-static std::atomic<bool> g_game_loaded{false};  // guest memory holds the game: its state can be read
 
 static void crash_write(const char* buf, int n) {
     write(2, buf, n);
@@ -86,6 +85,7 @@ void crash_log_open() {
     g_crash_fd = open(g_crash_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
 }
 void crash_log_write(const char* s, int n) { crash_write(s, n); }
+static void crash_ring_out(int, const char* s, size_t n) { crash_write(s, (int)n); }
 int crash_log_fd() { return g_crash_fd; }
 void crash_log_close() {
     if (g_crash_fd < 0) return;
@@ -104,7 +104,7 @@ int run_place(char* buf, int cap) {
     clock_gettime(CLOCK_MONOTONIC, &now);
     long secs = (long)(now.tv_sec - g_boot_time.tv_sec);
     int n = snprintf(buf, cap, "%ld min %ld s after start", secs / 60, secs % 60);
-    if (g_game_loaded && n < cap) {
+    if (mem::game_loaded() && n < cap) {
         const char* stage = (const char*)mem::ptr(release::data(0x1046F0B0) + 0x5134);  // as savestate.cpp stage_name
         char st[9] = {};
         for (int i = 0; i < 8 && stage[i] >= 0x20 && stage[i] <= 0x7E; i++) st[i] = stage[i];
@@ -139,6 +139,7 @@ void crash_log_details() {
 extern "C" void wwhd_compile_journal_on_crash() __attribute__((weak));  // vk/vk_draw.cpp
 
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
+    log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (wwhd_compile_journal_on_crash) wwhd_compile_journal_on_crash();
     uintptr_t a = (uintptr_t)si->si_addr;
@@ -223,6 +224,9 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     }
     crash_write("  host backtrace:\n", 18);
     platform::print_backtrace(g_crash_fd);
+    exception_report::note(g_crash_fd, crash_ring_out);
+    crash_write("\n--- last log lines ---\n", 24);
+    log_ring_write(g_crash_fd, crash_ring_out);
     crash_log_close();
     if (g_ppc_trace) {
         FILE* f = fopen("trace_dump.txt", "w");
@@ -296,6 +300,7 @@ void boot_runtime() {
     if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
 #endif
     if (m.entry != g_recomp_entry_point) fatal("%s does not match the recompiled code", rpx.c_str());
+    mem::set_game_loaded();
     LOG("[boot] loaded %s: entry %08X sda %08X sda2 %08X data end %08X", rpx.c_str(), m.entry, m.sda_base, m.sda2_base,
         m.data_end);
     {
@@ -305,6 +310,11 @@ void boot_runtime() {
     }
 
     dispatch::init();
+    if (!dispatch::seal_native_text()) LOG("[boot] dispatch seal failed");
+    else if (!dispatch::native_text_sealed()) LOG("[boot] dispatch seal not in effect");
+    exception_report::sink.store(+[](const char* message) noexcept {
+        LOG("[runtime error] %s", message);
+    }, std::memory_order_release);
     init_data_imports();
     mem_setup_heaps(m.data_end);
     threads::init(m);
@@ -314,7 +324,6 @@ void boot_runtime() {
     mem::write_cstr(arg0, gameid::game_rpx_name(config::game_dir).c_str(), 16);
     st32(g_argv, arg0);
     crash_info::index_functions();  // game functions in crash logs
-    g_game_loaded = true;
 }
 
 void start_game_thread() {

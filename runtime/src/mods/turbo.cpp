@@ -282,6 +282,7 @@ void after_execute(Cpu* c, uint32_t execute_fn) {
     if (ff != ff_was) {
         ff_was = ff;
         gx2::set_clock_rate(ff ? kFfRate : 1.0);
+        timebase::set_clock_rate(ff ? (unsigned)kFfRate : 1);
 #ifdef __ANDROID__
         gfx::set_fast_forward(ff);  // frame generation would pace the game to its own rate
 #endif

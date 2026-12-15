@@ -21,6 +21,9 @@
 
 #include "platform.h"
 #include "runtime.h"
+#include "game_clock.h"
+#include "scheduler_tick.h"
+#include "native_quiescence_audit.h"
 #include "savestate.h"
 #include "state_metadata_validation.h"
 #include "no_destroy.h"
@@ -31,6 +34,8 @@
 #include "fixed_seed.h"
 #include "thread_chain.h"
 
+static void wake_timed_events();
+
 // ---------------------------------------------------------------- time
 namespace timebase {
 static const auto g_boot = std::chrono::steady_clock::now();
@@ -39,10 +44,16 @@ uint64_t now() {
     return (uint64_t)((unsigned __int128)ns * kTicksPerSec / 1000000000ull);
 }
 static std::atomic<int64_t> g_guest_offset{0};
-uint64_t guest_now() { return now() + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
+uint64_t simulation_now() {
+    if (!game_clock::shifted()) return now();
+    const auto s = game_clock::sample();
+    const auto boot = std::chrono::duration_cast<std::chrono::nanoseconds>(g_boot.time_since_epoch()).count();
+    return uint64_t((unsigned __int128)(s.guest - boot) * kTicksPerSec / 1000000000ull);
+}
+uint64_t guest_now() { return simulation_now() + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
 uint64_t to_guest(uint64_t host_ticks) { return host_ticks + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
 uint64_t to_host(uint64_t guest_ticks) { return guest_ticks - (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
-void set_guest_now(uint64_t guest_ticks) { g_guest_offset = (int64_t)(guest_ticks - now()); }
+void set_guest_now(uint64_t guest_ticks) { g_guest_offset = (int64_t)(guest_ticks - simulation_now()); }
 }  // namespace timebase
 
 extern "C" uint64_t ppc_timebase(void) { return timebase::guest_now(); }
@@ -72,13 +83,16 @@ enum State : uint8_t { NONE = 0, READY = 1, RUNNING = 2, WAITING = 4, MORIBUND =
 }  // namespace osthread
 
 struct HostThread {
-    uint32_t guest = 0;  // OSThread*
+    uint32_t guest = 0;
     Cpu cpu{};
+    uint32_t stack_bottom = 0, stack_top = 0;
+    bool stack_bounds_valid = false;
     std::mutex m;
     std::condition_variable cv;
     int suspend = 1;
-    bool started = false;
-    bool exited = false;
+    std::atomic<bool> initialized{false};
+    std::atomic<bool> started{false};
+    std::atomic<bool> exited{false};
     uint32_t exit_value = 0;
     uint32_t entry = 0, argc = 0, argv = 0;
     uint32_t core = 1;  // emulated core this thread is bound to (for OSGetCoreId)
@@ -93,10 +107,10 @@ struct HostThread {
     // statistics
     std::chrono::steady_clock::time_point acquired;
     std::atomic<uint64_t> held_ns{0}, wait_ns{0};
-    bool is_main = false;
-    bool has_self = false;    // self is valid (for CPU time statistics)
+    bool has_self = false;
     pthread_t self{};
     uint64_t last_cpu_us = 0;
+    bool is_main = false;
     // save states: whether the thread is parked at a point where its whole state is its Cpu plus
     // guest memory plus the HLE objects (see park_wait)
     std::atomic<int> wst{0};   // kRunning, kParked or kRequester
@@ -122,7 +136,6 @@ struct HostThread {
 };
 // fates of a retired thread
 enum Fate { FateNone, FateWait, FateRebuild, FateDrop };
-struct ThreadRetire {};
 enum WaitState { kRunning = 0, kParked = 1, kRequester = 2 };
 enum WaitKind : uint8_t { W_NONE, W_MUTEX, W_EVENT, W_MSG_SEND, W_MSG_RECV, W_SLEEPQ, W_JOIN, W_RDV, W_SLEEP, W_SERVICE, W_ENTRY, W_SEMA };
 
@@ -144,6 +157,19 @@ static uint16_t g_next_id = 1;
 namespace threads {
 Cpu* current() { return t_cpu; }
 uint32_t current_thread() { return t_self ? t_self->guest : 0; }
+bool current_stack_bounds(const Cpu* c, uint32_t& bottom, uint32_t& top) {
+    bottom = top = 0;
+    HostThread* const t = t_self;
+    if (!c || !t || t_cpu != c || c != &t->cpu || c->thread != t || !t->guest ||
+        !t->stack_bounds_valid)
+        return false;
+    const uint32_t sp = c->r[1];
+    if ((sp & 7) || uint64_t(sp) < uint64_t(t->stack_bottom) + 0x40 || sp > t->stack_top)
+        return false;
+    bottom = t->stack_bottom;
+    top = t->stack_top;
+    return true;
+}
 }  // namespace threads
 
 // ---------------------------------------------------------------- per-core scheduling
@@ -167,12 +193,8 @@ struct CoreSched {
 // use them when the process leaves through exit() (Quit: System.exit)
 static NoDestroy<CoreSched[3]> g_sched_store;
 static CoreSched (&g_sched)[3] = g_sched_store.value;
-// threads waiting in a ready queue; the tick thread sleeps while there are none (battery, heat)
-static std::atomic<int> g_ready_count{0};
-static NoDestroy<std::mutex> g_tick_m_store;
-static std::mutex& g_tick_m = g_tick_m_store.value;
-static NoDestroy<std::condition_variable> g_tick_cv_store;
-static std::condition_variable& g_tick_cv = g_tick_cv_store.value;
+static NoDestroy<threads::SchedulerTick> g_tick_store;
+static threads::SchedulerTick& g_tick = g_tick_store.value;
 
 static HostThread* best_ready(CoreSched& k) {  // k.m held
     HostThread* b = nullptr;
@@ -194,6 +216,7 @@ static void log_all_threads() {
 
 static void core_acquire(HostThread* t) {
     if (!g_sched_on || t->holds_core) return;
+    mainprof::Mark main_mark(&t->cpu, "core wait");
     static std::once_flag tick;
     std::call_once(tick, [] {
         std::thread(sched_tick_thread).detach();
@@ -203,10 +226,8 @@ static void core_acquire(HostThread* t) {
     CoreSched& k = g_sched[core];
     std::unique_lock<std::mutex> lk(k.m);
     k.ready.push_back(t);
-    if (g_ready_count.fetch_add(1) == 0) {
-        { std::lock_guard<std::mutex> tl(g_tick_m); }
-        g_tick_cv.notify_one();
-    }
+    const bool queued = k.owner || best_ready(k) != t;
+    if (queued) g_tick.ready_delta(1);
     if (k.owner && t->prio < k.owner->prio) {
         g_core_preempt[core] = 1;
         set_cpu_preempt(k.owner->cpu, true);
@@ -235,8 +256,7 @@ static void core_acquire(HostThread* t) {
         }
     }
     for (auto it = k.ready.begin(); it != k.ready.end(); ++it)
-        if (*it == t) { k.ready.erase(it); break; }
-    g_ready_count.fetch_sub(1);
+        if (*it == t) { k.ready.erase(it); if (queued) g_tick.ready_delta(-1); break; }
     k.owner = t;
     t->holds_core = true;
     t->held_core = core;
@@ -256,8 +276,11 @@ static void core_release(HostThread* t) {
         std::lock_guard<std::mutex> lk(k.m);
         if (k.owner == t) k.owner = nullptr;
         t->holds_core = false;
-        t->held_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
+        const uint64_t held = (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
+        t->held_ns += held;
+        if (mainprof::on(&t->cpu)) mainprof::note_release(held);
         g_core_preempt[t->held_core] = g_ppc_trace;
+        set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
     }
     k.cv.notify_all();
 }
@@ -369,6 +392,7 @@ extern "C" void ppc_preempt(Cpu* c) {
         CoreSched& k = g_sched[t->held_core];
         std::lock_guard<std::mutex> lk(k.m);
         g_core_preempt[t->held_core] = g_ppc_trace;
+        set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
         if (!should_yield(k, t)) return;
     }
     core_release(t);
@@ -423,15 +447,12 @@ static void sched_tick_thread() {
     static const bool timed_stats = getenv("WWHD_SCHED_STATS") && atoi(getenv("WWHD_SCHED_STATS")) == 2;
     auto next_report = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     for (;;) {
-        if (g_ready_count.load() == 0) {
-            std::unique_lock<std::mutex> tl(g_tick_m);
-            g_tick_cv.wait_for(tl, std::chrono::milliseconds(100), [] { return g_ready_count.load() > 0; });
-        }
-        std::this_thread::sleep_for(std::chrono::microseconds(500));
+        if (!g_tick.wait_idle()) std::this_thread::sleep_for(kSlice);
         if (timed_stats && std::chrono::steady_clock::now() >= next_report) {
             next_report += std::chrono::seconds(5);
             threads::report_sched();
         }
+        if (!g_tick.has_ready_contender()) continue;
         for (int core = 0; core < 3; core++) {
             CoreSched& k = g_sched[core];
             std::lock_guard<std::mutex> lk(k.m);
@@ -503,10 +524,6 @@ static HostThread* host_thread(uint32_t t) {
     return it == g_threads.end() ? nullptr : it->second;
 }
 
-struct GuestExit {
-    uint32_t value;
-};
-
 // ---------------------------------------------------------------- save-state freeze
 // A save state is taken (or restored) while every guest thread is parked: blocked in an HLE wait
 // whose outcome is decided only by HLE objects (re-checked after waking), or idle (service threads).
@@ -519,6 +536,9 @@ static NoDestroy<std::condition_variable> g_frz_cv_store;
 static std::condition_variable& g_frz_cv = g_frz_cv_store.value;
 static bool g_frozen = false;
 static HostThread* g_frz_owner = nullptr;
+static threads::detail::FreezeOwnership g_freeze_ownership;
+static thread_local std::vector<threads::detail::FreezeClaim> legacy_freeze_attempts;
+static const void* freeze_owner_tag() { return t_self ? static_cast<const void*>(t_self) : static_cast<const void*>(&t_cpu); }
 
 static void park_gate(HostThread* t) {
     std::unique_lock<std::mutex> l(g_frz_m);
@@ -531,10 +551,16 @@ static void park_gate(HostThread* t) {
 // re-checked after every wakeup (also after a save state was loaded). False on timeout.
 template <class Pred>
 static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable& cv, Pred pred, uint8_t kind, uint32_t obj,
-                      const std::chrono::steady_clock::time_point* deadline = nullptr) {
+                      const std::chrono::steady_clock::time_point* deadline = nullptr, const uint64_t* simulation_deadline = nullptr) {
     HostThread* t = t_self;
     while (!pred()) {
-        if (deadline && std::chrono::steady_clock::now() >= *deadline) return false;
+        const bool virtual_wait = simulation_deadline && game_clock::shifted();
+        if (virtual_wait ? timebase::simulation_now() >= *simulation_deadline :
+            deadline && std::chrono::steady_clock::now() >= *deadline) return false;
+        static const char* const kWaitNames[] = {"wait", "wait: mutex", "wait: event", "wait: message send",
+                                                 "wait: message receive", "wait: sleep queue", "wait: join", "wait: rendezvous",
+                                                 "wait: sleep", "wait: service", "wait: entry"};
+        mainprof::Mark main_mark(t ? &t->cpu : nullptr, kind < 11 ? kWaitNames[kind] : "wait");
         if (t) {
             t->wait_kind = kind;
             t->wait_obj = obj;
@@ -547,8 +573,16 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
         threads::block_begin();
         lk.lock();
         auto woken = [&] { return pred() || (t && t->retire.load()); };
-        if (deadline) cv.wait_until(lk, *deadline, woken);
-        else cv.wait(lk, woken);
+        if (deadline) {
+            threads::SchedulerTick::TimedWait timed(g_tick);
+            if (virtual_wait) {
+                const auto now = timebase::simulation_now();
+                const auto left = now < *simulation_deadline ? ticks_to_ns(*simulation_deadline - now) / game_clock::rate() : std::chrono::nanoseconds(0);
+                cv.wait_for(lk, std::min(left, std::chrono::nanoseconds(1000000)), woken);
+            } else if (simulation_deadline) {
+                cv.wait_until(lk, *deadline, [&] { return woken() || game_clock::shifted(); });
+            } else cv.wait_until(lk, *deadline, woken);
+        } else cv.wait(lk, woken);
         if (t && t->retire.load()) throw ThreadRetire{};  // (lk unlocks as the wait's caller unwinds)
         lk.unlock();
         if (t) park_gate(t);
@@ -630,26 +664,50 @@ __attribute__((noinline)) static void try_entry_park(HostThread* t, Cpu* c) {
 }
 
 namespace threads {
-void park_sleep_until(std::chrono::steady_clock::time_point tp) {
+void park_sleep_until(std::chrono::steady_clock::time_point tp, bool precise,
+                      void (*before_resume)()) {
     HostThread* t = t_self;
-    if (!t) {
-        block_begin();
-        std::this_thread::sleep_until(tp);
-        block_end();
-        return;
+    if (t) {
+        t->wait_kind = W_SLEEP;
+        t->wait_obj = 0;
+        t->park_m = &t->m;
+        t->park_cv = &t->cv;
+        t->wst.store(kParked);
     }
-    t->wait_kind = W_SLEEP;
-    t->wait_obj = 0;
-    t->park_m = &t->m;
-    t->park_cv = &t->cv;
-    t->wst.store(kParked);
     block_begin();
     {
-        std::unique_lock<std::mutex> l(t->m);  // (a retire wakes it early)
-        t->cv.wait_until(l, tp, [&] { return t->retire.load(); });
-        if (t->retire.load()) throw ThreadRetire{};
+        SchedulerTick::TimedWait timed(g_tick);
+        if (!t) {
+            std::this_thread::sleep_until(tp);
+        } else if (precise) {
+            using us = std::chrono::microseconds;
+            static const long fixedUs = getenv("WWHD_VSYNC_SPIN_US") ? atol(getenv("WWHD_VSYNC_SPIN_US")) : -1;
+            static thread_local us window{fixedUs >= 0 ? fixedUs : 2000}, peak{0};
+            static thread_local int wakes = 0;
+            const auto sleepDeadline = tp - window;
+            {
+                std::unique_lock<std::mutex> l(t->m);
+                if (std::chrono::steady_clock::now() < sleepDeadline && !t->retire.load())
+                    t->cv.wait_until(l, sleepDeadline, [&] { return t->retire.load(); });
+                if (t->retire.load()) throw ThreadRetire{};
+                const auto woke = std::chrono::steady_clock::now();
+                peak = std::max(peak, std::chrono::duration_cast<us>(woke - sleepDeadline));
+                if (fixedUs < 0 && (woke >= tp || ++wakes == 120)) {
+                    window = woke >= tp ? us{2000} : std::clamp(peak + us{250}, us{500}, us{2000});
+                    peak = us{0};
+                    wakes = 0;
+                }
+            }
+            while (std::chrono::steady_clock::now() < tp && !t->retire.load()) {}
+            if (t->retire.load()) throw ThreadRetire{};
+        } else {
+            std::unique_lock<std::mutex> l(t->m);
+            t->cv.wait_until(l, tp, [&] { return t->retire.load(); });
+            if (t->retire.load()) throw ThreadRetire{};
+        }
     }
-    park_gate(t);
+    if (t) park_gate(t);
+    if (before_resume) before_resume();
     block_end();
 }
 void service_begin() {
@@ -711,10 +769,17 @@ static void* thread_main(void* p) {
     }
     LOG("[thread] %s \"%s\" core %d prio %d affinity %X", ht->fate == FateRebuild ? "rebuild" : "start", name.c_str(), ht->core,
         (int)ld32(ht->guest + osthread::kBasePrio), ld32(ht->guest + osthread::kAffinity));
+    if (ht->is_main) mainprof::start(&ht->cpu);
     uint32_t rv = 0;
-    if (ht->fate != FateRebuild) core_acquire(ht);  // (a rebuilt thread takes one when it parks)
+    bool gated = ht->fate == FateRebuild;
     for (;;) {
         try {
+            if (!gated) {
+                ht->wst.store(kParked);
+                park_gate(ht);
+                core_acquire(ht);
+                gated = true;
+            }
             if (ht->fate == FateRebuild) {
                 ht->fate = FateNone;
                 rv = rebuild_run(ht);
@@ -748,10 +813,10 @@ static void* thread_main(void* p) {
     core_release(ht);
     {
         std::lock_guard<std::mutex> lk(ht->m);
-        ht->exited = true;
         ht->exit_value = rv;
         st32(ht->guest + osthread::kExitValue, rv);
         st8(ht->guest + osthread::kState, osthread::MORIBUND);
+        ht->exited.store(true, std::memory_order_release);
     }
     ht->cv.notify_all();
     TRACE("[thread] %s exited with %08X", name.c_str(), rv);
@@ -780,9 +845,18 @@ static void init_cpu(Cpu& c, uint32_t stack_top) {
 }
 
 static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint32_t argv, uint32_t stack_top,
-                                 uint32_t stack_size, int prio, uint32_t attr) {
+                                 uint32_t stack_size, int prio, uint32_t attr, bool service = false) {
     auto* ht = new HostThread();
     ht->guest = t;
+    ht->service = service;
+    const uint64_t bottom = uint64_t(stack_top) - stack_size;
+    const bool mem2 = stack_size && bottom >= mem::kMem2Start && stack_top <= mem::kMem2End;
+    const bool runtime = stack_size && bottom >= mem::kRuntimeStart && stack_top <= mem::kHostStart;
+    if ((mem2 || runtime) && bottom < stack_top) {
+        ht->stack_bottom = uint32_t(bottom);
+        ht->stack_top = stack_top;
+        ht->stack_bounds_valid = true;
+    }
     ht->entry = entry;
     ht->argc = argc;
     ht->argv = argv;
@@ -805,6 +879,7 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
     ht->core = core_from_affinity(attr, t_self ? t_self->core : 1);
     ht->cpu.core = ht->core;
     ht->prio = prio;
+    ht->initialized.store(!service, std::memory_order_release);
     std::lock_guard<std::mutex> lk(g_threads_mutex);
     g_threads[t] = ht;
     return ht;
@@ -839,15 +914,15 @@ Cpu* make_service_cpu(const char* name, uint32_t stack_size) {
     // host-only memory: service threads start at different times in different sessions
     uint32_t stack = mem::host_alloc(stack_size, 0x100);
     uint32_t t = mem::host_alloc(osthread::kSize, 8);
-    HostThread* ht = create_thread(t, 0, 0, 0, stack + stack_size, stack_size, 0, 0x7);
-    ht->prio = -1;  // interrupt-like: preempts guest threads
-    ht->service = true;
+    HostThread* ht = create_thread(t, 0, 0, 0, stack + stack_size, stack_size, 0, 0x7, true);
+    ht->prio = -1;
     uint32_t nm = mem::host_alloc((uint32_t)strlen(name) + 1);
     mem::write_cstr(nm, name, (uint32_t)strlen(name) + 1);
     st32(t + osthread::kName, nm);
     t_self = ht;
     t_cpu = &ht->cpu;
     ht->started = true;
+    ht->initialized.store(true, std::memory_order_release);
     ht->wait_kind = W_SERVICE;
     ht->wst.store(kParked);  // idle until service_begin
     platform::set_thread_high_priority();
@@ -885,7 +960,7 @@ HLE(coreinit, OSResumeThread) {
 }
 
 HLE(coreinit, OSExitThread) {
-    throw GuestExit{arg(c, 0)};
+    throw GuestExit{{}, arg(c, 0)};
 }
 
 HLE(coreinit, OSJoinThread) {
@@ -893,7 +968,7 @@ HLE(coreinit, OSJoinThread) {
     if (!ht) { ret(c, 0); return; }
     {
         std::unique_lock<std::mutex> lk(ht->m);
-        park_wait(lk, ht->cv, [&] { return ht->exited; }, W_JOIN, arg(c, 0));
+        park_wait(lk, ht->cv, [&] { return ht->exited.load(); }, W_JOIN, arg(c, 0));
     }
     if (arg(c, 1)) st32(arg(c, 1), ht->exit_value);
     ret(c, 1);
@@ -907,7 +982,17 @@ HLE(coreinit, OSYieldThread) {
     sched_yield();
 }
 HLE(coreinit, OSSleepTicks) {
-    threads::park_sleep_until(std::chrono::steady_clock::now() + ticks_to_ns(arg64(c, 3)));
+    if (!game_clock::shifted()) {
+        threads::park_sleep_until(std::chrono::steady_clock::now() + ticks_to_ns(arg64(c, 3)));
+        return;
+    }
+    const uint64_t end = timebase::simulation_now() + arg64(c, 3);
+    for (;;) {
+        const auto now = timebase::simulation_now();
+        if (now >= end) break;
+        const auto left = ticks_to_ns(end - now) / game_clock::rate();
+        threads::park_sleep_until(std::chrono::steady_clock::now() + std::min(left, std::chrono::nanoseconds(1000000)));
+    }
 }
 HLE(coreinit, OSSetThreadName) { st32(arg(c, 0) + osthread::kName, arg(c, 1)); }
 HLE(coreinit, OSSetThreadAffinity) {
@@ -916,8 +1001,91 @@ HLE(coreinit, OSSetThreadAffinity) {
     ret(c, 1);
 }
 HLE(coreinit, OSGetThreadPriority) { ret(c, ld32(arg(c, 0) + osthread::kBasePrio)); }
-HLE(coreinit, OSSetThreadSpecific) { st32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0), arg(c, 1)); }
-HLE(coreinit, OSGetThreadSpecific) { ret(c, ld32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0))); }
+HLE(coreinit, OSSetThreadPriority) {
+    int32_t prio = (int32_t)arg(c, 1);
+    if (prio < 0 || prio >= 32) { ret(c, 0); return; }
+    uint32_t th = arg(c, 0);
+    st32(th + osthread::kBasePrio, (uint32_t)prio);
+    st32(th + osthread::kEffPrio, (uint32_t)prio);
+    if (HostThread* ht = host_thread(th)) ht->prio = prio;
+    ret(c, 1);
+}
+HLE(coreinit, OSGetMainCoreId) { ret(c, 1); }
+HLE(coreinit, OSGetDefaultThread) {
+    uint32_t core = arg(c, 0);
+    if (core > 2) { ret(c, 0); return; }
+    static uint32_t defaults[3] = {};
+    static std::mutex defaults_m;
+    std::lock_guard<std::mutex> lk(defaults_m);
+    if (!defaults[core]) {
+        uint32_t stack = mem::runtime_alloc(0x100000, 0x100);
+        uint32_t t = mem::runtime_alloc(osthread::kSize, 8);
+        HostThread* ht = create_thread(t, 0, 0, 0, stack + 0x100000, 0x100000, 16, 1u << core);
+        ht->started = true;
+        ht->service = true;
+        ht->suspend = 0;
+        ht->wait_kind = W_SERVICE;
+        ht->wst.store(kParked);
+        st8(t + osthread::kState, osthread::NONE);
+        st32(t + osthread::kSuspend, 0);
+        st32(t + 0x320, 0x74487244);
+        st32(t + 0x5BC, 2);
+        char name[24];
+        snprintf(name, sizeof name, "Default Core %u", core);
+        uint32_t nm = mem::runtime_alloc((uint32_t)strlen(name) + 1);
+        mem::write_cstr(nm, name, (uint32_t)strlen(name) + 1);
+        st32(t + osthread::kName, nm);
+        defaults[core] = t;
+    }
+    ret(c, defaults[core]);
+}
+HLE(coreinit, OSIsThreadTerminated) {
+    uint8_t state = ld8(arg(c, 0) + osthread::kState);
+    ret(c, state == osthread::MORIBUND || state == osthread::NONE);
+}
+HLE(coreinit, OSSaveContext) {
+    uint32_t x = arg(c, 0);
+    if (!x) { ret(c, 0); return; }
+    memset(mem::ptr(x), 0, 0x320);
+    st32(x + 0x00, 0x4F53436F);
+    st32(x + 0x04, 0x6E747874);
+    for (int i = 0; i < 32; i++) st32(x + 8 + 4 * i, c->r[i]);
+    uint32_t cr = 0;
+    for (int i = 0; i < 32; i++) cr |= (uint32_t)(c->cr[i] & 1) << (31 - i);
+    st32(x + 0x88, cr);
+    st32(x + 0x8C, c->lr);
+    st32(x + 0x90, c->ctr);
+    st32(x + 0x94, ppc_mfxer(c));
+    st32(x + 0x98, c->lr);
+    st32(x + 0xB4, c->fpscr);
+    for (int i = 0; i < 32; i++) {
+        st64(x + 0xB8 + 8 * i, f64_as_u64(c->f[i].ps0));
+        st64(x + 0x1E0 + 8 * i, f64_as_u64(c->f[i].ps1));
+    }
+    for (int i = 0; i < 8; i++) st32(x + 0x1BC + 4 * i, c->gqr[i]);
+    st32(x + 0x1DC, c->core);
+    st32(x + 0x304, t_self ? ld32(t_self->guest + osthread::kAffinity) : (1u << c->core));
+    ret(c, 0);
+}
+HLE(coreinit, OSLoadContext) {
+    uint32_t x = arg(c, 0);
+    if (!x) return;
+    for (int i = 0; i < 32; i++) c->r[i] = ld32(x + 8 + 4 * i);
+    uint32_t cr = ld32(x + 0x88);
+    for (int i = 0; i < 32; i++) c->cr[i] = (cr >> (31 - i)) & 1;
+    c->lr = ld32(x + 0x8C);
+    c->ctr = ld32(x + 0x90);
+    ppc_mtxer(c, ld32(x + 0x94));
+    c->fpscr = ld32(x + 0xB4);
+    for (int i = 0; i < 32; i++) {
+        c->f[i].ps0 = u64_as_f64(ld64(x + 0xB8 + 8 * i));
+        c->f[i].ps1 = u64_as_f64(ld64(x + 0x1E0 + 8 * i));
+    }
+    for (int i = 0; i < 8; i++) c->gqr[i] = ld32(x + 0x1BC + 4 * i);
+    c->pc = ld32(x + 0x98);
+}
+HLE(coreinit, OSSetThreadSpecific) { if (arg(c, 0) < 16) st32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0), arg(c, 1)); }
+HLE(coreinit, OSGetThreadSpecific) { ret(c, arg(c, 0) < 16 ? ld32(threads::current_thread() + osthread::kSpecific + 4 * arg(c, 0)) : 0); }
 HLE(coreinit, OSBlockThreadsOnExit) {}
 HLE(coreinit, OSSetExceptionCallback) { ret(c, 0); }
 // interrupts off = no rescheduling on this core
@@ -935,6 +1103,13 @@ HLE(coreinit, OSRestoreInterrupts) {
     ret(c, prev);
 }
 HLE(coreinit, OSMemoryBarrier) { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
+HLE(coreinit, OSSwapAtomic64) {
+    static std::mutex m;
+    std::lock_guard<std::mutex> lk(m);
+    uint64_t old = ld64(arg(c, 0));
+    st64(arg(c, 0), arg64(c, 5));
+    ret64(c, old);
+}
 
 
 // ---------------------------------------------------------------- host objects
@@ -1039,6 +1214,80 @@ HLE(coreinit, OSInitMutex) {
 HLE(coreinit, OSLockMutex) { mutex_lock(arg(c, 0)); }
 HLE(coreinit, OSTryLockMutex) { ret(c, mutex_trylock(arg(c, 0))); }
 HLE(coreinit, OSUnlockMutex) { mutex_unlock(arg(c, 0)); }
+static ObjTable<HMutex> g_fastmutexes;
+static void fastmutex_mirror(uint32_t addr, HMutex* mx) {
+    st32(addr + 0x1C, mx->owner && t_self && mx->owner == (const void*)t_self ? t_self->guest : 0);
+    st32(addr + 0x20, (uint32_t)mx->count);
+}
+static void fastmutex_lock(uint32_t addr) {
+    HMutex* mx = g_fastmutexes.get(addr);
+    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
+    std::unique_lock<std::mutex> lk(mx->m);
+    if (mx->owner == self) {
+        mx->count++;
+        fastmutex_mirror(addr, mx);
+        return;
+    }
+    park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+    mx->owner = self;
+    mx->count = 1;
+    fastmutex_mirror(addr, mx);
+}
+static bool fastmutex_trylock(uint32_t addr) {
+    HMutex* mx = g_fastmutexes.get(addr);
+    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
+    std::lock_guard<std::mutex> lk(mx->m);
+    if (mx->owner == self) {
+        mx->count++;
+        fastmutex_mirror(addr, mx);
+        return true;
+    }
+    if (mx->owner) return false;
+    mx->owner = self;
+    mx->count = 1;
+    fastmutex_mirror(addr, mx);
+    return true;
+}
+static void fastmutex_unlock(uint32_t addr) {
+    HMutex* mx = g_fastmutexes.get(addr);
+    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
+    {
+        std::lock_guard<std::mutex> lk(mx->m);
+        if (mx->owner != self) return;
+        if (--mx->count > 0) {
+            fastmutex_mirror(addr, mx);
+            return;
+        }
+        mx->owner = nullptr;
+        mx->count = 0;
+        fastmutex_mirror(addr, mx);
+    }
+    mx->cv.notify_one();
+}
+HLE(coreinit, OSFastMutex_Init) {
+    uint32_t m = arg(c, 0);
+    st32(m + 0x00, 0x664D7458);
+    st32(m + 0x04, arg(c, 1));
+    st32(m + 0x08, 0);
+    st32(m + 0x0C, 0);
+    st32(m + 0x10, 0);
+    st32(m + 0x14, 0);
+    st32(m + 0x18, 0);
+    st32(m + 0x1C, 0);
+    st32(m + 0x20, 0);
+    st32(m + 0x24, 0);
+    st32(m + 0x28, 0);
+    HMutex* mx = g_fastmutexes.get(m);
+    {
+        std::lock_guard<std::mutex> lk(mx->m);
+        mx->owner = nullptr;
+        mx->count = 0;
+    }
+    mx->cv.notify_all();
+}
+HLE(coreinit, OSFastMutex_Lock) { fastmutex_lock(arg(c, 0)); }
+HLE(coreinit, OSFastMutex_TryLock) { ret(c, fastmutex_trylock(arg(c, 0))); }
+HLE(coreinit, OSFastMutex_Unlock) { fastmutex_unlock(arg(c, 0)); }
 
 struct HSemaphore {
     std::mutex m;
@@ -1125,26 +1374,33 @@ struct HEvent {
 };
 static ObjTable<HEvent> g_events;
 
-static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_point* deadline) {
+static void wake_timed_events() {
+    g_events.for_each([](uint32_t, HEvent* event) {
+        std::lock_guard<std::mutex> lock(event->m);
+        event->cv.notify_all();
+    });
+}
+
+static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_point* deadline, const uint64_t* simulation_deadline = nullptr) {
     HEvent* ev = g_events.get(addr);
     HostThread* t = t_self;
     std::unique_lock<std::mutex> lk(ev->m);
-    if (t && t->rejoin) {  // a rebuilt thread back in its saved wait: listed (or woken) there already
+    if (t && t->rejoin) {
         t->rejoin = false;
-        return park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline);
+        return park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline);
     }
     if (ev->signaled) {
         if (ev->auto_reset) ev->signaled = false;
         return true;
     }
     if (!t) {  // not a guest thread
-        bool ok = park_wait(lk, ev->cv, [&] { return ev->signaled; }, W_EVENT, addr, deadline);
+        bool ok = park_wait(lk, ev->cv, [&] { return ev->signaled; }, W_EVENT, addr, deadline, simulation_deadline);
         if (ok && ev->auto_reset) ev->signaled = false;
         return ok;
     }
     t->woken = false;
     ev->waiters.push_back(t);
-    if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline)) return true;
+    if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline)) return true;
     for (auto it = ev->waiters.begin(); it != ev->waiters.end(); ++it)  // timed out
         if (*it == t) { ev->waiters.erase(it); break; }
     return false;
@@ -1190,7 +1446,8 @@ HLE(coreinit, OSWaitEvent) {
 }
 HLE(coreinit, OSWaitEventWithTimeout) {
     auto deadline = std::chrono::steady_clock::now() + ticks_to_ns(arg64(c, 5));
-    ret(c, event_wait(arg(c, 0), &deadline));
+    const auto simulation_deadline = timebase::simulation_now() + arg64(c, 5);
+    ret(c, event_wait(arg(c, 0), &deadline, &simulation_deadline));
 }
 
 // OSMessageQueue: messages are 16 bytes
@@ -1205,8 +1462,7 @@ struct HQueue {
     uint32_t self_streak = 0;  // consecutive messages sent by that same thread
     uint64_t foreign = 0;      // messages sent by other threads (ends a throttled wait at once)
 };
-// WWHD_NO_SPIN_THROTTLE=1: never throttle self-post loops
-static const bool g_spin_throttle = getenv("WWHD_NO_SPIN_THROTTLE") == nullptr;
+static const bool g_spin_throttle = getenv("WWHD_SPIN_THROTTLE") != nullptr;
 static ObjTable<HQueue> g_queues;
 
 HLE(coreinit, OSInitMessageQueue) {
@@ -1230,9 +1486,17 @@ HLE(coreinit, OSSendMessage) {
             threads::current_thread());
     {
         std::unique_lock<std::mutex> lk(q->m);
+        const bool profiled = mainprof::on(c);
+        if (profiled) mainprof::bump(mainprof::g_sends);
         if (q->msgs.size() >= q->capacity) {
             if (!(flags & 1)) { ret(c, 0); return; }
+            const auto full_since = profiled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
+            if (profiled) {
+                mainprof::bump(mainprof::g_send_full);
+                mainprof::bump(mainprof::g_send_full_ns, (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                             std::chrono::steady_clock::now() - full_since).count());
+            }
         }
         if (flags & 2) q->msgs.push_front(msg); else q->msgs.push_back(msg);  // OS_MESSAGE_FLAG_HIGH_PRIORITY
         uint32_t self = threads::current_thread();
@@ -1325,15 +1589,32 @@ HLE(coreinit, OSInitRendezvous) {
     std::lock_guard<std::mutex> lk(r->m);
     r->cores.reset();
 }
-HLE(coreinit, OSWaitRendezvous) {
-    HRendezvous* r = g_rdv.get(arg(c, 0));
-    const uint32_t mask = arg(c, 1);
+static bool rendezvous_wait(Cpu* c, uint32_t addr, uint32_t mask, int64_t timeout_ns) {
+    HRendezvous* r = g_rdv.get(addr);
+    const uint32_t core = t_self ? t_self->core : 1u;
+    const auto t0 = std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> lk(r->m);
-    if (t_self && t_self->rejoin) t_self->rejoin = false;  // a rebuilt thread: its core marked in the save already
-    else r->cores.arrive(t_self ? t_self->core : 1u);
+    if (t_self && t_self->rejoin) t_self->rejoin = false;
+    else r->cores.arrive(core);
     r->cv.notify_all();
-    park_wait(lk, r->cv, [&] { return r->cores.complete(mask); }, W_RDV, arg(c, 0));
+    auto done = [&] { return r->cores.complete(mask); };
+    bool ok;
+    if (timeout_ns < 0) ok = park_wait(lk, r->cv, done, W_RDV, addr);
+    else {
+        const auto deadline = t0 + std::chrono::nanoseconds(timeout_ns);
+        const uint64_t simulation_deadline =
+            timebase::simulation_now() + (uint64_t)((unsigned __int128)timeout_ns * timebase::kTicksPerSec / 1000000000ull);
+        ok = park_wait(lk, r->cv, done, W_RDV, addr, &deadline, &simulation_deadline);
+    }
+    return ok;
+}
+HLE(coreinit, OSWaitRendezvous) {
+    rendezvous_wait(c, arg(c, 0), arg(c, 1), -1);
     ret(c, 1);
+}
+HLE(coreinit, OSWaitRendezvousWithTimeout) {
+    const int64_t timeout = (int64_t)arg64(c, 5);
+    ret(c, rendezvous_wait(c, arg(c, 0), arg(c, 1), timeout == -1 ? -1 : std::max<int64_t>(timeout, 0)) ? 1 : 0);
 }
 
 // ---------------------------------------------------------------- alarms
@@ -1359,6 +1640,17 @@ static std::unordered_map<uint32_t, uint64_t>& g_alarm_serial = g_alarm_serial_s
 static uint64_t g_next_serial = 1;
 static bool g_alarm_thread_started = false;
 
+void timebase::set_clock_rate(unsigned rate) {
+    if (game_clock::rate() == rate) return;
+    game_clock::set_rate(rate);
+    {
+        std::lock_guard<std::mutex> lock(g_alarm_mutex);
+        g_alarm_cv.notify_all();
+    }
+    wake_timed_events();
+    g_tick.notify();
+}
+
 static void alarm_thread() {
     Cpu* c = threads::make_service_cpu("alarm", 0x20000);
     platform::set_thread_name("alarm");
@@ -1366,9 +1658,14 @@ static void alarm_thread() {
     for (;;) {
         if (g_alarm_queue.empty()) { g_alarm_cv.wait(lk); continue; }
         auto it = g_alarm_queue.begin();
-        uint64_t now = timebase::now();
+        if (g_alarm_serial[it->second.guest] != it->second.serial) {
+            g_alarm_queue.erase(it);
+            continue;
+        }
+        uint64_t now = timebase::simulation_now();
         if (it->first > now) {
-            g_alarm_cv.wait_for(lk, ticks_to_ns(it->first - now));
+            threads::SchedulerTick::TimedWait timed(g_tick);
+            g_alarm_cv.wait_for(lk, ticks_to_ns(it->first - now) / game_clock::rate());
             continue;
         }
         // busy from here: the alarm queue changes and the callback runs (a save state waits for it)
@@ -1376,7 +1673,7 @@ static void alarm_thread() {
         threads::service_begin();
         lk.lock();
         it = g_alarm_queue.begin();
-        if (it == g_alarm_queue.end() || it->first > timebase::now()) {  // changed meanwhile (save state loaded)
+        if (it == g_alarm_queue.end() || it->first > timebase::simulation_now()) {
             threads::service_end();
             continue;
         }
@@ -1410,6 +1707,7 @@ static void arm_alarm(uint32_t alarm, uint64_t when, uint64_t period, uint32_t c
     g_alarm_serial[alarm] = s;
     g_alarm_queue.emplace(when, Alarm{t_self ? t_self->core : 1u, alarm, when, period, cb, s});
     g_alarm_cv.notify_all();
+    g_tick.notify();
 }
 
 // OSAlarm layout (Cemu): +0x04 name, +0x0C callback, +0x10 tag, +0x18 nextFire, +0x28 period, +0x30 tick, +0x38 userData
@@ -1421,7 +1719,7 @@ HLE(coreinit, OSSetAlarm) {
     uint32_t alarm = arg(c, 0), cb = c->r[7];
     uint64_t delay = arg64(c, 5);
     st32(alarm + 0x0C, cb);
-    arm_alarm(alarm, timebase::now() + delay, 0, cb);
+    arm_alarm(alarm, timebase::simulation_now() + delay, 0, cb);
     ret(c, 1);
 }
 HLE(coreinit, OSSetPeriodicAlarm) {
@@ -1429,7 +1727,7 @@ HLE(coreinit, OSSetPeriodicAlarm) {
     // the start is an OSTime (the game passes OSGetTime() + ..., JUTXfb 028A22D8)
     uint64_t start = timebase::to_host(os_time::to_guest(arg64(c, 5))), period = arg64(c, 7);
     st32(alarm + 0x0C, cb);
-    uint64_t now = timebase::now();
+    uint64_t now = timebase::simulation_now();
     uint64_t when = start;
     if (when < now && period) when += ((now - start) / period + 1) * period;
     arm_alarm(alarm, when, period, cb);
@@ -1438,6 +1736,8 @@ HLE(coreinit, OSSetPeriodicAlarm) {
 HLE(coreinit, OSCancelAlarm) {
     std::lock_guard<std::mutex> lk(g_alarm_mutex);
     g_alarm_serial[arg(c, 0)] = 0;
+    g_alarm_cv.notify_all();
+    g_tick.notify();
     ret(c, 1);
 }
 HLE(coreinit, OSSetAlarmUserData) { st32(arg(c, 0) + 0x38, arg(c, 1)); }
@@ -1507,8 +1807,14 @@ static std::string thread_name(HostThread* t) {
 
 bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_ms) {
     HostThread* me = t_self;
+    legacy_freeze_attempts.emplace_back();
     {
         std::lock_guard<std::mutex> l(g_frz_m);
+        auto& claim = legacy_freeze_attempts.back();
+        if (g_frozen || !g_freeze_ownership.claim(detail::FreezeKind::Legacy, freeze_owner_tag(), claim)) {
+            busy = "another freeze already owns the requester";
+            return false;
+        }
         g_frozen = true;
         g_frz_owner = me;
     }
@@ -1535,16 +1841,25 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
                 }
             }
         }
-        if (busy.empty()) { g_entry_parks = 0; return true; }
+        if (busy.empty()) {
+            g_entry_parks = 0;
+            std::lock_guard lock(g_frz_m);
+            return g_freeze_ownership.current(legacy_freeze_attempts.back());
+        }
         if (std::chrono::steady_clock::now() > end) { g_entry_parks = 0; return false; }
         std::this_thread::sleep_for(std::chrono::microseconds(200));
     }
 }
 
 void thaw() {
-    g_entry_parks = 0;
+    if (legacy_freeze_attempts.empty()) return;
+    const auto claim = legacy_freeze_attempts.back();
+    legacy_freeze_attempts.pop_back();
+    if (!claim.epoch) return;
     {
         std::lock_guard<std::mutex> l(g_frz_m);
+        if (!g_freeze_ownership.release(claim)) return;
+        g_entry_parks = 0;
         g_frozen = false;
         g_frz_owner = nullptr;
     }
@@ -1762,6 +2077,15 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
         std::lock_guard<std::mutex> l(s->m);
         w.u32(a);
         w.u32((uint32_t)s->count);
+    }
+    auto fm = sorted<HMutex>(g_fastmutexes);
+    w.u32((uint32_t)fm.size());
+    for (auto& [a, m] : fm) {
+        std::lock_guard<std::mutex> l(m->m);
+        w.u32(a);
+        w.u32(owner_guest(m->owner, ok));
+        w.u32((uint32_t)m->count);
+        if (!ok) { why = "a guest fast mutex is held by a host thread"; return false; }
     }
     return true;
 }
@@ -2033,6 +2357,7 @@ void threads_ss_load(ss::Reader& r) {
             t->core = s.core;
             t->exit_value = s.exit_value;
             t->woken = s.woken;
+            t->initialized.store(true, std::memory_order_release);
             (void)self;
             auto a = act.find(s.guest);
             if (a != act.end() && (a->second == ADrop || a->second == AStart)) {
@@ -2165,6 +2490,26 @@ void threads_ss_load(ss::Reader& r) {
             st32(a + 0xC, (uint32_t)v);
         }
     }
+    if (!r.at_end()) {
+        cnt = r.u32();
+        std::unordered_map<uint32_t, std::pair<uint32_t, int>> fxs;
+        for (uint32_t i = 0; i < cnt; i++) {
+            uint32_t a = r.u32(), o = r.u32(), n = r.u32();
+            fxs[a] = {o, (int)n};
+        }
+        for (auto& [a, m] : sorted<HMutex>(g_fastmutexes)) {
+            std::lock_guard<std::mutex> l(m->m);
+            m->owner = nullptr;
+            m->count = 0;
+        }
+        for (auto& [a, v] : fxs) {
+            HMutex* m = g_fastmutexes.get(a);
+            std::lock_guard<std::mutex> l(m->m);
+            std::lock_guard<std::mutex> lk(g_threads_mutex);
+            m->owner = owner_host(v.first);
+            m->count = m->owner ? v.second : 0;
+        }
+    }
     // parked threads re-check their conditions against the restored objects
     auto wake = [](auto& table) {
         table.for_each([](uint32_t, auto* o) {
@@ -2173,6 +2518,7 @@ void threads_ss_load(ss::Reader& r) {
         });
     };
     wake(g_mutexes);
+    wake(g_fastmutexes);
     wake(g_events);
     wake(g_queues);
     wake(g_sleepq);

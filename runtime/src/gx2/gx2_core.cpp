@@ -664,7 +664,7 @@ static void update_flips() {  // g_flip_mutex held
         }
         g_pending_flips.pop_front();
         g_last_flip_vsync = at;
-        g_last_flip_time = timebase::now();
+        g_last_flip_time = timebase::simulation_now();
         g_flip_count++;
     }
 }
@@ -997,7 +997,11 @@ HLE(gx2, GX2WaitForVsync) {
     }
     const auto deadline = vsync_time(vsync_index() + 1);
     if (wait_for_late_flip(deadline)) return;
-    threads::park_sleep_until(deadline);
+    static const bool preciseSleep = [] {
+        const char* value = getenv("WWHD_VSYNC_PRECISE");
+        return value && atoi(value) != 0;
+    }();
+    threads::park_sleep_until(deadline, preciseSleep);
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     update_flips();
     static uint64_t calls = 0;
