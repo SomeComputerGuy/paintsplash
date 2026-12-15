@@ -1131,6 +1131,8 @@ final class OptionsMenu extends Dialog {
         for (int i = 0; i < AUTO_STATE_MINUTES.length; i++) if (AUTO_STATE_MINUTES[i] == minutes) cur = i;
         choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur,
                 i -> a.setAutoState(AUTO_STATE_MINUTES[i]));
+        choice(R.string.opt_save_path, R.string.opt_save_path_hint, a.getResources().getStringArray(R.array.save_path_modes), Native.getOption("save_path"),
+                i -> { Native.setOption("save_path", i); a.prefs.edit().putInt("save_path", i).apply(); });
         for (int k = 1; k <= 2; k++) {
             int slot = 5 + k;
             if (minutes != 0 || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, a.getString(R.string.opt_auto_slot, k), false);

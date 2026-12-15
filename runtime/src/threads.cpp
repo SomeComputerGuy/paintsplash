@@ -22,6 +22,7 @@
 #include "platform.h"
 #include "runtime.h"
 #include "savestate.h"
+#include "state_metadata_validation.h"
 #include "no_destroy.h"
 #include "rendezvous.h"
 #include "hle/os_time.h"
@@ -1845,7 +1846,13 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
 }
 
 // can the threads of this snapshot be put back into the current process? (all threads parked)
+bool threads_ss_validate(ss::Reader r, std::string& why) {
+    if (!ss::metadata::threads<ThreadRec>(r)) { why = "corrupt threads section"; return false; }
+    return true;
+}
+
 bool threads_ss_check(ss::Reader r, std::string& why) {
+    if (!threads_ss_validate(r, why)) return false;
     uint32_t n = r.u32();
     std::vector<ThreadRec> recs(n);
     for (auto& t : recs) r.bytes(&t, sizeof t);

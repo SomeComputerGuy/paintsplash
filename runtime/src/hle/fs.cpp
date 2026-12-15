@@ -505,7 +505,6 @@ uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
     size_t n;
     {
         BlockingScope b;  // the calling thread waits for the disc; others on its core run
-        ss::prepare_host_write(dst, bytes);
         const auto t0 = std::chrono::steady_clock::now();
         n = fread(mem::ptr(dst), 1, bytes, f);
         if (mods::trace_on() && start < 0)

@@ -153,7 +153,6 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     else
         n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at host address %p\n", sig, si->si_addr);
     crash_write(buf, n);
-    if (sig == SIGSEGV && (n = ss::fault_note(buf, sizeof buf)) > 0) crash_write(buf, std::min<int>(n, sizeof buf - 1));
     crash_log_details();
     {
         char pn[200];

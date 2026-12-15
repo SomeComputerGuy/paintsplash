@@ -993,6 +993,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         installShaderTemplate();
         String failedDriver = applyGpuDriver();
         // the save state picker before the intro: the game waits for it from its first frame on
+        try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("wwhd", "save recovery failed", recoverFailure); }
         SavePages.recover(this);  // (a page turn a crash cut short)
         File play = playDir();  // (the randomized game's own save and states while it is played)
         boolean offerStates = !bench && (tourSlot != 0 || startMode() != START_INTRO) && !usedStateSlots(play).isEmpty();
@@ -1768,6 +1769,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("mod_jump_double", prefs.getBoolean("mod_jump_double", false) ? 1 : 0);
         Native.setOption("mod_jump_noauto", prefs.getBoolean("mod_jump_noauto", false) ? 1 : 0);
         Native.setOption("auto_state", tourSlot != 0 ? 0 : prefs.getInt("auto_state", 0));  // (no states while the tour runs)
+        Native.setOption("save_path", prefs.getInt("save_path", 0));
         Native.setOption("mod_run_speed", prefs.getInt("mod_run_speed", 100));
         Native.setOption("link_clothes", prefs.getInt("link_clothes", 0));
         Native.setOption("postbox_mail", prefs.getBoolean("postbox_mail", true) ? 1 : 0);

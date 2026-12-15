@@ -1040,6 +1040,7 @@ HLE(gx2, GX2SampleBottomGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::gue
 
 // ---------------------------------------------------------------- save states
 #include "../savestate.h"
+#include "../state_metadata_validation.h"
 namespace gfx { void ss_reset_surfaces(); }
 
 // the game is frozen between frames: finish all queued GPU work and let pending flips execute, so no
@@ -1081,7 +1082,13 @@ void gx2_ss_save(ss::Writer& w) {
     w.u64(g_swap_count + g_count_offset);
 }
 
+bool gx2_ss_validate(ss::Reader r, std::string& why) {
+    if (!ss::metadata::gx2(r, kNumRegs)) { why = "corrupt GX2 section"; return false; }
+    return true;
+}
+
 bool gx2_ss_check(ss::Reader r, std::string& why) {
+    if (!gx2_ss_validate(r, why)) return false;
     if (r.u32() != kNumRegs) { why = "GX2 register file size differs"; return false; }
     return r.ok;
 }

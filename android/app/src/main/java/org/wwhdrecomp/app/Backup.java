@@ -2,8 +2,12 @@ package org.wwhdrecomp.app;
 
 import android.content.ContentResolver;
 import android.net.Uri;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 
 import java.io.File;
+import java.io.FileDescriptor;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -164,8 +168,9 @@ final class Backup {
                     dst = new File(dir, n.substring(7) + ".importing");
                 }
                 if (dst == null) continue;
-                try (OutputStream out = new FileOutputStream(dst)) {
+                try (FileOutputStream out = new FileOutputStream(dst)) {
                     copy(zip, out);
+                    out.getFD().sync();
                 }
             }
         }
@@ -180,6 +185,7 @@ final class Backup {
                 dst.delete();
                 if (!new File(dir, n + ".importing").renameTo(dst)) throw new IOException("cannot write " + dst);
             }
+            syncDir(dir);
         }
         if (save) putSaveInPlace(base, incoming);
     }
@@ -200,13 +206,17 @@ final class Backup {
 
     // everything copied: swap the folders
     private static void putSaveInPlace(File base, File incoming) throws IOException {
+        syncTree(incoming);
         File save = new File(base, "save"), keep = new File(base, "save-before-import");
         deleteTree(keep);
         if (save.exists() && !save.renameTo(keep)) throw new IOException("cannot move the current save aside");
-        if (!incoming.renameTo(save)) {
-            //noinspection ResultOfMethodCallIgnored
-            keep.renameTo(save);
-            throw new IOException("cannot put the imported save in place");
+        try {
+            syncDir(base);
+            if (!incoming.renameTo(save)) throw new IOException("cannot put the imported save in place");
+            syncDir(base);
+        } catch (IOException failure) {
+            if (!save.exists() && keep.exists()) keep.renameTo(save);
+            throw failure;
         }
     }
 
@@ -230,12 +240,40 @@ final class Backup {
                 if (!tmp.renameTo(dst)) throw new IOException("cannot write " + dst);
             }
         }
+        syncDir(dir);
     }
 
     private static void copyIn(ContentResolver cr, Uri src, File dst) throws IOException {
-        try (InputStream in = cr.openInputStream(src); OutputStream out = new FileOutputStream(dst)) {
+        try (InputStream in = cr.openInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
             if (in == null) throw new IOException("cannot read " + src);
             copy(in, out);
+            out.getFD().sync();
+        }
+        syncDir(dst.getParentFile());
+    }
+
+    private static void syncDir(File dir) throws IOException {
+        if (dir == null) return;
+        try {
+            FileDescriptor fd = Os.open(dir.getPath(), OsConstants.O_RDONLY, 0);
+            try { Os.fsync(fd); } finally { Os.close(fd); }
+        } catch (ErrnoException failure) {
+            throw new IOException("Could not sync save files.", failure);
+        }
+    }
+
+    private static void syncTree(File dir) throws IOException {
+        File[] list = dir.listFiles();
+        if (list != null)
+            for (File c : list) if (c.isDirectory()) syncTree(c);
+        syncDir(dir);
+    }
+
+    static void recoverSave(File base) throws IOException {
+        File save = new File(base, "save"), keep = new File(base, "save-before-import");
+        if (!save.exists() && keep.exists()) {
+            if (!keep.renameTo(save)) throw new IOException("cannot restore the save");
+            syncDir(base);
         }
     }
 

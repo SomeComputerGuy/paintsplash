@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "ppc.h"
+#include "save_path.h"
 
 namespace ss {
 
@@ -69,10 +70,14 @@ struct SlotInfo {
     int64_t created = 0;  // ... as seconds since 1970 (the app shows it in the device's language)
     std::string area;  // stage name, if known
     int controller = 0;  // controls when saved: 0 unknown (older states), 1 GamePad, 2 Pro Controller
+    std::string path;
+    uint64_t bytes = 0;
 };
 SlotInfo slot_info(int slot);           // 1..kAllSlots
-void request_save(int slot);            // 1..kSlots
-void request_load(int slot);            // 1..kAllSlots
+void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
+void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
+SavePath save_path();
+void set_save_path(SavePath path);
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been
 // stopped and its state taken (the rest is written in the background), at most ~1 s
 void save_on_leave();
@@ -96,13 +101,6 @@ unsigned load_count();
 
 // ---- game thread: call at the frame boundary (top of the per-frame function) ----
 void service(Cpu* c);
-
-// host code about to write guest memory from the kernel (read() into it): a save's memory capture
-// that is still running keeps the old content first (a protected page would make read() fail)
-void prepare_host_write(uint32_t addr, uint32_t size);
-
-// crash log: what the copy-on-write fault handler saw (async-signal-safe enough: snprintf)
-int fault_note(char* buf, size_t n);
 
 // guest memory reader used while validating a snapshot (reads the snapshot's memory, not the live one)
 uint32_t snap_ld32(uint32_t ea);

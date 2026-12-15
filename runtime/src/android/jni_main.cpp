@@ -1084,6 +1084,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cheat_moon_fly") mods::set_moon_jump_speeds(mods::moon_jump_rise(), value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
+    else if (n == "save_path") ss::set_save_path(ss::SavePath(value));
     // the graphics benchmark (GraphicsPresets): GPU timing on, no sound, warps from the title screen
     else if (n == "benchmark") {
         gfx::set_benchmark(value != 0);
@@ -1108,6 +1109,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     std::string n = jstr(env, name);
     if (n == "ao_mode") return gfx::ao_mode();
     if (n == "auto_state") return ss::auto_interval();
+    if (n == "save_path") return (int)ss::save_path();
     if (n == "ao_hires") return gfx::ao_hires_enabled();
     if (n == "area_blur") return gfx::area_blur_enabled();
     if (n == "bloom_strength") return gfx::bloom_strength();
@@ -1237,13 +1239,15 @@ JNI_FN(jstring, warpWhere)(JNIEnv* env, jclass) { return env->NewStringUTF(mods:
 // {used, compatible, time, area, controller ("", "gamepad" or "pro")} of slot 1..8
 JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     ss::SlotInfo i = ss::slot_info(slot);
-    jobjectArray a = env->NewObjectArray(6, env->FindClass("java/lang/String"), nullptr);
+    jobjectArray a = env->NewObjectArray(8, env->FindClass("java/lang/String"), nullptr);
     env->SetObjectArrayElement(a, 0, env->NewStringUTF(i.used ? "1" : "0"));
     env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : "0"));
     env->SetObjectArrayElement(a, 2, env->NewStringUTF(i.when.c_str()));
     env->SetObjectArrayElement(a, 3, env->NewStringUTF(i.area.c_str()));
     env->SetObjectArrayElement(a, 4, env->NewStringUTF(i.controller == 2 ? "pro" : i.controller == 1 ? "gamepad" : ""));
     env->SetObjectArrayElement(a, 5, env->NewStringUTF(std::to_string(i.created).c_str()));
+    env->SetObjectArrayElement(a, 6, env->NewStringUTF(i.path.c_str()));
+    env->SetObjectArrayElement(a, 7, env->NewStringUTF(std::to_string(i.bytes).c_str()));
     return a;
 }
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { ss::request_save(slot); }

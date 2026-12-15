@@ -135,6 +135,8 @@
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
     <string name="opt_auto_state_hint">Saves a state as you play, without stopping the game, into two auto slots that take turns</string>
+    <string name="opt_save_path">Save path</string>
+    <string name="opt_save_path_hint">How a save state is written. Auto streams on this device and uses less memory</string>
     <string name="opt_back">Back</string>
     <string name="opt_bench">Find the best settings</string>
     <string name="opt_bench_hint">Runs a short test of this device and sets the preset from it (the game restarts)</string>
@@ -1152,6 +1154,11 @@
         <item>Every 2 min</item>
         <item>Every 5 min</item>
         <item>Every 10 min</item>
+    </string-array>
+    <string-array name="save_path_modes">
+        <item>Auto</item>
+        <item>Streaming (less memory)</item>
+        <item>Fast</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Auto</item>
