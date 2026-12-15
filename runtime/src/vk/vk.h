@@ -63,6 +63,7 @@ struct Image {
         VkImageAspectFlags aspects = 0;
         VkClearValue value{};
     } pendingClear;
+    VkImageUsageFlags usage = 0;
 };
 
 // A host image backing a guest surface (render target, depth buffer or sampled texture).

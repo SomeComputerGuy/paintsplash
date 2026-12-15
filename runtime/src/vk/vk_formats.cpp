@@ -178,7 +178,7 @@ FormatInfo format_info(uint32_t fmt, bool isDepth) {
     return f;
 }
 
-static VkFormat vertex_format_raw(uint32_t hw) {
+VkFormat vertex_format_raw(uint32_t hw) {
     // Latte E_HWFMT values (see Cafe/HW/Latte/ISA/LatteReg.h); data stays big-endian, the shader swaps
     switch (hw) {
     case 0x01: return VK_FORMAT_R8_UINT;                   // 8
@@ -199,13 +199,33 @@ static VkFormat vertex_format_raw(uint32_t hw) {
     }
 }
 
+static bool vertex_supported(VkFormat f) {
+    VkFormatProperties p{};
+    vkGetPhysicalDeviceFormatProperties(g_pd, f, &p);
+    return (p.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT) != 0;
+}
+
+uint32_t vertex_format_split_mask() {
+    static const uint32_t mask = [] {
+        const char* e = getenv("WWHD_VK_VERTEX_FALLBACK");
+        const bool force = e && strcmp(e, "1") == 0;
+        uint32_t m = 0;
+        const VkFormat raws[3] = {VK_FORMAT_R8G8B8_UINT, VK_FORMAT_R16G16B16_UINT, VK_FORMAT_R32G32B32_UINT};
+        for (VkFormat raw : raws)
+            if ((!vertex_supported(raw) || force) && vertex_supported(split_vertex_format(raw)) && vertex_supported(vertex_tail_format(raw))) m |= vertex_split_bit(raw);
+        if (m) LOG("[vk] vertex formats split RG+B (mask %u)", m);
+        return m;
+    }();
+    return mask;
+}
+
+bool vertex_format_splits(VkFormat rawFormat) { return (vertex_format_split_mask() & vertex_split_bit(rawFormat)) != 0; }
+
 VkFormat vertex_format(uint32_t hw) {
     VkFormat f = vertex_format_raw(hw);
     if (f == VK_FORMAT_UNDEFINED) return f;
-    VkFormatProperties p{};
-    vkGetPhysicalDeviceFormatProperties(g_pd, f, &p);
-    if (p.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT) return f;
-    // 3-component 8/16-bit vertex formats are optional: fetch a 4th component the shader ignores
+    if (vertex_format_splits(f)) return split_vertex_format(f);
+    if (vertex_supported(f)) return f;
     if (f == VK_FORMAT_R8G8B8_UINT) return VK_FORMAT_R8G8B8A8_UINT;
     if (f == VK_FORMAT_R16G16B16_UINT) return VK_FORMAT_R16G16B16A16_UINT;
     return f;

@@ -720,6 +720,7 @@ bool create_image(Image& img, VkImageType type, VkImageViewType viewType, VkForm
     img.mips = mips;
     img.cube = cube;
     img.aspect = isDepth ? (VK_IMAGE_ASPECT_DEPTH_BIT | (stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : 0)) : VK_IMAGE_ASPECT_COLOR_BIT;
+    img.usage = usage;
     img.layout = VK_IMAGE_LAYOUT_UNDEFINED;
     img.use = Use::NONE;
     img.attachViews.assign(layers, VK_NULL_HANDLE);
@@ -748,6 +749,19 @@ VkImageView attachment_view(Image& img, uint32_t layer) {
         vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
         vi.format = img.format;
         vi.subresourceRange = {img.aspect, 0, 1, layer, 1};
+        static const bool explicitUsage = [] {
+            const char* e = getenv("WWHD_VK_ATTACHMENT_VIEW_USAGE");
+            if (e && !strcmp(e, "1")) return true;
+            if (e && !strcmp(e, "0")) return false;
+            return R.props.vendorID == 0x8086;
+        }();
+        VkImageViewUsageCreateInfo vu{VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO};
+        if (explicitUsage) {
+            const bool depth = (img.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
+            const VkImageUsageFlags want = depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+            vu.usage = img.usage & want;
+            if (vu.usage) vi.pNext = &vu;
+        }
         VK_CHECK(vkCreateImageView(R.device, &vi, nullptr, &v));
     }
     return v;
@@ -1049,6 +1063,7 @@ static void create_device() {
     en.independentBlend = avail.independentBlend;
     en.dualSrcBlend = avail.dualSrcBlend;
     en.logicOp = avail.logicOp;
+    en.geometryShader = avail.geometryShader;
     en.largePoints = avail.largePoints;
     en.shaderClipDistance = avail.shaderClipDistance;
     en.fragmentStoresAndAtomics = avail.fragmentStoresAndAtomics;

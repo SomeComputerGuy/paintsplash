@@ -4,6 +4,8 @@
 #include <volk.h>  // Vulkan through function pointers (no prototypes; see create_device)
 
 #include <cstdint>
+#include <regex>
+#include <string>
 
 namespace gfx {
 
@@ -38,7 +40,52 @@ void formats_init(VkPhysicalDevice pd);
 // isDepth: the surface is used as a depth buffer (selects depth formats)
 FormatInfo format_info(uint32_t gx2Format, bool isDepth);
 // uint vertex format for a Latte vertex fetch format (the shader byte-swaps and decodes)
+VkFormat vertex_format_raw(uint32_t hwFormat);
 VkFormat vertex_format(uint32_t hwFormat);
+uint32_t vertex_format_split_mask();
+bool vertex_format_splits(VkFormat rawFormat);
+
+inline VkFormat split_vertex_format(VkFormat format) {
+    return format == VK_FORMAT_R8G8B8_UINT ? VK_FORMAT_R8G8_UINT : format == VK_FORMAT_R16G16B16_UINT ? VK_FORMAT_R16G16_UINT :
+           format == VK_FORMAT_R32G32B32_UINT ? VK_FORMAT_R32G32_UINT : format;
+}
+inline VkFormat vertex_tail_format(VkFormat format) {
+    return format == VK_FORMAT_R8G8B8_UINT ? VK_FORMAT_R8_UINT : format == VK_FORMAT_R16G16B16_UINT ? VK_FORMAT_R16_UINT :
+           format == VK_FORMAT_R32G32B32_UINT ? VK_FORMAT_R32_UINT : VK_FORMAT_UNDEFINED;
+}
+inline uint32_t vertex_tail_offset(VkFormat format) {
+    return format == VK_FORMAT_R8G8B8_UINT ? 2u : format == VK_FORMAT_R16G16B16_UINT ? 4u : format == VK_FORMAT_R32G32B32_UINT ? 8u : 0u;
+}
+inline uint32_t vertex_split_bit(VkFormat format) {
+    return format == VK_FORMAT_R8G8B8_UINT ? 1u : format == VK_FORMAT_R16G16B16_UINT ? 2u : format == VK_FORMAT_R32G32B32_UINT ? 4u : 0u;
+}
+inline bool rewrite_vertex_split(std::string& source, const char* name, int location, uint32_t tailLocation) {
+    std::string decl = "ATTR_LAYOUT(" + std::to_string(location) + ") in uvec4 " + name + ";";
+    size_t pos = source.find(decl);
+    std::string head = "ATTR_LAYOUT(" + std::to_string(location) + ") in uvec4 " + name + "Head;";
+    if (pos == std::string::npos) {
+        decl = std::string("in uvec4 ") + name + ";";
+        pos = source.find(decl);
+        head = std::string("in uvec4 ") + name + "Head;";
+        if (pos == std::string::npos) {
+            const std::string loc = std::to_string(location);
+            const std::regex input("(?:layout\\s*\\(\\s*location\\s*=\\s*" + loc + "\\s*\\)|ATTR_LAYOUT\\(\\s*" + loc +
+                "\\s*\\))\\s*(in\\s+uvec4\\s+([A-Za-z_][A-Za-z_0-9]*)\\s*;)");
+            std::smatch match;
+            if (!std::regex_search(source, match, input)) return false;
+            const std::string iname = match.str(2);
+            if (iname == std::string(name) + "Head") return false;
+            source.replace(match.position(1), match.str(1).size(),
+                "in uvec4 " + iname + "Head;\nlayout(location = " + std::to_string(tailLocation) + ") in uint " + iname +
+                    "Tail;\n#define " + iname + " uvec4(" + iname + "Head.xy, " + iname + "Tail, 1u)\n");
+            return true;
+        }
+    }
+    std::string repl = head + "\nlayout(location = " + std::to_string(tailLocation) + ") in uint " + name + "Tail;\n#define " + name +
+                       " uvec4(" + name + "Head.xy, " + name + "Tail, 1u)\n";
+    source.replace(pos, decl.size(), repl);
+    return true;
+}
 
 // convert one row of `count` texels (or blocks, for compressed guest data) from guest layout to
 // host layout. For decoded BC formats `dst` receives 4 texel rows: `dstPitch` bytes apart.

@@ -25,6 +25,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "vk_record.h"
 #include "../mem_writes.h"
 #include "flat_table.h"
+#include <glslang/Public/ShaderLang.h>
 
 #include <climits>
 #include <fcntl.h>
@@ -55,6 +56,7 @@ using namespace Latte;
 namespace mods { std::string current_area(); }  // warp.cpp (area tags)
 
 namespace gfx {
+bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log);
 static float bitsf_(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
 // debug: WWHD_LOG_FRAME=n or n-m logs every draw of those frames
@@ -502,6 +504,12 @@ struct Shader {
     bool clampWanted = false;
     Module* clampMod = nullptr;
     uint64_t srcHash = 0;  // the translation's source (WWHD_NARROW_KEYS=2 compares it)
+    struct SplitAttr {
+        uint32_t semantic;
+        int32_t location;
+        uint32_t tailLocation;
+    };
+    std::vector<SplitAttr> splitAttrs;
 };
 // compile state of a shader (translation failure, or its module's compile)
 static const std::atomic<int>& shader_state(const Shader* s) { return s->mod ? s->mod->state : s->state; }
@@ -768,6 +776,16 @@ static bool depth_clamp_variant(const std::string& src, bool vertex, std::string
 // defer (the cache replay) a new module is only created, keeping the source, and compiled later
 static void compile_shader(Shader* sh, bool defer = false) {
     std::string src = sh->dec->strBuf_shaderSource->c_str();
+    if (sh->vertex)
+        for (auto& sa : sh->splitAttrs) {
+            std::string name = "attrDataSem" + std::to_string(sa.semantic);
+            if (!rewrite_vertex_split(src, name.c_str(), sa.location, sa.tailLocation)) {
+                LOG("[gfx] vertex shader: split attribute %s not rewritten", name.c_str());
+                sh->state = CS_FAILED;
+                free_source(sh);
+                return;
+            }
+        }
     // Depth-only and shaded variants of the same geometry must rasterize identical positions:
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
@@ -1411,6 +1429,25 @@ static uint64_t cemu_program_hash(uint32_t addr, uint32_t size) {
     return h1 + h2;
 }
 
+static std::vector<Shader::SplitAttr> split_attrs_for(LatteFetchShader* fs, const LatteDecompilerShader* dec) {
+    std::vector<Shader::SplitAttr> out;
+    if (!fs || !dec || !vertex_format_split_mask()) return out;
+    int32_t tail = -1;
+    for (int32_t loc : dec->resourceMapping.attributeMapping)
+        if (loc > tail) tail = loc;
+    if (tail < 0) return out;
+    uint32_t next = (uint32_t)tail + 1;
+    for (auto& g : fs->bufferGroups)
+        for (sint32 j = 0; j < g.attribCount; j++) {
+            auto& a = g.attrib[j];
+            const int32_t loc = dec->resourceMapping.attributeMapping[a.semanticId];
+            if (loc < 0) continue;
+            if (vertex_format_splits(vertex_format_raw((uint32_t)a.format)))
+                out.push_back({(uint32_t)a.semanticId, loc, next++});
+        }
+    return out;
+}
+
 // a vertex shader (LatteSHRC_UpdateVSBaseHash, LatteSHRC_CalcVSAuxHash): the program, the fetch shader,
 // the PS input table, PA_CL_VTE_CNTL, rects / points, stream out, the clip space; aux: stream-out
 // strides and integer-format textures
@@ -1443,6 +1480,7 @@ static void pack_vertex_shader(Shader* s, const uint32_t* regs, uint32_t addr, u
             addr, (unsigned long long)cemu_program_hash(addr, size), (unsigned long long)fs->key,
             (unsigned long long)LatteSHRC_GetPSInputTable()->key, regs[REGADDR::PA_CL_VTE_CNTL], prim, regs[mmVGT_STRMOUT_EN],
             regs[REGADDR::PA_CL_CLIP_CNTL]);
+    s->splitAttrs = split_attrs_for(fs, s->dec);
     use_pack_shader(s, base, aux + auxTex, 'v', addr);
 }
 
@@ -1669,6 +1707,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->clampWanted = twin->clampWanted;
             a->clampMod = twin->clampMod;
             a->gatherUnits = twin->gatherUnits;
+            a->splitAttrs = twin->splitAttrs;
             g_shaders[key] = a;
             hot = {key, a};
             mark_used(a);
@@ -1816,6 +1855,15 @@ static VkBlendOp blend_op(uint32_t f) {
     case 4: return VK_BLEND_OP_REVERSE_SUBTRACT;
     default: return VK_BLEND_OP_ADD;
     }
+}
+static bool logic_op_of(uint32_t rop, VkLogicOp& op) {
+    static const VkLogicOp t[16] = {VK_LOGIC_OP_CLEAR, VK_LOGIC_OP_NOR, VK_LOGIC_OP_AND_INVERTED, VK_LOGIC_OP_COPY_INVERTED,
+                                    VK_LOGIC_OP_AND_REVERSE, VK_LOGIC_OP_INVERT, VK_LOGIC_OP_XOR, VK_LOGIC_OP_NAND,
+                                    VK_LOGIC_OP_AND, VK_LOGIC_OP_EQUIVALENT, VK_LOGIC_OP_NO_OP, VK_LOGIC_OP_OR_INVERTED,
+                                    VK_LOGIC_OP_COPY, VK_LOGIC_OP_OR_REVERSE, VK_LOGIC_OP_OR, VK_LOGIC_OP_SET};
+    if ((rop >> 4) != (rop & 0xF)) return false;
+    op = t[rop >> 4];
+    return true;
 }
 static VkCompareOp compare_op(uint32_t f) {
     static const VkCompareOp t[8] = {VK_COMPARE_OP_NEVER, VK_COMPARE_OP_LESS, VK_COMPARE_OP_EQUAL, VK_COMPARE_OP_LESS_OR_EQUAL,
@@ -2090,7 +2138,7 @@ static inline void ahead_found(Pipeline* pl) {
 
 // everything vkCreateGraphicsPipelines points to, kept alive for a background compile
 struct PipelineDesc {
-    VkPipelineShaderStageCreateInfo stages[2];
+    VkPipelineShaderStageCreateInfo stages[3];
     std::vector<VkVertexInputBindingDescription> bindings;
     std::vector<VkVertexInputAttributeDescription> attribs;
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
@@ -2206,6 +2254,86 @@ static VkPipelineColorBlendAttachmentState coverage_blend(const VkPipelineColorB
     return c;
 }
 
+static VkShaderModule rect_gs_module(const uint32_t* regs, Shader* vs) {
+    static std::unordered_map<uint64_t, VkShaderModule> cache;
+    static std::unordered_set<uint64_t> failed;
+    LatteShaderPSInputTable* table = LatteSHRC_GetPSInputTable();
+    std::vector<int32_t> sems;
+    std::string src = "#version 450\nlayout(triangles) in;\nlayout(triangle_strip) out;\nlayout(max_vertices = 4) out;\n";
+    for (int pass = 0; pass < 2; pass++) {
+        for (uint32_t i = 0; i < 32; i++) {
+            if (!(vs->dec->outputParameterMask & (1u << i))) continue;
+            const int32_t sem = table->getVertexShaderOutParamSemanticId((uint32_t*)regs, (int32_t)i);
+            if (sem < 0) continue;
+            auto* imp = table->getPSImportBySemanticId(sem);
+            if (!imp) continue;
+            if (!pass) sems.push_back(sem);
+            char buf[224];
+            snprintf(buf, sizeof buf, "layout(location = %d) %s%s%s vec4 passParameterSem%d%s;\n",
+                     table->getPSImportLocationBySemanticId(sem), imp->isFlat ? "flat " : "",
+                     imp->isNoPerspective ? "noperspective " : "", pass ? "out" : "in", sem, pass ? "Out" : "In[]");
+            src += buf;
+        }
+    }
+    src += "vec4 gen4thVertexA(vec4 a, vec4 b, vec4 c) { return b - (c - a); }\n";
+    src += "vec4 gen4thVertexB(vec4 a, vec4 b, vec4 c) { return c - (b - a); }\n";
+    src += "vec4 gen4thVertexC(vec4 a, vec4 b, vec4 c) { return c + (b - a); }\n";
+    src += "void main() {\n";
+    src += "float d01 = length(gl_in[1].gl_Position.xy - gl_in[0].gl_Position.xy);\n";
+    src += "float d02 = length(gl_in[2].gl_Position.xy - gl_in[0].gl_Position.xy);\n";
+    src += "float d12 = length(gl_in[2].gl_Position.xy - gl_in[1].gl_Position.xy);\n";
+    char buf[256];
+    auto emit_seq = [&](const int (&seq)[4], char variant) {
+        for (int k = 0; k < 4; k++) {
+            if (seq[k] == 3) {
+                for (int32_t sem : sems) {
+                    snprintf(buf, sizeof buf, "passParameterSem%dOut = gen4thVertex%c(passParameterSem%dIn[0], passParameterSem%dIn[1], passParameterSem%dIn[2]);\n", sem, variant, sem, sem, sem);
+                    src += buf;
+                }
+                snprintf(buf, sizeof buf, "gl_Position = gen4thVertex%c(gl_in[0].gl_Position, gl_in[1].gl_Position, gl_in[2].gl_Position);\n", variant);
+                src += buf;
+            } else {
+                for (int32_t sem : sems) {
+                    snprintf(buf, sizeof buf, "passParameterSem%dOut = passParameterSem%dIn[%d];\n", sem, sem, seq[k]);
+                    src += buf;
+                }
+                snprintf(buf, sizeof buf, "gl_Position = gl_in[%d].gl_Position;\n", seq[k]);
+                src += buf;
+            }
+            src += "EmitVertex();\n";
+        }
+    };
+    const int seqA[4] = {2, 1, 0, 3}, seqB[4] = {1, 2, 0, 3}, seqC[4] = {0, 1, 2, 3};
+    src += "if (d01 > d02 && d01 > d12) {\n";
+    emit_seq(seqA, 'A');
+    src += "} else if (d02 > d01 && d02 > d12) {\n";
+    emit_seq(seqB, 'B');
+    src += "} else {\n";
+    emit_seq(seqC, 'C');
+    src += "}\n}\n";
+    const uint64_t hash = hash_bytes(src.data(), src.size(), 0x4753ull);
+    if (auto it = cache.find(hash); it != cache.end()) return it->second;
+    if (failed.count(hash)) return VK_NULL_HANDLE;
+    std::vector<uint32_t> spirv;
+    std::string log;
+    if (!compile_glsl_stage(src.c_str(), EShLangGeometry, spirv, log)) {
+        failed.insert(hash);
+        LOG("[gfx] rects geometry shader failed: %s", log.c_str());
+        return VK_NULL_HANDLE;
+    }
+    VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    ci.codeSize = spirv.size() * 4;
+    ci.pCode = spirv.data();
+    VkShaderModule mod = VK_NULL_HANDLE;
+    if (vkCreateShaderModule(R.device, &ci, nullptr, &mod) != VK_SUCCESS) {
+        failed.insert(hash);
+        LOG("[gfx] rects geometry shader module failed");
+        return VK_NULL_HANDLE;
+    }
+    cache[hash] = mod;
+    return mod;
+}
+
 static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs, uint64_t fsKey, const PipelineState& st) {
     if (hud_cov_slot(st) && !coverage_module(ps->mod).module) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
@@ -2240,6 +2368,18 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         return wait_compiled(it->second->status) ? it->second : nullptr;
     }
     if (!ensure_module(vm) || !ensure_module(pm)) return nullptr;  // (freed: made again from the disk cache)
+    VkShaderModule gsMod = VK_NULL_HANDLE;
+    if (st.topology == 0x11) {
+        if (!R.features.geometryShader || g_building_ahead) return nullptr;
+        gsMod = rect_gs_module(regs, vs);
+        if (!gsMod) return nullptr;
+    }
+    for (auto& sa : vs->splitAttrs)
+        if (sa.tailLocation >= R.props.limits.maxVertexInputAttributes) {
+            static std::atomic<uint64_t> dropped{0};
+            if (dropped++ < 8) LOG("[gfx] vertex split tail location %u exceeds device limit %u", sa.tailLocation, R.props.limits.maxVertexInputAttributes);
+            return nullptr;
+        }
     auto* pl = new Pipeline();
     pl->lastUse = R.frame;
     pl->recipe = recipe_hash(regs, vs, ps, fsKey, st);
@@ -2254,6 +2394,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, vm->module, "main", nullptr};
     d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
                     hud_cov_slot(st) ? coverage_module(pm).module : pm->module, "main", nullptr};
+    if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
     // vertex input: attributes fetched as uint and decoded (byte-swapped) in the shader
     for (auto& g : fs->bufferGroups) {
         bool instanced = false, any = false;
@@ -2264,6 +2405,13 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             VkFormat vf = vertex_format((uint32_t)a.format);
             if (vf == VK_FORMAT_UNDEFINED) continue;
             d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
+            const VkFormat raw = vertex_format_raw((uint32_t)a.format);
+            if (vertex_format_splits(raw)) {
+                uint32_t tailLoc = 0;
+                for (auto& sa : vs->splitAttrs)
+                    if (sa.semantic == (uint32_t)a.semanticId) { tailLoc = sa.tailLocation; break; }
+                d->attribs.push_back({tailLoc, (uint32_t)g.attributeBufferIndex, vertex_tail_format(raw), (uint32_t)(a.offset + vertex_tail_offset(raw))});
+            }
             if (a.fetchType == LatteConst::VertexFetchType2::INSTANCE_DATA) instanced = true;
             any = true;
         }
@@ -2276,11 +2424,13 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->vi.pVertexBindingDescriptions = d->bindings.data();
     d->vi.vertexAttributeDescriptionCount = (uint32_t)d->attribs.size();
     d->vi.pVertexAttributeDescriptions = d->attribs.data();
-    d->ia.topology = topology_of(st.topology);
+    d->ia.topology = st.topology == 0x11 ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : topology_of(st.topology);
     d->vp.viewportCount = d->vp.scissorCount = 1;
     d->rs.depthClampEnable = st.depthClamp && R.features.depthClamp;
     d->rs.polygonMode = VK_POLYGON_MODE_FILL;
-    d->rs.cullMode = ((st.cull & 1) ? VK_CULL_MODE_FRONT_BIT : 0) | ((st.cull & 2) ? VK_CULL_MODE_BACK_BIT : 0);
+    bool cullFront = st.cull & 1, cullBack = st.cull & 2;
+    if (st.topology == 0x11) { if (st.frontCCW) cullBack = cullFront; else cullFront = cullBack; }
+    d->rs.cullMode = (cullFront ? VK_CULL_MODE_FRONT_BIT : 0) | (cullBack ? VK_CULL_MODE_BACK_BIT : 0);
     d->rs.frontFace = st.frontCCW ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
     d->rs.depthBiasEnable = VK_TRUE;  // values are dynamic (zero when the game disables the offset)
     d->rs.lineWidth = 1.0f;
@@ -2346,6 +2496,19 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     if (!R.features.independentBlend && firstUsed >= 0)
         for (uint32_t i = 0; i < colorCount; i++) d->blend[i] = d->blend[firstUsed];
     if (hud_cov_slot(st) && hud_cov_slot(st) < 8) d->blend[hud_cov_slot(st)] = coverage_blend(d->blend[0]);
+    {
+        const uint32_t rop = (st.colorControl >> 16) & 0xFF;
+        if (rop != 0xCC) {
+            VkLogicOp op;
+            if (logic_op_of(rop, op) && R.features.logicOp) {
+                d->cb.logicOpEnable = VK_TRUE;
+                d->cb.logicOp = op;
+            } else {
+                static std::atomic<uint64_t> dropped{0};
+                if (dropped++ < 8) LOG("[gfx] color logic op %02X not applied (known %d, feature %d)", rop, (int)logic_op_of(rop, op), (int)R.features.logicOp);
+            }
+        }
+    }
     d->cb.attachmentCount = colorCount;
     d->cb.pAttachments = d->blend;
     d->dyn[0] = VK_DYNAMIC_STATE_VIEWPORT;
@@ -2357,7 +2520,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->dyn[6] = VK_DYNAMIC_STATE_STENCIL_REFERENCE;
     d->dy.dynamicStateCount = 7;
     d->dy.pDynamicStates = d->dyn;
-    d->pi.stageCount = 2;
+    d->pi.stageCount = gsMod ? 3 : 2;
     d->pi.pStages = d->stages;
     d->pi.pVertexInputState = &d->vi;
     d->pi.pInputAssemblyState = &d->ia;
@@ -3220,6 +3383,7 @@ struct DrawState {
     VkBuffer vb[16] = {};
     VkDeviceSize vbOffset[16] = {};
     VkBuffer ib = VK_NULL_HANDLE;
+    VkIndexType ibType = VK_INDEX_TYPE_UINT32;
     bool valid = false;
 };
 static DrawState g_ds;
@@ -3356,8 +3520,11 @@ static bool build_indices(uint32_t prim, uint32_t count, uint32_t indexType, uin
         for (uint32_t i = 0; i < count; i++) out.push_back(idx(i));
         if (count) out.push_back(idx(0));
         return true;
+    case 0x11:
+        type = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        break;
     default:
-        return false;  // rects and adjacency primitives: not supported yet
+        return false;
     }
     if (indexAddr) {  // the common case: lists and strips, converted in tight loops
         out.resize(count);
@@ -3380,6 +3547,8 @@ struct DrawIndices {
     Upload u;
     uint32_t n = 0;
     VkPrimitiveTopology type = VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+    VkIndexType indexType = VK_INDEX_TYPE_UINT32;
+    uint32_t elem = 4;
 };
 static uint64_t g_index_reused, g_index_built, g_index_kept;
 
@@ -3401,7 +3570,7 @@ struct Arena {
     bool tried = false;
 };
 Arena A;
-struct Kept { uint32_t off, cls, n, gen, prim, indexType; VkPrimitiveTopology type; uint64_t used; };
+struct Kept { uint32_t off, cls, n, gen, prim, indexType; VkPrimitiveTopology type; uint64_t used; uint32_t elem = 4; };
 struct Seen { uint32_t gen; uint64_t frame; uint8_t drops; };
 std::unordered_map<uint64_t, Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
@@ -3447,11 +3616,37 @@ void release(const Kept& k) {  // once the GPU is done with the submissions that
 }
 }  // namespace keepidx
 
+static bool build_indices_native(uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, std::vector<uint8_t>& out,
+                                 VkPrimitiveTopology& type, VkIndexType& it) {
+    switch (prim) {
+    case 1: type = VK_PRIMITIVE_TOPOLOGY_POINT_LIST; break;
+    case 2: type = VK_PRIMITIVE_TOPOLOGY_LINE_LIST; break;
+    case 3: type = VK_PRIMITIVE_TOPOLOGY_LINE_STRIP; break;
+    case 4: type = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; break;
+    case 6: type = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP; break;
+    default: return false;
+    }
+    const void* src = mem::ptr(indexAddr);
+    switch (indexType) {
+    case 0:
+    case 1: {
+        const uint32_t elem = indexType ? 4 : 2;
+        it = elem == 2 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
+        out.resize((size_t)count * elem);
+        memcpy(out.data(), src, (size_t)count * elem);
+        return true;
+    }
+    default: return false;
+    }
+}
+
 static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, DrawIndices& out) {
     struct Entry { DrawIndices d; uint32_t prim, indexType, gen; };
     static FlatTable<Entry> cache;
     static uint64_t serial = ~0ull;
     static std::vector<uint32_t> tmp;  // render thread; storage reused across draws
+    static std::vector<uint8_t> tmpB;
+    const bool native = indexAddr && (indexType == 0 || indexType == 1) && (prim == 1 || prim == 2 || prim == 3 || prim == 4 || prim == 6);
     command_buffer();
     if (R.cmdSerial != serial) {  // transient memory is only valid within one submission
         cache.clear();
@@ -3489,15 +3684,22 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
             if (same && ((indexAddr >> 6) + R.frame) % 16 == 0) {  // compared now and then, as kept vertices
                 const uint32_t gen = memw::now();
                 VkPrimitiveTopology t;
-                same = build_indices(prim, count, indexType, indexAddr, tmp, t) && tmp.size() == e.n &&
-                       memcmp(A.ptr + e.off, tmp.data(), (size_t)e.n * 4) == 0;
+                if (e.elem == 4) {
+                    same = build_indices(prim, count, indexType, indexAddr, tmp, t) && tmp.size() == e.n &&
+                           memcmp(A.ptr + e.off, tmp.data(), (size_t)e.n * 4) == 0;
+                } else {
+                    VkIndexType it;
+                    same = build_indices_native(prim, count, indexType, indexAddr, tmpB, t, it) &&
+                           tmpB.size() == (size_t)e.n * e.elem && memcmp(A.ptr + e.off, tmpB.data(), tmpB.size()) == 0;
+                }
                 if (!same) g_stale_reuses++;
                 else e.gen = gen;
             }
             if (same) {
                 e.used = R.frame;
                 g_index_kept++;
-                out = DrawIndices{Upload{A.buf, e.off, A.ptr + e.off}, e.n, e.type};
+                out = DrawIndices{Upload{A.buf, e.off, A.ptr + e.off}, e.n, e.type,
+                                  e.elem == 2 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32, e.elem};
                 cache[key] = {out, prim, indexType, e.gen};
                 return true;
             }
@@ -3508,9 +3710,23 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
         }
     }
     uint32_t gen = memw::now();  // before reading: a write during it makes the next use convert again
-    if (!build_indices(prim, count, indexType, indexAddr, tmp, out.type)) return false;
+    const uint8_t* raw = nullptr;
+    uint32_t rawBytes = 0;
+    if (native) {
+        if (!build_indices_native(prim, count, indexType, indexAddr, tmpB, out.type, out.indexType)) return false;
+        out.elem = out.indexType == VK_INDEX_TYPE_UINT16 ? 2 : 4;
+        out.n = count;
+        raw = tmpB.data();
+        rawBytes = (uint32_t)tmpB.size();
+    } else {
+        if (!build_indices(prim, count, indexType, indexAddr, tmp, out.type)) return false;
+        out.indexType = VK_INDEX_TYPE_UINT32;
+        out.elem = 4;
+        out.n = (uint32_t)tmp.size();
+        raw = (const uint8_t*)tmp.data();
+        rawBytes = (uint32_t)(tmp.size() * 4);
+    }
     g_index_built++;
-    out.n = (uint32_t)tmp.size();
     // unchanged since an earlier conversion: kept from now on
     if (cacheable && g_on && out.n) {
         auto sn = seen.find(key);
@@ -3522,9 +3738,9 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
                 release(old->second);
                 kept.erase(old);
             }
-            if (alloc(out.n * 4, off, cls)) {
-                memcpy(A.ptr + off, tmp.data(), (size_t)out.n * 4);
-                kept[key] = Kept{off, cls, out.n, gen, prim, indexType, out.type, R.frame};
+            if (alloc(rawBytes, off, cls)) {
+                memcpy(A.ptr + off, raw, rawBytes);
+                kept[key] = Kept{off, cls, out.n, gen, prim, indexType, out.type, R.frame, out.elem};
                 seen.erase(sn);
                 out.u = Upload{A.buf, off, A.ptr + off};
                 cache[key] = {out, prim, indexType, gen};
@@ -3535,7 +3751,7 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
             sn->second.frame = R.frame;
         }
     }
-    out.u = out.n ? upload(tmp.data(), tmp.size() * 4, 16) : Upload{};
+    out.u = out.n ? upload(raw, rawBytes, out.elem) : Upload{};
     if (cacheable) cache[key] = {out, prim, indexType, gen};
     return true;
 }
@@ -4313,8 +4529,10 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
         compile_deferred(pi->second);
         if (shader_state(vi->second) != CS_READY || shader_state(pi->second) != CS_READY) { i++; continue; }
         for (int k = 0; k < 16; k++) regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + k * 7 + 2] = r.strides[k];
+        const uint32_t topo = r.st.topology;
         g_ahead_recipe = recipe_hash(r);
-        get_pipeline(regs.data(), vi->second, pi->second, fi->second, r.fsKey, r.st);
+        Pipeline* pl = get_pipeline(regs.data(), vi->second, pi->second, fi->second, r.fsKey, r.st);
+        if (!pl && topo == 0x11 && R.features.geometryShader) { i++; continue; }
         g_pending_pipelines[i] = g_pending_pipelines.back();
         g_pending_pipelines.pop_back();
         g_recipes_built++;
@@ -5006,11 +5224,12 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     } else {
         // the index buffer stays bound at the start of its chunk; draws select theirs with firstIndex
         const Upload& u = indices.u;
-        if (!g_ds.valid || g_ds.ib != u.buf) {
-            vkCmdBindIndexBuffer(cmd, u.buf, 0, VK_INDEX_TYPE_UINT32);
+        if (!g_ds.valid || g_ds.ib != u.buf || g_ds.ibType != indices.indexType) {
+            vkCmdBindIndexBuffer(cmd, u.buf, 0, indices.indexType);
             g_ds.ib = u.buf;
+            g_ds.ibType = indices.indexType;
         }
-        vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / 4), (int32_t)baseVertex, 0);
+        vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
     // debug: WWHD_DUMP_DRAWS=frame:i,j,k dumps color target 0 after those draws
     static uint64_t dumpFrame = ~0ull;
@@ -5343,7 +5562,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     st.targetMask = regs[REGADDR::CB_TARGET_MASK];
     for (int i = 0; i < 8; i++)
         if ((absentColors >> i) & 1) st.targetMask &= ~(0xFu << (4 * i));  // (pass subset: kept, not written)
-    st.topology = (uint32_t)ptype;
+    st.topology = prim == 0x11 ? 0x11 : (uint32_t)ptype;
     st.cull = (cf ? 1 : 0) | (cb ? 2 : 0);
     st.frontCCW = pm.get_FRONT_FACE() == LATTE_PA_SU_SC_MODE_CNTL::E_FRONTFACE::CCW;
     st.depthControl = depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0;
