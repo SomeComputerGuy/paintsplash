@@ -2,7 +2,9 @@
 // replacement for tools/recomp/recomp.py + the C compiler. Used by the app (first start) and by
 // runtime/tools/recomp_llvm.cpp on a PC.
 #pragma once
+#include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -25,7 +27,7 @@ struct CompileOptions {
     std::string tune;         // that device's CPU model, for scheduling only ("" = generic there)
     size_t perModule = 1500;  // guest functions per module (and object file)
     int optLevel = kDefaultOptLevel;  // LLVM -O2 or -O3
-    unsigned jobs = 0;        // parallel modules (0: hardware threads)
+    unsigned jobs = 0;
     std::atomic<size_t>* modulesDone = nullptr;   // progress (optional)
     std::atomic<size_t>* modulesTotal = nullptr;  // set once the executable is analyzed
     std::atomic<bool>* cancel = nullptr;
@@ -36,8 +38,25 @@ struct CompileResult {
     size_t localized = 0, localFallback = 0;  // functions with registers in locals, and those kept in the struct
     double seconds = 0;
     size_t compiled = 0;               // modules compiled now (the others were in the cache)
+    unsigned jobs = 0;
     std::vector<std::string> objects;  // the object files of this code, in module order
 };
+
+inline size_t clamp_per_module(size_t perModule) { return perModule ? perModule : 1500; }
+
+inline constexpr unsigned long long kJobBytes = 4509928ull * 1024 / 4;
+
+inline unsigned jobs_by_memory(unsigned long long availableBytes) {
+    unsigned long long n = availableBytes / kJobBytes;
+    return n ? (unsigned)std::min<unsigned long long>(n, UINT_MAX) : 1u;
+}
+
+inline unsigned choose_jobs(unsigned cores, unsigned long long availableBytes) {
+    unsigned byCores = cores ? std::min(cores, 4u) : 1u;
+    return std::max(1u, std::min(byCores, std::min((unsigned)((3ull << 30) / kJobBytes), jobs_by_memory(availableBytes))));
+}
+
+unsigned long long available_memory_bytes();
 
 // true and `res` when all object files were written; else false and `err`
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err);

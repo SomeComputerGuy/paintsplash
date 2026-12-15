@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -564,12 +565,11 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     opt.baseKey = recomp::code_base_key(opt.rpxPath, features);
     opt.features = features;
     opt.tune = tune;
-    // about 500 MB per job; more than 4 barely help on big.LITTLE CPUs. Under ~3.5 GB (3 GB TV boxes; 4 GB phones
-    // report 3.6-3.8): one, two took 1.4 GB and Android ended the app on a 3 GB TV box at module 7 of 33
-    struct sysinfo si;
-    unsigned long long ram = sysinfo(&si) == 0 ? (unsigned long long)si.totalram * si.mem_unit : 0;
-    opt.jobs = ram >= (7ull << 30) ? 4 : ram >= (5ull << 30) ? 3 : ram >= (7ull << 29) ? 2 : 1;
-    if (const char* j = getenv("WWHD_RECOMPILE_JOBS")) opt.jobs = (unsigned)atoi(j);
+    opt.jobs = recomp::choose_jobs(std::thread::hardware_concurrency(), recomp::available_memory_bytes());
+    if (const char* j = getenv("WWHD_RECOMPILE_JOBS")) {
+        long jn = strtol(j, nullptr, 10);
+        if (jn > 0) opt.jobs = (unsigned)(jn > INT_MAX ? INT_MAX : jn);
+    }
     if (const char* o = getenv("WWHD_RECOMPILE_OPT")) opt.optLevel = atoi(o);  // testing
     g_compile_done = 0;
     g_compile_total = 0;
@@ -587,7 +587,7 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
             LOG("[recomp] %zu of %zu modules done, peak memory %ld MB", g_compile_done.load(), g_compile_total.load(), ru.ru_maxrss / 1024);
         }
     });
-    LOG("[recomp] compiling with %u jobs at -O%d", opt.jobs, opt.optLevel);
+    LOG("[recomp] compiling at -O%d with %u jobs", opt.optLevel, opt.jobs);
     recomp::CompileResult res;
     std::string err;
     bool ok = recomp::compile_game(opt, res, err);
@@ -596,9 +596,9 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     struct rusage ru;
     getrusage(RUSAGE_SELF, &ru);
     objects = res.objects;
-    LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now), %zu instructions in %.1f s, peak memory %ld MB; registers in locals: %zu "
+    LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now), %zu instructions in %.1f s with %u jobs, peak memory %ld MB; registers in locals: %zu "
         "functions, %zu kept in the struct (%s)%s%s", ok ? "done" : "FAILED", res.functions, res.modules, res.compiled, res.instructions, res.seconds,
-        ru.ru_maxrss / 1024, res.localized, res.localFallback, recomp::code_switches().c_str(), ok ? "" : ": ", ok ? "" : err.c_str());
+        res.jobs, ru.ru_maxrss / 1024, res.localized, res.localFallback, recomp::code_switches().c_str(), ok ? "" : ": ", ok ? "" : err.c_str());
     return ok ? "" : err.empty() ? "failed" : err;
 }
 #endif

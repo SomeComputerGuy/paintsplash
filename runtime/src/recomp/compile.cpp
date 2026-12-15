@@ -20,11 +20,12 @@
 #if defined(__aarch64__) && defined(__linux__)
 #include <sys/auxv.h>
 #endif
-
 #include <algorithm>
 #include <functional>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -135,10 +136,27 @@ std::string host_features() {
     return f;
 }
 
-size_t module_count(size_t functions, size_t perModule) { return (functions + perModule - 1) / perModule; }
+unsigned long long available_memory_bytes() {
+#if defined(__linux__)
+    {
+        std::ifstream f("/proc/meminfo");
+        std::string line;
+        while (std::getline(f, line))
+            if (line.rfind("MemAvailable:", 0) == 0) return strtoull(line.c_str() + 13, nullptr, 10) << 10;
+    }
+#endif
+    return 0;
+}
+
+size_t module_count(size_t functions, size_t perModule) {
+    perModule = clamp_per_module(perModule);
+    return functions ? (functions - 1) / perModule + 1 : 0;
+}
 
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
     auto t0 = std::chrono::steady_clock::now();
+    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency(), available_memory_bytes());
+    res.jobs = jobs;
     Program prog;
     if (!prog.load(opt.rpxPath, err)) return false;
     if (!gameid::select(prog.sha256, prog.entry)) {
@@ -166,6 +184,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     // (CodePatch) change only the modules that hold patched code; code caves get modules of their own.
     // Each module's object file is named by a hash of everything its code depends on: the cache keeps
     // the unchanged ones, and switching packs back finds the earlier objects.
+    size_t perModule = clamp_per_module(opt.perModule);
     std::vector<uint32_t> cuts;
     {
         Program base;
@@ -175,7 +194,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             if (!base.load(opt.rpxPath, err)) return false;
             b = &base;
         }
-        for (size_t i = 0; i < b->entries.size(); i += opt.perModule) cuts.push_back(b->entries[i]);
+        for (size_t i = 0; i < b->entries.size(); i += perModule) cuts.push_back(b->entries[i]);
     }
     // The hot functions (hot_functions.txt, hottest first) go into modules of their own, first in the
     // load order: the code every frame runs then lies together (instruction cache, TLB), and a module's
@@ -242,8 +261,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         auto it = std::upper_bound(cuts.begin(), cuts.end(), a);
         modules[firstCut + (it == cuts.begin() ? 0 : it - cuts.begin() - 1)].push_back(a);
     }
-    for (size_t i = 0; i < caveFuncs.size(); i += opt.perModule)
-        modules.emplace_back(caveFuncs.begin() + i, caveFuncs.begin() + std::min(caveFuncs.size(), i + opt.perModule));
+    for (size_t i = 0; i < caveFuncs.size(); i += perModule)
+        modules.emplace_back(caveFuncs.begin() + i, caveFuncs.begin() + std::min(caveFuncs.size(), i + perModule));
     modules.erase(std::remove_if(modules.begin(), modules.end(), [](auto& m) { return m.empty(); }), modules.end());
     std::vector<std::string> names(modules.size());
     for (size_t i = 0; i < modules.size(); i++) {
@@ -348,7 +367,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             if (opt.modulesDone) ++*opt.modulesDone;
         }
     };
-    unsigned jobs = opt.jobs ? opt.jobs : std::max(1u, std::thread::hardware_concurrency());
+    if (todo.empty()) jobs = 0;
+    res.jobs = jobs;
     std::vector<std::thread> pool;
     for (unsigned j = 0; j < jobs; j++) pool.emplace_back(worker);
     for (auto& t : pool) t.join();
