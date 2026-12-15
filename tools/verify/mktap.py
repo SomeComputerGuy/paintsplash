@@ -30,8 +30,8 @@ OUT = os.path.join(GEN, "code_tap.c")
 
 
 def recomp():
-    subprocess.run([sys.executable, "tools/recomp/recomp.py", "game/code/cking.rpx", "build/gen"], cwd=ROOT, check=True,
-                   stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, "tools/recomp/recomp.py", "game/code/main.rpx", "build/gen"], cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL, env=dict(os.environ, WWHD_RECOMP_PLAIN="1"))
 
 
 def tap_body(text, addr, imports):
