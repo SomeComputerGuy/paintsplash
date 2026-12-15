@@ -37,6 +37,7 @@ android {
         disable 'MissingTranslation'
     }
     compileSdk 36
+    buildToolsVersion '35.0.0'
     ndkVersion '27.2.12479018'
 
     defaultConfig {
@@ -68,6 +69,7 @@ android {
                 if (project.hasProperty('wwhdGenObjects')) arguments "-DGEN_OBJECTS=${project.property('wwhdGenObjects')}"
                 // -PwwhdDeviceRecomp: no game code in the APK; the app recompiles it on the device
                 if (project.hasProperty('wwhdDeviceRecomp')) arguments '-DWWHD_DEVICE_RECOMP=ON'
+                if (project.hasProperty('wwhdLlvmDir')) arguments "-DWWHD_LLVM_DIR=${project.property('wwhdLlvmDir')}"
                 // published releases (built from the branches android / release-*, or -PwwhdPublicRelease=true):
                 // developer exports such as WWHD_TEMPLATE_EXPORT are off; every other build (tests) keeps them
                 if (publicRelease) arguments '-DWWHD_PUBLIC_RELEASE=ON'
@@ -129,7 +131,7 @@ android {
     externalNativeBuild {
         cmake {
             path file('../../CMakeLists.txt')
-            buildStagingDirectory file('../../build/android-cxx')
+            buildStagingDirectory file((project.findProperty('wwhdBuildStagingDir') ?: file('../../build/android-cxx').path) as String)
         }
     }
 
