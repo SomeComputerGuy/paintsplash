@@ -269,6 +269,7 @@ static void install_crash_handler() {
 
 static void init_data_imports() {
     uint32_t alloc = 0, alloc_ex = 0, free_ = 0;
+    uint32_t iob = 0, fopen_max = 0, atexit_cleanup = 0, stdio_cleanup = 0, cpp_init = 0, cpp_cleanup = 0;
     for (unsigned i = 0; i < g_recomp_import_count; i++) {
         const RecompImport& im = g_recomp_imports[i];
         if (im.is_func) continue;
@@ -276,10 +277,16 @@ static void init_data_imports() {
         if (n == "MEMAllocFromDefaultHeap") alloc = im.addr;
         else if (n == "MEMAllocFromDefaultHeapEx") alloc_ex = im.addr;
         else if (n == "MEMFreeToDefaultHeap") free_ = im.addr;
-        else if (n == "__gh_FOPEN_MAX") st32(im.addr, 20);
+        else if (n == "__gh_FOPEN_MAX") fopen_max = im.addr;
+        else if (n == "_iob") iob = im.addr;
+        else if (n == "__atexit_cleanup") atexit_cleanup = im.addr;
+        else if (n == "__stdio_cleanup") stdio_cleanup = im.addr;
+        else if (n == "__cpp_exception_init_ptr") cpp_init = im.addr;
+        else if (n == "__cpp_exception_cleanup_ptr") cpp_cleanup = im.addr;
         else if (n == "environ") st32(im.addr, im.addr + 0x10);  // empty environment list
     }
     mem_init_data_imports(alloc, alloc_ex, free_);
+    ghs_init_data_imports(iob, fopen_max, atexit_cleanup, stdio_cleanup, cpp_init, cpp_cleanup);
 }
 
 static LoadedModule g_module;
