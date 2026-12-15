@@ -329,7 +329,7 @@ Surface* rescaled(Surface* s) {
         vkCmdBlitImage(command_buffer(), old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
-    if (dynamic_resolution_on() && isTv) {
+    if (dynamic_resolution_on() && isTv && gpu_timestamps()) {
         s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
         while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
             retire_image(s->dynresSpares.back().img);
@@ -400,6 +400,7 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
 bool create_surface_image(Surface* s, bool forRendering) { return create_surface_image_at(s, forRendering, -1.0f); }
 
 static void dynres_precreate() {
+    if (!gpu_timestamps()) return;
     const int level = dynamic_resolution_level(), lowest = dynamic_resolution_lowest();
     const float base = g_res_setting;
     if (g_preComplete && g_preDoneSurfaces == R.surfaces.size() && g_preDoneLevel == level && g_preDoneLowest == lowest && g_preDoneBase == base && g_preDoneKx == g_aspect_kx &&

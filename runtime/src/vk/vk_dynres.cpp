@@ -23,15 +23,16 @@ std::atomic<float> g_min{[] {
     return v >= 0.25f && v <= 4.0f ? v : 0.0f;
 }()};
 
-constexpr double kWindow = 0.5;
-
 dynres::Controller g_ctl;
 dynres::MemoryGuard g_mem;
 dynres::BusyUnion g_busy;
+std::mutex g_busy_mu;
+bool g_started = false;
 clk::time_point g_window{}, g_mem_at{};
 int g_frames = 0;
-bool g_started = false;
-std::atomic<float> g_busy_shown{-1};
+int g_logged_cap = 0;
+std::atomic<float> g_share{-1};
+
 double since(clk::time_point now, clk::time_point t) {
     return t == clk::time_point{} ? 1e9 : std::chrono::duration<double>(now - t).count();
 }
@@ -41,7 +42,7 @@ double since(clk::time_point now, clk::time_point t) {
 void set_dynamic_resolution_min(float m) { g_min = m >= 0.25f && m <= 4.0f ? m : 0.0f; }
 float dynamic_resolution_min() { return g_min; }
 bool dynamic_resolution_on() { return g_min > 0; }
-float dynamic_resolution_busy() { return g_busy_shown; }
+float dynamic_resolution_busy() { return g_share; }
 
 namespace {
 std::atomic<bool> g_bench{false};
@@ -53,14 +54,17 @@ clk::time_point g_bench_t0{}, g_bench_last{};
 }  // namespace
 
 // a command buffer's GPU time (vk_profile.cpp, render thread)
-void dynres_gpu_busy(double ns) {
-    if (g_bench.load(std::memory_order_relaxed)) {
-        std::lock_guard<std::mutex> lk(g_bench_mu);
-        g_bench_gpu_ns += ns;
+void dynres_gpu_interval(double startNs, double endNs) {
+    if (!dynamic_resolution_on() && !benchmark_on()) return;
+    std::lock_guard<std::mutex> lk(g_busy_mu);
+    double before = g_busy.busyNs;
+    g_busy.add(startNs, endNs);
+    double added = g_busy.busyNs - before;
+    if (added > 0 && g_bench.load(std::memory_order_relaxed)) {
+        std::lock_guard<std::mutex> bk(g_bench_mu);
+        g_bench_gpu_ns += added;
     }
 }
-
-void dynres_gpu_interval(double startNs, double endNs) { g_busy.add(startNs, endNs); }
 
 void set_benchmark(bool on) {
     g_bench = on;
@@ -152,29 +156,33 @@ int headroom(clk::time_point now) {
 }  // namespace
 
 float dynres_scale(float setting) {
-    const float minAbs = g_min.load(std::memory_order_relaxed);
-    if (!(minAbs > 0)) {
+    const float minAbs = g_min;
+    if (minAbs <= 0 || !gpu_timestamps()) {
         if (g_started) {
             g_started = false;
             g_ctl.reset(0);
             g_mem = dynres::MemoryGuard{};
+            g_logged_cap = 0;
+            g_share = -1;
+            std::lock_guard<std::mutex> lk(g_busy_mu);
             g_busy = {};
-            g_frames = 0;
-            g_window = {};
-            g_busy_shown = -1;
         }
         return setting;
     }
     const int lowest = dynres::lowest_level(std::min(minAbs, setting) / setting);
-    const clk::time_point now = clk::now();
+    clk::time_point now = clk::now();
     if (!g_started) {
         g_started = true;
         g_ctl.reset(lowest);
         g_mem = dynres::MemoryGuard{};
+        g_logged_cap = 0;
         g_mem_at = now;
         g_window = now;
         g_frames = 0;
-        g_busy = {};
+        {
+            std::lock_guard<std::mutex> lk(g_busy_mu);
+            g_busy = {};
+        }
         if (low_ram()) {
             const int l = dynres::MemoryGuard::one_x_level(setting, g_ctl.lowest);
             if (l > 0) {
@@ -187,6 +195,7 @@ float dynres_scale(float setting) {
     g_ctl.set_lowest(lowest);
     g_mem.cap = std::clamp(g_mem.cap, 0, lowest);
     g_mem.floor = std::clamp(g_mem.floor, 0, lowest);
+    const float before = g_ctl.factor();
     {
         const double dt = std::chrono::duration<double>(now - g_mem_at).count();
         g_mem_at = now;
@@ -200,29 +209,31 @@ float dynres_scale(float setting) {
                 h < line / 2 ? ", far under: lowest" : "", setting * dynres::kLevels[g_mem.cap]);
         }
         g_ctl.upperLimit = g_mem.tight(h, line) ? g_ctl.level : g_mem.cap;
-    }
-    if (g_window == clk::time_point{}) {
-        g_window = now;
-        g_frames = 0;
-        return setting * g_ctl.factor();
+        if (g_mem.cap < g_logged_cap)
+            LOG("[dynres] memory back (%d MB above the low-memory line): upper limit %.2fx", h, setting * dynres::kLevels[g_mem.cap]);
+        g_logged_cap = g_mem.cap;
     }
     g_frames++;
     const double el = std::chrono::duration<double>(now - g_window).count();
-    if (el < kWindow) return setting * g_ctl.factor();
-    const double busyNs = g_busy.take();
-    dynres::Window w;
-    w.seconds = el;
-    w.busyMs = busyNs / 1e6;
-    w.frames = g_frames;
-    w.targetFps = 30.0 * interp::frames_per_step();
-    g_window = now;
-    g_frames = 0;
-    const float beforeAbs = setting * g_ctl.factor();
-    const dynres::Decision d = g_ctl.decide(w);
-    if (w.busyMs > 0 && w.seconds > 0) g_busy_shown = (float)std::min(1.0, w.busyMs / (w.seconds * 1000.0));
-    if (d.changed)
-        LOG("[dynres] %.2fx -> %.2fx (game %.1f fps of %.0f, GPU busy %.0f%%, next step up after %.0f s)", beforeAbs,
-            setting * g_ctl.factor(), d.fps, w.targetFps, d.share * 100, g_ctl.hold);
+    if (el >= 0.5) {
+        double busyNs;
+        {
+            std::lock_guard<std::mutex> lk(g_busy_mu);
+            busyNs = g_busy.take();
+        }
+        dynres::Window w;
+        w.seconds = el;
+        w.busyMs = busyNs / 1e6;
+        w.frames = g_frames;
+        w.targetFps = 30.0 * interp::frames_per_step();
+        g_window = now;
+        g_frames = 0;
+        const dynres::Decision d = g_ctl.decide(w);
+        if (w.busyMs > 0 && w.seconds > 0) g_share = (float)std::min(1.0, w.busyMs / (w.seconds * 1000.0));
+        if (d.changed)
+            LOG("[dynres] %.2fx -> %.2fx (game %.1f fps of %.0f, GPU busy %.0f%%, next step up after at least %.0f s)",
+                setting * before, setting * g_ctl.factor(), d.fps, w.targetFps, d.share * 100, g_ctl.hold);
+    }
     return setting * g_ctl.factor();
 }
 

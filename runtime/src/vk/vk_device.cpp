@@ -881,6 +881,7 @@ void save_caches() {
 // WWHD_GPU_HOOK_DIR (libadrenotools' hook libraries).
 static std::string g_driver_file;  // the installed driver asked for ("dir/lib"), or ""
 static bool g_driver_fallback = false;  // ... but the system's runs (libadrenotools falls back when it can't load it)
+namespace { ANativeWindow* present_window_snapshot(); ANativeWindow* drc_window_snapshot(); }
 
 static void load_vulkan() {
     void* lib = nullptr;
@@ -959,8 +960,63 @@ static void create_device() {
     if (!n) fatal("no Vulkan device");
     std::vector<VkPhysicalDevice> pds(n);
     vkEnumeratePhysicalDevices(R.instance, &n, pds.data());
-    R.pd = pds[0];
-    vkGetPhysicalDeviceProperties(R.pd, &R.props);
+    VkSurfaceKHR probeSurface = VK_NULL_HANDLE;
+    if (ANativeWindow* presentWindow = present_window_snapshot()) {
+        VkAndroidSurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+        sci.window = presentWindow;
+        if (vkCreateAndroidSurfaceKHR(R.instance, &sci, nullptr, &probeSurface) != VK_SUCCESS) {
+            probeSurface = VK_NULL_HANDLE;
+            LOG("[vk] probe surface creation failed: present support untested, the first graphics queue is accepted");
+        }
+        ANativeWindow_release(presentWindow);
+    }
+    VkSurfaceKHR drcProbeSurface = VK_NULL_HANDLE;
+    if (ANativeWindow* drcWindow = drc_window_snapshot()) {
+        VkAndroidSurfaceCreateInfoKHR dsci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+        dsci.window = drcWindow;
+        if (vkCreateAndroidSurfaceKHR(R.instance, &dsci, nullptr, &drcProbeSurface) != VK_SUCCESS) {
+            drcProbeSurface = VK_NULL_HANDLE;
+            LOG("[vk] GamePad probe surface creation failed: its present support is untested");
+        }
+        ANativeWindow_release(drcWindow);
+    }
+    const bool probeTested = probeSurface != VK_NULL_HANDLE;
+    const bool drcProbeTested = drcProbeSurface != VK_NULL_HANDLE;
+    R.queueFamily = UINT32_MAX;
+    for (auto pd : pds) {
+        VkPhysicalDeviceProperties pr{};
+        vkGetPhysicalDeviceProperties(pd, &pr);
+        uint32_t qn = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(pd, &qn, nullptr);
+        std::vector<VkQueueFamilyProperties> qf(qn);
+        vkGetPhysicalDeviceQueueFamilyProperties(pd, &qn, qf.data());
+        uint32_t fam = UINT32_MAX;
+        for (uint32_t i = 0; i < qn && fam == UINT32_MAX; i++) {
+            if (!(qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
+            if (drcProbeTested) {
+                VkBool32 drcPresent = VK_FALSE;
+                if (vkGetPhysicalDeviceSurfaceSupportKHR(pd, i, drcProbeSurface, &drcPresent) != VK_SUCCESS || !drcPresent) continue;
+            }
+            if (probeTested) {
+                VkBool32 present = VK_FALSE;
+                if (vkGetPhysicalDeviceSurfaceSupportKHR(pd, i, probeSurface, &present) != VK_SUCCESS || !present) continue;
+            }
+            fam = i;
+        }
+        LOG("[vk] device: %s (Vulkan %u.%u.%u, vendor %04X device %04X, driver %08X)%s", pr.deviceName,
+            VK_API_VERSION_MAJOR(pr.apiVersion), VK_API_VERSION_MINOR(pr.apiVersion), VK_API_VERSION_PATCH(pr.apiVersion),
+            pr.vendorID, pr.deviceID, pr.driverVersion,
+            fam == UINT32_MAX ? ": no graphics queue with present support, skipped" : probeTested ? "" : ": present support untested");
+        if (fam != UINT32_MAX && !R.pd) {
+            R.pd = pd;
+            R.props = pr;
+            R.queueFamily = fam;
+        }
+    }
+    if (probeSurface) vkDestroySurfaceKHR(R.instance, probeSurface, nullptr);
+    if (drcProbeSurface) vkDestroySurfaceKHR(R.instance, drcProbeSurface, nullptr);
+    if (!R.pd) fatal("no Vulkan device with a graphics queue that can present");
+    LOG("[vk] using: %s, queue family %u", R.props.deviceName, R.queueFamily);
     // which driver actually runs (an installed one may have fallen back to the system's)
     R.driverInfo = R.props.deviceName;
     {
@@ -982,17 +1038,6 @@ static void create_device() {
             VK_API_VERSION_MINOR(R.props.apiVersion), VK_API_VERSION_PATCH(R.props.apiVersion));
     }
 
-    vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &n, nullptr);
-    std::vector<VkQueueFamilyProperties> qf(n);
-    vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &n, qf.data());
-    R.queueFamily = UINT32_MAX;
-    for (uint32_t i = 0; i < n; i++)
-        if (qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
-            R.queueFamily = i;
-            break;
-        }
-    if (R.queueFamily == UINT32_MAX) fatal("no Vulkan graphics queue");
-
     VkPhysicalDeviceFeatures avail{};
     vkGetPhysicalDeviceFeatures(R.pd, &avail);
     VkPhysicalDeviceFeatures& en = R.features;
@@ -1003,6 +1048,7 @@ static void create_device() {
     en.imageCubeArray = avail.imageCubeArray;
     en.independentBlend = avail.independentBlend;
     en.dualSrcBlend = avail.dualSrcBlend;
+    en.logicOp = avail.logicOp;
     en.largePoints = avail.largePoints;
     en.shaderClipDistance = avail.shaderClipDistance;
     en.fragmentStoresAndAtomics = avail.fragmentStoresAndAtomics;
@@ -1022,7 +1068,6 @@ static void create_device() {
         devExts.push_back(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME);
         R.mirrorClampToEdge = true;
     }
-
     // frame generation runs 16-bit float shaders where the GPU supports them
     VkPhysicalDeviceShaderFloat16Int8Features f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
     if (has_ext(exts, VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)) {
@@ -1125,6 +1170,16 @@ struct Swapchain {
 Swapchain g_sc;
 Swapchain g_sc_drc;  // the GamePad picture on a second display (dual-screen devices), if the app gives one
 std::mutex g_window_mutex;  // g_sc, g_sc_drc and the layout; held by the render thread while presenting
+ANativeWindow* present_window_snapshot() {
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (g_sc.window) ANativeWindow_acquire(g_sc.window);
+    return g_sc.window;
+}
+ANativeWindow* drc_window_snapshot() {
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (g_sc_drc.window) ANativeWindow_acquire(g_sc_drc.window);
+    return g_sc_drc.window;
+}
 ScreenRect g_tv_rect, g_drc_rect;
 bool g_drc_visible = false;
 std::vector<VkSemaphore> g_acquire_free;
@@ -2350,12 +2405,23 @@ void copy_surface(uint32_t src, uint32_t srcMip, uint32_t srcSlice, uint32_t dst
 static std::atomic<float> g_drc_picture_aspect{16.0f / 9.0f};
 float drc_picture_aspect() { return g_drc_picture_aspect.load(std::memory_order_relaxed); }
 
-void copy_to_scan(uint32_t cb, uint32_t target) {
-    // target: 1 = TV, 4/8 = GamePad
+static Surface* g_pending_tv_s = nullptr;
+static uint32_t g_pending_tv_addr = 0;
+static uint64_t g_pending_tv_seq = 0;
+static std::atomic<bool> g_tv_shown_last{true};
+
+static bool tv_shown_now() {
+    return !R.tv.img.image || g_tv_rect.w >= 0 || backdrop_tv(g_tv_rect, g_drc_visible) || g_sc_tvout.window ||
+           (g_sc_drc.window && g_drc_window_tv.load(std::memory_order_relaxed));
+}
+
+static bool hidden_tv_on() {
+    static const char* e = getenv("WWHD_VK_SKIP_HIDDEN_TV");
+    return !(e && *e && std::atoi(e) == 0) && !rp::enabled() && !fg::loaded();
+}
+
+static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
-    Surface* s = surface_from_color_buffer(cb);
-    if (log_this_frame()) LOG("[scan] copy %08X (%ux%u) to %s", cb, s ? s->img.width : 0, s ? s->img.height : 0, (target & 1) ? "TV" : "DRC");
-    if (!s || !s->img.image) return;
     if (!(target & 1)) g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
     if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format) {
         if (scr.img.image) {
@@ -2382,6 +2448,46 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     c.extent = {s->img.width, s->img.height, 1};
     vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+}
+
+void copy_to_scan(uint32_t cb, uint32_t target) {
+    Surface* s = surface_from_color_buffer(cb);
+    if (log_this_frame()) LOG("[scan] copy %08X (%ux%u) to %s", cb, s ? s->img.width : 0, s ? s->img.height : 0, (target & 1) ? "TV" : "DRC");
+    if (!s || !s->img.image) return;
+    if ((target & 1) && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed)) {
+        g_pending_tv_s = s;
+        g_pending_tv_addr = s->addr;
+        g_pending_tv_seq = s->writeSeq;
+        static uint64_t deferred = 0;
+        if (++deferred == 1 || deferred % 3600 == 0)
+            LOG("[hidden tv] TV copy waits while no output shows the TV picture (%llu)", (unsigned long long)deferred);
+        return;
+    }
+    record_scan_copy(s, target);
+}
+
+static void take_pending_tv(bool force) {
+    if (!g_pending_tv_s) return;
+    if (!force && !g_tv_shown_last.load(std::memory_order_relaxed)) return;
+    Surface* s = g_pending_tv_s;
+    uint32_t addr = g_pending_tv_addr;
+    uint64_t seq = g_pending_tv_seq;
+    g_pending_tv_s = nullptr;
+    g_pending_tv_addr = 0;
+    g_pending_tv_seq = 0;
+    auto range = R.surfaces.equal_range(addr);
+    for (auto it = range.first; it != range.second; ++it) {
+        if (it->second.get() != s) continue;
+        if (s->img.image) {
+            if (s->writeSeq != seq) {
+                static uint64_t changed = 0;
+                if (++changed == 1 || changed % 3600 == 0)
+                    LOG("[hidden tv] late TV copy recorded from a surface written since the game's copy (%llu)", (unsigned long long)changed);
+            }
+            record_scan_copy(s, 1);
+        }
+        break;
+    }
 }
 
 void set_tv_format(uint32_t gx2Format, bool tv) {
@@ -2728,6 +2834,12 @@ static void service_tv_dumps() {
             ++it;
         }
 }
+static bool tv_dump_pending() {
+    std::lock_guard<std::mutex> lk(g_tv_dump_mu);
+    for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end(); ++it)
+        if (it->first <= R.frame) return true;
+    return false;
+}
 
 // performance overlay: game frame times over one-second windows, and running totals for the average
 static std::mutex g_perf_mu;
@@ -2834,9 +2946,10 @@ void swap() {
     // switches back to the system driver if it finds one); not if the system driver runs instead
     if (R.frame == 120 && !g_driver_fallback)
         if (const char* probe = getenv("WWHD_GPU_DRIVER_PROBE"); probe && *probe) remove(probe);
+    static std::string pendingCapture;
+    if (!pendingCapture.empty() || g_dump_frames.count(R.frame) || tv_dump_pending()) take_pending_tv(true);
     if (g_dump_frames.count(R.frame)) dump_tv(R.frame);
     service_tv_dumps();
-    static std::string pendingCapture;  // the TV image is dumped once the captured frame has been drawn
     if (!pendingCapture.empty()) {
         dump_texture(R.tv.img, (pendingCapture + "/tv.png").c_str(), true, R.tv.srgb);
         if (R.drc.img.image) dump_texture(R.drc.img, (pendingCapture + "/gamepad.png").c_str(), true, R.drc.srgb);
@@ -2847,10 +2960,18 @@ void swap() {
     // the extra windows first (the GamePad's display, pictures for other devices: PadHost): their pictures then
     // don't wait on the GPU for this window's scaling. Test builds: WWHD_EXTRA_FIRST=0 for the old order
     static const bool extraFirst = [] { const char* e = getenv("WWHD_EXTRA_FIRST"); return !e || *e != '0'; }();
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
+    }
+    take_pending_tv(false);
     if (extraFirst) present_drc_window();
     if (!(gen_on() ? present_frame_fg() : present_frame())) submit();
     if (!extraFirst) present_drc_window();
     signal_frame_end();
+    g_pending_tv_s = nullptr;
+    g_pending_tv_addr = 0;
+    g_pending_tv_seq = 0;
     g_frames_submitted++;
     if (R.frame % 300 == 1) {
         LOG("[gfx] frame %llu, %llu draws so far", (unsigned long long)R.frame, (unsigned long long)R.drawCount);

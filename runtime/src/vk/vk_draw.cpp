@@ -2490,15 +2490,13 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool ne
         d.minLod = w1.get_MIN_LOD() / 64.0f;
         d.maxLod = std::max(d.minLod, w1.get_MAX_LOD() / 64.0f);
     }
-    // a pack's LOD bias (as Cemu: the game's own bias plus the relative one, or the absolute one; without a
-    // pack rule the game's bias stays unused, as before)
+    int bias = (int)w1.get_LOD_BIAS();
     if (pack && (pack->hasLodBias || pack->hasRelativeLodBias)) {
-        int bias = (int)w1.get_LOD_BIAS();
         if (pack->hasRelativeLodBias) bias += pack->relativeLodBias;
         if (pack->hasLodBias) bias = pack->lodBias;
-        const float lim = R.props.limits.maxSamplerLodBias;
-        d.mipLodBias = std::clamp(bias / 64.0f, -lim, lim);
     }
+    const float lim = R.props.limits.maxSamplerLodBias;
+    d.mipLodBias = std::clamp(bias / 64.0f, -lim, lim);
     if (pack) {  // shows the rules reach the GPU (the first few samplers they change)
         static std::atomic<int> changed{0};
         int n = ++changed;

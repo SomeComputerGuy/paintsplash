@@ -239,7 +239,6 @@ void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
 bool dynamic_resolution_on();
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
-void dynres_gpu_busy(double ns);
 void dynres_gpu_interval(double startNs, double endNs);
 void benchmark_frame();               // at the swap (render thread)
 // ---- graphics benchmark (vk_dynres.cpp, the app's preset finder): GPU timestamps stay on while it

@@ -1,10 +1,9 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, obtain one at https://mozilla.org/MPL/2.0/.
 #pragma once
 #include <algorithm>
 
-namespace gfx::dynres {
+namespace dynres {
 
 constexpr float kLevels[] = {1.0f, 0.875f, 0.75f, 0.625f, 0.5f};
 constexpr int kLevelCount = int(sizeof kLevels / sizeof kLevels[0]);
