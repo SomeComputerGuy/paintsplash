@@ -2,6 +2,7 @@
 #include "program.h"
 
 #include "../gameid.h"
+#include "../guest_map.h"
 #include "../rpx_inflate.h"
 
 #include <algorithm>
@@ -11,18 +12,13 @@
 namespace recomp {
 namespace {
 
-constexpr uint32_t SHT_SYMTAB = 2, SHT_RELA = 4, SHT_NOBITS = 8, SHT_RPL_IMPORTS = 0x80000002u;
-constexpr uint32_t SHF_RPL_ZLIB = 0x08000000u;
+constexpr uint32_t SHT_SYMTAB = 2, SHT_RELA = 4, SHT_RPL_IMPORTS = 0x80000002u;
 constexpr uint32_t R_PPC_ADDR32 = 1, R_PPC_ADDR16_LO = 4, R_PPC_ADDR16_HI = 5, R_PPC_ADDR16_HA = 6, R_PPC_REL24 = 10;
-// imported data objects get runtime-owned storage at fixed addresses (as tools/recomp/recomp.py)
-constexpr uint32_t kDataImportBase = 0xC1000000u, kDataImportStride = 0x1000;
-constexpr uint32_t SHF_ALLOC = 2;
 constexpr size_t kMaxFileSize = 32u << 20, kMaxSectionSize = 32u << 20, kMaxInflatedTotal = 64u << 20;
 constexpr uint32_t kMaxSections = 128, kMaxSymbols = 8192, kMaxRelocations = 500000;
-constexpr size_t kMaxNameBytes = 1024, kMaxNameTotal = 1u << 20;
 
-uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
-uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
+using guestmap::be32;
+using guestmap::be16;
 int32_t sext(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
 
 struct Section {
@@ -45,15 +41,7 @@ struct NameBudget {
 };
 
 bool read_name(const std::vector<uint8_t>& b, uint32_t off, NameBudget& budget, std::string& out) {
-    if (off >= b.size()) return false;
-    size_t remaining = kMaxNameTotal - budget.total;
-    size_t maximum = kMaxNameBytes < remaining ? kMaxNameBytes : remaining;
-    size_t end = off;
-    while (end < b.size() && end - off <= maximum && b[end]) end++;
-    if (end >= b.size() || end - off > maximum) return false;
-    budget.total += end - off;
-    out.assign((const char*)&b[off], end - off);
-    return true;
+    return guestmap::cstrAt(b, off, budget.total, out);
 }
 
 // static target of a non-linking b/bc (0xFFFFFFFF if none)
@@ -121,14 +109,14 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         s.link = be32(&d[o + 24]);
         s.info = be32(&d[o + 28]);
         if (s.fileSize > kMaxSectionSize) return err = "RPX section exceeds size limit", false;
-        if (s.type == SHT_NOBITS) {
+        if (s.type == guestmap::kShtNobits) {
             inflatedTotal += s.fileSize;
             if (inflatedTotal > kMaxInflatedTotal) return err = "RPX aggregate inflated size exceeds limit", false;
             continue;
         }
         if (s.fileSize == 0) continue;
         if ((uint64_t)s.offset + s.fileSize > d.size()) return err = "corrupt section", false;
-        if (s.flags & SHF_RPL_ZLIB) {
+        if (s.flags & guestmap::kShfRplZlib) {
             if (s.fileSize < 4) return err = "corrupt compressed section", false;
             uLongf size = be32(&d[s.offset]);
             if (size > kMaxSectionSize || size > kMaxInflatedTotal - inflatedTotal) return err = "RPX inflated section exceeds size limit", false;
@@ -234,7 +222,9 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
             imports[y.value] = Import{y.importLib, y.name, y.importKind == 'f', 0};
     uint32_t n = 0;
     for (auto& [slot, imp] : imports)
-        if (!imp.function) imp.dataAddr = kDataImportBase + n++ * kDataImportStride;
+        if (!imp.function) imp.dataAddr = guestmap::kDataImportBase + n++ * guestmap::kDataImportStride;
+    if ((uint64_t)guestmap::kDataImportBase + (uint64_t)n * guestmap::kDataImportStride > guestmap::kHleFuncBase)
+        return err = "too many data imports for the data import region", false;
 
     // relocations
     size_t relocTotal = 0;
@@ -269,7 +259,7 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
             }
             uint32_t tgt = y.value + addend;
             if ((typ == R_PPC_ADDR32 || typ == R_PPC_ADDR16_LO || typ == R_PPC_ADDR16_HI || typ == R_PPC_ADDR16_HA) && y.shndx > 0 &&
-                y.section && (target.flags & SHF_ALLOC) && target.type != SHT_NOBITS && !target.data.empty()) {
+                y.section && (target.flags & guestmap::kShfAlloc) && target.type != guestmap::kShtNobits && !target.data.empty()) {
                 uint32_t n = typ == R_PPC_ADDR32 ? 4u : 2u;
                 if (off < target.addr || (uint64_t)(off - target.addr) + n > target.data.size()) {
                     char buf[128];

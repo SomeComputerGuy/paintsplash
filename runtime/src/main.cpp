@@ -41,7 +41,7 @@ const char* gpu_name();
 #include "decomp/decomp.h"
 #endif
 
-void mem_setup_heaps(uint32_t data_end);
+void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end);
 void trace_dump(FILE* f, unsigned last);
 void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t free_slot);
 
@@ -322,7 +322,7 @@ void boot_runtime() {
     decomp::init();
 #endif
     init_data_imports();
-    mem_setup_heaps(m.data_end);
+    mem_setup_heaps(m.data_end, m.mem2_end);
     threads::init(m);
 
     g_argv = mem::runtime_alloc(16);

@@ -4,7 +4,6 @@
 #endif
 #include <sys/mman.h>
 #include <unistd.h>
-#include <zlib.h>
 
 #include <algorithm>
 #include <atomic>
@@ -18,7 +17,6 @@
 #include <vector>
 
 #include "platform.h"
-#include "rpx_inflate.h"
 #include "recomp_table.h"
 #include "runtime.h"
 #include "log_queue.h"
@@ -224,54 +222,32 @@ void write_cstr(uint32_t ea, const std::string& s, uint32_t max) {
 }  // namespace mem
 
 // ---------------------------------------------------------------- loader
-static uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
-static uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
-
 bool load_rpx(const std::string& path, LoadedModule& out) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f) return false;
     if (f.tellg() < 0 || f.tellg() > (std::streampos)(32u << 20)) return false;
     f.seekg(0);
     std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), {});
-    if (d.size() < 0x34) return false;
-    uint32_t shoff = be32(&d[0x20]);
-    uint16_t shentsize = be16(&d[0x2E]), shnum = be16(&d[0x30]);
-    if (shentsize < 40 || (uint64_t)shoff + (uint64_t)shnum * shentsize > d.size()) return false;
-    out.entry = be32(&d[0x18]);
-    out.data_end = 0;
-    for (int i = 0; i < shnum; i++) {
-        const uint8_t* sh = &d[shoff + i * shentsize];
-        uint32_t type = be32(sh + 4), flags = be32(sh + 8), addr = be32(sh + 12), off = be32(sh + 16), size = be32(sh + 20);
-        std::vector<uint8_t> data;
-        if (type != 8 && size) {
-            if ((uint64_t)off + size > d.size()) return false;
-            if (flags & 0x08000000) {
-                if (size < 4) return false;
-                uLongf dlen = be32(&d[off]);
-                if (dlen > (32u << 20)) return false;
-                data.resize(dlen);
-                if (!inflate_exact(&d[off + 4], size - 4, data.data(), dlen)) return false;
-            } else {
-                data.assign(d.begin() + off, d.begin() + off + size);
-            }
-        }
-        if (type == 0x80000004 && data.size() >= 0x30) {  // RPL file info
-            out.sda_base = be32(&data[0x24]);
-            out.sda2_base = be32(&data[0x28]);
-            out.stack_size = be32(&data[0x2C]);
-        }
-        // allocated sections in the text/data regions
-        if ((flags & 2) && addr >= 0x02000000 && addr < 0xC0000000) {
-            if (type == 8) {
-                if (size > (32u << 20) || (uint64_t)addr + size > 0x100000000ull) return false;
-                memset(mem::ptr(addr), 0, size);
-                out.data_end = std::max(out.data_end, addr + size);
-            } else {
-                memcpy(mem::ptr(addr), data.data(), data.size());
-                if (addr >= mem::kMem2Start) out.data_end = std::max(out.data_end, addr + (uint32_t)data.size());
-            }
-        }
+    std::string err; guestmap::Layout layout;
+    if (!guestmap::parseRpx(d, layout, err)) {
+        LOG("[boot] %s: %s", path.c_str(), err.c_str());
+        return false;
     }
+    if (!guestmap::loadCosBeside(path, layout, err))
+        LOG("[boot] cos.xml beside %s: %s (using defaults)", path.c_str(), err.c_str());
+    if (!guestmap::validate(layout, err)) {
+        LOG("[boot] %s: %s", path.c_str(), err.c_str());
+        return false;
+    }
+    guestmap::apply(layout, PPC_MEM_BASE);
+    out.entry = layout.entry;
+    out.sda_base = layout.sdaBase;
+    out.sda2_base = layout.sda2Base;
+    out.stack_size = layout.stackSize;
+    out.data_end = layout.dataEnd;
+    out.mem2_end = layout.mem2Hi;
+    LOG("[boot] guest map: text %08X-%08X data_end %08X mem2_end %08X",
+        layout.textLo, layout.textHi, layout.dataEnd, layout.mem2Hi);
     return true;
 }
 
@@ -281,13 +257,12 @@ extern "C" PpcFunc* g_ppc_text_table = nullptr;
 namespace dispatch {
 static detail::StartupSeal native_text_seal;
 static PpcFunc* sealed_text_table = nullptr;
-static constexpr uint32_t kTextBase = 0x02000000;
+static constexpr uint32_t kTextBase = guestmap::kTextTableBase;
 static constexpr uint32_t kTextSize = 0x01000000;  // 16 MiB covers cking.rpx .text
 static PpcFunc* g_text_table;                        // indexed by (addr - kTextBase) / 4
 // lock-free direct tables for import slots and host functions (called through pointers a lot)
-static constexpr uint32_t kSlotBase = 0xC0000000, kSlotSize = 0x40000;     // import stubs, 4-byte steps
 static constexpr uint32_t kHostSize = 0x80000;                              // host functions, 8-byte steps
-static std::atomic<PpcFunc> g_slot_table[kSlotSize / 4];
+static std::atomic<PpcFunc> g_slot_table[guestmap::kSlotSize / 4];
 static std::atomic<PpcFunc> g_host_table[kHostSize / 8];
 static std::unordered_map<uint32_t, PpcFunc> g_other;
 static std::shared_mutex g_other_mutex;
@@ -312,7 +287,7 @@ void set(uint32_t addr, PpcFunc fn) {
         g_text_table[(addr - kTextBase) >> 2] = fn;
         return;
     }
-    if (addr - kSlotBase < kSlotSize && !(addr & 3)) { g_slot_table[(addr - kSlotBase) >> 2] = fn; return; }
+    if (addr - guestmap::kSlotBase < guestmap::kSlotSize && !(addr & 3)) { g_slot_table[(addr - guestmap::kSlotBase) >> 2] = fn; return; }
     if (addr - mem::kHleFuncBase < kHostSize && !(addr & 7)) { g_host_table[(addr - mem::kHleFuncBase) >> 3] = fn; return; }
     std::unique_lock lk(g_other_mutex);
     g_other[addr] = fn;
@@ -330,7 +305,7 @@ bool native_text_sealed() noexcept { try {
 } catch (...) { return false; } }
 PpcFunc lookup(uint32_t addr) {
     if (addr - kTextBase < kTextSize) return g_text_table[(addr - kTextBase) >> 2];
-    if (addr - kSlotBase < kSlotSize && !(addr & 3)) return g_slot_table[(addr - kSlotBase) >> 2].load(std::memory_order_relaxed);
+    if (addr - guestmap::kSlotBase < guestmap::kSlotSize && !(addr & 3)) return g_slot_table[(addr - guestmap::kSlotBase) >> 2].load(std::memory_order_relaxed);
     if (addr - mem::kHleFuncBase < kHostSize && !(addr & 7))
         return g_host_table[(addr - mem::kHleFuncBase) >> 3].load(std::memory_order_relaxed);
     std::shared_lock lk(g_other_mutex);
@@ -392,7 +367,7 @@ extern "C" void ppc_dispatch(Cpu* c) {
     if (mainprof::on(c)) mainprof::bump(mainprof::g_dispatches);
     PpcFunc f = dispatch::lookup(c->pc);
     if (!f) fatal("indirect branch to unknown address %08X (lr=%08X ctr=%08X)", c->pc, c->lr, c->ctr);
-    if (c->pc - dispatch::kSlotBase < dispatch::kSlotSize || c->pc - mem::kHleFuncBase < dispatch::kHostSize) {
+    if (c->pc - guestmap::kSlotBase < guestmap::kSlotSize || c->pc - mem::kHleFuncBase < dispatch::kHostSize) {
         ppc_host_call(c, f);
         return;
     }

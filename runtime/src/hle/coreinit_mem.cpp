@@ -159,12 +159,12 @@ uint32_t frm_alloc(uint32_t heap, uint32_t size, int32_t align) {
 }  // namespace
 
 // called at boot by main
-void mem_setup_heaps(uint32_t data_end) {
+void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
     uint32_t start = (data_end + 0xFFF) & ~0xFFFu;
-    g_default_heap = create_exp(start, mem::kMem2End - start);
+    g_default_heap = create_exp(start, mem2_end - start);
     g_mem1_heap = create_frm(mem::kMem1, mem::kMem1Size);
     g_fg_heap = create_frm(mem::kFgBucket, mem::kFgBucketSize);
-    LOG("[mem] default heap %08X-%08X", start, mem::kMem2End);
+    LOG("[mem] default heap %08X-%08X", start, mem2_end);
 }
 
 uint32_t mem_default_alloc(uint32_t size, int32_t align) { return exp_alloc(g_default_heap, size, align); }

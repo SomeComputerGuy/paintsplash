@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "guest_map.h"
 #include "ppc.h"
 #include "exception_report.h"
 #include "main_profile.h"
@@ -13,7 +14,7 @@
 // ---- guest memory layout ----
 namespace mem {
 constexpr uint32_t kMem2Start = 0x10000000;   // app data + heap (MEM2)
-constexpr uint32_t kMem2End = 0x50000000;
+constexpr uint32_t kMem2End = guestmap::kMem2DefaultEnd;
 constexpr uint32_t kRuntimeStart = 0x60000000; // runtime-owned guest objects (stacks, OS structs)
 constexpr uint32_t kRuntimeEnd = 0x70000000;
 constexpr uint32_t kHostStart = 0x68000000;    // ... of them host-only (not part of save states)
@@ -23,7 +24,7 @@ constexpr uint32_t kFgBucket = 0xE0000000;     // foreground bucket
 constexpr uint32_t kFgBucketSize = 0x02800000;
 constexpr uint32_t kMem1 = 0xF4000000;         // MEM1, 32 MiB
 constexpr uint32_t kMem1Size = 0x02000000;
-constexpr uint32_t kHleFuncBase = 0xC2000000;  // synthetic addresses of host functions
+constexpr uint32_t kHleFuncBase = guestmap::kHleFuncBase;
 
 void init();
 // bump allocator for runtime-owned guest memory (never freed). Guest-visible objects (the game may
@@ -53,6 +54,7 @@ struct LoadedModule {
     uint32_t sda2_base;  // r2
     uint32_t stack_size;
     uint32_t data_end;   // end of .bss: first free MEM2 address
+    uint32_t mem2_end = mem::kMem2End;
 };
 bool load_rpx(const std::string& path, LoadedModule& out);
 
