@@ -122,6 +122,16 @@ HLE(coreinit, OSConsoleWrite) {
     report(std::string((const char*)mem::ptr(arg(c, 0)), arg(c, 1)));
 }
 
+HLE(coreinit, COSWarn) {
+    GuestArgs a;
+    a.c = c;
+    a.gpr = 2;
+    a.overflow = c->r[1] + 8;
+    char buf[1024];
+    int n = snprintf(buf, sizeof buf, "[COSWarn-%d] ", (int)arg(c, 0));
+    std::string msg = guest_format(mem::read_cstr(arg(c, 1)), a);
+    report(std::string(buf, n) + msg.substr(0, sizeof buf - n - 1));
+}
 
 // On a game halt: a crash log as for a native crash (main.cpp: name, GPU, place, app and
 // settings), with the halt's message, the 60 fps pass state and the call chain (the native
@@ -198,9 +208,7 @@ static std::unordered_map<uint32_t, std::string> g_dyn_modules;
 static std::unordered_map<std::string, uint32_t> g_dyn_exports;
 static std::vector<std::pair<uint32_t, uint32_t>> g_dyn_notify;
 static void dyn_notify(Cpu* c, uint32_t first, const std::string& name, uint32_t reason) {
-    std::string mod = name;
-    if (size_t p = mod.find_last_of('/'); p != std::string::npos) mod.erase(0, p + 1);
-    if (size_t p = mod.find_last_of('.'); p != std::string::npos) mod.erase(p);
+    std::string mod = name + ".rpl";
     std::vector<std::pair<uint32_t, uint32_t>> cbs;
     { std::lock_guard<std::mutex> lk(g_dyn_mutex); cbs = g_dyn_notify; }
     for (const auto& cb : cbs) {
@@ -233,7 +241,8 @@ void dynload_place(uint32_t addr, const std::string& key) {
 
 HLE(coreinit, OSDynLoad_Acquire) {
     std::string name = mem::read_cstr(arg(c, 0));
-    if (name.size() > 4 && name.substr(name.size() - 4) == ".rpl") name.resize(name.size() - 4);
+    if (size_t p = name.find_last_of("/\\"); p != std::string::npos) name.erase(0, p + 1);
+    if (size_t p = name.find_last_of('.'); p != std::string::npos) name.resize(p);
     uint32_t h = 0x70000000 | (uint32_t)(std::hash<std::string>()(name) & 0x0FFFFFFF);
     {
         std::lock_guard<std::mutex> lk(g_dyn_mutex);
@@ -284,7 +293,6 @@ HLE(coreinit, OSDynLoad_GetNumberOfRPLs) {
     std::lock_guard<std::mutex> lk(g_dyn_mutex);
     ret(c, (uint32_t)(int32_t)g_dyn_modules.size() + 1);
 }
-HLE(coreinit, OSDynLoad_GetLoaderHeapStatistics) { ret(c, 0); }
 HLE(coreinit, MCP_Open) { ret(c, 0x10); }
 HLE(coreinit, MCP_Close) { ret(c, 0); }
 HLE(coreinit, MCP_GetSysProdSettings) {

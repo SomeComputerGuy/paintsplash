@@ -15,6 +15,7 @@ void mark(uint32_t addr, uint32_t size) {
         mark_all();
         return;
     }
+    if ((uint64_t)addr + size > 0x100000000ull) { mark_all(); return; }
     uint32_t c = g_counter.fetch_add(1, std::memory_order_relaxed) + 1;
     uint32_t last = (uint32_t)(((uint64_t)addr + size - 1) >> kPageBits);
     for (uint32_t p = addr >> kPageBits; p <= last; p++) g_pages[p].store(c, std::memory_order_release);
@@ -26,6 +27,7 @@ uint32_t now() { return g_counter.load(std::memory_order_acquire); }
 
 bool unchanged_since(uint32_t addr, uint32_t size, uint32_t gen) {
     if (g_all.load(std::memory_order_acquire) > gen) return false;
+    if ((uint64_t)addr + size > 0x100000000ull) return false;
     uint32_t last = (uint32_t)(((uint64_t)addr + (size ? size : 1) - 1) >> kPageBits);
     for (uint32_t p = addr >> kPageBits; p <= last; p++)
         if (g_pages[p].load(std::memory_order_acquire) > gen) return false;
