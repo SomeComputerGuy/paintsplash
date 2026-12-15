@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <bitset>
 #include <chrono>
+#include <glslang/build_info.h>
 extern "C" uint64_t g_shader_state_gen;  // gx2_core.cpp: bumped by shader-relevant register changes
 extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data register change (draw fast path)
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
@@ -24,6 +25,11 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "util/helpers/StringBuf.h"
 #include "vk.h"
 #include "vk_record.h"
+#include "vk_background_classify.h"
+#include "vk_compile_journal.h"
+#include "vk_pipeline_failure.h"
+#include "vk_spirv_cache.h"
+#include "vk_spirv_precision.h"
 #include "../mem_writes.h"
 #include "flat_table.h"
 #include <glslang/Public/ShaderLang.h>
@@ -552,319 +558,39 @@ static void report_compile_error(const std::string& src, uint64_t key, const std
     }
 }
 
-static std::mutex g_spv_mutex;
-struct SpvMod { uint64_t at = 0; uint32_t words = 0; uint32_t packed = 0; };
-struct SpvRecMeta { uint32_t mod = 0; bool vertex = false; uint32_t sourceLen = 1; uint64_t lo = 0, hi = 0; uint32_t usage = 0; };
-static std::vector<SpvMod> g_spv_mods;
-static std::unordered_map<uint64_t, uint32_t> g_spv_mod_by_digest;
-static std::unordered_map<uint64_t, SpvRecMeta> g_spv_index;
-static int g_spv_fd = -1;
-static uint64_t g_spv_recAt = 48;
-static uint64_t g_spv_sum = 14695981039346656037ull;
-static FILE* g_spv_out = nullptr;
 static size_t g_spv_disk_hits;
-
-static uint64_t spv_fold(const uint8_t* p, size_t n, uint64_t h) {
-    for (size_t i = 0; i < n; i++) h = (h ^ p[i]) * 1099511628211ull;
-    return h; }
-static uint64_t spv_fold64(uint64_t h, uint64_t v, size_t bytes) {
-    for (size_t i = 0; i < bytes; i++) h = (h ^ uint8_t(v >> (i * 8))) * 1099511628211ull;
-    return h; }
-static uint64_t spirv_fingerprint() {
-    static const char recipe[] = "WWVKSC04:glsl450:vk1.1:spv1.3:noopt:glslang15.4.0";
-    return spv_fold(reinterpret_cast<const uint8_t*>(recipe), sizeof(recipe) - 1, 14695981039346656037ull); }
-static void spv_put(std::vector<uint8_t>& out, uint64_t v, size_t bytes) {
-    for (size_t i = 0; i < bytes; i++) out.push_back(uint8_t(v >> (i * 8))); }
-
-static uint64_t spv_digest(const std::vector<uint32_t>& words) {
-    uint64_t h = 14695981039346656037ull;
-    const uint8_t* p = reinterpret_cast<const uint8_t*>(words.data());
-    for (size_t i = 0; i < words.size() * 4; i++) h = (h ^ p[i]) * 1099511628211ull;
-    return h;
+static void journal_open(const std::string& dir) {
+    char jkey[160];
+    snprintf(jkey, sizeof jkey, "%08X %08X %08X %s ps-runtime1", R.props.vendorID, R.props.deviceID, R.props.driverVersion,
+             getenv("WWHD_APP_VERSION") ? getenv("WWHD_APP_VERSION") : "");
+    compile_journal::open(dir, jkey);
 }
-static bool spirv_valid(const std::vector<uint32_t>& words) {
-    if (words.size() < 5 || words.size() > (1u << 20) || words[0] != 0x07230203 || words[1] != 0x00010300 || !words[3] ||
-        words[3] > 0x400000 || words[4] != 0)
-        return false;
-    for (size_t i = 5; i < words.size();) {
-        size_t length = words[i] >> 16;
-        if (!length || length > words.size() - i) return false;
-        i += length;
-    }
-    return words.size() > 5;
-}
-static bool spirv_read_module(uint32_t idx, std::vector<uint32_t>& out) {
-    if (idx >= g_spv_mods.size() || g_spv_fd < 0) return false;
-    const SpvMod& m = g_spv_mods[idx];
-    std::vector<uint8_t> packed(m.packed);
-    if (pread(g_spv_fd, packed.data(), packed.size(), (off_t)m.at) != (ssize_t)packed.size()) return false;
-    out.resize(m.words);
-    uLongf len = (uLongf)m.words * 4;
-    return uncompress(reinterpret_cast<Bytef*>(out.data()), &len, packed.data(), (uLong)packed.size()) == Z_OK &&
-           len == (uLongf)m.words * 4;
-}
-
-static void compile_journal_open(const std::string& dir);
-static void spirv_cache_open(const std::string& dir) {
-    compile_journal_open(dir);
-    remove((dir + "/spirv.bin").c_str());
-    remove((dir + "/spirv2.bin").c_str());
-    remove((dir + "/spirv3.bin").c_str());
-    remove((dir + "/spirv4.bin").c_str());
-    std::string path = dir + "/spirv5.bin";
-    bool ok = false;
-    uint64_t limit = 40;
-    if (int fd0 = open(path.c_str(), O_RDONLY | O_CLOEXEC); fd0 >= 0) {
-        uint8_t hdr[40] = {};
-        uint64_t size = (uint64_t)std::max<off_t>(lseek(fd0, 0, SEEK_END), 0);
-        auto u64 = [&](size_t at) { uint64_t v = 0; memcpy(&v, hdr + at, 8); return v; };
-        ok = size >= 48 && size <= (128ull << 20) && pread(fd0, hdr, 40, 0) == 40 && !memcmp(hdr, "WWVKSC04", 8) &&
-             u64(8) == spirv_fingerprint();
-        uint64_t payload = ok ? u64(16) : 0, count = ok ? u64(32) : 0;
-        if (ok && (payload > size - 40 || count > 65536)) ok = false;
-        limit = 40 + payload;
-        uint64_t sum = 14695981039346656037ull;
-        std::vector<uint8_t> chunk(65536);
-        for (uint64_t at = 40; ok && at < limit;) {
-            ssize_t got = pread(fd0, chunk.data(), (size_t)std::min<uint64_t>(chunk.size(), limit - at), (off_t)at);
-            if (got <= 0) { ok = false; break; }
-            sum = spv_fold(chunk.data(), (size_t)got, sum); at += (uint64_t)got; }
-        if (ok && sum != u64(24)) ok = false;
-        uint64_t pos = 40;
-        auto rd = [&](uint64_t& v, size_t bytes) {
-            v = 0;
-            if (bytes > limit - pos || pread(fd0, &v, bytes, (off_t)pos) != (ssize_t)bytes) return false;
-            pos += bytes; return true; };
-        uint64_t modCount = 0; if (ok && !rd(modCount, 8)) ok = false;
-        if (modCount > 65536) ok = false;
-        uint64_t psum = spv_fold64(14695981039346656037ull, modCount, 8);
-        for (uint64_t i = 0; ok && i < modCount; i++) {
-            uint64_t wc = 0, pk = 0;
-            if (!rd(wc, 4) || !rd(pk, 4)) { ok = false; break; }
-            uint64_t padded = (pk + 3) & ~3ull;
-            if (wc < 5 || wc > (1u << 20) || !pk || padded > limit - pos) { ok = false; break; }
-            std::vector<uint8_t> data((size_t)pk);
-            if (pread(fd0, data.data(), data.size(), (off_t)pos) != (ssize_t)data.size()) { ok = false; break; }
-            std::vector<uint32_t> words((size_t)wc); uLongf len = (uLongf)wc * 4;
-            if (uncompress(reinterpret_cast<Bytef*>(words.data()), &len, data.data(), (uLong)pk) != Z_OK ||
-                len != (uLongf)wc * 4 || !spirv_valid(words)) { ok = false; break; }
-            psum = spv_fold64(spv_fold64(psum, wc, 4), pk, 4); psum = spv_fold(data.data(), data.size(), psum);
-            for (uint64_t z = pk; z < padded; z++) psum = (psum ^ 0) * 1099511628211ull;
-            g_spv_mod_by_digest.emplace(spv_digest(words), (uint32_t)g_spv_mods.size());
-            g_spv_mods.push_back(SpvMod{pos, (uint32_t)wc, (uint32_t)pk}); pos += padded;
-        }
-        if (ok && count * 40 != limit - pos) ok = false;
-        uint64_t recAt = pos;
-        for (uint64_t i = 0; ok && i < count; i++) {
-            uint64_t key = 0, stage = 0, slen = 0, lo = 0, hi = 0, usage = 0, midx = 0;
-            if (!rd(key, 8) || !rd(stage, 4) || !rd(slen, 4) || !rd(lo, 8) || !rd(hi, 8) || !rd(usage, 4) ||
-                !rd(midx, 4) || stage > 1 || !slen || slen > (4u << 20) || midx >= g_spv_mods.size() ||
-                !g_spv_index.emplace(key, SpvRecMeta{(uint32_t)midx, stage != 0, (uint32_t)slen, lo, hi, (uint32_t)usage}).second)
-                ok = false;
-        }
-        if (ok) { g_spv_recAt = recAt; g_spv_sum = psum; }
-        close(fd0);
-    }
-    if (!ok) {
-        g_spv_mods.clear(); g_spv_mod_by_digest.clear(); g_spv_index.clear();
-        g_spv_recAt = 48; g_spv_sum = spv_fold64(14695981039346656037ull, 0, 8); }
-    g_spv_out = fopen(path.c_str(), ok ? "r+b" : "w+b");
-    g_spv_fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
-    if (!g_spv_index.empty()) LOG("[gfx] SPIR-V cache: %zu translations, %zu distinct modules in %s", g_spv_index.size(), g_spv_mods.size(), path.c_str());
-}
-
-static bool spirv_read(uint64_t hash, std::vector<uint32_t>& out) {
-    auto it = g_spv_index.find(hash);
-    if (it == g_spv_index.end()) return false;
-    return spirv_read_module(it->second.mod, out) && spirv_valid(out);
-}
-
-static void spirv_store_fail() { fclose(g_spv_out); g_spv_out = nullptr; }
-static void spirv_store(uint64_t hash, const std::vector<uint32_t>& spirv, bool vertex = false, uint32_t sourceLen = 1) {
-    if (!g_spv_out || !spirv_valid(spirv)) return;
-    bool stale = false;
-    if (g_spv_index.count(hash)) {
-        std::vector<uint32_t> have;
-        if (spirv_read(hash, have)) return;
-        stale = true;
-    }
-    const uint64_t digest = spv_digest(spirv);
-    uint32_t modIdx = 0;
-    bool reuse = false;
-    if (auto dit = g_spv_mod_by_digest.find(digest); dit != g_spv_mod_by_digest.end()) {
-        std::vector<uint32_t> have;
-        reuse = spirv_read_module(dit->second, have) && have == spirv;
-        if (reuse) modIdx = dit->second;
-    }
-    std::vector<uint8_t> packed;
-    if (!reuse) {
-        packed.resize(compressBound((uLong)(spirv.size() * 4)));
-        uLongf packedLen = (uLongf)packed.size();
-        if (compress2(packed.data(), &packedLen, reinterpret_cast<const Bytef*>(spirv.data()), (uLong)(spirv.size() * 4), 1) != Z_OK)
-            return;
-        packed.resize(packedLen);
-    }
-    size_t wordsTotal = reuse ? 0 : spirv.size();
-    for (const auto& m : g_spv_mods) wordsTotal += m.words;
-    if (wordsTotal * 4 + (g_spv_index.size() + 1) * 40 + 48 > (128ull << 20)) return;
-    std::vector<uint8_t> seg, recs;
-    if (!reuse) {
-        spv_put(seg, spirv.size(), 4); spv_put(seg, packed.size(), 4);
-        seg.insert(seg.end(), packed.begin(), packed.end());
-        while (seg.size() % 4) seg.push_back(0);
-        modIdx = (uint32_t)g_spv_mods.size();
-    }
-    for (const auto& [key, meta] : g_spv_index) {
-        if (stale && key == hash) continue;
-        spv_put(recs, key, 8); spv_put(recs, meta.vertex, 4); spv_put(recs, meta.sourceLen, 4);
-        spv_put(recs, meta.lo, 8); spv_put(recs, meta.hi, 8); spv_put(recs, meta.usage, 4); spv_put(recs, meta.mod, 4); }
-    uint32_t slen = std::min(std::max(sourceLen, 1u), 4u << 20);
-    spv_put(recs, hash, 8); spv_put(recs, vertex, 4); spv_put(recs, slen, 4);
-    spv_put(recs, hash, 8); spv_put(recs, 0, 8); spv_put(recs, 0, 4); spv_put(recs, modIdx, 4);
-    uint64_t psum = g_spv_sum;
-    if (!reuse) {
-        psum = spv_fold64(14695981039346656037ull, g_spv_mods.size() + 1, 8);
-        for (const auto& m : g_spv_mods) {
-            psum = spv_fold64(spv_fold64(psum, m.words, 4), m.packed, 4);
-            std::vector<uint8_t> data(m.packed);
-            if (g_spv_fd < 0 || pread(g_spv_fd, data.data(), data.size(), (off_t)m.at) != (ssize_t)data.size()) return;
-            psum = spv_fold(data.data(), data.size(), psum);
-            for (uint32_t z = m.packed; z < ((m.packed + 3) & ~3u); z++) psum = (psum ^ 0) * 1099511628211ull; }
-        psum = spv_fold(seg.data(), seg.size(), psum);
-    }
-    uint64_t sum = spv_fold(recs.data(), recs.size(), psum);
-    uint64_t payload = (g_spv_recAt - 40) + seg.size() + recs.size();
-    bool wrote = fseek(g_spv_out, (long)g_spv_recAt, SEEK_SET) == 0 &&
-                 (seg.empty() || fwrite(seg.data(), 1, seg.size(), g_spv_out) == seg.size()) &&
-                 fwrite(recs.data(), 1, recs.size(), g_spv_out) == recs.size() &&
-                 ftruncate(fileno(g_spv_out), (off_t)(40 + payload)) == 0;
-    if (!reuse) { uint64_t mc = g_spv_mods.size() + 1; wrote = wrote && fseek(g_spv_out, 40, SEEK_SET) == 0 && fwrite(&mc, 8, 1, g_spv_out) == 1; }
-    uint8_t hdr[40] = {};
-    memcpy(hdr, "WWVKSC04", 8);
-    auto put64 = [&](size_t at, uint64_t v) { memcpy(hdr + at, &v, 8); };
-    put64(8, spirv_fingerprint()); put64(16, payload); put64(24, sum); put64(32, recs.size() / 40);
-    wrote = wrote && fseek(g_spv_out, 0, SEEK_SET) == 0 && fwrite(hdr, 1, 40, g_spv_out) == 40 && fflush(g_spv_out) == 0;
-    if (!wrote) { spirv_store_fail(); return; }
-    if (!reuse) {
-        uint32_t pk = (uint32_t)packed.size();
-        g_spv_mods.push_back(SpvMod{g_spv_recAt + 8, (uint32_t)spirv.size(), pk});
-        g_spv_mod_by_digest[digest] = modIdx;
-        g_spv_recAt += seg.size();
-        g_spv_sum = psum;
-    }
-    g_spv_index[hash] = SpvRecMeta{modIdx, vertex, slen, hash, 0, 0};
-}
-
-// ---------------------------------------------------------------- compile journal
-// A shader or pipeline whose compile crashes the process (the GPU driver's compiler, glslang) is
-// compiled again at every start (the head start, the cache replay), so the game could never be
-// started again (#53: Maleoon 910, an abort in libbishenggpucompiler on the "shader compile" thread).
-// As WindWakerHD-Android-Plus fc5ddee: each compiling thread notes what it compiles in compiling.bin
-// (one 16-byte slot per thread); the crash handler (main.cpp) marks the slot of a thread that crashes
-// while compiling; the next start adds those to compile_failed.bin, and what is listed there is never
-// compiled again (its draws are left out). Pipelines go by their recipe hash (stable across runs).
-// The list starts over with another GPU driver or app build (compile_failed.key): an update may fix it.
-struct CjEntry { uint32_t type, crashed; uint64_t id; };
-static int g_cj_fd = -1;
-static std::atomic<int> g_cj_next{0};
-static thread_local int t_cj_slot = -1;
-static thread_local CjEntry t_cj{};
-static std::unordered_set<uint64_t> g_cj_bad;
-enum : uint32_t { kCjModule = 1, kCjPipeline = 2, kCjTranslation = 3 };
-static uint64_t cj_key(uint32_t type, uint64_t id) { return id ^ (uint64_t)type * 0x9E3779B97F4A7C15ull; }
-
-static void compile_journal_open(const std::string& dir) {
-    const std::string cur = dir + "/compiling.bin", failed = dir + "/compile_failed.bin", keyPath = dir + "/compile_failed.key";
-    char key[160];
-    snprintf(key, sizeof key, "%08X %08X %08X %s %s %s", R.props.vendorID, R.props.deviceID, R.props.driverVersion,
-             getenv("WWHD_APP_VERSION") ? getenv("WWHD_APP_VERSION") : "", __DATE__, __TIME__);
-    {
-        char old[160] = {};
-        if (FILE* f = fopen(keyPath.c_str(), "rb")) {
-            (void)!fread(old, 1, sizeof old - 1, f);
-            fclose(f);
-        }
-        if (strcmp(old, key) != 0) {
-            if (remove(failed.c_str()) == 0) LOG("[gfx] another GPU driver or app build: the shaders / pipelines left out are tried again");
-            if (FILE* f = fopen(keyPath.c_str(), "wb")) {
-                fputs(key, f);
-                fclose(f);
-            }
-        }
-    }
-    if (FILE* f = fopen(cur.c_str(), "rb")) {
-        CjEntry e;
-        FILE* out = nullptr;
-        while (fread(&e, sizeof e, 1, f) == 1) {
-            if (!e.crashed || !e.type) continue;
-            if (!out) out = fopen(failed.c_str(), "ab");
-            if (out) fwrite(&e, sizeof e, 1, out);
-            LOG("[gfx] the last run crashed while compiling %s %016llx: it is left out from now on",
-                e.type == kCjModule ? "shader" : e.type == kCjTranslation ? "shader translation" : "pipeline", (unsigned long long)e.id);
-        }
-        if (out) fclose(out);
-        fclose(f);
-    }
-    if (FILE* f = fopen(failed.c_str(), "rb")) {
-        CjEntry e;
-        while (fread(&e, sizeof e, 1, f) == 1) g_cj_bad.insert(cj_key(e.type, e.id));
-        fclose(f);
-    }
-    if (!g_cj_bad.empty()) LOG("[gfx] %zu shaders / pipelines left out (they crashed while compiling)", g_cj_bad.size());
-    g_cj_fd = open(cur.c_str(), O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-}
-static bool compile_journal_bad(uint32_t type, uint64_t id) { return !g_cj_bad.empty() && g_cj_bad.count(cj_key(type, id)); }
-static void compile_journal_begin(uint32_t type, uint64_t id) {
-    if (g_cj_fd < 0) return;
-    if (t_cj_slot < 0) t_cj_slot = g_cj_next.fetch_add(1);
-    if (t_cj_slot >= 256) return;
-    t_cj = {type, 0, id};
-    (void)!pwrite(g_cj_fd, &t_cj, sizeof t_cj, (off_t)t_cj_slot * sizeof t_cj);
-    // test only: WWHD_TEST_COMPILE_CRASH=<type>:<hex id> aborts while compiling that one (as a driver
-    // would); id 0: the first one of that type not left out already
-    static const char* test = getenv("WWHD_TEST_COMPILE_CRASH");
-    if (test) {
-        unsigned tt = 0;
-        unsigned long long tid = 0;
-        if (sscanf(test, "%u:%llx", &tt, &tid) == 2 && tt == type && (tid == id || tid == 0)) abort();
-    }
-}
-static void compile_journal_end() {
-    if (g_cj_fd < 0 || t_cj_slot < 0 || t_cj_slot >= 256 || !t_cj.type) return;
-    t_cj = {};
-    (void)!pwrite(g_cj_fd, &t_cj, sizeof t_cj, (off_t)t_cj_slot * sizeof t_cj);
+static void spirv_cache_open_local(const std::string& dir) {
+    journal_open(dir);
+    uint64_t fp = hash_bytes("ps-spirv1", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
+                  (uint64_t(GLSLANG_VERSION_MINOR) << 32) ^ (uint64_t(GLSLANG_VERSION_PATCH) << 16);
+    if (vk_full_precision()) fp ^= 0x465550525243ull;
+    spirv_cache_open(dir, fp);
 }
 }  // namespace gfx
-// the crash handler (main.cpp): this thread was compiling -> its slot marked (async-signal-safe)
-extern "C" void wwhd_compile_journal_on_crash() {
-    using namespace gfx;
-    if (g_cj_fd < 0 || t_cj_slot < 0 || t_cj_slot >= 256 || !t_cj.type) return;
-    CjEntry e = t_cj;
-    e.crashed = 1;
-    (void)!pwrite(g_cj_fd, &e, sizeof e, (off_t)t_cj_slot * sizeof e);
-}
+
 namespace gfx {
 
 static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, const std::string& src) {
     double t0 = now_ms();
     m->hash = hash;
-    if (compile_journal_bad(kCjModule, hash)) {  // it crashed the compiler before: left out
+    if (compile_journal::left_out(compile_journal::kModule, hash)) {
         m->state.store(CS_FAILED, std::memory_order_release);
         g_work_done.fetch_add(1, std::memory_order_relaxed);
         compile_done();
         return;
     }
     std::vector<uint32_t> spirv;
-    {
-        std::lock_guard<std::mutex> lk(g_spv_mutex);
-        if (spirv_read(hash, spirv)) g_spv_disk_hits++;
-        else spirv.clear();
-    }
+    if (spirv_cache_read(hash, spirv)) g_spv_disk_hits++;
+    else spirv.clear();
     if (spirv.empty()) {
         std::string log;
-        compile_journal_begin(kCjModule, hash);
         const bool compiled = compile_glsl(src.c_str(), vertex, spirv, log);
-        compile_journal_end();
         if (!compiled) {
             report_compile_error(src, key, log);
             m->state.store(CS_FAILED, std::memory_order_release);
@@ -872,15 +598,16 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
             compile_done();
             return;
         }
-        std::lock_guard<std::mutex> lk(g_spv_mutex);
-        spirv_store(hash, spirv, vertex, (uint32_t)src.size());
+        spirv_cache_store(hash, vertex, spirv);
     }
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = spirv.size() * 4;
     ci.pCode = spirv.data();
-    compile_journal_begin(kCjModule, hash);
-    const VkResult made = vkCreateShaderModule(R.device, &ci, nullptr, &m->module);
-    compile_journal_end();
+    VkResult made;
+    {
+        compile_journal::Scope journal(compile_journal::kModule, hash);
+        made = vkCreateShaderModule(R.device, &ci, nullptr, &m->module);
+    }
     if (made != VK_SUCCESS) {
         LOG("[gfx] shader %016llx: vkCreateShaderModule failed", (unsigned long long)key);
         m->state.store(CS_FAILED, std::memory_order_release);
@@ -1024,14 +751,16 @@ static bool ensure_module(Module* m) {
     if (m->module) return true;
     if (m->state.load(std::memory_order_acquire) != CS_READY) return false;
     std::vector<uint32_t> spirv;
-    {
-        std::lock_guard<std::mutex> lk(g_spv_mutex);
-        if (!spirv_read(m->hash, spirv)) return false;
-    }
+    if (!spirv_cache_read(m->hash, spirv)) return false;
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = spirv.size() * 4;
     ci.pCode = spirv.data();
-    if (vkCreateShaderModule(R.device, &ci, nullptr, &m->module) != VK_SUCCESS) {
+    VkResult made;
+    {
+        compile_journal::Scope journal(compile_journal::kModule, m->hash);
+        made = vkCreateShaderModule(R.device, &ci, nullptr, &m->module);
+    }
+    if (made != VK_SUCCESS) {
         m->module = VK_NULL_HANDLE;
         return false;
     }
@@ -1046,9 +775,8 @@ static void free_modules() {
     if (keep || now - last < 5000 || g_compiles_in_flight != 0 || !g_deferred_modules.empty()) return;
     last = now;
     size_t n = 0;
-    std::lock_guard<std::mutex> lk(g_spv_mutex);
     for (auto& [hash, m] : g_modules) {
-        if (!m->module || m->state.load(std::memory_order_acquire) != CS_READY || !g_spv_index.count(m->hash)) continue;
+        if (!m->module || m->state.load(std::memory_order_acquire) != CS_READY || !spirv_cache_known(m->hash)) continue;
         vkDestroyShaderModule(R.device, m->module, nullptr);
         m->module = VK_NULL_HANDLE;
         n++;
@@ -1893,16 +1621,17 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         opt.vsOutputSemantics = link.exports;
     }
     LatteDecompilerOutput_t out{};
-    if (compile_journal_bad(kCjTranslation, key)) {  // it crashed the translator before: left out
+    if (compile_journal::left_out(compile_journal::kTranslation, key)) {
         s->state = CS_FAILED;
         return s;
     }
-    compile_journal_begin(kCjTranslation, key);
-    if (vertex)
-        LatteDecompiler_DecompileVertexShader(base, (uint32*)regs, mem::ptr(addr), size, fs, opt, &out);
-    else
-        LatteDecompiler_DecompilePixelShader(base, (uint32*)regs, mem::ptr(addr), size, opt, &out);
-    compile_journal_end();
+    {
+        compile_journal::Scope journal(compile_journal::kTranslation, key);
+        if (vertex)
+            LatteDecompiler_DecompileVertexShader(base, (uint32*)regs, mem::ptr(addr), size, fs, opt, &out);
+        else
+            LatteDecompiler_DecompilePixelShader(base, (uint32*)regs, mem::ptr(addr), size, opt, &out);
+    }
     if (!out.shader || out.shader->hasError || !out.shader->strBuf_shaderSource) {
         LOG("[gfx] %s shader %08X failed to translate", vertex ? "vertex" : "pixel", addr);
         s->state = CS_FAILED;
@@ -2225,6 +1954,7 @@ static const int g_wait_policy = getenv("WWHD_WAIT_POLICY") ? atoi(getenv("WWHD_
 static int g_wait_kind = 0;
 static double g_waited_ms[3];
 static uint64_t g_waited_n[3];
+static uint64_t g_bg_exact[kBgVerdicts];
 static bool wait_compiled(const std::atomic<int>& st) {
     static const double budgetMs = getenv("WWHD_COMPILE_WAIT_MS") ? atof(getenv("WWHD_COMPILE_WAIT_MS")) : 8.0;
     if (st.load(std::memory_order_acquire) == CS_READY) return true;
@@ -2361,17 +2091,20 @@ static CovModule coverage_module(Module* m) {
     auto it = g_cov_modules.find(m);
     if (it != g_cov_modules.end()) return it->second;
     std::vector<uint32_t> spirv;
-    {
-        std::lock_guard<std::mutex> lk(g_spv_mutex);
-        if (!spirv_read(m->hash, spirv)) spirv.clear();
-    }
+    if (!spirv_cache_read(m->hash, spirv)) spirv.clear();
     VkShaderModule vm = VK_NULL_HANDLE;
     uint32_t location = 0;
     if (!spirv.empty() && hud_coverage::add_output(spirv, location)) {
         VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         ci.codeSize = spirv.size() * 4;
         ci.pCode = spirv.data();
-        if (vkCreateShaderModule(R.device, &ci, nullptr, &vm) != VK_SUCCESS) vm = VK_NULL_HANDLE;
+        const uint64_t journalId = compile_journal::module_id(spirv.data(), spirv.size() * 4);
+        VkResult made = VK_ERROR_UNKNOWN;
+        if (!compile_journal::left_out(compile_journal::kModule, journalId)) {
+            compile_journal::Scope journal(compile_journal::kModule, journalId);
+            made = vkCreateShaderModule(R.device, &ci, nullptr, &vm);
+        }
+        if (made != VK_SUCCESS) vm = VK_NULL_HANDLE;
     }
     static int failures = 0;
     if (!vm && failures++ < 8) LOG("[framegen] HUD shader %016llx: no coverage variant", (unsigned long long)m->hash);
@@ -2583,9 +2316,9 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     if (st.pass.depth) {
         LATTE_DB_DEPTH_CONTROL dc;
         memcpy(&dc, &st.depthControl, 4);
+        d->ds.depthWriteEnable = dc.get_Z_WRITE_ENABLE();
         if (dc.get_Z_ENABLE()) {
             d->ds.depthTestEnable = VK_TRUE;
-            d->ds.depthWriteEnable = dc.get_Z_WRITE_ENABLE();
             d->ds.depthCompareOp = compare_op((uint32_t)dc.get_Z_FUNC());
         }
         if (dc.get_STENCIL_ENABLE() && st.pass.stencil) {
@@ -2678,7 +2411,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->pi.renderPass = get_render_pass(st.pass);
 
     auto build = [pl, d, vsKey = vs->key, psKey = ps->key] {
-        if (compile_journal_bad(kCjPipeline, pl->recipe)) {  // it crashed the driver before: left out
+        if (compile_journal::left_out(compile_journal::kPipeline, pl->recipe)) {
             static std::atomic<int> logged{0};
             if (logged++ < 8) LOG("[gfx] pipeline %016llx left out (it crashed while compiling)", (unsigned long long)pl->recipe);
             pl->status.store(CS_FAILED, std::memory_order_release);
@@ -2687,12 +2420,15 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             return;
         }
         auto t0 = std::chrono::steady_clock::now();
-        compile_journal_begin(kCjPipeline, pl->recipe);
-        VkResult r = create_graphics_pipeline(&d->pi, &pl->pipeline);
-        compile_journal_end();
+        VkResult r;
+        {
+            compile_journal::Scope journal(compile_journal::kPipeline, pl->recipe);
+            r = create_graphics_pipeline(&d->pi, &pl->pipeline);
+        }
         g_t_pipeline_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
         if (r != VK_SUCCESS) LOG("[gfx] pipeline creation failed: VkResult %d", (int)r);
-        else {
+        if (r != VK_SUCCESS && !recoverable_pipeline_failure(r)) VK_CHECK(r);
+        if (r == VK_SUCCESS) {
             g_pipelines_created++;
             rec::crumb_pipeline(pl->pipeline, vsKey, psKey);
         }
@@ -3917,6 +3653,9 @@ namespace {
 constexpr uint32_t kRecShader = 1, kRecPipelineVk = 4, kRecShaderLinked = 5;
 FILE* g_cache_out = nullptr;
 bool g_cache_disabled = false;
+std::mutex g_cache_write_m;
+std::atomic<bool> g_cache_dirty{false};
+std::atomic<bool> g_cache_write_failed{false};
 
 struct PipelineRecipe {
     uint64_t vsKey, psKey, fsKey;
@@ -3955,14 +3694,17 @@ bool cache_saves_reg(uint32_t r) {
 }
 
 void cache_write(uint32_t type, const std::vector<uint8_t>& raw) {
-    if (!g_cache_out) return;
     uLongf csize = compressBound(raw.size());
     std::vector<uint8_t> comp(csize);
     if (compress2(comp.data(), &csize, raw.data(), raw.size(), 6) != Z_OK) return;
     uint32_t hdr[3] = {type, (uint32_t)raw.size(), (uint32_t)csize};
-    fwrite(hdr, sizeof hdr, 1, g_cache_out);
-    fwrite(comp.data(), 1, csize, g_cache_out);
-    fflush(g_cache_out);
+    std::lock_guard lk(g_cache_write_m);
+    if (!g_cache_out || g_cache_write_failed.load()) return;
+    if (fwrite(hdr, sizeof hdr, 1, g_cache_out) != 1 || fwrite(comp.data(), 1, csize, g_cache_out) != csize) {
+        g_cache_write_failed.store(true);
+        return;
+    }
+    g_cache_dirty = true;
 }
 
 template <class T> void put(std::vector<uint8_t>& v, const T& x) {
@@ -3984,6 +3726,22 @@ uint32_t fetch_shader_size(const uint32_t* regs) {
     return regs[mmSQ_PGM_START_FS + 1] << 3;
 }
 }  // namespace
+
+void compile_journal_open_early() {
+    std::string path = cache_path();
+    if (path == "0") return;
+    size_t slash = path.find_last_of('/');
+    journal_open(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
+}
+
+void shader_cache_flush() {
+    std::lock_guard lk(g_cache_write_m);
+    if (!g_cache_dirty.load()) return;
+    if (g_cache_out && fflush(g_cache_out) == 0) {
+        fsync(fileno(g_cache_out));
+        g_cache_dirty.store(false);
+    }
+}
 
 static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink& link) {
     if (g_cache_replaying || !g_cache_out) return;
@@ -4025,7 +3783,24 @@ static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, 
     cache_write(kRecPipelineVk, v);
 }
 
-static uint64_t recipe_hash(const PipelineRecipe& r) { return hash_bytes(&r, sizeof r); }
+static uint64_t recipe_hash(const PipelineRecipe& r) {
+    uint64_t h = 0x9E3779B97F4A7C15ull;
+    h = hash_bytes(&r.vsKey, sizeof r.vsKey, h);
+    h = hash_bytes(&r.psKey, sizeof r.psKey, h);
+    h = hash_bytes(&r.fsKey, sizeof r.fsKey, h);
+    h = hash_bytes(&r.st.pass, sizeof r.st.pass, h);
+    h = hash_bytes(r.st.blend, sizeof r.st.blend, h);
+    h = hash_bytes(&r.st.colorControl, sizeof r.st.colorControl, h);
+    h = hash_bytes(&r.st.targetMask, sizeof r.st.targetMask, h);
+    h = hash_bytes(&r.st.topology, sizeof r.st.topology, h);
+    h = hash_bytes(&r.st.cull, sizeof r.st.cull, h);
+    h = hash_bytes(&r.st.frontCCW, sizeof r.st.frontCCW, h);
+    h = hash_bytes(&r.st.depthControl, sizeof r.st.depthControl, h);
+    h = hash_bytes(&r.st.depthClamp, sizeof r.st.depthClamp, h);
+    h = hash_bytes(&r.st.intTargets, sizeof r.st.intTargets, h);
+    h = hash_bytes(r.strides, sizeof r.strides, h);
+    return h;
+}
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st) {
     return recipe_hash(make_recipe(regs, vs, ps, fsKey, st));
 }
@@ -4476,7 +4251,7 @@ static void cache_load() {
     std::string path = cache_path();
     if (path == "0") { g_cache_disabled = true; return; }
     size_t slash = path.find_last_of('/');
-    spirv_cache_open(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
+    spirv_cache_open_local(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
     const size_t heap0 = (size_t)mallinfo().uordblks;  // (WWHD_MEM_LOG: what the replay keeps)
     double t0 = now_ms();
     g_use_saved_at = t0;
@@ -4911,6 +4686,7 @@ void cache_warm_step() {
     build_pending_pipelines(8, maxInFlight);
     g_t_warm += now_ms() - t0;
     if ((R.frame & 255) == 0) shader_use_save();
+    if ((R.frame % 300) == 0 && spirv_cache_pending()) spirv_cache_request_save();
     if (g_pending_pipelines.empty()) free_modules();
     pipeline_budget_step();
     if (queued && g_pending_pipelines.empty()) {
@@ -4939,6 +4715,10 @@ void report_skips() {
         LOG("[gfx] waited for compiles (policy %d): recent targets %llu draws %.0f ms, intermittent %llu draws %.0f ms, "
             "new targets %llu draws %.0f ms", g_wait_policy, (unsigned long long)g_waited_n[0], g_waited_ms[0],
             (unsigned long long)g_waited_n[1], g_waited_ms[1], (unsigned long long)g_waited_n[2], g_waited_ms[2]);
+    if (g_bg_exact[kBgFirstFrame] || g_bg_exact[kBgReadBack] || g_bg_exact[kBgCopied])
+        LOG("[gfx] exact waits (background classify): first-frame %llu, readback/peek %llu, copied %llu",
+            (unsigned long long)g_bg_exact[kBgFirstFrame], (unsigned long long)g_bg_exact[kBgReadBack],
+            (unsigned long long)g_bg_exact[kBgCopied]);
     LOG("[gfx] %zu shaders (%zu distinct modules, %zu SPIR-V from disk, %zu freed, %zu made again), %zu pipelines; ms decompile "
         "%.0f, spirv %.0f, pipeline %.0f",
         g_shaders.size(), g_modules.size(), g_spv_disk_hits, g_modules_freed, g_modules_remade, g_pipelines.size(), g_t_decompile,
@@ -5618,27 +5398,53 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
 
-    // skipping while compiling only for targets drawn in each of the last 3 frames (see wait_compiled)
+    uint32_t targetMask = regs[REGADDR::CB_TARGET_MASK];
+    for (int i = 0; i < 8; i++)
+        if ((absentColors >> i) & 1) targetMask &= ~(0xFu << (4 * i));
+    auto writes_color = [&](int i) { return colors[i] && colors[i]->addr && ((targetMask >> (4 * i)) & 15); };
+    const uint32_t depthControl = regs[REGADDR::DB_DEPTH_CONTROL];
+    const bool writesDepth =
+        depth && !borrowedDepth && depth->addr && ((depthControl & 4) || ((depthControl & 1) && depth->fmt.stencil));
     bool everyFrame = true;
     int kind = 0;
-    auto track = [&](Surface* s) {
-        if (!s) return;
-        if (s->lastDrawFrame != R.frame) {
-            int k = s->lastDrawFrame == ~0ull ? 2 : s->lastDrawFrame + 1 == R.frame ? 0 : 1;
-            s->drawStreak = k == 0 ? s->drawStreak + 1 : 1;
-            s->lastDrawFrame = R.frame;
-            s->firstDrawFrame = k == 2;
-        }
-        if (s->drawStreak < 3) everyFrame = false;
-        if (s->firstDrawFrame) kind = 2;
-        else if (s->drawStreak == 1) kind = std::max(kind, 1);
+    auto preview = [&](Surface* s) {
+        if (!s || !s->addr) return;
+        int k = s->lastDrawFrame == ~0ull || (s->lastDrawFrame == R.frame && s->firstDrawFrame)
+                    ? 2
+                    : s->lastDrawFrame == R.frame || s->lastDrawFrame + 1 == R.frame ? 0 : 1;
+        uint32_t streak = s->lastDrawFrame == R.frame ? s->drawStreak : k == 0 ? s->drawStreak + 1 : 1;
+        if (streak < 3) everyFrame = false;
+        if (k == 2) kind = 2; else if (streak == 1) kind = std::max(kind, 1);
     };
-    for (auto* c : colors) track(c);
-    track(depth);
+    BgTargetFacts colorFacts[8];
+    int colorFactsN = 0;
+    for (int i = 0; i < 8; i++) {
+        if (!writes_color(i)) continue;
+        preview(colors[i]);
+        colorFacts[colorFactsN++] = bg_tracker().facts(colors[i]->addr, R.frame);
+    }
+    BgTargetFacts depthFacts;
+    if (writesDepth) {
+        preview(depth);
+        depthFacts = bg_tracker().facts(depth->addr, R.frame);
+        if (depth->addr == R.mainDepthAddr) depthFacts.peeked = true;
+    }
+    static const bool bgShadersOn = [] { const char* e = getenv("WWHD_BG_SHADERS"); return e && strcmp(e, "fast") == 0; }();
+    static const bool bgShadersLegacy = [] { const char* e = getenv("WWHD_BG_SHADERS"); return e && strcmp(e, "0") == 0; }();
+    BgVerdict verdict =
+        bgShadersOn ? bg_classify(colorFacts, colorFactsN, writesDepth ? &depthFacts : nullptr) : bgShadersLegacy ? kBgSkippable : kBgOff;
+    const bool compilePending = shader_state(vs) != CS_READY || shader_state(ps) != CS_READY;
+    if (verdict != kBgSkippable && compilePending) g_bg_exact[verdict]++;
     struct WaitScope { ~WaitScope() { g_wait_whole = false; } } waitScope;
     g_wait_kind = kind;
-    g_wait_whole = g_wait_policy == 1 ? !everyFrame : g_wait_policy == 2 ? kind == 2 : false;
+    g_wait_whole = verdict != kBgSkippable || (g_wait_policy == 1 ? !everyFrame : g_wait_policy == 2 ? kind == 2 : false);
+    auto mark_left_out = [&] {
+        for (int i = 0; i < 8; i++)
+            if (writes_color(i) && colors[i]->addr) bg_tracker().left_out(colors[i]->addr, R.frame);
+        if (writesDepth && depth->addr) bg_tracker().left_out(depth->addr, R.frame);
+    };
     if (!wait_compiled(shader_state(vs)) || !wait_compiled(shader_state(ps))) {
+        mark_left_out();
         g_wait_whole = false;
         g_skip[SK_COMPILING]++;
         return;
@@ -5731,7 +5537,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         pipe = get_pipeline(regs, vs, ps, fs, fsKey, st);
     }
     g_wait_whole = false;
-    if (!pipe) { g_skip[SK_PIPE_COMPILING]++; return; }
+    if (!pipe) {
+        mark_left_out();
+        g_skip[SK_PIPE_COMPILING]++;
+        return;
+    }
 
     // debug: WWHD_SKIP_TARGET=WxH[,WxH...] drops the draws into render targets of that guest size (cost measurements)
     static const std::vector<std::pair<uint32_t, uint32_t>> skipTargets = [] {
@@ -5790,6 +5600,18 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     // a new command buffer since the indices were uploaded (render pass changes): upload them again
     if (indices.n && R.cmdSerial != indicesSerial) draw_indices(prim, count, indexType, indexAddr, indices);
+    auto mark_drawn_one = [&](Surface* s) {
+        bg_tracker().drawn(s->addr, R.frame);
+        if (s->lastDrawFrame != R.frame) {
+            int k = s->lastDrawFrame == ~0ull ? 2 : s->lastDrawFrame + 1 == R.frame ? 0 : 1;
+            s->drawStreak = k == 0 ? s->drawStreak + 1 : 1;
+            s->lastDrawFrame = R.frame;
+            s->firstDrawFrame = k == 2;
+        }
+    };
+    for (int i = 0; i < 8; i++)
+        if (writes_color(i)) mark_drawn_one(colors[i]);
+    if (writesDepth) mark_drawn_one(depth);
     record_draw(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices);
 }
 

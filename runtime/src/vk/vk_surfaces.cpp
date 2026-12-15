@@ -17,6 +17,8 @@
 #include "texture_levels.h"
 #include "vk.h"
 #include "resscale_core.h"
+#include "vk_background_classify.h"
+#include "vk_compile_journal.h"
 
 Latte::E_GX2SURFFMT LatteTexture_ReconstructGX2Format(const Latte::LATTE_SQ_TEX_RESOURCE_WORD1_N&, const Latte::LATTE_SQ_TEX_RESOURCE_WORD4_N&);
 
@@ -1223,8 +1225,22 @@ static VkPipeline bc_decoder() {
     VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     mi.codeSize = sizeof kBcDecodeSpv;
     mi.pCode = kBcDecodeSpv;
+    VkResult r = VK_ERROR_UNKNOWN;
     VkShaderModule mod;
-    VK_CHECK(vkCreateShaderModule(R.device, &mi, nullptr, &mod));
+    const uint64_t journalId = compile_journal::id_hash(kBcDecodeSpv, sizeof kBcDecodeSpv, 0x6D6F64756C65ull);
+    const uint64_t pipelineId = compile_journal::pipeline_id(&journalId, 1);
+    if (compile_journal::left_out(compile_journal::kModule, journalId)) {
+        LOG("[vk] BC textures: decoded on the CPU (its shader crashed the driver compiler before)");
+        return VK_NULL_HANDLE;
+    }
+    {
+        compile_journal::Scope journal(compile_journal::kModule, journalId);
+        r = vkCreateShaderModule(R.device, &mi, nullptr, &mod);
+    }
+    if (r != VK_SUCCESS) {
+        LOG("[vk] BC textures: decoded on the CPU (shader module failed)");
+        return VK_NULL_HANDLE;
+    }
     VkDescriptorSetLayoutBinding b[2]{};
     for (uint32_t i = 0; i < 2; i++) {
         b[i].binding = i;
@@ -1249,7 +1265,10 @@ static VkPipeline bc_decoder() {
     ci.stage.module = mod;
     ci.stage.pName = "main";
     ci.layout = g_bc.layout;
-    VkResult r = vkCreateComputePipelines(R.device, R.pipelineCache, 1, &ci, nullptr, &g_bc.pipe);
+    if (!compile_journal::left_out(compile_journal::kPipeline, pipelineId)) {
+        compile_journal::Scope journal(compile_journal::kPipeline, pipelineId);
+        r = vkCreateComputePipelines(R.device, R.pipelineCache, 1, &ci, nullptr, &g_bc.pipe);
+    }
     vkDestroyShaderModule(R.device, mod, nullptr);
     if (r != VK_SUCCESS) g_bc.pipe = VK_NULL_HANDLE;
     LOG("[vk] BC textures: %s", g_bc.pipe ? "decoded on the GPU" : "decoded on the CPU (pipeline failed)");
@@ -1655,6 +1674,8 @@ static void guest_memory_written(uint32_t addr) {
     for (auto it = r.first; it != r.second; ++it) it->second->lastCheckedFrame = ~0ull;
 }
 
+bool bg_left_out_in(uint32_t addr) { return addr && bg_tracker().left_out_in(addr, R.frame); }
+
 void write_back_linear() {
     std::vector<uint8_t> texels;
     for (Surface* s : g_linear_targets) {
@@ -1666,6 +1687,7 @@ void write_back_linear() {
         for (uint32_t y = 0; y < s->height; y++)
             memcpy(mem::ptr(s->addr + y * pitch * bytes), texels.data() + (size_t)y * s->width * bytes, (size_t)s->width * bytes);
         guest_memory_written(s->addr);
+        if (s->addr) bg_tracker().read_back(s->addr, R.frame);
         memw::mark(s->addr, s->height * pitch * bytes);  // (kept vertex copies, vk_draw.cpp)
         static int logged = 0;
         if (logged++ < 8) LOG("[gfx] linear target %08X %ux%u (format %X) written to guest memory", s->addr, s->width, s->height, s->format);
@@ -1683,6 +1705,7 @@ void write_back_linear() {
                 memcpy(mem::ptr(lc.base + o), texels.data() + ((size_t)y * lc.w + x) * bytes, bytes);
             }
         guest_memory_written(lc.base);
+        if (lc.s->addr) bg_tracker().read_back(lc.s->addr, R.frame);
         memw::mark(lc.base, (uint32_t)std::min<uint64_t>(lc.info.surfSize, 0xFFFFFFFFu));
         static int logged = 0;
         if (logged++ < 8) LOG("[gfx] linear copy %08X %ux%u (format %X) written to guest memory", lc.base, lc.w, lc.h, lc.s->format);
@@ -1783,6 +1806,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
             vkCmdBlitImage(command_buffer(), src->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->img.image,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, src->isDepth ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
         }
+        if (src->addr) bg_tracker().copied(src->addr, R.frame);
         mark_gpu_written(dst);
         // a linear destination is read by the CPU (the Picto Box picture): written back at GX2DrawDone
         if (!dst->isDepth) {
@@ -1831,6 +1855,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
 
 // a save state was loaded: every surface may differ from guest memory now
 void ss_reset_surfaces() {
+    bg_tracker().forget();
     for (auto& [a, s] : R.surfaces) {
         s->dirty = true;
         s->lastCheckedFrame = ~0ull;

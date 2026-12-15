@@ -10,6 +10,8 @@
 
 #include "runtime.h"
 #include "vk.h"
+#include "vk_compile_journal.h"
+#include "vk_spirv_precision.h"
 
 namespace gfx {
 
@@ -25,6 +27,12 @@ bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, st
 }
 
 bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log) {
+    const uint64_t journalId = compile_journal::glslang_id(src, strlen(src), int(stage));
+    if (compile_journal::left_out(compile_journal::kGlslang, journalId)) {
+        log = "shader translation (glslang) left out: it crashed while compiling before";
+        return false;
+    }
+    compile_journal::Scope journal(compile_journal::kGlslang, journalId);
     glslang::TShader sh(stage);
     sh.setStrings(&src, 1);
     sh.setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientVulkan, 100);
@@ -46,6 +54,7 @@ bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t
     opt.disableOptimizer = true;  // the driver optimizes; keeps translation fast
     spirv.clear();
     glslang::GlslangToSpv(*prog.getIntermediate(stage), spirv, &opt);
+    if (vk_full_precision()) strip_relaxed_precision(spirv);
     return !spirv.empty();
 }
 

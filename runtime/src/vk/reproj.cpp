@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "runtime.h"
+#include "vk_compile_journal.h"
 
 namespace gfx::rp {
 namespace {
@@ -669,7 +670,7 @@ void basis(const float eye[3], const float center[3], const float upv[3], float 
     }
 }
 
-VkShaderModule module(const char* src, bool vertex) {
+VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
     std::vector<uint32_t> spirv;
     std::string log;
     if (!compile_glsl(src, vertex, spirv, log)) {
@@ -680,7 +681,15 @@ VkShaderModule module(const char* src, bool vertex) {
     ci.codeSize = spirv.size() * 4;
     ci.pCode = spirv.data();
     VkShaderModule m = VK_NULL_HANDLE;
-    VK_CHECK(vkCreateShaderModule(R.device, &ci, nullptr, &m));
+    const uint64_t journalId = compile_journal::module_id(spirv.data(), spirv.size() * 4);
+    if (journalIdOut) *journalIdOut = journalId;
+    if (compile_journal::left_out(compile_journal::kModule, journalId)) return VK_NULL_HANDLE;
+    VkResult r;
+    {
+        compile_journal::Scope journal(compile_journal::kModule, journalId);
+        r = vkCreateShaderModule(R.device, &ci, nullptr, &m);
+    }
+    if (r != VK_SUCCESS) return VK_NULL_HANDLE;
     return m;
 }
 
@@ -749,8 +758,13 @@ bool make_pipeline() {
 
 // a full-screen pass's pipeline (the shared render pass and layout) for fragment shader `src`
 VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
-    VkShaderModule vs = module(kVertex, true), fs = module(src, false);
-    if (!vs || !fs) return VK_NULL_HANDLE;
+    uint64_t vsId, fsId;
+    VkShaderModule vs = module(kVertex, true, &vsId), fs = module(src, false, &fsId);
+    if (!vs || !fs) {
+        if (vs) vkDestroyShaderModule(R.device, vs, nullptr);
+        if (fs) vkDestroyShaderModule(R.device, fs, nullptr);
+        return VK_NULL_HANDLE;
+    }
     VkPipelineShaderStageCreateInfo stages[2]{};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -790,8 +804,17 @@ VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
     ci.pDynamicState = &ds;
     ci.layout = S.layout;
     ci.renderPass = pass ? pass : S.pass;
+    const uint64_t stageIds[2]{vsId, fsId};
+    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
     VkPipeline pipe = VK_NULL_HANDLE;
-    VK_CHECK(create_graphics_pipeline(&ci, &pipe));
+    if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
+        VkResult r;
+        {
+            compile_journal::Scope journal(compile_journal::kPipeline, journalId);
+            r = create_graphics_pipeline(&ci, &pipe);
+        }
+        if (r != VK_SUCCESS) pipe = VK_NULL_HANDLE;
+    }
     vkDestroyShaderModule(R.device, vs, nullptr);
     vkDestroyShaderModule(R.device, fs, nullptr);
     return pipe;
@@ -977,8 +1000,13 @@ bool make_grid_pipeline() {
     lci.pushConstantRangeCount = 1;
     lci.pPushConstantRanges = &push;
     if (vkCreatePipelineLayout(R.device, &lci, nullptr, &S.gridLayout) != VK_SUCCESS) return false;
-    VkShaderModule vs = module(kGridVertex, true), fs = module(kGridFragment, false);
-    if (!vs || !fs) return false;
+    uint64_t vsId, fsId;
+    VkShaderModule vs = module(kGridVertex, true, &vsId), fs = module(kGridFragment, false, &fsId);
+    if (!vs || !fs) {
+        if (vs) vkDestroyShaderModule(R.device, vs, nullptr);
+        if (fs) vkDestroyShaderModule(R.device, fs, nullptr);
+        return false;
+    }
     VkPipelineShaderStageCreateInfo stages[2]{};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -1024,7 +1052,13 @@ bool make_grid_pipeline() {
     ci.pDynamicState = &ds;
     ci.layout = S.gridLayout;
     ci.renderPass = S.gridPass;
-    VkResult r = create_graphics_pipeline(&ci, &S.gridPipe);
+    const uint64_t stageIds[2]{vsId, fsId};
+    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
+    VkResult r = VK_ERROR_UNKNOWN;
+    if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
+        compile_journal::Scope journal(compile_journal::kPipeline, journalId);
+        r = create_graphics_pipeline(&ci, &S.gridPipe);
+    }
     vkDestroyShaderModule(R.device, vs, nullptr);
     vkDestroyShaderModule(R.device, fs, nullptr);
     if (r != VK_SUCCESS) {

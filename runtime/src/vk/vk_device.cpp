@@ -15,7 +15,9 @@
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <filesystem>
 #include <set>
+#include <shared_mutex>
 #include <string>
 #include <thread>
 
@@ -29,6 +31,10 @@
 #include "vk_window.h"
 #include "../../third_party/wwhd_vk/bc_decoder_choice.h"
 #include "../aspect.h"
+#include "vk_background_checkpoint.h"
+#include "vk_background_classify.h"
+#include "vk_compile_journal.h"
+#include "vk_spirv_cache.h"
 
 namespace gfx {
 Renderer R;
@@ -775,86 +781,146 @@ static bool has_ext(const std::vector<VkExtensionProperties>& exts, const char* 
     return false;
 }
 
-// one pipeline cache per driver (a user-installed GPU driver and the system's keep their own);
-// pipelines.vkcache, pipelines-*.vkcache and pipelines2-*.vkcache are the names of builds before (the
-// latter two hold pipelines of shaders translated before strictMul / before mul_nonIEEE's select form:
-// not loaded, so they don't stay in the cache for good)
-static std::string pipeline_cache_path(bool legacy = false) {
+static std::string pipeline_cache_dir() {
     std::string dir = config::cache_dir.empty() ? "." : config::cache_dir;
-    if (legacy) return dir + "/pipelines.vkcache";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return dir;
+}
+static std::string pipeline_cache_path() {
+    uint64_t h = 0xcbf29ce484222325ull;
+    auto mix = [&](uint8_t byte) { h ^= byte; h *= 0x100000001b3ull; };
+    for (unsigned i = 0; i < 4; ++i) mix(uint8_t(R.props.vendorID >> (i * 8)));
+    for (unsigned i = 0; i < 4; ++i) mix(uint8_t(R.props.deviceID >> (i * 8)));
+    for (auto byte : R.props.pipelineCacheUUID) mix(byte);
+    char name[32];
+    snprintf(name, sizeof name, "vk-%012llx.bin", (unsigned long long)(h >> 16));
+    return pipeline_cache_dir() + "/" + name;
+}
+static std::string pipeline_cache_legacy_path(const char* prefix) {
     uint32_t h = 2166136261u;
-    auto mix = [&](const void* p, size_t n) {
-        for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u;
+    auto mix = [&](const void* p2, size_t n) {
+        for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p2)[i]) * 16777619u;
     };
     mix(&R.props.vendorID, 4);
     mix(&R.props.deviceID, 4);
     mix(R.props.pipelineCacheUUID, VK_UUID_SIZE);
-    char name[40];
-    snprintf(name, sizeof name, "/pipelines3-%08x.vkcache", h);
-    return dir + name;
+    char name[48];
+    snprintf(name, sizeof name, "/%s%08x.vkcache", prefix, h);
+    return pipeline_cache_dir() + name;
 }
-static std::string pipeline_cache_path_v(const char* prefix) {
-    std::string p = pipeline_cache_path();
-    return p.replace(p.rfind("/pipelines3-"), 12, prefix);
+static std::vector<std::string> pipeline_cache_legacy_paths() {
+    return {pipeline_cache_dir() + "/pipelines.vkcache", pipeline_cache_legacy_path("pipelines3-"),
+            pipeline_cache_legacy_path("pipelines-"), pipeline_cache_legacy_path("pipelines2-")};
+}
+static bool compatible_pipeline_cache(const std::vector<uint8_t>& bytes) {
+    if (bytes.size() < 16 + VK_UUID_SIZE) return false;
+    auto word = [&](size_t offset) {
+        return uint32_t(bytes[offset]) | uint32_t(bytes[offset + 1]) << 8 | uint32_t(bytes[offset + 2]) << 16 |
+               uint32_t(bytes[offset + 3]) << 24;
+    };
+    uint32_t headerSize = word(0);
+    return headerSize >= 16 + VK_UUID_SIZE && headerSize <= bytes.size() &&
+           word(4) == VK_PIPELINE_CACHE_HEADER_VERSION_ONE && word(8) == R.props.vendorID &&
+           word(12) == R.props.deviceID && !memcmp(bytes.data() + 16, R.props.pipelineCacheUUID, VK_UUID_SIZE);
+}
+static constexpr size_t kPcWrapperSize = 32;
+static constexpr size_t kPcMaxBytes = 64u * 1024u * 1024u;
+static std::vector<uint8_t> pack_pipeline_cache(const std::vector<uint8_t>& bytes) {
+    std::vector<uint8_t> out(kPcWrapperSize);
+    memcpy(out.data(), "PSVKPC01", 8);
+    auto put64 = [&](size_t at, uint64_t v) {
+        for (unsigned i = 0; i < 8; ++i) out[at + i] = uint8_t(v >> (i * 8));
+    };
+    auto put32 = [&](size_t at, uint32_t v) {
+        for (unsigned i = 0; i < 4; ++i) out[at + i] = uint8_t(v >> (i * 8));
+    };
+    put64(8, bytes.size());
+    put64(16, spirv_cache::checksum(bytes.data(), bytes.size()));
+    put32(24, R.props.driverVersion);
+    put32(28, 1);
+    out.insert(out.end(), bytes.begin(), bytes.end());
+    return out;
+}
+static bool unpack_pipeline_cache(std::vector<uint8_t>& file) {
+    if (file.size() < kPcWrapperSize || memcmp(file.data(), "PSVKPC01", 8)) return false;
+    auto get64 = [&](size_t offset) {
+        uint64_t v = 0;
+        for (unsigned i = 0; i < 8; ++i) v |= uint64_t(file[offset + i]) << (i * 8);
+        return v;
+    };
+    auto get32 = [&](size_t offset) {
+        uint32_t v = 0;
+        for (unsigned i = 0; i < 4; ++i) v |= uint32_t(file[offset + i]) << (i * 8);
+        return v;
+    };
+    uint64_t size = get64(8);
+    if (size < 16 + VK_UUID_SIZE || size > kPcMaxBytes || size != file.size() - kPcWrapperSize) return false;
+    if (get64(16) != spirv_cache::checksum(file.data() + kPcWrapperSize, size_t(size))) return false;
+    if (get32(24) != R.props.driverVersion || get32(28) != 1) return false;
+    file.erase(file.begin(), file.begin() + (long)kPcWrapperSize);
+    return compatible_pipeline_cache(file);
+}
+static bool read_whole_file(const std::string& path, std::vector<uint8_t>& data) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n <= 0 || (size_t)n > kPcMaxBytes + kPcWrapperSize) {
+        fclose(f);
+        return false;
+    }
+    data.resize(size_t(n));
+    bool ok = fread(data.data(), 1, size_t(n), f) == (size_t)n;
+    fclose(f);
+    return ok;
 }
 
-// Qualcomm's older drivers (v502 on the Adreno 640/650, issue #25) sometimes build broken pipelines
-// when several threads create them at once with a pipeline cache; the GPU then hangs each time one is
-// drawn with (about every second start on a Snapdragon 855, mostly in the first seconds while the shader cache
-// is replayed). Not with one thread at a time (0 in 25 starts), nor without the cache, nor with a
-// cache for each thread (5 in 15). There pipelines are created one at a time; the shaders' translation
-// stays parallel. v762 on the Adreno 732 never hung. WWHD_SERIAL_PIPELINES=0/1 overrides.
 static bool serial_pipelines() {
     static const bool on = [] {
-        if (const char* e = getenv("WWHD_SERIAL_PIPELINES")) return strcmp(e, "0") != 0;
+        if (const char* e = getenv("WWHD_SERIAL_PIPELINES")) {
+            if (!strcmp(e, "0")) return false;
+            if (!strcmp(e, "1")) return true;
+        }
         return R.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY && qualcomm_driver_release(R.props.driverVersion) < 700;
     }();
     return on;
 }
-static std::mutex g_pipeline_mutex;  // with serial_pipelines: creation and saving the cache
+static std::shared_mutex g_pipeline_mutex;
 
 VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out) {
-    if (!serial_pipelines()) return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
-    std::lock_guard<std::mutex> lk(g_pipeline_mutex);
+    if (serial_pipelines()) {
+        std::unique_lock lk(g_pipeline_mutex);
+        return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
+    }
+    std::shared_lock lk(g_pipeline_mutex);
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
 static void load_pipeline_cache() {
     std::vector<uint8_t> data;
     if (const char* e = getenv("WWHD_SHADER_CACHE"); !(e && !strcmp(e, "0"))) {
-        FILE* f = fopen(pipeline_cache_path().c_str(), "rb");
-        if (f) {
-            fseek(f, 0, SEEK_END);
-            long n = ftell(f);
-            fseek(f, 0, SEEK_SET);
-            if (n > 0) {
-                data.resize(n);
-                if (fread(data.data(), 1, n, f) != (size_t)n) data.clear();
+        std::vector<uint8_t> file;
+        if (read_whole_file(pipeline_cache_path(), file)) {
+            if (unpack_pipeline_cache(file)) data = std::move(file);
+            else LOG("[vk] pipeline cache failed its checks: starting empty");
+        }
+        if (data.empty()) {
+            std::vector<uint8_t> legacy;
+            if (read_whole_file(pipeline_cache_legacy_path("pipelines3-"), legacy) && compatible_pipeline_cache(legacy)) {
+                LOG("[vk] pipeline cache: adopting pipelines3 cache as %s", pipeline_cache_path().c_str());
+                data = std::move(legacy);
             }
-            fclose(f);
         }
     }
-    // only data of this driver and GPU: some drivers misbehave on another driver's cache (switching
-    // between the system driver and an installed one) instead of rejecting it
-    struct Header {
-        uint32_t size, version, vendor, device;
-        uint8_t uuid[VK_UUID_SIZE];
-    } h;
-    if (data.size() >= sizeof h) {
-        memcpy(&h, data.data(), sizeof h);
-        if (h.vendor != R.props.vendorID || h.device != R.props.deviceID || memcmp(h.uuid, R.props.pipelineCacheUUID, VK_UUID_SIZE)) {
-            LOG("[vk] pipeline cache is from another driver: starting empty");
-            data.clear();
-        }
-    }
-    if (getenv("WWHD_NO_PIPELINE_CACHE")) {  // debug: pipelines compiled without the driver's cache
+    if (getenv("WWHD_NO_PIPELINE_CACHE")) {
         LOG("[vk] pipeline cache off (WWHD_NO_PIPELINE_CACHE)");
         return;
     }
     VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
     ci.initialDataSize = data.size();
     ci.pInitialData = data.empty() ? nullptr : data.data();
-    // the driver rejects data from another driver version: start empty then
     if (vkCreatePipelineCache(R.device, &ci, nullptr, &R.pipelineCache) != VK_SUCCESS) {
         ci.initialDataSize = 0;
         ci.pInitialData = nullptr;
@@ -864,29 +930,41 @@ static void load_pipeline_cache() {
     if (serial_pipelines()) LOG("[vk] pipelines are created one at a time (%s)", R.driverInfo.c_str());
 }
 
-// render thread (every 1800 frames with new pipelines) and UI thread (app paused)
-void save_caches() {
+static void save_pipeline_cache_work() {
     if (!R.pipelineCache) return;
     if (const char* e = getenv("WWHD_SHADER_CACHE"); e && !strcmp(e, "0")) return;
-    static std::mutex saving;
-    std::lock_guard<std::mutex> sl(saving);
-    std::unique_lock<std::mutex> lk(g_pipeline_mutex, std::defer_lock);
-    if (serial_pipelines()) lk.lock();
-    size_t n = 0;
-    if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || !n) return;
-    std::vector<uint8_t> data(n);
-    if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, data.data()) != VK_SUCCESS) return;
-    lk = {};
+    std::vector<uint8_t> data;
+    {
+        std::unique_lock lk(g_pipeline_mutex);
+        size_t n = 0;
+        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE || n > kPcMaxBytes) return;
+        data.resize(n);
+        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, data.data()) != VK_SUCCESS) return;
+        data.resize(n);
+        if (!compatible_pipeline_cache(data)) return;
+    }
     std::string path = pipeline_cache_path(), tmp = path + ".tmp";
+    std::vector<uint8_t> packed = pack_pipeline_cache(data);
     if (FILE* f = fopen(tmp.c_str(), "wb")) {
-        bool ok = fwrite(data.data(), 1, n, f) == n;
-        ok &= fclose(f) == 0;
+        bool ok = fwrite(packed.data(), 1, packed.size(), f) == packed.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
+        ok = fclose(f) == 0 && ok;
         if (ok && rename(tmp.c_str(), path.c_str()) == 0) {
-            remove(pipeline_cache_path(true).c_str());
-            remove(pipeline_cache_path_v("/pipelines-").c_str());
-            remove(pipeline_cache_path_v("/pipelines2-").c_str());
+            for (auto& legacy : pipeline_cache_legacy_paths()) remove(legacy.c_str());
+        } else {
+            remove(tmp.c_str());
         }
     }
+}
+static BackgroundCheckpoint& pipeline_saver() {
+    static BackgroundCheckpoint saver(save_pipeline_cache_work);
+    return saver;
+}
+
+void save_caches() {
+    pipeline_saver().request();
+    pipeline_saver().wait_idle();
+    spirv_cache_save_and_wait();
+    shader_cache_flush();
 }
 
 // The Vulkan library: the system's, or on Adreno GPUs one whose driver is a package the user installed
@@ -1243,8 +1321,15 @@ template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = sizeof spv;
     ci.pCode = spv;
-    VkShaderModule m;
-    VK_CHECK(vkCreateShaderModule(R.device, &ci, nullptr, &m));
+    const uint64_t journalId = compile_journal::module_id(spv, sizeof spv);
+    if (compile_journal::left_out(compile_journal::kModule, journalId)) return VK_NULL_HANDLE;
+    VkShaderModule m = VK_NULL_HANDLE;
+    VkResult r;
+    {
+        compile_journal::Scope journal(compile_journal::kModule, journalId);
+        r = vkCreateShaderModule(R.device, &ci, nullptr, &m);
+    }
+    if (r != VK_SUCCESS) return VK_NULL_HANDLE;
     return m;
 }
 
@@ -1271,6 +1356,7 @@ void create_present_objects() {
 }
 
 VkPipeline create_present_pipeline(VkRenderPass pass) {
+    if (!g_present_vs || !g_present_fs) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                              {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
     st[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -1311,8 +1397,17 @@ VkPipeline create_present_pipeline(VkRenderPass pass) {
     pi.pDynamicState = &ds;
     pi.layout = g_present_layout;
     pi.renderPass = pass;
-    VkPipeline p;
-    VK_CHECK(create_graphics_pipeline(&pi, &p));
+    const uint64_t stageIds[2]{compile_journal::module_id(kPresentVS, sizeof kPresentVS),
+                              compile_journal::module_id(kPresentFS, sizeof kPresentFS)};
+    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
+    if (compile_journal::left_out(compile_journal::kPipeline, journalId)) return VK_NULL_HANDLE;
+    VkPipeline p = VK_NULL_HANDLE;
+    VkResult r;
+    {
+        compile_journal::Scope journal(compile_journal::kPipeline, journalId);
+        r = create_graphics_pipeline(&pi, &p);
+    }
+    if (r != VK_SUCCESS) return VK_NULL_HANDLE;
     return p;
 }
 
@@ -1719,11 +1814,13 @@ bool present_frame() {
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, covered ? g_sc.pipelineNoClear : g_sc.pipeline);
     report_tv_shape(g_tv_rect, g_sc.extent);
-    if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
-    if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
-    else if (g_drc_visible) draw_screen(cmd, R.drc, g_drc_rect, g_sc.extent);
+    if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+        if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
+        if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
+        else if (g_drc_visible) draw_screen(cmd, R.drc, g_drc_rect, g_sc.extent);
+    }
     vkCmdEndRenderPass(cmd);
     on_complete([acquire] { g_acquire_free.push_back(acquire); });
     uint64_t submitId = submit(acquire, g_sc.renderDone[idx]);
@@ -1841,12 +1938,14 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     VkRect2D scissor{{0, 0}, sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
+    if (tvPicture) report_tv_shape(ScreenRect{}, sc.extent);
+    if (sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
     if (tvPicture) {  // the game renders the TV picture in this window's shape ("screen" aspect mode)
-        report_tv_shape(ScreenRect{}, sc.extent);
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
     } else {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent);  // the whole display, with bars (the TV picture: tvInDrc)
+    }
     }
     vkCmdEndRenderPass(cmd);
     uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
@@ -1999,11 +2098,13 @@ bool fg_present(const Image* img) {
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
+    if (g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
     float pc[8] = {0, 0, 1, 1, 0, 0, 0, 0};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
+    }
     vkCmdEndRenderPass(cmd);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
@@ -2255,7 +2356,7 @@ bool present_frame_fg() {
     VkRect2D sc{{0, 0}, {w, h}};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_comp.pipeline);
+    if (g_comp.pipeline) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_comp.pipeline);
     ScreenRect tvRect, drcRect;
     bool drcVisible;
     {
@@ -2271,9 +2372,11 @@ bool present_frame_fg() {
     const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn &&
         trim_covers({quad_pixels(R.drc, drcRect, {w, h}, 0, false)},
                     quad_pixels(R.tv, tvRect, {w, h}, tvMode, true));
-    if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
-    if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
-    else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h});
+    if (g_comp.pipeline) {
+        if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
+        if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
+        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h});
+    }
     vkCmdEndRenderPass(cmd);
     FgJob job;
     if (rp::enabled()) {
@@ -2400,6 +2503,7 @@ void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible) {
 void init() {
     shader_compiler_init();
     create_device();
+    compile_journal_open_early();
     create_present_objects();
     if (const char* dll = getenv("WWHD_LSFG_DLL"); dll && *dll) {
         fg::Config c;
@@ -2679,6 +2783,8 @@ void peek_z(const uint32_t* cells, uint32_t n) {
     }
     const uint32_t points = n / 3;
     if (!d || !points) return;
+    bg_tracker().peeked(d->addr, R.frame);
+    if (bg_left_out_in(d->addr)) return;
     Image& img = d->img;
     const VkFormat f = img.format;
     if (f != VK_FORMAT_D32_SFLOAT && f != VK_FORMAT_D32_SFLOAT_S8_UINT && f != VK_FORMAT_D24_UNORM_S8_UINT &&
@@ -3143,7 +3249,7 @@ void swap() {
     }
     if (R.frame % 1800 == 0 && pipelines_created() != savedPipelines) {
         savedPipelines = pipelines_created();
-        save_caches();
+        pipeline_saver().request();
     }
 }
 
