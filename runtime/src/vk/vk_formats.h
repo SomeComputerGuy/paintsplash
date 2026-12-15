@@ -19,6 +19,10 @@ enum class Convert : uint8_t {
     D24_R32F,    // 24-bit depth sampled as a color texture -> R32 float
     UNORM16_F16, // 16-bit normalized -> half float (device lacks the 16-bit normalized format)
     SNORM16_F16,
+    RGBA8_DEPTH,
+    D24S8,
+    F32S8_D24PACK,
+    F32_D24PACK,
     BC1, BC2, BC3, BC4U, BC4S, BC5U, BC5S,  // block compressed -> decoded texels (device lacks BC)
 };
 
@@ -39,6 +43,8 @@ struct FormatInfo {
 void formats_init(VkPhysicalDevice pd);
 // isDepth: the surface is used as a depth buffer (selects depth formats)
 FormatInfo format_info(uint32_t gx2Format, bool isDepth);
+FormatInfo comparison_format_info(uint32_t gx2Format);
+bool bounded_color_format(VkFormat format);
 // uint vertex format for a Latte vertex fetch format (the shader byte-swaps and decodes)
 VkFormat vertex_format_raw(uint32_t hwFormat);
 VkFormat vertex_format(uint32_t hwFormat);

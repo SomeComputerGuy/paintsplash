@@ -77,6 +77,7 @@ struct Surface {
     uint32_t swizzle = 0;
     bool isDepth = false;
     bool gpuWritten = false;   // contents produced by the GPU; never reload from guest memory
+    bool evicted = false;
     uint64_t writeSeq = 0;     // when the GPU last wrote it (several surfaces can alias one address)
     uint64_t contentHash = 0;  // hash of guest data at last upload
     uint64_t lastCheckedFrame = ~0ull;

@@ -10,6 +10,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "../packs.h"
 #include "area_sample.h"
 #include "hud_coverage.h"
+#include "../../third_party/wwhd_vk/sampler_filtering.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteCachedFBO.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
@@ -2603,20 +2604,23 @@ void set_grass_distance(int d) {
 // reads its screen-sized lighting/occlusion buffers through mip-filtering samplers, and anisotropy there
 // blurs the screen-space effects
 // pack: the mod packs' texture rules for the bound texture (packs.h; anisotropy, LOD bias), or null
-static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool nearestOnly = false,
+static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool integer = false, bool linearSupported = true,
                              const packs::TextureOverride* pack = nullptr) {
+    LATTE_SQ_TEX_SAMPLER_WORD0_0 w0;
+    LATTE_SQ_TEX_SAMPLER_WORD1_0 w1;
+    memcpy(&w0, &w[0], 4);
+    memcpy(&w1, &w[1], 4);
+    const bool compare = (uint32_t)w0.get_DEPTH_COMPARE_FUNCTION() != 0;
+    const bool nearestOnly = sampler_nearest_only(integer, compare, linearSupported);
     const bool anisoForce = allowAniso && aniso_enabled() && !nearestOnly && !(pack && pack->anisotropy >= 0);
-    uint64_t h = hash_bytes(w, 12) ^ (anisoForce ? 0x5A5A5A5A5A5A5A5Aull : 0) ^ (nearestOnly ? 0x4E4E4E4E00000000ull : 0);
+    uint64_t h = hash_bytes(w, 12) ^ (anisoForce ? 0x5A5A5A5A5A5A5A5Aull : 0) ^ (nearestOnly ? 0x4E4E4E4E00000000ull : 0) ^
+                 (integer ? 0x494E544F00000000ull : 0);
     if (pack) {
         const int32_t f[5] = {pack->anisotropy, pack->hasLodBias, pack->hasRelativeLodBias, pack->lodBias, pack->relativeLodBias};
         h = hash_bytes(f, sizeof f, h);
     }
     auto it = g_samplers.find(h);
     if (it != g_samplers.end()) return it->second;
-    LATTE_SQ_TEX_SAMPLER_WORD0_0 w0;
-    LATTE_SQ_TEX_SAMPLER_WORD1_0 w1;
-    memcpy(&w0, &w[0], 4);
-    memcpy(&w1, &w[1], 4);
     VkSamplerCreateInfo d{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     d.addressModeU = address_mode((uint32_t)w0.get_CLAMP_X());
     d.addressModeV = address_mode((uint32_t)w0.get_CLAMP_Y());
@@ -2627,10 +2631,6 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool ne
     d.minFilter = xy((uint32_t)w0.get_XY_MIN_FILTER());
     uint32_t mip = (uint32_t)w0.get_MIP_FILTER();
     d.mipmapMode = mip >= 2 ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-    if (nearestOnly) {  // the format can't be filtered (filters_linear)
-        d.magFilter = d.minFilter = VK_FILTER_NEAREST;
-        d.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-    }
     float maxAniso = 1.0f;
     uint32_t anisoRatio = (uint32_t)w0.get_MAX_ANISO_RATIO();
     if (pack && pack->anisotropy >= 0) anisoRatio = (uint32_t)pack->anisotropy;  // a pack's level instead of the game's
@@ -2675,6 +2675,8 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool ne
         d.compareEnable = VK_TRUE;
         d.compareOp = compare_op(cmp);
     }
+    if (integer) d.borderColor = VkBorderColor((uint32_t)d.borderColor + 1);
+    restrict_sampler_filtering(d, nearestOnly);
     VkSampler s;
     VK_CHECK(vkCreateSampler(R.device, &d, nullptr, &s));
     g_samplers[h] = s;
@@ -3073,11 +3075,10 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             sw = patched;
         }
         // compare samplers (shadow maps) filter depth by the compare feature, not this one
-        LATTE_SQ_TEX_SAMPLER_WORD0_0 sw0;
-        memcpy(&sw0, &sw[0], 4);
-        const bool nearestOnly = v && s && (uint32_t)sw0.get_DEPTH_COMPARE_FUNCTION() == 0 && !filters_linear(s->img.format);
+        const bool integer = s && s->fmt.kind != FormatInfo::FLOAT;
+        const bool linearSupported = !s || filters_linear(s->img.format);
         const packs::TextureOverride* pack = s ? packs::texture_override(s->format, s->tileMode, s->width, s->height, s->slices, s->addr) : nullptr;
-        out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, nearestOnly, pack);
+        out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, pack);
     }
 }
 

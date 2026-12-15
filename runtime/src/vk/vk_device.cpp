@@ -27,6 +27,7 @@
 #include "runtime.h"
 #include "vk.h"
 #include "vk_window.h"
+#include "../../third_party/wwhd_vk/bc_decoder_choice.h"
 #include "../aspect.h"
 
 namespace gfx {
@@ -806,8 +807,7 @@ static std::string pipeline_cache_path_v(const char* prefix) {
 static bool serial_pipelines() {
     static const bool on = [] {
         if (const char* e = getenv("WWHD_SERIAL_PIPELINES")) return strcmp(e, "0") != 0;
-        const uint32_t v = (R.props.driverVersion >> 12) & 0x3FF;
-        return R.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY && v < 700;
+        return R.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY && qualcomm_driver_release(R.props.driverVersion) < 700;
     }();
     return on;
 }
@@ -934,7 +934,7 @@ static std::string describe_driver(const VkPhysicalDeviceDriverProperties& dp) {
     if (dp.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY) {
         uint32_t v = R.props.driverVersion;
         char s[96];
-        snprintf(s, sizeof s, "Qualcomm Adreno driver v%u.%02u", (v >> 12) & 0x3FF, v & 0xFFF);
+        snprintf(s, sizeof s, "Qualcomm Adreno driver v%u.%02u", qualcomm_driver_release(v), v & 0xFFF);
         std::string out = s;
         size_t d = info.find("Date: ");
         if (d != std::string::npos) out += " (" + info.substr(d + 6, info.find('\n', d) - d - 6) + ")";

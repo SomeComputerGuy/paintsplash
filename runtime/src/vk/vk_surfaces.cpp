@@ -12,6 +12,8 @@
 #include "gx2_texture_regs.h"
 #include "mem_writes.h"
 #include "runtime.h"
+#include "../../third_party/wwhd_vk/bc_decoder_choice.h"
+#include "../../third_party/wwhd_vk/bc_reference.h"
 #include "texture_levels.h"
 #include "vk.h"
 #include "resscale_core.h"
@@ -53,6 +55,7 @@ static uint64_t content_hash(const uint8_t* p, size_t n) {
 static uint64_t g_write_seq = 0;
 static std::vector<Surface*> g_linear_targets;  // linear-aligned colour render targets (never freed: see evict_unused_textures)
 static Surface* adopt_newer_alias(Surface* s);
+static bool restore_evicted(Surface* s, bool forRendering = false);
 uint64_t next_write_seq() { return ++g_write_seq; }
 uint64_t write_seq() { return g_write_seq; }
 
@@ -486,15 +489,22 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
         if (forRendering && s->mips > 1) continue;
         if (s->width == d.width && s->height == d.height && s->format == d.format && s->slices == d.slices &&
             (forRendering || s->mips >= d.mips || s->gpuWritten)) {
-            if (forRendering) return s;
+            if (forRendering) {
+                if (restore_evicted(s, forRendering)) return s;
+                continue;
+            }
             if (!exact || s->writeSeq > exact->writeSeq) exact = s;
             continue;
         }
         // render target being sampled with a compatible format but different view parameters
         if (!forRendering && s->gpuWritten && (s->format & 0x3F) == (d.format & 0x3F)) consider(s);
     }
-    if (exact && (exact->gpuWritten || !rendered || exact->writeSeq > rendered->writeSeq))
-        return exact->gpuWritten ? adopt_newer_alias(exact) : exact;
+    if (exact && (exact->gpuWritten || !rendered || exact->writeSeq > rendered->writeSeq)) {
+        if (restore_evicted(exact, false)) return exact->gpuWritten ? adopt_newer_alias(exact) : exact;
+        if (rendered) return rendered;
+        LOG("[gfx] cannot restore surface at %08X", d.addr);
+        return nullptr;
+    }
     if (rendered) return rendered;
     if (exact) return exact;
 
@@ -511,7 +521,11 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
     s->tileMode = d.tileMode;
     s->swizzle = d.swizzle;
     s->isDepth = d.isDepth;
-    s->fmt = format_info(d.format, d.isDepth);
+    s->fmt = d.isDepth && !forRendering ? comparison_format_info(d.format) : format_info(d.format, d.isDepth);
+    if (s->fmt.format == VK_FORMAT_UNDEFINED) {
+        LOG("[gfx] unsupported surface format %X", d.format);
+        return nullptr;
+    }
     if (!create_surface_image(s.get(), forRendering)) {
         LOG("[gfx] cannot create %ux%ux%u image (format %X, vk %d)", s->width, s->height, s->slices, s->format, (int)s->fmt.format);
         return nullptr;
@@ -997,6 +1011,18 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
     // project's renderer does: a GPU-written colour image aliasing the shadow map's memory must not
     // win over the cascade (the shadows alternated between two states).
     const bool colorLookup = g_shadow_color_lookup;
+    if (isDepthSampler && !colorLookup) {
+        Surface* renderedDepth = nullptr;
+        auto range = R.surfaces.equal_range(d.addr);
+        for (auto it = range.first; it != range.second; ++it) {
+            Surface* c = it->second.get();
+            if (!c->isDepth || !c->gpuWritten || c->width != d.width || c->height != d.height || c->slices != d.slices ||
+                c->dim != d.dim)
+                continue;
+            if (!renderedDepth || c->writeSeq > renderedDepth->writeSeq) renderedDepth = c;
+        }
+        if (renderedDepth) return renderedDepth;
+    }
     d.isDepth = isDepthSampler && !colorLookup;
     Surface* s = find_or_create_surface(d, false);
     s = check_texture(s);
@@ -1054,6 +1080,22 @@ static uint64_t texture_budget() {
     return std::max<uint64_t>(ram / 10, 384ull << 20);
 }
 
+static bool restore_evicted(Surface* s, bool forRendering) {
+    if (!s->evicted) return s->img.image != VK_NULL_HANDLE;
+    s->evicted = false;
+    if (!create_surface_image(s, forRendering)) {
+        LOG("[gfx] cannot restore evicted texture %08X %ux%u", s->addr, s->width, s->height);
+        s->evicted = true;
+        return false;
+    }
+    s->dirty = true;
+    s->contentHash = 0;
+    s->sparseHash = 0;
+    s->dataSize = 0;
+    s->lastCheckedFrame = ~0ull;
+    return true;
+}
+
 void evict_unused_textures() {
     mem_log();
     static const uint64_t idle = getenv("WWHD_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("WWHD_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
@@ -1069,7 +1111,9 @@ void evict_unused_textures() {
         return ai.size;
     };
     auto evictable = [](const Surface* s) {
-        return !s->gpuWritten && !s->isDepth && !s->aliased && !s->feedbackCopy && !s->mipChain && !s->volume;
+        return s->img.image && !s->evicted && !s->gpuWritten && !s->isDepth && !s->aliased && !s->feedbackCopy &&
+               !s->mipChain && !s->volume && s->img.width == s->width &&
+               (s->img.type == VK_IMAGE_TYPE_1D || s->img.height == s->height);
     };
     std::vector<std::pair<uint64_t, Surface*>> lru;  // last sampled frame, texture
     uint64_t total = 0;
@@ -1089,15 +1133,14 @@ void evict_unused_textures() {
     }
     if (drop.empty()) return;
     std::vector<Image> imgs;
-    for (auto it = R.surfaces.begin(); it != R.surfaces.end();) {
-        if (!drop.count(it->second.get())) {
-            ++it;
-            continue;
-        }
-        if (it->second->img.image) imgs.push_back(it->second->img);
-        for (auto& spare : it->second->dynresSpares) imgs.push_back(std::move(spare.img));
-        it->second->dynresSpares.clear();
-        it = R.surfaces.erase(it);
+    for (auto& sp : R.surfaces) {
+        Surface* s = sp.second.get();
+        if (!drop.count(s)) continue;
+        if (s->img.image) imgs.push_back(s->img);
+        s->img = Image{};
+        for (auto& spare : s->dynresSpares) imgs.push_back(std::move(spare.img));
+        s->dynresSpares.clear();
+        s->evicted = true;
     }
     retire_images(imgs);
     next_write_seq();  // texture lookups and the draw's fast path keep Surface pointers: look again
@@ -1116,6 +1159,7 @@ static const bool g_track_texture_writes = [] { const char* e = getenv("WWHD_TRA
 uint64_t g_stat_texture_stale;
 static Surface* check_texture(Surface* s) {
     if (s) s->lastSampledFrame = R.frame;
+    if (s && s->evicted) restore_evicted(s);
     if (s && !s->gpuWritten && s->lastCheckedFrame != R.frame) {
         const bool forced = s->lastCheckedFrame == ~0ull;
         s->lastCheckedFrame = R.frame;
@@ -1158,7 +1202,7 @@ static const uint32_t kBcDecodeSpv[] = {
 };
 
 namespace {
-struct BcDecoder {
+struct BcDecoderState {
     bool tried = false;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -1171,15 +1215,9 @@ static VkPipeline bc_decoder() {
     if (g_bc.tried) return g_bc.pipe;
     g_bc.tried = true;
     const char* env = getenv("WWHD_BC_DECODE");
-    if (env && !strcmp(env, "cpu")) {
-        LOG("[vk] BC textures: decoded on the CPU (WWHD_BC_DECODE=cpu)");
-        return VK_NULL_HANDLE;
-    }
-    // Huawei's Maleoon driver (B236 on a Maleoon 910) aborted in its shader compiler shortly after
-    // start (WindWakerHD-Android-Plus 74f24f4); the CPU decoder needs no shader.
-    // WWHD_BC_DECODE=gpu tries the compute shader anyway.
-    if (R.props.vendorID == 0x19E5 && !(env && !strcmp(env, "gpu"))) {
-        LOG("[vk] BC textures: decoded on the CPU (Huawei GPU; WWHD_BC_DECODE=gpu overrides)");
+    const BcDecoderChoice choice = choose_bc_decoder(R.driverID, R.props.vendorID, R.props.driverVersion, env);
+    if (choice.decoder == BcDecoder::Cpu) {
+        LOG("[vk] BC textures: decoded on the CPU (%s)", choice.reason);
         return VK_NULL_HANDLE;
     }
     VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
@@ -1219,13 +1257,24 @@ static VkPipeline bc_decoder() {
 }
 
 static void bc_verify();
-// the decoder for upload_surface(); runs the debug comparison on first use
+static bool bc_self_test();
 static VkPipeline bc_decoder_checked() {
     static bool verified = false;
     VkPipeline p = bc_decoder();
     if (p && !verified) {
         verified = true;
-        if (getenv("WWHD_BC_VERIFY")) bc_verify();
+        if (!bc_self_test()) {
+            const char* env = getenv("WWHD_BC_DECODE");
+            if (env && (!strcmp(env, "gpu") || !strcmp(env, "0"))) {
+                LOG("[vk] BC compute decoder self-test failed; keeping it (WWHD_BC_DECODE=%s)", env);
+            } else {
+                LOG("[vk] BC compute decoder self-test failed; decoding on the CPU");
+                vkDestroyPipeline(R.device, g_bc.pipe, nullptr);
+                g_bc.pipe = VK_NULL_HANDLE;
+                p = VK_NULL_HANDLE;
+            }
+        }
+        if (p && getenv("WWHD_BC_VERIFY")) bc_verify();
     }
     return p;
 }
@@ -1256,6 +1305,59 @@ static Upload bc_decode_gpu(const FormatInfo& f, const std::vector<uint8_t>& blo
     // one invocation per block, 8x8 blocks per workgroup, one workgroup layer per slice
     vkCmdDispatch(cmd, (bw + 7) / 8, (bh + 7) / 8, slices);
     return out;
+}
+
+static bool bc_self_test() {
+    const uint32_t bw = 16, bh = 16;
+    struct Run {
+        Convert mode;
+        unsigned type;
+        bool sign;
+    };
+    const Run runs[] = {{Convert::BC1, 1, false}, {Convert::BC2, 2, false}, {Convert::BC3, 3, false},
+                        {Convert::BC4U, 4, false}, {Convert::BC4S, 4, true}, {Convert::BC5U, 5, false}, {Convert::BC5S, 5, true}};
+    struct Done {
+        Upload out;
+        std::vector<uint8_t> cpu;
+        unsigned mode;
+    };
+    std::vector<Done> done;
+    for (const Run& run : runs) {
+        FormatInfo f;
+        f.convert = run.mode;
+        f.hostBytesPerBlock = run.type <= 3 ? 4 : (run.type == 4 ? 1 : 2);
+        const std::vector<uint8_t> blocks = bc::known_answer_blocks(run.type, bw * bh);
+        const uint32_t rowBytes = bw * 4 * f.hostBytesPerBlock;
+        const std::vector<uint8_t> reference =
+            bc::decode(blocks, bw * 4, bh * 4, 1, run.type | (run.sign ? 256u : 0u));
+        std::vector<uint8_t> cpu((size_t)rowBytes * bh * 4);
+        for (uint32_t y = 0; y < bh; y++)
+            for (uint32_t x = 0; x < bw; x++)
+                for (uint32_t p = 0; p < 16; p++) {
+                    const uint32_t px = x * 4 + p % 4, py = y * 4 + p / 4;
+                    memcpy(&cpu[(size_t)py * rowBytes + px * f.hostBytesPerBlock],
+                           &reference[((size_t)py * bw * 4 + px) * 4], f.hostBytesPerBlock);
+                }
+        Upload out = bc_decode_gpu(f, blocks, bw, bh, 1);
+        done.push_back({out, std::move(cpu), run.type | (run.sign ? 256u : 0u)});
+    }
+    VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, nullptr,
+                         0, nullptr);
+    wait_idle();
+    for (const Done& d : done) {
+        for (size_t i = 0; i < d.cpu.size(); i++) {
+            if (!d.out.ptr || d.out.ptr[i] != d.cpu[i]) {
+                LOG("[vk] BC self-test: mode %u byte %zu GPU %d CPU %d", d.mode, i, d.out.ptr ? (int)d.out.ptr[i] : -1,
+                    (int)d.cpu[i]);
+                return false;
+            }
+        }
+    }
+    LOG("[vk] BC compute decoder self-test passed (known-answer blocks, 7 formats)");
+    return true;
 }
 
 // debug: WWHD_BC_VERIFY=1 decodes random blocks of every BC format on both the GPU and the CPU
@@ -1327,6 +1429,7 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
     uint32_t pitch = info.pitch, height = info.height;
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
     uint32_t bpp = f.bytesPerBlock * 8;
+    const bool depthData = (f.depth && f.convert != Convert::RGBA8_DEPTH) || f.convert == Convert::D24_R32F;
     // level 0 is tiled with the base pointer's swizzle, the mip chain with the mip pointer's (texture_levels.h)
     uint32_t pipeSwizzle = (at.swizzle >> 8) & 1, bankSwizzle = (at.swizzle >> 9) & 3;
     out.assign((size_t)hostRowBytes * hostRows * slices, 0);
@@ -1337,14 +1440,14 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
         LatteAddrLib::CachedSurfaceAddrInfo ci;
         bool macro = Latte::TM_IsMacroTiled(tm);
         if (macro)
-            LatteAddrLib::SetupCachedSurfaceAddrInfo(&ci, z, 0, bpp, pitch, height, slices, 1, tm, false, pipeSwizzle, bankSwizzle);
+            LatteAddrLib::SetupCachedSurfaceAddrInfo(&ci, z, 0, bpp, pitch, height, slices, 1, tm, depthData, pipeSwizzle, bankSwizzle);
         for (uint32_t y = 0; y < bh; y++) {
             for (uint32_t x = 0; x < bw; x++) {
                 uint32_t off;
                 if (tm == Latte::E_HWTILEMODE::TM_LINEAR_GENERAL || tm == Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)
                     off = LatteAddrLib::ComputeSurfaceAddrFromCoordLinear(x, y, z, 0, bpp, pitch, height, slices);
                 else if (!macro)
-                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, z, bpp, pitch, height, tm, false);
+                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, z, bpp, pitch, height, tm, depthData);
                 else
                     off = LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, &ci);
                 memcpy(&row[x * f.bytesPerBlock], src + off, f.bytesPerBlock);
@@ -1377,6 +1480,7 @@ static uint64_t sparse_hash(Surface* s) {
 }
 
 void upload_surface(Surface* s) {
+    if (s->evicted) restore_evicted(s);
     if (!s->img.image || s->gpuWritten) return;
     const FormatInfo& f = s->fmt;
     // cheap change detection on the base level
@@ -1407,7 +1511,9 @@ void upload_surface(Surface* s) {
                                                                s->dim, s->tileMode, s->swizzle, level);
         uint32_t w, h, slices;
         decode_level(s, level, at, data, w, h, slices, gpuBC);
-        Upload u = gpuBC ? bc_decode_gpu(f, data, (w + 3) / 4, (h + 3) / 4, slices) : upload(data.data(), data.size(), 16);
+        const bool splitDepth = f.depth && f.stencil && !gpuBC && f.hostBytesPerBlock == 8;
+        Upload u;
+        if (!splitDepth) u = gpuBC ? bc_decode_gpu(f, data, (w + 3) / 4, (h + 3) / 4, slices) : upload(data.data(), data.size(), 16);
         uint32_t layers = is3D ? 1 : std::min(slices, s->img.layers);
         uint32_t lw = std::max(s->img.width >> level, 1u), lh = std::max(s->img.height >> level, 1u);
         VkBufferImageCopy c{};
@@ -1417,10 +1523,33 @@ void upload_surface(Surface* s) {
             c.bufferRowLength = ((w + 3) / 4) * 4;
             c.bufferImageHeight = ((h + 3) / 4) * 4;
         }
-        c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, layers};
+        c.imageSubresource = {f.depth ? (VkImageAspectFlags)(VK_IMAGE_ASPECT_DEPTH_BIT | (f.stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : 0))
+                                      : (VkImageAspectFlags)VK_IMAGE_ASPECT_COLOR_BIT,
+                              level, 0, layers};
         c.imageExtent = {lw, lh, is3D ? slices : 1};
         if (gpuBC) {
             decoded.emplace_back(u, c);
+            continue;
+        }
+        if (splitDepth) {
+            const size_t count = (size_t)w * h * slices;
+            std::vector<uint8_t> packed(count * 5);
+            for (size_t i = 0; i < count; i++) {
+                memcpy(packed.data() + i * 4, data.data() + i * 8, 4);
+                packed[count * 4 + i] = data[i * 8 + 4];
+            }
+            Upload u2 = upload(packed.data(), packed.size(), 16);
+            VkBufferImageCopy d{};
+            d.bufferOffset = u2.offset;
+            d.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, level, 0, layers};
+            d.imageExtent = {w, h, is3D ? slices : 1};
+            VkBufferImageCopy st = d;
+            st.bufferOffset += count * 4;
+            st.imageSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
+            regions.clear();
+            regions.push_back(d);
+            regions.push_back(st);
+            vkCmdCopyBufferToImage(command_buffer(), u2.buf, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 2, regions.data());
             continue;
         }
         regions.clear();

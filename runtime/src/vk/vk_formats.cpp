@@ -3,17 +3,25 @@
 #include "vk_formats.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <unordered_map>
 
+#include "../../third_party/wwhd_vk/bc_reference.h"
 #include "runtime.h"
 
 namespace gfx {
 
 static VkPhysicalDevice g_pd = VK_NULL_HANDLE;
+static bool g_bcSupported = false;
 
-void formats_init(VkPhysicalDevice pd) { g_pd = pd; }
+void formats_init(VkPhysicalDevice pd) {
+    g_pd = pd;
+    VkPhysicalDeviceFeatures pf{};
+    vkGetPhysicalDeviceFeatures(pd, &pf);
+    g_bcSupported = pf.textureCompressionBC != VK_FALSE;
+}
 
 static VkFormatFeatureFlags features(VkFormat f) {
     static std::unordered_map<int, VkFormatFeatureFlags> cache;
@@ -41,18 +49,23 @@ static FormatInfo make(VkFormat p, uint32_t bpb, FormatInfo::Kind kind = FormatI
     return f;
 }
 
-static FormatInfo bc(VkFormat native, uint32_t bpb, Convert decode, VkFormat decoded, uint32_t decodedBpp) {
+static FormatInfo bc_format(VkFormat native, uint32_t bpb, Convert decode, VkFormat decoded, uint32_t decodedBpp) {
     FormatInfo f = make(native, bpb);
     f.compressed = true;
-    // debug: WWHD_NO_BC=1 decodes BC textures on the CPU even where the GPU supports them
-    static const bool forceDecode = getenv("WWHD_NO_BC") != nullptr;
-    if (sampleable(native) && !forceDecode) {
+    static const bool forceDecode = [] {
+        const char* e = getenv("WWHD_VK_FORCE_BC_DECODE");
+        return e != nullptr && strcmp(e, "0") != 0;
+    }();
+    constexpr VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+                                            VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT |
+                                            VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+    if (g_bcSupported && (features(native) & needed) == needed && !forceDecode) {
         f.hostCompressed = true;
         return f;
     }
     f.format = decoded;
     f.convert = decode;
-    f.hostBytesPerBlock = decodedBpp;  // per texel
+    f.hostBytesPerBlock = decodedBpp;
     return f;
 }
 
@@ -68,7 +81,12 @@ static FormatInfo norm16(VkFormat unorm, VkFormat snorm, VkFormat uint, VkFormat
 
 static FormatInfo compute(uint32_t fmt, bool isDepth) {
     const uint32_t hw = fmt & 0x3F;
-    const bool isInt = fmt & 0x100, isSigned = fmt & 0x200, isSrgb = fmt & 0x400;
+    bool isInt = fmt & 0x100, isSigned = fmt & 0x200, isSrgb = fmt & 0x400;
+    if ((isInt || isSigned) &&
+        (hw == 0x02 || hw == 0x08 || hw == 0x0A || hw == 0x0B || hw == 0x0C || hw == 0x1B || (isSigned && hw == 0x19))) {
+        LOG("[vk] format %X: integer/signed packed form has no Vulkan equivalent; treating its texels as float", fmt);
+        isInt = isSigned = false;
+    }
     const auto kind = isInt ? (isSigned ? FormatInfo::SINT : FormatInfo::UINT) : FormatInfo::FLOAT;
     auto pick = [&](VkFormat unorm, VkFormat snorm, VkFormat uint, VkFormat sint) {
         if (isInt) return isSigned ? sint : uint;
@@ -80,17 +98,34 @@ static FormatInfo compute(uint32_t fmt, bool isDepth) {
         switch (hw) {
         case 0x05: f.format = VK_FORMAT_D16_UNORM; f.bytesPerBlock = f.hostBytesPerBlock = 2; return f;
         case 0x0E:
-            f.format = depth_renderable(VK_FORMAT_D32_SFLOAT) ? VK_FORMAT_D32_SFLOAT : VK_FORMAT_X8_D24_UNORM_PACK32;
+            if (depth_renderable(VK_FORMAT_D32_SFLOAT)) {
+                f.format = VK_FORMAT_D32_SFLOAT;
+            } else {
+                f.format = VK_FORMAT_X8_D24_UNORM_PACK32;
+                f.convert = Convert::F32_D24PACK;
+            }
             f.bytesPerBlock = f.hostBytesPerBlock = 4;
             return f;
-        case 0x11: case 0x12: case 0x13: case 0x14: case 0x1C:
-            // 32-bit float depth keeps the precision the game expects; D24S8 where D32S8 is missing
-            f.format = depth_renderable(VK_FORMAT_D32_SFLOAT_S8_UINT) ? VK_FORMAT_D32_SFLOAT_S8_UINT : VK_FORMAT_D24_UNORM_S8_UINT;
+        case 0x11: case 0x12: case 0x13: case 0x14: {
+            const bool d32 = depth_renderable(VK_FORMAT_D32_SFLOAT_S8_UINT);
+            f.format = d32 ? VK_FORMAT_D32_SFLOAT_S8_UINT : VK_FORMAT_D24_UNORM_S8_UINT;
             f.stencil = true;
-            f.bytesPerBlock = hw == 0x1C ? 8 : 4;
-            f.hostBytesPerBlock = 8;
+            f.convert = d32 ? Convert::D24S8 : Convert::NONE;
+            f.bytesPerBlock = 4;
+            f.hostBytesPerBlock = d32 ? 8 : 4;
             return f;
-        default: break;
+        }
+        case 0x1C: {
+            const bool d32 = depth_renderable(VK_FORMAT_D32_SFLOAT_S8_UINT);
+            f.format = d32 ? VK_FORMAT_D32_SFLOAT_S8_UINT : VK_FORMAT_D24_UNORM_S8_UINT;
+            f.stencil = true;
+            f.convert = d32 ? Convert::NONE : Convert::F32S8_D24PACK;
+            f.bytesPerBlock = 8;
+            f.hostBytesPerBlock = d32 ? 8 : 4;
+            return f;
+        }
+        default:
+            break;
         }
     }
     FormatInfo f;
@@ -134,28 +169,31 @@ static FormatInfo compute(uint32_t fmt, bool isDepth) {
         break;
     case 0x23: f = make(VK_FORMAT_R32G32B32A32_SFLOAT, 16); break;
     case 0x31:
-        f = bc(isSrgb ? VK_FORMAT_BC1_RGBA_SRGB_BLOCK : VK_FORMAT_BC1_RGBA_UNORM_BLOCK, 8, Convert::BC1,
+        f = bc_format(isSrgb ? VK_FORMAT_BC1_RGBA_SRGB_BLOCK : VK_FORMAT_BC1_RGBA_UNORM_BLOCK, 8, Convert::BC1,
                isSrgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4);
         break;
     case 0x32:
-        f = bc(isSrgb ? VK_FORMAT_BC2_SRGB_BLOCK : VK_FORMAT_BC2_UNORM_BLOCK, 16, Convert::BC2,
+        f = bc_format(isSrgb ? VK_FORMAT_BC2_SRGB_BLOCK : VK_FORMAT_BC2_UNORM_BLOCK, 16, Convert::BC2,
                isSrgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4);
         break;
     case 0x33:
-        f = bc(isSrgb ? VK_FORMAT_BC3_SRGB_BLOCK : VK_FORMAT_BC3_UNORM_BLOCK, 16, Convert::BC3,
+        f = bc_format(isSrgb ? VK_FORMAT_BC3_SRGB_BLOCK : VK_FORMAT_BC3_UNORM_BLOCK, 16, Convert::BC3,
                isSrgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4);
         break;
     case 0x34:
-        f = isSigned ? bc(VK_FORMAT_BC4_SNORM_BLOCK, 8, Convert::BC4S, VK_FORMAT_R8_SNORM, 1)
-                     : bc(VK_FORMAT_BC4_UNORM_BLOCK, 8, Convert::BC4U, VK_FORMAT_R8_UNORM, 1);
+        f = isSigned ? bc_format(VK_FORMAT_BC4_SNORM_BLOCK, 8, Convert::BC4S, VK_FORMAT_R8_SNORM, 1)
+                     : bc_format(VK_FORMAT_BC4_UNORM_BLOCK, 8, Convert::BC4U, VK_FORMAT_R8_UNORM, 1);
         break;
     case 0x35:
-        f = isSigned ? bc(VK_FORMAT_BC5_SNORM_BLOCK, 16, Convert::BC5S, VK_FORMAT_R8G8_SNORM, 2)
-                     : bc(VK_FORMAT_BC5_UNORM_BLOCK, 16, Convert::BC5U, VK_FORMAT_R8G8_UNORM, 2);
+        f = isSigned ? bc_format(VK_FORMAT_BC5_SNORM_BLOCK, 16, Convert::BC5S, VK_FORMAT_R8G8_SNORM, 2)
+                     : bc_format(VK_FORMAT_BC5_UNORM_BLOCK, 16, Convert::BC5U, VK_FORMAT_R8G8_UNORM, 2);
         break;
     // depth formats sampled as color textures
     case 0x11: case 0x12: case 0x13: case 0x14: f = make(VK_FORMAT_R32_SFLOAT, 4, FormatInfo::FLOAT, Convert::D24_R32F, 4); break;
-    default: f = make(VK_FORMAT_R8G8B8A8_UNORM, 4); break;
+    default:
+        LOG("[vk] format %X has no mapping; falling back to RGBA8", fmt);
+        f = make(VK_FORMAT_R8G8B8A8_UNORM, 4);
+        break;
     }
     return f;
 }
@@ -176,6 +214,39 @@ FormatInfo format_info(uint32_t fmt, bool isDepth) {
     std::lock_guard<std::mutex> lk(m);
     cache[key] = f;
     return f;
+}
+
+FormatInfo comparison_format_info(uint32_t fmt) {
+    if (fmt == 0x1A) {
+        FormatInfo f = make(VK_FORMAT_D32_SFLOAT, 4, FormatInfo::FLOAT, Convert::RGBA8_DEPTH);
+        f.depth = true;
+        f.renderable = depth_renderable(f.format);
+        return f;
+    }
+    FormatInfo f = format_info(fmt, true);
+    if (f.depth) return f;
+    return FormatInfo{};
+}
+
+bool bounded_color_format(VkFormat format) {
+    switch (format) {
+    case VK_FORMAT_R8_UNORM: case VK_FORMAT_R8_SNORM:
+    case VK_FORMAT_R16_UNORM: case VK_FORMAT_R16_SNORM:
+    case VK_FORMAT_R8G8_UNORM: case VK_FORMAT_R8G8_SNORM:
+    case VK_FORMAT_R16G16_UNORM: case VK_FORMAT_R16G16_SNORM:
+    case VK_FORMAT_R8G8B8A8_UNORM: case VK_FORMAT_R8G8B8A8_SNORM: case VK_FORMAT_R8G8B8A8_SRGB:
+    case VK_FORMAT_B8G8R8A8_UNORM: case VK_FORMAT_B8G8R8A8_SRGB:
+    case VK_FORMAT_A2B10G10R10_UNORM_PACK32: case VK_FORMAT_A2R10G10B10_UNORM_PACK32:
+    case VK_FORMAT_R16G16B16A16_UNORM: case VK_FORMAT_R16G16B16A16_SNORM:
+    case VK_FORMAT_BC1_RGBA_UNORM_BLOCK: case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
+    case VK_FORMAT_BC2_UNORM_BLOCK: case VK_FORMAT_BC2_SRGB_BLOCK:
+    case VK_FORMAT_BC3_UNORM_BLOCK: case VK_FORMAT_BC3_SRGB_BLOCK:
+    case VK_FORMAT_BC4_UNORM_BLOCK: case VK_FORMAT_BC4_SNORM_BLOCK:
+    case VK_FORMAT_BC5_UNORM_BLOCK: case VK_FORMAT_BC5_SNORM_BLOCK:
+        return true;
+    default:
+        return false;
+    }
 }
 
 VkFormat vertex_format_raw(uint32_t hw) {
@@ -253,50 +324,17 @@ static uint16_t f32_to_f16(float f) {
     return (uint16_t)h;
 }
 
-// BC1 color block -> 16 RGBA texels (row-major 4x4). `alpha` = BC1 punch-through alpha allowed.
-static void decode_bc1_color(const uint8_t* b, uint8_t out[16][4], bool bc1Alpha) {
-    uint16_t c0 = (uint16_t)(b[0] | b[1] << 8), c1 = (uint16_t)(b[2] | b[3] << 8);
-    uint8_t pal[4][4];
-    auto rgb = [](uint16_t c, uint8_t* o) {
-        o[0] = ex5((c >> 11) & 0x1F);
-        o[1] = ex6((c >> 5) & 0x3F);
-        o[2] = ex5(c & 0x1F);
-        o[3] = 255;
-    };
-    rgb(c0, pal[0]);
-    rgb(c1, pal[1]);
-    if (c0 > c1 || !bc1Alpha) {
-        for (int i = 0; i < 3; i++) {
-            pal[2][i] = (uint8_t)((2 * pal[0][i] + pal[1][i] + 1) / 3);
-            pal[3][i] = (uint8_t)((pal[0][i] + 2 * pal[1][i] + 1) / 3);
-        }
-        pal[2][3] = pal[3][3] = 255;
-    } else {
-        for (int i = 0; i < 3; i++) pal[2][i] = (uint8_t)((pal[0][i] + pal[1][i]) / 2);
-        pal[2][3] = 255;
-        pal[3][0] = pal[3][1] = pal[3][2] = pal[3][3] = 0;
-    }
-    uint32_t idx = (uint32_t)b[4] | (uint32_t)b[5] << 8 | (uint32_t)b[6] << 16 | (uint32_t)b[7] << 24;
-    for (int i = 0; i < 16; i++) memcpy(out[i], pal[(idx >> (2 * i)) & 3], 4);
-}
-
 // BC4 channel block -> 16 values (signed: values are int8 stored as uint8)
 static void decode_bc4(const uint8_t* b, uint8_t out[16], bool isSigned) {
-    int v[8];
-    int a0 = isSigned ? (int8_t)b[0] : b[0], a1 = isSigned ? (int8_t)b[1] : b[1];
-    if (isSigned) { if (a0 == -128) a0 = -127; if (a1 == -128) a1 = -127; }
-    v[0] = a0;
-    v[1] = a1;
-    if (a0 > a1) {
-        for (int i = 1; i < 7; i++) v[i + 1] = ((7 - i) * a0 + i * a1 + 3) / 7;
-    } else {
-        for (int i = 1; i < 5; i++) v[i + 1] = ((5 - i) * a0 + i * a1 + 2) / 5;
-        v[6] = isSigned ? -127 : 0;
-        v[7] = isSigned ? 127 : 255;
-    }
+    const auto v = bc::channel_palette(b, isSigned);
     uint64_t idx = 0;
     for (int i = 0; i < 6; i++) idx |= (uint64_t)b[2 + i] << (8 * i);
     for (int i = 0; i < 16; i++) out[i] = (uint8_t)v[(idx >> (3 * i)) & 7];
+}
+
+static uint32_t pack_depth24(float d) {
+    if (!std::isfinite(d)) return 0;
+    return d >= 1.0f ? 0xFFFFFFu : uint32_t(std::clamp(d, 0.0f, 1.0f) * 16777215.0f);
 }
 
 void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32_t dstPitch) {
@@ -365,19 +403,45 @@ void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32
             ((uint16_t*)dst)[i] = f32_to_f16(std::max(v / 32767.0f, -1.0f));
         }
         break;
+    case Convert::RGBA8_DEPTH:
+        for (uint32_t i = 0; i < n; i++) {
+            float depth = float(src[4 * i]) / 255.0f;
+            memcpy(dst + 4 * i, &depth, sizeof depth);
+        }
+        break;
+    case Convert::D24S8:
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t v;
+            memcpy(&v, src + 4 * i, sizeof v);
+            float d = (float)(v & 0xFFFFFF) / 16777215.0f;
+            memcpy(dst + 8 * i, &d, 4);
+            dst[8 * i + 4] = (uint8_t)(v >> 24);
+            dst[8 * i + 5] = dst[8 * i + 6] = dst[8 * i + 7] = 0;
+        }
+        break;
+    case Convert::F32S8_D24PACK:
+        for (uint32_t i = 0; i < n; i++) {
+            float d;
+            memcpy(&d, src + 8 * i, 4);
+            uint32_t p = pack_depth24(d) | ((uint32_t)src[8 * i + 4] << 24);
+            memcpy(dst + 4 * i, &p, 4);
+        }
+        break;
+    case Convert::F32_D24PACK:
+        for (uint32_t i = 0; i < n; i++) {
+            float d;
+            memcpy(&d, src + 4 * i, 4);
+            uint32_t p = pack_depth24(d);
+            memcpy(dst + 4 * i, &p, 4);
+        }
+        break;
     case Convert::BC1: case Convert::BC2: case Convert::BC3: {
         const uint32_t bs = c == Convert::BC1 ? 8 : 16;
+        const unsigned type = c == Convert::BC1 ? 1 : c == Convert::BC2 ? 2 : 3;
         for (uint32_t bi = 0; bi < n; bi++) {
             const uint8_t* b = src + bi * bs;
             uint8_t px[16][4];
-            decode_bc1_color(c == Convert::BC1 ? b : b + 8, px, c == Convert::BC1);
-            if (c == Convert::BC2) {
-                for (int i = 0; i < 16; i++) px[i][3] = ex4((b[i / 2] >> ((i & 1) * 4)) & 0xF);
-            } else if (c == Convert::BC3) {
-                uint8_t a[16];
-                decode_bc4(b, a, false);
-                for (int i = 0; i < 16; i++) px[i][3] = a[i];
-            }
+            for (int i = 0; i < 16; i++) memcpy(px[i], bc::pixel(b, type, false, i).data(), 4);
             for (int y = 0; y < 4; y++) memcpy(dst + y * dstPitch + bi * 16, px[y * 4], 16);
         }
         break;

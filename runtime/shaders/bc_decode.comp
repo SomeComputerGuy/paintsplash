@@ -18,24 +18,37 @@ uint selector3(uint lo, uint hi, uint t) {
     if (bit > 29u) v |= hi << (32u - bit);
     return v & 7u;
 }
-// signed endpoint byte: -128 counts as -127
-int signed_endpoint(uint b) { int v = int(b); if (v >= 128) v -= 256; return max(v, -127); }
-// C division (truncates toward zero) by a constant, on magnitudes
-int divide(int v, uint d) { return v < 0 ? -int(uint(-v) / d) : int(uint(v) / d); }
-// BC4 texel t of the channel block lo, hi as a byte (signed values as two's complement)
-uint channel(uint lo, uint hi, uint t, bool sgn) {
-    int a = sgn ? signed_endpoint(lo & 255u) : int(lo & 255u);
-    int b = sgn ? signed_endpoint((lo >> 8u) & 255u) : int((lo >> 8u) & 255u);
-    uint i = selector3(lo, hi, t);
-    int s = int(i), v;
-    if (i == 0u) v = a;
-    else if (i == 1u) v = b;
-    else if (a > b) v = divide((8 - s) * a + (s - 1) * b + 3, 7u);
-    else if (i < 6u) v = divide((6 - s) * a + (s - 1) * b + 2, 5u);
-    else if (i == 6u) v = sgn ? -127 : 0;
-    else v = sgn ? 127 : 255;
+int raw_endpoint(uint b, bool sgn) { int v = int(b); return (sgn && v >= 128) ? v - 256 : v; }
+int div7(int v) { return v < 0 ? -int(uint(-v) / 7u) : int(uint(v) / 7u); }
+int div5(int v) { return v < 0 ? -int(uint(-v) / 5u) : int(uint(v) / 5u); }
+struct Palette { int v0, v1, v2, v3, v4, v5, v6, v7; };
+Palette channel_palette(uint lo, bool sgn) {
+    int ra = raw_endpoint(lo & 255u, sgn), rb = raw_endpoint((lo >> 8u) & 255u, sgn);
+    bool eight = ra > rb;
+    int a = max(ra, -127), b = max(rb, -127);
+    Palette p;
+    p.v0 = a;
+    p.v1 = b;
+    p.v2 = eight ? div7(6 * a + b) : div5(4 * a + b);
+    p.v3 = eight ? div7(5 * a + 2 * b) : div5(3 * a + 2 * b);
+    p.v4 = eight ? div7(4 * a + 3 * b) : div5(2 * a + 3 * b);
+    p.v5 = eight ? div7(3 * a + 4 * b) : div5(a + 4 * b);
+    p.v6 = eight ? div7(2 * a + 5 * b) : (sgn ? -127 : 0);
+    p.v7 = eight ? div7(a + 6 * b) : (sgn ? 127 : 255);
+    return p;
+}
+uint pick(Palette p, uint i) {
+    int v = p.v0;
+    v = i == 1u ? p.v1 : v;
+    v = i == 2u ? p.v2 : v;
+    v = i == 3u ? p.v3 : v;
+    v = i == 4u ? p.v4 : v;
+    v = i == 5u ? p.v5 : v;
+    v = i == 6u ? p.v6 : v;
+    v = i == 7u ? p.v7 : v;
     return uint(v) & 255u;
 }
+uint channel(Palette p, uint lo, uint hi, uint t) { return pick(p, selector3(lo, hi, t)); }
 uvec3 rgb565(uint c) {
     uint r = (c >> 11u) & 31u, g = (c >> 5u) & 63u, b = c & 31u;
     return uvec3((r << 3u) | (r >> 2u), (g << 2u) | (g >> 4u), (b << 3u) | (b >> 2u));
@@ -46,7 +59,7 @@ uint color(uvec3 a, uvec3 b, bool four, uint i) {
     uint al = 255u;
     if (i == 0u) c = a;
     else if (i == 1u) c = b;
-    else if (four) c = i == 2u ? (2u * a + b + 1u) / 3u : (a + 2u * b + 1u) / 3u;
+    else if (four) c = i == 2u ? (2u * a + b) / 3u : (a + 2u * b) / 3u;
     else if (i == 2u) c = (a + b) / 2u;
     else { c = uvec3(0u); al = 0u; }
     return c.r | (c.g << 8u) | (c.b << 16u) | (al << 24u);
@@ -67,29 +80,33 @@ void main() {
         uint c0 = ends & 65535u, c1 = ends >> 16u;
         uvec3 a = rgb565(c0), b = rgb565(c1);
         bool four = c0 > c1 || mode != 0u;
+        Palette alphaPal;
+        if (mode == 2u) alphaPal = channel_palette(w0, false);
         uint rowWords = pc.bw * 4u;
         for (uint t = 0u; t < 16u; t++) {
             uint px = color(a, b, four, (sel >> (t * 2u)) & 3u);
             if (mode == 1u) px = (px & 0x00FFFFFFu) | (((((t < 8u ? w0 : w1) >> ((t & 7u) * 4u)) & 15u) * 17u) << 24u);
-            else if (mode == 2u) px = (px & 0x00FFFFFFu) | (channel(w0, w1, t, false) << 24u);
+            else if (mode == 2u) px = (px & 0x00FFFFFFu) | (channel(alphaPal, w0, w1, t) << 24u);
             dst[(row0 + (t >> 2u)) * rowWords + bx * 4u + (t & 3u)] = px;
         }
     } else if (mode <= 4u) {  // BC4 -> R8
         bool sgn = mode == 4u;
+        Palette first = channel_palette(w0, sgn);
         for (uint r = 0u; r < 4u; r++) {
             uint t = r * 4u;
-            dst[(row0 + r) * pc.bw + bx] = channel(w0, w1, t, sgn) | (channel(w0, w1, t + 1u, sgn) << 8u) |
-                                           (channel(w0, w1, t + 2u, sgn) << 16u) | (channel(w0, w1, t + 3u, sgn) << 24u);
+            dst[(row0 + r) * pc.bw + bx] = channel(first, w0, w1, t) | (channel(first, w0, w1, t + 1u) << 8u) |
+                                           (channel(first, w0, w1, t + 2u) << 16u) | (channel(first, w0, w1, t + 3u) << 24u);
         }
     } else {  // BC5 -> RG8: red in w0:w1, green in w2:w3
         bool sgn = mode == 6u;
+        Palette first = channel_palette(w0, sgn), second = channel_palette(w2, sgn);
         uint rowWords = pc.bw * 2u;
         for (uint r = 0u; r < 4u; r++) {
             uint t = r * 4u, o = (row0 + r) * rowWords + bx * 2u;
-            dst[o] = channel(w0, w1, t, sgn) | (channel(w2, w3, t, sgn) << 8u) | (channel(w0, w1, t + 1u, sgn) << 16u) |
-                     (channel(w2, w3, t + 1u, sgn) << 24u);
-            dst[o + 1u] = channel(w0, w1, t + 2u, sgn) | (channel(w2, w3, t + 2u, sgn) << 8u) | (channel(w0, w1, t + 3u, sgn) << 16u) |
-                          (channel(w2, w3, t + 3u, sgn) << 24u);
+            dst[o] = channel(first, w0, w1, t) | (channel(second, w2, w3, t) << 8u) | (channel(first, w0, w1, t + 1u) << 16u) |
+                     (channel(second, w2, w3, t + 1u) << 24u);
+            dst[o + 1u] = channel(first, w0, w1, t + 2u) | (channel(second, w2, w3, t + 2u) << 8u) | (channel(first, w0, w1, t + 3u) << 16u) |
+                          (channel(second, w2, w3, t + 3u) << 24u);
         }
     }
 }
