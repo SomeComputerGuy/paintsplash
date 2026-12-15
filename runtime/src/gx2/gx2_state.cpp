@@ -127,15 +127,16 @@ HLE(gx2, GX2SetPolygonOffsetReg) {
     set_reg(REGADDR::PA_SU_POLY_OFFSET_CLAMP, ld32(r + 16));
 }
 
-HLE(gx2, GX2SetRasterizerClipControl) {
+static void set_rasterizer_clip(bool raster, bool zclip) {
     LATTE_PA_CL_CLIP_CNTL r;
-    bool raster = arg(c, 0) & 1, zclip = arg(c, 1) & 1;
     r.set_ZCLIP_NEAR_DISABLE(!zclip).set_ZCLIP_FAR_DISABLE(!zclip);
     r.set_DX_RASTERIZATION_KILL(!raster);
     r.set_DX_CLIP_SPACE_DEF(false);
     r.set_DX_LINEAR_ATTR_CLIP_ENA(true);
     set_reg(REGADDR::PA_CL_CLIP_CNTL, r.getRawValue());
 }
+
+HLE(gx2, GX2SetRasterizerClipControl) { set_rasterizer_clip(arg(c, 0) & 1, arg(c, 1) & 1); }
 
 HLE(gx2, GX2SetViewport) {
     float x = fa(c, 0), y = fa(c, 1), w = fa(c, 2), h = fa(c, 3), n = fa(c, 4), f = fa(c, 5);
@@ -177,3 +178,84 @@ HLE(gx2, GX2SetShaderModeEx) {
     sq.set_DX9_CONSTS(mode == 0).set_ALU_INST_PREFER_VECTOR(true).set_PS_PRIO(3).set_VS_PRIO(2).set_GS_PRIO(1).set_ES_PRIO(0);
     set_reg(REGADDR::SQ_CONFIG, sq.getRawValue());
 }
+
+HLE(gx2, GX2SetCullOnlyControl) {
+    LATTE_PA_SU_SC_MODE_CNTL v;
+    v.set_FRONT_FACE((LATTE_PA_SU_SC_MODE_CNTL::E_FRONTFACE)arg(c, 0));
+    v.set_CULL_FRONT((arg(c, 1) & 1) != 0);
+    v.set_CULL_BACK((arg(c, 2) & 1) != 0);
+    v.set_POLYGON_MODE(LATTE_PA_SU_SC_MODE_CNTL::E_POLYGONMODE::UKN0);
+    v.set_FRONT_POLY_MODE(LATTE_PA_SU_SC_MODE_CNTL::E_PTYPE::POINTS);
+    v.set_BACK_POLY_MODE(LATTE_PA_SU_SC_MODE_CNTL::E_PTYPE::POINTS);
+    set_reg(REGADDR::PA_SU_SC_MODE_CNTL, v.getRawValue());
+}
+
+HLE(gx2, GX2SetPolygonOffset) {
+    LATTE_PA_SU_POLY_OFFSET_FRONT_SCALE fs;
+    LATTE_PA_SU_POLY_OFFSET_FRONT_OFFSET fo;
+    LATTE_PA_SU_POLY_OFFSET_BACK_SCALE bs;
+    LATTE_PA_SU_POLY_OFFSET_BACK_OFFSET bo;
+    LATTE_PA_SU_POLY_OFFSET_CLAMP cl;
+    fs.set_SCALE(fa(c, 1) * 16.0f);
+    fo.set_OFFSET(fa(c, 0));
+    bs.set_SCALE(fa(c, 3) * 16.0f);
+    bo.set_OFFSET(fa(c, 2));
+    cl.set_CLAMP(fa(c, 4));
+    uint32 v[4] = {fs.getRawValue(), fo.getRawValue(), bs.getRawValue(), bo.getRawValue()};
+    gx2::set_regs(REGADDR::PA_SU_POLY_OFFSET_FRONT_SCALE, v, 4);
+    set_reg(REGADDR::PA_SU_POLY_OFFSET_CLAMP, cl.getRawValue());
+}
+
+HLE(gx2, GX2SetDepthOnlyControl) {
+    LATTE_DB_DEPTH_CONTROL r;
+    r.set_Z_ENABLE(arg(c, 0) != 0).set_Z_WRITE_ENABLE(arg(c, 1) != 0);
+    r.set_Z_FUNC((LATTE_DB_DEPTH_CONTROL::E_ZFUNC)arg(c, 2));
+    set_reg(REGADDR::DB_DEPTH_CONTROL, r.getRawValue());
+}
+
+HLE(gx2, GX2SetStencilMaskReg) {
+    uint32 r = arg(c, 0);
+    uint32 v[2] = {ld32(r), ld32(r + 4)};
+    gx2::set_regs(REGADDR::DB_STENCILREFMASK, v, 2);
+}
+
+HLE(gx2, GX2SetPrimitiveRestartIndex) {
+    LATTE_VGT_MULTI_PRIM_IB_RESET_INDX r;
+    r.set_RESTART_INDEX(arg(c, 0));
+    set_reg(REGADDR::VGT_MULTI_PRIM_IB_RESET_INDX, r.getRawValue());
+}
+
+HLE(gx2, GX2SetPointLimits) {
+    uint32 mn = (uint32)(fa(c, 0) * 8.0f), mx = (uint32)(fa(c, 1) * 8.0f);
+    LATTE_PA_SU_POINT_MINMAX r;
+    r.set_MIN_SIZE(std::min<uint32>(mn, 0xFFFF)).set_MAX_SIZE(std::min<uint32>(mx, 0xFFFF));
+    set_reg(REGADDR::PA_SU_POINT_MINMAX, r.getRawValue());
+}
+
+HLE(gx2, GX2SetSpecialState) {
+    uint32 id = arg(c, 0), enabled = arg(c, 1) != 0;
+    if (id == 0) {
+        if (enabled) {
+            LATTE_PA_CL_VTE_CNTL vte;
+            vte.set_VTX_XY_FMT(true).set_VTX_Z_FMT(true);
+            set_reg(REGADDR::PA_CL_VTE_CNTL, vte.getRawValue());
+            LATTE_PA_CL_CLIP_CNTL clip;
+            clip.set_CLIP_DISABLE(true).set_DX_CLIP_SPACE_DEF(true).set_DX_RASTERIZATION_KILL(true);
+            set_reg(REGADDR::PA_CL_CLIP_CNTL, clip.getRawValue());
+        } else {
+            LATTE_PA_CL_VTE_CNTL vte;
+            vte.set_VPORT_X_OFFSET_ENA(true).set_VPORT_X_SCALE_ENA(true);
+            vte.set_VPORT_Y_OFFSET_ENA(true).set_VPORT_Y_SCALE_ENA(true);
+            vte.set_VPORT_Z_OFFSET_ENA(true).set_VPORT_Z_SCALE_ENA(true);
+            vte.set_VTX_W0_FMT(true);
+            set_reg(REGADDR::PA_CL_VTE_CNTL, vte.getRawValue());
+            set_rasterizer_clip(true, true);
+        }
+    } else if (id != 1) {
+        gx2::emit(gx2::OP_SPECIAL_STATE, {id, arg(c, 1)});
+    }
+}
+
+HLE(gx2, GX2SetTessellation) {}
+HLE(gx2, GX2SetMaxTessellationLevel) { set_reg(mmVGT_HOS_MAX_TESS_LEVEL, gx2::fbits(fa(c, 0))); }
+HLE(gx2, GX2SetMinTessellationLevel) { set_reg(mmVGT_HOS_MIN_TESS_LEVEL, gx2::fbits(fa(c, 0))); }

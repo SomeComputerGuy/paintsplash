@@ -41,12 +41,17 @@ enum Op : uint32_t {
     OP_FENCE,           // fence id: the game thread waits until the render thread got here
     OP_WARM,            // the game holds without frames (gx2::warm_while_held): warm the shader cache
     OP_FRAMEGEN_CAMERA, // 60 fps (generated): the frame's camera (eye, center, up, fovy, near, far as floats)
+    OP_STREAMOUT_CTX,
+    OP_QUERY,
+    OP_SPECIAL_STATE,
     OP_COUNT
 };
 
 // emit a command (records into the active display list, or executes now)
 void emit(Op op, const uint32_t* payload, uint32_t n);
 inline void emit(Op op, std::initializer_list<uint32_t> payload) { emit(op, payload.begin(), (uint32_t)payload.size()); }
+void query_exec(uint32_t q, uint32_t type, uint32_t begin);
+uint32_t special_state(uint32_t id);
 
 // register writes
 void set_reg(uint32_t reg, uint32_t value);
