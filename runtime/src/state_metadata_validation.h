@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
 #include "savestate.h"
+#include <algorithm>
 #include <unordered_set>
 namespace ss::metadata {
 class Cursor {
@@ -45,18 +46,14 @@ inline bool gx2(Reader reader,uint32_t registerWords) {
 }
 inline bool heaps(Reader reader) {
     Cursor c(reader);c.u32();c.u32();c.u32();
-    const auto expanded=c.u32();
-    if(!c.count(expanded,20,4))return false;
-    std::unordered_set<uint32_t> heapKeys;
-    for(uint32_t i=0;i<expanded;++i) {
-        const auto key=c.u32(),start=c.u32(),end=c.u32();
-        if(!unique(heapKeys,key) || start>end)return false;
+    auto body=[&c](uint32_t start,uint32_t end) {
         const auto freeCount=c.u32();
         if(!c.count(freeCount,8,4))return false;
-        std::unordered_set<uint32_t> freeKeys;
+        std::vector<std::pair<uint64_t,uint64_t>> spans;
         for(uint32_t j=0;j<freeCount;++j) {
             const auto addr=c.u32(),size=c.u32();
-            if(!unique(freeKeys,addr) || addr<start || uint64_t(addr)+size>end)return false;
+            if(addr<start || uint64_t(addr)+size>end)return false;
+            spans.emplace_back(addr,uint64_t(addr)+size);
         }
         const auto blocks=c.u32();
         if(!c.count(blocks,12))return false;
@@ -64,8 +61,19 @@ inline bool heaps(Reader reader) {
         for(uint32_t j=0;j<blocks;++j) {
             const auto user=c.u32(),addr=c.u32(),size=c.u32();
             if(!unique(users,user) || addr<start || uint64_t(addr)+size>end ||
-               user<addr || uint64_t(user)>=uint64_t(addr)+size)return false;
+               user<addr || uint64_t(user)>=uint64_t(addr)+std::max(size,1u))return false;
+            spans.emplace_back(addr,uint64_t(addr)+size);
         }
+        std::sort(spans.begin(),spans.end());
+        for(size_t j=1;j<spans.size();++j) if(spans[j].first<spans[j-1].second)return false;
+        return true;
+    };
+    const auto expanded=c.u32();
+    if(!c.count(expanded,20,4))return false;
+    std::unordered_set<uint32_t> heapKeys;
+    for(uint32_t i=0;i<expanded;++i) {
+        const auto key=c.u32(),start=c.u32(),end=c.u32();
+        if(!unique(heapKeys,key) || start>end || !body(start,end))return false;
     }
     const auto frames=c.u32();
     if(!c.count(frames,20))return false;
@@ -73,6 +81,21 @@ inline bool heaps(Reader reader) {
     for(uint32_t i=0;i<frames;++i) {
         const auto key=c.u32(),start=c.u32(),end=c.u32(),head=c.u32(),tail=c.u32();
         if(!unique(heapKeys,key) || !(start<=head && head<=tail && tail<=end))return false;
+    }
+    if(c.end())return true;
+    const auto blocks=c.u32(); if(!c.count(blocks,24,4))return false;
+    heapKeys.clear();
+    for(uint32_t i=0;i<blocks;++i) {
+        const auto key=c.u32(),start=c.u32(),end=c.u32();c.u32();
+        if(!unique(heapKeys,key) || start>end || !body(start,end))return false;
+    }
+    const auto units=c.u32(); if(!c.count(units,24))return false;
+    heapKeys.clear();
+    for(uint32_t i=0;i<units;++i) {
+        const auto key=c.u32(),start=c.u32(),blockSize=c.u32(),numBlocks=c.u32();c.u32(); if(!unique(heapKeys,key) || !blockSize || !numBlocks)return false;
+        const auto freeCount=c.u32(); if(!c.count(freeCount,4))return false;
+        std::unordered_set<uint32_t> freeUnits;
+        for(uint32_t j=0;j<freeCount;++j) { const auto a=c.u32(); if(!unique(freeUnits,a) || a<start || uint64_t(a)>=uint64_t(start)+uint64_t(numBlocks)*blockSize)return false; }
     }
     return c.end();
 }
