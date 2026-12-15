@@ -51,6 +51,7 @@ const LocalsOptions& locals_options() {
         LocalsOptions r;
         if (const char* e = getenv("WWHD_RECOMP_LOCALS")) r.on = atoi(e) != 0;
         if (const char* e = getenv("WWHD_RECOMP_POISON")) r.poison = atoi(e) != 0;
+        if (const char* e = getenv("WWHD_RECOMP_PRESERVE_REGISTERS")) r.preserve = atoi(e) != 0;
         return r;
     }();
     return o;
@@ -66,7 +67,7 @@ std::string code_switches() {
     const LocalsOptions& o = locals_options();
     // (emit.cpp: WWHD_RECOMP_LEAF_SPLIT=0 keeps the slow entry path inside functions without calls)
     const bool leaf = !getenv("WWHD_RECOMP_LEAF_SPLIT") || atoi(getenv("WWHD_RECOMP_LEAF_SPLIT")) != 0;
-    return std::string("locals ") + (o.on ? "1" : "0") + " poison " + (o.poison ? "1" : "0") + (leaf ? "" : " leafsplit 0") +
+    return std::string("locals ") + (o.on ? "1" : "0") + " poison " + (o.poison ? "1" : "0") + ((o.on && o.preserve) ? " preserve 1" : "") + (leaf ? "" : " leafsplit 0") +
            (hot_call_order() ? "" : " hotorder 0");
 }
 
@@ -176,7 +177,7 @@ public:
         // mod packs' code (emit.cpp marks it "wwhd-noeabi") doesn't follow the EABI: it returns values in
         // any register and passes the CR to its own functions (Cemu runs it exactly), so it keeps every
         // register at returns and writes everything back before calls
-        noEabi = f.hasFnAttribute("wwhd-noeabi");
+        noEabi = f.hasFnAttribute("wwhd-noeabi") || opt.preserve;
         for (size_t i = 0; i < slots.size(); i++) (slots[i].keepAtReturn || noEabi ? keepAtReturn : scratch).set(i);
         // the CR bits (but bit 6, the vararg float flag) and XER: not read by an EABI callee (writeback)
         auto mark = [&](uint32_t off) {

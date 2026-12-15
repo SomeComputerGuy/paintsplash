@@ -13,6 +13,7 @@ namespace recomp {
 struct LocalsOptions {
     bool on = true;       // WWHD_RECOMP_LOCALS=0: every register access goes to the Cpu struct (as before)
     bool poison = false;  // WWHD_RECOMP_POISON=1: a checking build (scratch registers get garbage at returns)
+    bool preserve = false;
 };
 // from the environment (part of the code cache key: code_switches)
 const LocalsOptions& locals_options();
