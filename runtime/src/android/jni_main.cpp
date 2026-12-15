@@ -217,8 +217,6 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
 
 namespace gx2 { void set_clock_rate(double rate); }  // gx2_core.cpp
 namespace ax {  // hle/ax.cpp
-void set_gamepad_sounds(bool on);
-bool gamepad_sounds();
 void set_remote_audio(int bits);
 int take_remote_audio(int stream, int16_t* out, int maxFrames);
 }
@@ -1062,7 +1060,9 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "mod_picto_pages") mods::set_picto_pages(value != 0);
     else if (n == "link_clothes") mods::set_link_clothes(value);
     else if (n == "postbox_mail") mods::set_postbox_mail(value != 0);
-    else if (n == "gamepad_sounds") ax::set_gamepad_sounds(value != 0);
+    else if (n == "gamepad_sounds") audio::set_gamepad_sounds(value != 0);
+    else if (n == "master_volume") audio::set_master_volume(value / 100.0f, false);
+    else if (n == "gamepad_sounds_volume") audio::set_gamepad_sounds_volume(value / 100.0f, false);
     else if (n == "music_volume") sound_volume::set_music(value);
     else if (n == "effects_volume") sound_volume::set_effects(value);
     else if (n == "remote_audio") ax::set_remote_audio(value);
@@ -1166,7 +1166,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "mod_picto_pages") return mods::picto_pages();
     if (n == "link_clothes") return mods::link_clothes();
     if (n == "postbox_mail") return mods::postbox_mail();
-    if (n == "gamepad_sounds") return ax::gamepad_sounds();
+    if (n == "gamepad_sounds") return audio::gamepad_sounds();
     if (n == "postbox_same_day") return mods::postbox_same_day();
     if (n == "postbox_notice") return mods::postbox_notice();
     if (n == "postbox_offer") return mods::postbox_offer();

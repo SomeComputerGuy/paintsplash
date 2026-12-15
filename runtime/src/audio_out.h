@@ -14,5 +14,12 @@ void stats(uint64_t& underrun, uint64_t& dropped);  // frames of silence inserte
 void set_paused(bool paused);                   // app in the background: stop the device (the mix keeps running)
 void flush();                                   // drop what is queued (a save state was loaded)
 void set_muted(bool muted);                     // silence (the graphics benchmark: no game sound)
+float master_volume(); bool master_volume_from_env();
+void set_master_volume(float gain, bool save = true);
+bool gamepad_sounds();
+float gamepad_sounds_volume();
+bool gamepad_sounds_from_env(); bool gamepad_sounds_volume_from_env();
+void set_gamepad_sounds(bool enabled);
+void set_gamepad_sounds_volume(float gain, bool save = true);
 
 }  // namespace audio

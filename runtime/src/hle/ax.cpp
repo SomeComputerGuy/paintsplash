@@ -86,6 +86,12 @@ uint32_t g_aux_cb[kAuxBuses] = {}, g_aux_user[kAuxBuses] = {};
 uint16_t g_aux_return[kAuxBuses] = {0x8000, 0x8000, 0x8000};
 uint32_t g_upsample_stage[3] = {};  // 0 = before final mix (final mix sees 48 kHz)
 std::atomic<bool> g_running{false};
+struct FrameThread {
+    std::thread t;
+    std::mutex m;
+    ~FrameThread() { if (t.joinable()) t.detach(); }
+};
+FrameThread g_frame_thread;
 // GamePad device mix, main bus left/right only, per voice: the GamePad isn't output, but sounds the game plays
 // on the GamePad alone (its menus, item switching, saving: nw::snd effects from c_king.bfsar, issue #64) are
 // mixed into the main output (upstream 0f6c3752, #218). Host state, outside Voice: save states hold Voice's bytes.
@@ -109,7 +115,6 @@ uint32_t g_aux_rmt_cb[4][kAuxBuses] = {};
 uint32_t g_aux_rmt_user[4][kAuxBuses] = {};
 uint32_t g_drc_aux_buf[2][kAuxBuses] = {};
 uint32_t g_drc_aux_ptrs = 0, g_drc_aux_info = 0;
-std::atomic<bool> g_gamepad_sounds{true};
 
 // Sound for other devices (the app's PadHost): bit 1 the TV sound goes to another device as the screen (this
 // device plays the GamePad's sounds only, as the GamePad), bit 2 the GamePad-only sounds go to another device as
@@ -517,7 +522,8 @@ void output_frame(Cpu* c) {
     // here: the TV sound unless another device plays it; the GamePad's own sounds when this device is the GamePad
     // (the TV sound elsewhere) or with GamePad sounds on, unless another device as the GamePad plays them
     const bool with_tv = !(remote & 1);
-    const bool with_pad = !(remote & 2) && ((remote & 1) || g_gamepad_sounds.load(std::memory_order_relaxed));
+    const bool with_pad = !(remote & 2) && ((remote & 1) || audio::gamepad_sounds());
+    const float pad_gain = with_pad ? audio::gamepad_sounds_volume() : 0.0f;
     // Music / Sound effects volume above 100 %: peaks bent softly under full scale (above 3/4 of it, slope 1 there)
     // instead of cut off; at 100 % or less the samples go out as before
     const bool boosted = sound_volume::music_gain() > 1.0f || sound_volume::effects_gain() > 1.0f;
@@ -530,8 +536,8 @@ void output_frame(Cpu* c) {
         return (int16_t)std::clamp(s, -32768, 32767);
     };
     for (int i = 0; i < kSamples48; i++) {
-        pcm[i * 2] = out((with_tv ? lr[0][i] : 0) + (with_pad ? pad[0][i] : 0));
-        pcm[i * 2 + 1] = out((with_tv ? lr[1][i] : 0) + (with_pad ? pad[1][i] : 0));
+        pcm[i * 2] = out((with_tv ? lr[0][i] : 0) + (int32_t)(pad[0][i] * pad_gain));
+        pcm[i * 2 + 1] = out((with_tv ? lr[1][i] : 0) + (int32_t)(pad[1][i] * pad_gain));
     }
     audio::push(pcm, kSamples48);
 }
@@ -666,10 +672,17 @@ void ax_init_locked() {
         g_voices[i].vpb = g_vpb_base + i * kVpbSize;
         st32(g_voices[i].vpb + kVpbIndex, i);
     }
+    memset(g_aux_cb, 0, sizeof g_aux_cb); memset(g_aux_user, 0, sizeof g_aux_user);
+    g_aux_return[0] = g_aux_return[1] = g_aux_return[2] = 0x8000;
+    memset(g_aux_drc_cb, 0, sizeof g_aux_drc_cb); memset(g_aux_drc_user, 0, sizeof g_aux_drc_user);
+    memset(g_aux_rmt_cb, 0, sizeof g_aux_rmt_cb); memset(g_aux_rmt_user, 0, sizeof g_aux_rmt_user);
+    g_frame_cb = 0; memset(g_app_frame_cb, 0, sizeof g_app_frame_cb); memset(g_final_mix_cb, 0, sizeof g_final_mix_cb);
+    g_user_prot_n = 0;
+    for (auto& e : g_voice_prot) e = ProtEntry{};
     init_buffers();
     audio::init();
     g_running = true;
-    std::thread(frame_thread).detach();
+    g_frame_thread.t = std::thread(frame_thread);
     LOG("[ax] initialized, %d voices", kMaxVoices);
 }
 
@@ -735,15 +748,22 @@ void ax_ss_load(ss::Reader& r) {
 }
 
 HLE(snd_core, AXInit) {
-    std::lock_guard<std::mutex> lk(g_ax_mutex);
+    std::scoped_lock lk(g_frame_thread.m, g_ax_mutex);
     ax_init_locked();
 }
 HLE(snd_core, AXInitWithParams) {
-    std::lock_guard<std::mutex> lk(g_ax_mutex);
+    std::scoped_lock lk(g_frame_thread.m, g_ax_mutex);
     ax_init_locked();
     ret(c, 0);
 }
-HLE(snd_core, AXQuit) { g_running = false; }
+HLE(snd_core, AXQuit) {
+    std::lock_guard<std::mutex> tl(g_frame_thread.m);
+    {
+        std::lock_guard<std::mutex> lk(g_ax_mutex);
+        g_frame_cb = 0; memset(g_app_frame_cb, 0, sizeof g_app_frame_cb); memset(g_final_mix_cb, 0, sizeof g_final_mix_cb); g_running = false;
+    }
+    if (g_frame_thread.t.joinable()) g_frame_thread.t.join();
+}
 HLE(snd_core, AXUserBegin) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (g_frame_active.load(std::memory_order_relaxed)) { ret(c, (uint32_t)-2); return; }
@@ -775,7 +795,7 @@ HLE(snd_core, AXUserIsProtected) {
     ret(c, g_user_prot_n != 0 ? 1 : 0);
 }
 HLE(snd_core, AXInitProfile) {
-    std::lock_guard<std::mutex> lk(g_ax_mutex);
+    std::scoped_lock lk(g_frame_thread.m, g_ax_mutex);
     ax_init_locked();
 }
 HLE(snd_core, AXGetSwapProfile) { ret(c, 0); }
@@ -863,6 +883,7 @@ HLE(snd_core, AXSetDefaultMixerSelect) {
     g_default_mixer = arg(c, 0);
 }
 HLE(snd_core, AXSetDRCVSMode) {
+    if (arg(c, 0) > 2) { ret(c, (uint32_t)-13); return; }
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     g_drc_vs_mode = arg(c, 0);
     ret(c, 0);
@@ -898,7 +919,6 @@ static FILE* sound_trace_file() {  // g_ax_mutex held
     return g_sound_trace;
 }
 namespace ax {
-void set_gamepad_sounds(bool on) { g_gamepad_sounds = on; }
 void set_remote_audio(int bits) {
     int old = g_remote_audio.exchange(bits);
     if (!(bits & 1) && (old & 1)) g_remote_tv.clear();
@@ -907,7 +927,6 @@ void set_remote_audio(int bits) {
 int take_remote_audio(int stream, int16_t* out, int maxFrames) {
     return (stream == 1 ? g_remote_tv : g_remote_pad).take(out, maxFrames);
 }
-bool gamepad_sounds() { return g_gamepad_sounds; }
 void start_sound_trace(const char* path, double seconds) {
     std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
     if (g_sound_trace) fclose(g_sound_trace);

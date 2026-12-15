@@ -416,6 +416,7 @@ HleReg::HleReg(const char* l, const char* n, PpcFunc f) : lib(l), name(n), fn(f)
 PpcFunc hle_find(const char* lib, const char* name) {
     std::string l = lib;
     if (l.size() > 4 && l.substr(l.size() - 4) == ".rpl") l.resize(l.size() - 4);
+    if (l == "sndcore2") l = "snd_core";
     for (HleReg* r : hle_registry())
         if (l == r->lib && strcmp(name, r->name) == 0) return r->fn;
     return nullptr;
