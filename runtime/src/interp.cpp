@@ -2300,14 +2300,6 @@ void nodraw_reset() { g_nodraw.reset(); }
 // consecutive reads, so a change first seen on the read after a logic pass would be spent on a pass
 // without logic. While interpolating, that read repeats the previous sample (see VPADRead /
 // KPADReadEx), so every change reaches the logic exactly once.
-void trace_read(const char* who) {
-    // debug: WWHD_TRACE_INPUT_PHASE=n logs n controller reads with the pass they happen in
-    static int n = getenv("WWHD_TRACE_INPUT_PHASE") ? atoi(getenv("WWHD_TRACE_INPUT_PHASE")) : 0;
-    if (n > 0 && enabled()) {
-        n--;
-        LOG("[interp] %s read: logic_pass=%d hold=%d hold_next=%d", who, g_logic_pass, g_hold, g_hold_next);
-    }
-}
 bool hold_pass() { return g_hold; }
 // full (30 Hz) logic steps so far: test scenarios run on game time, so frame-time hitches (which
 // slow the frame-locked game down) don't shift the input against the game

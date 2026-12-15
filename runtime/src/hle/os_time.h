@@ -36,8 +36,6 @@ int64_t host_now();
 //   - WWHD_OS_TIME=<seconds since 1970>: that date and time read as the console's local time, the
 //     same on every host and in every time zone (tests);
 //   - WWHD_OS_TIME=host: the host's local wall clock;
-//   - unset: the host's clock (fixed_seed: kFixedOSTime; upstream's WWHD_TEST_FIXED_SEED, here
-//     always false).
 // Full save states keep the bias; loading one sets restored_bias, so OSGetTime never runs
 // backwards against the times the state's memory holds (and a repeatable run that loads a state
 // stays repeatable). States of builds without the bias (OSGetTime was the guest timebase then)

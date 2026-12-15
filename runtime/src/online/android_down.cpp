@@ -2,8 +2,6 @@
 // is in the same place, Link's last heart going does not end the game: the game takes Link's life at 0 during his damage
 // flinch and starts the Game Over only once the flinch is over (daPy_lk_c::changeDeadProc, where the bottled fairy
 // revives); here, in that gap, he gets a quarter heart back and is down instead:
-//   - held where he is (no input but + and -: hle VPADRead asks holding()), blinking and untouchable (his own damage wait
-//     timer kept up: no blow takes hold), the party told (kDownMsg) and shown a notice;
 //   - a party member who is not down standing next to him for 3 s gets him up with 3 hearts (no more than his full);
 //   - after 30 s, or once every party member in the place is down, the party is beaten: each downed Link is put back
 //     where he came into the place, hearts full. Nothing is loaded again: the monsters, their health, what was killed and
@@ -77,9 +75,6 @@ void get_up(uint32_t link, uint32_t st, int quarters, const char* why) {
     LOG("[down] up again: %s", why);
 }
 }  // namespace
-
-// hle VPADRead: Link is held (no buttons but + and -, no sticks)
-bool holding() { return g_down; }
 
 // another player's word (the session's poll, game thread)
 void received(int from, const uint8_t* d, size_t n) {

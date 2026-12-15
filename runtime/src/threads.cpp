@@ -26,6 +26,7 @@
 #include "rendezvous.h"
 #include "hle/os_time.h"
 #include "guest_addr.h"
+#include "fixed_seed.h"
 #include "thread_chain.h"
 
 // ---------------------------------------------------------------- time
@@ -1391,11 +1392,11 @@ static std::once_flag g_bias_once;
 static void init_bias() {
     std::call_once(g_bias_once, [] {
         const char* why = nullptr;
-        g_bias = start_bias(getenv("WWHD_OS_TIME"), false, host_now(), timebase::guest_now(), &why);
+        g_bias = start_bias(getenv("WWHD_OS_TIME"), fixed_seed::enabled(), host_now(), timebase::guest_now(), &why);
         if (why) LOG("[time] %s", why);
         const Calendar t = to_calendar(g_bias.load() + (int64_t)timebase::guest_now());
         LOG("[time] calendar clock (OSGetTime): %04d-%02d-%02d %02d:%02d:%02d (%s)", t.year, t.mon + 1, t.mday, t.hour, t.min,
-            t.sec, getenv("WWHD_OS_TIME") && *getenv("WWHD_OS_TIME") ? "WWHD_OS_TIME" : "host clock");
+            t.sec, getenv("WWHD_OS_TIME") && *getenv("WWHD_OS_TIME") ? "WWHD_OS_TIME" : fixed_seed::enabled() ? "fixed: WWHD_TEST_FIXED_SEED" : "host clock");
     });
 }
 int64_t bias() {

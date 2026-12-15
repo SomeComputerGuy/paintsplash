@@ -144,9 +144,9 @@ static void write_crash_log(Cpu* c, const std::string& file, uint32_t line, cons
     {
         std::string found;
         uint32_t sp = c->r[1];
-        for (uint32_t o = 0; o < 0x260 && found.size() < 600; o += 4) {
+        for (uint32_t o = 0; o < 0x260 && found.size() < 1200; o += 4) {
             uint32_t p = ld32(sp + o);
-            if (p < 0x10000000 || p >= 0x10200000) continue;  // the executable's read-only data
+            if (p < 0x10000000 || p >= 0x10800000) continue;
             const char* s = (const char*)mem::ptr(p);
             size_t len = strnlen(s, 160);
             if (len < 4 || len >= 160) continue;
@@ -154,12 +154,13 @@ static void write_crash_log(Cpu* c, const std::string& file, uint32_t line, cons
             for (size_t i = 0; i < len && text; i++) text = s[i] >= 0x20 && s[i] < 0x7F;
             if (!text) continue;
             std::string t(s, len);
-            if (found.find(t) != std::string::npos) continue;
+            if (found.find("\"" + t + "\"") != std::string::npos) continue;
             found += "    \"" + t + "\"\n";
         }
         if (!found.empty()) {
-            n = snprintf(buf, sizeof buf, "  texts on the guest stack (the failed check's place and message):\n%s", found.c_str());
-            crash_log_write(buf, std::min<int>(n, sizeof buf - 1));
+            const char* hdr = "  texts on the guest stack (the failed check's place and message):\n";
+            crash_log_write(hdr, (int)strlen(hdr));
+            crash_log_write(found.data(), (int)found.size());
         }
     }
     crash_log_details();
@@ -169,6 +170,14 @@ static void write_crash_log(Cpu* c, const std::string& file, uint32_t line, cons
         n += snprintf(buf + n, sizeof buf - n, " (words %08X %08X %08X %08X)", ld32(p), ld32(p + 4), ld32(p + 8), ld32(p + 12));
     n += snprintf(buf + n, sizeof buf - n, ", dt %.2f\n  guest lr %08X\n  host backtrace:\n", true60::dt(), c->lr);
     crash_log_write(buf, std::min<int>(n, sizeof buf - 1));
+    for (uint32_t sp = c->r[1], i = 0; i < 40 && sp; i++) {
+        uint32_t prev = ld32(sp);
+        if (!prev || prev <= sp) break;
+        uint32_t ra = ld32(prev + 4);
+        n = snprintf(buf, sizeof buf, "  <- %08X\n", ra);
+        crash_log_write(buf, std::min<int>(n, sizeof buf - 1));
+        sp = prev;
+    }
     platform::print_backtrace(crash_log_fd());
     crash_log_close();
 }
@@ -187,6 +196,19 @@ HLE(coreinit, OSPanic) {
 static std::mutex g_dyn_mutex;
 static std::unordered_map<uint32_t, std::string> g_dyn_modules;
 static std::unordered_map<std::string, uint32_t> g_dyn_exports;
+static std::vector<std::pair<uint32_t, uint32_t>> g_dyn_notify;
+static void dyn_notify(Cpu* c, uint32_t first, const std::string& name, uint32_t reason) {
+    std::string mod = name;
+    if (size_t p = mod.find_last_of('/'); p != std::string::npos) mod.erase(0, p + 1);
+    if (size_t p = mod.find_last_of('.'); p != std::string::npos) mod.erase(p);
+    std::vector<std::pair<uint32_t, uint32_t>> cbs;
+    { std::lock_guard<std::mutex> lk(g_dyn_mutex); cbs = g_dyn_notify; }
+    for (const auto& cb : cbs) {
+        uint32_t data = mem::runtime_alloc(0x28), np = mem::runtime_alloc((uint32_t)mod.size() + 1);
+        mem::write_cstr(np, mod, mod.size() + 1); memset(mem::ptr(data), 0, 0x28); st32(data, np);
+        guest_call(c, cb.first, {first, cb.second, reason, data});
+    }
+}
 
 static void dyn_stub(Cpu* c) {
     log_msg("[dynload] call to unimplemented dynamic export (lr=%08X)", c->lr);
@@ -219,10 +241,16 @@ HLE(coreinit, OSDynLoad_Acquire) {
     }
     TRACE("[dynload] Acquire(%s) -> %08X", name.c_str(), h);
     st32(arg(c, 1), h);
+    dyn_notify(c, arg(c, 1), name, 1);
     ret(c, 0);
 }
 
-HLE(coreinit, OSDynLoad_Release) {}
+HLE(coreinit, OSDynLoad_Release) {
+    uint32_t h = arg(c, 0); std::string name;
+    { std::lock_guard<std::mutex> lk(g_dyn_mutex); auto it = g_dyn_modules.find(h); if (it == g_dyn_modules.end()) return; name = it->second; }
+    dyn_notify(c, h, name, 2);
+    { std::lock_guard<std::mutex> lk(g_dyn_mutex); g_dyn_modules.erase(h); }
+}
 HLE(coreinit, OSDynLoad_SetAllocator) { ret(c, 0); }
 
 HLE(coreinit, OSDynLoad_FindExport) {
@@ -246,6 +274,26 @@ HLE(coreinit, OSDynLoad_FindExport) {
         it = g_dyn_exports.emplace(key, addr).first;
     }
     st32(out, it->second);
+    ret(c, 0);
+}
+
+HLE(coreinit, OSDynLoad_AddNotifyCallback) {
+    if (!arg(c, 0)) ret(c, 0xBAD1000E); else { std::lock_guard<std::mutex> lk(g_dyn_mutex); g_dyn_notify.emplace_back(arg(c, 0), arg(c, 1)); ret(c, 0); }
+}
+HLE(coreinit, OSDynLoad_GetNumberOfRPLs) {
+    std::lock_guard<std::mutex> lk(g_dyn_mutex);
+    ret(c, (uint32_t)(int32_t)g_dyn_modules.size() + 1);
+}
+HLE(coreinit, OSDynLoad_GetLoaderHeapStatistics) { ret(c, 0); }
+HLE(coreinit, MCP_Open) { ret(c, 0x10); }
+HLE(coreinit, MCP_Close) { ret(c, 0); }
+HLE(coreinit, MCP_GetSysProdSettings) {
+    if (uint32_t out = arg(c, 1)) {
+        memset(mem::ptr(out), 0, 0x46);
+        uint8_t region = release::id() == release::Id::JPN ? 1 : release::id() == release::Id::EUR || release::id() == release::Id::CS_EUR ? 4 : 2;
+        st8(out + 0x03, region);
+        st8(out + 0x0B, region);
+    }
     ret(c, 0);
 }
 
@@ -274,7 +322,7 @@ HLE(coreinit, ENVGetEnvironmentVariable) { if (arg(c, 1) && arg(c, 2)) st8(arg(c
 HLE(coreinit, __gh_set_errno) {}
 
 HLE(coreinit, exit) { LOG("[game] exit(%d)", (int)arg(c, 0)); std::exit((int)arg(c, 0)); }
-HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); std::_Exit((int)arg(c, 0)); }
+HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); crash_log_close(); std::_Exit((int)arg(c, 0)); }
 
 // ---------------------------------------------------------------- UC (system settings)
 // UCSysConfig entries are 0x54 bytes: name[64], access u32, dataType u32, error s32, dataSize u32, dataPtr u32
@@ -291,11 +339,13 @@ static void system_language(uint32_t& language, uint32_t& country) {
     }
     const char* l = getenv("WWHD_LANGUAGE");
     std::string want = l ? l : "en";
-    const bool eur = release::id() == release::Id::EUR;
+    const bool eur = release::id() == release::Id::EUR || release::id() == release::Id::CS_EUR;
     struct Lang { const char* code; uint32_t language, usCountry, euCountry; };
     // cafe.language: 1 English, 2 French, 3 German, 4 Italian, 5 Spanish. Countries: 49 USA,
     // 18 Canada, 36 Mexico; 110 United Kingdom, 77 France, 78 Germany, 83 Italy, 105 Spain
     static const Lang langs[] = {{"en", 1, 49, 110}, {"fr", 2, 18, 77}, {"de", 3, 0, 78}, {"it", 4, 0, 83}, {"es", 5, 36, 105}};
+    char* end = nullptr; long v = strtol(want.c_str(), &end, 10);
+    if (end != want.c_str() && *end == '\0' && v >= 1 && v <= 5) want = langs[v - 1].code;
     for (const Lang& g : langs)
         if (want == g.code && (eur ? g.euCountry : g.usCountry)) {
             language = g.language;

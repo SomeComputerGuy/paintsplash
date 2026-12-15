@@ -4,8 +4,6 @@
 #include "../input.h"
 #include "../motion.h"
 
-namespace interp { bool repeat_input(); bool fresh_sticks(); void trace_read(const char*); }
-
 // nn::Result: bit 31 set = failure
 static constexpr uint32_t kResultOk = 0;
 static constexpr uint32_t kResultFail = 0xA0000000;
@@ -55,13 +53,13 @@ HLE(nlibcurl, curl_global_cleanup) {}
 
 // ---- proc_ui (foreground/background lifecycle)
 HLE(proc_ui, ProcUIInit) {}
+HLE(proc_ui, ProcUIInitEx) {}
 HLE(proc_ui, ProcUIShutdown) {}
 HLE(proc_ui, ProcUIRegisterCallback) {}
 HLE(proc_ui, ProcUIDrawDoneRelease) {}
 HLE(proc_ui, ProcUIProcessMessages) { ret(c, 0); }  // PROCUI_STATUS_IN_FOREGROUND
 
 // ---- vpad (GamePad): keyboard / host controllers
-namespace android_down { bool holding(); }
 HLE(vpad, VPADRead) {
     // (chan, VPADStatus* buf, count, int32* error) -> samples written
     uint32_t chan = arg(c, 0), st = arg(c, 1), count = arg(c, 2), err = arg(c, 3);
@@ -85,20 +83,7 @@ HLE(vpad, VPADRead) {
         return;
     }
     static uint32_t last_hold = 0;
-    interp::trace_read("VPAD");
-    // frame interpolation: the read after a logic pass repeats the last sample (interp.cpp)
-    static input::PadState last_p;
-    const bool repeat = interp::repeat_input();
-    input::PadState p = repeat ? last_p : input::read();
-    if (repeat && interp::fresh_sticks()) {  // true 60: sticks every pass, buttons on full passes
-        input::PadState f = input::read();
-        p.lx = f.lx; p.ly = f.ly; p.rx = f.rx; p.ry = f.ry;
-    }
-    last_p = p;
-    if (android_down::holding()) {  // (online: Link is down, online/android_down.cpp: no input but + and -)
-        p.buttons &= 0x000C;
-        p.lx = p.ly = p.rx = p.ry = 0;
-    }
+    input::PadState p = input::read();
     if (input::pro_controller()) {  // GamePad on the table: screen and touch only
         p.buttons = 0;
         p.lx = p.ly = p.rx = p.ry = 0;
@@ -112,7 +97,6 @@ HLE(vpad, VPADRead) {
     };
     stick_dirs(p.lx, p.ly, 0x10000000, 0x08000000, 0x40000000, 0x20000000);
     stick_dirs(p.rx, p.ry, 0x01000000, 0x00800000, 0x04000000, 0x02000000);
-    if (repeat) hold = last_hold;  // buttons (and the stick-as-button bits) change on full passes only
 
     memset(mem::ptr(st), 0, 0xAC);
     st32(st + 0x00, hold);
@@ -183,11 +167,14 @@ HLE(vpad, VPADControlMotor) {
     uint32_t chan = arg(c, 0), pattern = arg(c, 1), bits = std::min<uint32_t>(arg(c, 2) & 0xFF, 120);
     if (getenv("WWHD_MOTION_LOG") && pattern && bits)
         LOG("[rumble] %u bits: %02X %02X %02X %02X ...", bits, ld8(pattern), ld8(pattern + 1), ld8(pattern + 2), ld8(pattern + 3));
-    if (chan == 0 && !input::pro_controller()) input::rumble(pattern ? mem::ptr(pattern) : nullptr, pattern ? (int)bits : 0);
+    uint8_t buf[15] = {};
+    for (uint32_t i = 0; pattern && i < (bits + 7) / 8; i++) buf[i] = ld8(pattern + i);
+    if (chan == 0 && !input::pro_controller()) input::rumble(pattern ? buf : nullptr, pattern ? (int)bits : 0);
     ret(c, 0);
 }
 HLE(vpad, VPADStopMotor) {
     if (arg(c, 0) == 0) input::rumble(nullptr, 0);
+    ret(c, 0);
 }
 HLE(vpadbase, VPADBASEGetHeadphoneStatus) { ret(c, 0); }
 

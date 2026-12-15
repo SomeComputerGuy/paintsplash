@@ -65,6 +65,7 @@ HLE(padscore, WPADDisconnect) {}
 // (chan, command): 1 = motor on, 0 = off (Pro Controller on channel 0 only)
 HLE(padscore, WPADControlMotor) {
     if (arg(c, 0) == 0 && input::pro_controller()) input::rumble_hold(arg(c, 1) != 0);
+    ret(c, (uint32_t)kWpadErrNone);
 }
 HLE(padscore, WPADGetBatteryLevel) { ret(c, 4); }  // full
 HLE(padscore, WPADCanSendStreamData) { ret(c, 0); }

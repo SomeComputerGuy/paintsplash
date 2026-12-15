@@ -21,6 +21,8 @@ struct State {
     bool pending_ok = false;
     std::u16string pending_text;
     std::u16string text;
+    std::u16string hint;
+    int language = 1, mode = 0;
     int max_len = kMaxForm - 1;
     uint32_t receiver[6] = {};      // ReceiverArg: IEventReceiver*, stringBuf, stringBufSize, fixedCharLimit, cursorPos, selectFrom
     uint32_t form_buf = 0;          // guest copy for SwkbdGetInputFormString
@@ -40,27 +42,65 @@ std::u16string read_u16(uint32_t addr, int max) {
     return s;
 }
 
+std::u16string utf8_to_u16(const char* s) {
+    std::u16string out;
+    const auto* p = (const unsigned char*)s;
+    while (*p) {
+        uint32_t c = *p++;
+        int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0, need = more;
+        if (c >= 0x80 && !more) { out.push_back(0xFFFD); continue; }
+        if (more) c &= 0x3F >> more;
+        for (; more > 0; more--) {
+            if ((*p & 0xC0) != 0x80) { c = 0xFFFD; break; }
+            c = (c << 6) | (*p++ & 0x3F);
+        }
+        if (need && c != 0xFFFD && (c > 0x10FFFF || (c & 0xF800) == 0xD800 || c < (need == 1 ? 0x80u : need == 2 ? 0x800u : 0x10000u))) c = 0xFFFD;
+        if (c >= 0x10000 && c != 0xFFFD) {
+            c -= 0x10000;
+            out.push_back((char16_t)(0xD800 + (c >> 10)));
+            out.push_back((char16_t)(0xDC00 + (c & 0x3FF)));
+        } else {
+            out.push_back((char16_t)c);
+        }
+    }
+    return out;
+}
+
 std::string narrow(const std::u16string& s) {
     std::string o;
     for (char16_t ch : s) o.push_back(ch < 0x80 ? (char)ch : '?');
     return o;
 }
 
+std::u16string limited_text(std::u16string s, int mode, int max_len) {
+    std::erase_if(s, [](char16_t ch) { return ch < 0x20 || ch == 0x7F || (ch >= 0x80 && ch < 0xA0); });
+    if (mode == 1) std::erase_if(s, [](char16_t ch) { return ch < u'0' || ch > u'9'; });
+    else if (mode == 3) std::erase_if(s, [](char16_t ch) { return !(((ch < 0x80) && ((ch >= u'0' && ch <= u'9') || (ch >= u'A' && ch <= u'Z') || (ch >= u'a' && ch <= u'z'))) || ch == u'-' || ch == u'_' || ch == u'.'); });
+    if ((int)s.size() > max_len) s.resize(max_len);
+    if (!s.empty() && s.back() >= 0xD800 && s.back() <= 0xDBFF) s.pop_back();
+    return s;
+}
+
 void read_receiver(uint32_t arg) {
     for (int i = 0; i < 6; i++) S.receiver[i] = ld32(arg + i * 4);
+}
+
+void read_config(uint32_t a) {
+    S.language = (int)ld32(a + 0x00);
+    S.mode = (int)ld32(a + 0x08);
+    if (S.mode < 0 || S.mode > 3) S.mode = 0;
 }
 
 void start_prompt() {
     S.decided = S.cancelled = S.pending = false;
     if (const char* t = getenv("WWHD_SWKBD_TEXT")) {
-        S.pending_text.assign(t, t + strlen(t));
-        if ((int)S.pending_text.size() > S.max_len) S.pending_text.resize(S.max_len);
+        S.pending_text = limited_text(utf8_to_u16(t), S.mode, S.max_len);
         S.pending_ok = S.pending = true;
         return;
     }
     input::prompt_text(S.text, S.max_len, [](bool ok, std::u16string text) {
         std::lock_guard<std::mutex> lk(S.mu);
-        S.pending_text = std::move(text);
+        S.pending_text = limited_text(std::move(text), S.mode, S.max_len);
         S.pending_ok = ok;
         S.pending = true;
     });
@@ -115,9 +155,11 @@ SWKBD(SwkbdAppearInputForm__3RplFRCQ3_2nn5swkbd9AppearArg) {
     int32_t max = (int32_t)ld32(a + 0xD0);
     S.max_len = max <= 0 ? kMaxForm - 1 : std::min(max, kMaxForm - 1);
     S.text = read_u16(ld32(a + 0xC8), S.max_len);
+    S.hint = read_u16(ld32(a + 0xCC), 256);
+    read_config(a);
     S.active = true;
     S.keyboard_only = false;
-    LOG("[swkbd] input form (max %d, initial \"%s\")", S.max_len, narrow(S.text).c_str());
+    LOG("[swkbd] input form (max %d, initial \"%s\", hint \"%s\", language %d, mode %d)", S.max_len, narrow(S.text).c_str(), narrow(S.hint).c_str(), S.language, S.mode);
     start_prompt();
     ret(c, 1);
 }
@@ -128,10 +170,13 @@ SWKBD(SwkbdAppearKeyboard__3RplFRCQ3_2nn5swkbd11KeyboardArg) {
     read_receiver(a + 0xA8);
     uint32_t size = S.receiver[2];
     S.max_len = size > 1 ? std::min<int>(size - 1, kMaxForm - 1) : 0;
+    if ((int32_t)S.receiver[3] > 0) S.max_len = std::min<int>(S.max_len, (int32_t)S.receiver[3]);
     S.text.clear();
+    S.hint.clear();
+    read_config(a);
     S.active = true;
     S.keyboard_only = true;
-    LOG("[swkbd] keyboard (max %d)", S.max_len);
+    LOG("[swkbd] keyboard (max %d, language %d, mode %d)", S.max_len, S.language, S.mode);
     start_prompt();
     ret(c, 1);
 }
