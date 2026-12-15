@@ -164,7 +164,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         return false;
     }
     Hooks hooks;
-    hooks.parse(opt.hooksText);
+    if (!hooks.parse(opt.hooksText, err)) return false;
 
     static std::once_flag init;
     std::call_once(init, [] {

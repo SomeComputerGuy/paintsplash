@@ -4,10 +4,11 @@
 # Takes about 20 minutes on a 12-core PC; needs git, CMake, Ninja and the NDK.
 set -e
 cd "$(dirname "$0")/../.."
-NDK=${ANDROID_NDK:-$HOME/Android/Sdk/ndk/27.2.12479018}
+NDK_VERSION=$(sed -n 's/^wwhdNdkVersion=//p' android/gradle.properties)
+NDK=${ANDROID_NDK:-$HOME/Android/Sdk/ndk/${NDK_VERSION:-27.2.12479018}}
 NDK_REVISION=$(sed -n 's/^Pkg\.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" 2>/dev/null || true)
-if [ "$NDK_REVISION" != "27.2.12479018" ]; then
-  echo "NDK must be exactly 27.2.12479018 ($NDK/source.properties reports '$NDK_REVISION')" >&2
+if [ "$NDK_REVISION" != "${NDK_VERSION:-27.2.12479018}" ]; then
+  echo "NDK must be exactly ${NDK_VERSION:-27.2.12479018} ($NDK/source.properties reports '$NDK_REVISION')" >&2
   exit 1
 fi
 LLVM_BUILD_DIR=${LLVM_BUILD_DIR:-$PWD/build/llvm}

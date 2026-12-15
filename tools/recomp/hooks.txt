@@ -1,3 +1,4 @@
+# builds: USA, EUR, JPN
 # Game functions routed through runtime hooks (runtime/src/interp.cpp). Address = function entry.
 # Frame interpolation: the main loop runs 60 times a second; game logic only on every other pass.
 025F172C  # main loop body (frame counter, audio, fapGm_Execute)

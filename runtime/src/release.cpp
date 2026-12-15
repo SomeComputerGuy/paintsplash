@@ -17,6 +17,8 @@ namespace release {
 namespace {
 
 constexpr uint32_t kUsaEntry = 0x028EA120;
+constexpr uint32_t kCsUsaEntry = 0x0267B084;
+constexpr uint32_t kCsEurEntry = 0x0267B160;
 
 struct Range {
     uint32_t lo, hi;
@@ -97,6 +99,14 @@ const Range* find(const std::vector<Range>& v, uint32_t a) {
 bool release_of(uint32_t entryPoint, Id& out) {
     if (entryPoint == kUsaEntry) {
         out = Id::USA;
+        return true;
+    }
+    if (entryPoint == kCsUsaEntry) {
+        out = Id::CS_USA;
+        return true;
+    }
+    if (entryPoint == kCsEurEntry) {
+        out = Id::CS_EUR;
         return true;
     }
     for (Id id : {Id::EUR, Id::JPN})

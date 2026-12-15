@@ -24,6 +24,7 @@ const char* gpu_name();
 }  // namespace gfx
 #endif
 
+#include "build_info.h"
 #include "gx2/gx2.h"
 #include "packs.h"
 #include "platform.h"
@@ -304,6 +305,7 @@ void boot_runtime() {
 #endif
     if (m.entry != g_recomp_entry_point) fatal("%s does not match the recompiled code", rpx.c_str());
     mem::set_game_loaded();
+    LOG("[boot] %s (%s)", build::version(), build::commit());
     LOG("[boot] loaded %s: entry %08X sda %08X sda2 %08X data end %08X", rpx.c_str(), m.entry, m.sda_base, m.sda2_base,
         m.data_end);
     {

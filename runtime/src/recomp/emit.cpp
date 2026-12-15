@@ -57,7 +57,7 @@ bool builds_match(const std::string& only) {
     return false;
 }
 
-void Hooks::parse(const std::string& text) {
+bool Hooks::parse(const std::string& text, std::string& err) {
     std::istringstream in(text);
     std::string line, only;
     bool broke = false;
@@ -73,11 +73,16 @@ void Hooks::parse(const std::string& text) {
         size_t b = line.find_first_not_of(" \t\r"), e = line.find_last_not_of(" \t\r");
         if (b == std::string::npos) continue;
         line = line.substr(b, e - b + 1);
-        // USA addresses: the running release's (release.h); none if the code differs between them
         bool site = line[0] == '@';
-        uint32_t a = release::code((uint32_t)strtoul(line.c_str() + (site ? 1 : 0), nullptr, 16));
-        if (a) (site ? sites : functions).insert(a);
+        uint32_t usa = (uint32_t)strtoul(line.c_str() + (site ? 1 : 0), nullptr, 16);
+        uint32_t a = release::code(usa);
+        if (!a) {
+            err = "hook address " + line + " has no " + release::name() + " mapping";
+            return false;
+        }
+        (site ? sites : functions).insert(a);
     }
+    return true;
 }
 
 namespace {

@@ -1,3 +1,4 @@
+# builds: USA, EUR, JPN
 # Gameplay mods (runtime/src/mods/, Gameplay menu). Address = function entry, @ADDR = instruction hook.
 # Camera (mods/camera.cpp): dCamera_c::manualCamera (0250FDC8), the right-stick camera
 0250FDC8  # dCamera_c::manualCamera: remembers that the manual camera ran (mouse camera)
