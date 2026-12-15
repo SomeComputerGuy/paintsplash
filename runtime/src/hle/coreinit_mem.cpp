@@ -169,6 +169,8 @@ void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
     LOG("[mem] default heap %08X-%08X", start, mem2_end);
 }
 
+uint32_t mem2_heap_start() { return g_default_heap; }
+
 uint32_t mem_default_alloc(uint32_t size, int32_t align) { return exp_alloc(g_default_heap, size, align); }
 void mem_default_free(uint32_t p) {
     std::lock_guard<std::mutex> lk(g_mem_mutex);
@@ -257,16 +259,25 @@ HLE(coreinit, memmove) { memmove(mem::ptr(arg(c, 0)), mem::ptr(arg(c, 1)), arg(c
 HLE(coreinit, memset) { memset(mem::ptr(arg(c, 0)), (int)arg(c, 1), arg(c, 2)); ret(c, arg(c, 0)); }
 
 // caches are coherent on the host; flushes still tell the renderer what the CPU wrote (mem_writes.h)
-HLE(coreinit, DCFlushRange) { memw::mark(arg(c, 0), arg(c, 1)); }
-HLE(coreinit, DCFlushRangeNoSync) { memw::mark(arg(c, 0), arg(c, 1)); }
+static void dc_mark(Cpu* c) {
+    uint32_t beg = arg(c, 0) & ~31u;
+    uint32_t end = (arg(c, 0) + arg(c, 1) + 31u) & ~31u;
+    memw::mark(beg, end - beg);
+}
+HLE(coreinit, DCFlushRange) { dc_mark(c); }
+HLE(coreinit, DCFlushRangeNoSync) { dc_mark(c); }
 HLE(coreinit, DCInvalidateRange) {}
-HLE(coreinit, DCStoreRange) { memw::mark(arg(c, 0), arg(c, 1)); }
-HLE(coreinit, DCStoreRangeNoSync) { memw::mark(arg(c, 0), arg(c, 1)); }
+HLE(coreinit, DCStoreRange) { dc_mark(c); }
+HLE(coreinit, DCStoreRangeNoSync) { dc_mark(c); }
 HLE(coreinit, DCZeroRange) {
     memset(mem::ptr(arg(c, 0) & ~31u), 0, ((arg(c, 0) & 31) + arg(c, 1) + 31) & ~31u);
     memw::mark(arg(c, 0) & ~31u, ((arg(c, 0) & 31) + arg(c, 1) + 31) & ~31u);
 }
-HLE(coreinit, OSIsAddressRangeDCValid) { ret(c, 1); }
+HLE(coreinit, OSIsAddressRangeDCValid) {
+    uint32_t beg = arg(c, 0);
+    uint32_t end = beg + arg(c, 1) - 1;
+    ret(c, ((beg >= 0xE8000000u && beg < 0xEC000000u) || (end >= 0xE8000000u && end < 0xEC000000u)) ? 0 : 1);
+}
 
 // ---------------------------------------------------------------- save states: heap bookkeeping
 #include <algorithm>
