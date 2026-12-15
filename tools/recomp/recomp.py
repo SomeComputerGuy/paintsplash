@@ -151,10 +151,10 @@ class Recompiler:
     def indirect_jump(self, addr):
         jt = self.p.jump_tables.get(addr)
         if jt:
-            base, count = jt
+            base, count, size = jt
             cases = []
             for i in range(count):
-                slot = base + 4 * i
+                slot = base + size * i
                 if self.cur_start <= slot < self.cur_end:
                     self.labels.add(slot)
                     if slot <= addr:

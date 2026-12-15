@@ -290,6 +290,11 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
     }
 
     // jump tables: a table of `b` right after the dispatching bctr, its address formed just before
+    auto bRun = [&](uint32_t t) {
+        uint32_t n = 0;
+        while (inText(t + 4 * n) && (word(t + 4 * n) >> 26) == 18 && !(word(t + 4 * n) & 3)) n++;
+        return n;
+    };
     for (auto& [t, refs] : codeRefs) {
         bool near = false;
         for (auto& [site, inTextSec] : refs) near |= inTextSec && site >= t - 40 && site < t;
@@ -299,12 +304,26 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
             uint32_t w = word(t - 4 * k);
             if ((w >> 26) == 10) { count = (int)(w & 0xFFFF) + 1; break; }
         }
-        if (count < 0) {
-            count = 0;
-            while (inText(t + 4 * count) && (word(t + 4 * count) >> 26) == 18 && !(word(t + 4 * count) & 3)) count++;
-        }
-        jumpTables[t - 4] = {t, (uint32_t)count};
+        jumpTables[t - 4] = {t, count < 0 ? bRun(t) : (uint32_t)count, 4};
     }
+    std::map<uint32_t, uint32_t> held;
+    uint32_t prev = 0;
+    for_each_word([&](uint32_t a, uint32_t w) {
+        if (prev == 0x48000005u && (w & 0xFC1FFFFFu) == 0x7C0802A6u) held[(w >> 21) & 31] = a;
+        prev = w;
+        if (w != 0x4E800420u || jumpTables.count(a) || held.empty() || !inText(a - 48)) return;
+        uint32_t t = 0, size = 0;
+        int count = -1;
+        for (uint32_t k = 1; k < 12; k++) {
+            uint32_t v = word(a - 4 * k), u = word(a - 4 * k - 4);
+            if (!size && (v >> 26) == 7) size = v & 0xFFFF;
+            else if (count < 0 && ((v >> 26) == 10 || (v >> 26) == 11)) count = (int)(v & 0xFFFF) + 1;
+            else if (!t && (v >> 26) == 14 && (u >> 26) == 15 && ((u >> 21) & 31) == ((v >> 21) & 31) &&
+                     ((v >> 21) & 31) == ((v >> 16) & 31) && held.count((u >> 16) & 31))
+                t = held[(u >> 16) & 31] + ((u & 0xFFFF) << 16) + (uint32_t)sext(v & 0xFFFF, 16);
+        }
+        if (t && size) jumpTables[a] = {t, count < 0 ? bRun(t) : (uint32_t)count, size};
+    });
     // function entries: the entry point, call targets, address-taken code (minus jump tables)
     std::set<uint32_t> e = {entry};
     if (patch)
@@ -322,7 +341,7 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         }
     });
     std::set<uint32_t> tables;
-    for (auto& [b, jt] : jumpTables) tables.insert(jt.first);
+    for (auto& [b, jt] : jumpTables) tables.insert(jt.table);
     for (auto& [t, refs] : codeRefs)
         if (!tables.count(t)) e.insert(t);
     entries.assign(e.begin(), e.end());

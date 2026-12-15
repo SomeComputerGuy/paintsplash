@@ -353,8 +353,8 @@ def refine_functions(x):
     fs = set(F)
     lo, hi = p.text_lo, p.text_hi
     jt = set()
-    for _bctr, (t, n) in p.jump_tables.items():
-        jt.update(t + 4 * k for k in range(n))
+    for _bctr, (t, n, s) in p.jump_tables.items():
+        jt.update(t + s * k for k in range(n))
 
     def term(w):
         return w in (0x4E800020, 0x4E800420) or ((w >> 26) == 18 and not (w & 1))
