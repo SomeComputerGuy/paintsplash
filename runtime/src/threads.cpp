@@ -134,6 +134,8 @@ struct HostThread {
     bool resuming = false;                        // entering the chain (ppc_entry)
     uint32_t forward_to = 0;                      // after the chain: the function to enter (not one on the way)
     bool rejoin = false;                          // re-entering its saved wait: registered there already
+    uint8_t stage = 0;
+    bool pending_exit = false;
 };
 // fates of a retired thread
 enum Fate { FateNone, FateWait, FateRebuild, FateDrop };
@@ -818,7 +820,9 @@ static void* thread_main(void* p) {
     uint32_t jump = 0;
     bool jump_set = false;
     bool gated = ht->fate == FateRebuild;
-    for (;;) {
+    int stage = ht->stage ? (int)ht->stage - 1 : 0;
+    while (stage < 5) {
+        if (ht->fate != FateRebuild) ht->stage = (uint8_t)(stage + 1);
         try {
             if (!gated) {
                 ht->wst.store(kParked);
@@ -833,11 +837,23 @@ static void* thread_main(void* p) {
                 rv = dispatch_with_jumps(ht);
             } else if (ht->fate == FateRebuild) {
                 ht->fate = FateNone;
-                rv = rebuild_run(ht);
-            } else {
+                stage = ht->stage ? (int)ht->stage - 1 : 1;
+                uint32_t r = rebuild_run(ht);
+                if (stage == 1) rv = r;
+            } else if (stage == 0) {
+                ghs_cpp_exception_init_thread(&ht->cpu, ht->guest);
+            } else if (stage == 1) {
                 rv = guest_call(&ht->cpu, ht->entry, {ht->argc, ht->argv});
+            } else if (stage == 2) {
+                ghs_cpp_exception_cleanup_thread(&ht->cpu, ht->guest);
+            } else if (stage == 3) {
+                ghs_run_atexit_cleanup(&ht->cpu, (int)ht->exit_value);
+            } else {
+                ghs_run_stdio_cleanup(&ht->cpu);
             }
-            break;
+            if (stage == 1) ht->exit_value = rv;
+            if (stage >= 2) rv = ht->exit_value;
+            stage = stage == 2 ? 5 : stage + 1;
         } catch (const ContextJump& j) {
             ht->resuming = false;
             ht->chain_pos = 0;
@@ -845,7 +861,9 @@ static void* thread_main(void* p) {
             jump_set = true;
         } catch (const GuestExit& e) {
             rv = e.value;
-            break;
+            ht->exit_value = rv;
+            if (!ht->pending_exit) break;
+            stage = stage >= 3 ? stage + 1 : 3;
         } catch (const ThreadRetire&) {
             // left its host stack for a save state saved elsewhere: the load says what comes next
             // (no core is held: it was parked)
@@ -867,6 +885,7 @@ static void* thread_main(void* p) {
         }
     }
     core_release(ht);
+    if (ht->pending_exit) std::exit((int)ht->exit_value);
     {
         std::lock_guard<std::mutex> lk(ht->m);
         ht->exit_value = rv;
@@ -1025,8 +1044,21 @@ HLE(coreinit, OSResumeThread) {
     ret(c, prev);
 }
 
+[[noreturn]] void ghs_exit(Cpu* c, int status) {
+    if (t_self && !t_self->service) {
+        t_self->pending_exit = true;
+        t_self->exit_value = (uint32_t)status;
+        throw GuestExit{{}, (uint32_t)status};
+    }
+    ghs_run_exit_cleanup(c, status);
+    std::exit(status);
+}
+
 HLE(coreinit, OSExitThread) {
-    throw GuestExit{{}, arg(c, 0)};
+    uint32_t value = arg(c, 0);
+    if (t_self) { t_self->exit_value = value; t_self->stage = 3; }
+    ghs_cpp_exception_cleanup_thread(c, threads::current_thread());
+    throw GuestExit{{}, value};
 }
 
 HLE(coreinit, OSJoinThread) {
@@ -1316,18 +1348,28 @@ static void mutex_unlock(uint32_t addr) {
     mx->cv.notify_one();
 }
 
-// Init functions reinitialize the host object in place: replacing it would strand threads already
-// waiting on the old one (a waiter can get there first, or an object is re-initialized while in use)
-HLE(coreinit, OSInitMutex) {
-    HMutex* mx = g_mutexes.get(arg(c, 0));
+void ghs_os_mutex_init(uint32_t addr) {
+    HMutex* mx = g_mutexes.get(addr);
     {
         std::lock_guard<std::mutex> lk(mx->m);
         mx->owner = nullptr;
         mx->count = 0;
     }
     mx->cv.notify_all();
-    st32(arg(c, 0), 0x6D557458);  // "mUtX"
+    st32(addr, 0x6D557458);
+    st32(addr + 4, 0);
+    st32(addr + 8, 0);
+    st32(addr + 0xC, 0);
+    st32(addr + 0x10, 0);
+    st32(addr + 0x14, addr);
+    st32(addr + 0x18, 0);
+    st32(addr + 0x1C, 0);
+    st32(addr + 0x20, 0);
 }
+void ghs_os_mutex_lock(uint32_t addr) { mutex_lock(addr); }
+void ghs_os_mutex_unlock(uint32_t addr) { mutex_unlock(addr); }
+
+HLE(coreinit, OSInitMutex) { ghs_os_mutex_init(arg(c, 0)); }
 HLE(coreinit, OSLockMutex) { mutex_lock(arg(c, 0)); }
 HLE(coreinit, OSTryLockMutex) { ret(c, mutex_trylock(arg(c, 0))); }
 HLE(coreinit, OSUnlockMutex) { mutex_unlock(arg(c, 0)); }
@@ -1478,14 +1520,6 @@ HLE(coreinit, OSGetSemaphoreCount) {
 static uint32_t g_ghs_lock = 0xC0FFEE00;
 HLE(coreinit, __ghsLock) { mutex_lock(g_ghs_lock); }
 HLE(coreinit, __ghsUnlock) { mutex_unlock(g_ghs_lock); }
-HLE(coreinit, __ghs_mtx_init) { /* arg: void** handle */ st32(arg(c, 0), mem::runtime_alloc(8)); }
-HLE(coreinit, __ghs_mtx_dst) {}
-HLE(coreinit, __ghs_mtx_lock) { mutex_lock(ld32(arg(c, 0))); }
-HLE(coreinit, __ghs_mtx_unlock) { mutex_unlock(ld32(arg(c, 0))); }
-HLE(coreinit, __ghs_flock_file) { mutex_lock(0xC0FFEE10); }
-HLE(coreinit, __ghs_funlock_file) { mutex_unlock(0xC0FFEE10); }
-HLE(coreinit, __ghs_flock_ptr) { ret(c, mem::runtime_alloc(4)); }
-HLE(coreinit, __ghs_flock_destroy) {}
 
 // OSEvent. Like Cafe OS, a signal wakes the threads waiting at that moment (a manual-reset event:
 // all of them; an auto-reset event: one, without becoming signaled); they return even if the event
@@ -2066,7 +2100,7 @@ void dump_state() {
 namespace {
 struct ThreadRec {
     uint32_t guest;
-    uint8_t started, exited, wst, wait_kind, woken, pad[3];
+    uint8_t started, exited, wst, wait_kind, woken, stage, pending_exit, pad;
     int32_t suspend, prio, irq_off;
     uint32_t core, exit_value, entry, argc, argv, wait_obj;
     Cpu cpu;
@@ -2143,6 +2177,8 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
         r.irq_off = t->irq_off;
         r.core = t->core;
         r.exit_value = t->exit_value;
+        r.stage = t->stage;
+        r.pending_exit = t->pending_exit;
         r.entry = t->entry;
         r.argc = t->argc;
         r.argv = t->argv;
@@ -2243,6 +2279,9 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
         w.u32((uint32_t)m->count);
         if (!ok) { why = "a guest fast mutex is held by a host thread"; return false; }
     }
+    uint8_t flocks[100];
+    ghs_ss_save(flocks);
+    w.bytes(flocks, sizeof flocks);
     return true;
 }
 
@@ -2258,6 +2297,7 @@ struct PlanItem {
     Action act = AKeep;
     std::vector<uint32_t> chain;  // outermost first
     uint32_t root = 0, final = 0, forward = 0;
+    uint8_t stage = 0;
     bool rejoin = false;
 };
 static std::vector<PlanItem> g_plan;
@@ -2306,6 +2346,7 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     p.root = dispatch::containing(p.chain[0]);
     if (!p.root) { why = "its outermost return address is not in the game code"; return false; }
     p.final = s.wait_kind == W_ENTRY ? s.wait_obj : s.cpu.ctr;
+    p.stage = s.stage;
     p.rejoin = s.wait_kind == W_EVENT || s.wait_kind == W_SLEEPQ || s.wait_kind == W_RDV;
     // the innermost call: a direct one must reach the place it was parked at without running other
     // game code again
@@ -2520,6 +2561,8 @@ void threads_ss_load(ss::Reader& r) {
             t->prio = s.prio;
             t->core = s.core;
             t->exit_value = s.exit_value;
+            t->stage = s.stage;
+            t->pending_exit = s.pending_exit;
             t->woken = s.woken;
             t->initialized.store(true, std::memory_order_release);
             (void)self;
@@ -2676,6 +2719,13 @@ void threads_ss_load(ss::Reader& r) {
             m->count = m->owner ? v.second : 0;
         }
     }
+    uint8_t flocks[100];
+    if (r.at_end()) {
+        ghs_ss_load(nullptr);
+    } else {
+        r.bytes(flocks, sizeof flocks);
+        ghs_ss_load(flocks);
+    }
     // parked threads re-check their conditions against the restored objects
     auto wake = [](auto& table) {
         table.for_each([](uint32_t, auto* o) {
@@ -2715,6 +2765,7 @@ void threads_ss_rebuild() {
         }
         t->chain = p.chain;
         t->chain_root = p.root;
+        t->stage = p.stage;
         t->chain_final = p.final;
         t->forward_to = p.forward;
         t->rejoin = p.rejoin;

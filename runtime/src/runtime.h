@@ -145,6 +145,21 @@ struct HleReg {
 };
 PpcFunc hle_find(const char* lib, const char* name);  // null if not implemented
 PpcFunc hle_find_any(const char* name);
+uint32_t mem_default_alloc(uint32_t size, int32_t align);
+void mem_default_free(uint32_t p);
+void ghs_os_mutex_init(uint32_t addr);
+void ghs_os_mutex_lock(uint32_t addr);
+void ghs_os_mutex_unlock(uint32_t addr);
+void ghs_init_data_imports(uint32_t iob_slot, uint32_t fopen_max_slot, uint32_t atexit_slot, uint32_t stdio_slot,
+                           uint32_t cpp_init_slot, uint32_t cpp_cleanup_slot);
+void ghs_ss_save(uint8_t* saved);
+void ghs_ss_load(const uint8_t* saved);
+void ghs_cpp_exception_init_thread(Cpu* c, uint32_t thread);
+void ghs_cpp_exception_cleanup_thread(Cpu* c, uint32_t thread);
+void ghs_run_atexit_cleanup(Cpu* c, int status);
+void ghs_run_stdio_cleanup(Cpu* c);
+void ghs_run_exit_cleanup(Cpu* c, int status);
+[[noreturn]] void ghs_exit(Cpu* c, int status);
 
 struct HlePassThrough {};
 struct ThreadRetire : HlePassThrough {};
