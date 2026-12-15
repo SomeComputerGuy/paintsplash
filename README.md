@@ -86,7 +86,7 @@ targeted for now.
 
 ### Mods and tweaks
 
-- [ ] Cemu graphic packs, with setup offering to download the community graphic packs for Color Splash
+- [x] Cemu graphic packs, with setup offering to download the community graphic packs for Color Splash
 - [x] Built-in performance fix, on by default
 - [ ] Native code mods (mod SDK) in both playthroughs
 - [ ] Tweaks and cheats list adapted to Color Splash where equivalents exist
