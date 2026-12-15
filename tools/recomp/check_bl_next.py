@@ -41,6 +41,11 @@ def emit(words, entries):
     r.imm_override = {}
     r.used_imports = set()
     r.unhandled = collections.Counter()
+    r.cr_stats = [0, 0]
+    r.raw_stores = 0
+    r.single_stores = 0
+    r.leaf_count = 0
+    r.nonleaf_count = 0
     r._bounds()
     return r.emit_function(LO)[0]
 

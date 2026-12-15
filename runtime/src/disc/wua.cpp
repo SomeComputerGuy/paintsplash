@@ -15,6 +15,8 @@
 
 #include "zstd.h"
 
+#include "../sha256.h"
+
 namespace disc {
 namespace {
 
@@ -83,6 +85,9 @@ bool Archive::open(int fd, std::string& err) {
     if (!read(fileSize - kFooterSize, f, sizeof f)) return err = "the archive can't be read", false;
     if (be32(f + 0x8C) != kMagic || be32(f + 0x88) != kVersion) return err = "not a Cemu .wua archive (or an unknown version)", false;
     if (be64(f + 0x80) != fileSize) return err = "the archive is incomplete", false;
+    fileSize_ = fileSize;
+    memcpy(hash_, f + 96, 32);
+    if (!verify(err)) return false;
     uint64_t sec[6][2];
     for (int i = 0; i < 6; i++) {
         sec[i][0] = be64(f + i * 16);
@@ -202,6 +207,23 @@ bool Archive::open(int fd, std::string& err) {
         }
         if (hex && !zero) titleId_ = id;
     }
+    return true;
+}
+
+bool Archive::verify(std::string& err) {
+    shasum::Sha256 sha;
+    std::vector<uint8_t> buf(4u << 20);
+    uint64_t hashAt = fileSize_ - kFooterSize + 96;
+    for (uint64_t pos = 0; pos < fileSize_;) {
+        size_t n = (size_t)std::min<uint64_t>(buf.size(), fileSize_ - pos);
+        if (!read(pos, buf.data(), n)) return err = "the archive can't be read", false;
+        for (uint64_t i = std::max(pos, hashAt); i < std::min(pos + n, hashAt + 32); i++) buf[i - pos] = 0;
+        sha.update(buf.data(), n);
+        pos += n;
+    }
+    uint8_t d[32];
+    sha.final(d);
+    if (memcmp(d, hash_, 32) != 0) return err = "the archive is damaged: its SHA-256 does not match (incomplete download or copy, or a disk error)", false;
     return true;
 }
 

@@ -285,7 +285,8 @@ elseif(ANDROID)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h VERBATIM)
     set(HOOKS_DIR ${CMAKE_SOURCE_DIR}/tools/recomp)
-    file(WRITE ${CMAKE_BINARY_DIR}/recomp_data.S
+    set(RECOMP_HOOK_FILES hooks.txt hooks_climb.txt hooks_mods.txt hooks_aspect.txt hooks_perf.txt hooks_resmgr.txt)
+    set(recomp_data_s
 "    .section .rodata
     .balign 16
     .global wwhd_ops_bc, wwhd_ops_bc_end, wwhd_hooks, wwhd_hooks_end, wwhd_release_eur, wwhd_release_eur_end
@@ -299,21 +300,18 @@ wwhd_release_jpn_end:
 wwhd_ops_bc: .incbin \"${OPS_BC}\"
 wwhd_ops_bc_end:
 wwhd_hooks:
-    .incbin \"${HOOKS_DIR}/hooks.txt\"
-    .byte 10
-    .incbin \"${HOOKS_DIR}/hooks_climb.txt\"
-    .byte 10
-    .incbin \"${HOOKS_DIR}/hooks_mods.txt\"
-    .byte 10
-    .incbin \"${HOOKS_DIR}/hooks_aspect.txt\"
-    .byte 10
-    .incbin \"${HOOKS_DIR}/hooks_perf.txt\"
-    .byte 10
-    .incbin \"${HOOKS_DIR}/hooks_resmgr.txt\"
-wwhd_hooks_end:
 ")
+    foreach(hf ${RECOMP_HOOK_FILES})
+      string(APPEND recomp_data_s "    .incbin \"${HOOKS_DIR}/${hf}\"\n    .byte 10\n    .ascii \"# builds-reset\\n\"\n")
+    endforeach()
+    string(APPEND recomp_data_s "wwhd_hooks_end:\n")
+    file(WRITE ${CMAKE_BINARY_DIR}/recomp_data.S "${recomp_data_s}")
+    set(recomp_hook_paths "")
+    foreach(hf ${RECOMP_HOOK_FILES})
+      list(APPEND recomp_hook_paths "${HOOKS_DIR}/${hf}")
+    endforeach()
     set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_DEPENDS
-      "${OPS_BC};${HOOKS_DIR}/hooks.txt;${HOOKS_DIR}/hooks_climb.txt;${HOOKS_DIR}/hooks_mods.txt;${HOOKS_DIR}/hooks_aspect.txt;${HOOKS_DIR}/hooks_perf.txt;${HOOKS_DIR}/hooks_resmgr.txt;${HOOKS_DIR}/release_eur.txt;${HOOKS_DIR}/release_jpn.txt;${HOOKS_DIR}/hot_functions.txt")
+      "${OPS_BC};${recomp_hook_paths};${HOOKS_DIR}/release_eur.txt;${HOOKS_DIR}/release_jpn.txt;${HOOKS_DIR}/hot_functions.txt")
 
     if(WWHD_DEVICE_RECOMP)
       # The game code is linked at startup (loader.cpp). The game functions the runtime calls
@@ -347,7 +345,8 @@ wwhd_hooks_end:
       set(RECOMP_VERSION_FILES runtime/src/gameid.cpp runtime/src/gameid.h runtime/src/recomp/compile.cpp runtime/src/recomp/compile.h runtime/src/recomp/decode.cpp
           runtime/src/recomp/decode.h runtime/src/recomp/emit.cpp runtime/src/recomp/emit.h runtime/src/recomp/program.cpp
           runtime/src/recomp/program.h runtime/src/rpx_inflate.h runtime/src/recomp/locals.cpp runtime/src/recomp/locals.h runtime/src/recomp/ops.c
-          runtime/include/ppc.h)
+          runtime/src/recomp/loader.cpp runtime/src/recomp/loader.h runtime/src/release.cpp runtime/src/release.h
+          runtime/include/ppc.h runtime/include/recomp_table.h)
       list(TRANSFORM RECOMP_VERSION_FILES PREPEND ${CMAKE_SOURCE_DIR}/)
       string(REPLACE ";" "|" files_arg "${RECOMP_VERSION_FILES}")
       add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/recomp_version.h

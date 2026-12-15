@@ -184,8 +184,12 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::set<uint32_t> hotSet;
     {
         std::istringstream in(opt.hotText);
-        std::string line;
+        std::string line, only;
         while (std::getline(in, line)) {
+            if (parse_builds_directive(line, only)) {
+                if (!only.empty() && !builds_match(only)) break;
+                continue;
+            }
             if (line.empty() || line[0] == '#') continue;
             uint32_t a = release::code((uint32_t)strtoul(line.c_str(), nullptr, 16));  // (USA address)
             if (!a || (a >= prog.caveLo && a < prog.caveHi) || !std::binary_search(prog.entries.begin(), prog.entries.end(), a))

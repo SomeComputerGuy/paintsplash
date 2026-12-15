@@ -20,8 +20,24 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from analyze import Program, sext
-from ppc2c import translate, Unhandled
+from ppc2c import pass_on, translate, Unhandled
 from rpx import R_PPC_ADDR16_HA, R_PPC_ADDR16_LO, R_PPC_ADDR16_HI
+import crlive
+import leaflocal
+import rawstore
+
+CRLIVE = pass_on("WWHD_RECOMP_CRLIVE")
+LEAF = pass_on("WWHD_RECOMP_LEAF")
+NONLEAF = pass_on("WWHD_RECOMP_NONLEAF")
+GQR_STATIC = pass_on("WWHD_RECOMP_GQR")
+RAWSTORE = pass_on("WWHD_RECOMP_RAWSTORE")
+CR_CHECK = os.environ.get("WWHD_RECOMP_CR_CHECK", "0") == "1"
+RPX_LIMITS = dict(file=32 << 20, section=32 << 20, inflated=64 << 20,
+                  sections=128, symbols=8192, relocations=500000,
+                  name=1024, name_bytes=1 << 20)
+BUILDS_RE = re.compile(r"^#\s*builds:\s*(.+)$", re.I)
+BUILD_BY_ENTRY = {0x0267B084: "CS-USA", 0x0267B160: "CS-EUR", 0x028EA120: "USA",
+                  0x028EA9E0: "EUR", 0x028EAC00: "JPN"}
 
 
 def c_ident(s):
@@ -45,7 +61,12 @@ DATA_IMPORT_STRIDE = 0x1000
 
 class Recompiler:
     def __init__(self, path):
-        self.p = Program(path)
+        self.p = Program(path, rpx_limits=RPX_LIMITS)
+        self.cr_stats = [0, 0]
+        self.raw_stores = 0
+        self.single_stores = 0
+        self.leaf_count = 0
+        self.nonleaf_count = 0
         self.p.discover()
         self.entries = set(self.p.entries)
         self.imports = {}  # slot address -> (lib, name, kind)
@@ -67,12 +88,19 @@ class Recompiler:
         for hp in [os.path.join(here, "hooks.txt")] + sorted(glob.glob(os.path.join(here, "hooks_*.txt"))):
             if not os.path.exists(hp):
                 continue
+            build = BUILD_BY_ENTRY.get(self.p.entry, "USA")
             for line in open(hp):
-                line = line.split("#")[0].strip()
-                if line.startswith("@"):
-                    self.sites.add(int(line[1:], 16))
-                elif line:
-                    self.hooks.add(int(line, 16))
+                m = BUILDS_RE.match(line.strip())
+                if m:
+                    only = [s.strip().lower() for s in re.split(r"[,\s]+", m.group(1)) if s.strip()]
+                    if build.lower() not in only:
+                        break
+                    continue
+                text = line.split("#")[0].strip()
+                if text.startswith("@"):
+                    self.sites.add(int(text[1:], 16))
+                elif text:
+                    self.hooks.add(int(text, 16))
         self._fixpoint()
 
     def _imm_overrides(self):
@@ -192,12 +220,41 @@ class Recompiler:
         # restrict: guest memory never aliases the register file, so the compiler may keep
         # registers in host registers across guest loads/stores
         hooked = start in self.hooks
+        plain = hooked or any(a in self.sites for a, _, _ in body)
+        if CRLIVE and not plain:
+            live_after, fields = crlive.analyze(body, self.cur_start, self.cur_end, self.p.jump_tables, branch_target, self.sites)
+            body = [(a, w, crlive.rewrite(s, fields[i], live_after[i], CR_CHECK, a)) for i, (a, w, s) in enumerate(body)]
+            self.cr_stats[0] += sum(1 for f in fields if f is not None)
+            self.cr_stats[1] += sum(1 for i, f in enumerate(fields) if f is not None and (live_after[i] >> (4 * f)) & 0xF == 0)
+        elif CRLIVE and CR_CHECK:
+            body = [(a, w, crlive.rewrite(s, None, 0, True, a)) for a, w, s in body]
+        raws = set()
+        if RAWSTORE:
+            body, raws = rawstore.transform(body, self.labels, self.sites)
+            self.raw_stores += sum(1 for _, _, s in body if "st32(ea, fw" in s)
+            self.single_stores += sum(1 for _, _, s in body if "st32(ea, f32_as_u32((float)" in s)
         fname = "f_%08X_orig" % start if hooked else "f_%08X" % start
         out = []
         if hooked:
             # runtime hook: callers reach hook_X, which may call the original code (f_X_orig)
             out.append("void f_%08X(Cpu* __restrict c) { hook_%08X(c); }\n" % (start, start))
         out += ["void %s(Cpu* __restrict c) {" % fname, "    PPC_ENTER(0x%08Xu);" % start]
+        if raws:
+            out.append("    uint32_t %s;" % ", ".join("fw%d" % n for n in sorted(raws)))
+        tail_wb = ""
+        stmts = [s for _, _, s in body]
+        if LEAF and not plain and leaflocal.eligible(stmts):
+            prologue, stmts, tail_wb = leaflocal.transform(stmts)
+            body = [(a, w, s) for (a, w, _), s in zip(body, stmts)]
+            out += ["    %s" % p for p in prologue]
+            self.leaf_count += 1
+        elif NONLEAF and not plain:
+            done = leaflocal.transform_nonleaf(stmts, [a for a, _, _ in body])
+            if done:
+                prologue, stmts, tail_wb = done
+                body = [(a, w, s) for (a, w, _), s in zip(body, stmts)]
+                out += ["    %s" % p for p in prologue]
+                self.nonleaf_count += 1
         for a, w, s in body:
             if a in self.loop_heads:
                 # guest loops may wait for another core's store (spin locks, flags): without this the
@@ -212,7 +269,7 @@ class Recompiler:
         if self.cur_end < self.p.text_hi and not self.terminated:
             # code falling into a hooked function continues with its original code
             nxt = "f_%08X_orig" % self.cur_end if self.cur_end in self.hooks else "f_%08X" % self.cur_end
-            out.append("    MUSTTAIL return %s(c);" % nxt)
+            out.append("    %sMUSTTAIL return %s(c);" % (tail_wb + " " if tail_wb else "", nxt))
         elif not self.terminated:
             out.append("    ppc_unimplemented(c, 0x%08Xu, 0); /* fell off end of text */" % self.cur_end)
         out.append("}")
@@ -241,10 +298,22 @@ class Recompiler:
         self.write_headers(outdir)
         self.write_report(outdir, len(files))
 
+    def static_float_gqrs(self):
+        written = set()
+        for a in range(self.p.text_lo, self.p.text_hi, 4):
+            w = self.p.word(a)
+            if w >> 26 == 31 and (w >> 1) & 0x3FF == 467:
+                spr = ((w >> 16) & 31) | (((w >> 11) & 31) << 5)
+                if 912 <= spr <= 919 or 896 <= spr <= 903:
+                    written.add((spr - 912) if spr >= 912 else (spr - 896))
+        return sum(1 << n for n in (0, 1) if n not in written)
+
     def write_headers(self, outdir):
         func_slots = sorted(s for s, (lib, name, kind) in self.imports.items() if kind == "f")
         with open(os.path.join(outdir, "funcs.h"), "w") as f:
-            f.write('#pragma once\n#include "ppc.h"\n\n')
+            gqr = ("#define PPC_GQR_STATIC_FLOAT 0x%02X\n" % self.static_float_gqrs()
+                   if GQR_STATIC else "")
+            f.write('#pragma once\n%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr))
             for e in self.sorted_entries:
                 f.write("void f_%08X(Cpu* __restrict c);\n" % e)
             f.write("\n/* hooked functions: hook_X is implemented in the runtime, f_X_orig is the game's code */\n")
@@ -282,6 +351,9 @@ class Recompiler:
         with open(os.path.join(outdir, "report.txt"), "w") as f:
             f.write("functions: %d\nfiles: %d\nfixpoint rounds: %d\n" % (len(self.sorted_entries), nfiles, self.fixpoint_rounds))
             f.write("imports used: %d of %d\n" % (len(self.used_imports), len(self.imports)))
+            f.write("CR writers masked: %d, dead stores dropped: %d\n" % (self.cr_stats[0], self.cr_stats[1]))
+            f.write("raw lfs->stfs copies (rawstore.py): %d, stores of single results: %d\n" % (self.raw_stores, self.single_stores))
+            f.write("register locals: %d leaf, %d non-leaf functions\n" % (self.leaf_count, self.nonleaf_count))
             f.write("unhandled instruction kinds:\n")
             for k, v in self.unhandled.most_common():
                 f.write("  %6d  %s\n" % (v, k))

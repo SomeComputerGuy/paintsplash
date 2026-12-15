@@ -6,6 +6,11 @@ Ctx callbacks: `branch(target)` returns C for a jump, `call(target)` for a call.
 
 Semantics follow Cemu's interpreter (src/Cafe/HW/Espresso/Interpreter).
 """
+import os
+
+
+def pass_on(var):
+    return os.environ.get(var, "0" if os.environ.get("WWHD_RECOMP_PLAIN") == "1" else "1") != "0"
 
 
 def sext16(v):

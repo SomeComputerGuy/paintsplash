@@ -3,10 +3,15 @@
 // build/gen/code_*.c in the Android build (CMake -DGEN_OBJECTS=...).
 //
 // usage: recomp_llvm RPX OPS_BC HOOKS_DIR OUTDIR [functions-per-module] [jobs]
+#include <dirent.h>
+
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <string>
+#include <vector>
 
 #include "recomp/compile.h"
 
@@ -25,7 +30,19 @@ int main(int argc, char** argv) {
     recomp::CompileOptions opt;
     opt.rpxPath = argv[1];
     opt.opsBitcode = slurp(argv[2]);
-    for (const char* f : {"hooks.txt", "hooks_climb.txt", "hooks_mods.txt", "hooks_aspect.txt", "hooks_resmgr.txt"}) opt.hooksText += slurp(std::string(argv[3]) + "/" + f) + "\n";
+    std::string hooksDir = argv[3];
+    std::vector<std::string> hookFiles;
+    if (DIR* d = opendir(hooksDir.c_str())) {
+        while (dirent* e = readdir(d)) {
+            std::string n = e->d_name;
+            if ((n == "hooks.txt" || n.rfind("hooks_", 0) == 0) && n.size() > 4 && n.compare(n.size() - 4, 4, ".txt") == 0)
+                hookFiles.push_back(n);
+        }
+        closedir(d);
+    }
+    std::sort(hookFiles.begin(), hookFiles.end());
+    for (const std::string& f : hookFiles)
+        opt.hooksText += slurp(hooksDir + "/" + f) + "\n# builds-reset\n";
     opt.hotText = slurp(std::string(argv[3]) + "/hot_functions.txt");
     opt.outDir = argv[4];
     opt.cpu = "generic";

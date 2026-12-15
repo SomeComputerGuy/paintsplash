@@ -415,6 +415,10 @@ uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
     return c->r[3];
 }
 
+extern "C" void ppc_cr_poisoned(Cpu* c, int bit, uint32_t addr) {
+    fatal("CR liveness: bit %d read at %08X without a live store (lr=%08X)", bit, addr, c->lr);
+}
+
 extern "C" void ppc_unimplemented(Cpu* c, uint32_t addr, uint32_t insn) {
     fatal("unimplemented instruction %08X at %08X (lr=%08X)", insn, addr, c->lr);
 }

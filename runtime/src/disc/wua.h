@@ -31,12 +31,15 @@ private:
         uint64_t a, b;  // file: offset, size; directory: first child, count
     };
     bool read(uint64_t offset, void* out, size_t n) const;
+    bool verify(std::string& err);
     // the file position and stored size of data block `i`
     bool block_at(uint64_t i, uint64_t& pos, uint32_t& size) const;
     void collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth);
 
     int fd_ = -1;
     uint64_t dataOffset_ = 0, dataSize_ = 0;
+    uint64_t fileSize_ = 0;
+    uint8_t hash_[32] = {};
     std::vector<uint8_t> records_;
     std::string titleId_;
     std::vector<File> files_;

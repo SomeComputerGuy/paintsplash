@@ -24,6 +24,9 @@ struct Hooks {
     void parse(const std::string& text);
 };
 
+bool parse_builds_directive(const std::string& line, std::string& only);
+bool builds_match(const std::string& only);
+
 // symbol of an imported function: imp_<lib without .rpl>_<name> (as tools/recomp/recomp.py)
 std::string import_symbol(const Import& imp);
 

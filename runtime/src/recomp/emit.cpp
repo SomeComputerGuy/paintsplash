@@ -14,6 +14,7 @@
 #include <llvm/Support/MemoryBuffer.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdio>
 #include <map>
@@ -25,10 +26,48 @@
 
 namespace recomp {
 
+bool parse_builds_directive(const std::string& line, std::string& only) {
+    size_t i = line.find_first_not_of(" \t\r");
+    if (i == std::string::npos || line[i] != '#') return false;
+    i = line.find_first_not_of(" \t", i + 1);
+    if (i == std::string::npos) return false;
+    std::string kw = "builds:";
+    if (line.size() - i < kw.size()) return false;
+    for (size_t k = 0; k < kw.size(); k++)
+        if (tolower((unsigned char)line[i + k]) != kw[k]) return false;
+    size_t r = line.find_first_not_of(" \t\r", i + kw.size());
+    if (r == std::string::npos) return false;
+    only = line.substr(i + kw.size());
+    for (char& ch : only) ch = (char)tolower((unsigned char)ch);
+    return true;
+}
+
+bool builds_match(const std::string& only) {
+    std::string want = release::name();
+    for (char& ch : want) ch = (char)tolower((unsigned char)ch);
+    std::string o = only;
+    for (char& ch : o)
+        if (ch == ',') ch = ' ';
+    std::istringstream in(o);
+    std::string tok;
+    while (in >> tok) {
+        for (char& ch : tok) ch = (char)tolower((unsigned char)ch);
+        if (tok == want) return true;
+    }
+    return false;
+}
+
 void Hooks::parse(const std::string& text) {
     std::istringstream in(text);
-    std::string line;
+    std::string line, only;
+    bool broke = false;
     while (std::getline(in, line)) {
+        if (line == "# builds-reset") { only.clear(); broke = false; continue; }
+        if (parse_builds_directive(line, only)) {
+            if (!only.empty() && !builds_match(only)) broke = true;
+            continue;
+        }
+        if (broke) continue;
         size_t hash = line.find('#');
         if (hash != std::string::npos) line = line.substr(0, hash);
         size_t b = line.find_first_not_of(" \t\r"), e = line.find_last_not_of(" \t\r");

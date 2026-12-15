@@ -93,14 +93,14 @@ OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >>
  * instead of an add and a register-offset access each. It differs only where base + offset wraps past
  * 0 or 4 GiB, an invalid access on the console too (the guest window has guard ranges on both sides,
  * mem::init). Indexed forms keep 32-bit addresses: their index register may hold a negative value. */
-#define DP(off) (PPC_MEM_BASE + (uint64_t)RA0 + (int64_t)(int32_t)(off))
+#define DP(off) (PPC_MEM_BASE + (uint64_t)(uint32_t)(RA0 + (uint32_t)(int32_t)(off)))
 static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return __builtin_bswap32(v); }
 static inline uint16_t ld16p(const uint8_t* p) { uint16_t v; memcpy(&v, p, 2); return __builtin_bswap16(v); }
 static inline uint64_t ld64p(const uint8_t* p) { uint64_t v; memcpy(&v, p, 8); return __builtin_bswap64(v); }
 static inline void st32p(uint8_t* p, uint32_t v) { v = __builtin_bswap32(v); memcpy(p, &v, 4); }
 static inline void st16p(uint8_t* p, uint16_t v) { v = __builtin_bswap16(v); memcpy(p, &v, 2); }
 static inline void st64p(uint8_t* p, uint64_t v) { v = __builtin_bswap64(v); memcpy(p, &v, 8); }
-static inline double ldf32p(const uint8_t* p) { return (double)ldbe_f32(p); }
+static inline double ldf32p(const uint8_t* p) { return ppc_lfs_value(ld32p(p)); }
 OP(lwz) { UNUSED; c->r[D] = ld32p(DP(SIMM)); }
 OP(lwzu) { UNUSED; uint32_t ea = c->r[A] + SIMM; c->r[D] = ld32(ea); c->r[A] = ea; }
 OP(lbz) { UNUSED; c->r[D] = *DP(SIMM); }
@@ -123,7 +123,7 @@ OP(lfs) { UNUSED; double v = ldf32p(DP(SIMM)); F0(D) = v; F1(D) = v; }
 OP(lfsu) { UNUSED; uint32_t ea = c->r[A] + SIMM; double v = ldf32(ea); F0(D) = v; F1(D) = v; c->r[A] = ea; }
 OP(lfd) { UNUSED; F0(D) = u64_as_f64(ld64p(DP(SIMM))); }
 OP(lfdu) { UNUSED; uint32_t ea = c->r[A] + SIMM; F0(D) = ldf64(ea); c->r[A] = ea; }
-OP(stfs) { UNUSED; stbe_f32(DP(SIMM), (float)F0(D)); }
+OP(stfs) { UNUSED; st32p(DP(SIMM), ppc_stfs_bits(F0(D))); }
 OP(stfsu) { UNUSED; uint32_t ea = c->r[A] + SIMM; stf32(ea, F0(D)); c->r[A] = ea; }
 OP(stfd) { UNUSED; st64p(DP(SIMM), f64_as_u64(F0(D))); }
 OP(stfdu) { UNUSED; uint32_t ea = c->r[A] + SIMM; stf64(ea, F0(D)); c->r[A] = ea; }
@@ -140,7 +140,8 @@ static inline __attribute__((always_inline)) void psq_ld(Cpu* c, int fd, uint32_
             c->f[fd].ps0 = ldf32(ea);
             c->f[fd].ps1 = 1.0;
         } else {
-            ldbe_f32x2(ppc_ptr(ea), &c->f[fd].ps0, &c->f[fd].ps1);
+            c->f[fd].ps0 = ppc_lfs_value(ld32(ea));
+            c->f[fd].ps1 = ppc_lfs_value(ld32(ea + 4));
         }
         return;
     }
@@ -149,7 +150,7 @@ static inline __attribute__((always_inline)) void psq_ld(Cpu* c, int fd, uint32_
 static inline __attribute__((always_inline)) void psq_st(Cpu* c, int fs, uint32_t ea, int w, int i) {
     if (__builtin_expect((c->gqr[i] & 7) < 4, 1)) {
         if (w) stf32(ea, c->f[fs].ps0);
-        else stbe_f32x2(ppc_ptr(ea), c->f[fs].ps0, c->f[fs].ps1);
+        else { st32(ea, ppc_stfs_bits(c->f[fs].ps0)); st32(ea + 4, ppc_stfs_bits(c->f[fs].ps1)); }
         return;
     }
     psq_store_q(c, fs, ea, w, i);
@@ -157,12 +158,13 @@ static inline __attribute__((always_inline)) void psq_st(Cpu* c, int fs, uint32_
 /* D-form (as DP above): the fast path through the 64-bit host address, the quantized one with the guest's */
 static inline __attribute__((always_inline)) void psq_ld_d(Cpu* c, int fd, uint32_t ra, int32_t off, int w, int i) {
     if (__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1)) {
-        const uint8_t* p = PPC_MEM_BASE + (uint64_t)ra + (int64_t)off;
+        const uint8_t* p = PPC_MEM_BASE + (uint64_t)(ra + (uint32_t)off);
         if (w) {
             c->f[fd].ps0 = ldf32p(p);
             c->f[fd].ps1 = 1.0;
         } else {
-            ldbe_f32x2(p, &c->f[fd].ps0, &c->f[fd].ps1);
+            c->f[fd].ps0 = ppc_lfs_value(ld32p(p));
+            c->f[fd].ps1 = ppc_lfs_value(ld32p(p + 4));
         }
         return;
     }
@@ -170,9 +172,9 @@ static inline __attribute__((always_inline)) void psq_ld_d(Cpu* c, int fd, uint3
 }
 static inline __attribute__((always_inline)) void psq_st_d(Cpu* c, int fs, uint32_t ra, int32_t off, int w, int i) {
     if (__builtin_expect((c->gqr[i] & 7) < 4, 1)) {
-        uint8_t* p = PPC_MEM_BASE + (uint64_t)ra + (int64_t)off;
-        if (w) stbe_f32(p, (float)c->f[fs].ps0);
-        else stbe_f32x2(p, c->f[fs].ps0, c->f[fs].ps1);
+        uint8_t* p = PPC_MEM_BASE + (uint64_t)(ra + (uint32_t)off);
+        if (w) st32p(p, ppc_stfs_bits(c->f[fs].ps0));
+        else { st32p(p, ppc_stfs_bits(c->f[fs].ps0)); st32p(p + 4, ppc_stfs_bits(c->f[fs].ps1)); }
         return;
     }
     psq_store_q(c, fs, ra + (uint32_t)off, w, i);
