@@ -302,9 +302,6 @@ void save_page_ask() { int e = 0; g_page_turn.compare_exchange_strong(e, 1); }
 int save_page_state() { return g_page_turn.load(); }
 std::atomic<bool> g_page_ready{false};
 bool save_page_ready() { return g_page_ready.load(std::memory_order_relaxed); }
-// another game's page (a randomized or online game's save, or the game as it is from one of those): the save folder the
-// game reads and writes is that one while it shows (g_page_dir, "" the run's own); its Start or a new game there is not
-// played here: the game holds and the app restarts into that game and file (save_page_start)
 std::mutex g_page_mu;
 std::string g_page_dir, g_home_save;
 std::atomic<bool> g_page_foreign{false}, g_page_go_home{false}, g_page_start_back{false};

@@ -1,8 +1,3 @@
-// Loot found in the world (android LootWorld, notes/loot.md): enemies going down, hits landed near Link and the chests. No hooks
-// of its own: coop::world::step runs it in the game's update. An enemy is any actor of the enemy group (its health at +0x3A1): its
-// health falling near Link counts as a hit (wear), reaching zero as a defeat (a chance of a drop, rolled by the app). A chest is the
-// game's own (daTbox_c) made at run time; it needs a number of the stage's 32 "opened" bits, so it takes one nothing here uses and the
-// bit is cleared again as soon as it opens: the app keeps which were opened, the save stays as the game wrote it.
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -11,24 +6,23 @@
 #include <unordered_map>
 #include <vector>
 
-#include "coop_emotes.h"
-#include "coop_items.h"
-#include "coop_names.h"
 #include "mods.h"
+#include "../aspect.h"
 #include "../guest_addr.h"
+#include "../interp.h"
 #include "../runtime.h"
 #include "../savestate.h"
 
 namespace mods {
 namespace {
-namespace ac = coop::names::ac;
-namespace inf = coop::names::inf;
+constexpr uint32_t kPos = 0x314, kRoom = 0x326, kAngleY = 0x32A, kLinkPtr = 0x5B34, kHealth = 0x3A1;
+constexpr uint32_t kCurStage = 0x5134, kNextStageEnabled = 0x514C;
 constexpr uint32_t kProcName = 0x08, kGroup = 0x2DA, kSetId = 0x2D8, kHomeRoom = 0x2FE, kParams = 0xB0, kHome = 0x2EC;
 constexpr uint8_t kEnemy = 2;
 constexpr float kNearHit = 400, kNearKill = 4000, kOpenNear = 500;
 constexpr int kSpotsAfter = 90, kSpawnAfter = 100;  // steps in a room
 constexpr uint32_t kItemBlueRupee = 2;
-const uint32_t kPlay = GD(0x1046F0B0), kStage = kPlay + inf::kCurStage, kActorQueue = GD(0x101F3328), kObjNames = GD(0x101EBFDC), kSaveInfo = GD(0x101F84DC);
+const uint32_t kPlay = GD(0x1046F0B0), kStage = kPlay + kCurStage, kActorQueue = GD(0x101F3328), kObjNames = GD(0x101EBFDC), kSaveInfo = GD(0x101F84DC);
 constexpr uint32_t kLiveTbox = 0x778, kRupee = 4;
 uint32_t info() { return ld32(kSaveInfo) + 0x20; }
 uint32_t rupee_change() { return kPlay + (release::id() == release::Id::JPN ? 0x5B48 : 0x5B4C) - 4; }
@@ -76,9 +70,9 @@ void enemies(uint32_t link, const float at[3], bool settled) {
     std::vector<float> kills;
     each_actor([&](uint32_t a) {
         if (ld8(a + kGroup) != kEnemy) return;
-        const int8_t hp = (int8_t)ld8(a + ac::health);
+        const int8_t hp = (int8_t)ld8(a + kHealth);
         now[a] = hp;
-        const float p[3] = {f32(a + ac::kPos), f32(a + ac::kPos + 4), f32(a + ac::kPos + 8)};
+        const float p[3] = {f32(a + kPos), f32(a + kPos + 4), f32(a + kPos + 8)};
         if (g_steps == kSpotsAfter && ld16(a + kSetId) != 0xFFFF && (int8_t)ld8(a + kHomeRoom) == g_room)
             spots.insert(spots.end(), {(float)g_room, (float)ld16(a + kSetId), p[0], p[1], p[2]});
         const auto was = g_hp.find(a);
@@ -131,7 +125,7 @@ void chests(Cpu* c, uint32_t link, const float at[3]) {
         if (no < 0) continue;
         const int16_t angle[3] = {(int16_t)(k.room & 0x3F), (int16_t)k.yaw, (int16_t)(kItemBlueRupee << 8 | 0xFF)};
         const uint32_t param = (uint32_t)(k.flags & 0xF) << 20 | 0xFFu << 12 | (uint32_t)no << 7 | (k.flags >> 8 & 1 ? 5u : 0u);
-        const uint32_t made_at = coop::items::spawn(c, link, tbox_proc(), param, k.pos, angle);
+        const uint32_t made_at = loot_spawn(c, link, tbox_proc(), param, k.pos, angle);
         if (made_at) k.id = ld32(made_at + 4), k.no = no, made = true, LOG("[loot] chest %08X made, number %d, room %d", k.key, no, k.room);
     }
 }
@@ -147,28 +141,62 @@ void step(Cpu* c, uint32_t link, bool settled) {
         g_scene++, g_kills.clear(), g_spots.clear();
         for (Chest& k : g_chests) k.id = 0, k.no = -1;
     }
-    const int room = (int8_t)ld8(link + ac::kRoom);
+    const int room = (int8_t)ld8(link + kRoom);
     if (room != g_room) {
         g_room = room, g_steps = 0;
         std::lock_guard<std::mutex> l(g_m);
         for (Chest& k : g_chests) if (k.room != room) k.id = 0, k.no = -1;
     }
     if (settled) g_steps++;
-    const float at[3] = {f32(link + ac::kPos), f32(link + ac::kPos + 4), f32(link + ac::kPos + 8)};
+    const float at[3] = {f32(link + kPos), f32(link + kPos + 4), f32(link + kPos + 8)};
     {
         std::lock_guard<std::mutex> l(g_m);
         memcpy(g_link, at, sizeof at);
-        g_yaw = (int16_t)ld16(link + ac::kAngleY);
+        g_yaw = (int16_t)ld16(link + kAngleY);
         g_where = std::string(st, strnlen(st, 8)) + "\t" + std::to_string(room);
     }
     if (const int pay = g_pay.exchange(0)) st32(rupee_change(), ld32(rupee_change()) - (uint32_t)pay);
     if (g_test_enemy.exchange(false)) {  // (the test panel: a Chuchu to defeat)
-        const float t = (float)((int16_t)ld16(link + ac::kAngleY) * M_PI / 32768);
+        const float t = (float)((int16_t)ld16(link + kAngleY) * M_PI / 32768);
         const float pos[3] = {at[0] + 130 * std::sin(t), at[1], at[2] + 130 * std::cos(t)};
-        if (const int16_t proc = proc_of("c_green"); proc >= 0) coop::items::spawn(c, link, proc, 0, pos);
+        if (const int16_t proc = proc_of("c_green"); proc >= 0) loot_spawn(c, link, proc, 0, pos);
     }
     enemies(link, at, settled);
     if (settled) chests(c, link, at);
+}
+
+struct View {
+    float eye[3], f[3], r[3], u[3], k = 0;
+    bool ok = false;
+};
+View camera() {
+    View v;
+    const uint32_t cam = interp::last_camera();
+    if (cam < 0x10000000u || cam >= 0x50000000u) return v;
+    float center[3], up[3];
+    for (int e = 0; e < 3; e++) v.eye[e] = float(ldf32(cam + 0xDC + 4 * e)), center[e] = float(ldf32(cam + 0xE8 + 4 * e)), up[e] = float(ldf32(cam + 0xF4 + 4 * e));
+    const float fovy = float(ldf32(cam + 0xD4));
+    const float k = aspect::layout_scale(fovy);
+    float n = 0;
+    for (int e = 0; e < 3; e++) v.f[e] = center[e] - v.eye[e], n += v.f[e] * v.f[e];
+    if (!(n > 0.25f) || !(k > 0) || !std::isfinite(k)) return v;
+    for (float& x : v.f) x /= std::sqrt(n);
+    v.r[0] = v.f[1] * up[2] - v.f[2] * up[1], v.r[1] = v.f[2] * up[0] - v.f[0] * up[2], v.r[2] = v.f[0] * up[1] - v.f[1] * up[0];
+    n = v.r[0] * v.r[0] + v.r[1] * v.r[1] + v.r[2] * v.r[2];
+    if (!(n > 1e-6f)) return v;
+    for (float& x : v.r) x /= std::sqrt(n);
+    v.u[0] = v.r[1] * v.f[2] - v.r[2] * v.f[1], v.u[1] = v.r[2] * v.f[0] - v.r[0] * v.f[2], v.u[2] = v.r[0] * v.f[1] - v.r[1] * v.f[0];
+    v.k = k, v.ok = true;
+    return v;
+}
+bool project(const View& v, const float p[3], float& x, float& y) {
+    if (!v.ok) return false;
+    float d[3], z = 0, a = 0, b = 0;
+    for (int e = 0; e < 3; e++) d[e] = p[e] - v.eye[e];
+    for (int e = 0; e < 3; e++) z += d[e] * v.f[e], a += d[e] * v.r[e], b += d[e] * v.u[e];
+    if (!(z > 1)) return false;
+    x = a / z * v.k, y = b / z * v.k;
+    return std::isfinite(x) && std::isfinite(y);
 }
 }  // namespace
 
@@ -179,6 +207,21 @@ void loot_world_service(Cpu* c, uint32_t link, bool settled) {
     step(c, link, settled);
     *c = saved;
 }
+
+void loot_world_step(Cpu* c) {
+    static uint32_t last_link = 0;
+    static int settle = 0;
+    const uint32_t link = ld32(kPlay + kLinkPtr);
+    const bool fresh = link != last_link;
+    last_link = link;
+    const std::string stage((const char*)mem::ptr(kStage), strnlen((const char*)mem::ptr(kStage), 8));
+    if (link < 0x10000000 || link >= 0x50000000 || stage.empty() || stage == "sea_T" || stage == "Name" || stage == "ENDumi") return;
+    if (fresh) settle = 60;
+    else if (settle > 0) settle--;
+    const bool settled = !fresh && settle == 0 && !ld8(kPlay + kNextStageEnabled);
+    loot_world_service(c, link, settled);
+}
+
 std::vector<float> loot_world_poll() {
     std::lock_guard<std::mutex> l(g_m);
     std::vector<float> o = {(float)g_scene, (float)g_tick, g_link[0], g_link[1], g_link[2], (float)g_hits, (float)g_yaw};
@@ -201,7 +244,7 @@ void loot_world_chests(const std::string& stage, const std::vector<int>& keys, c
 }
 bool loot_world_project(float* p) {
     float x, y;
-    if (!coop::emotes::to_layout(p, x, y)) return false;
+    if (!project(camera(), p, x, y)) return false;
     p[0] = x, p[1] = y;
     return true;
 }

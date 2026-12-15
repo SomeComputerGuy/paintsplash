@@ -1,8 +1,3 @@
-// Loot swords (notes/loot.md): a sword won in an online quest, switchable, with its own model in Link's hand and its
-// own strength. This part: the strength. Every sword swing's attack power goes through daPy_lk_c::setAtParam
-// (023E5600: r4 the attack type, r5 its power; the game doubles it there after Grandma's soup, then writes it into
-// Link's 3 attack shapes as a byte): for a sword attack (type 2) it is scaled by the loot sword's percentage first.
-// 100 = the game's own sword. Set by the sword switch (set_loot_power); for tests WWHD_LOOT_POWER (percent).
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
@@ -11,7 +6,6 @@
 #include <cstring>
 
 #include "mods.h"
-#include "coop_names.h"
 #include "../guest_addr.h"
 #include "../runtime.h"
 
@@ -131,9 +125,6 @@ extern "C" void hook_023F51D4(Cpu* c) {
     f_023F51D4_orig(c);
 }
 
-// The armour's models. Link's draw (023D9820) notes each model it has entered here (023D9340); once his hands are noted
-// (his normal draw, the place where the game enters the casual clothes' hair) what he wears is entered too, straight
-// through entryDLSetLight's original (the co-op hook would take them for his own in the pose it sends).
 // The hair's model follows his head by the game's own doing; pring's first joint is put on his chest here.
 extern "C" void f_023D9340_orig(Cpu* c);
 extern "C" void f_023D8DF0_orig(Cpu* c);
@@ -191,6 +182,16 @@ extern "C" void hook_023D9340(Cpu* c) {
     }
 }
 
+extern "C" void hook_023D8DF0(Cpu* c) {
+    mods::loot_before_entry(c->r[4]);
+    f_023D8DF0_orig(c);
+}
+extern "C" void f_023D9820_orig(Cpu* c);
+extern "C" void hook_023D9820(Cpu* c) {
+    mods::loot_before_draw(c->r[3]);
+    f_023D9820_orig(c);
+}
+
 // An outfit at its own proportions. Link's body is posed by J3DModel::calc (027F4D5C); straight after, before his hands, sword
 // and hair are placed from it, each joint's matrix is made again from its parent's with its distance from the parent stretched
 // (the character's bone length over Link's). The rotations stay Link's animation; the body is raised so the feet stay on the ground.
@@ -207,18 +208,18 @@ float g_armOut = 0;  // radians his arms are swung away from the body
 float g_len[kLinkJoints];  // his joints' distances from their parents, as the game poses them
 // is a fist shown on that side: his fists' model has materials 0..5 for the left hand, 6..9 for the right (each its shape's visible flag)
 bool fist_shown(uint32_t hands, int side) {
-    namespace j3d = mods::coop::names::j3d;
-    const uint32_t data = rd32(hands + j3d::mModelData);
+    constexpr uint32_t kModelData = 0xAC, kMaterials = 0x10, kMaterialNum = 0xC, kMaterialStride = 0x39C, kShape = 0x8, kVisible = 0x4;
+    const uint32_t data = rd32(hands + kModelData);
     if (!data) return false;
-    const uint32_t mats = rd32(data + j3d::mMaterials), count = rd32(data + j3d::mMaterialNum);
+    const uint32_t mats = rd32(data + kMaterials), count = rd32(data + kMaterialNum);
     for (uint32_t i = side ? 6 : 0; i < (side ? 10u : 6u) && i < count; i++) {
-        const uint32_t shape = rd32(mats + i * j3d::kMaterial + j3d::mShape);
+        const uint32_t shape = rd32(mats + i * kMaterialStride + kShape);
         if (!shape) {  // (seen on the first frames after a save state's load)
             static std::atomic<bool> told{false};
             if (!told.exchange(true)) LOG("[loot] fists: material %u of %u has no shape (hands %08X data %08X)", i, count, hands, data);
             continue;
         }
-        if (rd8(shape + j3d::mVisible)) return true;
+        if (rd8(shape + kVisible)) return true;
     }
     return false;
 }

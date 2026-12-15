@@ -12,7 +12,6 @@
 #include <cstdio>
 #include <cstring>
 #include <strings.h>
-#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <string>
@@ -25,9 +24,6 @@
 #include "os_time.h"
 #include "picto_quest.h"
 #include "mods/mods.h"
-#include "mods/link_masks.h"  // (online co-op)
-#include "online/compat/inc/link_poses.h"
-namespace hlefs { std::atomic<bool> g_block_saves{false}; }  // online co-op's guest (mods/coop_sync.cpp)
 
 namespace {
 
@@ -223,21 +219,6 @@ void fill_stat(uint32_t out, const struct stat& st) {
 
 int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t out_handle) {
     std::string hp = host_path(gpath);
-    if (mode == "r" || mode == "rb") {  // online co-op: Link's files and colour masks from the 3D pack the game reads
-        link_poses::note_open(gpath, hp);
-        link_masks::note_open(gpath, hp);
-    }
-    // online co-op: a guest playing in the host's world writes no save of its own (upstream's; the fork has no
-    // such join yet: never set)
-    if (hlefs::g_block_saves && gpath.rfind("/vol/save", 0) == 0 && mode.find_first_of("wa+") != std::string::npos) {
-        FILE* f = tmpfile();
-        if (!f) return FS_NOT_FOUND;
-        std::lock_guard<std::mutex> lk(g_fs_mutex);
-        const uint32_t h = g_next_handle++;
-        g_files[h] = {f, gpath, mode};
-        st32(out_handle, h);
-        return FS_OK;
-    }
     if (mode.find_first_of("wa+") != std::string::npos) {
         make_parent_dirs(hp);
         own_file_for_writing(hp);

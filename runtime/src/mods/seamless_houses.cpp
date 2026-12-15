@@ -755,7 +755,7 @@ uint64_t g_going_since = 0;
 // Every actor whose room is a house room is held (fpcM_Execute, true60.cpp) unless Link is in that house; its room's
 // daBg (execute 0207A0E0, from its method table 10190E20) runs (its unload timer)
 const release::Code kDaBgExecute{0x0207A0E0};
-constexpr uint32_t kActorType = 0xC4, kHomeRoom = 0x2FE, kSubMethod = 0xF0;  // fopAc_ac_c (as true60.cpp, coop_monsters.cpp)
+constexpr uint32_t kActorType = 0xC4, kHomeRoom = 0x2FE, kSubMethod = 0xF0;
 }  // namespace
 
 // actors that put themselves at fixed coordinates of their own stage (Orca's create: current.pos = (0, 0, -850), and

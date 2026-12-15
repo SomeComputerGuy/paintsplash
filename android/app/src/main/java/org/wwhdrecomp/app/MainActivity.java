@@ -126,7 +126,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             packFileSwitch(f);
             firstStartMessage();
             checkMemory();
-            coopPoll();
             if (f == 0 && prefs != null && !SavePages.viewing()) {
                 lootQuick.poll();
                 lootWorld.poll();
@@ -165,32 +164,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     };
     private final android.os.Handler frontHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
-    // online co-op (upstream's, issue #444): its marks over the picture while a session runs, and what it tells the
-    // player (joined, left, invitations, refusals) as short messages
-    private CoopOverlay coopOverlay;
-    // a friend's seed made from their text (OptionsMenu.coopSeedFrom): their friend code, invited once this game is on
-    // their server (then forgotten)
-    static final String PREF_COOP_INVITE = "coop_invite_after";
-
-    // Wi-Fi in its low-latency mode while a session runs: otherwise the radio dozes between transmissions and the
-    // others' poses arrive in bursts a beacon interval (~100 ms) late, which the puppets' buffer then has to cover
-    private PadLink.WifiAwake coopWifi;
-
-    private void coopPoll() {
-        if (!started) return;
-        final boolean online = Native.coopOnline();
-        if (coopOverlay != null) coopOverlay.setRunning(online);
-        if (coopWifi == null && online) coopWifi = new PadLink.WifiAwake(this);
-        if (coopWifi != null) coopWifi.set(online && resumed);
-        String code = prefs.getString(PREF_COOP_INVITE, "");
-        if (!code.isEmpty() && Native.coopViaServer() && !Native.coopFriendCode().isEmpty() && Native.coopStatus().startsWith("Online")) {
-            String why = Native.coopInvite(code);
-            prefs.edit().remove(PREF_COOP_INVITE).apply();
-            android.widget.Toast.makeText(this, why.isEmpty() ? getString(R.string.coop_seed_invited, code) : why, android.widget.Toast.LENGTH_LONG).show();
-        }
-        for (String n : Native.coopNotices())
-            android.widget.Toast.makeText(this, n, n.length() > 60 ? android.widget.Toast.LENGTH_LONG : android.widget.Toast.LENGTH_SHORT).show();
-    }
     private static final float TV_ASPECT = 16f / 9f, DRC_ASPECT = 854f / 480f;
 
     SharedPreferences prefs;
@@ -303,13 +276,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             // a shader dump (WWHD_DUMP_SHADERS=<files>/shaders, debugging) left from an earlier start
             if (Os.getenv("WWHD_DUMP_SHADERS") == null) Backup.deleteTree(new File(baseDir(), "shaders"));
             // the game's release (meta.xml) before the library loads: its address constants are worked out then
-            // (release.cpp boot_release; online co-op's file-level ones)
             setenv("WWHD_RELEASE", PadLink.release(PadLink.gameId(new File(gameDir()).getParentFile())));
             System.loadLibrary("wwhd");
             libraryLoaded = true;
         }
-        // online co-op's folder (identity key, settings, block list): before the options or the game read them
-        if (libraryLoaded) Native.coopInit(new File(getFilesDir(), "online").getAbsolutePath());
         // testing (not in published releases): WWHD_TV=1 in wwhd.env acts as a TV on a phone or tablet
         tv = isTv(this) || (!BuildConfig.PUBLIC_RELEASE && "1".equals(Os.getenv("WWHD_TV")));
         // (test only: WWHD_TV_1080=1 switches the display to 1080p; the user found the TV's mode change not nice,
@@ -1473,8 +1443,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             renderScale = Float.parseFloat(prefs.getString("res_scale", "1"));
         }
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        coopOverlay = new CoopOverlay(this);  // (online co-op's marks: over the picture, under the controls)
-        root.addView(coopOverlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
         itemRing = new ItemRing(this, controls);
         controls.setItemRing(itemRing);
@@ -1755,8 +1723,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void applyOptions() {
-        OnlineGames.handOver(this);  // (which games and save files play online)
-        OnlineGames.applyPending(this);
         Native.setOption("ao_mode", prefs.getInt("ao_mode", Native.getOption("ao_mode")));
         Native.setOption("ao_hires", prefs.getBoolean("ao_hires", Native.getOption("ao_hires") != 0) ? 1 : 0);
         Native.setOption("area_blur", prefs.getBoolean("area_blur", Native.getOption("area_blur") != 0) ? 1 : 0);
@@ -2219,7 +2185,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setDrcRect(drc == null ? null : fillDrc ? drc : fit(drc, DRC_ASPECT));
         controls.setTvRect(tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setTvArea(tv.right < 0 ? null : tvFillsScreen() ? tv : fit(tv, TV_ASPECT));  // (the picture's own corners)
-        if (coopOverlay != null) coopOverlay.setPicture(tv.right < 0 ? new RectF(0, 0, -1, -1) : tvFillsScreen() ? tv : fit(tv, TV_ASPECT));
         controls.setClimbHud(prefs.getBoolean("mod_climb", false));
         controls.setPerfHud(prefs.getBoolean("perf_hud", false));
         controls.setPerfItems(prefs.getInt("perf_items", ControlsView.PERF_ALL));
@@ -3493,7 +3458,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (started) Native.setPaused(true);
         if (motion != null) motion.stop();
         if (rumble != null) rumble.stop();
-        if (coopWifi != null) coopWifi.set(false);  // (taken again by coopPoll in front)
     }
 
     @Override
@@ -4338,12 +4302,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         d.button(R.string.opt_ok, null).show();
     }
 
-    // the game as it is, one of the online games (OnlineGames) or one of the randomized games (Randomizer.games), before
-    // the game code check: each has its own save and states (a randomized game its code and files too). The one played
-    // last has the focus (a controller's A takes it). false: none made
     private boolean askGame() {
-        java.util.List<Integer> games = Randomizer.games(this), online = OnlineGames.games(this);
-        if (games.isEmpty() && online.isEmpty()) return false;
+        java.util.List<Integer> games = Randomizer.games(this);
+        if (games.isEmpty()) return false;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
@@ -4351,29 +4312,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         TextView t = cardText();
         t.setText(R.string.rando_pick_title);
         box.addView(t);
-        int last = Randomizer.chosen(this), lastOnline = OnlineGames.chosen(this);
+        int last = Randomizer.chosen(this);
         View focus = null;
-        TextView plain = cardButton(getString(R.string.rando_pick_plain) + OnlineGames.mark(this, "p"), v -> {
+        TextView plain = cardButton(getString(R.string.rando_pick_plain), v -> {
             Randomizer.choose(this, 0);
             checkAndStart();
         });
         box.addView(plain, cardButtonLp());
         focus = plain;
-        for (int n : online) {
-            TextView b = cardButton(getString(R.string.online_game_pick, OnlineGames.name(this, n)), v -> {
-                OnlineGames.choose(this, n);
-                checkAndStart();
-            });
-            box.addView(b, cardButtonLp());
-            if (n == lastOnline) focus = b;
-        }
         for (int n : games) {
-            TextView b = cardButton(Randomizer.name(this, n) + OnlineGames.mark(this, "r" + n), v -> {
+            TextView b = cardButton(Randomizer.name(this, n), v -> {
                 Randomizer.choose(this, n);
                 checkAndStart();
             });
             box.addView(b, cardButtonLp());
-            if (n == last && lastOnline == 0) focus = b;
+            if (n == last) focus = b;
         }
         setContentView(bannerScreen(box));
         focus.requestFocus();

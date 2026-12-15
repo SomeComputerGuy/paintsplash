@@ -1,11 +1,5 @@
 package org.wwhdrecomp.app;
 
-/**
- * Mods > Loot swords / Loot shields: a sword or shield won in online quests (notes/loot.md) in place of Link's own, per
- * save file and switchable, in a colour tier. The runtime makes it from the game's own files and puts it in live over
- * Link's model (runtime/src/mods/player_models.cpp, gcmodel/hd_sword.h; a sword's strength mods/loot_sword.cpp). Loot
- * helmets and chest armour the same way, on his spare models, with a defence.
- */
 final class Loot {
     static final int FILES = 3;
     /** the colour tiers: 0 its own colours .. 5 rainbow; a sword's strength in percent of its own */

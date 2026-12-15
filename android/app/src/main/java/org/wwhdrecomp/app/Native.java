@@ -314,7 +314,6 @@ final class Native {
     /** the file select's list of three files shows, nothing chosen */
     static native boolean savePageReady();
     static native void savePageMoved(boolean ok, String dir);
-    /** another game's save files show (a randomized or online game's, or the game as it is from one of those) */
     static native boolean savePageForeign();
     /** such a file chosen to be played: its number (the game holds for the restart), 0 none; ... or back to the files */
     static native int savePageStart();
@@ -379,79 +378,4 @@ final class Native {
         }
         a.runOnUiThread(() -> a.showTextInput(initial, maxLen));
     }
-
-    // ---- online co-op (upstream's, issue #444; runtime/src/online/android_coop.cpp) ----
-    /** The app's internal folder for online (identity key, settings, block list); before start(). */
-    static native void coopInit(String dir);
-    /** The settings as "key=value" lines (on, notice_ok, server, server_addr, server_port, role, addr, port, name, tunic,
-     *  radar, pvp_sea, strangers); written back the same way (only the keys given change). */
-    static native String coopSettings();
-    static native void coopSaveSettings(String text);
-    /** Which games and save files play online (OnlineGames): this game's key, 0 off / 1 whole / 2 the files in files
-     *  (bit n-1), the file whose settings are used while none of them is played. */
-    static native void coopScope(String key, int scope, int files, int edit);
-    /** (fork) Daily quests of the fork's server: none without one; first "greeting\thours\tminutes to the next day",
-     *  then "id\tname\twhat\tprogress\tgoal\tdone\trupees" each. */
-    static native String[] coopQuests();
-    static native void coopQuestsAsk();
-    /** (fork) A wave of monsters around Link now, for everyone in the session. */
-    static native void coopRaidWave();
-    /** (fork) The event "Outset under siege", Grandma's house where Link stands. */
-    static native void coopSiege();
-    /** (fork) The event "Raiders from the sea", Grandma's door where Link stands. */
-    static native void coopShipRaid();
-    /** "profile\tsave file played (0 none)\t1 when online should run". */
-    static native String coopScopeNow();
-    static native String coopNotice();
-    static native void coopRetry();
-    /** One status line ("" while off). */
-    static native String coopStatus();
-    /** True when online co-op can't run with this game (the JPN release, for now). */
-    static native boolean coopUnsupported();
-    /** A session runs (directly or through a server). */
-    static native boolean coopOnline();
-    static native String coopFriendCode();
-    static native boolean coopViaServer();
-    /** "" when sent, else why not. */
-    static native String coopInvite(String code);
-    /** "party\tfrom" each. */
-    static native String[] coopInvites();
-    static native void coopAnswer(int party, boolean yes);
-    static native void coopLeaveParty();
-    /** {the party's largest size, its size now}. */
-    static native int[] coopPartySize();
-    /** "id\tname\ttunic\tmember\tping\tblocked\tmuted" each. */
-    static native String[] coopPlayers();
-    static native void coopGoTo(int id);
-    /** kind 1 block, 2 mute; "" done, else why not. */
-    static native String coopBlock(int id, int kind);
-    /** "key\tkind\tname" each. */
-    static native String[] coopBlocks();
-    static native void coopUnblock(String key);
-    /** "id\tname" each. */
-    static native String[] coopEmotes();
-    static native void coopEmote(int id);
-    /** "name\taddr\tport" each. */
-    static native String[] coopServers();
-    static native void coopForgetServer(String addr, int port);
-    static native String coopServerRules(String addr, int port);
-    static native String coopModProblems();
-    /** "id\tname" each: this game's features that count online. */
-    static native String[] coopMyMods();
-    /** After a party's refusal for the gameplay options: "" none to take, "match" they match now, "use" this game can
-     *  switch to the party's, "no\twhy" it can't. */
-    static native String coopPartyMods();
-    /** Switches to the party's gameplay options: {"" done or why not, then the ids of the features turned off}. */
-    static native String[] coopUsePartyMods();
-    /** The party's switches {flags (1 shared progress, 2 shared rupees, 4 friendly fire, 16 stay together), 1 when this
-     *  player leads}; null in no party on a server. */
-    static native int[] coopPartyFlags();
-    /** Sets the party's switches (the leader): "" done, else why not. */
-    static native String coopSetPartyFlags(int flags);
-    /** Player models going over the connection: "in|out\tmodel\tplayer\tpercent" each. */
-    static native String[] coopModelTransfers();
-    static native String[] coopNotices();
-    /** The overlay's shapes for a w x h picture (15 floats each: kind, r, g, b, a, 4 points, size, text index). */
-    static native float[] coopOverlay(float w, float h);
-    static native String[] coopOverlayTexts();
 }

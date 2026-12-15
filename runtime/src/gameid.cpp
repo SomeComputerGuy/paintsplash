@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "release.h"
-#include "proto/sha256.h"
+#include "sha256.h"
 
 namespace gameid {
 namespace {
@@ -58,7 +58,7 @@ const Build* by_entry(uint32_t entry) {
 }
 
 std::string sha256_hex(const uint8_t* data, size_t n) {
-    online::proto::Sha256 s;
+    shasum::Sha256 s;
     if (n > 0) s.update(data, n);
     uint8_t out[32];
     s.final(out);
@@ -68,7 +68,7 @@ std::string sha256_hex(const uint8_t* data, size_t n) {
 std::string sha256_file(const std::string& path) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return {};
-    online::proto::Sha256 s;
+    shasum::Sha256 s;
     uint8_t buf[65536];
     size_t n;
     bool ok = true;

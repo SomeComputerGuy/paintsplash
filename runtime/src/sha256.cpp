@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-// SHA-256 written from FIPS 180-4; the round constants are the fractional parts of the cube roots of the first 64
-// primes and are computed at first use (no hand-typed table). proto_test checks the FIPS/RFC test vectors.
 #include "sha256.h"
 
 #include <cmath>
 #include <cstring>
 
-namespace online::proto {
+namespace shasum {
 namespace {
 
 struct Tables {
@@ -118,32 +116,4 @@ void Sha256::final(uint8_t out[32]) {
     }
 }
 
-void sha256(const void* data, size_t n, uint8_t out[32]) {
-    Sha256 s;
-    s.update(data, n);
-    s.final(out);
 }
-
-void hmac_sha256(const uint8_t* key, size_t key_n, const void* data, size_t n, uint8_t out[32]) {
-    uint8_t k[64] = {};
-    if (key_n > 64)
-        sha256(key, key_n, k);
-    else
-        std::memcpy(k, key, key_n);
-    uint8_t ipad[64], opad[64];
-    for (int i = 0; i < 64; ++i) {
-        ipad[i] = k[i] ^ 0x36;
-        opad[i] = k[i] ^ 0x5c;
-    }
-    uint8_t inner[32];
-    Sha256 a;
-    a.update(ipad, 64);
-    a.update(data, n);
-    a.final(inner);
-    Sha256 b;
-    b.update(opad, 64);
-    b.update(inner, 32);
-    b.final(out);
-}
-
-}  // namespace online::proto

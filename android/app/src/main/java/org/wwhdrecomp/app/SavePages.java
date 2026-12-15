@@ -31,9 +31,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Pages of save files on the file select: each page is a set of the game's three files, for the game as it is
- * (randomized and online games have as many games of their own as one likes).
- *
  * The page in use is always in the usual places (save/, states/, the per-file settings): everything that reads a save
  * stays as it was. The other pages are parked in save-pages/<n>/. A turn: the game holds at a frame start while the file
  * list shows (mods.h save_page_*), the folders and per-file settings change places here, then the game reads the save
@@ -47,10 +44,9 @@ final class SavePages {
     private static final String PREF_COUNT = "save_pages_count";
     private static final String PREF_ON = "save_pages_on", PREF_PAGE = "save_page", PREF_VIEW = "save_page_view", TAG = "wwhd";
     private static volatile boolean viewingOther;
-    // the settings kept per save file 1..3 (online_files_p: the marks of the game as it is)
     private static final Pattern PER_FILE = Pattern.compile("(player_model|save_name_long|link_colors_on|link_colors_separate|loot_tier"
             + "|loot_chests_open|loot_quick_\\d+|loot_owned_[a-z]+|loot_[a-z]+_tier|loot_(?!test)[a-z]+)_[123]|loot_(w|broken)_[123]_.*"
-            + "|pack_f[123]_.*|online_files_p|packs_slots_used|online_slots_used_p");  // (the last two: which files hold a game)
+            + "|pack_f[123]_.*|packs_slots_used");
 
     private final MainActivity a;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -59,9 +55,7 @@ final class SavePages {
     private TextView label, plus;
     private boolean busy, starting;
     private int front = -1;
-    // the pages the file select turns through: the game as it is (its pages; with pages off only the one in use), then each
-    // online game and each randomized game (their own save each). {kind, n}
-    private static final int BASE = 0, ONLINE = 1, RANDO = 2;
+    private static final int BASE = 0, RANDO = 1;
     private int[] shownEntry;  // another game's page showing, null: the running game's own
     private long shownAt;  // (when: the runtime takes the folder at its next frame)
 
@@ -93,13 +87,11 @@ final class SavePages {
         java.util.List<int[]> r = new java.util.ArrayList<>();
         if (a.prefs.getBoolean(PREF_ON, true)) for (int p = 1; p <= count(a); p++) r.add(new int[] {BASE, p});
         else r.add(new int[] {BASE, page(a)});
-        for (int n : OnlineGames.games(a)) r.add(new int[] {ONLINE, n});
         for (int n : Randomizer.games(a)) r.add(new int[] {RANDO, n});
         return r;
     }
 
     private int[] running() {
-        if (OnlineGames.playing(a)) return new int[] {ONLINE, OnlineGames.playingGame(a)};
         if (Randomizer.playing(a)) return new int[] {RANDO, Randomizer.playingGame(a)};
         return new int[] {BASE, page(a)};
     }
@@ -107,20 +99,18 @@ final class SavePages {
     private int[] showing() { return shownEntry != null ? shownEntry : running(); }
 
     private String entryLabel(int[] e) {
-        if (e[0] == ONLINE) return a.getString(R.string.online_game_pick, OnlineGames.name(a, e[1]));
         if (e[0] == RANDO) return Randomizer.name(a, e[1]);
         return a.prefs.getBoolean(PREF_ON, true) ? a.getString(R.string.save_page, e[1], count(a)) : a.getString(R.string.rando_pick_plain);
     }
 
     /** the save folder of a page */
     private File saveDir(int[] e) {
-        if (e[0] == ONLINE) return new File(OnlineGames.gameDir(a, e[1]), "save");
         if (e[0] == RANDO) return new File(Randomizer.gameDir(a, e[1]), "save");
         return e[1] == page(a) ? new File(a.baseDir(), "save") : new File(new File(root(a), String.valueOf(e[1])), "save");
     }
 
     static boolean shown(MainActivity a) {
-        return a.prefs != null && a.prefs.getBoolean(PREF_ON, true) && !Randomizer.playing(a) && !OnlineGames.playing(a);
+        return a.prefs != null && a.prefs.getBoolean(PREF_ON, true) && !Randomizer.playing(a);
     }
 
     // ---- what the per-file settings pages say: "File 1 \u00B7 Lunk", "Page 5 \u00B7 File 1 \u00B7 Lunk"
@@ -179,20 +169,14 @@ final class SavePages {
     static boolean deletePage(MainActivity a, int p) {
         if (whyNotDelete(a, p) != 0) return false;
         final int n = count(a);
-        File profiles = new File(new File(a.getFilesDir(), "online"), "profiles");
         Backup.deleteTree(new File(root(a), String.valueOf(p)));
         store(a, p).edit().clear().commit();
         goals(a, "_p" + p).edit().clear().commit();
-        for (int f = 1; f <= 3; f++) new File(profiles, "p-f" + f + ".ini.page" + p).delete();
         for (int q = p + 1; q <= n; q++) {  // (each after it one down)
             File from = new File(root(a), String.valueOf(q));
             if (from.exists() && !from.renameTo(new File(root(a), String.valueOf(q - 1)))) Log.w(TAG, "save pages: page " + q + " not moved");
             moveStore(store(a, q), store(a, q - 1));
             moveStore(goals(a, "_p" + q), goals(a, "_p" + (q - 1)));
-            for (int f = 1; f <= 3; f++) {
-                File ini = new File(profiles, "p-f" + f + ".ini.page" + q);
-                if (ini.exists()) ini.renameTo(new File(profiles, "p-f" + f + ".ini.page" + (q - 1)));
-            }
         }
         SharedPreferences.Editor e = a.prefs.edit().putInt(PREF_COUNT, Math.max(1, n - 1));
         if (page(a) > p) e.putInt(PREF_PAGE, page(a) - 1);
@@ -504,8 +488,7 @@ final class SavePages {
         }
         starting = true;
         Log.i(TAG, "save pages: file " + file + " of " + e[0] + "/" + e[1] + ": restarting into it");
-        if (e[0] == ONLINE) OnlineGames.choose(a, e[1]);
-        else if (e[0] == RANDO) Randomizer.choose(a, e[1]);
+        if (e[0] == RANDO) Randomizer.choose(a, e[1]);
         else {
             Randomizer.choose(a, 0);
             if (e[1] != page(a) && !change(page(a), e[1])) {  // (its page into place first; the runtime doesn't read it now)
@@ -589,7 +572,7 @@ final class SavePages {
     }
 
     private static void moveSettings(MainActivity a, int from, int to, boolean view) {
-        File base = a.baseDir(), profiles = new File(new File(a.getFilesDir(), "online"), "profiles");
+        File base = a.baseDir();
         File f = new File(new File(root(a), String.valueOf(from)), "extra"), t = new File(new File(root(a), String.valueOf(to)), "extra");
         f.mkdirs();
         t.mkdirs();
@@ -598,8 +581,6 @@ final class SavePages {
             extra(new File(base, "link-colours/file" + n), new File(f, "colours.file" + n), new File(t, "colours.file" + n));
             extra(new File(base, "link-colours/file" + n + ".bin"), new File(f, "colours.bin" + n), new File(t, "colours.bin" + n));
             extra(new File(base, "link-colours/file" + n + ".stamp"), new File(f, "colours.stamp" + n), new File(t, "colours.stamp" + n));
-            String ini = "p-f" + n + ".ini";  // (another file system than save-pages/: parked beside it)
-            extra(new File(profiles, ini), new File(profiles, ini + ".page" + from), new File(profiles, ini + ".page" + to));
         }
         if ((view ? viewed(a) : a.prefs.getInt(PREF_PAGE, 1)) == to) return;  // (finished at a start: the settings had changed places)
         SharedPreferences.Editor park = store(a, from).edit().clear(), e = a.prefs.edit();

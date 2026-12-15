@@ -54,11 +54,8 @@
 #include "release.h"
 #include "sound_volume.h"
 #include "true60.h"
-#include "mods/coop_pose.h"   // online co-op (upstream's, runtime/src/online/compat/README.md)
-#include "mods/coop_sync.h"
-#include "mods/coop_world.h"
-#include "online/compat/online_compat.h"
 #include "gx2/gx2.h"
+#include "mods/mods.h"
 
 
 extern "C" {
@@ -1272,8 +1269,6 @@ void blend_mtx(const float* a, const float* b, float* out, float t) {
 }
 }  // namespace
 void blend_world_matrix(const float* a, const float* b, float* out, float t) { blend_mtx(a, b, out, t); }
-bool mtx_to_quat(const float* m, float* s, float* q) { return to_quat(m, s, q); }  // (online co-op)
-void blend_joint(const float* a, const float* b, float* out, float t) { blend_mtx(a, b, out, t); }
 }  // namespace interp
 
 // The board assigns its pooled J3D hit/miss models by scanning cells at +0x598
@@ -1313,7 +1308,6 @@ extern "C" void hook_025A4204(Cpu* c) {
 // J3DModel::viewCalc(J3DModel*)
 extern "C" void hook_027F55FC(Cpu* c) {
     using namespace interp;
-    if (mods::coop::view_done(c->r[3])) return;  // (online co-op: a character's model already calculated this draw)
     static const bool off = getenv("WWHD_INTERP_MODELS") && !atoi(getenv("WWHD_INTERP_MODELS"));  // debug
     if (!enabled() || off || g_ptcl_model_draw || (!g_hold && (true60::drawing_60() || g_exact_step))) {
         f_027F55FC_orig(c);
@@ -2179,24 +2173,17 @@ static bool skip(int bit) {
     return interp::g_hold && !(run & bit);
 }
 static bool g_in_execute = false;  // inside fpcEx_Handler (actor Execute): logic, not drawing
-namespace mods { void after_execute(Cpu* c, uint32_t execute_fn); }  // mods/turbo.cpp
 extern "C" void hook_025DE788(Cpu* c) {
     if (skip(1) && !true60::enabled()) return;  // true 60: the per-process gate decides (true60.cpp)
     interp::record_executed_step();
     g_in_execute = true;
     uint32_t execute_fn = c->r[3];
-    // (online co-op: full logic passes only, as upstream's !g_hold_frame; never on the JPN release, whose game info
-    // block has fields 4 bytes earlier than the offsets upstream's co-op code reads: online/android_coop.cpp coopUnsupported)
-    // (JPN: its game info fields from play+0x4810 sit 4 bytes earlier, upstream's offsets are USA / EUR ones; and only
-    // with the release the library loaded for: file-level addresses in upstream's co-op files were worked out then)
-    const bool coop_step = !interp::g_hold && release::id() != release::Id::JPN && release::id() == release::boot_id();
-    if (coop_step) mods::coop::world::before_execute(c);  // (online co-op: a friend's blow on Link)
     f_025DE788_orig(c);
     mods::after_execute(c, execute_fn);  // quick doors / fast scene changes: extra steps (full passes only)
-    if (coop_step) {  // online co-op (mods/coop_world.cpp): the session, the players; r3 is the handler's result
+    if (!interp::g_hold && release::id() != release::Id::JPN && release::id() == release::boot_id()) {
         const uint32_t r3 = c->r[3];
-        mods::coop::world::step(c);
-        online_compat::tick(c);
+        mods::loot_item_service(c);
+        mods::loot_world_step(c);
         c->r[3] = r3;
     }
     g_in_execute = false;
@@ -2276,7 +2263,7 @@ extern "C" void hook_025D4654(Cpu* c) {
     const uint32_t keep_drawing = interp::g_keep_drawing;
     if (kept) interp::g_keep_drawing = actor;  // (its models' matrices too: model_calc_before)
     const uint32_t status_seen = ld32(actor + interp::OneShotNoDraw::kStatus);
-    mods::coop::actor_draw(c);  // (online co-op: the items into Link's pose; it calls fopAc_Draw)
+    f_025D4654_orig(c);
     interp::g_keep_drawing = keep_drawing;
     // debug: WWHD_INTERP_LINK_DRAW_TRACE=path logs every draw of Link: pass, logic step, interpolation on,
     // hold pass, phase, the status the draw saw (fopAcStts_NODRAW_e 0x01000000), the condition it left
@@ -2359,12 +2346,7 @@ static void se_stat(int fn) {
         t0 = t;
     }
 }
-extern "C" void hook_0201EBA0(Cpu* c) {  // (online co-op: Link's sounds to the others; a character's voice in his place)
-    se_stat(0);
-    if (interp::g_hold || !mods::coop::sync::sound_started(c)) { c->r[3] = 0; return; }
-    se_trace(0, c);
-    f_0201EBA0_orig(c);
-}
+extern "C" void hook_0201EBA0(Cpu* c) { se_stat(0); se_trace(0, c); if (interp::g_hold) { c->r[3] = 0; return; } f_0201EBA0_orig(c); }
 extern "C" void hook_025E1988(Cpu* c) { se_stat(1); se_trace(1, c); if (interp::g_hold) { c->r[3] = 0; return; } f_025E1988_orig(c); }
 extern "C" void hook_025E19CC(Cpu* c) { se_stat(2); se_trace(2, c); if (interp::g_hold) { c->r[3] = 0; return; } f_025E19CC_orig(c); }
 extern "C" void hook_025E1A04(Cpu* c) { se_stat(3); se_trace(3, c); if (interp::g_hold) { c->r[3] = 0; return; } f_025E1A04_orig(c); }

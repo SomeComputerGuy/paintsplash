@@ -7,7 +7,6 @@ game.key
 /cemu/
 # generated / build output
 /build/
-/build-server/
 out/
 __pycache__/
 filelist.txt

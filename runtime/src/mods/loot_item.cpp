@@ -7,9 +7,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
-
-#include "coop_items.h"
-#include "coop_names.h"
+#include <cstring>
 #include "mods.h"
 #include "../guest_addr.h"
 #include "../runtime.h"
@@ -19,9 +17,8 @@ extern "C" void f_023D8DF0_orig(Cpu* c);
 
 namespace mods {
 namespace {
-namespace py = coop::names::py;
-namespace j3d = coop::names::j3d;
-namespace ac = coop::names::ac;
+constexpr uint32_t kEquipItem = 0x69B0, kPos = 0x314, kRoom = 0x326, kAngleY = 0x32A;
+constexpr uint32_t kMtxBuffer = 0x2C, kAnmMtx = 0x10, kJointCount = 0x2C, kBaseMtx = 0xC8;
 // daBoko_c (HD, read from its create and checkNoDraw): the fpcNm, its model, its mode (3: carried by the player), its "not drawn" byte
 constexpr int16_t kBokoProc = 0x1CF;
 constexpr uint32_t kBokoModel = 0x3B4, kBokoHide = 0x431, kLinkCL = 0x448;
@@ -70,15 +67,15 @@ void step(Cpu* c) {
     const int want = g_want.exchange(-1);
     const bool drop = g_drop.exchange(false);
     if (!link) return;
-    const uint32_t equip = ld16(link + py::mEquipItem);
+    const uint32_t equip = ld16(link + kEquipItem);
     if (g_state == 0) {
         if (want < 0 || want > 5) return;
         if (!g_models[0]) g_models[0] = make_model(c, kFileBlade), g_models[1] = make_model(c, kFileHilt);
         float pos[3];
-        const float yaw = (float)((int16_t)ld16(link + ac::kAngleY) * M_PI / 32768);
-        for (int i = 0; i < 3; i++) pos[i] = (float)ldf32(link + ac::kPos + 4 * i);
+        const float yaw = (float)((int16_t)ld16(link + kAngleY) * M_PI / 32768);
+        for (int i = 0; i < 3; i++) pos[i] = (float)ldf32(link + kPos + 4 * i);
         pos[0] += 30 * std::sin(yaw), pos[2] += 30 * std::cos(yaw);
-        const uint32_t a = coop::items::spawn(c, link, kBokoProc, (uint32_t)want, pos);
+        const uint32_t a = loot_spawn(c, link, kBokoProc, (uint32_t)want, pos);
         if (!a) return;
         g_id = ld32(a + 4), g_waited = 0, g_state = 1;
         st8(a + kBokoHide, 1);
@@ -102,6 +99,18 @@ void step(Cpu* c) {
 }
 }  // namespace
 
+uint32_t loot_spawn(Cpu* c, uint32_t link, int16_t proc, uint32_t param, const float pos[3], const int16_t* angle) {
+    static const uint32_t buf = mem::host_alloc(0x20);
+    for (int e = 0; e < 3; e++) { uint32_t u; memcpy(&u, &pos[e], 4); st32(buf + 4 * e, u); }
+    for (int e = 0; e < 3; e++) st16(buf + 0x10 + 2 * e, angle ? (uint16_t)angle[e] : 0);
+    const uint32_t layer = guest_call(c, GC(0x025DED64));
+    guest_call(c, GC(0x025DEAB4), {ld32(link + 0x2C)});
+    st32(c->r[1] - 0x40 + 8, 0);
+    const uint32_t a = guest_call(c, GC(0x025D5928), {(uint32_t)proc, param, buf, (uint32_t)(int8_t)ld8(link + kRoom), buf + 0x10, 0, 0xFFFFFFFF, 0});
+    guest_call(c, GC(0x025DEAB4), {layer});
+    return a;
+}
+
 void loot_item_take(int type) { g_want = type; }
 void loot_item_drop() { g_drop = true; }
 int loot_item_state() { return g_state.load(std::memory_order_relaxed); }
@@ -117,8 +126,8 @@ void loot_item_service(Cpu* c) {
 void loot_item_draw(Cpu* c, uint32_t link) {
     if (g_state != 2 || !g_models[0]) return;
     const uint32_t a = actor(c);
-    const uint32_t m = a ? ld32(a + kBokoModel) : 0, mb = m ? ld32(m + j3d::mpMtxBuffer) : 0, bk = mb ? ld32(mb + j3d::mpAnmMtx) : 0;
-    const uint32_t cl = ld32(link + kLinkCL), block = cl ? ld32(cl + j3d::mpMtxBuffer) : 0, base = block ? ld32(block + j3d::mpAnmMtx) : 0;
+    const uint32_t m = a ? ld32(a + kBokoModel) : 0, mb = m ? ld32(m + kMtxBuffer) : 0, bk = mb ? ld32(mb + kAnmMtx) : 0;
+    const uint32_t cl = ld32(link + kLinkCL), block = cl ? ld32(cl + kMtxBuffer) : 0, base = block ? ld32(block + kAnmMtx) : 0;
     if (!bk || !base) return;
     // turned as the game's weapon is turned (its length along its -z, its width along -x), placed at his hand (the sword models lie in the hand's frame, their
     // length along kAx: hd_sword.cpp); the weapon's own place is the middle of its stick
@@ -131,12 +140,12 @@ void loot_item_draw(Cpu* c, uint32_t link) {
         out[r * 4 + 3] = (float)ldf32(hand + 4 * (r * 4 + 3));
     }
     for (uint32_t model : g_models) {
-        const uint32_t jnt = model ? ld32(model + j3d::mpMtxBuffer) : 0, mtx = jnt ? ld32(jnt + j3d::mpAnmMtx) : 0;
+        const uint32_t jnt = model ? ld32(model + kMtxBuffer) : 0, mtx = jnt ? ld32(jnt + kAnmMtx) : 0;
         if (!mtx) continue;
-        const uint32_t joints = ld16(jnt + j3d::kJointCount);
+        const uint32_t joints = ld16(jnt + kJointCount);
         for (uint32_t j = 0; j < joints && j < 8; j++)
             for (uint32_t e = 0; e < 12; e++) stf32(mtx + 48 * j + 4 * e, out[e]);
-        for (uint32_t e = 0; e < 12; e++) stf32(model + j3d::mBaseTransformMtx + 4 * e, out[e]);
+        for (uint32_t e = 0; e < 12; e++) stf32(model + kBaseMtx + 4 * e, out[e]);
         c->r[3] = link, c->r[4] = model, c->r[5] = 0;
         f_023D8DF0_orig(c);
     }

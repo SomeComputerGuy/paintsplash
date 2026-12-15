@@ -37,7 +37,6 @@ void set_swipe_boat(float k);
 void set_mouse_sensitivity(float s);
 // the game's first-person look ran just now (camera.cpp)
 bool first_person_view();
-inline bool first_person() { return first_person_view(); }  // (upstream's name: online co-op)
 bool first_person_wheel();
 void set_first_person_wheel(bool on);
 bool quick_doors();
@@ -430,6 +429,8 @@ void loot_after_calc(uint32_t model);
 void loot_item_take(int type);
 void loot_world_on(bool on);  // loot_world.cpp: enemy drops, wear, chests (android LootWorld)
 void loot_world_service(Cpu* c, uint32_t link, bool settled);
+void loot_world_step(Cpu* c);
+uint32_t loot_spawn(Cpu* c, uint32_t link, int16_t proc, uint32_t param, const float pos[3], const int16_t* angle = nullptr);
 std::vector<float> loot_world_poll();  // scene, room tick, Link x y z, hits, his yaw, then x y z per defeat
 std::vector<float> loot_world_spots();  // room, set id, x y z per enemy placed in this room
 std::vector<int> loot_world_opened();
