@@ -84,6 +84,11 @@ target_include_directories(zstd_dec PUBLIC ${ZSTD_DIR})
 target_compile_definitions(zstd_dec PRIVATE ZSTD_DISABLE_ASM ZSTD_LEGACY_SUPPORT=0)
 target_compile_options(zstd_dec PRIVATE -w -O2)
 
+set(LZMA920_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/lzma920)
+add_library(lzma920_dec STATIC ${LZMA920_DIR}/LzmaDec.c ${LZMA920_DIR}/Lzma2Dec.c)
+target_include_directories(lzma920_dec PUBLIC ${LZMA920_DIR})
+target_compile_options(lzma920_dec PRIVATE -w -O2)
+
 # ---- runtime sources shared by both platforms
 # GX2 and HLE sources are compiled into the final binary (not a static library) so their strong
 # definitions replace the generated weak import stubs.
@@ -257,6 +262,7 @@ elseif(ANDROID)
     "fast_float (number parsing in Cemu's expression parser)|MIT or Apache-2.0 (notice in runtime/third_party/cemu/Common/unix/fast_float.h)|"
     "{fmt}|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fmt/LICENSE"
     "Zstandard (zstd: .wua archives, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
+    "LZMA SDK 9.20 decoder (runtime/third_party/lzma920)|Public domain|${CMAKE_SOURCE_DIR}/runtime/third_party/lzma920/LICENSE.txt"
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
     "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
     "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
@@ -416,4 +422,4 @@ wwhd_licenses_end:
 else()
   message(FATAL_ERROR "supported targets: macOS (Metal) and Android (Vulkan); see README.md")
 endif()
-target_link_libraries(wwhd PRIVATE zstd_dec)
+target_link_libraries(wwhd PRIVATE zstd_dec lzma920_dec)

@@ -1467,6 +1467,8 @@ struct HQueue {
 static const bool g_spin_throttle = getenv("WWHD_SPIN_THROTTLE") != nullptr;
 static ObjTable<HQueue> g_queues;
 
+static bool guest_queue(uint32_t q) { return ld32(q + 0x2C) && ld32(q + 0x30); }
+
 HLE(coreinit, OSInitMessageQueue) {
     uint32_t q = arg(c, 0);
     if (g_trace_msg) LOG("[msg] init q=%08X count=%u", q, arg(c, 2));
@@ -1477,7 +1479,7 @@ HLE(coreinit, OSInitMessageQueue) {
         hq->capacity = arg(c, 2);
     }
     hq->cv.notify_all();
-    st32(q, 0x6D536751);  // "mSgQ"
+    st32(q, 0x6D536751); st32(q + 4, 0); st32(q + 8, 0); st32(q + 0x2C, arg(c, 1)); st32(q + 0x30, arg(c, 2)); st32(q + 0x34, 0); st32(q + 0x38, 0);
 }
 HLE(coreinit, OSSendMessage) {
     HQueue* q = g_queues.get(arg(c, 0));
@@ -1490,17 +1492,29 @@ HLE(coreinit, OSSendMessage) {
         std::unique_lock<std::mutex> lk(q->m);
         const bool profiled = mainprof::on(c);
         if (profiled) mainprof::bump(mainprof::g_sends);
-        if (q->msgs.size() >= q->capacity) {
-            if (!(flags & 1)) { ret(c, 0); return; }
-            const auto full_since = profiled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-            park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
-            if (profiled) {
-                mainprof::bump(mainprof::g_send_full);
-                mainprof::bump(mainprof::g_send_full_ns, (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                                             std::chrono::steady_clock::now() - full_since).count());
+        if (guest_queue(arg(c, 0))) {
+            uint32_t qa = arg(c, 0), n = ld32(qa + 0x30);
+            if (ld32(qa + 0x38) >= n) {
+                if (!(flags & 1)) { ret(c, 0); return; }
+                while (ld32(qa + 0x38) >= n) { auto dl = std::chrono::steady_clock::now() + std::chrono::milliseconds(1); park_wait(lk, q->cv, [&] { return ld32(qa + 0x38) < n; }, W_MSG_SEND, qa, &dl); }
             }
+            uint32_t first = ld32(qa + 0x34), at = (first + ld32(qa + 0x38)) % n;
+            if (flags & 2) { first = (first + n - 1) % n; st32(qa + 0x34, first); at = first; }
+            for (int i = 0; i < 4; i++) st32(ld32(qa + 0x2C) + 16 * at + 4 * i, msg[i]);
+            st32(qa + 0x38, ld32(qa + 0x38) + 1);
+        } else {
+            if (q->msgs.size() >= q->capacity) {
+                if (!(flags & 1)) { ret(c, 0); return; }
+                const auto full_since = profiled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+                park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
+                if (profiled) {
+                    mainprof::bump(mainprof::g_send_full);
+                    mainprof::bump(mainprof::g_send_full_ns, (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                                 std::chrono::steady_clock::now() - full_since).count());
+                }
+            }
+            if (flags & 2) q->msgs.push_front(msg); else q->msgs.push_back(msg);
         }
-        if (flags & 2) q->msgs.push_front(msg); else q->msgs.push_back(msg);  // OS_MESSAGE_FLAG_HIGH_PRIORITY
         uint32_t self = threads::current_thread();
         q->self_streak = (self && self == q->receiver) ? q->self_streak + 1 : 0;
         if (!q->self_streak) q->foreign++;
@@ -1524,6 +1538,18 @@ HLE(coreinit, OSReceiveMessage) {
             auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(16);
             park_wait(lk, q->cv, [&] { return q->foreign != foreign; }, W_MSG_RECV, arg(c, 0), &deadline);
         }
+        if (guest_queue(arg(c, 0))) {
+            uint32_t qa = arg(c, 0);
+            if (!ld32(qa + 0x38)) {
+                if (!(flags & 1)) { ret(c, 0); return; }
+                park_wait(lk, q->cv, [&] { return ld32(qa + 0x38) != 0; }, W_MSG_RECV, qa);
+            }
+            uint32_t first = ld32(qa + 0x34);
+            for (int i = 0; i < 4; i++) msg[i] = ld32(ld32(qa + 0x2C) + 16 * first + 4 * i);
+            st32(qa + 0x34, (first + 1) % ld32(qa + 0x30));
+            st32(qa + 0x38, ld32(qa + 0x38) - 1);
+            q->receiver = threads::current_thread();
+        } else {
         if (q->msgs.empty()) {
             if (!(flags & 1)) { ret(c, 0); return; }
             park_wait(lk, q->cv, [&] { return !q->msgs.empty(); }, W_MSG_RECV, arg(c, 0));
@@ -1531,6 +1557,7 @@ HLE(coreinit, OSReceiveMessage) {
         msg = q->msgs.front();
         q->msgs.pop_front();
         q->receiver = threads::current_thread();
+        }
     }
     q->cv.notify_all();
     for (int i = 0; i < 4; i++) st32(m + 4 * i, msg[i]);

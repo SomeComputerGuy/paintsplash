@@ -51,14 +51,6 @@ HLE(nsysnet, NSSLFinish) { ret(c, 0); }
 HLE(nlibcurl, curl_global_init_mem) { ret(c, 0); }
 HLE(nlibcurl, curl_global_cleanup) {}
 
-// ---- proc_ui (foreground/background lifecycle)
-HLE(proc_ui, ProcUIInit) {}
-HLE(proc_ui, ProcUIInitEx) {}
-HLE(proc_ui, ProcUIShutdown) {}
-HLE(proc_ui, ProcUIRegisterCallback) {}
-HLE(proc_ui, ProcUIDrawDoneRelease) {}
-HLE(proc_ui, ProcUIProcessMessages) { ret(c, 0); }  // PROCUI_STATUS_IN_FOREGROUND
-
 // ---- vpad (GamePad): keyboard / host controllers
 HLE(vpad, VPADRead) {
     // (chan, VPADStatus* buf, count, int32* error) -> samples written

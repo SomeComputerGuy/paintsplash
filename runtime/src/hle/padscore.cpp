@@ -13,7 +13,7 @@ namespace interp { bool repeat_input(); bool fresh_sticks(); }
 
 namespace {
 constexpr int32_t kWpadErrNone = 0, kWpadErrNoController = -1;
-constexpr int32_t kKpadErrNone = 0, kKpadErrNoController = -2;
+constexpr int32_t kKpadErrNone = 0, kKpadErrNoSample = -1, kKpadErrNoController = -2;
 constexpr uint8_t kDevURCC = 31, kDevNone = 253, kFormatURCC = 22;
 
 bool connected(uint32_t chan) { return chan == 0 && input::pro_controller(); }
@@ -82,16 +82,21 @@ HLE(padscore, WPADProbe) {
     ret(c, (uint32_t)(on ? kWpadErrNone : kWpadErrNoController));
 }
 
-HLE(padscore, KPADReadEx) {
-    // (chan, KPADStatus* buf, count, int32* err) -> samples written
-    uint32_t chan = arg(c, 0), st = arg(c, 1), count = arg(c, 2), err = arg(c, 3);
-    trace_caller(c, "KPADReadEx");
-    TRACE("[pad] KPADReadEx(%u, %08X, %u) connected=%d", chan, st, count, connected(chan));
-    if (!connected(chan) || !st || (int32_t)count <= 0) {
-        if (err) st32(err, (uint32_t)(connected(chan) ? kKpadErrNone : kKpadErrNoController));
+namespace {
+
+void kpad_read(Cpu* c, uint32_t chan, uint32_t st, uint32_t count, uint32_t err, const char* what) {
+    trace_caller(c, what);
+    TRACE("[pad] %s(%u, %08X, %u) connected=%d", what, chan, st, count, connected(chan));
+    if (chan >= 7) { ret(c, 0); return; }
+    if (!connected(chan)) {
+        if (err) st32(err, (uint32_t)kKpadErrNoController);
         ret(c, 0);
         return;
     }
+    static uint64_t last_time[7] = {};
+    uint64_t now = timebase::guest_now();
+    if (!st || count == 0 || now - last_time[chan] < (uint64_t)(timebase::kTicksPerSec / 1000)) { if (err) st32(err, (uint32_t)kKpadErrNoSample); ret(c, 0); return; }
+    last_time[chan] = now;
     static uint32_t last = 0;
     static input::PadState last_p;
     const bool repeat = interp::repeat_input();
@@ -117,3 +122,13 @@ HLE(padscore, KPADReadEx) {
     if (err) st32(err, kKpadErrNone);
     ret(c, 1);
 }
+
+}
+
+HLE(padscore, KPADReadEx) { kpad_read(c, arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), "KPADReadEx"); }
+
+HLE(padscore, KPADRead) { kpad_read(c, arg(c, 0), arg(c, 1), arg(c, 2), 0, "KPADRead"); }
+
+HLE(padscore, WENCGetEncodeData) { trace_caller(c, "WENCGetEncodeData"); ret(c, 0); }
+
+HLE(padscore, WPADDisableBluetooth) {}
