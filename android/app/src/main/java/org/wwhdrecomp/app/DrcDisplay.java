@@ -36,8 +36,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private final MainActivity activity;
     private final Listener listener;
     private final DisplayManager displays;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private Screen screen;
-    private boolean wanted;  // the game runs, the activity is visible and the option is on
+    private long generation; private Runnable recovery;
+    private int failedDisplay = -1, invalidShows;
+    private boolean wanted, invalidRetryPending;
     private boolean fill;    // the GamePad picture takes the display's shape (else 16:9 with bars)
 
     DrcDisplay(MainActivity a, Listener l) {
@@ -51,9 +54,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     /** a second display the GamePad picture can use, or null */
     Display available() {
         Display[] d = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-        for (Display x : d)
-            if (x.getDisplayId() != Display.DEFAULT_DISPLAY && x.isValid()) return x;
-        return null;
+        Display pick = null;
+        int mainId = activity.getDisplay() != null ? activity.getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
+        for (Display x : d) { if (x.getDisplayId() == mainId || !x.isValid()) continue; if (pick == null || x.getDisplayId() < pick.getDisplayId()) pick = x; }
+        return pick;
     }
 
     boolean active() { return (screen != null && !screen.tv) || remote != null; }
@@ -68,11 +72,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     void setTvPicture(boolean tv) {
         if (tv == tvPicture) return;
         tvPicture = tv;
-        if (screen != null) {  // made again for the other picture
-            Screen s = screen;
-            screen = null;
-            s.dismiss();
-            listener.onDrcDisplayChanged(false);
+        if (screen != null) {
+            screen.setTv(tv);
+            listener.onDrcDisplayChanged(!tv);
         }
         update();
     }
@@ -95,11 +97,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             listener.onDrcDisplayChanged(false);
         }
         if (s != null) {
-            if (screen != null) {  // (a second display gives way while the phone is the GamePad)
-                Screen old = screen;
-                screen = null;
-                old.dismiss();
-            }
+            if (screen != null) dismissScreen(screen);
             remote = s;
             Native.drcSurfaceChanged(s);
             applyAspect();
@@ -110,79 +108,108 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     /** show the GamePad picture there whenever possible (false: keep it in the main window) */
     void setWanted(boolean w) {
+        if (w != wanted || (w && invalidShows >= 4)) clearFailure();
         wanted = w;
         update();
     }
 
     /** the GamePad picture in the display's shape (the game draws it so), or 16:9 with bars */
-    void setFill(boolean f) {
-        fill = f;
-        applyAspect();
-    }
+    void setFill(boolean f) { fill = f; applyAspect(); }
 
     private void applyAspect() {
         Screen s = screen;
         if (s != null && s.tv) return;  // (the game picture there: the GamePad picture's shape is the main window's)
-        if (remote != null) Native.setDrcAspect(fill ? remoteAspect : 0);  // (a phone as the GamePad)
-        else Native.setDrcAspect(fill && s != null && s.w > 0 && s.h > 0 ? s.w / (float) s.h : 0);
+        Native.setDrcAspect(remote != null ? (fill ? remoteAspect : 0) : (fill && s != null && s.w > 0 && s.h > 0 ? s.w / (float) s.h : 0));
     }
 
     void release() {
         wanted = false;
+        clearFailure();
         update();
         displays.unregisterDisplayListener(this);
+    }
+
+    private void publishNull(Screen s) {
+        if (s.tv) Native.setTvPhysical(0, 0); else if (remote == null) Native.setDrcPhysical(0, 0);
+        if (s.tv) Native.tvOutSurfaceChanged(null); else if (remote == null) Native.drcSurfaceChanged(null);
+    }
+
+    private void dismissScreen(Screen s) { if (screen == s) screen = null; ++generation; publishNull(s); s.dismiss(); }
+
+    private void clearFailure() {
+        failedDisplay = -1; invalidShows = 0;
+        if (invalidRetryPending) { handler.removeCallbacks(recovery); recovery = null; invalidRetryPending = false; }
+    }
+
+    private void scheduleRecovery(long token, long delayMs) {
+        handler.removeCallbacks(recovery); recovery = () -> { recovery = null; invalidRetryPending = false; if (wanted && generation == token && screen == null && remote == null) update(); };
+        handler.postDelayed(recovery, delayMs);
     }
 
     private void update() {
         Display d = wanted && remote == null ? available() : null;
         if (screen != null && (d == null || screen.getDisplay().getDisplayId() != d.getDisplayId())) {
-            Screen s = screen;
-            screen = null;
-            s.dismiss();  // its surface goes: the renderer lets go of the window
+            dismissScreen(screen);
             applyAspect();
             listener.onDrcDisplayChanged(false);
         }
         if (screen == null && d != null && remote == null) {
+            if (failedDisplay == d.getDisplayId() && (invalidRetryPending || invalidShows >= 4)) return;
+            if (failedDisplay != d.getDisplayId()) invalidShows = 0;
+            final long token = generation;
             try {
-                Screen s = new Screen(activity, d, this::applyAspect, () -> remote != null, tvPicture);
-                // closed by someone else (the system): the GamePad picture goes back to the main window
+                Screen s = new Screen(activity, d, this::applyAspect, () -> remote != null, tvPicture, token);
                 s.setOnDismissListener(x -> {
                     if (screen == s) {
                         screen = null;
+                        ++generation;
+                        publishNull(s);
                         applyAspect();
                         listener.onDrcDisplayChanged(false);
+                        scheduleRecovery(generation, 500);
                     }
                 });
                 screen = s;
                 s.show();
+                failedDisplay = -1;
+                invalidShows = 0;
                 listener.onDrcDisplayChanged(true);
-            } catch (WindowManager.InvalidDisplayException e) {
-                screen = null;  // removed meanwhile
+            } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException e) {
+                if (screen != null) dismissScreen(screen); failedDisplay = d.getDisplayId(); ++invalidShows;
+                if (d.isValid() && invalidShows < 4) { scheduleRecovery(generation, invalidShows * 500L); invalidRetryPending = true; }
             }
         }
     }
 
-    @Override
-    public void onDisplayAdded(int id) { update(); }
+    private void displayEvent(int id) {
+        if (id == failedDisplay) clearFailure();
+        update();
+    }
 
     @Override
-    public void onDisplayRemoved(int id) { update(); }
+    public void onDisplayAdded(int id) { displayEvent(id); }
 
     @Override
-    public void onDisplayChanged(int id) {}
+    public void onDisplayRemoved(int id) { displayEvent(id); }
+
+    @Override
+    public void onDisplayChanged(int id) { displayEvent(id); }
 
     /** the presentation: a black window with the picture surface over the whole display */
-    private static final class Screen extends Presentation implements SurfaceHolder.Callback {
+    private final class Screen extends Presentation implements SurfaceHolder.Callback {
         private int w, h;
+        private android.view.Surface surface;
         private final Runnable sizeChanged;
         private final java.util.function.BooleanSupplier remoteActive;
-        final boolean tv;  // the game picture (the renderer's TV picture output) instead of the GamePad's
+        private final long token;
+        private final RectF pic = new RectF();
+        private int touchPointer = -1;
+        private float lastX, lastY;
+        boolean tv;
 
-        Screen(Context outer, Display d, Runnable sizeChanged, java.util.function.BooleanSupplier remoteActive, boolean tv) {
+        Screen(Context outer, Display d, Runnable sizeChanged, java.util.function.BooleanSupplier remoteActive, boolean tv, long token) {
             super(outer, d);
-            this.sizeChanged = sizeChanged;
-            this.remoteActive = remoteActive;
-            this.tv = tv;
+            this.sizeChanged = sizeChanged; this.remoteActive = remoteActive; this.tv = tv; this.token = token;
         }
 
         @Override
@@ -195,18 +222,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             SurfaceView v = new SurfaceView(getContext());
             v.setBackgroundColor(Color.TRANSPARENT);
             v.getHolder().addCallback(this);
-            if (!tv) v.setOnTouchListener((view, e) -> touch(e));
+            v.setOnTouchListener((view, e) -> touch(e));
             // over the picture: the progress marks on the game's sea chart (ChartMarks)
             marks = new View(getContext()) {
                 private final RectF pic = new RectF();
-
                 @Override
-                protected void onDraw(Canvas c) {
-                    if (pictureRect(pic)) ChartMarks.I.draw(c, pic, getContext(), this);
-                }
+                protected void onDraw(Canvas c) { if (!tv && pictureRect(pic)) ChartMarks.I.draw(c, pic, getContext(), this); }
             };
-            marks.setWillNotDraw(false);
-            if (!tv) ChartMarks.I.attach(marks);
+            marks.setWillNotDraw(false); if (!tv) ChartMarks.I.attach(marks);
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
             root.addView(marks, new FrameLayout.LayoutParams(-1, -1));
@@ -224,14 +247,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         @Override
         public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+            if (generation != token) return; surface = holder.getSurface(); w = width; h = height;
             if (tv) {  // the game picture: it takes this display's shape (renderer)
                 Native.setTvPhysical(width, height);
                 Native.tvOutSurfaceChanged(holder.getSurface());
                 return;
             }
             if (remoteActive.getAsBoolean()) return;
-            w = width;
-            h = height;
             Native.setDrcPhysical(width, height);
             Native.drcSurfaceChanged(holder.getSurface());
             sizeChanged.run();
@@ -239,6 +261,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
+            if (generation != token) return; surface = null;
             if (tv) {
                 Native.setTvPhysical(0, 0);
                 Native.tvOutSurfaceChanged(null);
@@ -254,8 +277,17 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         @Override
         protected void onStop() {
-            if (marks != null && !tv) ChartMarks.I.detach(marks);
+            if (marks != null) ChartMarks.I.detach(marks);
             super.onStop();
+        }
+
+        void setTv(boolean now) {
+            if (tv == now) return;
+            tv = now;
+            if (surface != null && now) { Native.drcSurfaceChanged(null); Native.setDrcPhysical(0, 0); Native.setTvPhysical(w, h); Native.tvOutSurfaceChanged(surface); }
+            else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); sizeChanged.run(); }
+            if (now && touchPointer != -1) { touchPointer = -1; sendTouch(false, lastX, lastY); }
+            if (marks != null) { if (now) ChartMarks.I.detach(marks); else ChartMarks.I.attach(marks); }
         }
 
         /** where the picture lies on the display (as touch fits it), false before the surface has a size */
@@ -273,28 +305,44 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         // the GamePad picture fills the display in its own shape (16:9, or the display's when the
         // game draws it so), bars where the shapes differ
         private boolean touch(MotionEvent e) {
-            if (w == 0 || h == 0) return false;
-            float pa = Native.drcPictureAspect();
-            if (!(pa > 0.1f)) pa = 16f / 9f;
-            float pw = w, ph = h, px = 0, py = 0;
-            if (pw / ph > pa) {
-                pw = ph * pa;
-                px = (w - pw) / 2;
-            } else {
-                ph = pw / pa;
-                py = (h - ph) / 2;
-            }
+            if (tv || generation != token || w == 0 || h == 0) return false;
+            if (!pictureRect(pic)) return false;
+            float pw = pic.width(), ph = pic.height(), px = pic.left, py = pic.top;
             int a = e.getActionMasked();
-            boolean down = a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL;
-            float tx = Math.max(0, Math.min(1, (e.getX() - px) / pw)), ty = Math.max(0, Math.min(1, (e.getY() - py) / ph));
-            Native.setDrcTouch(down, tx, ty);  // a taller (wider) picture: its 16:9 middle is the touch screen
-            // (on the game's 16:9 screen, as ControlsView's: MainActivity tells which chart square a finger opened)
+            if (a == MotionEvent.ACTION_DOWN) {
+                if (touchPointer != -1) return true;
+                float fx = (e.getX(0) - px) / pw, fy = (e.getY(0) - py) / ph;
+                if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return false;
+                touchPointer = e.getPointerId(0);
+                sendTouch(true, fx, fy);
+                return true;
+            }
+            if (touchPointer == -1) return false;
+            int i = e.findPointerIndex(touchPointer);
+            boolean up = a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_UP
+                    || (a == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.getActionIndex()) == touchPointer)
+                    || i < 0;
+            if (up) {
+                touchPointer = -1;
+                sendTouch(false, lastX, lastY);
+                return true;
+            }
+            if (a == MotionEvent.ACTION_MOVE) {
+                float fx = Math.max(0, Math.min(1, (e.getX(i) - px) / pw));
+                float fy = Math.max(0, Math.min(1, (e.getY(i) - py) / ph));
+                sendTouch(true, fx, fy);
+            }
+            return true;
+        }
+
+        private void sendTouch(boolean down, float tx, float ty) {
+            lastX = tx; lastY = ty;
+            Native.setDrcTouch(down, tx, ty);
             float pa16 = Native.drcPictureAspect(), kx = pa16 > 16f / 9f ? pa16 / (16f / 9f) : 1f,
                     ky = pa16 > 0.1f && pa16 < 16f / 9f ? (16f / 9f) / pa16 : 1f;
             ControlsView.fingerX = (tx - 0.5f) * kx + 0.5f;
             ControlsView.fingerY = (ty - 0.5f) * ky + 0.5f;
             if (DEBUG) android.util.Log.d("wwhd", "GamePad display touch " + (down ? "down" : "up") + " " + tx + "," + ty);
-            return true;
         }
     }
 }
