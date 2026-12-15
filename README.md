@@ -63,7 +63,7 @@ targeted for now.
 - [ ] Decompiled playthrough, with decompiled functions replacing recompiled ones as the decompilation progresses
 - [ ] On-device recompilation at first setup and after updates, memory-safe on handhelds
 - [ ] USA, Japanese and European versions, with German, Italian, Dutch, Russian and Portuguese from the European release
-- [ ] Your own decrypted game dump
+- [x] Your own decrypted game dump
 
 ### Graphics
 
@@ -87,7 +87,7 @@ targeted for now.
 ### Mods and tweaks
 
 - [ ] Cemu graphic packs, with setup offering to download the community graphic packs for Color Splash
-- [ ] Built-in performance fix, on by default
+- [x] Built-in performance fix, on by default
 - [ ] Native code mods (mod SDK) in both playthroughs
 - [ ] Tweaks and cheats list adapted to Color Splash where equivalents exist
 
