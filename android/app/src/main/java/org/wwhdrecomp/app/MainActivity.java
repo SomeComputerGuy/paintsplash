@@ -984,6 +984,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Benchmark.offer(this, this::checkAndStart);
             return;
         }
+        if (!bench && tourSlot == 0 && GraphicPacks.offer(this, this::checkAndStart)) return;
         // once: the new touch controls, Jump anywhere and singing the songs (StarterQuestions)
         if (!bench && tourSlot == 0 && StarterQuestions.offer(this, this::checkAndStart)) return;
         File base = baseDir();

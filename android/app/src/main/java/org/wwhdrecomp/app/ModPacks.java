@@ -579,7 +579,7 @@ final class ModPacks {
     }
 
     /** moves `root` (its files not owned by a deeper pack: already moved) to packs/<name>; a rules.txt is written if given */
-    private static String install(File packs, File root, String name, String rules) throws IOException {
+    static String install(File packs, File root, String name, String rules) throws IOException {
         File dest = new File(packs, name);
         deleteTree(dest);
         if (!root.renameTo(dest)) throw new IOException("cannot move " + root + " to " + dest);

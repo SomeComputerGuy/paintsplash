@@ -1330,6 +1330,15 @@
     <string name="packs_importing">Importing…</string>
     <string name="packs_imported">Imported:</string>
     <string name="packs_import_failed">Not imported:</string>
+    <string name="packs_dl_title">Color Splash graphic packs</string>
+    <string name="packs_dl_text">Download the Cemu community graphic packs for Color Splash from GitHub now? They need an internet connection (about 3 MB). If you say no, or the download fails, you can download them later from Mod packs.</string>
+    <string name="packs_dl_button">Download Color Splash graphic packs</string>
+    <string name="packs_dl_check_updates">Check for graphic pack updates</string>
+    <string name="packs_dl_hint">The latest Cemu community packs for Color Splash, from GitHub</string>
+    <string name="packs_dl_downloading" formatted="true">Downloading graphic packs… %1$d %%</string>
+    <string name="packs_dl_uptodate">No updates available. The installed graphic packs are up to date (%1$s).</string>
+    <string name="packs_dl_error">Downloading the graphic packs failed: %1$s\n\nCheck the connection and try again here.</string>
+    <string name="packs_dl_installed">Installed %1$d graphic pack(s) (%2$s). Turn them on in Mod packs; it applies after a restart.</string>
     <string name="packs_applies">Patches the game code of this game version</string>
     <string name="packs_other_version">Made for another game version: does nothing here</string>
     <string name="packs_error">Doesn\'t work: %s</string>

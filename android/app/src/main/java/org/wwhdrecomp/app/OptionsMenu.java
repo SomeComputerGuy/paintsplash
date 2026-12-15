@@ -3278,6 +3278,8 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_packs);
         note(a.getString(R.string.packs_about));
         submenu(R.string.packs_import, R.string.packs_import_hint, "", () -> a.pickPacks(this::fill));
+        String gpVersion = a.prefs.getString(GraphicPacks.VERSION, "");
+        submenu(gpVersion.isEmpty() ? R.string.packs_dl_button : R.string.packs_dl_check_updates, R.string.packs_dl_hint, gpVersion, () -> GraphicPacks.downloadNow(a, this::fill));
         java.io.File base = a.baseDir();
         java.util.List<String> folders = ModPacks.list(base);
         // per save file: each file its own packs (ModPacks.perFile); the rows below are the chosen file's
