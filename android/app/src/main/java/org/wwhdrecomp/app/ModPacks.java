@@ -410,7 +410,7 @@ final class ModPacks {
                         deleteTree(new File(packs, folder));
                     }
                     out.add(install(packs, root, folder,
-                            "[Definition]\ntitleIds = 0005000010143400,0005000010143500,0005000010143600\nname = \"" + title.replace("\"", "'")
+                            "[Definition]\ntitleIds = 000500001F600900,000500001F600A00,000500001F600B00\nname = \"" + title.replace("\"", "'")
                                     + "\"\ndescription = " + desc.replace("\n", " ") + "\nversion = 6\n"));
                 }
                 if (!failed.isEmpty()) lastFailures = failed;
@@ -560,7 +560,7 @@ final class ModPacks {
     }
 
     private static String rulesText(String packName, String archiveName) {
-        return "[Definition]\ntitleIds = 0005000010143400,0005000010143500,0005000010143600\nname = \"" + packName.replace("\"", "'")
+        return "[Definition]\ntitleIds = 000500001F600900,000500001F600A00,000500001F600B00\nname = \"" + packName.replace("\"", "'")
                 + "\"\ndescription = Game files from " + archiveName.replace("\n", " ") + "\nversion = 6\n";
     }
 

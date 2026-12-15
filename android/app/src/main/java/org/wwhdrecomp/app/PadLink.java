@@ -358,6 +358,7 @@ final class PadLink {
         if (gameId.startsWith("0005000010143600")) return "EUR";
         if (gameId.startsWith("000500001F600A00")) return "CS-USA";
         if (gameId.startsWith("000500001F600B00")) return "CS-EUR";
+        if (gameId.startsWith("000500001F600900")) return "CS-JPN";
         return gameId.isEmpty() ? "?" : gameId;
     }
 

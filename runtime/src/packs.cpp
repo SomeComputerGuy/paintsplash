@@ -788,6 +788,24 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
         std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
         uint32_t crc = gpack::module_crc(rpx);
         uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
+        {
+            std::string meta = read_file(gameDir + "/meta/meta.xml");
+            size_t at = meta.find("<title_id");
+            size_t gt = at == std::string::npos ? at : meta.find('>', at);
+            if (gt != std::string::npos) {
+                size_t i = gt + 1;
+                while (i < meta.size() && (meta[i] == ' ' || meta[i] == '\t' || meta[i] == '\n' || meta[i] == '\r')) i++;
+                uint64_t id = 0;
+                bool ok = i + 16 <= meta.size();
+                for (int k = 0; ok && k < 16; k++) {
+                    char c = meta[i + k];
+                    unsigned d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 16;
+                    if (d > 15) ok = false;
+                    else id = id * 16 + d;
+                }
+                if (ok && (id == 0x000500001F600900ull || id == 0x000500001F600A00ull || id == 0x000500001F600B00ull)) mine = id;
+            }
+        }
         if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
             std::string v;
             for (uint64_t t : rules.titleIds) {
