@@ -23,6 +23,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <mutex>
@@ -145,12 +146,13 @@ std::string code_base_key(const std::string& rpxPath, const std::string& feature
     disc::sha1((const uint8_t*)rpx.data(), rpx.size(), h);
     disc::sha1((const uint8_t*)wwhd_hooks, (size_t)(wwhd_hooks_end - wwhd_hooks), hk);
     disc::sha1((const uint8_t*)wwhd_hot, (size_t)(wwhd_hot_end - wwhd_hot), hh);
+    const char* optEnv = getenv("WWHD_RECOMPILE_OPT");
+    int optLevel = optEnv ? atoi(optEnv) : kDefaultOptLevel;
     std::string key = std::string("recompiler ") + WWHD_RECOMP_VERSION + "\nhooks " + hex(hk, 20) + "\nhot " + hex(hh, 20) + "\nrpx " + hex(h, 20) + "\ncpu " +
-                      (features.empty() ? host_features() : features) + "\nopt " + std::to_string(kDefaultOptLevel) + "\n" + code_switches() + "\n";
-    // another release: its address map decides the function names
+                      (features.empty() ? host_features() : features) + "\nopt " + std::to_string(optLevel) + "\n" + code_switches() + "\n";
     uint32_t entry = rpx.size() >= 0x1C ? (uint8_t)rpx[0x18] << 24 | (uint8_t)rpx[0x19] << 16 | (uint8_t)rpx[0x1A] << 8 | (uint8_t)rpx[0x1B] : 0;
-    std::string map = release::map_text(entry);
-    if (!map.empty()) {
+    {
+        std::string map = release::map_text(entry);
         uint8_t hm[20];
         disc::sha1((const uint8_t*)map.data(), map.size(), hm);
         key += "map " + hex(hm, 20) + "\n";

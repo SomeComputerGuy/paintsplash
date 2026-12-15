@@ -43,7 +43,7 @@ android {
     }
     compileSdk 36
     buildToolsVersion '35.0.0'
-    ndkVersion '27.2.12479018'
+    ndkVersion(project.findProperty('wwhdNdkVersion') ?: '27.2.12479018')
 
     defaultConfig {
         applicationId 'io.github.somecomputerguy.paintsplash'
@@ -90,8 +90,23 @@ android {
     // up (an app signed with another key can't update it). Without the file, release builds use the
     // local debug key (fine for personal builds of your own game).
     def keystoreProps = rootProject.file('keystore.properties')
+    def signingValue = { String env, String property ->
+        [providers.environmentVariable(env).orNull, providers.gradleProperty(property).orNull].find { it }
+    }
+    def envKeystore = signingValue('WWHD_KEYSTORE', 'wwhdKeystore')
     signingConfigs {
-        if (keystoreProps.exists()) {
+        if (envKeystore != null) {
+            release {
+                def storePass = signingValue('WWHD_KEYSTORE_PASSWORD', 'wwhdKeystorePassword')
+                def alias = signingValue('WWHD_KEY_ALIAS', 'wwhdKeyAlias')
+                if (storePass == null || alias == null)
+                    throw new GradleException('Release signing needs the keystore password and key alias too')
+                storeFile file(envKeystore)
+                storePassword storePass
+                keyAlias alias
+                keyPassword signingValue('WWHD_KEY_PASSWORD', 'wwhdKeyPassword') ?: storePass
+            }
+        } else if (keystoreProps.exists()) {
             release {
                 def p = new Properties()
                 keystoreProps.withInputStream { p.load(it) }
@@ -106,7 +121,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig keystoreProps.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig envKeystore != null || keystoreProps.exists() ? signingConfigs.release : signingConfigs.debug
             externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release' } }
         }
         debug {

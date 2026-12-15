@@ -21,7 +21,7 @@ struct Hooks {
     std::set<uint32_t> functions;  // routed through hook_X; the game's code becomes f_X_orig
     std::set<uint32_t> sites;      // site_X(c) runs before the instruction at X
     // hooks.txt syntax: one hex address per line ("@ADDR": instruction site), "#" comments
-    void parse(const std::string& text);
+    bool parse(const std::string& text, std::string& err);
 };
 
 bool parse_builds_directive(const std::string& line, std::string& only);

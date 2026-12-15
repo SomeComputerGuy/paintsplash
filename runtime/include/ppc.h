@@ -74,10 +74,16 @@ __attribute__((preserve_most)) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t 
    indirect calls in the device-recompiled code look up here before falling back to ppc_dispatch */
 extern PpcFunc* g_ppc_text_table;
 __attribute__((noreturn)) void ppc_resume_failed(Cpu* c);  /* that return address isn't a call of the function */
+#ifdef PPC_NO_TRACE
+#define PPC_ENTER(a) do {                                                     \
+        if (__builtin_expect(g_core_preempt[c->core], 0)) ppc_preempt(c);     \
+    } while (0)
+#else
 #define PPC_ENTER(a) do {                                                     \
         if (__builtin_expect(g_ppc_trace, 0)) ppc_trace_enter(a);             \
         if (__builtin_expect(g_core_preempt[c->core], 0)) ppc_preempt(c);     \
     } while (0)
+#endif
 
 /* ---- memory ---- */
 static inline uint8_t* ppc_ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }
@@ -116,7 +122,6 @@ static inline double ppc_lfs_value(uint32_t w) {
                           ((uint64_t)(w & 0x3FFFFFFFu) << 29));
     return (double)u32_as_f32(w);
 }
-
 static inline double ldf32(uint32_t ea) { return ppc_lfs_value(ld32(ea)); }
 static inline double ldf64(uint32_t ea) { return u64_as_f64(ld64(ea)); }
 static inline void stf32(uint32_t ea, double d) { st32(ea, ppc_stfs_bits(d)); }

@@ -1,3 +1,4 @@
+# builds: USA, EUR, JPN
 # HD ResMgr: a request taken "from the packs" finishes before the load task goes on (runtime/src/resmgr_sync.cpp)
 02613394  # ResMgrThread message handler: clears "from pack" once its load returns
 0260C67C  # ResLoadTask::waitLoad: not done while ResMgrThread still has a "from pack" request

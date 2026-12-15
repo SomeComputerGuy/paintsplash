@@ -1,0 +1,65 @@
+set(version "${VERSION}")
+set(commit "unknown")
+find_package(Git QUIET)
+if(GIT_FOUND AND EXISTS "${SRC}/.git")
+  execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${SRC}" rev-parse --short=7 HEAD
+                  OUTPUT_VARIABLE head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE rc)
+  if(rc EQUAL 0 AND head)
+    set(commit "${head}")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${SRC}" diff --quiet HEAD -- RESULT_VARIABLE dirty
+                    OUTPUT_QUIET ERROR_QUIET)
+    if(dirty EQUAL 1)
+      string(APPEND commit "-dirty")
+    endif()
+  endif()
+  if(NOT version)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${SRC}" tag -l "v[0-9]*" --sort=-version:refname
+                    OUTPUT_VARIABLE tags OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE rc)
+    if(rc EQUAL 0 AND tags)
+      string(REPLACE "\n" ";" tags "${tags}")
+      foreach(t IN LISTS tags)
+        foreach(ref "${t}" "${t}^2")
+          execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${SRC}" merge-base --is-ancestor "${ref}" HEAD
+                          RESULT_VARIABLE anc OUTPUT_QUIET ERROR_QUIET)
+          if(anc EQUAL 0)
+            execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${SRC}" rev-list --count "${ref}..HEAD"
+                            OUTPUT_VARIABLE count OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE crc)
+            if(crc EQUAL 0)
+              set(version "${t}")
+              if(NOT count EQUAL 0)
+                string(APPEND version "+${count}")
+              endif()
+              break()
+            endif()
+          endif()
+        endforeach()
+        if(version)
+          break()
+        endif()
+      endforeach()
+    endif()
+  endif()
+endif()
+if(COMMIT)
+  set(commit "${COMMIT}")
+endif()
+if(NOT version)
+  set(version "dev")
+endif()
+string(REGEX REPLACE "[\"\\\\]" "" version "${version}")
+string(REGEX REPLACE "[\"\\\\]" "" commit "${commit}")
+
+set(text "
+#include \"build_info.h\"
+namespace build {
+const char* version() { return \"${version}\"; }
+const char* commit() { return \"${commit}\"; }
+}
+")
+set(old "")
+if(EXISTS "${OUT}")
+  file(READ "${OUT}" old)
+endif()
+if(NOT old STREQUAL text)
+  file(WRITE "${OUT}" "${text}")
+endif()
