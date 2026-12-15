@@ -19,7 +19,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from analyze import Program, sext
+from analyze import Program, no_fallthrough, branch_target
 from ppc2c import pass_on, translate, Unhandled
 from rpx import R_PPC_ADDR16_HA, R_PPC_ADDR16_LO, R_PPC_ADDR16_HI
 import crlive
@@ -42,16 +42,6 @@ BUILD_BY_ENTRY = {0x0267B084: "CS-USA", 0x0267B160: "CS-EUR", 0x028EA120: "USA",
 
 def c_ident(s):
     return re.sub(r"[^A-Za-z0-9_]", "_", s)
-
-
-def branch_target(addr, w):
-    """Static target of a non-linking b/bc, or None."""
-    op = w >> 26
-    if op == 18 and not (w & 1):
-        return (sext(w & 0x03FFFFFC, 26) + (0 if w & 2 else addr)) & 0xFFFFFFFF
-    if op == 16 and not (w & 1):
-        return (sext(w & 0xFFFC, 16) + (0 if w & 2 else addr)) & 0xFFFFFFFF
-    return None
 
 
 # imported data objects get runtime-owned storage at fixed addresses
@@ -184,6 +174,10 @@ class Recompiler:
             lib, name, slot = self.p.import_calls[addr]
             self.used_imports.add(slot)
             return "MUSTTAIL return %s(c);" % self.imp_name(slot)
+        if addr in self.p.undef_calls:
+            return "ppc_undef_call(c, 0x%08Xu); return;" % addr
+        if tgt in self.p.data_words:
+            return ""
         if self.cur_start <= tgt < self.cur_end:
             self.labels.add(tgt)
             if tgt <= addr:
@@ -199,7 +193,7 @@ class Recompiler:
             self.used_imports.add(slot)
             return "%s(c);" % self.imp_name(slot)
         if addr in self.p.undef_calls:
-            return "ppc_unimplemented(c, 0x%08Xu, 0); /* call to undefined symbol */" % addr
+            return "ppc_undef_call(c, 0x%08Xu);" % addr
         if tgt == addr + 4:
             if self.p.word(addr) >> 26 == 18 and tgt == self.cur_end:
                 self.terminated = True
@@ -241,6 +235,8 @@ class Recompiler:
         self.loop_heads = set()  # targets of backward branches
         body = []
         for a in range(start, self.cur_end, 4):
+            if a in self.p.data_words:
+                continue
             w = self.p.word(a)
             try:
                 s = translate(a, w, self)
@@ -301,7 +297,7 @@ class Recompiler:
             # code falling into a hooked function continues with its original code
             nxt = "f_%08X_orig" % self.cur_end if self.cur_end in self.hooks else "f_%08X" % self.cur_end
             out.append("    %sMUSTTAIL return %s(c);" % (tail_wb + " " if tail_wb else "", nxt))
-        elif not self.terminated:
+        elif not self.terminated and not (body and no_fallthrough(body[-1][1])):
             out.append("    ppc_unimplemented(c, 0x%08Xu, 0); /* fell off end of text */" % self.cur_end)
         out.append("}")
         return "\n".join(out), len(body)
@@ -410,6 +406,7 @@ class Recompiler:
                 f.write("decomp build: %d functions decompiled, %d kept\n" % (len(self.decomp), len(self.decomp_kept)))
                 for a, why in sorted(self.decomp_kept):
                     f.write("  kept %08X: %s\n" % (a, why))
+            f.write("embedded data words skipped: %d\n" % len(self.p.data_words))
             f.write("unhandled instruction kinds:\n")
             for k, v in self.unhandled.most_common():
                 f.write("  %6d  %s\n" % (v, k))

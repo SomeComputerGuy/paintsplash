@@ -208,6 +208,7 @@ private:
         }
         B.SetInsertPoint(body);
         for (uint32_t a = start; a < end; a += 4) {
+            if (P.dataWords.count(a)) continue;
             auto it = blocks.find(a);
             if (it != blocks.end()) {
                 if (!B.GetInsertBlock()->getTerminator()) B.CreateBr(it->second);
@@ -342,7 +343,7 @@ private:
             uint32_t t = 0xFFFFFFFFu;
             if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)a));
             if (op == 16 && !(w & 1)) t = (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
-            if (t >= cur && t < end) {
+            if (t >= cur && t < end && !P.dataWords.count(t)) {
                 label(t);
                 if (t <= a) loopHeads.insert(t);
             }
@@ -375,6 +376,12 @@ private:
     void branch(uint32_t addr, uint32_t tgt) {
         auto ic = P.importCalls.find(addr);
         if (ic != P.importCalls.end()) return tail(external(import_name(ic->second)));
+        if (P.undefCalls.count(addr)) {
+            call_op("undefcall", 0, addr);
+            B.CreateRetVoid();
+            return;
+        }
+        if (P.dataWords.count(tgt)) return;
         if (tgt >= cur && tgt < end) {
             B.CreateBr(blocks.at(tgt));
             return;
@@ -390,7 +397,7 @@ private:
             return;
         }
         if (P.undefCalls.count(addr)) {
-            call_unimplemented(addr, 0);
+            call_op("undefcall", 0, addr);
             return;
         }
         if (tgt == addr + 4) {

@@ -1,5 +1,6 @@
 // RPX loading and function discovery (see program.h).
 #include "program.h"
+#include "decode.h"
 
 #include "../gameid.h"
 #include "../guest_map.h"
@@ -50,6 +51,15 @@ uint32_t branch_target(uint32_t addr, uint32_t w) {
     if (op == 18 && !(w & 1)) return (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)addr));
     if (op == 16 && !(w & 1)) return (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)addr));
     return 0xFFFFFFFFu;
+}
+
+bool no_fallthrough(uint32_t w) {
+    uint32_t op = w >> 26;
+    if (op == 18) return !(w & 1);
+    if (op == 16) return !(w & 1) && (w & 0x02800000u) == 0x02800000u;
+    if (op == 19 && (((w >> 1) & 0x3FF) == 16 || ((w >> 1) & 0x3FF) == 528))
+        return !(w & 1) && (w & 0x02800000u) == 0x02800000u;
+    return false;
 }
 
 const CodePatch* g_patch = nullptr;
@@ -183,11 +193,8 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
                     uint32_t t = op == 18 ? (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)a))
                                           : (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
                     if (inCave(t)) work.push_back(t);
-                    if (op == 18 && !(w & 1)) break;                    // b: no fall-through
-                    if (op == 16 && !(w & 1) && (w & 0x02800000) == 0x02800000) break;  // bc always (BO 1z1zz)
-                } else if (op == 19 && ((w >> 1) & 0x3FF) != 0 && (((w >> 1) & 0x3FF) == 16 || ((w >> 1) & 0x3FF) == 528)) {
-                    if (!(w & 1) && (w & 0x02800000) == 0x02800000) break;  // blr / bctr always
                 }
+                if (no_fallthrough(w)) break;
             }
         }
     }
@@ -368,6 +375,35 @@ void Program::discover() {
         std::set<uint32_t> all(entries.begin(), entries.end());
         all.insert(add.begin(), add.end());
         entries.assign(all.begin(), all.end());
+    }
+    std::set<uint32_t> live(entries.begin(), entries.end());
+    for (auto& [b, jt] : jumpTables)
+        for (uint32_t i = 0; i < jt.count; i++) live.insert(jt.table + jt.size * i);
+    for (auto& [a, v] : importCalls) live.insert(a);
+    for (uint32_t a : undefCalls) live.insert(a);
+    for (auto& [a, v] : immOverride) live.insert(a);
+    for (size_t i = 0; i < caveWords.size(); i++)
+        if (caveIsCode[i]) live.insert(caveLo + 4 * (uint32_t)i);
+    std::vector<uint32_t> work(live.begin(), live.end());
+    while (!work.empty()) {
+        uint32_t a = work.back();
+        work.pop_back();
+        if (!inText(a)) continue;
+        uint32_t w = word(a);
+        uint32_t t = importCalls.count(a) || undefCalls.count(a) ? 0xFFFFFFFFu : branch_target(a, w);
+        if (t != 0xFFFFFFFFu && inText(t) && !live.count(t)) {
+            live.insert(t);
+            work.push_back(t);
+        }
+        if (!no_fallthrough(w) && inText(a + 4) && !live.count(a + 4)) {
+            live.insert(a + 4);
+            work.push_back(a + 4);
+        }
+    }
+    dataWords.clear();
+    for (size_t i = 0; i < words.size(); i++) {
+        uint32_t a = textLo + 4 * (uint32_t)i;
+        if (!live.count(a) && decode(words[i]).kind == Kind::Unhandled) dataWords.insert(a);
     }
 }
 

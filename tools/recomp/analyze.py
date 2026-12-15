@@ -13,11 +13,57 @@ import sys
 import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
 from rpx import Rpx, R_PPC_ADDR32, R_PPC_ADDR16_LO, R_PPC_ADDR16_HA, R_PPC_ADDR16_HI, R_PPC_REL24, SHT_NOBITS
+from ppc2c import translate, Unhandled
 
 
 def sext(v, bits):
     return v - (1 << bits) if v & (1 << (bits - 1)) else v
+
+
+def no_fallthrough(w):
+    op = w >> 26
+    if op == 18:
+        return not (w & 1)
+    if op == 16:
+        return not (w & 1) and (w & 0x02800000) == 0x02800000
+    if op == 19 and ((w >> 1) & 0x3FF) in (16, 528):
+        return not (w & 1) and (w & 0x02800000) == 0x02800000
+    return False
+
+
+def branch_target(addr, w):
+    op = w >> 26
+    if op == 18 and not (w & 1):
+        return (sext(w & 0x03FFFFFC, 26) + (0 if w & 2 else addr)) & 0xFFFFFFFF
+    if op == 16 and not (w & 1):
+        return (sext(w & 0xFFFC, 16) + (0 if w & 2 else addr)) & 0xFFFFFFFF
+    return None
+
+
+class _Ctx:
+    imm_override = {}
+
+    def branch(self, a, t):
+        return ""
+
+    def call(self, a, t):
+        return ""
+
+    def ret(self):
+        return ""
+
+    def indirect_jump(self, a):
+        return ""
+
+
+def _is_unhandled_word(w):
+    try:
+        translate(0, w, _Ctx())
+        return False
+    except Unhandled:
+        return True
 
 
 class Program:
@@ -82,7 +128,31 @@ class Program:
         self.find_jump_tables()
         entries |= self.addr_taken - set(v[0] for v in self.jump_tables.values())
         self.entries = sorted(entries)
+        self.find_data_words()
         return self.entries
+
+    def find_data_words(self):
+        live = set(self.entries) | set(self.import_calls) | self.undef_calls | set(self.import_data)
+        for base, count, size in self.jump_tables.values():
+            live.update(base + size * i for i in range(count))
+        work = [a for a in live if self.in_text(a)]
+        while work:
+            a = work.pop()
+            w = self.word(a)
+            nxt = []
+            if a not in self.import_calls and a not in self.undef_calls:
+                nxt.append(branch_target(a, w))
+            if not no_fallthrough(w):
+                nxt.append(a + 4)
+            for t in nxt:
+                if t is not None and self.in_text(t) and t not in live:
+                    live.add(t)
+                    work.append(t)
+        self.data_words = set()
+        for i, w in enumerate(self.words):
+            a = self.text_lo + 4 * i
+            if a not in live and _is_unhandled_word(w):
+                self.data_words.add(a)
 
     def find_jump_tables(self):
         """Switch statements compiled as a table of `b` instructions placed right
@@ -145,6 +215,7 @@ if __name__ == "__main__":
     print("address-taken code targets", len(p.code_refs),
           "(from rodata-only:", sum(1 for t, r in p.code_refs.items() if all(s == ".rodata" for _, s, _ in r)), ")")
     print("jump tables", len(p.jump_tables))
+    print("embedded data words", len(p.data_words), " ".join("%08X" % a for a in sorted(p.data_words)))
     print("function entries", len(e))
     sizes = [b - a for a, b in zip(e, e[1:] + [p.text_hi])]
     sizes.sort()

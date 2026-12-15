@@ -195,6 +195,7 @@ OP(psq_stu) { UNUSED; uint32_t ea = c->r[A] + PSQ_OFF; psq_st(c, D, ea, (w >> 15
 OP(twi) { trap_if(c, D, c->r[A], SIMM, addr); }
 OP(tw) { trap_if(c, D, c->r[A], c->r[B], addr); }
 OP(unimplemented) { ppc_unimplemented(c, addr, w); }
+OP(undefcall) { (void)w; ppc_undef_call(c, addr); }
 
 /* ---- op 31: XO-form arithmetic ---- */
 OP(add) {

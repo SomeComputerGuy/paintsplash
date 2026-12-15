@@ -398,6 +398,10 @@ extern "C" void ppc_unimplemented(Cpu* c, uint32_t addr, uint32_t insn) {
     fatal("unimplemented instruction %08X at %08X (lr=%08X)", insn, addr, c->lr);
 }
 
+extern "C" void ppc_undef_call(Cpu*, uint32_t addr) {
+    log_msg("call to undefined symbol at %08X: treated as no-op return", addr);
+}
+
 extern "C" void ppc_trap(Cpu* c, uint32_t addr) {
     fatal("guest trap at %08X (lr=%08X r3=%08X)", addr, c->lr, c->r[3]);
 }

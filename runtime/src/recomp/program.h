@@ -67,6 +67,7 @@ struct Program {
     std::map<uint32_t, uint16_t> immOverride;             // instruction -> relocated 16-bit immediate
     struct JumpTable { uint32_t table, count, size; };
     std::map<uint32_t, JumpTable> jumpTables;
+    std::set<uint32_t> dataWords;
 
     std::vector<uint32_t> entries;  // function entry points, sorted
     uint32_t funcOf(uint32_t a) const;   // entry of the function containing a (0 if none)
