@@ -227,6 +227,8 @@ Surface* surface_from_depth_buffer(uint32_t gx2DepthBuffer, uint32_t* firstSlice
 // mip chain is built that far)
 Surface* sampled_texture(const uint32_t* texWords, bool isDepthSampler, uint32_t maxLevels = 16);
 void write_back_linear();  // GX2DrawDone: render results the CPU reads, to guest memory
+bool bg_left_out_in(uint32_t addr);
+void shader_cache_flush();
 void upload_surface(Surface* s);
 // a private image like `like` (render targets the game doesn't know about)
 bool create_surface_image(Surface* s, bool forRendering);
@@ -275,6 +277,7 @@ Image* hud_coverage(uint64_t frame);
 
 // ---- shaders (vk_shader.cpp)
 void shader_compiler_init();
+void compile_journal_open_early();
 // GLSL (Cemu decompiler output, Vulkan flavour) -> SPIR-V; false and a log message on errors
 bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log);
 

@@ -35,6 +35,7 @@
 
 #include "../disc/crypto.h"
 #include "runtime.h"
+#include "vk_compile_journal.h"
 
 namespace gfx::fg {
 namespace {
@@ -326,8 +327,15 @@ VkShaderModule module_for(uint32_t i) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = g_shaders[i].spirv.size() * 4;
     ci.pCode = g_shaders[i].spirv.data();
-    VkShaderModule m;
-    VK_CHECK(vkCreateShaderModule(R.device, &ci, nullptr, &m));
+    const uint64_t journalId = compile_journal::module_id(g_shaders[i].spirv.data(), g_shaders[i].spirv.size() * 4);
+    if (compile_journal::left_out(compile_journal::kModule, journalId)) return VK_NULL_HANDLE;
+    VkShaderModule m = VK_NULL_HANDLE;
+    VkResult r;
+    {
+        compile_journal::Scope journal(compile_journal::kModule, journalId);
+        r = vkCreateShaderModule(R.device, &ci, nullptr, &m);
+    }
+    if (r != VK_SUCCESS) return VK_NULL_HANDLE;
     return m;
 }
 
@@ -338,12 +346,14 @@ VkDescriptorType type_of(uint32_t binding) {
     return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
 }
 
-void create_pipelines() {
+bool create_pipelines() {
     std::vector<VkComputePipelineCreateInfo> cis;
     std::vector<VkShaderModule> mods;
+    std::vector<uint64_t> ids;
     uint32_t first = g_cfg.performance ? S_PERF : S_QUALITY;
     std::vector<uint32_t> used = {S_COPY, S_MIPS, S_BLEND};
     for (uint32_t i = first; i < first + 23; i++) used.push_back(i);
+    size_t done = 0;
     for (uint32_t i : used) {
         Pipe& p = g_pipes[i];
         std::vector<VkDescriptorSetLayoutBinding> bs;
@@ -360,19 +370,48 @@ void create_pipelines() {
         pl.setLayoutCount = 1;
         pl.pSetLayouts = &p.dsl;
         VK_CHECK(vkCreatePipelineLayout(R.device, &pl, nullptr, &p.layout));
+        done++;
         VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
         ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
         ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         ci.stage.module = module_for(i);
+        mods.push_back(ci.stage.module);
+        const uint64_t mid = compile_journal::module_id(g_shaders[i].spirv.data(), g_shaders[i].spirv.size() * 4);
+        const uint64_t pid = compile_journal::pipeline_id(&mid, 1);
+        if (!ci.stage.module || compile_journal::left_out(compile_journal::kPipeline, pid)) {
+            for (auto m : mods) vkDestroyShaderModule(R.device, m, nullptr);
+            for (size_t k = 0; k < done; k++) {
+                Pipe& q = g_pipes[used[k]];
+                vkDestroyPipelineLayout(R.device, q.layout, nullptr);
+                vkDestroyDescriptorSetLayout(R.device, q.dsl, nullptr);
+                q = Pipe{};
+            }
+            return false;
+        }
         ci.stage.pName = "main";
         ci.layout = p.layout;
-        mods.push_back(ci.stage.module);
+        ids.push_back(pid);
         cis.push_back(ci);
     }
     std::vector<VkPipeline> pipes(cis.size());
-    VK_CHECK(vkCreateComputePipelines(R.device, R.pipelineCache, (uint32_t)cis.size(), cis.data(), nullptr, pipes.data()));
-    for (size_t k = 0; k < used.size(); k++) g_pipes[used[k]].pipe = pipes[k];
+    VkResult made;
+    {
+        compile_journal::Scope journal(compile_journal::kPipeline, ids[0]);
+        made = vkCreateComputePipelines(R.device, R.pipelineCache, (uint32_t)cis.size(), cis.data(), nullptr, pipes.data());
+    }
     for (auto m : mods) vkDestroyShaderModule(R.device, m, nullptr);
+    if (made != VK_SUCCESS) {
+        for (VkPipeline pk : pipes)
+            if (pk) vkDestroyPipeline(R.device, pk, nullptr);
+        for (size_t k = 0; k < used.size(); k++) {
+            Pipe& q = g_pipes[used[k]];
+            vkDestroyPipelineLayout(R.device, q.layout, nullptr);
+            vkDestroyDescriptorSetLayout(R.device, q.dsl, nullptr);
+            q = Pipe{};
+        }
+        return false;
+    }
+    for (size_t k = 0; k < used.size(); k++) g_pipes[used[k]].pipe = pipes[k];
 
     auto sampler = [](VkSamplerAddressMode mode, VkBorderColor border) {
         VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -388,6 +427,7 @@ void create_pipelines() {
     g_borderBlack = sampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK);
     g_borderWhite = sampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE);
     g_clamp = sampler(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK);
+    return true;
 }
 
 // a pass reading `ins` (null: unbound) and writing `outs`; `srcView` stands in for the input frame
@@ -657,7 +697,11 @@ bool load(const Config& cfg) {
         return false;
     }
     mark_in_use(true);  // (on Mali, switching it on in play can lose the device before the network first runs)
-    create_pipelines();
+    if (!create_pipelines()) {
+        LOG("[fg] frame generation pipelines could not be created; frame generation disabled");
+        set_error("the frame generation pipelines could not be created");
+        return false;
+    }
     g_loaded = true;
     set_error("");
     LOG("[fg] shader version %s", shader_fingerprint(file, res).c_str());
