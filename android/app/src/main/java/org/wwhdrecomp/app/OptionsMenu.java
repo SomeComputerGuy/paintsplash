@@ -1469,6 +1469,8 @@ final class OptionsMenu extends Dialog {
             submenu(R.string.coop_title, R.string.coop_hint, Native.coopOnline() ? a.getString(R.string.opt_on) : "", () -> openPage(onlinePage));
         toggle(R.string.opt_skip_title, R.string.opt_skip_title_hint, a.prefs.getBoolean("skip_title", false),
                 on -> a.prefs.edit().putBoolean("skip_title", on).apply());  // (read at the next start)
+        toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
+                on -> a.prefs.edit().putBoolean("cs_task_perf", on).apply());
         toggle(R.string.opt_save_pages, R.string.opt_save_pages_hint, a.prefs.getBoolean("save_pages_on", true),
                 on -> a.prefs.edit().putBoolean("save_pages_on", on).apply());
         if (a.prefs.getBoolean("save_pages_on", true) && !Randomizer.playing(a) && !OnlineGames.playing(a))

@@ -332,6 +332,8 @@
     <string name="opt_mod_ff_dialogues">Fast forward dialogues</string>
     <string name="opt_skip_title">Skip the title screen</string>
     <string name="opt_skip_title_hint">After the logos the game goes straight to the file select. B there still leads to the title screen. Takes effect at the next start</string>
+    <string name="opt_cs_task_perf">Color Splash task performance fix</string>
+    <string name="opt_cs_task_perf_hint">Makes the Color Splash task threads wait for work instead of busy-waiting (built in). Takes effect at the next start</string>
     <string name="opt_mod_instant_text">Instant text</string>
     <string name="opt_mod_instant_text_hint">Message boxes show their whole text at once instead of letter by letter; B also skips, and boxes close without waiting for the arrow</string>
     <string name="opt_mod_text_pauses">No pauses in texts</string>

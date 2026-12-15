@@ -261,6 +261,19 @@ final class ModPacks {
         }
     }
 
+    static void seedColorSplashPacks(File base, SharedPreferences prefs, String gameId) {
+        if (prefs.getBoolean("cs_packs_seeded", false)) return;
+        if (!gameId.startsWith("000500001F600900") && !gameId.startsWith("000500001F600A00") && !gameId.startsWith("000500001F600B00")) return;
+        SharedPreferences.Editor e = prefs.edit();
+        for (String f : new String[] {"ColorSplash_GreenCharactersTint", "ColorSplash_InvisibleCharactersCutoutMode"})
+            for (int n = 0; n <= FILES; n++) {
+                String k = onKey(n, f);
+                if (!prefs.contains(k)) e.putBoolean(k, true);
+            }
+        e.putBoolean("cs_packs_seeded", true).commit();
+        writeEnabled(base, prefs);
+    }
+
     /** the number of packs turned on (for the save file the page edits) */
     static int countOn(File base, SharedPreferences prefs) {
         int n = 0;

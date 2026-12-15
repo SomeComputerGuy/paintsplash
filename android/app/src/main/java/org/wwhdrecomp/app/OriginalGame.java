@@ -35,6 +35,7 @@ final class OriginalGame {
         add(m, "hit_stop_off", null);
         add(m, "mod_no_hit_stop", null);
         add(m, "postbox_mail", false);  // (on by default, not in the Wii U game)
+        add(m, "cs_task_perf", false);
         add(m, "picto_subject", false);
         add(m, "link_clothes", null);
         for (int f = 1; f <= LinkColors.FILES; f++) add(m, LinkColors.prefOn(f), null);

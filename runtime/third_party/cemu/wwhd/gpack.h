@@ -59,6 +59,7 @@ std::vector<TextureRule> texture_rules(const std::string& rulesText, const std::
 struct Module {
     uint32_t crc = 0;                                     // Cemu's module checksum (moduleMatches)
     std::vector<std::pair<uint32_t, uint32_t>> sections;  // address, size
+    std::map<std::string, uint32_t> imports;
 };
 uint32_t module_crc(const std::vector<uint8_t>& rpxFile);  // as Cemu's RPLLoader_BeginCemuhookCRC
 Module module_info(const std::vector<uint8_t>& rpxFile);

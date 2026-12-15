@@ -272,6 +272,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     .putBoolean("bench_slow", benchExtra.contains("slow")).putBoolean(Benchmark.WIDE, benchExtra.contains("wide")).commit();
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
         GraphicsPresets.firstStart(this, prefs, new File(gameDir()));
+        ModPacks.seedColorSplashPacks(baseDir(), prefs, PadLink.gameId(new File(gameDir()).getParentFile()));
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
             setenv("WWHD_RES_SCALE", prefs.getString("res_scale", "1"));  // wwhd.env / intent extras below override
@@ -286,6 +287,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (interp != 0 && !Benchmark.pending(prefs)) setenv("WWHD_INTERP_FPS", String.valueOf(interp));
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false) && !Benchmark.pending(prefs)) setenv("WWHD_FPS_GENERATED", "1");
+            if (!prefs.getBoolean("cs_task_perf", true)) setenv("WWHD_CS_TASK_PERF", "0");
             // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
             if (GraphicsPresets.ramMb(this) < LOW_MEMORY_MB) setenv("WWHD_LOW_MEMORY", "1");
             // under ~3.5 GB (3 GB TV boxes; 4 GB phones report 3.6-3.8): no shader head start at all. It translated

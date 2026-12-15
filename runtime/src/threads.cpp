@@ -25,6 +25,7 @@
 #include "no_destroy.h"
 #include "rendezvous.h"
 #include "hle/os_time.h"
+#include "packs.h"
 #include "guest_addr.h"
 #include "fixed_seed.h"
 #include "thread_chain.h"
@@ -122,7 +123,7 @@ struct HostThread {
 enum Fate { FateNone, FateWait, FateRebuild, FateDrop };
 struct ThreadRetire {};
 enum WaitState { kRunning = 0, kParked = 1, kRequester = 2 };
-enum WaitKind : uint8_t { W_NONE, W_MUTEX, W_EVENT, W_MSG_SEND, W_MSG_RECV, W_SLEEPQ, W_JOIN, W_RDV, W_SLEEP, W_SERVICE, W_ENTRY };
+enum WaitKind : uint8_t { W_NONE, W_MUTEX, W_EVENT, W_MSG_SEND, W_MSG_RECV, W_SLEEPQ, W_JOIN, W_RDV, W_SLEEP, W_SERVICE, W_ENTRY, W_SEMA };
 
 // core from an affinity mask (bit0 = core 0, bit1 = core 1, bit2 = core 2); fallback if none set
 static uint32_t core_from_affinity(uint32_t mask, uint32_t fallback) {
@@ -1038,6 +1039,66 @@ HLE(coreinit, OSLockMutex) { mutex_lock(arg(c, 0)); }
 HLE(coreinit, OSTryLockMutex) { ret(c, mutex_trylock(arg(c, 0))); }
 HLE(coreinit, OSUnlockMutex) { mutex_unlock(arg(c, 0)); }
 
+struct HSemaphore {
+    std::mutex m;
+    std::condition_variable cv;
+    int32_t count = 0;
+};
+static ObjTable<HSemaphore> g_semaphores;
+
+static void sem_init(Cpu* c, uint32_t user_data) {
+    HSemaphore* sm = g_semaphores.get(arg(c, 0));
+    {
+        std::lock_guard<std::mutex> lk(sm->m);
+        sm->count = (int32_t)arg(c, 1);
+        st32(arg(c, 0), 0x73506852);
+        st32(arg(c, 0) + 4, user_data);
+        st32(arg(c, 0) + 8, 0);
+        st32(arg(c, 0) + 0xC, arg(c, 1));
+        st32(arg(c, 0) + 0x10, 0);
+        st32(arg(c, 0) + 0x14, 0);
+        st32(arg(c, 0) + 0x18, arg(c, 0));
+        st32(arg(c, 0) + 0x1C, 0);
+    }
+    sm->cv.notify_all();
+}
+HLE(coreinit, OSInitSemaphoreEx) { sem_init(c, arg(c, 2)); }
+HLE(coreinit, OSInitSemaphore) { sem_init(c, 0); }
+HLE(coreinit, OSWaitSemaphore) {
+    HSemaphore* sm = g_semaphores.get(arg(c, 0));
+    std::unique_lock<std::mutex> lk(sm->m);
+    while (sm->count <= 0) park_wait(lk, sm->cv, [&] { return sm->count > 0; }, W_SEMA, arg(c, 0));
+    int32_t prev = sm->count--;
+    st32(arg(c, 0) + 0xC, (uint32_t)sm->count);
+    ret(c, (uint32_t)prev);
+}
+HLE(coreinit, OSTryWaitSemaphore) {
+    HSemaphore* sm = g_semaphores.get(arg(c, 0));
+    std::lock_guard<std::mutex> lk(sm->m);
+    int32_t prev = sm->count;
+    if (prev > 0) {
+        sm->count = prev - 1;
+        st32(arg(c, 0) + 0xC, (uint32_t)sm->count);
+    }
+    ret(c, (uint32_t)prev);
+}
+HLE(coreinit, OSSignalSemaphore) {
+    HSemaphore* sm = g_semaphores.get(arg(c, 0));
+    int32_t prev;
+    {
+        std::lock_guard<std::mutex> lk(sm->m);
+        prev = sm->count++;
+        st32(arg(c, 0) + 0xC, (uint32_t)sm->count);
+    }
+    sm->cv.notify_all();
+    ret(c, (uint32_t)prev);
+}
+HLE(coreinit, OSGetSemaphoreCount) {
+    HSemaphore* sm = g_semaphores.get(arg(c, 0));
+    std::lock_guard<std::mutex> lk(sm->m);
+    ret(c, (uint32_t)sm->count);
+}
+
 // GHS C library locks
 static uint32_t g_ghs_lock = 0xC0FFEE00;
 HLE(coreinit, __ghsLock) { mutex_lock(g_ghs_lock); }
@@ -1494,7 +1555,7 @@ void thaw() {
 
 void dump_state() {
     static const char* kinds[] = {"running", "mutex", "event", "message send", "message receive", "sleep queue",
-                                  "join", "rendezvous", "sleep", "service", "entry"};
+                                  "join", "rendezvous", "sleep", "service", "entry", "semaphore"};
     std::unique_lock<std::mutex> lk(g_threads_mutex, std::defer_lock);
     for (int i = 0; i < 50 && !lk.try_lock(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     LOG("[watchdog] guest threads%s:", lk.owns_lock() ? "" : " (thread list locked: read anyway)");
@@ -1507,7 +1568,7 @@ void dump_state() {
         int n = snprintf(buf, sizeof buf, "[watchdog]   \"%s\"%s core %u prio %d %s, %s", thread_name(t).c_str(),
                          t->is_main ? " (main)" : "", t->core, t->prio,
                          t->holds_core ? "holds its core" : "no core",
-                         w == kParked ? (t->wait_kind < 11 ? kinds[t->wait_kind] : "parked") : w == kRunning ? "running" : "requesting");
+                         w == kParked ? (t->wait_kind < 12 ? kinds[t->wait_kind] : "parked") : w == kRunning ? "running" : "requesting");
         if (n >= (int)sizeof buf) n = (int)sizeof buf - 1;
         if (w == kParked && t->wait_obj) n += snprintf(buf + n, sizeof buf - n, " %08X", t->wait_obj);
         if (n >= (int)sizeof buf) n = (int)sizeof buf - 1;
@@ -1694,6 +1755,13 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
         w.u64(g_next_serial);
     }
     w.u64(timebase::guest_now());
+    auto sms = sorted<HSemaphore>(g_semaphores);
+    w.u32((uint32_t)sms.size());
+    for (auto& [a, s] : sms) {
+        std::lock_guard<std::mutex> l(s->m);
+        w.u32(a);
+        w.u32((uint32_t)s->count);
+    }
     return true;
 }
 
@@ -1742,10 +1810,12 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
         ras.push_back(ra);
         a = prev;
     }
-    for (uint32_t ra : ras) {
+    for (size_t i = 0; i < ras.size(); i++) {
+        uint32_t ra = ras[i];
         uint32_t w = ld32(ra - 4), op = w >> 26, xo = (w >> 1) & 0x3FF;
         bool call = (w & 1) && (op == 18 || op == 16 || (op == 19 && (xo == 16 || xo == 528)));
-        if (!call || !dispatch::containing(ra)) {
+        bool inCave = i == 0 && ra >= packs::kCodeCave + 4 && ra < packs::cave_end();
+        if (!call || (!inCave && !dispatch::containing(ra))) {
             snprintf(buf, sizeof buf, "return address %08X is not after a call", ra);
             why = buf;
             return false;
@@ -1753,6 +1823,7 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     }
     p.chain.assign(ras.rbegin(), ras.rend());
     p.root = dispatch::containing(p.chain[0]);
+    if (!p.root) { why = "its outermost return address is not in the game code"; return false; }
     p.final = s.wait_kind == W_ENTRY ? s.wait_obj : s.cpu.ctr;
     p.rejoin = s.wait_kind == W_EVENT || s.wait_kind == W_SLEEPQ || s.wait_kind == W_RDV;
     // the innermost call: a direct one must reach the place it was parked at without running other
@@ -2072,6 +2143,21 @@ void threads_ss_load(ss::Reader& r) {
         }
     }
     g_alarm_cv.notify_all();
+    if (!r.at_end()) {
+        cnt = r.u32();
+        for (auto& [a, s] : sorted<HSemaphore>(g_semaphores)) {
+            std::lock_guard<std::mutex> l(s->m);
+            s->count = 0;
+        }
+        for (uint32_t i = 0; i < cnt && r.ok; i++) {
+            uint32_t a = r.u32();
+            int32_t v = (int32_t)r.u32();
+            HSemaphore* s = g_semaphores.get(a);
+            std::lock_guard<std::mutex> l(s->m);
+            s->count = v;
+            st32(a + 0xC, (uint32_t)v);
+        }
+    }
     // parked threads re-check their conditions against the restored objects
     auto wake = [](auto& table) {
         table.for_each([](uint32_t, auto* o) {
@@ -2084,6 +2170,7 @@ void threads_ss_load(ss::Reader& r) {
     wake(g_queues);
     wake(g_sleepq);
     wake(g_rdv);
+    wake(g_semaphores);
     std::lock_guard<std::mutex> lk(g_threads_mutex);
     for (auto& [g, t] : g_threads) {
         { std::lock_guard<std::mutex> l(t->m); }
@@ -2148,7 +2235,7 @@ void threads_ss_rebuild() {
 
 static void thread_dump_loop(int secs) {
     platform::set_thread_name("thread dump");
-    static const char* kinds[] = {"-", "mutex", "event", "msg-send", "msg-recv", "sleepq", "join", "rdv", "sleep", "service", "entry"};
+    static const char* kinds[] = {"-", "mutex", "event", "msg-send", "msg-recv", "sleepq", "join", "rdv", "sleep", "service", "entry", "semaphore"};
     for (;;) {
         std::this_thread::sleep_for(std::chrono::seconds(secs));
         std::lock_guard<std::mutex> lk(g_threads_mutex);
@@ -2158,7 +2245,7 @@ static void thread_dump_loop(int secs) {
             char buf[200];
             int w = t->wst.load();
             snprintf(buf, sizeof buf, "\n   %-32s %s %s %08X lr %08X sp %08X core %u%s", threads::thread_name(t).c_str(),
-                     w == kRunning ? "RUN " : w == kParked ? "park" : "REQ ", t->wait_kind < 11 ? kinds[t->wait_kind] : "?", t->wait_obj,
+                     w == kRunning ? "RUN " : w == kParked ? "park" : "REQ ", t->wait_kind < 12 ? kinds[t->wait_kind] : "?", t->wait_obj,
                      t->cpu.lr, t->cpu.r[1], t->core, t->holds_core ? " (holds core)" : "");
             out += buf;
         }

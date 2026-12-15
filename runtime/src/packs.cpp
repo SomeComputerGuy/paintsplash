@@ -240,6 +240,92 @@ std::vector<uint8_t> read_bytes(const std::string& p) {
     return std::vector<uint8_t>(s.begin(), s.end());
 }
 
+std::map<std::string, uint32_t> g_packImportAddrs;
+const char* kCsTaskPerfAsm = R"ASM([SharedConstants]
+moduleMatches = 0xca6b9a52, 0x7467d6cf
+TASK_MGR_OBJ_SIZE = 0x3878
+OS_SEMAPHORE_SIZE = 0x20
+NEW_TASK_MGR_OBJ_SIZE = TASK_MGR_OBJ_SIZE + OS_SEMAPHORE_SIZE
+[SharedCode]
+moduleMatches = 0xca6b9a52, 0x7467d6cf
+.origin = codecave
+_TaskManagerInitHook:
+mflr r30
+li r4, 0
+mr r3, r31
+addi r3, r3, TASK_MGR_OBJ_SIZE
+bl import.coreinit.OSInitSemaphore
+mtlr r30
+li r9, 0
+blr
+_TaskManagerSubmitHook:
+mflr r29
+mr r3, r31
+addi r3, r3, TASK_MGR_OBJ_SIZE
+bl import.coreinit.OSSignalSemaphore
+mtlr r29
+lwz r3, 0x10(r1)
+blr
+_TaskManagerRunQueuedTask:
+mr r31, r3
+mflr r29
+mr r3, r31
+addi r3, r3, TASK_MGR_OBJ_SIZE
+bl import.coreinit.OSWaitSemaphore
+mtlr r29
+blr
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+0x025E249C = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x0233D068 = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x0233D098 = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x0243C284 = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x025E2588 = bla _TaskManagerInitHook
+0x025E2AA8 = bla _TaskManagerSubmitHook
+0x025E1F14 = bla _TaskManagerRunQueuedTask
+[ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+0x025E23C0 = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x0233CF8C = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x0233CFBC = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x0243C1A8 = li r3, NEW_TASK_MGR_OBJ_SIZE
+0x025E24AC = bla _TaskManagerInitHook
+0x025E29CC = bla _TaskManagerSubmitHook
+0x025E1E38 = bla _TaskManagerRunQueuedTask
+)ASM";
+void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string, std::string>>& patches) {
+    static std::mutex mu;
+    std::lock_guard<std::mutex> lk(mu);
+    std::set<std::string> names;
+    for (auto& [fn, text] : patches) {
+        (void)fn;
+        for (size_t i = 0; i + 7 <= text.size(); i++) {
+            if (strncasecmp(text.c_str() + i, "import.", 7) != 0) continue;
+            size_t j = i + 7;
+            while (j < text.size() && (isalnum((unsigned char)text[j]) || text[j] == '_' || text[j] == '.')) j++;
+            while (j > i + 7 && text[j - 1] == '.') j--;
+            if (j > i + 7) names.insert(text.substr(i + 7, j - i - 7));
+        }
+    }
+    for (auto& name : names) {
+        auto got = g_packImportAddrs.find(name);
+        uint32_t addr;
+        if (got != g_packImportAddrs.end()) {
+            addr = got->second;
+        } else {
+            size_t dot = name.find('.');
+            if (dot == std::string::npos) continue;
+            PpcFunc f = hle_find(lower(name.substr(0, dot)).c_str(), name.substr(dot + 1).c_str());
+            if (!f) continue;
+            addr = 0x01400000 + 8 * (uint32_t)g_packImportAddrs.size();
+            if (addr >= kCodeCave) continue;
+            g_packImportAddrs[name] = addr;
+            dispatch::place_host(addr, f, name);
+        }
+        m.imports[name] = addr;
+    }
+}
+
 // the randomizer's output (rando.h): its executable is compiled and run instead of the game's, its
 // content/ files win over the game's and the packs'
 void add_randomizer() {
@@ -299,12 +385,14 @@ void init(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
     const std::string dir = parent(gameDir) + "/packs";
     std::string cfg = read_file(dir + "/enabled.txt");
-    if (g_done && g_gameDir == gameDir && g_cfg == cfg + "\n" + g_randoDir) return;
+    const char* tp = getenv("WWHD_CS_TASK_PERF");
+    const bool taskPerf = !(tp && atoi(tp) == 0);
+    if (g_done && g_gameDir == gameDir && g_cfg == cfg + "\n" + g_randoDir + (taskPerf ? "\ncs-task-perf" : "")) return;
     g_done = true;
     g_gameDir = gameDir;
     g_packsDir = dir;
     g_enabledText = cfg;
-    g_cfg = cfg + "\n" + g_randoDir;
+    g_cfg = cfg + "\n" + g_randoDir + (taskPerf ? "\ncs-task-perf" : "");
     g_patch = {};
     g_status.clear();
     g_caveEnd = kCodeCave;
@@ -330,7 +418,6 @@ void init(const std::string& gameDir) {
             }
         }
     } last{dir, cfg};
-    if (cfg.empty()) return;
     std::vector<std::string> folders;
     std::map<std::string, std::map<std::string, std::string>> selection;
     for (auto& line : split(cfg, '\n')) {
@@ -338,11 +425,25 @@ void init(const std::string& gameDir) {
         if (f.size() >= 2 && f[0] == "pack") folders.push_back(f[1]);
         else if (f.size() >= 4 && f[0] == "preset") selection[f[1]][f[2]] = f[3];
     }
-    if (folders.empty()) return;
     std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
     gpack::Module m = gpack::module_info(rpx);
     std::string keyText;
     uint32_t cave = kCodeCave;
+    bool builtinDone = false;
+    if (taskPerf && (m.crc == 0x7467d6cf || m.crc == 0xca6b9a52)) {
+        std::vector<std::pair<std::string, std::string>> patches{{"patch_taskmgr.asm", kCsTaskPerfAsm}};
+        add_pack_imports(m, patches);
+        gpack::PatchResult pr;
+        if (gpack::apply_patches(patches, {}, m, cave, pr)) {
+            for (auto& w : pr.writes) g_patch.writes.push_back({w.addr, w.bytes});
+            for (uint32_t a : pr.codePointers) g_patch.entries.push_back(a);
+            cave = pr.caveEnd;
+            builtinDone = true;
+            LOG("[packs] built-in Color Splash task performance patch: %d groups applied, cave to %08X", pr.groups, cave);
+        } else {
+            for (auto& e : pr.errors) LOG("[packs] built-in Color Splash task performance patch: %s", e.c_str());
+        }
+    }
     for (auto& folder : folders) {
         Status st;
         st.folder = folder;
@@ -375,7 +476,8 @@ void init(const std::string& gameDir) {
                 }
             if (used) LOG("[packs] %s: %zu texture rules", folder.c_str(), used);
         }
-        if (!pf.patches.empty()) {
+        if (!pf.patches.empty() && !(builtinDone && folder == "ColorSplash_ImprovePerformance")) {
+            add_pack_imports(m, pf.patches);
             gpack::Resolved res = gpack::resolve(rules, selection[folder]);
             gpack::PatchResult pr;
             if (gpack::apply_patches(pf.patches, res.vars, m, cave, pr)) {
@@ -395,7 +497,8 @@ void init(const std::string& gameDir) {
                 st.groupsOther = pr.groupsOther;
                 for (auto& e : pr.errors) st.notes.push_back(e);
             }
-        }
+        } else if (builtinDone && folder == "ColorSplash_ImprovePerformance" && !pf.patches.empty())
+            st.notes.push_back("the built-in setting applies this pack");
         LOG("[packs] %s (%s): %d patch groups applied, %d for other game versions%s", folder.c_str(), st.name.c_str(), st.groups,
             st.groupsOther, st.notes.empty() ? "" : "; notes:");
         for (auto& n : st.notes) LOG("[packs]   %s", n.c_str());
@@ -649,8 +752,10 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
     PackFiles pf = pack_files(packDir, rules);
     if (!pf.patches.empty()) {
         std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
+        gpack::Module mm = gpack::module_info(rpx);
+        if (!rpx.empty()) add_pack_imports(mm, pf.patches);
         gpack::PatchResult pr;
-        bool ok = !rpx.empty() && gpack::apply_patches(pf.patches, res.vars, gpack::module_info(rpx), kCodeCave, pr);
+        bool ok = !rpx.empty() && gpack::apply_patches(pf.patches, res.vars, mm, kCodeCave, pr);
         out += "patches\t" + std::to_string(ok ? pr.groups : 0) + "\t" + std::to_string(pr.groupsOther) + "\n";
         for (auto& e : pr.errors) out += "note\t" + clean(e) + "\n";
     }
@@ -701,11 +806,11 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
     if (!rules.titleIds.empty()) {
         std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
         uint32_t crc = gpack::module_crc(rpx);
-        uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : 0;
+        uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
         if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
             std::string v;
             for (uint64_t t : rules.titleIds) {
-                const char* n = t == 0x0005000010143500ull ? "USA" : t == 0x0005000010143600ull ? "EUR" : t == 0x0005000010143400ull ? "JPN" : "?";
+                const char* n = t == 0x0005000010143500ull ? "USA" : t == 0x0005000010143600ull ? "EUR" : t == 0x0005000010143400ull ? "JPN" : t == 0x000500001F600A00ull ? "CS-USA" : t == 0x000500001F600B00ull ? "CS-EUR" : t == 0x000500001F600900ull ? "CS-JPN" : "?";
                 if (v.find(n) == std::string::npos) v += (v.empty() ? "" : ", ") + std::string(n);
             }
             out += "versions\t" + v + "\n";

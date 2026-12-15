@@ -274,7 +274,8 @@ elseif(ANDROID)
     "TinyXML-2 (part of the randomizer)|Zlib|${RANDO_DIR}/libs/tinyxml2/LICENSE.txt"
     "base64pp (the randomizer's permalinks)|MIT|${RANDO_DIR}/libs/base64pp/LICENSE"
     "BS::thread_pool (part of the randomizer)|MIT|${RANDO_DIR}/libs/thread-pool/LICENSE.txt"
-    "hash-library (part of the randomizer)|Zlib|")
+    "hash-library (part of the randomizer)|Zlib|"
+    "Color Splash Improve Performance graphic pack (bundled in the app, Mods)|CC0-1.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-CC0.txt")
   set(WWHD_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
   if(EXISTS ${WWHD_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
     find_package(LLVM REQUIRED CONFIG PATHS ${WWHD_LLVM_DIR}/lib/cmake/llvm NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)

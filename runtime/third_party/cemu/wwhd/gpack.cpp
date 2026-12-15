@@ -659,6 +659,10 @@ struct Resolver {
             if (!n.empty() && n[0] == '$') {
                 auto it = presetVars.find(n);
                 if (it != presetVars.end()) return it->second;
+            } else if (n.size() > 7 && iequals(std::string_view(n).substr(0, 7), "import.")) {
+                std::string imp = n.substr(7);
+                auto it = m.imports.find(imp);
+                if (it != m.imports.end()) return it->second;
             } else {
                 auto it = values.find(n);
                 if (it != values.end()) return it->second;
