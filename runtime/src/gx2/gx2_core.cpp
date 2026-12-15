@@ -362,6 +362,7 @@ static inline void emit2(Op op, bool hasHead, uint32 head, const uint32* payload
 }
 
 void emit(Op op, const uint32* payload, uint32 n) { emit2(op, false, 0, payload, n); }
+void emit_now(Op op, const uint32_t* payload, uint32_t n) { emit2_unrecorded(op, false, 0, payload, n); }
 
 // host-only commands never go into display lists
 static void emit_host(Op op, std::initializer_list<uint32> payload) {
@@ -391,6 +392,8 @@ void drain_render() { BlockingScope b; emit_host(OP_DRAW_DONE, {}); render_sync(
 void set_regs(uint32 first, const uint32* values, uint32 count) {
     if (count) emit2(OP_SET_REGS, true, first, values, count);
 }
+void apply_regs_exec(uint32 first, const uint32* values, uint32 count) { apply_regs(first, values, count); }
+bool display_list_recording() { return recording() != nullptr; }
 // (no stack canary for the value passed by address: it is only read)
 __attribute__((no_stack_protector)) void set_reg(uint32 reg, uint32 value) { emit2(OP_SET_REGS, true, reg, &value, 1); }
 
@@ -486,6 +489,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     }
     case OP_COPY_TO_SCAN: gfx::copy_to_scan(unpack_struct(p, kColorBufferWords, 0), p[kColorBufferWords]); break;
     case OP_CALL: execute((const uint32*)mem::ptr(p[0]), p[1] / 4); break;
+    case OP_CALL_PM4: pm4_execute_payload(p, n); break;
     case OP_SET_CONTEXT: set_context(p[0]); break;
     case OP_INVALIDATE: gfx::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
@@ -736,12 +740,11 @@ HLE(gx2, GX2GetContextStateDisplayList) {
 }
 
 // ---------------------------------------------------------------- display lists
-HLE(gx2, GX2BeginDisplayListEx) {
-    if (Recording* r = claim_rec()) {
-        r->start = r->pos = arg(c, 0);
-        r->end = arg(c, 0) + arg(c, 1);
-    }
+static void begin_display_list(Cpu* c) {
+    if (Recording* r = claim_rec()) { r->start = r->pos = arg(c, 0); r->end = arg(c, 0) + arg(c, 1); }
 }
+HLE(gx2, GX2BeginDisplayListEx) { begin_display_list(c); }
+HLE(gx2, GX2BeginDisplayList) { begin_display_list(c); }
 HLE(gx2, GX2EndDisplayList) {
     uint32 size = 0;
     if (Recording* r = recording()) {
@@ -761,8 +764,6 @@ HLE(gx2, GX2GetCurrentDisplayList) {
     if (arg(c, 1)) st32(arg(c, 1), r ? r->end - r->start : 0);
     ret(c, r != nullptr);
 }
-HLE(gx2, GX2CallDisplayList) { emit(OP_CALL, {arg(c, 0), arg(c, 1)}); }
-HLE(gx2, GX2DirectCallDisplayList) { emit(OP_CALL, {arg(c, 0), arg(c, 1)}); }
 
 // ---------------------------------------------------------------- draws
 HLE(gx2, GX2DrawEx) { emit(OP_DRAW, {arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3)}); }
@@ -1099,8 +1100,11 @@ void gx2_ss_save(ss::Writer& w) {
     }
     w.u32(active);
     w.u32(g_swap_interval);
-    std::lock_guard<std::mutex> fl(g_flip_mutex);
-    w.u64(g_swap_count + g_count_offset);
+    { std::lock_guard<std::mutex> fl(g_flip_mutex); w.u64(g_swap_count + g_count_offset); }
+    std::vector<uint32> pm4words;
+    gx2::pm4_ss_save_copies(pm4words);
+    w.u32((uint32)pm4words.size());
+    if (!pm4words.empty()) w.bytes(pm4words.data(), pm4words.size() * 4);
 }
 
 bool gx2_ss_validate(ss::Reader r, std::string& why) {
@@ -1141,6 +1145,14 @@ void gx2_ss_load(ss::Reader& r) {
     {
         std::lock_guard<std::mutex> fl(g_flip_mutex);
         g_count_offset = (int64_t)guest_swaps - (int64_t)g_swap_count;
+    }
+    {
+        uint32 nw = r.u32();
+        if (r.ok && nw && nw <= (uint32)((r.e - r.p) / 4)) {
+            std::vector<uint32> buf(nw);
+            if (r.bytes(buf.data(), (size_t)nw * 4)) gx2::pm4_ss_load_copies(buf.data(), nw);
+            else gx2::pm4_ss_load_copies(nullptr, 0);
+        } else gx2::pm4_ss_load_copies(nullptr, 0);
     }
     gfx::ss_reset_surfaces();
     aspect::ss_reset();  // layouts recompute their matrices for the current aspect
