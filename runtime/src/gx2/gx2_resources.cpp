@@ -173,12 +173,45 @@ HLE(gx2, GX2SetPixelShader) {
 }
 
 HLE(gx2, GX2SetGeometryShader) {
-    // TODO: geometry shaders (Metal object/mesh shader path)
-    static bool warned = false;
-    if (!warned) { warned = true; LOG("[gx2] geometry shaders not implemented yet"); }
+    gx2::ShaderBindRegs tmp;
+    uint32 gs = arg(c, 0);
+    gx2::bind_geometry_shader_regs(tmp, gs);
+    set_regs(mmSQ_PGM_START_GS, tmp.at(mmSQ_PGM_START_GS), 5);
+    set_reg(mmVGT_GS_OUT_PRIM_TYPE, tmp[mmVGT_GS_OUT_PRIM_TYPE]);
+    set_reg(REGADDR::VGT_GS_MODE, tmp[REGADDR::VGT_GS_MODE]);
+    set_reg(mmSQ_GS_VERT_ITEMSIZE, tmp[mmSQ_GS_VERT_ITEMSIZE]);
+    if (ld32(gs + 0x8C))
+        for (uint32 i = 0; i < 4; i++) set_reg(mmVGT_STRMOUT_VTX_STRIDE_0 + i * 4, tmp[mmVGT_STRMOUT_VTX_STRIDE_0 + i * 4]);
+    set_reg(mmVGT_STRMOUT_BUFFER_EN, tmp[mmVGT_STRMOUT_BUFFER_EN]);
+    set_regs(mmSQ_PGM_START_VS, tmp.at(mmSQ_PGM_START_VS), 5);
+    set_reg(mmPA_CL_VS_OUT_CNTL, tmp[mmPA_CL_VS_OUT_CNTL]);
+    uint32 n = std::min<uint32>(ld32(gs + 0x1C), 10);
+    if (n) set_regs(mmSPI_VS_OUT_ID_0, tmp.at(mmSPI_VS_OUT_ID_0), n);
+    set_reg(mmSPI_VS_OUT_CONFIG, tmp[mmSPI_VS_OUT_CONFIG]);
+    set_reg(mmSQ_GSVS_RING_ITEMSIZE, tmp[mmSQ_GSVS_RING_ITEMSIZE]);
 }
-HLE(gx2, GX2SetGeometryShaderInputRingBuffer) {}
-HLE(gx2, GX2SetGeometryShaderOutputRingBuffer) {}
+HLE(gx2, GX2SetGeometryShaderInputRingBuffer) {
+    set_reg(REGADDR::SQ_ESGS_RING_BASE, arg(c, 0) >> 8);
+    set_reg(REGADDR::SQ_ESGS_RING_SIZE, arg(c, 1) >> 8);
+}
+HLE(gx2, GX2SetGeometryShaderOutputRingBuffer) {
+    set_reg(REGADDR::SQ_GSVS_RING_BASE, arg(c, 0) >> 8);
+    set_reg(REGADDR::SQ_GSVS_RING_SIZE, arg(c, 1) >> 8);
+}
+
+HLE(gx2, GX2SetComputeShader) {
+    uint32 cs = arg(c, 0);
+    uint32 prog, size;
+    if (ld32(cs + 0x34)) {
+        prog = ld32(cs + 0x34);
+        size = ld32(cs + 0x30);
+    } else {
+        size = ld32(cs + 0x78) * ld32(cs + 0x7C);
+        prog = ld32(cs + 0x80);
+    }
+    uint32 w[5] = {prog >> 8, size >> 3, 0x100000, 0x100000, ld32(cs)};
+    set_regs(mmSQ_PGM_START_ES, w, 5);
+}
 
 // ---------------------------------------------------------------- fetch shader
 // Our fetch "program": header (magic, count) followed by 16 bytes per attribute:

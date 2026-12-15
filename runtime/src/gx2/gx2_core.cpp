@@ -47,6 +47,10 @@ static std::recursive_mutex g_exec_mutex;
 
 uint32* regs() { return g_regs; }
 
+static uint32 g_special_state[10];
+
+uint32_t special_state(uint32_t id) { return id <= 9 ? g_special_state[id] : 0; }
+
 // Register writes that can change how shaders are translated bump g_shader_state_gen; the
 // renderer reuses its last shader lookup while it is unchanged. Uniforms, uniform/vertex buffer
 // addresses and rewrites of an identical value don't count.
@@ -500,6 +504,18 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
     }
     case OP_PEEK_Z: gfx::peek_z(p, n); break;
+    case OP_QUERY: query_exec(p[0], p[1], p[2]); break;
+    case OP_SPECIAL_STATE: if (n >= 2 && p[0] <= 9) g_special_state[p[0]] = p[1]; break;
+    case OP_STREAMOUT_CTX: {
+        uint32 reg = mmVGT_STRMOUT_BUFFER_OFFSET_0 + p[0] * 4;
+        if (n == 3) {
+            uint32 v = ld32(p[1]);
+            apply_regs(reg, &v, 1);
+        } else {
+            st32(p[1], g_regs[reg]);
+        }
+        break;
+    }
     case OP_LAYOUT_ROOT: {
         uint32 w = g_regs[mmCB_COLOR0_TILE] & 0xFFFF, h = g_regs[mmCB_COLOR0_FRAG];
         aspect::layout_root_target(p[0], gfx::target_is_tv(w, h) ? aspect::kTvTarget : gfx::target_is_drc(w, h) ? aspect::kDrcTarget : aspect::kOtherTarget);
@@ -568,6 +584,7 @@ static void set_default_state() {
     clip.set_DX_LINEAR_ATTR_CLIP_ENA(true);
     set_reg(REGADDR::PA_CL_CLIP_CNTL, clip.getRawValue());
     set_reg(mmDB_DEPTH_CLEAR, fbits(1.0f));
+    for (uint32 i = 0; i < std::size(g_special_state); i++) emit(OP_SPECIAL_STATE, {i, 0});
 }
 
 }  // namespace gx2

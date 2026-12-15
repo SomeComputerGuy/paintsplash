@@ -24,6 +24,7 @@ struct ShaderBindRegs {
 };
 void bind_vertex_shader_regs(ShaderBindRegs& regs, uint32 shader);
 void bind_pixel_shader_regs(ShaderBindRegs& regs, uint32 shader);
+void bind_geometry_shader_regs(ShaderBindRegs& regs, uint32 shader);
 uint32 vertex_shader_program(uint32 shader, uint32* size);
 uint32 pixel_shader_program(uint32 shader, uint32* size);
 

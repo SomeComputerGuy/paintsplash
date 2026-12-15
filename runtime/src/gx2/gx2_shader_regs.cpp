@@ -84,4 +84,43 @@ void bind_vertex_shader_regs(ShaderBindRegs& regs, uint32 vs) { bind_vs(regs, vs
 void bind_pixel_shader_regs(uint32* regs, uint32 ps) { bind_ps(regs, ps); }
 void bind_pixel_shader_regs(ShaderBindRegs& regs, uint32 ps) { bind_ps(regs, ps); }
 
+void bind_geometry_shader_regs(ShaderBindRegs& regs, uint32 gs) {
+    uint32 prog = 0, size = 0;
+    if (ld32(gs + 0x50)) {
+        prog = ld32(gs + 0x50);
+        size = ld32(gs + 0x4C);
+    } else {
+        prog = rbuffer_addr(gs + 0xA0, &size);
+    }
+    regs[mmSQ_PGM_START_GS] = prog >> 8;
+    regs[mmSQ_PGM_START_GS + 1] = size >> 3;
+    regs[mmSQ_PGM_START_GS + 2] = 0x100000;
+    regs[mmSQ_PGM_START_GS + 3] = 0x100000;
+    regs[mmSQ_PGM_RESOURCES_GS] = ld32(gs + 0x00);
+    regs[mmVGT_GS_OUT_PRIM_TYPE] = ld32(gs + 0x04);
+    regs[Latte::REGADDR::VGT_GS_MODE] = ld32(gs + 0x08);
+    regs[mmSQ_GS_VERT_ITEMSIZE] = ld32(gs + 0x14);
+    if (ld32(gs + 0x8C)) {
+        for (uint32 i = 0; i < 4; i++) regs[mmVGT_STRMOUT_VTX_STRIDE_0 + i * 4] = ld32(gs + 0x90 + 4 * i) >> 2;
+    }
+    regs[mmVGT_STRMOUT_BUFFER_EN] = ld32(gs + 0x48);
+    uint32 copyProg = 0, copySize = 0;
+    if (ld32(gs + 0x58)) {
+        copyProg = ld32(gs + 0x58);
+        copySize = ld32(gs + 0x54);
+    } else {
+        copyProg = rbuffer_addr(gs + 0xB0, &copySize);
+    }
+    regs[mmSQ_PGM_START_VS] = copyProg >> 8;
+    regs[mmSQ_PGM_START_VS + 1] = copySize >> 3;
+    regs[mmSQ_PGM_START_VS + 2] = 0x100000;
+    regs[mmSQ_PGM_START_VS + 3] = 0x100000;
+    regs[mmSQ_PGM_RESOURCES_VS] = ld32(gs + 0x10);
+    regs[mmPA_CL_VS_OUT_CNTL] = ld32(gs + 0x0C);
+    uint32 n = std::min<uint32>(ld32(gs + 0x1C), 10);
+    for (uint32 i = 0; i < n; i++) regs[mmSPI_VS_OUT_ID_0 + i] = ld32(gs + 0x20 + 4 * i);
+    regs[mmSPI_VS_OUT_CONFIG] = ld32(gs + 0x18);
+    regs[mmSQ_GSVS_RING_ITEMSIZE] = ld32(gs + 0x88) & 0x7FFF;
+}
+
 }  // namespace gx2
