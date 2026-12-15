@@ -12,6 +12,7 @@
 #pragma once
 #include <cstdint>
 #include <initializer_list>
+#include <vector>
 
 namespace gx2 {
 
@@ -44,6 +45,7 @@ enum Op : uint32_t {
     OP_STREAMOUT_CTX,
     OP_QUERY,
     OP_SPECIAL_STATE,
+    OP_CALL_PM4,
     OP_COUNT
 };
 
@@ -52,6 +54,7 @@ void emit(Op op, const uint32_t* payload, uint32_t n);
 inline void emit(Op op, std::initializer_list<uint32_t> payload) { emit(op, payload.begin(), (uint32_t)payload.size()); }
 void query_exec(uint32_t q, uint32_t type, uint32_t begin);
 uint32_t special_state(uint32_t id);
+void emit_now(Op op, const uint32_t* payload, uint32_t n);
 
 // register writes
 void set_reg(uint32_t reg, uint32_t value);
@@ -67,6 +70,12 @@ uint32_t* regs();
 
 // execute a sequence of encoded commands
 void execute(const uint32_t* words, uint32_t count);
+
+void apply_regs_exec(uint32_t first, const uint32_t* values, uint32_t count);
+bool display_list_recording();
+void pm4_execute_payload(const uint32_t* payload, uint32_t count);
+void pm4_ss_save_copies(std::vector<uint32_t>& out);
+void pm4_ss_load_copies(const uint32_t* p, uint32_t n);
 
 // float <-> bits helpers for command payloads
 inline uint32_t fbits(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }

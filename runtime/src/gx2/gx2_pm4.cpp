@@ -1,0 +1,355 @@
+#include <cstring>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+#include "gx2.h"
+#include "gx2_regs.h"
+#include "gx2_cmd.h"
+#include "runtime.h"
+#include "mem_writes.h"
+
+using namespace Latte;
+
+namespace gx2 {
+
+constexpr uint32 LATTE_REG_BASE_CONFIG = 0x2000;
+constexpr uint32 LATTE_REG_BASE_CONTEXT = 0xA000;
+constexpr uint32 LATTE_REG_BASE_ALU_CONST = 0xC000;
+constexpr uint32 LATTE_REG_BASE_LOOP_CONST = 0xF880;
+constexpr uint32 LATTE_REG_BASE_RESOURCE = 0xE000;
+constexpr uint32 LATTE_REG_BASE_SAMPLER = 0xF000;
+constexpr uint32 kPm4MaxWords = 1u << 20;
+
+struct Pm4Decoder {
+    uint32 ctx_control0 = 0;
+    std::vector<uint32_t> shadow = std::vector<uint32_t>(kNumRegs);
+    uint32 reg(uint32 addr) { return addr < kNumRegs ? regs()[addr] : 0; }
+    uint32 idx_type() { return reg(REGADDR::VGT_DMA_INDEX_TYPE); }
+    uint32 num_inst() { uint32 n = reg(REGADDR::VGT_DMA_NUM_INSTANCES); return n ? n : 1; }
+    void draw(uint32 prim, uint32 count, uint32 indexType, uint32 indexAddr, uint32 baseVertex) { gfx::draw(regs(), prim & 0x1F, count, indexType, indexAddr, baseVertex, num_inst()); }
+    void draw_immediate(uint32 prim, uint32 count, uint32 indexType, const uint32_t* indexWords, uint32 indexWordCount, uint32 baseVertex) {
+        static uint32 scratch = 0;
+        if (!scratch) scratch = mem::host_alloc(0x4000 * 4, 4);
+        for (uint32 k = 0; k < indexWordCount; k++) { uint32 v = indexWords[k]; if (indexType == 0 || indexType == 4) v = (v >> 16) | (v << 16); st32(scratch + 4 * k, v); }
+        memw::mark(scratch, indexWordCount * 4);
+        gfx::draw(regs(), prim & 0x1F, count, indexType, scratch, baseVertex, num_inst());
+    }
+    uint64_t sem_load(uint32 addr) { return ((uint64_t)__builtin_bswap32(ld32(addr + 4)) << 32) | __builtin_bswap32(ld32(addr)); }
+    void sem_store(uint32 addr, uint64_t v) { st32(addr, __builtin_bswap32((uint32_t)v)); st32(addr + 4, __builtin_bswap32((uint32_t)(v >> 32))); }
+    void semaphore(uint32 addr, uint32 op) {
+        bool aligned = (addr & 7) == 0;
+        uint64_t* p = aligned ? (uint64_t*)mem::ptr(addr) : nullptr;
+        if (op == 6) {
+            if (aligned) __atomic_add_fetch(p, 1, __ATOMIC_SEQ_CST);
+            else sem_store(addr, sem_load(addr) + 1);
+        } else if (op == 7) {
+            for (uint32 spin = 0;; spin++) {
+                bool got = false;
+                if (aligned) {
+                    uint64_t v = __atomic_load_n(p, __ATOMIC_SEQ_CST);
+                    got = v && __atomic_compare_exchange_n(p, &v, v - 1, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+                } else if (uint64_t v = sem_load(addr)) { sem_store(addr, v - 1); got = true; }
+                if (got) return;
+                if ((spin & 1023) == 1023) std::this_thread::yield();
+            }
+        }
+    }
+    void wait_mem(uint32 addr, uint32 value, uint32 mask, uint32 op) {
+        for (uint32 spin = 0;; spin++) {
+            uint32 v = ld32(addr) & mask;
+            bool done;
+            switch (op) {
+            case 1: done = v < value; break;
+            case 2: done = v <= value; break;
+            case 3: done = v == value; break;
+            case 4: done = v != value; break;
+            case 5: done = v >= value; break;
+            case 6: done = v > value; break;
+            default: done = true; break;
+            }
+            if (done) return;
+            if ((spin & 1023) == 1023) std::this_thread::yield();
+        }
+    }
+
+    void set_generic(uint32 base, const uint32_t* data, uint32 nWords) {
+        if (!nWords) return;
+        uint32 count = nWords - 1;
+        uint64_t first64 = (uint64_t)base + data[0];
+        if (first64 >= kNumRegs || count > kNumRegs - (uint32)first64) {
+            static bool logged = false;
+            if (!logged) { logged = true; LOG("[gx2] PM4 set-register packet out of range base %08X offset %08X count %u skipped", base, data[0], count); }
+            return;
+        }
+        uint32 first = (uint32)first64;
+        if (count) apply_regs_exec(first, data + 1, count);
+        if (ctx_control0 == 0x80000077)
+            for (uint32 k = 0; k < count; k++) if (shadow[first + k]) st32(shadow[first + k], data[1 + k]);
+        if (base == LATTE_REG_BASE_CONTEXT && count && first <= mmSQ_VTX_SEMANTIC_CLEAR && first + count > mmSQ_VTX_SEMANTIC_CLEAR) {
+            uint32 clear[32];
+            for (uint32 i = 0; i < 32; i++) clear[i] = 0xFF;
+            apply_regs_exec(mmSQ_VTX_SEMANTIC_0, clear, 32);
+        }
+    }
+    void load_generic(uint32 base, const uint32_t* data, uint32 nWords) {
+        if (nWords < 2 || (nWords & 1)) { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 load-register packet with %u words skipped", nWords); } return; }
+        uint32 addr = data[0];
+        for (uint32 e = 0, entries = (nWords - 2) / 2; e < entries; e++) {
+            uint32 regOff = data[2 + 2 * e], regCount = data[3 + 2 * e];
+            uint64_t first64 = (uint64_t)base + regOff;
+            if (regCount && (first64 >= kNumRegs || regCount > kNumRegs - (uint32)first64)) {
+                static bool logged = false;
+                if (!logged) { logged = true; LOG("[gx2] PM4 load-register packet out of range base %08X offset %08X count %u skipped", base, regOff, regCount); }
+                addr += 4 * regCount; continue;
+            }
+            std::vector<uint32_t> buf(regCount);
+            for (uint32 f = 0; f < regCount; f++) { shadow[base + regOff + f] = addr + 4 * f; buf[f] = ld32(addr + 4 * f); }
+            if (regCount) apply_regs_exec(base + regOff, buf.data(), regCount);
+            addr += 4 * regCount;
+        }
+    }
+    void decode(const uint32_t* words, uint32_t count) {
+        struct Frame { std::vector<uint32_t> owned; const uint32_t* words; uint32_t count; uint32_t i; };
+        std::vector<Frame> stack;
+        stack.push_back({{}, words, count, 0});
+        while (!stack.empty()) {
+            Frame& fr = stack.back();
+            const uint32_t* fw = fr.owned.empty() ? fr.words : fr.owned.data();
+            if (fr.i >= fr.count) { stack.pop_back(); continue; }
+            uint32 w = fw[fr.i];
+            uint32 type = w >> 30;
+            if (type == 2) { fr.i++; continue; }
+            if (type == 0) {
+                uint32 reg = w & 0xFFFF;
+                if (reg != 0x304A && reg != 0x304B) {
+                    static bool logged = false;
+                    if (!logged) { logged = true; LOG("[gx2] PM4 type-0 packet reg %04X skipped", reg); }
+                }
+                fr.i += 1 + (((w >> 16) & 0x3FFF) + 1);
+                continue;
+            }
+            if (type != 3) { LOG("[gx2] PM4 invalid packet header %08X skipped", w); fr.i++; continue; }
+            uint32 it = (w >> 8) & 0xFF;
+            uint32 nWords = ((w >> 16) & 0x3FFF) + 1;
+            if (fr.i + 1 + nWords > fr.count) { LOG("[gx2] PM4 packet %02X truncated at %u of %u words, display list ends", it, fr.i, fr.count); stack.pop_back(); continue; }
+            const uint32_t* data = fw + fr.i + 1;
+            switch (it) {
+            case 0x69: case 0x74: set_generic(LATTE_REG_BASE_CONTEXT, data, nWords); break;
+            case 0x6D: set_generic(LATTE_REG_BASE_RESOURCE, data, nWords); break;
+            case 0x6A: set_generic(LATTE_REG_BASE_ALU_CONST, data, nWords); break;
+            case 0x6E: set_generic(LATTE_REG_BASE_SAMPLER, data, nWords); break;
+            case 0x68: set_generic(LATTE_REG_BASE_CONFIG, data, nWords); break;
+            case 0x6F: set_generic(mmSQ_VTX_BASE_VTX_LOC, data, nWords); break;
+            case 0x60: load_generic(LATTE_REG_BASE_CONFIG, data, nWords); break;
+            case 0x61: load_generic(LATTE_REG_BASE_CONTEXT, data, nWords); break;
+            case 0x62: load_generic(LATTE_REG_BASE_ALU_CONST, data, nWords); break;
+            case 0x64: load_generic(LATTE_REG_BASE_LOOP_CONST, data, nWords); break;
+            case 0x65: load_generic(LATTE_REG_BASE_RESOURCE, data, nWords); break;
+            case 0x66: load_generic(LATTE_REG_BASE_SAMPLER, data, nWords); break;
+            case 0x27:
+                if (nWords >= 5) draw(reg(REGADDR::VGT_PRIMITIVE_TYPE), data[3], idx_type(), data[1], reg(mmSQ_VTX_BASE_VTX_LOC));
+                break;
+            case 0x2D:
+                if (nWords >= 1 && ((reg(REGADDR::SQ_CONFIG) >> 24) & 0xFF) != 0xE4) draw(reg(REGADDR::VGT_PRIMITIVE_TYPE), data[0], 0, 0, reg(mmSQ_VTX_BASE_VTX_LOC));
+                break;
+            case 0x2E:
+                if (nWords >= 2) {
+                    uint32 cnt = data[0], idxWords = 0, type = idx_type();
+                    if (type == 1 || type == 9) idxWords = cnt;
+                    else if (type == 0 || type == 4) idxWords = (cnt + 1) / 2;
+                    else { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 draw-immediate with unsupported index type %u skipped", type); } }
+                    if (idxWords && idxWords <= nWords - 2)
+                        draw_immediate(reg(REGADDR::VGT_PRIMITIVE_TYPE), cnt, type, data + 2, idxWords, reg(mmSQ_VTX_BASE_VTX_LOC));
+                }
+                break;
+            case 0x2A: if (nWords >= 1) apply_regs_exec(REGADDR::VGT_DMA_INDEX_TYPE, data, 1); break;
+            case 0x2F: if (nWords >= 1) { uint32 n = data[0] ? data[0] : 1; apply_regs_exec(REGADDR::VGT_DMA_NUM_INSTANCES, &n, 1); } break;
+            case 0x28: if (nWords >= 2) ctx_control0 = data[0]; break;
+            case 0x32:
+                if (nWords >= 3 && data[2]) {
+                    uint32 sizeDwords = data[2];
+                    if (sizeDwords > kPm4MaxWords) { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 indirect buffer at %08X too large (%u words), truncated", data[0], sizeDwords); } sizeDwords = kPm4MaxWords; }
+                    std::vector<uint32_t> sub(sizeDwords);
+                    for (uint32 k = 0; k < sizeDwords; k++) sub[k] = ld32(data[0] + 4 * k);
+                    fr.i += 1 + nWords;
+                    stack.push_back({std::move(sub), nullptr, sizeDwords, 0});
+                    continue;
+                }
+                break;
+            case 0x43: if (nWords >= 3 && (data[0] & (1u << 23)) && data[2] && data[1]) { memw::mark(data[2] << 8, data[1] << 8); gfx::invalidate(0x2, data[2] << 8, data[1] << 8); } break;
+            case 0x3D:
+                if (nWords == 4 && (data[0] & ~3u)) {
+                    uint32 addr = data[0] & ~3u;
+                    if (data[1] == 0x40000) st32(addr, data[2]);
+                    else if (data[1] == 0) { st32(addr, data[2]); st32(addr + 4, data[3]); }
+                    else if (data[1] == 0x20000) { st32(addr, __builtin_bswap32(data[2])); st32(addr + 4, __builtin_bswap32(data[3])); }
+                }
+                break;
+            case 0x47:
+                if (nWords >= 5 && data[0] == 0x504 && (data[2] & 0x40000000)) { st32(data[1], data[4]); st32(data[1] + 4, data[3]); }
+                break;
+            case 0x39: if (nWords >= 2) semaphore(data[0], (data[1] >> 29) & 7); break;
+            case 0x3C: if (nWords >= 5 && (data[0] & 0x10)) wait_mem(data[1] & ~3u, data[3], data[4], data[0] & 7); break;
+            case 0x34:
+                if (nWords >= 4) {
+                    uint32 mode = (data[0] >> 1) & 3, idx = (data[0] >> 8) & 3;
+                    uint32 reg = mmVGT_STRMOUT_BUFFER_OFFSET_0 + 4 * idx;
+                    if (mode == 0) { uint32 zero = 0; apply_regs_exec(reg, &zero, 1); }
+                    else if (mode == 3) st32(data[1], this->reg(reg));
+                }
+                break;
+            default: {
+                static bool logged[256];
+                if (!logged[it]) { logged[it] = true; LOG("[gx2] PM4 packet %02X skipped", it); }
+                break;
+            }
+            }
+            fr.i += 1 + nWords;
+        }
+    }
+};
+static Pm4Decoder& pm4_decoder() { static Pm4Decoder dec; return dec; }
+static std::mutex g_pm4_copy_mutex;
+static std::unordered_map<uint32, std::vector<uint32>> g_pm4_copies;
+static uint32 g_pm4_copy_next = 1;
+
+void pm4_execute_payload(const uint32_t* p, uint32_t n) {
+    if (!n) return;
+    if (n > 2 && p[2] == 3) { pm4_decoder().decode(p + 3, n - 3); return; }
+    std::vector<uint32_t> words;
+    if (n > 2 && p[2] == 1) {
+        uint32 count = p[1] / 4;
+        if (count > kPm4MaxWords) { LOG("[gx2] PM4 display list too large (%u words), truncated", count); count = kPm4MaxWords; }
+        words.resize(count);
+        for (uint32 k = 0; k < count; k++) words[k] = ld32(p[0] + 4 * k);
+    } else {
+        std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
+        auto it = g_pm4_copies.find(p[0]);
+        if (it == g_pm4_copies.end()) { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 copied display list %u no longer available", p[0]); } return; }
+        words = std::move(it->second);
+        g_pm4_copies.erase(it);
+    }
+    pm4_decoder().decode(words.data(), (uint32_t)words.size());
+}
+void pm4_ss_save_copies(std::vector<uint32_t>& out) {
+    std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
+    out.push_back(g_pm4_copy_next);
+    out.push_back((uint32)g_pm4_copies.size());
+    for (auto& [id, words] : g_pm4_copies) {
+        out.push_back(id);
+        out.push_back((uint32)words.size());
+        out.insert(out.end(), words.begin(), words.end());
+    }
+    Pm4Decoder& dec = pm4_decoder();
+    out.push_back(dec.ctx_control0);
+    out.insert(out.end(), dec.shadow.begin(), dec.shadow.end());
+}
+void pm4_ss_load_copies(const uint32_t* p, uint32_t n) {
+    std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
+    g_pm4_copies.clear();
+    g_pm4_copy_next = 1;
+    Pm4Decoder& dec = pm4_decoder();
+    dec.ctx_control0 = 0;
+    dec.shadow.assign(kNumRegs, 0);
+    if (!p || n < 2) return;
+    uint32 next = p[0], entries = p[1], max_id = 0;
+    size_t i = 2;
+    std::unordered_map<uint32, std::vector<uint32>> copies;
+    for (uint32 e = 0; e < entries; e++) {
+        if (i + 2 > n) return;
+        uint32 id = p[i], nw = p[i + 1];
+        i += 2;
+        if (nw > n - i) return;
+        copies.emplace(id, std::vector<uint32>(p + i, p + i + nw));
+        if (id > max_id) max_id = id;
+        i += nw;
+    }
+    if (n - i != 0 && n - i != 1 + kNumRegs) return;
+    g_pm4_copies = std::move(copies);
+    if (n - i == 1 + kNumRegs) { dec.ctx_control0 = p[i]; dec.shadow.assign(p + i + 1, p + i + 1 + kNumRegs); }
+    g_pm4_copy_next = next > max_id ? next : max_id + 1;
+    if (!g_pm4_copy_next) g_pm4_copy_next = 1;
+}
+static bool looks_like_host_dl(uint32 addr, uint32 size) {
+    uint32 count = size / 4;
+    uint32 i = 0;
+    while (i < count) {
+        uint32 w;
+        memcpy(&w, mem::ptr(addr + 4 * i), 4);
+        uint32 op = w & 0xFF, n = w >> 8;
+        if (op >= OP_COUNT || (w >> 30) >= 2 || i + 1 + n > count) return false;
+        i += 1 + n;
+    }
+    return i == count;
+}
+}
+HLE(gx2, GX2GetDisplayListWriteStatus) { ret(c, gx2::display_list_recording() ? 1 : 0); }
+
+HLE(gx2, GX2CopyDisplayList) {
+    uint32 addr = arg(c, 0), size = arg(c, 1) & ~3u;
+    if (!addr || !size) return;
+    uint32 count = size / 4;
+    if (count > gx2::kPm4MaxWords) { LOG("[gx2] GX2CopyDisplayList of %u words truncated", count); count = gx2::kPm4MaxWords; }
+    if (!gx2::looks_like_host_dl(addr, size)) {
+        bool inline_copy = gx2::display_list_recording();
+        uint32 at = inline_copy ? 3 : 0;
+        std::vector<uint32_t> words(at + count);
+        for (uint32 k = 0; k < count; k++) words[at + k] = ld32(addr + 4 * k);
+        if (inline_copy) {
+            words[2] = 3;
+            gx2::emit(gx2::OP_CALL_PM4, words.data(), (uint32)words.size());
+            return;
+        }
+        uint32 id;
+        {
+            std::lock_guard<std::mutex> lk(gx2::g_pm4_copy_mutex);
+            id = gx2::g_pm4_copy_next++;
+            if (!gx2::g_pm4_copy_next) {
+                gx2::g_pm4_copies.clear();
+                gx2::g_pm4_copy_next = 1;
+                id = gx2::g_pm4_copy_next++;
+            }
+            gx2::g_pm4_copies.emplace(id, std::move(words));
+        }
+        gx2::emit(gx2::OP_CALL_PM4, {id, 0, 0});
+        return;
+    }
+    std::vector<uint32_t> words(count);
+    for (uint32 k = 0; k < count; k++) memcpy(&words[k], mem::ptr(addr + 4 * k), 4);
+    uint32 i = 0;
+    while (i < count) {
+        uint32 hdr = words[i];
+        uint32 op = hdr & 0xFF, cnt = hdr >> 8;
+        if (op >= gx2::OP_COUNT || i + 1 + cnt > count) { LOG("[gx2] GX2CopyDisplayList: corrupt command %08X at %08X", hdr, addr + 4 * i); break; }
+        gx2::emit((gx2::Op)op, words.data() + i + 1, cnt);
+        i += 1 + cnt;
+    }
+}
+static void call_display_list(Cpu* c, bool direct) {
+    uint32 addr = arg(c, 0), size = arg(c, 1) & ~3u;
+    if (!addr || !size) return;
+    bool host = gx2::looks_like_host_dl(addr, size);
+    uint32 pl[3] = {addr, size, 1};
+    if (direct) gx2::emit_now(host ? gx2::OP_CALL : gx2::OP_CALL_PM4, pl, host ? 2 : 3);
+    else if (host) gx2::emit(gx2::OP_CALL, {addr, size});
+    else gx2::emit(gx2::OP_CALL_PM4, {addr, size, 1});
+}
+HLE(gx2, GX2CallDisplayList) { call_display_list(c, false); }
+HLE(gx2, GX2DirectCallDisplayList) { call_display_list(c, true); }
+
+HLE(gx2, GX2PatchDisplayList) {
+    uint32 data = arg(c, 0), type = arg(c, 1), off = arg(c, 2), obj = arg(c, 3);
+    if (!data || !obj) { LOG("[gx2] GX2PatchDisplayList bad arguments display=%08X obj=%08X", data, obj); return; }
+    uint32 prog = 0, size = 0;
+    switch (type) {
+    case 1: prog = ld32(obj + 0x0C); break;
+    case 2: prog = gx2::vertex_shader_program(obj, &size); break;
+    case 3: prog = ld32(obj + 0x58); if (!prog) prog = ld32(obj + 0xB0 + 0xC); break;
+    case 4: prog = ld32(obj + 0x50); if (!prog) prog = ld32(obj + 0xA0 + 0xC); break;
+    case 5: prog = gx2::pixel_shader_program(obj, &size); break;
+    default: LOG("[gx2] GX2PatchDisplayList unsupported patch type %u", type); return;
+    }
+    st32(data + (off & ~3u) + 8, prog >> 8);
+}

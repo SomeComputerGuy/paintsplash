@@ -37,6 +37,10 @@ inline bool gx2(Reader reader,uint32_t registerWords) {
         if(!unique(keys,key) || words!=registerWords || !c.skip(size_t(words)*4))return false;
     }
     const auto active=c.u32();c.u32();c.u64();
+    if(!c.end()) {
+        const uint32_t nw=c.u32();
+        if(!c.good() || size_t(nw)*4!=c.remaining() || !c.skip(size_t(nw)*4))return false;
+    }
     return c.end() && (!active || keys.count(active));
 }
 inline bool heaps(Reader reader) {
