@@ -204,7 +204,7 @@ elseif(ANDROID)
   # directly instead of through the PLT (their names stay exported for backtraces)
   target_link_options(wwhd PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
   target_link_libraries(wwhd PRIVATE cemu_latte glslang glslang-default-resource-limits SPIRV
-                                     adrenotools archive_static android nativewindow log aaudio z dl)
+                                     adrenotools archive_static android nativewindow log aaudio mediandk z dl)
   target_include_directories(wwhd PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
   # libadrenotools' hooks, loaded into the driver's linker namespace (packaged next to libwwhd.so)
   add_dependencies(wwhd main_hook hook_impl)
