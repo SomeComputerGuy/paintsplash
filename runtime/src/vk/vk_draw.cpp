@@ -552,53 +552,207 @@ static void report_compile_error(const std::string& src, uint64_t key, const std
     }
 }
 
-// ---- SPIR-V cache on disk (spirv4.bin next to shaders.bin): translations seen in earlier sessions
-// skip glslang. Records: uint64 source hash, uint32 word count, words. The file only grows: when
-// every translation changes (strictMul, mul_nonIEEE's form, finite pixel colours), a new name starts it over and the old file is deleted.
-// Only where each record is stays in memory (the whole file was ~170 MB of native heap with the head
-// start); the words are read when a module is made, and again for a module made anew (free_modules).
 static std::mutex g_spv_mutex;
-struct SpvRec { uint64_t at; uint32_t words; };
-static std::unordered_map<uint64_t, SpvRec> g_spv_index;
+struct SpvMod { uint64_t at = 0; uint32_t words = 0; uint32_t packed = 0; };
+struct SpvRecMeta { uint32_t mod = 0; bool vertex = false; uint32_t sourceLen = 1; uint64_t lo = 0, hi = 0; uint32_t usage = 0; };
+static std::vector<SpvMod> g_spv_mods;
+static std::unordered_map<uint64_t, uint32_t> g_spv_mod_by_digest;
+static std::unordered_map<uint64_t, SpvRecMeta> g_spv_index;
 static int g_spv_fd = -1;
-static uint64_t g_spv_end = 0;  // the file's length (new records go there)
+static uint64_t g_spv_recAt = 48;
+static uint64_t g_spv_sum = 14695981039346656037ull;
 static FILE* g_spv_out = nullptr;
 static size_t g_spv_disk_hits;
+
+static uint64_t spv_fold(const uint8_t* p, size_t n, uint64_t h) {
+    for (size_t i = 0; i < n; i++) h = (h ^ p[i]) * 1099511628211ull;
+    return h; }
+static uint64_t spv_fold64(uint64_t h, uint64_t v, size_t bytes) {
+    for (size_t i = 0; i < bytes; i++) h = (h ^ uint8_t(v >> (i * 8))) * 1099511628211ull;
+    return h; }
+static uint64_t spirv_fingerprint() {
+    static const char recipe[] = "WWVKSC04:glsl450:vk1.1:spv1.3:noopt:glslang15.4.0";
+    return spv_fold(reinterpret_cast<const uint8_t*>(recipe), sizeof(recipe) - 1, 14695981039346656037ull); }
+static void spv_put(std::vector<uint8_t>& out, uint64_t v, size_t bytes) {
+    for (size_t i = 0; i < bytes; i++) out.push_back(uint8_t(v >> (i * 8))); }
+
+static uint64_t spv_digest(const std::vector<uint32_t>& words) {
+    uint64_t h = 14695981039346656037ull;
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(words.data());
+    for (size_t i = 0; i < words.size() * 4; i++) h = (h ^ p[i]) * 1099511628211ull;
+    return h;
+}
+static bool spirv_valid(const std::vector<uint32_t>& words) {
+    if (words.size() < 5 || words.size() > (1u << 20) || words[0] != 0x07230203 || words[1] != 0x00010300 || !words[3] ||
+        words[3] > 0x400000 || words[4] != 0)
+        return false;
+    for (size_t i = 5; i < words.size();) {
+        size_t length = words[i] >> 16;
+        if (!length || length > words.size() - i) return false;
+        i += length;
+    }
+    return words.size() > 5;
+}
+static bool spirv_read_module(uint32_t idx, std::vector<uint32_t>& out) {
+    if (idx >= g_spv_mods.size() || g_spv_fd < 0) return false;
+    const SpvMod& m = g_spv_mods[idx];
+    std::vector<uint8_t> packed(m.packed);
+    if (pread(g_spv_fd, packed.data(), packed.size(), (off_t)m.at) != (ssize_t)packed.size()) return false;
+    out.resize(m.words);
+    uLongf len = (uLongf)m.words * 4;
+    return uncompress(reinterpret_cast<Bytef*>(out.data()), &len, packed.data(), (uLong)packed.size()) == Z_OK &&
+           len == (uLongf)m.words * 4;
+}
 
 static void compile_journal_open(const std::string& dir);
 static void spirv_cache_open(const std::string& dir) {
     compile_journal_open(dir);
-    remove((dir + "/spirv.bin").c_str());   // translations before strictMul
-    remove((dir + "/spirv2.bin").c_str());  // before the select form of mul_nonIEEE
-    remove((dir + "/spirv3.bin").c_str());  // before the finite pixel colours (finiteColorOutputs)
-    std::string path = dir + "/spirv4.bin";
-    if (FILE* f = fopen(path.c_str(), "rb")) {
-        fseek(f, 0, SEEK_END);
-        const uint64_t size = (uint64_t)ftell(f);
-        rewind(f);
-        uint64_t h;
-        uint32_t n;
-        while (fread(&h, 8, 1, f) == 1 && fread(&n, 4, 1, f) == 1 && n < (1u << 24)) {
-            uint64_t at = g_spv_end + 12;
-            if (at + (uint64_t)n * 4 > size || fseek(f, (long)n * 4, SEEK_CUR) != 0) break;
-            g_spv_index[h] = SpvRec{at, n};
-            g_spv_end = at + (uint64_t)n * 4;
+    remove((dir + "/spirv.bin").c_str());
+    remove((dir + "/spirv2.bin").c_str());
+    remove((dir + "/spirv3.bin").c_str());
+    remove((dir + "/spirv4.bin").c_str());
+    std::string path = dir + "/spirv5.bin";
+    bool ok = false;
+    uint64_t limit = 40;
+    if (int fd0 = open(path.c_str(), O_RDONLY | O_CLOEXEC); fd0 >= 0) {
+        uint8_t hdr[40] = {};
+        uint64_t size = (uint64_t)std::max<off_t>(lseek(fd0, 0, SEEK_END), 0);
+        auto u64 = [&](size_t at) { uint64_t v = 0; memcpy(&v, hdr + at, 8); return v; };
+        ok = size >= 48 && size <= (128ull << 20) && pread(fd0, hdr, 40, 0) == 40 && !memcmp(hdr, "WWVKSC04", 8) &&
+             u64(8) == spirv_fingerprint();
+        uint64_t payload = ok ? u64(16) : 0, count = ok ? u64(32) : 0;
+        if (ok && (payload > size - 40 || count > 65536)) ok = false;
+        limit = 40 + payload;
+        uint64_t sum = 14695981039346656037ull;
+        std::vector<uint8_t> chunk(65536);
+        for (uint64_t at = 40; ok && at < limit;) {
+            ssize_t got = pread(fd0, chunk.data(), (size_t)std::min<uint64_t>(chunk.size(), limit - at), (off_t)at);
+            if (got <= 0) { ok = false; break; }
+            sum = spv_fold(chunk.data(), (size_t)got, sum); at += (uint64_t)got; }
+        if (ok && sum != u64(24)) ok = false;
+        uint64_t pos = 40;
+        auto rd = [&](uint64_t& v, size_t bytes) {
+            v = 0;
+            if (bytes > limit - pos || pread(fd0, &v, bytes, (off_t)pos) != (ssize_t)bytes) return false;
+            pos += bytes; return true; };
+        uint64_t modCount = 0; if (ok && !rd(modCount, 8)) ok = false;
+        if (modCount > 65536) ok = false;
+        uint64_t psum = spv_fold64(14695981039346656037ull, modCount, 8);
+        for (uint64_t i = 0; ok && i < modCount; i++) {
+            uint64_t wc = 0, pk = 0;
+            if (!rd(wc, 4) || !rd(pk, 4)) { ok = false; break; }
+            uint64_t padded = (pk + 3) & ~3ull;
+            if (wc < 5 || wc > (1u << 20) || !pk || padded > limit - pos) { ok = false; break; }
+            std::vector<uint8_t> data((size_t)pk);
+            if (pread(fd0, data.data(), data.size(), (off_t)pos) != (ssize_t)data.size()) { ok = false; break; }
+            std::vector<uint32_t> words((size_t)wc); uLongf len = (uLongf)wc * 4;
+            if (uncompress(reinterpret_cast<Bytef*>(words.data()), &len, data.data(), (uLong)pk) != Z_OK ||
+                len != (uLongf)wc * 4 || !spirv_valid(words)) { ok = false; break; }
+            psum = spv_fold64(spv_fold64(psum, wc, 4), pk, 4); psum = spv_fold(data.data(), data.size(), psum);
+            for (uint64_t z = pk; z < padded; z++) psum = (psum ^ 0) * 1099511628211ull;
+            g_spv_mod_by_digest.emplace(spv_digest(words), (uint32_t)g_spv_mods.size());
+            g_spv_mods.push_back(SpvMod{pos, (uint32_t)wc, (uint32_t)pk}); pos += padded;
         }
-        fclose(f);
-        if (size > g_spv_end) truncate(path.c_str(), (off_t)g_spv_end);  // a record cut short: new ones follow the last whole one
+        if (ok && count * 40 != limit - pos) ok = false;
+        uint64_t recAt = pos;
+        for (uint64_t i = 0; ok && i < count; i++) {
+            uint64_t key = 0, stage = 0, slen = 0, lo = 0, hi = 0, usage = 0, midx = 0;
+            if (!rd(key, 8) || !rd(stage, 4) || !rd(slen, 4) || !rd(lo, 8) || !rd(hi, 8) || !rd(usage, 4) ||
+                !rd(midx, 4) || stage > 1 || !slen || slen > (4u << 20) || midx >= g_spv_mods.size() ||
+                !g_spv_index.emplace(key, SpvRecMeta{(uint32_t)midx, stage != 0, (uint32_t)slen, lo, hi, (uint32_t)usage}).second)
+                ok = false;
+        }
+        if (ok) { g_spv_recAt = recAt; g_spv_sum = psum; }
+        close(fd0);
     }
-    g_spv_out = fopen(path.c_str(), "ab");
+    if (!ok) {
+        g_spv_mods.clear(); g_spv_mod_by_digest.clear(); g_spv_index.clear();
+        g_spv_recAt = 48; g_spv_sum = spv_fold64(14695981039346656037ull, 0, 8); }
+    g_spv_out = fopen(path.c_str(), ok ? "r+b" : "w+b");
     g_spv_fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
-    if (!g_spv_index.empty()) LOG("[gfx] SPIR-V cache: %zu modules in %s", g_spv_index.size(), path.c_str());
+    if (!g_spv_index.empty()) LOG("[gfx] SPIR-V cache: %zu translations, %zu distinct modules in %s", g_spv_index.size(), g_spv_mods.size(), path.c_str());
 }
 
-// the SPIR-V of a translation from the disk cache (with g_spv_mutex held)
 static bool spirv_read(uint64_t hash, std::vector<uint32_t>& out) {
     auto it = g_spv_index.find(hash);
-    if (it == g_spv_index.end() || g_spv_fd < 0) return false;
-    out.resize(it->second.words);
-    size_t bytes = (size_t)it->second.words * 4;
-    return pread(g_spv_fd, out.data(), bytes, (off_t)it->second.at) == (ssize_t)bytes;
+    if (it == g_spv_index.end()) return false;
+    return spirv_read_module(it->second.mod, out) && spirv_valid(out);
+}
+
+static void spirv_store_fail() { fclose(g_spv_out); g_spv_out = nullptr; }
+static void spirv_store(uint64_t hash, const std::vector<uint32_t>& spirv, bool vertex = false, uint32_t sourceLen = 1) {
+    if (!g_spv_out || !spirv_valid(spirv)) return;
+    bool stale = false;
+    if (g_spv_index.count(hash)) {
+        std::vector<uint32_t> have;
+        if (spirv_read(hash, have)) return;
+        stale = true;
+    }
+    const uint64_t digest = spv_digest(spirv);
+    uint32_t modIdx = 0;
+    bool reuse = false;
+    if (auto dit = g_spv_mod_by_digest.find(digest); dit != g_spv_mod_by_digest.end()) {
+        std::vector<uint32_t> have;
+        reuse = spirv_read_module(dit->second, have) && have == spirv;
+        if (reuse) modIdx = dit->second;
+    }
+    std::vector<uint8_t> packed;
+    if (!reuse) {
+        packed.resize(compressBound((uLong)(spirv.size() * 4)));
+        uLongf packedLen = (uLongf)packed.size();
+        if (compress2(packed.data(), &packedLen, reinterpret_cast<const Bytef*>(spirv.data()), (uLong)(spirv.size() * 4), 1) != Z_OK)
+            return;
+        packed.resize(packedLen);
+    }
+    size_t wordsTotal = reuse ? 0 : spirv.size();
+    for (const auto& m : g_spv_mods) wordsTotal += m.words;
+    if (wordsTotal * 4 + (g_spv_index.size() + 1) * 40 + 48 > (128ull << 20)) return;
+    std::vector<uint8_t> seg, recs;
+    if (!reuse) {
+        spv_put(seg, spirv.size(), 4); spv_put(seg, packed.size(), 4);
+        seg.insert(seg.end(), packed.begin(), packed.end());
+        while (seg.size() % 4) seg.push_back(0);
+        modIdx = (uint32_t)g_spv_mods.size();
+    }
+    for (const auto& [key, meta] : g_spv_index) {
+        if (stale && key == hash) continue;
+        spv_put(recs, key, 8); spv_put(recs, meta.vertex, 4); spv_put(recs, meta.sourceLen, 4);
+        spv_put(recs, meta.lo, 8); spv_put(recs, meta.hi, 8); spv_put(recs, meta.usage, 4); spv_put(recs, meta.mod, 4); }
+    uint32_t slen = std::min(std::max(sourceLen, 1u), 4u << 20);
+    spv_put(recs, hash, 8); spv_put(recs, vertex, 4); spv_put(recs, slen, 4);
+    spv_put(recs, hash, 8); spv_put(recs, 0, 8); spv_put(recs, 0, 4); spv_put(recs, modIdx, 4);
+    uint64_t psum = g_spv_sum;
+    if (!reuse) {
+        psum = spv_fold64(14695981039346656037ull, g_spv_mods.size() + 1, 8);
+        for (const auto& m : g_spv_mods) {
+            psum = spv_fold64(spv_fold64(psum, m.words, 4), m.packed, 4);
+            std::vector<uint8_t> data(m.packed);
+            if (g_spv_fd < 0 || pread(g_spv_fd, data.data(), data.size(), (off_t)m.at) != (ssize_t)data.size()) return;
+            psum = spv_fold(data.data(), data.size(), psum);
+            for (uint32_t z = m.packed; z < ((m.packed + 3) & ~3u); z++) psum = (psum ^ 0) * 1099511628211ull; }
+        psum = spv_fold(seg.data(), seg.size(), psum);
+    }
+    uint64_t sum = spv_fold(recs.data(), recs.size(), psum);
+    uint64_t payload = (g_spv_recAt - 40) + seg.size() + recs.size();
+    bool wrote = fseek(g_spv_out, (long)g_spv_recAt, SEEK_SET) == 0 &&
+                 (seg.empty() || fwrite(seg.data(), 1, seg.size(), g_spv_out) == seg.size()) &&
+                 fwrite(recs.data(), 1, recs.size(), g_spv_out) == recs.size() &&
+                 ftruncate(fileno(g_spv_out), (off_t)(40 + payload)) == 0;
+    if (!reuse) { uint64_t mc = g_spv_mods.size() + 1; wrote = wrote && fseek(g_spv_out, 40, SEEK_SET) == 0 && fwrite(&mc, 8, 1, g_spv_out) == 1; }
+    uint8_t hdr[40] = {};
+    memcpy(hdr, "WWVKSC04", 8);
+    auto put64 = [&](size_t at, uint64_t v) { memcpy(hdr + at, &v, 8); };
+    put64(8, spirv_fingerprint()); put64(16, payload); put64(24, sum); put64(32, recs.size() / 40);
+    wrote = wrote && fseek(g_spv_out, 0, SEEK_SET) == 0 && fwrite(hdr, 1, 40, g_spv_out) == 40 && fflush(g_spv_out) == 0;
+    if (!wrote) { spirv_store_fail(); return; }
+    if (!reuse) {
+        uint32_t pk = (uint32_t)packed.size();
+        g_spv_mods.push_back(SpvMod{g_spv_recAt + 8, (uint32_t)spirv.size(), pk});
+        g_spv_mod_by_digest[digest] = modIdx;
+        g_spv_recAt += seg.size();
+        g_spv_sum = psum;
+    }
+    g_spv_index[hash] = SpvRecMeta{modIdx, vertex, slen, hash, 0, 0};
 }
 
 // ---------------------------------------------------------------- compile journal
@@ -719,18 +873,7 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
             return;
         }
         std::lock_guard<std::mutex> lk(g_spv_mutex);
-        if (g_spv_out) {
-            uint32_t n = (uint32_t)spirv.size();
-            bool ok = fwrite(&hash, 8, 1, g_spv_out) == 1 && fwrite(&n, 4, 1, g_spv_out) == 1 &&
-                      fwrite(spirv.data(), 4, n, g_spv_out) == n && fflush(g_spv_out) == 0;
-            if (ok) {
-                g_spv_index[hash] = SpvRec{g_spv_end + 12, n};
-                g_spv_end += 12 + (uint64_t)n * 4;
-            } else {  // the file can't be trusted any more: no further records
-                fclose(g_spv_out);
-                g_spv_out = nullptr;
-            }
-        }
+        spirv_store(hash, spirv, vertex, (uint32_t)src.size());
     }
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     ci.codeSize = spirv.size() * 4;
@@ -2577,7 +2720,11 @@ static VkSamplerAddressMode address_mode(uint32_t c) {
     case 0: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
     case 1: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
     case 2: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    case 3: case 5: case 7:
+    case 3:
+        if (!R.mirrorClampToEdge) {
+            static std::atomic<int> mirrored{0}; int n = ++mirrored;
+            if (n == 1 || n == 10 || n == 100)
+                LOG("[gfx] mirror-once sampler on a device without mirror-clamp-to-edge: %d axes degraded to mirrored repeat", n); }
         return R.mirrorClampToEdge ? VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
     default: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
     }
