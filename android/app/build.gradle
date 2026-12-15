@@ -26,6 +26,16 @@ def remotePlay = project.hasProperty('wwhdRemotePlay') ? project.property('wwhdR
 def loot = project.hasProperty('wwhdLoot') ? project.property('wwhdLoot').toString().toBoolean() : !publicRelease
 // houses without loading (Game > Walk-through doors, a proof of concept): not in published releases yet (-PwwhdSeamless=true)
 def seamless = project.hasProperty('wwhdSeamless') ? project.property('wwhdSeamless').toString().toBoolean() : !publicRelease
+def turnipAssets = layout.buildDirectory.dir('generated/turnip').get().asFile
+def turnipExplicit = project.findProperty('wwhdTurnip')?.toString()
+def turnipZip = turnipExplicit == 'none' ? null
+        : turnipExplicit ? file(turnipExplicit)
+        : new File((project.findProperty('wwhdTurnipDir') ?: System.getenv('TURNIP_OUT') ?: "${System.getProperty('user.home')}/.cache/paintsplash-turnip/out") as String, 'turnip_paintsplash.zip')
+def bundledTurnip = turnipZip != null && turnipZip.isFile()
+if (turnipExplicit != null && turnipExplicit != 'none' && !turnipZip.isFile())
+    throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
+if (turnipExplicit == null && project.hasProperty('wwhdTurnipDir') && !bundledTurnip)
+    throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
 
 tasks.register('checkJniNames', Exec) {
     commandLine 'python3', new File(rootProject.projectDir, '../tools/check_jni_names.py').path, new File(rootProject.projectDir, '..').path
@@ -74,6 +84,7 @@ android {
                 if (project.hasProperty('wwhdGenObjects')) arguments "-DGEN_OBJECTS=${project.property('wwhdGenObjects')}"
                 // -PwwhdDeviceRecomp: no game code in the APK; the app recompiles it on the device
                 if (project.hasProperty('wwhdDeviceRecomp')) arguments '-DWWHD_DEVICE_RECOMP=ON'
+                if (bundledTurnip) arguments '-DWWHD_BUNDLED_TURNIP=ON'
                 if (project.hasProperty('wwhdLlvmDir')) arguments "-DWWHD_LLVM_DIR=${project.property('wwhdLlvmDir')}"
                 if (project.hasProperty('wwhdDecomp')) arguments '-DWWHD_DECOMP=ON'
                 if (project.hasProperty('wwhdDecompRuntimeOnly')) arguments '-DWWHD_DECOMP=ON', '-DWWHD_DECOMP_RUNTIME_ONLY=ON'
@@ -140,7 +151,7 @@ android {
     // private/shader-template/template.bin next to the repository.
     sourceSets {
         main {
-            assets.srcDirs += [templateAssets, randoAssets]
+            assets.srcDirs += [templateAssets, randoAssets, turnipAssets]
         }
         debug {
             if (privateAssets.isDirectory()) assets.srcDirs += [privateAssets]
@@ -191,3 +202,42 @@ def copyRandoData = tasks.register('copyRandoData', Sync) {
     from(new File(r, 'wwhd')) { into 'wwhd' }  // the spoiler log's places (tools/rando/spoiler_places.py)
 }
 preBuild.dependsOn copyRandoData
+
+def copyBundledTurnip = tasks.register('copyBundledTurnip', Sync) {
+    if (bundledTurnip) {
+        from(turnipZip) { rename { 'bundled.zip' }; into 'gpu_drivers' }
+        inputs.file(turnipZip)
+        doFirst {
+            def zip = new java.util.zip.ZipFile(turnipZip)
+            try {
+                def names = zip.entries().collect { it.name }
+                if (!names.containsAll(['meta.json', 'libvulkan_freedreno.so', 'LICENSE']) || names.size() != 3)
+                    throw new GradleException("bundled Turnip package ${turnipZip} lacks meta.json, libvulkan_freedreno.so or LICENSE, or has extra entries")
+                def meta = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('meta.json')))
+                def pin = new groovy.json.JsonSlurper().parse(file('gpu_driver/pin.json'))
+                if (meta.schemaVersion != 1)
+                    throw new GradleException("bundled Turnip package ${turnipZip} has meta.schemaVersion ${meta.schemaVersion}, not 1")
+                if (meta.libraryName != pin.libraryName)
+                    throw new GradleException("bundled Turnip package ${turnipZip} names ${meta.libraryName}, expected ${pin.libraryName}")
+                if (meta.name != pin.name || meta.packageVersion != pin.packageVersion || meta.minApi != pin.minApi || meta.driverVersion == null || !meta.driverVersion.startsWith(pin.driverVersionPrefix))
+                    throw new GradleException("bundled Turnip package ${turnipZip} does not match gpu_driver/pin.json; rebuild it with tools/android/build-turnip.sh")
+                def bytes = zip.getInputStream(zip.getEntry('libvulkan_freedreno.so')).bytes
+                if (bytes.length < 20 || bytes[0] != 0x7f || bytes[1] != 'E' || bytes[2] != 'L' || bytes[3] != 'F' || bytes[4] != 2 || bytes[5] != 1 || bytes[6] != 1 || bytes[16] != 3 || bytes[17] != 0 || (bytes[18] & 0xff) != 183 || bytes[19] != 0)
+                    throw new GradleException("bundled Turnip library in ${turnipZip} is not an ELF64 little-endian AArch64 shared object")
+                def sha = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+                if (sha != pin.sha256So)
+                    throw new GradleException("bundled Turnip library sha256 ${sha} does not match gpu_driver/pin.json; rebuild it with tools/android/build-turnip.sh and update the pin")
+                logger.lifecycle("Bundled Turnip GPU driver: ${meta.name} ${meta.driverVersion} from ${turnipZip}")
+            } finally {
+                zip.close()
+            }
+        }
+    } else {
+        logger.lifecycle('No bundled Turnip GPU driver (tools/android/build-turnip.sh builds one)')
+        delete new File(turnipAssets, 'gpu_drivers/bundled.zip')
+    }
+    into turnipAssets
+    inputs.file(file('gpu_driver/pin.json'))
+    inputs.property('turnip', turnipZip != null && turnipZip.isFile() ? turnipZip.path : '')
+}
+preBuild.dependsOn copyBundledTurnip

@@ -1124,7 +1124,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private String applyGpuDriver() {
         if (!GpuDrivers.supported()) return null;
-        GpuDrivers.Driver d = GpuDrivers.find(this, prefs.getString("gpu_driver", ""));
+        String pref = prefs.getString("gpu_driver", "");
+        GpuDrivers.Driver d = GpuDrivers.find(this, pref);
+        if (d != null ? d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)
+                : pref.startsWith(GpuDrivers.BUNDLED_PREFIX) || !prefs.contains("gpu_driver")) {
+            String seeded = GpuDrivers.seedBundled(this);
+            if (seeded != null) {
+                d = GpuDrivers.find(this, seeded);
+                File[] stale = GpuDrivers.root(this).listFiles(f -> f.isDirectory()
+                        && f.getName().startsWith(GpuDrivers.BUNDLED_PREFIX) && !f.getName().equals(seeded));
+                if (stale != null) for (File f : stale) Backup.deleteTree(f);
+            }
+        }
         if (d == null) return null;
         File probe = new File(d.dir, ".probe");
         if (probe.exists()) {  // crashed, hung or couldn't be loaded at its last start
@@ -1164,11 +1175,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     String gpuDriverLabel() {
-        GpuDrivers.Driver d = GpuDrivers.find(this, prefs.getString("gpu_driver", ""));
+        GpuDrivers.Driver d = GpuDrivers.find(this, gpuDriverId());
         return d != null ? d.name : getString(R.string.gpu_driver_system);
     }
 
-    String gpuDriverId() { return prefs.getString("gpu_driver", ""); }
+    String gpuDriverId() {
+        String id = prefs.getString("gpu_driver", "");
+        if (id.isEmpty() ? !prefs.contains("gpu_driver") : id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
+            String seeded = GpuDrivers.seedBundled(this);
+            if (seeded != null) return seeded;
+        }
+        return id;
+    }
 
     /** Uses driver `id` ("" = the system's) from a restart on, after asking. */
     void chooseGpuDriver(String id, String name) {

@@ -314,6 +314,9 @@ elseif(ANDROID)
     "BS::thread_pool (part of the randomizer)|MIT|${RANDO_DIR}/libs/thread-pool/LICENSE.txt"
     "hash-library (part of the randomizer)|Zlib|"
     "Color Splash Improve Performance graphic pack (bundled in the app, Mods)|CC0-1.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-CC0.txt")
+  if(WWHD_BUNDLED_TURNIP)
+    list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")
+  endif()
   set(WWHD_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
   if(EXISTS ${WWHD_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
     find_package(LLVM REQUIRED CONFIG PATHS ${WWHD_LLVM_DIR}/lib/cmake/llvm NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)

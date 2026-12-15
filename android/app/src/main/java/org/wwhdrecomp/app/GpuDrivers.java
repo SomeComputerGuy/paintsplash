@@ -33,6 +33,10 @@ import java.util.zip.ZipInputStream;
 final class GpuDrivers {
     private GpuDrivers() {}
 
+    static final String BUNDLED_PREFIX = "bundled-";
+
+    private static byte[] bundledZip;
+
     static final class Driver {
         String id, name, version, description, library, vendor; int minApi;
 
@@ -66,7 +70,7 @@ final class GpuDrivers {
         java.util.Arrays.sort(dirs);
         for (File d : dirs) {
             Driver drv = read(d);
-            if (drv != null) out.add(drv);
+            if (drv != null && !drv.id.startsWith(BUNDLED_PREFIX)) out.add(drv);
         }
         return out;
     }
@@ -132,16 +136,21 @@ final class GpuDrivers {
 
     /** Unpacks a driver package; returns its id. Throws with a message for the user if it isn't one. */
     static String install(Context c, Uri uri) throws IOException {
+        try (InputStream in = c.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("no data");
+            return installZip(c, in, null);
+        }
+    }
+
+    private static String installZip(Context c, InputStream in, String fixedId) throws IOException {
         File tmp = new File(root(c), ".install");
         Backup.deleteTree(tmp);
         if (!tmp.mkdirs()) throw new IOException("cannot create " + tmp);
         long total = 0, before = 0; int entries = 0; java.util.HashSet<String> seen = new java.util.HashSet<>();
-        try (InputStream in = c.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("no data");
+        try {
             ZipInputStream zip = new ZipInputStream(in);
             byte[] buf = new byte[1 << 16];
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                // only meta.json and libraries at the top level; nothing else is needed
                 String n = e.getName(); before = total;
                 if (++entries > 4096 || !seen.add(n) || e.isDirectory() || n.contains("/") || n.contains("\\") || n.contains(":") || !(n.equals("meta.json") || n.endsWith(".so") || n.equals("LICENSE") || n.equals("LICENSE.txt") || n.equals("README.md"))) throw new IOException(c.getString(R.string.gpu_driver_not_package));
                 try (OutputStream out = new FileOutputStream(new File(tmp, n))) {
@@ -162,9 +171,12 @@ final class GpuDrivers {
             throw new IOException(c.getString(R.string.gpu_driver_not_package));
         }
         if (d.minApi > android.os.Build.VERSION.SDK_INT) { Backup.deleteTree(tmp); throw new IOException("this driver package needs a newer Android version"); }
-        // the id: the package's name, made file-safe (installing the same package again replaces it)
-        String id = (d.name + "-" + d.version).replaceAll("[^A-Za-z0-9._-]+", "_");
-        if (id.length() > 80) id = id.substring(0, 80);
+        String id = fixedId;
+        if (id == null) {
+            id = (d.name + "-" + d.version).replaceAll("[^A-Za-z0-9._-]+", "_");
+            if (id.startsWith(BUNDLED_PREFIX)) id = "user-" + id;
+            if (id.length() > 80) id = id.substring(0, 80);
+        }
         File dest = new File(root(c), id);
         Backup.deleteTree(dest);
         if (!tmp.renameTo(dest)) {
@@ -172,6 +184,102 @@ final class GpuDrivers {
             throw new IOException("cannot move " + tmp);
         }
         return id;
+    }
+
+    static Driver bundled(Context c) {
+        String id = seedBundled(c);
+        return id == null ? null : find(c, id);
+    }
+
+    static String seedBundled(Context c) {
+        if (!supported()) return null;
+        if (bundledZip == null) {
+            try (InputStream in = c.getAssets().open("gpu_drivers/bundled.zip")) {
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[1 << 16];
+                for (int k; (k = in.read(buf)) > 0; ) bos.write(buf, 0, k);
+                bundledZip = bos.toByteArray();
+            } catch (IOException e) {
+                return null;
+            }
+        }
+        byte[] zipBytes = bundledZip;
+        JSONObject m;
+        try {
+            m = bundledMeta(new java.io.ByteArrayInputStream(zipBytes));
+        } catch (IOException e) {
+            return null;
+        }
+        if (m == null) return null;
+        String version = bundledVersion(m);
+        if (version.isEmpty()) return null;
+        String id = bundledId(version);
+        Driver have = find(c, id);
+        if (have == null || !sameLibrary(have, zipBytes, optStr(m, "libraryName"))) {
+            try (InputStream in = new java.io.ByteArrayInputStream(zipBytes)) {
+                id = installZip(c, in, id);
+            } catch (IOException e) {
+                android.util.Log.w("GpuDrivers", "bundled driver seed failed", e);
+                return null;
+            }
+        }
+        return id;
+    }
+
+    private static String bundledVersion(JSONObject m) {
+        String v = optStr(m, "driverVersion");
+        return v.isEmpty() ? optStr(m, "packageVersion") : v;
+    }
+
+    private static JSONObject bundledMeta(InputStream in) throws IOException {
+        byte[] b = entry(in, "meta.json", 16384);
+        if (b == null) return null;
+        try {
+            return new JSONObject(new String(b, StandardCharsets.UTF_8));
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    private static byte[] zipEntry(byte[] zipBytes, String name) throws IOException {
+        return entry(new java.io.ByteArrayInputStream(zipBytes), name, Integer.MAX_VALUE);
+    }
+
+    private static byte[] entry(InputStream in, String name, int cap) throws IOException {
+        ZipInputStream zip = new ZipInputStream(in);
+        byte[] buf = new byte[1 << 16];
+        for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+            if (!e.getName().equals(name)) continue;
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            for (int k; (k = zip.read(buf)) > 0; ) {
+                bos.write(buf, 0, k);
+                if (bos.size() > cap) return null;
+            }
+            return bos.toByteArray();
+        }
+        return null;
+    }
+
+    private static String verifiedLibrary;
+
+    private static boolean sameLibrary(Driver have, byte[] zipBytes, String lib) {
+        if (!have.library.equals(lib)) return false;
+        try {
+            java.nio.file.Path p = new File(have.dir, lib).toPath();
+            String key = p + " " + Files.size(p) + " " + Files.getLastModifiedTime(p);
+            if (key.equals(verifiedLibrary)) return true;
+            byte[] want = zipEntry(zipBytes, lib);
+            if (want == null || !java.util.Arrays.equals(want, Files.readAllBytes(p))) return false;
+            verifiedLibrary = key;
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static String bundledId(String version) {
+        String id = BUNDLED_PREFIX + version.replaceAll("[^A-Za-z0-9._-]+", "_");
+        return id.length() > 80 ? id.substring(0, 80) : id;
     }
 
     static void remove(Context c, String id) {

@@ -1,0 +1,8 @@
+{
+  "name": "Turnip for Paint Splash",
+  "packageVersion": "ps1",
+  "driverVersionPrefix": "27.0.0-devel-16542c5a33-",
+  "libraryName": "libvulkan_freedreno.so",
+  "minApi": 30,
+  "sha256So": "8bd62c9a2b6f08a415dc026f49dcd720402f7addd4116df620d20613ae63b47c"
+}

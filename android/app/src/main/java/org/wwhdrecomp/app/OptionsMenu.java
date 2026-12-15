@@ -889,6 +889,20 @@ final class OptionsMenu extends Dialog {
         String cur = a.gpuDriverId();
         driverRow(a.getString(R.string.gpu_driver_system), a.getString(R.string.gpu_driver_system_hint), cur.isEmpty(),
                 () -> a.chooseGpuDriver("", a.getString(R.string.gpu_driver_system)));
+        GpuDrivers.Driver bundled = GpuDrivers.bundled(getContext());
+        if (bundled != null) {
+            boolean active = bundled.id.equals(cur);
+            driverRow(bundled.name + " (" + a.getString(R.string.gpu_driver_bundled) + ")", bundled.version, active, () -> {
+                GameDialog dlg = new GameDialog(getContext()).title(bundled.name)
+                        .message(bundled.version + (bundled.description.isEmpty() ? "" : "\n\n" + bundled.description))
+                        .button(R.string.opt_cancel, null);
+                if (!active) dlg.button(R.string.gpu_driver_use, () -> {
+                    String id = GpuDrivers.seedBundled(getContext());
+                    if (id != null) a.chooseGpuDriver(id, bundled.name);
+                });
+                dlg.show();
+            });
+        }
         for (GpuDrivers.Driver d : GpuDrivers.list(getContext())) {
             boolean active = d.id.equals(cur);
             driverRow(d.name, d.version, active, () -> {
