@@ -13,7 +13,9 @@
 #include <cstdio>
 #include <cstring>
 #include <strings.h>
+#include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -34,13 +36,33 @@ enum FSStatus : int32_t {
     FS_NOT_FILE = -7,
     FS_NOT_DIR = -8,
     FS_ACCESS_ERROR = -10,
+    FS_MEDIA_ERROR = -17,
 };
 
 struct OpenFile {
     FILE* f;
     std::string path;  // guest path
     std::string mode;
+    std::string final_host, part; bool failed = false;
 };
+std::atomic<uint32_t> g_parts{0};
+
+bool hidden(const std::string& n) {
+    size_t d = n.find_last_not_of("0123456789") + 1;
+    return n == "." || n == ".." || (d < n.size() && d >= 5 && n.compare(d - 5, 5, ".part") == 0);
+}
+
+std::string prepare_temp(const std::string& final_host, bool keep_contents) {
+    std::error_code ec;
+    std::string tmp = final_host + ".part" + std::to_string(++g_parts);
+    unlink(tmp.c_str());
+    if (keep_contents && std::filesystem::exists(final_host, ec) && !std::filesystem::copy_file(final_host, tmp, ec)) {
+        unlink(tmp.c_str());
+        tmp.clear();
+    }
+    return tmp;
+}
+
 struct OpenDir {
     DIR* d;  // null: a folder only mod packs have
     std::string path;  // host path
@@ -223,11 +245,16 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
         make_parent_dirs(hp);
         own_file_for_writing(hp);
     }
+    std::string final_host, part;
+    if (mode.find_first_of("wa+") != std::string::npos && gpath.rfind("/vol/save/", 0) == 0) {
+        if ((part = prepare_temp(final_host = hp, mode[0] != 'w')).empty()) return FS_ACCESS_ERROR;
+        hp = part;
+    }
     std::string m = mode;
     if (m.find('b') == std::string::npos) m += "b";
     FILE* f = fopen(hp.c_str(), m.c_str());
     TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
-    if (!f) return FS_NOT_FOUND;
+    if (!f) { unlink(part.c_str()); return FS_NOT_FOUND; }
     // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
     // for this app (issue #70; no other app can enter files/ anyway)
     if (mode.find_first_of("wa+") != std::string::npos && fstat(fileno(f), &st) == 0 && st.st_uid == getuid() &&
@@ -235,7 +262,7 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
         fchmod(fileno(f), (st.st_mode & 07777) | 0664);
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
-    g_files[h] = {f, gpath, m};
+    g_files[h] = {f, gpath, m, final_host, part};
     st32(out_handle, h);
     return FS_OK;
 }
@@ -375,7 +402,14 @@ int32_t do_rewind_dir(uint32_t, uint32_t handle) {
 }
 
 // ---------------------------------------------------------------- FS
-HLE(coreinit, FSInit) {}
+HLE(coreinit, FSInit) {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        std::error_code ec;
+        for (auto it = std::filesystem::recursive_directory_iterator(config::save_dir, ec); it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
+            if (hidden(it->path().filename().string())) std::filesystem::remove(it->path(), ec);
+    });
+}
 HLE(coreinit, FSShutdown) {}
 HLE(coreinit, FSAddClient) {
     uint32_t client = arg(c, 0);
@@ -450,14 +484,26 @@ HLE(coreinit, FSOpenFile) {
 
 HLE(coreinit, FSCloseFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_files.find(arg(c, 2));
-    bool found = it != g_files.end();
-    if (found) {
-        fclose(it->second.f);
-        g_files.erase(it);
+    OpenFile of{};
+    int32_t status = -0x400;
+    {
+        std::lock_guard<std::mutex> lk(g_fs_mutex);
+        auto it = g_files.find(arg(c, 2));
+        if (it != g_files.end()) { of = it->second; g_files.erase(it); status = FS_OK; }
     }
-    ret_cmd(c, arg(c, 1), found ? FS_OK : (uint32_t)-0x400);
+    if (status == FS_OK) {
+        BlockingScope b;
+        bool ok = !of.failed && (of.final_host.empty() || (fflush(of.f) == 0 && fsync(fileno(of.f)) == 0));
+        ok = fclose(of.f) == 0 && ok;
+        if (!of.final_host.empty() && ok && rename(of.part.c_str(), of.final_host.c_str()) == 0) {
+            if (int d = open(of.final_host.substr(0, of.final_host.rfind('/')).c_str(), O_RDONLY | O_DIRECTORY); d >= 0) { fsync(d); close(d); }
+        } else if (!of.final_host.empty()) {
+            unlink(of.part.c_str());
+            LOG("[fs] writing %s failed; the save is unchanged", of.final_host.c_str());
+            status = FS_MEDIA_ERROR;
+        }
+    }
+    ret_cmd(c, arg(c, 1), (uint32_t)status);
 }
 
 uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
@@ -480,11 +526,17 @@ uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
 
 int32_t do_read_with_pos(uint32_t, uint32_t handle, uint32_t dst, size_t bytes, uint32_t pos, uint32_t size) {
     FILE* f = file(handle);
-    if (!f) return -0x400;
-    fseek(f, (long)pos, SEEK_SET);
-    if (!size) return 0;
-    uint32_t n = do_read_into(handle, dst, bytes);
-    return (int32_t)(n / size);
+    if (!f) return -0x400; if (!size) return 0;
+    size_t done = 0; { BlockingScope b;
+        while (done < bytes) {
+            char buf[8192]; void* out = dst ? (void*)(mem::ptr(dst) + done) : (void*)buf;
+            size_t want = dst ? bytes - done : bytes - done < sizeof buf ? bytes - done : sizeof buf;
+            ssize_t n = pread(fileno(f), out, want, (off_t)(pos + done));
+            if (n <= 0) break; done += (size_t)n;
+        }
+        if (dst && done) memw::mark(dst, (uint32_t)done); fseeko(f, (off_t)(pos + done), SEEK_SET);
+    }
+    return (int32_t)(done / size);
 }
 
 HLE(coreinit, FSReadFile) {
@@ -535,7 +587,8 @@ HLE(coreinit, FSWriteFile) {
                 n += w;
             }
         }
-        fflush(f);
+        bool flushed = fflush(f) == 0;
+        if (n != total || !flushed) { std::lock_guard<std::mutex> lk(g_fs_mutex); auto it = g_files.find(arg(c, 5)); if (it != g_files.end()) it->second.failed = true; }
     }
     ret_cmd(c, arg(c, 1), (uint32_t)(n / size));
 }
@@ -590,7 +643,7 @@ HLE(coreinit, FSReadDir) {
     };
     struct dirent* de;
     while (od.d && (de = readdir(od.d))) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+        if (hidden(de->d_name)) continue;
         struct stat st;
         if (stat((od.path + "/" + de->d_name).c_str(), &st) != 0) continue;
         if (!od.extra.empty()) {  // a pack's file of the same name stands in for it
@@ -737,7 +790,7 @@ void fs_ss_save(ss::Writer& w) {
 void fs_ss_load(ss::Reader& r) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t next = r.u32();
-    for (auto& [h, f] : g_files) fclose(f.f);
+    for (auto& [h, f] : g_files) { fclose(f.f); unlink(f.part.c_str()); }
     g_files.clear();
     for (auto& [h, d] : g_dirs)
         if (d.d) closedir(d.d);
@@ -747,15 +800,17 @@ void fs_ss_load(ss::Reader& r) {
         uint32_t h = r.u32();
         std::string gp = r.str(), mode = r.str();
         uint64_t pos = r.u64();
-        // reopening must not truncate or create: writers continue in update mode
-        std::string m = mode.find_first_of("wa+") != std::string::npos ? "r+b" : "rb";
-        FILE* f = fopen(host_path(gp).c_str(), m.c_str());
-        if (!f) {
-            LOG("[savestate] cannot reopen %s", gp.c_str());
-            continue;
+        std::string host = host_path(gp), final_host, part;
+        bool writer = mode.find_first_of("wa+") != std::string::npos;
+        FILE* f = nullptr;
+        if (writer && gp.rfind("/vol/save/", 0) == 0) {
+            final_host = host;
+            if (!(part = prepare_temp(host, true)).empty() && !(f = fopen(part.c_str(), "r+b"))) f = fopen(part.c_str(), "w+b");
+        } else {
+            f = fopen(host.c_str(), writer ? "r+b" : "rb");
         }
-        fseeko(f, (off_t)pos, SEEK_SET);
-        g_files[h] = {f, gp, mode};
+        if (!f) { LOG("[savestate] cannot reopen %s", gp.c_str()); continue; }
+        fseeko(f, (off_t)pos, SEEK_SET); g_files[h] = {f, gp, mode, final_host, part};
     }
     n = r.u32();
     for (uint32_t i = 0; i < n && r.ok; i++) {
@@ -768,7 +823,7 @@ void fs_ss_load(ss::Reader& r) {
         while (od.read < read) {
             struct dirent* de = readdir(d);
             if (!de) break;
-            if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+            if (hidden(de->d_name)) continue;
             od.read++;
         }
         g_dirs[h] = od;
