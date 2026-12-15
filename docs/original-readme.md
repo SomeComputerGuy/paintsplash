@@ -52,26 +52,20 @@ redistributed. The `.gitignore` keeps all of it out of the repository.
 - macOS on Apple Silicon
 - Xcode command line tools (`xcode-select --install`)
 - CMake 3.20 or newer
-- Python 3 with `pycryptodome` (disc extraction): `pip3 install pycryptodome`
 - optional: `capstone` (`pip3 install capstone`) for the disassembler helper `tools/ppcdis.py`
 - optional, decompilation tools only: `ninja` and the requirements of the zeldaret/tww build
   (see below)
 
-You also need, from your own console and disc:
-
-- a disc image of The Wind Waker HD (USA) in `.wud` or `.wux` format;
-- its disc key (16 bytes) in a `.key` file next to the image, with the same base name;
-- the Wii U common key, either in a file `common.key` (16 raw bytes or 32 hex digits) next to
-  the image or in the current directory, or in the `WIIU_COMMON_KEY` environment variable
-  (32 hex digits).
+You also need a decrypted Cemu archive (`.wua`) of The Wind Waker HD (USA), dumped from your
+own console.
 
 None of these are included or will be provided.
 
 ## Building
 
 ```sh
-# 1. extract the game into game/ (game.wux with game.key next to it, plus your common key)
-python3 tools/wudextract.py game.wux extract game
+# 1. extract your decrypted .wua archive into game/ (the Android app's setup extracts it on-device into its files/game folder; pull that folder here)
+adb pull /sdcard/Android/data/io.github.somecomputerguy.paintsplash/files/game game
 #    -> game/code/cking.rpx, game/content/..., game/meta/...
 
 # 2. recompile the game code to C (writes build/gen/; stays on your machine)
@@ -225,7 +219,7 @@ Vendored third-party code keeps its own license: Cemu (MPL-2.0), metal-cpp (Apac
 
 GPU address library, shader decompiler and a few reference structures are vendored from
 [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, see `runtime/third_party/cemu/LICENSE.txt`);
-`tools/wudextract.py`, `runtime/src/espresso_fp.c` and parts of the OS layer are ported from or
+`runtime/src/espresso_fp.c` and parts of the OS layer are ported from or
 follow Cemu as noted in those files. Also vendored: [metal-cpp](https://developer.apple.com/metal/cpp/)
 (Apache-2.0, `runtime/third_party/metal-cpp/LICENSE.txt`) and [{fmt}](https://github.com/fmtlib/fmt)
 (MIT, `runtime/third_party/fmt/LICENSE`).

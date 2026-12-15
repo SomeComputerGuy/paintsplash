@@ -1216,15 +1216,14 @@
         <item>十字ボタン右</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">ゲームファイルが見つからないか、このビルドに合っていません。\n\nこのアプリにはあなたのゲームから再コンパイルしたコードだけが入っています。同じダンプから取り出したゲームファイルが必要です。パソコンで取り出して（README.md：tools/wudextract.pyを参照）、できたフォルダー（中にcode/、content/、meta/）を次の場所にコピーしてください：\n\n%1$s\n\n例：adb push game /sdcard/Android/data/io.github.somecomputerguy.paintsplash/files/\n\n問題：%2$s</string>
+    <string name="setup_text">ゲームファイルが見つからないか、このビルドに合っていません。\n\nこのアプリにはあなたのゲームから再コンパイルしたコードだけが入っています。同じダンプから取り出したゲームファイルが必要です。下のボタンでこのデバイス上で.wuaアーカイブを取り出し、次の場所に保存してください：\n\n%1$s\n\n問題：%2$s</string>
     <string name="setup_retry">もう一度確認</string>
-    <string name="setup_welcome">ようこそ！\n\nこのアプリにはゲームファイルは入っていません。お持ちのWii U版「ゼルダの伝説 風のタクト HD」（北米版、欧州版、日本版）を遊びます。\n\n次の3つのファイルをこの端末に置いて、まとめて選んでください：\n•  ディスクイメージ（.wuxか.wud）\n•  そのディスクキー（イメージの名前に.key）\n•  本体のコモンキー（common.key）\n\nまたはゲームのCemuアーカイブ（.wua）を選んでください。キーは不要です。\n\nアプリはゲームファイル（約1.7 GB）を取り出し、この端末用にゲームのコードを準備します。最初の一度だけで、端末のプロセッサーにより時間がかかります。</string>
+    <string name="setup_welcome">ようこそ！\n\nこのアプリにはゲームファイルは入っていません。お持ちのWii U版「ゼルダの伝説 風のタクト HD」（北米版、欧州版、日本版）を遊びます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nアプリはゲームファイル（約1.7 GB）を取り出し、この端末用にゲームのコードを準備します。最初の一度だけで、端末のプロセッサーにより時間がかかります。</string>
     <string name="setup_problem">見つかったゲームファイルが動きません：%1$s</string>
-    <string name="setup_extract">ディスクイメージか.wuaから取り出す…</string>
+    <string name="setup_extract">.wuaアーカイブから取り出す…</string>
     <string name="setup_extract_files">ゲームファイルを選ぶ…</string>
-    <string name="extract_missing">ディスクイメージ、そのディスクキー、本体のコモンキーをまとめて選んでください（最初のものを長押しして、ほかをタップ）：\n\n%1$s イメージ（.wuxか.wud）\n%2$s そのディスクキー（イメージの名前に.key）\n%3$s common.key\n\nまたはゲームのCemuアーカイブ（.wua）。\n\n選択画面にファイルが出ない場合は、Downloadに直接置いて、そこでダウンロードを開いてください。</string>
-    <string name="extract_bad_key">キーファイルは16バイトか16進数32けたでなければなりません。</string>
-    <string name="extract_running">ディスクイメージからゲームを取り出しています…</string>
+    <string name="extract_missing">ゲームのCemuアーカイブ（.wua）を選んでください：\n\n%1$s アーカイブ（.wua）\n\n選択画面にファイルが出ない場合は、Downloadに直接置いて、そこでダウンロードを開いてください。</string>
+    <string name="extract_running">.wuaアーカイブからゲームを取り出しています…</string>
     <string name="extract_detail">%1$d / %2$d MB（%3$.0f MB/s）</string>
     <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">ゲームの準備</string>
@@ -1847,7 +1846,7 @@
     <string name="tv_setup_text">テレビでは：コントローラー（Bluetooth または USB）で遊びます。メニューはリモコンでも操作できます。このテレビにファイル選択がない場合は、ファイルをこのフォルダにコピーして（adb push、または書き込みできるファイルマネージャーで）「アプリのフォルダのファイルを使う」を選んでください：\n%1$s</string>
     <string name="tv_import_button">アプリのフォルダのファイルを使う</string>
     <string name="tv_import_title">アプリのフォルダのファイル</string>
-    <string name="tv_import_empty">フォルダは空です。ディスクイメージと2つのキー、または Cemu アーカイブ（.wua）を次の場所にコピーしてください：\n%1$s\n\nたとえばパソコンから：adb push MyGame.wua %1$s/</string>
+    <string name="tv_import_empty">フォルダは空です。ゲームの Cemu アーカイブ（.wua）を次の場所にコピーしてください：\n%1$s\n\nたとえばパソコンから：adb push MyGame.wua %1$s/</string>
     <string name="tv_no_chooser_title">ファイル選択がありません</string>
     <string name="tv_no_chooser">この端末にはアプリ用のファイル選択がありません（テレビによくあります）。ファイル選択のあるファイルマネージャーを入れるか、adb push でファイルをこのフォルダにコピーしてください：\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->

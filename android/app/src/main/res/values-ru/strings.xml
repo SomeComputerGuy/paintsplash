@@ -1218,23 +1218,14 @@
         <item>Крестовина вправо</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">Файлы игры не найдены или не подходят этой сборке.\n\nПриложение содержит только рекомпилированный код, собранный из вашей копии игры, — ему нужны извлечённые файлы из того же дампа. Извлеките их на компьютере (см. README.md: tools/wudextract.py), затем скопируйте получившуюся папку (внутри code/, content/ и meta/) в:\n\n%1$s\n\nНапример: adb push game /sdcard/Android/data/io.github.somecomputerguy.paintsplash/files/\n\nПроблема: %2$s</string>
+    <string name="setup_text">Файлы игры не найдены или не подходят этой сборке.\n\nПриложение содержит только рекомпилированный код, собранный из вашей копии игры, — ему нужны извлечённые файлы из того же дампа. Извлеките ваш расшифрованный архив .wua кнопкой ниже на этом устройстве в:\n\n%1$s\n\nПроблема: %2$s</string>
     <string name="setup_retry">Проверить снова</string>
-    <string name="setup_welcome">Добро пожаловать!\n\nВ этом приложении нет файлов игры. Оно играет вашу собственную копию The Legend of Zelda: The Wind Waker HD для Wii U (версии США, Европы или Японии).\n\nПоложите эти три файла на устройство и выберите их вместе:\n•  образ диска (.wux или .wud)\n•  его ключ диска (имя образа с .key)\n•  общий ключ консоли (common.key)\n\nИли выберите архив вашей игры от Cemu (.wua); ему ключи не нужны.\n\nЗатем приложение извлечёт файлы игры (около 1.7 ГБ) и подготовит код игры для этого устройства. Это происходит один раз и занимает время, зависящее от процессора устройства.</string>
+    <string name="setup_welcome">Добро пожаловать!\n\nВ этом приложении нет файлов игры. Оно играет вашу собственную копию The Legend of Zelda: The Wind Waker HD для Wii U (версии США, Европы или Японии).\n\nВыберите архив вашей игры от Cemu (.wua).\n\nЗатем приложение извлечёт файлы игры (около 1.7 ГБ) и подготовит код игры для этого устройства. Это происходит один раз и занимает время, зависящее от процессора устройства.</string>
     <string name="setup_problem">Найденные файлы игры не работают: %1$s</string>
-    <string name="setup_extract">Извлечь из образа диска или .wua…</string>
+    <string name="setup_extract">Извлечь из вашего архива .wua…</string>
     <string name="setup_extract_files">Выбрать файлы игры…</string>
-    <string name="extract_missing">Выберите образ диска, его ключ диска и общий ключ консоли вместе (долгое нажатие на первом, затем коснитесь остальных):
-
-%1$s образ (.wux или .wud)
-%2$s его ключ диска (имя образа с .key)
-%3$s common.key
-
-Или архив вашей игры от Cemu (.wua).
-
-Если в выборе файлов их не видно, положите их прямо в Download и откройте «Загрузки» там.</string>
-    <string name="extract_bad_key">Файл ключа должен содержать 16 байт или 32 шестнадцатеричные цифры.</string>
-    <string name="extract_running">Извлечение игры из образа диска…</string>
+    <string name="extract_missing">Выберите архив вашей игры от Cemu (.wua):\n\n%1$s архив (.wua)\n\nЕсли в выборе файл не виден, положите его прямо в Download и откройте «Загрузки» там.</string>
+    <string name="extract_running">Извлечение игры из вашего архива .wua…</string>
     <string name="extract_detail">%1$d из %2$d МБ (%3$.0f МБ/с)</string>
     <string name="extract_detail_short">%1$d из %2$d МБ</string>
     <string name="work_channel">Установка игры</string>
@@ -1731,7 +1722,7 @@
     <string name="tv_setup_text">На телевизоре: вы играете геймпадом (Bluetooth или USB), пульт работает в меню. Если на этом телевизоре нет выбора файлов, скопируйте файлы в эту папку (через adb push или файловый менеджер с доступом туда) и выберите «Использовать файлы в папке приложения»:\n%1$s</string>
     <string name="tv_import_button">Использовать файлы в папке приложения</string>
     <string name="tv_import_title">Файлы в папке приложения</string>
-    <string name="tv_import_empty">Папка пуста. Скопируйте образ диска с двумя ключами или архив Cemu (.wua) в:\n%1$s\n\nНапример с компьютера: adb push MyGame.wua %1$s/</string>
+    <string name="tv_import_empty">Папка пуста. Скопируйте архив Cemu (.wua) вашей игры в:\n%1$s\n\nНапример с компьютера: adb push MyGame.wua %1$s/</string>
     <string name="tv_no_chooser_title">Нет выбора файлов</string>
     <string name="tv_no_chooser">На этом устройстве нет системного выбора файлов для приложений (обычно на телевизорах). Установите файловый менеджер, который его даёт, или скопируйте файлы в эту папку через adb push:\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->

@@ -18,8 +18,6 @@ final class Native {
 
     /** Null if gameDir holds the executable this build was recompiled from, else a message. */
     static native String checkGame(String gameDir);
-    /** Extracts the game from a disc image (fd: the open image, closed here) into outDir: null, or why not. Blocks. */
-    static native String extractGame(int fd, byte[] discKey, byte[] commonKey, String outDir);
     /** Touch controls: the right side turns the camera by swiping (on) or is a stick (off). */
     static native void setTouchSwipeCamera(boolean on);
     /** A mouse wheel's movement in notches (+ forward / up): first person on the mouse wheel (mods/camera.cpp). */
@@ -97,8 +95,6 @@ final class Native {
     /** {bytes written, total} of the running extraction. */
     static native long[] extractProgress();
     static native void extractCancel();
-    /** A key file's contents ("16 raw bytes or 32 hex digits") as 16 bytes, or null. */
-    static native byte[] parseKey(byte[] data);
     /** True if this build contains no game code and compiles it on the device. */
     static native boolean buildsGameCode();
     /** True if the game code has to be compiled first (builds that recompile on the device). */

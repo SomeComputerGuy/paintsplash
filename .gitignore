@@ -29,6 +29,7 @@ android/keystore.properties
 *.jks
 *.keystore
 *.key
+*.wua
 *.wud
 *.wux
 *.iso

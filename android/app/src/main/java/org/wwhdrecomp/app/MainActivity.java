@@ -43,7 +43,6 @@ import java.util.List;
  * The game's window: a SurfaceView the native renderer presents into (TV and GamePad images
  * composed as the layout setting says), with the on-screen GamePad on top.
  *
- * Game files: the extracted game (code/, content/, meta/ as produced by tools/wudextract.py) goes
  * Debugging: WWHD_* environment variables (see README) can be set in files/wwhd.env (KEY=VALUE per
  */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, ControlsView.Listener {
@@ -849,7 +848,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return i.resolveActivity(getPackageManager()) != null;
     }
 
-    /** the setup's "Use the files in the app's folder": the image, keys or .wua in importDir() */
     private void extractFromImportDir() {
         File dir = importDir();
         //noinspection ResultOfMethodCallIgnored
@@ -1443,7 +1441,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.addView(t);
         // the files themselves, not their folder: some devices' folder picker lists nothing on the
         // internal storage (Android 16 with AOSP DocumentsUI, on a Snapdragon and a Unisoc device)
-        if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickDiscFiles()), cardButtonLp());
+        if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()), cardButtonLp());
         if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir()), cardButtonLp());
         box.addView(cardButton(getText(R.string.setup_retry), v -> checkAndStart()), cardButtonLp());
         // without game files too: this device as another's GamePad or screen (a TV: its screen only; a phone or
@@ -3979,17 +3977,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption(mod + "_mode", moveMode(mod));
     }
 
-    // ------------------------------------------------------------------ game from a disc image
-    // The user picks their .wux/.wud image, its disc key (same name, .key) and the console's common
-    // key (common.key), or a Cemu .wua archive (decrypted: no keys; used first); the game is
-    // extracted into files/game on the device.
-
-    void pickDiscFiles() {
+    void pickArchiveFiles() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startPicker(i, PICK_DISC_FILES);
+        startPicker(i, PICK_ARCHIVE_FILES);
     }
 
     // the files the user picked (instead of a folder)
@@ -4004,49 +3997,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void extractFrom(List<String[]> files) {
         android.content.ContentResolver cr = getContentResolver();
-        android.net.Uri image = null, discKey = null, commonKey = null, archive = null;
-        String imageName = null;
-        List<String[]> keys = new ArrayList<>();  // other .key files: {name, uri}
+        android.net.Uri archive = null;
         for (String[] f : files) {
-            String name = f[0], lower = name.toLowerCase(java.util.Locale.ROOT);
-            android.net.Uri u = android.net.Uri.parse(f[1]);
-            if (lower.endsWith(".wua") && archive == null) {
-                archive = u;
-            } else if ((lower.endsWith(".wux") || lower.endsWith(".wud")) && image == null) {
-                image = u;
-                imageName = name.substring(0, name.length() - 4);
-            } else if (lower.equals("common.key")) {
-                commonKey = u;
-            } else if (lower.endsWith(".key")) {
-                keys.add(f);
-            }
+            String lower = f[0].toLowerCase(java.util.Locale.ROOT);
+            if (lower.endsWith(".wua") && archive == null) archive = android.net.Uri.parse(f[1]);
         }
-        if (image != null)
-            for (String[] k : keys)  // the disc key: the image's name with .key, else the only other key
-                if (k[0].substring(0, k[0].length() - 4).equalsIgnoreCase(imageName))
-                    discKey = android.net.Uri.parse(k[1]);
-        if (discKey == null && keys.size() == 1)
-            discKey = android.net.Uri.parse(keys.get(0)[1]);
-        if (archive != null) {
-            image = archive;
-            discKey = commonKey = null;
-        } else if (image == null || discKey == null || commonKey == null) {
+        if (archive == null) {
             new AlertDialog.Builder(this).setTitle(R.string.setup_extract)
-                    .setMessage(getString(R.string.extract_missing, image == null ? "✗" : "✓", discKey == null ? "✗" : "✓",
-                            commonKey == null ? "✗" : "✓"))
+                    .setMessage(getString(R.string.extract_missing, "✗"))
                     .setPositiveButton(android.R.string.ok, null).show();
             return;
         }
-        byte[] dk = null, ck = null;
         int fd;
         try {
-            if (archive == null) {
-                dk = Native.parseKey(readAll(cr, discKey));
-                ck = Native.parseKey(readAll(cr, commonKey));
-                if (dk == null || ck == null) throw new IOException(getString(R.string.extract_bad_key));
-            }
-            android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(image, "r");
-            if (pfd == null) throw new IOException("cannot open the image");
+            android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(archive, "r");
+            if (pfd == null) throw new IOException("cannot open the archive");
             fd = pfd.detachFd();
         } catch (IOException e) {
             new AlertDialog.Builder(this).setTitle(R.string.setup_extract).setMessage(e.getMessage())
@@ -4060,7 +4025,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return;
         }
-        runExtraction(fd, dk, ck);
+        runExtraction(fd);
     }
 
     private static byte[] readAll(android.content.ContentResolver cr, android.net.Uri u) throws IOException {
@@ -4073,14 +4038,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    // dk == null: fd is a .wua archive
-    private void runExtraction(int fd, byte[] dk, byte[] ck) {
+    private void runExtraction(int fd) {
         File base = baseDir(), work = new File(base, "game-extracting"), game = new File(gameDir());
         askNotifications();
         boolean ok = WorkService.Work.start(this, WorkService.Work.EXTRACT, () -> {
             Backup.deleteTree(work);
-            String err = dk == null ? Native.extractArchive(fd, work.getAbsolutePath())
-                                    : Native.extractGame(fd, dk, ck, work.getAbsolutePath());
+            String err = Native.extractArchive(fd, work.getAbsolutePath());
             if (err == null) {  // complete: swap it in for the old game folder
                 Native.buildWarps(work.getAbsolutePath());  // the developer warp menu's places (a few seconds; logged if not)
                 Backup.deleteTree(game);
@@ -4649,7 +4612,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------------ import / export
     // the game save (files/save) and the save states (files/states) to and from a folder the user picks
-    static final int PICK_EXPORT = 2, PICK_DISC_FILES = 6;
+    static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6;
     private boolean exportSave = true, exportStates = true;
 
     void chooseExport() {
@@ -5150,7 +5113,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return;
         }
-        if (request == PICK_DISC_FILES && result == RESULT_OK && data != null) {
+        if (request == PICK_ARCHIVE_FILES && result == RESULT_OK && data != null) {
             List<android.net.Uri> uris = new ArrayList<>();
             if (data.getClipData() != null)
                 for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());

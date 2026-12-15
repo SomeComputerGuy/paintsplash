@@ -1217,15 +1217,14 @@
         <item>Croix droite</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">Les fichiers du jeu sont introuvables ou ne correspondent pas à cette version.\n\nCette application ne contient que le code recompilé à partir de votre propre copie du jeu ; elle a besoin des fichiers du jeu extraits du même dump. Extrayez-les sur un ordinateur (voir README.md : tools/wudextract.py), puis copiez le dossier obtenu (avec code/, content/ et meta/ dedans) vers :\n\n%1$s\n\nPar exemple : adb push game /sdcard/Android/data/io.github.somecomputerguy.paintsplash/files/\n\nProblème : %2$s</string>
+    <string name="setup_text">Les fichiers du jeu sont introuvables ou ne correspondent pas à cette version.\n\nCette application ne contient que le code recompilé à partir de votre propre copie du jeu ; elle a besoin des fichiers du jeu extraits du même dump. Extrayez votre archive .wua déchiffrée avec le bouton ci-dessous sur cet appareil dans :\n\n%1$s\n\nProblème : %2$s</string>
     <string name="setup_retry">Vérifier à nouveau</string>
-    <string name="setup_welcome">Bienvenue !\n\nCette application ne contient aucun fichier du jeu. Elle lance votre propre copie de The Legend of Zelda: The Wind Waker HD pour Wii U (version américaine, européenne ou japonaise).\n\nMettez ces trois fichiers sur cet appareil, puis choisissez-les ensemble :\n•  votre image disque (.wux ou .wud)\n•  sa clé de disque (le nom de l\'image avec .key)\n•  la clé commune de la console (common.key)\n\nOu choisissez une archive Cemu de votre jeu (.wua) ; elle n\'a pas besoin de clés.\n\nL\'application extrait ensuite les fichiers du jeu (environ 1,7 Go) et prépare le code du jeu pour cet appareil. Cela se fait une seule fois et prend un moment, selon le processeur de l\'appareil.</string>
+    <string name="setup_welcome">Bienvenue !\n\nCette application ne contient aucun fichier du jeu. Elle lance votre propre copie de The Legend of Zelda: The Wind Waker HD pour Wii U (version américaine, européenne ou japonaise).\n\nChoisissez une archive Cemu de votre jeu (.wua).\n\nL\'application extrait ensuite les fichiers du jeu (environ 1,7 Go) et prépare le code du jeu pour cet appareil. Cela se fait une seule fois et prend un moment, selon le processeur de l\'appareil.</string>
     <string name="setup_problem">Les fichiers du jeu trouvés ne fonctionnent pas : %1$s</string>
-    <string name="setup_extract">Extraire de votre image disque ou .wua…</string>
+    <string name="setup_extract">Extraire de votre archive .wua…</string>
     <string name="setup_extract_files">Choisir vos fichiers du jeu…</string>
-    <string name="extract_missing">Choisissez ensemble votre image disque, sa clé de disque et la clé commune de la console (appui long sur le premier, puis touchez les autres) :\n\n%1$s l\'image (.wux ou .wud)\n%2$s sa clé de disque (le nom de l\'image avec .key)\n%3$s common.key\n\nOu une archive Cemu de votre jeu (.wua).\n\nSi le sélecteur n\'affiche pas vos fichiers, placez-les directement dans Download et ouvrez Téléchargements.</string>
-    <string name="extract_bad_key">Un fichier de clé doit contenir 16 octets ou 32 chiffres hexadécimaux.</string>
-    <string name="extract_running">Extraction du jeu depuis votre image disque…</string>
+    <string name="extract_missing">Choisissez une archive Cemu de votre jeu (.wua) :\n\n%1$s l\'archive (.wua)\n\nSi le sélecteur n\'affiche pas votre fichier, placez-le directement dans Download et ouvrez Téléchargements.</string>
+    <string name="extract_running">Extraction du jeu depuis votre archive .wua…</string>
     <string name="extract_detail">%1$d sur %2$d Mo (%3$.0f Mo/s)</string>
     <string name="extract_detail_short">%1$d sur %2$d Mo</string>
     <string name="work_channel">Installation du jeu</string>
@@ -1848,7 +1847,7 @@
     <string name="tv_setup_text">Sur un téléviseur : vous jouez avec une manette (Bluetooth ou USB) ; la télécommande fonctionne dans les menus. Si ce téléviseur n\'a pas de sélecteur de fichiers, copiez les fichiers dans ce dossier (avec adb push, ou un gestionnaire de fichiers autorisé à y écrire) et choisissez « Utiliser les fichiers du dossier de l\'app » :\n%1$s</string>
     <string name="tv_import_button">Utiliser les fichiers du dossier de l\'app</string>
     <string name="tv_import_title">Fichiers du dossier de l\'app</string>
-    <string name="tv_import_empty">Le dossier est vide. Copiez votre image disque avec ses deux clés, ou une archive Cemu (.wua), dans :\n%1$s\n\nPar exemple depuis un ordinateur : adb push MonJeu.wua %1$s/</string>
+    <string name="tv_import_empty">Le dossier est vide. Copiez une archive Cemu (.wua) de votre jeu dans :\n%1$s\n\nPar exemple depuis un ordinateur : adb push MonJeu.wua %1$s/</string>
     <string name="tv_no_chooser_title">Pas de sélecteur de fichiers</string>
     <string name="tv_no_chooser">Cet appareil n\'a pas de sélecteur de fichiers pour les apps (fréquent sur les téléviseurs). Installez un gestionnaire de fichiers qui en propose un, ou copiez les fichiers dans ce dossier avec adb push :\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->

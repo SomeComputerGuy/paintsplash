@@ -1,9 +1,3 @@
-// Cemu's Wii U archives (.wua): decrypted titles in a ZArchive file. The footer at the end locates
-// the sections: the data as 64 KiB blocks, each zstd-compressed or stored as is; offset records
-// (the file position of every 16th block plus the 16 blocks' sizes); the names; and the file tree
-// (16-byte entries, a directory listing a run of child entries). Every title in the archive is a
-// folder at the top ("0005000010143500_v0" holding code/, content/, meta/). Used by the Android
-// app to extract the game from the user's own archive, as disc::Image does for disc images.
 #pragma once
 #include <cstdint>
 #include <functional>

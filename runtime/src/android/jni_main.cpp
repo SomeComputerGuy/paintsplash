@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "../audio_out.h"
-#include "../disc/wud.h"
 #include "../disc/wua.h"
 #include "../gameid.h"
 #include "../crash_info.h"
@@ -508,38 +507,9 @@ JNI_FN(jlongArray, cacheProgress)(JNIEnv* env, jclass) {
     return a;
 }
 
-// ---- extracting the game from the user's disc image (runtime/src/disc), on a Java thread
 static std::atomic<uint64_t> g_extract_done{0}, g_extract_total{0};
 static std::atomic<bool> g_extract_cancel{false};
 
-// null when done, else why not. `fd` (the image, opened by the app) is closed here.
-JNI_FN(jstring, extractGame)(JNIEnv* env, jclass, jint fd, jbyteArray discKey, jbyteArray commonKey, jstring outDir) {
-    uint8_t dk[16], ck[16];
-    if (env->GetArrayLength(discKey) != 16 || env->GetArrayLength(commonKey) != 16) {
-        close(fd);
-        return env->NewStringUTF("a key is not 16 bytes");
-    }
-    env->GetByteArrayRegion(discKey, 0, 16, (jbyte*)dk);
-    env->GetByteArrayRegion(commonKey, 0, 16, (jbyte*)ck);
-    g_extract_done = 0;
-    g_extract_total = 0;
-    g_extract_cancel = false;
-    disc::Image img;
-    std::string err;
-    bool ok = img.open(fd, dk, ck, err);
-    if (ok) {
-        LOG("[disc] title %s, %zu files", img.title_id().c_str(), img.files().size());
-        ok = img.extract(jstr(env, outDir), [](uint64_t done, uint64_t total, const std::string&) {
-            g_extract_done = done;
-            g_extract_total = total;
-            return !g_extract_cancel.load();
-        }, err);
-    }
-    close(fd);
-    if (!ok) LOG("[disc] extraction failed: %s", err.c_str());
-    return ok ? nullptr : env->NewStringUTF(err.c_str());
-}
-// the same for a Cemu .wua archive (decrypted: no keys)
 JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir) {
     g_extract_done = 0;
     g_extract_total = 0;
@@ -566,17 +536,6 @@ JNI_FN(jlongArray, extractProgress)(JNIEnv* env, jclass) {
     return a;
 }
 JNI_FN(void, extractCancel)(JNIEnv*, jclass) { g_extract_cancel = true; }
-/** "16 raw bytes or 32 hex digits": the key, or null */
-JNI_FN(jbyteArray, parseKey)(JNIEnv* env, jclass, jbyteArray data) {
-    std::string s(env->GetArrayLength(data), '\0');
-    env->GetByteArrayRegion(data, 0, (jsize)s.size(), (jbyte*)s.data());
-    uint8_t k[16];
-    if (!disc::parse_key(s, k)) return nullptr;
-    jbyteArray a = env->NewByteArray(16);
-    env->SetByteArrayRegion(a, 0, 16, (jbyte*)k);
-    return a;
-}
-
 #ifdef WWHD_RECOMP
 #include <sys/resource.h>
 #include <sys/sysinfo.h>

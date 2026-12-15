@@ -207,7 +207,6 @@ bool Archive::open(int fd, std::string& err) {
 
 bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t, const std::string&)>& progress,
                       std::string& err) {
-    // as disc::Image::extract: files in parallel, biggest first, progress from one thread at a time
     std::vector<const File*> todo;
     uint64_t total = 0;
     for (auto& f : files_) {

@@ -1224,23 +1224,14 @@
         <item>D-pad right</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">The game files were not found or don\'t match this build.\n\nThis app contains only the recompiled code built from your own copy of the game; it needs the extracted game files from the same dump. Extract them on a computer (see README.md: tools/wudextract.py), then copy the resulting folder (with code/, content/ and meta/ inside) to:\n\n%1$s\n\nFor example: adb push game /sdcard/Android/data/io.github.somecomputerguy.paintsplash/files/\n\nProblem: %2$s</string>
+    <string name="setup_text">The game files were not found or don\'t match this build.\n\nThis app contains only the recompiled code built from your own copy of the game; it needs the extracted game files from the same dump. Use the button below to extract your decrypted .wua archive on this device into:\n\n%1$s\n\nProblem: %2$s</string>
     <string name="setup_retry">Check again</string>
-    <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of The Legend of Zelda: The Wind Waker HD for Wii U (USA, European or Japanese version).\n\nPut these three files on this device, then choose them together:\n•  your disc image (.wux or .wud)\n•  its disc key (the image\'s name with .key)\n•  the console\'s common key (common.key)\n\nOr choose a Cemu archive of your game (.wua); it needs no keys.\n\nThe app then extracts the game files (about 1.7 GB) and prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
+    <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of The Legend of Zelda: The Wind Waker HD for Wii U (USA, European or Japanese version).\n\nChoose a Cemu archive of your game (.wua).\n\nThe app then extracts the game files (about 1.7 GB) and prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
     <string name="setup_problem">The game files found don\'t work: %1$s</string>
-    <string name="setup_extract">Extract from your disc image or .wua…</string>
+    <string name="setup_extract">Extract from your .wua archive…</string>
     <string name="setup_extract_files">Choose your game files…</string>
-    <string name="extract_missing">Choose your disc image, its disc key and the console\'s common key together (long-press the first, then tap the others):
-
-%1$s the image (.wux or .wud)
-%2$s its disc key (the image\'s name with .key)
-%3$s common.key
-
-Or a Cemu archive of your game (.wua).
-
-If the picker doesn\'t show your files, put them directly into Download and open Downloads there.</string>
-    <string name="extract_bad_key">A key file must hold 16 bytes or 32 hex digits.</string>
-    <string name="extract_running">Extracting the game from your disc image…</string>
+    <string name="extract_missing">Choose a Cemu archive of your game (.wua):\n\n%1$s the archive (.wua)\n\nIf the picker doesn\'t show your file, put it directly into Download and open Downloads there.</string>
+    <string name="extract_running">Extracting the game from your .wua archive…</string>
     <string name="extract_detail">%1$d of %2$d MB (%3$.0f MB/s)</string>
     <string name="extract_detail_short">%1$d of %2$d MB</string>
     <string name="work_channel">Game setup</string>
@@ -1863,7 +1854,7 @@ If the picker doesn\'t show your files, put them directly into Download and open
     <string name="tv_setup_text">On a TV: you play with a game controller (Bluetooth or USB); the remote works in the menus. If this TV has no file chooser, copy the files into this folder (with adb push, or a file manager allowed there) and choose “Use the files in the app\'s folder”:\n%1$s</string>
     <string name="tv_import_button">Use the files in the app\'s folder</string>
     <string name="tv_import_title">Files in the app\'s folder</string>
-    <string name="tv_import_empty">The folder is empty. Copy your disc image with its two keys, or a Cemu archive (.wua), into:\n%1$s\n\nFor example from a computer: adb push MyGame.wua %1$s/</string>
+    <string name="tv_import_empty">The folder is empty. Copy a Cemu archive (.wua) of your game into:\n%1$s\n\nFor example from a computer: adb push MyGame.wua %1$s/</string>
     <string name="tv_no_chooser_title">No file chooser</string>
     <string name="tv_no_chooser">This device has no file chooser for apps (common on TVs). Install a file manager that offers one, or copy the files into this folder with adb push:\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->
