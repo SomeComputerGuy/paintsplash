@@ -7,6 +7,9 @@ handhelds such as the AYN Thor and the AYANEO Pocket DS, made by static recompil
 PowerPC code is recompiled to native ARM code, the Wii U system libraries it uses are reimplemented,
 and its graphics run on Vulkan.
 
+The decompilation of the game into C++ lives in its own repository,
+[Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp).
+
 **Not playable yet.** The tree still contains much of the Wind Waker port it started from.
 
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
