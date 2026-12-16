@@ -36,6 +36,11 @@ final class Backup {
 
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
 
+    private static final int MAX_ZIP_ENTRIES = 2048;
+    private static final long MAX_SAVE_FILE = 16L * 1024 * 1024;
+    private static final long MAX_SAVE_TOTAL = 128L * 1024 * 1024;
+    private static final long MAX_STATE_FILE = 512L * 1024 * 1024;
+
     // ------------------------------------------------------------------ export
     /**
      * Writes one zip file (the picked document): save/user/..., save/common/... and states/slotN.bin /
@@ -127,7 +132,9 @@ final class Backup {
         try (InputStream in = cr.openInputStream(zipUri)) {
             if (in == null) throw new IOException("cannot read " + zipUri);
             ZipInputStream zip = new ZipInputStream(in);
+            int entries = 0;
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many entries in the backup zip");
                 String n = e.getName();
                 if (e.isDirectory()) continue;
                 if (n.startsWith("save/user/") && n.indexOf('/', 10) < 0) f.saveUser.put(n.substring(10), Uri.EMPTY);
@@ -154,22 +161,38 @@ final class Backup {
         try (InputStream in = cr.openInputStream(f.zip)) {
             if (in == null) throw new IOException("cannot read " + f.zip);
             ZipInputStream zip = new ZipInputStream(in);
+            int entries = 0;
+            long total = 0;
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many entries in the backup zip");
                 String n = e.getName();
                 File dst = null;
+                boolean saveFile = false;
                 if (save && n.startsWith("save/user/") && f.saveUser.containsKey(n.substring(10))) {
                     dst = new File(user, n.substring(10));
+                    saveFile = true;
                 } else if (save && n.startsWith("save/common/") && f.saveCommon.containsKey(n.substring(12))) {
                     //noinspection ResultOfMethodCallIgnored
                     common.mkdirs();
                     dst = new File(common, n.substring(12));
+                    saveFile = true;
                 } else if (states && n.startsWith("states/") && f.states.containsKey(n.substring(7))) {
                     stateFiles.add(n.substring(7));
                     dst = new File(dir, n.substring(7) + ".importing");
                 }
-                if (dst == null) continue;
+                if (dst == null) {
+                    if (!n.startsWith("save/") && !n.startsWith("states/")) {
+                        byte[] skip = new byte[64 * 1024];
+                        for (int r; (r = zip.read(skip)) > 0; ) {
+                            total += r;
+                            if (total > MAX_SAVE_TOTAL) throw new IOException("file too large in the backup zip");
+                        }
+                    }
+                    continue;
+                }
                 try (FileOutputStream out = new FileOutputStream(dst)) {
-                    copy(zip, out);
+                    if (saveFile) total += copySave(zip, out, total);
+                    else copyBounded(zip, out, 0, MAX_STATE_FILE, Long.MAX_VALUE);
                     out.getFD().sync();
                 }
             }
@@ -196,10 +219,11 @@ final class Backup {
         deleteTree(incoming);
         File user = new File(incoming, "user"), common = new File(incoming, "common");
         if (!user.mkdirs()) throw new IOException("cannot create " + user);
-        for (Map.Entry<String, Uri> e : f.saveUser.entrySet()) copyIn(cr, e.getValue(), new File(user, e.getKey()));
+        long total = 0;
+        for (Map.Entry<String, Uri> e : f.saveUser.entrySet()) total += copyIn(cr, e.getValue(), new File(user, e.getKey()), total);
         if (!f.saveCommon.isEmpty()) {
             if (!common.mkdirs()) throw new IOException("cannot create " + common);
-            for (Map.Entry<String, Uri> e : f.saveCommon.entrySet()) copyIn(cr, e.getValue(), new File(common, e.getKey()));
+            for (Map.Entry<String, Uri> e : f.saveCommon.entrySet()) total += copyIn(cr, e.getValue(), new File(common, e.getKey()), total);
         }
         putSaveInPlace(base, incoming);
     }
@@ -243,10 +267,35 @@ final class Backup {
         syncDir(dir);
     }
 
+    private static long copySave(InputStream in, OutputStream out, long totalSoFar) throws IOException {
+        return copyBounded(in, out, totalSoFar, MAX_SAVE_FILE, MAX_SAVE_TOTAL);
+    }
+
+    private static long copyBounded(InputStream in, OutputStream out, long totalSoFar, long maxFile, long maxTotal) throws IOException {
+        byte[] buf = new byte[64 * 1024];
+        long size = 0;
+        for (int n; (n = in.read(buf)) > 0; ) {
+            size += n;
+            if (size > maxFile || totalSoFar + size > maxTotal)
+                throw new IOException("file too large in the backup zip");
+            out.write(buf, 0, n);
+        }
+        return size;
+    }
+
+    private static long copyIn(ContentResolver cr, Uri src, File dst, long totalSoFar) throws IOException {
+        try (InputStream in = cr.openInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
+            if (in == null) throw new IOException("cannot read " + src);
+            long size = copySave(in, out, totalSoFar);
+            out.getFD().sync();
+            return size;
+        }
+    }
+
     private static void copyIn(ContentResolver cr, Uri src, File dst) throws IOException {
         try (InputStream in = cr.openInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
             if (in == null) throw new IOException("cannot read " + src);
-            copy(in, out);
+            copyBounded(in, out, 0, MAX_STATE_FILE, Long.MAX_VALUE);
             out.getFD().sync();
         }
         syncDir(dst.getParentFile());

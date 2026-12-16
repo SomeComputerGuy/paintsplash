@@ -95,7 +95,8 @@ final class ControllerInfo {
         Section s = new Section(str(R.string.cd_sec_app));
         s.add(str(R.string.cd_in_use), yesNo(inUse));
         InputMapper m = new InputMapper();  // (its assignment, as MainActivity.usePadMap loads it)
-        m.loadMap(a.prefs.getString("pad_map@" + d.getDescriptor(), a.prefs.getString("pad_map", "")));
+        m.thorLetters = InputMapper.odinThor(d) && a.prefs.getString("pad_letters@" + d.getDescriptor(), "").isEmpty();
+        m.loadMap(a.prefs.getString("pad_map@" + d.getDescriptor(), m.thorLetters ? "" : a.prefs.getString("pad_map", "")));
         s.add(str(R.string.opt_buttons), str(m.isDefaultMap() ? R.string.opt_buttons_default : R.string.opt_buttons_custom));
         s.add(str(R.string.cd_set_up), yesNo(a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false)));
         boolean motion = a.prefs.getBoolean("motion", true), rumble = a.prefs.getBoolean("rumble", true);

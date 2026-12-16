@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  * after that it is finished.
  */
 final class SavePages {
-    static final int MAX_PAGES = 99;  // (as many as made with the bar's +)
+    static final int MAX_PAGES = 99;
     private static final String PREF_COUNT = "save_pages_count";
     private static final String PREF_ON = "save_pages_on", PREF_PAGE = "save_page", PREF_VIEW = "save_page_view", TAG = "wwhd";
     private static volatile boolean viewingOther;
@@ -52,7 +52,7 @@ final class SavePages {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout bar;
     private ImageView prev, next;
-    private TextView label, plus;
+    private TextView label;
     private boolean busy, starting;
     private int front = -1;
     private static final int BASE = 0, RANDO = 1;
@@ -262,14 +262,6 @@ final class SavePages {
         bar.setBackground(new SlotStrip(a));
         prev = arrow(true, v -> turn(-1));
         next = arrow(false, v -> turn(1));
-        plus = GameUi.text(a, true);
-        plus.setText("+");
-        plus.setGravity(Gravity.CENTER);
-        plus.setTextColor(0xFF1F5E14);
-        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        plus.setBackground(GameUi.states(new GameUi.GameValueButton(a, true, false), new GameUi.GameValueButton(a, true, true)));
-        plus.setOnClickListener(v -> addPage());
-        plus.setClickable(true);
         label = GameUi.text(a, true);
         label.setGravity(Gravity.CENTER);
         label.setTextColor(0xFF5E7F3F);  // (as the file slots' writing)
@@ -277,7 +269,6 @@ final class SavePages {
         bar.addView(prev, new LinearLayout.LayoutParams(0, -1));
         bar.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         bar.addView(next, new LinearLayout.LayoutParams(0, -1));
-        bar.addView(plus, new LinearLayout.LayoutParams(0, -1));
         bar.setVisibility(View.GONE);
         root.addView(bar, new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
     }
@@ -306,13 +297,12 @@ final class SavePages {
         bar.setLayoutParams(lp);
         int pad = Math.round(bh * 0.14f), arrowW = Math.round(bh * 1.7f);
         bar.setPadding(pad * 2, pad, pad * 2, pad);
-        for (View v : new View[] {prev, next, plus}) {
+        for (View v : new View[] {prev, next}) {
             LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) v.getLayoutParams();
-            alp.width = v == plus ? Math.round(bh * 1.1f) : arrowW;
-            alp.leftMargin = v == plus ? pad : 0;
+            alp.width = arrowW;
+            alp.leftMargin = 0;
             v.setLayoutParams(alp);
-            if (v != plus) v.setPadding(arrowW / 3, pad, arrowW / 3, pad * 2);
-            else v.setPadding(0, 0, 0, pad);
+            v.setPadding(arrowW / 3, pad, arrowW / 3, pad * 2);
         }
     }
 
@@ -329,20 +319,11 @@ final class SavePages {
         boolean show = f == Native.FRONT_FILES && available() && Native.savePageReady();
         bar.setVisibility(show ? View.VISIBLE : View.GONE);
         if (!show) return;
-        plus.setVisibility(a.prefs.getBoolean(PREF_ON, true) && count(a) < MAX_PAGES ? View.VISIBLE : View.GONE);
         place();
         bar.bringToFront();
         String page = entryLabel(showing());
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, page.length() > 18 ? 16 : 20);
         label.setText(controller ? "L    " + page + "    R" : page);
-        plus.setText(controller ? "+ X" : "+");
-        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, controller ? 20 : 26);
-        LinearLayout.LayoutParams plp = (LinearLayout.LayoutParams) plus.getLayoutParams();
-        int pw = Math.round(bar.getLayoutParams().height * (controller ? 1.6f : 1.1f));
-        if (plp.width != pw) {
-            plp.width = pw;
-            plus.setLayoutParams(plp);
-        }
     }
 
     /** the file slots' look: their green paper with its torn white edge */
@@ -404,15 +385,10 @@ final class SavePages {
 
     /** a controller's L / R on the file select: true when taken */
     boolean key(int code, int bits, boolean down, boolean first) {
-        // (the Wii U buttons the controller's map gives; L / R turn, X makes a page as + does)
         boolean l = (bits & Native.L) != 0 || bits == 0 && code == android.view.KeyEvent.KEYCODE_BUTTON_L1;
         boolean r = (bits & Native.R) != 0 || bits == 0 && code == android.view.KeyEvent.KEYCODE_BUTTON_R1;
-        boolean x = (bits & Native.X) != 0 && plus.getVisibility() == View.VISIBLE;
-        if (!l && !r && !x || front != Native.FRONT_FILES || !available() || !Native.savePageReady()) return false;
-        if (down && first) {
-            if (x) addPage();
-            else turn(l ? -1 : 1);
-        }
+        if (!l && !r || front != Native.FRONT_FILES || !available() || !Native.savePageReady()) return false;
+        if (down && first) turn(l ? -1 : 1);
         return true;
     }
 
@@ -425,16 +401,6 @@ final class SavePages {
         int at = 0;
         for (int i = 0; i < list.size(); i++) if (list.get(i)[0] == cur[0] && list.get(i)[1] == cur[1]) at = i;
         turnTo(list.get((at + step + list.size()) % list.size()));
-    }
-
-    /** the bar's +: a new page of the game as it is, turned to at once */
-    private void addPage() {
-        if (busy || starting || viewing() || front != Native.FRONT_FILES || a.prefs == null || !a.prefs.getBoolean(PREF_ON, true)) return;
-        if (count(a) >= MAX_PAGES) return;
-        int n = count(a) + 1;
-        a.prefs.edit().putInt(PREF_COUNT, n).apply();
-        Log.i(TAG, "save pages: page " + n + " made");
-        turnTo(new int[] {BASE, n});
     }
 
     private void turnTo(final int[] to) {
@@ -455,7 +421,7 @@ final class SavePages {
                         if (to[1] != page(a)) ok = change(page(a), to[1]);
                     } else if (to[0] != run[0] || to[1] != run[1]) {  // (another game's: read where it is)
                         File d = saveDir(to);
-                        ok = new File(d, "user/cking.sav").isFile() || blankSave(a, d, homeSave());
+                        ok = new File(d, "user/cking.sav").isFile();
                         dir = d.getAbsolutePath();
                     }
                     Native.savePageMoved(ok, dir);
@@ -469,14 +435,6 @@ final class SavePages {
                 else handler.postDelayed(this, 8);
             }
         });
-    }
-
-    private byte[] homeSave() {
-        try {
-            return Files.readAllBytes(new File(a.playDir(), "save/user/cking.sav").toPath());
-        } catch (IOException e) {
-            return null;
-        }
     }
 
     /** another game's file chosen on its page: that game started, straight into the file (as for mod packs per file) */
@@ -533,17 +491,12 @@ final class SavePages {
         File save = new File(base, "save"), states = new File(base, "states");
         File parkedSave = new File(f, "save"), parkedStates = new File(f, "states"), inSave = new File(t, "save"), inStates = new File(t, "states");
         if (parkedSave.exists() || parkedStates.exists()) return false;  // (never over a parked page)
-        byte[] like = null;
-        try {
-            like = Files.readAllBytes(new File(save, "user/cking.sav").toPath());
-        } catch (IOException ignored) {
-        }
         if (!save.renameTo(parkedSave)) return false;
         if (states.exists() && !states.renameTo(parkedStates)) {
             parkedSave.renameTo(save);
             return false;
         }
-        boolean ok = inSave.exists() ? inSave.renameTo(save) : blankSave(a, save, like);
+        boolean ok = inSave.exists() && inSave.renameTo(save);
         if (ok) ok = inStates.exists() ? inStates.renameTo(states) : states.mkdirs() || states.isDirectory();
         if (!ok) {
             if (save.exists() && !inSave.exists()) save.renameTo(inSave);
@@ -552,23 +505,6 @@ final class SavePages {
             parkedStates.renameTo(states);
         }
         return ok;
-    }
-
-    private static boolean blankSave(MainActivity a, File save, byte[] like) {
-        File user = new File(save, "user");
-        user.mkdirs();
-        try (FileOutputStream o = new FileOutputStream(new File(user, "cking.sav")); java.io.InputStream in = a.getAssets().open("save_blank_slot.bin")) {
-            byte[] template = new byte[0xA94];
-            new java.io.DataInputStream(in).readFully(template);
-            o.write(GcSave.blankCkingSav(like, template));
-            o.getFD().sync();
-            return true;
-        } catch (IOException e) {
-            Log.w(TAG, "save pages: no new page: " + e);
-            //noinspection ResultOfMethodCallIgnored
-            new File(user, "cking.sav").delete();  // (only what was made: another game's pictures stay)
-            return false;
-        }
     }
 
     private static void moveSettings(MainActivity a, int from, int to, boolean view) {

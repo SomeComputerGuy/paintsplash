@@ -3575,7 +3575,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // and the controller in use, unchanged, never loaded its own again: its changes were lost, issue #61).
     // (Mods > ... > Button of the test builds before, a Wii U button: forgotten, L1 again)
     private void loadButtonMap() {
-        mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, prefs.getString("pad_map", "")));
+        mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
         mapper.loadPrinted(padKey == null ? "" : prefs.getString("pad_letters@" + padKey, ""));
         mapper.loadPlaces(padKey == null ? "" : prefs.getString("pad_places@" + padKey, ""));
         if (prefs.contains("mod_jump_button") || prefs.contains("cheat_moon_button"))
@@ -3587,7 +3587,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String key = d != null ? d.getDescriptor() : null;
         if (java.util.Objects.equals(key, padKey)) return;
         padKey = key;
-        mapper.loadMap(key == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + key, prefs.getString("pad_map", "")));
+        mapper.thorLetters = InputMapper.odinThor(d) && prefs.getString("pad_letters@" + key, "").isEmpty();
+        mapper.loadMap(key == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + key, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
         mapper.loadPrinted(key == null ? "" : prefs.getString("pad_letters@" + key, ""));
         mapper.loadPlaces(key == null ? "" : prefs.getString("pad_places@" + key, ""));
         if (key != null) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
@@ -3779,6 +3780,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getWindow().setAttributes(lp);
         Log.i(TAG, "little memory: display mode " + best.getPhysicalWidth() + "x" + best.getPhysicalHeight() + " " + best.getRefreshRate()
                 + " Hz instead of " + cur.getPhysicalWidth() + "x" + cur.getPhysicalHeight());
+    }
+
+    void preferDisplayMode(int hz) {
+        android.view.Display d = getDisplay();
+        if (d == null) return;
+        android.view.Display.Mode[] modes = d.getSupportedModes();
+        int[][] m = new int[modes.length][4];
+        for (int i = 0; i < modes.length; i++) {
+            m[i][0] = modes[i].getModeId();
+            m[i][1] = modes[i].getPhysicalWidth();
+            m[i][2] = modes[i].getPhysicalHeight();
+            m[i][3] = Math.round(modes[i].getRefreshRate());
+        }
+        android.view.Display.Mode cur = d.getMode();
+        int id = DisplayModeChoice.pick(m, cur.getPhysicalWidth(), cur.getPhysicalHeight(), hz);
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.preferredDisplayModeId == id) return;
+        lp.preferredDisplayModeId = id;
+        getWindow().setAttributes(lp);
     }
 
     /** the surface buffer's size for the Display resolution setting (see bufScale) */
@@ -4542,6 +4562,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putInt("interp_fps", fps).putBoolean("fps_generated", false).apply();
         if (generated) Native.setOption("fps_generated", 0);  // (LSFG comes back if it is on)
         Native.setOption("interp_fps", fps);
+        preferDisplayMode(fps);
     }
 
     /** Graphics > Frame rate > 60 fps (generated): the game at 30, every other frame made on the GPU */
@@ -4557,6 +4578,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
             hz = Math.max(hz, m.getRefreshRate());
         setenv("WWHD_DISPLAY_HZ", String.valueOf(Math.round(hz)));
+        preferDisplayMode(frameGenOn() ? Math.round(hz) : prefs.getInt("interp_fps", 0));
         setenv("WWHD_FG_MARKER", frameGenMarker(this).getAbsolutePath());
         setenv("WWHD_LSFG_RISK_OK", prefs.getBoolean("fg_risk_ok", false) ? "1" : "0");
         if (!frameGenOn() || Benchmark.pending(prefs)) return;  // (the benchmark switches it on itself)
