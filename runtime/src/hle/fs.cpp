@@ -679,19 +679,60 @@ static std::string save_path(uint32_t slot, const std::string& p) {
     return base + (p.empty() || p[0] == '/' ? "" : "/") + p;
 }
 
-HLE(nn_save, SAVEInit) { ret(c, 0); }
-HLE(nn_save, SAVEShutdown) {}
-HLE(nn_save, SAVEInitSaveDir) {
-    make_parent_dirs(host_path(save_path(arg(c, 0), "x")));
+static bool g_save_initialized = false;
+
+static bool save_slot_arg(Cpu* c, int idx, uint32_t& slot) {
+    slot = arg(c, idx) & 0xFF;
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    if (slot == 0xFF || (slot == 1 && g_save_initialized)) return true;
+    ret(c, FS_NOT_FOUND);
+    return false;
+}
+static void save_flush_files_locked(const std::string& prefix) {
+    for (auto& kv : g_files)
+        if (kv.second.path.rfind(prefix, 0) == 0) fflush(kv.second.f);
+}
+
+HLE(nn_save, SAVEInit) {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    make_parent_dirs(host_path("/vol/save/common/x"));
+    make_parent_dirs(host_path("/vol/save/user/x"));
+    g_save_initialized = true;
     ret(c, 0);
 }
-HLE(nn_save, SAVEFlushQuota) { ret(c, 0); }
-HLE(nn_save, SAVEOpenFile) {
-    ret(c, open_file(save_path(arg(c, 2), mem::read_cstr(arg(c, 3))), mem::read_cstr(arg(c, 4)), arg(c, 5)));
+HLE(nn_save, SAVEShutdown) {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    save_flush_files_locked("/vol/save");
+    g_save_initialized = false;
+    ret(c, 0);
 }
-HLE(nn_save, SAVEGetStat) { ret(c, stat_path(save_path(arg(c, 2), mem::read_cstr(arg(c, 3))), arg(c, 4))); }
+HLE(nn_save, SAVEInitSaveDir) {
+    uint32_t slot;
+    if (!save_slot_arg(c, 0, slot)) return;
+    make_parent_dirs(host_path(save_path(slot, "x")));
+    ret(c, 0);
+}
+HLE(nn_save, SAVEFlushQuota) {
+    uint32_t slot;
+    if (!save_slot_arg(c, 2, slot)) return;
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    save_flush_files_locked(slot == 0xFF ? "/vol/save/common" : "/vol/save/user");
+    ret(c, 0);
+}
+HLE(nn_save, SAVEOpenFile) {
+    uint32_t slot;
+    if (!save_slot_arg(c, 2, slot)) return;
+    ret(c, open_file(save_path(slot, mem::read_cstr(arg(c, 3))), mem::read_cstr(arg(c, 4)), arg(c, 5)));
+}
+HLE(nn_save, SAVEGetStat) {
+    uint32_t slot;
+    if (!save_slot_arg(c, 2, slot)) return;
+    ret(c, stat_path(save_path(slot, mem::read_cstr(arg(c, 3))), arg(c, 4)));
+}
 HLE(nn_save, SAVEOpenDir) {
-    std::string gp = save_path(arg(c, 2), mem::read_cstr(arg(c, 3)));
+    uint32_t slot;
+    if (!save_slot_arg(c, 2, slot)) return;
+    std::string gp = save_path(slot, mem::read_cstr(arg(c, 3)));
     make_parent_dirs(host_path(gp) + "/");
     ret(c, open_dir(gp, arg(c, 4)));
 }
@@ -732,6 +773,7 @@ void fs_ss_save(ss::Writer& w) {
         w.u32(g_clients[cl].registered ? 1 : 0);
         w.str(g_clients[cl].cwd);
     }
+    w.u32(g_save_initialized ? 1 : 0);
 }
 
 void fs_ss_load(ss::Reader& r) {
@@ -781,5 +823,7 @@ void fs_ss_load(ss::Reader& r) {
         std::string cwd = r.str();
         if (r.ok) g_clients[cl] = {reg != 0, cwd};
     }
+    uint32_t save_init = r.u32();
+    if (r.ok) g_save_initialized = save_init != 0;
     g_next_handle = std::max(g_next_handle, next);
 }

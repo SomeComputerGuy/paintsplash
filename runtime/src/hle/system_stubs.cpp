@@ -22,22 +22,6 @@ HLE(nn_ac, Connect__Q2_2nn2acFv) { ret(c, kResultFail); }
 HLE(nn_ac, Close__Q2_2nn2acFv) { ret(c, kResultOk); }
 HLE(nn_ac, GetLastErrorCode__Q2_2nn2acFPUi) { st32(arg(c, 0), 1100); ret(c, kResultOk); }
 
-// ---- nn_boss (SpotPass)
-HLE(nn_boss, Initialize__Q2_2nn4bossFv) { ret(c, kResultFail); }
-HLE(nn_boss, IsInitialized__Q2_2nn4bossFv) { ret(c, 0); }
-HLE(nn_boss, Finalize__Q2_2nn4bossFv) {}
-// play report (usage statistics upload): accepted and dropped
-HLE(nn_boss, __ct__Q3_2nn4boss17PlayReportSettingFv) { ret(c, arg(c, 0)); }
-HLE(nn_boss, __dt__Q3_2nn4boss17PlayReportSettingFv) {}
-HLE(nn_boss, Initialize__Q3_2nn4boss17PlayReportSettingFPvUi) {}
-HLE(nn_boss, Set__Q3_2nn4boss17PlayReportSettingFUiT1) { ret(c, 1); }
-HLE(nn_boss, __ct__Q3_2nn4boss4TaskFv) { ret(c, arg(c, 0)); }
-HLE(nn_boss, __dt__Q3_2nn4boss4TaskFv) {}
-HLE(nn_boss, Initialize__Q3_2nn4boss4TaskFPCcUi) { ret(c, kResultFail); }
-HLE(nn_boss, IsRegistered__Q3_2nn4boss4TaskCFv) { ret(c, 0); }
-HLE(nn_boss, Register__Q3_2nn4boss4TaskFRQ3_2nn4boss11TaskSetting) { ret(c, kResultFail); }
-HLE(nn_boss, StartScheduling__Q3_2nn4boss4TaskFb) { ret(c, kResultFail); }
-
 // ---- nn_olv (Miiverse)
 HLE(nn_olv, Initialize__Q2_2nn3olvFPCQ3_2nn3olv15InitializeParam) { ret(c, kResultFail); }
 HLE(nn_olv, IsInitialized__Q2_2nn3olvFv) { ret(c, 0); }
