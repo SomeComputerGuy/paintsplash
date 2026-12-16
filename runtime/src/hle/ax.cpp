@@ -1155,7 +1155,7 @@ HLE(snd_core, AXVoiceIsProtected) {
     if (idx < 0) { ret(c, 0); return; }
     const ProtEntry& e = g_voice_prot[idx];
     bool frame = g_frame_active.load(std::memory_order_relaxed);
-    ret(c, (frame ? e.thread != 0 : e.thread != threads::current_thread()) ? 1 : 0);
+    ret(c, e.thread != 0 && (frame || e.thread != threads::current_thread()) ? 1 : 0);
 }
 HLE(snd_core, AXCheckVoiceOffsets) {
     uint32_t o = arg(c, 0);
@@ -1309,7 +1309,7 @@ HLE(snd_core, AXComputeLpfCoefs) {
 HLE(snd_core, AXSetVoicePriority) {
     ax_stat(14);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
-    if (Voice* v = voice(arg(c, 0))) st32(v->vpb + kVpbPriority, arg(c, 1));
+    if (Voice* v = voice(arg(c, 0))) { st32(v->vpb + kVpbPriority, arg(c, 1)); g_voice_seq[v - g_voices] = g_voice_seq_next++; }
 }
 HLE(snd_core, AXSetVoiceMixerSelect) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
