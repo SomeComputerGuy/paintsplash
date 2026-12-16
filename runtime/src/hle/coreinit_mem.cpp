@@ -112,6 +112,7 @@ uint32_t create_exp(uint32_t start, uint32_t size) {
     auto* h = new ExpHeap();
     h->init(start + kHeapHeader, start + size);
     st32(start, 0x45585048);  // "EXPH"
+    st32(start + 0x1C, start + size);
     g_exp[start] = h;
     return start;
 }
@@ -119,6 +120,7 @@ uint32_t create_exp(uint32_t start, uint32_t size) {
 uint32_t create_frm(uint32_t start, uint32_t size) {
     auto* h = new FrmHeap{start + kHeapHeader, start + size, start + kHeapHeader, start + size};
     st32(start, 0x46524D48);  // "FRMH"
+    st32(start + 0x1C, start + size);
     g_frm[start] = h;
     return start;
 }

@@ -1190,8 +1190,10 @@ static bool mutex_trylock(uint32_t addr) {
 }
 static void mutex_unlock(uint32_t addr) {
     HMutex* mx = g_mutexes.get(addr);
+    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
     {
         std::lock_guard<std::mutex> lk(mx->m);
+        if (mx->owner != self) return;
         if (--mx->count > 0) return;
         mx->owner = nullptr;
         mx->count = 0;

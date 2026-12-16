@@ -174,6 +174,7 @@ std::string host_path_exact(const std::string& guest) {
     if (map("/vol/code", config::game_dir + "/code")) return p;
     if (map("/vol/meta", config::game_dir + "/meta")) return p;
     if (map("/vol/save", config::save_dir)) return p;
+    if (map("/vol/storage_mlc01", config::save_dir + "/mlc")) return p;
     if (!p.empty() && p[0] != '/') return config::game_dir + "/content/" + p;  // relative to cwd (/vol/content)
     return config::game_dir + p;
 }
