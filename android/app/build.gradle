@@ -27,6 +27,11 @@ def loot = project.hasProperty('wwhdLoot') ? project.property('wwhdLoot').toStri
 // houses without loading (Game > Walk-through doors, a proof of concept): not in published releases yet (-PwwhdSeamless=true)
 def seamless = project.hasProperty('wwhdSeamless') ? project.property('wwhdSeamless').toString().toBoolean() : !publicRelease
 
+tasks.register('checkJniNames', Exec) {
+    commandLine 'python3', new File(rootProject.projectDir, '../tools/check_jni_names.py').path, new File(rootProject.projectDir, '..').path
+}
+tasks.named('preBuild') { dependsOn tasks.named('checkJniNames') }
+
 android {
     namespace 'org.wwhdrecomp.app'
     buildFeatures {

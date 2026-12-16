@@ -45,6 +45,7 @@ final class InputMapper {
     /** the stored printed letters ("" or anything unreadable: not known) */
     void loadPrinted(String s) {
         printed = parsePrinted(s);
+        if (printed == null && thorLetters && (s == null || s.isEmpty())) printed = FACE_CODES.clone();
     }
 
     static int[] parsePrinted(String s) {
@@ -83,7 +84,10 @@ final class InputMapper {
 
     void loadPlaces(String s) {
         places = parsePrinted(s);
-        if (places == null) return;
+        if (places == null) {
+            if (thorLetters && (s == null || s.isEmpty())) places = WIIU_PLACES.clone();
+            return;
+        }
         boolean[] seen = new boolean[4];
         for (int p : places) {
             if (p < 0 || p > 3 || seen[p]) { places = null; return; }
@@ -161,8 +165,13 @@ final class InputMapper {
                 System.arraycopy(DEFAULT_MAP, 0, map, 0, map.length);
             }
         }
+        if (thorLetters && (s == null || s.isEmpty())) System.arraycopy(FACE_CODES, 0, map, 0, 4);
         recompute();  // (buttons held meanwhile: by the new map)
     }
+
+    boolean thorLetters;
+
+    static boolean odinThor(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
 
     String mapString() {
         StringBuilder b = new StringBuilder();
@@ -379,7 +388,8 @@ final class InputMapper {
         if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
         InputDevice d = e.getDevice();
         InputMapper m = new InputMapper();
-        m.loadMap(d != null ? p.getString("pad_map@" + d.getDescriptor(), p.getString("pad_map", "")) : p.getString("pad_map", ""));
+        m.thorLetters = odinThor(d) && p.getString("pad_letters@" + d.getDescriptor(), "").isEmpty();
+        m.loadMap(d != null ? p.getString("pad_map@" + d.getDescriptor(), m.thorLetters ? "" : p.getString("pad_map", "")) : p.getString("pad_map", ""));
         int select = m.map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
         if (code != select && !back) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), code == select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
@@ -578,17 +588,29 @@ final class InputMapper {
         return Math.max(-1f, Math.min(1f, (v - Math.signum(v) * flat) / (1f - flat)));
     }
 
+    private static float radialScale(float x, float y) {
+        float len = (float) Math.hypot(x, y);
+        if (len <= 0.15f) return 0f;
+        return Math.min(1f, (len - 0.15f) / 0.85f) / len;
+    }
+
     /** Sticks, triggers and hat switches of a controller; true if taken (motionActive: really used; sticks
      * resting on a table jitter around their centre and send events too) */
     boolean onMotion(MotionEvent e) {
         InputDevice dev = e.getDevice();
         if (!isController(dev) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
-        lx = axis(e, dev, MotionEvent.AXIS_X);
-        ly = -axis(e, dev, MotionEvent.AXIS_Y);
+        lx = e.getAxisValue(MotionEvent.AXIS_X);
+        ly = -e.getAxisValue(MotionEvent.AXIS_Y);
         // right stick: Z/RZ on most controllers, RX/RY on some
         boolean zrz = dev.getMotionRange(MotionEvent.AXIS_Z) != null && dev.getMotionRange(MotionEvent.AXIS_RZ) != null;
-        rx = zrz ? axis(e, dev, MotionEvent.AXIS_Z) : axis(e, dev, MotionEvent.AXIS_RX);
-        ry = -(zrz ? axis(e, dev, MotionEvent.AXIS_RZ) : axis(e, dev, MotionEvent.AXIS_RY));
+        rx = zrz ? e.getAxisValue(MotionEvent.AXIS_Z) : e.getAxisValue(MotionEvent.AXIS_RX);
+        ry = -(zrz ? e.getAxisValue(MotionEvent.AXIS_RZ) : e.getAxisValue(MotionEvent.AXIS_RY));
+        float sl = radialScale(lx, ly);
+        lx *= sl;
+        ly *= sl;
+        float sr = radialScale(rx, ry);
+        rx *= sr;
+        ry *= sr;
         // analog triggers (controllers without L2/R2 key events) as L2 / R2
         float lt = Math.max(axis(e, dev, MotionEvent.AXIS_LTRIGGER), axis(e, dev, MotionEvent.AXIS_BRAKE));
         float rt = Math.max(axis(e, dev, MotionEvent.AXIS_RTRIGGER), axis(e, dev, MotionEvent.AXIS_GAS));
