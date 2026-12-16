@@ -6,6 +6,7 @@
 // Mod packs (packs.h) replace and add files below /vol/content: their files come first, and folder
 // listings include what the packs add.
 #include <dirent.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -59,14 +60,14 @@ uint32_t g_next_handle = 1;
 
 struct ClientState {
     bool registered = false;
-    std::string cwd = "/vol/content";
+    std::string cwd = "/";
 };
 std::unordered_map<uint32_t, ClientState> g_clients;
 
 std::string client_cwd(uint32_t client) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_clients.find(client);
-    return it == g_clients.end() ? std::string("/vol/content") : it->second.cwd;
+    return it == g_clients.end() ? std::string("/") : it->second.cwd;
 }
 
 std::string normalize_guest(const std::string& path) {
@@ -219,6 +220,8 @@ void fill_stat(uint32_t out, const struct stat& st) {
 
 int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t out_handle) {
     std::string hp = host_path(gpath);
+    struct stat st;
+    if (stat(hp.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return FS_NOT_FILE;
     if (mode.find_first_of("wa+") != std::string::npos) {
         make_parent_dirs(hp);
         own_file_for_writing(hp);
@@ -234,7 +237,6 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     if (!f) return FS_NOT_FOUND;
     // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
     // for this app (issue #70; no other app can enter files/ anyway)
-    struct stat st;
     if (mode.find_first_of("wa+") != std::string::npos && fstat(fileno(f), &st) == 0 && st.st_uid == getuid() &&
         (st.st_mode & 0664) != 0664)
         fchmod(fileno(f), (st.st_mode & 07777) | 0664);
@@ -267,7 +269,8 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
                                        : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
     DIR* d = opendir(hp.c_str());
     TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : extra.empty() ? "not found" : "mod packs only");
-    if (!d && extra.empty()) return FS_NOT_FOUND;
+    struct stat st;
+    if (!d && extra.empty()) return stat(hp.c_str(), &st) == 0 && !S_ISDIR(st.st_mode) ? FS_NOT_DIR : FS_NOT_FOUND;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
     g_dirs[h] = {d, hp, gpath, 0, std::move(extra)};
@@ -297,9 +300,9 @@ int32_t do_change_dir(uint32_t client, const std::string& path) {
 int32_t do_get_cwd(uint32_t client, uint32_t out, int32_t maxLen) {
     if (!out || maxLen < 0) return FS_ACCESS_ERROR;
     std::string cwd = client_cwd(client);
-    size_t n = cwd.size() < (size_t)maxLen ? cwd.size() : (size_t)maxLen;
-    memcpy(mem::ptr(out), cwd.data(), n);
-    if ((size_t)maxLen > cwd.size()) mem::ptr(out)[cwd.size()] = 0;
+    if (cwd.back() != '/') cwd += '/';
+    memset(mem::ptr(out), 0, (size_t)maxLen);
+    memcpy(mem::ptr(out), cwd.data(), cwd.size() < (size_t)maxLen ? cwd.size() : (size_t)maxLen);
     return FS_OK;
 }
 
@@ -406,7 +409,7 @@ HLE(coreinit, FSInitCmdBlock) {
     st32(((arg(c, 0) + 0x3F) & ~0x3Fu) + 0x9F8, arg(c, 0));
 }
 HLE(coreinit, FSSetCmdPriority) {
-    if (!arg(c, 0)) { ret(c, (uint32_t)-0x400); return; }
+    if (!cmd_ok(arg(c, 0)) || arg(c, 1) >= 0x20) { ret(c, (uint32_t)-0x400); return; }
     st8(((arg(c, 0) + 0x3F) & ~0x3Fu) + 0x9E8, (uint8_t)arg(c, 1));
     ret(c, 0);
 }
@@ -556,6 +559,7 @@ HLE(coreinit, FSWriteFile) {
     if ((uint64_t)size * count >= 0x80000000 || ((src & 63) && size && count)) { ret(c, 0); return; }
     FILE* f = file(arg(c, 5));
     if (!f) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    if ((fcntl(fileno(f), F_GETFL) & O_ACCMODE) == O_RDONLY) { ret_cmd(c, arg(c, 1), (uint32_t)FS_ACCESS_ERROR); return; }
     if (!size) { ret_cmd(c, arg(c, 1), 0); return; }
     size_t total = (size_t)size * count;
     size_t n;
