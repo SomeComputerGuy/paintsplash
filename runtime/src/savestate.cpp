@@ -85,6 +85,8 @@ void gx2_ss_save(ss::Writer& w);
 bool gx2_ss_validate(ss::Reader r, std::string& why);
 bool gx2_ss_check(ss::Reader r, std::string& why);
 void gx2_ss_load(ss::Reader& r);
+void boss_ss_save(ss::Writer& w);
+void boss_ss_load(ss::Reader& r);
 namespace interp { void ss_reset(); }
 namespace mods { void walk_doors_hold_reset(); }
 namespace gfx {
@@ -112,6 +114,7 @@ enum : uint32_t {
     kSecDispatch = 'DSPT',
     kSecMemory = 'MEM ',
     kSecOsTime = 'OSTB',  // the calendar clock's bias (hle/os_time.h); absent in older states
+    kSecBoss = 'BOSS',
 };
 
 struct Region { uint32_t base, size; };
@@ -727,6 +730,9 @@ bool do_save(int slot, bool quiet) {
     gx2_ss_save(w);
     put_section(*payload, kSecGx2, w);
     w = Writer();
+    boss_ss_save(w);
+    put_section(*payload, kSecBoss, w);
+    w = Writer();
     save_allocs(w);
     put_section(*payload, kSecAllocs, w);
     w = Writer();
@@ -911,6 +917,8 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     ax_ss_load(r);
     r = s->section(kSecGx2);
     gx2_ss_load(r);
+    r = s->section(kSecBoss);
+    boss_ss_load(r);
     {  // the calendar clock continues from the state's (os_time::restored_bias)
         Reader t = s->section(kSecOsTime);
         const bool has = s->sections.count(kSecOsTime) != 0;
