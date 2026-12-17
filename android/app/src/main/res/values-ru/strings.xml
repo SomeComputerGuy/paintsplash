@@ -16,8 +16,6 @@
     <string name="dev_on">Параметры разработчика включены (вкладка «Моды»: телепорт)</string>
     <string name="drc_in_layout">В раскладке экрана</string>
     <string name="drc_second_display">Второй экран</string>
-    <string name="drc_shape_fill">Заполнить экран</string>
-    <string name="drc_shape_original">Исходный 16:9</string>
     <string name="dyn_res_down_to">Вплоть до %1$s× (%2$s)</string>
     <string name="fg_about">Добавляет промежуточные кадры между кадрами игры в 30 fps — генерацией кадров Lossless Scaling. Нужна ваша копия Lossless.dll из установки Lossless Scaling (Steam: steamapps/common/Lossless Scaling). Скопируйте её на это устройство и выберите здесь. С генерацией картинка отстаёт примерно на кадр.</string>
     <string name="fg_dll_tested_hint">Установлена: проверенная версия</string>
@@ -108,8 +106,6 @@
     <string name="opt_display_res_hint">Авто: картинка рисуется в нужном ей размере, а экран её растягивает — на экранах высокого разрешения это быстрее. Полное: всегда в родном разрешении экрана</string>
     <string name="opt_drc_display">Экран GamePad</string>
     <string name="opt_drc_display_hint">Найден второй дисплей: нижний экран двухэкранного устройства либо телевизор через трансляцию или кабель HDMI. На телевизоре выберите картинку игры — тогда это устройство показывает экран GamePad.</string>
-    <string name="opt_drc_shape">Картинка GamePad</string>
-    <string name="opt_drc_shape_hint">Заполнить: экран GamePad повторяет форму дисплея, фон доходит до краёв</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
     <string name="opt_dyn_res_hint">Снижает разрешение рендера, когда GPU не даёт держать частоту кадров (тогда игра замедляется), и поднимает обратно, когда есть запас. Текущее значение видно в оверлее производительности</string>
     <string name="opt_export">Экспорт сохранений</string>

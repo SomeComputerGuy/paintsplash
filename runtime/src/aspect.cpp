@@ -34,8 +34,6 @@ std::atomic<float> g_window{kBase};
 // aspect of the frame being built: written by the main thread at the swap, read by the threads
 // that compute and record the frame
 std::atomic<float> g_game{kBase};
-// the GamePad picture's: requested (Java, the second display's shape) and latched for the frame
-std::atomic<float> g_drc_requested{kBase}, g_drc_game{kBase};
 
 float clamp_aspect(float a) { return std::fmin(std::fmax(a, 1.0f), 4.0f); }
 
@@ -82,7 +80,7 @@ float requested() {
 }
 float game() { return g_game; }
 
-float on_swap(float& drc) {
+float on_swap() {
     static uint64_t swaps = 0;
     static std::vector<std::pair<uint64_t, float>> at = [] {
         std::vector<std::pair<uint64_t, float>> v;
@@ -102,10 +100,6 @@ float on_swap(float& drc) {
             else if (same(v, kBase)) set_mode(kOriginal);
             else { g_custom = v; set_mode(kCustom); }
         }
-    float d = g_drc_requested.load(std::memory_order_relaxed);
-    drc = g_drc_game.load();  // render targets one swap later, as for the TV
-    if (!same(d, drc)) LOG("[aspect] GamePad picture aspect %.4f from swap %llu", d, (unsigned long long)swaps);
-    g_drc_game = d;
     float a = requested();
     bool changed = !same(a, g_game);
     // the GPU work of the frame being submitted now was built with the camera of the previous
@@ -119,14 +113,6 @@ float on_swap(float& drc) {
 }  // namespace aspect
 
 namespace aspect {
-void set_drc_aspect(float a) {
-    if (!(a > 0.1f && a < 20.0f)) a = kBase;
-    float q = std::round(a * 200.0f) / 200.0f;  // as set_window_aspect
-    if (std::fabs(q - kBase) < 0.006f) q = kBase;
-    // portrait displays too (the screen stays centred; the TV's limit is 1:1)
-    g_drc_requested.store(std::fmin(std::fmax(q, 0.5f), 4.0f), std::memory_order_relaxed);
-}
-
 bool drc_touch(float u, float v, float pictureAspect, float& x, float& y) {
     if (!(pictureAspect > 0.1f) || std::fabs(pictureAspect / kBase - 1.0f) < 0.01f) {
         x = u;

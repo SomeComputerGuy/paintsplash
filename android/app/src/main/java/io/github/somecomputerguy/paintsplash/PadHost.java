@@ -746,9 +746,7 @@ final class PadHost {
             if (want <= 0) return;  // a controller only: the GamePad picture stays on the TV (+)
             if (hidden) return;  // (not seen there now: SHOWN)
             boolean tv = role == PadLink.ROLE_SCREEN;  // (its own output: a GamePad device keeps its picture)
-            // the picture in the other device's shape: the TV picture always (the game draws it so, as for this
-            // device's own screen), the GamePad's when it fills a display here too (GamePad picture options)
-            float aspect = tv || a.drcFill() ? shape : 16f / 9f;
+            float aspect = tv ? shape : 16f / 9f;
             // a console with little memory (a 3 GB TV box): the GamePad picture at the GamePad's own size at most. A
             // larger one's encoder and window buffers took the memory the game's resolution needed (Tegra X1:
             // dynamic resolution held at 0.65x while a GamePad device took 2112 x 976)
@@ -770,7 +768,7 @@ final class PadHost {
             if (tv) a.padTvOut(video.surface);
             else {
                 Native.setOption("drc_window_tv", viewTv ? 1 : 0);
-                a.padRemote(video.surface, video.width / (float) video.height);
+                a.padRemote(video.surface);
             }
         }
 
@@ -780,7 +778,7 @@ final class PadHost {
                 a.padTvOut(null);  // the renderer lets go of the surface first
                 if (screen == this || screen == null) Native.setOption("tvout_window_fps", 0);
             } else {
-                a.padRemote(null, 0);
+                a.padRemote(null);
                 if (pad == this || pad == null) {  // (a second display here: the GamePad's, every frame)
                     Native.setOption("drc_window_tv", 0);
                     Native.setOption("drc_window_fps", 0);

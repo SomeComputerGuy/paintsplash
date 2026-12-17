@@ -16,8 +16,6 @@
     <string name="dev_on">Opzioni sviluppatore attivate (scheda Mods: Warp)</string>
     <string name="drc_in_layout">Nella disposizione dello schermo</string>
     <string name="drc_second_display">Secondo schermo</string>
-    <string name="drc_shape_fill">Riempi lo schermo</string>
-    <string name="drc_shape_original">Originale 16:9</string>
     <string name="dyn_res_down_to">Fino a %1$s× (%2$s)</string>
     <string name="fg_about">Aggiunge fotogrammi interpolati tra i fotogrammi a 30 fps del gioco, con la generazione di fotogrammi di Lossless Scaling. Serve la tua copia di Lossless.dll dalla tua installazione di Lossless Scaling (Steam: steamapps/common/Lossless Scaling). Copiala su questo dispositivo e sceglila qui. I fotogrammi generati mostrano il gioco circa un fotogramma più tardi.</string>
     <string name="fg_dll_tested_hint">Installata: una versione testata</string>
@@ -104,8 +102,6 @@
     <string name="opt_display_res_hint">Auto: l\'immagine viene disegnata alla dimensione necessaria e lo schermo la ingrandisce, più veloce sugli schermi ad alta risoluzione; Piena: sempre alla risoluzione propria dello schermo</string>
     <string name="opt_drc_display">Schermo del GamePad</string>
     <string name="opt_drc_display_hint">È stato trovato un secondo schermo: lo schermo inferiore di un dispositivo a doppio schermo, o un televisore tramite trasmissione dello schermo o cavo HDMI. Per un televisore scegli l\'immagine del gioco: questo dispositivo mostra allora quella del GamePad.</string>
-    <string name="opt_drc_shape">Immagine del GamePad</string>
-    <string name="opt_drc_shape_hint">Riempi: lo schermo del GamePad prende la forma dello schermo, il suo sfondo arriva ai bordi</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
     <string name="opt_dyn_res_hint">Abbassa la risoluzione di rendering finché la GPU tiene il gioco sotto la sua frequenza (il gioco allora rallenta), e la rialza fino all\'impostazione sopra quando c\'è margine. L\'overlay prestazioni mostra il valore attuale</string>
     <string name="opt_export">Esporta i salvataggi</string>
