@@ -100,7 +100,7 @@ void begin(Type type, uint64_t id) {
     if (t_slot >= kSlots) return;
     t_entry = {type, 0, id};
     put_slot(fd, t_entry, t_slot);
-    static const char* test = getenv("WWHD_TEST_COMPILE_CRASH");
+    static const char* test = getenv("PAINTSPLASH_TEST_COMPILE_CRASH");
     if (test) {
         unsigned tt = 0;
         unsigned long long tid = 0;
@@ -117,7 +117,7 @@ void end() {
 
 }
 
-extern "C" void wwhd_compile_journal_on_crash() {
+extern "C" void paintsplash_compile_journal_on_crash() {
     using namespace gfx::compile_journal;
     const int fd = g_fd.load(std::memory_order_relaxed);
     if (fd < 0 || t_slot < 0 || t_slot >= kSlots || !t_entry.type) return;

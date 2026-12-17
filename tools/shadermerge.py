@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge shader head-start templates (WWHV, written by WWHD_TEMPLATE_EXPORT) from several devices.
+"""Merge shader head-start templates (PSHV, written by PAINTSPLASH_TEMPLATE_EXPORT) from several devices.
 
 Usage:
   shadermerge.py OUT IN1 [IN2 ...]   merge IN1, IN2, ... into OUT (OUT may also be one of the inputs)
@@ -7,7 +7,7 @@ Usage:
   shadermerge.py --areas IN          the area tags: pipelines per area, shared ones, untagged ones
 
 The format is in the comment above template_export (runtime/src/vk/vk_draw.cpp):
-  "WWHV", u32 version 2, u32 raw size, zlib( u32 nfetch, {u32 size, bytes}*, u32 nstates,
+  "PSHV", u32 version 2, u32 raw size, zlib( u32 nfetch, {u32 size, bytes}*, u32 nstates,
   {u64 key, u64 program hash, u32 program size, u32 kind, i32 fetch, u32 vertex output mask,
    u32 nregs, (u32 reg, u32 value)*}*, u32 npipelines, u32 recipe size, PipelineRecipe*,
    u32 nareas, {u32 length, name}*, u32 ntags, {u64 recipe hash, u32 n, u32 area index*}*,
@@ -54,8 +54,8 @@ def read_template(path):
     """fetch shaders, states, pipelines, recipe size, file size, tags {recipe hash: set of area names},
     links {(area name, area name)}"""
     data = open(path, 'rb').read()
-    if len(data) < 12 or data[:4] != b'WWHV':
-        raise SystemExit(f'{path}: not a WWHV template')
+    if len(data) < 12 or data[:4] != b'PSHV':
+        raise SystemExit(f'{path}: not a PSHV template')
     version, raw_size = struct.unpack_from('<II', data, 4)
     if version not in (1, 2):
         raise SystemExit(f'{path}: version {version}, this tool reads 1 and 2')
@@ -262,7 +262,7 @@ def merge(out, paths):
         raw += struct.pack('<II', area_index[a], area_index[b])
     comp = zlib.compress(bytes(raw), 9)
     with open(out, 'wb') as o:
-        o.write(b'WWHV' + struct.pack('<II', 2, len(raw)) + comp)
+        o.write(b'PSHV' + struct.pack('<II', 2, len(raw)) + comp)
     print(f'{out}: {len(pipes)} pipelines ({missing} with a shader missing), {len(states)} states, '
           f'{len(fetch)} fetch shaders, {len(areas)} areas, {len(hashes & tags.keys())} pipelines tagged '
           f'({len(tags)} tagged recipes), {len(links)} links; {len(raw)} bytes raw, {len(comp) + 12} written')

@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace 'org.wwhdrecomp.app'  // (the shared code's R and BuildConfig)
+    namespace 'io.github.somecomputerguy.paintsplash'  // (the shared code's R and BuildConfig)
     buildFeatures {
         buildConfig true
     }
@@ -20,13 +20,11 @@ android {
         applicationId 'io.github.somecomputerguy.paintsplash.screen'
         minSdk 30
         targetSdk 36
-        versionCode((project.findProperty('wwhdVersionCode') ?: '19') as int)
-        versionName project.findProperty('wwhdVersionName') ?: '0.9.9'
+        versionCode((project.findProperty('paintsplashVersionCode') ?: '19') as int)
+        versionName project.findProperty('paintsplashVersionName') ?: '0.9.9'
         buildConfigField 'boolean', 'PUBLIC_RELEASE', 'true'
         buildConfigField 'boolean', 'RECEIVER', 'true'
         buildConfigField 'boolean', 'REMOTE_PLAY', 'true'
-        buildConfigField 'boolean', 'LOOT', 'false'
-        buildConfigField 'boolean', 'SEAMLESS', 'false'
     }
 
     sourceSets {

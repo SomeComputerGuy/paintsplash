@@ -177,8 +177,7 @@ static void test_files() {
     std::string err;
     CHECK(load_file(path, r, &err) && r == m);
     CHECK(!load_file(std::string(dir) + "/missing.json", r, &err));
-    // the live mapping: WWHD_CONTROLS points it at our file
-    setenv("WWHD_CONTROLS", path.c_str(), 1);
+    setenv("PAINTSPLASH_CONTROLS", path.c_str(), 1);
     CHECK(default_path() == path);
     load_startup();
     CHECK(current() == m);

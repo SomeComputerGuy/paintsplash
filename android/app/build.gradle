@@ -1,13 +1,11 @@
-// The app bundles libwwhd.so, built by the repository's top-level CMakeLists.txt. That needs the
+// The app bundles libpaintsplash.so, built by the repository's top-level CMakeLists.txt. That needs the
 // recompiled game code in build/gen (tools/recomp/recomp.py) first.
 plugins {
     id 'com.android.application'
 }
 
-def shaderTemplate = file((project.findProperty('wwhdShaderTemplate') ?: rootProject.file('../../private/shader-template/template.bin').path) as String)
+def shaderTemplate = file((project.findProperty('paintsplashShaderTemplate') ?: rootProject.file('../../private/shader-template/template.bin').path) as String)
 def templateAssets = layout.buildDirectory.dir('generated/shader-template').get().asFile
-// the randomizer's data (logic, code patches, pictures; runtime/third_party/twwhd_rando) as assets/rando/
-def randoAssets = layout.buildDirectory.dir('generated/rando-data').get().asFile
 def gitBranch = { ->
     try {
         return providers.exec { commandLine 'git', '-C', rootProject.projectDir.path, 'rev-parse', '--abbrev-ref', 'HEAD' }
@@ -16,25 +14,20 @@ def gitBranch = { ->
         return ''
     }
 }()
-def publicRelease = project.hasProperty('wwhdPublicRelease') ? project.property('wwhdPublicRelease').toString().toBoolean()
+def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.property('paintsplashPublicRelease').toString().toBoolean()
                                                              : (gitBranch == 'android' || gitBranch.startsWith('release-'))
 // remote play (this device as another's GamePad or screen, others joining it, Show on a TV): not in published releases
-// yet (-PwwhdRemotePlay=true there too); test builds have it
-def remotePlay = project.hasProperty('wwhdRemotePlay') ? project.property('wwhdRemotePlay').toString().toBoolean() : !publicRelease
-// loot (Mods > loot swords/shields/armour/outfits, the + menu's Loot tab, X/Y/R loot weapons, drops and chests): not in
-// published releases yet (-PwwhdLoot=true there too); off, the game never gets any loot
-def loot = project.hasProperty('wwhdLoot') ? project.property('wwhdLoot').toString().toBoolean() : !publicRelease
-// houses without loading (Game > Walk-through doors, a proof of concept): not in published releases yet (-PwwhdSeamless=true)
-def seamless = project.hasProperty('wwhdSeamless') ? project.property('wwhdSeamless').toString().toBoolean() : !publicRelease
+// yet (-PpaintsplashRemotePlay=true there too); test builds have it
+def remotePlay = project.hasProperty('paintsplashRemotePlay') ? project.property('paintsplashRemotePlay').toString().toBoolean() : !publicRelease
 def turnipAssets = layout.buildDirectory.dir('generated/turnip').get().asFile
-def turnipExplicit = project.findProperty('wwhdTurnip')?.toString()
+def turnipExplicit = project.findProperty('paintsplashTurnip')?.toString()
 def turnipZip = turnipExplicit == 'none' ? null
         : turnipExplicit ? file(turnipExplicit)
-        : new File((project.findProperty('wwhdTurnipDir') ?: System.getenv('TURNIP_OUT') ?: "${System.getProperty('user.home')}/.cache/paintsplash-turnip/out") as String, 'turnip_paintsplash.zip')
+        : new File((project.findProperty('paintsplashTurnipDir') ?: System.getenv('TURNIP_OUT') ?: "${System.getProperty('user.home')}/.cache/paintsplash-turnip/out") as String, 'turnip_paintsplash.zip')
 def bundledTurnip = turnipZip != null && turnipZip.isFile()
 if (turnipExplicit != null && turnipExplicit != 'none' && !turnipZip.isFile())
     throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
-if (turnipExplicit == null && project.hasProperty('wwhdTurnipDir') && !bundledTurnip)
+if (turnipExplicit == null && project.hasProperty('paintsplashTurnipDir') && !bundledTurnip)
     throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
 
 tasks.register('checkJniNames', Exec) {
@@ -43,7 +36,7 @@ tasks.register('checkJniNames', Exec) {
 tasks.named('preBuild') { dependsOn tasks.named('checkJniNames') }
 
 android {
-    namespace 'org.wwhdrecomp.app'
+    namespace 'io.github.somecomputerguy.paintsplash'
     buildFeatures {
         buildConfig true
     }
@@ -53,50 +46,47 @@ android {
     }
     compileSdk 36
     buildToolsVersion '35.0.0'
-    ndkVersion(project.findProperty('wwhdNdkVersion') ?: '27.2.12479018')
+    ndkVersion(project.findProperty('paintsplashNdkVersion') ?: '27.2.12479018')
 
     defaultConfig {
         applicationId 'io.github.somecomputerguy.paintsplash'
         minSdk 30          // Vulkan 1.1, AAudio, 39-bit+ address space handling
         targetSdk 36
-        // -PwwhdVersionCode / -PwwhdVersionName for a release; raise the code with every APK you share
-        versionCode((project.findProperty('wwhdVersionCode') ?: '25') as int)
-        versionName project.findProperty('wwhdVersionName') ?: '0.9.9f'
+        // -PpaintsplashVersionCode / -PpaintsplashVersionName for a release; raise the code with every APK you share
+        versionCode((project.findProperty('paintsplashVersionCode') ?: '25') as int)
+        versionName project.findProperty('paintsplashVersionName') ?: '0.9.9f'
         ndk {
             abiFilters 'arm64-v8a'
         }
-        // developer tools in Java that published releases leave out (ShaderTour)
         buildConfigField 'boolean', 'PUBLIC_RELEASE', publicRelease.toString()
         // the screen-only app (module receiver) shares this code: false here
         buildConfigField 'boolean', 'RECEIVER', 'false'
         buildConfigField 'boolean', 'REMOTE_PLAY', remotePlay.toString()
-        buildConfigField 'boolean', 'LOOT', loot.toString()
-        buildConfigField 'boolean', 'SEAMLESS', seamless.toString()
         // the icon's shortcuts (GamePad / screen for another device): only with remote play
         manifestPlaceholders = [appShortcuts: remotePlay ? '@xml/shortcuts' : '@xml/shortcuts_none']
         externalNativeBuild {
             cmake {
-                targets 'wwhd', 'wwhdrando', 'main_hook', 'hook_impl'  // + the randomizer, libadrenotools' hooks (custom GPU drivers)
+                targets 'paintsplash', 'main_hook', 'hook_impl'  // + libadrenotools' hooks (custom GPU drivers)
                 arguments '-DANDROID_STL=c++_static'
-                // -PwwhdGenDir=<dir>: recompiled code somewhere other than build/gen
-                if (project.hasProperty('wwhdGenDir')) arguments "-DGEN_DIR=${project.property('wwhdGenDir')}"
-                // -PwwhdGenObjects=<dir>: game code from the LLVM recompiler's objects (testing)
-                if (project.hasProperty('wwhdGenObjects')) arguments "-DGEN_OBJECTS=${project.property('wwhdGenObjects')}"
-                // -PwwhdDeviceRecomp: no game code in the APK; the app recompiles it on the device
-                if (project.hasProperty('wwhdDeviceRecomp')) arguments '-DWWHD_DEVICE_RECOMP=ON'
-                if (bundledTurnip) arguments '-DWWHD_BUNDLED_TURNIP=ON'
-                if (project.hasProperty('wwhdLlvmDir')) arguments "-DWWHD_LLVM_DIR=${project.property('wwhdLlvmDir')}"
-                if (project.hasProperty('wwhdDecomp')) arguments '-DWWHD_DECOMP=ON'
-                if (project.hasProperty('wwhdDecompRuntimeOnly')) arguments '-DWWHD_DECOMP=ON', '-DWWHD_DECOMP_RUNTIME_ONLY=ON'
-                if (project.hasProperty('wwhdDecompDir')) arguments "-DWWHD_DECOMP_DIR=${project.property('wwhdDecompDir')}"
-                // published releases (built from the branches android / release-*, or -PwwhdPublicRelease=true):
-                // developer exports such as WWHD_TEMPLATE_EXPORT are off; every other build (tests) keeps them
-                if (publicRelease) arguments '-DWWHD_PUBLIC_RELEASE=ON'
+                // -PpaintsplashGenDir=<dir>: recompiled code somewhere other than build/gen
+                if (project.hasProperty('paintsplashGenDir')) arguments "-DGEN_DIR=${project.property('paintsplashGenDir')}"
+                // -PpaintsplashGenObjects=<dir>: game code from the LLVM recompiler's objects (testing)
+                if (project.hasProperty('paintsplashGenObjects')) arguments "-DGEN_OBJECTS=${project.property('paintsplashGenObjects')}"
+                // -PpaintsplashDeviceRecomp: no game code in the APK; the app recompiles it on the device
+                if (project.hasProperty('paintsplashDeviceRecomp')) arguments '-DPAINTSPLASH_DEVICE_RECOMP=ON'
+                if (bundledTurnip) arguments '-DPAINTSPLASH_BUNDLED_TURNIP=ON'
+                if (project.hasProperty('paintsplashLlvmDir')) arguments "-DPAINTSPLASH_LLVM_DIR=${project.property('paintsplashLlvmDir')}"
+                if (project.hasProperty('paintsplashDecomp')) arguments '-DPAINTSPLASH_DECOMP=ON'
+                if (project.hasProperty('paintsplashDecompRuntimeOnly')) arguments '-DPAINTSPLASH_DECOMP=ON', '-DPAINTSPLASH_DECOMP_RUNTIME_ONLY=ON'
+                if (project.hasProperty('paintsplashDecompDir')) arguments "-DPAINTSPLASH_DECOMP_DIR=${project.property('paintsplashDecompDir')}"
+                // published releases (built from the branches android / release-*, or -PpaintsplashPublicRelease=true):
+                // developer exports such as PAINTSPLASH_TEMPLATE_EXPORT are off; every other build (tests) keeps them
+                if (publicRelease) arguments '-DPAINTSPLASH_PUBLIC_RELEASE=ON'
             }
         }
     }
 
-    // A release key for APKs you share (-PwwhdDeviceRecomp: no game code in them): android/keystore.properties
+    // A release key for APKs you share (-PpaintsplashDeviceRecomp: no game code in them): android/keystore.properties
     // with storeFile, storePassword, keyAlias, keyPassword. Never commit it or the key; keep both backed
     // up (an app signed with another key can't update it). Without the file, release builds use the
     // local debug key (fine for personal builds of your own game).
@@ -104,18 +94,18 @@ android {
     def signingValue = { String env, String property ->
         [providers.environmentVariable(env).orNull, providers.gradleProperty(property).orNull].find { it }
     }
-    def envKeystore = signingValue('WWHD_KEYSTORE', 'wwhdKeystore')
+    def envKeystore = signingValue('PAINTSPLASH_KEYSTORE', 'paintsplashKeystore')
     signingConfigs {
         if (envKeystore != null) {
             release {
-                def storePass = signingValue('WWHD_KEYSTORE_PASSWORD', 'wwhdKeystorePassword')
-                def alias = signingValue('WWHD_KEY_ALIAS', 'wwhdKeyAlias')
+                def storePass = signingValue('PAINTSPLASH_KEYSTORE_PASSWORD', 'paintsplashKeystorePassword')
+                def alias = signingValue('PAINTSPLASH_KEY_ALIAS', 'paintsplashKeyAlias')
                 if (storePass == null || alias == null)
                     throw new GradleException('Release signing needs the keystore password and key alias too')
                 storeFile file(envKeystore)
                 storePassword storePass
                 keyAlias alias
-                keyPassword signingValue('WWHD_KEY_PASSWORD', 'wwhdKeyPassword') ?: storePass
+                keyPassword signingValue('PAINTSPLASH_KEY_PASSWORD', 'paintsplashKeyPassword') ?: storePass
             }
         } else if (keystoreProps.exists()) {
             release {
@@ -143,15 +133,15 @@ android {
 
     // Debug builds only: private assets from outside the repository, never in git or a release APK
     // (e.g. story presets made from other people's saves, for your own testing: assets/presets/*.wwp).
-    // -PwwhdPrivateDir=<dir>; default: the folder "private" next to the repository.
-    def privateAssets = new File((project.findProperty('wwhdPrivateDir') ?: rootProject.file('../../private').path) as String, 'assets')
+    // -PpaintsplashPrivateDir=<dir>; default: the folder "private" next to the repository.
+    def privateAssets = new File((project.findProperty('paintsplashPrivateDir') ?: rootProject.file('../../private').path) as String, 'assets')
     // The shader head start's template (code-free: program hashes, registers, pipeline state; see
     // notes/todo-shader-headstart.md), packaged as assets/shader_template.bin into every build when
-    // present. Kept outside the repository. -PwwhdShaderTemplate=<file>; default:
+    // present. Kept outside the repository. -PpaintsplashShaderTemplate=<file>; default:
     // private/shader-template/template.bin next to the repository.
     sourceSets {
         main {
-            assets.srcDirs += [templateAssets, randoAssets, turnipAssets]
+            assets.srcDirs += [templateAssets, turnipAssets]
         }
         debug {
             if (privateAssets.isDirectory()) assets.srcDirs += [privateAssets]
@@ -165,7 +155,7 @@ android {
     externalNativeBuild {
         cmake {
             path file('../../CMakeLists.txt')
-            buildStagingDirectory file((project.findProperty('wwhdBuildStagingDir') ?: file('../../build/android-cxx').path) as String)
+            buildStagingDirectory file((project.findProperty('paintsplashBuildStagingDir') ?: file('../../build/android-cxx').path) as String)
         }
     }
 
@@ -187,21 +177,6 @@ def copyShaderTemplate = tasks.register('copyShaderTemplate', Sync) {
     inputs.property('template', shaderTemplate.exists() ? shaderTemplate.path : '')
 }
 preBuild.dependsOn copyShaderTemplate
-
-// as the randomizer's CMakeLists lays out its data folder (data/asm, data/assets, data/logic, data/customizer)
-def copyRandoData = tasks.register('copyRandoData', Sync) {
-    def r = rootProject.file('../runtime/third_party/twwhd_rando')
-    into new File(randoAssets, 'rando')
-    from(new File(r, 'asm')) { include 'custom_symbols.yaml', 'patch_diffs/**'; into 'asm' }
-    // the EUR and JPN releases' ports (tools/rando/port_rando.py)
-    from(new File(r, 'asm_eur')) { include 'custom_symbols.yaml', 'patch_diffs/**', 'address_map.txt'; into 'asm_eur' }
-    from(new File(r, 'asm_jpn')) { include 'custom_symbols.yaml', 'patch_diffs/**', 'address_map.txt'; into 'asm_jpn' }
-    from(new File(r, 'assets')) { into 'assets' }
-    from(new File(r, 'logic/data')) { exclude '*example*'; into 'logic' }
-    from(new File(r, 'customizer/data')) { into 'customizer' }
-    from(new File(r, 'wwhd')) { into 'wwhd' }  // the spoiler log's places (tools/rando/spoiler_places.py)
-}
-preBuild.dependsOn copyRandoData
 
 def copyBundledTurnip = tasks.register('copyBundledTurnip', Sync) {
     if (bundledTurnip) {

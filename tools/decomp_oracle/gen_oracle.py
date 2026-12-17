@@ -6,7 +6,7 @@
 
 usage: gen_oracle.py RPX OUT [--insns-per-file N] [--skip-recomp]
 
-OUT/gen holds the plain-form recompiled C (WWHD_RECOMP_PLAIN=1: no CR-liveness,
+OUT/gen holds the plain-form recompiled C (PAINTSPLASH_RECOMP_PLAIN=1: no CR-liveness,
 leaf/nonleaf register-local, GQR or raw-store passes; single --ppc-nan-propagation:
 PowerPC NaN propagation on) with no port hooks, no mod hooks and no decomp hooks,
 produced by the bundled upstream-style translator in recomp/, identified by
@@ -78,15 +78,14 @@ def main():
 
     env = dict(os.environ)
     env.update({
-        "WWHD_RECOMP_PLAIN": "1",
-        "WWHD_RECOMP_CRLIVE": "0",
-        "WWHD_RECOMP_LEAF": "0",
-        "WWHD_RECOMP_NONLEAF": "0",
-        "WWHD_RECOMP_GQR": "0",
-        "WWHD_RECOMP_RAWSTORE": "0",
-        "WWHD_RECOMP_CR_CHECK": "0",
-        "WWHD_RECOMP_LEAF_POISON": "0",
-        "WWHD_RECOMP_MOD_HOOKS": "0",
+        "PAINTSPLASH_RECOMP_PLAIN": "1",
+        "PAINTSPLASH_RECOMP_CRLIVE": "0",
+        "PAINTSPLASH_RECOMP_LEAF": "0",
+        "PAINTSPLASH_RECOMP_NONLEAF": "0",
+        "PAINTSPLASH_RECOMP_GQR": "0",
+        "PAINTSPLASH_RECOMP_RAWSTORE": "0",
+        "PAINTSPLASH_RECOMP_CR_CHECK": "0",
+        "PAINTSPLASH_RECOMP_LEAF_POISON": "0",
         "PYTHONDONTWRITEBYTECODE": "1",
     })
     os.makedirs(verify_dir, exist_ok=True)
@@ -139,7 +138,6 @@ def main():
             text = f.read()
         locals_markers += len(locals_re.findall(text))
         hook_markers += text.count("ppc_host_call(c, hook_") + text.count("ppc_host_call(c, site_")
-        hook_markers += text.count("PPC_MOD_HOOK(")
         crlive_markers += len(crlive_re.findall(text))
         rawstore_markers += len(rawstore_re.findall(text))
     total = sum(os.path.getsize(os.path.join(gen_dir, f)) for f in code_files)

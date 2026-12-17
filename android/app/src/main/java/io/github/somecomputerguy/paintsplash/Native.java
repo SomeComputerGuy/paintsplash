@@ -1,0 +1,119 @@
+package io.github.somecomputerguy.paintsplash;
+
+final class Native {
+    private Native() {}
+
+    static final int A = 0x8000, B = 0x4000, X = 0x2000, Y = 0x1000;
+    static final int L = 0x0020, R = 0x0010, ZL = 0x0080, ZR = 0x0040;
+    static final int PLUS = 0x0008, MINUS = 0x0004, HOME = 0x0002;
+    static final int UP = 0x0200, DOWN = 0x0100, LEFT = 0x0800, RIGHT = 0x0400;
+    static final int STICK_R = 0x00020000, STICK_L = 0x00040000;
+    static final int SLOW = 0x00400000;
+
+    static native String checkGame(String gameDir);
+    static native void setCrashInfo(String section, String text);
+    static native String reportInfo();
+    static native String extractArchive(int fd, String outDir);
+    static native long[] extractProgress();
+    static native void extractCancel();
+    static native boolean buildsGameCode();
+    static native void setDecompMode(boolean on);
+    static native boolean hasDecompUnits();
+    static native boolean needsCompile(String gameDir, String codeDir);
+    static native String compileGame(String gameDir, String codeDir);
+    private static boolean loadedHere;
+
+    static synchronized boolean libraryHere(android.content.Context c) {
+        if (!loadedHere)
+            try {
+                System.loadLibrary("paintsplash");
+                loadedHere = buildsGameCode();
+            } catch (Throwable t) {
+                android.util.Log.w("paintsplash", "no game library here: " + t);
+            }
+        return loadedHere;
+    }
+
+    static native String cpuFeatures();
+    static native String cpuModel();
+    static native String compileGameFor(String gameDir, String codeDir, String features, String model);
+    static native long[] compileProgress();
+    static native void compileCancel();
+    static native String gameRelease(String gameDir);
+    static native String licenses();
+    static native void start(String gameDir, String saveDir, String cacheDir, String workDir);
+    static native String checkFrameGenDll(String path);
+    static native boolean frameGenDllTested(String path);
+    static native String gpuDriverInfo();
+    static native String gpuName();
+    static native boolean gpuDriverFellBack();
+
+    static native long[] cacheProgress();
+    static native String frameGenError();
+    static native boolean frameGenRiskyGpu();
+    static native void setFrameGenRiskAccepted(boolean on);
+
+    static native void surfaceChanged(Object surface);
+    static native void surfaceDestroyed();
+    static native void drcSurfaceChanged(Object surface);
+    static native void tvOutSurfaceChanged(Object surface);
+    static native void setLayout(float[] tv, float[] drc, boolean drcVisible);
+    static native void setBackdropTv(boolean on);
+
+    static native void setPad(int buttons, float lx, float ly, float rx, float ry);
+    static native void setTouch(boolean down, float x, float y);
+    static native void setDrcAspect(float aspect);
+    static native void setTvPhysical(int w, int h);
+    static native void setDrcPhysical(int w, int h);
+    static native float drcPictureAspect();
+    static native void setDrcTouch(boolean down, float u, float v);
+    static native void textInputDone(boolean ok, String text);
+    static native void setPaused(boolean paused);
+
+    static native void setOption(String name, int value);
+
+    static native String packDescribe(String packDir, String selection, String gameDir);
+
+    static native String extractModArchive(int fd, String destDir);
+
+    static native int getOption(String name);
+
+
+    static native String[] saveSlotInfo(int slot);
+    static native void saveState(int slot);
+    static native void loadState(int slot);
+    static native void setStartHold(boolean on);
+    static native int startHoldState();
+
+    static native void saveStateOnLeave();
+    static native int stateWritesPending();
+    static native String saveStateMessage();
+    static native void applyFrameGen(boolean on, String dll, boolean quality, float flowScale, int multiplier, boolean uiDetection);
+    static native float[] perfStats();
+
+    static native void motionSample(float dt, float gx, float gy, float gz, float ax, float ay, float az);
+    static native void motionReset();
+    static native int takeRemoteAudio(int stream, short[] out);
+
+    @SuppressWarnings("unused")
+    static void rumble(byte[] pattern, int bits) {
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.rumbler().pattern(pattern, bits);
+    }
+
+    @SuppressWarnings("unused")
+    static void rumbleHold(boolean on) {
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.rumbler().hold(on);
+    }
+
+    @SuppressWarnings("unused")
+    static void requestTextInput(String initial, int maxLen) {
+        MainActivity a = MainActivity.instance;
+        if (a == null) {
+            textInputDone(false, "");
+            return;
+        }
+        a.runOnUiThread(() -> a.showTextInput(initial, maxLen));
+    }
+}

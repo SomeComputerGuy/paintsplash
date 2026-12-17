@@ -5,7 +5,7 @@ import re
 import sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else "."
-java_dir = os.path.join(root, "android/app/src/main/java/org/wwhdrecomp/app")
+java_dir = os.path.join(root, "android/app/src/main/java/io/github/somecomputerguy/paintsplash")
 native_java = {}
 for fname in sorted(os.listdir(java_dir)) if os.path.isdir(java_dir) else []:
     if not fname.endswith(".java"):
@@ -16,7 +16,7 @@ for fname in sorted(os.listdir(java_dir)) if os.path.isdir(java_dir) else []:
 exports = {}
 reverse = set()
 java_methods = set()
-main_java = os.path.join(root, "android/app/src/main/java/org/wwhdrecomp/app/Native.java")
+main_java = os.path.join(root, "android/app/src/main/java/io/github/somecomputerguy/paintsplash/Native.java")
 if os.path.exists(main_java):
     java_methods = set(re.findall(r"\bstatic\s+(?:synchronized\s+)?[\w\[\].]+\s+(\w+)\s*\(", open(main_java, encoding="utf-8").read()))
 src = os.path.join(root, "runtime/src")
@@ -26,9 +26,9 @@ for dirpath, _, files in os.walk(src):
             continue
         text = open(os.path.join(dirpath, name), encoding="utf-8", errors="ignore").read()
         calls = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#define"))
-        for macro, cls in re.findall(r"#define\s+(\w+)\([^)]*\)[^\n]*Java_org_wwhdrecomp_app_(\w+)_##", text):
+        for macro, cls in re.findall(r"#define\s+(\w+)\([^)]*\)[^\n]*Java_io_github_somecomputerguy_paintsplash_(\w+)_##", text):
             exports.setdefault(cls, set()).update(re.findall(macro + r"\([^)]*?,\s*(\w+)\s*\)", calls))
-        for cls, name in re.findall(r"Java_org_wwhdrecomp_app_(\w+)_(\w+)", text):
+        for cls, name in re.findall(r"Java_io_github_somecomputerguy_paintsplash_(\w+)_(\w+)", text):
             exports.setdefault(cls, set()).add(name)
         reverse |= set(re.findall(r"GetStaticMethodID\([^,]+,\s*\"(\w+)\"", text))
         named = dict(re.findall(r"\b(\w+)\s*=\s*\"(\w+)\"", text))

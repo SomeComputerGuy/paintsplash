@@ -11,7 +11,7 @@ Usage:
   shaderprep.py build    [OUT] [--template T] [--max N]          head start from the game files + template
                          [--no-pipelines]                        (default OUT: game/shadercache/headstart.bin)
 
-Where the shaders are (Wind Waker HD, USA):
+Where the shaders were in the game this tool was first written for:
   - SHARCFB archives ("BAHS" = byte-swapped "SHAB", AGL binary shader archive, version 9, little-endian
     header): standalone in content/Common/Shaders/{Prim,particle,render_buffer}/*.sharcfb, inside the AGL
     resource SARCs (content/Cafe/Common/agl_resource_cafe*.sarc) and inside many Yaz0-compressed SARC
@@ -23,8 +23,8 @@ Where the shaders are (Wind Waker HD, USA):
       binary section: section size, count, then entries {entry size, type (0 VS, 1 PS, 2 GS), unknown,
         data size, data[]}. The data is the GX2VertexShader / GX2PixelShader structure stored
         little-endian, pointers as offsets from the start of the data. The microcode is stored
-        byte-for-byte as the game later hands it to the GPU (95% of the programs the game uses from boot
-        to Outset Island are found this way).
+        byte-for-byte as the game later hands it to the GPU (95% of the programs the game uses in its first
+        areas are found this way).
       program section: named programs referencing binaries (variations = macro combinations).
   - GX2VertexShader: 52 register words (0x00..0xCC), shader size @0xD0, shader offset @0xD4.
     GX2PixelShader: 41 register words (0x00..0xA0), shader size @0xA4, shader offset @0xA8.
@@ -42,7 +42,7 @@ own play sessions: for each program a hash of its microcode and the register sta
 with, the vertex fetch shaders (tiny attribute-layout descriptors) and the pipeline recipes recorded in
 those sessions. It is derived from the game, so it is not part of this repository; make it from your
 own runtime cache after playing for a while (the further you get, the more it covers):
-  shaderprep.py template ~/Library/Caches/wwhd/shaders.bin
+  shaderprep.py template ~/Library/Caches/paintsplash/shaders.bin
   shaderprep.py build
 `build` then writes:
   - type 1 records: programs from the template with their recorded states ("known"); the runtime
@@ -52,7 +52,7 @@ own runtime cache after playing for a while (the further you get, the more it co
     known records reproduce exactly since they carry the recorded register state; the runtime builds
     them in the background once those shaders are compiled and drops recipes whose shaders it lacks
   - type 3 records: every other archive program with up to --max states recorded for programs of the
-    same family (identical shader register block). Speculative; only `wwhd --warm-shaders` uses them,
+    same family (identical shader register block). Speculative; only `paintsplash --warm-shaders` uses them,
     compiling everything once so the macOS Metal shader cache already has the code later.
 """
 import collections
@@ -282,7 +282,7 @@ def read_template(path):
     if not os.path.isfile(path):
         sys.exit("no state template at %s\n"
                  "make one from your own runtime cache after playing for a while:\n"
-                 "  tools/shaderprep.py template ~/Library/Caches/wwhd/shaders.bin" % path)
+                 "  tools/shaderprep.py template ~/Library/Caches/paintsplash/shaders.bin" % path)
     d = open(path, "rb").read()
     if d[:4] != b"WWHT":
         sys.exit("not a template: " + path)

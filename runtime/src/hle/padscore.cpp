@@ -9,7 +9,6 @@
 #include <set>
 #include <string>
 
-namespace interp { bool repeat_input(); bool fresh_sticks(); }
 
 namespace {
 constexpr int32_t kWpadErrNone = 0, kWpadErrNoController = -1;
@@ -18,10 +17,8 @@ constexpr uint8_t kDevURCC = 31, kDevNone = 253, kFormatURCC = 22;
 
 bool connected(uint32_t chan) { return chan == 0 && input::pro_controller(); }
 
-// debug: WWHD_WPAD_TRACE=1 logs each new chain of game callers (USA addresses) asking for a Wii
-// Remote / Pro Controller
 void trace_caller(Cpu* c, const char* what) {
-    static const bool on = getenv("WWHD_WPAD_TRACE") != nullptr;
+    static const bool on = getenv("PAINTSPLASH_WPAD_TRACE") != nullptr;
     if (!on) return;
     char b[16];
     snprintf(b, sizeof b, "%08X", release::usa_code(c->lr));
@@ -98,14 +95,7 @@ void kpad_read(Cpu* c, uint32_t chan, uint32_t st, uint32_t count, uint32_t err,
     if (!st || count == 0 || now - last_time[chan] < (uint64_t)(timebase::kTicksPerSec / 1000)) { if (err) st32(err, (uint32_t)kKpadErrNoSample); ret(c, 0); return; }
     last_time[chan] = now;
     static uint32_t last = 0;
-    static input::PadState last_p;
-    const bool repeat = interp::repeat_input();
-    input::PadState p = repeat ? last_p : input::read();  // see interp.cpp
-    if (repeat && interp::fresh_sticks()) {  // true 60: sticks every pass, buttons on full passes
-        input::PadState f = input::read();
-        p.lx = f.lx; p.ly = f.ly; p.rx = f.rx; p.ry = f.ry;
-    }
-    last_p = p;
+    input::PadState p = input::read();
     uint32_t hold = pro_buttons(p.buttons);
     memset(mem::ptr(st), 0, 0xF0);
     st8(st + 0x5C, kDevURCC);     // devType

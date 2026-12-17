@@ -1,6 +1,3 @@
-// AAudio output (Android 8+) pulling from a single-producer ring buffer, like the CoreAudio backend.
-// WWHD_AUDIO_DUMP=file.wav additionally records everything pushed by the game.
-// WWHD_NO_AUDIO=1 skips opening the device (the mix still runs and can be dumped).
 #include <aaudio/AAudio.h>
 
 #include <algorithm>
@@ -143,17 +140,17 @@ void open_stream() {  // g_stream_mutex held
 
 void init() {
     if (g_started.exchange(true)) return;
-    if (const char* p = getenv("WWHD_AUDIO_DUMP")) {
+    if (const char* p = getenv("PAINTSPLASH_AUDIO_DUMP")) {
         g_dump = fopen(p, "wb");
         if (g_dump) {
             write_wav_header();
             fseek(g_dump, 44, SEEK_SET);
         }
     }
-    if (const char* v = getenv("WWHD_AUDIO_VOLUME")) { float e = (float)atof(v); g_gain = std::isfinite(e) ? std::clamp(e, 0.0f, 1.0f) : 1.0f; }
-    if (const char* e = getenv("WWHD_AUDIO_GAMEPAD_SOUNDS")) g_gamepad_sounds = strcmp(e, "0") != 0;
-    if (const char* e = getenv("WWHD_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
-    if (getenv("WWHD_NO_AUDIO")) return;
+    if (const char* v = getenv("PAINTSPLASH_AUDIO_VOLUME")) { float e = (float)atof(v); g_gain = std::isfinite(e) ? std::clamp(e, 0.0f, 1.0f) : 1.0f; }
+    if (const char* e = getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS")) g_gamepad_sounds = strcmp(e, "0") != 0;
+    if (const char* e = getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
+    if (getenv("PAINTSPLASH_NO_AUDIO")) return;
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     open_stream();
 }
@@ -211,12 +208,12 @@ void set_paused(bool paused) {
 }
 
 float master_volume() { return g_gain.load(); }
-bool master_volume_from_env() { return getenv("WWHD_AUDIO_VOLUME") != nullptr; }
+bool master_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_VOLUME") != nullptr; }
 void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 bool gamepad_sounds() { return g_gamepad_sounds.load(); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
-bool gamepad_sounds_from_env() { return getenv("WWHD_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
-bool gamepad_sounds_volume_from_env() { return getenv("WWHD_AUDIO_GAMEPAD_VOLUME") != nullptr; }
+bool gamepad_sounds_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
+bool gamepad_sounds_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME") != nullptr; }
 void set_gamepad_sounds(bool enabled) { g_gamepad_sounds = enabled; }
 void set_gamepad_sounds_volume(float gain, bool) { g_gamepad_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 

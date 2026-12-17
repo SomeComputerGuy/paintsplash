@@ -11,8 +11,8 @@ class Module;
 namespace recomp {
 
 struct LocalsOptions {
-    bool on = true;       // WWHD_RECOMP_LOCALS=0: every register access goes to the Cpu struct (as before)
-    bool poison = false;  // WWHD_RECOMP_POISON=1: a checking build (scratch registers get garbage at returns)
+    bool on = true;
+    bool poison = false;
     bool preserve = false;
 };
 // from the environment (part of the code cache key: code_switches)
@@ -30,5 +30,4 @@ constexpr const char* kLocalCpuName = "cpu.local";
 // at calls and exits, or back into the Cpu struct where that isn't possible.
 void localize_registers(llvm::Module& m, const LocalsOptions& opt, LocalsStats& st);
 
-bool hot_call_order();  // hot functions next to their callers (compile.cpp); in code_switches
 }  // namespace recomp

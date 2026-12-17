@@ -1,29 +1,3 @@
-// Guest registers in locals.
-//
-// Every guest function works on a copy of the Cpu struct in its own stack frame (an alloca the
-// emitter passes to the ops instead of the Cpu pointer). After the ops are inlined, this pass makes
-// the copy agree with the struct where code outside the function can see it:
-// - at entry, every register the function uses is read from the struct;
-// - before each call that gets the Cpu (game functions, imports, hooks, instruction hooks,
-//   ppc_dispatch, the runtime helpers some ops call), every register the function writes goes back
-//   to the struct, and the call gets the struct itself; after it, every register is read again
-//   (callee-saved ones too: a save state may replace a waiting thread's registers, and the
-//   compiler's save/restore helpers change them on purpose);
-// - before a tail call or tail dispatch, every register the function writes goes back;
-// - at a return (blr), only what the caller can see under the PowerPC EABI: r1-r4 and r13-r31,
-//   f1, f2 and f14-f31, the CR fields cr2-cr4, and the special registers other than LR, CTR and XER.
-//   The scratch registers (r0, r5-r12, f0, f3-f13, cr0, cr1, cr5-cr7, LR, CTR, XER) are not
-//   written back.
-// The copy is then an ordinary local that LLVM's SROA keeps in host registers: no store of a value
-// that is overwritten before anyone can see it, no reload after a loop head's memory barrier
-// (emit.cpp, loop_barrier), which before reloaded every register on every loop iteration.
-//
-// A function whose copy is used in any other way (a pointer into it passed on, stored, or selected)
-// keeps the struct form: the copy is replaced by the struct pointer, which is the code as before.
-//
-// WWHD_RECOMP_POISON=1 (a checking build, as the PR's WWHD_RECOMP_LEAF_POISON): at a return, the
-// scratch GPRs and FPRs the function wrote get 0xDEADBEEF and NaN, so a caller that relied on one
-// breaks visibly.
 #include "locals.h"
 
 #include <llvm/IR/IRBuilder.h>
@@ -49,26 +23,18 @@ namespace recomp {
 const LocalsOptions& locals_options() {
     static const LocalsOptions o = [] {
         LocalsOptions r;
-        if (const char* e = getenv("WWHD_RECOMP_LOCALS")) r.on = atoi(e) != 0;
-        if (const char* e = getenv("WWHD_RECOMP_POISON")) r.poison = atoi(e) != 0;
-        if (const char* e = getenv("WWHD_RECOMP_PRESERVE_REGISTERS")) r.preserve = atoi(e) != 0;
+        if (const char* e = getenv("PAINTSPLASH_RECOMP_LOCALS")) r.on = atoi(e) != 0;
+        if (const char* e = getenv("PAINTSPLASH_RECOMP_POISON")) r.poison = atoi(e) != 0;
+        if (const char* e = getenv("PAINTSPLASH_RECOMP_PRESERVE_REGISTERS")) r.preserve = atoi(e) != 0;
         return r;
     }();
     return o;
 }
 
-// compile.cpp: hot functions ordered by their calls (WWHD_RECOMP_HOT_ORDER=0: by rank only)
-bool hot_call_order() {
-    static const bool on = !getenv("WWHD_RECOMP_HOT_ORDER") || atoi(getenv("WWHD_RECOMP_HOT_ORDER")) != 0;
-    return on;
-}
-
 std::string code_switches() {
     const LocalsOptions& o = locals_options();
-    // (emit.cpp: WWHD_RECOMP_LEAF_SPLIT=0 keeps the slow entry path inside functions without calls)
-    const bool leaf = !getenv("WWHD_RECOMP_LEAF_SPLIT") || atoi(getenv("WWHD_RECOMP_LEAF_SPLIT")) != 0;
-    return std::string("locals ") + (o.on ? "1" : "0") + " poison " + (o.poison ? "1" : "0") + ((o.on && o.preserve) ? " preserve 1" : "") + (leaf ? "" : " leafsplit 0") +
-           (hot_call_order() ? "" : " hotorder 0");
+    const bool leaf = !getenv("PAINTSPLASH_RECOMP_LEAF_SPLIT") || atoi(getenv("PAINTSPLASH_RECOMP_LEAF_SPLIT")) != 0;
+    return std::string("locals ") + (o.on ? "1" : "0") + " poison " + (o.poison ? "1" : "0") + ((o.on && o.preserve) ? " preserve 1" : "") + (leaf ? "" : " leafsplit 0");
 }
 
 namespace {
@@ -124,7 +90,7 @@ struct Effect {
     Slots read, write;
 };
 
-thread_local std::string why_text;  // debug (WWHD_RECOMP_LOCALS_LOG): why a function keeps the struct form
+thread_local std::string why_text;
 bool fail(llvm::Value* v) {
     why_text.clear();
     llvm::raw_string_ostream os(why_text);
@@ -174,10 +140,7 @@ public:
         byteSlot.assign(sizeof(Cpu), -1);
         for (size_t i = 0; i < slots.size(); i++)
             for (uint32_t b = slots[i].off; b < slots[i].off + slots[i].size; b++) byteSlot[b] = (int)i;
-        // mod packs' code (emit.cpp marks it "wwhd-noeabi") doesn't follow the EABI: it returns values in
-        // any register and passes the CR to its own functions (Cemu runs it exactly), so it keeps every
-        // register at returns and writes everything back before calls
-        noEabi = f.hasFnAttribute("wwhd-noeabi") || opt.preserve;
+        noEabi = f.hasFnAttribute("paintsplash-noeabi") || opt.preserve;
         for (size_t i = 0; i < slots.size(); i++) (slots[i].keepAtReturn || noEabi ? keepAtReturn : scratch).set(i);
         // the CR bits (but bit 6, the vararg float flag) and XER: not read by an EABI callee (writeback)
         auto mark = [&](uint32_t off) {
@@ -192,7 +155,7 @@ public:
     // false: the copy was replaced by the struct (the function keeps the struct form)
     bool run() {
         if (!walk(A, Where{}) || !struct_only_in_calls()) {
-            static const bool why = getenv("WWHD_RECOMP_LOCALS_LOG") != nullptr;
+            static const bool why = getenv("PAINTSPLASH_RECOMP_LOCALS_LOG") != nullptr;
             if (why) fprintf(stderr, "fallback %s: %s\n", F.getName().str().c_str(), why_text.c_str());
             fallback();
             return false;
@@ -201,7 +164,7 @@ public:
             if (auto* cb = llvm::dyn_cast<llvm::CallBase>(cu.getUser())) calls.insert(cb);
         dirty_analysis();
         live_analysis();
-        if (getenv("WWHD_RECOMP_LOCALS_LOG")) log_size();
+        if (getenv("PAINTSPLASH_RECOMP_LOCALS_LOG")) log_size();
         // the copies, placed after both analyses (they look at the original instructions)
         llvm::IRBuilder<> B(F.getContext());
         B.SetInsertPoint(&*F.getEntryBlock().getFirstNonPHIOrDbgOrAlloca());

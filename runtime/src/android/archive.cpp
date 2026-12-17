@@ -79,7 +79,7 @@ std::string extract(int fd, const std::string& dest) {
 
 }  // namespace
 
-extern "C" JNIEXPORT jstring JNICALL Java_org_wwhdrecomp_app_Native_extractModArchive(JNIEnv* env, jclass, jint fd, jstring destDir) {
+extern "C" JNIEXPORT jstring JNICALL Java_io_github_somecomputerguy_paintsplash_Native_extractModArchive(JNIEnv* env, jclass, jint fd, jstring destDir) {
     const char* d = env->GetStringUTFChars(destDir, nullptr);
     std::string dest = d;
     env->ReleaseStringUTFChars(destDir, d);

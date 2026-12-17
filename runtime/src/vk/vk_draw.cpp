@@ -7,11 +7,10 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
 // binding and primitive submission. Follows gfx/metal_draw.mm; binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
-#include "../interp.h"
 #include "../packs.h"
 #include "area_sample.h"
 #include "hud_coverage.h"
-#include "../../third_party/wwhd_vk/sampler_filtering.h"
+#include "../../third_party/paintsplash_vk/sampler_filtering.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteCachedFBO.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
@@ -60,16 +59,14 @@ void LatteShader_calculateFSKey(LatteFetchShader* fetchShader);
 
 using namespace Latte;
 
-namespace mods { std::string current_area(); }  // warp.cpp (area tags)
 
 namespace gfx {
 bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log);
 static float bitsf_(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
-// debug: WWHD_LOG_FRAME=n or n-m logs every draw of those frames
 static uint64_t g_log_frame = ~0ull, g_log_frame_end = 0;
 static bool g_log_init = [] {
-    if (const char* e = getenv("WWHD_LOG_FRAME")) {
+    if (const char* e = getenv("PAINTSPLASH_LOG_FRAME")) {
         g_log_frame = strtoull(e, (char**)&e, 10);
         g_log_frame_end = *e == '-' ? strtoull(e + 1, nullptr, 10) : g_log_frame;
     }
@@ -99,7 +96,7 @@ static void dlog(const char* fmt, ...) {
 // called from swap() after R.frame advanced; returns the capture directory when this frame is captured
 const char* capture_begin_frame() {
     if (g_capture_log) { fclose(g_capture_log); g_capture_log = nullptr; }
-    static uint64_t envFrame = getenv("WWHD_CAPTURE") ? strtoull(getenv("WWHD_CAPTURE"), nullptr, 10) : ~0ull;  // scripted capture
+    static uint64_t envFrame = getenv("PAINTSPLASH_CAPTURE") ? strtoull(getenv("PAINTSPLASH_CAPTURE"), nullptr, 10) : ~0ull;
     if (!g_capture_requested.exchange(false) && R.frame != envFrame) return nullptr;
     char dir[64];
     time_t t = time(nullptr);
@@ -163,12 +160,8 @@ static Upload copy_deduped(SubmissionCopies& c, const void* src, uint32_t addr, 
     return u;
 }
 
-// The same, but a copy is reused while the game hasn't written its pages since it was made
-// (mem_writes.h: the flushes the console needs) instead of comparing the bytes, which cost the
-// render thread ~10% in busy views (tens of MB a frame). Each copy is still compared on one frame
-// in 16 (spread by address), counting what the tracking missed. WWHD_TRACK_WRITES=0: compare always.
-static const bool g_track_writes = [] { const char* e = getenv("WWHD_TRACK_WRITES"); return !e || atoi(e) != 0; }();
-static const bool g_track_ubo_writes = g_track_writes && getenv("WWHD_TRACK_UBO_WRITES") != nullptr;
+static const bool g_track_writes = [] { const char* e = getenv("PAINTSPLASH_TRACK_WRITES"); return !e || atoi(e) != 0; }();
+static const bool g_track_ubo_writes = g_track_writes && getenv("PAINTSPLASH_TRACK_UBO_WRITES") != nullptr;
 static Upload copy_tracked(SubmissionCopies& c, uint32_t addr, uint32_t size, VkDeviceSize align, uint64_t& copied, uint64_t& reused) {
     command_buffer();
     if (R.cmdSerial != c.serial) {  // transient memory is only valid within one submission
@@ -272,17 +265,11 @@ static void compile_done() {
     g_compile_cv.notify_all();
 }
 
-// ---------------------------------------------------------------- background compiles
-// Shader modules and pipelines are created on worker threads (WWHD_SYNC_SHADERS=1 creates them
-// inline instead); draws that need one still compiling wait a bounded time, then are skipped.
-// The game's own compiles (a draw needs them now) go to the front of the queue, and the background
-// work (cache replay, head start) leaves one thread free for them (cache_warm_step): before, it could
-// fill every thread and a new shader of the game waited for a background compile to end.
 static bool g_cache_replaying = false;  // translating cache or head-start records, not the game's draws
 static unsigned compile_threads() {
     static const unsigned n = [] {
         unsigned v = std::clamp(std::thread::hardware_concurrency() / 2, 2u, 4u);
-        if (const char* e = getenv("WWHD_COMPILE_THREADS")) v = std::clamp(atoi(e), 1, 8);  // debug
+        if (const char* e = getenv("PAINTSPLASH_COMPILE_THREADS")) v = std::clamp(atoi(e), 1, 8);
         return v;
     }();
     return n;
@@ -474,7 +461,7 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
 }
 
 // ---------------------------------------------------------------- shaders
-static const bool g_sync_shaders = getenv("WWHD_SYNC_SHADERS") != nullptr;
+static const bool g_sync_shaders = getenv("PAINTSPLASH_SYNC_SHADERS") != nullptr;
 enum CompileState { CS_PENDING, CS_READY, CS_FAILED, CS_DEFERRED };  // deferred: translated from the cache, not compiled yet
 // shaders compiled and pipelines built (or failed) since the start, for the benchmark's boot wait (work_done)
 static std::atomic<int> g_work_done{0};
@@ -510,7 +497,7 @@ struct Shader {
     // wants depth clamp, the shader also gets this variant
     bool clampWanted = false;
     Module* clampMod = nullptr;
-    uint64_t srcHash = 0;  // the translation's source (WWHD_NARROW_KEYS=2 compares it)
+    uint64_t srcHash = 0;
     struct SplitAttr {
         uint32_t semantic;
         int32_t location;
@@ -562,7 +549,7 @@ static size_t g_spv_disk_hits;
 static void journal_open(const std::string& dir) {
     char jkey[160];
     snprintf(jkey, sizeof jkey, "%08X %08X %08X %s ps-runtime1", R.props.vendorID, R.props.deviceID, R.props.driverVersion,
-             getenv("WWHD_APP_VERSION") ? getenv("WWHD_APP_VERSION") : "");
+             getenv("PAINTSPLASH_APP_VERSION") ? getenv("PAINTSPLASH_APP_VERSION") : "");
     compile_journal::open(dir, jkey);
 }
 static void spirv_cache_open_local(const std::string& dir) {
@@ -620,10 +607,6 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
     compile_done();
 }
 
-// The translation's source is only needed until the shader has its module (hash, module lookup, the
-// compile's own copy): freed then. The cache replay translates tens of thousands of variants sharing
-// ~1000 modules, and each kept its tens of KB of GLSL: about 2 GB of native heap on a Snapdragon 855, which
-// Android ended for low memory (in Dragon Roost, and after save state loads).
 static void free_source(Shader* sh) {
     delete sh->dec->strBuf_shaderSource;
     sh->dec->strBuf_shaderSource = nullptr;
@@ -661,13 +644,11 @@ static void compile_shader(Shader* sh, bool defer = false) {
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
     // moire on the ground). As the original project's Vulkan renderer (and Metal's [[invariant]]).
-    static const bool noInvariant = getenv("WWHD_NO_INVARIANT") != nullptr;  // debug: as before
+    static const bool noInvariant = getenv("PAINTSPLASH_NO_INVARIANT") != nullptr;
     if (sh->vertex && !noInvariant) {
         if (size_t main = src.find("void main("); main != std::string::npos) src.insert(main, "invariant gl_Position;\n");
     }
-    // debug: WWHD_DUMP_SHADER=<key>[,<key>…] (hex, as the GPU breadcrumbs name them) writes the
-    // translation to shader_<key>.glsl in the files folder
-    static const char* dumpKeys = getenv("WWHD_DUMP_SHADER");
+    static const char* dumpKeys = getenv("PAINTSPLASH_DUMP_SHADER");
     if (dumpKeys) {
         char k[20];
         snprintf(k, sizeof k, "%016llx", (unsigned long long)sh->key);
@@ -741,10 +722,6 @@ static void compile_module(Module* m, uint64_t hash, uint64_t key, bool vertex, 
     }, !g_cache_replaying);
 }
 
-// ---- modules freed once their pipelines exist (all devices): a VkShaderModule is only read while a
-// pipeline is made from it. Every few seconds without compiles running (none can be using one then)
-// the ready modules whose SPIR-V is on disk are destroyed; a pipeline made later makes its modules
-// again from the disk cache (~0.1 ms). With the head start: ~11,700 modules. WWHD_KEEP_MODULES=1 keeps them.
 static size_t g_modules_freed, g_modules_remade;
 
 static bool ensure_module(Module* m) {
@@ -769,7 +746,7 @@ static bool ensure_module(Module* m) {
 }
 
 static void free_modules() {
-    static const bool keep = getenv("WWHD_KEEP_MODULES") != nullptr;
+    static const bool keep = getenv("PAINTSPLASH_KEEP_MODULES") != nullptr;
     static double last = 0;
     const double now = now_ms();
     if (keep || now - last < 5000 || g_compiles_in_flight != 0 || !g_deferred_modules.empty()) return;
@@ -869,11 +846,6 @@ static uint32_t stage_state_words(const uint32_t* regs, uint32_t texBase, uint32
     for (int i = 0; i < 18 * 3; i++) buf[n++] = regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + i * 3] & 0xF8000000;
     return n;
 }
-// The same value, remembered by a digest of the state: hash_bytes is one serial multiply chain over
-// ~850 bytes, for both stages of every draw whose shader state changed (~10% of the GX2 render thread
-// at Windfall on a Helio G85). The digest runs four independent lanes; a state seen before gets its
-// key from the table. (The key's value must not change: pipeline records and the head start name
-// shaders by it.)
 static uint64_t state_digest_mul(const uint32_t* buf, uint32_t n, uint64_t h, uint32_t texBase) {
     uint64_t a = h ^ 0x243F6A8885A308D3ull, b = texBase ^ 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
     uint32_t i = 0;
@@ -1000,15 +972,6 @@ static const uint8_t* shader_reg_kinds() {
 }
 static bool g_reg_filter_set = (g_shader_reg_filter = &shader_reg_relevant, g_shader_reg_kind = shader_reg_kinds(), true);
 
-// ---------------------------------------------------------------- shader-state digest
-// What stage_state_words gathers, kept up to date as registers change instead of gathered and hashed
-// for every lookup: a slot per gathered value (masked as there), the digest the sum of the slots'
-// terms. gx2_core reports each register command that changed a shader-relevant register
-// (g_shader_regs_changed) and bumps g_shader_bulk_gen when registers changed otherwise (contexts,
-// save states). Draws alternate between a few states (alpha test on and off, ...), each change
-// invalidating the shader lookup: get_shader finds the shader of a digest seen this frame without
-// the gather, the program hash and the big tables behind them (~2000 cycles a lookup on a Helio G85,
-// most of it cache misses). WWHD_KD_CHECK=1: every digest checked against one computed from scratch.
 extern "C" void (*g_shader_regs_changed)(uint32_t first, uint32_t n);
 extern "C" uint64_t g_shader_bulk_gen;
 namespace kd {
@@ -1122,7 +1085,7 @@ void regs_changed(uint32_t first, uint32_t n) {
 }
 const bool g_hooked = (g_shader_regs_changed = &regs_changed, true);
 // the digest of a stage's state (current registers)
-const bool g_check = getenv("WWHD_KD_CHECK") != nullptr;
+const bool g_check = getenv("PAINTSPLASH_KD_CHECK") != nullptr;
 uint64_t stage_digest(bool vertex) {
     const uint32_t* regs = gx2::regs();
     if (g.bulk != g_shader_bulk_gen) rebuild(regs);
@@ -1182,7 +1145,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
                                    const PsLink& link = PsLink{});
 
 // vs: for a pixel shader, the draw's vertex shader (its inputs are linked to that one's outputs)
-static const bool g_use_key_digest = !getenv("WWHD_KEY_DIGEST") || atoi(getenv("WWHD_KEY_DIGEST")) != 0;
+static const bool g_use_key_digest = !getenv("PAINTSPLASH_KEY_DIGEST") || atoi(getenv("PAINTSPLASH_KEY_DIGEST")) != 0;
 static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const Shader* vs = nullptr) {
     const uint32_t start = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
     const uint32_t addr = regs[start], size = regs[start + 1];
@@ -1277,7 +1240,7 @@ static inline void mark_used(Shader* s) {
 // it was translated for (LatteSHRC_CalcPSAuxHash: CB_SHADER_MASK, alpha test, texture dimensions). A
 // pack's GLSL for those hashes stands in for the translation.
 static void use_pack_shader(Shader* s, uint64_t base, uint64_t aux, char type, uint32_t addr) {
-    static const bool log = getenv("WWHD_SHADER_HASH_LOG") != nullptr;  // debug: Cemu's names of the translated shaders
+    static const bool log = getenv("PAINTSPLASH_SHADER_HASH_LOG") != nullptr;
     if (log) LOG("[gfx] %s shader %08X: %016llx_%016llx_%cs", type == 'v' ? "vertex" : "pixel", addr, (unsigned long long)base,
                  (unsigned long long)aux, type);
     const std::string* src = packs::custom_shader(base, aux, type);
@@ -1346,7 +1309,7 @@ static void pack_vertex_shader(Shader* s, const uint32_t* regs, uint32_t addr, u
             auxTex += 0x333;
         }
     }
-    static const bool log = getenv("WWHD_SHADER_HASH_LOG") != nullptr;  // debug: the hash's parts
+    static const bool log = getenv("PAINTSPLASH_SHADER_HASH_LOG") != nullptr;
     if (log)
         LOG("[gfx] vertex shader %08X parts: prog %016llx fs %016llx psin %016llx vte %08X prim %X strmout %X clip %08X",
             addr, (unsigned long long)cemu_program_hash(addr, size), (unsigned long long)fs->key,
@@ -1374,25 +1337,7 @@ static void pack_pixel_shader(Shader* s, const uint32_t* regs, uint32_t addr, ui
     use_pack_shader(s, base, aux, 'p', addr);
 }
 
-// Narrow keys: the shader key takes the state both stages could read, for both, and much of it
-// stale: all 18 texture units and 54 samplers, all 32 vertex semantics and PS input controls, the
-// other stage's registers. Thousands of keys a minute (the game leaves old values in what a draw
-// doesn't use) whose translation (~1 ms each on the render thread: the new-shader stutter) came out
-// the same. The narrow key takes what the translation reads (Cemu's decompiler):
-//   vertex: the fetch shader, the slot each fetched attribute's semantic resolves to (first match in
-//     SQ_VTX_SEMANTIC), each exported parameter's semantic if a PS input takes it, with that input's
-//     index (the output's location) and interpolation (SPI_VS_OUT_ID, the PS input table), its own
-//     output and clip registers
-//   pixel: the PS input table's registers (SPI_PS_IN_CONTROL, the first n SPI_PS_INPUT_CNTL), the
-//     link to the vertex shader, the target, alpha and depth registers
-//   both: only the program's own texture units and their samplers
-// What a program uses (units, samplers, exported parameters) comes from its instructions: learnt from
-// its first translation. A new full key whose narrow key is known gets a shader of its own that shares
-// that translation (and so its modules and pipelines); keys and records stay as they were (cache,
-// pipeline records, template exports and the head start name shaders by them).
-// WWHD_NARROW_KEYS=0 off, =2 check: translate anyway, count translations that differ, and report
-// which parts still tell same-translation variants apart.
-static const int g_narrow_mode = getenv("WWHD_NARROW_KEYS") ? atoi(getenv("WWHD_NARROW_KEYS")) : 1;
+static const int g_narrow_mode = getenv("PAINTSPLASH_NARROW_KEYS") ? atoi(getenv("PAINTSPLASH_NARROW_KEYS")) : 1;
 struct ProgramUnits {
     uint32_t count = 0;
     uint8_t unit[LATTE_NUM_MAX_TEX_UNITS];
@@ -1508,8 +1453,6 @@ static uint64_t narrow_key(const uint32_t* regs, bool vertex, const ProgramUnits
     return vertex ? key : key ^ link.key * 37;
 }
 
-// WWHD_NARROW_KEYS=2: per program its first variant's narrow words; a later one with the same
-// translation counts each part that still differs (reported with the skip statistics)
 struct NarrowRef { std::vector<uint32_t> words; uint64_t linkKey, srcHash; };
 static std::unordered_map<uint64_t, NarrowRef> g_narrow_ref;
 static std::map<std::string, uint64_t> g_narrow_diff;
@@ -1599,18 +1542,12 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     double t0 = now_ms();
     LatteShader_UpdatePSInputs((uint32*)regs);
     LatteDecompilerOptions opt;
-    // the GPU's MUL/MULADD give 0*anything=0 (rsqrt(0)*0 is NaN otherwise: the black letter in the
-    // Rito mail sorting game); Cemu's default too (original project 0dfd3c3). WWHD_STRICT_MUL=0: off
-    static const bool strictMul = !getenv("WWHD_STRICT_MUL") || strcmp(getenv("WWHD_STRICT_MUL"), "0");
+    static const bool strictMul = !getenv("PAINTSPLASH_STRICT_MUL") || strcmp(getenv("PAINTSPLASH_STRICT_MUL"), "0");
     opt.strictMul = strictMul;
-    // pixel colours without NaN / infinity (LatteDecompiler.h): the thunderstorm's flash blacked out the
-    // 3D picture for a few frames. WWHD_NAN_GUARD=0: as the shader computes them
-    static const bool nanGuard = !getenv("WWHD_NAN_GUARD") || strcmp(getenv("WWHD_NAN_GUARD"), "0");
+    static const bool nanGuard = !getenv("PAINTSPLASH_NAN_GUARD") || strcmp(getenv("PAINTSPLASH_NAN_GUARD"), "0");
     opt.finiteColorOutputs = nanGuard;
-    // the 32-bit vertex byte swap by bytes on PowerVR (issue #17; LatteDecompilerEmitGLSLAttrDecoder.cpp).
-    // WWHD_VTX_SWAP32=0 / 1 forces Cemu's form / the bytes form
     static const bool swap32Bytes = [] {
-        const char* e = getenv("WWHD_VTX_SWAP32");
+        const char* e = getenv("PAINTSPLASH_VTX_SWAP32");
         g_latteSwap32Bytes = e ? strcmp(e, "0") != 0 : R.props.vendorID == 0x1010;  // Imagination
         LOG("[gfx] 32-bit vertex byte swap: %s", g_latteSwap32Bytes ? "bytes (PowerVR)" : "shifts");
         return g_latteSwap32Bytes;
@@ -1679,8 +1616,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     create_set_layout(s);
     cache_record_shader(regs, vertex, link);
     g_t_decompile += now_ms() - t0;
-    // debug: WWHD_DUMP_SHADERS=1 writes the translated GLSL to ./shaders, =/some/dir there
-    if (const char* dump = getenv("WWHD_DUMP_SHADERS")) {
+    if (const char* dump = getenv("PAINTSPLASH_DUMP_SHADERS")) {
         std::string dir = dump[0] == '/' ? dump : "shaders";
         mkdir(dir.c_str(), 0755);
         char name[96];
@@ -1762,8 +1698,7 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears: bit i = color attachment i, kClearDepth / kClearStencil = depth buffer (the load op
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
-// debug: WWHD_DISCARD_LOADS=1 (color) / 2 (depth) / 3: no attachment loads at all (wrong picture: what loads cost)
-static const int g_discard_loads = getenv("WWHD_DISCARD_LOADS") ? atoi(getenv("WWHD_DISCARD_LOADS")) : 0;
+static const int g_discard_loads = getenv("PAINTSPLASH_DISCARD_LOADS") ? atoi(getenv("PAINTSPLASH_DISCARD_LOADS")) : 0;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
     uint64_t h = hash_bytes(&pf, sizeof pf, clears);
@@ -1806,11 +1741,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
     sp.colorAttachmentCount = colorCount;
     sp.pColorAttachments = colorRefs;
     sp.pDepthStencilAttachment = pf.depth ? &depthRef : nullptr;
-    // Order attachment accesses against earlier and later passes on the same images. Other uses
-    // (sampling, copies, clears) change the image's layout first, and that barrier orders them
-    // (prepare). Precise stages let the next pass's vertex work overlap this one's pixels;
-    // WWHD_BROAD_BARRIERS=1: everything waits for everything (as before).
-    static const bool broad = getenv("WWHD_BROAD_BARRIERS") != nullptr;
+    static const bool broad = getenv("PAINTSPLASH_BROAD_BARRIERS") != nullptr;
     const VkPipelineStageFlags att = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
                                      VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     const VkAccessFlags attWrite = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
@@ -1882,7 +1813,6 @@ struct Pipeline {
     uint64_t lastUse = 0;                   // the frame a draw last asked for it (evict_pipelines)
     uint64_t recipe = 0;                    // hash of its PipelineRecipe (area tags)
     std::vector<uint64_t> also;             // other recipes built ahead that came out as this pipeline
-    uint32_t visit = 0;                     // the area visit a draw last used it in (area_use)
 };
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines;
 // the frame's pipelines are found in a small table first (cleared when pipelines are freed)
@@ -1891,14 +1821,9 @@ static HotCache<Pipeline*, 1024> g_pipe_hot;
 static std::unordered_set<uint64_t> g_pipes_freed;
 static size_t g_pipes_remade;  // freed ones a draw needed again
 
-// A device with little RAM (the app sets WWHD_LOW_MEMORY=1 below 4.5 GB): every pipeline is ~11 KB of
-// driver memory and the head start's 36,000 took ~400 MB on a Snapdragon 855, beyond what Android leaves
-// a 4 GB phone. There no pipeline is made ahead (no head start, the cache's recipes not built): each is
-// made when a draw first needs it, quick from the driver's pipeline cache after the first time, and
-// those unused for a while are freed beyond a budget (evict_pipelines).
 bool low_memory() {
     static const bool on = [] {
-        const char* e = getenv("WWHD_LOW_MEMORY");
+        const char* e = getenv("PAINTSPLASH_LOW_MEMORY");
         return e && atoi(e) != 0;
     }();
     return on;
@@ -1924,31 +1849,16 @@ static VkPipelineLayout get_pipeline_layout(Shader* vs, Shader* ps) {
     return l;
 }
 
-// Ambient-occlusion quirks, switchable in game (settings menu; WWHD_AO_MODE=0..2 sets the start):
-//   0 = as the hardware renders it
-//   1 = centre depth sampled bilinear (removes the every-third-row lines)
-//   2 = 1 + noise tiled per 960x540 pixel instead of per 640x360 pixel (removes the remaining
-//       uneven noise bands the game's blur can't average out)
 static std::atomic<int> g_ao_mode{[] {
-    if (const char* e = getenv("WWHD_AO_MODE")) return atoi(e) % 3;
-    return getenv("WWHD_NO_AO_QUIRK") ? 0 : 2;
+    if (const char* e = getenv("PAINTSPLASH_AO_MODE")) return atoi(e) % 3;
+    return getenv("PAINTSPLASH_NO_AO_QUIRK") ? 0 : 2;
 }()};
 int ao_mode() { return g_ao_mode.load(std::memory_order_relaxed); }
 void set_ao_mode(int m) { g_ao_mode = m % 3; LOG("[gfx] ambient occlusion mode %d", m % 3); }
 
-// Draws whose shaders or pipeline are still compiling wait for the compile, up to a per-frame budget
-// (WWHD_COMPILE_WAIT_MS, default 8; the game's frame is 33 ms), and are skipped after it: new things
-// may be missing for a frame or two instead of the game stuttering (25 ms stuttered noticeably). Draws
-// into a target drawn for the first time (textures the game renders once, e.g. a scene's lighting
-// when it loads) wait until the compile is done (g_wait_whole), or their result would stay wrong
-// until the scene is loaded again; on a cold cache that is about 250 draws, 1.5 s in all, mostly
-// while booting. Pipelines built ahead of use (cache replay, head start) never wait.
 static bool g_building_ahead = false;
 static bool g_wait_whole = false;
-// which draws wait (WWHD_WAIT_POLICY): 0 none (all skip after the budget), 1 draws into targets not
-// drawn in each of the last 3 frames (more waiting, same result in tests), 2 (default) only draws
-// into targets drawn for the first time
-static const int g_wait_policy = getenv("WWHD_WAIT_POLICY") ? atoi(getenv("WWHD_WAIT_POLICY")) : 2;
+static const int g_wait_policy = getenv("PAINTSPLASH_WAIT_POLICY") ? atoi(getenv("PAINTSPLASH_WAIT_POLICY")) : 2;
 // time waited, by target kind: 0 drawn in the last frame (streak < 3), 1 drawn before with a gap,
 // 2 drawn for the first time (reported with the skipped draws)
 static int g_wait_kind = 0;
@@ -1956,7 +1866,7 @@ static double g_waited_ms[3];
 static uint64_t g_waited_n[3];
 static uint64_t g_bg_exact[kBgVerdicts];
 static bool wait_compiled(const std::atomic<int>& st) {
-    static const double budgetMs = getenv("WWHD_COMPILE_WAIT_MS") ? atof(getenv("WWHD_COMPILE_WAIT_MS")) : 8.0;
+    static const double budgetMs = getenv("PAINTSPLASH_COMPILE_WAIT_MS") ? atof(getenv("PAINTSPLASH_COMPILE_WAIT_MS")) : 8.0;
     if (st.load(std::memory_order_acquire) == CS_READY) return true;
     if (g_building_ahead) return false;
     auto pending = [&] { return st.load(std::memory_order_acquire) == CS_PENDING; };
@@ -1985,19 +1895,6 @@ static bool wait_compiled(const std::atomic<int>& st) {
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 
-// ---- area tags (test builds, for the head-start template): the pipelines the game's draws use in each
-// area (mods::current_area: the stage, on the Great Sea the chart square) are appended to areas.bin next
-// to the cache as the visits go on; the template export tags its recipes with them. Records:
-//   "WWHA", u32 name length, name, u32 n, u64 recipe hash (hash_bytes of the PipelineRecipe)*
-// Built-ahead and replayed pipelines don't count, only those a draw asked for.
-static uint32_t g_area_visit = 0;           // 0: not recorded (published releases)
-static std::vector<uint64_t> g_area_used;  // recipes used in this visit, not written yet
-static inline void area_use(Pipeline* pl) {
-    if (pl->visit == g_area_visit || g_building_ahead || g_cache_replaying) return;
-    pl->visit = g_area_visit;
-    g_area_used.push_back(pl->recipe);
-    g_area_used.insert(g_area_used.end(), pl->also.begin(), pl->also.end());
-}
 // Recipes whose shaders translate alike share one pipeline (get_pipeline): the template's ~46,000 are
 // ~13,000 pipelines. One built ahead that finds its pipeline already made is kept with it, so a draw
 // tags all of them, not only the first (else the others look untagged and the area head start leaves
@@ -2030,17 +1927,9 @@ struct PipelineDesc {
 
 static VkPrimitiveTopology topology_of(uint32_t t) { return (VkPrimitiveTopology)t; }
 
-// ---------------------------------------------------------------- HUD coverage (60 fps generated)
-// (WindWakerHD-Android-Plus fc5ddee) From the first layout drawn on the TV picture (rp::layout_root,
-// where the scene is copied aside) each draw into that picture also writes how much it covers what
-// lies behind: an R8 image of the picture's size cleared to 0, written by a variant of the pixel
-// shader (hud_coverage.h) with a blend that follows the draw's own. The in-between frame then moves
-// the scene behind translucent HUD parts too (vk/reproj.cpp); a frame with a HUD draw that couldn't
-// write it (a shader without the variant, another target alongside, its pipeline still compiling)
-// is generated with the HUD found by comparing pictures. WWHD_HUD_COVERAGE=0: off.
 static void prep_invalidate();  // (the draw fast path's key, below)
 static bool hud_coverage_on() {
-    static const bool on = (!getenv("WWHD_HUD_COVERAGE") || atoi(getenv("WWHD_HUD_COVERAGE")) != 0);
+    static const bool on = (!getenv("PAINTSPLASH_HUD_COVERAGE") || atoi(getenv("PAINTSPLASH_HUD_COVERAGE")) != 0);
     return on && R.features.independentBlend;
 }
 static Surface g_cov;
@@ -2233,7 +2122,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     if (Pipeline** p = g_pipe_hot.find(h)) {
         (*p)->lastUse = R.frame;
         ahead_found(*p);
-        area_use(*p);
         return wait_compiled((*p)->status) ? *p : nullptr;
     }
     auto it = g_pipelines.find(h);
@@ -2241,7 +2129,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         g_pipe_hot.put(h, it->second);
         it->second->lastUse = R.frame;
         ahead_found(it->second);
-        area_use(it->second);
         return wait_compiled(it->second->status) ? it->second : nullptr;
     }
     if (!ensure_module(vm) || !ensure_module(pm)) return nullptr;  // (freed: made again from the disk cache)
@@ -2260,7 +2147,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     auto* pl = new Pipeline();
     pl->lastUse = R.frame;
     pl->recipe = recipe_hash(regs, vs, ps, fsKey, st);
-    area_use(pl);
     g_pipelines[h] = pl;
     g_pipe_hot.put(h, pl);
     if (g_pipes_freed.empty() || !g_pipes_freed.count(h)) cache_record_pipeline(regs, vs, ps, fsKey, st);
@@ -2466,22 +2352,9 @@ static VkSamplerAddressMode address_mode(uint32_t c) {
     }
 }
 
-// enhancement, toggled in game (settings menu; off by default, WWHD_ANISO=1 starts with it on): 16x
-// anisotropic filtering on mipmapped, linearly filtered textures
-static std::atomic<bool> g_aniso{[] { const char* e = getenv("WWHD_ANISO"); return e && atoi(e) != 0; }()};
+static std::atomic<bool> g_aniso{[] { const char* e = getenv("PAINTSPLASH_ANISO"); return e && atoi(e) != 0; }()};
 bool aniso_enabled() { return g_aniso.load(std::memory_order_relaxed); }
 void set_aniso(bool v) { g_aniso = v; LOG("[gfx] anisotropic filtering %s", v ? "on" : "off"); }
-
-// Graphics > Grass draw distance (upstream e669fa5b..9d55a305, DaniXK-96): the islands' tall grass is drawn as
-// thousands of separate patches (~5400 of 7000 draws a frame in the Forest Haven's thickest spot); those farther
-// than this from the drawn camera's eye are skipped. 0 = the original game (all); WWHD_GRASS_DISTANCE wins
-static std::atomic<int> g_grass{[] { const char* e = getenv("WWHD_GRASS_DISTANCE"); return e ? std::clamp(atoi(e), 0, 100000) : -1; }()};
-int grass_distance() { return std::max(0, g_grass.load(std::memory_order_relaxed)); }
-void set_grass_distance(int d) {
-    if (getenv("WWHD_GRASS_DISTANCE")) return;
-    g_grass = std::clamp(d, 0, 100000);
-    LOG("[gfx] grass draw distance %d%s", d, d ? "" : " (all)");
-}
 
 // allowAniso: the bound texture is a real mipmapped asset (not a buffer the GPU rendered); the game also
 // reads its screen-sized lighting/occlusion buffers through mip-filtering samplers, and anisotropy there
@@ -2661,31 +2534,23 @@ static VkImageView texture_view(Surface* s, VkImageViewType type, uint32_t word4
     return v;
 }
 
-// ---------------------------------------------------------------- per-stage resources
-// enhancement, toggled in game (settings menu; WWHD_AO_HIRES=0 starts with it off): the game
-// downsamples depth to 640x360 (PS 3BB9DE00) and computes ambient occlusion from it at 960x540
-// (PS 44BDFD00). The size mismatch is what leaves lines in shadowed grass. With this on, the
-// downsample is drawn a second time into a private 960x540 copy and the occlusion pass reads that
-// copy, one depth texel per pixel. Every other reader keeps the game's 640x360 buffer.
-// Graphics > Picture quality > blur at high resolutions (area_sample.h): the game's light and bloom
-// blur keeps its console footprint above ~1.5x (on by default; off: the game's one sample per tap)
-static std::atomic<bool> g_area_blur{[] { const char* e = getenv("WWHD_AREA_BLUR"); return !e || atoi(e) != 0; }()};
+static std::atomic<bool> g_area_blur{[] { const char* e = getenv("PAINTSPLASH_AREA_BLUR"); return !e || atoi(e) != 0; }()};
 bool area_blur_enabled() { return g_area_blur.load(std::memory_order_relaxed); }
 void set_area_blur(bool v) { g_area_blur = v; LOG("[gfx] area-sampled blur %s", v ? "on" : "off"); }
-static std::atomic<bool> g_ao_hires{[] { const char* e = getenv("WWHD_AO_HIRES"); return !e || atoi(e) != 0; }()};
+static std::atomic<bool> g_ao_hires{[] { const char* e = getenv("PAINTSPLASH_AO_HIRES"); return !e || atoi(e) != 0; }()};
 bool ao_hires_enabled() { return g_ao_hires.load(std::memory_order_relaxed); }
 void set_ao_hires(bool v) { g_ao_hires = v; LOG("[gfx] full-size occlusion depth %s", v ? "on" : "off"); }
 // Graphics > Picture quality > bloom strength (percent; 100 is the original game): the extract
 // shader's intensity uniform is scaled, see the uniform pack below
 static std::atomic<int> g_bloom_pct{[] {
-    const char* e = getenv("WWHD_BLOOM_STRENGTH");
+    const char* e = getenv("PAINTSPLASH_BLOOM_STRENGTH");
     return e ? std::clamp((int)(atof(e) * 100.0f), 0, 200) : 100;
 }()};
 int bloom_strength() { return g_bloom_pct.load(std::memory_order_relaxed); }
 void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 200); LOG("[gfx] bloom strength %d%%", g_bloom_pct.load()); }
 // Graphics > Picture quality > distant shadows: the far shadow cascade (slice 2 of the game's
 // 3-slice shadow depth array) is not drawn at all (off, for weaker GPUs)
-static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("WWHD_DISTANT_SHADOWS"); return !e || atoi(e) != 0; }()};
+static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("PAINTSPLASH_DISTANT_SHADOWS"); return !e || atoi(e) != 0; }()};
 bool distant_shadows() { return g_distant_shadows.load(std::memory_order_relaxed); }
 void set_distant_shadows(bool v) { g_distant_shadows = v; LOG("[gfx] distant shadows %s", v ? "on" : "off"); }
 constexpr uint32_t kDepthDownsamplePS = 0x3BB9DE00, kOcclusionPS = 0x44BDFD00;
@@ -2772,22 +2637,8 @@ struct StageTextures {
     bool tvPicture = false;  // samples a rendered buffer of the TV picture's shape (and size)
 };
 
-// Every sampled image goes to its shader-read layout once all textures of the draw are resolved:
-// resolving one texture can copy from another one already resolved (a surface at the same address
-// in another format, a feedback copy), which leaves that one in TRANSFER_SRC while its descriptor
-// says SHADER_READ_ONLY (found by the validation layer).
-// ---------------------------------------------------------------- textures ready before the pass
-// (WindWakerHD-Android-Plus fc5ddee) A texture a draw samples has to be in its shader-read layout for
-// that shader stage, and a layout change or barrier can't be recorded inside a render pass: a texture
-// first read in the middle of a pass (a buffer drawn earlier in the frame, or just a copy source) ended
-// that pass, which on a tiled GPU stores every attachment to memory and loads them back for the rest
-// of it. The game's frame has the same shape from one frame to the next, so each pass (by its
-// attachments) remembers the textures that ended it, with the stages that read them, and the next time
-// it begins they are made ready first. Nothing else can write them while the pass is open (they aren't
-// its attachments; copies end passes), so the early barrier is right; a guess that doesn't come true
-// costs one barrier. WWHD_PASS_PREFETCH=0: off.
 static bool pass_prefetch_on() {
-    static const bool on = !getenv("WWHD_PASS_PREFETCH") || atoi(getenv("WWHD_PASS_PREFETCH")) != 0;
+    static const bool on = !getenv("PAINTSPLASH_PASS_PREFETCH") || atoi(getenv("PAINTSPLASH_PASS_PREFETCH")) != 0;
     return on;
 }
 struct PassRead {
@@ -3195,10 +3046,6 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         static SubmissionCopies blocks;
         Upload u;
         if (addr && addr + (uint64_t)size <= 0x100000000ull) {
-            // Uniform blocks are compared, not reused by write tracking (as the original project's
-            // uniform snapshots do): the game rewrites some (0x800-byte light/shadow blocks) without the
-            // flush the tracking relies on, and a stale copy drew the shadows with another frame's
-            // matrices (fix from the PR's commit 4832d83). WWHD_TRACK_UBO_WRITES=1: the tracking again.
             const bool trackUbo = g_track_ubo_writes;
             u = trackUbo ? copy_tracked(blocks, addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused)
                                : copy_deduped(blocks, mem::ptr(addr), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
@@ -3436,13 +3283,6 @@ struct DrawIndices {
 };
 static uint64_t g_index_reused, g_index_built, g_index_kept;
 
-// Kept indices: indices the game left unchanged from one submission to the next (static meshes; ~430
-// conversions a frame at Windfall on a Helio G85, each copied into uncached upload memory) stay
-// converted across submissions and frames while the game hasn't written their pages, as kept vertex
-// buffers, and are compared again on one frame in 16. They share one persistent buffer (power-of-two
-// blocks), so draws keep binding the same index buffer instead of one per mesh (a bind costs the
-// driver). A rewritten one is freed once the GPU is done with it; one rewritten twice after being
-// kept stays transient. Unused ones go after ~20 s. WWHD_KEEP_INDICES=0: as before.
 namespace keepidx {
 constexpr uint32_t kArenaBytes = 16u << 20, kMinClass = 8;  // 256-byte blocks at least
 struct Arena {
@@ -3459,7 +3299,7 @@ struct Seen { uint32_t gen; uint64_t frame; uint8_t drops; };
 std::unordered_map<uint64_t, Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
 uint64_t lastSweep = 0;
-const bool g_on = [] { const char* e = getenv("WWHD_KEEP_INDICES"); return !e || atoi(e) != 0; }();
+const bool g_on = [] { const char* e = getenv("PAINTSPLASH_KEEP_INDICES"); return !e || atoi(e) != 0; }();
 bool arena() {
     if (A.buf) return true;
     if (A.tried) return false;
@@ -3640,13 +3480,6 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
     return true;
 }
 
-// ---------------------------------------------------------------- persistent shader cache
-// Every newly translated shader and every new pipeline is appended to a recipe file: the shader
-// microcode plus the register state that shaped its translation. At startup the recipes are
-// replayed, so shaders and pipelines are ready before the game asks for them (the driver's own
-// compiled pipelines persist in pipelines-*.vkcache next to it, one per driver). Shader records use the same format
-// as the macOS build; pipeline records have their own type since Vulkan pipelines carry more state.
-// WWHD_SHADER_CACHE=<file> overrides the location, WWHD_SHADER_CACHE=0 disables it.
 namespace {
 // kRecShaderLinked: a pixel shader translated for a vertex shader that leaves some of its inputs
 // unfed (PsLink.unfed); the record ends with that vertex shader's output mask
@@ -3682,7 +3515,7 @@ struct AreaHeadStart {
 } g_ahs;
 
 std::string cache_path() {
-    if (const char* e = getenv("WWHD_SHADER_CACHE")) return e;
+    if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE")) return e;
     std::string dir = config::cache_dir.empty() ? "." : config::cache_dir;
     mkdir(dir.c_str(), 0755);
     return dir + "/shaders.bin";
@@ -3869,21 +3702,6 @@ static Shader* replay_state(uint32_t* regs, bool vertex, const uint8_t* code, ui
     return r.ok ? get_shader_uncached(regs, vertex, r.fs, r.fsKey, r.link) : nullptr;
 }
 
-// ---- template export (WWHD_TEMPLATE_EXPORT=1): the replayed cache as a code-free head-start
-// template, template.bin next to the cache (or WWHD_TEMPLATE_EXPORT=<path>). It holds no shader code: per shader state the program's
-// hash and size, the registers, the fetch shader in our own or the code-free encoding and the key
-// the state gave here; then the pipeline recipes whose shaders all resolved. A device rebuilds the
-// records from the programs in its own game files.
-//   "WWHV", u32 version 2, u32 raw size, zlib( u32 nfetch, {u32 size, bytes}*, u32 nstates,
-//   {u64 key, u64 program hash, u32 program size, u32 kind (0 PS, 1 VS, 2 PS linked), i32 fetch,
-//    u32 vertex shader output mask, u32 nregs, (u32 reg, u32 value)*}*, u32 npipelines, u32 recipe size,
-//   PipelineRecipe*, u32 nareas, {u32 length, name}*, u32 ntags, {u64 recipe hash, u32 n, u32 area index*}*,
-//   u32 nlinks, {u32 area index, u32 area index}* )
-// The tags come from areas.bin (area tags): the areas where the game's draws used a recipe (hash_bytes of
-// its PipelineRecipe). They cover every pipeline drawn, also those the head start made, whose recipes
-// are in the template already but not in this cache: tools/shadermerge.py applies them to the merged
-// recipes by hash. The links (which areas lead into which: tools/areagraph.py from the game files) come
-// in with the merge; an export has none. Version 1 ended after the recipes (their size from the rest).
 namespace {
 struct ExportRec { long at; uint32_t type; };
 struct ExportPs { uint64_t key; long at; uint32_t regs[43]; };  // unlinked pixel shader records
@@ -3947,12 +3765,11 @@ static bool same_fetch(const LatteFetchShader& a, const LatteFetchShader& b) {
     return same_groups(a.bufferGroups, b.bufferGroups) && same_groups(a.bufferGroupsInvalid, b.bufferGroupsInvalid);
 }
 
-// the export request; published releases (WWHD_PUBLIC_RELEASE) ignore it, every test build takes it
 static const char* template_export_request() {
-#ifdef WWHD_PUBLIC_RELEASE
+#ifdef PAINTSPLASH_PUBLIC_RELEASE
     return nullptr;
 #else
-    return getenv("WWHD_TEMPLATE_EXPORT");
+    return getenv("PAINTSPLASH_TEMPLATE_EXPORT");
 #endif
 }
 
@@ -4142,13 +3959,11 @@ static void template_export(const std::string& cachePath) {
     uLongf csize = compressBound(out.size());
     std::vector<uint8_t> comp(csize);
     if (compress2(comp.data(), &csize, out.data(), out.size(), 9) != Z_OK) return;
-    // WWHD_TEMPLATE_EXPORT=<path>: written there instead (release builds: a file in the app's external
-    // files dir, where adb reads it)
     const char* to = template_export_request();
     std::string path = to && strcmp(to, "1") ? std::string(to)
                                              : cachePath.substr(0, cachePath.find_last_of('/') + 1) + "template.bin";
     if (FILE* o = fopen(path.c_str(), "wb")) {
-        fwrite("WWHV", 4, 1, o);
+        fwrite("PSHV", 4, 1, o);
         uint32_t hdr[2] = {2, (uint32_t)out.size()};
         fwrite(hdr, sizeof hdr, 1, o);
         fwrite(comp.data(), 1, csize, o);
@@ -4163,14 +3978,6 @@ static void template_export(const std::string& cachePath) {
         codeFree, fetchMismatch, out.size(), (unsigned long)csize + 12, path.c_str(), now_ms() - t0);
 }
 
-// ---- usage and compaction: shaders.bin keeps every variant ever translated (the key holds state of
-// both stages, so ~200k-550k variants of ~7.6k programs over many sessions; replaying them took 10-30 s
-// at every start). shaders.bin.use holds the keys the game used and the session they were last used in:
-//   "WWHU", u32 version 1, u32 sessions counted, u32 n, {u64 key, u32 session}*
-// A session counts once it played 5 minutes (the first save). After WWHD_CACHE_KEEP_SESSIONS (default 6;
-// 0 keeps everything) counted sessions, the replay skips the variants none of the last ones used and
-// rewrites the file without them. The head start brings back what its template covers; any other
-// dropped variant is translated again (~0.3 ms) and recorded when the game uses it.
 namespace {
 std::unordered_map<uint64_t, uint32_t> g_use;  // key -> the counted session it was last used in
 uint32_t g_use_session = 0;                   // this session's number once it counts
@@ -4180,7 +3987,7 @@ std::atomic<bool> g_use_writing{false};
 double g_use_saved_at = 0;
 
 uint32_t cache_keep_sessions() {
-    static const uint32_t n = getenv("WWHD_CACHE_KEEP_SESSIONS") ? (uint32_t)atoi(getenv("WWHD_CACHE_KEEP_SESSIONS")) : 6;
+    static const uint32_t n = getenv("PAINTSPLASH_CACHE_KEEP_SESSIONS") ? (uint32_t)atoi(getenv("PAINTSPLASH_CACHE_KEEP_SESSIONS")) : 6;
     return n;
 }
 
@@ -4221,11 +4028,10 @@ void shader_use_write(std::vector<uint8_t> data, std::string path) {
 }
 }  // namespace
 
-// every 5 minutes of play (WWHD_CACHE_USE_SAVE_S) with new variants used: merge them and write the file (on its own thread)
 static void shader_use_save() {
     if (g_use_path.empty() || g_use_writing || g_used_merged == g_used_keys.size()) return;
     const double now = now_ms();
-    static const double every = (getenv("WWHD_CACHE_USE_SAVE_S") ? atof(getenv("WWHD_CACHE_USE_SAVE_S")) : 300) * 1000;
+    static const double every = (getenv("PAINTSPLASH_CACHE_USE_SAVE_S") ? atof(getenv("PAINTSPLASH_CACHE_USE_SAVE_S")) : 300) * 1000;
     if (now - g_use_saved_at < every) return;
     g_use_saved_at = now;
     for (; g_used_merged < g_used_keys.size(); g_used_merged++) g_use[g_used_keys[g_used_merged]] = g_use_session;
@@ -4252,7 +4058,7 @@ static void cache_load() {
     if (path == "0") { g_cache_disabled = true; return; }
     size_t slash = path.find_last_of('/');
     spirv_cache_open_local(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
-    const size_t heap0 = (size_t)mallinfo().uordblks;  // (WWHD_MEM_LOG: what the replay keeps)
+    const size_t heap0 = (size_t)mallinfo().uordblks;
     double t0 = now_ms();
     g_use_saved_at = t0;
     g_use_path = path + ".use";
@@ -4405,7 +4211,7 @@ static void cache_load() {
         LOG("[gfx] shader cache: replayed %zu shaders, %zu pipelines queued (%.0f ms) from %s", shaders, pipelines,
             now_ms() - t0, path.c_str());
     g_ahead_left = (int)g_pending_pipelines.size();
-    if (getenv("WWHD_MEM_LOG")) {
+    if (getenv("PAINTSPLASH_MEM_LOG")) {
         std::unordered_set<const LatteDecompilerShader*> decs;
         size_t bindings = 0;
         for (auto& [key, sh] : g_shaders) {
@@ -4490,19 +4296,9 @@ void cache_warm_held() {
 // build cached pipelines whose shaders have finished compiling; a few per frame
 // the benchmark's measuring windows: no new background compiles (they would take CPU cores from the
 // game on CPU-bound devices); the game's own compiles go on
-static std::atomic<bool> g_bg_paused{false};
-void set_background_compiles_paused(bool on) { g_bg_paused = on; }
 
 static void pipeline_budget_step();
 
-// ---- area head start: with a template whose recipes carry area tags (most of them), the head start
-// builds ahead only the pipelines of the area Link is in and of the areas it leads into (the template's
-// links from the stage data, and the moves seen on this device: area-links.txt next to the cache), plus
-// those drawn in many areas (kCommonAreas: Link, the HUD, effects), instead of all ~11,000 (~300 MB on an
-// Adreno 640; one area draws ~300-400). On an area change the new neighbours are queued; pipelines unused
-// for 30 s that belong to none of these areas are freed (made again from the driver's pipeline cache when
-// a draw needs one, like those of a place reached by a warp or a save state). Recipes without tags are
-// made when first drawn and kept. WWHD_AREA_HEADSTART=0: the full head start; 1: also with few tags.
 
 static uint32_t area_id(const std::string& name) {
     auto it = g_ahs.index.find(name);
@@ -4562,116 +4358,26 @@ void headstart_area_load(const uint8_t* pipes, uint32_t n, const std::vector<std
         "%zu untagged (made when drawn)", n, common, byArea, g_ahs.names.size(), links.size(), learned, untagged);
 }
 
-// a new area: its and its neighbours' recipes queued, the move remembered as a link
-static void area_enter(const std::string& name) {
-    const uint32_t i = area_id(name);
-    if (g_ahs.cur >= 0 && area_link((uint32_t)g_ahs.cur, i)) {
-        if (FILE* f = fopen(g_ahs.linksPath.c_str(), "a")) {
-            fprintf(f, "%s %s\n", g_ahs.names[g_ahs.cur].c_str(), name.c_str());
-            fclose(f);
-        }
-    }
-    g_ahs.cur = (int)i;
-    std::fill(g_ahs.active.begin(), g_ahs.active.end(), 0);
-    g_ahs.active[i] = 1;
-    for (uint32_t b : g_ahs.links[i]) g_ahs.active[b] = 1;
-    size_t queued = 0, areas = 0;
-    auto queue = [&](uint32_t a) {
-        if (g_ahs.queued[a]) return;
-        g_ahs.queued[a] = 1;
-        g_pending_pipelines.insert(g_pending_pipelines.end(), g_ahs.recipes[a].begin(), g_ahs.recipes[a].end());
-        queued += g_ahs.recipes[a].size();
-        areas++;
-    };
-    queue(i);  // (built first: build_pending_pipelines takes them from the cursor on)
-    for (uint32_t b : g_ahs.links[i]) queue(b);
-    for (size_t a = 0; a < g_ahs.queued.size(); a++)
-        if (!g_ahs.active[a]) g_ahs.queued[a] = 0;
-    LOG("[gfx] area head start: %s (%zu neighbours): %zu pipelines of %zu areas queued, %zu pending", name.c_str(),
-        g_ahs.links[i].size(), queued, areas, g_pending_pipelines.size());
-}
 
 static size_t area_evict();
-// Other areas' pipelines are freed only while memory gets short: Android's room above its low-memory line
-// (MainActivity, every 2 s) under WWHD_AREA_EVICT_HEADROOM_MB (768), or not known. With room to spare they stay,
-// so going back and forth between areas doesn't free and make the same pipelines again (Snapdragon 7+ Gen 3, 11.6 GB: 12,125
-// freed and 7,399 made again in a 15-minute tour, for ~150-200 MB); the build ahead stays by area either way.
 static std::atomic<int> g_mem_headroom{-1};
 void set_memory_headroom(int mb) { g_mem_headroom = mb; }
 int memory_headroom() { return g_mem_headroom.load(std::memory_order_relaxed); }
 static bool area_evict_now() {
-    static const int line = getenv("WWHD_AREA_EVICT_HEADROOM_MB") ? atoi(getenv("WWHD_AREA_EVICT_HEADROOM_MB")) : 768;
+    static const int line = getenv("PAINTSPLASH_AREA_EVICT_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_AREA_EVICT_HEADROOM_MB")) : 768;
     const int h = g_mem_headroom.load(std::memory_order_relaxed);
     return h < 0 || h < line;
 }
 
-// ---- area tags: the area polled twice a second; a change (or a minute, or the shader tour before each
-// warp: area_flush) writes the visit's pipelines (see area_use)
-static std::string g_area;
-static FILE* g_area_out = nullptr;
-static std::atomic<bool> g_area_flush{false};
-void area_flush() { g_area_flush = true; }
 int pipelines_pending() { return g_ahead_left.load(); }
 
-static void area_write() {
-    if (!g_area_used.empty() && !g_area.empty()) {
-        if (!g_area_out) {
-            std::string path = cache_path();
-            size_t slash = path.find_last_of('/');
-            path = (slash == std::string::npos ? std::string(".") : path.substr(0, slash)) + "/areas.bin";
-            g_area_out = fopen(path.c_str(), "ab");
-        }
-        if (g_area_out) {
-            uint32_t len = (uint32_t)g_area.size(), n = (uint32_t)g_area_used.size();
-            fwrite("WWHA", 4, 1, g_area_out);
-            fwrite(&len, 4, 1, g_area_out);
-            fwrite(g_area.data(), 1, len, g_area_out);
-            fwrite(&n, 4, 1, g_area_out);
-            fwrite(g_area_used.data(), 8, n, g_area_out);
-            fflush(g_area_out);
-        }
-    }
-    g_area_used.clear();
-}
-
 static void area_step() {
-#ifdef WWHD_PUBLIC_RELEASE
-    const bool record = false;
-#else
-    static const bool record = !g_cache_disabled && !(getenv("WWHD_AREA_TAGS") && !atoi(getenv("WWHD_AREA_TAGS")));
-#endif
-    if ((!record && !g_ahs.on) || R.frame % 30 != 0) return;
     if (g_ahs.on && R.frame % 300 == 0 && area_evict_now()) area_evict();
-    if (record && !g_area_visit) g_area_visit = 1;
-    // a new area counts once it was seen 3 times in a row (1.5 s): arriving on the sea, Link's position is
-    // still the last stage's for a moment (a false chart square)
-    static std::string seen;
-    static int seenTimes = 0;
-    std::string a = mods::current_area();
-    if (a != g_area) {
-        seenTimes = a == seen ? seenTimes + 1 : 1;
-        seen = a;
-    }
-    if (a != g_area && seenTimes >= 3) {
-        if (record) area_write();
-        if (!a.empty()) {
-            if (record) LOG("[gfx] area %s", a.c_str());
-            if (g_ahs.on) area_enter(a);
-        }
-        g_area = a;
-        if (record) g_area_visit++;  // every pipeline counts again once
-    } else if (record && (R.frame % 1800 == 0 || g_area_flush.exchange(false))) {
-        area_write();
-    }
 }
 
 void cache_warm_step() {
     area_step();
-    if (g_bg_paused.load(std::memory_order_relaxed)) return;
-    // a few background compiles per frame keep the startup burst from starving the game, and none
-    // start while the game's own compiles keep the compiler busy (WWHD_BG_COMPILES in flight, default
-    // one less than the compile threads: one is always free for a shader the game needs now)
-    static const int maxInFlight = getenv("WWHD_BG_COMPILES") ? atoi(getenv("WWHD_BG_COMPILES"))
+    static const int maxInFlight = getenv("PAINTSPLASH_BG_COMPILES") ? atoi(getenv("PAINTSPLASH_BG_COMPILES"))
                                                               : std::max(1, (int)compile_threads() - 1);
     const double t0 = now_ms();
     g_cache_replaying = true;
@@ -4697,13 +4403,12 @@ void cache_warm_step() {
 }
 
 enum Skip { SK_GS, SK_RASTER_KILL, SK_NO_FETCH, SK_NO_SHADER, SK_NO_TARGET, SK_PRIM, SK_PASS, SK_PIPELINE, SK_CULL, SK_SCISSOR, SK_COMPILING,
-            SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_GRASS, SK_FAR_SHADOW, SK_COUNT };
+            SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_FAR_SHADOW, SK_COUNT };
 static uint64_t g_skip[SK_COUNT];
 static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no-fetch-shader", "shader-failed", "no-target",
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
-                                           "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-grass", "far-shadow"};
+                                           "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow"};
 // draws left out so far because their shader or pipeline was still compiling (the benchmark)
-uint64_t skipped_compiling() { return g_skip[SK_COMPILING] + g_skip[SK_PIPE_COMPILING]; }
 
 void report_skips() {
     char buf[512];
@@ -4784,19 +4489,7 @@ void report_skips() {
     g_fast_draws = g_slow_draws = 0;
 }
 
-// ---------------------------------------------------------------- vertex data
-// Guest vertex buffers are copied into transient memory per draw. Large buffers (static meshes) are
-// copied once per submission and shared by the draws in it while the game hasn't written their
-// pages since (mem_writes.h; WWHD_TRACK_WRITES=0: compared instead), as the original project's
-// renderer never reuses a copy on its address alone: a mesh rewritten within a submission (cloth,
-// morphs, a buffer reused for another mesh) drew its old vertices (fix from the PR's 65f0189).
-// Kept copies: a vertex buffer the game left unchanged from one submission to the next (static meshes,
-// most of the 7 MB a frame the render thread copied at Windfall on a Helio G85) gets a buffer of its own
-// that stays across submissions and frames while the game hasn't written its pages (and on one frame in
-// 16 the bytes are compared, as copy_tracked). A rewritten one is freed once the GPU is done with it;
-// one rewritten twice after being kept stays transient. Unused ones go after ~20 s, at most 96 MiB.
-// WWHD_KEEP_VERTICES=0: as before.
-static const bool g_keep_vertices = g_track_writes && (!getenv("WWHD_KEEP_VERTICES") || atoi(getenv("WWHD_KEEP_VERTICES")) != 0);
+static const bool g_keep_vertices = g_track_writes && (!getenv("PAINTSPLASH_KEEP_VERTICES") || atoi(getenv("PAINTSPLASH_KEEP_VERTICES")) != 0);
 static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     handled = false;
     const bool on = g_keep_vertices;
@@ -5007,10 +4700,8 @@ static size_t area_evict() {
 static std::atomic<bool> g_trim{false};
 void trim_memory() { g_trim = true; }
 
-// low memory devices: at most 3,000 pipelines (WWHD_PIPELINE_BUDGET) beyond those used in the last 30 s,
-// checked every ~10 s; any device: when Android runs low on memory, all unused for 10 s
 static void pipeline_budget_step() {
-    static const size_t budget = getenv("WWHD_PIPELINE_BUDGET") ? (size_t)atoi(getenv("WWHD_PIPELINE_BUDGET")) : 3000;
+    static const size_t budget = getenv("PAINTSPLASH_PIPELINE_BUDGET") ? (size_t)atoi(getenv("PAINTSPLASH_PIPELINE_BUDGET")) : 3000;
     if (g_trim && g_compiles_in_flight == 0) {
         g_trim = false;
         size_t n = evict_pipelines(0, 300);
@@ -5159,22 +4850,20 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         }
         vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
-    // debug: WWHD_DUMP_DRAWS=frame:i,j,k dumps color target 0 after those draws
     static uint64_t dumpFrame = ~0ull;
     static std::set<uint64_t> dumpDraws = [] {
         std::set<uint64_t> d;
-        if (const char* e = getenv("WWHD_DUMP_DRAWS")) {
+        if (const char* e = getenv("PAINTSPLASH_DUMP_DRAWS")) {
             char* p;
             dumpFrame = strtoull(e, &p, 10);
             while (*p == ':' || *p == ',') { p++; d.insert(strtoull(p, &p, 10)); }
         }
         return d;
     }();
-    // debug: WWHD_TRACE_PS=addr[:first-last] logs one compact line per matching draw
     static uint32_t tracePS = 0;
     static uint64_t traceFrom = 0, traceTo = ~0ull;
     static bool traceInit = [] {
-        if (const char* e = getenv("WWHD_TRACE_PS")) {
+        if (const char* e = getenv("PAINTSPLASH_TRACE_PS")) {
             char* p;
             tracePS = (uint32_t)strtoul(e, &p, 16);
             if (*p == ':') { traceFrom = strtoull(p + 1, &p, 10); traceTo = *p == '-' ? strtoull(p + 1, nullptr, 10) : traceFrom; }
@@ -5233,30 +4922,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (regs[REGADDR::VGT_GS_MODE] & 3) { g_skip[SK_GS]++; return; }  // geometry shaders: not supported yet
     if (gx2::special_state(8) || gx2::special_state(5)) return;
     if (regs[REGADDR::PA_CL_CLIP_CNTL] & (1 << 22)) { g_skip[SK_RASTER_KILL]++; return; }  // rasterization disabled
-    // Graphics > Grass draw distance: a tall grass patch (108 vertices; its vertex program one of the three below, by
-    // bytes hash; the same programs draw the small palms and plants, 216, which stay) whose model translation (vertex
-    // uniform block 1, a 3x4 row-major matrix) lies farther than that from the drawn camera's eye (horizontal) is
-    // skipped before anything is resolved (the fast path below keys on generations: a skipped draw changes nothing)
-    if (const int grass = grass_distance(); grass > 0 && uint64_t(count) * instances == 108) {
-        static constexpr uint64_t kGrassVs[] = {0x23CDD3D4D6BAAACDull, 0x042E089911FC3CC0ull, 0x7C8717CA596569B3ull};
-        struct Seen { uint32_t addr = 0, size = 0; uint64_t frame = ~0ull; bool grass = false; };
-        static Seen seen[8];
-        const uint32_t vsAddr = regs[mmSQ_PGM_START_VS] << 8, vsSize = regs[mmSQ_PGM_START_VS + 1] << 3;
-        Seen& sn = seen[(vsAddr >> 8) & 7];
-        if (sn.frame != R.frame || sn.addr != vsAddr || sn.size != vsSize) {
-            const uint64_t h = vsAddr && vsSize && vsSize <= 0x100000 ? program_hash(vsAddr, vsSize) : 0;
-            sn = {vsAddr, vsSize, R.frame, h && std::find(std::begin(kGrassVs), std::end(kGrassVs), h) != std::end(kGrassVs)};
-        }
-        float eye[3];
-        const uint32_t ub = regs[mmSQ_VTX_UNIFORM_BLOCK_START + 7], ubSize = regs[mmSQ_VTX_UNIFORM_BLOCK_START + 8] + 1;
-        if (sn.grass && ub && ubSize >= 48 && interp::drawn_eye(eye)) {
-            float m[12];
-            memcpy(m, mem::ptr(ub), sizeof m);  // (the game swaps its uniform blocks for the GPU: little-endian as is)
-            const float dx = m[3] - eye[0], dz = m[11] - eye[2], d = (float)grass;
-            if (dx * dx + dz * dz > d * d) { g_skip[SK_GRASS]++; return; }
-        }
-    }
-
     // fast path: nothing but data registers (uniform constants, uniform block and vertex buffer
     // addresses) changed since the previous draw, which is in the same render pass, and no surface was
     // created, written or invalidated since: everything resolved for it still holds (runs of draws of
@@ -5295,9 +4960,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (int i = 0; i < 8; i++)
         if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i]);
     Surface* depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
-    // "Distant shadows" off (Graphics setting, for weaker GPUs): the far shadow cascade (slice 2 of
-    // the game's 3-slice shadow depth array) is not drawn, so it stays clear and casts nothing; the
-    // near and middle cascades keep the shadows around Link (WindWakerHD-Android-Plus)
     if (depth && depth->slices > 1 && !colors[0] && !colors[1]) {
         const int skip = (!distant_shadows() && depth->slices == 3) ? 4 : 0;  // the game's 3 cascades
         if (skip && depthSlice < 31 && ((skip >> depthSlice) & 1)) { g_skip[SK_FAR_SHADOW]++; return; }
@@ -5315,15 +4977,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (auto& c : colors)
         if (c && !renderable(c)) c = nullptr;
     if (depth && !renderable(depth)) depth = nullptr;
-    // A draw that binds a subset of the open render pass's colour targets (the game switches between
-    // colour only and colour + its R8 second target) stays in that pass (WindWakerHD-Android-Plus
-    // 4595260): its pipeline writes nothing to the targets it doesn't bind (CB_TARGET_MASK cleared
-    // there); with no depth buffer it then borrows the pass's as below. Not when it samples one of
-    // those targets, nor in the pass with the HUD coverage (vk_draw.cpp hud coverage). Each avoided
-    // split saves a store and reload of the pass's targets on tiled GPUs. WWHD_PASS_SUBSET=0: off.
     uint32_t absentColors = 0;
     {
-        static const bool subsetOn = [] { const char* e = getenv("WWHD_PASS_SUBSET"); return !e || atoi(e) != 0; }();
+        static const bool subsetOn = [] { const char* e = getenv("PAINTSPLASH_PASS_SUBSET"); return !e || atoi(e) != 0; }();
         if (subsetOn && R.pass && !g_hires_redraw && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {
             bool ok = !depth || (R.passDepth == depth && R.passDepthSlice == depthSlice);
             uint32_t absent = 0;
@@ -5345,14 +5001,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             }
         }
     }
-    // A draw without a depth buffer into the color targets of the open render pass, which has one: it
-    // continues that pass with depth and stencil tests off instead of ending it. Each pass end stores
-    // the 960x540 color and depth targets and the next pass loads them again (on tiled GPUs a full
-    // read and write each): the game switches between draws with and without depth into the same
-    // targets (Windfall: 8 passes -> 2). Not when the draw samples that depth buffer (it would need a
-    // copy of it instead). WWHD_SPLIT_DEPTHLESS=1: a pass of its own, as before.
     bool borrowedDepth = false;
-    static const bool splitDepthless = getenv("WWHD_SPLIT_DEPTHLESS") != nullptr;
+    static const bool splitDepthless = getenv("PAINTSPLASH_SPLIT_DEPTHLESS") != nullptr;
     if (!depth && !g_hires_redraw && !splitDepthless && R.pass && R.passDepth) {
         bool same = false;
         for (int i = 0; i < 8; i++) {
@@ -5429,8 +5079,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         depthFacts = bg_tracker().facts(depth->addr, R.frame);
         if (depth->addr == R.mainDepthAddr) depthFacts.peeked = true;
     }
-    static const bool bgShadersOn = [] { const char* e = getenv("WWHD_BG_SHADERS"); return e && strcmp(e, "fast") == 0; }();
-    static const bool bgShadersLegacy = [] { const char* e = getenv("WWHD_BG_SHADERS"); return e && strcmp(e, "0") == 0; }();
+    static const bool bgShadersOn = [] { const char* e = getenv("PAINTSPLASH_BG_SHADERS"); return e && strcmp(e, "fast") == 0; }();
+    static const bool bgShadersLegacy = [] { const char* e = getenv("PAINTSPLASH_BG_SHADERS"); return e && strcmp(e, "0") == 0; }();
     BgVerdict verdict =
         bgShadersOn ? bg_classify(colorFacts, colorFactsN, writesDepth ? &depthFacts : nullptr) : bgShadersLegacy ? kBgSkippable : kBgOff;
     const bool compilePending = shader_state(vs) != CS_READY || shader_state(ps) != CS_READY;
@@ -5543,10 +5193,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         return;
     }
 
-    // debug: WWHD_SKIP_TARGET=WxH[,WxH...] drops the draws into render targets of that guest size (cost measurements)
     static const std::vector<std::pair<uint32_t, uint32_t>> skipTargets = [] {
         std::vector<std::pair<uint32_t, uint32_t>> v;
-        const char* e = getenv("WWHD_SKIP_TARGET");
+        const char* e = getenv("PAINTSPLASH_SKIP_TARGET");
         unsigned a, b;
         int n;
         while (e && sscanf(e, "%ux%u%n", &a, &b, &n) == 2) {
@@ -5562,10 +5211,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         for (auto& [sw, sh] : skipTargets)
             if (t && t->width == sw && t->height == sh) return;
     }
-    // debug: WWHD_SKIP_PS=ADDR[,ADDR...] (hex, as the profiler prints them) drops the draws with that pixel shader
     static const std::vector<uint32_t> skipPS = [] {
         std::vector<uint32_t> v;
-        for (const char* e = getenv("WWHD_SKIP_PS"); e && *e;) {
+        for (const char* e = getenv("PAINTSPLASH_SKIP_PS"); e && *e;) {
             char* end;
             v.push_back((uint32_t)strtoul(e, &end, 16));
             if (*end != ',') break;

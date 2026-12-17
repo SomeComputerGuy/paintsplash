@@ -1,10 +1,7 @@
 #!/bin/bash
-# LLVM for the APK that recompiles the game on the device (-PwwhdDeviceRecomp): AArch64 code
-# generation and the ORC JIT linker, as static libraries for Android arm64, in build/llvm/install.
-# Takes about 20 minutes on a 12-core PC; needs git, CMake, Ninja and the NDK.
 set -e
 cd "$(dirname "$0")/../.."
-NDK_VERSION=$(sed -n 's/^wwhdNdkVersion=//p' android/gradle.properties)
+NDK_VERSION=$(sed -n 's/^paintsplashNdkVersion=//p' android/gradle.properties)
 NDK=${ANDROID_NDK:-$HOME/Android/Sdk/ndk/${NDK_VERSION:-27.2.12479018}}
 NDK_REVISION=$(sed -n 's/^Pkg\.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" 2>/dev/null || true)
 if [ "$NDK_REVISION" != "${NDK_VERSION:-27.2.12479018}" ]; then

@@ -25,7 +25,7 @@
 #include <android/log.h>
 #endif
 
-bool g_trace_hle = getenv("WWHD_TRACE_HLE") != nullptr;  // log HLE calls and file accesses (macOS: --trace)
+bool g_trace_hle = getenv("PAINTSPLASH_TRACE_HLE") != nullptr;
 namespace config {
 std::string game_dir = "game";
 std::string save_dir = "save";
@@ -52,7 +52,7 @@ static void log_write_records(const std::string& rec) {
 }
 static bool log_sync() {
     static const bool on = [] {
-        const char* e = getenv("WWHD_LOG_SYNC");
+        const char* e = getenv("PAINTSPLASH_LOG_SYNC");
         return e && *e && strcmp(e, "0") != 0;
     }();
     return on;
@@ -101,7 +101,7 @@ void log_crash_flush() {
     if (!log_queue().try_take(rec) || rec.empty()) return;
     logq::Queue::each(rec, [&](const char* s, size_t n) {
 #ifdef __ANDROID__
-        __android_log_write(ANDROID_LOG_INFO, "wwhd", s);
+        __android_log_write(ANDROID_LOG_INFO, "paintsplash", s);
 #else
         if (write(2, s, n) < 0 || write(2, "\n", 1) < 0) {}
 #endif
@@ -258,7 +258,7 @@ namespace dispatch {
 static detail::StartupSeal native_text_seal;
 static PpcFunc* sealed_text_table = nullptr;
 static constexpr uint32_t kTextBase = guestmap::kTextTableBase;
-static constexpr uint32_t kTextSize = 0x01000000;  // 16 MiB covers cking.rpx .text
+static constexpr uint32_t kTextSize = 0x01000000;
 static PpcFunc* g_text_table;                        // indexed by (addr - kTextBase) / 4
 // lock-free direct tables for import slots and host functions (called through pointers a lot)
 static constexpr uint32_t kHostSize = 0x80000;                              // host functions, 8-byte steps

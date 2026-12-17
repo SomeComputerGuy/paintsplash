@@ -25,11 +25,10 @@
 #include "lsfg.h"
 #include "reproj.h"
 #include "platform.h"
-#include "interp.h"
 #include "runtime.h"
 #include "vk.h"
 #include "vk_window.h"
-#include "../../third_party/wwhd_vk/bc_decoder_choice.h"
+#include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
 #include "../aspect.h"
 #include "vk_background_checkpoint.h"
 #include "vk_background_classify.h"
@@ -39,7 +38,6 @@
 namespace gfx {
 Renderer R;
 namespace { void count_present(); }
-static std::atomic<bool> g_fast_forward{false};  // set_fast_forward: no generated frames
 
 const char* backend_name() { return "Vulkan"; }
 uint64_t current_frame() { return R.frame; }
@@ -560,7 +558,7 @@ void end_pass() {
         R.pass = VK_NULL_HANDLE;
         // submit work in chunks so the GPU starts while the frame is still being built (like the
         // hardware command processor), instead of all at once on swap
-        static const bool chunked = getenv("WWHD_NO_CHUNK") == nullptr;
+        static const bool chunked = getenv("PAINTSPLASH_NO_CHUNK") == nullptr;
         if (chunked && g_draws_since_commit_ >= 1024) submit();
     }
     for (auto& c : R.passColor) c = nullptr;
@@ -575,17 +573,11 @@ void wait_idle() {
     else poll(true);
 }
 
-// GX2DrawDone. The game waits here before reusing memory the GPU reads, or to read what it wrote.
-// This renderer copies all guest data (vertices, uniforms, textures) when commands are recorded and
-// writes results back to guest memory only for linear surfaces (write_back_linear), so once the render thread has processed the commands
-// (the caller syncs with it) there is nothing left to wait for. Waiting for the GPU as well would
-// serialize CPU and GPU: WWHD calls this twice a frame, which kept the GPU half idle and at its
-// lowest clock. Frame pacing still waits for finished frames (flips). WWHD_STRICT_DRAWDONE=1 waits.
 void draw_done(bool idle) {
-    static const bool strict = getenv("WWHD_STRICT_DRAWDONE") != nullptr;
+    static const bool strict = getenv("PAINTSPLASH_STRICT_DRAWDONE") != nullptr;
     if (idle || strict) wait_idle();
     else submit();
-    write_back_linear();  // except what the CPU reads: linear targets (the Picto Box picture, issue #22)
+    write_back_linear();
 }
 
 // ---------------------------------------------------------------- image layouts
@@ -600,11 +592,8 @@ static VkImageLayout layout_for(Use u, const Image& img) {
     }
 }
 
-// The pipeline stages and accesses of a use of an image. Precise masks let the GPU overlap
-// unrelated work across a layout change (tiled GPUs run the next pass's vertex work while the
-// previous pass's pixels are still being shaded); WWHD_BROAD_BARRIERS=1 waits for everything.
 static bool broad_barriers() {
-    static const bool b = getenv("WWHD_BROAD_BARRIERS") != nullptr;
+    static const bool b = getenv("PAINTSPLASH_BROAD_BARRIERS") != nullptr;
     return b;
 }
 static VkPipelineStageFlags use_stages(Use u) {
@@ -640,9 +629,8 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages);
 
 void prepare(Image& img, Use use) { transition(img, use, use == Use::SAMPLED ? use_stages(Use::SAMPLED) : 0); }
 
-// Sampled by some shader stages only. WWHD_BROAD_SAMPLED=1: every stage, as before.
 void prepare_read(Image& img, VkPipelineStageFlags stages) {
-    static const bool all = getenv("WWHD_BROAD_SAMPLED") != nullptr;
+    static const bool all = getenv("PAINTSPLASH_BROAD_SAMPLED") != nullptr;
     transition(img, Use::SAMPLED, all ? use_stages(Use::SAMPLED) : stages);
 }
 
@@ -757,7 +745,7 @@ VkImageView attachment_view(Image& img, uint32_t layer) {
         vi.format = img.format;
         vi.subresourceRange = {img.aspect, 0, 1, layer, 1};
         static const bool explicitUsage = [] {
-            const char* e = getenv("WWHD_VK_ATTACHMENT_VIEW_USAGE");
+            const char* e = getenv("PAINTSPLASH_VK_ATTACHMENT_VIEW_USAGE");
             if (e && !strcmp(e, "1")) return true;
             if (e && !strcmp(e, "0")) return false;
             return R.props.vendorID == 0x8086;
@@ -879,7 +867,7 @@ static bool read_whole_file(const std::string& path, std::vector<uint8_t>& data)
 
 static bool serial_pipelines() {
     static const bool on = [] {
-        if (const char* e = getenv("WWHD_SERIAL_PIPELINES")) {
+        if (const char* e = getenv("PAINTSPLASH_SERIAL_PIPELINES")) {
             if (!strcmp(e, "0")) return false;
             if (!strcmp(e, "1")) return true;
         }
@@ -900,7 +888,7 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
 
 static void load_pipeline_cache() {
     std::vector<uint8_t> data;
-    if (const char* e = getenv("WWHD_SHADER_CACHE"); !(e && !strcmp(e, "0"))) {
+    if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE"); !(e && !strcmp(e, "0"))) {
         std::vector<uint8_t> file;
         if (read_whole_file(pipeline_cache_path(), file)) {
             if (unpack_pipeline_cache(file)) data = std::move(file);
@@ -914,8 +902,8 @@ static void load_pipeline_cache() {
             }
         }
     }
-    if (getenv("WWHD_NO_PIPELINE_CACHE")) {
-        LOG("[vk] pipeline cache off (WWHD_NO_PIPELINE_CACHE)");
+    if (getenv("PAINTSPLASH_NO_PIPELINE_CACHE")) {
+        LOG("[vk] pipeline cache off (PAINTSPLASH_NO_PIPELINE_CACHE)");
         return;
     }
     VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
@@ -932,7 +920,7 @@ static void load_pipeline_cache() {
 
 static void save_pipeline_cache_work() {
     if (!R.pipelineCache) return;
-    if (const char* e = getenv("WWHD_SHADER_CACHE"); e && !strcmp(e, "0")) return;
+    if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE"); e && !strcmp(e, "0")) return;
     std::vector<uint8_t> data;
     {
         std::unique_lock lk(g_pipeline_mutex);
@@ -967,19 +955,15 @@ void save_caches() {
     shader_cache_flush();
 }
 
-// The Vulkan library: the system's, or on Adreno GPUs one whose driver is a package the user installed
-// (libadrenotools loads it in place of the system driver). MainActivity passes the installed driver:
-// WWHD_GPU_DRIVER_DIR (with a trailing /), WWHD_GPU_DRIVER_LIB (its file name) and
-// WWHD_GPU_HOOK_DIR (libadrenotools' hook libraries).
 static std::string g_driver_file;  // the installed driver asked for ("dir/lib"), or ""
 static bool g_driver_fallback = false;  // ... but the system's runs (libadrenotools falls back when it can't load it)
 namespace { ANativeWindow* present_window_snapshot(); ANativeWindow* drc_window_snapshot(); }
 
 static void load_vulkan() {
     void* lib = nullptr;
-    const char* dir = getenv("WWHD_GPU_DRIVER_DIR");
-    const char* name = getenv("WWHD_GPU_DRIVER_LIB");
-    const char* hooks = getenv("WWHD_GPU_HOOK_DIR");
+    const char* dir = getenv("PAINTSPLASH_GPU_DRIVER_DIR");
+    const char* name = getenv("PAINTSPLASH_GPU_DRIVER_LIB");
+    const char* hooks = getenv("PAINTSPLASH_GPU_HOOK_DIR");
     if (dir && *dir && name && *name && hooks && *hooks) {
         g_driver_file = std::string(dir) + name;
         lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, nullptr, hooks, dir, name, nullptr, nullptr);
@@ -1028,16 +1012,15 @@ static void create_device() {
     if (apiVersion < VK_API_VERSION_1_1) fatal("Vulkan 1.1 is required (device has %u.%u)", VK_API_VERSION_MAJOR(apiVersion),
                                                VK_API_VERSION_MINOR(apiVersion));
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-    app.pApplicationName = "Wind Waker HD recompiled";
+    app.pApplicationName = "Paint Splash";
     app.apiVersion = VK_API_VERSION_1_1;
     const char* instExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = 2;
     ici.ppEnabledExtensionNames = instExts;
-    // debug: WWHD_VK_VALIDATION=1 enables the Khronos validation layer (if installed with the app)
     const char* layer = "VK_LAYER_KHRONOS_validation";
-    if (getenv("WWHD_VK_VALIDATION")) {
+    if (getenv("PAINTSPLASH_VK_VALIDATION")) {
         ici.enabledLayerCount = 1;
         ici.ppEnabledLayerNames = &layer;
     }
@@ -1242,7 +1225,7 @@ static void create_device() {
     pi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pi.queueFamilyIndex = R.queueFamily;
     VK_CHECK(vkCreateCommandPool(R.device, &pi, nullptr, &R.cmdPool));
-    LOG("[vk] command recording: %s", rec::enabled() ? "GX2 record thread" : "direct (WWHD_RECORD_THREAD=0)");
+    LOG("[vk] command recording: %s", rec::enabled() ? "GX2 record thread" : "direct (PAINTSPLASH_RECORD_THREAD=0)");
 
     formats_init(R.pd);
     load_pipeline_cache();
@@ -1444,22 +1427,15 @@ void destroy_swapchain(Swapchain& sc, bool keepSurface) {
 
 // g_window_mutex held; true if a swapchain is ready. `main`: the game window (frame generation
 static bool no_60hz_request() {
-    static const bool off = getenv("WWHD_NO_60HZ") != nullptr;
+    static const bool off = getenv("PAINTSPLASH_NO_60HZ") != nullptr;
     return off;
 }
-// The display rate the window asks for, from the frames shown per second (30, or what frame
-// interpolation draws: interp::frames_per_step). Frame generation presents a steady multiple of it
-// (a 144 Hz panel can't space 60 or 120 fps evenly; 120 Hz can); without it at least 60 Hz, more for
-// interpolation at 120 fps. Checked every frame (the frame rate setting changes during play); Android
-// is asked only when it changes, or for a new window (force).
-// frame generation: the LSFG network (lsfg.cpp, the user's Lossless.dll) or the built-in reprojection
-// (reproj.cpp, "60 fps (generated)"); both present through present_frame_fg and its present thread
 static bool gen_on() { return fg::loaded() || rp::enabled(); }
 static int gen_multiplier() { return rp::enabled() ? 2 : fg::config().multiplier; }
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
-    const int shown = 30 * interp::frames_per_step();
+    const int shown = 30;
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
@@ -1467,12 +1443,9 @@ static void request_display_rate(ANativeWindow* window, bool force) {
         rate = (float)((rp::enabled() ? 30 : shown) * gen_multiplier());
         compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
     } else {
-        // without it the game flips at most 60 times a second (more with interpolation): let a 90/120 Hz
-        // panel drop to 60 Hz (from pull request #8 by SSunnKing, 62a723b); WWHD_NO_60HZ=1 leaves it alone
         rate = no_60hz_request() ? 0.0f : (float)std::max(60, shown);
     }
-    // test: WWHD_DISPLAY_RATE=<Hz> asks for that rate as a fixed source (MediaTek FPSGO derives its target from it?)
-    static const float testRate = getenv("WWHD_DISPLAY_RATE") ? (float)atof(getenv("WWHD_DISPLAY_RATE")) : 0.0f;
+    static const float testRate = getenv("PAINTSPLASH_DISPLAY_RATE") ? (float)atof(getenv("PAINTSPLASH_DISPLAY_RATE")) : 0.0f;
     if (testRate > 0) {
         rate = testRate;
         compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
@@ -1698,9 +1671,7 @@ void report_tv_shape(const ScreenRect& r, VkExtent2D ext) {
     if (h > 0) aspect::set_window_aspect(w / h);
 }
 
-// Upscaling of the pictures to the screen (app setting): 0 = bilinear (classic), 1 = sharp,
-// 2 = pixel perfect. WWHD_UPSCALE=0/1/2 sets the starting value.
-std::atomic<int> g_upscale{[] { const char* e = getenv("WWHD_UPSCALE"); return e ? atoi(e) : 1; }()};
+std::atomic<int> g_upscale{[] { const char* e = getenv("PAINTSPLASH_UPSCALE"); return e ? atoi(e) : 1; }()};
 float upscale_sharpness() { return g_upscale.load(std::memory_order_relaxed) == 1 ? 0.5f : 0.0f; }
 
 // the console's GamePad view while the game is on another screen, in its controller view (app option "TV picture
@@ -1770,11 +1741,7 @@ bool present_frame() {
     VkResult r;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        // Fast Forward (mods/turbo.cpp): no wait for a window image. A FIFO swapchain (frame generation's,
-        // or VSync on) shows at most one picture per refresh, and waiting for it held the game's 3x / 4x
-        // to the display's rate (the original project's #268, via WindWakerHD-Android-Plus 392f50d): a
-        // step without a free image is simply not shown
-        r = vkAcquireNextImageKHR(R.device, g_sc.sc, g_fast_forward.load(std::memory_order_relaxed) ? 0 : 100 * 1000000ull, acquire,
+        r = vkAcquireNextImageKHR(R.device, g_sc.sc, 100 * 1000000ull, acquire,
                                   VK_NULL_HANDLE, &idx);
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_TIMEOUT || r == VK_NOT_READY || r < 0) {
@@ -2045,7 +2012,7 @@ bool fg_present(const Image* img) {
     VkResult r;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        r = vkAcquireNextImageKHR(R.device, g_sc.sc, g_fast_forward.load(std::memory_order_relaxed) ? 0 : 100 * 1000000ull,
+        r = vkAcquireNextImageKHR(R.device, g_sc.sc, 100 * 1000000ull,
                                   ps.acquire, VK_NULL_HANDLE, &idx);  // (Fast Forward: as present_frame)
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_TIMEOUT || r == VK_NOT_READY || r < 0) {
@@ -2134,7 +2101,7 @@ bool fg_present(const Image* img) {
 }
 
 void fg_present_thread() {
-    platform::set_thread_name("wwhd-present");
+    platform::set_thread_name("paintsplash-present");
     platform::set_thread_high_priority();
     double interval = 1.0 / 30;  // the game's frame interval, smoothed
     Clock::time_point last{};
@@ -2327,7 +2294,7 @@ bool present_frame_fg() {
         else fg::resize(w, h, g_comp.view);
     }
     // the game's frame interval decides if generated frames fit the display's refresh rate
-    static const double hz = getenv("WWHD_DISPLAY_HZ") ? atof(getenv("WWHD_DISPLAY_HZ")) : 60.0;
+    static const double hz = getenv("PAINTSPLASH_DISPLAY_HZ") ? atof(getenv("PAINTSPLASH_DISPLAY_HZ")) : 60.0;
     static Clock::time_point last{};
     static double interval = 1.0 / 30;
     Clock::time_point now = Clock::now();
@@ -2336,8 +2303,7 @@ bool present_frame_fg() {
         if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
-    // fast forward (mods/turbo.cpp): game frames only, the game's own frame rate is the point
-    bool generate = gen_multiplier() / interval <= hz * 1.1 && !g_fast_forward.load(std::memory_order_relaxed);
+    bool generate = gen_multiplier() / interval <= hz * 1.1;
 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
@@ -2411,7 +2377,6 @@ void set_vsync(bool v) {
     g_tvout_present_outdated = true;
 }
 
-void set_fast_forward(bool on) { g_fast_forward.store(on, std::memory_order_relaxed); }
 
 void set_window(ANativeWindow* w) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
@@ -2505,30 +2470,27 @@ void init() {
     create_device();
     compile_journal_open_early();
     create_present_objects();
-    if (const char* dll = getenv("WWHD_LSFG_DLL"); dll && *dll) {
+    if (const char* dll = getenv("PAINTSPLASH_LSFG_DLL"); dll && *dll) {
         fg::Config c;
         c.dll = dll;
-        if (const char* e = getenv("WWHD_LSFG_QUALITY")) c.performance = !atoi(e);
-        if (const char* e = getenv("WWHD_LSFG_FLOW_SCALE")) c.flowScale = (float)atof(e);
-        if (const char* e = getenv("WWHD_LSFG_MULTIPLIER")) c.multiplier = atoi(e);
-        if (const char* e = getenv("WWHD_LSFG_UI_DETECTION")) c.uiDetection = atoi(e) != 0;
+        if (const char* e = getenv("PAINTSPLASH_LSFG_QUALITY")) c.performance = !atoi(e);
+        if (const char* e = getenv("PAINTSPLASH_LSFG_FLOW_SCALE")) c.flowScale = (float)atof(e);
+        if (const char* e = getenv("PAINTSPLASH_LSFG_MULTIPLIER")) c.multiplier = atoi(e);
+        if (const char* e = getenv("PAINTSPLASH_LSFG_UI_DETECTION")) c.uiDetection = atoi(e) != 0;
         g_fg_lsfg.on = true;
         g_fg_lsfg.cfg = c;
-        if (!getenv("WWHD_FPS_GENERATED") || !atoi(getenv("WWHD_FPS_GENERATED"))) fg::load(c);
+        if (!getenv("PAINTSPLASH_FPS_GENERATED") || !atoi(getenv("PAINTSPLASH_FPS_GENERATED"))) fg::load(c);
     }
     // 60 fps (generated) chosen in the app: on from the first frame (apply_frame_generation)
-    if (getenv("WWHD_FPS_GENERATED") && atoi(getenv("WWHD_FPS_GENERATED"))) request_builtin_frame_generation(true);
+    if (getenv("PAINTSPLASH_FPS_GENERATED") && atoi(getenv("PAINTSPLASH_FPS_GENERATED"))) request_builtin_frame_generation(true);
 }
 
 void run_main_loop() {}  // Android: the activity owns the main thread
 
 void with_autorelease_pool(void (*fn)()) { fn(); }
 
-// ---------------------------------------------------------------- clears
-// Clears wait for the next render pass on the image (Image::pendingClear); WWHD_NO_LAZY_CLEARS=1
-// records them at once, as before.
 static bool lazy_clears() {
-    static const bool on = getenv("WWHD_NO_LAZY_CLEARS") == nullptr;
+    static const bool on = getenv("PAINTSPLASH_NO_LAZY_CLEARS") == nullptr;
     return on;
 }
 
@@ -2619,8 +2581,6 @@ void clear_depth_stencil(const uint32_t* regs, uint32_t db, float depth, uint32_
     if (log_this_frame() && s)
         LOG("[clear] depth %08X %ux%ux%u fmt %X vk %d -> depth %.4f stencil %u flags %u slices %u+%u", s->addr, s->width, s->height,
             s->slices, s->format, (int)s->fmt.format, depth, stencil, flags, first, num);
-    // the main depth buffer cleared a second time in a frame after being drawn into (the title draws
-    // Outset, then the boat over a cleared depth): the in-between frame keeps the first pass's depth
     if ((flags & 1) && s && s->addr == R.mainDepthAddr && rp::enabled()) {
         static uint64_t lastFrame = ~0ull;
         static uint32_t lastAddr = 0;
@@ -2651,7 +2611,7 @@ static bool tv_shown_now() {
 }
 
 static bool hidden_tv_on() {
-    static const char* e = getenv("WWHD_VK_SKIP_HIDDEN_TV");
+    static const char* e = getenv("PAINTSPLASH_VK_SKIP_HIDDEN_TV");
     return !(e && *e && std::atoi(e) == 0) && !rp::enabled() && !fg::loaded();
 }
 
@@ -2769,78 +2729,6 @@ static float half_to_float(uint16_t h) {
     return s ? -v : v;
 }
 
-// Depth peeks (peekz.cpp): the depth of the main TV depth buffer at a few points of the 640x480
-// game screen, as the 24-bit value the game compares (0xFFFFFF = nothing drawn there). One pixel
-// per point is copied to a host buffer here, in command order (after the scene the game peeks
-// at); the answers are written to guest memory when the GPU has finished.
-void peek_z(const uint32_t* cells, uint32_t n) {
-    Surface* d = nullptr;
-    if (R.mainDepthAddr) {
-        auto range = R.surfaces.equal_range(R.mainDepthAddr);
-        for (auto it = range.first; it != range.second && !d; ++it)
-            if (it->second->isDepth && it->second->width == 1280 && it->second->height == 720 && it->second->img.image)
-                d = it->second.get();
-    }
-    const uint32_t points = n / 3;
-    if (!d || !points) return;
-    bg_tracker().peeked(d->addr, R.frame);
-    if (bg_left_out_in(d->addr)) return;
-    Image& img = d->img;
-    const VkFormat f = img.format;
-    if (f != VK_FORMAT_D32_SFLOAT && f != VK_FORMAT_D32_SFLOAT_S8_UINT && f != VK_FORMAT_D24_UNORM_S8_UINT &&
-        f != VK_FORMAT_X8_D24_UNORM_PACK32 && f != VK_FORMAT_D16_UNORM)
-        return;
-    VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = (VkDeviceSize)points * 4;  // 4 bytes per point keeps every depth copy's offset aligned
-    bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    VmaAllocationCreateInfo ai{};
-    ai.usage = VMA_MEMORY_USAGE_AUTO;
-    ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-    VkBuffer buf;
-    VmaAllocation alloc;
-    VmaAllocationInfo info{};
-    if (vmaCreateBuffer(R.vma, &bi, &ai, &buf, &alloc, &info) != VK_SUCCESS) return;
-    std::vector<VkBufferImageCopy> regions(points);
-    std::vector<uint32_t> dst(points), px(points * 2);
-    for (uint32_t i = 0; i < points; i++) {
-        // 640x480 game screen -> image pixels (the image includes the resolution scale and the
-        // widescreen factor; the game projects into the whole picture)
-        float x = (float)(int32_t)cells[i * 3] * img.width / 640.0f, y = (float)(int32_t)cells[i * 3 + 1] * img.height / 480.0f;
-        VkBufferImageCopy& c = regions[i];
-        c.bufferOffset = (VkDeviceSize)i * 4;
-        c.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
-        c.imageOffset = {std::clamp((int32_t)x, 0, (int32_t)img.width - 1), std::clamp((int32_t)y, 0, (int32_t)img.height - 1), 0};
-        c.imageExtent = {1, 1, 1};
-        dst[i] = cells[i * 3 + 2];
-        px[i * 2] = cells[i * 3];
-        px[i * 2 + 1] = cells[i * 3 + 1];
-    }
-    prepare(img, Use::COPY_SRC);
-    vkCmdCopyImageToBuffer(command_buffer(), img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, points, regions.data());
-    static const bool log = getenv("WWHD_PEEKZ_LOG") != nullptr;
-    on_complete([=]() {
-        vmaInvalidateAllocation(R.vma, alloc, 0, VK_WHOLE_SIZE);
-        const uint8_t* raw = (const uint8_t*)info.pMappedData;
-        for (uint32_t i = 0; i < points; i++) {
-            uint32_t v;
-            if (f == VK_FORMAT_D16_UNORM) {
-                uint16_t h;
-                memcpy(&h, raw + i * 4, 2);
-                v = h == 0xFFFF ? 0xFFFFFF : (uint32_t)h << 8;
-            } else if (f == VK_FORMAT_D24_UNORM_S8_UINT || f == VK_FORMAT_X8_D24_UNORM_PACK32) {
-                memcpy(&v, raw + i * 4, 4);
-                v &= 0xFFFFFF;
-            } else {
-                float z;
-                memcpy(&z, raw + i * 4, 4);
-                v = z >= 1.0f ? 0xFFFFFF : (uint32_t)(std::clamp(z, 0.0f, 1.0f) * 16777215.0f);
-            }
-            st32(dst[i], v);
-            if (log) LOG("[peekz] point %u (%d, %d): %06X", i, (int32_t)px[i * 2], (int32_t)px[i * 2 + 1], v);
-        }
-        vmaDestroyBuffer(R.vma, buf, alloc);
-    });
-}
 
 void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
     if (!src.image) return;
@@ -2959,10 +2847,9 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
     }
 }
 
-// debug: WWHD_DUMP_FRAMES=100,300 writes the TV image of those frames to frame_<n>.png
 static std::set<uint64_t> g_dump_frames = [] {
     std::set<uint64_t> f;
-    if (const char* e = getenv("WWHD_DUMP_FRAMES"))
+    if (const char* e = getenv("PAINTSPLASH_DUMP_FRAMES"))
         for (const char* p = e; *p;) {
             f.insert(strtoull(p, (char**)&p, 10));
             while (*p == ',') p++;
@@ -2982,12 +2869,8 @@ static void dump_tv(uint64_t frame) {
 
 // ---------------------------------------------------------------- swap
 static std::atomic<uint64_t> g_frames_completed{0}, g_frames_submitted{0};
-// Frames the game may treat as done (GX2 flips wait for this). On the console a flip waits for the
-// GPU so the game can reuse the frame's buffers; this renderer has copied all guest data by the time
-// a frame is submitted, so a submitted frame counts, as long as the GPU is at most one frame behind.
-// The CPU then builds frame N+1 while the GPU renders frame N (WWHD_STRICT_FLIPS=1: wait for the GPU).
 uint64_t frames_completed() {
-    static const bool strict = getenv("WWHD_STRICT_FLIPS") != nullptr;
+    static const bool strict = getenv("PAINTSPLASH_STRICT_FLIPS") != nullptr;
     uint64_t done = g_frames_completed.load();
     return strict ? done : std::min<uint64_t>(g_frames_submitted.load(), done + 1);
 }
@@ -3088,7 +2971,7 @@ static void perf_frame() {
     static int frames = 0, late = 0;
     static uint64_t presents0 = 0;
     static double totalFrames = 0, totalSec = 0;
-    static const bool logIt = getenv("WWHD_PERF_LOG") != nullptr;  // debug: log the numbers every second
+    static const bool logIt = getenv("PAINTSPLASH_PERF_LOG") != nullptr;
     clk::time_point now = clk::now();
     if (last != clk::time_point{}) {
         double ms = std::chrono::duration<double, std::milli>(now - last).count();
@@ -3135,7 +3018,7 @@ void vk_note_device_lost() {
     static std::atomic<bool> noted{false};
     if (noted.exchange(true)) return;
     if (FILE* f = fopen("gpu_lost", "w")) {
-        const char* custom = getenv("WWHD_GPU_DRIVER_DIR");
+        const char* custom = getenv("PAINTSPLASH_GPU_DRIVER_DIR");
         fprintf(f, "%s\n%s\n%s\n", R.device ? R.props.deviceName : "", R.driverInfo.c_str(), custom ? custom : "");
         fclose(f);
     }
@@ -3168,13 +3051,12 @@ void swap() {
     evict_unused_textures();
     trim_upload_chunks();
     perf_frame();
-    platform::perf_hint_frame(interp::frames_per_step());
-    benchmark_frame();
+    platform::perf_hint_frame(1);
     prof_frame();
     latch_resolution_scale();
     apply_frame_generation();
     descriptor_cache_trim();
-    static bool sync_gpu = getenv("WWHD_SYNC_GPU") != nullptr;  // debug: no CPU/GPU overlap
+    static bool sync_gpu = getenv("PAINTSPLASH_SYNC_GPU") != nullptr;
     if (sync_gpu) wait_idle();
     end_pass();
     if (log_this_frame()) LOG("[frame] end %llu", (unsigned long long)R.frame);
@@ -3182,7 +3064,7 @@ void swap() {
     // an installed GPU driver ran the game for a few seconds: its start marker goes (MainActivity
     // switches back to the system driver if it finds one); not if the system driver runs instead
     if (R.frame == 120 && !g_driver_fallback)
-        if (const char* probe = getenv("WWHD_GPU_DRIVER_PROBE"); probe && *probe) remove(probe);
+        if (const char* probe = getenv("PAINTSPLASH_GPU_DRIVER_PROBE"); probe && *probe) remove(probe);
     static std::string pendingCapture;
     if (!pendingCapture.empty() || g_dump_frames.count(R.frame) || tv_dump_pending()) take_pending_tv(true);
     if (g_dump_frames.count(R.frame)) dump_tv(R.frame);
@@ -3194,9 +3076,7 @@ void swap() {
         pendingCapture.clear();
     }
     if (const char* dir = capture_begin_frame()) pendingCapture = dir;
-    // the extra windows first (the GamePad's display, pictures for other devices: PadHost): their pictures then
-    // don't wait on the GPU for this window's scaling. Test builds: WWHD_EXTRA_FIRST=0 for the old order
-    static const bool extraFirst = [] { const char* e = getenv("WWHD_EXTRA_FIRST"); return !e || *e != '0'; }();
+    static const bool extraFirst = [] { const char* e = getenv("PAINTSPLASH_EXTRA_FIRST"); return !e || *e != '0'; }();
     {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
@@ -3267,7 +3147,7 @@ static uint32_t surface_extent(const Surface* s) { return std::max<uint32_t>(s->
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     g_stat_invalidates++;
     static int logged = 0;
-    static const bool logInval = getenv("WWHD_LOG_INVALIDATE") != nullptr;
+    static const bool logInval = getenv("PAINTSPLASH_LOG_INVALIDATE") != nullptr;
     if (logInval && (flags & 0x2) && logged++ < 400)
         LOG("[inval] frame %llu flags %X addr %08X size %X", (unsigned long long)R.frame, flags, addr, size);
     // GX2_INVALIDATE_MODE_TEXTURE (0x2): the CPU wrote texture data; force a full check of surfaces in
@@ -3276,7 +3156,7 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     // "invalidate everything" (sent several times per frame) carries no information about CPU writes;
     // changed textures are still caught by the per-frame sparse check and the periodic full check
     if (size >= 0x10000000) return;
-    static const bool scan = getenv("WWHD_INVALIDATE_SCAN") != nullptr;  // debug: the old full scan
+    static const bool scan = getenv("PAINTSPLASH_INVALIDATE_SCAN") != nullptr;
     if (scan) {
         for (auto& [a, s] : R.surfaces)
             // MEM1 holds render targets; CPU-side surfaces there are views of GPU data, not CPU uploads

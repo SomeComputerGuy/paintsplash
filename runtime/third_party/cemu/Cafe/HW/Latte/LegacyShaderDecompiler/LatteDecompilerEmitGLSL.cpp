@@ -1066,12 +1066,12 @@ static bool _operandHasModifiers(LatteDecompilerALUInstruction* aluInstruction, 
 	return aluInstruction->sourceOperand[opIndex].abs != 0 || aluInstruction->sourceOperand[opIndex].neg != 0;
 }
 
-// WWHD: the strict multiply of sources 0 and 1 where needed (srcMayBeNonFinite): plain when neither may
+// PAINTSPLASH: the strict multiply of sources 0 and 1 where needed (srcMayBeNonFinite): plain when neither may
 // be infinite/NaN, mul_nonIEEE1(may, finite) with one select when only one may.
-// WWHD_MUL_FINITE=0: mul_nonIEEE everywhere (as before)
+// PAINTSPLASH_MUL_FINITE=0: mul_nonIEEE everywhere (as before)
 static void _emitStrictMul(LatteDecompilerShaderContext* shaderContext, LatteDecompilerALUInstruction* aluInstruction, const char* sep)
 {
-	static const bool useFiniteness = !getenv("WWHD_MUL_FINITE") || strcmp(getenv("WWHD_MUL_FINITE"), "0");
+	static const bool useFiniteness = !getenv("PAINTSPLASH_MUL_FINITE") || strcmp(getenv("PAINTSPLASH_MUL_FINITE"), "0");
 	const uint8 nf = useFiniteness ? (aluInstruction->srcMayBeNonFinite & 3) : 3;
 	StringBuf* src = shaderContext->shaderSource;
 	if (nf == 0)
@@ -3269,7 +3269,7 @@ void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompile
 				// pixel color output
 				src->addFmt("passPixelColor{} = ", pixelColorOutputIndex);
 				if (shaderContext->options->finiteColorOutputs)
-					src->add("wwhd_finite(");
+					src->add("paintsplash_finite(");
 				_emitExportGPRReadCode(shaderContext, cfInstruction, LATTE_DECOMPILER_DTYPE_FLOAT, i);
 				if (shaderContext->options->finiteColorOutputs)
 					src->add(")");
@@ -3767,9 +3767,9 @@ void LatteDecompiler_emitGLSLHelperFunctions(LatteDecompilerShaderContext* shade
 		"	return floatBitsToInt(0.0);\r\n"
 		"return floatBitsToInt(clamp(intBitsToFloat(v), 0.0, 1.0));\r\n"
 	"}\r\n");
-	// WWHD: NaN -> 0 and infinity -> +-65000 in the pixel colour outputs (finiteColorOutputs)
+	// PAINTSPLASH: NaN -> 0 and infinity -> +-65000 in the pixel colour outputs (finiteColorOutputs)
 	if (shaderContext->options->finiteColorOutputs && shaderContext->shaderType == LatteConst::ShaderType::Pixel)
-		fCStr_shaderSource->add("vec4 wwhd_finite(vec4 v){ v = mix(v, sign(v) * 65000.0, isinf(v)); return mix(v, vec4(0.0), isnan(v)); }" _CRLF);
+		fCStr_shaderSource->add("vec4 paintsplash_finite(vec4 v){ v = mix(v, sign(v) * 65000.0, isinf(v)); return mix(v, vec4(0.0), isnan(v)); }" _CRLF);
 	// mul non-ieee way (0*NaN/INF => 0.0)
 	if (shaderContext->options->strictMul)
 	{
@@ -3781,11 +3781,11 @@ void LatteDecompiler_emitGLSLHelperFunctions(LatteDecompilerShaderContext* shade
 
 		// for "min" it used to be: float mul_nonIEEE(float a, float b){ return min(a*b,min(abs(a)*3.40282347E+38F,abs(b)*3.40282347E+38F)); }
 
-		// WWHD: DXVK-like selects on the operands by default: the same results (0*inf/NaN = 0) but the
+		// PAINTSPLASH: DXVK-like selects on the operands by default: the same results (0*inf/NaN = 0) but the
 		// multiply stays one (fused) multiply-add; Mali-G52: GPU -3 ms of 47 a frame at Windfall 1x (the
 		// branch form below costs ~9 ms there vs a plain multiply). Only a -0 operand gives -0 instead of 0.
-		// WWHD_MUL_FORM (test switch): 0 = Cemu's branch form, 1 = mix, 3 = integer mask, 4 = NaN check
-		static const int mulForm = getenv("WWHD_MUL_FORM") ? atoi(getenv("WWHD_MUL_FORM")) : 2;
+		// PAINTSPLASH_MUL_FORM (test switch): 0 = Cemu's branch form, 1 = mix, 3 = integer mask, 4 = NaN check
+		static const int mulForm = getenv("PAINTSPLASH_MUL_FORM") ? atoi(getenv("PAINTSPLASH_MUL_FORM")) : 2;
 		if (mulForm == 2)
 			fCStr_shaderSource->add("float mul_nonIEEE(float a, float b){ return (b==0.0 ? 0.0 : a) * (a==0.0 ? 0.0 : b); }" _CRLF);
 		else if (mulForm == 1)
@@ -3976,7 +3976,7 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 	}
 	for(sint32 i=0; i<LATTE_NUM_MAX_TEX_UNITS; i++)
 	{
-		// WWHD: also for a unit whose index a SET_CUBEMAP_INDEX sets while the bound texture is no cube map
+		// PAINTSPLASH: also for a unit whose index a SET_CUBEMAP_INDEX sets while the bound texture is no cube map
 		const bool sampledCube = shaderContext->output->textureUnitMask[i] && shader->textureUnitDim[i] == Latte::E_DIM::DIM_CUBEMAP;
 		if (!sampledCube && !shaderContext->analyzer.texUnitSetsCubeMapIndex.test(i))
 			continue;

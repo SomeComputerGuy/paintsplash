@@ -2,7 +2,7 @@
 #include <cstdlib>
 namespace fixed_seed {
 bool enabled() {
-    static const bool on = enabled_value(getenv("WWHD_TEST_FIXED_SEED"));
+    static const bool on = enabled_value(getenv("PAINTSPLASH_TEST_FIXED_SEED"));
     return on;
 }
 }

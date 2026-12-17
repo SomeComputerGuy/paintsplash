@@ -23,10 +23,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- rumble on this device while playing by touch -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Mods > Sing the songs (asked when it is switched on): the sound is analysed, never recorded -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- singing by microphone is optional: no implied hardware requirement (from the original project, a0e1a688) -->
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- MainActivity.hasPicker: whether a file chooser exists (Android 11+ shows other apps only when declared here) -->
     <queries>

@@ -1,5 +1,3 @@
-// swkbd: the system software keyboard. Text is entered through a host dialog
-// (or WWHD_SWKBD_TEXT for unattended runs) instead of the GamePad keyboard.
 #include <atomic>
 #include <mutex>
 #include <unistd.h>
@@ -93,7 +91,7 @@ void read_config(uint32_t a) {
 
 void start_prompt() {
     S.decided = S.cancelled = S.pending = false;
-    if (const char* t = getenv("WWHD_SWKBD_TEXT")) {
+    if (const char* t = getenv("PAINTSPLASH_SWKBD_TEXT")) {
         S.pending_text = limited_text(utf8_to_u16(t), S.mode, S.max_len);
         S.pending_ok = S.pending = true;
         return;

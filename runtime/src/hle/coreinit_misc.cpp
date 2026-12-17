@@ -1,7 +1,6 @@
 // coreinit: logging, dynamic loading, system info, and small odds and ends.
 #include <cstdlib>
 #include <cstring>
-#include "../true60.h"
 #include <sys/stat.h>
 #include <ctime>
 #include <vector>
@@ -133,11 +132,6 @@ HLE(coreinit, COSWarn) {
     report(std::string(buf, n) + msg.substr(0, sizeof buf - n - 1));
 }
 
-// On a game halt: a crash log as for a native crash (main.cpp: name, GPU, place, app and
-// settings), with the halt's message, the 60 fps pass state and the call chain (the native
-// backtrace names the game functions; the guest stack's back chain is not kept by the compiled
-// code).
-namespace interp { const char* phase_name(); }
 void crash_log_open();
 void crash_log_write(const char* s, int n);
 void crash_log_details();
@@ -174,11 +168,7 @@ static void write_crash_log(Cpu* c, const std::string& file, uint32_t line, cons
         }
     }
     crash_log_details();
-    n = snprintf(buf, sizeof buf, "  60 fps pass: %s; true 60 %s, half pass %d, executing process %08X", interp::phase_name(),
-                 true60::enabled() ? "on" : "off", (int)true60::half_pass(), true60::exec_proc());
-    if (uint32_t p = true60::exec_proc())
-        n += snprintf(buf + n, sizeof buf - n, " (words %08X %08X %08X %08X)", ld32(p), ld32(p + 4), ld32(p + 8), ld32(p + 12));
-    n += snprintf(buf + n, sizeof buf - n, ", dt %.2f\n  guest lr %08X\n  host backtrace:\n", true60::dt(), c->lr);
+    n = snprintf(buf, sizeof buf, "  guest lr %08X\n  host backtrace:\n", c->lr);
     crash_log_write(buf, std::min<int>(n, sizeof buf - 1));
     for (uint32_t sp = c->r[1], i = 0; i < 40 && sp; i++) {
         uint32_t prev = ld32(sp);
@@ -298,7 +288,7 @@ HLE(coreinit, MCP_Close) { ret(c, 0); }
 HLE(coreinit, MCP_GetSysProdSettings) {
     if (uint32_t out = arg(c, 1)) {
         memset(mem::ptr(out), 0, 0x46);
-        uint8_t region = release::id() == release::Id::JPN ? 1 : release::id() == release::Id::EUR || release::id() == release::Id::CS_EUR ? 4 : 2;
+        uint8_t region = release::id() == release::Id::CS_EUR ? 4 : 2;
         st8(out + 0x03, region);
         st8(out + 0x0B, region);
     }
@@ -335,18 +325,10 @@ HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); crash_log_close(
 // UCSysConfig entries are 0x54 bytes: name[64], access u32, dataType u32, error s32, dataSize u32, dataPtr u32
 HLE(coreinit, UCOpen) { ret(c, 1); }
 HLE(coreinit, UCClose) { ret(c, 0); }
-// The console language and country the game sees: WWHD_LANGUAGE (en, fr, de, it, es; the app's
-// Language option), limited to the release's languages (USA: English, French, Spanish; EUR: also
-// German and Italian), with a country of that language in the release's region. JPN: Japanese, Japan.
 static void system_language(uint32_t& language, uint32_t& country) {
-    if (release::id() == release::Id::JPN) {
-        language = 0;  // cafe.language 0: Japanese
-        country = 1;   // Japan
-        return;
-    }
-    const char* l = getenv("WWHD_LANGUAGE");
+    const char* l = getenv("PAINTSPLASH_LANGUAGE");
     std::string want = l ? l : "en";
-    const bool eur = release::id() == release::Id::EUR || release::id() == release::Id::CS_EUR;
+    const bool eur = release::id() == release::Id::CS_EUR;
     struct Lang { const char* code; uint32_t language, usCountry, euCountry; };
     // cafe.language: 1 English, 2 French, 3 German, 4 Italian, 5 Spanish. Countries: 49 USA,
     // 18 Canada, 36 Mexico; 110 United Kingdom, 77 France, 78 Germany, 83 Italy, 105 Spain
@@ -378,8 +360,7 @@ HLE(coreinit, UCReadSysConfig) {
         else if (name == "cafe.initial_launch") value = 2;
         else if (name == "parent.enable") value = 0;
         else if (name == "p_acct1.network_launcher") value = 0;
-        // WWHD_UC_OVERRIDE=name=value[,name=value]: test values for system settings (e.g. the TV resolution)
-        if (const char* o = getenv("WWHD_UC_OVERRIDE")) {
+        if (const char* o = getenv("PAINTSPLASH_UC_OVERRIDE")) {
             std::string all = o, key = name + "=";
             for (size_t p = 0; (p = all.find(key, p)) != std::string::npos; p++)
                 if (p == 0 || all[p - 1] == ',') value = (uint32_t)strtoul(all.c_str() + p + key.size(), nullptr, 0);

@@ -4,7 +4,7 @@
 
 namespace release {
 
-enum class Id { USA, EUR, JPN, CS_USA, CS_EUR };
+enum class Id { CS_USA, CS_EUR };
 
 inline constexpr uint32_t kCsUsaEntry = 0x0267B084;
 inline constexpr uint32_t kCsEurEntry = 0x0267B160;
@@ -14,8 +14,7 @@ bool select(uint32_t entryPoint);
 void select_id(Id id);
 Id id();
 Id boot_id();
-bool is_color_splash(Id id);
-const char* name();           // "USA" / "EUR" / "JPN"
+const char* name();
 const char* name_of(Id id);
 const char* name_of_entry(uint32_t entryPoint);  // "" if unknown
 bool known_entry(uint32_t entryPoint);

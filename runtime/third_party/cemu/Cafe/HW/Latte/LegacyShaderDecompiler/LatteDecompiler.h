@@ -263,11 +263,11 @@ struct LatteDecompilerOutputUniformOffsets
 
 struct LatteDecompilerOptions
 {
-	uint32 areaSampledTextures{0}; // WWHD: pixel-shader units the host reads area-sampled (vk/area_sample.h); declares their uf_texNScale
+	uint32 areaSampledTextures{0}; // PAINTSPLASH: pixel-shader units the host reads area-sampled (vk/area_sample.h); declares their uf_texNScale
 	bool usesGeometryShader{ false };
 	// floating point math
 	bool strictMul{}; // if true, 0*anything=0 rule is emulated
-	// WWHD: pixel colour outputs never carry NaN (written as 0) or infinity (+-65000): a few NaN
+	// PAINTSPLASH: pixel colour outputs never carry NaN (written as 0) or infinity (+-65000): a few NaN
 	// pixels, spread over the whole screen by the bloom and blur passes, black out the 3D picture for
 	// some frames (the thunderstorm's flash light at sea; WindWakerHD-Android-Plus 5135aa9)
 	bool finiteColorOutputs{ false };
@@ -277,7 +277,7 @@ struct LatteDecompilerOptions
 	{
 		bool hasRoundingModeRTEFloat32{ false };
 	}spirvInstrinsics;
-	// WWHD: the pixel shader is translated for the draw's vertex shader. Its inputs with no matching
+	// PAINTSPLASH: the pixel shader is translated for the draw's vertex shader. Its inputs with no matching
 	// vertex shader output become constants (the GPU's default value for them) instead of inputs no
 	// output writes (original project 73c5a3d)
 	bool linkPSInputsToVS{ false };
@@ -307,7 +307,7 @@ struct LatteDecompilerOutput_t
 
 struct LatteDecompilerSubroutineInfo;
 
-// WWHD (issue #17): 32-bit vertex attributes byte-swapped by bytes, not shifts (LatteDecompilerEmitGLSLAttrDecoder.cpp)
+// PAINTSPLASH (issue #17): 32-bit vertex attributes byte-swapped by bytes, not shifts (LatteDecompilerEmitGLSLAttrDecoder.cpp)
 extern bool g_latteSwap32Bytes;
 void LatteDecompiler_DecompileVertexShader(uint64 shaderBaseHash, uint32* contextRegisters, uint8* programData, uint32 programSize, struct LatteFetchShader* fetchShader, LatteDecompilerOptions& options, LatteDecompilerOutput_t* output);
 void LatteDecompiler_DecompileGeometryShader(uint64 shaderBaseHash, uint32* contextRegisters, uint8* programData, uint32 programSize, uint8* gsCopyProgramData, uint32 gsCopyProgramSize, uint32 vsRingParameterCount, LatteDecompilerOptions& options, LatteDecompilerOutput_t* output);

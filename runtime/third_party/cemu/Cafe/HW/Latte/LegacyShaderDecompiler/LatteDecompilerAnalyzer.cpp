@@ -346,7 +346,7 @@ void LatteDecompiler_analyzeTEXClause(LatteDecompilerShaderContext* shaderContex
 		}
 		else if( texInstruction.opcode == GPU7_TEX_INST_SET_CUBEMAP_INDEX )
 		{
-			// WWHD: the index variable is declared for this unit even when the bound texture is no cube map
+			// PAINTSPLASH: the index variable is declared for this unit even when the bound texture is no cube map
 			// (the hardware then ignores the index; a head-start state may pair the program with such a texture)
 			if (texInstruction.textureFetch.textureIndex >= 0 && texInstruction.textureFetch.textureIndex < LATTE_NUM_MAX_TEX_UNITS)
 				shaderContext->analyzer.texUnitSetsCubeMapIndex.set(texInstruction.textureFetch.textureIndex);
@@ -1165,7 +1165,7 @@ void LatteDecompiler_analyze(LatteDecompilerShaderContext* shaderContext, LatteD
 	{
 		shaderContext->analyzer.useSSBOForStreamout = true;
 	}
-	// WWHD: units the host reads area-sampled need their resolution factor (uf_texNScale)
+	// PAINTSPLASH: units the host reads area-sampled need their resolution factor (uf_texNScale)
 	if (shaderContext->shaderType == LatteConst::ShaderType::Pixel)
 	{
 		for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS && t < 32; t++)
@@ -1191,7 +1191,7 @@ void LatteDecompiler_analyze(LatteDecompilerShaderContext* shaderContext, LatteD
 	shaderContext->output->resourceMappingMTL.indexTypeBinding = shaderContext->currentBufferBindingPointMTL++;
 }
 
-// WWHD: which ALU source operands may be infinite or NaN (srcMayBeNonFinite), so that the strict
+// PAINTSPLASH: which ALU source operands may be infinite or NaN (srcMayBeNonFinite), so that the strict
 // multiply (0*anything=0) is only needed where an operand can be: only then does it differ from a
 // plain multiply (besides the sign of zero). Values from uniforms, literals, texture/vertex fetches and
 // interpolants count as finite; the results of operations that make infinities or NaNs from finite

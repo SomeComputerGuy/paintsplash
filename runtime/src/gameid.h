@@ -8,10 +8,7 @@
 
 namespace gameid {
 
-enum class Game { WindWakerHD, ColorSplash };
-
 struct Build {
-    Game game;
     const char* name;
     release::Id releaseId;
     uint32_t entry;

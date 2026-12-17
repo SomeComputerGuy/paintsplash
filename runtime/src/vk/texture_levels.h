@@ -1,16 +1,6 @@
 #pragma once
 // Where each level of a sampled texture lives in guest memory (from the original project's
 // gfx/texture_levels.h, its 5a860d73, issue #297).
-//
-// The texture resource holds two pointers: BASE_ADDRESS (word 2, level 0) and MIP_ADDRESS (word 3,
-// levels 1 and up). For macro-tiled (2D/3D tiled) surfaces GX2 puts the bank/pipe swizzle into bits
-// 8-10 of both pointers, so those bits are the swizzle, not an offset: the base pointer's bits are the
-// swizzle of level 0, the mip pointer's bits that of the mip chain. Level 1 does not start at
-// MIP_ADDRESS << 8 but at that address without the swizzle bits (as LatteAddrLib::CalculateMipAndSliceAddr,
-// i.e. Cemu, computes every level from the raw mip pointer). Reading level 1 at the raw pointer shifts it
-// by up to 0x700 bytes within the macro tiles: blocky, scrambled texels on every mipmapped, swizzled
-// texture once the sampler reaches level 1 (the glow under the Triforce chests: 512x512 BC5, 10 levels,
-// swizzle 0x100).
 #include <cstdint>
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
 

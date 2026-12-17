@@ -121,9 +121,6 @@ class Program:
                 if self.in_text(t):
                     self.call_targets.add(t)
         entries |= self.call_targets
-        # address-taken code (vtables, pointer-to-member constants, function
-        # pointers, constructor tables). Analysis of cking.rpx showed no switch
-        # jump tables in data, so every referenced code address is a function entry.
         self.addr_taken = set(self.code_refs)
         self.find_jump_tables()
         entries |= self.addr_taken - set(v[0] for v in self.jump_tables.values())

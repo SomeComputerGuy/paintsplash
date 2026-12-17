@@ -17,15 +17,6 @@
     <string name="menu_aspect">Соотношение сторон: %1$s</string>
     <string name="aspect_title">Соотношение сторон картинки</string>
     <string name="menu_backup">Импорт / экспорт сохранений…</string>
-    <string name="mods_title">Игровые моды</string>
-    <string name="mod_direct_camera">Прямая камера на правом стике (без сглаживания): %1$s</string>
-    <string name="mod_camera_speed">Скорость прямой камеры: %1$.1f×</string>
-    <string name="mod_speed_title">Скорость прямой камеры</string>
-    <string name="mod_speed_item">%1$.1f×</string>
-    <string name="mod_first_person">Вид от первого лица на R3: %1$s</string>
-    <string name="mod_climb">Лазать по любым стенам (со шкалой выносливости; B или A — отпустить): %1$s</string>
-    <string name="mod_quick_doors">Быстрые двери (скорость 4×): %1$s</string>
-    <string name="mod_fast_scenes">Быстрые смены сцен (скорость 4×): %1$s</string>
     <string name="fg_choose_dll">Выбрать Lossless.dll…</string>
     <string name="fg_replace_dll">Выбрать другой Lossless.dll…</string>
     <string name="fg_remove_dll">Удалить Lossless.dll</string>
@@ -49,7 +40,6 @@
     <string name="perf_done">Готово</string>
     <string name="perf_move">Двигать оверлей</string>
     <string name="perf_reset">Сбросить положение</string>
-    <string name="bench_step_sea">Замер: открытое море</string>
     <plurals name="packs_texture_rules">
         <item quantity="one">Меняет фильтрацию текстур (%d правило)</item>
         <item quantity="few">Меняет фильтрацию текстур (%d правила)</item>

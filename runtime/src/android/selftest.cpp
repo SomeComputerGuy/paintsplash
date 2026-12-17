@@ -1,7 +1,3 @@
-// Renderer self-test without game files (WWHD_SELFTEST=1): drives the GX2-level renderer interface
-// the way the game does, with hand-assembled Latte shaders. Draws two textured quads into a
-// 1280x720 color buffer (left: RGBA8 gradient, right: BC1 blocks, which most mobile GPUs can only
-// show through the CPU decoder) and presents it as the TV and GamePad images.
 #include <chrono>
 #include <thread>
 

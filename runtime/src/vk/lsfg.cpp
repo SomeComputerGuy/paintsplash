@@ -210,12 +210,10 @@ std::atomic<float> g_gpu_ms{0};  // the network's GPU time per game frame, smoot
 bool g_loaded = false;
 std::mutex g_error_mutex;
 std::string g_error;  // why the last load failed
-// the file WWHD_FG_MARKER names exists while frame generation is loaded: after a crash, the app's
-// dialog offers to start without frame generation
 bool g_marked = false;
 
 void mark_in_use(bool on) {
-    const char* path = getenv("WWHD_FG_MARKER");
+    const char* path = getenv("PAINTSPLASH_FG_MARKER");
     if (!path || !*path || on == g_marked) return;
     g_marked = on;
     if (!on) {
@@ -658,7 +656,7 @@ void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, uint32_t frameInd
 }  // namespace
 
 // ---------------------------------------------------------------- interface
-static std::atomic<int> g_risk_accepted{-1};  // -1: not set by the app yet, then WWHD_LSFG_RISK_OK
+static std::atomic<int> g_risk_accepted{-1};
 
 bool risky_gpu() { return R.device && R.props.vendorID == 0x13B5; }  // ARM (Mali)
 
@@ -666,7 +664,7 @@ void set_risk_accepted(bool on) { g_risk_accepted = on; }
 
 bool load(const Config& cfg) {
     if (g_risk_accepted < 0) {
-        const char* e = getenv("WWHD_LSFG_RISK_OK");
+        const char* e = getenv("PAINTSPLASH_LSFG_RISK_OK");
         g_risk_accepted = e && atoi(e) != 0;
     }
     if (risky_gpu() && !g_risk_accepted) {
@@ -683,7 +681,7 @@ bool load(const Config& cfg) {
     // the 16-bit float set when the device can run it; not on Mali (the G52's driver r32p1 draws
     // garbage with it: black and blue shapes, flicker)
     const bool mali = R.props.vendorID == 0x13B5;
-    bool fp16 = R.shaderFloat16 && !mali && !getenv("WWHD_LSFG_FP32");
+    bool fp16 = R.shaderFloat16 && !mali && !getenv("PAINTSPLASH_LSFG_FP32");
     if (!read_dll(cfg.dll, file, res, err) || !read_set(file, res, fp16 ? kFp16Base : kFp32Base, g_shaders, err)) {
         LOG("[fg] %s: %s; frame generation disabled", cfg.dll.c_str(), err.c_str());
         set_error(err);

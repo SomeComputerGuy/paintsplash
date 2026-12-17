@@ -1,0 +1,464 @@
+package io.github.somecomputerguy.paintsplash;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.text.Layout;
+import android.text.TextPaint;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.TextView;
+
+import java.util.Random;
+
+final class GameUi {
+    private GameUi() {}
+
+    static final int SLATE = 0xEE3D5E7C, PAPER = 0xFFEDEAD7, PAPER_EDGE = 0xFFD8D1B4, FRINGE = 0xFFA9DDF0;
+    static final int CYAN = 0xFF2FC0F2, CYAN_DARK = 0xFF1C82B6, INK = 0xFF2E3D47, HINT = 0xFF6B7780;
+    static final int YELLOW = 0xFFF2D21C, GLOW = 0xFFFFF4AE;
+
+    static final class Palette {
+        final int light, mid, dark;
+
+        Palette(int light, int mid, int dark) {
+            this.light = light;
+            this.mid = mid;
+            this.dark = dark;
+        }
+
+        Palette muted() { return new Palette(mix(light, 0xFFB4C6CE, 0.6f), mix(mid, 0xFF8FA9B5, 0.6f), mix(dark, 0xFF5E7884, 0.6f)); }
+
+        static int mix(int a, int b, float t) {
+            int r = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
+            int g = Math.round(((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
+            int bl = Math.round((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
+            return 0xFF000000 | (r << 16) | (g << 8) | bl;
+        }
+    }
+
+    static final Palette GREEN = new Palette(0xFFB4EA86, 0xFF5DBA42, 0xFF2F7A22);
+    static final Palette BLUE = new Palette(0xFF6FD8FA, CYAN, CYAN_DARK);
+    static final Palette AMBER = new Palette(0xFFFFDA82, 0xFFF0A630, 0xFF9E5A0C);
+    static final Palette CORAL = new Palette(0xFFFFA796, 0xFFE5604B, 0xFF94291C);
+    static final Palette VIOLET = new Palette(0xFFD7BBFF, 0xFFA06AE0, 0xFF5A2D91);
+
+    static int px(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+
+    static TextView barButton(Context c, String text, View.OnClickListener click) { return barButton(c, text, click, false); }
+
+    static TextView barButton(Context c, String text, View.OnClickListener click, boolean green) { return barButton(c, text, click, green, false); }
+
+    static TextView barButton(Context c, String text, View.OnClickListener click, boolean green, boolean game) {
+        if (game) {
+            TextView b = new TextView(c);
+            b.setText(text);
+            b.setGravity(Gravity.CENTER);
+            b.setTextColor(green ? OPTION_BUTTON_TEXT : 0xFF3A3A32);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            b.setPadding(px(c, 18), 0, px(c, 22), px(c, 4));
+            b.setFocusable(true);
+            b.setOnClickListener(click);
+            b.setBackground(states(valueButton(c, green), slot(c, GLOW, YELLOW)));
+            return b;
+        }
+        TextView b = new TextView(c);
+        b.setText(text);
+        b.setGravity(Gravity.CENTER);
+        b.setTextColor(0xFF203A49);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setPadding(px(c, 16), 0, px(c, 16), 0);
+        b.setFocusable(true);
+        b.setOnClickListener(click);
+        b.setBackground(states(green ? greenBar(c) : bar(c, false), bar(c, true)));
+        return b;
+    }
+
+    private static Drawable bar(Context c, boolean lit) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                lit ? new int[] {0xFFFFF7B8, 0xFFF5DC4A} : new int[] {0xFFA6E4FB, 0xFF4AB6EC});
+        g.setCornerRadius(px(c, 6));
+        g.setStroke(px(c, 3), lit ? 0xFFC9A200 : 0xFF2A86BD);
+        return g;
+    }
+
+    private static Drawable greenBar(Context c) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFFC4EE9C, 0xFF62BE45});
+        g.setCornerRadius(px(c, 6));
+        g.setStroke(px(c, 3), 0xFF3A8A2A);
+        return g;
+    }
+
+    static Drawable slot(Context c, int fill, int stroke) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(c, 14));
+        g.setColor(fill);
+        if (stroke != 0) g.setStroke(px(c, 3), stroke);
+        return g;
+    }
+
+    static Drawable valueButton(Context c, boolean on) {
+        return slot(c, on ? GREEN.mid : 0xFFCBC8B6, on ? GREEN.dark : 0xFFA9A595);
+    }
+
+    static Drawable slotStates(Context c) { return states(slot(c, 0x1F000000, 0), slot(c, GLOW, YELLOW)); }
+
+    static StateListDrawable states(Drawable normal, Drawable lit) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[] {android.R.attr.state_pressed}, lit);
+        s.addState(new int[] {android.R.attr.state_focused}, lit);
+        s.addState(new int[] {}, normal);
+        return s;
+    }
+
+    static TextView pill(Context c, boolean on) { return pill(c, on, false); }
+
+    static TextView pill(Context c, boolean on, boolean game) {
+        if (game) {
+            TextView b = new TextView(c);
+            b.setText(on ? R.string.opt_on : R.string.opt_off);
+            b.setGravity(Gravity.CENTER);
+            b.setTextSize(16);
+            b.setTextColor(on ? OPTION_BUTTON_TEXT : 0xFF45453C);
+            b.setPadding(0, 0, px(c, 4), px(c, 4));
+            b.setBackground(valueButton(c, on));
+            return b;
+        }
+        TextView pill = new TextView(c);
+        pill.setText(on ? R.string.opt_on : R.string.opt_off);
+        pill.setGravity(Gravity.CENTER);
+        pill.setTextSize(16);
+        pill.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+        pill.setTextColor(on ? Color.WHITE : 0xFF6B6658);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(c, 18));
+        g.setColor(on ? GREEN.mid : 0xFFCBC8B6);
+        g.setStroke(px(c, 2), on ? GREEN.dark : 0xFFA9A595);
+        pill.setBackground(g);
+        return pill;
+    }
+
+    static final class Parchment extends Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Context c;
+
+        Parchment(Context c) { this.c = c; }
+
+        private Path edge(RectF r, float jitter, long seed) {
+            Random rnd = new Random(seed);
+            Path path = new Path();
+            float step = px(c, 16);
+            path.moveTo(r.left, r.top);
+            for (float x = r.left + step; x < r.right; x += step) path.lineTo(x, r.top + (rnd.nextFloat() - 0.5f) * jitter);
+            path.lineTo(r.right, r.top);
+            for (float y = r.top + step; y < r.bottom; y += step) path.lineTo(r.right + (rnd.nextFloat() - 0.5f) * jitter, y);
+            path.lineTo(r.right, r.bottom);
+            for (float x = r.right - step; x > r.left; x -= step) path.lineTo(x, r.bottom + (rnd.nextFloat() - 0.5f) * jitter);
+            path.lineTo(r.left, r.bottom);
+            for (float y = r.bottom - step; y > r.top; y -= step) path.lineTo(r.left + (rnd.nextFloat() - 0.5f) * jitter, y);
+            path.close();
+            return path;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF b = new RectF(getBounds());
+            RectF outer = new RectF(b), inner = new RectF(b);
+            inner.inset(px(c, 7), px(c, 7));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(FRINGE);
+            canvas.drawPath(edge(outer, px(c, 6), 1), p);
+            p.setShader(new LinearGradient(0, inner.top, 0, inner.bottom, PAPER, 0xFFE4E0CA, Shader.TileMode.CLAMP));
+            canvas.drawPath(edge(inner, px(c, 5), 2), p);
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(px(c, 1.5f));
+            p.setColor(PAPER_EDGE);
+            canvas.drawPath(edge(inner, px(c, 5), 2), p);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final class WoodFrame extends Drawable {
+        static final float THICK_DP = 20;
+        private static final int[] WOODS = {0xFFAE7140, 0xFFB97C49, 0xFFA2663A, 0xFFB37645};
+        private final Context c;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        WoodFrame(Context c) { this.c = c; }
+
+        private void side(Canvas cv, RectF r, boolean horizontal, long seed) {
+            Random rnd = new Random(seed);
+            float len = horizontal ? r.width() : r.height(), t = horizontal ? r.height() : r.width();
+            float pos = -rnd.nextFloat() * px(c, 120);
+            while (pos < len) {
+                float plank = px(c, 150) + rnd.nextFloat() * px(c, 130);
+                float a = Math.max(0, pos), b = Math.min(len, pos + plank);
+                RectF pr = horizontal ? new RectF(r.left + a, r.top, r.left + b, r.bottom) : new RectF(r.left, r.top + a, r.right, r.top + b);
+                int base = WOODS[rnd.nextInt(WOODS.length)];
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFFFFFFFF);
+                p.setShader(horizontal
+                        ? new LinearGradient(0, pr.top, 0, pr.bottom, lighten(base, 1.18f), lighten(base, 0.82f), Shader.TileMode.CLAMP)
+                        : new LinearGradient(pr.left, 0, pr.right, 0, lighten(base, 1.18f), lighten(base, 0.82f), Shader.TileMode.CLAMP));
+                cv.drawRect(pr, p);
+                p.setShader(null);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(px(c, 1));
+                p.setColor(0x665A3418);
+                for (int g = 0; g < 3; g++) {
+                    float off = t * (0.25f + 0.25f * g) + (rnd.nextFloat() - 0.5f) * px(c, 2);
+                    float phase = rnd.nextFloat() * 6f, amp = px(c, 0.6f + rnd.nextFloat());
+                    Path path = new Path();
+                    for (float u = a; u <= b; u += px(c, 6)) {
+                        float v = off + (float) Math.sin(u / px(c, 30) + phase) * amp;
+                        float x = horizontal ? r.left + u : r.left + v, y = horizontal ? r.top + v : r.top + u;
+                        if (u == a) path.moveTo(x, y);
+                        else path.lineTo(x, y);
+                    }
+                    cv.drawPath(path, p);
+                }
+                if (b < len) {
+                    p.setStrokeWidth(px(c, 2));
+                    p.setColor(0xFF4A2E17);
+                    if (horizontal) cv.drawLine(r.left + b, r.top, r.left + b, r.bottom, p);
+                    else cv.drawLine(r.left, r.top + b, r.right, r.top + b, p);
+                }
+                for (float n : new float[] {a + px(c, 9), b - px(c, 9)}) {
+                    if (n - a < px(c, 6) || b - n < px(c, 6)) continue;
+                    float x = horizontal ? r.left + n : r.centerX(), y = horizontal ? r.centerY() : r.top + n;
+                    p.setStyle(Paint.Style.FILL);
+                    p.setColor(0xFF3E2A1C);
+                    cv.drawCircle(x, y, px(c, 2.6f), p);
+                    p.setColor(0x99D8C0A0);
+                    cv.drawCircle(x - px(c, 0.8f), y - px(c, 0.8f), px(c, 0.9f), p);
+                }
+                pos += plank;
+            }
+        }
+
+        private static int lighten(int color, float f) {
+            int r = Math.min(255, Math.round(((color >> 16) & 0xFF) * f));
+            int g = Math.min(255, Math.round(((color >> 8) & 0xFF) * f));
+            int b = Math.min(255, Math.round((color & 0xFF) * f));
+            return 0xFF000000 | (r << 16) | (g << 8) | b;
+        }
+
+        @Override
+        public void draw(Canvas cv) {
+            RectF b = new RectF(getBounds());
+            float t = px(c, THICK_DP);
+            RectF paper = new RectF(b.left + t - 1, b.top + t - 1, b.right - t + 1, b.bottom - t + 1);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(new LinearGradient(0, paper.top, 0, paper.bottom, PAPER, 0xFFE4E0CA, Shader.TileMode.CLAMP));
+            cv.drawRect(paper, p);
+            p.setShader(null);
+            side(cv, new RectF(b.left, b.top, b.right, b.top + t), true, 11);
+            side(cv, new RectF(b.left, b.bottom - t, b.right, b.bottom), true, 12);
+            side(cv, new RectF(b.left, b.top + t, b.left + t, b.bottom - t), false, 13);
+            side(cv, new RectF(b.right - t, b.top + t, b.right, b.bottom - t), false, 14);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(px(c, 2));
+            p.setColor(0xFF4A2E17);
+            cv.drawLine(b.left, b.top + t, b.left + t, b.top + t, p);
+            cv.drawLine(b.right - t, b.top + t, b.right, b.top + t, p);
+            cv.drawLine(b.left, b.bottom - t, b.left + t, b.bottom - t, p);
+            cv.drawLine(b.right - t, b.bottom - t, b.right, b.bottom - t, p);
+            p.setColor(0x553A2412);
+            p.setStrokeWidth(px(c, 3));
+            cv.drawRect(paper, p);
+            p.setColor(0xFF3A2412);
+            p.setStrokeWidth(px(c, 2.5f));
+            RectF outer = new RectF(b);
+            outer.inset(px(c, 1.25f), px(c, 1.25f));
+            cv.drawRoundRect(outer, px(c, 4), px(c, 4), p);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final class TabPlate extends Drawable {
+        private final boolean on;
+        private final Context c;
+        private final Palette pal;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        TabPlate(Context c, boolean on) { this(c, on, BLUE); }
+
+        TabPlate(Context c, boolean on, Palette pal) {
+            this.c = c;
+            this.on = on;
+            this.pal = on ? pal : pal.muted();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF b = new RectF(getBounds());
+            float s = px(c, 10);
+            Path path = new Path();
+            path.moveTo(b.left + s, b.top);
+            path.lineTo(b.right, b.top);
+            path.lineTo(b.right - s, b.bottom);
+            path.lineTo(b.left, b.bottom);
+            path.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(new LinearGradient(0, b.top, 0, b.bottom, pal.light, pal.mid, Shader.TileMode.CLAMP));
+            canvas.drawPath(path, p);
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(px(c, 3));
+            p.setColor(on ? 0xFFFFFFFF : 0xCCFFFFFF);
+            canvas.drawPath(path, p);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final class ButtonRows extends android.view.ViewGroup {
+        private final int gap;
+
+        ButtonRows(android.content.Context c, int gap) {
+            super(c);
+            this.gap = gap;
+        }
+
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            int w = MeasureSpec.getSize(wSpec);
+            int x = 0, rowH = 0, h = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                LayoutParams lp = v.getLayoutParams();
+                v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST),
+                        lp.height > 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.UNSPECIFIED);
+                int cw = v.getMeasuredWidth();
+                if (x > 0 && x + gap + cw > w) {
+                    h += rowH + gap;
+                    x = 0;
+                    rowH = 0;
+                }
+                x += (x > 0 ? gap : 0) + cw;
+                rowH = Math.max(rowH, v.getMeasuredHeight());
+            }
+            setMeasuredDimension(w, h + rowH);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int w = r - l, i = 0, y = 0;
+            while (i < getChildCount()) {
+                int j = i, rowW = 0, rowH = 0;
+                while (j < getChildCount()) {
+                    int cw = getChildAt(j).getMeasuredWidth();
+                    if (j > i && rowW + gap + cw > w) break;
+                    rowW += (j > i ? gap : 0) + cw;
+                    rowH = Math.max(rowH, getChildAt(j).getMeasuredHeight());
+                    j++;
+                }
+                int x = w - rowW;
+                for (int k = i; k < j; k++) {
+                    View v = getChildAt(k);
+                    v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
+                    x += v.getMeasuredWidth() + gap;
+                }
+                y += rowH + gap;
+                i = j;
+            }
+        }
+    }
+
+    static final int OPTION_TEXT = 0xFF2E3D47, OPTION_HINT = 0xFF5E6B73, OPTION_BUTTON_TEXT = 0xFF001E00;
+
+    static final class OptionArrow extends Drawable {
+        private final boolean left;
+        private final Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        OptionArrow(Context c, boolean left) { this(c, left, OPTION_TEXT); }
+
+        OptionArrow(Context c, boolean left, int color) {
+            this.left = left;
+            t.setColor(color);
+            t.setTextAlign(Paint.Align.CENTER);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect bd = getBounds();
+            t.setTextSize(bd.height() * 0.6f);
+            canvas.drawText(left ? "◀" : "▶", bd.exactCenterX(), bd.exactCenterY() + bd.height() * 0.2f, t);
+        }
+
+        @Override public void setAlpha(int alpha) { t.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final class OptionCursor extends Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        OptionCursor() { p.setColor(0x80FFF4AE); }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF r = new RectF(getBounds());
+            float tilt = (float) Math.toDegrees(Math.atan2(r.height() * 0.14f, r.width()));
+            r.inset(r.width() * 0.01f, r.height() * 0.08f);
+            for (float t : new float[] {tilt, -tilt}) {
+                canvas.save();
+                canvas.rotate(t, r.centerX(), r.centerY());
+                canvas.drawRoundRect(r, r.height() * 0.3f, r.height() * 0.3f, p);
+                canvas.restore();
+            }
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final class OutlinedText extends TextView {
+        int outline = CYAN_DARK;
+
+        OutlinedText(Context c) { super(c); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            Layout l = getLayout();
+            if (l == null) { super.onDraw(canvas); return; }
+            TextPaint p = getPaint();
+            canvas.save();
+            canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setStrokeWidth(getTextSize() * 0.16f);
+            p.setColor(outline);
+            l.draw(canvas);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(getCurrentTextColor());
+            l.draw(canvas);
+            canvas.restore();
+        }
+    }
+}

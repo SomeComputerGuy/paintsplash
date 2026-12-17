@@ -365,9 +365,9 @@ const DecompFrameSlot kNoFrame{};
 }
 
 void frames_init() {
-    const char* off = getenv("WWHD_DECOMP_FRAMES");
+    const char* off = getenv("PAINTSPLASH_DECOMP_FRAMES");
     if (off && !strcmp(off, "0")) {
-        LOG("[decomp] WWHD_DECOMP_FRAMES=0: native frames off");
+        LOG("[decomp] PAINTSPLASH_DECOMP_FRAMES=0: native frames off");
         return;
     }
     g_items.assign(kNumSlots, {});
@@ -400,9 +400,9 @@ void frames_init() {
         g_lookup[h] = FrameEntry{g_slots[i].addr, &g_info[i]};
     }
     LOG("[decomp] native frames: %u of %u decompiled functions", n, kNumSlots);
-    const char* fast = getenv("WWHD_DECOMP_AUTOFRAME_FAST");
+    const char* fast = getenv("PAINTSPLASH_DECOMP_AUTOFRAME_FAST");
     if (fast && !strcmp(fast, "0")) {
-        LOG("[decomp] WWHD_DECOMP_AUTOFRAME_FAST=0: automatic frames looked up per call (gmem_frame_info)");
+        LOG("[decomp] PAINTSPLASH_DECOMP_AUTOFRAME_FAST=0: automatic frames looked up per call (gmem_frame_info)");
         return;
     }
     g_fgpr.assign(kNumSlots, {});

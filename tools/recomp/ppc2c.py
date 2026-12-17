@@ -11,7 +11,7 @@ import sys
 
 
 def pass_on(var):
-    return os.environ.get(var, "0" if os.environ.get("WWHD_RECOMP_PLAIN") == "1" else "1") != "0"
+    return os.environ.get(var, "0" if os.environ.get("PAINTSPLASH_RECOMP_PLAIN") == "1" else "1") != "0"
 
 
 def sext16(v):

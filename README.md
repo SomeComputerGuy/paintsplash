@@ -10,7 +10,7 @@ and its graphics run on Vulkan.
 The decompilation of the game into C++ lives in its own repository,
 [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp).
 
-**Not playable yet.** The tree still contains much of the Wind Waker port it started from.
+**Not playable yet.**
 
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
 the game. Nothing here helps you obtain one.
@@ -72,9 +72,9 @@ paintsplash-decomp repository run in place of the recompiled code, everything el
 recompiled (plain mode only; both versions share saves and settings, and full save states
 carry over because the decomp state is cleared when saving). Build with
 `tools/decomp_build/gen.py`, `tools/recomp/recomp.py --decomp-hooks` and
-`cmake -DWWHD_DECOMP=ON`; that links the decompiled functions into the build. Builds that
+`cmake -DPAINTSPLASH_DECOMP=ON`; that links the decompiled functions into the build. Builds that
 recompile the game on the device itself carry only the decomp runtime and always play
-recompiled. Debugging switches: `WWHD_DECOMP=all|none|<unit>,...`.
+recompiled. Debugging switches: `PAINTSPLASH_DECOMP=all|none|<unit>,...`.
 
 ### Graphics
 
@@ -125,5 +125,34 @@ and [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/Ze
 and is licensed under the Mozilla Public License 2.0 (see `LICENSE`). Third-party components keep
 their own licences in `runtime/third_party/`.
 
-The previous project's documentation is in [docs/original-readme.md](docs/original-readme.md) and
-[docs/how-it-works.md](docs/how-it-works.md).
+GPU address library, shader decompiler and a few reference structures are vendored from
+[Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, see `runtime/third_party/cemu/LICENSE.txt`);
+`runtime/src/espresso_fp.c` and parts of the OS layer are ported from or
+follow Cemu as noted in those files. Also vendored: [metal-cpp](https://developer.apple.com/metal/cpp/)
+(Apache-2.0, `runtime/third_party/metal-cpp/LICENSE.txt`) and [{fmt}](https://github.com/fmtlib/fmt)
+(MIT, `runtime/third_party/fmt/LICENSE`).
+
+Frame generation (`runtime/src/vk/lsfg.h`, `lsfg.cpp`) drives the LSFG 3 network of Lossless Scaling. Its compute
+shaders are not part of this project: they are read at run time from the user's own copy of Lossless.dll
+(`PAINTSPLASH_LSFG_DLL`). lsfg.h and lsfg.cpp are an independent implementation that only drives those shaders.
+
+Fixes and features taken from the upstream projects ("ZeldaWWHDRecomp" is the original project):
+
+- The Wii U calendar clock (OSGetTime, `runtime/src/hle/os_time.h`, `threads.cpp`): ZeldaWWHDRecomp devel 2dd617a3 + 04e1618c (upstream #322).
+- OSRendezvous with one arrival flag per core (`threads.cpp`): upstream aaa5fcde.
+- Equivalent continuations when save states compare call chains (`thread_chain.h`): upstream #565.
+- GX2CopySurface finishes before it returns, which fixed an intermittent boot crash (`gx2_core.cpp`): ZeldaWWHDRecomp 5070881.
+- MUL/MULADD give 0 for 0 times anything, as Cemu does (`vk_draw.cpp`): ZeldaWWHDRecomp 0dfd3c3.
+- Uniform blocks are compared instead of reused by write tracking (`vk_draw.cpp`): a pull request's commit 4832d83.
+- Vertex buffers are not reused on their address alone (`vk_draw.cpp`): a pull request's commit 65f0189.
+- HUD coverage for the generated 60 fps frames (`vk_draw.cpp`): WindWakerHD-Android-Plus fc5ddee.
+- Textures made ready before a render pass instead of ending it (`vk_draw.cpp`): WindWakerHD-Android-Plus fc5ddee.
+- A draw that binds only some of the pass's colour targets stays in the pass (`vk_draw.cpp`): WindWakerHD-Android-Plus 4595260.
+- The "Distant shadows" setting, which leaves out the far shadow cascade (`vk_draw.cpp`): WindWakerHD-Android-Plus.
+- Unused textures from guest memory are freed (`vk_surfaces.cpp`): WindWakerHD-Android-Plus e8d20b8.
+- Surfaces drawn through views of different formats take over each other's newer texels (`vk_surfaces.cpp`): upstream's fix for its issue #53.
+- A 90/120 Hz panel may drop to 60 Hz (`vk_device.cpp`): pull request #8 by SSunnKing, 62a723b.
+- Turnip always renders in tiles (GMEM), except on Adreno 6xx (`MainActivity.java`): pull request #8 by SSunnKing.
+- Turnip without UBWC compression on Adreno 6xx (`MainActivity.java`): WindWakerHD-Android-Plus d2ef429, b3db777.
+
+How the recompilation works: [docs/how-it-works.md](docs/how-it-works.md).

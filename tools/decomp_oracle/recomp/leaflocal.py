@@ -22,7 +22,7 @@ instructions.
 import os
 import re
 
-POISON = os.environ.get("WWHD_RECOMP_LEAF_POISON", "0") == "1"
+POISON = os.environ.get("PAINTSPLASH_RECOMP_LEAF_POISON", "0") == "1"
 
 _R = re.compile(r"c->r\[(\d+)\]")
 _F = re.compile(r"c->f\[(\d+)\]\.ps([01])")

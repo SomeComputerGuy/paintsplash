@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Maps addresses of one cking.rpx release onto another (e.g. USA -> EUR).
+"""Maps addresses of one main.rpx release onto another (e.g. USA -> EUR).
 
 Both releases are the same program with code and data shifted in places. Functions are matched in
 order by their instructions with relocated fields masked (branch displacements, address halves),

@@ -144,8 +144,7 @@ bool Archive::open(int fd, std::string& err) {
     };
     auto rpx_rank = [&](const std::string& p) {
         if (p == "code/main.rpx") return 0;
-        if (p == "code/cking.rpx") return 1;
-        return 2;
+        return 1;
     };
     auto title_version = [](const std::string& name) {
         size_t v = name.rfind("_v");

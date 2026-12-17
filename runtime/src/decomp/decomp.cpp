@@ -156,27 +156,27 @@ void init() {
         abort();
     }
     std::vector<char> unit_on(kNumUnits, 1);
-    if (const char* e = getenv("WWHD_DECOMP")) {
+    if (const char* e = getenv("PAINTSPLASH_DECOMP")) {
         std::fill(unit_on.begin(), unit_on.end(), 0);
         for (const std::string& u : split_list(e)) {
             if (u == "all") std::fill(unit_on.begin(), unit_on.end(), 1);
             else if (u == "none") std::fill(unit_on.begin(), unit_on.end(), 0);
             else if (int i = unit_index(u); i >= 0) unit_on[i] = 1;
-            else LOG("[decomp] WWHD_DECOMP: unknown unit %s", u.c_str());
+            else LOG("[decomp] PAINTSPLASH_DECOMP: unknown unit %s", u.c_str());
         }
     }
     std::set<uint32_t> only, excl;
     std::vector<char> unit_excl(kNumUnits, 0);
-    auto only_list = split_list(getenv("WWHD_DECOMP_FUNCS"));
+    auto only_list = split_list(getenv("PAINTSPLASH_DECOMP_FUNCS"));
     for (auto& w : only_list) only.insert((uint32_t)strtoul(w.c_str(), nullptr, 16));
-    for (auto& w : split_list(getenv("WWHD_DECOMP_EXCLUDE"))) {
+    for (auto& w : split_list(getenv("PAINTSPLASH_DECOMP_EXCLUDE"))) {
         if (int i = unit_index(w); i >= 0) unit_excl[i] = 1;
         else excl.insert((uint32_t)strtoul(w.c_str(), nullptr, 16));
     }
     std::set<uint32_t> kept(g_recomp_decomp_kept, g_recomp_decomp_kept + g_recomp_decomp_kept_count);
     {
         std::vector<uint32_t> fx(kFrameExact, kFrameExact + kNumFrameExact);
-        for (auto& w : split_list(getenv("WWHD_DECOMP_FRAME_EXACT"))) fx.push_back((uint32_t)strtoul(w.c_str(), nullptr, 16));
+        for (auto& w : split_list(getenv("PAINTSPLASH_DECOMP_FRAME_EXACT"))) fx.push_back((uint32_t)strtoul(w.c_str(), nullptr, 16));
         for (uint32_t a : fx) {
             Slot* s = std::lower_bound(g_slots, g_slots + kNumSlots, a, [](const Slot& x, uint32_t v) { return x.addr < v; });
             if (s != g_slots + kNumSlots && s->addr == a) s->frame_exact = 1;
@@ -196,7 +196,7 @@ void init() {
     if (kNumSlots) {
         uint8_t* ok = new uint8_t[kNumSlots]();
         g_decomp_native_ok = ok;
-        const char* lean = getenv("WWHD_DECOMP_LEAN");
+        const char* lean = getenv("PAINTSPLASH_DECOMP_LEAN");
         if (!(lean && !strcmp(lean, "0")))
             for (unsigned i = 0; i < kNumSlots; i++)
                 if (g_slots[i].on && !g_slots[i].frame_exact) ok[i] |= 2;

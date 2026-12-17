@@ -51,12 +51,12 @@ class _Output(io.StringIO):
         return super().__exit__(*exc)
 
 
-CRLIVE = pass_on("WWHD_RECOMP_CRLIVE")
-LEAF = pass_on("WWHD_RECOMP_LEAF")
-NONLEAF = pass_on("WWHD_RECOMP_NONLEAF")
-GQR_STATIC = pass_on("WWHD_RECOMP_GQR")
-RAWSTORE = pass_on("WWHD_RECOMP_RAWSTORE")
-CR_CHECK = os.environ.get("WWHD_RECOMP_CR_CHECK", "0") == "1"
+CRLIVE = pass_on("PAINTSPLASH_RECOMP_CRLIVE")
+LEAF = pass_on("PAINTSPLASH_RECOMP_LEAF")
+NONLEAF = pass_on("PAINTSPLASH_RECOMP_NONLEAF")
+GQR_STATIC = pass_on("PAINTSPLASH_RECOMP_GQR")
+RAWSTORE = pass_on("PAINTSPLASH_RECOMP_RAWSTORE")
+CR_CHECK = os.environ.get("PAINTSPLASH_RECOMP_CR_CHECK", "0") == "1"
 RPX_LIMITS = dict(file=32 << 20, section=32 << 20, inflated=64 << 20,
                   sections=128, symbols=8192, relocations=500000,
                   name=1024, name_bytes=1 << 20)
@@ -491,7 +491,7 @@ if __name__ == "__main__":
                                     "its SHA-256 (%s)" % ", ".join(b.name for b in game_builds.all_builds()))
     ap.add_argument("--preserve-registers", action="store_true",
                     help="experimental patched RPX: preserve scratch GPR/FPR/CR writes across guest calls")
-    ap.add_argument("--ppc-nan-propagation", action="store_true", default=os.environ.get("WWHD_RECOMP_PPC_NAN") == "1",
+    ap.add_argument("--ppc-nan-propagation", action="store_true", default=os.environ.get("PAINTSPLASH_RECOMP_PPC_NAN") == "1",
                     help="verification builds: float instructions return the NaN operand the PowerPC would (ppc_nan.h)")
     a = ap.parse_args()
     ppc2c.NAN_PROPAGATION = a.ppc_nan_propagation

@@ -49,10 +49,6 @@ HLE(gx2, GX2SetColorBuffer) {
     set_reg(mmCB_COLOR0_SIZE + target, cb->reg_size);
     set_reg(mmCB_COLOR0_VIEW + target, cb->reg_view);
     set_reg(mmCB_COLOR0_INFO + target, cb->reg_info);
-    if (target == 0) packs::note_color_buffer(std::max<uint32>(cb->surface.width >> cb->viewMip, 1), std::max<uint32>(cb->surface.height >> cb->viewMip, 1));
-    // our convention: the unused TILE/FRAG registers carry the view's real width (| array slices << 16) and height.
-    // 3D surfaces count their slices too: the game renders them slice by slice (the Picto Box's colour
-    // grading volumes), each slice a layer of the render target (vk_surfaces.cpp builds the 3D texture)
     auto dim = cb->surface.dim.value();
     uint32 slices = dim == Latte::E_DIM::DIM_2D_ARRAY || dim == Latte::E_DIM::DIM_3D ? std::max<uint32>(cb->surface.depth, 1) : 1;
     set_reg(mmCB_COLOR0_TILE + target, std::max<uint32>(cb->surface.width >> cb->viewMip, 1) | (slices << 16));
@@ -321,13 +317,6 @@ static void uniform_regs(uint32 stageBase, uint32 offset, uint32 count, uint32 v
     if (offset + count > 0x400) count = 0x400 - std::min<uint32>(offset, 0x400);
     uint32 tmp[0x400];  // on the stack: per thread (several cores record display lists at once), no TLS lookup
     for (uint32 i = 0; i < count; i++) tmp[i] = ld32(values + 4 * i);
-    if (stageBase == 0x400 && count == 16 && aspect::tagged_projection()) {  // a layout projection (aspect.cpp)
-        uint32 w[17];
-        w[0] = mmSQ_ALU_CONSTANT0_0 + stageBase + offset;
-        memcpy(w + 1, tmp, 16 * 4);
-        gx2::emit(gx2::OP_SET_PROJ_REGS, w, 17);
-        return;
-    }
     set_regs(mmSQ_ALU_CONSTANT0_0 + stageBase + offset, tmp, count);
 }
 HLE(gx2, GX2SetVertexUniformReg) { uniform_regs(0x400, arg(c, 0), arg(c, 1), arg(c, 2)); }

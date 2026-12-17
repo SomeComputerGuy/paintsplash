@@ -31,4 +31,4 @@ inline uint64_t pipeline_id(const uint64_t* modules, size_t count) {
 }
 }
 
-extern "C" void wwhd_compile_journal_on_crash();
+extern "C" void paintsplash_compile_journal_on_crash();

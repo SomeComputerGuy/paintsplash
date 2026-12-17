@@ -20,9 +20,7 @@
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
-#include "../sound_volume.h"
 
-namespace interp { const char* phase_name(); }
 
 namespace {
 
@@ -96,7 +94,7 @@ FrameThread g_frame_thread;
 // on the GamePad alone (its menus, item switching, saving: nw::snd effects from c_king.bfsar, issue #64) are
 // mixed into the main output (upstream 0f6c3752, #218). Host state, outside Voice: save states hold Voice's bytes.
 ChMix g_drc_main[kMaxVoices][2];
-bool g_drc_logged[kMaxVoices];  // (WWHD_AX_GAMEPAD_TRACE)
+bool g_drc_logged[kMaxVoices];
 struct ProtEntry {
     uint32_t thread = 0;
     int32_t count = 0;
@@ -288,9 +286,8 @@ void mix_into(const float* in, float* out, ChMix& m) {
     }
 }
 
-// debug: WWHD_AX_STATS=1 logs the active voices about once a second
 void log_stats() {
-    static bool on = getenv("WWHD_AX_STATS") != nullptr;
+    static bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
     static int frame = 0;
     if (!on || ++frame % 333) return;
     int n = 0, fmt[3] = {}, filt[3] = {}, loops = 0, streams = 0;
@@ -318,17 +315,12 @@ void process_voices() {
     memset(g_tv_bus, 0, sizeof g_tv_bus);
     memset(g_gamepad_only, 0, sizeof g_gamepad_only);
     float buf[kSamples];
-    // Music / Sound effects volume (sound_volume.cpp) for the sounds the HD player plays on AX voices itself:
-    // streams count as music, the rest (GamePad sounds, jingles from c_king.bfsar) as effects
-    const float music = sound_volume::music_gain(), effects = sound_volume::effects_gain();
     for (Voice& v : g_voices) {
         if (!v.acquired || v.state != 1) continue;
         decode(v, buf);
         apply_envelope(v, buf);
         apply_biquad(v, buf);
         apply_lpf(v, buf);
-        if (const float gain = v.type == 1 ? music : effects; gain != 1.0f)
-            for (float& s : buf) s *= gain;
         if (v.type == 0) {
             float tv = 0;
             for (int ch = 0; ch < 2; ch++) tv += v.tv[ch][0].vol / 32768.0f;
@@ -344,8 +336,7 @@ void process_voices() {
         // on the GamePad alone: into the output too (a sound on both isn't doubled)
         ChMix* pad = g_drc_main[&v - g_voices];
         if (!on_tv && (pad[0].vol || pad[0].delta || pad[1].vol || pad[1].delta)) {
-            // debug: WWHD_AX_GAMEPAD_TRACE=1 logs each GamePad-only voice once
-            static const bool trace = getenv("WWHD_AX_GAMEPAD_TRACE") != nullptr;
+            static const bool trace = getenv("PAINTSPLASH_AX_GAMEPAD_TRACE") != nullptr;
             if (trace && !g_drc_logged[&v - g_voices]) {
                 g_drc_logged[&v - g_voices] = true;
                 LOG("[ax-pad] voice %d samples %08X format %u vol %u/%u", int(&v - g_voices), v.samples, v.format, pad[0].vol, pad[1].vol);
@@ -524,35 +515,12 @@ void output_frame(Cpu* c) {
     const bool with_tv = !(remote & 1);
     const bool with_pad = !(remote & 2) && ((remote & 1) || audio::gamepad_sounds());
     const float pad_gain = with_pad ? audio::gamepad_sounds_volume() : 0.0f;
-    // Music / Sound effects volume above 100 %: peaks bent softly under full scale (above 3/4 of it, slope 1 there)
-    // instead of cut off; at 100 % or less the samples go out as before
-    const bool boosted = sound_volume::music_gain() > 1.0f || sound_volume::effects_gain() > 1.0f;
-    auto out = [boosted](int32_t s) -> int16_t {
-        constexpr float kKnee = 24576.0f, kRoom = 32767.0f - kKnee;
-        if (boosted && (s > kKnee || s < -kKnee)) {
-            const float a = std::fabs((float)s);
-            return (int16_t)std::copysign(kKnee + kRoom * std::tanh((a - kKnee) / kRoom), (float)s);
-        }
-        return (int16_t)std::clamp(s, -32768, 32767);
-    };
+    auto out = [](int32_t s) -> int16_t { return (int16_t)std::clamp(s, -32768, 32767); };
     for (int i = 0; i < kSamples48; i++) {
         pcm[i * 2] = out((with_tv ? lr[0][i] : 0) + (int32_t)(pad[0][i] * pad_gain));
         pcm[i * 2 + 1] = out((with_tv ? lr[1][i] : 0) + (int32_t)(pad[1][i] * pad_gain));
     }
     audio::push(pcm, kSamples48);
-}
-
-// The game mixes its sound itself (JASVirtualDSP, no AX voices). Its JASDriver::updateDSP times each DSP
-// sub-frame with OSGetTick and kills a channel ("kill DSP channel") when one took longer than the gap before the
-// frame's first sub-frame / 1.1: DSP overload on the console. Here those threads run on the host, and a late
-// audio frame (followed by catch-up frames) reads as overload, so looping ambience (waves, wind) cut off and only
-// came back when the game started it again (issue #23). The threshold (only that function reads it) set to 0
-// never kills; again after a save state brings back the old value. WWHD_DSP_KILL=1: the game's own check.
-void keep_dsp_channels() {
-    static const bool game_check = getenv("WWHD_DSP_KILL") != nullptr;
-    static const release::Data kKillRatio{0x10170030};  // float 1.1
-    if (game_check || release::is_color_splash(release::id()) || ld32(kKillRatio) != 0x3F8CCCCD) return;
-    st32(kKillRatio, 0);
 }
 
 void frame_thread() {
@@ -567,7 +535,6 @@ void frame_thread() {
         next += std::chrono::microseconds((int64_t)(3000 * stretch));
         threads::service_begin();  // a save state waits until the frame is done (voices, callbacks)
         g_frame_active = true;
-        keep_dsp_channels();
         {
             std::lock_guard<std::mutex> lk(g_ax_mutex);
             process_voices();
@@ -940,13 +907,12 @@ void start_sound_trace(const char* path, double seconds) {
 }
 }  // namespace ax
 
-// one line per voice start while the sound trace runs: time, frame phase, voice, sample data, call chain
 static void trace_voice_start(Cpu* c, uint32_t voice_addr, uint32_t samples) {
     FILE* f = sound_trace_file();
     if (!f) return;
     char buf[400];
-    int n = snprintf(buf, sizeof buf, "%10.3f ms  %-10s voice %08X samples %08X  lr=%08X",
-                     timebase::now() * 1000.0 / timebase::kTicksPerSec, interp::phase_name(), voice_addr, samples, c->lr);
+    int n = snprintf(buf, sizeof buf, "%10.3f ms  voice %08X samples %08X  lr=%08X",
+                     timebase::now() * 1000.0 / timebase::kTicksPerSec, voice_addr, samples, c->lr);
     for (uint32_t sp = c->r[1], i = 0; i < 9 && sp; i++) {
         uint32_t prev = ld32(sp);
         if (!prev || prev <= sp) break;
@@ -957,19 +923,18 @@ static void trace_voice_start(Cpu* c, uint32_t voice_addr, uint32_t samples) {
     fflush(f);
 }
 
-// debug: WWHD_AX_STATS=1 logs calls per second of the voice API every 5 s
 enum { kAxStatCount = 16 };
 static const char* kAxStatNames[kAxStatCount] = {"AXAcquireVoiceEx", "AXFreeVoice", "AXSetVoiceState", "AXSetVoiceOffsets", "AXSetVoiceLoop", "AXSetVoiceEndOffsetEx", "AXSetVoiceLoopOffsetEx", "AXSetVoiceSrcRatio", "AXSetVoiceSrc", "AXSetVoiceVe", "AXSetVoiceDeviceMix", "AXSetVoiceAdpcm", "AXSetVoiceAdpcmLoop", "AXSetVoiceType", "AXSetVoicePriority", "AXAcquireVoice"};
 static std::atomic<uint32_t> g_ax_stats[kAxStatCount];
 static void ax_stat(int i) {
-    static const bool on = getenv("WWHD_AX_STATS") != nullptr;
+    static const bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
     if (!on) return;
     g_ax_stats[i]++;
     static std::atomic<uint64_t> t0{timebase::now()};
     uint64_t t = timebase::now(), s0 = t0.load();
     if (t - s0 > 5 * timebase::kTicksPerSec && t0.compare_exchange_strong(s0, t)) {
         char buf[600];
-        int n = snprintf(buf, sizeof buf, "[ax] calls/s (%s):", interp::phase_name());
+        int n = snprintf(buf, sizeof buf, "[ax] calls/s:");
         for (int k = 0; k < kAxStatCount; k++) {
             uint32_t v = g_ax_stats[k].exchange(0);
             if (v) n += snprintf(buf + n, sizeof buf - n, " %s=%.1f", kAxStatNames[k] + 2, v * (double)timebase::kTicksPerSec / (double)(t - s0));
@@ -978,36 +943,33 @@ static void ax_stat(int i) {
     }
 }
 
-// test aid: WWHD_SOUND_TRACE=file records voice starts for the first 60 s after the first voice
 static void sound_trace_env() {
     static bool done = false;
     if (done) return;
     done = true;
-    if (const char* e = getenv("WWHD_SOUND_TRACE")) ax::start_sound_trace(e, 60.0);
+    if (const char* e = getenv("PAINTSPLASH_SOUND_TRACE")) ax::start_sound_trace(e, 60.0);
 }
 
 HLE(snd_core, AXAcquireVoiceEx) {
     ax_stat(0);
     sound_trace_env();
     {
-        // debug: WWHD_VOICE_RATE=1 logs voice acquisitions per second every 5 s
-        static const bool rate = getenv("WWHD_VOICE_RATE") != nullptr;
+        static const bool rate = getenv("PAINTSPLASH_VOICE_RATE") != nullptr;
         if (rate) {
             static uint64_t n = 0, t0 = timebase::now();
             n++;
             uint64_t t = timebase::now();
             if (t - t0 > 5 * timebase::kTicksPerSec) {
-                LOG("[ax] %.1f voices/s (%s)", n * (double)timebase::kTicksPerSec / (double)(t - t0), interp::phase_name());
+                LOG("[ax] %.1f voices/s", n * (double)timebase::kTicksPerSec / (double)(t - t0));
                 n = 0;
                 t0 = t;
             }
         }
-        // debug: WWHD_TRACE_VOICE=n logs voice acquisitions with the frame phase (frame interpolation)
-        static int trace = getenv("WWHD_TRACE_VOICE") ? atoi(getenv("WWHD_TRACE_VOICE")) : 0;
+        static int trace = getenv("PAINTSPLASH_TRACE_VOICE") ? atoi(getenv("PAINTSPLASH_TRACE_VOICE")) : 0;
         if (trace > 0) {
             trace--;
             char buf[256];
-            int n = snprintf(buf, sizeof buf, "[ax] acquire voice (%s) lr=%08X", interp::phase_name(), c->lr);
+            int n = snprintf(buf, sizeof buf, "[ax] acquire voice lr=%08X", c->lr);
             for (uint32_t sp = c->r[1], i = 0; i < 7 && sp; i++) {
                 uint32_t prev = ld32(sp);
                 if (!prev || prev <= sp) break;

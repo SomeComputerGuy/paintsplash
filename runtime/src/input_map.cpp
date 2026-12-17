@@ -522,10 +522,9 @@ bool save_file(const std::string& path, const Mapping& m) {
 }
 
 std::string default_path() {
-    // WWHD_CONTROLS=<file> uses another controls file (tests)
-    if (const char* e = getenv("WWHD_CONTROLS"); e && *e) return e;
+    if (const char* e = getenv("PAINTSPLASH_CONTROLS"); e && *e) return e;
     const char* home = getenv("HOME");
-    return std::string(home ? home : ".") + "/Library/Application Support/WWHD/controls.json";
+    return std::string(home ? home : ".") + "/Library/Application Support/PAINTSPLASH/controls.json";
 }
 
 // ---- live mapping

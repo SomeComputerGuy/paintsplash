@@ -71,11 +71,6 @@ void set_thread_name(const char* name) {
 }
 
 #ifdef __ANDROID__
-// ---- Android Performance Hint API (ADPF, Android 13+; looked up at run time, the app supports 11+).
-// The game, render and present threads form one session. Every game frame reports the CPU time of
-// the busiest of them against a target below the frame interval, so the system raises CPU clocks
-// before a frame runs late and lowers them when there is headroom, instead of reacting to load
-// after the fact. WWHD_PERF_HINT=0 disables it, WWHD_PERF_HINT_MS sets the target (default 26).
 namespace {
 struct APerformanceHintManager;
 struct APerformanceHintSession;
@@ -92,7 +87,6 @@ struct Adpf {
 };
 Adpf g_adpf;
 std::mutex g_hint_mu;
-std::atomic<int64_t> g_last_busiest{0};
 std::vector<int32_t> g_hint_tids;  // threads of the session, and those still to add
 std::vector<uint64_t> g_hint_cpu;   // CPU time of each at the last frame, ns
 bool g_hint_changed = false;
@@ -102,11 +96,10 @@ std::vector<int32_t> g_big_tids;  // threads that asked
 std::atomic<int> g_big_state{0};  // 0 undecided, 1 applied, -1 not applied (session, setting, one cluster)
 cpu_set_t g_big_set;
 int big_cores_mode() {
-    static const int m = [] { const char* e = getenv("WWHD_BIG_CORES"); return e ? atoi(e) : 1; }();
+    static const int m = [] { const char* e = getenv("PAINTSPLASH_BIG_CORES"); return e ? atoi(e) : 1; }();
     return m;
 }
 std::atomic<bool> g_pinned_any{false};  // a thread's affinity was set (new threads drop what they inherit)
-// the game thread on the fastest cores while frame interpolation is on (WWHD_FAST_CORE=0: never)
 int32_t g_game_tid = 0;
 bool g_game_fast = false;
 // the cores above the slowest cluster (by maximum clock), or only the fastest; false on
@@ -158,19 +151,19 @@ void big_cores_decide(bool session) {
         if (t != g_game_tid || !g_game_fast) big_cores_apply(t);  // (interpolation: the fastest cores already)
     char msg[192];
     snprintf(msg, sizeof msg, "[perf] big cores: game and render thread kept on cores %s (%s)", desc,
-             session ? "WWHD_BIG_CORES=2" : "no performance hint session");
+             session ? "PAINTSPLASH_BIG_CORES=2" : "no performance hint session");
     log_line(msg);
 }
 
 bool adpf_load() {
     if (g_adpf.ok || g_adpf.failed) return g_adpf.ok;
     g_adpf.failed = true;
-    const char* env = getenv("WWHD_PERF_HINT");
+    const char* env = getenv("PAINTSPLASH_PERF_HINT");
     if (env && !strcmp(env, "0")) {
-        log_line("[perf] performance hints off (WWHD_PERF_HINT=0)");
+        log_line("[perf] performance hints off (PAINTSPLASH_PERF_HINT=0)");
         return false;
     }
-    if (const char* ms = getenv("WWHD_PERF_HINT_MS")) g_adpf.targetNs = (int64_t)(atof(ms) * 1e6);
+    if (const char* ms = getenv("PAINTSPLASH_PERF_HINT_MS")) g_adpf.targetNs = (int64_t)(atof(ms) * 1e6);
     void* lib = dlopen("libandroid.so", RTLD_NOW);
     if (!lib) return false;
     g_adpf.getManager = (decltype(g_adpf.getManager))dlsym(lib, "APerformanceHint_getManager");
@@ -202,7 +195,7 @@ uint64_t tid_cpu_ns(int32_t tid) {
 // frame for good. So while interpolation is on, the game thread is kept on the fastest cores (Snapdragon
 // 7+ Gen 3 and 855: the prime core; Helio G85: the two big ones): Snapdragon 7+ Gen 3 60 fps, 100% of the in-between frames.
 void game_fast_cores(bool on) {
-    static const bool allowed = !getenv("WWHD_FAST_CORE") || atoi(getenv("WWHD_FAST_CORE")) != 0;
+    static const bool allowed = !getenv("PAINTSPLASH_FAST_CORE") || atoi(getenv("PAINTSPLASH_FAST_CORE")) != 0;
     if (!allowed || !g_game_tid || on == g_game_fast) return;
     cpu_set_t set;
     char desc[128];
@@ -222,8 +215,6 @@ void game_fast_cores(bool on) {
     else snprintf(msg, sizeof msg, "[perf] frame interpolation off: game thread placed as before");
     log_line(msg);
 }
-
-int64_t last_busiest_ns() { return g_last_busiest.load(std::memory_order_relaxed); }
 
 void perf_hint_frame(int framesPerStep) {
     std::lock_guard<std::mutex> lk(g_hint_mu);
@@ -280,8 +271,7 @@ void perf_hint_frame(int framesPerStep) {
     }
     g_hint_changed = false;
     if (busiest > 0) g_adpf.reportActual(g_adpf.session, busiest);
-    g_last_busiest = busiest;
-    static const bool logIt = getenv("WWHD_PERF_LOG") != nullptr;
+    static const bool logIt = getenv("PAINTSPLASH_PERF_LOG") != nullptr;
     static int64_t sum = 0, n = 0;
     if (!logIt) return;
     sum += busiest;
@@ -318,7 +308,6 @@ void prefer_big_cores(bool game) {
 }
 #else
 void perf_hint_frame(int) {}
-int64_t last_busiest_ns() { return 0; }
 void prefer_big_cores(bool) {}
 #endif
 
@@ -326,7 +315,7 @@ void set_thread_high_priority() {
 #ifdef __ANDROID__
     perf_hint_add_thread();
 #endif
-    if (getenv("WWHD_NO_QOS")) return;
+    if (getenv("PAINTSPLASH_NO_QOS")) return;
 #ifdef __APPLE__
     // keep guest threads on performance cores: the default QoS lets macOS park them on efficiency
     // cores, which showed up as the main thread holding its core without getting CPU time
@@ -421,7 +410,7 @@ int process_numbers(char* buf, int size) {
 
 void log_line(const char* line) {
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_INFO, "wwhd", line);
+    __android_log_write(ANDROID_LOG_INFO, "paintsplash", line);
 #endif
     fputs(line, stderr);
     fputc('\n', stderr);
@@ -467,7 +456,7 @@ void print_backtrace(int fd) {
         else
             len = snprintf(buf, sizeof buf, "  #%02d %p\n", i, frames[i]);
 #ifdef __ANDROID__
-        __android_log_write(ANDROID_LOG_ERROR, "wwhd", buf);
+        __android_log_write(ANDROID_LOG_ERROR, "paintsplash", buf);
 #endif
         write(2, buf, len);
         if (fd >= 0) write(fd, buf, len);
