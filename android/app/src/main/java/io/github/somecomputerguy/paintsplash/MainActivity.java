@@ -192,8 +192,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // by default the device's, else English. Applies at the next start.
     static final String[] LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru", "nl", "pt"};
     static final String[] LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский", "Nederlands", "Português"};
-    static final String[] MENU_LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru"};
-    static final String[] MENU_LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский"};
 
     int[] gameLanguages() {
         String r = Native.gameRelease(gameDir());
@@ -219,7 +217,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
      *  game's font has */
     static String menuLanguage(android.content.SharedPreferences p) {
         String l = p.getString("menu_language", "en");
-        for (String s : MENU_LANGUAGES)
+        for (String s : LANGUAGES)
             if (s.equals(l)) return l;
         return "en";
     }
