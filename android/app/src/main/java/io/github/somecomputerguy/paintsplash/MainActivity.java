@@ -658,15 +658,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (p.equals("compile")) {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
-            int pad = (int) (24 * getResources().getDisplayMetrics().density);
-            box.setPadding(pad, pad, pad, pad);
             TextView t = cardText();
             t.setText(R.string.compile_running);
             box.addView(t);
             android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(1000);
             TextView detail = cardText();
-            setContentView(bannerScreen(box, workFooter(bar, detail, GameUi.barButton(this, getString(android.R.string.cancel), v -> {}, false, true))));
+            setContentView(bannerScreen(box, workFooter(bar, detail, cardButton(getString(android.R.string.cancel), v -> {}, false))));
             final long t0 = android.os.SystemClock.elapsedRealtime();
             final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.post(new Runnable() {
@@ -680,7 +678,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }
             });
         } else {
-            showSetup("preview");
+            showSetup("preview", false);
         }
         return true;
     }
@@ -697,7 +695,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         File keep = new File(baseDir(), "game-before-extract"); if (new File(gameDir()).exists()) Backup.deleteTree(keep); else if (keep.exists()) keep.renameTo(new File(gameDir()));
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
         if (problem != null) {
-            showSetup(problem);
+            showSetup(problem, false);
             return;
         }
         if (!prefs.contains("decomp_chosen")) {
@@ -951,65 +949,92 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private View bannerScreen(LinearLayout content) { return bannerScreen(content, null); }
 
-    /** footer: shown below the scrolling text, always in view (the work screens' progress and Cancel) */
+    private android.graphics.Rect bannerDialogBox;
+
     private View bannerScreen(LinearLayout content, LinearLayout footer) {
         float d = getResources().getDisplayMetrics().density;
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         screenRoot = root;
+        root.setBackgroundColor(0xFFC9A57C);
         android.widget.ImageView banner = new android.widget.ImageView(this);
-        banner.setImageResource(R.drawable.setup_banner);
-        banner.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        banner.setImageResource(R.drawable.setup_background);
+        banner.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
         root.addView(banner, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        android.graphics.Rect win = getWindowManager().getCurrentWindowMetrics().getBounds();
-        float unit = Math.min(win.width() / 1280f, win.height() / 720f);
-        int frame = Math.round(52 * unit);
         styleCardText(content);
-        // the paper behind the scrolling part, so its torn edges stay
-        int maxH = (int) (win.height() * 0.6f) - 2 * frame;
-        ScrollView sv = new ScrollView(this) {
-            @Override
-            protected void onMeasure(int wSpec, int hSpec) {
-                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST));
-            }
-        };
-        sv.setFillViewport(false);
-        // the card's buttons below the scrolling part, always in view (on a phone held sideways the text alone can
-        // fill the card): the game's buttons at the end of the content move into rows of their own
         java.util.List<View> buttons = new java.util.ArrayList<>();
         for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, content.getChildAt(i));
         for (View b : buttons) content.removeView(b);
+        ScrollView sv = new ScrollView(this);
         sv.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -2));
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(new GameUi.Parchment(this));
-        card.setPadding(frame, frame, frame, frame);
-        card.addView(sv, new LinearLayout.LayoutParams(-1, -2, 1));  // (the part that shrinks when the card is too tall)
+        card.setBackgroundResource(R.drawable.setup_box);
+        card.addView(sv, new LinearLayout.LayoutParams(-1, -2, 1));
         if (footer != null) {
             styleCardText(footer);
-            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
-            flp.leftMargin = (int) (24 * d);
-            flp.rightMargin = (int) (24 * d);
-            card.addView(footer, flp);
+            card.addView(footer, new LinearLayout.LayoutParams(-1, -2));
         }
         if (!buttons.isEmpty()) {
-            GameUi.ButtonRows rows = new GameUi.ButtonRows(this, (int) (12 * d));
-            for (View b : buttons) rows.addView(b, new android.view.ViewGroup.LayoutParams(-2, (int) (54 * d)));
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-            rlp.leftMargin = (int) (24 * d);
-            rlp.rightMargin = (int) (24 * d);
-            rlp.topMargin = (int) (4 * d);
-            card.addView(rows, rlp);
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+            glp.topMargin = (int) (10 * d);
+            card.addView(buttonGrid(buttons, 2), glp);
         }
-        int width = (int) Math.min(getResources().getDisplayMetrics().widthPixels - 32 * d, 640 * d);
-        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(width, -2,
-                Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        lp.topMargin = (int) (24 * d);
-        lp.bottomMargin = (int) (24 * d);
-        root.addView(card, lp);
+        android.widget.FrameLayout slot = new android.widget.FrameLayout(this);
+        root.addView(slot, new android.widget.FrameLayout.LayoutParams(0, 0));
+        slot.addView(card, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int w = r - l, h = b - t;
+            if (w == or - ol && h == ob - ot) return;
+            float[] p = BannerFit.place(w, h, 0, 0, w, h);
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            float art = BannerFit.IMAGE_W / banner.getDrawable().getIntrinsicWidth();
+            m.setScale(p[0] * art, p[0] * art);
+            m.postTranslate(p[1], p[2]);
+            banner.setImageMatrix(m);
+            float[] box = BannerFit.box(p, w, h, 12 * d);
+            android.widget.FrameLayout.LayoutParams slp = (android.widget.FrameLayout.LayoutParams) slot.getLayoutParams();
+            slp.width = (int) Math.min(box[2] - box[0], 560 * d);
+            slp.height = (int) (box[3] - box[1]);
+            slp.leftMargin = (int) ((box[0] + box[2] - slp.width) / 2);
+            slp.topMargin = (int) box[1];
+            slot.post(slot::requestLayout);
+            int[] at = new int[2];
+            root.getLocationOnScreen(at);
+            float[] dlg = BannerFit.dialog(new float[] {slp.leftMargin, slp.topMargin, slp.leftMargin + slp.width, 0}, h, 12 * d);
+            bannerDialogBox = new android.graphics.Rect(at[0] + (int) dlg[0], at[1] + (int) dlg[1], at[0] + (int) dlg[2], at[1] + (int) dlg[3]);
+        });
         // a TV: the remote's d-pad starts on the first button (else its first press goes to the scrolling text)
         if (tv && !buttons.isEmpty()) root.post(() -> buttons.get(0).requestFocus());
         else if (tv && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
         return root;
+    }
+
+    private LinearLayout buttonGrid(java.util.List<View> buttons, int cols) {
+        float d = getResources().getDisplayMetrics().density;
+        int gap = (int) (8 * d);
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < buttons.size(); i += cols) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < cols; c++) {
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, (int) (52 * d), 1);
+                if (c > 0) blp.leftMargin = gap;
+                if (i + c >= buttons.size()) {
+                    row.addView(new android.widget.Space(this), blp);
+                    continue;
+                }
+                TextView b = (TextView) buttons.get(i + c);
+                b.setMinWidth(0);
+                b.setMaxLines(1);
+                b.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+                row.addView(b, blp);
+            }
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+            if (i > 0) rlp.topMargin = gap;
+            grid.addView(row, rlp);
+        }
+        return grid;
     }
 
     /** the work screens' footer: the progress bar, below it the progress line and a small grey Cancel beside it
@@ -1024,10 +1049,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(detail, new LinearLayout.LayoutParams(0, -2, 1));
         if (cancel != null) {
-            cancel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-            cancel.setPadding((int) (14 * d), 0, (int) (16 * d), (int) (3 * d));
-            cancel.setMinWidth((int) (96 * d));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, (int) (38 * d));
+            cancel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            cancel.setMinWidth((int) (130 * d));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, (int) (46 * d));
             clp.leftMargin = (int) (12 * d);
             row.addView(cancel, clp);
         }
@@ -1043,21 +1067,33 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private TextView cardText() {
         TextView t = new TextView(this);
-        t.setTextSize(13);
+        t.setTextSize(15);
         return t;
     }
 
-    private TextView cardButton(CharSequence text, View.OnClickListener click) {
-        TextView b = GameUi.barButton(this, text.toString(), click, true, true);
-        b.setMinWidth((int) (150 * getResources().getDisplayMetrics().density));
+    private TextView cardButton(CharSequence text, View.OnClickListener click) { return cardButton(text, click, true); }
+
+    private TextView cardButton(CharSequence text, View.OnClickListener click, boolean main) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setOnClickListener(click);
+        cardButtonStyle(b, main);
         return b;
     }
 
-    private LinearLayout.LayoutParams cardButtonLp() {
-        float d = getResources().getDisplayMetrics().density;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (int) (54 * d));
-        lp.topMargin = (int) (12 * d);
-        return lp;
+    private void cardButtonStyle(TextView b, boolean main) {
+        b.setGravity(Gravity.CENTER);
+        b.setTextSize(17);
+        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        b.setFocusable(true);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[] {android.R.attr.state_pressed}, getDrawable(R.drawable.setup_btn_pressed));
+        states.addState(new int[] {android.R.attr.state_focused}, getDrawable(R.drawable.setup_btn_selected));
+        states.addState(new int[0], getDrawable(main ? R.drawable.setup_btn_main : R.drawable.setup_btn_normal));
+        b.setBackground(states);
+        b.setTextColor(new android.content.res.ColorStateList(
+                new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
+                new int[] {0xFFFFFFFF, 0xFF0B1A0B, main ? 0xFF0B1A0B : 0xFFFFFFFF}));
     }
 
     private static void styleCardText(android.view.ViewGroup g) {
@@ -1081,56 +1117,91 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    private void showSetup(String problem) {
+    private void showSetup(String problem, boolean extractFailed) {
+        float d = getResources().getDisplayMetrics().density;
+        boolean picker = hasPicker();
+        SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv,
+                BuildConfig.REMOTE_PLAY);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad, pad, pad);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = cardText();
-        if (Native.buildsGameCode()) {  // the APK without game code: a first start is the normal case
-            String text = getString(R.string.setup_welcome);
-            if (new File(gameDir()).exists()) text += "\n\n" + getString(R.string.setup_problem, problem);
-            t.setText(text);
-        } else {
-            t.setText(getString(R.string.setup_text, gameDir(), problem));
-        }
-        boolean picker = hasPicker();
+        t.setTextSize(17);
+        t.setText(notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad
+                : notice.line == SetupNotice.Line.FILES_BAD ? R.string.setup_files_bad
+                : notice.line == SetupNotice.Line.COPY ? R.string.setup_copy : R.string.setup_choose);
+        head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView info = new TextView(this);
+        info.setText("i");
+        info.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC));
+        info.setTextSize(20);
+        info.setTextColor(0xFFFFFFFF);
+        info.setGravity(Gravity.CENTER);
+        info.setFocusable(true);
+        info.setContentDescription(getString(R.string.setup_details));
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(GameUi.CYAN_DARK);
+        android.graphics.drawable.GradientDrawable lit = new android.graphics.drawable.GradientDrawable();
+        lit.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        lit.setColor(GameUi.CYAN_DARK);
+        lit.setStroke((int) (3 * d), GameUi.YELLOW);
+        info.setBackground(GameUi.states(ring, lit));
+        info.setOnClickListener(v -> showSetupDetails(notice, problem, extractFailed));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
+        ilp.leftMargin = (int) (12 * d);
+        head.addView(info, ilp);
+        box.addView(head);
         if (tv || !picker) {
             //noinspection ResultOfMethodCallIgnored
             importDir().mkdirs();  // (there for adb push to copy into)
-            t.append("\n\n" + getString(R.string.tv_setup_text, importDir().getAbsolutePath()));
-            if (tv && BuildConfig.REMOTE_PLAY) t.append("\n\n" + getString(R.string.tv_setup_screen));  // (the screen of a phone that runs the game)
         }
-        t.setTextIsSelectable(!tv);  // (on a TV the remote's d-pad goes to the buttons)
-        box.addView(t);
-        boolean decomp = prefs.getBoolean("decomp_chosen", false);
-        TextView version = cardButton(getText(decomp ? R.string.dc_decomp : R.string.dc_recomp), v -> {
-            boolean now = !prefs.getBoolean("decomp_chosen", false);
-            prefs.edit().putBoolean("decomp_chosen", now).commit();
-            Native.setDecompMode(now && Native.hasDecompUnits());
-            ((TextView) v).setText(now ? R.string.dc_decomp : R.string.dc_recomp);
-        });
-        box.addView(version, cardButtonLp());
         // the files themselves, not their folder: some devices' folder picker lists nothing on the
         // internal storage (Android 16 with AOSP DocumentsUI, on a Snapdragon and a Unisoc device)
-        if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()), cardButtonLp());
-        if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder()), cardButtonLp());
-        if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir()), cardButtonLp());
-        box.addView(cardButton(getText(R.string.setup_retry), v -> checkAndStart()), cardButtonLp());
+        if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()));
+        if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder(), !picker));
+        if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir(), !picker && !hasTreePicker()));
         // without game files too: this device as another's GamePad or screen (a TV: its screen only; a phone or
         // tablet runs the game and is the GamePad, the TV needs no game files and no compile)
         if (!tv && BuildConfig.REMOTE_PLAY)
             box.addView(cardButton(getText(R.string.opt_pad_play), v -> {
                 PadActivity.open(this, PadLink.ROLE_PAD);
                 finish();
-            }), cardButtonLp());
+            }, false));
         if (BuildConfig.REMOTE_PLAY)
             box.addView(cardButton(getText(R.string.opt_pad_screen), v -> {
                 PadActivity.open(this, PadLink.ROLE_SCREEN);
                 finish();
-            }), cardButtonLp());
-        box.addView(cardButton(getText(R.string.menu_about), v -> showLicenses()), cardButtonLp());
+            }, false));
+        box.addView(cardButton(getText(R.string.setup_retry), v -> checkAndStart(), false));
+        box.addView(cardButton(getText(R.string.menu_about), v -> showLicenses(), false));
         setContentView(bannerScreen(box));
+        if (notice.error()) {
+            t.setTextColor(0xFFB3261E);
+            t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        }
+    }
+
+    private void showSetupDetails(SetupNotice notice, String problem, boolean extractFailed) {
+        StringBuilder text = new StringBuilder();
+        for (SetupNotice.Part part : notice.details) {
+            if (text.length() > 0) text.append("\n\n");
+            switch (part) {
+                case WELCOME: text.append(getString(R.string.setup_welcome)); break;
+                case SETUP_TEXT: text.append(getString(R.string.setup_text, gameDir(), problem)); break;
+                case PROBLEM: text.append(extractFailed ? problem : getString(R.string.setup_problem, problem)); break;
+                case TV_TEXT: text.append(getString(R.string.tv_setup_text, importDir().getAbsolutePath())); break;
+                case TV_SCREEN: text.append(getString(R.string.tv_setup_screen)); break;
+            }
+        }
+        new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox)
+                .toggle(getText(R.string.dc_decomp), prefs.getBoolean("decomp_chosen", false), on -> {
+                    prefs.edit().putBoolean("decomp_chosen", on).commit();
+                    Native.setDecompMode(on && Native.hasDecompUnits());
+                })
+                .button(R.string.opt_ok, null).show();
     }
 
     private void showGame() {
@@ -1200,8 +1271,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         FrameLayout root = (FrameLayout) surface.getParent();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad, pad, pad);
         TextView t = cardText();
         t.setText(R.string.cache_loading);
         box.addView(t);
@@ -2380,8 +2449,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean extract = kind == WorkService.Work.EXTRACT;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad, pad, pad);
         TextView t = cardText();
         t.setText(extract ? R.string.extract_running : R.string.compile_running);
         box.addView(t);
@@ -2397,6 +2464,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             cancel[0].setAlpha(0.5f);
             cancel[0].setText(R.string.compile_stopping);
         }, false, true);
+        cardButtonStyle(cancel[0], false);
         setContentView(bannerScreen(box, workFooter(bar, detail, cancel[0])));
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -2438,7 +2506,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kind == WorkService.Work.EXTRACT) {
             GameWidget.refresh(this);
             if (err == null) checkAndStart();  // checks the extracted executable against this build
-            else showSetup(getString(R.string.extract_failed, err));
+            else showSetup(getString(R.string.extract_failed, err), true);
         } else if (err == null && !cancelled) {
             checkAndStart();
         } else {
@@ -2489,7 +2557,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         t.setTextIsSelectable(true);
         t.setText(Native.licenses());
         android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
-        GameDialog d = new GameDialog(this).title(R.string.menu_about).content(t);
+        GameDialog d = new GameDialog(this).title(R.string.menu_about).content(t).within(screenRoot != null ? bannerDialogBox : null);
         java.util.List<File> logs = CrashLogs.list(this, prefs);
         d.button(R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs), !logs.isEmpty());
         d.button(R.string.game_log_share, () -> CrashLogs.askGameLog(this, prefs, Native.gameRelease(gameDir())));
@@ -2499,12 +2567,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void showCompileStopped(String message) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad, pad, pad);
         TextView t = cardText();
         t.setText(message);
         box.addView(t);
-        box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()), cardButtonLp());
+        box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()));
         setContentView(bannerScreen(box));
     }
 

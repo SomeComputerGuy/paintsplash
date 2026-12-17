@@ -418,6 +418,11 @@
     <string name="setup_retry">Opnieuw controleren</string>
     <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS- of Europese versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nDe app pakt dan de spelbestanden uit en bereidt de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
     <string name="setup_problem">De gevonden spelbestanden werken niet: %1$s</string>
+    <string name="setup_choose">Kies je ontsleutelde .wua-spelbestand.</string>
+    <string name="setup_copy">Kopieer je ontsleutelde .wua-spelbestand naar de map van de app en kies dan “Gebruik de bestanden in de map van de app”.</string>
+    <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je ontsleutelde .wua-spelbestand opnieuw.</string>
+    <string name="setup_extract_bad">Het spelbestand kon niet worden uitgepakt. Kies je ontsleutelde .wua-spelbestand opnieuw.</string>
+    <string name="setup_details">Details</string>
     <string name="setup_extract">Uit je .wua-archief uitpakken…</string>
     <string name="setup_extract_files">Kies je spelbestanden…</string>
     <string name="extract_missing">Kies een Cemu-archief van je spel (.wua):\n\n%1$s het archief (.wua)\n\nAls de kiezer je bestand niet toont, zet het dan direct in Download en open Downloads daar.</string>
