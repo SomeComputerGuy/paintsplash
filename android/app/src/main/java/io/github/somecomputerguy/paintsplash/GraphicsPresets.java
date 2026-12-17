@@ -25,9 +25,7 @@ final class GraphicsPresets {
     static final int COUNT = 4;
 
     private static final String[] RES_FG = {"0.75", "1", "1.5", "2"};
-    private static final int[] DYN_FG = {50, 60, 75, 100};
     private static final String[] RES = {"0.75", "1", "1", "1.5"};
-    private static final int[] DYN = {50, 60, 60, 75};
     // 16x anisotropic filtering (texture bandwidth: the benchmark measures it) and the full-size
     // occlusion depth (one more depth draw; off on Lowest only). Widescreen is the player's choice: the
     // steps leave it, the benchmark measures with it.
@@ -48,7 +46,7 @@ final class GraphicsPresets {
         int dyn = p.getInt("dyn_res_min", 0);
         boolean aniso = p.getBoolean("aniso", false), aoHires = p.getBoolean("ao_hires", true);
         for (int t = 0; t < COUNT; t++) {
-            if (!res.equals(fg ? RES_FG[t] : RES[t]) || dyn != (fg ? DYN_FG[t] : DYN[t])) continue;
+            if (!res.equals(fg ? RES_FG[t] : RES[t]) || dyn != 0) continue;
             if (aniso != ANISO[t] || aoHires != AO_HIRES[t]) continue;
             return t;
         }
@@ -59,7 +57,7 @@ final class GraphicsPresets {
     static void apply(MainActivity a, int t) {
         boolean fg = a.frameGenSwitchedOn() && a.hasFrameGenDll();
         a.setResolution(indexOf(MainActivity.RES_SCALES, fg ? RES_FG[t] : RES[t]));
-        a.setDynResMin(indexOf(MainActivity.DYN_RES_MINS, fg ? DYN_FG[t] : DYN[t]));
+        a.setDynResMin(0);
         a.setBool("aniso", ANISO[t]);
         a.setBool("ao_hires", AO_HIRES[t]);
     }
@@ -73,14 +71,11 @@ final class GraphicsPresets {
     /** step t's rendering resolution, with frame generation or without */
     static String res(int t, boolean fg) { return fg ? RES_FG[t] : RES[t]; }
 
-    /** step t's dynamic resolution minimum (scale) */
-    static float dyn(int t, boolean fg) { return (fg ? DYN_FG[t] : DYN[t]) / 100f; }
-
     /** writes step t into the settings before the game starts (the renderer reads them when it starts) */
     static void write(SharedPreferences p, int t, boolean fg, boolean resScale) {
         SharedPreferences.Editor e = p.edit();
         if (resScale) e.putString("res_scale", res(t, fg));
-        e.putInt("dyn_res_min", fg ? DYN_FG[t] : DYN[t]).putBoolean("aniso", ANISO[t]).putBoolean("ao_hires", AO_HIRES[t]);
+        e.putInt("dyn_res_min", 0).putBoolean("aniso", ANISO[t]).putBoolean("ao_hires", AO_HIRES[t]);
         e.commit();
     }
 
@@ -178,10 +173,5 @@ final class GraphicsPresets {
     private static int indexOf(String[] a, String v) {
         for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
         throw new IllegalArgumentException(v);
-    }
-
-    private static int indexOf(int[] a, int v) {
-        for (int i = 0; i < a.length; i++) if (a[i] == v) return i;
-        throw new IllegalArgumentException(String.valueOf(v));
     }
 }
