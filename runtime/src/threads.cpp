@@ -1155,12 +1155,13 @@ HLE(coreinit, OSRunThread) {
         ht->suspend = 0;
         ht->started = true;
         ht->exited = false;
-        ht->exit_value = 0; ht->fate = FateNone;
+        ht->exit_value = 0; ht->fate = FateNone; ht->stage = 0;
         ht->chain_pos = 0; ht->resuming = false; ht->forward_to = 0;
         ht->irq_off = false; ht->rejoin = false; ht->woken = false; ht->jump_valid = false;
         ht->wst.store(kRunning);
         st8(guest + osthread::kState, osthread::READY);
         st32(guest + osthread::kSuspend, 0);
+        st32(guest + 0x320, 0x74487244);
         st32(guest + osthread::kEntry, fn);
         st32(guest + 0x98, fn);
         st32(guest + 0x14, ht->argc);
