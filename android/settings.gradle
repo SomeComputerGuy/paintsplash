@@ -12,6 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "wwhd"
+rootProject.name = "paintsplash"
 include ':app'
 include ':receiver'

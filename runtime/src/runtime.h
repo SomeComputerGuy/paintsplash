@@ -130,7 +130,6 @@ uint64_t now();  // host ticks since boot (monotonic; host-side timing)
 // sets so the guest's clock continues from the moment it was saved
 uint64_t guest_now();
 uint64_t simulation_now();
-void set_clock_rate(unsigned rate);
 uint64_t to_guest(uint64_t host_ticks);
 uint64_t to_host(uint64_t guest_ticks);
 void set_guest_now(uint64_t guest_ticks);
@@ -195,7 +194,7 @@ namespace config {
 extern std::string game_dir;   // extracted game root (contains code/, content/, meta/)
 extern std::string save_dir;   // host directory for save data
 extern std::string cache_dir;  // host directory for shader caches ("" = platform default)
-extern std::string code_dir;   // game code compiled on the device (WWHD_DEVICE_RECOMP builds)
+extern std::string code_dir;
 }
 
 // ---- boot (main.cpp) ----

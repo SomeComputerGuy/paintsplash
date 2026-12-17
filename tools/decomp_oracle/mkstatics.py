@@ -4,7 +4,7 @@ at inside .rodata, .data and .bss (symbol value + addend), plus each section's s
 line. The RPX has no data symbols, so a static pointer's object is taken as [the greatest boundary <= the pointer, the
 next boundary): the span from the referenced start to the next separately referenced address.
 
-usage: mkstatics.py game/code/cking.rpx build/verify/statics.tsv
+usage: mkstatics.py game/code/main.rpx build/verify/statics.tsv
 """
 import os
 import sys

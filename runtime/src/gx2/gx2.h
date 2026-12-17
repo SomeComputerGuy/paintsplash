@@ -40,10 +40,7 @@ void set_frame_aspect(float a, float drc);
 bool target_aspect_factors(uint32_t w, uint32_t h, float& kx, float& ky);
 // a render target of the TV picture's shape (not the GamePad's 854x480), whatever the aspect setting
 bool target_is_tv(uint32_t w, uint32_t h);
-bool target_is_drc(uint32_t w, uint32_t h);  // ... of the GamePad picture's (854x480 and its reductions)
-// depth peeks (peekz.cpp): x, y (640x480 screen space) and the guest address of the answer, per point
-void peek_z(const uint32_t* cells, uint32_t n);
-uint64_t frames_completed();     // swaps whose GPU work has finished
+bool target_is_drc(uint32_t w, uint32_t h);  uint64_t frames_completed();
 void with_autorelease_pool(void (*fn)());  // render thread: drain Objective-C temporaries per batch
 void set_tv_format(uint32_t gx2Format, bool tv);  // GX2SetTVBuffer / GX2SetDRCBuffer
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size);

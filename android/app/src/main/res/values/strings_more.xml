@@ -18,15 +18,6 @@
     <string name="menu_aspect">Aspect ratio: %1$s</string>
     <string name="aspect_title">Aspect ratio of the picture</string>
     <string name="menu_backup">Import / export saves…</string>
-    <string name="mods_title">Gameplay mods</string>
-    <string name="mod_direct_camera">Direct right-stick camera (no easing): %1$s</string>
-    <string name="mod_camera_speed">Direct camera speed: %1$.1f×</string>
-    <string name="mod_speed_title">Direct camera speed</string>
-    <string name="mod_speed_item">%1$.1f×</string>
-    <string name="mod_first_person">First person on R3: %1$s</string>
-    <string name="mod_climb">Climb any wall (stamina wheel; B or A lets go): %1$s</string>
-    <string name="mod_quick_doors">Quick doors (4× speed): %1$s</string>
-    <string name="mod_fast_scenes">Fast scene changes (4× speed): %1$s</string>
     <string name="fg_choose_dll">Choose Lossless.dll…</string>
     <string name="fg_replace_dll">Choose another Lossless.dll…</string>
     <string name="fg_remove_dll">Remove Lossless.dll</string>
@@ -50,7 +41,6 @@
     <string name="perf_done">Done</string>
     <string name="perf_move">Move overlay</string>
     <string name="perf_reset">Reset position</string>
-    <string name="bench_step_sea">Measuring: open sea</string>
     <plurals name="packs_texture_rules">
         <item quantity="one">Changes texture filtering (%d rule)</item>
         <item quantity="other">Changes texture filtering (%d rules)</item>

@@ -13,7 +13,6 @@ namespace crash_info {
 void set(const std::string& section, const std::string& text);
 // one option of the "options" section (setOption from the app's menu)
 void option(const std::string& name, int value);
-// WWHD_*, TU_*, MESA_* and FD_* environment variables into the "env" section
 void capture_env();
 
 // all sections, ready to write (signal safe; empty before the first set)

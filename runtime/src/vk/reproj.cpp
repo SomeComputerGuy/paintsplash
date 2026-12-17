@@ -1,12 +1,6 @@
 // 60 fps (generated): the game runs at its own 30 frames a second, and after each real frame an
 // in-between one is made on the GPU and shown half a frame later (from WindWakerHD-Android-Plus,
 // vk/reproj.cpp at 84b0ff2, by Nycolazs).
-// The in-between frame is the real one reprojected with the scene's depth to the camera moved on by
-// half its last step (eye and turn: the camera orbits Link, so a turn alone would move Link
-// sideways). The HUD stays where it is: at the first HUD layout drawn on the TV picture the scene
-// (3D and its post-processing) is copied aside, and pixels where the finished picture differs from it
-// are HUD. The frame interpolation mode draws every frame twice on the game thread; this costs one GPU
-// pass instead, so it holds 60 where the game thread can't (Outset, Forest Haven while moving).
 // It runs in the frame generation path (vk_device.cpp present_frame_fg): the window picture is
 // composed as usual, record() copies it and makes the in-between one, the present thread shows both.
 #include "reproj.h"
@@ -62,16 +56,9 @@ float viewDepth(vec2 q) {
  float d = min(min(m.x, m.y), min(m.z, m.w)), n = p.z.x, f = p.z.y;
  return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
 }
-// how much the pixel at q moves with the camera, 0..1: what lies about as far as the point the
-// camera looks at (a.x; a.y: on). The camera follows Link (and the title's boat): they and what is
-// near them keep their place on the screen while the camera moves, so moving them with the camera's
-// movement shook them back and forth every frame; the background, further away, is reprojected.
-// (z: the view depth at q, read once per step of the motion)
 float follows(float z, vec2 q) {
  if (p.a.y < 0.5 || p.a.x <= 0.0) return 0.0;
  float r = abs(log(max(z, 1e-3) / p.a.x));
- // only around the point the camera looks at (the screen's centre): the world at Link's distance
- // elsewhere (a boat beside him, a wall) moves with the camera like the rest
  vec2 d = (q - 0.5) * vec2(p.t.x / p.t.y, 1.0);
  return (1.0 - smoothstep(0.35, 0.75, r)) * (1.0 - smoothstep(0.12, 0.24, length(d)));
 }
@@ -134,29 +121,18 @@ void main() {
   }
  }
  result = window(q);
- if (p.t.w > 0.5) result.rgb *= vec3(1.0, 0.6, 0.6);  // (debug: WWHD_FRAMEGEN_TINT=1) generated frames tinted
+ if (p.t.w > 0.5) result.rgb *= vec3(1.0, 0.6, 0.6);
 }
 )glsl";
 
 
-// ---- the in-between picture by a warped mesh (default; WWHD_FRAMEGEN_GRID=0: kWarp / kWarpCov) ----
-// kWarp looks, for each pixel of the in-between picture, for the scene's pixel that lands there (a
-// few fixed-point steps). Where something near stands in front of something far that search has two
-// answers, and with a fast camera it jumped between them: thin parts (the King of Red Lions' fins,
-// railings, leaves) came out torn into strips. Here the scene before the HUD is drawn as a mesh, one
-// vertex every few TV pixels (a margin beyond the edges, held at their depth), each moved where the
-// camera's (and the object's own) movement takes it, with a depth test: what is near always covers
-// what is far. Triangles stretched over a gap (the background a near object leaves) are pushed
-// behind everything, so they only fill what nothing else covers. kCompose then puts the HUD back
-// with its coverage: picture + (moved scene - scene) * (1 - coverage).
-// rect: vertices per row and rows, the margin (TV uv); z.w: object movement on
 const char* kGridVertex = R"glsl(#version 450
 layout(set=0,binding=1) uniform sampler2D depthImg;
 layout(set=0,binding=4) uniform sampler2D flowImg;
 layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
 layout(location=0) out vec2 src;
 layout(location=1) out vec3 farSrc;  // src weighted by depth^4: a gap's triangle takes the far side
-layout(location=2) out vec4 dbg;     // WWHD_FRAMEGEN_DEBUG: the movement's kind
+layout(location=2) out vec4 dbg;
 // the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
 // the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
 // stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
@@ -294,8 +270,6 @@ float viewDepth(vec2 q) {
 float follows(float z, vec2 q) {
  if (p.a.y < 0.5 || p.a.x <= 0.0) return 0.0;
  float r = abs(log(max(z, 1e-3) / p.a.x));
- // only around the point the camera looks at (the screen's centre): the world at Link's distance
- // elsewhere (a boat beside him, a wall) moves with the camera like the rest
  vec2 d = (q - 0.5) * vec2(p.t.x / p.t.y, 1.0);
  return (1.0 - smoothstep(0.35, 0.75, r)) * (1.0 - smoothstep(0.12, 0.24, length(d)));
 }
@@ -400,8 +374,6 @@ void main() {
  bool camOk = q.z < -1e-4;
  vec2 pp = camOk ? vec2(q.x / (-q.z) / p.t.x * 0.5 + 0.5, 0.5 - q.y / (-q.z) / p.t.y * 0.5) : uv;
  camOk = camOk && all(greaterThan(pp, vec2(0.01))) && all(lessThan(pp, vec2(0.99)));
- // two places to look: around pp, and around the same place on the screen (something the camera
- // follows: Link, the boat he sails, the title's boat), each +-6 quarter-size pixels, then refined
  float best = 1e9, atCam = 1e9; vec2 bp = uv; vec4 b[4];
  for (int h = 0; h < 2; h++) {
   vec2 c = h == 0 ? pp : uv;
@@ -447,8 +419,6 @@ void main() {
  if (n >= 2.0) result = vec4(sum / (n + 1.0), c.z, 1.0);
 }
 )glsl";
-// where the HUD is (WWHD: the finished TV picture differs from the scene there), one texel per 4x4 TV
-// pixels: 1 if any of them differs by more than t.z
 const char* kHudMask = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D scanImg;
 layout(set=0,binding=1) uniform sampler2D sceneImg;
@@ -468,14 +438,6 @@ void main() {
 )glsl";
 
 
-// The movement of each quarter-size pixel (4x4 TV pixels), chosen among three explanations of where
-// it was in the previous picture: the world held still (the camera's movement alone), held on the
-// screen (something the camera follows: Link, his boat, the title's boat), or its block's own
-// movement (kFlow). The block movement alone tore objects apart: a block's textured part went one
-// way and the rest of the same object the other (the title's dragon came out twice, trembling).
-// Each is tried with the 3x3 neighbourhood in colour; the one that fits clearly better wins. Output
-// (RGBA16F): the movement beyond the camera's, previous -> this frame (TV uv), log depth, 1 where
-// sure, 0 where nothing tells them apart (flat colour: kSpread fills it in).
 const char* kSelect = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D curImg;
 layout(set=0,binding=1) uniform sampler2D prevImg;
@@ -599,7 +561,7 @@ struct Push { float r0[4], r1[4], r2[4], t[4], z[4], rect[4], a[4]; };
 struct Cam {
     float m[9];  // camera-to-world: columns right, up, back (the camera looks along -z)
     float eye[3];
-    float target = 0;  // distance from the eye to the point the camera looks at (Link, the title's boat)
+    float target = 0;
     float fovy = 40, znear = 1, zfar = 100000;
     uint64_t frame = 0;
     bool valid = false;
@@ -1246,7 +1208,7 @@ void set_enabled(bool on) {
 void note_camera(const float eye[3], const float center[3], const float up[3], float fovy, float znear, float zfar) {
     if (!S.enabled) return;
     std::lock_guard<std::mutex> lk(S.mu);
-    if (getenv("WWHD_CAM_LOG"))
+    if (getenv("PAINTSPLASH_CAM_LOG"))
         LOG("[framegen] cam frame %llu eye %.1f %.1f %.1f center %.1f %.1f %.1f fovy %.2f near %.2f far %.0f", (unsigned long long)R.frame,
             eye[0], eye[1], eye[2], center[0], center[1], center[2], fovy, znear, zfar);
     if (S.cur.frame != R.frame) S.prev = S.cur;  // the frame's last camera counts (others: 2D, menus)
@@ -1369,8 +1331,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     float full[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, fullMove[3] = {0, 0, 0};
     bool fullValid = false;
     float fovy, znear, zfar, target;
-    // WWHD_FRAMEGEN_FOLLOW=0: everything moves with the camera's movement (as before)
-    static const bool followOn = !getenv("WWHD_FRAMEGEN_FOLLOW") || atoi(getenv("WWHD_FRAMEGEN_FOLLOW")) != 0;
+    static const bool followOn = !getenv("PAINTSPLASH_FRAMEGEN_FOLLOW") || atoi(getenv("PAINTSPLASH_FRAMEGEN_FOLLOW")) != 0;
     {
         std::lock_guard<std::mutex> lk(S.mu);
         target = S.cur.target;
@@ -1440,9 +1401,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     }
     // the TV picture's size relative to its own height: its projection's aspect (the game widens it)
     const float tanY = std::tan(fovy * 0.5f * 3.14159265f / 180.0f), tanX = tanY * (float)R.tv.img.width / (float)R.tv.img.height;
-    static const float hudThreshold = getenv("WWHD_FRAMEGEN_HUD") ? (float)atof(getenv("WWHD_FRAMEGEN_HUD")) : 3.0f / 255.0f;
+    static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
     Push pc{{half[0], half[1], half[2], move[0]}, {half[3], half[4], half[5], move[1]}, {half[6], half[7], half[8], move[2]},
-            {tanX, tanY, hudThreshold, getenv("WWHD_FRAMEGEN_TINT") ? 1.0f : 0.0f}, {znear, zfar, 1, 0}, {tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
+            {tanX, tanY, hudThreshold, getenv("PAINTSPLASH_FRAMEGEN_TINT") ? 1.0f : 0.0f}, {znear, zfar, 1, 0}, {tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
             {target, followOn ? 1.0f : 0.0f, 0, 0}};
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
@@ -1458,7 +1419,6 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         vkDestroyImageView(R.device, scanView, nullptr);
         vkDestroyImageView(R.device, sceneView, nullptr);
     });
-    // a second 3D pass cleared the depth (the title's boat over Outset): both passes' depth merged
     VkImageLayout depthLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     if (S.keepFrame == S.sceneFrame && S.keepAddr == depth->addr && S.depthKeep.image && S.depthKeep.width == depth->img.width &&
         S.depthKeep.height == depth->img.height) {
@@ -1475,9 +1435,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             depthLayout = VK_IMAGE_LAYOUT_GENERAL;
         }
     }
-    // objects' own movement (WWHD_FRAMEGEN_OBJECTS=0: off): this frame's scene at quarter size, searched
-    // in the previous frame's per 16x16 block, then filtered
-    static const bool objects = !getenv("WWHD_FRAMEGEN_OBJECTS") || atoi(getenv("WWHD_FRAMEGEN_OBJECTS")) != 0;
+    static const bool objects = !getenv("PAINTSPLASH_FRAMEGEN_OBJECTS") || atoi(getenv("PAINTSPLASH_FRAMEGEN_OBJECTS")) != 0;
     bool flow = false;
     VkImageView motionView = VK_NULL_HANDLE;  // the movement the generation passes read (binding 4)
     VkPipeline quarterPipe = objects ? pipeline_for(kQuarter) : VK_NULL_HANDLE;
@@ -1507,8 +1465,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                 Input gin[1] = {{S.flowRaw.view, S.nearest, VK_IMAGE_LAYOUT_GENERAL}};
                 run_pass(cmd, filterPipe, S.flow.fb, S.flow.img.width, S.flow.img.height, gin, 1, ff, S.pass16);
                 flow = true;
-                // the movement per quarter-size pixel (WWHD_FRAMEGEN_SELECT=0: the blocks' as they are)
-                static const bool selectOn = !getenv("WWHD_FRAMEGEN_SELECT") || atoi(getenv("WWHD_FRAMEGEN_SELECT")) != 0;
+                static const bool selectOn = !getenv("PAINTSPLASH_FRAMEGEN_SELECT") || atoi(getenv("PAINTSPLASH_FRAMEGEN_SELECT")) != 0;
                 VkPipeline selPipe = selectOn ? pipeline16_for(kSelect) : VK_NULL_HANDLE;
                 VkPipeline spreadPipe = selectOn ? pipeline16_for(kSpread) : VK_NULL_HANDLE;
                 if (selPipe && spreadPipe && ensure_target(S.sel[0], sw, sh, true) && ensure_target(S.sel[1], sw, sh, true)) {
@@ -1541,9 +1498,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         fi.layers = 1;
         VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &S.genFb[i]));
     }
-    // the warped mesh (WWHD_FRAMEGEN_GRID=0: the per-pixel warp below), with the HUD's coverage of
-    // this frame where every HUD draw wrote it, else its mask
-    static const bool gridOn = !getenv("WWHD_FRAMEGEN_GRID") || atoi(getenv("WWHD_FRAMEGEN_GRID")) != 0;
+    static const bool gridOn = !getenv("PAINTSPLASH_FRAMEGEN_GRID") || atoi(getenv("PAINTSPLASH_FRAMEGEN_GRID")) != 0;
     if (gridOn && make_grid_pipeline()) {
         VkPipeline composePipe = pipeline_for(kCompose);
         Image* cov = hud_coverage(S.sceneFrame);
@@ -1569,8 +1524,8 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             gp.rect[0] = (float)cols;
             gp.rect[1] = (float)rows;
             gp.rect[2] = margin;
-            static const bool dbgOn = getenv("WWHD_FRAMEGEN_DEBUG") != nullptr;
-            gp.rect[3] = dbgOn ? (float)atof(getenv("WWHD_FRAMEGEN_DEBUG")) : 0.0f;
+            static const bool dbgOn = getenv("PAINTSPLASH_FRAMEGEN_DEBUG") != nullptr;
+            gp.rect[3] = dbgOn ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_DEBUG")) : 0.0f;
             gp.a[2] = R.tv.srgb ? 1.0f : 0.0f;
             Input gin[5] = {{sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                             {depthView, S.nearest, depthLayout},

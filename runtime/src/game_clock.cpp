@@ -18,11 +18,6 @@ Sample sample() {
     const auto host = host_now();
     return {host, clock.now(host), clock.rate()};
 }
-void set_rate(unsigned rate) {
-    std::lock_guard<std::mutex> lock(mutex);
-    clock.set_rate(host_now(), rate);
-    if (rate > 1 && rate <= 4) has_shift = true;
-}
 unsigned rate() { return has_shift.load(std::memory_order_relaxed) ? sample().rate : 1; }
 bool shifted() { return has_shift.load(std::memory_order_relaxed); }
 }

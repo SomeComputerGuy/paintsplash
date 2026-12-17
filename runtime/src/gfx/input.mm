@@ -19,7 +19,6 @@
 #include <vector>
 
 namespace gfx { void request_capture(); bool menu_hotkey(uint16_t keyCode); bool controls_window_is_key(); }
-namespace mods { void filter_pad(input::PadState& s); bool host_key_down(uint16_t code); }  // mods/
 
 namespace input {
 
@@ -36,7 +35,7 @@ void set_touch(bool down, float x, float y) {
     g_ty = y;
 }
 
-// keys held by WWHD_KEYS (debug), merged with the real keyboard before the mapping is applied
+// keys held by PAINTSPLASH_KEYS (debug), merged with the real keyboard before the mapping is applied
 static bool g_script_keys[256];
 
 static PadState keyboard_state(bool use_host) {
@@ -111,8 +110,7 @@ void init() {
         if (gfx::controls_window_is_key()) return e;  // Controls window: keys go to it, not the game
         std::lock_guard<std::mutex> lk(g_mu);
         uint16_t code = e.keyCode & 0xFF;
-        if (getenv("WWHD_NO_HOST_INPUT")) return e;
-        if (e.type == NSEventTypeKeyDown && !e.isARepeat && mods::host_key_down(code)) return nil;  // e.g. Esc releases the mouse
+        if (getenv("PAINTSPLASH_NO_HOST_INPUT")) return e;
         if (e.type == NSEventTypeKeyDown && !e.isARepeat && gfx::menu_hotkey(code)) return nil;
         if (e.type == NSEventTypeKeyDown) g_keys[code] = true;
         else if (e.type == NSEventTypeKeyUp) g_keys[code] = false;
@@ -134,11 +132,11 @@ void init() {
     }];
 }
 
-// debug: WWHD_PRESS=1000-1010:8000,1500-1505:0008 holds VPAD buttons (hex) during TV frame ranges
+// debug: PAINTSPLASH_PRESS=1000-1010:8000,1500-1505:0008 holds VPAD buttons (hex) during TV frame ranges
 struct Press { uint64_t from, to; uint32_t bits; };
 static std::vector<Press> scripted() {
     std::vector<Press> v;
-    if (const char* e = getenv("WWHD_PRESS")) {
+    if (const char* e = getenv("PAINTSPLASH_PRESS")) {
         unsigned long long a, b; unsigned bits; int n;
         while (sscanf(e, "%llu-%llu:%x%n", &a, &b, &bits, &n) == 3) {
             v.push_back({a, b, bits});
@@ -150,13 +148,13 @@ static std::vector<Press> scripted() {
     return v;
 }
 
-// debug: WWHD_KEYS=1200-1210:K,1300-1305:LeftShift+J holds keyboard keys (input_map key names)
-// during TV frame ranges. Unlike WWHD_PRESS they go through the controls mapping, so a test can
-// check a remapped controls file (also with WWHD_NO_HOST_INPUT=1).
+// debug: PAINTSPLASH_KEYS=1200-1210:K,1300-1305:LeftShift+J holds keyboard keys (input_map key names)
+// during TV frame ranges. Unlike PAINTSPLASH_PRESS they go through the controls mapping, so a test can
+// check a remapped controls file (also with PAINTSPLASH_NO_HOST_INPUT=1).
 struct KeyPress { uint64_t from, to; std::vector<int> codes; };
 static std::vector<KeyPress> scripted_keys() {
     std::vector<KeyPress> v;
-    if (const char* e = getenv("WWHD_KEYS")) {
+    if (const char* e = getenv("PAINTSPLASH_KEYS")) {
         unsigned long long a, b; int n;
         while (sscanf(e, "%llu-%llu:%n", &a, &b, &n) == 2) {
             e += n;
@@ -164,7 +162,7 @@ static std::vector<KeyPress> scripted_keys() {
             for (;;) {
                 size_t len = strcspn(e, "+,");
                 int code = input_map::key_from_id(std::string(e, len));
-                if (code == input_map::kNoKey) LOG("[input] WWHD_KEYS: unknown key %.*s", (int)len, e);
+                if (code == input_map::kNoKey) LOG("[input] PAINTSPLASH_KEYS: unknown key %.*s", (int)len, e);
                 else kp.codes.push_back(code);
                 e += len;
                 if (*e != '+') break;
@@ -178,10 +176,10 @@ static std::vector<KeyPress> scripted_keys() {
     return v;
 }
 
-// debug: WWHD_STICK=9400-9600:0:1,... holds the left stick at (x, y) during TV frame ranges
-// (WWHD_RSTICK: the same for the right stick)
+// debug: PAINTSPLASH_STICK=9400-9600:0:1,... holds the left stick at (x, y) during TV frame ranges
+// (PAINTSPLASH_RSTICK: the same for the right stick)
 struct Stick { uint64_t from, to; float x, y; };
-static std::vector<Stick> scripted_stick(const char* var = "WWHD_STICK") {
+static std::vector<Stick> scripted_stick(const char* var = "PAINTSPLASH_STICK") {
     std::vector<Stick> v;
     if (const char* e = getenv(var)) {
         unsigned long long a, b; float x, y; int n;
@@ -195,13 +193,11 @@ static std::vector<Stick> scripted_stick(const char* var = "WWHD_STICK") {
     return v;
 }
 
-// debug: timed test scenario, in real seconds from TV frame WWHD_TEST_ORIGIN (so a 30 fps and a 60 fps
-// run get the same input at the same real time):
-//   WWHD_TEST_STICK=2-5:0:1,...   left stick (x, y) from 2 s to 5 s
-//   WWHD_TEST_RSTICK=2-5:1:0,...  right stick
-//   WWHD_TEST_PRESS=3-3.1:8000    buttons (hex)
-//   WWHD_TEST_MODE=2@0.5          60 fps mode at 0.5 s (0 off, 1 interpolation, 2 true 60)
-//   WWHD_TEST_END=12              writes the file "test_done" at 12 s (the test script stops the game)
+// debug: timed test scenario, in seconds (30 TV frames) from TV frame PAINTSPLASH_TEST_ORIGIN:
+//   PAINTSPLASH_TEST_STICK=2-5:0:1,...   left stick (x, y) from 2 s to 5 s
+//   PAINTSPLASH_TEST_RSTICK=2-5:1:0,...  right stick
+//   PAINTSPLASH_TEST_PRESS=3-3.1:8000    buttons (hex)
+//   PAINTSPLASH_TEST_END=12              writes the file "test_done" at 12 s (the test script stops the game)
 namespace {
 struct TimedStick { double from, to; float x, y; };
 struct TimedPress { double from, to; uint32_t bits; };
@@ -209,10 +205,9 @@ struct Scenario {
     uint64_t origin = 0;
     std::vector<TimedStick> sticks, rsticks;
     std::vector<TimedPress> presses;
-    int mode = -1;
-    double mode_at = 0, end = 0;
+    double end = 0;
     Scenario() {
-        if (const char* e = getenv("WWHD_TEST_ORIGIN")) origin = strtoull(e, nullptr, 10);
+        if (const char* e = getenv("PAINTSPLASH_TEST_ORIGIN")) origin = strtoull(e, nullptr, 10);
         auto timed_sticks = [](const char* e, std::vector<TimedStick>& out) {
             double a, b; float x, y; int n;
             while (e && sscanf(e, "%lf-%lf:%f:%f%n", &a, &b, &x, &y, &n) == 4) {
@@ -222,9 +217,9 @@ struct Scenario {
                 e++;
             }
         };
-        timed_sticks(getenv("WWHD_TEST_STICK"), sticks);
-        timed_sticks(getenv("WWHD_TEST_RSTICK"), rsticks);
-        if (const char* e = getenv("WWHD_TEST_PRESS")) {
+        timed_sticks(getenv("PAINTSPLASH_TEST_STICK"), sticks);
+        timed_sticks(getenv("PAINTSPLASH_TEST_RSTICK"), rsticks);
+        if (const char* e = getenv("PAINTSPLASH_TEST_PRESS")) {
             double a, b; unsigned bits; int n;
             while (sscanf(e, "%lf-%lf:%x%n", &a, &b, &bits, &n) == 3) {
                 presses.push_back({a, b, bits});
@@ -233,31 +228,17 @@ struct Scenario {
                 e++;
             }
         }
-        if (const char* e = getenv("WWHD_TEST_MODE")) sscanf(e, "%d@%lf", &mode, &mode_at);
-        if (const char* e = getenv("WWHD_TEST_END")) end = atof(e);
+        if (const char* e = getenv("PAINTSPLASH_TEST_END")) end = atof(e);
     }
 };
 }  // namespace
-}  // namespace input
-namespace interp { void set_mode(int m); uint64_t logic_steps(); }
-namespace input {
 static void apply_scenario(PadState& s) {
     static const Scenario sc;
     if (!sc.origin || gfx::R.frame < sc.origin) return;
-    // scenario time = game time: full logic steps / 30 (frame-time hitches don't shift the input)
-    static const uint64_t s0 = [] {
-        LOG("[test] origin at guest time %.4f s, logic step %llu", (double)timebase::now() / timebase::kTicksPerSec,
-            (unsigned long long)interp::logic_steps());
-        return interp::logic_steps();
-    }();
-    double t = (double)(interp::logic_steps() - s0) / 30.0;
-    static std::atomic<bool> mode_set{false}, ended{false};
+    double t = (double)(gfx::R.frame - sc.origin) / 30.0;
+    static std::atomic<bool> ended{false};
     static std::atomic<int> dbg{0};
-    if (getenv("WWHD_TEST_DEBUG") && dbg++ % 30 == 0) LOG("[test] t=%.3f frame %llu", t, (unsigned long long)gfx::R.frame);
-    if (sc.mode >= 0 && t >= sc.mode_at && !mode_set.exchange(true)) {
-        LOG("[test] t=%.3f s: 60 fps mode %d", t, sc.mode);
-        interp::set_mode(sc.mode);
-    }
+    if (getenv("PAINTSPLASH_TEST_DEBUG") && dbg++ % 30 == 0) LOG("[test] t=%.3f frame %llu", t, (unsigned long long)gfx::R.frame);
     if (sc.end > 0 && t >= sc.end && !ended.exchange(true)) {
         LOG("[test] t=%.3f s: end", t);
         if (FILE* f = fopen("test_done", "w")) fclose(f);
@@ -270,7 +251,7 @@ static void apply_scenario(PadState& s) {
         if (t >= p.from && t < p.to) s.buttons |= p.bits;
 }
 
-static std::atomic<bool> g_pro{getenv("WWHD_PRO_CONTROLLER") != nullptr};
+static std::atomic<bool> g_pro{getenv("PAINTSPLASH_PRO_CONTROLLER") != nullptr};
 bool pro_controller() { return g_pro.load(std::memory_order_relaxed); }
 void set_pro_controller(bool on) { g_pro = on; LOG("[input] keyboard/controller act as %s", on ? "Pro Controller" : "GamePad"); }
 
@@ -278,10 +259,10 @@ PadState read() {
     static const std::vector<Press> script = scripted();
     static const std::vector<Stick> sticks = scripted_stick();
     static const std::vector<KeyPress> keys = scripted_keys();
-    static const std::vector<Stick> rsticks = scripted_stick("WWHD_RSTICK");
+    static const std::vector<Stick> rsticks = scripted_stick("PAINTSPLASH_RSTICK");
     std::lock_guard<std::mutex> lk(g_mu);
-    // debug: WWHD_NO_HOST_INPUT=1 ignores keyboard and host controllers (scripted test runs)
-    static const bool no_host = getenv("WWHD_NO_HOST_INPUT") != nullptr;
+    // debug: PAINTSPLASH_NO_HOST_INPUT=1 ignores keyboard and host controllers (scripted test runs)
+    static const bool no_host = getenv("PAINTSPLASH_NO_HOST_INPUT") != nullptr;
     if (!keys.empty()) {
         memset(g_script_keys, 0, sizeof g_script_keys);
         for (auto& p : keys)
@@ -303,14 +284,13 @@ PadState read() {
     s.touch = g_touch;
     s.tx = g_tx;
     s.ty = g_ty;
-    // debug: WWHD_LOG_BUTTONS=1 logs every change of the merged button bits
-    static const bool log_buttons = getenv("WWHD_LOG_BUTTONS") != nullptr;
+    // debug: PAINTSPLASH_LOG_BUTTONS=1 logs every change of the merged button bits
+    static const bool log_buttons = getenv("PAINTSPLASH_LOG_BUTTONS") != nullptr;
     static uint32_t last_buttons = 0;
     if (log_buttons && s.buttons != last_buttons) {
         LOG("[input] frame %llu buttons %04X", (unsigned long long)gfx::R.frame, s.buttons);
         last_buttons = s.buttons;
     }
-    mods::filter_pad(s);  // gameplay mods: mouse camera, wheel -> R3
     return s;
 }
 

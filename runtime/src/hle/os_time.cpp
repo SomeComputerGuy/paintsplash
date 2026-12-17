@@ -92,27 +92,10 @@ int64_t start_bias(const char* env, bool fixed_seed, int64_t host_ostime, uint64
     char* end = nullptr;
     const long long unix_seconds = std::strtoll(env, &end, 10);
     if (end == env || *end || unix_seconds < kUnixTo2000) {
-        if (why) *why = "WWHD_OS_TIME: not a number of seconds since 1970 (from 2000 on) or \"host\"; using the host clock";
+        if (why) *why = "PAINTSPLASH_OS_TIME: not a number of seconds since 1970 (from 2000 on) or \"host\"; using the host clock";
         return host;
     }
     return (int64_t(unix_seconds) - kUnixTo2000) * kTicksPerSec;
-}
-
-bool repair_save_stamp(uint8_t* block, int64_t stamp) {
-    uint32_t sum = 0;
-    for (uint32_t i = 0; i < kSaveSummed; i++) sum += block[i];
-    const uint32_t complement = kSaveSummed * 0xFFFFFFFFu - sum;
-    if (load_be32(block + kSaveSummed) != sum || load_be32(block + kSaveSummed + 4) != complement) return false;
-    uint8_t* date = block + kSaveDateOffset;
-    const int64_t old = int64_t(uint64_t(load_be32(date)) << 32 | load_be32(date + 4));
-    if (old <= 0 || old >= kEarliestRealStamp || stamp < kEarliestRealStamp) return false;
-    for (int i = 0; i < 8; i++) sum -= date[i];
-    store_be32(date, uint32_t(uint64_t(stamp) >> 32));
-    store_be32(date + 4, uint32_t(stamp));
-    for (int i = 0; i < 8; i++) sum += date[i];
-    store_be32(block + kSaveSummed, sum);
-    store_be32(block + kSaveSummed + 4, kSaveSummed * 0xFFFFFFFFu - sum);
-    return true;
 }
 
 }  // namespace os_time

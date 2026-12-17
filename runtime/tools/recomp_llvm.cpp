@@ -1,8 +1,3 @@
-// Host driver for the LLVM recompiler (runtime/src/recomp): cking.rpx -> AArch64 object files.
-// Used to validate the device-side recompiler on a PC: the objects replace the clang-compiled
-// build/gen/code_*.c in the Android build (CMake -DGEN_OBJECTS=...).
-//
-// usage: recomp_llvm RPX OPS_BC HOOKS_DIR OUTDIR [functions-per-module] [jobs]
 #include <dirent.h>
 
 #include <algorithm>
@@ -43,7 +38,6 @@ int main(int argc, char** argv) {
     std::sort(hookFiles.begin(), hookFiles.end());
     for (const std::string& f : hookFiles)
         opt.hooksText += slurp(hooksDir + "/" + f) + "\n# builds-reset\n";
-    opt.hotText = slurp(std::string(argv[3]) + "/hot_functions.txt");
     opt.outDir = argv[4];
     opt.cpu = "generic";
     if (argc > 5) opt.perModule = strtoul(argv[5], nullptr, 10);

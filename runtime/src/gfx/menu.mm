@@ -38,37 +38,31 @@ static void cycle_res() {
 }
 
 
-namespace interp {
-int mode();  // 0 off, 1 frame interpolation, 2 true 60 (logic at 60 steps per second)
-void set_mode(int m);
-}
-
 namespace gx2 { uint64_t flips_presented(); }
-#include "../mods/mods.h"
 namespace ax { void start_sound_trace(const char* path, double seconds); }
 namespace gfx { bool menu_hotkey(uint16_t code); NSMenuItem* controls_menu_item(); /* controls_ui.mm */ }
 
 static NSWindow* g_tv;
 static double g_fps = 0;  // frames presented per second, measured over the last half second
-static NSString* const kTitle = @"The Legend of Zelda: The Wind Waker HD (recompiled)";
+static NSString* const kTitle = @"Paper Mario: Color Splash (recompiled)";
 
 // the TV title summarises the active options so a key press is visible without opening the menu
 static void update_title() {
     static const char* ao[3] = {"original", "centre fix", "centre + noise fix"};
     NSString* res = current_res_scale() != 1.0f ? [NSString stringWithFormat:@" \u00b7 %gx res", current_res_scale()] : @"";
-    NSString* t = [NSString stringWithFormat:@"%@ \u2014 %.0f fps%@ \u00b7 AO: %s%s \u00b7 AF: %s%s%s", kTitle, g_fps, res, ao[gfx::ao_mode()],
+    NSString* t = [NSString stringWithFormat:@"%@ \u2014 %.0f fps%@ \u00b7 AO: %s%s \u00b7 AF: %s%s", kTitle, g_fps, res, ao[gfx::ao_mode()],
                                              gfx::ao_hires_enabled() ? " + full-size depth" : "",
                                              gfx::aniso_enabled() ? "16x" : "game",
-                                             interp::mode() == 2 ? " \u00b7 true 60" : interp::mode() == 1 ? " \u00b7 60 fps" : "", gfx::fxaa_enabled() ? " \u00b7 FXAA" : ""];
+                                             gfx::fxaa_enabled() ? " \u00b7 FXAA" : ""];
     std::string msg = ss::last_message();  // save state confirmations
     if (!msg.empty()) t = [NSString stringWithFormat:@"%@ — %s", kTitle, msg.c_str()];
     [g_tv setTitle:t];
 }
 
 // Save States menu: items are rebuilt each time it opens (slot time and area)
-@interface WWStateMenu : NSObject <NSMenuDelegate>
+@interface PSStateMenu : NSObject <NSMenuDelegate>
 @end
-@implementation WWStateMenu
+@implementation PSStateMenu
 - (void)save:(NSMenuItem*)item { ss::request_save((int)item.tag); }
 - (void)load:(NSMenuItem*)item { ss::request_load((int)item.tag); }
 - (void)menuNeedsUpdate:(NSMenu*)m {
@@ -97,12 +91,12 @@ static void update_title() {
     }
 }
 @end
-static WWStateMenu* g_state_menu;
+static PSStateMenu* g_state_menu;
 
-@interface WWGraphicsMenu : NSObject <NSMenuItemValidation>
+@interface PSGraphicsMenu : NSObject <NSMenuItemValidation>
 @end
 
-@implementation WWGraphicsMenu
+@implementation PSGraphicsMenu
 - (void)setAO:(NSMenuItem*)item { gfx::set_ao_mode((int)item.tag); update_title(); }
 - (void)toggleAniso:(NSMenuItem*)item { gfx::set_aniso(!gfx::aniso_enabled()); update_title(); }
 - (void)capture:(NSMenuItem*)item { gfx::request_capture(); }
@@ -111,7 +105,6 @@ static WWStateMenu* g_state_menu;
     input::set_pro_controller(item.tag == 1);
     gfx::show_drc_window(item.tag == 0);  // the GamePad window follows the controller choice
 }
-- (void)toggleInterp:(NSMenuItem*)item { interp::set_mode(interp::mode() == item.tag ? 0 : (int)item.tag); update_title(); }
 - (void)toggleDrcWindow:(NSMenuItem*)item { gfx::show_drc_window(!gfx::drc_window_shown()); }
 - (void)toggleFxaa:(NSMenuItem*)item { gfx::set_fxaa(!gfx::fxaa_enabled()); update_title(); }
 - (void)toggleHires:(NSMenuItem*)item { gfx::set_ao_hires(!gfx::ao_hires_enabled()); update_title(); }
@@ -122,7 +115,6 @@ static WWStateMenu* g_state_menu;
     if (item.action == @selector(setAO:)) item.state = item.tag == gfx::ao_mode() ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(setController:))
         item.state = (item.tag == 1) == input::pro_controller() ? NSControlStateValueOn : NSControlStateValueOff;
-    if (item.action == @selector(toggleInterp:)) item.state = interp::mode() == item.tag ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(toggleDrcWindow:)) {
         item.state = gfx::drc_window_shown() ? NSControlStateValueOn : NSControlStateValueOff;
         return gfx::drc_window_available();
@@ -134,35 +126,7 @@ static WWStateMenu* g_state_menu;
 }
 @end
 
-static WWGraphicsMenu* g_target;
-
-// Menu items backed by two blocks: `get` gives the check mark, `set` is called with !get() on a click.
-// Used by the Gameplay menu: one line per option (see install_menu).
-@interface WWBlockItem : NSObject <NSMenuItemValidation>
-@property(copy) BOOL (^get)(void);
-@property(copy) void (^set)(BOOL);
-@end
-@implementation WWBlockItem
-- (void)act:(NSMenuItem*)item { self.set(!self.get()); update_title(); }
-- (BOOL)validateMenuItem:(NSMenuItem*)item {
-    item.state = self.get() ? NSControlStateValueOn : NSControlStateValueOff;
-    return YES;
-}
-@end
-static NSMutableArray<WWBlockItem*>* g_block_items;  // menu items hold their targets weakly
-
-// add a checkable item: toggle(menu, @"Title", ^{ return state(); }, ^(BOOL on) { set_state(on); })
-static NSMenuItem* toggle(NSMenu* m, NSString* title, BOOL (^get)(void), void (^set)(BOOL), NSString* tip = @"") {
-    WWBlockItem* t = [WWBlockItem new];
-    t.get = get;
-    t.set = set;
-    if (!g_block_items) g_block_items = [NSMutableArray new];
-    [g_block_items addObject:t];
-    NSMenuItem* it = [m addItemWithTitle:title action:@selector(act:) keyEquivalent:@""];
-    it.target = t;
-    if (tip.length) it.toolTip = tip;
-    return it;
-}
+static PSGraphicsMenu* g_target;
 
 static NSMenuItem* add(NSMenu* m, NSString* title, SEL action, NSString* key, NSInteger tag = 0) {
     NSMenuItem* it = [m addItemWithTitle:title action:action keyEquivalent:@""];
@@ -173,18 +137,17 @@ static NSMenuItem* add(NSMenu* m, NSString* title, SEL action, NSString* key, NS
     return it;
 }
 
-namespace mods { bool climb_enabled(); void set_climb_enabled(bool on); }  // mods/climb.cpp
 
 namespace gfx {
 
 void install_menu(NSWindow* tv) {
     g_tv = tv;
-    g_target = [WWGraphicsMenu new];
+    g_target = [PSGraphicsMenu new];
     NSMenu* bar = [NSMenu new];
 
     NSMenuItem* appItem = [bar addItemWithTitle:@"" action:nil keyEquivalent:@""];
     NSMenu* app = [NSMenu new];
-    [app addItemWithTitle:@"Quit Wind Waker HD" action:@selector(terminate:) keyEquivalent:@"q"];
+    [app addItemWithTitle:@"Quit Paint Splash" action:@selector(terminate:) keyEquivalent:@"q"];
     appItem.submenu = app;
 
     NSMenuItem* gfxItem = [bar addItemWithTitle:@"Graphics" action:nil keyEquivalent:@""];
@@ -203,8 +166,6 @@ void install_menu(NSWindow* tv) {
     [g addItem:[NSMenuItem separatorItem]];
     add(g, @"16x anisotropic filtering (N)", @selector(toggleAniso:), @"N");
     add(g, @"Edge smoothing, FXAA (8)", @selector(toggleFxaa:), @"8");
-    add(g, @"60 fps: frame interpolation (6)", @selector(toggleInterp:), @"6", 1);
-    add(g, @"60 fps: true 60, game logic at 60 steps/s (7, experimental)", @selector(toggleInterp:), @"7", 2);
     [g addItem:[NSMenuItem separatorItem]];
     add(g, @"Capture frame for debugging (P)", @selector(capture:), @"P");
     add(g, @"Record 3 s of sound activity (9)", @selector(recordSound:), @"9");
@@ -220,36 +181,12 @@ void install_menu(NSWindow* tv) {
     [in addItem:gfx::controls_menu_item()];
     inItem.submenu = in;
 
-    // Gameplay: optional mods, all off by default (runtime/src/mods/). One line per option.
-    NSMenuItem* gpItem = [bar addItemWithTitle:@"Gameplay" action:nil keyEquivalent:@""];
-    NSMenu* gp = [[NSMenu alloc] initWithTitle:@"Gameplay"];
-    [gp addItemWithTitle:@"Camera" action:nil keyEquivalent:@""].enabled = NO;
-    toggle(gp, @"    Direct right-stick camera (no easing)", ^BOOL { return mods::direct_camera(); }, ^(BOOL on) { mods::set_direct_camera(on); },
-           @"The right stick turns the camera at a constant rate as soon as it is pushed");
-    for (float sp : {0.5f, 1.0f, 1.5f, 2.0f})
-        toggle(gp, [NSString stringWithFormat:@"        Speed %gx", sp], ^BOOL { return mods::camera_speed() == sp; }, ^(BOOL) { mods::set_camera_speed(sp); });
-    toggle(gp, @"    Mouse camera (click the picture to capture, Esc releases)", ^BOOL { return mods::mouse_camera(); },
-           ^(BOOL on) { mods::set_mouse_camera(on); }, @"Mouse turns the camera; middle click or Esc releases the pointer; left click fires an aimed item");
-    for (float se : {0.08f, 0.15f, 0.3f})
-        toggle(gp, [NSString stringWithFormat:@"        Sensitivity %s", se < 0.1f ? "low" : se < 0.2f ? "medium" : "high"],
-               ^BOOL { return mods::mouse_sensitivity() == se; }, ^(BOOL) { mods::set_mouse_sensitivity(se); });
-    toggle(gp, @"    First person on R3 / mouse wheel", ^BOOL { return mods::first_person_wheel(); }, ^(BOOL on) { mods::set_first_person_wheel(on); },
-           @"Right-stick click (keyboard V) or wheel forward enters the first-person view, wheel back leaves it");
-    [gp addItem:[NSMenuItem separatorItem]];
-    toggle(gp, @"Climb any wall", ^BOOL { return mods::climb_enabled(); }, ^(BOOL on) { mods::set_climb_enabled(on); },
-           @"Grab and climb any wall (stamina wheel; B or A lets go)");
-    toggle(gp, @"Quick doors", ^BOOL { return mods::quick_doors(); }, ^(BOOL on) { mods::set_quick_doors(on); },
-           @"Door events (walk-in, opening, closing) run at 4x speed");
-    toggle(gp, @"Fast scene changes", ^BOOL { return mods::fast_scenes(); }, ^(BOOL on) { mods::set_fast_scenes(on); },
-           @"Fades and loading between areas run at 4x speed; the scenes themselves are not sped up");
-    gpItem.submenu = gp;
-    mods::mouse_init((__bridge void*)tv);
 
     // Save States: 5 slots (savestate.cpp); Shift+F1..F5 save, F1..F5 load
     NSMenuItem* ssItem = [bar addItemWithTitle:@"Save States" action:nil keyEquivalent:@""];
     NSMenu* sm = [[NSMenu alloc] initWithTitle:@"Save States"];
     sm.autoenablesItems = NO;
-    g_state_menu = [WWStateMenu new];
+    g_state_menu = [PSStateMenu new];
     sm.delegate = g_state_menu;
     ssItem.submenu = sm;
 
@@ -274,8 +211,6 @@ bool menu_hotkey(uint16_t code) {
     case kVK_ANSI_O: set_ao_mode((ao_mode() + 1) % 3); break;
     case kVK_ANSI_N: set_aniso(!aniso_enabled()); break;
     case kVK_ANSI_M: set_ao_hires(!ao_hires_enabled()); break;
-    case kVK_ANSI_6: interp::set_mode(interp::mode() == 1 ? 0 : 1); break;
-    case kVK_ANSI_7: interp::set_mode(interp::mode() == 2 ? 0 : 2); break;
     case kVK_ANSI_8: set_fxaa(!fxaa_enabled()); break;
     case kVK_ANSI_R: cycle_res(); break;
     case kVK_ANSI_P: case kVK_F12: request_capture(); return true;

@@ -189,7 +189,6 @@ bool take_pending_clear(Image& img, uint32_t layer, uint32_t w, uint32_t h, VkIm
 // a surface was added or its data size changed (invalidate's address index)
 void surfaces_changed();
 
-// ---- GPU profiling (vk_profile.cpp; WWHD_GPU_PROFILE=1)
 void prof_cmd_begin();
 void prof_cmd_end();
 void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth);
@@ -233,8 +232,6 @@ void upload_surface(Surface* s);
 // a private image like `like` (render targets the game doesn't know about)
 bool create_surface_image(Surface* s, bool forRendering);
 bool create_surface_image_at(Surface* s, bool forRendering, float scale);
-// resolution scale for screen-sized render targets (WWHD_RES_SCALE at startup, then the app's
-// setting); a change requested with set_resolution_scale() takes effect at the next frame
 float resolution_scale();
 void latch_resolution_scale();  // frame boundary (swap)
 // the overlay: {scale in effect, 3D view width, height} (any thread)
@@ -246,19 +243,8 @@ float dynamic_resolution_min();
 bool dynamic_resolution_on();
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
 void dynres_gpu_interval(double startNs, double endNs);
-void benchmark_frame();               // at the swap (render thread)
-// ---- graphics benchmark (vk_dynres.cpp, the app's preset finder): GPU timestamps stay on while it
-// runs; per frame shown: the GPU's busy time and the busiest game / render thread's CPU time
-void set_benchmark(bool on);
-bool benchmark_on();
-// since the last call (then starts again): {frames shown, seconds, GPU ms per frame, busiest thread ms
-// per frame (0: unknown), worst frame interval ms} (any thread)
-void benchmark_sample(float out[6]);  // (kBenchStats, vk_window.h)
-int benchmark_frames();               // frames shown since the benchmark started
 int work_done();                      // shaders compiled and pipelines built since the start
-bool low_memory();                    // a device with little RAM (WWHD_LOW_MEMORY=1, set by the app): no pipelines made ahead
-void set_background_compiles_paused(bool on);  // no new cache / head-start compiles (vk_draw.cpp)
-uint64_t skipped_compiling();         // draws left out while compiling, so far (vk_draw.cpp)
+bool low_memory();
 float dynres_scale(float setting);
 int dynamic_resolution_level();
 int dynamic_resolution_lowest();

@@ -1,22 +1,3 @@
-// Save states: snapshot the whole running game into one of 5 slots and restore it, also in a new
-// process.
-//
-// The recompiled game runs on host threads with native call stacks, so a snapshot can only be taken
-// (and restored) when every guest thread is at a point whose complete state is guest memory, its Cpu
-// registers and the HLE objects:
-//   - the game's main thread at the top of the per-frame function (0203593C; interp.cpp calls
-//     service() there), which requests the save/load;
-//   - every other guest thread parked in an HLE wait (OSReceiveMessage, OSWaitEvent, OSLockMutex,
-//     OSSleepThread, OSSleepTicks, GX2WaitForVsync, ...: park_wait in threads.cpp). A parked thread
-//     re-checks its condition after waking and only then consumes anything, so the HLE objects
-//     decide where it continues;
-//   - service threads (alarms, AX frame) idle between their callbacks.
-// threads::quiesce() freezes the game in that state (other threads keep running until they park).
-//
-// Restoring into a running process requires each thread to be parked at the same place it was
-// saved at (same stack pointer, return address and guest back chain => same host call stack); the
-// main thread always is. Worker threads normally idle at the same wait. If not, the load is retried
-// on the following frames and finally refused with a message; nothing is changed then.
 #include "savestate.h"
 #include "full_state_stream.h"
 #include "state_file_section.h"
@@ -53,14 +34,12 @@
 #include "packs.h"
 #include "runtime.h"
 
-namespace mods { uint32_t player_model_area(uint32_t* size); uint32_t loot_sword_area(uint32_t* size); uint32_t loot_armor_area(uint32_t* size); uint32_t loot_outfit_area(uint32_t* size); }  // mods/player_models.cpp
 #include "hle/os_time.h"
 #include "gx2/gx2_cmd.h"
 #include "input.h"
 #include "mem_writes.h"
 #include "gameid.h"
 #include "release.h"
-namespace mods { bool save_page_foreign(); void save_page_home(); }  // (mods/warp.cpp: save file pages)
 
 // module sections
 bool threads_ss_save(ss::Writer& w, std::string& why);
@@ -87,8 +66,6 @@ bool gx2_ss_check(ss::Reader r, std::string& why);
 void gx2_ss_load(ss::Reader& r);
 void boss_ss_save(ss::Writer& w);
 void boss_ss_load(ss::Reader& r);
-namespace interp { void ss_reset(); }
-namespace mods { void walk_doors_hold_reset(); }
 namespace gfx {
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
@@ -129,17 +106,6 @@ std::vector<Region> regions() {
     // mod packs' code caves hold their variables (packs.h)
     uint32_t cave = (packs::cave_end() + kChunk - 1) & ~(kChunk - 1);
     if (cave > packs::kCodeCave) r.push_back({packs::kCodeCave, cave - packs::kCodeCave});
-    // a player model's appended data (mods/player_models.cpp)
-    uint32_t pmSize = 0, pm = mods::player_model_area(&pmSize);
-    if (pmSize) r.push_back({pm, (pmSize + kChunk - 1) & ~(kChunk - 1)});
-    // a loot sword's corner (always: its header tells what is in)
-    uint32_t lsSize = 0, ls = mods::loot_sword_area(&lsSize);
-    r.push_back({ls, lsSize});
-    // the loot armour's corners
-    uint32_t laSize = 0, la = mods::loot_armor_area(&laSize);
-    r.push_back({la, laSize});
-    uint32_t loSize = 0, lo = mods::loot_outfit_area(&loSize);
-    r.push_back({lo, loSize});
     return r;
 }
 
@@ -198,9 +164,6 @@ int g_done_slot = 0;
 std::function<void(bool, const std::string&)> g_done;
 std::shared_ptr<Snapshot> g_load_ready;   // decompressed, waiting for the frame boundary
 std::atomic<bool> g_loading{false};       // a slot file is being read
-// a state saved with the Pro Controller was loaded while the controls act as the GamePad: the game is put
-// into GamePad mode on the next frame (service), as the title's controller question does
-std::atomic<bool> g_to_gamepad{false};
 std::condition_variable g_hold_cv;        // (g_mu) the start hold ends, or a state is ready to load
 std::atomic<int> g_hold{0};               // start_hold_state()
 std::atomic<int> g_writes{0};             // saves still being compressed / written (writes_pending)
@@ -244,9 +207,9 @@ void make_dirs(const std::string& d) {
 std::string state_dir() {
     static const std::string dir = [] {
         std::string d;
-        if (const char* e = getenv("WWHD_STATE_DIR")) d = e;
+        if (const char* e = getenv("PAINTSPLASH_STATE_DIR")) d = e;
 #ifdef __APPLE__
-        else d = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/Library/Application Support/wwhd/states";
+        else d = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/Library/Application Support/paintsplash/states";
 #else
         else d = config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states";  // next to save/
 #endif
@@ -360,21 +323,6 @@ uint64_t game_id() {
     return id;
 }
 
-// current stage (dComIfG_gameInfo.play: the start stage, 8 chars)
-const release::Data kStageInfo{0x1046F0B0};
-constexpr uint32_t kStageNameOff = 0x5134;  // dStage_startStage_c
-constexpr uint32_t kNextStageOff = 0x5140;  // dStage_nextStage_c
-std::string stage_name() {
-    if (const char* e = getenv("WWHD_STATE_STAGE_ADDR")) {
-        uint32_t a = (uint32_t)strtoul(e, nullptr, 16);
-        return std::string((const char*)mem::ptr(a), strnlen((const char*)mem::ptr(a), 8));
-    }
-    const char* p = (const char*)mem::ptr(kStageInfo + kStageNameOff);
-    size_t n = strnlen(p, 8);
-    for (size_t i = 0; i < n; i++)
-        if (p[i] < 0x20 || p[i] > 0x7E) return "";
-    return std::string(p, n);
-}
 
 // ---------------------------------------------------------------- memory
 void restore_memory(const Snapshot& s) {
@@ -621,16 +569,8 @@ void load_dispatch() {
     g_dispatch_moves.clear();
 }
 
-std::string area_label(const char* stage) {
-    static const std::map<std::string, std::string> names = {
-        {"sea", "Great Sea"}, {"LinkRM", "Link's House"}, {"MajyuE", "Forsaken Fortress"}, {"M_NewD2", "Dragon Roost Cavern"},
-        {"kindan", "Forbidden Woods"}, {"Siren", "Tower of the Gods"}, {"Asoko", "Tetra's Ship"},
-    };
-    auto it = names.find(stage);
-    return it == names.end() ? std::string(stage) : it->second;
-}
 
-void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer> payload, std::string stage,
+void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer> payload,
                  std::function<void(bool, const std::string&)> done) {
     struct Done { ~Done() { g_writes--; } } guard;
     auto t1 = std::chrono::steady_clock::now();
@@ -652,14 +592,13 @@ void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer
     if (done) try { done(ok, ok ? std::string() : "write failed"); } catch (...) {}
     if (quiet && ok) return;
     std::lock_guard<std::mutex> lk(g_mu);
-    g_message = ok ? "Saved to " + slot_label(slot) + (stage.empty() ? "" : " (" + area_label(stage.c_str()) + ")")
-                   : slot_label(slot, true) + ": write failed";
+    g_message = ok ? "Saved to " + slot_label(slot) : slot_label(slot, true) + ": write failed";
     g_message_time = std::chrono::steady_clock::now();
 }
 
 std::atomic<int> g_headroom_mb{-1};
 int min_headroom_mb() {
-    static const int v = getenv("WWHD_STATE_MIN_HEADROOM_MB") ? atoi(getenv("WWHD_STATE_MIN_HEADROOM_MB")) : 96;
+    static const int v = getenv("PAINTSPLASH_STATE_MIN_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_STATE_MIN_HEADROOM_MB")) : 96;
     return v;
 }
 
@@ -670,11 +609,6 @@ bool do_save(int slot, bool quiet) {
         report_done(slot, false, why);
         return true;
     };
-    if (::mods::save_page_foreign()) {
-        LOG("[savestate] %s: not saved: another game's save files show", slot_label(slot).c_str());
-        if (!quiet) message("%s: not saved: the file select shows another game's files", slot_label(slot, true).c_str());
-        return fail("another game's save files show");
-    }
     std::string busy, why;
     const int headroom = g_headroom_mb.load();
     if (headroom >= 0 && headroom < min_headroom_mb()) {
@@ -749,8 +683,6 @@ bool do_save(int slot, bool quiet) {
     h.version = kStreamVersion;
     h.header_size = sizeof h;
     h.created = (uint64_t)time(nullptr);
-    std::string stage = stage_name();
-    snprintf(h.area, sizeof h.area, "%s", stage.c_str());
     build_uuid(h.build);
     h.game_id = game_id();
     h.cpu_size = sizeof(Cpu);
@@ -798,13 +730,13 @@ bool do_save(int slot, bool quiet) {
             ok = commit_tmp_slot(slot, ok && started);
         }
         threads::thaw(); thaw.active = false;
-        LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f), stage %s; %s",
-            slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, stage.c_str(), ok ? "streamed" : "WRITE FAILED");
+        LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f); %s",
+            slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, ok ? "streamed" : "WRITE FAILED");
         if (!ok) {
             if (!quiet) message("%s: write failed", slot_label(slot, true).c_str());
             return fail("write failed");
         }
-        if (!quiet) message("Saved to %s%s", slot_label(slot).c_str(), stage.empty() ? "" : (" (" + area_label(stage.c_str()) + ")").c_str());
+        if (!quiet) message("Saved to %s", slot_label(slot).c_str());
         report_done(slot, true, "");
         return true;
     }
@@ -832,11 +764,11 @@ bool do_save(int slot, bool quiet) {
     memcpy(&payload->b[len_at], &mlen, 8);
     double tMemory = ms_since(t);
     threads::thaw(); thaw.active = false;
-    LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory captured %.1f), stage %s",
-        slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, stage.c_str());
+    LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory captured %.1f)",
+        slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory);
     if (!g_save_req.load()) return fail("cancelled");
     g_writes++;
-    std::thread(finish_save, slot, quiet, h, payload, stage, take_done(slot)).detach();
+    std::thread(finish_save, slot, quiet, h, payload, take_done(slot)).detach();
     return true;
 }
 
@@ -925,22 +857,12 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
         const int64_t state_bias = has ? (int64_t)t.u64() : 0;
         os_time::set_bias(os_time::restored_bias(os_time::bias(), has && t.ok, state_bias));
     }
-    interp::ss_reset();
-    mods::walk_doors_hold_reset();  // the state's process ids: nothing held, highest id seen again
     r = s->section(kSecThreads);
     threads_ss_load(r);  // last: wakes the parked threads (they continue after the thaw)
     threads_ss_rebuild();
     threads::thaw(); thaw.active = false;
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    std::string area = s->h.area[0] ? " (" + area_label(s->h.area) + ")" : "";
-    // a state saved while the controls acted as a Pro Controller (older builds): the controls stay
-    // the GamePad, and the game switches to it (service; else it waits for a Pro Controller)
-    if (s->h.controller == 2 && !input::pro_controller()) {
-        g_to_gamepad = true;
-        message("Loaded %s%s (saved with the Pro Controller: switched to the GamePad)", slot_label(s->slot).c_str(), area.c_str());
-    } else {
-        message("Loaded %s%s", slot_label(s->slot).c_str(), area.c_str());
-    }
+    message("Loaded %s", slot_label(s->slot).c_str());
     memw::mark_all();  // guest memory replaced: the renderer copies everything again
     LOG("[savestate] %s: restored in %.1f ms", slot_label(s->slot).c_str(), ms);
     ok_out = true;
@@ -948,7 +870,6 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     return true;
 }
 
-// test aid: WWHD_STATE_SAVE_AT=frame:slot,...  WWHD_STATE_LOAD_AT=frame:slot,... (TV frames)
 struct Timed { uint64_t frame; int slot; };
 std::vector<Timed> parse_timed(const char* var) {
     std::vector<Timed> v;
@@ -964,11 +885,6 @@ std::vector<Timed> parse_timed(const char* var) {
     return v;
 }
 
-// a stage is loaded that isn't the title screen or the file select (auto and leave saves only there)
-bool in_play() {
-    std::string st = stage_name();
-    return !st.empty() && st != "sea_T" && st != "Name";
-}
 
 // the auto slot to write next: an empty one, else the one saved longest ago
 int older_auto_slot() {
@@ -984,18 +900,6 @@ int older_auto_slot() {
 
 }  // namespace
 
-int front_screen() {
-    if (release::is_color_splash(release::id())) return 4;
-    if (gfx::frame_count() == 0) return 4;  // (the game has drawn: its memory is set up)
-    std::string st = stage_name();
-    if (st.empty()) return 4;  // the logos (the title is the first stage)
-    if (st == "sea_T") return 1;
-    if (st != "Name") return 0;
-    // the file select sets the next stage to itself; leaving it (dComIfGs_gameStart) sets the save's:
-    // then the new game's opening (the start stage stays "Name" until the game's first stage loads)
-    const char* next = (const char*)mem::ptr(kStageInfo + kNextStageOff);
-    return strncmp(next, "Name", 8) == 0 ? 2 : 3;
-}
 
 uint32_t snap_ld32(uint32_t ea) {
     if (!g_check) return ld32(ea);
@@ -1030,9 +934,11 @@ void set_save_path(SavePath path) {
     g_save_path_setting = int(path);
 }
 
+constexpr bool kStatesOff = true;
+
 SlotInfo slot_info(int slot) {
     SlotInfo info;
-    if (release::is_color_splash(release::id())) return info;
+    if (kStatesOff) return info;
     if (slot < 1 || slot > kAllSlots) return info;
     info.path = slot_path(slot);
     struct stat st{};
@@ -1052,15 +958,13 @@ SlotInfo slot_info(int slot) {
         strftime(buf, sizeof buf, "%b %d %H:%M:%S", &tmv);
         info.when = buf;
         info.created = (int64_t)h.created;
-        h.area[sizeof h.area - 1] = 0;
-        if (h.area[0]) info.area = area_label(h.area);
         info.controller = (int)h.controller;
     }
     return info;
 }
 
 void request_save(int slot, std::function<void(bool, const std::string&)> done) {
-    if (release::is_color_splash(release::id())) {
+    if (kStatesOff) {
         if (done) try { done(false, "save states off"); } catch (...) {}
         return;
     }
@@ -1082,7 +986,7 @@ void request_save(int slot, std::function<void(bool, const std::string&)> done) 
 
 void request_load(int slot, std::function<void(bool, const std::string&)> done) {
     LoadResult result(std::move(done));
-    if (release::is_color_splash(release::id())) {
+    if (kStatesOff) {
         result.complete(false, "save states off");
         return;
     }
@@ -1090,7 +994,6 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
         result.complete(false, "invalid slot");
         return;
     }
-    ::mods::save_page_home();
     if (g_loading.exchange(true)) {
         result.complete(false, "a load is already in progress");
         return;
@@ -1150,7 +1053,7 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
 
 void set_start_hold(bool on) {
     std::lock_guard<std::mutex> lk(g_mu);
-    if (release::is_color_splash(release::id())) on = false;
+    if (kStatesOff) on = false;
     g_hold = on ? 1 : 0;
     g_hold_cv.notify_all();
 }
@@ -1159,7 +1062,7 @@ int writes_pending() { return g_writes.load(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
 void set_auto_interval(int minutes) {
-    if (release::is_color_splash(release::id())) {
+    if (kStatesOff) {
         g_auto_minutes = 0;
         return;
     }
@@ -1169,8 +1072,8 @@ void set_auto_interval(int minutes) {
 int auto_interval() { return g_auto_minutes.load(); }
 
 void save_on_leave() {
-    if (release::is_color_splash(release::id())) return;
-    if (g_loading || g_save_req.load() || !in_play()) return;  // the previous last session stays
+    if (kStatesOff) return;
+    if (g_loading || g_save_req.load()) return;
     auto t0 = std::chrono::steady_clock::now();
     g_save_quiet = true;
     g_save_req = kLastSlot;
@@ -1188,24 +1091,11 @@ std::string last_message() {
     return g_message;
 }
 
-// the game's controller manager (101F5088): +0x1D0 its mode (0 Pro Controller, 1 GamePad; 3 / 4 while
-// starting); 02618094(manager, mode) switches it (the title's controller question calls it with 1)
-const release::Data kControllerMgr{0x101F5088};
-const release::Code kSetControllerMode{0x02618094};
-
 static unsigned g_load_count = 0;
 unsigned load_count() { return g_load_count; }
 
 void service(Cpu* c) {
-    if (g_to_gamepad && !g_loading) {
-        g_to_gamepad = false;
-        uint32_t mgr = ld32(kControllerMgr);
-        if (mgr && ld32(mgr + 0x1D0) == 0) {
-            uint32_t ok = guest_call(c, kSetControllerMode, {mgr, 1});
-            LOG("[savestate] Pro Controller state: game switched to the GamePad (%u, mode now %u)", ok, ld32(mgr + 0x1D0));
-        }
-    }
-    static const std::vector<Timed> save_at = parse_timed("WWHD_STATE_SAVE_AT"), load_at = parse_timed("WWHD_STATE_LOAD_AT");
+    static const std::vector<Timed> save_at = parse_timed("PAINTSPLASH_STATE_SAVE_AT"), load_at = parse_timed("PAINTSPLASH_STATE_LOAD_AT");
     if (!save_at.empty() || !load_at.empty()) {
         static uint64_t last = 0;
         uint64_t f = gfx::frame_count();
@@ -1215,8 +1105,7 @@ void service(Cpu* c) {
             if (t.frame > last && t.frame <= f) request_load(t.slot);
         last = f;
     }
-    // test aid: WWHD_STATE_DUMP=n dumps the n TV frames after each save/load (state_<save|load><slot>_<k>.png)
-    static const int dump = getenv("WWHD_STATE_DUMP") ? atoi(getenv("WWHD_STATE_DUMP")) : 0;
+    static const int dump = getenv("PAINTSPLASH_STATE_DUMP") ? atoi(getenv("PAINTSPLASH_STATE_DUMP")) : 0;
     // the app's picker at start: wait here (before the intro) for its choice, once the shader cache
     // replay is done (the game's first draw starts it, so it can't wait before that)
     if (g_hold.load()) {
@@ -1237,8 +1126,6 @@ void service(Cpu* c) {
             }
         }
     }
-    // auto save: every g_auto_minutes of play (time in the menu or in the background doesn't count),
-    // into the older of the auto slots, while a stage is loaded (not the title screen or file select)
     {
         static auto last = std::chrono::steady_clock::now();
         auto now = std::chrono::steady_clock::now();
@@ -1249,11 +1136,11 @@ void service(Cpu* c) {
         if (int done = g_auto_done.exchange(-1); done == 0) g_auto_retry = g_auto_played + 15;
         else if (done > 0) { g_auto_played = 0; g_auto_retry = -1; }
         if (!minutes) g_auto_retry = -1;
-        static const double scale = getenv("WWHD_STATE_AUTO_SECONDS") ? 1.0 : 60.0;  // test aid: the interval in seconds
+        static const double scale = getenv("PAINTSPLASH_STATE_AUTO_SECONDS") ? 1.0 : 60.0;
         if (minutes && g_auto_played >= (g_auto_retry >= 0 ? g_auto_retry : minutes * scale) && !g_save_req && !g_loading) {
             g_auto_played = 0;
             g_auto_retry = -1;
-            if (in_play()) {
+            {
                 int slot = older_auto_slot();
                 std::function<void(bool, const std::string&)> old; { std::lock_guard<std::mutex> lk(g_mu); old = std::move(g_done); g_done_slot = slot;
                   g_done = [](bool ok, const std::string&) { g_auto_done = ok ? 1 : 0; }; g_save_quiet = true; g_save_req = slot; }

@@ -4,9 +4,9 @@
 The original's prologue, up to its first branch: the frame size (stwu r1,-N(r1)), the back chain,
 where it saves LR and the callee-saved registers it saves on entry (stmw / stw rN / stfd fN /
 stfs or psq_st of FPR halves) with the values they hold on entry. gabi's automatic native frame
-(gabi.h, WWHD_FUNC) replays exactly these stores and runs the candidate's callees at the original's
+(gabi.h, PAINTSPLASH_FUNC) replays exactly these stores and runs the candidate's callees at the original's
 sp, so a decompiled function leaves the guest stack as the original does (game test 2026-10-05:
-stale stack bytes reach the empty slots of cking.sav through initdata_to_card).
+stale stack bytes reach the empty slots of the save file through initdata_to_card).
 
 usage: frames_all.py GEN_DIR RPX OUT [--list]
 Output, one line per function with a frame:
@@ -142,7 +142,7 @@ def analyse(addr, size):
 def objects_lo(addr, size, frame):
     """the frame offset of the first stack object whose address the function takes, in code order
     (the first addi rD, r1, OFF with 8 <= OFF < frame): GHS's objects follow it upward in the order
-    they are used (d_a_st anm_init: 0x10, 0x18, and 0x8 only in a later branch). gabi places Locals
+    they are used. gabi places Locals
     from there upward."""
     for line in dis(addr, size // 4, RPX_PATH).split("\n"):
         m = re.match(r"[0-9a-f]{8}: [0-9a-f]{8}  addi r\d+, r1, (-?(?:0x)?[0-9a-f]+)$", line)

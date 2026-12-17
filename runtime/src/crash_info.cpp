@@ -73,7 +73,7 @@ void capture_env() {
     std::map<std::string, std::string> vars;
     for (char** e = environ; e && *e; e++) {
         const char* s = *e;
-        if (strncmp(s, "WWHD_", 5) && strncmp(s, "TU_", 3) && strncmp(s, "MESA_", 5) && strncmp(s, "FD_", 3)) continue;
+        if (strncmp(s, "PAINTSPLASH_", 5) && strncmp(s, "TU_", 3) && strncmp(s, "MESA_", 5) && strncmp(s, "FD_", 3)) continue;
         const char* eq = strchr(s, '=');
         if (!eq) continue;
         std::string v(eq + 1);

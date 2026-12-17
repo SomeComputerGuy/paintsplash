@@ -35,7 +35,7 @@ struct LatteDecompilerALUInstruction
 	uint8 aluUnit{}; // 0-3 -> ALU.x/y/u/w (PV), 4 -> Trans unit (PS)
 	uint8 indexInGroup{}; // index of instruction within instruction group
 	bool isLastInstructionOfGroup{};
-	uint8 srcMayBeNonFinite{7}; // WWHD: per source operand, may be infinite or NaN (LatteDecompiler_analyzeFiniteness)
+	uint8 srcMayBeNonFinite{7}; // PAINTSPLASH: per source operand, may be infinite or NaN (LatteDecompiler_analyzeFiniteness)
 };
 
 struct LatteDecompilerTEXInstruction
@@ -230,9 +230,9 @@ struct LatteDecompilerShaderContext
 		bool hasSSBOWrite; // shader has instructions that write to SSBO
 		// textures
 		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitUsesTexelCoordinates;
-		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitUsesLodBias; // WWHD: declares texNLodBias (options->emulateSamplerLodBias)
-		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitUsesSharpText; // WWHD: declares texNSharp (options->sharpTextTextures)
-		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitSetsCubeMapIndex; // WWHD: units a SET_CUBEMAP_INDEX writes (declares cubeMapArrayIndexN)
+		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitUsesLodBias; // PAINTSPLASH: declares texNLodBias (options->emulateSamplerLodBias)
+		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitUsesSharpText; // PAINTSPLASH: declares texNSharp (options->sharpTextTextures)
+		std::bitset<LATTE_NUM_MAX_TEX_UNITS> texUnitSetsCubeMapIndex; // PAINTSPLASH: units a SET_CUBEMAP_INDEX writes (declares cubeMapArrayIndexN)
 		bool hasCubeMapTexture; // set to true if a cubemap texture is used
 		bool hasGradientLookup; // set to true if texture lookup with custom gradients is used
 		// misc

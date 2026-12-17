@@ -1,18 +1,7 @@
-// Input > Controls…: remap keyboard keys and controller inputs (input_map.h) on a drawing of the
-// selected Wii U controller (GamePad or Pro Controller, as chosen in the Input menu).
-//
-// The drawing is an original, simplified schematic made in code (no artwork). Each button, d-pad
-// direction and stick direction / click on it can be clicked: the window then waits for a key or a
-// host-controller input and binds it (Esc cancels). Callouts on both sides show every binding (key,
-// alternate key, controller); clicking one of those binds just that slot, right-click or its × clears
-// it. Pressed inputs light up and sticks show their deflection, so the mapping can be tried out.
-// Bindings used twice are drawn in orange. Changes apply at once and are saved to controls.json.
-// While this window is the key window, input.mm's key monitor passes key events to it instead of the game.
-//
-// Debug: WWHD_SHOW_CONTROLS=1 opens the window at start (without the keyboard focus in test runs);
-// WWHD_CONTROLS_SNAPSHOT=<prefix> then writes <prefix>_{gamepad,pro}_{light,dark}.png of the window
-// after WWHD_CONTROLS_SNAPSHOT_AT seconds (default 3); WWHD_CONTROLS_HOVER=<input id, e.g. ZR> shows
-// that input hovered. WWHD_CONTROLS_SELFTEST=1 drives the window with synthetic events.
+// Debug: PAINTSPLASH_SHOW_CONTROLS=1 opens the window at start (without the keyboard focus in test runs);
+// PAINTSPLASH_CONTROLS_SNAPSHOT=<prefix> then writes <prefix>_{gamepad,pro}_{light,dark}.png of the window
+// after PAINTSPLASH_CONTROLS_SNAPSHOT_AT seconds (default 3); PAINTSPLASH_CONTROLS_HOVER=<input id, e.g. ZR> shows
+// that input hovered. PAINTSPLASH_CONTROLS_SELFTEST=1 drives the window with synthetic events.
 #import <Cocoa/Cocoa.h>
 #import <GameController/GameController.h>
 #include <Carbon/Carbon.h>  // kVK_* key codes
@@ -199,10 +188,10 @@ struct UIState {
     bool padConnected = false;
 };
 
-@class WWControls;
+@class PSControls;
 
-@interface WWPadView : NSView
-@property(weak) WWControls* owner;
+@interface PSPadView : NSView
+@property(weak) PSControls* owner;
 @property(assign) UIState* st;
 @property(assign) int hoverAction;
 @property(assign) int hoverSlot;  // -1: the drawing / row, else a chip
@@ -210,9 +199,9 @@ struct UIState {
 - (void)invalidateGeo;
 @end
 
-@interface WWControls : NSObject <NSWindowDelegate>
+@interface PSControls : NSObject <NSWindowDelegate>
 @property(strong) NSWindow* window;
-@property(strong) WWPadView* padView;
+@property(strong) PSPadView* padView;
 @property(strong) NSTextField* status;
 @property(strong) NSTextField* padInfo;
 @property(strong) NSSegmentedControl* which;
@@ -230,10 +219,10 @@ struct UIState {
 @end
 
 // routes key presses to the controller (capture, live display) before the window handles them
-@interface WWControlsWindow : NSWindow
-@property(weak) WWControls* controls;
+@interface PSControlsWindow : NSWindow
+@property(weak) PSControls* controls;
 @end
-@implementation WWControlsWindow
+@implementation PSControlsWindow
 - (void)sendEvent:(NSEvent*)e {
     if ((e.type == NSEventTypeKeyDown || e.type == NSEventTypeKeyUp || e.type == NSEventTypeFlagsChanged) &&
         [self.controls handleKeyEvent:e])
@@ -242,9 +231,9 @@ struct UIState {
 }
 @end
 
-@interface WWRootView : NSView
+@interface PSRootView : NSView
 @end
-@implementation WWRootView
+@implementation PSRootView
 - (void)drawRect:(NSRect)r {
     [NSColor.windowBackgroundColor setFill];
     NSRectFill(r);
@@ -253,7 +242,7 @@ struct UIState {
 
 // ================================================================= the drawing
 
-@implementation WWPadView {
+@implementation PSPadView {
     Geo _g;
 }
 
@@ -941,7 +930,7 @@ static NSRect x_rect(NSRect chip) { return NSMakeRect(NSMaxX(chip) - 7, chip.ori
 
 // ================================================================= window controller
 
-@implementation WWControls {
+@implementation PSControls {
     UIState _st;
     uint32_t _gen;
     bool _localKeys[256];  // keys held while this window has the keyboard (not seen by the game)
@@ -970,7 +959,7 @@ static NSTextField* label(NSString* s) {
 }
 
 - (void)build {
-    WWControlsWindow* w = [[WWControlsWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1060, 610)
+    PSControlsWindow* w = [[PSControlsWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1060, 610)
                                                               styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                                         NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                                                                 backing:NSBackingStoreBuffered
@@ -980,9 +969,9 @@ static NSTextField* label(NSString* s) {
     w.delegate = self;
     w.releasedWhenClosed = NO;
     w.contentMinSize = NSMakeSize(960, 570);
-    if (!getenv("WWHD_NO_HOST_INPUT")) w.frameAutosaveName = @"WWHDControls2";  // test runs: always the default size
+    if (!getenv("PAINTSPLASH_NO_HOST_INPUT")) w.frameAutosaveName = @"PAINTSPLASHControls2";  // test runs: always the default size
     self.window = w;
-    WWRootView* root = [[WWRootView alloc] init];
+    PSRootView* root = [[PSRootView alloc] init];
     w.contentView = root;
 
     NSSegmentedControl* which = [NSSegmentedControl segmentedControlWithLabels:@[@"Wii U GamePad", @"Wii U Pro Controller"]
@@ -999,7 +988,7 @@ static NSTextField* label(NSString* s) {
     self.padInfo = pi;
     [pi setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-    WWPadView* pv = [[WWPadView alloc] init];
+    PSPadView* pv = [[PSPadView alloc] init];
     pv.translatesAutoresizingMaskIntoConstraints = NO;
     pv.owner = self;
     pv.st = &_st;
@@ -1088,7 +1077,7 @@ static NSTextField* label(NSString* s) {
 - (void)refreshStatus {
     NSString* s;
     int level = 0;
-    WWPadView* pv = self.padView;
+    PSPadView* pv = self.padView;
     double now = CACurrentMediaTime();
     bool recent = _message && now - _messageTime < (_messageLevel ? 8 : 4);
     if (_st.capAction >= 0 && !(recent && _messageLevel == 2)) {
@@ -1147,7 +1136,7 @@ static NSTextField* label(NSString* s) {
 - (void)tick:(NSTimer*)t { [self poll]; }
 
 - (void)poll {
-    static const bool no_host = getenv("WWHD_NO_HOST_INPUT") != nullptr;
+    static const bool no_host = getenv("PAINTSPLASH_NO_HOST_INPUT") != nullptr;
     bool dirty = false;
     if (generation() != _gen && _st.capAction < 0) {  // changed elsewhere (another window, reset)
         _st.m = current();
@@ -1471,11 +1460,9 @@ static bool modifier_down(uint16_t code, NSEventModifierFlags f, bool* known) {
 
 @end
 
-// ================================================================= debug self-test
-// WWHD_CONTROLS_SELFTEST=1 drives the window with synthetic events (no focus needed) and logs the
-// results; the window stays open with a sample state (swapped A/B, a conflict, a capture in progress).
+// PAINTSPLASH_CONTROLS_SELFTEST=1 drives the window with synthetic events (no focus needed) and logs the
 
-static WWControls* g_controls;
+static PSControls* g_controls;
 
 static NSEvent* key_event(NSWindow* w, uint16_t code, NSString* chars) {
     return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
@@ -1484,11 +1471,11 @@ static NSEvent* key_event(NSWindow* w, uint16_t code, NSString* chars) {
 }
 
 static void self_test() {
-    if (!getenv("WWHD_CONTROLS")) {  // it rewrites the controls file: never the user's own
-        LOG("[controls-test] needs WWHD_CONTROLS=<scratch file>");
+    if (!getenv("PAINTSPLASH_CONTROLS")) {  // it rewrites the controls file: never the user's own
+        LOG("[controls-test] needs PAINTSPLASH_CONTROLS=<scratch file>");
         return;
     }
-    WWControls* c = g_controls;
+    PSControls* c = g_controls;
     NSWindow* w = c.window;
     int fails = 0;
     auto expect = [&](bool ok, const char* what) {
@@ -1554,7 +1541,7 @@ static void self_test() {
 namespace gfx {
 
 void show_controls_window() {
-    if (!g_controls) g_controls = [[WWControls alloc] init];
+    if (!g_controls) g_controls = [[PSControls alloc] init];
     [g_controls show:true];
 }
 
@@ -1562,9 +1549,9 @@ bool controls_window_is_key() { return g_controls && g_controls.window.isKeyWind
 
 }  // namespace gfx
 
-@interface WWControlsMenuTarget : NSObject
+@interface PSControlsMenuTarget : NSObject
 @end
-@implementation WWControlsMenuTarget
+@implementation PSControlsMenuTarget
 - (void)open:(id)sender { gfx::show_controls_window(); }
 @end
 
@@ -1572,23 +1559,23 @@ namespace gfx {
 
 // the Input menu's "Controls…" item (menu.mm)
 NSMenuItem* controls_menu_item() {
-    static WWControlsMenuTarget* target = [WWControlsMenuTarget new];
+    static PSControlsMenuTarget* target = [PSControlsMenuTarget new];
     NSMenuItem* it = [[NSMenuItem alloc] initWithTitle:@"Controls…" action:@selector(open:) keyEquivalent:@""];
     it.target = target;
-    bool selftest = getenv("WWHD_CONTROLS_SELFTEST"), show = getenv("WWHD_SHOW_CONTROLS"), snap = getenv("WWHD_CONTROLS_SNAPSHOT");
+    bool selftest = getenv("PAINTSPLASH_CONTROLS_SELFTEST"), show = getenv("PAINTSPLASH_SHOW_CONTROLS"), snap = getenv("PAINTSPLASH_CONTROLS_SNAPSHOT");
     if (selftest || show || snap)
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            if (!g_controls) g_controls = [[WWControls alloc] init];
-            // a test run (WWHD_NO_HOST_INPUT) never takes the keyboard focus
-            [g_controls show:!getenv("WWHD_NO_HOST_INPUT")];
+            if (!g_controls) g_controls = [[PSControls alloc] init];
+            // a test run (PAINTSPLASH_NO_HOST_INPUT) never takes the keyboard focus
+            [g_controls show:!getenv("PAINTSPLASH_NO_HOST_INPUT")];
             if (selftest) self_test();
-            if (const char* h = getenv("WWHD_CONTROLS_HOVER")) {
+            if (const char* h = getenv("PAINTSPLASH_CONTROLS_HOVER")) {
                 g_controls.padView.hoverAction = action_from_id(h);
                 g_controls.padView.hoverSlot = -1;
                 [g_controls hoverChanged];
             }
-            if (const char* path = getenv("WWHD_CONTROLS_SNAPSHOT")) {
-                double at = getenv("WWHD_CONTROLS_SNAPSHOT_AT") ? atof(getenv("WWHD_CONTROLS_SNAPSHOT_AT")) : 3;
+            if (const char* path = getenv("PAINTSPLASH_CONTROLS_SNAPSHOT")) {
+                double at = getenv("PAINTSPLASH_CONTROLS_SNAPSHOT_AT") ? atof(getenv("PAINTSPLASH_CONTROLS_SNAPSHOT_AT")) : 3;
                 NSString* prefix = ns(path);
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(std::max(0.0, at - 1) * NSEC_PER_SEC)),
                                dispatch_get_main_queue(), ^{ [g_controls snapshotTo:prefix]; });

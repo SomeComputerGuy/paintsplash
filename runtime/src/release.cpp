@@ -8,8 +8,8 @@
 #include <mutex>
 #include <vector>
 
-#ifdef WWHD_RELEASE_MAPS
-extern "C" const char wwhd_release_cs_eur[], wwhd_release_cs_eur_end[];
+#ifdef PAINTSPLASH_RELEASE_MAPS
+extern "C" const char paintsplash_release_cs_eur[], paintsplash_release_cs_eur_end[];
 #endif
 
 namespace release {
@@ -29,11 +29,8 @@ struct Map {
 Id g_id = Id::CS_USA;
 Id g_boot = Id::CS_USA;
 
-// before every other initializer of the library (priority 101): the app sets WWHD_RELEASE from the game's
-// meta.xml before System.loadLibrary, so that GD() / GC() in file-level constants map to this game (upstream sets
-// its maps when it builds; ours are chosen at run time)
 __attribute__((constructor(101))) void boot_release() {
-    const char* r = getenv("WWHD_RELEASE");
+    const char* r = getenv("PAINTSPLASH_RELEASE");
     if (!r) return;
     if (!strcmp(r, "CS-EUR")) g_id = g_boot = Id::CS_EUR;
 }
@@ -67,11 +64,11 @@ Map parse(const char* begin, const char* end) {
 
 // the address map of a release other than USA (empty for USA or without maps)
 const Map& map_of(Id id) {
-    static Map maps[5];
+    static Map maps[2];
     static std::once_flag once;
     std::call_once(once, [] {
-#ifdef WWHD_RELEASE_MAPS
-        maps[(int)Id::CS_EUR] = parse(wwhd_release_cs_eur, wwhd_release_cs_eur_end);
+#ifdef PAINTSPLASH_RELEASE_MAPS
+        maps[(int)Id::CS_EUR] = parse(paintsplash_release_cs_eur, paintsplash_release_cs_eur_end);
 #endif
     });
     return maps[(int)id];
@@ -110,16 +107,9 @@ void select_id(Id id) { g_id = id; }
 
 Id id() { return g_id; }
 Id boot_id() { return g_boot; }
-bool is_color_splash(Id id) { return id == Id::CS_USA || id == Id::CS_EUR; }
 const char* name() { return name_of(g_id); }
 const char* name_of(Id id) {
-    switch (id) {
-        case Id::EUR: return "EUR";
-        case Id::JPN: return "JPN";
-        case Id::CS_USA: return "CS-USA";
-        case Id::CS_EUR: return "CS-EUR";
-        default: return "USA";
-    }
+    return id == Id::CS_EUR ? "CS-EUR" : "CS-USA";
 }
 
 const char* name_of_entry(uint32_t entryPoint) {

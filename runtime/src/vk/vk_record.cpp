@@ -1,4 +1,4 @@
-#define WWHD_VK_RECORD_IMPLEMENTATION
+#define PAINTSPLASH_VK_RECORD_IMPLEMENTATION
 #include "vk_record.h"
 #include "runtime.h"
 #include "vk.h"
@@ -127,18 +127,10 @@ template <class T> void clear_pnext(T* v, uint32_t n) {
 
 }  // namespace
 
-// On with every driver. With Qualcomm's own driver on a Snapdragon 7+ Gen 3 (Adreno 732, driver v762) the render
-// thread went from 21.5 to 14.6 ms a frame (the record thread taking 6.4 ms beside it). Without it
-// the render thread lags further behind the game, and the light in Beetle's shop flashed for single
-// frames with Turnip (issue #16: 3-8 per 15 s on the Adreno 732, 0 in 35 s with the thread), most likely
-// uniform blocks the game rewrites without a flush being read too late; that race doesn't depend on
-// the GPU. To be measured again: the Snapdragon 855 (Adreno 640, Turnip; an earlier test, before several
-// fixes, had it slower with black flicker now and then) and Mali (Helio G85 / Mali-G52 MC2). WWHD_RECORD_THREAD=0
-// turns it off. Decided once the device exists.
 bool enabled() {
     static int on = -1;
     if (on >= 0) return on != 0;
-    if (const char* e = getenv("WWHD_RECORD_THREAD")) return (on = strcmp(e, "0") != 0);
+    if (const char* e = getenv("PAINTSPLASH_RECORD_THREAD")) return (on = strcmp(e, "0") != 0);
     if (!R.device) return false;
     on = 1;
     LOG("[vk] record thread %s (%s)", on ? "on" : "off", R.driverInfo.c_str());
@@ -344,12 +336,6 @@ void CmdWriteTimestamp(VkCommandBuffer cmd, VkPipelineStageFlagBits stage, VkQue
     Writer w(Op::WriteTimestamp, sizeof(Timestamp)); w.put(Timestamp{stage, pool, query});
 }
 
-// GPU breadcrumbs (WWHD_GPU_BREADCRUMBS=1): to find the work a GPU hang is stuck in. After each render
-// pass, dispatch, copy, blit or clear the record thread adds a barrier that waits for everything
-// before it and a fill of a host-visible word with the work's number; a ring keeps a description of
-// each numbered piece of work. After VK_ERROR_DEVICE_LOST (crumbs_report) the word holds the last
-// piece the GPU finished, so the next one in the ring is where it hung. Serializes the GPU: a debug
-// switch only (the record thread must be on).
 namespace {
 struct Crumb {
     uint32_t seq = 0;
@@ -389,7 +375,7 @@ bool crumb_buffer() {
     if (vmaCreateBuffer(R.vma, &bi, &ai, &g_crumb_buf, &g_crumb_alloc, &info) != VK_SUCCESS) return false;
     g_crumb_word = (volatile uint32_t*)info.pMappedData;
     *g_crumb_word = 0;
-    LOG("[vk] GPU breadcrumbs on (WWHD_GPU_BREADCRUMBS): the GPU runs one piece of work at a time");
+    LOG("[vk] GPU breadcrumbs on (PAINTSPLASH_GPU_BREADCRUMBS): the GPU runs one piece of work at a time");
     // the driver recovers from a hang by skipping the submission (up to 3 times before the device is
     // lost): log each piece of work the GPU stops at for 100 ms while more is recorded
     std::thread([] {
@@ -456,7 +442,7 @@ void crumb_end_pass(VkCommandBuffer cmd) {
 }  // namespace
 
 bool crumbs_enabled() {
-    static const bool on = getenv("WWHD_GPU_BREADCRUMBS") != nullptr;
+    static const bool on = getenv("PAINTSPLASH_GPU_BREADCRUMBS") != nullptr;
     return on;
 }
 

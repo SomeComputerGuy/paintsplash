@@ -8,13 +8,11 @@ namespace disc {
 
 class Archive {
 public:
-    // `fd` stays owned by the caller and must stay open; false and `err` on failure (also when
-    // the archive holds no game title with code/cking.rpx)
     bool open(int fd, std::string& err);
     std::string title_id() const { return titleId_; }
 
     struct File {
-        std::string path;  // inside the title, e.g. "code/cking.rpx"
+        std::string path;
         uint64_t offset, size;
     };
     const std::vector<File>& files() const { return files_; }

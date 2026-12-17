@@ -106,12 +106,6 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
 };
 }  // namespace
 
-// Code for the CPU we run on: generic AArch64 plus only the extensions the kernel reports (a CPU
-// model would imply some the firmware disables, e.g. SVE on Snapdragons); the model itself is used
-// for scheduling only ("tune-cpu"). SVE/SVE2 are off: code compiled with them never ran on a
-// tested device, and a crash on a Dimensity 8350 points at it (issue #24); WWHD_SVE=1 uses them where
-// the kernel enables them (MediaTek Dimensity, Google Tensor; the code stays vector-length
-// agnostic). SME stays off: streaming mode isn't something compiled game code can use.
 std::string host_cpu_model() { return llvm::sys::getHostCPUName().str(); }
 
 std::string host_features() {
@@ -124,7 +118,7 @@ std::string host_features() {
     if (hw & (1UL << 15)) f += "+rcpc,";      // HWCAP_LRCPC
     if (hw & (1UL << 12)) f += "+rdm,";       // HWCAP_ASIMDRDM (bit 7 is CRC32)
     unsigned long hw2 = getauxval(AT_HWCAP2);
-    static const bool sveOn = getenv("WWHD_SVE") && atoi(getenv("WWHD_SVE")) != 0;
+    static const bool sveOn = getenv("PAINTSPLASH_SVE") && atoi(getenv("PAINTSPLASH_SVE")) != 0;
     const bool sve = sveOn && (hw & (1UL << 22));  // HWCAP_SVE
     const bool sve2 = sve && (hw2 & (1UL << 1));  // HWCAP2_SVE2
     f += sve ? "+sve," : "-sve,";
@@ -163,10 +157,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         err = "this game version is not supported (RPX sha256 " + prog.sha256 + ")";
         return false;
     }
-    const bool colorSplash = release::is_color_splash(release::id());
-    if (colorSplash) fprintf(stderr, "[recomp] %s: empty hook list for Color Splash (Wind Waker hooks and hot list are not applied)\n", release::name());
     Hooks hooks;
-    if (!hooks.parse(colorSplash ? std::string() : opt.hooksText, err)) return false;
+    if (!hooks.parse(opt.hooksText, err)) return false;
 
     static std::once_flag init;
     std::call_once(init, [] {
@@ -198,70 +190,15 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         }
         for (size_t i = 0; i < b->entries.size(); i += perModule) cuts.push_back(b->entries[i]);
     }
-    // The hot functions (hot_functions.txt, hottest first) go into modules of their own, first in the
-    // load order: the code every frame runs then lies together (instruction cache, TLB), and a module's
-    // small hot callees can be inlined into their callers. The rest stays cut by address.
-    std::vector<uint32_t> hot;
-    std::set<uint32_t> hotSet;
-    {
-        std::istringstream in(colorSplash ? std::string() : opt.hotText);
-        std::string line, only;
-        while (std::getline(in, line)) {
-            if (parse_builds_directive(line, only)) {
-                if (!only.empty() && !builds_match(only)) break;
-                continue;
-            }
-            if (line.empty() || line[0] == '#') continue;
-            uint32_t a = release::code((uint32_t)strtoul(line.c_str(), nullptr, 16));  // (USA address)
-            if (!a || (a >= prog.caveLo && a < prog.caveHi) || !std::binary_search(prog.entries.begin(), prog.entries.end(), a))
-                continue;
-            if (hotSet.insert(a).second) hot.push_back(a);
-        }
-    }
-    // Hot callees right after their callers (static calls, bl): the hottest function first, then its
-    // hot callees, hottest first, a few levels deep, then the next hot function not placed yet. Code
-    // that runs together then shares cache lines, pages and modules (inlining) instead of lying wherever
-    // its rank puts it. WWHD_RECOMP_HOT_ORDER=0: by rank only (in the code cache key).
-    if (hot_call_order()) {
-        std::map<uint32_t, size_t> rank;
-        for (size_t i = 0; i < hot.size(); i++) rank[hot[i]] = i;
-        std::map<uint32_t, std::vector<uint32_t>> callees;
-        for (uint32_t f : hot) {
-            std::vector<uint32_t>& cs = callees[f];
-            for (uint32_t a = f, end = prog.funcEnd(f); a < end; a += 4) {
-                uint32_t w = prog.word(a);
-                if ((w >> 26) != 18 || (w & 3) != 1) continue;  // bl
-                uint32_t t = a + (uint32_t)((int32_t)(w << 6) >> 6 & ~3);
-                if (t != f && rank.count(t) && std::find(cs.begin(), cs.end(), t) == cs.end()) cs.push_back(t);
-            }
-            std::sort(cs.begin(), cs.end(), [&](uint32_t x, uint32_t y) { return rank[x] < rank[y]; });
-        }
-        std::vector<uint32_t> order;
-        std::set<uint32_t> placed;
-        std::function<void(uint32_t, int)> place = [&](uint32_t f, int depth) {
-            if (!placed.insert(f).second) return;
-            order.push_back(f);
-            if (depth == 0) return;
-            for (uint32_t c : callees[f]) place(c, depth - 1);
-        };
-        for (uint32_t f : hot) place(f, 3);
-        hot.swap(order);
-    }
-    constexpr size_t kHotPerModule = 600;
-    std::vector<std::vector<uint32_t>> modules;
-    for (size_t i = 0; i < hot.size(); i += kHotPerModule)
-        modules.emplace_back(hot.begin() + i, hot.begin() + std::min(hot.size(), i + kHotPerModule));
-    const size_t firstCut = modules.size();
-    modules.resize(firstCut + cuts.size());
+    std::vector<std::vector<uint32_t>> modules(cuts.size());
     std::vector<uint32_t> caveFuncs;
     for (uint32_t a : prog.entries) {
-        if (hotSet.count(a)) continue;
         if (a >= prog.caveLo && a < prog.caveHi) {
             caveFuncs.push_back(a);
             continue;
         }
         auto it = std::upper_bound(cuts.begin(), cuts.end(), a);
-        modules[firstCut + (it == cuts.begin() ? 0 : it - cuts.begin() - 1)].push_back(a);
+        modules[(it == cuts.begin() ? 0 : it - cuts.begin() - 1)].push_back(a);
     }
     for (size_t i = 0; i < caveFuncs.size(); i += perModule)
         modules.emplace_back(caveFuncs.begin() + i, caveFuncs.begin() + std::min(caveFuncs.size(), i + perModule));
@@ -271,7 +208,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         std::string d = opt.baseKey + "\ncpu " + cpu + " " + features + " " + tune + " -O" + std::to_string(opt.optLevel) + "\n";
         auto put = [&](uint32_t v) { d.append((const char*)&v, 4); };
         auto isEntry = [&](uint32_t a) { return std::binary_search(prog.entries.begin(), prog.entries.end(), a); };
-        if (getenv("WWHD_PACK_TRACE") && atoi(getenv("WWHD_PACK_TRACE")) && modules[i][0] >= prog.caveLo && modules[i][0] < prog.caveHi)
+        if (getenv("PAINTSPLASH_PACK_TRACE") && atoi(getenv("PAINTSPLASH_PACK_TRACE")) && modules[i][0] >= prog.caveLo && modules[i][0] < prog.caveHi)
             d += "pack trace\n";  // emit.cpp, trace()
         for (uint32_t f : modules[i]) {
             uint32_t end = prog.funcEnd(f);

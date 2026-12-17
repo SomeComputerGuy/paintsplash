@@ -8,7 +8,7 @@
 
 namespace gfx {
 inline bool vk_full_precision() {
-    const char* e = getenv("WWHD_VK_FULL_PRECISION");
+    const char* e = getenv("PAINTSPLASH_VK_FULL_PRECISION");
     return e && strcmp(e, "1") == 0;
 }
 inline size_t strip_relaxed_precision(std::vector<uint32_t>& words) {

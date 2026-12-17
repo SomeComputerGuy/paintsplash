@@ -30,7 +30,6 @@
 #include "rendezvous.h"
 #include "hle/os_time.h"
 #include "packs.h"
-#include "guest_addr.h"
 #include "fixed_seed.h"
 #include "thread_chain.h"
 
@@ -149,7 +148,7 @@ static uint32_t core_from_affinity(uint32_t mask, uint32_t fallback) {
     return (uint32_t)__builtin_ctz(mask);
 }
 
-bool g_trace_msg = getenv("WWHD_TRACE_MSG") != nullptr;
+bool g_trace_msg = getenv("PAINTSPLASH_TRACE_MSG") != nullptr;
 static std::mutex g_threads_mutex;
 static std::unordered_map<uint32_t, HostThread*> g_threads;  // by guest OSThread*
 static thread_local HostThread* t_self = nullptr;
@@ -175,12 +174,8 @@ bool current_stack_bounds(const Cpu* c, uint32_t& bottom, uint32_t& top) {
 }
 }  // namespace threads
 
-// ---------------------------------------------------------------- per-core scheduling
-// Each emulated core runs one guest thread at a time; a ready thread with a higher priority than
-// the running one sets g_core_preempt, and the running thread yields at its next function entry.
-// WWHD_NO_SCHED=1 lets all threads run freely (the old behaviour).
 volatile int g_core_preempt[3];
-static const bool g_sched_on = getenv("WWHD_NO_SCHED") == nullptr;
+static const bool g_sched_on = getenv("PAINTSPLASH_NO_SCHED") == nullptr;
 // The device-recompiled code reads the running thread's copy (Cpu::preempt, one load from the Cpu at
 // hand): whatever sets a core's flag sets it in its owner's Cpu too, and the slow path (ppc_entry)
 // refreshes the thread's copy from the flags when it is done.
@@ -223,7 +218,7 @@ static void core_acquire(HostThread* t) {
     static std::once_flag tick;
     std::call_once(tick, [] {
         std::thread(sched_tick_thread).detach();
-        if (getenv("WWHD_WATCH_MEM")) std::thread(mem_watch_thread).detach();
+        if (getenv("PAINTSPLASH_WATCH_MEM")) std::thread(mem_watch_thread).detach();
     });
     uint32_t core = t->core;
     CoreSched& k = g_sched[core];
@@ -406,13 +401,11 @@ extern "C" void ppc_preempt(Cpu* c) {
 // scheduler tick: requests time-slice / starvation preemption on cores that need it
 namespace threads { void report_sched(); }
 
-// debug: WWHD_WATCH_MEM=addr|*ptr+off[,...] polls guest words and logs every change together with
-// where each guest thread is (lr), to find who writes a flag
 static void mem_watch_thread() {
     platform::set_thread_name("mem watch");
     struct W { bool deref; uint32_t a, off; uint32_t last; bool init = false; };
     std::vector<W> ws;
-    const char* e = getenv("WWHD_WATCH_MEM");
+    const char* e = getenv("PAINTSPLASH_WATCH_MEM");
     while (e && *e) {
         W w{};
         if (*e == '*') { w.deref = true; e++; }
@@ -448,7 +441,7 @@ static void mem_watch_thread() {
 }
 static void sched_tick_thread() {
     platform::set_thread_name("sched tick");
-    static const bool timed_stats = getenv("WWHD_SCHED_STATS") && atoi(getenv("WWHD_SCHED_STATS")) == 2;
+    static const bool timed_stats = getenv("PAINTSPLASH_SCHED_STATS") && atoi(getenv("PAINTSPLASH_SCHED_STATS")) == 2;
     auto next_report = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     for (;;) {
         if (!g_tick.wait_idle()) std::this_thread::sleep_for(kSlice);
@@ -468,8 +461,7 @@ static void sched_tick_thread() {
     }
 }
 
-// debug: WWHD_LOG_LONGWAIT=1 reports blocking calls that took longer than 2 s (who waited, from where)
-static const bool g_log_longwait = getenv("WWHD_LOG_LONGWAIT") != nullptr;
+static const bool g_log_longwait = getenv("PAINTSPLASH_LOG_LONGWAIT") != nullptr;
 static thread_local std::chrono::steady_clock::time_point t_block_start;
 
 namespace threads {
@@ -645,7 +637,7 @@ __attribute__((noinline)) static void try_entry_park(HostThread* t, Cpu* c) {
         if (!ra || depth > 8192) break;
         uint32_t k = classify_ra(ra);
         if (k == 0) {
-            static const bool dbg = getenv("WWHD_STATE_DEBUG") != nullptr;
+            static const bool dbg = getenv("PAINTSPLASH_STATE_DEBUG") != nullptr;
             static std::atomic<int> logged{0};
             if (dbg && logged++ < 20) {
                 Dl_info di;
@@ -688,7 +680,7 @@ void park_sleep_until(std::chrono::steady_clock::time_point tp, bool precise,
             std::this_thread::sleep_until(tp);
         } else if (precise) {
             using us = std::chrono::microseconds;
-            static const long fixedUs = getenv("WWHD_VSYNC_SPIN_US") ? atol(getenv("WWHD_VSYNC_SPIN_US")) : -1;
+            static const long fixedUs = getenv("PAINTSPLASH_VSYNC_SPIN_US") ? atol(getenv("PAINTSPLASH_VSYNC_SPIN_US")) : -1;
             static thread_local us window{fixedUs >= 0 ? fixedUs : 2000}, peak{0};
             static thread_local int wakes = 0;
             const auto sleepDeadline = tp - window;
@@ -800,8 +792,7 @@ static void* thread_main(void* p) {
     ht->has_self = true;
     platform::set_thread_high_priority();
     if (name.empty()) platform::prefer_big_cores(true);  // the game's main thread
-    // test: WWHD_BIG_THREADS=part[,part...] also keeps guest threads whose name contains a part on the big cores
-    else if (const char* bt = getenv("WWHD_BIG_THREADS")) {
+    else if (const char* bt = getenv("PAINTSPLASH_BIG_THREADS")) {
         for (const char* e = bt; *e;) {
             const char* comma = strchr(e, ',');
             std::string part(e, comma ? comma - e : strlen(e));
@@ -971,8 +962,7 @@ namespace threads {
 void init(const LoadedModule& m) {
     g_sda_base = m.sda_base;
     g_sda2_base = m.sda2_base;
-    // debug: WWHD_THREAD_DUMP=s logs every guest thread's state (running/parked, wait object, lr) every s seconds
-    if (const char* e = getenv("WWHD_THREAD_DUMP")) {
+    if (const char* e = getenv("PAINTSPLASH_THREAD_DUMP")) {
         int s = atoi(e);
         std::thread([s] { thread_dump_loop(s); }).detach();
     }
@@ -1606,13 +1596,11 @@ struct HQueue {
     std::condition_variable cv;
     std::deque<std::array<uint32_t, 4>> msgs;
     uint32_t capacity = 0;
-    // self-post loops: a thread that keeps re-sending messages to its own queue (WWHD's Miiverse
-    // operation manager polls this way, ~50k times a second) is throttled; see OSReceiveMessage
     uint32_t receiver = 0;     // guest thread that last received
     uint32_t self_streak = 0;  // consecutive messages sent by that same thread
     uint64_t foreign = 0;      // messages sent by other threads (ends a throttled wait at once)
 };
-static const bool g_spin_throttle = getenv("WWHD_SPIN_THROTTLE") != nullptr;
+static const bool g_spin_throttle = getenv("PAINTSPLASH_SPIN_THROTTLE") != nullptr;
 static ObjTable<HQueue> g_queues;
 
 static bool guest_queue(uint32_t q) { return ld32(q + 0x2C) && ld32(q + 0x30); }
@@ -1677,10 +1665,6 @@ HLE(coreinit, OSReceiveMessage) {
     if (g_trace_msg) LOG("[msg] recv q=%08X flags=%X lr=%08X thread=%08X", arg(c, 0), flags, c->lr, threads::current_thread());
     {
         std::unique_lock<std::mutex> lk(q->m);
-        // only its own messages for a while: let it poll every 16 ms with the core released (1 kHz still
-        // cost ~40% of a core on SD855), but take another thread's message at once. Before taking a
-        // message, as a parked wait: a save state can be taken meanwhile (like OSSleepTicks)
-        // (WWHD's keeps two of its own in the queue: the streak alone says nothing else is waiting)
         if (g_spin_throttle && q->self_streak > 64 && q->receiver == threads::current_thread()) {
             uint64_t foreign = q->foreign;
             auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(16);
@@ -1749,12 +1733,6 @@ void os_wakeup_thread_queue(uint32_t queue) {
     q->cv.notify_all();
 }
 
-// OSRendezvous: one arrival flag per core (rendezvous.h). A waiter marks the core it runs on (the
-// core OSGetCoreId reports) and waits until every core in its mask has arrived. WWHD's sound
-// start-up depends on it: the main thread (core 1) starts a thread on core 0 and waits with mask 1
-// until that thread has finished its set-up; the started thread waits with mask 3. (It counted
-// arrivals before: a caller whose own core was not in its mask counted itself and passed at once.
-// From upstream aaa5fcde.)
 struct HRendezvous {
     std::mutex m;
     std::condition_variable cv;
@@ -1816,17 +1794,6 @@ static NoDestroy<std::unordered_map<uint32_t, uint64_t>> g_alarm_serial_store;
 static std::unordered_map<uint32_t, uint64_t>& g_alarm_serial = g_alarm_serial_store.value;  // alarm -> active serial (0 = cancelled)
 static uint64_t g_next_serial = 1;
 static bool g_alarm_thread_started = false;
-
-void timebase::set_clock_rate(unsigned rate) {
-    if (game_clock::rate() == rate) return;
-    game_clock::set_rate(rate);
-    {
-        std::lock_guard<std::mutex> lock(g_alarm_mutex);
-        g_alarm_cv.notify_all();
-    }
-    wake_timed_events();
-    g_tick.notify();
-}
 
 static void alarm_thread() {
     Cpu* c = threads::make_service_cpu("alarm", 0x20000);
@@ -1920,22 +1887,17 @@ HLE(coreinit, OSCancelAlarm) {
 HLE(coreinit, OSSetAlarmUserData) { st32(arg(c, 0) + 0x38, arg(c, 1)); }
 HLE(coreinit, OSGetAlarmUserData) { ret(c, ld32(arg(c, 0) + 0x38)); }
 
-// ---------------------------------------------------------------- time API
-// OSGetTime is the calendar clock (hle/os_time.h): the guest timebase plus a bias (os_time::start_bias), as on
-// the console (and Cemu), where OSGetSystemTime/OSGetTick/mftb count from the start. Before, it returned
-// the time since the start and OSTicksToCalendarTime the host's current date, so every Quest Log showed
-// today (upstream #322, devel 2dd617a3 + 04e1618c).
 namespace os_time {
 static std::atomic<int64_t> g_bias{0};
 static std::once_flag g_bias_once;
 static void init_bias() {
     std::call_once(g_bias_once, [] {
         const char* why = nullptr;
-        g_bias = start_bias(getenv("WWHD_OS_TIME"), fixed_seed::enabled(), host_now(), timebase::guest_now(), &why);
+        g_bias = start_bias(getenv("PAINTSPLASH_OS_TIME"), fixed_seed::enabled(), host_now(), timebase::guest_now(), &why);
         if (why) LOG("[time] %s", why);
         const Calendar t = to_calendar(g_bias.load() + (int64_t)timebase::guest_now());
         LOG("[time] calendar clock (OSGetTime): %04d-%02d-%02d %02d:%02d:%02d (%s)", t.year, t.mon + 1, t.mday, t.hour, t.min,
-            t.sec, getenv("WWHD_OS_TIME") && *getenv("WWHD_OS_TIME") ? "WWHD_OS_TIME" : fixed_seed::enabled() ? "fixed: WWHD_TEST_FIXED_SEED" : "host clock");
+            t.sec, getenv("PAINTSPLASH_OS_TIME") && *getenv("PAINTSPLASH_OS_TIME") ? "PAINTSPLASH_OS_TIME" : fixed_seed::enabled() ? "fixed: PAINTSPLASH_TEST_FIXED_SEED" : "host clock");
     });
 }
 int64_t bias() {
@@ -2097,34 +2059,9 @@ struct ThreadRec {
     Cpu cpu;
 };
 
-// Equivalent continuations (thread_chain.h, upstream #565): pairs of return addresses after two calls of
-// the same callee in one function whose following code is the same up to dead scratch registers.
-// - sead::Thread::run (USA 0275FFCC): every sead worker thread (JpegEncodeMgrThread, ...) waits for its
-//   next message in MessageQueue::pop, called once before the message loop (returns to 0275FFEC) and
-//   once at its end (returns to 02760020). Both compare the message with mQuitMessage and branch to the
-//   same two places, which write r0 before reading it and never read r10. JpegEncodeMgrThread waits in
-//   the first pop until a picto is taken or decoded and in the loop pop ever after, so a full state
-//   saved before the first picto would otherwise need a rebuild (or be refused) after it.
-bool equivalent_return(uint32_t a, uint32_t b) {
-    static const std::array<std::array<uint32_t, 2>, 1> pairs = [] {
-        std::array<std::array<uint32_t, 2>, 1> v{};
-        // only when the whole function keeps its layout in the running release (GC: 0 inside a function
-        // that differs)
-        const uint32_t lo = GC(0x0275FFCC), hi = GC(0x0276003C);
-        if (lo && hi && hi - lo == 0x70) v[0] = {GC(0x0275FFEC), GC(0x02760020)};
-        return v;
-    }();
-    for (auto& p : pairs)
-        if (p[0] && p[1] && ((a == p[0] && b == p[1]) || (a == p[1] && b == p[0]))) return true;
-    return false;
-}
-
-// guest call chain of a parked thread: stack pointer, return address and the back chain of saved
-// return addresses must be identical (or equivalent continuations), so its host call stack is the same
-// as the saved one
 thread_chain::Diff chain_diff(const Cpu& cur, const Cpu& saved) {
     return thread_chain::compare(cur.r[1], cur.lr, saved.r[1], saved.lr, [](uint32_t a) { return ld32(a); },
-                                 [](uint32_t a) { return ss::snap_ld32(a); }, equivalent_return);
+                                 [](uint32_t a) { return ss::snap_ld32(a); }, [](uint32_t, uint32_t) { return false; });
 }
 bool same_chain(const Cpu& cur, const Cpu& saved) { return chain_diff(cur, saved).same(); }
 
@@ -2176,7 +2113,7 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
         r.wait_obj = t->wait_obj;
         r.cpu = t->cpu;
         r.cpu.thread = nullptr;
-#ifdef WWHD_DECOMP
+#ifdef PAINTSPLASH_DECOMP
         r.cpu.native_depth = 0;
         r.cpu.decomp_running = 0;
 #endif
@@ -2293,8 +2230,8 @@ struct PlanItem {
 static std::vector<PlanItem> g_plan;
 
 static bool rebuild_allowed() {
-#ifdef WWHD_DEVICE_RECOMP
-    static const bool on = !getenv("WWHD_STATE_REBUILD") || atoi(getenv("WWHD_STATE_REBUILD")) != 0;
+#ifdef PAINTSPLASH_DEVICE_RECOMP
+    static const bool on = !getenv("PAINTSPLASH_STATE_REBUILD") || atoi(getenv("PAINTSPLASH_STATE_REBUILD")) != 0;
     return on;
 #else
     return false;  // the code compiled at build time has no resume entries
@@ -2534,12 +2471,12 @@ void threads_ss_load(ss::Reader& r) {
             }
             std::lock_guard<std::mutex> l(t->m);
             void* self = t->cpu.thread;
-#ifdef WWHD_DECOMP
+#ifdef PAINTSPLASH_DECOMP
             const uint8_t native_depth = t->cpu.native_depth;
             const uint16_t decomp_running = t->cpu.decomp_running;
 #endif
             t->cpu = s.cpu;
-#ifdef WWHD_DECOMP
+#ifdef PAINTSPLASH_DECOMP
             t->cpu.native_depth = native_depth;
             t->cpu.decomp_running = decomp_running;
 #endif

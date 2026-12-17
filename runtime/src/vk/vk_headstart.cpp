@@ -1,13 +1,4 @@
-// Shader head start from a code-free template (WWHV, written by WWHD_TEMPLATE_EXPORT, see
-// template_export in vk_draw.cpp). The app ships the template; the first start with it (and with
-// every new template or game) finds the template's programs in the player's own game files and keeps
-// them in headstart-programs.bin next to the shader cache. Every start then translates the template's
-// states and queues its pipelines like the cache's own records: compiled on first use or a few per
-// frame in the background. The template holds no shader code; the programs file is local only.
-//
-// headstart-programs.bin: "WWHP", u32 version, u64 fingerprint (template + game), u32 programs,
-// u32 raw size, zlib( per program of the template (in order of first use): u32 size (0: not found), bytes )
-// WWHD_HEADSTART=0 disables it.
+// Shader head start from a code-free template (PSHV, written by PAINTSPLASH_TEMPLATE_EXPORT, see
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -91,7 +82,7 @@ struct Template {
 
 bool read_template(const Bytes& file, Template& t) {
     const uint32_t version = file.size() >= 12 ? le32(&file[4]) : 0;
-    if (file.size() < 12 || memcmp(file.data(), "WWHV", 4) != 0 || version < 1 || version > 2) return false;
+    if (file.size() < 12 || memcmp(file.data(), "PSHV", 4) != 0 || version < 1 || version > 2) return false;
     uLongf rawSize = le32(&file[8]);
     if (rawSize > (1u << 30)) return false;
     t.raw.resize(rawSize);
@@ -385,7 +376,7 @@ uint64_t fingerprint(const Bytes& templateFile) {
 
 // cache_load (render thread, before the first draw), after the cache's own records
 void headstart_vk_load(const std::string& dir) {
-    if (const char* e = getenv("WWHD_HEADSTART"); e && !strcmp(e, "0")) return;
+    if (const char* e = getenv("PAINTSPLASH_HEADSTART"); e && !strcmp(e, "0")) return;
     auto t0 = std::chrono::steady_clock::now();
     Bytes file;
     std::string packPath = dir + "/headstart-programs.bin";
@@ -398,12 +389,9 @@ void headstart_vk_load(const std::string& dir) {
         LOG("[gfx] shader head start: template unreadable");
         return;
     }
-    // by area (vk_draw.cpp, area head start) with WWHD_AREA_HEADSTART=1 (MainActivity: devices under 7 GB) or on
-    // a low memory device, when the template carries area tags (a full shader tour tags ~40% of its recipes:
-    // the rest were never drawn on the tour and are made when drawn); 0 never
     size_t tagged = 0;
     for (uint32_t i = 0; i < t.npipes && !t.tags.empty(); i++) tagged += t.tags.count(headstart_hash(t.pipes + i * t.pipeSize, t.pipeSize));
-    const char* ae = getenv("WWHD_AREA_HEADSTART");
+    const char* ae = getenv("PAINTSPLASH_AREA_HEADSTART");
     const bool areaMode = ae ? atoi(ae) != 0 : low_memory();
     const bool byArea = areaMode && tagged && t.pipeSize == headstart_pipeline_size();
     if (!t.tags.empty() && !byArea)
@@ -457,7 +445,7 @@ void headstart_vk_load(const std::string& dir) {
         t.states.size(), known, translated, failed, missing, keyMismatch, queued, t.npipes, ms_since(t0), tRead);
     if (keyMismatch > t.states.size() / 100 || (t.npipes && t.pipeSize != headstart_pipeline_size()))
         LOG("[gfx] shader head start: the template doesn't fit this build (shader keys or pipeline state changed); "
-            "export a new one (WWHD_TEMPLATE_EXPORT=1)");
+            "export a new one (PAINTSPLASH_TEMPLATE_EXPORT=1)");
 }
 
 }  // namespace gfx

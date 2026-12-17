@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
 """Statically recompile a Wii U RPX into C.
 
-usage: recomp.py game/code/cking.rpx OUTDIR [--insns-per-file N] [--build NAME] [--mod-hooks] [--preserve-registers] [--decomp-hooks FILE] [--ppc-nan-propagation]
+usage: recomp.py game/code/main.rpx OUTDIR [--insns-per-file N] [--build NAME] [--preserve-registers] [--decomp-hooks FILE] [--ppc-nan-propagation]
 
 The rpx is identified by its SHA-256 (tools/recomp/builds.py). Functions are named by their
 *canonical* (USA) address, so the runtime refers to the same f_XXXXXXXX whichever build of the game
 it was translated from; the dispatch table maps this build's real addresses to them.
-
---mod-hooks (or WWHD_RECOMP_MOD_HOOKS=1): every function body starts with a check of its byte in
-g_mod_hook_flags (runtime/src/mods/guest_mods.cpp), so guest mods (docs/mod-sdk-v2.md) can hook or
-replace any game function at runtime without rebuilding the game code.
 
 --preserve-registers: experimental patched-RPX builds whose assembly helpers do not follow the
 PowerPC EABI. Keep all guest register writes across function returns and calls, including scratch
 GPRs/FPRs and CR bits. Disables the CR liveness and leaf/nonleaf register-local passes, without
 adding mod hooks or changing RPX identification. Vanilla builds retain their normal optimizations.
 
---decomp-hooks FILE: the code for the decomp build (CMake WWHD_DECOMP=ON, docs/decomp-build.md); it also
+--decomp-hooks FILE: the code for the decomp build (CMake PAINTSPLASH_DECOMP=ON, docs/decomp-build.md); it also
 routes the roots in tools/recomp/decomp_hostrt_hooks.txt (the port-owned guest runtime) to their host
 replacements (runtime/src/hostrt), which only the decomp build has. FILE
 (written by tools/decomp_build/gen.py) lists the decompiled functions; each becomes a hook (f_X calls
@@ -27,7 +23,7 @@ listed in g_recomp_decomp_kept (table.c), so the runtime keeps it recompiled. FI
 OUTDIR/decomp_hooks.txt (CMakeLists.txt checks that the build's list matches). USA build only (the
 decompiled code uses the USA build's addresses).
 
---ppc-nan-propagation (or WWHD_RECOMP_PPC_NAN=1): verification builds only, off for the game port. The
+--ppc-nan-propagation (or PAINTSPLASH_RECOMP_PPC_NAN=1): verification builds only, off for the game port. The
 arithmetic float instructions (fadd fsub fmul fdiv fmadd fmsub fnmadd fnmsub, their single forms and the
 paired-single ps_add ps_sub ps_mul ps_div ps_madd ps_msub ps_nmadd ps_nmsub ps_muls0/1 ps_madds0/1
 ps_sum0/1) return the NaN the PowerPC returns: frA, else frB, else frC (fmadd family: A, B, C), quieted,
@@ -36,15 +32,15 @@ OUTDIR and included by funcs.h). Without it the host compiler's operand order de
 survives. Off, the output is byte for byte what it was before the option existed.
 
 Code-quality passes (each on by default; the variable set to 0 when generating turns it off):
-  WWHD_RECOMP_CRLIVE       condition-register liveness: compares store only the CR bits read later (crlive.py)
-  WWHD_RECOMP_LEAF         leaf functions keep guest registers and CR bits in C locals (leaflocal.py)
-  WWHD_RECOMP_NONLEAF      functions with calls keep guest registers in C locals between calls (leaflocal.py)
-  WWHD_RECOMP_GQR          paired-single loads/stores through GQRs the game never writes skip the GQR check
-  WWHD_RECOMP_RAWSTORE     an stfs of a register still holding an lfs value stores the loaded word (rawstore.py)
-WWHD_RECOMP_PLAIN=1 turns them all off: the output is then the same as without these passes (the
+  PAINTSPLASH_RECOMP_CRLIVE       condition-register liveness: compares store only the CR bits read later (crlive.py)
+  PAINTSPLASH_RECOMP_LEAF         leaf functions keep guest registers and CR bits in C locals (leaflocal.py)
+  PAINTSPLASH_RECOMP_NONLEAF      functions with calls keep guest registers in C locals between calls (leaflocal.py)
+  PAINTSPLASH_RECOMP_GQR          paired-single loads/stores through GQRs the game never writes skip the GQR check
+  PAINTSPLASH_RECOMP_RAWSTORE     an stfs of a register still holding an lfs value stores the loaded word (rawstore.py)
+PAINTSPLASH_RECOMP_PLAIN=1 turns them all off: the output is then the same as without these passes (the
 plain c->r[N] form that tools/verify reads).
-Checking builds (set to 1): WWHD_RECOMP_CR_CHECK (a dropped CR bit that is read aborts),
-WWHD_RECOMP_LEAF_POISON (scratch registers get garbage at returns).
+Checking builds (set to 1): PAINTSPLASH_RECOMP_CR_CHECK (a dropped CR bit that is read aborts),
+PAINTSPLASH_RECOMP_LEAF_POISON (scratch registers get garbage at returns).
 
 Output:
   OUTDIR/funcs.h         prototypes of every recompiled function and import
@@ -97,12 +93,12 @@ class _Output(io.StringIO):
         return super().__exit__(*exc)
 
 
-CRLIVE = ppc2c.pass_on("WWHD_RECOMP_CRLIVE")
-CR_CHECK = os.environ.get("WWHD_RECOMP_CR_CHECK", "0") == "1"
-LEAF = ppc2c.pass_on("WWHD_RECOMP_LEAF")
-NONLEAF = ppc2c.pass_on("WWHD_RECOMP_NONLEAF")
-GQR_STATIC = ppc2c.pass_on("WWHD_RECOMP_GQR")
-RAWSTORE = ppc2c.pass_on("WWHD_RECOMP_RAWSTORE")
+CRLIVE = ppc2c.pass_on("PAINTSPLASH_RECOMP_CRLIVE")
+CR_CHECK = os.environ.get("PAINTSPLASH_RECOMP_CR_CHECK", "0") == "1"
+LEAF = ppc2c.pass_on("PAINTSPLASH_RECOMP_LEAF")
+NONLEAF = ppc2c.pass_on("PAINTSPLASH_RECOMP_NONLEAF")
+GQR_STATIC = ppc2c.pass_on("PAINTSPLASH_RECOMP_GQR")
+RAWSTORE = ppc2c.pass_on("PAINTSPLASH_RECOMP_RAWSTORE")
 
 
 def unknown_build_message(path):
@@ -133,13 +129,12 @@ class Recompiler:
     raw_stores = 0
     single_stores = 0
 
-    def __init__(self, path, build=None, mod_hooks=False, decomp_hooks=None, preserve_registers=False):
+    def __init__(self, path, build=None, decomp_hooks=None, preserve_registers=False):
         """`build` is which build of the game `path` is (tools/recomp/builds.py); by default it is
         identified by its SHA-256, and an rpx that is none of them is refused."""
         self.build = build or game_builds.identify(path)
         if self.build is None:
             raise SystemExit(unknown_build_message(path))
-        self.mod_hooks = mod_hooks
         self.preserve_registers = preserve_registers
         self.p = Program(path)
         self.p.discover()
@@ -381,14 +376,14 @@ class Recompiler:
                 s = "ppc_unimplemented(c, 0x%08Xu, 0x%08Xu);" % (a, w)
             body.append((a, w, s))
         hooked = start in self.hooks
-        plain = self.preserve_registers or hooked or self.mod_hooks or any(a in self.sites for a, _, _ in body)
+        plain = self.preserve_registers or hooked or any(a in self.sites for a, _, _ in body)
         if CRLIVE and not plain:
             live_after, fields = crlive.analyze(body, self.cur_start, self.cur_end, self.p.jump_tables, branch_target,
                                                 self.sites)
             body = [(a, w, crlive.rewrite(s, fields[i], live_after[i], CR_CHECK, a)) for i, (a, w, s) in enumerate(body)]
             self.cr_stats[0] += sum(1 for f in fields if f is not None)
             self.cr_stats[1] += sum(1 for i, f in enumerate(fields) if f is not None and (live_after[i] >> (4 * f)) & 0xF == 0)
-        elif CRLIVE and CR_CHECK and not self.mod_hooks and not self.preserve_registers:
+        elif CRLIVE and CR_CHECK and not self.preserve_registers:
             body = [(a, w, crlive.rewrite(s, None, 0, True, a)) for a, w, s in body]
         raws = set()
         if RAWSTORE:
@@ -403,8 +398,6 @@ class Recompiler:
         if start in self.hooked_rc:
             out.append("void f_%08X_orig(Cpu* __restrict c) { hookorig_%08X(c); }\n" % (name, name))
         out += ["void %s(Cpu* __restrict c) {" % fname, "    PPC_ENTER(0x%08Xu);" % start]
-        if self.mod_hooks:
-            out.append("    PPC_MOD_HOOK(%d, 0x%08Xu);" % (self.ordinal[start], start))
         if raws:
             out.append("    uint32_t %s;" % ", ".join("fw%d" % n for n in sorted(raws)))
         tail_wb = ""
@@ -443,7 +436,6 @@ class Recompiler:
         self.nonleaf_count = 0
         self.used_imports = set()
         files, cur, n = [], [], 0
-        self.ordinal = {e: i for i, e in enumerate(self.sorted_entries)}
         for start in self.sorted_entries:
             src, count = self.emit_function(start)
             cur.append(src)
@@ -481,7 +473,7 @@ class Recompiler:
         func_slots = sorted(s for s, (lib, name, kind) in self.imports.items() if kind == "f")
         with _Output(os.path.join(outdir, "funcs.h")) as f:
             gqr = ("#define PPC_GQR_STATIC_FLOAT 0x%02X\n" % self.static_float_gqrs()
-                   if GQR_STATIC and not self.mod_hooks else "")
+                   if GQR_STATIC else "")
             f.write('#pragma once\n%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr))
             if ppc2c.NAN_PROPAGATION:
                 f.write('#include "ppc_nan.h"\n\n')
@@ -519,17 +511,6 @@ class Recompiler:
             f.write("uint32_t g_recomp_entry_point = 0x%08Xu;\n" % self.p.entry)
             if self.decomp_hooks_file:
                 self.write_decomp(f, outdir)
-            if self.mod_hooks:
-                n = len(self.sorted_entries)
-                f.write("\n/* guest mod hooks: on */\n")
-                f.write("static uint8_t mod_hook_flags[%d] = {0};\n" % n)
-                f.write("static const PpcFunc mod_bodies[] = {\n")
-                for e in self.sorted_entries:
-                    f.write("    f_%08X%s,\n" % (self.sym(e), "_orig" if e in self.hooks else ""))
-                f.write("};\n")
-                f.write("extern void ppc_mod_register(unsigned, uint8_t*, const PpcFunc*);\n")
-                f.write("__attribute__((constructor)) static void register_mod_hooks(void) {\n")
-                f.write("    ppc_mod_register(%d, mod_hook_flags, mod_bodies);\n}\n" % n)
         with _Output(os.path.join(outdir, "imports.c")) as f:
             f.write('#include "funcs.h"\n\nvoid hle_unimplemented(Cpu* c, const char* lib, const char* name);\n\n')
             for s in func_slots:
@@ -580,10 +561,10 @@ class Recompiler:
                 f.write("PowerPC NaN propagation: on (verification build, ppc_nan.h)\n")
             if self.preserve_registers:
                 f.write("guest register preservation: on (CR liveness and ABI register-local passes off)\n")
-            if CRLIVE and not self.mod_hooks and not self.preserve_registers:
+            if CRLIVE and not self.preserve_registers:
                 f.write("CR writers: %d, %d with no live bit (liveness on%s)\n" % (
                     self.cr_stats[0], self.cr_stats[1], ", check build" if CR_CHECK else ""))
-            if (LEAF or NONLEAF) and not self.mod_hooks and not self.preserve_registers:
+            if (LEAF or NONLEAF) and not self.preserve_registers:
                 f.write("leaf functions with registers in locals: %d\n" % self.leaf_count)
                 f.write("functions with calls with registers in locals: %d\n" % self.nonleaf_count)
             if RAWSTORE:
@@ -601,11 +582,10 @@ if __name__ == "__main__":
     ap.add_argument("--insns-per-file", type=int, default=30000)
     ap.add_argument("--build", help="which build the rpx is, when it should not be identified by "
                                     "its SHA-256 (%s)" % ", ".join(b.name for b in game_builds.all_builds()))
-    ap.add_argument("--mod-hooks", action="store_true", default=os.environ.get("WWHD_RECOMP_MOD_HOOKS") == "1")
     ap.add_argument("--preserve-registers", action="store_true",
                     help="experimental patched RPX: preserve scratch GPR/FPR/CR writes across guest calls")
     ap.add_argument("--decomp-hooks", help="the decomp build's function list (tools/decomp_build/gen.py)")
-    ap.add_argument("--ppc-nan-propagation", action="store_true", default=os.environ.get("WWHD_RECOMP_PPC_NAN") == "1",
+    ap.add_argument("--ppc-nan-propagation", action="store_true", default=os.environ.get("PAINTSPLASH_RECOMP_PPC_NAN") == "1",
                     help="verification builds: float instructions return the NaN operand the PowerPC would (ppc_nan.h)")
     a = ap.parse_args()
     ppc2c.NAN_PROPAGATION = a.ppc_nan_propagation
@@ -614,5 +594,5 @@ if __name__ == "__main__":
         build = game_builds.by_name(a.build)
         if build is None:
             sys.exit("unknown build %r; known: %s" % (a.build, ", ".join(b.name for b in game_builds.all_builds())))
-    Recompiler(a.rpx, build, mod_hooks=a.mod_hooks, decomp_hooks=a.decomp_hooks,
+    Recompiler(a.rpx, build, decomp_hooks=a.decomp_hooks,
                preserve_registers=a.preserve_registers).run(a.outdir, a.insns_per_file)

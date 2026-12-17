@@ -23,20 +23,14 @@
 #include "gameid.h"
 #include "recomp/program.h"
 #include "runtime.h"
-#include "wwhd/gpack.h"
+#include "paintsplash/gpack.h"
 
 namespace packs {
 namespace {
 
 std::mutex g_mu;
-std::string g_gameDir, g_cfg, g_randoDir, g_randoUsed, g_colorsDir;
-std::string g_packsDir, g_enabledText;  // the packs' folder and the enabled.txt this run started with (file_service)
-std::atomic<int> g_fileSwitch{0};
-std::atomic<bool> g_fileSwitchSeen{false};  // the app has it (it asks the player: the game waits for the answer)
-std::atomic<int> g_fileSwitchAnswer{0};     // 1: back to the file select (the player's Cancel)
-std::atomic<uint32_t> g_colorsGen{0};
+std::string g_gameDir, g_cfg;
 bool g_done = false;
-bool g_cs = false;
 recomp::CodePatch g_patch;
 std::vector<Status> g_status;
 uint32_t g_caveEnd = kCodeCave;
@@ -327,38 +321,8 @@ void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string,
     }
 }
 
-// the randomizer's output (rando.h): its executable is compiled and run instead of the game's, its
-// content/ files win over the game's and the packs'
-void add_randomizer() {
-    g_randoUsed.clear();
-    if (g_randoDir.empty()) return;
-    const std::string rpx = g_randoDir + "/code/cking.rpx";
-    std::string bytes = read_file(rpx);
-    if (bytes.empty()) {
-        LOG("[rando] %s missing: playing the game as it is", rpx.c_str());
-        return;
-    }
-    size_t n = index_content(g_randoDir + "/content");
-    uint8_t h[20];
-    disc::sha1((const uint8_t*)bytes.data(), bytes.size(), h);
-    char hex[41];
-    for (int i = 0; i < 20; i++) snprintf(hex + 2 * i, 3, "%02x", h[i]);
-    g_patch.rpx = rpx;
-    {  // the game's own .text end: the randomizer's code follows it (CodePatch::noEabiLo)
-        recomp::Program vanilla;
-        vanilla.patch = nullptr;
-        std::string err;
-        if (vanilla.parse(read_bytes(gameid::game_rpx_path(g_gameDir)), err)) g_patch.noEabiLo = vanilla.textHi;
-    }
-    // ("relocs": its code compiled with its relocations' values, Program::relocFixes)
-    g_patch.key += std::string(g_patch.key.empty() ? "" : " ") + "rando " + hex + " relocs noeabi";
-    g_randoUsed = rpx;
-    LOG("[rando] %s (%s), %zu game files from %s/content", rpx.c_str(), hex, n, g_randoDir.c_str());
-    recomp::set_code_patch(&g_patch);
-}
-
 uint64_t game_title(const std::string& gameDir, uint32_t crc) {
-    uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
+    uint64_t mine = crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
     std::string meta = read_file(gameDir + "/meta/meta.xml");
     size_t at = meta.find("<title_id");
     size_t gt = at == std::string::npos ? at : meta.find('>', at);
@@ -380,41 +344,16 @@ uint64_t game_title(const std::string& gameDir, uint32_t crc) {
 
 }  // namespace
 
-void set_randomizer(const std::string& outDir) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_randoDir = outDir;
-}
-
-void set_link_colors(const std::string& dir) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_colorsDir = dir;
-    g_colorsGen++;
-}
-
-std::string link_colors_used() {
-    std::lock_guard<std::mutex> lk(g_mu);
-    return g_colorsDir;
-}
-
-uint32_t link_colors_gen() { return g_colorsGen.load(); }
-
-std::string executable(const std::string& gameDir) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    return g_randoUsed.empty() ? gameid::game_rpx_path(gameDir) : g_randoUsed;
-}
-
 void init(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
     const std::string dir = parent(gameDir) + "/packs";
     std::string cfg = read_file(dir + "/enabled.txt");
-    const char* tp = getenv("WWHD_CS_TASK_PERF");
+    const char* tp = getenv("PAINTSPLASH_CS_TASK_PERF");
     const bool taskPerf = !(tp && atoi(tp) == 0);
-    if (g_done && g_gameDir == gameDir && g_cfg == cfg + "\n" + g_randoDir + (taskPerf ? "\ncs-task-perf" : "")) return;
+    if (g_done && g_gameDir == gameDir && g_cfg == cfg + (taskPerf ? "\ncs-task-perf" : "")) return;
     g_done = true;
     g_gameDir = gameDir;
-    g_packsDir = dir;
-    g_enabledText = cfg;
-    g_cfg = cfg + "\n" + g_randoDir + (taskPerf ? "\ncs-task-perf" : "");
+    g_cfg = cfg + (taskPerf ? "\ncs-task-perf" : "");
     g_patch = {};
     g_status.clear();
     g_caveEnd = kCodeCave;
@@ -424,33 +363,6 @@ void init(const std::string& gameDir) {
     g_customShaders.clear();
     g_textureRules.clear();
     recomp::set_code_patch(nullptr);
-    {
-        std::ifstream f(gameid::game_rpx_path(gameDir), std::ios::binary);
-        char hdr[0x1C] = {};
-        uint32_t entry = 0;
-        if (f.read(hdr, sizeof hdr))
-            entry = gameid::entry_of(hdr);
-        const gameid::Build* b = gameid::by_entry(entry);
-        g_cs = b && b->game == gameid::Game::ColorSplash;
-    }
-    if (g_cs) g_randoUsed.clear();
-    struct Last {  // on every way out: the randomizer last (its files win), then a player model's pack over it
-        const std::string& dir;
-        const std::string& cfg;
-        ~Last() {
-            if (g_cs) return;
-            add_randomizer();
-            // (a GameCube player model, ModPacks.preparePlayerModel: its permanent_3d.pack is made from the one this game
-            // plays, a randomized game's own included, so it goes over the randomizer's)
-            for (auto& line : split(cfg, '\n')) {
-                auto f = split(line, '\t');
-                if (f.size() >= 2 && f[0] == "pack" && f[1].rfind("gcmodel-", 0) == 0) {
-                    size_t n = index_content(dir + "/" + f[1] + "/content");
-                    LOG("[packs] player model %s: %zu game files over the others", f[1].c_str(), n);
-                }
-            }
-        }
-    } last{dir, cfg};
     std::vector<std::string> folders;
     std::map<std::string, std::map<std::string, std::string>> selection;
     for (auto& line : split(cfg, '\n')) {
@@ -490,13 +402,11 @@ void init(const std::string& gameDir) {
             continue;
         }
         st.name = rules.name;
-        if (g_cs) {
-            if (!rules.titleIds.empty()) {
-                uint64_t mine = game_title(gameDir, m.crc);
-                if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
-                    g_status.push_back(st);
-                    continue;
-                }
+        if (!rules.titleIds.empty()) {
+            uint64_t mine = game_title(gameDir, m.crc);
+            if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
+                g_status.push_back(st);
+                continue;
             }
         }
         PackFiles pf = pack_files(pdir, rules);
@@ -571,42 +481,17 @@ void apply_memory() {
     std::lock_guard<std::mutex> lk(g_mu);
     for (auto& w : g_patch.writes) memcpy(mem::ptr(w.addr), w.bytes.data(), w.bytes.size());
     if (!g_patch.writes.empty()) LOG("[packs] wrote %zu patches into guest memory", g_patch.writes.size());
-    // the randomizer's executable: its relocations' values, as a console's loader writes them (Program::relocFixes;
-    // its item functions' pointers in .data are only in them)
-    if (!g_randoUsed.empty()) {
-        recomp::Program p;  // (patch: g_patch, whose rpx is the randomizer's)
-        std::string err;
-        std::vector<uint8_t> bytes = read_bytes(g_randoUsed);
-        if (!p.parse(bytes, err)) {
-            LOG("[rando] relocations: %s", err.c_str());
-            return;
-        }
-        size_t changed = 0;
-        for (auto& f : p.relocFixes) {
-            uint8_t* m = mem::ptr(f.addr);
-            uint8_t v[4] = {(uint8_t)(f.value >> 24), (uint8_t)(f.value >> 16), (uint8_t)(f.value >> 8), (uint8_t)f.value};
-            const uint8_t* src = f.size == 4 ? v : v + 2;
-            if (memcmp(m, src, f.size) != 0) {
-                memcpy(m, src, f.size);
-                changed++;
-            }
-        }
-        LOG("[rando] %zu relocations, %zu values written into guest memory", p.relocFixes.size(), changed);
-    }
 }
 
-// WWHD_PACK_TRACE=1: how often each block of the packs' code runs (emit.cpp, trace), logged every 5 s
-// as "address +runs since the last report" (game thread)
-extern "C" void wwhd_pack_trace(Cpu* c, uint32_t addr) {
+extern "C" void paintsplash_pack_trace(Cpu* c, uint32_t addr) {
     static std::vector<uint32_t> runs((kCodeCaveEnd - kCodeCave) / 4), reported((kCodeCaveEnd - kCodeCave) / 4);
     static auto last = std::chrono::steady_clock::now();
     uint32_t i = (addr - kCodeCave) / 4;
     if (i >= runs.size()) return;
     runs[i]++;
-    // WWHD_PACK_TRACE_AT=addr,addr...: registers at those blocks (the first 5 runs, then every 150th)
     static const std::vector<uint32_t> at = [] {
         std::vector<uint32_t> v;
-        if (const char* e = getenv("WWHD_PACK_TRACE_AT"))
+        if (const char* e = getenv("PAINTSPLASH_PACK_TRACE_AT"))
             for (const char* p = e; *p;) {
                 char* q;
                 v.push_back((uint32_t)strtoul(p, &q, 16));
@@ -716,34 +601,7 @@ std::vector<DirEntry> content_entries(const std::string& relDir) {
     return it == g_contentEntries.end() ? std::vector<DirEntry>{} : it->second;
 }
 
-// Compat: packs are made on 1080p consoles / Cemu, where the game's TV layout size (1920x1080, a
-// constant it sets at start) is also the size of its TV HUD buffer. In this port the game draws its
-// TV HUD into a 1280x720 buffer: scissors a pack computes from the layout size lie outside it (Minimap
-// HD's island picture; the color buffer is then dropped). When pack code asks for that size, it gets
-// the size of the color buffer the calling thread bound last (target 0: the HUD buffer while the HUD
-// draws). The game's own calls are unchanged.
-namespace {
-thread_local uint32_t t_cbW = 0, t_cbH = 0;
-bool from_pack(uint32_t lr) { return lr >= kCodeCave && lr < g_caveEnd; }
-}  // namespace
-void note_color_buffer(uint32_t w, uint32_t h) { t_cbW = w, t_cbH = h; }
-
 }  // namespace packs
-
-extern "C" {
-void f_02739594_orig(Cpu* c);  // TV layout width as an integer (EU 02739E50)
-void f_027395E4_orig(Cpu* c);  // ... height (EU 02739EA0)
-}
-extern "C" void hook_02739594(Cpu* c) {
-    uint32_t lr = c->lr;
-    f_02739594_orig(c);
-    if (packs::from_pack(lr) && packs::t_cbW) c->r[3] = packs::t_cbW;
-}
-extern "C" void hook_027395E4(Cpu* c) {
-    uint32_t lr = c->lr;
-    f_027395E4_orig(c);
-    if (packs::from_pack(lr) && packs::t_cbH) c->r[3] = packs::t_cbH;
-}
 
 namespace packs {
 uint32_t cave_end() { return g_caveEnd; }
@@ -825,13 +683,12 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
         out += "content\t" + std::to_string(pf.contentFiles) + "\t" + std::to_string(added.size()) + "\n";
         for (size_t i = 0; i < added.size() && i < 5; i++) out += "added\t" + clean(added[i]) + "\n";
     }
-    // made for another game version (rules.txt titleIds; USA 0005000010143500, EUR ...600, JPN ...400)
     if (!rules.titleIds.empty()) {
         uint64_t mine = game_title(gameDir, gpack::module_crc(read_bytes(gameid::game_rpx_path(gameDir))));
         if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
             std::string v;
             for (uint64_t t : rules.titleIds) {
-                const char* n = t == 0x0005000010143500ull ? "USA" : t == 0x0005000010143600ull ? "EUR" : t == 0x0005000010143400ull ? "JPN" : t == 0x000500001F600A00ull ? "CS-USA" : t == 0x000500001F600B00ull ? "CS-EUR" : t == 0x000500001F600900ull ? "CS-JPN" : "?";
+                const char* n = t == 0x000500001F600A00ull ? "CS-USA" : t == 0x000500001F600B00ull ? "CS-EUR" : t == 0x000500001F600900ull ? "CS-JPN" : "?";
                 if (v.find(n) == std::string::npos) v += (v.empty() ? "" : ", ") + std::string(n);
             }
             out += "versions\t" + v + "\n";
@@ -841,62 +698,4 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
     return out;
 }
 
-}  // namespace packs
-
-// Mod packs per save file (the app's Mods > Mod packs > Per save file): enabled_<N>.txt holds save file N's list,
-// enabled.txt the one this run started with. When the file select's controller goes into Start (its file numbered, not
-// loaded yet: warp.cpp name_state) and that file's list is another, the game waits here for the app's answer: a
-// restart with that file's packs, back to the files (file_switch_back), or on (file_switch_continue).
-#include "mods/mods.h"
-#include "savestate.h"
-namespace packs {
-
-void file_service(Cpu* c) {
-    static int prev = 0;
-    const int state = mods::name_state(c);
-    const bool started = state == 2 && prev != 2;
-    prev = state;
-    if (!started || mods::save_page_foreign()) return;  // (another game's file: the app restarts into that game)
-    int file = mods::name_file() - 1;
-    if (file < 0 || file > 2) return;
-    std::string dir, running;
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        dir = g_packsDir;
-        running = g_enabledText;
-    }
-    if (dir.empty()) return;
-    struct stat st;
-    const std::string path = dir + "/enabled_" + std::to_string(file + 1) + ".txt";
-    if (stat(path.c_str(), &st) != 0) return;  // (packs aren't per save file)
-    if (read_file(path) == running) {
-        LOG("[packs] save file %d: its mod packs are the ones running", file + 1);
-        return;
-    }
-    LOG("[packs] save file %d has other mod packs: waiting for the app", file + 1);
-    g_fileSwitchSeen = false;
-    g_fileSwitchAnswer = 0;
-    g_fileSwitch = file + 1;
-    // (until the app answers: a restart, or file_switch_continue; an app that never took it: 15 s)
-    auto until = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-    while (g_fileSwitch.load() && (g_fileSwitchSeen.load() || std::chrono::steady_clock::now() < until))
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    if (g_fileSwitch.exchange(0)) LOG("[packs] no answer from the app: save file %d goes on with the packs running", file + 1);
-    else if (g_fileSwitchAnswer.exchange(0) == 1) {
-        LOG("[packs] save file %d not started: back to the files", file + 1);
-        mods::name_back_to_files(c);
-        prev = 1;
-    } else LOG("[packs] save file %d goes on with the packs running", file + 1);
-}
-
-int file_switch_wanted() {
-    int f = g_fileSwitch.load();
-    if (f) g_fileSwitchSeen = true;
-    return f;
-}
-void file_switch_continue() { g_fileSwitch = 0; }
-void file_switch_back() {
-    g_fileSwitchAnswer = 1;
-    g_fileSwitch = 0;
-}
 }  // namespace packs

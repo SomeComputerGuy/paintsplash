@@ -40,7 +40,7 @@ void _readLittleEndianAttributeU16x4(LatteDecompilerShader* shaderContext, Strin
 	src->addFmt("attrDecoder = attrDataSem{};" _CRLF, attributeInputIndex);
 }
 
-// WWHD (issue #17, PowerVR): PowerVR D-Series drivers decode the shift-and-mask byte swap below wrongly
+// PAINTSPLASH (issue #17, PowerVR): PowerVR D-Series drivers decode the shift-and-mask byte swap below wrongly
 // (black 3D with stretched triangles; upstream ZeldaWWHDRecomp/ZeldaWWHDRecomp#207). There each component's
 // bytes are unpacked to floats, reversed and packed again instead: no integer shifts (tested on a Pixel 10
 // Pro XL, Tensor G5 / PowerVR DXT-48-1536). Set once before the first translation.

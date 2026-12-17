@@ -1,4 +1,4 @@
-function(wwhd_decomp_hooks_digest path out)
+function(paintsplash_decomp_hooks_digest path out)
   file(STRINGS "${path}" lines)
   set(body "")
   foreach(line IN LISTS lines)

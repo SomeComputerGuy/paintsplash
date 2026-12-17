@@ -69,8 +69,7 @@ const CodePatch* g_patch = nullptr;
 void set_code_patch(const CodePatch* p) { g_patch = p; }
 const CodePatch* code_patch() { return g_patch; }
 
-bool Program::load(const std::string& given, std::string& err) {
-    const std::string& path = patch && !patch->rpx.empty() ? patch->rpx : given;
+bool Program::load(const std::string& path, std::string& err) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return err = "cannot open " + path, false;
     fseek(f, 0, SEEK_END);
@@ -146,7 +145,6 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         if (s.name == ".text") text = &s;
     if (!text) return err = "no .text section", false;
     textLo = text->addr;
-    noEabiLo = patch ? patch->noEabiLo : 0;
     textHi = text->addr + (uint32_t)text->data.size();
     std::vector<uint8_t> textBytes = text->data, cave;
     const CodePatch* pt = patch;  // (nullptr for the unpatched layout, compile.cpp)
@@ -274,7 +272,6 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
                     return err = buf, false;
                 }
                 uint32_t v = typ == R_PPC_ADDR32 ? tgt : typ == R_PPC_ADDR16_LO ? (tgt & 0xFFFF) : typ == R_PPC_ADDR16_HI ? tgt >> 16 : ((tgt + 0x8000) >> 16) & 0xFFFF;
-                relocFixes.push_back({off, n, v});
                 if (target.name == ".text" && off >= textLo && (uint64_t)(off - textLo) + n <= (uint64_t)words.size() * 4)
                     for (uint32_t b = 0; b < n; b++) {
                         uint32_t a = off + b - textLo;

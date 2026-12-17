@@ -41,8 +41,8 @@ F1 = lambda n: "c->f[%d].ps1" % n
 
 def pass_on(var):
     """The switch of a code-quality pass (recomp.py's usage text): on unless var=0. With
-    WWHD_RECOMP_PLAIN=1 every pass is off unless its own variable is 1."""
-    return os.environ.get(var, "0" if os.environ.get("WWHD_RECOMP_PLAIN") == "1" else "1") != "0"
+    PAINTSPLASH_RECOMP_PLAIN=1 every pass is off unless its own variable is 1."""
+    return os.environ.get(var, "0" if os.environ.get("PAINTSPLASH_RECOMP_PLAIN") == "1" else "1") != "0"
 
 
 

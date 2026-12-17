@@ -12,8 +12,6 @@
 #include "runtime.h"
 #include "input.h"
 
-// gameplay mods (runtime/src/mods): HUD drawn into the TV image
-namespace mods { void draw_overlay(id<MTLCommandBuffer> cmd, id<MTLTexture> tex); }
 
 namespace gfx {
 Renderer R;
@@ -24,9 +22,9 @@ const char* backend_name() { return "Metal"; }
 }  // namespace gfx
 
 // GamePad screen: the mouse stands in for the touch panel
-@interface WWDrcView : NSView
+@interface PSDrcView : NSView
 @end
-@implementation WWDrcView
+@implementation PSDrcView
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
 - (void)touch:(NSEvent*)e down:(bool)down {
     NSPoint p = [self convertPoint:e.locationInWindow fromView:nil];
@@ -95,23 +93,22 @@ static void create_window() {
         beginActivityWithOptions:NSActivityUserInitiated | NSActivityLatencyCritical | NSActivityIdleDisplaySleepDisabled
                           reason:@"game running"];
     (void)activity;
-    // scripted test runs (WWHD_NO_HOST_INPUT) run as a background app: no Dock icon, never takes the
-    // keyboard focus from the user's game
-    [NSApp setActivationPolicy:getenv("WWHD_NO_HOST_INPUT") ? NSApplicationActivationPolicyAccessory
+    // scripted test runs (PAINTSPLASH_NO_HOST_INPUT) run as a background app: no Dock icon, never takes the
+    [NSApp setActivationPolicy:getenv("PAINTSPLASH_NO_HOST_INPUT") ? NSApplicationActivationPolicyAccessory
                                                            : NSApplicationActivationPolicyRegular];
-    NSWindow* tv = make_window(R.tv, @"The Legend of Zelda: The Wind Waker HD (recompiled)", nil, 1280, 720, NSMakePoint(0, 0));
+    NSWindow* tv = make_window(R.tv, @"Paint Splash", nil, 1280, 720, NSMakePoint(0, 0));
     install_menu(tv);
     [tv center];
-    if (!getenv("WWHD_NO_GAMEPAD")) {
+    if (!getenv("PAINTSPLASH_NO_GAMEPAD")) {
         // GamePad screen to the right of the TV window
         NSRect f = tv.frame;
-        NSWindow* drc = make_window(R.drc, @"GamePad", [[WWDrcView alloc] initWithFrame:NSMakeRect(0, 0, 427, 240)], 427, 240,
+        NSWindow* drc = make_window(R.drc, @"GamePad", [[PSDrcView alloc] initWithFrame:NSMakeRect(0, 0, 427, 240)], 427, 240,
                                     NSMakePoint(NSMaxX(f) + 8, NSMinY(f)));
         g_drc_window = drc;
         drc.releasedWhenClosed = NO;  // closing only hides it; the Input menu can bring it back
         if (!input::pro_controller()) [drc orderFront:nil];  // Pro Controller: GamePad window starts hidden
     }
-    if (getenv("WWHD_NO_HOST_INPUT")) {
+    if (getenv("PAINTSPLASH_NO_HOST_INPUT")) {
         [tv orderBack:nil];  // scripted test run: stay behind, don't take focus
     } else {
         [tv makeKeyAndOrderFront:nil];
@@ -158,8 +155,8 @@ fragment float4 present_fs(VOut in [[stage_in]], texture2d<float> tex [[texture(
 }
 )";
 
-// enhancement, toggled in game (Graphics menu or 8; WWHD_FXAA=1 starts with it on)
-static std::atomic<bool> g_fxaa{getenv("WWHD_FXAA") != nullptr};
+// enhancement, toggled in game (Graphics menu or 8; PAINTSPLASH_FXAA=1 starts with it on)
+static std::atomic<bool> g_fxaa{getenv("PAINTSPLASH_FXAA") != nullptr};
 bool fxaa_enabled() { return g_fxaa.load(std::memory_order_relaxed); }
 void set_fxaa(bool v) { g_fxaa = v; LOG("[gfx] edge smoothing (FXAA) %s", v ? "on" : "off"); }
 
@@ -224,7 +221,7 @@ void end_encoder() {
         R.enc = nil;
         // submit work in chunks so the GPU starts while the frame is still being built (like the
         // hardware command processor), instead of all at once on swap
-        static const bool chunked = getenv("WWHD_NO_CHUNK") == nullptr;
+        static const bool chunked = getenv("PAINTSPLASH_NO_CHUNK") == nullptr;
         if (chunked && g_draws_since_commit >= 256 && R.cmd) {
             void pool_retire(id<MTLCommandBuffer> cmd);
             pool_retire(R.cmd);
@@ -350,7 +347,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
                                                                                      width:w
                                                                                     height:h
                                                                                  mipmapped:NO];
-        d.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;  // render target: mod overlays
+        d.usage = MTLTextureUsageShaderRead;
         d.storageMode = MTLStorageModePrivate;
         scr.tex = [R.device newTextureWithDescriptor:d];
     }
@@ -359,13 +356,12 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
             sourceSize:MTLSizeMake(w, h, 1) toTexture:scr.tex destinationSlice:0 destinationLevel:0
      destinationOrigin:MTLOriginMake(0, 0, 0)];
     [b endEncoding];
-    if (target & 1) ::mods::draw_overlay(command_buffer(), scr.tex);  // HUD of gameplay mods (stamina wheel)
 }
 
-// debug: WWHD_DUMP_FRAMES=100,300 writes the TV image of those frames to frame_<n>.png
+// debug: PAINTSPLASH_DUMP_FRAMES=100,300 writes the TV image of those frames to frame_<n>.png
 static std::set<uint64_t> g_dump_frames = [] {
     std::set<uint64_t> f;
-    if (const char* e = getenv("WWHD_DUMP_FRAMES"))
+    if (const char* e = getenv("PAINTSPLASH_DUMP_FRAMES"))
         for (const char* p = e; *p;) {
             f.insert(strtoull(p, (char**)&p, 10));
             while (*p == ',') p++;
@@ -579,7 +575,7 @@ void cache_warm_step();
 
 void swap() {
     cache_warm_step();
-    static bool sync_gpu = getenv("WWHD_SYNC_GPU") != nullptr;  // debug: no CPU/GPU overlap
+    static bool sync_gpu = getenv("PAINTSPLASH_SYNC_GPU") != nullptr;  // debug: no CPU/GPU overlap
     if (sync_gpu) wait_idle();
     end_encoder();
     if (log_this_frame()) LOG("[frame] end %llu", (unsigned long long)R.frame);
@@ -614,7 +610,7 @@ extern uint64_t g_stat_invalidates, g_stat_invalidated_surfaces;
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     g_stat_invalidates++;
     static int logged = 0;
-    if (getenv("WWHD_LOG_INVALIDATE") && (flags & 0x2) && logged++ < 400)
+    if (getenv("PAINTSPLASH_LOG_INVALIDATE") && (flags & 0x2) && logged++ < 400)
         LOG("[inval] frame %llu flags %X addr %08X size %X", (unsigned long long)R.frame, flags, addr, size);
     // GX2_INVALIDATE_MODE_TEXTURE (0x2): the CPU wrote texture data; force a full check of surfaces in
     // range on next use. Uniform/attribute/shader invalidations need nothing here.
@@ -630,7 +626,7 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
             s->dirty = true;
             g_stat_invalidated_surfaces++;
             static int lg = 0;
-            if (getenv("WWHD_LOG_INVALIDATE") && lg++ < 300)
+            if (getenv("PAINTSPLASH_LOG_INVALIDATE") && lg++ < 300)
                 LOG("[inval]   marks %08X %ux%u fmt %X size %X (range %08X+%X)", a, s->width, s->height, s->format, s->dataSize, addr, size);
         }
 }

@@ -23,8 +23,6 @@
 #include "../runtime.h"
 #include "../savestate.h"
 #include "os_time.h"
-#include "picto_quest.h"
-#include "mods/mods.h"
 
 namespace {
 
@@ -186,8 +184,6 @@ void make_parent_dirs(const std::string& path) {
         if (path[i] == '/') mkdir(path.substr(0, i).c_str(), 0777);
 }
 
-// a file another app put there (a sync tool's copy of cking.sav, issue #70) may not be writable for this app; the
-// folder is ours, so the file is swapped for an own copy of it before the game writes into it
 void own_file_for_writing(const std::string& hp) {
     if (access(hp.c_str(), F_OK) != 0 || access(hp.c_str(), W_OK) == 0) return;
     std::string bytes;
@@ -229,12 +225,8 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     }
     std::string m = mode;
     if (m.find('b') == std::string::npos) m += "b";
-    if (mode == "r" || mode == "rb")  // seamless houses: the house in sea room 50's slot (mods/seamless_houses.cpp)
-        if (std::string alt = mods::seamless_file(gpath); !alt.empty()) hp = alt;
     FILE* f = fopen(hp.c_str(), m.c_str());
     TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
-    if (mods::trace_on() && gpath.rfind("/vol/content", 0) == 0)  // seamless-houses: what a scene change loads
-        mods::trace("fs open %s%s", gpath.c_str() + 12, f ? "" : " (not found)");
     if (!f) return FS_NOT_FOUND;
     // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
     // for this app (issue #70; no other app can enter files/ anyway)
@@ -256,8 +248,7 @@ FILE* file(uint32_t h) {
 
 int32_t stat_path(const std::string& gpath, uint32_t out) {
     struct stat st;
-    std::string hp = mods::seamless_file(gpath);  // (seamless houses: sea room 50's current archive)
-    if (hp.empty()) hp = host_path(gpath);
+    std::string hp = host_path(gpath);
     if (stat(hp.c_str(), &st) != 0) return FS_NOT_FOUND;
     fill_stat(out, st);
     return FS_OK;
@@ -469,33 +460,6 @@ HLE(coreinit, FSCloseFile) {
     ret_cmd(c, arg(c, 1), found ? FS_OK : (uint32_t)-0x400);
 }
 
-// Quest Logs that earlier builds stamped with the time since the start instead of the date (os_time.h)
-// get the file's last-modified time as their date when the game reads them, and converted GameCube
-// files stuck in Lenzo's Picto Box test get the Deluxe Picto Box (picto_quest.h); the game writes the
-// result back with its next save. (Original project, devel 2dd617a3 / 42f6e3d3: #322, #306.)
-bool story_file(uint32_t h) {
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_files.find(h);
-    if (it == g_files.end()) return false;
-    const std::string& p = it->second.path;
-    return p.size() >= 9 && !strcasecmp(p.c_str() + p.size() - 9, "cking.sav");
-}
-void repair_save_blocks(FILE* f, uint64_t start, uint32_t dst, size_t n) {
-    struct stat st;
-    if (fstat(fileno(f), &st) != 0) return;
-    const int64_t stamp = os_time::from_unix((int64_t)st.st_mtime);
-    for (uint32_t k = 0; k < 3; k++) {
-        const uint64_t block = (uint64_t)k * os_time::kSaveBlock;
-        if (block < start || block + os_time::kSaveBlock > start + n) continue;
-        uint8_t* data = mem::ptr(dst + (uint32_t)(block - start));
-        if (os_time::repair_save_stamp(data, stamp))
-            LOG("[save] Quest Log %u had no save date (earlier builds): using the file's date", k + 1);
-        if (picto_quest::repair(data))
-            LOG("[save] Quest Log %u (converted GameCube save): Lenzo's test passed without the Deluxe Picto Box, "
-                "given now as in HD", k + 1);
-    }
-}
-
 uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
     FILE* f = file(handle);
     if (!f) return 0;
@@ -505,16 +469,10 @@ uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
         for (size_t got; done < bytes && (got = fread(buf, 1, bytes - done < sizeof buf ? bytes - done : sizeof buf, f)) > 0;) done += got;
         return (uint32_t)done;
     }
-    const long start = story_file(handle) ? ftell(f) : -1;
     size_t n;
     {
         BlockingScope b;  // the calling thread waits for the disc; others on its core run
-        const auto t0 = std::chrono::steady_clock::now();
         n = fread(mem::ptr(dst), 1, bytes, f);
-        if (mods::trace_on() && start < 0)
-            mods::trace("fs read %zu bytes in %.2f ms", n,
-                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-        if (start >= 0) repair_save_blocks(f, (uint64_t)start, dst, n);
         memw::mark(dst, (uint32_t)n);  // DMA on the console: no flush follows
     }
     return (uint32_t)n;

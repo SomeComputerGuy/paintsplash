@@ -1,5 +1,3 @@
-// Wind Waker HD recompiled: boot sequence and the desktop entry point (Android starts from
-// android/jni_main.cpp instead).
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -35,10 +33,10 @@ const char* gpu_name();
 #include "gameid.h"
 #include "release.h"
 #include <sys/prctl.h>
-#ifdef WWHD_DEVICE_RECOMP
+#ifdef PAINTSPLASH_DEVICE_RECOMP
 #include "recomp/loader.h"
 #endif
-#ifdef WWHD_DECOMP
+#ifdef PAINTSPLASH_DECOMP
 #include "decomp/decomp.h"
 #endif
 
@@ -47,15 +45,15 @@ void trace_dump(FILE* f, unsigned last);
 void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t free_slot);
 
 static struct sigaction g_prev_action[NSIG];  // handlers before ours (Android: ART/debuggerd)
-static int g_crash_fd = -1;  // the crash log file being written (captures/tlozwwhd_*.log)
+static int g_crash_fd = -1;
 static timespec g_boot_time;     // for the time since start in a crash log
-static char g_crash_name[64] = "captures/tlozwwhd_%Y%m%d-%H%M%S.log";  // strftime format, with the app version
+static char g_crash_name[64] = "captures/paintsplash_%Y%m%d-%H%M%S.log";
 
 static void crash_write(const char* buf, int n) {
     write(2, buf, n);
     if (g_crash_fd >= 0) write(g_crash_fd, buf, n);
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_ERROR, "wwhd", buf);
+    __android_log_write(ANDROID_LOG_ERROR, "paintsplash", buf);
 #endif
 }
 
@@ -77,8 +75,6 @@ static int describe_host(char* buf, size_t cap, uintptr_t addr) {
     return n < 0 ? 0 : (size_t)n >= cap ? (int)cap - 1 : n;
 }
 
-// a crash log to send with a report: captures/tlozwwhd_VERSION_YYYYmmdd-HHMMSS.log (the app's files
-// folder; the app offers it for sharing, CrashLogs.java). Also used for game halts (coreinit_misc.cpp).
 static char g_crash_path[96];
 void crash_log_open() {
     mkdir("captures", 0755);
@@ -100,20 +96,12 @@ void crash_log_close() {
     crash_write(buf, n);
 }
 
-// how long the game ran and where in the game it is: "12 min 3 s after start, stage "sea", game frame
-// 21000" (crash logs, About > Share game log; signal safe enough for the crash handler)
 int run_place(char* buf, int cap) {
     if (g_boot_time.tv_sec == 0 && g_boot_time.tv_nsec == 0) return snprintf(buf, cap, "game not started");
     timespec now{};
     clock_gettime(CLOCK_MONOTONIC, &now);
     long secs = (long)(now.tv_sec - g_boot_time.tv_sec);
     int n = snprintf(buf, cap, "%ld min %ld s after start", secs / 60, secs % 60);
-    if (mem::game_loaded() && !release::is_color_splash(release::id()) && n < cap) {
-        const char* stage = (const char*)mem::ptr(release::data(0x1046F0B0) + 0x5134);  // as savestate.cpp stage_name
-        char st[9] = {};
-        for (int i = 0; i < 8 && stage[i] >= 0x20 && stage[i] <= 0x7E; i++) st[i] = stage[i];
-        n += snprintf(buf + n, cap - n, ", stage \"%s\", game frame %u", st, ld32(release::data(0x101FF558)));
-    }
     return std::min(n, cap - 1);
 }
 
@@ -140,12 +128,12 @@ void crash_log_details() {
     }
 }
 
-extern "C" void wwhd_compile_journal_on_crash() __attribute__((weak));  // vk/vk_draw.cpp
+extern "C" void paintsplash_compile_journal_on_crash() __attribute__((weak));
 
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
-    if (wwhd_compile_journal_on_crash) wwhd_compile_journal_on_crash();
+    if (paintsplash_compile_journal_on_crash) paintsplash_compile_journal_on_crash();
     uintptr_t a = (uintptr_t)si->si_addr;
     uintptr_t base = (uintptr_t)PPC_MEM_BASE;
     crash_log_open();
@@ -247,12 +235,11 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 }
 
 static void install_crash_handler() {
-    // the app version in the log's name (WWHD_APP_VERSION from the app; letters, digits, '.', '-')
-    if (const char* v = getenv("WWHD_APP_VERSION")) {
+    if (const char* v = getenv("PAINTSPLASH_APP_VERSION")) {
         std::string s;
         for (const char* p = v; *p && s.size() < 16; p++)
             if (isalnum((unsigned char)*p) || *p == '.' || *p == '-') s += *p;
-        if (!s.empty()) snprintf(g_crash_name, sizeof g_crash_name, "captures/tlozwwhd_%s_%%Y%%m%%d-%%H%%M%%S.log", s.c_str());
+        if (!s.empty()) snprintf(g_crash_name, sizeof g_crash_name, "captures/paintsplash_%s_%%Y%%m%%d-%%H%%M%%S.log", s.c_str());
     }
     static char altstack[1 << 16];
     stack_t ss{};
@@ -300,9 +287,8 @@ void boot_runtime() {
 
     LoadedModule& m = g_module;
     std::string rpx = gameid::game_rpx_path(config::game_dir);
-#ifdef WWHD_DEVICE_RECOMP
+#ifdef PAINTSPLASH_DEVICE_RECOMP
     packs::init(config::game_dir);  // mod packs: patched code (compiled with them) and data
-    rpx = packs::executable(config::game_dir);  // (the randomizer's, packs.h)
     if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
     packs::apply_memory();
     std::string err;
@@ -327,7 +313,7 @@ void boot_runtime() {
     exception_report::sink.store(+[](const char* message) noexcept {
         LOG("[runtime error] %s", message);
     }, std::memory_order_release);
-#ifdef WWHD_DECOMP
+#ifdef PAINTSPLASH_DECOMP
     decomp::init();
 #endif
     init_data_imports();

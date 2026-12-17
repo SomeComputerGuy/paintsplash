@@ -48,7 +48,7 @@ static float parse_scale(const char* e) {
     float f = e ? (float)atof(e) : 1.0f;
     return std::clamp(f > 0 ? f : 1.0f, 1.0f, 4.0f);
 }
-static std::atomic<float> g_res_requested{parse_scale(getenv("WWHD_RES_SCALE"))};
+static std::atomic<float> g_res_requested{parse_scale(getenv("PAINTSPLASH_RES_SCALE"))};
 static float g_res_frame = g_res_requested.load();  // render thread: the factor for this frame
 float res_scale() { return g_res_frame; }
 void set_res_scale(float f) {
@@ -56,10 +56,10 @@ void set_res_scale(float f) {
     LOG("[gfx] internal resolution %gx", g_res_requested.load());
 }
 void latch_res_scale() {
-    // test aid: WWHD_RES_SCALE_AT=frame:factor,... switches the factor at those frames
+    // test aid: PAINTSPLASH_RES_SCALE_AT=frame:factor,... switches the factor at those frames
     static std::vector<std::pair<uint64_t, float>> at = [] {
         std::vector<std::pair<uint64_t, float>> v;
-        if (const char* e = getenv("WWHD_RES_SCALE_AT"))
+        if (const char* e = getenv("PAINTSPLASH_RES_SCALE_AT"))
             for (char* p = (char*)e; *p;) {
                 uint64_t f = strtoull(p, &p, 10);
                 if (*p++ != ':') break;
@@ -73,11 +73,10 @@ void latch_res_scale() {
     g_res_frame = g_res_requested.load(std::memory_order_relaxed);
 }
 
-// the factor a render target gets. Shadow maps (depth arrays: the game's cascades) can have their
-// own factor (WWHD_SHADOW_SCALE=n; default: the same as everything else).
+// own factor (PAINTSPLASH_SHADOW_SCALE=n; default: the same as everything else).
 static float target_scale(const Surface* s) {
     if (s->fmt.compressed || s->mips > 1) return 1.0f;
-    static const float shadow = getenv("WWHD_SHADOW_SCALE") ? parse_scale(getenv("WWHD_SHADOW_SCALE")) : 0.0f;
+    static const float shadow = getenv("PAINTSPLASH_SHADOW_SCALE") ? parse_scale(getenv("PAINTSPLASH_SHADOW_SCALE")) : 0.0f;
     if (shadow && s->isDepth && s->slices > 1) return shadow;
     return res_scale();
 }
@@ -126,7 +125,7 @@ static Surface* rescale(Surface* s) {
     resample(old, t, s->fmt, old.textureType == MTLTextureType2DArray ? (uint32_t)old.arrayLength : 1);
     s->tex = t;
     forget_texture_views();
-    if (getenv("WWHD_LOG_RESCALE"))
+    if (getenv("PAINTSPLASH_LOG_RESCALE"))
         LOG("[gfx] rescaled %08X %ux%u fmt %X to %lux%lu", s->addr, s->width, s->height, s->format, (unsigned long)t.width,
             (unsigned long)t.height);
     return s;
@@ -288,7 +287,7 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
             (unsigned long)s->fmt.pixel);
         return nullptr;
     }
-    if (forRendering && getenv("WWHD_LOG_RESCALE"))
+    if (forRendering && getenv("PAINTSPLASH_LOG_RESCALE"))
         LOG("[gfx] render target %08X %ux%ux%u fmt %X%s -> %lux%lu", s->addr, s->width, s->height, s->slices, s->format,
             s->isDepth ? " depth" : "", (unsigned long)s->tex.width, (unsigned long)s->tex.height);
     Surface* raw = s.get();

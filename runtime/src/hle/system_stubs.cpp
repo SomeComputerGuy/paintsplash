@@ -39,8 +39,7 @@ HLE(nlibcurl, curl_global_cleanup) {}
 HLE(vpad, VPADRead) {
     // (chan, VPADStatus* buf, count, int32* error) -> samples written
     uint32_t chan = arg(c, 0), st = arg(c, 1), count = arg(c, 2), err = arg(c, 3);
-    // debug: WWHD_TRACE_VPAD=n logs the guest call chain of the first n reads
-    static int trace = getenv("WWHD_TRACE_VPAD") ? atoi(getenv("WWHD_TRACE_VPAD")) : 0;
+    static int trace = getenv("PAINTSPLASH_TRACE_VPAD") ? atoi(getenv("PAINTSPLASH_TRACE_VPAD")) : 0;
     if (trace > 0) {
         trace--;
         char buf[256];
@@ -93,8 +92,7 @@ HLE(vpad, VPADRead) {
         for (int i = 0; i < 3; i++) stf32(st + 0x38 + i * 4, m.gyro[i]);
         for (int i = 0; i < 3; i++) stf32(st + 0x44 + i * 4, m.angle[i]);
         for (int i = 0; i < 9; i++) stf32(st + 0x6C + i * 4, m.dir[i]);
-        // debug: WWHD_MOTION_LOG=1 logs the motion values every 30th read, and the rumble commands
-        static const bool logMotion = getenv("WWHD_MOTION_LOG") != nullptr;
+        static const bool logMotion = getenv("PAINTSPLASH_MOTION_LOG") != nullptr;
         static int n = 0;
         if (logMotion && ++n % 30 == 0)
             LOG("[motion] acc %.2f %.2f %.2f  gyro %.3f %.3f %.3f  angle %.3f %.3f %.3f  dir.x %.2f %.2f %.2f", m.acc[0], m.acc[1],
@@ -105,8 +103,7 @@ HLE(vpad, VPADRead) {
     }
     // touch panel, raw coordinates as the hardware reports them (mapping from Cemu)
     static uint16_t last_tx = 0, last_ty = 0;
-    // debug: WWHD_TOUCH_LOG=1 logs the touch panel state when it changes
-    static const bool logTouch = getenv("WWHD_TOUCH_LOG") != nullptr;
+    static const bool logTouch = getenv("PAINTSPLASH_TOUCH_LOG") != nullptr;
     static bool lastTouch = false;
     if (logTouch && p.touch != lastTouch) LOG("[touch] %s %.3f, %.3f", p.touch ? "down" : "up", p.tx, p.ty);
     lastTouch = p.touch;
@@ -141,7 +138,7 @@ HLE(vpad, VPADGetTPCalibratedPointEx) {
 // (chan, uint8* pattern, uint8 length in bits): up to 120 steps of 1/120 s; length 0 stops
 HLE(vpad, VPADControlMotor) {
     uint32_t chan = arg(c, 0), pattern = arg(c, 1), bits = std::min<uint32_t>(arg(c, 2) & 0xFF, 120);
-    if (getenv("WWHD_MOTION_LOG") && pattern && bits)
+    if (getenv("PAINTSPLASH_MOTION_LOG") && pattern && bits)
         LOG("[rumble] %u bits: %02X %02X %02X %02X ...", bits, ld8(pattern), ld8(pattern + 1), ld8(pattern + 2), ld8(pattern + 3));
     uint8_t buf[15] = {};
     for (uint32_t i = 0; pattern && i < (bits + 7) / 8; i++) buf[i] = ld8(pattern + i);

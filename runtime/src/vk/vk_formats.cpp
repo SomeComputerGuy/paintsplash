@@ -8,7 +8,7 @@
 #include <mutex>
 #include <unordered_map>
 
-#include "../../third_party/wwhd_vk/bc_reference.h"
+#include "../../third_party/paintsplash_vk/bc_reference.h"
 #include "runtime.h"
 
 namespace gfx {
@@ -53,7 +53,7 @@ static FormatInfo bc_format(VkFormat native, uint32_t bpb, Convert decode, VkFor
     FormatInfo f = make(native, bpb);
     f.compressed = true;
     static const bool forceDecode = [] {
-        const char* e = getenv("WWHD_VK_FORCE_BC_DECODE");
+        const char* e = getenv("PAINTSPLASH_VK_FORCE_BC_DECODE");
         return e != nullptr && strcmp(e, "0") != 0;
     }();
     constexpr VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
@@ -278,7 +278,7 @@ static bool vertex_supported(VkFormat f) {
 
 uint32_t vertex_format_split_mask() {
     static const uint32_t mask = [] {
-        const char* e = getenv("WWHD_VK_VERTEX_FALLBACK");
+        const char* e = getenv("PAINTSPLASH_VK_VERTEX_FALLBACK");
         const bool force = e && strcmp(e, "1") == 0;
         uint32_t m = 0;
         const VkFormat raws[3] = {VK_FORMAT_R8G8B8_UINT, VK_FORMAT_R16G16B16_UINT, VK_FORMAT_R32G32B32_UINT};

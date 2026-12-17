@@ -1,0 +1,3114 @@
+package io.github.somecomputerguy.paintsplash;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class MainActivity extends Activity implements SurfaceHolder.Callback, ControlsView.Listener {
+    private static final String TAG = "paintsplash";
+    static volatile MainActivity instance;
+    private static boolean libraryLoaded, started;
+
+    // The redesigned touch controls (style "Flexible", context buttons, layout editor, HUD fades) and the
+    // screen layout "TV, GamePad on demand" are unfinished: hidden from the options, and saved settings
+    // of them are ignored, until this is true.
+    static final boolean NEW_TOUCH_CONTROLS = true;
+
+    // screen layouts
+    static final int LAYOUT_INSET = 0, LAYOUT_SIDE = 1, LAYOUT_TV = 2, LAYOUT_DRC_LARGE = 3, LAYOUT_ON_DEMAND = 4;
+    // "TV, GamePad on demand": the GamePad picture is shown instead of the TV picture (screen button)
+    private boolean drcShown;
+
+    static final long LOW_MEMORY_MB = 4608;
+    static final long VERY_LOW_MEMORY_MB = 3584;
+    static final long AREA_HEADSTART_MB = 7168;
+
+    // Android low on memory (it no longer tells running apps through onTrimMemory): the renderer frees the
+    // pipelines unused lately (made again when needed); checked every 2 s, at most every 30 s
+    private long memoryCheckedAt, memoryTrimmedAt;
+
+    private void checkMemory() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!started || now - memoryCheckedAt < 2000) return;
+        memoryCheckedAt = now;
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (am == null) return;
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        am.getMemoryInfo(mi);
+        // save states check it before they start (savestate.cpp set_memory_headroom)
+        Native.setOption("memory_headroom", (int) Math.max(0, (mi.availMem - mi.threshold) >> 20));
+        // the line itself: dynamic resolution reads the free memory more often than this check (vk_dynres.cpp)
+        Native.setOption("memory_threshold", (int) (mi.threshold >> 20));
+        if ((mi.lowMemory || mi.availMem < mi.threshold + (256L << 20)) && now - memoryTrimmedAt > 30000) {
+            memoryTrimmedAt = now;
+            Log.i(TAG, "memory low: " + (mi.availMem >> 20) + " MB available (threshold " + (mi.threshold >> 20) + " MB)");
+            Native.setOption("trim_memory", 1);
+        }
+    }
+
+    private final Runnable frontPoll = new Runnable() {
+        @Override
+        public void run() {
+            checkMemory();
+            if (lastController == null) usePadMap(firstController());  // (the one the menu's buttons page edits)
+            frontHandler.postDelayed(this, 250);
+        }
+    };
+    private final android.os.Handler frontHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private static final float TV_ASPECT = 16f / 9f, DRC_ASPECT = 854f / 480f;
+
+    SharedPreferences prefs;
+    // held here: SharedPreferences keeps its listeners only weakly
+    private final SharedPreferences.OnSharedPreferenceChangeListener crashInfoUpdater = (p, key) -> CrashLogs.updateInfo(this, p);
+    private SurfaceView surface;
+    private ControlsView controls;
+    private final InputMapper mapper = new InputMapper();
+    private boolean autoHidden;
+    private int surfaceW, surfaceH;  // the game view's size (screen pixels)
+    static final int DISPLAY_RES_AUTO = 0, DISPLAY_RES_FULL = 1;
+    private float bufScale = 1;      // buffer pixels per view pixel, as the surface has it now
+    private float bufRequested = 1;  // what was last asked for (setFixedSize)
+    private float renderScale = 1;   // the rendering resolution setting (the 3D view is 720 lines at 1x)
+
+    // the app's own texts in the menu language (Game > Menu language, English by default, #62;
+    // res/values-xx, what isn't translated stays English)
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
+        c.setLocale(new java.util.Locale(menuLanguage(base.getSharedPreferences("settings", MODE_PRIVATE))));
+        super.attachBaseContext(base.createConfigurationContext(c));
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        // the icon's shortcuts (res/xml/shortcuts.xml): this device as another's GamePad or screen, the game here
+        // not started at all
+        int padRole = BuildConfig.REMOTE_PLAY ? getIntent().getIntExtra(EXTRA_PAD_ROLE, 0) : 0;
+        if (padRole != 0 && !libraryLoaded) {
+            PadActivity.open(this, padRole);
+            finish();
+            return;
+        }
+        // Game > Other devices > Choose at the start: play here, the GamePad or the screen of another device (the start
+        // page in PadActivity's process: nothing of the game loaded for the other two); "play here" comes back with
+        // EXTRA_CHOSEN
+        if (BuildConfig.REMOTE_PLAY && !libraryLoaded && state == null && !getIntent().getBooleanExtra(EXTRA_CHOSEN, false)
+                && getSharedPreferences("settings", MODE_PRIVATE).getBoolean(PREF_START_CHOICE, false)) {
+            PadActivity.open(this, PadActivity.ROLE_CHOOSE);
+            finish();
+            return;
+        }
+        instance = this;
+        prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        getWindow().setDecorFitsSystemWindows(false);
+        // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
+        GraphicsPresets.firstStart(this, prefs, new File(gameDir()));
+        ModPacks.seedColorSplashPacks(baseDir(), prefs, PadLink.gameId(new File(gameDir()).getParentFile()));
+        if (!libraryLoaded) {
+            // static initializers in the library read these, so they must be set before it loads
+            setenv("PAINTSPLASH_RES_SCALE", prefs.getString("res_scale", "auto"));
+            setenv("PAINTSPLASH_DRC_RES_SCALE", prefs.getString("res_scale_drc", "auto"));
+            setenv("PAINTSPLASH_LANGUAGE", gameLanguage());
+            applyFrameGenSettings();
+            setenv("PAINTSPLASH_APP_VERSION", CrashLogs.appVersion(this));
+            int recordThread = prefs.getInt("record_thread", 0);
+            if (recordThread != 0) setenv("PAINTSPLASH_RECORD_THREAD", recordThread == 1 ? "1" : "0");
+            // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
+            if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", "1");
+            if (!prefs.getBoolean("cs_task_perf", true)) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
+            // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
+            if (GraphicsPresets.ramMb(this) < LOW_MEMORY_MB) setenv("PAINTSPLASH_LOW_MEMORY", "1");
+            if (GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB) setenv("PAINTSPLASH_HEADSTART", "0");
+            if (GraphicsPresets.ramMb(this) < AREA_HEADSTART_MB) setenv("PAINTSPLASH_AREA_HEADSTART", "1");
+            applyEnvironment();
+            CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
+            if (Os.getenv("PAINTSPLASH_DUMP_SHADERS") == null) Backup.deleteTree(new File(baseDir(), "shaders"));
+            // the game's release (meta.xml) before the library loads: its address constants are worked out then
+            setenv("PAINTSPLASH_RELEASE", PadLink.release(PadLink.gameId(new File(gameDir()).getParentFile())));
+            System.loadLibrary("paintsplash");
+            libraryLoaded = true;
+        }
+        tv = isTv(this) || (!BuildConfig.PUBLIC_RELEASE && "1".equals(Os.getenv("PAINTSPLASH_TV")));
+        if (tv && GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB && "1".equals(Os.getenv("PAINTSPLASH_TV_1080"))) displayMode1080();
+        // saves a phone brought while the game ran here (PadHost): in place before the game reads them
+        Backup.deleteTree(new File(baseDir(), PadLink.RECEIVING));  // (a transfer that broke off: never used)
+        File syncIn = new File(baseDir(), PadLink.INCOMING);
+        if (syncIn.isDirectory()) {
+            try {
+                PadLink.applySaves(baseDir(), syncIn);
+            } catch (IOException e) {
+                Log.w(TAG, "saves from the phone not applied", e);
+            }
+        }
+        if (BuildConfig.REMOTE_PLAY && prefs.getBoolean("pad_host", tv)) startPadHost();  // (a TV by default; a phone or tablet when switched on)
+        // the crash log's app section, kept current while settings change
+        CrashLogs.updateInfo(this, prefs);
+        prefs.registerOnSharedPreferenceChangeListener(crashInfoUpdater);
+        if (started) showGame();
+        else checkAndStart();
+    }
+
+    // ------------------------------------------------------------------ game language
+    // The console language the game sees (runtime: UCReadSysConfig), from the release's languages;
+    // by default the device's, else English. Applies at the next start.
+    static final String[] LANGUAGES = {"en", "fr", "de", "it", "es", "ja"};
+    static final String[] LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語"};
+    /** the app's own texts (Menu language): the game's languages (same indexes) and those only the app has (Russian,
+     *  res/values-ru); the game never gets one of these */
+    static final String[] MENU_LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru"};
+    static final String[] MENU_LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский"};
+
+    /** the release's languages (indexes into LANGUAGES): USA English, French, Spanish; EUR the first
+     *  five; JPN Japanese */
+    int[] gameLanguages() {
+        String r = Native.gameRelease(gameDir());
+        if ("EUR".equals(r)) return new int[] {0, 1, 2, 3, 4};
+        if ("JPN".equals(r)) return new int[] {5};
+        return new int[] {0, 1, 4};
+    }
+
+    String gameLanguage() {
+        String l = prefs.getString("language", "");
+        if (l.isEmpty()) l = java.util.Locale.getDefault().getLanguage();
+        for (String s : LANGUAGES)
+            if (s.equals(l)) return l;
+        return "en";
+    }
+
+    void setGameLanguage(String l) {
+        prefs.edit().putString("language", l).commit();
+    }
+
+    /** the language of the app's own texts (menus, hints, dialogs): its own setting, English unless chosen;
+     *  English, Russian (res/values-ru) or one of the release's languages (Menu language), whose letters the
+     *  game's font has */
+    static String menuLanguage(android.content.SharedPreferences p) {
+        String l = p.getString("menu_language", "en");
+        for (String s : MENU_LANGUAGES)
+            if (s.equals(l)) return l;
+        return "en";
+    }
+
+    String menuLanguage() { return menuLanguage(prefs); }
+
+    void setMenuLanguage(String l) {
+        prefs.edit().putString("menu_language", l).commit();
+    }
+
+    // the command recording thread applies from the next start
+    void setRecordThread(int mode) {
+        if (mode == prefs.getInt("record_thread", 0)) return;
+        prefs.edit().putInt("record_thread", mode).commit();
+        new GameDialog(this).title(R.string.opt_record_thread).message(R.string.record_thread_restart)
+                .button(R.string.gpu_driver_later, null)
+                .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    /** after the options menu closed with another game language (game) or menu language than it opened with */
+    void askRestartForLanguage(boolean game) {
+        new GameDialog(this).title(game ? R.string.opt_language : R.string.opt_menu_language)
+                .message(game ? R.string.language_restart : R.string.menu_language_restart)
+                .button(R.string.gpu_driver_later, null)
+                .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    File baseDir() {
+        File f = getExternalFilesDir(null);
+        return f != null ? f : getFilesDir();
+    }
+
+    // ------------------------------------------------------------------ Android TV
+    // On a TV (the TV launcher, or no touch screen) the game is played with a controller and the app is
+    // set up with the remote: no on-screen controls by default, no touch or microphone questions, the
+    // setup's buttons reached with the d-pad, and the game files also from the app's own folder (many
+    // TVs have no file chooser for other apps).
+
+    /** a TV, or another device without a touch screen */
+    static boolean isTv(android.content.Context c) {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        android.app.UiModeManager ui = c.getSystemService(android.app.UiModeManager.class);
+        return pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+                || (ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
+                || !pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN);
+    }
+
+    boolean tv;  // isTv, at the start
+
+    /** Controls > On-screen controls: on by default, off on a TV */
+    boolean onscreenControls() { return prefs.getBoolean("onscreen_controls", !tv); }
+
+    File importDir() { return new File(baseDir(), "import"); }
+
+    // ------------------------------------------------------------------ a phone as the GamePad
+    // On a TV (PadHost): announced in the local network; a phone running the app (PadActivity) becomes the
+    // GamePad: its buttons and touches come in here, the GamePad picture goes to it as video, it brings the
+    // game files and saves. On a phone: Game > Play on a TV turns it into that GamePad.
+    private PadHost padHost;
+
+    void startPadHost() {
+        if (padHost == null) padHost = new PadHost(this);
+        padHost.start();
+    }
+
+    /** Game > Other devices' value: who is joined now, else whether others can join this device */
+    String padHostState() {
+        String who = padHost != null ? padHost.joined() : "";
+        if (!who.isEmpty()) return who;
+        return getString(prefs.getBoolean("pad_host", tv) ? R.string.opt_on : R.string.opt_off);
+    }
+
+    // the options opened from a GamePad device: shown there only (see-through here, OptionsMenu.onlyOnGamePad); here
+    // again if it leaves while they are open
+    private OptionsMenu padOnlyMenu;
+
+    private void padMenu() {
+        OptionsMenu m = new OptionsMenu(this);
+        m.onlyOnGamePad(true);
+        m.setOnDismissListener(x -> { if (padOnlyMenu == m) padOnlyMenu = null; });
+        padOnlyMenu = m;
+        m.show();
+    }
+
+    void setPadHost(boolean on) {
+        prefs.edit().putBoolean("pad_host", on).apply();
+        if (on) startPadHost();
+        else if (padHost != null) {
+            padHost.stop();
+            padHost = null;
+            padRemote(null, 0);
+            padTvOut(null);
+            pushInput();
+        }
+    }
+
+    boolean gameStarted() { return started; }
+
+    boolean hasGameFiles() { return Native.checkGame(gameDir()) == null; }
+
+    private int padButtons() { return padHost != null && topDialog() == null ? padHost.buttons : 0; }
+
+    /** a remote GamePad's stick, none while one of the app's dialogs has its controller */
+    private float padAxis(float v) { return padHost != null && topDialog() == null ? v : 0; }
+
+    // ---- the app's dialogs (OptionsMenu, GameDialog) open on this device, the newest last: a remote GamePad's
+    // controller works the top one as a controller connected here would (its game input waits meanwhile)
+    private static final List<android.app.Dialog> openDialogs = new ArrayList<>();
+
+    static void dialogShown(android.app.Dialog d) {
+        openDialogs.remove(d);
+        openDialogs.add(d);
+        dialogsChanged();
+    }
+
+    static void dialogGone(android.app.Dialog d) {
+        openDialogs.remove(d);
+        dialogsChanged();
+    }
+
+    // the dialog on top goes to a remote GamePad too (PadUi), once it has settled
+    private static void dialogsChanged() {
+        MainActivity a = instance;
+        if (a != null && a.padHost != null) a.keyHandler.post(() -> { if (a.padHost != null) a.padHost.ui.update(topDialog()); });
+    }
+
+    private static android.app.Dialog topDialog() {
+        for (int i = openDialogs.size() - 1; i >= 0; i--)
+            if (openDialogs.get(i).isShowing()) return openDialogs.get(i);
+        return null;
+    }
+
+    private boolean padSelectDown;
+    private boolean remoteController;
+    private boolean padSelectFromScreen;  // held on a screen device's controller: the options (that one shows the TV picture)
+    private final Runnable padSelectHeld = () -> {
+        if (padSelectDown) Log.i(TAG, "GamePad host: − held there: " + (padSelectFromScreen ? "the options" : drcScreen() ? "back" : "the options"));
+        if (padSelectDown && padSelectFromScreen) onMenu();
+        else if (padSelectDown) menuOrBack();
+        padSelectDown = false;
+    };
+
+    /**
+     * A controller key on a remote GamePad (PadLink.KEY): into the app's dialog on top if one is open (the options,
+     * the start-state choice...); else Home opens the options, and Select held for 0.6 s (as here; a short press
+     * is the GamePad's − like a controller's here, which went with its buttons).
+     */
+    void padKey(int action, int code, int repeat, boolean fromScreen) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (KeyEvent.isGamepadButton(code) && action == KeyEvent.ACTION_DOWN) {
+            if (!remoteController) {
+                Log.i(TAG, "GamePad host: a controller there (" + KeyEvent.keyCodeToString(code) + ")");
+                remoteController = true;
+            }
+            if (started && topDialog() == null) controllerUsed();
+        }
+        android.app.Dialog d = topDialog();
+        if (d != null) {
+            // out of touch mode first, as a key from a controller connected here would be (else the d-pad finds no focus)
+            // and with a focus in it (its window needn't have the system's focus: the keys come from here)
+            View root = d.getWindow() != null ? d.getWindow().getDecorView() : null;
+            if (root != null && action == KeyEvent.ACTION_DOWN) {
+                View f = d.getCurrentFocus();
+                if (f != null && root.isInTouchMode()) f.requestFocusFromTouch();
+                else if (f == null) {
+                    root.requestFocusFromTouch();
+                    if (d.getCurrentFocus() == null) root.requestFocus(View.FOCUS_DOWN);
+                    if (d.getCurrentFocus() != null && code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT) return;
+                }
+            }
+            boolean used = d.dispatchKeyEvent(new KeyEvent(now, now, action, code, repeat, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,
+                    0, 0, InputDevice.SOURCE_GAMEPAD));
+            // the d-pad's focus moves are Android's input system's (before a window sees the key): done here
+            int dir = code == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : code == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
+                    : code == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : code == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : 0;
+            View f = d.getCurrentFocus();
+            if (!used && dir != 0 && action == KeyEvent.ACTION_DOWN && f != null) {
+                View next = f.focusSearch(dir);
+                if (next != null) next.requestFocus(dir);
+            }
+            return;
+        }
+        if (!started) return;
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0)
+            Log.i(TAG, "GamePad host: − " + (action == KeyEvent.ACTION_DOWN ? "down" : "up") + " on " + (fromScreen ? "the screen device" : "the GamePad device"));
+        if (code == KeyEvent.KEYCODE_BUTTON_MODE && action == KeyEvent.ACTION_UP) {
+            if (drcScreen()) menuOrBack();
+            else padMenu();  // (opened there: shown there only)
+        }
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0) {
+            padSelectDown = action == KeyEvent.ACTION_DOWN;
+            keyHandler.removeCallbacks(padSelectHeld);
+            padSelectFromScreen = fromScreen;
+            if (padSelectDown) keyHandler.postDelayed(padSelectHeld, SELECT_HOLD_MS);
+        }
+    }
+
+    /** the phone's buttons or sticks changed */
+    void padInput() { if (started) pushInput(); }
+
+    /** a touch on the phone's GamePad picture (0..1, 16:9) */
+    void padTouch(boolean down, float u, float v) {
+        if (!started) return;
+        Native.setDrcTouch(down, u, v);  // (a wider or taller picture: its 16:9 middle is the touch screen, as DrcDisplay's)
+        float pa = Native.drcPictureAspect(), kx = pa > 16f / 9f ? pa / (16f / 9f) : 1f,
+                ky = pa > 0.1f && pa < 16f / 9f ? (16f / 9f) / pa : 1f;
+        ControlsView.fingerX = (u - 0.5f) * kx + 0.5f;
+        ControlsView.fingerY = (v - 0.5f) * ky + 0.5f;
+    }
+
+    /** the GamePad picture into another device's video (null: back here) */
+    void padRemote(android.view.Surface s, float aspect) {
+        if (drcDisplay == null && s == null) return;
+        updateDrcDisplay();
+        drcDisplay.setRemote(s, aspect);
+    }
+
+    private boolean tvOut;  // the TV picture goes to another device (its screen)
+
+    /** the TV picture into another device's video, its own output (null: only here again) */
+    void padTvOut(android.view.Surface s) {
+        Native.tvOutSurfaceChanged(s);
+        boolean was = tvOut;
+        tvOut = s != null;
+        updateLayout();
+        if (was != tvOut && controls != null) applyControlsAppearance();  // (the game's buttons on the TV: hudContext)
+    }
+
+    /** another device shows the TV picture: this one shows the GamePad picture with the touch controls over it */
+    boolean screenRemote() { return tvOut || (drcDisplay != null && drcDisplay.tvShown()); }
+
+    void padGameReceived(boolean ok) {
+        if (!ok) {
+            padStatus(getString(R.string.pad_tv_game_failed));
+            return;
+        }
+        padStatus(null);
+        if (!started) checkAndStart();
+    }
+
+    /** another device became the GamePad or left: this one's touch controls go or come back */
+    void padConnectedChanged() {
+        if (remoteController && (padHost == null || (!padHost.connected() && !padHost.screenConnected()))) {
+            remoteController = false;
+        }
+        applyControlsAppearance();
+        if (padOnlyMenu != null && (padHost == null || !padHost.connected())) {
+            padOnlyMenu.onlyOnGamePad(false);
+            padOnlyMenu = null;
+        }
+        if (padHost != null) padHost.ui.update(topDialog());
+    }
+
+    private boolean padCodeArrived;
+
+    /** whether this device needs its game code (it has the game files): a phone can compile it instead (PadActivity) */
+    boolean padNeedsCode() {
+        if (!hasGameFiles()) return false;
+        return WorkService.Work.running() == WorkService.Work.COMPILE || Native.needsCompile(gameDir(), codeDir().getAbsolutePath());
+    }
+
+    /** the game code from a phone is in the code cache: this device's own compile stops, then the game starts */
+    void padCodeReceived() {
+        if (!hasGameFiles() || started) return;  // (no game files yet: they come next, padGameReceived starts it)
+        if (WorkService.Work.running() == WorkService.Work.COMPILE) {
+            padCodeArrived = true;
+            Native.compileCancel();  // (parts in progress still finish: workFinished then)
+        } else {
+            checkAndStart();
+        }
+    }
+
+    void padRestartForSaves() {
+        padStatus(getString(R.string.pad_tv_restart));
+        keyHandler.postDelayed(this::restartApp, 1500);
+    }
+
+    private TextView padStatus;
+    private final Runnable padStatusHide = () -> { if (padStatus != null) padStatus.setVisibility(View.GONE); };
+
+    /** a line at the top of the screen for a few seconds, over whatever shows (null: away) */
+    void padStatus(String text) {
+        if (padStatus == null) {
+            padStatus = new TextView(this);
+            padStatus.setTextColor(0xFFFFFFFF);
+            padStatus.setTextSize(18);
+            padStatus.setBackgroundColor(0xC0102040);
+            int p = GameUi.px(this, 12);
+            padStatus.setPadding(2 * p, p, 2 * p, p);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = GameUi.px(this, 16);
+            ((FrameLayout) getWindow().getDecorView()).addView(padStatus, lp);
+        }
+        keyHandler.removeCallbacks(padStatusHide);
+        if (text == null) {
+            padStatus.setVisibility(View.GONE);
+            return;
+        }
+        padStatus.setText(text);
+        padStatus.setVisibility(View.VISIBLE);
+        padStatus.bringToFront();
+        keyHandler.postDelayed(padStatusHide, 5000);
+    }
+
+    /** a phone or tablet: the game here ends (saved as with Quit) and this device looks for a TV to be its GamePad */
+    static final String EXTRA_PAD_ROLE = "pad_role";
+    static final String EXTRA_CHOSEN = "start_chosen";  // the start page chose to play here (PadActivity.startGameHere)
+    static final String PREF_START_CHOICE = "start_choice";  // PadLink.ROLE_*: the icon's shortcuts
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        int role = i.getIntExtra(EXTRA_PAD_ROLE, 0);  // a shortcut while the game runs: it ends first (saved as with Quit)
+        if (BuildConfig.REMOTE_PLAY && role != 0 && started) becomePad(role);
+    }
+
+    void becomePad() { becomePad(PadLink.ROLE_PAD); }
+
+    /** the same as the screen of another device: the TV picture and sound only */
+    void becomeScreen() { becomePad(PadLink.ROLE_SCREEN); }
+
+    /** Show on a TV: a device waiting to be a screen invited (Others can join this device switched on first) */
+    void inviteScreen(ScreenFinder.Screen s, java.util.function.Consumer<Boolean> done) {
+        if (padHost == null) setPadHost(true);
+        PadHost h = padHost;
+        padStatus(getString(R.string.pad_cast_sent, s.name));
+        new Thread(() -> {
+            int port = -1;
+            for (int i = 0; i < 30 && (port = h.port()) < 0; i++) {  // (just switched on: its socket opens in a moment)
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+            boolean ok = port > 0 && ScreenFinder.invite(s, PadHost.deviceName(this), port, h.ticket());
+            runOnUiThread(() -> {
+                if (!ok) padStatus(getString(R.string.pad_cast_failed, s.name));
+                done.accept(ok);
+            });
+        }, "paintsplash-invite").start();
+    }
+
+    private void becomePad(int role) {
+        boolean screen = role == PadLink.ROLE_SCREEN;
+        new GameDialog(this).title(screen ? R.string.pad_screen_title : R.string.pad_title)
+                .message(screen ? R.string.pad_screen_become_text : R.string.pad_become_text)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.pad_become, () -> {
+                    onExit = () -> PadActivity.open(this, role);
+                    quitApp();
+                }).show();
+    }
+
+    /** A file chooser (ACTION_OPEN_DOCUMENT / CREATE_DOCUMENT); a device without one (many TVs) gets told
+     *  where to copy files instead. False then. */
+    boolean startPicker(Intent i, int request) { return startPicker(i, request, null); }
+
+    /** as startPicker; `noChooser` runs after the notice when there is no chooser */
+    boolean startPicker(Intent i, int request, Runnable noChooser) {
+        try {
+            startActivityForResult(i, request);
+            return true;
+        } catch (android.content.ActivityNotFoundException e) {
+            Log.w(TAG, "no file chooser: " + e);
+            new GameDialog(this).title(R.string.tv_no_chooser_title)
+                    .message(getString(R.string.tv_no_chooser, importDir().getAbsolutePath()))
+                    .button(R.string.opt_ok, noChooser).show();
+            return false;
+        }
+    }
+
+    /** whether this device has a file chooser for other apps */
+    private boolean hasPicker() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        return i.resolveActivity(getPackageManager()) != null;
+    }
+
+    private void extractFromImportDir() {
+        File dir = importDir();
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        File[] list = dir.listFiles(File::isFile);
+        List<String[]> files = new ArrayList<>();
+        if (list != null)
+            for (File f : list) files.add(new String[] {f.getName(), android.net.Uri.fromFile(f).toString()});
+        if (files.isEmpty()) {
+            new GameDialog(this).title(R.string.tv_import_title)
+                    .message(getString(R.string.tv_import_empty, dir.getAbsolutePath()))
+                    .button(R.string.opt_ok, null).show();
+            return;
+        }
+        extractFrom(files);
+    }
+
+    // testing hooks (launch extras) only in debuggable builds: in a shared APK other apps could pass them
+    boolean debuggable() { return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
+
+    String gameDir() {
+        String extra = debuggable() ? getIntent().getStringExtra("gameDir") : null;
+        if (extra != null) return extra;
+        return new File(baseDir(), "game").getAbsolutePath();
+    }
+
+    private void applyEnvironment() {
+        File env = new File(baseDir(), "paintsplash.env");
+        if (env.exists()) {
+            try (BufferedReader r = new BufferedReader(new FileReader(env))) {
+                for (String line; (line = r.readLine()) != null; ) {
+                    line = line.trim();
+                    int eq = line.indexOf('=');
+                    if (line.isEmpty() || line.startsWith("#") || eq <= 0) continue;
+                    setenv(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "cannot read " + env, e);
+            }
+        }
+        Bundle extras = debuggable() ? getIntent().getExtras() : null;
+        if (extras != null)
+            for (String k : extras.keySet())
+                if (k.startsWith("PAINTSPLASH_")) setenv(k, String.valueOf(extras.get(k)));
+    }
+
+    private static void setenv(String k, String v) {
+        try {
+            Os.setenv(k, v, true);
+            Log.i(TAG, "env " + k + "=" + v);
+        } catch (ErrnoException e) {
+            Log.w(TAG, "setenv " + k, e);
+        }
+    }
+
+    private boolean preview() {
+        String p = Os.getenv("PAINTSPLASH_PREVIEW");
+        if (p == null) return false;
+        if (p.equals("compile")) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            int pad = (int) (24 * getResources().getDisplayMetrics().density);
+            box.setPadding(pad, pad, pad, pad);
+            TextView t = cardText();
+            t.setText(R.string.compile_running);
+            box.addView(t);
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(1000);
+            TextView detail = cardText();
+            setContentView(bannerScreen(box, workFooter(bar, detail, GameUi.barButton(this, getString(android.R.string.cancel), v -> {}, false, true))));
+            final long t0 = android.os.SystemClock.elapsedRealtime();
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.post(new Runnable() {
+                @Override
+                public void run() {
+                    long ms = (android.os.SystemClock.elapsedRealtime() - t0) % 60000;
+                    int done = (int) (ms * 27 / 60000);
+                    bar.setProgress((int) (ms * 1000 / 60000));
+                    detail.setText(getString(R.string.compile_detail, done, 27, ms / 60000, ms / 1000 % 60));
+                    h.postDelayed(this, 250);
+                }
+            });
+        } else {
+            showSetup("preview");
+        }
+        return true;
+    }
+
+    private boolean decompWarned;
+
+    private void checkAndStart() {
+        if (preview()) return;
+        if (WorkService.Work.running() != 0) {  // opened again while extracting or compiling
+            showWorkScreen(WorkService.Work.running());
+            return;
+        }
+        if (WorkService.Work.takeFinished(this)) return;
+        File keep = new File(baseDir(), "game-before-extract"); if (new File(gameDir()).exists()) Backup.deleteTree(keep); else if (keep.exists()) keep.renameTo(new File(gameDir()));
+        String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
+        if (problem != null) {
+            showSetup(problem);
+            return;
+        }
+        if (!prefs.contains("decomp_chosen")) {
+            new GameDialog(this).title(R.string.dc_title).message(R.string.dc_text).cancelable(false)
+                    .button(R.string.dc_recomp, () -> { prefs.edit().putBoolean("decomp_chosen", false).apply(); checkAndStart(); })
+                    .button(R.string.dc_decomp, () -> { prefs.edit().putBoolean("decomp_chosen", true).apply(); checkAndStart(); })
+                    .show();
+            return;
+        }
+        boolean wantDecomp = prefs.getBoolean("decomp_chosen", false);
+        Native.setDecompMode(wantDecomp && Native.hasDecompUnits());
+        if (wantDecomp && !Native.hasDecompUnits() && !decompWarned) {
+            decompWarned = true;
+            new GameDialog(this).title(R.string.dc_title).message(R.string.dc_missing)
+                    .button(R.string.opt_ok, this::checkAndStart).show();
+            return;
+        }
+        if (Native.needsCompile(gameDir(), codeDir().getAbsolutePath())) {
+            runCompile();
+            return;
+        }
+        // the last run ended unexpectedly: offer its log before the game starts (a game that closes
+        // again right after loading leaves no time to share it later)
+        if (!crashOffered) {
+            crashOffered = true;
+            CrashLogs.recordExit(this, prefs);
+            if (CrashLogs.offerNew(this, prefs, this::checkAndStart)) return;
+        }
+        // the GPU driver lost the device last time (it hung): offer another driver before the game starts
+        if (!gpuLostOffered) {
+            gpuLostOffered = true;
+            if (offerGpuDriverAfterLoss(this::checkAndStart)) return;
+        }
+        if (GraphicPacks.offer(this, this::checkAndStart)) return;
+        File base = baseDir();
+        if (Os.getenv("PAINTSPLASH_CLEAR_SHADERS") != null) Backup.deleteTree(new File(getNoBackupFilesDir(), "shadercache"));
+        installShaderTemplate();
+        String failedDriver = applyGpuDriver();
+        // the save state picker before the intro: the game waits for it from its first frame on
+        try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
+        File play = baseDir();
+        boolean offerStates = startMode() != START_INTRO && !usedStateSlots(play).isEmpty();
+        if (offerStates) Native.setStartHold(true);
+        frameGenMarker(this).delete();
+        if (!frameGenOn()) {
+            try {
+                Os.unsetenv("PAINTSPLASH_LSFG_DLL");
+            } catch (ErrnoException ignored) {
+            }
+        }
+        Native.start(gameDir(), new File(play, "save").getAbsolutePath(),
+                new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
+        started = true;
+        applyOptions();
+        startMotion();
+        showGame();
+        if (padHost != null) padHost.gameStarted();
+        frontHandler.post(frontPoll);
+        showCacheLoading();
+        if (offerStates) offerStartStates();
+        updateDrcDisplay();
+        if (failedDriver != null)
+            new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver))
+                    .button(R.string.opt_ok, null).show();
+    }
+
+    private boolean crashOffered;  // once per process: the offer before the game starts
+
+    private boolean gpuLostOffered;
+
+    // `gpu_lost` (vk_device.cpp, vk_note_device_lost): the GPU driver hung or crashed in the last run.
+    // Old Qualcomm drivers (v502 on Snapdragon 855/865) do that with this game; a Turnip driver
+    // runs it (issue #25). On Adreno GPUs: a driver file can be chosen right away, or the game
+    // starts as it is. `then` continues the start (also after the picker, unless the new driver
+    // restarts the app).
+    private boolean offerGpuDriverAfterLoss(Runnable then) {
+        File note = new File(baseDir(), "gpu_lost");
+        if (!note.exists()) return false;
+        // the note: GPU, the driver that ran (as Vulkan names it), the installed driver package's
+        // folder if one was loaded (empty: the system driver)
+        String driver = "", packageDir = "";
+        try (BufferedReader r = new BufferedReader(new FileReader(note))) {
+            r.readLine();  // GPU
+            String d = r.readLine();
+            if (d != null) driver = d.trim();
+            String p = r.readLine();
+            if (p != null) packageDir = p.trim();
+        } catch (IOException ignored) {
+        }
+        //noinspection ResultOfMethodCallIgnored
+        note.delete();
+        if (!GpuDrivers.supported()) return false;
+        if (driver.isEmpty()) driver = getString(R.string.gpu_lost_unknown_driver);
+        GameDialog d = new GameDialog(this).title(R.string.gpu_lost_title).cancelable(false);
+        if (packageDir.isEmpty()) {  // the system driver hung
+            d.message(getString(R.string.gpu_lost_system, driver))
+                    .button(R.string.gpu_lost_start, then)
+                    .button(R.string.gpu_lost_choose, () -> pickDriverThen(then));
+        } else {  // an installed driver hung: going back to the system driver comes first
+            d.message(getString(R.string.gpu_lost_custom, driver))
+                    .button(R.string.gpu_lost_start, then)
+                    .button(R.string.gpu_lost_choose_other, () -> pickDriverThen(then))
+                    .button(R.string.gpu_lost_system_driver, () -> {
+                        prefs.edit().putString("gpu_driver", "").commit();
+                        then.run();
+                    });
+        }
+        d.show();
+        return true;
+    }
+
+    // the driver picker, and `then` once it is done without a restart (cancelled, failed, "Later")
+    private Runnable afterDriverPick;
+    private void pickDriverThen(Runnable then) {
+        afterDriverPick = then;
+        pickDriver();
+    }
+    private void driverPickDone() {
+        Runnable r = afterDriverPick;
+        afterDriverPick = null;
+        if (r != null) r.run();
+    }
+
+    // ------------------------------------------------------------------ GPU driver (Adreno)
+    // A driver package the user installed (GpuDrivers), used instead of the system driver from the
+    // next start on. Returns the name of a driver that failed at its last start (then the system
+    // driver runs and the choice is reset), else null.
+    private static final int PICK_DRIVER = 5;
+
+    private String applyGpuDriver() {
+        if (!GpuDrivers.supported()) return null;
+        String pref = prefs.getString("gpu_driver", "");
+        GpuDrivers.Driver d = GpuDrivers.find(this, pref);
+        if (d != null ? d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)
+                : pref.startsWith(GpuDrivers.BUNDLED_PREFIX) || !prefs.contains("gpu_driver")) {
+            String seeded = GpuDrivers.seedBundled(this);
+            if (seeded != null) {
+                d = GpuDrivers.find(this, seeded);
+                File[] stale = GpuDrivers.root(this).listFiles(f -> f.isDirectory()
+                        && f.getName().startsWith(GpuDrivers.BUNDLED_PREFIX) && !f.getName().equals(seeded));
+                if (stale != null) for (File f : stale) Backup.deleteTree(f);
+            }
+        }
+        if (d == null) return null;
+        File probe = new File(d.dir, ".probe");
+        if (probe.exists()) {  // crashed, hung or couldn't be loaded at its last start
+            //noinspection ResultOfMethodCallIgnored
+            probe.delete();
+            prefs.edit().putString("gpu_driver", "").commit();
+            return d.name;
+        }
+        if (!GpuDrivers.prepareHooks(this)) return null;
+        setenv("PAINTSPLASH_GPU_DRIVER_DIR", d.dir.getAbsolutePath() + "/");
+        setenv("PAINTSPLASH_GPU_DRIVER_LIB", d.library);
+        if (d.turnip() && Os.getenv("TU_DEBUG") == null) {
+            java.util.List<String> dbg = new java.util.ArrayList<>();
+            String gpu = GpuDrivers.gpuModel();
+            boolean a6xx = gpu.startsWith("Adreno6");
+            if (d.library.contains("freedreno") && !a6xx) dbg.add("gmem");
+            if (a6xx) dbg.add("noubwc");
+            Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown GPU" : gpu) + ": TU_DEBUG=" + String.join(",", dbg));
+            if (!dbg.isEmpty()) setenv("TU_DEBUG", String.join(",", dbg));
+        }
+        setenv("PAINTSPLASH_GPU_HOOK_DIR", GpuDrivers.hookDir(this).getAbsolutePath() + "/");
+        try {
+            //noinspection ResultOfMethodCallIgnored
+            probe.createNewFile();
+            setenv("PAINTSPLASH_GPU_DRIVER_PROBE", probe.getAbsolutePath());
+        } catch (IOException e) {
+            Log.w(TAG, "cannot create " + probe, e);
+        }
+        return null;
+    }
+
+    String gpuDriverLabel() {
+        GpuDrivers.Driver d = GpuDrivers.find(this, gpuDriverId());
+        return d != null ? d.name : getString(R.string.gpu_driver_system);
+    }
+
+    String gpuDriverId() {
+        String id = prefs.getString("gpu_driver", "");
+        if (id.isEmpty() ? !prefs.contains("gpu_driver") : id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
+            String seeded = GpuDrivers.seedBundled(this);
+            if (seeded != null) return seeded;
+        }
+        return id;
+    }
+
+    /** Uses driver `id` ("" = the system's) from a restart on, after asking. */
+    void chooseGpuDriver(String id, String name) {
+        if (id.equals(gpuDriverId())) return;
+        new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_switch, name))
+                .button(R.string.opt_cancel, null)
+                .button(R.string.res_restart_now, () -> {
+                    prefs.edit().putString("gpu_driver", id).commit();
+                    restartApp();
+                }).show();
+    }
+
+    /** Deletes an installed driver; the one in use only with a restart onto the system driver. */
+    void removeGpuDriver(String id, Runnable refresh) {
+        if (!id.equals(gpuDriverId())) {
+            GpuDrivers.remove(this, id);
+            refresh.run();
+            return;
+        }
+        new GameDialog(this).title(R.string.opt_gpu_driver).message(R.string.gpu_driver_remove_active)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.res_restart_now, () -> {
+                    prefs.edit().putString("gpu_driver", "").commit();
+                    // the game writes this driver's pipeline cache once more while it closes: the
+                    // restart deletes it once the game's process has ended
+                    File cache = GpuDrivers.pipelineCache(this, id);
+                    GpuDrivers.remove(this, id);  // the running process keeps its mapping
+                    restartApp(false, cache);
+                }).show();
+    }
+
+    void pickDriver() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startPicker(i, PICK_DRIVER, this::driverPickDone);
+    }
+
+    private void installDriver(android.net.Uri uri) {
+        withProgress(R.string.gpu_driver_installing, () -> GpuDrivers.install(this, uri), res -> {
+            if (res.startsWith("!")) {
+                new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_install_failed, res.substring(1)))
+                        .button(R.string.opt_ok, this::driverPickDone).show();
+                return;
+            }
+            GpuDrivers.Driver d = GpuDrivers.find(this, res);
+            String name = d != null ? d.name + (d.version.isEmpty() ? "" : " (" + d.version + ")") : res;
+            new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_installed, name))
+                    .button(R.string.gpu_driver_later, this::driverPickDone)
+                    .button(R.string.gpu_driver_use_now, () -> {
+                        prefs.edit().putString("gpu_driver", res).commit();
+                        restartApp();
+                    }).show();
+        });
+    }
+
+    // ------------------------------------------------------------------ setup screens
+    private View screenRoot;
+
+    private Runnable afterDllPick;
+
+    private View bannerScreen(LinearLayout content) { return bannerScreen(content, null); }
+
+    /** footer: shown below the scrolling text, always in view (the work screens' progress and Cancel) */
+    private View bannerScreen(LinearLayout content, LinearLayout footer) {
+        float d = getResources().getDisplayMetrics().density;
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        screenRoot = root;
+        android.widget.ImageView banner = new android.widget.ImageView(this);
+        banner.setImageResource(R.drawable.setup_banner);
+        banner.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        root.addView(banner, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        android.graphics.Rect win = getWindowManager().getCurrentWindowMetrics().getBounds();
+        float unit = Math.min(win.width() / 1280f, win.height() / 720f);
+        int frame = Math.round(52 * unit);
+        styleCardText(content);
+        // the paper behind the scrolling part, so its torn edges stay
+        int maxH = (int) (win.height() * 0.6f) - 2 * frame;
+        ScrollView sv = new ScrollView(this) {
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                super.onMeasure(wSpec, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST));
+            }
+        };
+        sv.setFillViewport(false);
+        // the card's buttons below the scrolling part, always in view (on a phone held sideways the text alone can
+        // fill the card): the game's buttons at the end of the content move into rows of their own
+        java.util.List<View> buttons = new java.util.ArrayList<>();
+        for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, content.getChildAt(i));
+        for (View b : buttons) content.removeView(b);
+        sv.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(new GameUi.Parchment(this));
+        card.setPadding(frame, frame, frame, frame);
+        card.addView(sv, new LinearLayout.LayoutParams(-1, -2, 1));  // (the part that shrinks when the card is too tall)
+        if (footer != null) {
+            styleCardText(footer);
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+            flp.leftMargin = (int) (24 * d);
+            flp.rightMargin = (int) (24 * d);
+            card.addView(footer, flp);
+        }
+        if (!buttons.isEmpty()) {
+            GameUi.ButtonRows rows = new GameUi.ButtonRows(this, (int) (12 * d));
+            for (View b : buttons) rows.addView(b, new android.view.ViewGroup.LayoutParams(-2, (int) (54 * d)));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+            rlp.leftMargin = (int) (24 * d);
+            rlp.rightMargin = (int) (24 * d);
+            rlp.topMargin = (int) (4 * d);
+            card.addView(rows, rlp);
+        }
+        int width = (int) Math.min(getResources().getDisplayMetrics().widthPixels - 32 * d, 640 * d);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(width, -2,
+                Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        lp.topMargin = (int) (24 * d);
+        lp.bottomMargin = (int) (24 * d);
+        root.addView(card, lp);
+        // a TV: the remote's d-pad starts on the first button (else its first press goes to the scrolling text)
+        if (tv && !buttons.isEmpty()) root.post(() -> buttons.get(0).requestFocus());
+        else if (tv && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
+        return root;
+    }
+
+    /** the work screens' footer: the progress bar, below it the progress line and a small grey Cancel beside it
+     *  (issue #29: the big green button made the text scroll on 20:9 phones and hid the progress line) */
+    private LinearLayout workFooter(android.widget.ProgressBar bar, TextView detail, TextView cancel) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout f = new LinearLayout(this);
+        f.setOrientation(LinearLayout.VERTICAL);
+        f.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(detail, new LinearLayout.LayoutParams(0, -2, 1));
+        if (cancel != null) {
+            cancel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            cancel.setPadding((int) (14 * d), 0, (int) (16 * d), (int) (3 * d));
+            cancel.setMinWidth((int) (96 * d));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, (int) (38 * d));
+            clp.leftMargin = (int) (12 * d);
+            row.addView(cancel, clp);
+        }
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = (int) (4 * d);
+        f.addView(row, rlp);
+        return f;
+    }
+
+    private static boolean isCardButton(View v) {
+        return v.getBackground() instanceof android.graphics.drawable.StateListDrawable;  // (cardButton, as styleCardText)
+    }
+
+    private TextView cardText() {
+        TextView t = new TextView(this);
+        t.setTextSize(13);
+        return t;
+    }
+
+    private TextView cardButton(CharSequence text, View.OnClickListener click) {
+        TextView b = GameUi.barButton(this, text.toString(), click, true, true);
+        b.setMinWidth((int) (150 * getResources().getDisplayMetrics().density));
+        return b;
+    }
+
+    private LinearLayout.LayoutParams cardButtonLp() {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (int) (54 * d));
+        lp.topMargin = (int) (12 * d);
+        return lp;
+    }
+
+    private static void styleCardText(android.view.ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View v = g.getChildAt(i);
+            if (v instanceof Button) {
+                v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF8B5A2B));
+                ((Button) v).setTextColor(0xFFFFF6E0);
+                continue;
+            }
+            if (v instanceof android.widget.ProgressBar) {  // (the game's value button green on a paper shade)
+                ((android.widget.ProgressBar) v).setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF4FAE1C));
+                ((android.widget.ProgressBar) v).setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFB4B9A2));
+                continue;
+            }
+            if (v.getBackground() instanceof android.graphics.drawable.StateListDrawable) continue;  // (the game's buttons: cardButton)
+            if (v instanceof TextView) {
+                ((TextView) v).setTextColor(GameUi.OPTION_TEXT);
+                ((TextView) v).setLinkTextColor(0xFF1F5FA8);
+            } else if (v instanceof android.view.ViewGroup) styleCardText((android.view.ViewGroup) v);
+        }
+    }
+
+    private void showSetup(String problem) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        TextView t = cardText();
+        if (Native.buildsGameCode()) {  // the APK without game code: a first start is the normal case
+            String text = getString(R.string.setup_welcome);
+            if (new File(gameDir()).exists()) text += "\n\n" + getString(R.string.setup_problem, problem);
+            t.setText(text);
+        } else {
+            t.setText(getString(R.string.setup_text, gameDir(), problem));
+        }
+        boolean picker = hasPicker();
+        if (tv || !picker) {
+            //noinspection ResultOfMethodCallIgnored
+            importDir().mkdirs();  // (there for adb push to copy into)
+            t.append("\n\n" + getString(R.string.tv_setup_text, importDir().getAbsolutePath()));
+            if (tv && BuildConfig.REMOTE_PLAY) t.append("\n\n" + getString(R.string.tv_setup_screen));  // (the screen of a phone that runs the game)
+        }
+        t.setTextIsSelectable(!tv);  // (on a TV the remote's d-pad goes to the buttons)
+        box.addView(t);
+        boolean decomp = prefs.getBoolean("decomp_chosen", false);
+        TextView version = cardButton(getText(decomp ? R.string.dc_decomp : R.string.dc_recomp), v -> {
+            boolean now = !prefs.getBoolean("decomp_chosen", false);
+            prefs.edit().putBoolean("decomp_chosen", now).commit();
+            Native.setDecompMode(now && Native.hasDecompUnits());
+            ((TextView) v).setText(now ? R.string.dc_decomp : R.string.dc_recomp);
+        });
+        box.addView(version, cardButtonLp());
+        // the files themselves, not their folder: some devices' folder picker lists nothing on the
+        // internal storage (Android 16 with AOSP DocumentsUI, on a Snapdragon and a Unisoc device)
+        if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()), cardButtonLp());
+        if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder()), cardButtonLp());
+        if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir()), cardButtonLp());
+        box.addView(cardButton(getText(R.string.setup_retry), v -> checkAndStart()), cardButtonLp());
+        // without game files too: this device as another's GamePad or screen (a TV: its screen only; a phone or
+        // tablet runs the game and is the GamePad, the TV needs no game files and no compile)
+        if (!tv && BuildConfig.REMOTE_PLAY)
+            box.addView(cardButton(getText(R.string.opt_pad_play), v -> {
+                PadActivity.open(this, PadLink.ROLE_PAD);
+                finish();
+            }), cardButtonLp());
+        if (BuildConfig.REMOTE_PLAY)
+            box.addView(cardButton(getText(R.string.opt_pad_screen), v -> {
+                PadActivity.open(this, PadLink.ROLE_SCREEN);
+                finish();
+            }), cardButtonLp());
+        box.addView(cardButton(getText(R.string.menu_about), v -> showLicenses()), cardButtonLp());
+        setContentView(bannerScreen(box));
+    }
+
+    private void showGame() {
+        screenRoot = null;
+        FrameLayout root = new FrameLayout(this);
+        surface = new SurfaceView(this);
+        surface.getHolder().addCallback(this);
+        bufScale = bufRequested = 1;
+        String envScale = Os.getenv("PAINTSPLASH_RES_SCALE");
+        String scale = envScale != null ? envScale : prefs.getString("res_scale", "auto");
+        if (!"auto".equals(scale)) {
+            try {
+                Float.parseFloat(scale);
+            } catch (Exception ignored) {
+                scale = prefs.getString("res_scale", "auto");
+            }
+        }
+        renderScale = scaleValue(scale);
+        root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        controls = new ControlsView(this, this);
+        root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER));
+        setContentView(root);
+        applyControlsAppearance();
+        hideSystemBars();
+    }
+
+    interface NameDone { void done(String name); }
+
+    /** A dialog with a text field (a preset's name); `done` gets the text when confirmed. */
+    void askName(String title, String initial, NameDone done) {
+        EditText edit = new EditText(this);
+        edit.setInputType(InputType.TYPE_CLASS_TEXT);
+        edit.setSingleLine(true);
+        edit.setText(initial);
+        edit.setSelection(edit.getText().length());
+        edit.setTextColor(GameUi.INK);
+        edit.setTextSize(20);
+        new GameDialog(this).title(title).content(edit).button(android.R.string.cancel, null)
+                .button(R.string.opt_ok, () -> done.done(edit.getText().toString().trim())).top().show();
+    }
+
+    // The shader head start's template (assets/shader_template.bin, when the build has one) next to the
+    // shader cache, where the runtime reads it (vk_headstart.cpp); a build without one removes an old copy
+    private void installShaderTemplate() {
+        File dir = new File(getNoBackupFilesDir(), "shadercache");
+        File out = new File(dir, "headstart-template.bin");
+        try (java.io.InputStream in = getAssets().open("shader_template.bin")) {
+            long updated = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+            if (out.exists() && out.lastModified() >= updated) return;
+            dir.mkdirs();
+            File tmp = new File(dir, "headstart-template.tmp");
+            try (java.io.OutputStream o = new java.io.FileOutputStream(tmp)) {
+                byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0;) o.write(buf, 0, n);
+            }
+            if (!tmp.renameTo(out)) Log.w(TAG, "cannot install " + out);
+        } catch (java.io.FileNotFoundException e) {
+            out.delete();
+        } catch (Exception e) {
+            Log.w(TAG, "shader template", e);
+        }
+    }
+
+    private void showCacheLoading() {
+        if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
+        FrameLayout root = (FrameLayout) surface.getParent();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        TextView t = cardText();
+        t.setText(R.string.cache_loading);
+        box.addView(t);
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        box.addView(bar);
+        TextView detail = cardText();
+        box.addView(detail);
+        View screen = bannerScreen(box);
+        screenRoot = null;
+        screen.setVisibility(View.GONE);
+        root.addView(screen, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        final long t0 = android.os.SystemClock.uptimeMillis();
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                long[] p = Native.cacheProgress();
+                long now = android.os.SystemClock.uptimeMillis();
+                if (p[0] == 2 || screen.getParent() != root) {
+                    root.removeView(screen);
+                    return;
+                }
+                if (screen.getVisibility() != View.VISIBLE && (p[0] == 1 || p[0] == 3) && p[2] > 0
+                        && now - t0 > 300)
+                    screen.setVisibility(View.VISIBLE);
+                if (p[0] == 2 || p[0] == 0) {  // the shaders are done (or not begun): the game boots
+                    t.setText(R.string.bench_step_boot);
+                    detail.setText("");
+                    bar.setProgress(p[0] == 2 ? 1000 : 0);
+                    h.postDelayed(this, 150);
+                    return;
+                }
+                if (p[2] > 0) {
+                    bar.setProgress((int) Math.min(1000, p[1] * 1000 / p[2]));
+                }
+                t.setText(p[0] == 3 ? R.string.headstart_building : R.string.cache_loading);
+                detail.setText(p[0] == 3 ? getString(R.string.headstart_building_detail, (int) p[3])
+                                         : getString(R.string.cache_loading_detail, (int) p[3]));
+                h.postDelayed(this, 150);
+            }
+        });
+    }
+
+    // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8
+    static File stateFile(File base, int slot, String ext) {
+        String name = slot == 8 ? "last" : slot > 5 ? "auto" + (slot - 5) : "slot" + slot;
+        return new File(new File(base, "states"), name + "." + ext);
+    }
+
+    // the slots with a state file, the latest first
+    static java.util.List<Integer> usedStateSlots(File base) {
+        java.util.List<Integer> used = new java.util.ArrayList<>();
+        for (int slot = 1; slot <= 8; slot++) if (stateFile(base, slot, "bin").exists()) used.add(slot);
+        used.sort((x, y) -> Long.compare(stateFile(base, y, "bin").lastModified(), stateFile(base, x, "bin").lastModified()));
+        return used;
+    }
+
+    // Saves > At start: the intro as usual, the save state picker, or the last session loaded at once
+    static final int START_INTRO = 0, START_STATES = 1, START_LAST = 2;
+
+    int startMode() { return prefs.getInt("start_mode", START_INTRO); }
+
+    // Once the game waits before its intro (after the shader cache replay): the last session loads
+    // right away (Saves > At start), else the save states to load, or Start
+    // game. Without a state this game can load, it starts right away.
+    private void offerStartStates() {
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                int st = Native.startHoldState();
+                if (st == 0) return;
+                if (st == 1) { h.postDelayed(this, 100); return; }
+                // an automatic load that didn't keep running for 20 s (crashed): the picker this time
+                boolean lastFailed = prefs.getBoolean("start_last_trying", false);
+                prefs.edit().putBoolean("start_last_trying", false).commit();
+                String[] last = Native.saveSlotInfo(8);
+                if (startMode() == START_LAST && !lastFailed && last[0].equals("1") && last[1].equals("1")) {
+                    prefs.edit().putBoolean("start_last_trying", true).commit();
+                    Native.loadState(8);
+                    android.widget.Toast.makeText(MainActivity.this, R.string.start_last_loading, android.widget.Toast.LENGTH_SHORT).show();
+                    showStateResult();
+                    h.postDelayed(() -> prefs.edit().putBoolean("start_last_trying", false).apply(), 20000);
+                    return;
+                }
+                // a last session this game can't load (another game executable or app build): said, and the
+                // picker in its place (before: the game just started, nothing said)
+                boolean lastUnusable = startMode() == START_LAST && last[0].equals("1") && !last[1].equals("1");
+                if (lastUnusable) {
+                    android.util.Log.i("paintsplash", "[savestate] last session not loadable by this game: picker instead");
+                    android.widget.Toast.makeText(MainActivity.this, R.string.start_last_unusable, android.widget.Toast.LENGTH_LONG).show();
+                }
+                boolean any = false;
+                for (int slot : usedStateSlots(baseDir())) {
+                    String[] info = Native.saveSlotInfo(slot);
+                    any |= info[0].equals("1") && info[1].equals("1");
+                }
+                boolean picker = startMode() == START_STATES || lastFailed || lastUnusable;
+                if (any && picker && !isFinishing()) new OptionsMenu(MainActivity.this, true).show();
+                else Native.setStartHold(false);
+            }
+        });
+    }
+
+    private void hideSystemBars() {
+        WindowInsetsController c = getWindow().getInsetsController();
+        if (c == null) return;
+        c.hide(WindowInsets.Type.systemBars());
+        c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    private void applyOptions() {
+        Native.setOption("ao_mode", prefs.getInt("ao_mode", Native.getOption("ao_mode")));
+        Native.setOption("ao_hires", prefs.getBoolean("ao_hires", Native.getOption("ao_hires") != 0) ? 1 : 0);
+        Native.setOption("area_blur", prefs.getBoolean("area_blur", Native.getOption("area_blur") != 0) ? 1 : 0);
+        Native.setOption("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
+        Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
+        Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
+        Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
+        Native.setOption("upscale", prefs.getInt("upscale", Native.getOption("upscale")));
+        // every controller and the touch controls act as the Wii U GamePad (+ shows its screen, see
+        // pushInput); the setting "Controls act as" is gone, as is the Pro Controller mode
+        Native.setOption("pro_controller", 0);
+        if (prefs.contains("pro_controller")) prefs.edit().remove("pro_controller").apply();
+        Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
+        Native.setOption("render_aspect", prefs.getInt("render_aspect", 0));
+        Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0));
+        applyGameOptions();
+    }
+
+    void applyGameOptions() {
+        Native.setOption("auto_state", prefs.getInt("auto_state", 0));
+        Native.setOption("save_path", prefs.getInt("save_path", 0));
+        Native.setOption("gamepad_sounds", prefs.getBoolean("gamepad_sounds", true) ? 1 : 0);
+    }
+
+    void applyControlsAppearance() {
+        if (controls == null) return;
+        // Controls > On-screen controls (back for #63; its own pref: the old switch's controls_visible stays ignored)
+        // (not while another device is the GamePad: it is the controller then)
+        boolean visible = onscreenControls() && !autoHidden && !(padHost != null && padHost.connected());
+        controls.setTouchless(tv);
+        final boolean nw = NEW_TOUCH_CONTROLS;
+        controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
+        boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
+        controls.setStyle(flexible, prefs.getBoolean("controls_show_sticks", true));
+        controls.setBlindLayout(nw && prefs.getBoolean("controls_blind", true));  // (the backdrop's controller view)
+        controls.setBlindSwipe(prefs.getInt("controls_blind_face", 1) == 1);  // (its face buttons: diamond / swipe)
+        controls.setClassicSwipe(nw && prefs.getInt("controls_classic_face", 0) == 1);  // (the classic style's, the same choice)
+        controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (that view: the TV picture there)
+        controls.setFilled(nw && prefs.getBoolean("controls_filled", false));
+        controls.setStickFollows(prefs.getBoolean("stick_follows", true));
+        if (!controls.editing()) {
+            controls.setLayoutString(nw ? controlsLayout() : "");
+            controls.setBlindLayoutString(nw ? prefs.getString("controls_layout_blind", "") : "");
+        }
+        updateLayout();
+    }
+
+    private static boolean controllerConnected() { return firstController() != null; }
+
+    /** the first connected controller, or null */
+    static InputDevice firstController() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && InputMapper.isController(d)) return d;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ surface and screen layout
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {}
+
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {
+        boolean laidOut = surface != null && surface.getWidth() > 0 && surface.getHeight() > 0;
+        surfaceW = laidOut ? surface.getWidth() : w;
+        surfaceH = laidOut ? surface.getHeight() : h;
+        bufScale = Math.min(1f, (float) h / surfaceH);
+        if (!gameOnSecondDisplay()) Native.setTvPhysical(surfaceW, surfaceH);
+        else Native.setDrcPhysical(surfaceW, surfaceH);
+        updateBufferSize();  // may ask for another size: surfaceChanged again
+        updateLayout();
+        Native.surfaceChanged(holder.getSurface());
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder holder) {
+        if (!gameOnSecondDisplay()) Native.setTvPhysical(0, 0);
+        else Native.setDrcPhysical(0, 0);
+        if (!gameOnSecondDisplay() && !drcOnSecondDisplay()) Native.setDrcPhysical(0, 0);
+        Native.surfaceDestroyed();
+    }
+
+    /** a rect of aspect `a` letterboxed in r (as the renderer draws it) */
+    private static RectF fit(RectF r, float a) {
+        RectF o = new RectF(r);
+        if (r.width() / r.height() > a) {
+            float w = r.height() * a;
+            o.left += (r.width() - w) / 2;
+            o.right = o.left + w;
+        } else {
+            float h = r.width() / a;
+            o.top += (r.height() - h) / 2;
+            o.bottom = o.top + h;
+        }
+        return o;
+    }
+
+    // ------------------------------------------------------------------ GamePad on a second display
+    // dual-screen devices: the GamePad picture on the second screen (DrcDisplay), the TV picture
+    // alone in the main window; the option "GamePad screen" in Graphics (on by default)
+    private DrcDisplay drcDisplay;
+
+    boolean hasSecondDisplay() { return drcDisplay != null && drcDisplay.available() != null; }
+
+    boolean drcOnSecondDisplay() { return prefs.getBoolean("drc_second_display", true); }
+
+    /** the second display shows the game picture (a TV by casting or an HDMI cable), this device the GamePad's */
+    boolean gameOnSecondDisplay() { return prefs.getBoolean("second_display_game", false); }
+
+    void setDrcOnSecondDisplay(boolean on) {
+        prefs.edit().putBoolean("drc_second_display", on).putBoolean("second_display_game", false).apply();
+        updateDrcDisplay();
+        if (surfaceW > 0) Native.setTvPhysical(surfaceW, surfaceH);
+    }
+
+    void setGameOnSecondDisplay() {
+        prefs.edit().putBoolean("second_display_game", true).apply();
+        updateDrcDisplay();
+    }
+
+    // the GamePad picture there in the display's shape (its background reaches the edges) or 16:9
+    boolean drcFill() { return prefs.getBoolean("drc_fill", true); }
+
+    /** the TV picture covers the whole screen (rendered in the screen's shape, or stretched / filled), not 16:9 with bars */
+    boolean tvFillsScreen() { return prefs.getInt("render_aspect", 0) != 0 || prefs.getInt("tv_aspect", 0) != 0; }
+
+    void setDrcFill(boolean on) {
+        prefs.edit().putBoolean("drc_fill", on).apply();
+        if (drcDisplay != null) drcDisplay.setFill(on);
+        updateLayout();
+    }
+
+    private void updateDrcDisplay() {
+        if (drcDisplay == null) {
+            drcDisplay = new DrcDisplay(this, active -> updateLayout());
+            drcDisplay.setFill(drcFill());
+        }
+        drcDisplay.setTvPicture(gameOnSecondDisplay());
+        drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));
+    }
+
+    private boolean drcOnOwnDisplay() { return drcDisplay != null && drcDisplay.active(); }
+
+    // Graphics > Screen layout: TV only by default; with a second display (dual-screen devices) the
+    // GamePad inset, used when the GamePad is set to show in the layout instead of on that display
+    int layoutSetting() { return prefs.getInt("layout", hasSecondDisplay() ? LAYOUT_INSET : LAYOUT_TV); }
+
+    void updateLayout() {
+        if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
+        float W = surfaceW, H = surfaceH;
+        RectF full = new RectF(0, 0, W, H);
+        RectF tv, drc;
+        int layout = layoutSetting();
+        if (layout == LAYOUT_ON_DEMAND && !NEW_TOUCH_CONTROLS) layout = LAYOUT_INSET;
+        if (drcOnOwnDisplay()) {  // the GamePad has its own display
+            layout = LAYOUT_TV;
+            drcShown = false;
+        }
+        boolean screenRemote = screenRemote();
+        if (screenRemote) drcShown = false;  // (another device shows the TV picture: the GamePad's here, controls over it)
+        controls.setScreenButton(layout == LAYOUT_ON_DEMAND, drcShown);
+        controls.setDrcBackdrop(screenRemote());
+        // the inset sits between the shoulder buttons, sized to leave them free
+        float insetW = Math.min(W * 0.3f, W - 2 * (Math.min(W, H) / 7f * 3.6f));
+        RectF inset = new RectF((W - insetW) / 2, 0, (W + insetW) / 2, insetW / DRC_ASPECT);
+        if (drcShown) layout = -1;  // + (or the screen button): only the GamePad picture
+        if (screenRemote) layout = -2;
+        switch (layout) {
+            case -2:  // the GamePad picture, the touch controls over it (a touch on the picture is the GamePad's)
+                tv = new RectF(0, 0, -1, -1);
+                drc = full;
+                break;
+            case -1:  // width -1: the TV picture is not drawn
+                tv = new RectF(0, 0, -1, -1);
+                drc = full;
+                break;
+            case LAYOUT_SIDE:
+                tv = new RectF(0, 0, W * 0.7f, H);
+                drc = new RectF(W * 0.7f, 0, W, H);
+                break;
+            case LAYOUT_TV:
+            case LAYOUT_ON_DEMAND:
+                tv = full;
+                drc = null;
+                break;
+            case LAYOUT_DRC_LARGE:
+                drc = full;
+                tv = inset;
+                break;
+            default:
+                tv = full;
+                drc = inset;
+                break;
+        }
+        float k = bufScale;  // buffer pixels
+        RectF shownTv = tv, shownDrc = drc;
+        Native.setLayout(new float[] {shownTv.left * k, shownTv.top * k, shownTv.right < 0 ? -1 : shownTv.width() * k, shownTv.right < 0 ? -1 : shownTv.height() * k},
+                shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
+        if (shownDrc != null) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
+        // the GamePad picture of + takes the TV picture's shape: no jump between the two. The game lays it out in
+        // that shape also while it's hidden (no GamePad picture in this layout), so + shows it ready, not 16:9 first
+        boolean fillDrc = (drcShown || drc == null) && tvFillsScreen();
+        if (!drcOnOwnDisplay()) Native.setDrcAspect(fillDrc ? W / H : 0);
+        controls.setDrcRect(drc == null ? null : fillDrc ? drc : fit(drc, DRC_ASPECT));
+        controls.setTvRect(tv.right < 0 ? null : fit(tv, TV_ASPECT));
+        controls.setPerfHud(prefs.getBoolean("perf_hud", false));
+        controls.setPerfItems(prefs.getInt("perf_items", ControlsView.PERF_ALL));
+        loadButtonMap();
+        controls.perfSettings = this::perfSettingsLines;
+        controls.setPerfPosition(prefs.getFloat("perf_x", -1), prefs.getFloat("perf_y", -1));
+    }
+
+    private boolean plusHeld;
+
+    private void pushInput() {
+        if (controls == null) return;
+        // − only swapped the TV and GamePad pictures (the GamePad is the only controller now): never sent
+        int b = (controls.buttons() | mapper.padButtons | mapper.keyButtons | padButtons()) & ~Native.MINUS;
+        final boolean slowHeld = (b & Native.SLOW) != 0;  // slow walk's own input (below; never the game's)
+        b &= ~Native.SLOW;
+        // + (touch or controller) shows or hides the full GamePad picture, unless the GamePad has a
+        // display of its own: there + goes to the game
+        if (!drcOnOwnDisplay() && !screenRemote()) {
+            boolean plus = (b & Native.PLUS) != 0, press = plus && !plusHeld;
+            plusHeld = plus;
+            if (press) controls.post(this::onScreenToggle);
+            b &= ~Native.PLUS;
+        }
+        float lx = pick(controls.stickX(0), mapper.lx, mapper.keyLX(), padHost != null ? padAxis(padHost.lx) : 0);
+        float ly = pick(controls.stickY(0), mapper.ly, mapper.keyLY(), padHost != null ? padAxis(padHost.ly) : 0);
+        float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX(), padHost != null ? padAxis(padHost.rx) : 0);
+        float ry = pick(controls.stickY(1), mapper.ry, mapper.keyRY(), padHost != null ? padAxis(padHost.ry) : 0);
+        if (mapper.keyLX() != 0 && mapper.keyLY() != 0) { lx *= 0.7071f; ly *= 0.7071f; }
+        if (slowHeld && prefs.getBoolean("slow_walk", false)) {  // slow walk held: the left stick reaches only its share
+            float k = prefs.getInt("slow_walk_share", 30) / 100f;
+            lx *= k;
+            ly *= k;
+        }
+        Native.setPad(b, lx, ly, rx, ry);
+    }
+
+    private boolean drcScreen() {
+        return drcShown && !drcOnOwnDisplay();
+    }
+
+    ControlsView controlsView() { return controls; }
+
+    private LayoutPresets layoutPresets;
+
+    LayoutPresets layoutPresets() {
+        if (layoutPresets == null) layoutPresets = new LayoutPresets(this);
+        return layoutPresets;
+    }
+
+    private static float pick(float a, float b, float c) {
+        float v = a;
+        if (Math.abs(b) > Math.abs(v)) v = b;
+        if (Math.abs(c) > Math.abs(v)) v = c;
+        return v;
+    }
+
+    private static float pick(float a, float b, float c, float d) { return pick(pick(a, b, c), d, 0); }
+
+    private MotionInput motion;
+    private Rumble rumble;
+    private InputDevice lastController;
+
+    static final int SRC_AUTO = 0, SRC_DEVICE = 1, SRC_CONTROLLER = 2, SRC_BOTH = 3;
+
+    private void startMotion() {
+        if (motion == null) motion = new MotionInput(this);
+        if (prefs.getBoolean("motion", true)) motion.start(motionController());
+        else motion.stop();
+    }
+
+    private InputDevice motionController() {
+        switch (prefs.getInt("motion_from", SRC_AUTO)) {
+            case SRC_DEVICE: return null;
+            case SRC_CONTROLLER: return lastController != null && MotionInput.hasMotion(lastController) ? lastController : firstWith(true);
+            default: return lastController;
+        }
+    }
+
+    private InputDevice rumbleController() {
+        int src = prefs.getInt("rumble_on", SRC_AUTO);
+        if (src == SRC_DEVICE) return null;
+        if (src == SRC_AUTO) return lastController;
+        return lastController != null && ControllerInfo.hasRumble(lastController) ? lastController : firstWith(false);
+    }
+
+    private static InputDevice firstWith(boolean motion) {
+        for (InputDevice d : ControllerInfo.connected(null))
+            if (motion ? MotionInput.hasMotion(d) : ControllerInfo.hasRumble(d)) return d;
+        return null;
+    }
+
+    boolean sourceChoice(boolean motion) {
+        if (firstWith(motion) == null) return false;
+        if (!motion) return Rumble.deviceVibrator(this) != null;
+        android.hardware.SensorManager m = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+        return m.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null && m.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null;
+    }
+
+    void setMotionFrom(int src) {
+        prefs.edit().putInt("motion_from", src).apply();
+        if (started) startMotion();
+    }
+
+    void setRumbleOn(int src) {
+        prefs.edit().putInt("rumble_on", src).apply();
+        rumbler().setController(rumbleController(), src == SRC_BOTH);
+    }
+
+    void setMotion(boolean on) {
+        prefs.edit().putBoolean("motion", on).apply();
+        if (started) startMotion();
+    }
+
+    void setRumble(boolean on) {
+        prefs.edit().putBoolean("rumble", on).apply();
+        rumbler().enabled = on;
+        if (!on) rumbler().stop();
+    }
+
+    Rumble rumbler() {
+        if (rumble == null) {
+            rumble = new Rumble(this);
+            rumble.enabled = prefs.getBoolean("rumble", true);
+            rumble.setController(rumbleController(), prefs.getInt("rumble_on", SRC_AUTO) == SRC_BOTH);
+        }
+        return rumble;
+    }
+
+    // the input source changed: a controller (or touch, null)
+    private void inputSource(InputDevice d) {
+        if (d == lastController || (d != null && lastController != null && d.getId() == lastController.getId())) return;
+        if (debuggable()) Log.d(TAG, "input source: " + (d == null ? "touch" : d.getName() + " (motion " + MotionInput.hasMotion(d) + ")"));
+        lastController = d;
+        if (d != null) usePadMap(d);
+        rumbler().setController(rumbleController(), prefs.getInt("rumble_on", SRC_AUTO) == SRC_BOTH);
+        if (started) startMotion();
+    }
+
+    private long lastMotionRecheck;
+
+    private void controllerUsed(InputDevice d) {
+        if (d != null && InputMapper.isController(d)) {
+            inputSource(d);
+            maybeOfferSetup(d);
+            // a controller's sensors can come up after its first input (just connected): check
+            // again now and then while the device's sensors stand in for them
+            long now = android.os.SystemClock.uptimeMillis();
+            if (started && motion != null && !motion.fromController() && now - lastMotionRecheck > 1000) {
+                lastMotionRecheck = now;
+                if (MotionInput.hasMotion(d)) startMotion();
+            }
+        }
+        controllerUsed();
+    }
+
+    /** Controls > On-screen controls: off, only the menu button stays (a touch doesn't bring them back) */
+    void setOnscreenControls(boolean on) {
+        prefs.edit().putBoolean("onscreen_controls", on).apply();
+        autoHidden = false;
+        applyControlsAppearance();
+    }
+
+    private void controllerUsed() {
+        if (!autoHidden && prefs.getBoolean("auto_hide", true) && controls != null && controls.controlsVisible()) {
+            autoHidden = true;
+            applyControlsAppearance();
+        }
+    }
+
+    @Override
+    public void onControlsChanged() { pushInput(); }
+
+
+    @Override
+    public void onScreenToggle() {
+        drcShown = !drcShown;
+        updateLayout();
+        pushInput();  // the switch let go of the touch +: else it still counts as held and the next + is lost
+    }
+
+    /** the on-screen controls' layout editor (ControlsView); the menu closes for it */
+    void editControls() {
+        if (controls != null) controls.setEditing(true);
+    }
+
+    /** the editor on the eyes-free controller view's own layout (Controls > Touch) */
+    void editBlindControls() {
+        if (controls != null) controls.setEditing(true, true);
+    }
+
+    // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
+    private String controlsLayoutKey() {
+        return NEW_TOUCH_CONTROLS && prefs.getInt("controls_style", 0) == 1 ? "controls_layout_flex" : "controls_layout";
+    }
+
+    private String controlsLayout() {
+        String k = controlsLayoutKey();
+        return prefs.getString(k, k.equals("controls_layout") ? "" : prefs.getString("controls_layout", ""));
+    }
+
+    @Override
+    public void onLayoutEdited(String layout, float opacity, boolean filled, boolean blindLayout) {
+        prefs.edit().putString(blindLayout ? "controls_layout_blind" : controlsLayoutKey(), layout).putFloat("controls_opacity", opacity).putBoolean("controls_filled", filled).apply();
+        applyControlsAppearance();
+    }
+
+    @Override
+    public void onOverlayMoved(float fx, float fy) {
+        prefs.edit().putFloat("perf_x", fx).putFloat("perf_y", fy).apply();
+    }
+
+    // ------------------------------------------------------------------ performance overlay
+    // shown or not, which values, and where (dragged; "Move" also lets it move over the controls)
+    static final int[] PERF_BITS = {ControlsView.PERF_FPS, ControlsView.PERF_FRAME, ControlsView.PERF_CPU,
+            ControlsView.PERF_GPU, ControlsView.PERF_TEMP_CPU, ControlsView.PERF_TEMP_GPU, ControlsView.PERF_TEMP_BAT,
+            ControlsView.PERF_SETTINGS};
+    static final int[] PERF_LABELS = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu,
+            R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_settings};
+
+    /** the overlay's settings lines: ambient occlusion and the optional effects (the resolution and the driver are in ControlsView) */
+    java.util.List<String> perfSettingsLines() {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        String[] ao = {"Wii U", "centre fix", "centre+noise"};
+        int aoMode = Math.max(0, Math.min(2, Native.getOption("ao_mode")));
+        l.add("AO: " + ao[aoMode]);
+        StringBuilder fx = new StringBuilder();
+        if (Native.getOption("aniso") != 0) fx.append("Aniso: 16×  ");
+        if (Native.getOption("ao_hires") != 0) fx.append("AO depth: full size");
+        if (fx.length() > 0) l.add(fx.toString().trim());
+        return l;
+    }
+
+    // "Qualcomm Adreno driver v762.24 (07/17/24)" -> "Qualcomm v762.24",
+    // "turnip Mesa driver Mesa 26.3.0-devel (git-...)" -> "Turnip Mesa 26.3.0-devel"
+    static String shortDriverName(String d) {
+        int p = d.indexOf(" (");
+        if (p > 0) d = d.substring(0, p);
+        d = d.replace(" Adreno driver", "").replace("turnip Mesa driver Mesa", "Turnip Mesa").replace("Mesa driver Mesa", "Mesa");
+        return d.length() > 32 ? d.substring(0, 31) + "…" : d;
+    }
+
+    // ---- used by the performance overlay page of OptionsMenu
+    void setPerfHud(boolean on) {
+        prefs.edit().putBoolean("perf_hud", on).apply();
+        controls.setPerfHud(on);
+    }
+
+    void setPerfItem(int bit, boolean on) {
+        int b = prefs.getInt("perf_items", ControlsView.PERF_ALL);
+        b = on ? b | bit : b & ~bit;
+        prefs.edit().putInt("perf_items", b).apply();
+        controls.setPerfItems(b);
+    }
+
+    // drag mode: the overlay follows the finger until a tap elsewhere
+    void movePerfOverlay() {
+        if (!prefs.getBoolean("perf_hud", false)) setPerfHud(true);
+        controls.setPerfMoveMode(true);
+    }
+
+    void resetPerfOverlay() {
+        prefs.edit().remove("perf_x").remove("perf_y").apply();
+        controls.setPerfPosition(-1, -1);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
+        // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
+        // are the GamePad screen's)
+        if (autoHidden && e.getActionMasked() == MotionEvent.ACTION_DOWN && !(screenRemote() && controllerConnected())) {
+            autoHidden = false;
+            applyControlsAppearance();
+        }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && lastController != null) inputSource(null);  // playing by touch
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (!started) {  // the start page: a controller's A / B as in the menus; its back button does nothing (it left the app)
+            KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, false);
+            return k == null || super.dispatchKeyEvent(k);
+        }
+        int code = e.getKeyCode();
+        boolean controller = InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code);
+        if (code == KeyEvent.KEYCODE_BACK && !controller) {  // the menu's shortcut, in the + menu a step back instead
+            if (e.getAction() == KeyEvent.ACTION_UP) menuOrBack();
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE)
+            return super.dispatchKeyEvent(e);
+        if (!controller && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && hotkey(code)) return true;
+        if (controller && (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK)) {
+            selectButton(e);
+            return true;
+        }
+        if (controller && code == KeyEvent.KEYCODE_BUTTON_MODE) {  // Home / Guide, where the system passes it on
+            if (e.getAction() == KeyEvent.ACTION_UP) menuOrBack();
+            return true;
+        }
+        if (mapper.onKey(e)) {
+            if (controller) controllerUsed(e.getDevice());
+            pushInput();
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private static final long SELECT_HOLD_MS = 600;
+    private final android.os.Handler keyHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean selectDown, selectOpenedMenu;
+    private final Runnable selectHeld = () -> {
+        if (!selectDown) return;
+        selectOpenedMenu = true;
+        menuOrBack();
+    };
+
+
+    private void menuOrBack() {
+        if (drcScreen()) onScreenToggle();
+        else onMenu();
+    }
+
+    private void selectButton(KeyEvent e) {
+        controllerUsed(e.getDevice());
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() > 0) return;
+            selectDown = true;
+            selectOpenedMenu = false;
+            keyHandler.postDelayed(selectHeld, SELECT_HOLD_MS);
+        } else if (e.getAction() == KeyEvent.ACTION_UP) {
+            // the press must have been ours: holding Select also closes the menu, and that release
+            // arrives here after the menu is gone
+            boolean pressedHere = selectDown;
+            selectDown = false;
+            keyHandler.removeCallbacks(selectHeld);
+            if (!pressedHere || selectOpenedMenu) return;
+            int bits = mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT);  // the − unless assigned otherwise
+            if (bits == Native.MINUS) return;
+            mapper.pulse(bits, true);
+            pushInput();
+            keyHandler.postDelayed(() -> {
+                mapper.pulse(bits, false);
+                pushInput();
+            }, 80);
+        }
+    }
+
+    // single-key shortcuts as in the macOS build: O cycles ambient occlusion, M full-size occlusion
+    // depth, N anisotropic filtering, P capture
+    private boolean hotkey(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_O: setAo((Native.getOption("ao_mode") + 1) % 3); return true;
+            case KeyEvent.KEYCODE_M: setBool("ao_hires", Native.getOption("ao_hires") == 0); return true;
+            case KeyEvent.KEYCODE_N: setBool("aniso", Native.getOption("aniso") == 0); return true;
+            case KeyEvent.KEYCODE_P: case KeyEvent.KEYCODE_F12: Native.setOption("capture", 1); return true;
+            default: return false;
+        }
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (started && mapper.onMotion(e)) {
+            if (mapper.motionActive) controllerUsed(e.getDevice());
+            pushInput();
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+        else if (started) {
+            mapper.reset();
+            pushInput();
+        }
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+    private boolean resumed;
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        resumed = false;
+        // Android may end the app any time once it's in the background, without a word: the moment it
+        // leaves is the last chance for a state (taken now while the game still runs, written after)
+        if (started && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
+        updateDrcDisplay();
+        if (started) Native.setPaused(true);
+        if (motion != null) motion.stop();
+        if (rumble != null) rumble.stop();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        updateDrcDisplay();
+        if (started) {
+            Native.setPaused(false);
+            startMotion();
+        }
+        hideSystemBars();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (padHost != null) padHost.stop();
+        if (drcDisplay != null) drcDisplay.release();
+        if (instance == this) instance = null;
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------------ menu
+    /** Auto save states: every `minutes` of play into the two auto slots, 0 off. */
+    void setAutoState(int minutes) {
+        Native.setOption("auto_state", minutes);
+        prefs.edit().putInt("auto_state", minutes).apply();
+    }
+
+    void setAo(int mode) {
+        Native.setOption("ao_mode", mode);
+        prefs.edit().putInt("ao_mode", mode).apply();
+    }
+
+    // ---- controller buttons (OptionsMenu's Controller buttons page)
+    InputMapper inputMapper() { return mapper; }
+
+    void assignButton(int wiiuIndex, int code) {
+        mapper.assign(wiiuIndex, code);
+        savePadMap();
+    }
+
+    /** Jump anywhere's / the moon jump's controller button (InputMapper.assignOwn) */
+    void assignOwnButton(int ownIndex, int code, boolean remove) {
+        mapper.assignOwn(ownIndex, code, remove);
+        savePadMap();
+    }
+
+    // Each controller keeps its own assignment (pad_map@<InputDevice descriptor>, its name at pad_name@...); one
+    // without starts from pad_map (the one assignment of the builds before, else the default), as does editing with
+    // no controller connected. The map in use is the controller's last used, else the first connected one's.
+    private String padKey;  // the descriptor of the controller whose map is in use; null: pad_map
+
+    private void loadButtonMap() {
+        mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
+        mapper.loadPrinted(padKey == null ? "" : prefs.getString("pad_letters@" + padKey, ""));
+        mapper.loadPlaces(padKey == null ? "" : prefs.getString("pad_places@" + padKey, ""));
+    }
+
+    /** the assignment of controller d (null: none connected) in use */
+    void usePadMap(InputDevice d) {
+        String key = d != null ? d.getDescriptor() : null;
+        if (java.util.Objects.equals(key, padKey)) return;
+        padKey = key;
+        mapper.thorLetters = InputMapper.odinThor(d) && prefs.getString("pad_letters@" + key, "").isEmpty();
+        mapper.loadMap(key == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + key, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
+        mapper.loadPrinted(key == null ? "" : prefs.getString("pad_letters@" + key, ""));
+        mapper.loadPlaces(key == null ? "" : prefs.getString("pad_places@" + key, ""));
+        if (key != null) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
+        pushInput();
+    }
+
+    /** the controller whose assignment is in use (its name for the Controller buttons page); null: none */
+    String padName() { return padKey == null ? null : prefs.getString("pad_name@" + padKey, null); }
+
+    void savePadMap() {
+        prefs.edit().putString(padKey == null ? "pad_map" : "pad_map@" + padKey, mapper.mapString()).apply();
+    }
+
+    void resetButtons() {
+        mapper.loadMap("");
+        savePadMap();
+    }
+
+    /** ControllerSetup's answer: the controller in use's printed letters (codes of A, B, X, Y; null: none / not known)
+     *  and where they sit (InputMapper.SOUTH...; null: not known) */
+    void setPrintedLetters(int[] p, int[] places) {
+        mapper.printed = p;
+        mapper.places = p != null ? places : null;
+        if (padKey != null)
+            prefs.edit().putString("pad_letters@" + padKey, InputMapper.printedString(p))
+                    .putString("pad_places@" + padKey, InputMapper.printedString(mapper.places)).apply();
+    }
+
+    /** ControllerSetup's choice: the face buttons by letters or position, a preset with Jump anywhere's button; a
+     *  face-button preset switches Jump anywhere on */
+    void applyPadPreset(boolean letters) {
+        mapper.preset(letters);
+        savePadMap();
+        pushInput();
+    }
+
+    // a controller used for the first time (by its descriptor; pad_asked@... once set up or declined): the setup is
+    // offered once per app start, in play or on the game's screens, not over the menu or another dialog
+    private final java.util.Set<String> setupOffered = new java.util.HashSet<>();
+
+    private void maybeOfferSetup(InputDevice d) {
+        if (!started || ControllerSetup.active || !hasWindowFocus()) return;
+        String k = d.getDescriptor();
+        if (prefs.getBoolean("pad_asked@" + k, false) || !setupOffered.add(k)) return;
+        new ControllerSetup(this, d, null).offer();
+    }
+
+    /** the controller in use while it is connected, else null (Controller details) */
+    InputDevice controllerInUse() {
+        return lastController != null && InputDevice.getDevice(lastController.getId()) != null ? lastController : null;
+    }
+
+    /** Controls > Set up controller: the controller in use, else the first connected; false: none */
+    boolean startControllerSetup(Runnable done) {
+        InputDevice d = lastController != null ? lastController : firstController();
+        if (d == null) return false;
+        new ControllerSetup(this, d, done).start();
+        return true;
+    }
+
+    void setBool(String key, boolean v) {
+        Native.setOption(key, v ? 1 : 0);
+        prefs.edit().putBoolean(key, v).apply();
+    }
+
+    @Override
+    public void onMenu() {
+        new OptionsMenu(this).show();
+    }
+
+    // ---- actions of the in-game menu (OptionsMenu)
+    static final float[] CONTROL_SIZES = {0.75f, 0.9f, 1f, 1.15f, 1.3f};
+
+    // render targets switch to the new size as the game next draws into them
+    void setResolution(int i) {
+        if (RES_SCALES[i].equals(prefs.getString("res_scale", "auto"))) return;
+        prefs.edit().putString("res_scale", RES_SCALES[i]).commit();
+        Native.setOption("res_scale", scalePercent(RES_SCALES[i]));
+        renderScale = scaleValue(RES_SCALES[i]);
+        updateBufferSize();
+        controls.resetPerfAverage();
+    }
+
+    void setDrcResolution(int i) {
+        if (RES_SCALES[i].equals(prefs.getString("res_scale_drc", "auto"))) return;
+        prefs.edit().putString("res_scale_drc", RES_SCALES[i]).commit();
+        Native.setOption("res_scale_drc", scalePercent(RES_SCALES[i]));
+        controls.resetPerfAverage();
+    }
+
+    static int scalePercent(String scale) {
+        return "auto".equals(scale) ? 0 : Math.round(Float.parseFloat(scale) * 100);
+    }
+
+    float scaleValue(String scale) {
+        try {
+            return Float.parseFloat(scale);
+        } catch (Exception ignored) {
+        }
+        return 1f;
+    }
+
+    // dynamic resolution's lowest scale in percent (0 = off): the Rendering resolution is its upper limit
+    static final int[] DYN_RES_MINS = {0, 100, 75, 60, 50, 40};
+
+    void setDynResMin(int i) {
+        prefs.edit().putInt("dyn_res_min", DYN_RES_MINS[i]).apply();
+        Native.setOption("dyn_res_min", DYN_RES_MINS[i]);
+        controls.resetPerfAverage();
+    }
+
+    // 0 = 16:9 (original), 1 = the screen's shape
+    void setRenderAspect(int i) {
+        prefs.edit().putInt("render_aspect", i).apply();
+        Native.setOption("render_aspect", i);
+        updateLayout();  // (the GamePad picture of + follows the TV picture's shape)
+    }
+
+    void setDisplayRes(int i) {
+        prefs.edit().putInt("display_res", i).apply();
+        updateBufferSize();
+    }
+
+    // a TV box with little memory (Tegra X1, 3 GB) at 4K: the game's swapchain and the options' window
+    // buffers at 3840x2160 cost ~250 MB more than at 1080p, and opening the options (+145 MB at once) got
+    // the game killed (user 2026-11-02). While the app is in front the display runs a 1080p mode (same
+    // refresh rate if there is one); the TV enlarges it, and Android goes back to its own mode on leaving.
+    // Only this activity: as the screen of another device (PadActivity) the display keeps its own mode.
+    private void displayMode1080() {
+        android.view.Display d = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode cur = d.getMode(), best = null;
+        if (Math.min(cur.getPhysicalWidth(), cur.getPhysicalHeight()) <= 1080) return;
+        for (android.view.Display.Mode m : d.getSupportedModes()) {
+            if (Math.min(m.getPhysicalWidth(), m.getPhysicalHeight()) > 1080) continue;
+            // the same shape as the display's own mode (a 4K TV also lists 2560x1080 ultrawide)
+            float shape = (float) m.getPhysicalWidth() / m.getPhysicalHeight(), curShape = (float) cur.getPhysicalWidth() / cur.getPhysicalHeight();
+            if (Math.abs(shape - curShape) > 0.02f * curShape) continue;
+            if (best == null) {
+                best = m;
+                continue;
+            }
+            boolean sameHz = Math.abs(m.getRefreshRate() - cur.getRefreshRate()) < 0.5f;
+            boolean bestSameHz = Math.abs(best.getRefreshRate() - cur.getRefreshRate()) < 0.5f;
+            long px = (long) m.getPhysicalWidth() * m.getPhysicalHeight(), bestPx = (long) best.getPhysicalWidth() * best.getPhysicalHeight();
+            if ((sameHz && !bestSameHz) || (sameHz == bestSameHz && (px > bestPx || (px == bestPx && m.getRefreshRate() > best.getRefreshRate()))))
+                best = m;
+        }
+        if (best == null) return;
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredDisplayModeId = best.getModeId();
+        getWindow().setAttributes(lp);
+        Log.i(TAG, "little memory: display mode " + best.getPhysicalWidth() + "x" + best.getPhysicalHeight() + " " + best.getRefreshRate()
+                + " Hz instead of " + cur.getPhysicalWidth() + "x" + cur.getPhysicalHeight());
+    }
+
+    void preferDisplayMode(int hz) {
+        android.view.Display d = getDisplay();
+        if (d == null) return;
+        android.view.Display.Mode[] modes = d.getSupportedModes();
+        int[][] m = new int[modes.length][4];
+        for (int i = 0; i < modes.length; i++) {
+            m[i][0] = modes[i].getModeId();
+            m[i][1] = modes[i].getPhysicalWidth();
+            m[i][2] = modes[i].getPhysicalHeight();
+            m[i][3] = Math.round(modes[i].getRefreshRate());
+        }
+        android.view.Display.Mode cur = d.getMode();
+        int id = DisplayModeChoice.pick(m, cur.getPhysicalWidth(), cur.getPhysicalHeight(), hz);
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.preferredDisplayModeId == id) return;
+        lp.preferredDisplayModeId = id;
+        getWindow().setAttributes(lp);
+    }
+
+    /** the surface buffer's size for the Display resolution setting (see bufScale) */
+    void updateBufferSize() {
+        if (surface == null || surfaceW <= 0 || surfaceH <= 0) return;
+        float k = 1;
+        String test = null;
+        try {
+            test = Os.getenv("PAINTSPLASH_SURFACE_SCALE");
+        } catch (Exception ignored) {
+        }
+        if (test != null) {
+            try {
+                k = Float.parseFloat(test);
+            } catch (NumberFormatException ignored) {
+            }
+        } else if (prefs.getInt("display_res", DISPLAY_RES_AUTO) == DISPLAY_RES_AUTO && Native.getOption("upscale") != 2) {
+            // 1.5x the 3D view's lines (it fills the height; wider screens add width only), at least the
+            // game's own 720 lines: small screens keep their resolution (writing them is cheap). Not with
+            // Upscaling "Pixel perfect": the system would enlarge the buffer filtered, blurring its blocks
+            k = Math.max(720f * renderScale * 1.5f, 720f) / surfaceH;
+            k = (float) Math.ceil(k * 8) / 8;          // eighths: a few sizes, not one per setting
+        }
+        // little memory: the game's picture at most 1080 lines (the screen enlarges it)
+        if (test == null && GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB) k = Math.min(k, 1080f / Math.min(surfaceW, surfaceH));
+        k = Math.max(0.25f, Math.min(1f, k));
+        if (k == bufRequested) return;
+        bufRequested = k;
+        SurfaceHolder holder = surface.getHolder();
+        if (k >= 1) holder.setSizeFromLayout();
+        else holder.setFixedSize(Math.round(surfaceW * k / 2) * 2, Math.round(surfaceH * k / 2) * 2);
+        Log.i(TAG, "display resolution: buffer " + (k >= 1 ? "full" : Math.round(surfaceW * k / 2) * 2 + "x" + Math.round(surfaceH * k / 2) * 2)
+                + " for " + surfaceW + "x" + surfaceH);
+    }
+
+    void askClearShaders() {
+        new GameDialog(this).title(R.string.opt_shaders).message(R.string.clear_shaders_text)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.clear_shaders_restart, () -> restartApp(true)).show();
+    }
+
+    // with "Save state when leaving the app" the last session is saved first (as onPause would, which
+    // never runs here) and the app waits until the file is written (seconds: it is written gently)
+    void quitApp() {
+        if (!started || !prefs.getBoolean("leave_state", false)) {
+            exitNow();
+            return;
+        }
+        Native.saveStateOnLeave();
+        if (Native.stateWritesPending() == 0) {
+            exitNow();
+            return;
+        }
+        new GameDialog(this).title(R.string.opt_quit).message(R.string.quit_saving).cancelable(false).show();
+        final long until = android.os.SystemClock.uptimeMillis() + 60000;
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.postDelayed(new Runnable() {
+            long pictureBy;
+
+            @Override
+            public void run() {
+                // the state, then its picture (written on its own, a moment later; at most 2 s more)
+                File bin = stateFile(baseDir(), 8, "bin"), png = stateFile(baseDir(), 8, "png");
+                long now = android.os.SystemClock.uptimeMillis();
+                if (Native.stateWritesPending() != 0 && now < until) { h.postDelayed(this, 200); return; }
+                if (pictureBy == 0) pictureBy = now + 2000;
+                if (png.lastModified() + 1000 < bin.lastModified() && now < pictureBy) h.postDelayed(this, 100);
+                else exitNow();
+            }
+        }, 200);
+    }
+
+    private Runnable onExit;  // (becomePad: the GamePad screen opens as the game ends)
+
+    private void exitNow() {
+        if (onExit != null) onExit.run();
+        finishAndRemoveTask();
+        System.exit(0);
+    }
+
+    String onOff(boolean on) { return getString(on ? R.string.on : R.string.off); }
+
+    // ------------------------------------------------------------------ resolution
+    static final String[] RES_SCALES = {"auto", "0.5", "0.75", "1", "1.5", "2", "3", "4"};
+
+    String resolutionLabel(String scale) {
+        return resolutionLabel(scale, 720);
+    }
+
+    String resolutionLabel(String scale, int guestH) {
+        if ("auto".equals(scale)) return getString(R.string.res_auto);
+        float f;
+        try {
+            f = Float.parseFloat(scale);
+        } catch (NumberFormatException e) {
+            f = 1;
+        }
+        String view = Math.round(guestH * f) + "p";
+        if (f == 1) return getString(R.string.res_original, view);
+        return getString(f > 1 ? R.string.res_scaled_up : R.string.res_scaled_down, scale, view);
+    }
+
+    // ------------------------------------------------------------------ save states
+    // 5 slots (runtime/src/savestate.cpp): the whole running game, kept in files/states
+    void saveState(int slot) {
+        Native.saveState(slot);
+        showStateResult();
+    }
+
+    // the save or load happens at the next frame boundary: show its result when it's there
+    void showStateResult() {
+        final String before = Native.saveStateMessage();
+        final long until = android.os.SystemClock.uptimeMillis() + 15000;
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                String m = Native.saveStateMessage();
+                if (!m.isEmpty() && !m.equals(before)) {
+                    android.widget.Toast.makeText(MainActivity.this, m, android.widget.Toast.LENGTH_SHORT).show();
+                } else if (android.os.SystemClock.uptimeMillis() < until) {
+                    h.postDelayed(this, 200);
+                }
+            }
+        }, 200);
+    }
+
+    static final int[] SLOW_WALK_SHARES = {10, 20, 30, 40, 50, 60, 70, 80, 90};  // Controls > Slow walk: the stick's reach, percent
+
+    void pickArchiveFiles() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startPicker(i, PICK_ARCHIVE_FILES);
+    }
+
+    private boolean hasTreePicker() { return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager()) != null; }
+
+    private void pickArchiveFolder() { startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_ARCHIVE_FOLDER); }
+
+    private void extractFromFolder(android.net.Uri tree) {
+        new Thread(() -> {
+            List<String[]> files = new ArrayList<>(); String err = null;
+            try { String[] f = findWua(tree, android.provider.DocumentsContract.getTreeDocumentId(tree), 0); if (f != null) files.add(f); } catch (RuntimeException e) { err = String.valueOf(e.getMessage()); }
+            final String msg = err; runOnUiThread(() -> { if (isFinishing() || isDestroyed()) return; if (msg != null) new AlertDialog.Builder(this).setTitle(R.string.setup_extract).setMessage(msg).setPositiveButton(android.R.string.ok, null).show(); else extractFrom(files); });
+        }, "folder").start();
+    }
+
+    private String[] findWua(android.net.Uri tree, String id, int depth) {
+        if (depth > 64) return null;
+        try (android.database.Cursor c = getContentResolver().query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), new String[] {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                String child = c.getString(0), name = c.getString(1);
+                if (child == null || name == null) continue;
+                String[] f = android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2)) ? findWua(tree, child, depth + 1)
+                        : name.toLowerCase(java.util.Locale.ROOT).endsWith(".wua") ? new String[] {name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, child).toString()} : null;
+                if (f != null) return f;
+            }
+        }
+        return null;
+    }
+
+    // the files the user picked (instead of a folder)
+    private void startExtraction(List<android.net.Uri> uris) {
+        List<String[]> files = new ArrayList<>();
+        for (android.net.Uri u : uris)
+            try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) files.add(new String[] {c.getString(0), u.toString()});
+            }
+        extractFrom(files);
+    }
+
+    private void extractFrom(List<String[]> files) {
+        android.content.ContentResolver cr = getContentResolver();
+        android.net.Uri archive = null;
+        for (String[] f : files) {
+            String lower = f[0].toLowerCase(java.util.Locale.ROOT);
+            if (lower.endsWith(".wua") && archive == null) archive = android.net.Uri.parse(f[1]);
+        }
+        if (archive == null) {
+            new AlertDialog.Builder(this).setTitle(R.string.setup_extract)
+                    .setMessage(getString(R.string.extract_missing, "✗"))
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        int fd;
+        try {
+            android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(archive, "r");
+            if (pfd == null) throw new IOException("cannot open the archive");
+            fd = pfd.detachFd();
+        } catch (IOException e) {
+            new AlertDialog.Builder(this).setTitle(R.string.setup_extract).setMessage(e.getMessage())
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        if (!enoughSpace(baseDir(), 2000L << 20)) {
+            try {
+                android.os.ParcelFileDescriptor.adoptFd(fd).close();
+            } catch (IOException ignored) {
+            }
+            return;
+        }
+        runExtraction(fd);
+    }
+
+    private void runExtraction(int fd) {
+        File base = baseDir(), work = new File(base, "game-extracting"), game = new File(gameDir());
+        File keep = new File(base, "game-before-extract");
+        askNotifications();
+        boolean ok = WorkService.Work.start(this, WorkService.Work.EXTRACT, () -> {
+            String err = !game.exists() && keep.exists() && !keep.renameTo(game) ? "cannot restore the previous game folder" : null;
+            Backup.deleteTree(work);
+            if (err != null) { try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); } catch (IOException ignored) {} return err; }
+            err = Native.extractArchive(fd, work.getAbsolutePath());
+            if (err == null) {
+                boolean hadGame = false;
+                if (game.exists()) { Backup.deleteTree(keep); hadGame = game.renameTo(keep); }
+                if (!work.renameTo(game)) {
+                    err = "cannot move the extracted files into place";
+                    if (hadGame) keep.renameTo(game);
+                    Backup.deleteTree(work);
+                } else if (hadGame) Backup.deleteTree(keep);
+            } else {
+                Backup.deleteTree(work);
+            }
+            return err;
+        });
+        if (ok) showWorkScreen(WorkService.Work.EXTRACT);
+    }
+
+    // ------------------------------------------------------------------ extraction and compile screens
+    // The work runs in WorkService.Work (with a notification, so it continues in the background);
+    // this screen shows its progress, also when the app is opened again while it runs.
+    private void showWorkScreen(int kind) {
+        boolean extract = kind == WorkService.Work.EXTRACT;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        TextView t = cardText();
+        t.setText(extract ? R.string.extract_running : R.string.compile_running);
+        box.addView(t);
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        TextView detail = cardText();
+        TextView[] cancel = new TextView[1];
+        cancel[0] = GameUi.barButton(this, getString(android.R.string.cancel), v -> {  // a compile's parts in progress still finish (up to half a minute)
+            WorkService.Work.markCancelled();
+            if (extract) Native.extractCancel();
+            else Native.compileCancel();
+            cancel[0].setEnabled(false);
+            cancel[0].setAlpha(0.5f);
+            cancel[0].setText(R.string.compile_stopping);
+        }, false, true);
+        setContentView(bannerScreen(box, workFooter(bar, detail, cancel[0])));
+        final View myRoot = screenRoot;
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                if (WorkService.Work.running() != kind || screenRoot != myRoot) return;
+                long[] p = extract ? Native.extractProgress() : Native.compileProgress();
+                long s = WorkService.Work.elapsedSeconds();
+                if (p[1] > 0) {
+                    bar.setProgress((int) (p[0] * 1000 / p[1]));
+                }
+                if (extract) {
+                    if (p[1] > 0) detail.setText(getString(R.string.extract_detail, p[0] / 1048576, p[1] / 1048576, s > 0 ? p[0] / 1048576.0 / s : 0));
+                } else if (p[1] > 0) {
+                    detail.setText(getString(R.string.compile_detail, p[0], p[1], s / 60, s % 60));
+                } else {  // (the first seconds, before the recompiler knows its parts: no "0 of 0")
+                    detail.setText(getString(R.string.compile_detail_split, s / 60, s % 60));
+                }
+                h.postDelayed(this, 500);
+            }
+        });
+    }
+
+    /** A job of WorkService.Work finished (called on the main thread, possibly in a later activity). */
+    void workFinished(int kind, String err, boolean cancelled) {
+        if (padCodeArrived && kind == WorkService.Work.COMPILE) {  // stopped for the code a phone made: it is ready now
+            padCodeArrived = false;
+            checkAndStart();
+            return;
+        }
+        if (kind == WorkService.Work.EXTRACT) {
+            if (err == null) checkAndStart();  // checks the extracted executable against this build
+            else showSetup(getString(R.string.extract_failed, err));
+        } else if (err == null && !cancelled) {
+            checkAndStart();
+        } else {
+            showCompileStopped(err == null || err.equals("cancelled") ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err));
+        }
+    }
+
+
+    // the progress notification needs the permission on Android 13+ (the work runs without it); asked once
+    private void askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || prefs.getBoolean("asked_notifications", false)) return;
+        prefs.edit().putBoolean("asked_notifications", true).apply();
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+    }
+
+    // free space in `dir` is at least `need` bytes; else explains and returns false
+    private boolean enoughSpace(File dir, long need) {
+        long free = new android.os.StatFs(dir.getAbsolutePath()).getAvailableBytes();
+        if (free >= need) return true;
+        new AlertDialog.Builder(this).setTitle(R.string.space_title)
+                .setMessage(getString(R.string.space_text, need / 1048576, free / 1048576))
+                .setPositiveButton(android.R.string.ok, null).show();
+        return false;
+    }
+
+    // ------------------------------------------------------------------ game code
+    // Builds that contain no game code recompile it on the device (once per app version and game
+    // files); the runtime loads it from here at every start.
+    File codeDir() { return new File(getNoBackupFilesDir(), "codecache"); }
+
+    private void runCompile() {
+        String game = gameDir(), dir = codeDir().getAbsolutePath();
+        if (!enoughSpace(getNoBackupFilesDir(), 300L << 20)) {
+            showCompileStopped(getString(R.string.compile_failed, getString(R.string.space_title)));
+            return;
+        }
+        askNotifications();
+        if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> Native.compileGame(game, dir)))
+            showWorkScreen(WorkService.Work.COMPILE);
+    }
+
+    void showLicenses() {
+        TextView t = new TextView(this);
+        t.setTextSize(12);
+        t.setTextColor(GameUi.INK);
+        t.setLinkTextColor(0xFF1F5FA8);
+        t.setTextIsSelectable(true);
+        t.setText(Native.licenses());
+        android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
+        GameDialog d = new GameDialog(this).title(R.string.menu_about).content(t);
+        java.util.List<File> logs = CrashLogs.list(this, prefs);
+        d.button(R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs), !logs.isEmpty());
+        d.button(R.string.game_log_share, () -> CrashLogs.askGameLog(this, prefs, Native.gameRelease(gameDir())));
+        d.button(R.string.opt_ok, null).show();
+    }
+
+    private void showCompileStopped(String message) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        TextView t = cardText();
+        t.setText(message);
+        box.addView(t);
+        box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()), cardButtonLp());
+        setContentView(bannerScreen(box));
+    }
+
+    // ------------------------------------------------------------------ frame generation
+    // Lossless Scaling's frame generation (LSFG 3), with the shaders from the user's own copy of
+    // Lossless.dll, which the file picker copies into the app's private storage.
+    private static final int PICK_DLL = 1;
+    static final String[] FG_FLOW_SCALES = {"0.25", "0.5", "0.75", "1"};
+
+    private File frameGenDll() { return new File(new File(getFilesDir(), "lsfg"), "Lossless.dll"); }
+
+    // exists while the renderer has shown generated frames in this run (lsfg.cpp): read by the crash dialog
+    static File frameGenMarker(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "in_use"); }
+
+    private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll().exists() && frameGenAllowed(); }
+
+    // Mali GPUs: frame generation can hang the GPU there; it runs only after the player accepted a
+    // warning (asked each time it's switched on; before the library loads, the renderer checks it itself)
+    private static boolean frameGenRiskyGpu() { return libraryLoaded && Native.frameGenRiskyGpu(); }
+
+    private boolean frameGenAllowed() { return !frameGenRiskyGpu() || prefs.getBoolean("fg_risk_ok", false); }
+
+    /** the setting as the menu shows it (on, and on these GPUs accepted) */
+    boolean frameGenSwitchedOn() { return prefs.getBoolean("fg_enabled", false) && frameGenAllowed(); }
+
+    /** switches frame generation on, on these GPUs after the warning; `after` runs either way */
+    void enableFrameGen(Runnable after) {
+        if (frameGenAllowed()) {
+            setFrameGen("fg_enabled", true);
+            if (after != null) after.run();
+            return;
+        }
+        new GameDialog(this).title(R.string.fg_risk_title).message(getString(R.string.fg_risk_text, PerfStats.gpuName()))
+                .button(R.string.fg_risk_keep_off, () -> {
+                    setFrameGen("fg_enabled", false);
+                    if (after != null) after.run();
+                })
+                .button(R.string.fg_risk_accept, () -> {
+                    prefs.edit().putBoolean("fg_risk_ok", true).commit();
+                    Native.setFrameGenRiskAccepted(true);
+                    setFrameGen("fg_enabled", true);
+                    if (after != null) after.run();
+                }).show();
+    }
+
+    // the display's highest refresh rate (at least 60)
+    int maxRefreshHz() {
+        float hz = 60;
+        for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+            hz = Math.max(hz, m.getRefreshRate());
+        return Math.round(hz);
+    }
+
+    void setFpsGenerated(boolean on) {
+        prefs.edit().putBoolean("fps_generated", on).apply();
+        Native.setOption("fps_generated", on ? 1 : 0);
+    }
+
+    private void applyFrameGenSettings() {
+        // the renderer generates frames only if the display can show them (also when switched on later)
+        float hz = 60;
+        for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+            hz = Math.max(hz, m.getRefreshRate());
+        setenv("PAINTSPLASH_DISPLAY_HZ", String.valueOf(Math.round(hz)));
+        preferDisplayMode(frameGenOn() ? Math.round(hz) : 0);
+        setenv("PAINTSPLASH_FG_MARKER", frameGenMarker(this).getAbsolutePath());
+        setenv("PAINTSPLASH_LSFG_RISK_OK", prefs.getBoolean("fg_risk_ok", false) ? "1" : "0");
+        if (!frameGenOn()) return;
+        setenv("PAINTSPLASH_LSFG_DLL", frameGenDll().getAbsolutePath());
+        setenv("PAINTSPLASH_LSFG_MULTIPLIER", String.valueOf(prefs.getInt("fg_multiplier", 2)));
+        setenv("PAINTSPLASH_LSFG_QUALITY", prefs.getBoolean("fg_quality", false) ? "1" : "0");
+        setenv("PAINTSPLASH_LSFG_FLOW_SCALE", prefs.getString("fg_flow_scale", "0.5"));
+        setenv("PAINTSPLASH_LSFG_UI_DETECTION", prefs.getBoolean("fg_ui_detection", true) ? "1" : "0");
+    }
+
+    /** the frame generation settings as they are now, applied from the game's next frame on */
+    private void applyFrameGenNow() {
+        Native.applyFrameGen(frameGenOn(), frameGenDll().getAbsolutePath(), prefs.getBoolean("fg_quality", false),
+                Float.parseFloat(prefs.getString("fg_flow_scale", "0.5")), prefs.getInt("fg_multiplier", 2),
+                prefs.getBoolean("fg_ui_detection", true));
+    }
+
+    String frameGenLabel() {
+        if (!frameGenDll().exists()) return getString(R.string.fg_no_dll);
+        if (!frameGenSwitchedOn()) return getString(R.string.off);
+        if (!Native.frameGenError().isEmpty()) return getString(R.string.fg_not_working);
+        return "×" + prefs.getInt("fg_multiplier", 2);
+    }
+
+    // ---- used by the frame generation page of OptionsMenu
+    boolean hasFrameGenDll() { return frameGenDll().exists(); }
+
+    boolean frameGenDllTested() { return Native.frameGenDllTested(frameGenDll().getAbsolutePath()); }
+
+    void setFrameGenMultiplier(int m) {
+        if (m == prefs.getInt("fg_multiplier", 2)) return;
+        prefs.edit().putInt("fg_multiplier", m).commit();
+        frameGenChanged();
+    }
+
+    void setFrameGenFlow(String scale) {
+        if (scale.equals(prefs.getString("fg_flow_scale", "0.5"))) return;
+        prefs.edit().putString("fg_flow_scale", scale).commit();
+        frameGenChanged();
+    }
+
+    void removeFrameGenDll() {
+        //noinspection ResultOfMethodCallIgnored
+        frameGenDll().delete();
+        prefs.edit().putBoolean("fg_enabled", false).commit();
+        frameGenChanged();
+    }
+
+    void setFrameGen(String key, boolean v) {
+        // a graphics preset stays the same step, with or without frame generation
+        int preset = key.equals("fg_enabled") ? GraphicsPresets.current(this) : GraphicsPresets.CUSTOM;
+        prefs.edit().putBoolean(key, v).commit();
+        if (preset != GraphicsPresets.CUSTOM && preset != GraphicsPresets.current(this)) GraphicsPresets.apply(this, preset);
+        if (key.equals("fg_enabled") && !v) {  // the warning comes again next time
+            prefs.edit().remove("fg_risk_ok").commit();
+            Native.setFrameGenRiskAccepted(false);
+        }
+        frameGenChanged();
+    }
+
+    // applied while the game runs (the renderer rebuilds the network at its next frame)
+    private void frameGenChanged() {
+        applyFrameGenNow();
+    }
+
+    void pickDll() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startPicker(i, PICK_DLL);
+    }
+
+    // ------------------------------------------------------------------ import / export
+    // the game save (files/save) and the save states (files/states) to and from a folder the user picks
+    static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12;
+    private boolean exportSave = true, exportStates = true, exportSettings = true;
+
+    void chooseExport() {
+        long states = 0;
+        File[] files = new File(baseDir(), "states").listFiles((dir, n) -> Backup.STATE_FILE.matcher(n).matches());
+        if (files != null)
+            for (File f : files) states += f.length();
+        boolean[] checked = {true, states > 0, true};
+        new GameDialog(this).title(R.string.backup_export_title)
+                .toggle(getString(R.string.backup_game_save), checked[0], on -> checked[0] = on)
+                .toggle(getString(R.string.backup_states, Math.round(states / 1048576.0)), checked[1], on -> checked[1] = on)
+                .toggle(getString(R.string.backup_settings), checked[2], on -> checked[2] = on)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.backup_save_file, () -> {
+                    exportSave = checked[0];
+                    exportStates = checked[1];
+                    exportSettings = checked[2];
+                    if (!exportSave && !exportStates && !exportSettings) return;
+                    // one file ("save as"): some devices' folder picker can't choose or make folders
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/zip");
+                    i.putExtra(Intent.EXTRA_TITLE, Backup.exportName());
+                    startPicker(i, PICK_EXPORT);
+                }).show();
+    }
+
+    // the backup's files picked themselves (some devices' folder picker shows no folders)
+    private static final int PICK_IMPORT_FILES = 8;
+
+    // ---- mod packs (ModPacks): zip files with Cemu graphic packs; changes apply after a restart
+    private static final int PICK_PACKS = 9;
+    boolean packsChanged;  // enabled packs or presets changed since the start (the menu offers a restart)
+    boolean packsAsked;  // the restart was offered for the current changes ("Later": not again until the next change)
+
+    void markPacksChanged() {
+        packsChanged = true;
+        packsAsked = false;
+    }
+
+    // leaving the mod packs or the menu with changes that need a restart: offer it once per change;
+    // returns false (and runs nothing) when there is nothing to ask, else `later` runs on "Later"
+    boolean askRestartForPacks(Runnable later) {
+        if (!packsChanged || packsAsked || isFinishing() || isDestroyed()) return false;
+        packsAsked = true;
+        new GameDialog(this).title(R.string.opt_packs).message(R.string.packs_restart_ask).cancelable(false)
+                .button(R.string.res_restart_later, later)
+                .button(R.string.packs_restart, this::restartForPacks).show();
+        return true;
+    }
+    private Runnable afterPackImport;
+
+    void pickPacks(Runnable after) {
+        afterPackImport = after;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startPicker(i, PICK_PACKS);
+    }
+
+    private void importPacks(List<android.net.Uri> uris) {
+        withProgressLines(getString(R.string.packs_importing), progress -> {
+            StringBuilder ok = new StringBuilder(), bad = new StringBuilder();
+            for (android.net.Uri u : uris) {
+                String name = u.getLastPathSegment();
+                try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+                }
+                try {
+                    progress.at(name);
+                    for (String f : ModPacks.importArchive(this, baseDir(), gameDir(), getContentResolver(), u, name, progress))
+                        ok.append("\n• ").append(f);
+                } catch (IOException | RuntimeException e) {
+                    bad.append("\n• ").append(name).append(": ").append(e.getMessage());
+                }
+            }
+            ModPacks.writeEnabled(baseDir(), prefs);
+            String msg = "";
+            if (ok.length() > 0) msg += getString(R.string.packs_imported) + ok;
+            if (bad.length() > 0) msg += (msg.isEmpty() ? "" : "\n\n") + getString(R.string.packs_import_failed) + bad;
+            return msg;
+        }, res -> {
+            new GameDialog(this).title(R.string.opt_packs).message(res.startsWith("!") ? res.substring(1) : res).button(R.string.opt_ok, null).show();
+            if (afterPackImport != null) afterPackImport.run();
+        });
+    }
+
+    void restartForPacks() { restartApp(); }
+
+    void chooseImport() {
+        new GameDialog(this).title(R.string.opt_import).message(R.string.backup_import_how)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.backup_choose_files, () -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    startPicker(i, PICK_IMPORT_FILES);
+                }).show();
+    }
+
+    private void importFiles(List<android.net.Uri> uris) {
+        List<String> names = new ArrayList<>();
+        List<android.net.Uri> kept = new ArrayList<>();
+        for (android.net.Uri u : uris)
+            try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) {
+                    names.add(c.getString(0));
+                    kept.add(u);
+                }
+            }
+        // a backup zip (Export): read it through for what it holds
+        for (int i = 0; i < names.size(); i++) {
+            if (!names.get(i).toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) continue;
+            android.net.Uri zip = kept.get(i);
+            String name = names.get(i);
+            final Backup.Found[] found = {null};
+            withProgress(R.string.backup_scanning, () -> {
+                found[0] = Backup.scanZip(getContentResolver(), zip, name);
+                return "";
+            }, r -> {
+                if (r.startsWith("!")) info(getString(R.string.backup_failed, r.substring(1)));
+                else if (found[0].empty()) info(getString(R.string.backup_nothing_files));
+                else chooseWhatToImport(found[0]);
+            });
+            return;
+        }
+        Backup.Found f = Backup.fromFiles(names, kept, getString(R.string.backup_picked_files));
+        if (f.empty()) {
+            info(getString(R.string.backup_nothing_files));
+            return;
+        }
+        chooseWhatToImport(f);
+    }
+
+    /** runs `work` off the UI thread behind a progress dialog; `done` gets null or an error */
+    /** work on a thread of its own with a dialog showing `message`; work's progress lines replace it while it runs */
+    void withProgressLines(String message, java.util.function.Function<ModPacks.Progress, String> work, java.util.function.Consumer<String> done) {
+        GameDialog progress = new GameDialog(this).message(message).cancelable(false);
+        progress.show();
+        // (lines come quickly: the newest one is shown)
+        final String[] latest = {null};
+        final boolean[] posted = {false};
+        ModPacks.Progress p = text -> {
+            synchronized (latest) {
+                latest[0] = text;
+                if (posted[0]) return;
+                posted[0] = true;
+            }
+            runOnUiThread(() -> {
+                String t;
+                synchronized (latest) {
+                    t = latest[0];
+                    posted[0] = false;
+                }
+                progress.setMessage(message + "\n\n" + t);
+            });
+        };
+        new Thread(() -> {
+            String r;
+            try {
+                r = work.apply(p);
+            } catch (Exception e) {
+                r = "!" + e.getMessage();
+            }
+            final String res = r;
+            runOnUiThread(() -> {
+                progress.dismiss();
+                done.accept(res);
+            });
+        }, "progress").start();
+    }
+
+    private void withProgress(int message, java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done) {
+        GameDialog progress = new GameDialog(this).message(message).cancelable(false);
+        progress.show();
+        new Thread(() -> {
+            String r;
+            try {
+                r = work.call();
+            } catch (Exception e) {
+                r = "!" + e.getMessage();
+            }
+            final String res = r;
+            runOnUiThread(() -> {
+                progress.dismiss();
+                done.accept(res);
+            });
+        }, "backup").start();
+    }
+
+    private void info(String msg) {
+        new GameDialog(this).title(R.string.backup_title).message(msg).button(R.string.opt_ok, null).show();
+    }
+
+    private void doExport(android.net.Uri file) {
+        withProgress(R.string.backup_exporting, () -> {
+            Backup.export(getContentResolver(), file, baseDir(), exportSave, exportStates, exportSettings, prefs);
+            return displayName(file);
+        }, r -> info(r.startsWith("!") ? getString(R.string.backup_failed, r.substring(1)) : getString(R.string.backup_exported, r)));
+    }
+
+    private String displayName(android.net.Uri u) {
+        try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        }
+        return u.getLastPathSegment();
+    }
+
+    // what to import: the game save and/or the save states found
+    private void chooseWhatToImport(Backup.Found f) {
+        List<String> items = new ArrayList<>();
+        List<Integer> kind = new ArrayList<>();
+        if (!f.saveUser.isEmpty()) {
+            items.add(getString(R.string.backup_import_save, f.saveFrom));
+            kind.add(0);
+        }
+        if (!f.slots().isEmpty()) {
+            items.add(getString(R.string.backup_import_states, android.text.TextUtils.join(", ", f.slots())));
+            kind.add(1);
+        }
+        if (f.hasSettings) {
+            items.add(getString(R.string.backup_import_settings));
+            kind.add(2);
+        }
+        boolean[] checked = new boolean[items.size()];
+        java.util.Arrays.fill(checked, true);
+        GameDialog d = new GameDialog(this).title(R.string.backup_import_title);
+        for (int i = 0; i < items.size(); i++) {
+            final int k = i;
+            d.toggle(items.get(i), true, on -> checked[k] = on);
+        }
+        d.button(R.string.opt_cancel, null).button(R.string.backup_import_go, () -> {
+            boolean save = false, states = false, settings = false;
+            for (int i = 0; i < checked.length; i++) {
+                if (!checked[i]) continue;
+                if (kind.get(i) == 0) save = true;
+                else if (kind.get(i) == 1) states = true;
+                else settings = true;
+            }
+            runImport(f, save, states, settings);
+        }).show();
+    }
+
+    private void runImport(Backup.Found f, boolean save, boolean states, boolean settings) {
+        if (!save && !states && !settings) return;
+        withProgress(R.string.backup_importing, () -> {
+            if (f.zip != null) {
+                Backup.importZip(getContentResolver(), f, baseDir(), save, states, settings, prefs);
+            } else {
+                if (states) Backup.importStates(getContentResolver(), f, baseDir());
+                if (save) Backup.importSave(getContentResolver(), f, baseDir());
+            }
+            return "";
+        }, r -> {
+            if (r.startsWith("!")) {
+                info(getString(R.string.backup_failed, r.substring(1)));
+                return;
+            }
+            String msg = settings ? getString(R.string.backup_imported_settings) : "";
+            if (save) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_save);
+            if (states) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_states);
+            if (save || settings) {
+                new GameDialog(this).title(R.string.backup_title).message(msg).cancelable(false)
+                        .button(R.string.res_restart_now, this::restartApp).show();
+            } else {
+                info(msg);
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_DRIVER) {
+            if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
+            else driverPickDone();  // cancelled: continue (the start after a GPU hang)
+            return;
+        }
+        if (request == PICK_ARCHIVE_FILES && result == RESULT_OK && data != null) {
+            List<android.net.Uri> uris = new ArrayList<>();
+            if (data.getClipData() != null)
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+            else if (data.getData() != null)
+                uris.add(data.getData());
+            startExtraction(uris);
+            return;
+        }
+        if (request == PICK_ARCHIVE_FOLDER && result == RESULT_OK && data != null && data.getData() != null) {
+            extractFromFolder(data.getData());
+            return;
+        }
+        if (request == PICK_IMPORT_FILES) {
+            if (result == RESULT_OK && data != null) {
+                List<android.net.Uri> uris = new ArrayList<>();
+                if (data.getClipData() != null)
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+                else if (data.getData() != null)
+                    uris.add(data.getData());
+                if (!uris.isEmpty()) importFiles(uris);
+            }
+            return;
+        }
+        if (request == LayoutPresets.PICK_EXPORT) {
+            if (result == RESULT_OK && data != null && data.getData() != null) layoutPresets().exportTo(data.getData());
+            else layoutPresets().show();
+            return;
+        }
+        if (request == LayoutPresets.PICK_IMPORT) {
+            List<android.net.Uri> uris = new ArrayList<>();
+            if (result == RESULT_OK && data != null) {
+                if (data.getClipData() != null)
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+                else if (data.getData() != null)
+                    uris.add(data.getData());
+            }
+            if (!uris.isEmpty()) layoutPresets().importFrom(uris);
+            else layoutPresets().show();
+            return;
+        }
+        if (request == PICK_PACKS) {
+            if (result == RESULT_OK && data != null) {
+                List<android.net.Uri> uris = new ArrayList<>();
+                if (data.getClipData() != null)
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+                else if (data.getData() != null)
+                    uris.add(data.getData());
+                if (!uris.isEmpty()) importPacks(uris);
+            }
+            return;
+        }
+        if (request == PICK_EXPORT && result == RESULT_OK && data != null && data.getData() != null) {
+            doExport(data.getData());
+            return;
+        }
+        if (request == PICK_DLL && afterDllPick != null && (result != RESULT_OK || data == null || data.getData() == null)) {
+            Runnable r = afterDllPick;  // no file: back to the benchmark's offer
+            afterDllPick = null;
+            r.run();
+            return;
+        }
+        if (request != PICK_DLL || result != RESULT_OK || data == null || data.getData() == null) return;
+        File dir = frameGenDll().getParentFile();
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        File tmp = new File(dir, "Lossless.dll.tmp");
+        String problem;
+        try (InputStream in = getContentResolver().openInputStream(data.getData());
+             OutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) throw new IOException("no data");
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            out.close();
+            problem = Native.checkFrameGenDll(tmp.getAbsolutePath());
+        } catch (IOException e) {
+            problem = e.getMessage();
+        }
+        if (problem != null) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            Runnable back = afterDllPick;  // (the benchmark's offer comes back after it)
+            afterDllPick = null;
+            new GameDialog(this).title(R.string.fg_title).message(getString(R.string.fg_bad_dll, problem))
+                    .button(R.string.opt_ok, back).show();
+            return;
+        }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(frameGenDll());
+        if (afterDllPick != null) {  // the benchmark's offer: back to it
+            Runnable r = afterDllPick;
+            afterDllPick = null;
+            prefs.edit().putBoolean("fg_enabled", true).commit();
+            r.run();
+            return;
+        }
+        enableFrameGen(() -> {
+            if (!frameGenOn()) return;  // (the warning for this GPU declined)
+            new GameDialog(this).title(R.string.fg_title)
+                    .message(Native.frameGenDllTested(frameGenDll().getAbsolutePath()) ? R.string.fg_dll_ok : R.string.fg_dll_untested)
+                    .button(R.string.opt_ok, null).show();
+        });
+    }
+
+    // the resolution applies to render targets as the game creates them: start a fresh process
+    private void restartApp() { restartApp(false); }
+
+    private void restartApp(boolean clearShaders) { restartApp(clearShaders, null); }
+
+    /** restarts the game; `deleteAfter`: a file to delete once this process has ended */
+    private void restartApp(boolean clearShaders, File deleteAfter) {
+        Native.setPaused(true);  // also writes the pipeline cache
+        android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
+        i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
+        i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);
+        if (deleteAfter != null) i.putExtra(RestartActivity.EXTRA_DELETE, deleteAfter.getAbsolutePath());
+        startActivity(i);
+    }
+
+    // ------------------------------------------------------------------ software keyboard
+    void showTextInput(String initial, int maxLen) {
+        mapper.reset();
+        pushInput();
+        EditText edit = new EditText(this);
+        edit.setInputType(InputType.TYPE_CLASS_TEXT);
+        edit.setSingleLine(true);
+        if (maxLen > 0) edit.setFilters(new InputFilter[] {new InputFilter.LengthFilter(maxLen)});
+        edit.setText(initial);
+        edit.setSelection(edit.getText().length());
+        // a field in the menus' style: light paper with a wooden frame
+        edit.setTextColor(GameUi.INK);
+        edit.setTextSize(24);
+        edit.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        int pad = GameUi.px(this, 14);
+        edit.setPadding(pad, pad / 2, pad, pad / 2);
+        android.graphics.drawable.GradientDrawable field = new android.graphics.drawable.GradientDrawable();
+        field.setColor(0xFFFFFBF0);
+        field.setCornerRadius(GameUi.px(this, 8));
+        field.setStroke(GameUi.px(this, 3), 0xFF8B5A2B);
+        edit.setBackground(field);
+        // cursor and selection in the field's colours (not the theme's, which may vanish on paper)
+        android.graphics.drawable.GradientDrawable cursor = new android.graphics.drawable.GradientDrawable();
+        cursor.setColor(0xFF8B5A2B);
+        cursor.setSize(GameUi.px(this, 2), GameUi.px(this, 24));
+        edit.setTextCursorDrawable(cursor);
+        edit.setHighlightColor(0x668B5A2B);
+        edit.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(0, GameUi.px(this, 14), 0, 0);
+        box.addView(edit, new LinearLayout.LayoutParams(-1, -2));
+        final boolean[] answered = {false};
+        GameDialog dlg = new GameDialog(this).top().title(R.string.text_title).message(getString(R.string.text_message, maxLen))
+                .content(box)
+                .button(R.string.opt_cancel, () -> {
+                    answered[0] = true;
+                    Native.textInputDone(false, "");
+                })
+                .button(R.string.opt_ok, () -> {
+                    answered[0] = true;
+                    Native.textInputDone(true, edit.getText().toString());
+                });
+        dlg.setOnDismissListener(d -> {
+            if (!answered[0]) Native.textInputDone(false, "");
+            if (padHost != null) padHost.textClosed();
+            hideSystemBars();
+        });
+        edit.setOnEditorActionListener((v, action, e) -> {  // the keyboard's ✓: OK
+            dlg.press(1);
+            return true;
+        });
+        dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        dlg.show();
+        edit.requestFocus();
+        if (padHost != null)  // a GamePad device: its own field and keyboard (PadActivity.askText)
+            padHost.askText(initial, maxLen, getString(R.string.text_message, maxLen), (ok, text) -> {
+                if (ok) edit.setText(text);
+                dlg.press(ok ? 1 : 0);
+            });
+    }
+}

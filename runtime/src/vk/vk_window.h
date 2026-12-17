@@ -36,8 +36,6 @@ constexpr int kPerfStats = 12;
 void perf_stats(float out[kPerfStats]);
 // the running GPU driver's name and version ("" before the renderer started)
 const char* driver_info();
-// fast forward (mods/turbo.cpp) runs: present the game's frames only, without frame generation
-void set_fast_forward(bool on);
 const char* gpu_name();
 // the shader cache's replay at start (vk_draw.cpp): {state 0 not started / 1 loading / 2 done, bytes
 // read, file size, shader variants prepared}, for the app's loading screen
@@ -53,22 +51,11 @@ void set_drc_physical(uint32_t w, uint32_t h);
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
-// ---- graphics benchmark (vk_dynres.cpp, the app's preset finder): GPU timestamps stay on while it
-// runs; per frame shown: the GPU's busy time and the busiest game / render thread's CPU time
-void set_benchmark(bool on);
-bool benchmark_on();
-// since the last call (then starts again): {frames shown, seconds, GPU ms per frame, busiest thread ms
-// per frame (0: unknown), worst frame interval ms, draws left out while their pipeline compiled} (any thread)
-constexpr int kBenchStats = 6;
-void benchmark_sample(float out[kBenchStats]);
-int benchmark_frames();  // frames shown since it started (a live count)
 int work_done();         // shaders compiled and pipelines built since the start (the benchmark's boot wait)
 void trim_memory();      // Android runs low on memory: pipelines unused lately are freed (any thread; vk_draw.cpp)
 int pipelines_pending();  // recipes still to be built ahead, -1 before the cache loaded (shader tour; vk_draw.cpp)
 void set_memory_headroom(int mb);  // MB above Android's low-memory line (the area head start frees by it)
 void set_memory_threshold(int mb);  // Android's low-memory line itself (dynres reads /proc/meminfo against it)
-void area_flush();       // test builds: the area visit's pipelines written now (shader tour, before a warp; vk_draw.cpp)
-void set_background_compiles_paused(bool on);  // its measuring windows: no new background compiles
 
 // frame generation settings (the app's menu); applied from the next frame on (any thread)
 void request_frame_generation(bool on, const char* dll, bool quality, float flowScale, int multiplier, bool uiDetection);

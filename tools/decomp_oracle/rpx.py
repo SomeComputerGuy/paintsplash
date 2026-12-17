@@ -81,7 +81,7 @@ class Rpx:
     def apply_internal_relocations(self):
         """Write what the system loader writes for relocations to the module's own (defined, not imported)
         symbols: R_PPC_ADDR32 and R_PPC_ADDR16_LO/HI/HA into allocated sections. The game is linked at its load
-        address, so for an unmodified RPX the section bytes already hold these values. TWWHD Randomizer 1.2.0
+        address, so for an unmodified RPX the section bytes already hold these values. A randomizer of the upstream port's game
         redirects function-table entries and data pointers by editing only the relocation addends, so its
         section bytes keep the vanilla pointers (issue #383). The runtime loader (runtime/src/core.cpp
         load_rpx) does the same. Returns {address: (old bytes, new bytes)} of every place that changed."""

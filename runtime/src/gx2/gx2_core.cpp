@@ -89,8 +89,7 @@ static const bool g_irrelevant_filled = [] {
     return true;
 }();
 
-// debug: WWHD_GEN_STATS=1 counts what bumps g_shader_state_gen (logged with the frame line)
-static const bool g_gen_stats = getenv("WWHD_GEN_STATS") != nullptr;
+static const bool g_gen_stats = getenv("PAINTSPLASH_GEN_STATS") != nullptr;
 static uint64_t g_gen_ctx = 0, g_gen_ctx_calls = 0, g_gen_regs = 0;
 static std::unordered_map<uint32, uint64_t> g_gen_by_reg;
 
@@ -114,7 +113,7 @@ __attribute__((always_inline)) static inline void copy_words(uint32* d, const ui
     }
 }
 // (file scope: no guard check on every call, as a function-local static has)
-static const bool g_coarse_gen = getenv("WWHD_COARSE_SHADER_GEN") != nullptr;  // debug: the old rule
+static const bool g_coarse_gen = getenv("PAINTSPLASH_COARSE_SHADER_GEN") != nullptr;
 static bool shader_relevant(uint32 r, uint32 oldv, uint32 newv) {
     if (!g_shader_reg_filter || g_coarse_gen) return true;
     const uint8_t* kind = g_shader_reg_kind;
@@ -144,7 +143,6 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
     if (shader && g_shader_regs_changed) g_shader_regs_changed(first, n);
 }
 
-// debug (WWHD_GEN_STATS): register commands by kind, size and adjacency to the previous one
 static uint64_t g_rs_calls, g_rs_words, g_rs_alu, g_rs_unchanged, g_rs_adjacent, g_rs_small[5], g_rs_prev_end;
 static void reg_stats(uint32 first, uint32 n, bool alu, bool unchanged) {
     g_rs_calls++;
@@ -235,10 +233,7 @@ static void record_overflow(Recording* rec, uint32 bytes) {
 
 static void execute_one(Op op, const uint32* p, uint32 n);
 
-// ---------------------------------------------------------------- render thread
-// Like the real GPU, command execution runs asynchronously to the game: GX2 calls append to a
-// queue that a render thread turns into GPU work (Metal or Vulkan). WWHD_NO_RENDER_THREAD=1 executes inline.
-static const bool g_render_thread = getenv("WWHD_NO_RENDER_THREAD") == nullptr;
+static const bool g_render_thread = getenv("PAINTSPLASH_NO_RENDER_THREAD") == nullptr;
 // never destroyed (no_destroy.h, upstream 363af55e): the detached render thread waits on g_q_cv (with no timeout while
 // idle) and uses the queue until the process ends, also when it leaves through exit() (Quit: System.exit)
 static NoDestroy<std::mutex> g_q_mutex_store;
@@ -255,7 +250,7 @@ static uint64_t g_fence_issued = 0, g_fence_done = 0;
 static void render_thread_main() {
     platform::set_thread_name("GX2 render");
     platform::set_thread_high_priority();
-    if (!getenv("WWHD_RENDER_LITTLE")) platform::prefer_big_cores(false);  // test switch: =1 leaves it to the system
+    if (!getenv("PAINTSPLASH_RENDER_LITTLE")) platform::prefer_big_cores(false);
     for (;;) {
         {
             std::unique_lock<std::mutex> lk(g_q_mutex);
@@ -272,17 +267,11 @@ static void render_thread_main() {
     }
 }
 
-// Commands queued since the last completed render_sync that may read guest memory the game can
-// rewrite once GX2DrawDone returns (draws, display lists, copies, clears...). The game ends its frame
-// with GX2DrawDone, copy to the scan buffers and swap, then GX2DrawDone again: that second wait only
-// waited for the render thread to present (0.5 ms, up to 12 ms at 60 fps on a Snapdragon 7+ Gen 3), with nothing
-// of the game's left to protect. GX2DrawDone now waits only when such a command is pending.
-// WWHD_LAZY_DRAWDONE=0: always (as before).
 static bool g_pending_reads = true;  // (under g_q_mutex)
-static uint32 g_pending_ops = 0;     // debug (WWHD_TRACE_DRAWDONE): bit per op that set it
+static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
-    case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_SET_PROJ_REGS: case OP_FLUSH:
+    case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
     case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
@@ -407,8 +396,6 @@ void execute(const uint32* words, uint32 count) {
             LOG("[gx2] corrupt display list command %08X", hdr);
             return;
         }
-        // register writes (~37000 commands a frame at Windfall, most rewriting the same values) right here,
-        // without the calls through execute_one
         if (op == OP_SET_REGS && n) apply_regs(words[i + 1], &words[i + 2], n - 1);
         else execute_one(op, &words[i + 1], n);
         i += 1 + n;
@@ -495,19 +482,6 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
     case OP_FLUSH: gfx::flush(); break;
     case OP_DRAW_DONE: gfx::draw_done(n && p[0]); break;
-    case OP_SET_PROJ_REGS: {
-        uint32 v[16];
-        memcpy(v, p + 1, sizeof v);
-        float kx, ky;
-        if (n == 17 && gfx::target_aspect_factors(g_regs[mmCB_COLOR0_TILE] & 0xFFFF, g_regs[mmCB_COLOR0_FRAG], kx, ky))
-            for (int i = 0; i < 4; i++) {  // rows x and y: the 16:9 layout space centred in the wider picture
-                v[i] = gx2::fbits(gx2::bitsf(v[i]) / kx);
-                v[4 + i] = gx2::fbits(gx2::bitsf(v[4 + i]) / ky);
-            }
-        apply_regs(p[0], v, std::min<uint32>(n - 1, 16));
-        break;
-    }
-    case OP_PEEK_Z: gfx::peek_z(p, n); break;
     case OP_QUERY: query_exec(p[0], p[1], p[2]); break;
     case OP_SPECIAL_STATE: if (n >= 2 && p[0] <= 9) g_special_state[p[0]] = p[1]; break;
     case OP_STREAMOUT_CTX: {
@@ -522,7 +496,6 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     }
     case OP_LAYOUT_ROOT: {
         uint32 w = g_regs[mmCB_COLOR0_TILE] & 0xFFFF, h = g_regs[mmCB_COLOR0_FRAG];
-        aspect::layout_root_target(p[0], gfx::target_is_tv(w, h) ? aspect::kTvTarget : gfx::target_is_drc(w, h) ? aspect::kDrcTarget : aspect::kOtherTarget);
 #ifdef __ANDROID__
         gfx::rp::layout_root(g_regs, gfx::target_is_tv(w, h));  // the scene is complete: copied aside (reproj.cpp)
 #endif
@@ -601,8 +574,7 @@ using namespace gx2;
 // Games pace themselves by waiting for vsync until their flips have executed.
 static uint64_t g_swap_count = 0, g_flip_count = 0;
 namespace gx2 { uint64_t flips_presented() { return __atomic_load_n(&g_flip_count, __ATOMIC_RELAXED); } }  // live fps in the title
-static uint32 g_swap_interval = 1;  // as set by the game (frame interpolation halves it)
-namespace interp { uint32_t effective_swap_interval(uint32_t game); }
+static uint32 g_swap_interval = 1;
 static std::mutex g_flip_mutex;
 static const auto g_vsync_epoch = std::chrono::steady_clock::now();
 static constexpr std::chrono::nanoseconds kVsyncPeriod(16683333);  // 59.94 Hz
@@ -616,40 +588,23 @@ static int64_t g_count_offset = 0;     // guest-visible swap/flip counts minus o
 static constexpr vsync_pacing::Clock kVsyncClock{kVsyncPeriod.count(), 1};
 static std::atomic<int64_t> g_vsync_shift{0};
 
-static std::mutex g_clock_mutex;
-static std::chrono::steady_clock::time_point g_clock_base_time = g_vsync_epoch;
-static int64_t g_clock_base_virtual = 0;
-static double g_clock_rate = 1.0;
-
 static int64_t vsync_now_ns() {
-    std::lock_guard<std::mutex> lk(g_clock_mutex);
-    auto dt = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - g_clock_base_time).count();
-    return g_clock_base_virtual + (int64_t)(dt * g_clock_rate);
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - g_vsync_epoch).count();
 }
 static uint64_t vsync_index() {
     return kVsyncClock.index(vsync_now_ns(), g_vsync_shift.load(std::memory_order_relaxed));
 }
 static std::chrono::steady_clock::time_point vsync_time(uint64_t n) {
     const int64_t virt = kVsyncClock.time(n, g_vsync_shift.load(std::memory_order_relaxed));
-    std::lock_guard<std::mutex> lk(g_clock_mutex);
-    double s = (double)(virt - g_clock_base_virtual) / g_clock_rate;
-    return g_clock_base_time + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double, std::nano>(s));
+    return g_vsync_epoch + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::nanoseconds(virt));
 }
 static std::atomic<int> g_uncapped{-1};
 namespace gx2 {
-void set_clock_rate(double rate) {
-    const int64_t vnow = vsync_now_ns();
-    std::lock_guard<std::mutex> lk(g_clock_mutex);
-    if (rate == g_clock_rate) return;
-    g_clock_base_virtual = vnow;
-    g_clock_base_time = std::chrono::steady_clock::now();
-    g_clock_rate = rate;
-}
 static bool uncapped() {
     int v = g_uncapped.load(std::memory_order_relaxed);
     if (v < 0) {
-        const char* any = getenv("WWHD_UNCAPPED");
-        const char* vk = getenv("WWHD_VK_UNCAPPED");
+        const char* any = getenv("PAINTSPLASH_UNCAPPED");
+        const char* vk = getenv("PAINTSPLASH_VK_UNCAPPED");
         v = (any && !strcmp(any, "1")) || (vk && !strcmp(vk, "1") && !strcmp(gfx::backend_name(), "Vulkan")) ? 1 : 0;
         int expected = -1;
         g_uncapped.compare_exchange_strong(expected, v);
@@ -659,20 +614,14 @@ static bool uncapped() {
 }
 }  // namespace gx2
 
-static bool uncapped_benchmark() {
-    if (!gx2::uncapped()) return false;
-    std::lock_guard<std::mutex> lk(g_clock_mutex);
-    return g_clock_rate == 1.0;
-}
-
 static uint64_t flip_due() {
-    return g_last_flip_vsync + interp::effective_swap_interval(g_swap_interval);
+    return g_last_flip_vsync + g_swap_interval;
 }
 
 static void update_flips() {  // g_flip_mutex held
     uint64_t now = vsync_index();
     while (!g_pending_flips.empty()) {
-        const bool uncapped = uncapped_benchmark();
+        const bool uncapped = gx2::uncapped();
         const uint64_t due = flip_due();
         if (!uncapped && due > now) break;
         if (gfx::frames_completed() < g_pending_flips.front().swap) break;
@@ -811,13 +760,6 @@ HLE(gx2, GX2CopySurface) {
     put_struct(p, arg(c, 3), kSurfaceWords);
     p.insert(p.end(), {arg(c, 4), arg(c, 5)});
     emit(OP_COPY_SURFACE, p.data(), (uint32)p.size());
-    // The copy is complete when GX2CopySurface returns: the game uses the result (and frees the
-    // surfaces) right away. agl's tile-mode conversion (027B5EEC) copies into a temporary surface,
-    // OSBlockMoves it back and frees it at once; executed later on the render thread, the copy wrote
-    // into the freed memory after the heap had reused it (intermittent boot crash; original project
-    // 5070881). A linear destination is also read by the CPU right away: the Picto Box JPEG-encodes
-    // its picture from one (issue #22; the render thread writes it back, vk_surfaces.cpp). Not for
-    // display lists: they run when called.
     if (!recording()) {
         BlockingScope b;
         render_sync();
@@ -843,11 +785,7 @@ HLE(gx2, GX2ConvertDepthBufferToTextureSurface) {
     }
     ret(c, 0);
 }
-// seamless houses (mods/turbo.cpp): while set, the scan buffers keep their last picture (the door's scene change is
-// shown as a still picture instead of a fade)
-namespace gx2 { std::atomic<bool> g_hold_picture{false}; }
 HLE(gx2, GX2CopyColorBufferToScanBuffer) {
-    if (gx2::g_hold_picture.load(std::memory_order_relaxed)) return;
     std::vector<uint32> p;
     put_struct(p, arg(c, 0), kColorBufferWords);
     p.push_back(arg(c, 1));
@@ -908,7 +846,7 @@ HLE(gx2, GX2DrawDone) {
     BlockingScope b;
     auto t0 = std::chrono::steady_clock::now();
     emit_host(OP_DRAW_DONE, {});
-    static const bool lazy = !getenv("WWHD_LAZY_DRAWDONE") || atoi(getenv("WWHD_LAZY_DRAWDONE")) != 0;
+    static const bool lazy = !getenv("PAINTSPLASH_LAZY_DRAWDONE") || atoi(getenv("PAINTSPLASH_LAZY_DRAWDONE")) != 0;
     bool wait = true;
     uint32 dbgOps = 0;
     if (lazy && g_render_thread) {
@@ -918,8 +856,7 @@ HLE(gx2, GX2DrawDone) {
         g_pending_ops = 0;
     }
     if (wait) render_sync();
-    // debug: WWHD_TRACE_DRAWDONE=n logs the guest call chain and the wait of n calls every 600
-    static const int trace = getenv("WWHD_TRACE_DRAWDONE") ? atoi(getenv("WWHD_TRACE_DRAWDONE")) : 0;
+    static const int trace = getenv("PAINTSPLASH_TRACE_DRAWDONE") ? atoi(getenv("PAINTSPLASH_TRACE_DRAWDONE")) : 0;
     static uint64_t calls = 0;
     if (trace && calls++ % 600 < (uint64_t)trace) {
         char buf[256];
@@ -939,8 +876,7 @@ HLE(gx2, GX2DrawDone) {
     ret(c, 1);
 }
 HLE(gx2, GX2SwapScanBuffers) {
-    // debug: WWHD_TRACE_SWAP=n logs the guest call chain of the first n swaps
-    static int trace = getenv("WWHD_TRACE_SWAP") ? atoi(getenv("WWHD_TRACE_SWAP")) : 0;
+    static int trace = getenv("PAINTSPLASH_TRACE_SWAP") ? atoi(getenv("PAINTSPLASH_TRACE_SWAP")) : 0;
     if (trace > 0) {
         trace--;
         char buf[256];
@@ -972,7 +908,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         LOG("[gx2] frame %llu, %.1f swaps/s, swap interval %u; GX2DrawDone %.1f/frame, %.1f ms/frame; render thread CPU %.1f ms/frame",
             (unsigned long long)g_swap_count, 300 / s, g_swap_interval, g_drawdone_calls.exchange(0) / 300.0,
             g_drawdone_us.exchange(0) / 300.0 / 1000.0, renderMs / 300.0);
-        if (getenv("WWHD_SCHED_STATS")) threads::report_sched();
+        if (getenv("PAINTSPLASH_SCHED_STATS")) threads::report_sched();
         if (g_gen_stats) {
             std::vector<std::pair<uint64_t, uint32>> top;
             for (auto& [r, c] : g_gen_by_reg) top.push_back({c, r});
@@ -1006,7 +942,7 @@ HLE(gx2, GX2GetSwapStatus) {
 }
 HLE(gx2, GX2SetSwapInterval) { g_swap_interval = std::max<uint32>(arg(c, 0), 1); }
 HLE(gx2, GX2WaitForVsync) {
-    if (uncapped_benchmark()) {
+    if (gx2::uncapped()) {
         BlockingScope b;
         render_sync();
         std::lock_guard<std::mutex> lk(g_flip_mutex);
@@ -1016,14 +952,14 @@ HLE(gx2, GX2WaitForVsync) {
     const auto deadline = vsync_time(vsync_index() + 1);
     if (wait_for_late_flip(deadline)) return;
     static const bool preciseSleep = [] {
-        const char* value = getenv("WWHD_VSYNC_PRECISE");
+        const char* value = getenv("PAINTSPLASH_VSYNC_PRECISE");
         return value && atoi(value) != 0;
     }();
     threads::park_sleep_until(deadline, preciseSleep);
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     update_flips();
     static uint64_t calls = 0;
-    if (getenv("WWHD_LOG_VSYNC") && ++calls % 60 == 0)
+    if (getenv("PAINTSPLASH_LOG_VSYNC") && ++calls % 60 == 0)
         LOG("[gx2] vsync %llu: swaps %llu flips %llu pending %zu", (unsigned long long)vsync_index(),
             (unsigned long long)g_swap_count, (unsigned long long)g_flip_count, g_pending_flips.size());
 }
@@ -1155,5 +1091,4 @@ void gx2_ss_load(ss::Reader& r) {
         } else gx2::pm4_ss_load_copies(nullptr, 0);
     }
     gfx::ss_reset_surfaces();
-    aspect::ss_reset();  // layouts recompute their matrices for the current aspect
 }

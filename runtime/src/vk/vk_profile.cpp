@@ -1,8 +1,3 @@
-// GPU profiling (WWHD_GPU_PROFILE=1): timestamps at the start and end of every command buffer and
-// around every render pass of the game. Read back when the GPU has finished the command buffer and
-// summed per kind of pass (size, formats); every 150 frames the log shows GPU busy time per frame
-// against the frame time, and the passes that cost the most.
-// Without it, dynamic resolution (vk_dynres.cpp) still gets the two command buffer timestamps.
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -60,7 +55,7 @@ std::chrono::steady_clock::time_point g_window_start;
 bool on() {
     if (!g_checked) {
         g_checked = true;
-        g_on = getenv("WWHD_GPU_PROFILE") != nullptr && R.props.limits.timestampPeriod > 0;
+        g_on = getenv("PAINTSPLASH_GPU_PROFILE") != nullptr && R.props.limits.timestampPeriod > 0;
         uint32_t n = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &n, nullptr);
         std::vector<VkQueueFamilyProperties> qf(n);
@@ -70,7 +65,7 @@ bool on() {
         g_timestamps = bits && R.props.limits.timestampPeriod > 0;
         g_mask = bits >= 64 ? ~0ull : ((1ull << bits) - 1);
         g_period = R.props.limits.timestampPeriod;
-        if (getenv("WWHD_GPU_PROFILE"))
+        if (getenv("PAINTSPLASH_GPU_PROFILE"))
             LOG("[gpuprof] %s (timestamp bits %u, period %.2f ns)", g_on ? "on" : "unavailable", bits, g_period);
         g_window_start = std::chrono::steady_clock::now();
     }
@@ -78,7 +73,7 @@ bool on() {
 }
 
 // timestamps at the command buffers' start and end: for the profile, dynamic resolution or the benchmark
-bool timing() { return on() || (g_timestamps && (dynamic_resolution_on() || benchmark_on())); }
+bool timing() { return on() || (g_timestamps && dynamic_resolution_on()); }
 // queries per pool: the profile's passes, or only the two
 uint32_t pool_queries() { return g_on ? kQueries : 2; }
 

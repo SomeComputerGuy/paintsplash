@@ -17,16 +17,10 @@ namespace gameid {
 namespace {
 
 const Build kBuilds[] = {
-    {Game::ColorSplash, "CS-USA", release::Id::CS_USA, release::kCsUsaEntry,
+    {"CS-USA", release::Id::CS_USA, release::kCsUsaEntry,
      "0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc"},
-    {Game::ColorSplash, "CS-EUR", release::Id::CS_EUR, release::kCsEurEntry,
+    {"CS-EUR", release::Id::CS_EUR, release::kCsEurEntry,
      "6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2"},
-    {Game::WindWakerHD, "USA", release::Id::USA, 0x028EA120u,
-     "c4f0ab300542e0bfc462696850534e71db2ad02288a7eb55e5a4cd4062f16153"},
-    {Game::WindWakerHD, "EUR", release::Id::EUR, 0x028EA9E0u,
-     "f9f461738949a09481dc1a31c01ad27db813c4c6058fdd7d015624a4146bbf0b"},
-    {Game::WindWakerHD, "JPN", release::Id::JPN, 0x028EAC00u,
-     "91183a3dffade4931490ed143620ad4fe97cef5e1d24239ab4be215d1959de8f"},
 };
 
 bool file_exists(const std::string& path) {
@@ -96,10 +90,7 @@ bool select(const std::string& sha256, uint32_t entry) {
 
 std::string game_rpx_path(const std::string& gameDir) {
     const std::string dir = gameDir + "/code";
-    for (const char* name : {"main.rpx", "cking.rpx"}) {
-        const std::string path = dir + "/" + name;
-        if (file_exists(path)) return path;
-    }
+    if (file_exists(dir + "/main.rpx")) return dir + "/main.rpx";
     DIR* d = opendir(dir.c_str());
     if (d) {
         std::vector<std::string> names;
@@ -112,7 +103,7 @@ std::string game_rpx_path(const std::string& gameDir) {
         for (const std::string& name : names)
             if (file_exists(dir + "/" + name)) return dir + "/" + name;
     }
-    return dir + "/cking.rpx";
+    return dir + "/main.rpx";
 }
 
 std::string game_rpx_name(const std::string& gameDir) {

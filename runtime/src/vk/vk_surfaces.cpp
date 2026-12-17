@@ -12,8 +12,8 @@
 #include "gx2_texture_regs.h"
 #include "mem_writes.h"
 #include "runtime.h"
-#include "../../third_party/wwhd_vk/bc_decoder_choice.h"
-#include "../../third_party/wwhd_vk/bc_reference.h"
+#include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
+#include "../../third_party/paintsplash_vk/bc_reference.h"
 #include "texture_levels.h"
 #include "vk.h"
 #include "resscale_core.h"
@@ -24,10 +24,6 @@ Latte::E_GX2SURFFMT LatteTexture_ReconstructGX2Format(const Latte::LATTE_SQ_TEX_
 
 namespace gfx {
 
-// A surface's content, to notice CPU updates: every 8-byte word of small surfaces, one per cache line of
-// large ones (the lines a byte every 61 read before). Four independent lanes: one serial multiply per
-// byte made this ~3% of the render thread at Windfall on a Helio G85. Only compared with its own earlier
-// values (Surface::contentHash).
 static uint64_t content_hash(const uint8_t* p, size_t n) {
     const size_t step = n > (1 << 16) ? 64 : 8;
     uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
@@ -37,9 +33,6 @@ static uint64_t content_hash(const uint8_t* p, size_t n) {
         h = (h ^ w) * 0x9E3779B97F4A7C15ull;
         h ^= h >> 29;
     };
-    // (large textures: two of the four lanes 8 bytes on, so 16-byte blocks are seen in both halves: BC3's colours are
-    // its second half, at multiples of 64 only its alpha was read, and a texture recoloured in memory wasn't uploaded
-    // again, mods/link_colors.cpp)
     const size_t skew = step == 64 ? 8 : 0;
     size_t i = 0;
     for (; i + 3 * step + skew + 8 <= n; i += 4 * step) {
@@ -105,7 +98,7 @@ static float env_scale(const char* name) {
     if (!e || !*e || !strcmp(e, "auto")) return 0.0f;
     return clamp_scale((float)atof(e));
 }
-static std::atomic<float> g_tv_mode{env_scale("WWHD_RES_SCALE")}, g_drc_mode{env_scale("WWHD_DRC_RES_SCALE")};
+static std::atomic<float> g_tv_mode{env_scale("PAINTSPLASH_RES_SCALE")}, g_drc_mode{env_scale("PAINTSPLASH_DRC_RES_SCALE")};
 static std::atomic<uint32_t> g_tv_phys{0}, g_drc_phys{0};
 static uint32_t g_tv_phys_snap = 0, g_drc_phys_snap = 0;
 static float tv_base_scale();
@@ -362,7 +355,7 @@ Surface* rescaled(Surface* s) {
         s->volume = nullptr;
     }
     static int logged = 0;
-    if (getenv("WWHD_LOG_RESCALE") || logged++ < 3)
+    if (getenv("PAINTSPLASH_LOG_RESCALE") || logged++ < 3)
         LOG("[gfx] rescaled %08X %ux%u to %ux%u (%s)", s->addr, s->width, s->height, s->img.width, s->img.height,
             s->img.pendingClear.on ? "cleared" : "copied");
     return s;
@@ -393,10 +386,7 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
     for (uint32_t d = std::max({w, h, depth}); d > 1; d >>= 1) maxMips++;
     s->mips = std::min(s->mips, maxMips);
     if (cube && !R.features.imageCubeArray && layers > 6) layers = 6;
-    // CPU textures of 64K texels or more get memory of their own: evict_unused_textures frees them, and
-    // freed ones left holes in VMA's shared blocks, which go back to the system only when empty (Snapdragon 855
-    // tour: 1,192 MB of blocks for 920 MB of allocations). WWHD_TEXTURE_DEDICATED=0: shared blocks
-    static const bool dedicatedTextures = !getenv("WWHD_TEXTURE_DEDICATED") || atoi(getenv("WWHD_TEXTURE_DEDICATED")) != 0;
+    static const bool dedicatedTextures = !getenv("PAINTSPLASH_TEXTURE_DEDICATED") || atoi(getenv("PAINTSPLASH_TEXTURE_DEDICATED")) != 0;
     const bool dedicated = dedicatedTextures && !forRendering && (uint64_t)w * h * depth * layers >= 65536;
     return create_image(s->img, type, view, s->fmt.format, w, h, depth, layers, s->mips, usage, cube, s->fmt.depth, s->fmt.stencil,
                         dedicated);
@@ -532,8 +522,7 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
         LOG("[gfx] cannot create %ux%ux%u image (format %X, vk %d)", s->width, s->height, s->slices, s->format, (int)s->fmt.format);
         return nullptr;
     }
-    // debug: WWHD_LOG_SURFACES=1 logs every render target / depth buffer the game creates
-    static const bool logSurfaces = getenv("WWHD_LOG_SURFACES") != nullptr;
+    static const bool logSurfaces = getenv("PAINTSPLASH_LOG_SURFACES") != nullptr;
     if (logSurfaces && forRendering)
         LOG("[surface] %s %08X %ux%u x%u format %X tile %u", s->isDepth ? "depth" : "color", s->addr, s->width, s->height,
             s->slices, s->format, s->tileMode);
@@ -549,11 +538,6 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
     return raw;
 }
 
-// One guest surface can be drawn and sampled through views of different formats with the same texel
-// bits, such as RGBA8 and RGBA8 sRGB: the Picto Box draws its picture through the sRGB view and then
-// through the plain one (issue #22; as upstream's fix for its issue #53). Each format has its own
-// image here, so before one is used, it takes over the texels of a more recent compatible one (a raw
-// copy, as the memory is shared).
 static Surface* adopt_newer_alias(Surface* s) {
     if (!s || !s->aliased || !s->img.image || s->isDepth || s->fmt.compressed || s->fmt.convert != Convert::NONE) return s;
     Surface* newest = nullptr;
@@ -677,15 +661,6 @@ Surface* surface_from_depth_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t
 static uint64_t sparse_hash(Surface* s);
 uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalidated_surfaces;
 
-// A rendered picture sampled with mip levels. The game draws level 0, often draws the coarser
-// levels itself at their mip addresses (the bloom renders its blurred levels 1-3 there, the
-// distance blur its level 1), and samples them: the distance blur (PS 4502D100) reads the scene at
-// LOD = distance * k - 1 (the haze on far islands), the bloom passes read levels 1-3. Render targets
-// have a single level here, so such a view returned level 0 only. A companion image holds the whole
-// chain: each level is the picture the game rendered at that level's address if there is one (as
-// on the console, where the levels simply are that memory), else a downscale of the level above.
-// Rebuilt when the base or one of the game's levels was drawn to since. WWHD_NO_RT_MIPS=1: level 0
-// only, as before.
 static Surface* game_level(const SurfaceDesc& d, uint32_t level) {
     uint32_t a;
     if (level == 1) a = d.mipAddr;
@@ -712,13 +687,9 @@ static Surface* game_level(const SurfaceDesc& d, uint32_t level) {
 }
 
 static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLevels) {
-    static const bool off = getenv("WWHD_NO_RT_MIPS") != nullptr;
+    static const bool off = getenv("PAINTSPLASH_NO_RT_MIPS") != nullptr;
     uint32_t mips = d.mips;
-    // In place (default): the picture's own image gets the levels the first time it is sampled with mips
-    // (its level 0 copied over once), and the chain is built in it: no copy of level 0 into a separate
-    // chain image whenever the picture changed (5 copies a frame at Windfall, ~1.1 ms on a Mali-G52).
-    // WWHD_RT_MIPS_SEPARATE=1: a separate chain image, as before.
-    static const bool separate = getenv("WWHD_RT_MIPS_SEPARATE") != nullptr;
+    static const bool separate = getenv("PAINTSPLASH_RT_MIPS_SEPARATE") != nullptr;
     if (off || mips <= 1 || s->fmt.depth || s->fmt.compressed || s->img.type != VK_IMAGE_TYPE_2D || s->img.layers != 1 ||
         (s->img.mips != 1 && (separate || !s->mipsInPlace)) || !s->img.image)
         return s;
@@ -727,11 +698,7 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
     while ((std::max(w, h) >> full) > 0) full++;
     mips = std::min(mips, full);
     if (mips <= 1) return s;
-    // Only the levels the sampler reaches are built (its MAX_LOD, plus one: linear mip filtering at a
-    // whole LOD may still fetch the next level at weight 0). Each level is a blit and a barrier, which
-    // on Mali drains the GPU: the full chains cost ~3.5 ms a frame at Windfall on a Mali-G52 (0.75x).
-    // A sampler without mips reads the picture itself. The image keeps all levels (other samplers).
-    static const bool allLevels = getenv("WWHD_RT_MIPS_ALL") != nullptr;  // debug: every level, as before
+    static const bool allLevels = getenv("PAINTSPLASH_RT_MIPS_ALL") != nullptr;
     const uint32_t need = allLevels ? mips : std::min(mips, std::max(maxLevels, 1u));
     if (need <= 1) return s;
     static std::unordered_map<VkFormat, bool> blittable;
@@ -806,7 +773,7 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         s->mipChain = c;
         s->mipChainLevels = 0;
     }
-    static const bool whole = getenv("WWHD_RT_MIPS_WHOLE") != nullptr;  // debug: every chain from level 0, as before
+    static const bool whole = getenv("PAINTSPLASH_RT_MIPS_WHOLE") != nullptr;
     uint32_t from = 0;  // the first level to build
     while (from < need && from < s->mipChainLevels && s->mipChainKey[from] == keys[from]) from++;
     if (from >= need) return c;
@@ -892,10 +859,6 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
     return c;
 }
 
-// A render target sampled as a 3D texture: the game renders the volume slice by slice (each slice a
-// layer of the 2D array render target; the Picto Box's colour grading after a shot), then samples it
-// as a 3D texture, which a 2D image can't be viewed as. A companion 3D image gets the layers as its
-// slices, copied again whenever the target was drawn to since.
 static Surface* with_volume(Surface* s, const SurfaceDesc& d) {
     if (d.dim != (uint32_t)Latte::E_DIM::DIM_3D || !s || s->img.type != VK_IMAGE_TYPE_2D || s->img.layers < 1 || s->fmt.depth ||
         !s->img.image)
@@ -955,7 +918,7 @@ struct TexLookup {
 };
 static TexLookup g_tex_lookups[512];
 
-static const bool g_shadow_color_lookup = getenv("WWHD_SHADOW_COLOR_LOOKUP") != nullptr;  // debug: as before (sampled_texture)
+static const bool g_shadow_color_lookup = getenv("PAINTSPLASH_SHADOW_COLOR_LOOKUP") != nullptr;
 Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLevels) {
     uint64_t key = 0x9E3779B97F4A7C15ull;
     for (int i = 0; i < 7; i++) key = (key ^ w[i]) * 0xFF51AFD7ED558CCDull;
@@ -1040,22 +1003,8 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
     return s;
 }
 
-// Textures uploaded from guest memory are freed when the game hasn't sampled them for a while (as
-// WindWakerHD-Android-Plus e8d20b8): surfaces were never freed, and every area visited left its
-// textures in GPU memory (Adreno has no BC formats: RGBA8 with mips, ~100 MB per area; 1.3 -> 2.4 GB
-// in a few minutes of changing areas on an SD865 phone, until Android ended the game for low memory).
-// Every 300 frames: those not sampled for 7200 frames (WWHD_TEXTURE_IDLE_FRAMES, 0 = keep all), then,
-// while the textures take more than a tenth of the device's memory (at least 384 MB;
-// WWHD_TEXTURE_BUDGET_MB), the least recently sampled that weren't sampled in the last 300 frames. A
-// texture sampled again is made again from guest memory (its contents are the guest's); render
-// targets, depth buffers and textures the GPU wrote stay (their contents exist only on the GPU).
-// While memory is short (Android's room above its low-memory line under WWHD_TEXTURE_HEADROOM_MB, 768,
-// as the area head start's eviction) every texture not sampled in the last 300 frames goes.
-// The age is lastSampledFrame, not lastCheckedFrame: an invalidate resets that one, and a texture
-// whose memory the next area reuses would never count as unused.
-// debug: WWHD_MEM_LOG=1 logs GPU memory by kind every 600 frames
 static void mem_log() {
-    static const bool on = getenv("WWHD_MEM_LOG") != nullptr;
+    static const bool on = getenv("PAINTSPLASH_MEM_LOG") != nullptr;
     if (!on || R.frame % 600) return;
     uint64_t n[3] = {}, b[3] = {};  // CPU textures, GPU-written colour, depth
     for (auto& [a, sp] : R.surfaces) {
@@ -1077,7 +1026,7 @@ static void mem_log() {
 }
 
 static uint64_t texture_budget() {
-    if (const char* e = getenv("WWHD_TEXTURE_BUDGET_MB")) return strtoull(e, nullptr, 10) << 20;
+    if (const char* e = getenv("PAINTSPLASH_TEXTURE_BUDGET_MB")) return strtoull(e, nullptr, 10) << 20;
     const uint64_t ram = (uint64_t)sysconf(_SC_PHYS_PAGES) * (uint64_t)sysconf(_SC_PAGESIZE);
     return std::max<uint64_t>(ram / 10, 384ull << 20);
 }
@@ -1100,10 +1049,10 @@ static bool restore_evicted(Surface* s, bool forRendering) {
 
 void evict_unused_textures() {
     mem_log();
-    static const uint64_t idle = getenv("WWHD_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("WWHD_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
+    static const uint64_t idle = getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
     static const uint64_t budget = texture_budget();
     if (!idle || R.frame % 300) return;
-    static const int pressureLine = getenv("WWHD_TEXTURE_HEADROOM_MB") ? atoi(getenv("WWHD_TEXTURE_HEADROOM_MB")) : 768;
+    static const int pressureLine = getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB")) : 768;
     const int headroom = memory_headroom();
     const uint64_t limit = headroom >= 0 && headroom < pressureLine ? 0 : budget;
     auto bytes_of = [](const Surface* s) -> uint64_t {
@@ -1157,7 +1106,7 @@ void evict_unused_textures() {
 // thread at 60 fps) is skipped while the game hasn't written the texture's pages since the last
 // comparison (mem_writes.h, as vertex buffers); still taken on one frame in 16 (spread by address),
 // counting what the tracking missed, and after our own writes (lastCheckedFrame ~0: copies, readbacks).
-static const bool g_track_texture_writes = [] { const char* e = getenv("WWHD_TRACK_WRITES"); return !e || atoi(e) != 0; }();
+static const bool g_track_texture_writes = [] { const char* e = getenv("PAINTSPLASH_TRACK_WRITES"); return !e || atoi(e) != 0; }();
 uint64_t g_stat_texture_stale;
 static Surface* check_texture(Surface* s) {
     if (s) s->lastSampledFrame = R.frame;
@@ -1192,13 +1141,6 @@ static Surface* check_texture(Surface* s) {
     return s;
 }
 
-// ---------------------------------------------------------------- BC decoding on the GPU
-// Where the GPU can't sample BC textures (most Mali and PowerVR GPUs), a compute shader unpacks
-// them to RGBA8 / R8 / RG8 instead of the CPU. Bit-exact with convert_row() in vk_formats.cpp.
-// One invocation per 4x4 block on a 3D dispatch; input = the detiled blocks, output = rows of texels
-// as the copy to the image expects them. WWHD_BC_DECODE=cpu keeps the CPU decoder (for comparisons;
-// Huawei GPUs use it anyway, see bc_decoder()).
-// runtime/shaders/bc_decode.comp, compiled to SPIR-V at build time
 static const uint32_t kBcDecodeSpv[] = {
 #include "bc_decode.comp.inc"
 };
@@ -1216,7 +1158,7 @@ struct BcDecoderState {
 static VkPipeline bc_decoder() {
     if (g_bc.tried) return g_bc.pipe;
     g_bc.tried = true;
-    const char* env = getenv("WWHD_BC_DECODE");
+    const char* env = getenv("PAINTSPLASH_BC_DECODE");
     const BcDecoderChoice choice = choose_bc_decoder(R.driverID, R.props.vendorID, R.props.driverVersion, env);
     if (choice.decoder == BcDecoder::Cpu) {
         LOG("[vk] BC textures: decoded on the CPU (%s)", choice.reason);
@@ -1283,9 +1225,9 @@ static VkPipeline bc_decoder_checked() {
     if (p && !verified) {
         verified = true;
         if (!bc_self_test()) {
-            const char* env = getenv("WWHD_BC_DECODE");
+            const char* env = getenv("PAINTSPLASH_BC_DECODE");
             if (env && (!strcmp(env, "gpu") || !strcmp(env, "0"))) {
-                LOG("[vk] BC compute decoder self-test failed; keeping it (WWHD_BC_DECODE=%s)", env);
+                LOG("[vk] BC compute decoder self-test failed; keeping it (PAINTSPLASH_BC_DECODE=%s)", env);
             } else {
                 LOG("[vk] BC compute decoder self-test failed; decoding on the CPU");
                 vkDestroyPipeline(R.device, g_bc.pipe, nullptr);
@@ -1293,7 +1235,7 @@ static VkPipeline bc_decoder_checked() {
                 p = VK_NULL_HANDLE;
             }
         }
-        if (p && getenv("WWHD_BC_VERIFY")) bc_verify();
+        if (p && getenv("PAINTSPLASH_BC_VERIFY")) bc_verify();
     }
     return p;
 }
@@ -1379,8 +1321,6 @@ static bool bc_self_test() {
     return true;
 }
 
-// debug: WWHD_BC_VERIFY=1 decodes random blocks of every BC format on both the GPU and the CPU
-// and logs whether they match byte for byte
 static void bc_verify() {
     uint32_t rng = 12345;
     auto next = [&] { rng = rng * 1664525u + 1013904223u; return (uint8_t)(rng >> 24); };
@@ -1585,11 +1525,6 @@ void upload_surface(Surface* s) {
         vkCmdCopyBufferToImage(command_buffer(), u.buf, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
 }
 
-// ---------------------------------------------------------------- write-back to guest memory
-// Render results stay on the GPU, except where the game reads them with the CPU: linear-aligned
-// render targets and GX2CopySurface destinations with a linear tile mode (as Cemu reads back linear
-// surfaces). The Picto Box draws its picture into a linear target and JPEG-encodes it from guest
-// memory (issue #22). Written at the guest size; only formats whose host texels are the guest's bytes.
 struct LinearCopy {
     Surface* s;
     LatteAddrLib::AddrSurfaceInfo_OUT info;
@@ -1761,7 +1696,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         // goes into a depth surface, e.g. a shadow cascade, instead of a colour one whose format never
         // matched and dropped the copy) and its own array shape, and the copy honours the slices
         // (every cascade landed in slice 0 before).
-        static const bool oldCopy = getenv("WWHD_OLD_SURFACE_COPY") != nullptr;  // debug: as before
+        static const bool oldCopy = getenv("PAINTSPLASH_OLD_SURFACE_COPY") != nullptr;
         if (!oldCopy) {
             dd.swizzle = (uint32_t)d->swizzle;
             dd.isDepth = src->isDepth;
@@ -1808,7 +1743,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         }
         if (src->addr) bg_tracker().copied(src->addr, R.frame);
         mark_gpu_written(dst);
-        // a linear destination is read by the CPU (the Picto Box picture): written back at GX2DrawDone
         if (!dst->isDepth) {
             LinearCopy lc{};
             LatteAddrLib::GX2CalculateSurfaceInfo(d->format, d->width, d->height, d->depth, d->dim, d->tileMode, d->aa, dstMip, &lc.info);

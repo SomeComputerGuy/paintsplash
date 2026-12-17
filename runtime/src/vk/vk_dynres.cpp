@@ -7,7 +7,6 @@
 #include <mutex>
 
 #include "dynres_core.h"
-#include "interp.h"
 #include "platform.h"
 #include "runtime.h"
 #include "vk.h"
@@ -18,7 +17,7 @@ namespace {
 using clk = std::chrono::steady_clock;
 
 std::atomic<float> g_min{[] {
-    const char* e = getenv("WWHD_DYN_RES_MIN");
+    const char* e = getenv("PAINTSPLASH_DYN_RES_MIN");
     float v = e ? (float)atof(e) : 0.0f;
     return v >= 0.25f && v <= 4.0f ? v : 0.0f;
 }()};
@@ -44,64 +43,11 @@ float dynamic_resolution_min() { return g_min; }
 bool dynamic_resolution_on() { return g_min > 0; }
 float dynamic_resolution_busy() { return g_share; }
 
-namespace {
-std::atomic<bool> g_bench{false};
-std::mutex g_bench_mu;
-double g_bench_gpu_ns = 0, g_bench_cpu_ns = 0, g_bench_worst = 0;
-int g_bench_frames = 0;
-std::atomic<int> g_bench_total{0};  // frames shown since the benchmark started (not reset by a sample)
-clk::time_point g_bench_t0{}, g_bench_last{};
-}  // namespace
-
 // a command buffer's GPU time (vk_profile.cpp, render thread)
 void dynres_gpu_interval(double startNs, double endNs) {
-    if (!dynamic_resolution_on() && !benchmark_on()) return;
+    if (!dynamic_resolution_on()) return;
     std::lock_guard<std::mutex> lk(g_busy_mu);
-    double before = g_busy.busyNs;
     g_busy.add(startNs, endNs);
-    double added = g_busy.busyNs - before;
-    if (added > 0 && g_bench.load(std::memory_order_relaxed)) {
-        std::lock_guard<std::mutex> bk(g_bench_mu);
-        g_bench_gpu_ns += added;
-    }
-}
-
-void set_benchmark(bool on) {
-    g_bench = on;
-    LOG("[bench] %s", on ? "on" : "off");
-}
-bool benchmark_on() { return g_bench.load(std::memory_order_relaxed); }
-int benchmark_frames() { return g_bench_total.load(std::memory_order_relaxed); }
-
-void benchmark_frame() {
-    if (!g_bench.load(std::memory_order_relaxed)) return;
-    clk::time_point now = clk::now();
-    std::lock_guard<std::mutex> lk(g_bench_mu);
-    if (g_bench_last != clk::time_point{})
-        g_bench_worst = std::max(g_bench_worst, std::chrono::duration<double, std::milli>(now - g_bench_last).count());
-    g_bench_last = now;
-    if (g_bench_t0 == clk::time_point{}) g_bench_t0 = now;
-    g_bench_frames++;
-    g_bench_total++;
-    g_bench_cpu_ns += (double)platform::last_busiest_ns();
-}
-
-void benchmark_sample(float out[6]) {
-    std::lock_guard<std::mutex> lk(g_bench_mu);
-    clk::time_point now = clk::now();
-    int n = g_bench_frames;
-    out[0] = (float)n;
-    out[1] = g_bench_t0 == clk::time_point{} ? 0.0f : (float)std::chrono::duration<double>(now - g_bench_t0).count();
-    out[2] = n ? (float)(g_bench_gpu_ns / n / 1e6) : 0.0f;
-    out[3] = n ? (float)(g_bench_cpu_ns / n / 1e6) : 0.0f;
-    out[4] = (float)g_bench_worst;
-    static uint64_t skipped_before = 0;
-    uint64_t skipped = skipped_compiling();
-    out[5] = (float)(skipped - skipped_before);
-    skipped_before = skipped;
-    g_bench_gpu_ns = g_bench_cpu_ns = g_bench_worst = 0;
-    g_bench_frames = 0;
-    g_bench_t0 = now;
 }
 
 std::atomic<int> g_mem_threshold{-1};  // Android's low-memory line in MB (MainActivity), -1 not known
@@ -134,7 +80,7 @@ bool low_ram() {
     return v;
 }
 int mem_line() {
-    static const int v = getenv("WWHD_DYN_RES_MEM_MB") ? atoi(getenv("WWHD_DYN_RES_MEM_MB")) : low_ram() ? 64 : 384;
+    static const int v = getenv("PAINTSPLASH_DYN_RES_MEM_MB") ? atoi(getenv("PAINTSPLASH_DYN_RES_MEM_MB")) : low_ram() ? 64 : 384;
     return v;
 }
 // the room above the low-memory line: Java's reading (every 2 s) or, fresher, MemAvailable read here every
@@ -225,7 +171,7 @@ float dynres_scale(float setting) {
         w.seconds = el;
         w.busyMs = busyNs / 1e6;
         w.frames = g_frames;
-        w.targetFps = 30.0 * interp::frames_per_step();
+        w.targetFps = 30.0;
         g_window = now;
         g_frames = 0;
         const dynres::Decision d = g_ctl.decide(w);
