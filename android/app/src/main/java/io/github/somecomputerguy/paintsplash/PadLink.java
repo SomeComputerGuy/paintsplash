@@ -417,9 +417,9 @@ final class PadLink {
 
     static List<Integer> newerSaves(File base, List<Entry> offered) {
         List<Integer> want = new ArrayList<>();
-        long mine = newest(new File(base, "save")), theirs = -1;
+        long mine = newest(new File(base, "save"), new File(base, "save/mlc")), theirs = -1;
         for (Entry e : offered)
-            if (e.path.startsWith("save/")) theirs = Math.max(theirs, e.time);
+            if (e.path.startsWith("save/") && !e.path.startsWith("save/mlc/")) theirs = Math.max(theirs, e.time);
         boolean save = theirs >= 0 && (mine < 0 || theirs > mine + 1000);
         java.util.Set<String> slots = new java.util.HashSet<>();
         for (Entry e : offered) {
@@ -435,11 +435,12 @@ final class PadLink {
         return want;
     }
 
-    private static long newest(File dir) {
+    private static long newest(File dir, File skip) {
         File[] l = dir.listFiles();
         long t = -1;
         if (l != null)
-            for (File f : l) t = Math.max(t, f.isDirectory() ? newest(f) : f.lastModified());
+            for (File f : l)
+                if (!f.equals(skip)) t = Math.max(t, f.isDirectory() ? newest(f, skip) : f.lastModified());
         return t;
     }
 

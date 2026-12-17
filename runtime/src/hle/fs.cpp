@@ -408,6 +408,21 @@ HLE(coreinit, FSInit) {
         std::error_code ec;
         for (auto it = std::filesystem::recursive_directory_iterator(config::save_dir, ec); it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
             if (hidden(it->path().filename().string())) std::filesystem::remove(it->path(), ec);
+        static const std::string languages = "\"ja\",\r\n\"en\",\r\n\"fr\",\r\n\"de\",\r\n\"it\",\r\n\"es\",\r\n\"zh\",\r\n\"ko\",\r\n\"nl\",\r\n\"pt\",\r\n\"ru\",\r\n\"zh\",\r\n";
+        std::string lang = host_path("/vol/storage_mlc01/sys/title/0005001b/1005c000/content/language.txt");
+        std::string have;
+        if (FILE* f = fopen(lang.c_str(), "rb")) {
+            char buf[256];
+            for (size_t n; (n = fread(buf, 1, sizeof(buf), f)) > 0 && have.size() <= languages.size();) have.append(buf, n);
+            fclose(f);
+        }
+        if (have != languages) {
+            make_parent_dirs(lang);
+            if (FILE* f = fopen(lang.c_str(), "wb")) {
+                fwrite(languages.data(), 1, languages.size(), f);
+                fclose(f);
+            }
+        }
     });
 }
 HLE(coreinit, FSShutdown) {}
