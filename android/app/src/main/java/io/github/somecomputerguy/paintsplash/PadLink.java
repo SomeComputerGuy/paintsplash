@@ -307,11 +307,13 @@ final class PadLink {
         }
     }
 
+    static final String[] TITLE_IDS = {"000500001F600900", "000500001F600A00", "000500001F600B00"};
+    static final String[] RELEASES = {"CS-JPN", "CS-USA", "CS-EUR"};
+
     /** the release a game ID belongs to, for the message when they differ */
     static String release(String gameId) {
-        if (gameId.startsWith("000500001F600A00")) return "CS-USA";
-        if (gameId.startsWith("000500001F600B00")) return "CS-EUR";
-        if (gameId.startsWith("000500001F600900")) return "CS-JPN";
+        for (int i = 0; i < TITLE_IDS.length; i++)
+            if (gameId.startsWith(TITLE_IDS[i])) return RELEASES[i];
         return gameId.isEmpty() ? "?" : gameId;
     }
 

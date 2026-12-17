@@ -197,8 +197,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     int[] gameLanguages() {
         String r = Native.gameRelease(gameDir());
-        if ("EUR".equals(r)) return new int[] {0, 1, 2, 3, 4, 7, 8, 6};
-        if ("JPN".equals(r)) return new int[] {5};
+        if ("CS-EUR".equals(r)) return new int[] {0, 1, 2, 3, 4, 7, 8, 6};
+        if ("CS-JPN".equals(r)) return new int[] {5};
         return new int[] {0, 1, 4};
     }
 

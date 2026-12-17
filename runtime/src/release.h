@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <iterator>
 #include <string>
 
 namespace release {
@@ -8,12 +9,17 @@ enum class Id { CS_USA, CS_EUR, CS_JPN };
 
 inline constexpr uint32_t kCsUsaEntry = 0x0267B084;
 inline constexpr uint32_t kCsEurEntry = 0x0267B160;
+inline constexpr uint64_t kTitleIds[] = {0x000500001F600A00ull, 0x000500001F600B00ull, 0x000500001F600900ull};
 
-// chooses the release from the executable's entry point; false if it is neither
-bool select(uint32_t entryPoint);
+inline uint64_t title_of(Id id) { return kTitleIds[(int)id]; }
+inline bool of_title(uint64_t title, Id& out) {
+    for (int i = 0; i < (int)std::size(kTitleIds); i++)
+        if (kTitleIds[i] == title) return out = (Id)i, true;
+    return false;
+}
+
 void select_id(Id id);
 Id id();
-Id boot_id();
 const char* name();
 const char* name_of(Id id);
 bool known_entry(uint32_t entryPoint);

@@ -9,7 +9,6 @@
 namespace gameid {
 
 struct Build {
-    const char* name;
     release::Id releaseId;
     uint32_t entry;
     const char* sha256;

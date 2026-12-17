@@ -226,7 +226,6 @@ JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
     return nullptr;
 }
 
-// the game release in `gameDir`: "USA", "EUR", "JPN", or "" (none or unknown)
 JNI_FN(jstring, gameRelease)(JNIEnv* env, jclass, jstring gameDir) {
     const std::string dir = jstr(env, gameDir);
     std::string path = gameid::game_rpx_path(dir);
@@ -241,8 +240,7 @@ JNI_FN(jstring, gameRelease)(JNIEnv* env, jclass, jstring gameDir) {
         build = gameid::by_entry(gameid::entry_of((const char*)h));
     }
     if (!build) return env->NewStringUTF("");
-    const release::Id id = gameid::dump_release(build->releaseId, gameid::title_id(dir));
-    return env->NewStringUTF(id == release::Id::CS_EUR ? "EUR" : id == release::Id::CS_JPN ? "JPN" : "USA");
+    return env->NewStringUTF(release::name_of(gameid::dump_release(build->releaseId, gameid::title_id(dir))));
 }
 
 // the crash log's context from the app ("app": version, device, settings), see crash_info.h
