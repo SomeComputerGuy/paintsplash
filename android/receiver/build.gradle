@@ -23,7 +23,7 @@ android {
         minSdk 30
         targetSdk = 37
         versionCode((project.findProperty('paintsplashVersionCode') ?: '19') as int)
-        versionName project.findProperty('paintsplashVersionName') ?: '0.9.9'
+        versionName project.findProperty('paintsplashVersionName') ?: '0.0.1'
         buildConfigField 'boolean', 'PUBLIC_RELEASE', 'true'
         buildConfigField 'boolean', 'RECEIVER', 'true'
         buildConfigField 'boolean', 'REMOTE_PLAY', 'true'
