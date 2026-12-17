@@ -26,7 +26,7 @@
     <string name="fg_performance">Leistung</string>
     <string name="fg_quality">Qualität (mehr GPU-Last)</string>
     <string name="gpu_driver_about">Auf Adreno-GPUs kann das Spiel mit einem anderen Vulkan-Treiber als dem des Systems laufen, zum Beispiel einem Mesa-Turnip-Build oder einem neueren Qualcomm-Treiber. Nutze Treiberpakete im AdrenoTools-Format (eine .zip mit meta.json und dem Treiber), wie andere Emulatoren sie verwenden. Ein neuer Treiber gilt nach einem Neustart. Startet das Spiel damit nicht, kehrt der nächste Start zum Systemtreiber zurück.</string>
-    <string name="gpu_driver_fell_back">%1$s konnte nicht geladen werden, daher läuft der Systemtreiber. Der nächste Start wechselt wieder zu ihm.</string>
+    <string name="gpu_driver_fell_back">%1$s hat nicht funktioniert, daher läuft der Systemtreiber. Der nächste Start wechselt wieder zu ihm.</string>
     <string name="gpu_driver_install">Treiberpaket installieren…</string>
     <string name="gpu_driver_install_hint">Eine .zip mit meta.json und dem Treiber</string>
     <string name="gpu_driver_remove">Entfernen</string>

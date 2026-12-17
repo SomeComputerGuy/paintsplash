@@ -26,7 +26,7 @@
     <string name="fg_performance">Performances</string>
     <string name="fg_quality">Qualité (plus de charge GPU)</string>
     <string name="gpu_driver_about">Sur les GPU Adreno, le jeu peut utiliser un autre pilote Vulkan que celui du système, par exemple une version Mesa Turnip ou un pilote Qualcomm plus récent. Utilisez des paquets de pilotes au format AdrenoTools (un .zip avec meta.json et le pilote), comme d\'autres émulateurs. Un nouveau pilote s\'applique après un redémarrage. Si le jeu ne démarre pas avec lui, le démarrage suivant revient au pilote du système.</string>
-    <string name="gpu_driver_fell_back">%1$s n\'a pas pu être chargé, le pilote du système est donc utilisé. Le prochain démarrage repassera à celui-ci.</string>
+    <string name="gpu_driver_fell_back">%1$s n\'a pas fonctionné, le pilote du système est donc utilisé. Le prochain démarrage repassera à celui-ci.</string>
     <string name="gpu_driver_install">Installer un paquet de pilote…</string>
     <string name="gpu_driver_install_hint">Un .zip avec meta.json et le pilote</string>
     <string name="gpu_driver_remove">Supprimer</string>

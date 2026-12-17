@@ -26,7 +26,7 @@
     <string name="fg_performance">Prestazioni</string>
     <string name="fg_quality">Qualità (più carico sulla GPU)</string>
     <string name="gpu_driver_about">Sulle GPU Adreno il gioco può usare un driver Vulkan diverso da quello di sistema, per esempio una build Mesa Turnip o un driver Qualcomm più recente. Usa pacchetti di driver nel formato AdrenoTools (uno .zip con meta.json e il driver), come altri emulatori. Un nuovo driver si applica dopo un riavvio. Se il gioco non parte con esso, l\'avvio successivo torna al driver di sistema.</string>
-    <string name="gpu_driver_fell_back">Impossibile caricare %1$s, quindi è in uso il driver di sistema. Il prossimo avvio tornerà a quello.</string>
+    <string name="gpu_driver_fell_back">%1$s non ha funzionato, quindi è in uso il driver di sistema. Il prossimo avvio tornerà a quello.</string>
     <string name="gpu_driver_install">Installa pacchetto driver…</string>
     <string name="gpu_driver_install_hint">Uno .zip con meta.json e il driver</string>
     <string name="gpu_driver_remove">Rimuovi</string>

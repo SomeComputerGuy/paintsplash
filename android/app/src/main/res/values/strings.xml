@@ -28,7 +28,7 @@
     <string name="fg_quality">Quality (more GPU load)</string>
     <string name="gpu_driver_about">On Adreno GPUs the game can run on another Vulkan driver than the system\'s, for example a Mesa Turnip build or a newer Qualcomm driver. A Turnip driver built by Paint Splash is bundled with the app and used by default on Adreno GPUs; you can choose the system driver or your own here instead. Use driver packages in the AdrenoTools format (a .zip with meta.json and the driver), as other emulators use them. A new driver applies after a restart. If the game doesn\'t start with it, the next start goes back to the system driver.</string>
     <string name="gpu_driver_bundled">bundled with the app</string>
-    <string name="gpu_driver_fell_back">%1$s couldn\'t be loaded, so the system driver runs. The next start switches back to it.</string>
+    <string name="gpu_driver_fell_back">%1$s didn\'t work, so the system driver runs. The next start switches back to it.</string>
     <string name="gpu_driver_install">Install driver package…</string>
     <string name="gpu_driver_install_hint">A .zip with meta.json and the driver</string>
     <string name="gpu_driver_remove">Remove</string>

@@ -26,7 +26,7 @@
     <string name="fg_performance">Производительность</string>
     <string name="fg_quality">Качество (больше нагрузка на GPU)</string>
     <string name="gpu_driver_about">На GPU Adreno игра может работать не на системном драйвере Vulkan, а на другом — например, на сборке Mesa Turnip или более новом драйвере Qualcomm. Подойдут пакеты драйверов в формате AdrenoTools (.zip с meta.json и драйвером), как в других эмуляторах. Новый драйвер включается после перезапуска. Если игра с ним не запускается, следующий запуск вернётся к системному драйверу.</string>
-    <string name="gpu_driver_fell_back">Не удалось загрузить %1$s, поэтому работает системный драйвер. Следующий запуск вернётся к нему.</string>
+    <string name="gpu_driver_fell_back">%1$s не заработал, поэтому работает системный драйвер. Следующий запуск вернётся к нему.</string>
     <string name="gpu_driver_install">Установить пакет драйвера…</string>
     <string name="gpu_driver_install_hint">.zip с meta.json и драйвером</string>
     <string name="gpu_driver_remove">Удалить</string>
