@@ -411,6 +411,11 @@
     <string name="setup_retry">Проверить снова</string>
     <string name="setup_welcome">Добро пожаловать!\n\nВ этом приложении нет файлов игры. Оно играет вашу собственную копию Paper Mario: Color Splash для Wii U (версии США или Европы).\n\nВыберите архив Cemu вашей игры (.wua).\n\nЗатем приложение распакует файлы игры и подготовит код игры для этого устройства. Это происходит один раз и занимает некоторое время, в зависимости от процессора устройства.</string>
     <string name="setup_problem">Найденные файлы игры не работают: %1$s</string>
+    <string name="setup_choose">Выберите расшифрованный файл игры .wua.</string>
+    <string name="setup_copy">Скопируйте расшифрованный файл игры .wua в папку приложения и выберите «Использовать файлы в папке приложения».</string>
+    <string name="setup_files_bad">Найденные файлы игры не работают. Выберите расшифрованный файл игры .wua ещё раз.</string>
+    <string name="setup_extract_bad">Не удалось извлечь файл игры. Выберите расшифрованный файл игры .wua ещё раз.</string>
+    <string name="setup_details">Подробности</string>
     <string name="setup_extract">Извлечь из вашего архива .wua…</string>
     <string name="setup_extract_files">Выбрать файлы игры…</string>
     <string name="extract_missing">Выберите архив вашей игры от Cemu (.wua):\n\n%1$s архив (.wua)\n\nЕсли в выборе файл не виден, положите его прямо в Download и откройте «Загрузки» там.</string>

@@ -404,6 +404,11 @@
     <string name="setup_retry">もう一度確認</string>
     <string name="setup_welcome">ようこそ！\n\nこのアプリにはゲームファイルは入っていません。お持ちのWii U版「ペーパーマリオ カラースプラッシュ」（北米版、欧州版）を遊びます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nアプリはゲームファイルを取り出し、この端末用にゲームのコードを準備します。最初の一度だけで、端末のプロセッサーにより時間がかかります。</string>
     <string name="setup_problem">見つかったゲームファイルが動きません：%1$s</string>
+    <string name="setup_choose">復号済みの .wua ゲームファイルを選んでください。</string>
+    <string name="setup_copy">復号済みの .wua ゲームファイルをアプリのフォルダにコピーしてから「アプリのフォルダのファイルを使う」を選んでください。</string>
+    <string name="setup_files_bad">見つかったゲームファイルが動きません。復号済みの .wua ゲームファイルをもう一度選んでください。</string>
+    <string name="setup_extract_bad">ゲームファイルを展開できませんでした。復号済みの .wua ゲームファイルをもう一度選んでください。</string>
+    <string name="setup_details">詳細</string>
     <string name="setup_extract">.wuaアーカイブから取り出す…</string>
     <string name="setup_extract_files">ゲームファイルを選ぶ…</string>
     <string name="extract_missing">ゲームのCemuアーカイブ（.wua）を選んでください：\n\n%1$s アーカイブ（.wua）\n\n選択画面にファイルが出ない場合は、Downloadに直接置いて、そこでダウンロードを開いてください。</string>

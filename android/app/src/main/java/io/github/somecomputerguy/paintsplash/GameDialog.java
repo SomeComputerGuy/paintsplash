@@ -38,6 +38,7 @@ final class GameDialog extends Dialog {
     private final List<Object[]> buttons = new ArrayList<>();   // {label, Runnable}, left to right
     private boolean cancelable = true;
     private boolean top;  // in the upper part of the screen (above a soft keyboard)
+    private android.graphics.Rect within;
 
     GameDialog(Context c) { super(c, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen); }
 
@@ -234,6 +235,8 @@ final class GameDialog extends Dialog {
     }
     GameDialog top() { top = true; return this; }
 
+    GameDialog within(android.graphics.Rect r) { within = r; return this; }
+
     /** Presses the button at `index` (in the order added), as a tap would. */
     void press(int index) {
         if (index < buttonViews.size()) buttonViews.get(index).performClick();
@@ -264,11 +267,32 @@ final class GameDialog extends Dialog {
         card.setBackground(new GameUi.Parchment(c));
         int frame = Math.round(52 * unit);  // (clear of the blue line along it)
         card.setPadding(frame + px(20), frame + px(12), frame + px(20), frame + px(14));
+        if (within != null) {
+            card.setBackgroundResource(R.drawable.setup_box);
+            android.graphics.Rect pad = new android.graphics.Rect();
+            card.getBackground().getPadding(pad);
+            card.setPadding(pad.left + px(6), pad.top + px(2), pad.right + px(6), pad.bottom + px(4));
+        }
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Math.min(screenW - px(64), px(760)), -2,
                 top ? Gravity.CENTER_HORIZONTAL | Gravity.TOP : Gravity.CENTER);
         clp.topMargin = top ? px(28) : px(8);
         clp.bottomMargin = px(8);  // (the card fits the screen: the scrolling part shrinks, the buttons stay in view)
-        root.addView(card, clp);
+        if (within != null) {
+            FrameLayout slot = new FrameLayout(c);
+            slot.addView(card, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(within.width(), within.height(), Gravity.LEFT | Gravity.TOP);
+            root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                int[] at = new int[2];
+                v.getLocationOnScreen(at);
+                int left = within.left - at[0], top = within.top - at[1], height = Math.min(within.height(), b - t - top);
+                if (slp.leftMargin == left && slp.topMargin == top && slp.height == height) return;
+                slp.leftMargin = left;
+                slp.topMargin = top;
+                slp.height = height;
+                v.post(v::requestLayout);
+            });
+            root.addView(slot, slp);
+        } else root.addView(card, clp);
 
         if (title != null) {
             GameUi.OutlinedText t = new GameUi.OutlinedText(c);
