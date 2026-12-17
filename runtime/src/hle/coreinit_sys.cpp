@@ -88,7 +88,7 @@ HLE(coreinit, IMGetTimeBeforeAPD) { if (arg(c, 0)) st32(arg(c, 0), 1800); ret(c,
 HLE(coreinit, IMGetAPDPeriod) { if (arg(c, 0)) st32(arg(c, 0), 600); ret(c, 0); }
 
 HLE(coreinit, OSDynLoad_GetLoaderHeapStatistics) {
-    if (!arg(c, 0)) { ret(c, 0xBAD1001E); return; }
+    if (!arg(c, 0)) { ret(c, 0xBAD1002D); return; }
     memset(mem::ptr(arg(c, 0)), 0, 0x18);
     ret(c, 0);
 }
