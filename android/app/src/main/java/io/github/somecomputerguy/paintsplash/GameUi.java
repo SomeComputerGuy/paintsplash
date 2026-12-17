@@ -300,6 +300,7 @@ final class GameUi {
         private final boolean on;
         private final Context c;
         private final Palette pal;
+        private final String art;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         TabPlate(Context c, boolean on) { this(c, on, BLUE); }
@@ -308,11 +309,18 @@ final class GameUi {
             this.c = c;
             this.on = on;
             this.pal = on ? pal : pal.muted();
+            String set = pal == AMBER ? "Item" : pal == BLUE ? "Panel" : pal == CORAL ? "Status" : null;
+            art = set == null ? null : set + (on ? ".00" : ".01");
         }
 
         @Override
         public void draw(Canvas canvas) {
             RectF b = new RectF(getBounds());
+            android.graphics.Bitmap tex = art == null ? null : GameIcons.get(art);
+            if (tex != null) {
+                drawCapped(canvas, tex, b);
+                return;
+            }
             float s = px(c, 10);
             Path path = new Path();
             path.moveTo(b.left + s, b.top);
@@ -329,6 +337,43 @@ final class GameUi {
             p.setStrokeWidth(px(c, 3));
             p.setColor(on ? 0xFFFFFFFF : 0xCCFFFFFF);
             canvas.drawPath(path, p);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final Paint ART = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    static void drawCapped(Canvas canvas, android.graphics.Bitmap tex, RectF b) {
+        int tw = tex.getWidth(), th = tex.getHeight(), cap = th / 4;
+        float k = b.height() / th, dc = Math.min(cap * k, b.width() / 2);
+        canvas.drawBitmap(tex, new android.graphics.Rect(0, 0, cap, th), new RectF(b.left, b.top, b.left + dc, b.bottom), ART);
+        canvas.drawBitmap(tex, new android.graphics.Rect(cap, 0, tw - cap, th), new RectF(b.left + dc, b.top, b.right - dc, b.bottom), ART);
+        canvas.drawBitmap(tex, new android.graphics.Rect(tw - cap, 0, tw, th), new RectF(b.right - dc, b.top, b.right, b.bottom), ART);
+    }
+
+    static final class GameSheet extends Drawable {
+        static final int TOP = 36, MIDDLE = 368, BOTTOM = 640;
+        private final Parchment plain;
+
+        GameSheet(Context c) { plain = new Parchment(c); }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Bitmap tex = GameIcons.get(GameIcons.SHEET);
+            RectF b = new RectF(getBounds());
+            if (tex == null) {
+                plain.setBounds(getBounds());
+                plain.draw(canvas);
+                return;
+            }
+            int tw = tex.getWidth(), th = tex.getHeight();
+            float k = b.width() / tw, top = b.top + TOP * k, bottom = b.bottom - (th - BOTTOM) * k;
+            canvas.drawBitmap(tex, new android.graphics.Rect(0, 0, tw, TOP), new RectF(b.left, b.top, b.right, top), ART);
+            canvas.drawBitmap(tex, new android.graphics.Rect(0, MIDDLE, tw, BOTTOM), new RectF(b.left, top, b.right, bottom), ART);
+            canvas.drawBitmap(tex, new android.graphics.Rect(0, BOTTOM, tw, th), new RectF(b.left, bottom, b.right, b.bottom), ART);
         }
 
         @Override public void setAlpha(int alpha) {}
@@ -431,6 +476,14 @@ final class GameUi {
                 canvas.drawRoundRect(r, r.height() * 0.3f, r.height() * 0.3f, p);
                 canvas.restore();
             }
+            RectF b = new RectF(getBounds());
+            float size = b.height() * 0.4f;
+            for (int i = 0; i < 4; i++) {
+                android.graphics.Bitmap tex = GameIcons.get(GameIcons.CURSOR[i]);
+                if (tex == null) continue;
+                float x = i % 2 == 0 ? b.left : b.right - size, y = i < 2 ? b.top : b.bottom - size;
+                canvas.drawBitmap(tex, null, new RectF(x, y, x + size, y + size), ART);
+            }
         }
 
         @Override public void setAlpha(int alpha) {}
@@ -440,11 +493,19 @@ final class GameUi {
 
     static final class OutlinedText extends TextView {
         int outline = CYAN_DARK;
+        float gameFontScale;
 
         OutlinedText(Context c) { super(c); }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (gameFontScale > 0) {
+                android.graphics.Bitmap b = GameFont.label(getText().toString(), getCurrentTextColor(), outline);
+                float w = b.getWidth() * gameFontScale, h = b.getHeight() * gameFontScale;
+                float x = (getWidth() - w) / 2, y = getPaddingTop() + (getHeight() - getPaddingTop() - getPaddingBottom() - h) / 2;
+                canvas.drawBitmap(b, null, new RectF(x, y, x + w, y + h), ART);
+                return;
+            }
             Layout l = getLayout();
             if (l == null) { super.onDraw(canvas); return; }
             TextPaint p = getPaint();

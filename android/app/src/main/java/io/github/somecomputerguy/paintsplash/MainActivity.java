@@ -751,6 +751,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.start(gameDir(), new File(play, "save").getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
+        GameIcons.preload(this);
+        GameFont.preload(this);
+        MenuSounds.prepare(this);
         applyOptions();
         startMotion();
         showGame();
@@ -1918,6 +1921,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onDestroy() {
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
+        MenuSounds.release();
         if (instance == this) instance = null;
         super.onDestroy();
     }
