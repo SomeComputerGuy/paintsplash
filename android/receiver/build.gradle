@@ -41,10 +41,12 @@ android {
             release {
                 def p = new Properties()
                 keystoreProps.withInputStream { p.load(it) }
+                if (!p.getProperty('storeFile') || !p.getProperty('storePassword') || !p.getProperty('keyAlias'))
+                    throw new GradleException('keystore.properties needs storeFile, storePassword and keyAlias')
                 storeFile file(p.getProperty('storeFile'))
                 storePassword p.getProperty('storePassword')
                 keyAlias p.getProperty('keyAlias')
-                keyPassword p.getProperty('keyPassword')
+                keyPassword p.getProperty('keyPassword') ?: p.getProperty('storePassword')
             }
         }
     }
@@ -55,7 +57,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig keystoreProps.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.findByName('release')
         }
     }
 

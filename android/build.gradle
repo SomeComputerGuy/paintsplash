@@ -1,3 +1,9 @@
 plugins {
     id 'com.android.application' version '8.11.1' apply false
 }
+
+gradle.taskGraph.whenReady { graph ->
+    def unsigned = graph.allTasks.find { it.name in ['assembleRelease', 'bundleRelease', 'installRelease', 'packageRelease'] && !(rootProject.file('keystore.properties').exists()
+        || it.project.name == 'app' && (System.getenv('PAINTSPLASH_KEYSTORE') || rootProject.findProperty('paintsplashKeystore'))) }
+    if (unsigned) throw new GradleException('release build needs keystore.properties' + (unsigned.project.name == 'app' ? ' or PAINTSPLASH_KEYSTORE' : ''))
+}

@@ -126,13 +126,6 @@ jmethodID g_request_text = nullptr;
 jmethodID g_rumble = nullptr, g_rumble_hold = nullptr;
 std::atomic<bool> g_started{false};
 
-std::u16string jstr16(JNIEnv* env, jstring s) {
-    const jsize n = env->GetStringLength(s);
-    std::u16string out(n, u'\0');
-    env->GetStringRegion(s, 0, n, (jchar*)out.data());
-    return out;
-}
-
 std::string jstr(JNIEnv* env, jstring s) {
     if (!s) return {};
     const char* c = env->GetStringUTFChars(s, nullptr);
@@ -416,13 +409,6 @@ JNI_FN(jboolean, hasDecompUnits)(JNIEnv*, jclass) {
 #else
     return false;
 #endif
-}
-
-
-static jfloatArray float_array(JNIEnv* env, const std::vector<float>& v) {
-    jfloatArray a = env->NewFloatArray((jsize)v.size());
-    if (a && !v.empty()) env->SetFloatArrayRegion(a, 0, (jsize)v.size(), v.data());
-    return a;
 }
 
 

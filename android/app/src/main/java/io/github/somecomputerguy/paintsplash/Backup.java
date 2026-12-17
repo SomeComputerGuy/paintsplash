@@ -42,6 +42,13 @@ final class Backup {
         return k.startsWith("pad_token") || k.equals("pad_address") || k.equals("pad_last_tv") || k.equals("crash_shared") || k.equals("touch_hints_seen");
     }
 
+    static void forgetOtherDevice(SharedPreferences p, String device) {
+        if (device == null || device.equals(p.getString("device_id", null))) return;
+        SharedPreferences.Editor e = p.edit().putString("device_id", device);
+        if (p.contains("device_id")) for (String k : p.getAll().keySet()) if (deviceOnly(k) || k.equals("fg_risk_ok") || k.equals("gpu_driver") || k.equals("display_res")) e.remove(k);
+        e.commit();
+    }
+
     private static final int MAX_ZIP_ENTRIES = 2048;
     private static final long MAX_SAVE_FILE = 16L * 1024 * 1024;
     private static final long MAX_SAVE_TOTAL = 128L * 1024 * 1024;
@@ -74,7 +81,7 @@ final class Backup {
                 java.util.Properties p = new java.util.Properties();
                 for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
                     Object v = e.getValue(); String tag = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : v instanceof Long ? "l:" : v instanceof Float ? "f:" : null;
-                    if (tag != null && !deviceOnly(e.getKey())) p.setProperty(e.getKey(), tag + v);
+                    if (tag != null && !deviceOnly(e.getKey()) && !e.getKey().equals("device_id")) p.setProperty(e.getKey(), tag + v);
                 }
                 zip.putNextEntry(new ZipEntry("settings.properties")); p.store(zip, null); zip.closeEntry();
             }
