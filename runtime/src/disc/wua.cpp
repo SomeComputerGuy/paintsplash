@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cerrno>
 #include <cstring>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -76,7 +77,7 @@ void Archive::collect(const std::vector<Node>& tree, uint32_t dir, const std::st
     }
 }
 
-bool Archive::open(int fd, std::string& err) {
+bool Archive::open(int fd, const std::function<bool(uint64_t, uint64_t)>& checked, std::string& err) {
     fd_ = fd;
     struct stat st{};
     if (fstat(fd, &st) != 0 || (uint64_t)st.st_size < kFooterSize) return err = "the archive can't be read", false;
@@ -87,7 +88,7 @@ bool Archive::open(int fd, std::string& err) {
     if (be64(f + 0x80) != fileSize) return err = "the archive is incomplete", false;
     fileSize_ = fileSize;
     memcpy(hash_, f + 96, 32);
-    if (!verify(err)) return false;
+    if (!verify(checked, err)) return false;
     uint64_t sec[6][2];
     for (int i = 0; i < 6; i++) {
         sec[i][0] = be64(f + i * 16);
@@ -209,16 +210,24 @@ bool Archive::open(int fd, std::string& err) {
     return true;
 }
 
-bool Archive::verify(std::string& err) {
+bool Archive::verify(const std::function<bool(uint64_t, uint64_t)>& checked, std::string& err) {
     shasum::Sha256 sha;
-    std::vector<uint8_t> buf(4u << 20);
+    std::vector<uint8_t> cur(4u << 20), next(cur.size());
     uint64_t hashAt = fileSize_ - kFooterSize + 96;
+    auto chunk = [&](uint64_t pos) { return (size_t)std::min<uint64_t>(cur.size(), fileSize_ - pos); };
+    auto read_ahead = [&](uint64_t pos) {
+        return std::async(std::launch::async, [this, p = next.data(), pos, n = chunk(pos)] { return read(pos, p, n); });
+    };
+    std::future<bool> ahead = read_ahead(0);
     for (uint64_t pos = 0; pos < fileSize_;) {
-        size_t n = (size_t)std::min<uint64_t>(buf.size(), fileSize_ - pos);
-        if (!read(pos, buf.data(), n)) return err = "the archive can't be read", false;
-        for (uint64_t i = std::max(pos, hashAt); i < std::min(pos + n, hashAt + 32); i++) buf[i - pos] = 0;
-        sha.update(buf.data(), n);
+        size_t n = chunk(pos);
+        if (!ahead.get()) return err = "the archive can't be read", false;
+        cur.swap(next);
+        if (pos + n < fileSize_) ahead = read_ahead(pos + n);
+        for (uint64_t i = std::max(pos, hashAt); i < std::min(pos + n, hashAt + 32); i++) cur[i - pos] = 0;
+        sha.update(cur.data(), n);
         pos += n;
+        if (checked && !checked(pos, fileSize_)) return err = "cancelled", false;
     }
     uint8_t d[32];
     sha.final(d);
@@ -235,6 +244,7 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
         total += f.size;
     }
     std::sort(todo.begin(), todo.end(), [](const File* a, const File* b) { return a->size > b->size; });
+    if (progress) progress(0, total, "");
     std::atomic<size_t> next{0};
     std::atomic<uint64_t> done{0};
     std::atomic<bool> stop{false};
