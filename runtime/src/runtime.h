@@ -150,8 +150,7 @@ void mem_default_free(uint32_t p);
 void ghs_os_mutex_init(uint32_t addr);
 void ghs_os_mutex_lock(uint32_t addr);
 void ghs_os_mutex_unlock(uint32_t addr);
-void ghs_init_data_imports(uint32_t iob_slot, uint32_t fopen_max_slot, uint32_t atexit_slot, uint32_t stdio_slot,
-                           uint32_t cpp_init_slot, uint32_t cpp_cleanup_slot);
+void ghs_init_data_imports(uint32_t iob, uint32_t fopen_max, uint32_t atexit, uint32_t stdio, uint32_t cpp_init, uint32_t cpp_cleanup);
 void ghs_ss_save(uint8_t* saved);
 void ghs_ss_load(const uint8_t* saved);
 void ghs_cpp_exception_init_thread(Cpu* c, uint32_t thread);
