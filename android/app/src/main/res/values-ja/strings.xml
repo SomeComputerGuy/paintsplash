@@ -245,6 +245,8 @@
     <string name="opt_page_advanced_hint">GPUドライバー、VSync、記録スレッド、シェーダーキャッシュ</string>
     <string name="opt_onscreen">画面上の操作</string>
     <string name="opt_onscreen_hint">オフ:画面にボタンやスティックを出さず、メニューボタンだけ(コントローラーだけで遊ぶとき)</string>
+    <string name="opt_osd_builtin_off">画面上の操作を無効にする</string>
+    <string name="opt_osd_builtin_off_hint">コントローラー内蔵の端末のみ:画面上の操作は最初から隠れ、画面に触れても戻りません。「画面上の操作」をオンにすると再び表示されます</string>
     <string name="opt_onscreen_size">画面上の操作の大きさ</string>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>

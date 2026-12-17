@@ -1211,6 +1211,7 @@ final class OptionsMenu extends Dialog {
 
     private void controls() {
         toggle(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.onscreenControls(), a::setOnscreenControls);
+        toggle(R.string.opt_osd_builtin_off, R.string.opt_osd_builtin_off_hint, a.prefs.getBoolean("osd_builtin_off", false), a::setBuiltInOsdOff);
         if (MainActivity.NEW_TOUCH_CONTROLS) {
             String[] styles = {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)};
             choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, styles, a.prefs.getInt("controls_style", 0), i -> {

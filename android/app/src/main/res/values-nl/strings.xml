@@ -249,6 +249,8 @@
     <string name="opt_page_advanced_hint">GPU-driver, VSync, opnamethread, shadercache</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Uit: geen knoppen of sticks op het scherm, alleen de menuknop (alleen om met een controller te spelen)</string>
+    <string name="opt_osd_builtin_off">Besturing op scherm uitschakelen</string>
+    <string name="opt_osd_builtin_off_hint">Alleen op apparaten met een ingebouwde controller: de besturing op scherm is bij de start verborgen, en aanraken brengt die niet terug. Met “Besturing op scherm” aan verschijnt die weer</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>

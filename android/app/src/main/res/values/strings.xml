@@ -255,6 +255,8 @@
     <string name="opt_page_advanced_hint">GPU driver, VSync, recording thread, shader cache</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Off: no buttons or sticks on the screen, only the menu button (for playing with a controller only)</string>
+    <string name="opt_osd_builtin_off">Disable OSD</string>
+    <string name="opt_osd_builtin_off_hint">Only on devices with a built-in controller: the on-screen controls start hidden, and a touch does not bring them back. Turning on On-screen controls shows them again</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>

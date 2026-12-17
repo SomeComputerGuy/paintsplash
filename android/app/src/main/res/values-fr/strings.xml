@@ -245,6 +245,8 @@
     <string name="opt_page_advanced_hint">Pilote GPU, VSync, thread d\'enregistrement, cache des shaders</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Désactivé : ni boutons ni sticks à l\'écran, seulement le bouton du menu (pour jouer uniquement à la manette)</string>
+    <string name="opt_osd_builtin_off">Désactiver les commandes à l\'écran</string>
+    <string name="opt_osd_builtin_off_hint">Uniquement sur les appareils avec une manette intégrée : les commandes à l\'écran sont masquées au départ, et toucher l\'écran ne les fait pas revenir. Activer « Commandes à l\'écran » les réaffiche</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>

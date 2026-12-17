@@ -245,6 +245,8 @@
     <string name="opt_page_advanced_hint">Controlador de GPU, VSync, hilo de grabación, caché de shaders</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Desactivado: sin botones ni sticks en la pantalla, solo el botón del menú (para jugar solo con un mando)</string>
+    <string name="opt_osd_builtin_off">Desactivar controles en pantalla</string>
+    <string name="opt_osd_builtin_off_hint">Solo en dispositivos con mando integrado: los controles en pantalla empiezan ocultos y tocar la pantalla no los vuelve a mostrar. Al activar «Controles en pantalla» vuelven a aparecer</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_packs">Paquetes de mods</string>
     <string name="opt_packs_hint">Paquetes gráficos de Cemu y mods de archivos del juego, importados de archivos .zip, .rar y .7z</string>

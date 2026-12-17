@@ -245,6 +245,8 @@
     <string name="opt_page_advanced_hint">GPU-Treiber, VSync, Aufzeichnungs-Thread, Shader-Cache</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Aus: keine Tasten und Sticks auf dem Bildschirm, nur die Menütaste (nur mit Controller spielen)</string>
+    <string name="opt_osd_builtin_off">Bildschirm-Steuerung deaktivieren</string>
+    <string name="opt_osd_builtin_off_hint">Nur auf Geräten mit eingebautem Controller: Die Bildschirm-Steuerung ist zu Beginn ausgeblendet, und eine Berührung bringt sie nicht zurück. Mit „Bildschirm-Steuerung“ an erscheint sie wieder</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_packs">Mod-Pakete</string>
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>

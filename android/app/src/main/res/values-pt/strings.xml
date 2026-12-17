@@ -249,6 +249,8 @@
     <string name="opt_page_advanced_hint">Driver da GPU, VSync, thread de gravação, cache de shaders</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Desligado: sem botões nem sticks no ecrã, só o botão de menu (para jogar só com um comando)</string>
+    <string name="opt_osd_builtin_off">Desativar controlos no ecrã</string>
+    <string name="opt_osd_builtin_off_hint">Só em dispositivos com comando integrado: os controlos no ecrã começam ocultos e tocar no ecrã não os traz de volta. Ligar “Controlos no ecrã” volta a mostrá-los</string>
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
