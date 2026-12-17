@@ -510,6 +510,17 @@ bool ensure_core() {
 }
 void release_core() { if (t_self) core_release(t_self); }
 void set_service_core(uint32_t core) { if (t_self) t_self->core = t_self->cpu.core = core; }
+int disable_interrupts() {
+    int prev = t_self ? (t_self->irq_off ? 0 : 1) : 1;
+    if (t_self) t_self->irq_off = 1;
+    return prev;
+}
+void restore_interrupts(Cpu* c, int prev) {
+    if (t_self && prev) {
+        t_self->irq_off = 0;
+        if (t_self->holds_core && g_core_preempt[t_self->held_core]) ppc_preempt(c);
+    }
+}
 }  // namespace threads
 
 static HostThread* host_thread(uint32_t t) {
@@ -1221,17 +1232,10 @@ HLE(coreinit, OSGetThreadSpecific) { ret(c, arg(c, 0) < 16 ? ld32(threads::curre
 HLE(coreinit, OSBlockThreadsOnExit) {}
 HLE(coreinit, OSSetExceptionCallback) { ret(c, 0); }
 // interrupts off = no rescheduling on this core
-HLE(coreinit, OSDisableInterrupts) {
-    int prev = t_self ? (t_self->irq_off ? 0 : 1) : 1;
-    if (t_self) t_self->irq_off = 1;
-    ret(c, prev);
-}
+HLE(coreinit, OSDisableInterrupts) { ret(c, threads::disable_interrupts()); }
 HLE(coreinit, OSRestoreInterrupts) {
     int prev = t_self ? (t_self->irq_off ? 0 : 1) : 1;
-    if (t_self && arg(c, 0)) {
-        t_self->irq_off = 0;
-        if (t_self->holds_core && g_core_preempt[t_self->held_core]) ppc_preempt(c);
-    }
+    threads::restore_interrupts(c, (int)arg(c, 0));
     ret(c, prev);
 }
 HLE(coreinit, OSMemoryBarrier) { __atomic_thread_fence(__ATOMIC_SEQ_CST); }

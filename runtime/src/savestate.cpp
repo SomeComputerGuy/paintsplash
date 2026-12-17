@@ -53,7 +53,6 @@ void threads_ss_targets(ss::Reader r);
 void mem_ss_save(ss::Writer& w);
 bool mem_ss_validate(ss::Reader r, std::string& why);
 bool mem_ss_check(ss::Reader r, std::string& why);
-void mem_ss_load(ss::Reader& r);
 void fs_ss_save(ss::Writer& w);
 void fs_ss_load(ss::Reader& r);
 void ax_ss_save(ss::Writer& w);
@@ -841,8 +840,6 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     load_dispatch();
     Reader r = s->section(kSecAllocs);
     mem::raise_runtime_top(r.u32());
-    r = s->section(kSecHeaps);
-    mem_ss_load(r);
     r = s->section(kSecFiles);
     fs_ss_load(r);
     r = s->section(kSecAudio);

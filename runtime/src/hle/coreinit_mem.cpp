@@ -1,207 +1,434 @@
-// coreinit MEM heaps (expanded heap, frame heap) and memory utilities.
-// Heap bookkeeping is kept host-side; the guest heap handle is the heap's start address.
-#include <map>
+#include <cstdlib>
 #include <mutex>
-#include <unordered_map>
-#include <vector>
 
 #include "../mem_writes.h"
 #include "../runtime.h"
 
 namespace {
 
-struct ExpHeap {
-    uint32_t start, end;                 // managed range
-    std::map<uint32_t, uint32_t> free;   // addr -> size
-    std::map<uint32_t, uint32_t> used;   // user addr -> (block start) ; size in used_size
-    std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> blocks;  // user addr -> {block start, block size}
-    std::map<uint64_t, uint32_t> order;
-    std::unordered_map<uint32_t, uint64_t> rank;
-    uint64_t next = 0;
-    bool block_heap = false; uint32_t tracks_left = 0;
+constexpr uint32_t kExpMagic = 0x45585048, kFrmMagic = 0x46524D48, kUnitMagic = 0x554E5448, kBlockMagic = 0x424C4B48;
+constexpr uint16_t kUsed = 0x5544, kFree = 0x4652;
 
-    void init(uint32_t s, uint32_t e) {
-        start = s;
-        end = e;
-        free.clear();
-        blocks.clear(); order.clear(); rank.clear();
-        free[s] = e - s;
+std::recursive_mutex g_mem_mutex;
+struct MemLock {
+    MemLock() {
+        if (g_mem_mutex.try_lock()) return;
+        threads::block_begin();
+        g_mem_mutex.lock();
+        threads::block_end();
     }
-
-    uint32_t alloc(uint32_t size, int32_t align) {
-        size = block_heap ? size : (size + 3) & ~3u;
-        if (size == 0) size = block_heap ? 1 : 4;
-        bool from_top = align < 0;
-        uint32_t a = (uint32_t)(align < 0 ? -align : align);
-        if (a < 4) a = block_heap && a ? a : 4;
-        if (!from_top) {
-            for (auto it = free.begin(); it != free.end(); ++it) {
-                uint32_t bs = it->first, bsz = it->second;
-                uint32_t user = (bs + a - 1) & ~(a - 1);
-                if (user + size > bs + bsz) continue;
-                uint32_t charge = block_heap ? (user > bs) + (user + size < bs + bsz) : 0;
-                if (charge > tracks_left) return 0; take(it, user, size); tracks_left -= charge; return user;
-            }
-        } else {
-            for (auto it = free.rbegin(); it != free.rend(); ++it) {
-                uint32_t bs = it->first, bsz = it->second;
-                if (bsz < size) continue;
-                uint32_t user = (bs + bsz - size) & ~(a - 1);
-                if (user < bs) continue;
-                uint32_t charge = block_heap ? (user > bs) + (user + size < bs + bsz) : 0;
-                if (charge > tracks_left) return 0; take(std::prev(it.base()), user, size); tracks_left -= charge; return user;
-            }
-        }
-        return 0;
-    }
-
-    void take(std::map<uint32_t, uint32_t>::iterator it, uint32_t user, uint32_t size) {
-        uint32_t bs = it->first, bsz = it->second;
-        free.erase(it);
-        if (user > bs) free[bs] = user - bs;
-        uint32_t tail = bs + bsz - (user + size);
-        if (tail) free[user + size] = tail;
-        add_block(user, user, size);
-    }
-
-    void add_block(uint32_t u, uint32_t s, uint32_t z) {
-        blocks[u] = {s, z}; rank[u] = next; order[next++] = u;
-    }
-
-    bool release(uint32_t user) {
-        auto it = blocks.find(user);
-        if (it == blocks.end()) return false;
-        uint32_t s = it->second.first, sz = it->second.second;
-        blocks.erase(it);
-        order.erase(rank[user]); rank.erase(user);
-        add_free(s, sz ? sz : 4);
-        return true;
-    }
-
-    void add_free(uint32_t s, uint32_t sz) {
-        auto n = free.emplace(s, sz).first;
-        if (n != free.begin()) { auto p = std::prev(n); if (p->first + p->second == n->first) { p->second += n->second; free.erase(n); n = p; } }
-        auto nx = std::next(n);
-        if (nx != free.end() && n->first + n->second == nx->first) { n->second += nx->second; free.erase(nx); }
-    }
-
-    uint32_t resize_mem(uint32_t user, uint32_t size) {
-        auto it = blocks.find(user);
-        if (it == blocks.end()) return 0;
-        size = (size + 3) & ~3u;
-        uint32_t old = it->second.second, used = old ? old : 4, keep = size ? size : 4;
-        if (size == old) return old;
-        if (size < old) {
-            auto nf = free.find(user + used);
-            if (used - keep + (nf == free.end() ? 0 : nf->second) < 0x14) return old;
-            it->second.second = size;
-            if (used > keep) add_free(user + keep, used - keep);
-            return size;
-        }
-        auto f = free.find(user + used);
-        if (f == free.end() || size > used + f->second) return 0;
-        uint32_t avail = used + f->second;
-        if (avail - size < 0x14) size = avail;
-        free.erase(f); it->second.second = size;
-        if (avail > size) add_free(user + size, avail - size);
-        return size;
-    }
-
-    uint32_t total_free() const {
-        uint32_t t = 0;
-        for (auto& f : free) t += f.second;
-        return t;
-    }
-    uint32_t largest(uint32_t a) const {
-        uint32_t best = 0; for (auto& f : free) {
-            uint32_t user = (f.first + a - 1) & ~(a - 1);
-            if (user < f.first + f.second) best = std::max(best, f.first + f.second - user);
-        }
-        return block_heap ? best : best & ~3u;
-    }
+    ~MemLock() { g_mem_mutex.unlock(); }
 };
+uint32_t g_default_heap = 0, g_mem1_heap = 0, g_fg_heap = 0, g_alloc_func = 0, g_lists = 0;
 
-struct FrmHeap {
-    uint32_t start, end, head, tail;
-};
+bool clears(uint32_t heap) { return ld8(heap + 0x33) & 1; }
 
-struct UnitHeap {
-    uint32_t start, blockSize, numBlocks, flags = 0; std::vector<uint32_t> free_list;
-};
+void list_init(uint32_t list) {
+    st32(list, 0);
+    st32(list + 4, 0);
+    st16(list + 8, 0);
+    st16(list + 0xA, 4);
+}
 
-std::mutex g_mem_mutex;
-std::unordered_map<uint32_t, ExpHeap*> g_exp;
-std::unordered_map<uint32_t, FrmHeap*> g_frm; std::unordered_map<uint32_t, ExpHeap*> g_block; std::unordered_map<uint32_t, UnitHeap*> g_unit;
-uint32_t g_default_heap = 0, g_mem1_heap = 0, g_fg_heap = 0, g_alloc_func = 0;
+void list_append(uint32_t list, uint32_t obj) {
+    uint32_t tail = ld32(list + 4);
+    st32(obj + 4, tail);
+    st32(obj + 8, 0);
+    st32(tail ? tail + 8 : list, obj);
+    st32(list + 4, obj);
+    st16(list + 8, ld16(list + 8) + 1);
+}
 
-constexpr uint32_t kHeapHeader = 0x40;
+void list_remove(uint32_t list, uint32_t obj) {
+    uint32_t prev = ld32(obj + 4), next = ld32(obj + 8);
+    st32(prev ? prev + 8 : list, next);
+    st32(next ? next + 4 : list + 4, prev);
+    st32(obj + 4, 0);
+    st32(obj + 8, 0);
+    st16(list + 8, ld16(list + 8) - 1);
+}
 
-uint32_t create_exp(uint32_t start, uint32_t size) { if (!start || ((start + size) & ~3u) < ((start + 3) & ~3u) || ((start + size) & ~3u) - ((start + 3) & ~3u) < 0x6C) return 0;
-    auto* h = new ExpHeap();
-    h->init(start + kHeapHeader, start + size);
-    st32(start, 0x45585048);  // "EXPH"
-    st32(start + 0x1C, start + size);
-    g_exp[start] = h;
+uint32_t find_contain(uint32_t list, uint32_t addr) {
+    for (uint32_t h = ld32(list); h; h = ld32(h + 8)) {
+        if (ld32(h + 0x18) <= addr && addr < ld32(h + 0x1C)) {
+            uint32_t child = find_contain(h + 0xC, addr);
+            return child ? child : h;
+        }
+    }
+    return 0;
+}
+
+uint32_t list_for(uint32_t heap) {
+    uint32_t list = g_lists + (heap - mem::kMem1 < mem::kMem1Size ? 0 : heap - mem::kFgBucket < mem::kFgBucketSize ? 0xC : 0x18);
+    uint32_t parent = find_contain(list, heap);
+    return parent ? parent + 0xC : list;
+}
+
+void heap_init(uint32_t heap, uint32_t magic, uint32_t start, uint32_t end, uint32_t flags) {
+    st32(heap, magic);
+    st32(heap + 0x30, 0);
+    st8(heap + 0x33, (uint8_t)flags);
+    st32(heap + 0x18, start);
+    st32(heap + 0x1C, end);
+    list_init(heap + 0xC);
+    st32(heap + 0x20, 0);
+    st32(heap + 0x24, heap + 0x20);
+    st32(heap + 0x28, 0);
+    st32(heap + 0x2C, 1);
+    list_append(list_for(heap), heap);
+}
+
+void heap_destroy(uint32_t heap) {
+    list_remove(list_for(heap), heap);
+    st32(heap, 0);
+}
+
+uint32_t mb_end(uint32_t b) { return b + 0x14 + ld32(b + 4); }
+
+uint32_t mb_init(uint32_t start, uint32_t end, uint16_t type) {
+    st32(start, 0);
+    st32(start + 4, end - start - 0x14);
+    st32(start + 8, 0);
+    st32(start + 0xC, 0);
+    st16(start + 0x10, type);
     return start;
 }
 
-uint32_t create_frm(uint32_t start, uint32_t size) { if (!start || ((start + size) & ~3u) < ((start + 3) & ~3u) || ((start + size) & ~3u) - ((start + 3) & ~3u) < 0x4C) return 0;
-    auto* h = new FrmHeap{start + kHeapHeader, start + size, start + kHeapHeader, start + size};
-    st32(start, 0x46524D48);  // "FRMH"
-    st32(start + 0x1C, start + size);
-    g_frm[start] = h;
-    return start;
+uint32_t chain_remove(uint32_t chain, uint32_t b) {
+    uint32_t prev = ld32(b + 8), next = ld32(b + 0xC);
+    st32(prev ? prev + 0xC : chain, next);
+    st32(next ? next + 8 : chain + 4, prev);
+    return prev;
+}
+
+uint32_t chain_insert(uint32_t chain, uint32_t b, uint32_t prev) {
+    uint32_t next = prev ? ld32(prev + 0xC) : ld32(chain);
+    st32(b + 8, prev);
+    st32(prev ? prev + 0xC : chain, b);
+    st32(b + 0xC, next);
+    st32(next ? next + 8 : chain + 4, b);
+    return b;
+}
+
+uint32_t region_start(uint32_t b) { return b - ((ld32(b) >> 8) & 0x7FFFFF); }
+
+bool recycle(uint32_t heap, uint32_t start, uint32_t end) {
+    uint32_t chain = heap + 0x40, prev = 0, f = ld32(chain);
+    while (f && f < start) {
+        prev = f;
+        f = ld32(f + 0xC);
+    }
+    if (f == end && f) {
+        end = mb_end(f);
+        chain_remove(chain, f);
+    }
+    if (prev && mb_end(prev) == start) {
+        start = prev;
+        prev = chain_remove(chain, prev);
+    }
+    if (end - start < 0x14) return false;
+    chain_insert(chain, mb_init(start, end, kFree), prev);
+    return true;
+}
+
+uint32_t exp_take(uint32_t heap, uint32_t fb, uint32_t mem, uint32_t size, bool tail) {
+    uint32_t chain = heap + 0x40, fs = region_start(fb), fe = mem - 0x14, ns = mem + size, ne = mb_end(fb);
+    bool margin = ld16(heap + 0x52) & 2;
+    uint32_t prev = chain_remove(chain, fb);
+    if (fe - fs >= 0x18 && (tail || margin)) prev = chain_insert(chain, mb_init(fs, fe, kFree), prev);
+    else fe = fs;
+    if (ne - ns >= 0x18 && (!tail || margin)) chain_insert(chain, mb_init(ns, ne, kFree), prev);
+    else ns = ne;
+    if (clears(heap)) memset(mem::ptr(fe), 0, ns - fe);
+    uint32_t b = mb_init(mem - 0x14, ns, kUsed);
+    st32(b, (tail ? 0x80000000u : 0) | ((b - fe) & 0x7FFFFF) << 8 | (ld16(heap + 0x50) & 0xFF));
+    chain_insert(heap + 0x48, b, ld32(heap + 0x4C));
+    return mem;
+}
+
+uint32_t exp_alloc_locked(uint32_t heap, uint32_t size, int32_t align) {
+    if (!align) return 0;
+    size = ((size ? size : 1) + 3) & ~3u;
+    bool first = !(ld16(heap + 0x52) & 1);
+    uint32_t found = 0, mem = 0, best = 0xFFFFFFFF, a = (uint32_t)(align < 0 ? -align : align);
+    if (align < 0) {
+        for (uint32_t f = ld32(heap + 0x44); f; f = ld32(f + 8)) {
+            uint32_t m = f + 0x14, ds = ld32(f + 4), p = (m + ds - size) & ~(a - 1);
+            if (p < m || best <= ds) continue;
+            found = f, mem = p, best = ds;
+            if (first || ds == size) break;
+        }
+    } else {
+        for (uint32_t f = ld32(heap + 0x40); f; f = ld32(f + 0xC)) {
+            uint32_t m = f + 0x14, ds = ld32(f + 4), p = (m + a - 1) & ~(a - 1);
+            if (ds < p - m + size || best <= ds) continue;
+            found = f, mem = p, best = ds;
+            if (first || ds == size) break;
+        }
+    }
+    return found ? exp_take(heap, found, mem, size, align < 0) : 0;
+}
+
+void exp_free_locked(uint32_t heap, uint32_t p) {
+    uint32_t b = p - 0x14, start = region_start(b), end = mb_end(b);
+    chain_remove(heap + 0x48, b);
+    recycle(heap, start, end);
+}
+
+uint32_t exp_resize(uint32_t heap, uint32_t p, uint32_t size) {
+    uint32_t b = p - 0x14, ds = ld32(b + 4);
+    if (size == ds) return ds;
+    if (size < ds) {
+        st32(b + 4, size);
+        if (!recycle(heap, p + size, p + ds)) st32(b + 4, ds);
+        return ld32(b + 4);
+    }
+    for (uint32_t f = ld32(heap + 0x40); f; f = ld32(f + 0xC)) {
+        if (f != p + ds) continue;
+        if (size > ds + ld32(f + 4) + 0x14) return 0;
+        uint32_t rs = region_start(f), re = mb_end(f), ns = p + size;
+        uint32_t prev = chain_remove(heap + 0x40, f);
+        if (re - ns < 0x14) ns = re;
+        st32(b + 4, ns - p);
+        if (re - ns >= 0x14) chain_insert(heap + 0x40, mb_init(ns, re, kFree), prev);
+        if (clears(heap)) memset(mem::ptr(rs), 0, ns - rs);
+        return ns - p;
+    }
+    return 0;
+}
+
+uint32_t exp_create(uint32_t start, uint32_t size, uint32_t flags) {
+    uint32_t s = (start + 3) & ~3u, e = (start + size) & ~3u;
+    if (!start || s > e || e - s < 0x6C) return 0;
+    heap_init(s, kExpMagic, s + 0x54, e, flags);
+    uint32_t b = mb_init(s + 0x54, e, kFree);
+    st32(s + 0x40, b);
+    st32(s + 0x44, b);
+    st32(s + 0x48, 0);
+    st32(s + 0x4C, 0);
+    st32(s + 0x50, 0);
+    return s;
+}
+
+uint32_t frm_create(uint32_t start, uint32_t size, uint32_t flags) {
+    uint32_t s = (start + 3) & ~3u, e = (start + size) & ~3u;
+    if (s > e || e - s < 0x4C) return 0;
+    heap_init(s, kFrmMagic, s + 0x4C, e, flags);
+    st32(s + 0x40, s + 0x4C);
+    st32(s + 0x44, e);
+    st32(s + 0x48, 0);
+    return s;
 }
 
 uint32_t exp_alloc(uint32_t heap, uint32_t size, int32_t align) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_exp.find(heap);
-    if (it == g_exp.end()) {
-        LOG("[mem] alloc from unknown exp heap %08X", heap);
-        return 0;
-    }
-    uint32_t p = it->second->alloc(size, align);
-    TRACE("[mem] exp alloc heap=%08X size=%X align=%d -> %08X", heap, size, align, p);
-    if (!p) LOG("[mem] exp heap %08X out of memory (size %X align %d, free %X)", heap, size, align, it->second->total_free());
-    return p;
-}
-
-uint32_t frm_alloc(uint32_t heap, uint32_t size, int32_t align) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_frm.find(heap);
-    if (it == g_frm.end()) return 0;
-    FrmHeap* h = it->second;
-    uint32_t a = (uint32_t)(align < 0 ? -align : align);
-    if (a < 4) a = 4;
-    if (size == 0) size = 4;
-    size = (size + 3) & ~3u;
-    if (align >= 0) {
-        uint32_t p = (h->head + a - 1) & ~(a - 1);
-        if (p + size > h->tail) return 0;
-        h->head = p + size;
-        return p;
-    }
-    uint32_t p = (h->tail - size) & ~(a - 1);
-    if (p < h->head) return 0;
-    h->tail = p;
-    return p;
+    MemLock lk;
+    return exp_alloc_locked(heap, size, align);
 }
 
 void exp_free(uint32_t heap, uint32_t p) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    if (auto it = g_exp.find(heap); it != g_exp.end() && p) it->second->release(p);
+    MemLock lk;
+    if (p) exp_free_locked(heap, p);
 }
+
 void allocator_exp_alloc(Cpu* c) { ret(c, exp_alloc(ld32(arg(c, 0) + 4), arg(c, 1), (int32_t)ld32(arg(c, 0) + 8))); }
 void allocator_exp_free(Cpu* c) { exp_free(ld32(arg(c, 0) + 4), arg(c, 1)); }
 
-}  // namespace
+uint32_t blk_take_track(uint32_t heap) {
+    uint32_t t = ld32(heap + 0x6C);
+    st32(heap + 0x70, ld32(heap + 0x70) - 1);
+    st32(heap + 0x6C, ld32(t + 0x10));
+    return t;
+}
 
-// called at boot by main
+void blk_release_track(uint32_t heap, uint32_t t) {
+    st32(t + 0xC, 0);
+    st32(t + 0x10, ld32(heap + 0x6C));
+    st32(heap + 0x6C, t);
+    st32(heap + 0x70, ld32(heap + 0x70) + 1);
+}
+
+int32_t blk_add_tracking(uint32_t heap, uint32_t mem, uint32_t size) {
+    if (!heap || !mem || size < 0x24) return -4;
+    if (ld32(heap) != kBlockMagic) return 0;
+    uint32_t n = (size - 0x10) / 0x14, arr = mem + 0x10;
+    st32(mem, 0);
+    st32(mem + 4, 0);
+    st32(mem + 8, arr);
+    st32(mem + 0xC, n);
+    for (uint32_t i = 0; i < n; i++) {
+        st32(arr + i * 0x14 + 0xC, 0);
+        if (i + 1 < n) st32(arr + i * 0x14 + 0x10, arr + (i + 1) * 0x14);
+    }
+    st32(arr + (n - 1) * 0x14 + 0x10, ld32(heap + 0x6C));
+    st32(heap + 0x6C, arr);
+    st32(heap + 0x70, ld32(heap + 0x70) + n);
+    return 0;
+}
+
+bool blk_alloc_at(uint32_t heap, uint32_t t, uint32_t a, uint32_t size) {
+    uint32_t last = a + size - 1, end = ld32(t + 4), pre = 0, suf = 0;
+    if (last < a || last > end) return false;
+    if (ld32(t) != a) {
+        if (!ld32(heap + 0x6C)) return false;
+        pre = blk_take_track(heap);
+    }
+    if (end != last) {
+        if (!ld32(heap + 0x6C)) {
+            if (pre) {
+                st32(pre + 0x10, 0);
+                st32(heap + 0x6C, pre);
+                st32(heap + 0x70, ld32(heap + 0x70) + 1);
+            }
+            return false;
+        }
+        suf = blk_take_track(heap);
+    }
+    if (pre) {
+        uint32_t prev = ld32(t + 0xC);
+        st32(pre, ld32(t));
+        st32(pre + 4, a - 1);
+        st32(pre + 8, 1);
+        st32(pre + 0xC, prev);
+        st32(pre + 0x10, t);
+        st32(prev ? prev + 0x10 : heap + 0x64, pre);
+        st32(t, a);
+        st32(t + 0xC, pre);
+    }
+    if (suf) {
+        uint32_t next = ld32(t + 0x10);
+        st32(suf, a + size);
+        st32(suf + 4, end);
+        st32(suf + 8, 1);
+        st32(suf + 0xC, t);
+        st32(suf + 0x10, next);
+        st32(next ? next + 0xC : heap + 0x68, suf);
+        st32(t + 0x10, suf);
+        st32(t + 4, last);
+    }
+    if (clears(heap)) memset(mem::ptr(ld32(t)), 0, ld32(t + 4) - ld32(t) + 1);
+    st32(t + 8, 0);
+    return true;
+}
+
+uint32_t blk_alloc(uint32_t heap, uint32_t size, int32_t align) {
+    if (!heap || !size) return 0;
+    if (!align) align = 4;
+    if (ld32(heap) != kBlockMagic || !ld32(heap + 0x6C)) return 0;
+    bool tail = align < 0;
+    uint32_t a = (uint32_t)(tail ? -align : align);
+    for (uint32_t t = ld32(heap + (tail ? 0x68 : 0x64)); t; t = ld32(t + (tail ? 0xC : 0x10))) {
+        if (!ld32(t + 8)) continue;
+        uint32_t start = ld32(t), end = ld32(t + 4), p;
+        if (tail) {
+            p = end + 1 - size;
+            p = p <= end ? p / a * a : (start - 1) / a * a;
+        } else {
+            p = (start + a - 1) / a * a;
+        }
+        if (p < start || p > end || p + size - 1 < p || p + size - 1 > end) continue;
+        return blk_alloc_at(heap, t, p, size) ? p : 0;
+    }
+    return 0;
+}
+
+uint32_t blk_find(uint32_t heap, uint32_t p) {
+    uint32_t s = ld32(heap + 0x18), e = ld32(heap + 0x1C);
+    if (p < s || p > e) return 0;
+    if (e - p < p - s) {
+        for (uint32_t t = ld32(heap + 0x68); t; t = ld32(t + 0xC))
+            if (p >= ld32(t)) return t;
+        return 0;
+    }
+    for (uint32_t t = ld32(heap + 0x64); t; t = ld32(t + 0x10))
+        if (p <= ld32(t + 4)) return t;
+    return 0;
+}
+
+void blk_free(uint32_t heap, uint32_t p) {
+    if (!heap || !p || ld32(heap) != kBlockMagic) return;
+    uint32_t t = blk_find(heap, p);
+    if (!t || ld32(t + 8) || ld32(t) != p) return;
+    uint32_t prev = ld32(t + 0xC);
+    if (prev && ld32(prev + 8)) {
+        uint32_t next = ld32(t + 0x10);
+        st32(prev + 4, ld32(t + 4));
+        st32(prev + 0x10, next);
+        st32(next ? next + 0xC : heap + 0x68, prev);
+        blk_release_track(heap, t);
+        t = prev;
+    }
+    st32(t + 8, 1);
+    uint32_t next = ld32(t + 0x10);
+    if (next && ld32(next + 8)) {
+        uint32_t after = ld32(next + 0x10);
+        st32(t + 4, ld32(next + 4));
+        st32(t + 0x10, after);
+        st32(after ? after + 0xC : heap + 0x68, t);
+        blk_release_track(heap, next);
+    }
+}
+
+uint32_t blk_allocatable(uint32_t heap, int32_t align) {
+    if (!heap || ld32(heap) != kBlockMagic) return 0;
+    uint32_t a = align < 0 ? (uint32_t)-align : align ? (uint32_t)align : 4, best = 0;
+    for (uint32_t t = ld32(heap + 0x64); t; t = ld32(t + 0x10)) {
+        if (!ld32(t + 8)) continue;
+        uint32_t p = (ld32(t) + a - 1) / a * a, end = ld32(t + 4);
+        if (p <= end && end - p + 1 > best) best = end - p + 1;
+    }
+    return best;
+}
+
+uint32_t blk_init(uint32_t heap, uint32_t start, uint32_t end, uint32_t track, uint32_t tsize, uint32_t flags) {
+    if (!heap || !start || !end || start >= end) return 0;
+    if (!tsize) track = 0;
+    else if (!track) tsize = 0;
+    heap_init(heap, kBlockMagic, start, end, flags);
+    st32(heap + 0x40, 0);
+    st32(heap + 0x44, 0);
+    st32(heap + 0x48, heap + 0x50);
+    st32(heap + 0x4C, 1);
+    st32(heap + 0x50, start);
+    st32(heap + 0x54, end - 1);
+    st32(heap + 0x58, 1);
+    st32(heap + 0x5C, 0);
+    st32(heap + 0x60, 0);
+    st32(heap + 0x64, heap + 0x50);
+    st32(heap + 0x68, heap + 0x50);
+    st32(heap + 0x6C, 0);
+    st32(heap + 0x70, 0);
+    if (tsize && blk_add_tracking(heap, track, tsize)) {
+        heap_destroy(heap);
+        return 0;
+    }
+    return heap;
+}
+
+uint32_t unit_create(uint32_t mem, uint32_t size, uint32_t bsize, uint32_t align, uint32_t flags) {
+    uint32_t s = (mem + 3) & ~3u, e = (mem + size) & ~3u, am = align - 1;
+    if (s > e) return 0;
+    uint32_t first = (s + 0x48 + am) & ~am;
+    if (first > e) return 0;
+    bsize = (bsize + am) & ~am;
+    uint32_t n = (e - first) / bsize;
+    if (!n) return 0;
+    heap_init(s, kUnitMagic, first, first + n * bsize, flags);
+    st32(s + 0x40, first);
+    st32(s + 0x44, bsize);
+    for (uint32_t i = 0; i < n; i++) st32(first + i * bsize, i + 1 < n ? first + (i + 1) * bsize : 0);
+    return s;
+}
+
+}
+
 void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
+    MemLock lk;
     uint32_t start = (data_end + 0xFFF) & ~0xFFFu;
-    g_default_heap = create_exp(start, mem2_end - start);
-    g_mem1_heap = create_frm(mem::kMem1, mem::kMem1Size);
-    g_fg_heap = create_frm(mem::kFgBucket, mem::kFgBucketSize);
+    g_lists = mem::runtime_alloc(0x24);
+    for (uint32_t i = 0; i < 3; i++) list_init(g_lists + i * 0xC);
+    g_mem1_heap = frm_create(mem::kMem1, mem::kMem1Size, 0);
+    g_fg_heap = frm_create(mem::kFgBucket, mem::kFgBucketSize, 0);
+    g_default_heap = exp_create(start, mem2_end - start, 4);
     g_alloc_func = mem::runtime_alloc(8);
     st32(g_alloc_func, dispatch::register_host(allocator_exp_alloc, "MEMAllocatorExpHeapAlloc"));
     st32(g_alloc_func + 4, dispatch::register_host(allocator_exp_free, "MEMAllocatorExpHeapFree"));
@@ -211,15 +438,11 @@ void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
 uint32_t mem2_heap_start() { return g_default_heap; }
 
 uint32_t mem_default_alloc(uint32_t size, int32_t align) { return exp_alloc(g_default_heap, size, align); }
-void mem_default_free(uint32_t p) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    g_exp[g_default_heap]->release(p);
-}
+void mem_default_free(uint32_t p) { exp_free(g_default_heap, p); }
 
-// default heap function pointers (data imports)
 static void default_alloc(Cpu* c) { ret(c, mem_default_alloc(arg(c, 0), 0x40)); }
 static void default_alloc_ex(Cpu* c) { ret(c, mem_default_alloc(arg(c, 0), (int32_t)arg(c, 1))); }
-static void default_free(Cpu* c) { if (arg(c, 0)) mem_default_free(arg(c, 0)); }
+static void default_free(Cpu* c) { mem_default_free(arg(c, 0)); }
 
 void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t free_slot) {
     if (alloc_slot) st32(alloc_slot, dispatch::register_host(default_alloc, "MEMAllocFromDefaultHeap"));
@@ -228,135 +451,151 @@ void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t
 }
 
 HLE(coreinit, MEMCreateExpHeapEx) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    TRACE("[mem] MEMCreateExpHeapEx(%08X, %X)", arg(c, 0), arg(c, 1));
-    ret(c, create_exp(arg(c, 0), arg(c, 1)));
+    MemLock lk;
+    ret(c, exp_create(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMDestroyExpHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_exp.find(arg(c, 0));
-    if (it != g_exp.end()) { delete it->second; g_exp.erase(it); }
+    MemLock lk;
+    heap_destroy(arg(c, 0));
     ret(c, arg(c, 0));
 }
 HLE(coreinit, MEMAllocFromExpHeapEx) { ret(c, exp_alloc(arg(c, 0), arg(c, 1), (int32_t)arg(c, 2))); }
 HLE(coreinit, MEMFreeToExpHeap) { exp_free(arg(c, 0), arg(c, 1)); }
 HLE(coreinit, MEMGetAllocatableSizeForExpHeapEx) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_exp.find(arg(c, 0));
-    int32_t a = (int32_t)arg(c, 1);
-    uint32_t r = it == g_exp.end() ? 0 : it->second->largest((uint32_t)(a < 0 ? -a : a));
-    TRACE("[mem] allocatable(heap=%08X align=%d) -> %X", arg(c, 0), a, r);
-    ret(c, r);
+    MemLock lk;
+    int32_t al = (int32_t)arg(c, 1);
+    uint32_t am = (uint32_t)(al < 0 ? -al : al) - 1, best = 0, space = 0xFFFFFFFF;
+    for (uint32_t f = ld32(arg(c, 0) + 0x40); f; f = ld32(f + 0xC)) {
+        uint32_t m = f + 0x14, e = mb_end(f), p = (m + am) & ~am;
+        if (p >= e) continue;
+        if (e - p < best || (e - p == best && space <= p - m)) continue;
+        space = p - m;
+        best = e - p;
+    }
+    ret(c, best);
 }
 HLE(coreinit, MEMGetTotalFreeSizeForExpHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_exp.find(arg(c, 0));
-    ret(c, it == g_exp.end() ? 0 : it->second->total_free());
-}
-
-HLE(coreinit, MEMCreateFrmHeapEx) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    TRACE("[mem] MEMCreateFrmHeapEx(%08X, %X)", arg(c, 0), arg(c, 1));
-    ret(c, create_frm(arg(c, 0), arg(c, 1)));
-}
-HLE(coreinit, MEMDestroyFrmHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    g_frm.erase(arg(c, 0));
-    ret(c, arg(c, 0));
-}
-HLE(coreinit, MEMAllocFromFrmHeapEx) {
-    uint32_t p = frm_alloc(arg(c, 0), arg(c, 1), (int32_t)arg(c, 2));
-    TRACE("[mem] frm alloc heap=%08X size=%X align=%d -> %08X", arg(c, 0), arg(c, 1), (int32_t)arg(c, 2), p);
-    ret(c, p);
-}
-HLE(coreinit, MEMGetAllocatableSizeForFrmHeapEx) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_frm.find(arg(c, 0));
-    if (it == g_frm.end()) { ret(c, 0); return; }
-    uint32_t a = (uint32_t)std::abs((int32_t)arg(c, 1));
-    if (a < 4) a = 4;
-    uint32_t p = (it->second->head + a - 1) & ~(a - 1);
-    uint32_t r = p < it->second->tail ? it->second->tail - p : 0;
-    TRACE("[mem] frm allocatable(heap=%08X) -> %X", arg(c, 0), r);
-    ret(c, r);
-}
-
-HLE(coreinit, MEMFreeToFrmHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_frm.find(arg(c, 0));
-    if (it == g_frm.end()) return;
-    if (arg(c, 1) & 1) it->second->head = it->second->start; if (arg(c, 1) & 2) it->second->tail = it->second->end;
+    MemLock lk;
+    uint32_t t = 0;
+    for (uint32_t f = ld32(arg(c, 0) + 0x40); f; f = ld32(f + 0xC)) t += ld32(f + 4);
+    ret(c, t);
 }
 HLE(coreinit, MEMResizeForMBlockExpHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_exp.find(arg(c, 0)); ret(c, it == g_exp.end() ? 0 : it->second->resize_mem(arg(c, 1), arg(c, 2)));
+    MemLock lk;
+    ret(c, exp_resize(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMVisitAllocatedForExpHeap) {
-    std::vector<uint32_t> addrs;
-    { std::lock_guard<std::mutex> lk(g_mem_mutex); auto it = g_exp.find(arg(c, 0)); if (it != g_exp.end()) for (auto& [i, u] : it->second->order) addrs.push_back(u); }
     uint32_t heap = arg(c, 0), vis = arg(c, 1), par = arg(c, 2);
-    for (uint32_t u : addrs) guest_call(c, vis, {u, heap, par}); ret(c, 0);
+    if (ld8(heap + 0x33) & 4) {
+        int irq = threads::disable_interrupts();
+        {
+            MemLock lk;
+            for (uint32_t b = ld32(heap + 0x48), next; b; b = next) {
+                next = ld32(b + 0xC);
+                guest_call(c, vis, {b + 0x14, heap, par});
+            }
+        }
+        threads::restore_interrupts(c, irq);
+        return;
+    }
+    uint32_t b, next;
+    { MemLock lk; b = ld32(heap + 0x48); }
+    for (; b; b = next) {
+        { MemLock lk; next = ld32(b + 0xC); }
+        guest_call(c, vis, {b + 0x14, heap, par});
+    }
 }
 HLE(coreinit, MEMInitAllocatorForExpHeap) {
     uint32_t a = arg(c, 0);
-    st32(a, g_alloc_func); st32(a + 4, arg(c, 1)); st32(a + 8, arg(c, 2)); st32(a + 0xC, 0); ret(c, 0);
+    st32(a, g_alloc_func); st32(a + 4, arg(c, 1)); st32(a + 8, arg(c, 2)); st32(a + 0xC, 0);
 }
-HLE(coreinit, MEMAllocFromAllocator) { ret(c, guest_call(c, ld32(ld32(arg(c, 0))), {arg(c, 0), arg(c, 1), arg(c, 2)})); }
+HLE(coreinit, MEMAllocFromAllocator) { ret(c, guest_call(c, ld32(ld32(arg(c, 0))), {arg(c, 0), arg(c, 1)})); }
 HLE(coreinit, MEMFreeToAllocator) { guest_call(c, ld32(ld32(arg(c, 0)) + 4), {arg(c, 0), arg(c, 1)}); }
+
+HLE(coreinit, MEMCreateFrmHeapEx) {
+    MemLock lk;
+    ret(c, frm_create(arg(c, 0), arg(c, 1), arg(c, 2)));
+}
+HLE(coreinit, MEMDestroyFrmHeap) {
+    MemLock lk;
+    heap_destroy(arg(c, 0));
+    ret(c, arg(c, 0));
+}
+HLE(coreinit, MEMAllocFromFrmHeapEx) {
+    MemLock lk;
+    uint32_t heap = arg(c, 0), size = ((arg(c, 1) ? arg(c, 1) : 4) + 3) & ~3u, head = ld32(heap + 0x40), tail = ld32(heap + 0x44), p;
+    int32_t al = (int32_t)arg(c, 2);
+    if (al >= 0) {
+        p = (head + al - 1) & ~(al - 1);
+        if (p + size > tail) { ret(c, 0); return; }
+        st32(heap + 0x40, p + size);
+        if (clears(heap)) memset(mem::ptr(head), 0, p + size - head);
+    } else {
+        p = (tail - size) & ~(-al - 1);
+        if (p < head) { ret(c, 0); return; }
+        st32(heap + 0x44, p);
+        if (clears(heap)) memset(mem::ptr(p), 0, tail - p);
+    }
+    ret(c, p);
+}
+HLE(coreinit, MEMGetAllocatableSizeForFrmHeapEx) {
+    MemLock lk;
+    uint32_t heap = arg(c, 0), al = (uint32_t)std::abs((int32_t)arg(c, 1)), p = (ld32(heap + 0x40) + al - 1) & ~(al - 1);
+    ret(c, p <= ld32(heap + 0x44) ? ld32(heap + 0x44) - p : 0);
+}
+HLE(coreinit, MEMFreeToFrmHeap) {
+    MemLock lk;
+    uint32_t heap = arg(c, 0);
+    if (arg(c, 1) & 1) { st32(heap + 0x48, 0); st32(heap + 0x40, ld32(heap + 0x18)); }
+    if (arg(c, 1) & 2) { st32(heap + 0x48, 0); st32(heap + 0x44, ld32(heap + 0x1C)); }
+}
+
 HLE(coreinit, MEMInitBlockHeap) {
-    uint32_t mem_start = arg(c, 0), start = arg(c, 1), end = arg(c, 2), tracks = 0; if (!mem_start || !start || start >= end) { ret(c, 0); return; } if (arg(c, 4) && arg(c, 3)) { if (arg(c, 4) <= 36) { ret(c, 0); return; } tracks = (arg(c, 4) - 16) / 20; }
-    std::lock_guard<std::mutex> lk(g_mem_mutex); if (auto old = g_block.find(mem_start); old != g_block.end()) { delete old->second; g_block.erase(old); }
-    auto* h = new ExpHeap(); h->init(start, end); h->block_heap = true; h->tracks_left = tracks; st32(mem_start, 0x424C4B48); g_block[mem_start] = h; ret(c, mem_start);
+    MemLock lk;
+    ret(c, blk_init(arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), arg(c, 4), arg(c, 5)));
 }
 HLE(coreinit, MEMAddBlockHeapTracking) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_block.find(arg(c, 0));
-    if (it == g_block.end()) { ret(c, 0); return; }
-    if (!arg(c, 1) || arg(c, 2) <= 36) { ret(c, (uint32_t)-4); return; } it->second->tracks_left += (arg(c, 2) - 16) / 20; ret(c, 0);
+    MemLock lk;
+    ret(c, (uint32_t)blk_add_tracking(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMAllocFromBlockHeapEx) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_block.find(arg(c, 0));
-    uint32_t p = it == g_block.end() ? 0 : it->second->alloc(arg(c, 1), (int32_t)arg(c, 2));
-    if (p) memset(mem::ptr(p), 0, arg(c, 1)); ret(c, p);
+    MemLock lk;
+    ret(c, blk_alloc(arg(c, 0), arg(c, 1), (int32_t)arg(c, 2)));
 }
 HLE(coreinit, MEMFreeToBlockHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    auto it = g_block.find(arg(c, 0));
-    if (it == g_block.end() || !arg(c, 1)) return; ExpHeap* h = it->second;
-    auto b = h->blocks.find(arg(c, 1)); if (b == h->blocks.end()) return;
-    uint32_t refund = h->free.count(b->second.first + b->second.second) != 0; auto nx = h->free.lower_bound(b->second.first);
-    if (nx != h->free.begin() && std::prev(nx)->first + std::prev(nx)->second == b->second.first) refund++; if (h->release(arg(c, 1))) h->tracks_left += refund;
+    MemLock lk;
+    blk_free(arg(c, 0), arg(c, 1));
 }
 HLE(coreinit, MEMGetAllocatableSizeForBlockHeapEx) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex); auto it = g_block.find(arg(c, 0));
-    int32_t a = (int32_t)arg(c, 1); ret(c, it == g_block.end() ? 0 : it->second->largest(a < 0 ? (uint32_t)-a : a == 0 ? 4 : (uint32_t)a));
+    MemLock lk;
+    ret(c, blk_allocatable(arg(c, 0), (int32_t)arg(c, 1)));
 }
+
 HLE(coreinit, MEMCreateUnitHeapEx) {
-    uint32_t mem_start = arg(c, 0), heap_size = arg(c, 1), block_size = arg(c, 2), alignment = arg(c, 3) ? arg(c, 3) : 4;
-    if (alignment < 4 || alignment > 32 || alignment & (alignment - 1)) { ret(c, 0); return; } if (!mem_start || !block_size || uint64_t(mem_start) + heap_size >= 0x100000000ull) { ret(c, 0); return; } block_size = (block_size + alignment - 1) & ~(alignment - 1);
-    uint32_t start = (mem_start + 0x48 + alignment - 1) & ~(alignment - 1), end = (mem_start + heap_size) & ~3u;
-    if (start >= end || end - start < block_size) { ret(c, 0); return; }
-    auto* h = new UnitHeap(); h->start = start; h->blockSize = block_size; h->numBlocks = (end - start) / block_size; h->flags = arg(c, 4);
-    for (uint32_t i = h->numBlocks; i-- > 0;) h->free_list.push_back(start + i * block_size);
-    std::lock_guard<std::mutex> lk(g_mem_mutex); if (auto old = g_unit.find(mem_start); old != g_unit.end()) { delete old->second; g_unit.erase(old); }
-    st32(mem_start, 0x554E5448); g_unit[mem_start] = h; ret(c, mem_start);
+    MemLock lk;
+    ret(c, unit_create(arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), arg(c, 4)));
 }
 HLE(coreinit, MEMAllocFromUnitHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex); auto it = g_unit.find(arg(c, 0));
-    if (it == g_unit.end() || it->second->free_list.empty()) { ret(c, 0); return; } UnitHeap* h = it->second;
-    uint32_t p = h->free_list.back(); h->free_list.pop_back();
-    if (h->flags & 1) memset(mem::ptr(p), 0, h->blockSize); else if (h->flags & 2) memset(mem::ptr(p), 0xF3, h->blockSize); ret(c, p);
+    MemLock lk;
+    uint32_t heap = arg(c, 0), p = ld32(heap + 0x40);
+    if (p) {
+        st32(heap + 0x40, ld32(p));
+        if (clears(heap)) memset(mem::ptr(p), 0, ld32(heap + 0x44));
+    }
+    ret(c, p);
 }
 HLE(coreinit, MEMFreeToUnitHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex); auto it = g_unit.find(arg(c, 0)); uint32_t p = arg(c, 1);
-    if (it == g_unit.end() || !p) return; UnitHeap* h = it->second;
-    if (p < h->start || uint64_t(p) >= uint64_t(h->start) + uint64_t(h->numBlocks) * h->blockSize) return;
-    h->free_list.push_back(p);
-    if (h->flags & 2) memset(mem::ptr(p), 0xD3, h->blockSize);
+    MemLock lk;
+    uint32_t heap = arg(c, 0), p = arg(c, 1);
+    if (!p) return;
+    st32(p, ld32(heap + 0x40));
+    st32(heap + 0x40, p);
 }
 HLE(coreinit, MEMCountFreeBlockForUnitHeap) {
-    std::lock_guard<std::mutex> lk(g_mem_mutex); auto it = g_unit.find(arg(c, 0)); ret(c, it == g_unit.end() ? 0 : (uint32_t)it->second->free_list.size());
+    MemLock lk;
+    uint32_t n = 0;
+    for (uint32_t p = ld32(arg(c, 0) + 0x40); p; p = ld32(p)) n++;
+    ret(c, n);
 }
 
 HLE(coreinit, MEMGetBaseHeapHandle) {
@@ -392,96 +631,22 @@ HLE(coreinit, OSIsAddressRangeDCValid) {
     ret(c, ((beg >= 0xE8000000u && beg < 0xEC000000u) || (end >= 0xE8000000u && end < 0xEC000000u)) ? 0 : 1);
 }
 
-// ---------------------------------------------------------------- save states: heap bookkeeping
-#include <algorithm>
-#include <vector>
-
 #include "../savestate.h"
 #include "../state_metadata_validation.h"
 void mem_ss_save(ss::Writer& w) {
-    auto body = [&](ExpHeap* h) {
-        w.u32((uint32_t)h->free.size());
-        for (auto& [a, n] : h->free) { w.u32(a); w.u32(n); }
-        w.u32((uint32_t)h->order.size());
-        for (auto& [i, u] : h->order) { w.u32(u); w.u32(h->blocks[u].first); w.u32(h->blocks[u].second); }
-    };
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
     w.u32(g_default_heap);
     w.u32(g_mem1_heap);
     w.u32(g_fg_heap);
-    std::vector<uint32_t> keys;
-    for (auto& [k, h] : g_exp) keys.push_back(k);
-    std::sort(keys.begin(), keys.end());
-    w.u32((uint32_t)keys.size());
-    for (uint32_t k : keys) {
-        ExpHeap* h = g_exp[k];
-        w.u32(k);
-        w.u32(h->start);
-        w.u32(h->end);
-        body(h);
-    }
-    keys.clear();
-    for (auto& [k, h] : g_frm) keys.push_back(k);
-    std::sort(keys.begin(), keys.end());
-    w.u32((uint32_t)keys.size());
-    for (uint32_t k : keys) {
-        w.u32(k);
-        w.pod(*g_frm[k]);
-    }
-    keys.clear(); for (auto& [k, h] : g_block) keys.push_back(k); std::sort(keys.begin(), keys.end()); w.u32((uint32_t)keys.size());
-    for (uint32_t k : keys) { ExpHeap* h = g_block[k]; w.u32(k); w.u32(h->start); w.u32(h->end); w.u32(h->tracks_left); body(h); }
-    keys.clear(); for (auto& [k, h] : g_unit) keys.push_back(k); std::sort(keys.begin(), keys.end()); w.u32((uint32_t)keys.size());
-    for (uint32_t k : keys) { UnitHeap* h = g_unit[k]; w.u32(k); w.u32(h->start); w.u32(h->blockSize); w.u32(h->numBlocks); w.u32(h->flags); w.u32((uint32_t)h->free_list.size()); for (uint32_t a : h->free_list) w.u32(a); }
 }
 
 bool mem_ss_validate(ss::Reader r, std::string& why) {
-    static_assert(sizeof(FrmHeap) == 4 * sizeof(uint32_t), "update full-state heap preflight for a new frame-heap schema");
     if (!ss::metadata::heaps(r)) { why = "corrupt heap section"; return false; }
     return true;
 }
 
 bool mem_ss_check(ss::Reader r, std::string& why) {
     if (!mem_ss_validate(r, why)) return false;
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
     uint32_t d = r.u32(), m1 = r.u32(), fg = r.u32();
     if (d != g_default_heap || m1 != g_mem1_heap || fg != g_fg_heap) { why = "the base heaps differ (different game build?)"; return false; }
     return r.ok;
-}
-
-void mem_ss_load(ss::Reader& r) {
-    auto body = [&](ExpHeap* h) {
-        for (uint32_t j = 0, n = r.u32(); j < n && r.ok; j++) { uint32_t a = r.u32(); h->free[a] = r.u32(); }
-        for (uint32_t j = 0, n = r.u32(); j < n && r.ok; j++) { uint32_t u = r.u32(), s = r.u32(); h->add_block(u, s, r.u32()); }
-    };
-    std::lock_guard<std::mutex> lk(g_mem_mutex);
-    g_default_heap = r.u32();
-    g_mem1_heap = r.u32();
-    g_fg_heap = r.u32();
-    for (auto& [k, h] : g_exp) delete h;
-    g_exp.clear();
-    uint32_t n = r.u32();
-    for (uint32_t i = 0; i < n && r.ok; i++) {
-        uint32_t k = r.u32();
-        auto* h = new ExpHeap();
-        h->start = r.u32();
-        h->end = r.u32();
-        body(h);
-        g_exp[k] = h;
-    }
-    for (auto& [k, h] : g_frm) delete h;
-    g_frm.clear();
-    n = r.u32();
-    for (uint32_t i = 0; i < n && r.ok; i++) {
-        uint32_t k = r.u32();
-        g_frm[k] = new FrmHeap(r.pod<FrmHeap>());
-    }
-    for (auto& [k, h] : g_block) delete h;
-    g_block.clear();
-    for (auto& [k, h] : g_unit) delete h;
-    g_unit.clear();
-    if (!r.ok || r.at_end()) return;
-    n = r.u32();
-    for (uint32_t i = 0; i < n && r.ok; i++) { uint32_t k = r.u32(); auto* h = new ExpHeap(); h->block_heap = true; h->start = r.u32(); h->end = r.u32(); h->tracks_left = r.u32(); body(h); g_block[k] = h; }
-    n = r.u32();
-    for (uint32_t i = 0; i < n && r.ok; i++) { uint32_t k = r.u32(); auto* h = new UnitHeap(); h->start = r.u32(); h->blockSize = r.u32(); h->numBlocks = r.u32(); h->flags = r.u32(); uint32_t nf = r.u32(); for (uint32_t j = 0; j < nf && r.ok; j++) h->free_list.push_back(r.u32()); g_unit[k] = h; }
 }
