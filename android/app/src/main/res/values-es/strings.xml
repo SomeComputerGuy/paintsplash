@@ -608,6 +608,8 @@
     <string name="pad_back_to_game">Volver al juego</string>
     <string name="pad_connecting">Conectando con %1$s…</string>
     <string name="pad_failed">Sin conexión: %1$s</string>
+    <string name="local_network_denied">Los otros dispositivos de esta red Wi-Fi solo se pueden usar con el permiso Dispositivos cercanos. Permítelo en los ajustes de esta app (Permisos > Dispositivos cercanos) y vuelve a intentarlo.</string>
+    <string name="local_network_settings">Abrir ajustes</string>
     <string name="pad_lost">Se perdió la conexión con el otro dispositivo. Reintentando…</string>
     <string name="pad_code_title">Código</string>
     <string name="pad_code_text">Escribe el código que muestra el otro dispositivo:</string>

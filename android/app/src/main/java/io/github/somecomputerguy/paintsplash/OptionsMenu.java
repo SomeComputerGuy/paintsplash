@@ -626,7 +626,7 @@ final class OptionsMenu extends Dialog {
     private void castPage() {
         pageTitle(R.string.opt_pad_cast);
         if (screens == null) screens = new ScreenFinder(getContext(), () -> { if (page == castPage) fill(); });
-        screens.start();
+        a.localNetwork.use(() -> { if (page == castPage) screens.start(); });
         java.util.List<ScreenFinder.Screen> l = screens.found();
         note(a.getString(l.isEmpty() ? R.string.pad_cast_looking : R.string.pad_cast_pick));
         for (ScreenFinder.Screen s : l)

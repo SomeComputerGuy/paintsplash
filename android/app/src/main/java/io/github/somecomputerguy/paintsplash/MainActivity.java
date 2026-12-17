@@ -279,9 +279,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // game files and saves. On a phone: Game > Play on a TV turns it into that GamePad.
     private PadHost padHost;
 
+    final LocalNetwork localNetwork = GameUi.localNetwork(this, () -> prefs.edit().putBoolean("pad_host", false).apply());
+
     void startPadHost() {
-        if (padHost == null) padHost = new PadHost(this);
-        padHost.start();
+        localNetwork.use(() -> {
+            if (!prefs.getBoolean("pad_host", tv) || isDestroyed()) return;
+            if (padHost == null) padHost = new PadHost(this);
+            padHost.start();
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        localNetwork.onResult(code, results);
     }
 
     /** Game > Other devices' value: who is joined now, else whether others can join this device */
@@ -542,6 +553,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** Show on a TV: a device waiting to be a screen invited (Others can join this device switched on first) */
     void inviteScreen(ScreenFinder.Screen s, java.util.function.Consumer<Boolean> done) {
+        localNetwork.use(() -> sendInvite(s, done));
+    }
+
+    private void sendInvite(ScreenFinder.Screen s, java.util.function.Consumer<Boolean> done) {
         if (padHost == null) setPadHost(true);
         PadHost h = padHost;
         padStatus(getString(R.string.pad_cast_sent, s.name));

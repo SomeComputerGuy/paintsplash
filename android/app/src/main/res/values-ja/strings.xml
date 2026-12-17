@@ -607,6 +607,8 @@
     <string name="pad_back_to_game">ゲームに戻る</string>
     <string name="pad_connecting">%1$s に接続中…</string>
     <string name="pad_failed">接続できません：%1$s</string>
+    <string name="local_network_denied">このWi-Fiの他のデバイスに接続するには「付近のデバイス」の権限が必要です。このアプリの設定（権限 > 付近のデバイス）で許可してから、もう一度お試しください。</string>
+    <string name="local_network_settings">設定を開く</string>
     <string name="pad_lost">相手の端末との接続が切れました。再試行しています…</string>
     <string name="pad_code_title">コード</string>
     <string name="pad_code_text">相手の端末に表示されたコードを入力してください：</string>

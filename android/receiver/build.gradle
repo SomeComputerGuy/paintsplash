@@ -7,19 +7,21 @@ plugins {
 }
 
 android {
-    namespace 'io.github.somecomputerguy.paintsplash'  // (the shared code's R and BuildConfig)
+    namespace = 'io.github.somecomputerguy.paintsplash'  // (the shared code's R and BuildConfig)
     buildFeatures {
-        buildConfig true
+        buildConfig = true
     }
     lint {
         disable 'MissingTranslation'
     }
-    compileSdk 36
+    compileSdk = 37
+    compileSdkMinor = 2
+    buildToolsVersion = '37.0.0'
 
     defaultConfig {
         applicationId 'io.github.somecomputerguy.paintsplash.screen'
         minSdk 30
-        targetSdk 36
+        targetSdk = 37
         versionCode((project.findProperty('paintsplashVersionCode') ?: '19') as int)
         versionName project.findProperty('paintsplashVersionName') ?: '0.9.9'
         buildConfigField 'boolean', 'PUBLIC_RELEASE', 'true'
@@ -55,14 +57,14 @@ android {
         release {
             // only what PadActivity reaches stays (the game's own classes are left out)
             minifyEnabled true
-            shrinkResources true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.findByName('release')
+            signingConfig = signingConfigs.findByName('release')
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_24
+        targetCompatibility = JavaVersion.VERSION_24
     }
 }

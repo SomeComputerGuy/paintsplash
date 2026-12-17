@@ -4,5 +4,5 @@
   "driverVersionPrefix": "27.0.0-devel-16542c5a33-",
   "libraryName": "libvulkan_freedreno.so",
   "minApi": 30,
-  "sha256So": "8bd62c9a2b6f08a415dc026f49dcd720402f7addd4116df620d20613ae63b47c"
+  "sha256So": "438728972fddef8a4097742cad6ad6693952d0fbf97a29c32c8311f0b2bfd84b"
 }

@@ -608,6 +608,8 @@
     <string name="pad_back_to_game">Retour au jeu</string>
     <string name="pad_connecting">Connexion à %1$s…</string>
     <string name="pad_failed">Pas de connexion : %1$s</string>
+    <string name="local_network_denied">Les autres appareils de ce Wi-Fi ne sont accessibles qu\'avec l\'autorisation Appareils à proximité. Autorisez-la dans les paramètres de cette appli (Autorisations > Appareils à proximité), puis réessayez.</string>
+    <string name="local_network_settings">Ouvrir les paramètres</string>
     <string name="pad_lost">La connexion à l\'autre appareil est perdue. Nouvel essai…</string>
     <string name="pad_code_title">Code</string>
     <string name="pad_code_text">Saisissez le code affiché par l\'autre appareil :</string>
