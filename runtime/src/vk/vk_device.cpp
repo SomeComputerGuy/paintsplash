@@ -961,7 +961,7 @@ static void load_vulkan() {
     const char* dir = getenv("PAINTSPLASH_GPU_DRIVER_DIR");
     const char* name = getenv("PAINTSPLASH_GPU_DRIVER_LIB");
     const char* hooks = getenv("PAINTSPLASH_GPU_HOOK_DIR");
-    if (dir && *dir && name && *name && hooks && *hooks) {
+    if (dir && *dir && name && *name && hooks && *hooks && !g_driver_fallback) {
         g_driver_file = std::string(dir) + name;
         lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, nullptr, hooks, dir, name, nullptr, nullptr);
         if (!lib) g_driver_fallback = true;
@@ -1002,10 +1002,25 @@ static std::string describe_driver(const VkPhysicalDeviceDriverProperties& dp) {
     return std::string(dp.driverName) + (info.empty() ? "" : " " + info.substr(0, info.find('\n')));
 }
 
-static void create_device() {
+static bool custom_driver_runs() { return !g_driver_file.empty() && !g_driver_fallback; }
+
+static std::string g_driver_failed_step;
+
+static bool custom_driver_failed(const char* step, const std::string& cause) {
+    g_driver_failed_step = step;
+    LOG("[vk] GPU driver %s failed at %s (%s): switching to the system driver", g_driver_file.c_str(), step, cause.c_str());
+    return false;
+}
+
+static std::string vk_result_text(VkResult r) { return "VkResult " + std::to_string((int)r); }
+
+static bool open_device() {
     load_vulkan();
     uint32_t apiVersion = VK_API_VERSION_1_0;
     vkEnumerateInstanceVersion(&apiVersion);
+    if (apiVersion < VK_API_VERSION_1_1 && custom_driver_runs())
+        return custom_driver_failed("vkEnumerateInstanceVersion", "found Vulkan " + std::to_string(VK_API_VERSION_MAJOR(apiVersion)) + "." +
+                                                                      std::to_string(VK_API_VERSION_MINOR(apiVersion)) + ", 1.1 required");
     if (apiVersion < VK_API_VERSION_1_1) fatal("Vulkan 1.1 is required (device has %u.%u)", VK_API_VERSION_MAJOR(apiVersion),
                                                VK_API_VERSION_MINOR(apiVersion));
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
@@ -1023,12 +1038,15 @@ static void create_device() {
     }
     if (vkCreateInstance(&ici, nullptr, &R.instance) != VK_SUCCESS) {
         ici.enabledLayerCount = 0;
-        VK_CHECK(vkCreateInstance(&ici, nullptr, &R.instance));
+        VkResult ir = vkCreateInstance(&ici, nullptr, &R.instance);
+        if (ir != VK_SUCCESS && custom_driver_runs()) return custom_driver_failed("vkCreateInstance", vk_result_text(ir));
+        if (ir != VK_SUCCESS) fatal("vkCreateInstance failed: VkResult %d", (int)ir);
     }
     volkLoadInstance(R.instance);
 
     uint32_t n = 0;
-    vkEnumeratePhysicalDevices(R.instance, &n, nullptr);
+    VkResult er = vkEnumeratePhysicalDevices(R.instance, &n, nullptr);
+    if (!n && custom_driver_runs()) return custom_driver_failed("vkEnumeratePhysicalDevices", er == VK_SUCCESS ? "no Vulkan device" : vk_result_text(er));
     if (!n) fatal("no Vulkan device");
     std::vector<VkPhysicalDevice> pds(n);
     vkEnumeratePhysicalDevices(R.instance, &n, pds.data());
@@ -1085,6 +1103,11 @@ static void create_device() {
             R.queueFamily = fam;
         }
     }
+    if (!R.pd && custom_driver_runs()) {
+        if (probeSurface) vkDestroySurfaceKHR(R.instance, probeSurface, nullptr);
+        if (drcProbeSurface) vkDestroySurfaceKHR(R.instance, drcProbeSurface, nullptr);
+        return custom_driver_failed("finding a graphics queue that can present", "no suitable queue");
+    }
     if (!R.pd) fatal("no Vulkan device with a graphics queue that can present");
     { uint32_t qn = 0; vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &qn, nullptr);
       std::vector<VkQueueFamilyProperties> qf2(qn); vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &qn, qf2.data());
@@ -1114,7 +1137,9 @@ static void create_device() {
             R.driverID = dp.driverID;
         }
         if (!g_driver_file.empty() && !g_driver_fallback && !driver_file_mapped()) g_driver_fallback = true;
-        if (g_driver_fallback) LOG("[vk] the installed GPU driver could not be loaded; the system driver runs");
+        if (g_driver_fallback && g_driver_failed_step.empty()) LOG("[vk] the installed GPU driver could not be loaded; the system driver runs");
+        if (g_driver_fallback && !g_driver_failed_step.empty())
+            LOG("[vk] the installed GPU driver failed at %s; the system driver runs", g_driver_failed_step.c_str());
         LOG("[vk] driver: %s (Vulkan %u.%u.%u)", R.driverInfo.c_str(), VK_API_VERSION_MAJOR(R.props.apiVersion),
             VK_API_VERSION_MINOR(R.props.apiVersion), VK_API_VERSION_PATCH(R.props.apiVersion));
     }
@@ -1201,7 +1226,10 @@ static void create_device() {
 #else
     if (R.shaderFloat16) di.pNext = &f16;
 #endif
-    VK_CHECK(vkCreateDevice(R.pd, &di, nullptr, &R.device));
+    VkResult dr = vkCreateDevice(R.pd, &di, nullptr, &R.device);
+    if (dr != VK_SUCCESS && custom_driver_runs()) return custom_driver_failed("vkCreateDevice", vk_result_text(dr));
+    if (dr == VK_ERROR_DEVICE_LOST) vk_note_device_lost();
+    if (dr != VK_SUCCESS) fatal("vkCreateDevice failed: VkResult %d", (int)dr);
     volkLoadDevice(R.device);
     vkGetDeviceQueue(R.device, R.queueFamily, 0, &R.queue);
 
@@ -1240,6 +1268,19 @@ static void create_device() {
         VK_API_VERSION_PATCH(R.props.apiVersion), R.props.driverVersion, en.textureCompressionBC ? "yes" : "no (unpacked)",
         en.samplerAnisotropy ? "yes" : "no", en.depthClamp ? "yes" : "no", en.imageCubeArray ? "yes" : "no",
         R.mirrorClampToEdge ? "yes" : "no");
+    return true;
+}
+
+static void create_device() {
+    if (open_device()) return;
+    if (R.instance) vkDestroyInstance(R.instance, nullptr);
+    R.instance = VK_NULL_HANDLE;
+    R.pd = VK_NULL_HANDLE;
+    R.device = VK_NULL_HANDLE;
+    R.driverID = (VkDriverId)0;
+    R.mirrorClampToEdge = R.swapchainMaintenance1 = R.shaderFloat16 = false;
+    g_driver_fallback = true;
+    open_device();
 }
 
 // ---------------------------------------------------------------- presentation

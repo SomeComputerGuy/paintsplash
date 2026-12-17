@@ -9,13 +9,11 @@ OUT_DIR="${TURNIP_OUT:-${OUT_DIR:-$HOME/.cache/paintsplash-turnip/out}}"
 JOBS="${BUILDQ_JOBS:-2}"
 REPO="$(pwd)"
 TURNIP_DIR="$REPO/tools/android/turnip"
-if [ -n "${ANDROID_NDK_HOME:-}" ]; then
-  NDK_DIR="$ANDROID_NDK_HOME"
-elif [ -n "${ANDROID_NDK:-}" ]; then
-  NDK_DIR="$ANDROID_NDK"
-else
-  NDK_DIR="$(ls -d "$HOME"/Android/Sdk/ndk/*/ 2>/dev/null | sort -V | tail -1)"
-  NDK_DIR="${NDK_DIR%/}"
+NDK_VERSION=28.2.13676358
+NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK:-$HOME/Android/Sdk/ndk/$NDK_VERSION}}"
+if ! grep -qx "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties" 2>/dev/null; then
+  echo "build-turnip.sh needs NDK $NDK_VERSION (the pinned driver in android/app/gpu_driver/pin.json is built with it), not $NDK_DIR" >&2
+  exit 1
 fi
 NDK_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
 if command -v cmake >/dev/null 2>&1; then
@@ -27,14 +25,13 @@ mkdir -p "$WORK" "$OUT_DIR"
 WORK="$(realpath "$WORK")"
 OUT_DIR="$(realpath "$OUT_DIR")"
 export PATH="$WORK/venv/bin:$WORK/bin:$NDK_BIN:$PATH"
-if [ ! -x "$WORK/venv/bin/meson" ]; then
-  if command -v uv >/dev/null 2>&1; then
-    uv venv --clear "$WORK/venv" --python python3
-    uv pip install -p "$WORK/venv/bin/python" meson ninja mako pyyaml packaging ply
-  else
-    python3 -m venv "$WORK/venv"
-    "$WORK/venv/bin/pip" install meson ninja mako pyyaml packaging ply
-  fi
+PY_TOOLS="meson==1.12.1 ninja==1.13.2 mako==1.4.3 markupsafe==3.0.4 pyyaml==6.0.5 packaging==26.4 ply==3.11"
+if command -v uv >/dev/null 2>&1; then
+  [ -x "$WORK/venv/bin/python" ] || uv venv --clear "$WORK/venv" --python python3
+  uv pip install -p "$WORK/venv/bin/python" $PY_TOOLS
+else
+  [ -x "$WORK/venv/bin/python" ] || python3 -m venv "$WORK/venv"
+  "$WORK/venv/bin/pip" install $PY_TOOLS
 fi
 if [ ! -x "$WORK/bin/glslangValidator" ]; then
   if [ ! -d "$WORK/glslang/.git" ]; then
@@ -134,9 +131,11 @@ meta = {
 }
 (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
 with zipfile.ZipFile(out / "turnip_paintsplash.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    z.write(out / "meta.json", "meta.json")
-    z.write(out / "libvulkan_freedreno.stripped.so", "libvulkan_freedreno.so")
-    z.write(out / "LICENSE", "LICENSE")
+    for src, name in (("meta.json", "meta.json"), ("libvulkan_freedreno.stripped.so", "libvulkan_freedreno.so"), ("LICENSE", "LICENSE")):
+        info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        z.writestr(info, (out / src).read_bytes(), compresslevel=9)
 print(json.dumps(meta, indent=2))
 PYEOF
 ls -l "$OUT_DIR"

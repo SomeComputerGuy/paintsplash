@@ -26,7 +26,7 @@
     <string name="fg_performance">Rendimiento</string>
     <string name="fg_quality">Calidad (más carga de GPU)</string>
     <string name="gpu_driver_about">En las GPU Adreno, el juego puede usar otro controlador Vulkan distinto al del sistema, por ejemplo una compilación de Mesa Turnip o un controlador Qualcomm más reciente. Usa paquetes de controladores en formato AdrenoTools (un .zip con meta.json y el controlador), como otros emuladores. Un controlador nuevo se aplica tras reiniciar. Si el juego no arranca con él, el siguiente inicio vuelve al controlador del sistema.</string>
-    <string name="gpu_driver_fell_back">No se pudo cargar %1$s, así que se usa el controlador del sistema. El próximo inicio volverá a cambiar a él.</string>
+    <string name="gpu_driver_fell_back">%1$s no funcionó, así que se usa el controlador del sistema. El próximo inicio volverá a cambiar a él.</string>
     <string name="gpu_driver_install">Instalar paquete de controlador…</string>
     <string name="gpu_driver_install_hint">Un .zip con meta.json y el controlador</string>
     <string name="gpu_driver_remove">Quitar</string>

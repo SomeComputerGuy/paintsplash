@@ -55,6 +55,10 @@ Not playable yet. For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): 
 top screen, GamePad picture with touch on the bottom screen. Single-screen devices are not
 targeted for now.
 
+## Testing
+
+- Bundled Turnip driver: loads and renders on the AYN Thor (Adreno 740). The fallback to the system driver is checked with host tests against fake drivers; the fallback on real Adreno hardware is not yet tested.
+
 ## Planned features
 
 ### Playthrough, setup and versions
@@ -93,7 +97,7 @@ recompiled. Debugging switches: `PAINTSPLASH_DECOMP=all|none|<unit>,...`.
 ### GPU drivers
 
 - [x] Install custom Adreno drivers (Turnip, AdrenoTools packages)
-- [ ] Bundled high-performance Turnip driver with automatic fallback to the system driver
+- [x] Bundled high-performance Turnip driver with automatic fallback to the system driver
 
 ### Mods and tweaks
 
@@ -131,6 +135,12 @@ GPU address library, shader decompiler and a few reference structures are vendor
 follow Cemu as noted in those files. Also vendored: [metal-cpp](https://developer.apple.com/metal/cpp/)
 (Apache-2.0, `runtime/third_party/metal-cpp/LICENSE.txt`) and [{fmt}](https://github.com/fmtlib/fmt)
 (MIT, `runtime/third_party/fmt/LICENSE`).
+
+The Android app bundles a Turnip Vulkan driver for Adreno GPUs, built without changes from Mesa
+commit 16542c5a33 by `tools/android/build-turnip.sh` (NDK 28.2.13676358; the build checks the
+result against `android/app/gpu_driver/pin.json`). Mesa is MIT-licensed; the driver's notices,
+including xxHash (BSD-2-Clause) and Berkeley SoftFloat (BSD-3-Clause), are in
+`runtime/third_party/mesa-turnip/LICENSE`, inside the driver package and in the app's About and licenses.
 
 Frame generation (`runtime/src/vk/lsfg.h`, `lsfg.cpp`) drives the LSFG 3 network of Lossless Scaling. Its compute
 shaders are not part of this project: they are read at run time from the user's own copy of Lossless.dll

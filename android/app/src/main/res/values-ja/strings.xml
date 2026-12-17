@@ -26,7 +26,7 @@
     <string name="fg_performance">パフォーマンス</string>
     <string name="fg_quality">品質（GPU負荷が多め）</string>
     <string name="gpu_driver_about">Adreno GPUでは、システムとは別のVulkanドライバーでゲームを動かせます。例えばMesa TurnipのビルドやQualcommの新しいドライバーです。ほかのエミュレーターと同じAdrenoTools形式のドライバーパッケージ（meta.jsonとドライバーの入った.zip）を使ってください。新しいドライバーは再起動後に適用されます。それでゲームが起動しない場合、次の起動でシステムのドライバーにもどります。</string>
-    <string name="gpu_driver_fell_back">%1$sを読み込めなかったため、システムのドライバーで動いています。次の起動でまたそれに切り替えます。</string>
+    <string name="gpu_driver_fell_back">%1$sが動作しなかったため、システムのドライバーで動いています。次の起動でまたそれに切り替えます。</string>
     <string name="gpu_driver_install">ドライバーパッケージをインストール…</string>
     <string name="gpu_driver_install_hint">meta.jsonとドライバーの入った.zip</string>
     <string name="gpu_driver_remove">削除</string>
