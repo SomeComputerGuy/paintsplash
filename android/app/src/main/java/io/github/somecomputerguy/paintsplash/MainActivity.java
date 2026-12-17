@@ -143,7 +143,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getWindow().setDecorFitsSystemWindows(false);
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
         GraphicsPresets.firstStart(this, prefs, new File(gameDir()));
-        ModPacks.seedColorSplashPacks(baseDir(), prefs, PadLink.gameId(new File(gameDir()).getParentFile()));
+        ModPacks.dropSeededWorkarounds(baseDir(), prefs);
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
             setenv("PAINTSPLASH_RES_SCALE", prefs.getString("res_scale", "auto"));
@@ -744,7 +744,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             gpuLostOffered = true;
             if (offerGpuDriverAfterLoss(this::checkAndStart)) return;
         }
-        if (GraphicPacks.offer(this, this::checkAndStart)) return;
         File base = baseDir();
         if (Os.getenv("PAINTSPLASH_CLEAR_SHADERS") != null) Backup.deleteTree(new File(getNoBackupFilesDir(), "shadercache"));
         installShaderTemplate();

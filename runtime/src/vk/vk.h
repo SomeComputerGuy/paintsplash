@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "guest_picture.h"
 #include "vk_formats.h"
 #include "vk_mem_alloc.h"
 #include "vk_record.h"
@@ -98,6 +99,7 @@ struct Surface {
     uint64_t volumeSeq = ~0ull;       // writeSeq of the source when volume was last copied
     bool aliased = false;             // another colour surface of the same texel bits shares the address
     uint64_t writtenBackSeq = 0;      // linear render targets: writeSeq when last written to guest memory
+    GuestPicture guest;
     uint64_t lastDrawFrame = ~0ull;   // render targets: the last frame drawn into,
     uint32_t drawStreak = 0;          // and in how many consecutive frames up to it
     bool firstDrawFrame = false;      // lastDrawFrame is the first frame it was drawn into

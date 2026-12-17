@@ -1069,10 +1069,26 @@ static bool _operandHasModifiers(LatteDecompilerALUInstruction* aluInstruction, 
 // PAINTSPLASH: the strict multiply of sources 0 and 1 where needed (srcMayBeNonFinite): plain when neither may
 // be infinite/NaN, mul_nonIEEE1(may, finite) with one select when only one may.
 // PAINTSPLASH_MUL_FINITE=0: mul_nonIEEE everywhere (as before)
-static void _emitStrictMul(LatteDecompilerShaderContext* shaderContext, LatteDecompilerALUInstruction* aluInstruction, const char* sep)
+static uint8 _mulMayBeNonFinite(LatteDecompilerALUInstruction* aluInstruction)
 {
 	static const bool useFiniteness = !getenv("PAINTSPLASH_MUL_FINITE") || strcmp(getenv("PAINTSPLASH_MUL_FINITE"), "0");
-	const uint8 nf = useFiniteness ? (aluInstruction->srcMayBeNonFinite & 3) : 3;
+	return useFiniteness ? (aluInstruction->srcMayBeNonFinite & 3) : 3;
+}
+
+static bool _isFiniteNonZeroConst(LatteDecompilerALUInstruction* aluInstruction, sint32 opIndex)
+{
+	const auto& op = aluInstruction->sourceOperand[opIndex];
+	if (GPU7_ALU_SRC_IS_CONST_1F(op.sel) || GPU7_ALU_SRC_IS_CONST_0_5F(op.sel))
+		return true;
+	if (!GPU7_ALU_SRC_IS_LITERAL(op.sel))
+		return false;
+	const uint32 exponent = (aluInstruction->literalData.w[op.chan & 3] >> 23) & 0xFF;
+	return exponent != 0 && exponent != 0xFF;
+}
+
+static void _emitStrictMul(LatteDecompilerShaderContext* shaderContext, LatteDecompilerALUInstruction* aluInstruction, const char* sep)
+{
+	const uint8 nf = _mulMayBeNonFinite(aluInstruction);
 	StringBuf* src = shaderContext->shaderSource;
 	if (nf == 0)
 	{
@@ -1188,11 +1204,8 @@ void _emitALUOP2InstructionCode(LatteDecompilerShaderContext* shaderContext, Lat
 		else
 		{
 			// multiply
-			if (GPU7_ALU_SRC_IS_LITERAL(aluInstruction->sourceOperand[0].sel) || GPU7_ALU_SRC_IS_LITERAL(aluInstruction->sourceOperand[1].sel) ||
-				GPU7_ALU_SRC_IS_ANY_CONST(aluInstruction->sourceOperand[0].sel) || GPU7_ALU_SRC_IS_ANY_CONST(aluInstruction->sourceOperand[1].sel))
-			{
+			if (_isFiniteNonZeroConst(aluInstruction, 0) || _isFiniteNonZeroConst(aluInstruction, 1))
 				useDefaultMul = true;
-			}
 			if (shaderContext->options->strictMul && useDefaultMul == false)
 				_emitStrictMul(shaderContext, aluInstruction, ", ");
 			else
@@ -1717,11 +1730,8 @@ void _emitALUOP3InstructionCode(LatteDecompilerShaderContext* shaderContext, Lat
 			src->add("(");
 		
 		bool useDefaultMul = false;
-		if (GPU7_ALU_SRC_IS_LITERAL(aluInstruction->sourceOperand[0].sel) || GPU7_ALU_SRC_IS_LITERAL(aluInstruction->sourceOperand[1].sel) ||
-			GPU7_ALU_SRC_IS_ANY_CONST(aluInstruction->sourceOperand[0].sel) || GPU7_ALU_SRC_IS_ANY_CONST(aluInstruction->sourceOperand[1].sel))
-		{
+		if (_isFiniteNonZeroConst(aluInstruction, 0) || _isFiniteNonZeroConst(aluInstruction, 1))
 			useDefaultMul = true;
-		}
 		if (aluInstruction->opcode == ALU_OP3_INST_MULADD_IEEE)
 			useDefaultMul = true;
 
@@ -1812,6 +1822,24 @@ void _emitALUReductionInstructionCode(LatteDecompilerShaderContext* shaderContex
 		src->add(" = ");
 		_emitTypeConversionPrefix(shaderContext, LATTE_DECOMPILER_DTYPE_FLOAT, outputType);
 
+		bool strictDot = false;
+		if (shaderContext->options->strictMul && aluRedcInstruction[0]->opcode == ALU_OP2_INST_DOT4)
+			for (sint32 i = 0; i < 4; i++)
+				strictDot |= _mulMayBeNonFinite(aluRedcInstruction[i]) != 0;
+		if (strictDot)
+		{
+			src->add("(");
+			for (sint32 i = 0; i < 4; i++)
+			{
+				if (i)
+					src->add(" + ");
+				_emitStrictMul(shaderContext, aluRedcInstruction[i], ",");
+			}
+			src->add(")");
+			_emitTypeConversionSuffix(shaderContext, LATTE_DECOMPILER_DTYPE_FLOAT, outputType);
+			src->add(";" _CRLF);
+			return;
+		}
 		// dot(vec4(op0),vec4(op1))
 		src->add("dot(vec4(");
 		_emitOperandInputCode(shaderContext, aluRedcInstruction[0], 0, LATTE_DECOMPILER_DTYPE_FLOAT);

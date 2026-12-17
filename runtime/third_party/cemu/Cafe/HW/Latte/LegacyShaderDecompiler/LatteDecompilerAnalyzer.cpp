@@ -1193,14 +1193,12 @@ void LatteDecompiler_analyze(LatteDecompilerShaderContext* shaderContext, LatteD
 
 // PAINTSPLASH: which ALU source operands may be infinite or NaN (srcMayBeNonFinite), so that the strict
 // multiply (0*anything=0) is only needed where an operand can be: only then does it differ from a
-// plain multiply (besides the sign of zero). Values from uniforms, literals, texture/vertex fetches and
-// interpolants count as finite; the results of operations that make infinities or NaNs from finite
-// values (reciprocals, rsqrt, exp, log, sqrt, integer/bit operations, conversions to bits) do not, nor
-// anything computed from those. Finite values overflowing to infinity are not considered.
-// Within an ALU clause the emitted code runs straight through (no in-clause predication), so a read
-// sees the clause's own last write of that channel (PV/PS: the previous group); channels not written
-// yet in the clause take what any write anywhere may leave (flow-insensitive over the whole program,
-// repeated until nothing changes: loops, branches).
+// plain multiply (besides the sign of zero). Only literals and the inline constants except -1 (a NaN) are known; a value
+// computed in the same ALU clause from known finite values by an operation that keeps them finite is
+// finite too. Everything else may hold any bits: uniforms (the game's buffers, uninitialised memory),
+// interpolants and attributes, texture and vertex fetches (float formats) and whatever an earlier clause
+// left in a register. The R7xx ISA's MUL/MULADD give 0 for 0 times any of those; a host multiply gives
+// NaN. Finite values overflowing to infinity are not considered.
 namespace
 {
 	enum class FiniteOut { Propagate, Finite, NonFinite };
@@ -1271,49 +1269,32 @@ namespace
 		}
 	}
 
-	struct FinitenessState
-	{
-		bool gpr[128][4]{}; // may be non-finite after some write anywhere
-		bool any{};
-		bool changed{};
-
-		void taint(uint32 gpr, uint32 elem)
-		{
-			if (gpr >= 128 || elem >= 4 || this->gpr[gpr][elem])
-				return;
-			this->gpr[gpr][elem] = true;
-			any = changed = true;
-		}
-	};
-
 	struct ClauseLocal
 	{
-		uint8 known[128][4]{}; // 0: not written in this clause yet, 1: finite, 2: may be non-finite
+		bool known[128][4]{}; // written in this clause with a finite value
 		bool pv[4] = {true, true, true, true}, ps = true; // not set at the clause start
 	};
 
-	bool _sourceMayBeNonFinite(const LatteDecompilerALUInstruction& inst, int i, const FinitenessState& st, const ClauseLocal& cl)
+	bool _sourceMayBeNonFinite(const LatteDecompilerALUInstruction& inst, int i, const ClauseLocal& cl)
 	{
 		const auto& op = inst.sourceOperand[i];
 		const uint32 sel = op.sel;
 		if (GPU7_ALU_SRC_IS_GPR(sel))
-		{
-			if (op.rel)
-				return true;
-			const uint8 k = cl.known[sel][op.chan & 3];
-			return k ? k == 2 : st.gpr[sel][op.chan & 3];
-		}
+			return op.rel || !cl.known[sel][op.chan & 3];
 		if (GPU7_ALU_SRC_IS_PV(sel))
 			return cl.pv[op.chan & 3];
 		if (GPU7_ALU_SRC_IS_PS(sel))
 			return cl.ps;
 		if (GPU7_ALU_SRC_IS_LITERAL(sel))
 			return ((inst.literalData.w[op.chan & 3] >> 23) & 0xFF) == 0xFF;
-		return false; // uniforms, inline constants, unused
+		if (GPU7_ALU_SRC_IS_CONST_M1I(sel))
+			return true;
+		if (GPU7_ALU_SRC_IS_ANY_CONST(sel) || sel == (uint32)GPU7_ALU_SRC_UNUSED)
+			return false;
+		return true; // uniforms
 	}
 
-	// one pass over a clause; with store: also sets srcMayBeNonFinite
-	void _finitenessClause(std::vector<LatteDecompilerALUInstruction>& insts, FinitenessState& st, bool store)
+	void _finitenessClause(std::vector<LatteDecompilerALUInstruction>& insts)
 	{
 		ClauseLocal cl;
 		struct Write { uint32 gpr, elem; bool rel, nf; };
@@ -1335,7 +1316,7 @@ namespace
 				if (!isDot && !isCube)
 					continue;
 				for (int s = 0; s < numSrc[inst.isOP3]; s++)
-					(isDot ? dot : cube) |= _sourceMayBeNonFinite(inst, s, st, cl);
+					(isDot ? dot : cube) |= _sourceMayBeNonFinite(inst, s, cl);
 			}
 			// the group reads before it writes
 			bool newPv[4] = {cl.pv[0], cl.pv[1], cl.pv[2], cl.pv[3]}, newPs = cl.ps;
@@ -1346,10 +1327,9 @@ namespace
 				uint8 srcMask, nfMask = 0;
 				FiniteOut kind = _finiteOutput(inst, srcMask);
 				for (int s = 0; s < numSrc[inst.isOP3]; s++)
-					if (_sourceMayBeNonFinite(inst, s, st, cl))
+					if (_sourceMayBeNonFinite(inst, s, cl))
 						nfMask |= 1 << s;
-				if (store)
-					inst.srcMayBeNonFinite = nfMask;
+				inst.srcMayBeNonFinite = nfMask;
 				bool res;
 				if (kind == FiniteOut::Finite)
 					res = false;
@@ -1372,21 +1352,11 @@ namespace
 			{
 				if (w.rel) // any register: what was known is no longer
 				{
-					for (uint32 g = 0; g < 128; g++)
-						for (uint32 e = 0; e < 4; e++)
-						{
-							if (w.nf)
-								st.taint(g, e);
-							if (cl.known[g][e] == 1 && w.nf)
-								cl.known[g][e] = 2;
-						}
+					if (w.nf)
+						memset(cl.known, 0, sizeof cl.known);
 				}
 				else if (w.gpr < 128 && w.elem < 4)
-				{
-					cl.known[w.gpr][w.elem] = w.nf ? 2 : 1;
-					if (w.nf)
-						st.taint(w.gpr, w.elem);
-				}
+					cl.known[w.gpr][w.elem] = !w.nf;
 			}
 			memcpy(cl.pv, newPv, sizeof newPv);
 			cl.ps = newPs;
@@ -1396,71 +1366,11 @@ namespace
 }
 void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderContext)
 {
-	auto& cfs = shaderContext->cfInstructions;
-	bool calls = !shaderContext->list_subroutines.empty();
-	for (auto& cf : cfs)
-		calls |= cf.type == GPU7_CF_INST_CALL || cf.type == GPU7_CF_INST_CALL_FS;
-	if (calls)
-	{
-		// subroutines: what any write anywhere may leave, repeated until nothing changes
-		FinitenessState st;
-		auto forEachALU = [&](auto&& fn) {
-			for (auto& cf : cfs)
-				if (!cf.instructionsALU.empty())
-					fn(cf.instructionsALU);
-			for (auto& sub : shaderContext->list_subroutines)
-				for (auto& cf : sub.instructions)
-					if (!cf.instructionsALU.empty())
-						fn(cf.instructionsALU);
-		};
-		do // taints only grow: ends after at most 512 rounds
-		{
-			st.changed = false;
-			forEachALU([&](auto& insts) { _finitenessClause(insts, st, false); });
-		} while (st.changed);
-		forEachALU([&](auto& insts) { _finitenessClause(insts, st, true); });
-		return;
-	}
-	// Otherwise in program order: jumps only go forward (if/else of the active mask), so a channel may
-	// hold what any write before it left (the union). Loops: their start also takes what their end
-	// leaves, repeated until that stops growing.
-	std::unordered_map<size_t, FinitenessState> loopEnd; // by the index of the loop's start
-	for (bool store = false;;)
-	{
-		FinitenessState st;
-		std::vector<size_t> loops;
-		bool grew = false;
-		for (size_t i = 0; i < cfs.size(); i++)
-		{
-			auto& cf = cfs[i];
-			if (cf.type == GPU7_CF_INST_LOOP_START_DX10 || cf.type == GPU7_CF_INST_LOOP_START_NO_AL)
-			{
-				loops.push_back(i);
-				auto it = loopEnd.find(i);
-				if (it != loopEnd.end())
-					for (uint32 g = 0; g < 128; g++)
-						for (uint32 e = 0; e < 4; e++)
-							if (it->second.gpr[g][e])
-								st.taint(g, e);
-			}
-			else if (cf.type == GPU7_CF_INST_LOOP_END && !loops.empty())
-			{
-				FinitenessState& end = loopEnd[loops.back()];
-				loops.pop_back();
-				for (uint32 g = 0; g < 128; g++)
-					for (uint32 e = 0; e < 4; e++)
-						if (st.gpr[g][e] && !end.gpr[g][e])
-						{
-							end.gpr[g][e] = true;
-							grew = true;
-						}
-			}
-			else if (!cf.instructionsALU.empty())
-				_finitenessClause(cf.instructionsALU, st, store);
-		}
-		if (store)
-			break;
-		if (!grew)
-			store = true; // one more pass that sets srcMayBeNonFinite
-	}
+	for (auto& cf : shaderContext->cfInstructions)
+		if (!cf.instructionsALU.empty())
+			_finitenessClause(cf.instructionsALU);
+	for (auto& sub : shaderContext->list_subroutines)
+		for (auto& cf : sub.instructions)
+			if (!cf.instructionsALU.empty())
+				_finitenessClause(cf.instructionsALU);
 }
