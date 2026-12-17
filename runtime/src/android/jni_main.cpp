@@ -481,6 +481,9 @@ JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring gameDir, jstring co
 JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return true; }
 #else
 JNI_FN(jboolean, needsCompile)(JNIEnv*, jclass, jstring, jstring) { return false; }
+JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring, jstring) { return env->NewStringUTF("not in this build"); }
+JNI_FN(jlongArray, compileProgress)(JNIEnv* env, jclass) { return env->NewLongArray(2); }
+JNI_FN(void, compileCancel)(JNIEnv*, jclass) {}
 JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return false; }
 JNI_FN(jstring, cpuFeatures)(JNIEnv* env, jclass) { return env->NewStringUTF(""); }  // (game code in the APK: none to prepare)
 JNI_FN(jstring, cpuModel)(JNIEnv* env, jclass) { return env->NewStringUTF(""); }

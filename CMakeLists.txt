@@ -277,16 +277,14 @@ elseif(ANDROID)
     list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")
   endif()
   set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
-  if(EXISTS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
+  if(PAINTSPLASH_DEVICE_RECOMP AND EXISTS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
     find_package(LLVM REQUIRED CONFIG PATHS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
       message(FATAL_ERROR "on-device recompiler needs LLVM 20.1.8 (tools/android/build-llvm.sh), found ${LLVM_PACKAGE_VERSION}")
     endif()
     message(STATUS "on-device recompiler: LLVM ${LLVM_PACKAGE_VERSION} from ${PAINTSPLASH_LLVM_DIR}")
-    set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes aarch64codegen aarch64desc aarch64info target mc)
-    if(PAINTSPLASH_DEVICE_RECOMP)
-      list(APPEND PAINTSPLASH_LLVM_COMPONENTS orcjit jitlink orcshared orctargetprocess executionengine)
-    endif()
+    set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes aarch64codegen aarch64desc aarch64info target mc
+        orcjit jitlink orcshared orctargetprocess executionengine)
     llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
     target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp
                                 runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
@@ -320,7 +318,6 @@ paintsplash_ops_bc_end:
     set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_DEPENDS
       "${OPS_BC};${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt")
 
-    if(PAINTSPLASH_DEVICE_RECOMP)
       target_sources(paintsplash PRIVATE runtime/src/recomp/loader.cpp)
       # the code cache's version: the recompiler's sources, the instruction semantics (ops.c, the
       # Cpu layout in ppc.h) and LLVM; the hook lists are hashed at runtime (loader.cpp)
@@ -338,7 +335,6 @@ paintsplash_ops_bc_end:
       set_source_files_properties(runtime/src/recomp/loader.cpp PROPERTIES
         INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS};${CMAKE_BINARY_DIR}" OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/recomp_version.h)
       target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_DEVICE_RECOMP=1)
-    endif()
   elseif(PAINTSPLASH_DEVICE_RECOMP)
     message(FATAL_ERROR "PAINTSPLASH_DEVICE_RECOMP needs LLVM in ${PAINTSPLASH_LLVM_DIR} (tools/android/build-llvm.sh)")
   endif()
