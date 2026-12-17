@@ -167,13 +167,11 @@ final class ModPacks {
         }
     }
 
-    static void seedColorSplashPacks(File base, SharedPreferences prefs, String gameId) {
-        if (prefs.getBoolean("cs_packs_seeded", false)) return;
-        if (java.util.Arrays.stream(PadLink.TITLE_IDS).noneMatch(gameId::startsWith)) return;
-        SharedPreferences.Editor e = prefs.edit();
-        for (String f : new String[] {"ColorSplash_GreenCharactersTint", "ColorSplash_InvisibleCharactersCutoutMode"})
-            if (!prefs.contains(onKey(f))) e.putBoolean(onKey(f), true);
-        e.putBoolean("cs_packs_seeded", true).commit();
+    static void dropSeededWorkarounds(File base, SharedPreferences prefs) {
+        if (!prefs.getBoolean("cs_packs_seeded", false)) return;
+        SharedPreferences.Editor e = prefs.edit().remove("cs_packs_seeded");
+        for (String f : new String[] {"ColorSplash_GreenCharactersTint", "ColorSplash_InvisibleCharactersCutoutMode"}) e.remove(onKey(f));
+        e.commit();
         writeEnabled(base, prefs);
     }
 

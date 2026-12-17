@@ -503,15 +503,6 @@
     <string name="packs_importing">A importar…</string>
     <string name="packs_imported">Importado:</string>
     <string name="packs_import_failed">Não importado:</string>
-    <string name="packs_dl_title">Pacotes gráficos do Color Splash</string>
-    <string name="packs_dl_text">Transferir agora os pacotes gráficos da comunidade Cemu para o Color Splash do GitHub? Precisam de uma ligação à internet (cerca de 3 MB). Se disseres não, ou a transferência falhar, podes transferi-los depois em Pacotes de mods.</string>
-    <string name="packs_dl_button">Transferir pacotes gráficos do Color Splash</string>
-    <string name="packs_dl_check_updates">Verificar atualizações de pacotes gráficos</string>
-    <string name="packs_dl_hint">Os pacotes Cemu mais recentes para o Color Splash, do GitHub</string>
-    <string name="packs_dl_downloading">A transferir pacotes gráficos… %1$d %%</string>
-    <string name="packs_dl_uptodate">Sem atualizações disponíveis. Os pacotes gráficos instalados estão atualizados (%1$s).</string>
-    <string name="packs_dl_error">A transferência dos pacotes gráficos falhou: %1$s\n\nVerifica a ligação e tenta outra vez aqui.</string>
-    <string name="packs_dl_installed">Instalado(s) %1$d pacote(s) gráfico(s) (%2$s). Liga-os em Pacotes de mods; aplica-se depois de reiniciar.</string>
     <string name="packs_applies">Aplica patches ao código do jogo desta versão</string>
     <string name="packs_other_version">Feito para outra versão do jogo: aqui não faz nada</string>
     <string name="packs_error">Não funciona: %s</string>

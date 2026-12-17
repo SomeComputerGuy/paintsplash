@@ -503,15 +503,6 @@
     <string name="packs_importing">Importeren…</string>
     <string name="packs_imported">Geïmporteerd:</string>
     <string name="packs_import_failed">Niet geïmporteerd:</string>
-    <string name="packs_dl_title">Graphics packs voor Color Splash</string>
-    <string name="packs_dl_text">Nu de graphics packs van de Cemu-community voor Color Splash van GitHub downloaden? Ze hebben een internetverbinding nodig (ongeveer 3 MB). Als je nee zegt, of de download mislukt, kun je ze later downloaden bij Modpakketten.</string>
-    <string name="packs_dl_button">Graphics packs van Color Splash downloaden</string>
-    <string name="packs_dl_check_updates">Op updates van graphics packs controleren</string>
-    <string name="packs_dl_hint">De nieuwste Cemu-communitypacks voor Color Splash, van GitHub</string>
-    <string name="packs_dl_downloading">Graphics packs downloaden… %1$d %%</string>
-    <string name="packs_dl_uptodate">Geen updates beschikbaar. De geïnstalleerde graphics packs zijn up-to-date (%1$s).</string>
-    <string name="packs_dl_error">Graphics packs downloaden mislukt: %1$s\n\nControleer de verbinding en probeer het hier opnieuw.</string>
-    <string name="packs_dl_installed">%1$d graphics pack(s) geïnstalleerd (%2$s). Zet ze aan bij Modpakketten; wordt toegepast na een herstart.</string>
     <string name="packs_applies">Patcht de spelcode van deze spelversie</string>
     <string name="packs_other_version">Gemaakt voor een andere spelversie: doet hier niets</string>
     <string name="packs_error">Werkt niet: %s</string>

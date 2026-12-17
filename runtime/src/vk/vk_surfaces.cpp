@@ -10,6 +10,7 @@
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
 #include "gx2/gx2.h"
 #include "gx2_texture_regs.h"
+#include "surface_key.h"
 #include "mem_writes.h"
 #include "runtime.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
@@ -51,6 +52,7 @@ static uint64_t g_write_seq = 0;
 static std::vector<Surface*> g_linear_targets;  // linear-aligned colour render targets (never freed: see evict_unused_textures)
 static Surface* adopt_newer_alias(Surface* s);
 static bool restore_evicted(Surface* s, bool forRendering = false);
+static void take_cpu_writes(Surface* s);
 uint64_t next_write_seq() { return ++g_write_seq; }
 uint64_t write_seq() { return g_write_seq; }
 
@@ -449,7 +451,13 @@ static void dynres_precreate() {
     g_preDoneKy = g_aspect_ky;
 }
 
-Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
+Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
+    SurfaceDesc d = desc;
+    {
+        uint32_t swizzle = 0;
+        d.addr = surface_key(d.addr, Latte::TM_IsMacroTiled((Latte::E_HWTILEMODE)d.tileMode), &swizzle);
+        if (swizzle) d.swizzle = swizzle;
+    }
     auto range = R.surfaces.equal_range(d.addr);
     Surface* exact = nullptr;
     // sampling a GPU-written surface: several can alias one address (mip chains rendered into the same
@@ -473,8 +481,9 @@ Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering) {
         if (s->width == d.width && s->height == d.height && s->format == d.format && s->slices == d.slices &&
             (forRendering || s->mips >= d.mips || s->gpuWritten)) {
             if (forRendering) {
-                if (restore_evicted(s, forRendering)) return s;
-                continue;
+                if (!restore_evicted(s, forRendering)) continue;
+                take_cpu_writes(s);
+                return s;
             }
             if (!exact || s->writeSeq > exact->writeSeq) exact = s;
             continue;
@@ -663,7 +672,7 @@ static Surface* game_level(const SurfaceDesc& d, uint32_t level) {
         a = sliceOffset;
     }
     if (!a) return nullptr;
-    if (Latte::TM_IsMacroTiled((Latte::E_HWTILEMODE)d.tileMode)) a &= ~0x700u;
+    a = surface_key(a, Latte::TM_IsMacroTiled((Latte::E_HWTILEMODE)d.tileMode), nullptr);
     const uint32_t w = std::max(d.width >> level, 1u), h = std::max(d.height >> level, 1u);
     Surface* best = nullptr;
     auto range = R.surfaces.equal_range(a);
@@ -946,10 +955,7 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
     auto tileMode = w0.get_TILE_MODE();
     if (Latte::IsCompressedFormat(w1.get_DATA_FORMAT())) pitch /= 4;
     uint32_t swizzle = 0;
-    if (Latte::TM_IsMacroTiled(tileMode)) {
-        swizzle = addr & 0x700;
-        addr &= ~0x700u;
-    }
+    addr = surface_key(addr, Latte::TM_IsMacroTiled(tileMode), &swizzle);
     SurfaceDesc d;
     d.addr = addr;
     d.mipAddr = mipAddr;
@@ -1101,6 +1107,7 @@ uint64_t g_stat_texture_stale;
 static Surface* check_texture(Surface* s) {
     if (s) s->lastSampledFrame = R.frame;
     if (s && s->evicted) restore_evicted(s);
+    if (s && s->gpuWritten) take_cpu_writes(s);
     if (s && !s->gpuWritten && s->lastCheckedFrame != R.frame) {
         const bool forced = s->lastCheckedFrame == ~0ull;
         s->lastCheckedFrame = R.frame;
@@ -1534,6 +1541,26 @@ static bool can_write_back(const Surface* s) {
     return ok;
 }
 
+static void blit_layer(Image& src, uint32_t srcLayer, Image& dst, uint32_t dstLayer) {
+    VkFormatProperties fp;
+    vkGetPhysicalDeviceFormatProperties(R.pd, src.format, &fp);
+    const bool linear = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
+    prepare(src, Use::COPY_SRC);
+    prepare(dst, Use::COPY_DST);
+    VkImageBlit b{};
+    b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, srcLayer, 1};
+    b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, dstLayer, 1};
+    b.srcOffsets[1] = {(int32_t)src.width, (int32_t)src.height, 1};
+    b.dstOffsets[1] = {(int32_t)dst.width, (int32_t)dst.height, 1};
+    vkCmdBlitImage(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b,
+                   linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+}
+
+static bool guest_size_image(const Surface* s, uint32_t w, uint32_t h, Image& temp) {
+    return create_image(temp, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, w, h, 1, 1, 1,
+                        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false);
+}
+
 // one layer of s at the guest size w x h, read from the GPU (waits for it)
 static bool read_guest_texels(Surface* s, uint32_t layer, uint32_t w, uint32_t h, std::vector<uint8_t>& out) {
     const uint32_t bytes = s->fmt.bytesPerBlock;
@@ -1541,21 +1568,8 @@ static bool read_guest_texels(Surface* s, uint32_t layer, uint32_t w, uint32_t h
     Image* src = &s->img;
     uint32_t srcLayer = layer;
     if (s->img.width != w || s->img.height != h) {  // drawn at the internal resolution: filter it down first
-        if (!create_image(temp, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, w, h, 1, 1, 1,
-                          VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
-            return false;
-        VkFormatProperties fp;
-        vkGetPhysicalDeviceFormatProperties(R.pd, s->img.format, &fp);
-        const bool linear = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
-        prepare(s->img, Use::COPY_SRC);
-        prepare(temp, Use::COPY_DST);
-        VkImageBlit b{};
-        b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, layer, 1};
-        b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        b.srcOffsets[1] = {(int32_t)s->img.width, (int32_t)s->img.height, 1};
-        b.dstOffsets[1] = {(int32_t)w, (int32_t)h, 1};
-        vkCmdBlitImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, temp.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                       1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+        if (!guest_size_image(s, w, h, temp)) return false;
+        blit_layer(s->img, layer, temp, 0);
         src = &temp;
         srcLayer = 0;
     }
@@ -1593,6 +1607,39 @@ static bool read_guest_texels(Surface* s, uint32_t layer, uint32_t w, uint32_t h
     return true;
 }
 
+static void write_guest_texels(Surface* s, const std::vector<uint8_t>& texels) {
+    Image temp;
+    Image* dst = &s->img;
+    if (s->img.width != s->width || s->img.height != s->height) {
+        if (!guest_size_image(s, s->width, s->height, temp)) return;
+        dst = &temp;
+    }
+    Upload u = upload(texels.data(), texels.size(), 16);
+    prepare(*dst, Use::COPY_DST);
+    VkBufferImageCopy c{};
+    c.bufferOffset = u.offset;
+    c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    c.imageExtent = {s->width, s->height, 1};
+    vkCmdCopyBufferToImage(command_buffer(), u.buf, dst->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    if (dst != &temp) return;
+    blit_layer(temp, 0, s->img, 0);
+    retire_image(temp);
+}
+
+static void take_cpu_writes(Surface* s) {
+    if (!s || !s->gpuWritten) return;
+    const uint32_t bytes = s->fmt.bytesPerBlock, pitch = std::max(s->pitch, s->width);
+    if (!s->guest.cpu_replaced(s->writeSeq, s->addr, mem::ptr(s->addr), s->width * bytes, pitch * bytes, s->height)) return;
+    std::vector<uint8_t> texels((size_t)s->width * s->height * bytes);
+    for (uint32_t y = 0; y < s->height; y++)
+        memcpy(texels.data() + (size_t)y * s->width * bytes, mem::ptr(s->addr + y * pitch * bytes), (size_t)s->width * bytes);
+    write_guest_texels(s, texels);
+    mark_gpu_written(s);
+    s->writtenBackSeq = s->guest.seq = s->writeSeq;
+    static int logged = 0;
+    if (logged++ < 8) LOG("[gfx] linear target %08X %ux%u (format %X) changed by the CPU: picture replaced", s->addr, s->width, s->height, s->format);
+}
+
 // textures made from this memory see the new contents
 static void guest_memory_written(uint32_t addr) {
     auto r = R.surfaces.equal_range(addr);
@@ -1614,6 +1661,7 @@ void write_back_linear() {
         guest_memory_written(s->addr);
         if (s->addr) bg_tracker().read_back(s->addr, R.frame);
         memw::mark(s->addr, s->height * pitch * bytes);  // (kept vertex copies, vk_draw.cpp)
+        s->guest.written(s->writeSeq, mem::ptr(s->addr), s->width * bytes, pitch * bytes, s->height);
         static int logged = 0;
         if (logged++ < 8) LOG("[gfx] linear target %08X %ux%u (format %X) written to guest memory", s->addr, s->width, s->height, s->format);
     }
@@ -1673,6 +1721,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
                 src = o;
         }
         src = adopt_newer_alias(src);
+        take_cpu_writes(src);
     }
     if (src) {
         SurfaceDesc dd;

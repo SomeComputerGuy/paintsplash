@@ -4983,7 +4983,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                     // the draw samples the target it doesn't bind: it needs the pass ended (a copy or a barrier)
                     const uint32_t base = R.passColor[i]->addr >> 8;
                     for (uint32_t tb : {(uint32_t)REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS, (uint32_t)REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS})
-                        for (int t = 0; t < 18 && ok; t++) ok = regs[tb + t * 7 + 2] != base;
+                        for (int t = 0; t < 18 && ok; t++) ok = ((regs[tb + t * 7 + 2] ^ base) & ~7u) != 0;
                 }
             }
             if (ok && absent) {
@@ -5004,7 +5004,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (same) {
             const uint32_t base = R.passDepth->addr >> 8;
             for (uint32_t tb : {(uint32_t)REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS, (uint32_t)REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS})
-                for (int t = 0; t < 18 && same; t++) same = regs[tb + t * 7 + 2] != base;
+                for (int t = 0; t < 18 && same; t++) same = ((regs[tb + t * 7 + 2] ^ base) & ~7u) != 0;
         }
         if (same) {
             depth = R.passDepth;
