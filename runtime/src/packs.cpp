@@ -323,22 +323,8 @@ void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string,
 
 uint64_t game_title(const std::string& gameDir, uint32_t crc) {
     uint64_t mine = crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
-    std::string meta = read_file(gameDir + "/meta/meta.xml");
-    size_t at = meta.find("<title_id");
-    size_t gt = at == std::string::npos ? at : meta.find('>', at);
-    if (gt != std::string::npos) {
-        size_t i = gt + 1;
-        while (i < meta.size() && (meta[i] == ' ' || meta[i] == '\t' || meta[i] == '\n' || meta[i] == '\r')) i++;
-        uint64_t id = 0;
-        bool ok = i + 16 <= meta.size();
-        for (int k = 0; ok && k < 16; k++) {
-            char c = meta[i + k];
-            unsigned d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 16;
-            if (d > 15) ok = false;
-            else id = id * 16 + d;
-        }
-        if (ok && (id == 0x000500001F600900ull || id == 0x000500001F600A00ull || id == 0x000500001F600B00ull)) mine = id;
-    }
+    const uint64_t id = gameid::title_id(gameDir);
+    if (id == 0x000500001F600900ull || id == 0x000500001F600A00ull || id == 0x000500001F600B00ull) mine = id;
     return mine;
 }
 

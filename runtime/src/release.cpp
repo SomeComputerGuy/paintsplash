@@ -109,16 +109,11 @@ Id id() { return g_id; }
 Id boot_id() { return g_boot; }
 const char* name() { return name_of(g_id); }
 const char* name_of(Id id) {
-    return id == Id::CS_EUR ? "CS-EUR" : "CS-USA";
-}
-
-const char* name_of_entry(uint32_t entryPoint) {
-    Id id;
-    return release_of(entryPoint, id) ? name_of(id) : "";
+    return id == Id::CS_EUR ? "CS-EUR" : id == Id::CS_JPN ? "CS-JPN" : "CS-USA";
 }
 
 uint32_t code(uint32_t usa) {
-    if (g_id == Id::CS_USA) return usa;
+    if (g_id != Id::CS_EUR) return usa;
     const Map& m = map_of(g_id);
     if (const Range* r = find(m.code, usa)) return usa + r->delta;
     auto it = std::lower_bound(m.funcs.begin(), m.funcs.end(), std::make_pair(usa, 0u));
@@ -127,13 +122,13 @@ uint32_t code(uint32_t usa) {
 }
 
 uint32_t data(uint32_t usa) {
-    if (g_id == Id::CS_USA) return usa;
+    if (g_id != Id::CS_EUR) return usa;
     const Range* r = find(map_of(g_id).data, usa);
     return r ? usa + r->delta : usa;
 }
 
 uint32_t usa_code(uint32_t addr) {
-    if (g_id == Id::CS_USA) return addr;
+    if (g_id != Id::CS_EUR) return addr;
     const Map& m = map_of(g_id);
     for (const Range& r : m.code)  // few ranges: a scan in this direction is fine
         if (addr >= r.lo + r.delta && addr < r.hi + r.delta) return addr - r.delta;

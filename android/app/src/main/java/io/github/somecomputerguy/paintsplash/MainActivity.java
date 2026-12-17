@@ -190,18 +190,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ game language
     // The console language the game sees (runtime: UCReadSysConfig), from the release's languages;
     // by default the device's, else English. Applies at the next start.
-    static final String[] LANGUAGES = {"en", "fr", "de", "it", "es", "ja"};
-    static final String[] LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語"};
-    /** the app's own texts (Menu language): the game's languages (same indexes) and those only the app has (Russian,
-     *  res/values-ru); the game never gets one of these */
+    static final String[] LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru", "nl", "pt"};
+    static final String[] LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский", "Nederlands", "Português"};
     static final String[] MENU_LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru"};
     static final String[] MENU_LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский"};
 
-    /** the release's languages (indexes into LANGUAGES): USA English, French, Spanish; EUR the first
-     *  five; JPN Japanese */
     int[] gameLanguages() {
         String r = Native.gameRelease(gameDir());
-        if ("EUR".equals(r)) return new int[] {0, 1, 2, 3, 4};
+        if ("EUR".equals(r)) return new int[] {0, 1, 2, 3, 4, 7, 8, 6};
         if ("JPN".equals(r)) return new int[] {5};
         return new int[] {0, 1, 4};
     }

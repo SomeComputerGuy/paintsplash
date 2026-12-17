@@ -332,7 +332,6 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
         err = rpxPath + " is not a supported game version";
         return false;
     }
-    log_msg("[recomp] game release: %s", release::name());
     crash_info::set("code", std::string("compiled on the device: recompiler ") + PAINTSPLASH_RECOMP_VERSION + ", -O" +
                                 std::to_string(kDefaultOptLevel) + ", CPU features " + host_features());
     long tAnalyze = ms();

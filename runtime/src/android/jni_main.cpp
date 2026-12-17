@@ -228,18 +228,21 @@ JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
 
 // the game release in `gameDir`: "USA", "EUR", "JPN", or "" (none or unknown)
 JNI_FN(jstring, gameRelease)(JNIEnv* env, jclass, jstring gameDir) {
-    std::string path = gameid::game_rpx_path(jstr(env, gameDir));
+    const std::string dir = jstr(env, gameDir);
+    std::string path = gameid::game_rpx_path(dir);
     const gameid::Build* build = gameid::by_sha256(gameid::sha256_file(path));
-    if (build) return env->NewStringUTF(build->name);
-    FILE* f = fopen(path.c_str(), "rb");
-    uint8_t h[0x1C] = {};
-    if (f) {
-        fread(h, 1, sizeof h, f);
-        fclose(f);
+    if (!build) {
+        FILE* f = fopen(path.c_str(), "rb");
+        uint8_t h[0x1C] = {};
+        if (f) {
+            fread(h, 1, sizeof h, f);
+            fclose(f);
+        }
+        build = gameid::by_entry(gameid::entry_of((const char*)h));
     }
-    uint32_t entry = gameid::entry_of((const char*)h);
-    const char* r = release::name_of_entry(entry);
-    return env->NewStringUTF(r);
+    if (!build) return env->NewStringUTF("");
+    const release::Id id = gameid::dump_release(build->releaseId, gameid::title_id(dir));
+    return env->NewStringUTF(id == release::Id::CS_EUR ? "EUR" : id == release::Id::CS_JPN ? "JPN" : "USA");
 }
 
 // the crash log's context from the app ("app": version, device, settings), see crash_info.h
