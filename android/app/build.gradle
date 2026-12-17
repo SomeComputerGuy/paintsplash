@@ -90,8 +90,7 @@ android {
 
     // A release key for APKs you share (-PpaintsplashDeviceRecomp: no game code in them): android/keystore.properties
     // with storeFile, storePassword, keyAlias, keyPassword. Never commit it or the key; keep both backed
-    // up (an app signed with another key can't update it). Without the file, release builds use the
-    // local debug key (fine for personal builds of your own game).
+    // up (an app signed with another key can't update it).
     def keystoreProps = rootProject.file('keystore.properties')
     def signingValue = { String env, String property ->
         [providers.environmentVariable(env).orNull, providers.gradleProperty(property).orNull].find { it }
@@ -113,10 +112,12 @@ android {
             release {
                 def p = new Properties()
                 keystoreProps.withInputStream { p.load(it) }
+                if (!p.getProperty('storeFile') || !p.getProperty('storePassword') || !p.getProperty('keyAlias'))
+                    throw new GradleException('keystore.properties needs storeFile, storePassword and keyAlias')
                 storeFile file(p.getProperty('storeFile'))
                 storePassword p.getProperty('storePassword')
                 keyAlias p.getProperty('keyAlias')
-                keyPassword p.getProperty('keyPassword')
+                keyPassword p.getProperty('keyPassword') ?: p.getProperty('storePassword')
             }
         }
     }
@@ -124,7 +125,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig envKeystore != null || keystoreProps.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.findByName('release')
             externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release' } }
         }
         debug {
@@ -218,3 +219,24 @@ def copyBundledTurnip = tasks.register('copyBundledTurnip', Sync) {
     inputs.property('turnip', turnipZip != null && turnipZip.isFile() ? turnipZip.path : '')
 }
 preBuild.dependsOn copyBundledTurnip
+
+def debugSuffix = providers.gradleProperty('paintsplashDebugSuffix').getOrElse('')
+if (!debugSuffix.isEmpty()) {
+    if (!(debugSuffix ==~ /\.[a-z][a-z0-9_]*/)) throw new GradleException('paintsplashDebugSuffix must look like .labtest')
+    android.buildTypes.debug.applicationIdSuffix = debugSuffix
+    def suffixDir = layout.buildDirectory.dir('generated/debug-suffix').get().asFile
+    android.sourceSets.debug.res.srcDir(new File(suffixDir, 'res'))
+    def generateSuffix = tasks.register('generateDebugSuffixResources') {
+        inputs.property('suffix', debugSuffix)
+        inputs.file('src/main/res/xml/shortcuts.xml')
+        outputs.dir(suffixDir)
+        doLast {
+            new File(suffixDir, 'res/xml').mkdirs()
+            new File(suffixDir, 'res/xml/shortcuts.xml').text = file('src/main/res/xml/shortcuts.xml').text
+                .replace('android:targetPackage="' + android.defaultConfig.applicationId + '"',
+                         'android:targetPackage="' + android.defaultConfig.applicationId + debugSuffix + '"')
+        }
+    }
+    tasks.matching { it.name in ['preDebugBuild', 'mergeDebugResources', 'generateDebugResources'] }
+        .configureEach { dependsOn generateSuffix }
+}

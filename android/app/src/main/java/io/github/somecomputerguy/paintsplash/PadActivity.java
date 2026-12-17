@@ -150,6 +150,7 @@ public final class PadActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        Backup.forgetOtherDevice(prefs, android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID));
         int asked = getIntent().getIntExtra(EXTRA_ROLE, PadLink.ROLE_PAD);
         role = RECEIVER || asked == PadLink.ROLE_SCREEN ? PadLink.ROLE_SCREEN : PadLink.ROLE_PAD;
         autoJoin = RECEIVER || getIntent().getBooleanExtra(EXTRA_AUTO, false);

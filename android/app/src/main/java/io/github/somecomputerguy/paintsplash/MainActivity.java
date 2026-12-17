@@ -118,6 +118,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Backup.forgetOtherDevice(getSharedPreferences("settings", MODE_PRIVATE), android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID));
         // the icon's shortcuts (res/xml/shortcuts.xml): this device as another's GamePad or screen, the game here
         // not started at all
         int padRole = BuildConfig.REMOTE_PLAY ? getIntent().getIntExtra(EXTRA_PAD_ROLE, 0) : 0;
@@ -2425,6 +2426,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (kind == WorkService.Work.EXTRACT) {
+            GameWidget.refresh(this);
             if (err == null) checkAndStart();  // checks the extracted executable against this build
             else showSetup(getString(R.string.extract_failed, err));
         } else if (err == null && !cancelled) {

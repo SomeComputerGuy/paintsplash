@@ -3,6 +3,7 @@
      The translated ones are in strings.xml. -->
 <resources>
     <string name="app_name">Paint Splash</string>
+    <string name="game_widget">The game, with its own icon</string>
     <string name="menu_resolution">Resolution: %1$s</string>
     <string name="res_title">Rendering resolution</string>
     <string name="res_restart">The new resolution takes effect when the game restarts. Progress since your last save is lost.</string>
