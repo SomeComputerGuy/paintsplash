@@ -345,7 +345,7 @@ JNI_FN(jlongArray, extractProgress)(JNIEnv* env, jclass) {
     return a;
 }
 JNI_FN(void, extractCancel)(JNIEnv*, jclass) { g_extract_cancel = true; }
-#ifdef PAINTSPLASH_RECOMP
+#ifdef PAINTSPLASH_DEVICE_RECOMP
 #include <sys/resource.h>
 #include <sys/sysinfo.h>
 
@@ -353,9 +353,7 @@ JNI_FN(void, extractCancel)(JNIEnv*, jclass) { g_extract_cancel = true; }
 #include "../recomp/locals.h"
 extern "C" const char paintsplash_ops_bc[], paintsplash_ops_bc_end[];
 
-#ifdef PAINTSPLASH_DEVICE_RECOMP
 #include "../recomp/loader.h"
-#endif
 
 static std::atomic<size_t> g_compile_done{0}, g_compile_total{0};
 static std::atomic<bool> g_compile_cancel{false};
@@ -489,7 +487,7 @@ JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring, jstring, jstring, 
 // boots the runtime and starts the game (once per process)
 JNI_FN(void, start)(JNIEnv* env, jclass, jstring gameDir, jstring saveDir, jstring cacheDir, jstring workDir) {
     if (g_started.exchange(true)) return;
-#ifdef PAINTSPLASH_RECOMP
+#ifdef PAINTSPLASH_DEVICE_RECOMP
     if (getenv("PAINTSPLASH_RECOMPILE_TEST")) {
         // measuring the first-start compile instead of starting the game
         std::string cache = jstr(env, cacheDir);
