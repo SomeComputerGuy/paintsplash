@@ -34,6 +34,8 @@ void note_camera(const float eye[3], const float center[3], const float up[3], f
 }  // namespace gfx::rp
 #endif
 
+static void wait_for_scan_buffer(uint32_t flips);
+
 namespace gx2 {
 
 // ---------------------------------------------------------------- register file and context states
@@ -470,7 +472,10 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         gfx::copy_surface(src, q[0], q[1], dst, r[0], r[1]);
         break;
     }
-    case OP_COPY_TO_SCAN: gfx::copy_to_scan(unpack_struct(p, kColorBufferWords, 0), p[kColorBufferWords]); break;
+    case OP_COPY_TO_SCAN:
+        if (n > kColorBufferWords + 1) wait_for_scan_buffer(p[kColorBufferWords + 1]);
+        gfx::copy_to_scan(unpack_struct(p, kColorBufferWords, 0), p[kColorBufferWords]);
+        break;
     case OP_CALL: execute((const uint32*)mem::ptr(p[0]), p[1] / 4); break;
     case OP_CALL_PM4: pm4_execute_payload(p, n); break;
     case OP_SET_CONTEXT: set_context(p[0]); break;
@@ -659,6 +664,28 @@ static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
     return false;
 }
 
+template <class Reached>
+static bool wait_for_flips(Reached reached, uint64_t until, bool guest) {
+    for (;;) {
+        std::chrono::steady_clock::time_point next;
+        {
+            std::lock_guard<std::mutex> lk(g_flip_mutex);
+            update_flips();
+            if (reached()) return true;
+            const uint64_t now = vsync_index(), due = flip_due();
+            if (now >= until) return false;
+            next = !gx2::uncapped() && due > now ? vsync_time(due) : std::chrono::steady_clock::now() + std::chrono::microseconds(250);
+        }
+        if (guest) threads::park_sleep_until(next);
+        else std::this_thread::sleep_until(next);
+    }
+}
+static void wait_for_scan_buffer(uint32_t flips) {
+    wait_for_flips([flips] { return (uint32)(g_flip_count + g_count_offset) >= flips; }, UINT64_MAX, false);
+}
+static uint32 g_scan_buffers[2] = {};
+static bool g_scan_copied = false;
+
 static std::atomic<uint64_t> g_watch_swaps{0};
 static void watchdog_thread() {
     platform::set_thread_name("watchdog");
@@ -828,10 +855,23 @@ HLE(gx2, GX2ConvertDepthBufferToTextureSurface) {
     ret(c, 0);
 }
 HLE(gx2, GX2CopyColorBufferToScanBuffer) {
+    const uint32 target = arg(c, 1);
+    const uint32 buffers = target & 3 ? g_scan_buffers[0] : target & 0xC ? g_scan_buffers[1] : 0;
+    int64_t flips = 0;
+    if (!g_scan_copied && buffers > 1) {
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        flips = (int64_t)g_swap_count + g_count_offset + 2 - buffers;
+    }
+    if (target & 0xF) g_scan_copied = true;
     std::vector<uint32> p;
     put_struct(p, arg(c, 0), kColorBufferWords);
-    p.push_back(arg(c, 1));
+    p.push_back(target);
+    p.push_back((uint32)std::max<int64_t>(flips, 0));
     emit(OP_COPY_TO_SCAN, p.data(), (uint32)p.size());
+    if (flips > 0 && g_render_thread && !recording()) {
+        std::lock_guard<std::mutex> lk(g_q_mutex);
+        g_pending_reads = true;
+    }
 }
 HLE(gx2, GX2ExpandAAColorBuffer) { emit(OP_EXPAND_COLOR, {arg(c, 0)}); }
 HLE(gx2, GX2ExpandDepthBuffer) { emit(OP_EXPAND_DEPTH, {arg(c, 0)}); }
@@ -894,6 +934,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         }
         LOG("%s", buf);
     }
+    wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
     float a = aspect::on_swap();
     emit_host(OP_SWAP, {gx2::fbits(a)});
     {
@@ -903,6 +944,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         g_pending_flips.push_back({g_swap_count});
         g_watch_swaps++;
     }
+    g_scan_copied = false;
     static const bool report_stats = getenv("PAINTSPLASH_SCHED_STATS") || g_gen_stats;
     if (report_stats && g_swap_count % 300 == 1) {
         static auto last = std::chrono::steady_clock::now();
@@ -944,7 +986,16 @@ HLE(gx2, GX2GetSwapStatus) {
     if (arg(c, 2)) st64(arg(c, 2), timebase::to_guest(g_last_flip_time));
     if (arg(c, 3)) st64(arg(c, 3), timebase::guest_now());
 }
-HLE(gx2, GX2SetSwapInterval) { g_swap_interval = std::max<uint32>(arg(c, 0), 1); }
+HLE(gx2, GX2SetSwapInterval) {
+    const bool drained = wait_for_flips([] { return g_pending_flips.empty(); }, vsync_index() + 301, true);
+    std::lock_guard<std::mutex> lk(g_flip_mutex);
+    if (!drained) {
+        LOG("[gx2] GX2SetSwapInterval: %zu flips still pending after 301 vsyncs", g_pending_flips.size());
+        g_flip_count += g_pending_flips.size();
+        g_pending_flips.clear();
+    }
+    g_swap_interval = std::max<uint32>(arg(c, 0), 1);
+}
 HLE(gx2, GX2WaitForVsync) {
     if (gx2::uncapped()) {
         BlockingScope b;
@@ -973,9 +1024,13 @@ HLE(gx2, GX2WaitForVsync) {
 // (buffer, size, mode, surfaceFormat, bufferingMode): an sRGB format means scan-out applies the encoding
 HLE(gx2, GX2SetTVBuffer) {
     LOG("[gx2] TV buffer format %X, mode %u (1-2 480p, 3 720p, 5-7 1080p), %u buffers", arg(c, 3), arg(c, 2), arg(c, 4));
+    g_scan_buffers[0] = arg(c, 4);
     gfx::set_tv_format(arg(c, 3), true);
 }
-HLE(gx2, GX2SetDRCBuffer) { gfx::set_tv_format(arg(c, 3), false); }
+HLE(gx2, GX2SetDRCBuffer) {
+    g_scan_buffers[1] = arg(c, 4);
+    gfx::set_tv_format(arg(c, 3), false);
+}
 HLE(gx2, GX2CalcTVSize) {
     // (mode, format, bufferingMode, uint32* size, bool* scaleNeeded)
     uint32 mode = arg(c, 0), buffers = std::max<uint32>(arg(c, 2), 1);
