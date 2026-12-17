@@ -220,18 +220,4 @@ inline int32_t checkDecUnitLength(const uint8_t* data, size_t length, uint32_t& 
     return kBadStream;
 }
 
-inline bool isIdrSlice(const uint8_t* data, size_t length) {
-    if (!data || !length) return false;
-    size_t pos = 0, segStart = 0, segEnd = 0;
-    while (nextSegment(data, length, pos, segStart, segEnd, false)) {
-        if (segStart >= segEnd) continue;
-        uint8_t header = data[segStart];
-        if (header & 0x80u) return false;
-        uint8_t type = static_cast<uint8_t>(header & 0x1Fu);
-        if (type == 1) return false;
-        if (type == 5) return true;
-    }
-    return false;
-}
-
 }

@@ -13,13 +13,13 @@ std::recursive_mutex g_axfx_mutex;
 int32_t s32rd(uint32_t ea) { return (int32_t)ld32(ea); }
 bool in_range(float v, float lo, float hi) { return !(v < lo || v > hi); }
 int32_t sat_s32(float v) { if (!std::isfinite(v)) return INT32_MIN; if (v >= 2147483648.0f) return INT32_MAX; if (v <= -2147483648.0f) return INT32_MIN; return (int32_t)v; }
-uint32_t axfx_alloc(Cpu* c, uint32_t size) { return g_axfx_alloc_hook ? guest_call(c, g_axfx_alloc_hook, {size}) : mem_default_alloc(size, 4); }
+uint32_t axfx_alloc(Cpu* c, uint32_t size) { return g_axfx_alloc_hook ? guest_call(c, g_axfx_alloc_hook, {size}) : mem_default_alloc(size, 0x40); }
 void axfx_free(Cpu* c, uint32_t p) {
     if (!p) return;
     if (g_axfx_free_hook) { guest_call(c, g_axfx_free_hook, {p}); return; }
     if (p < mem::kRuntimeStart) mem_default_free(p);
 }
-void axfx_default_alloc_fn(Cpu* c) { ret(c, mem_default_alloc(arg(c, 0), 4)); }
+void axfx_default_alloc_fn(Cpu* c) { ret(c, mem_default_alloc(arg(c, 0), 0x40)); }
 void axfx_default_free_fn(Cpu* c) { uint32_t p = arg(c, 0); if (p && p < mem::kRuntimeStart) mem_default_free(p); }
 void ensure_default_hooks() {
     if (g_axfx_hooks_set) return;

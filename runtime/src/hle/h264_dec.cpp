@@ -27,8 +27,6 @@ namespace {
 
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kExecOk = 0x80u | 100u;
-constexpr uint32_t kExecRecover = 0x400u;
-constexpr uint32_t kGuestCtxSize = 40;
 constexpr uint32_t kMaxBitstreamCopy = 64u << 20;
 
 struct FrameInfo {
@@ -61,13 +59,10 @@ struct Session {
     uint32_t userParam = 0;
     uint32_t scratchBlock = 0;
     uint32_t cbDepth = 0;
-    bool firstBegin = true;
-    bool tryingToRecover = false;
     bool opened = false;
     uint32_t width = 0;
     uint32_t height = 0;
     bool cropEnable = false;
-    bool frameMbsOnly = true;
     uint32_t cropLeft = 0, cropRight = 0, cropTop = 0, cropBottom = 0;
     uint64_t nextSeq = 1;
     std::vector<uint8_t> cachedSps;
@@ -130,8 +125,6 @@ void writeCtxMirror(const Session& s, uint32_t work) {
     st8(work + 20, s.outputPerFrame ? 1 : 0);
     st32(work + 24, s.userParam);
     st32(work + 28, s.id);
-    st8(work + 36, s.firstBegin ? 1 : 0);
-    st8(work + 37, s.tryingToRecover ? 1 : 0);
 }
 
 void syncInFlight(Session& s) {
@@ -177,7 +170,7 @@ void doCallback(Cpu* c, Session& s, const FrameInfo& frame) {
     st32(frameOut + 0x10, frame.width);
     st32(frameOut + 0x14, frame.height);
     st32(frameOut + 0x18, frame.bytesPerRow);
-    st32(frameOut + 0x1C, frame.cropEnable ? 1 : 0);
+    st8(frameOut + 0x1C, frame.cropEnable ? 1 : 0);
     st32(frameOut + 0x20, frame.cropTop);
     st32(frameOut + 0x24, frame.cropBottom);
     st32(frameOut + 0x28, frame.cropLeft);
@@ -263,11 +256,10 @@ void noteStream([[maybe_unused]] Cpu* c, Session& s, const uint8_t* data, size_t
             if (h264sps::parseSps(data + segStart + 1, segEnd - (segStart + 1), info)) {
                 parsed = true;
                 s.cropEnable = info.cropEnable;
-                s.frameMbsOnly = info.frameMbsOnly;
-                s.cropLeft = info.cropLeft;
-                s.cropRight = info.cropRight;
-                s.cropTop = info.cropTop;
-                s.cropBottom = info.cropBottom;
+                s.cropLeft = info.cropLeft << 1;
+                s.cropRight = info.cropRight << 1;
+                s.cropTop = info.cropTop << (info.frameMbsOnly ? 1 : 2);
+                s.cropBottom = info.cropBottom << (info.frameMbsOnly ? 1 : 2);
                 if (!s.width || s.width != info.width || s.height != info.height) {
                     s.width = info.width;
                     s.height = info.height;
@@ -377,8 +369,8 @@ bool copyDecodedFrame(Session& s, const uint8_t* src, size_t srcSize, uint32_t g
         dispW = s.cropR - s.cropL + 1;
         dispH = s.cropB - s.cropT + 1;
         cropEnable = dispW != codedW || dispH != codedH;
-        cropRight = ((codedW - 1) - s.cropR) >> 1;
-        cropBottom = ((codedH - 1) - s.cropB) >> (s.frameMbsOnly ? 1 : 2);
+        cropRight = (codedW - 1) - s.cropR;
+        cropBottom = (codedH - 1) - s.cropB;
     }
     if (dispL > codedW || dispT > codedH || dispW > codedW - dispL || dispH > codedH - dispT) return false;
     uint32_t srcStride = s.outStride ? s.outStride : codedW;
@@ -390,9 +382,9 @@ bool copyDecodedFrame(Session& s, const uint8_t* src, size_t srcSize, uint32_t g
     frame.height = codedH;
     frame.bytesPerRow = guestStride;
     frame.cropEnable = cropEnable;
-    frame.cropTop = dispT >> (s.frameMbsOnly ? 1 : 2);
+    frame.cropTop = dispT;
     frame.cropBottom = cropBottom;
-    frame.cropLeft = dispL >> 1;
+    frame.cropLeft = dispL;
     frame.cropRight = cropRight;
     frame.imageOutput = guestAddr;
     uint8_t* uvDst = dst + static_cast<size_t>(guestStride) * codedH;
@@ -560,7 +552,7 @@ void findPoint(Cpu* c, int32_t (*fn)(const uint8_t*, size_t, uint32_t&)) {
 
 HLE(h264, H264DECMemoryRequirement) {
     uint32_t profile = arg(c, 0), level = arg(c, 1), width = arg(c, 2), height = arg(c, 3);
-    if (width < 32 || height < 32 || width > 2800 || height > 1408 || !arg(c, 4) || level >= 52 || (profile != 66 && profile != 77 && profile != 100)) {
+    if (width < 64 || height < 64 || width > 2800 || height > 1408 || !arg(c, 4) || level - 10 >= 42 || (profile != 66 && profile != 77 && profile != 100)) {
         ret(c, static_cast<uint32_t>(h264sps::kInvalidParam));
         return;
     }
@@ -576,7 +568,7 @@ HLE(h264, H264DECMemoryRequirement) {
             break;
         }
     }
-    st32(arg(c, 4), workbufferSize + 0x447);
+    st32(arg(c, 4), workbufferSize + 0x3FF + 0x480000);
     ret(c, kOk);
 }
 
@@ -605,9 +597,9 @@ HLE(h264, H264DECGetImageSize) {
 }
 
 HLE(h264, H264DECInitParam) {
-    uint32_t work = arg(c, 1);
-    if (!work) {
-        ret(c, 0);
+    uint32_t size = arg(c, 0), work = arg(c, 1);
+    if (!work || static_cast<int32_t>(size) <= 0x44F900) {
+        ret(c, static_cast<uint32_t>(work ? 0x1020000 : h264sps::kInvalidParam));
         return;
     }
     SessionPtr fresh = std::make_shared<Session>();
@@ -620,8 +612,7 @@ HLE(h264, H264DECInitParam) {
 #if defined(__ANDROID__)
     if (oldGuard.session) destroyCodec(*oldGuard.session);
 #endif
-    std::memset(mem::ptr(work), 0, kGuestCtxSize);
-    st8(work + 36, 1);
+    std::memset(mem::ptr(work), 0, size);
     SessionGuard guard(fresh);
     writeCtxMirror(*fresh, work);
     ret(c, 0);
@@ -636,7 +627,6 @@ HLE(h264, H264DECOpen) {
     SessionGuard guard(acquireRaw(work, true));
     Session& s = *guard.session;
     refreshFromGuest(s);
-    s.firstBegin = ld8(work + 36) != 0; s.tryingToRecover = ld8(work + 37) != 0;
 #if defined(__ANDROID__)
     destroyCodec(s);
 #endif
@@ -666,9 +656,6 @@ HLE(h264, H264DECBegin) {
     if (guard.session && guard.session->opened) {
         Session& s = *guard.session;
         if (!s.id || ld32(arg(c, 0) + 28) == s.id) s.outputPerFrame = ld8(arg(c, 0) + 20);
-        if (!s.firstBegin) s.tryingToRecover = true;
-        s.firstBegin = false;
-        st8(arg(c, 0) + 36, 0); st8(arg(c, 0) + 37, s.tryingToRecover ? 1 : 0);
     }
     ret(c, 0);
 }
@@ -763,16 +750,6 @@ HLE(h264, H264DECExecute) {
     refreshFromGuest(s);
     uint32_t imageOutput = arg(c, 1);
     TRACE("[h264] H264DECExecute work=%08X image=%08X len=%u", arg(c, 0), imageOutput, s.bitstreamLen);
-    if (s.tryingToRecover) {
-        const uint8_t* guestData = s.bitstreamPtr ? mem::ptr(s.bitstreamPtr) : nullptr;
-        if (guestData && s.bitstreamLen && h264sps::isIdrSlice(guestData, s.bitstreamLen)) {
-            s.tryingToRecover = false;
-            st8(arg(c, 0) + 37, 0);
-        } else {
-            ret(c, kExecRecover);
-            return;
-        }
-    }
     if (!s.bitstreamPtr || !s.bitstreamLen) {
         if (s.outputPerFrame != 0) emitBlackFrame(c, s, imageOutput, s.timestamp);
         ret(c, kExecOk);

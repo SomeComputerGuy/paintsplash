@@ -234,13 +234,14 @@ HLE(coreinit, OSDynLoad_Acquire) {
     if (size_t p = name.find_last_of("/\\"); p != std::string::npos) name.erase(0, p + 1);
     if (size_t p = name.find_last_of('.'); p != std::string::npos) name.resize(p);
     uint32_t h = 0x70000000 | (uint32_t)(std::hash<std::string>()(name) & 0x0FFFFFFF);
+    bool loaded;
     {
         std::lock_guard<std::mutex> lk(g_dyn_mutex);
-        g_dyn_modules[h] = name;
+        loaded = g_dyn_modules.emplace(h, name).second;
     }
     TRACE("[dynload] Acquire(%s) -> %08X", name.c_str(), h);
     st32(arg(c, 1), h);
-    dyn_notify(c, arg(c, 1), name, 1);
+    if (loaded) dyn_notify(c, h, name, 1);
     ret(c, 0);
 }
 
@@ -279,10 +280,7 @@ HLE(coreinit, OSDynLoad_FindExport) {
 HLE(coreinit, OSDynLoad_AddNotifyCallback) {
     if (!arg(c, 0)) ret(c, 0xBAD1000E); else { std::lock_guard<std::mutex> lk(g_dyn_mutex); g_dyn_notify.emplace_back(arg(c, 0), arg(c, 1)); ret(c, 0); }
 }
-HLE(coreinit, OSDynLoad_GetNumberOfRPLs) {
-    std::lock_guard<std::mutex> lk(g_dyn_mutex);
-    ret(c, (uint32_t)(int32_t)g_dyn_modules.size() + 1);
-}
+HLE(coreinit, OSDynLoad_GetNumberOfRPLs) { ret(c, 0); }
 HLE(coreinit, MCP_Open) { ret(c, 0x10); }
 HLE(coreinit, MCP_Close) { ret(c, 0); }
 HLE(coreinit, MCP_GetSysProdSettings) {
