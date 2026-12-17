@@ -613,7 +613,7 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_page_devices);
         note(a.getString(a.tv ? R.string.devices_note_tv : R.string.devices_note));
         toggle(R.string.opt_pad_host, R.string.opt_pad_host_hint, a.prefs.getBoolean("pad_host", a.tv), a::setPadHost);
-        submenu(R.string.opt_pad_cast, R.string.opt_pad_cast_hint, "", () -> openPage(castPage));
+        submenu(R.string.opt_pad_cast, R.string.opt_pad_cast_hint, "", () -> a.localNetwork.use(() -> openPage(castPage)));
         if (!a.tv) submenu(R.string.opt_pad_play, R.string.opt_pad_play_hint, "", a::becomePad);
         submenu(R.string.opt_pad_screen, R.string.opt_pad_screen_hint, "", a::becomeScreen);
         toggle(R.string.opt_start_choice, R.string.opt_start_choice_hint, a.prefs.getBoolean(MainActivity.PREF_START_CHOICE, false),
@@ -626,7 +626,7 @@ final class OptionsMenu extends Dialog {
     private void castPage() {
         pageTitle(R.string.opt_pad_cast);
         if (screens == null) screens = new ScreenFinder(getContext(), () -> { if (page == castPage) fill(); });
-        a.localNetwork.use(() -> { if (page == castPage) screens.start(); });
+        if (a.localNetwork.allowed()) screens.start();
         java.util.List<ScreenFinder.Screen> l = screens.found();
         note(a.getString(l.isEmpty() ? R.string.pad_cast_looking : R.string.pad_cast_pick));
         for (ScreenFinder.Screen s : l)

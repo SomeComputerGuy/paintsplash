@@ -1493,6 +1493,7 @@ public final class PadActivity extends Activity {
         super.onStart();
         started = true;
         sendShown();
+        if (conn == null && tv == null && !choosing && discovery == null && tvList != null && localNetwork.allowed()) discover();
         if (conn == null && tv == null && !choosing)  // back in front while waiting: a device found meanwhile is joined now
             for (Tv t : new ArrayList<>(found)) maybeAutoJoin(t);
     }
