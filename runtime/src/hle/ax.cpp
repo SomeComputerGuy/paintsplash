@@ -90,9 +90,6 @@ struct FrameThread {
     ~FrameThread() { if (t.joinable()) t.detach(); }
 };
 FrameThread g_frame_thread;
-// GamePad device mix, main bus left/right only, per voice: the GamePad isn't output, but sounds the game plays
-// on the GamePad alone (its menus, item switching, saving: nw::snd effects from c_king.bfsar, issue #64) are
-// mixed into the main output (upstream 0f6c3752, #218). Host state, outside Voice: save states hold Voice's bytes.
 ChMix g_drc_main[kMaxVoices][2];
 bool g_drc_logged[kMaxVoices];
 struct ProtEntry {

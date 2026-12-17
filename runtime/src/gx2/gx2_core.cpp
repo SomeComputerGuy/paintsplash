@@ -234,8 +234,6 @@ static void record_overflow(Recording* rec, uint32 bytes) {
 static void execute_one(Op op, const uint32* p, uint32 n);
 
 static const bool g_render_thread = getenv("PAINTSPLASH_NO_RENDER_THREAD") == nullptr;
-// never destroyed (no_destroy.h, upstream 363af55e): the detached render thread waits on g_q_cv (with no timeout while
-// idle) and uses the queue until the process ends, also when it leaves through exit() (Quit: System.exit)
 static NoDestroy<std::mutex> g_q_mutex_store;
 static std::mutex& g_q_mutex = g_q_mutex_store.value;
 static NoDestroy<std::condition_variable> g_q_cv_store, g_q_done_cv_store;

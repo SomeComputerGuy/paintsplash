@@ -238,9 +238,6 @@ def own_block(vertex, w):
 
 # ---------------------------------------------------------------- template
 def cmd_template(cache, out, merge=None):
-    """'WWHT' + zlib( u32 nfetch, {u32 len, bytes}*, u32 nstates,
-                      {u64 program hash, u32 vertex, i32 fetch index, u32 nregs, (u32 reg, u32 value)*}*,
-                      u32 npipelines, {u32 len, pipeline recipe}* )"""
     fetch = {}
     entries = collections.OrderedDict()
     pipelines = collections.OrderedDict()
@@ -271,7 +268,7 @@ def cmd_template(cache, out, merge=None):
     raw += struct.pack("<I", len(pipelines))
     for p in pipelines:
         raw += struct.pack("<I", len(p)) + p
-    data = b"WWHT" + zlib.compress(bytes(raw), 9)
+    data = b"PSHT" + zlib.compress(bytes(raw), 9)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     open(out, "wb").write(data)
     print("template: %d states, %d fetch shaders, %d pipelines, %d bytes -> %s" %
@@ -284,7 +281,7 @@ def read_template(path):
                  "make one from your own runtime cache after playing for a while:\n"
                  "  tools/shaderprep.py template ~/Library/Caches/paintsplash/shaders.bin" % path)
     d = open(path, "rb").read()
-    if d[:4] != b"WWHT":
+    if d[:4] != b"PSHT":
         sys.exit("not a template: " + path)
     raw = zlib.decompress(d[4:])
     o = 4

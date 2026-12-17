@@ -187,8 +187,6 @@ struct CoreSched {
     HostThread* owner = nullptr;
     std::deque<HostThread*> ready;  // FIFO among equal priorities
 };
-// never destroyed (no_destroy.h, upstream 917ceeec): the tick thread and guest threads waiting for a core may still
-// use them when the process leaves through exit() (Quit: System.exit)
 static NoDestroy<CoreSched[3]> g_sched_store;
 static CoreSched (&g_sched)[3] = g_sched_store.value;
 static NoDestroy<threads::SchedulerTick> g_tick_store;
