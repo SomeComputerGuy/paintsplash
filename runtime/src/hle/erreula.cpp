@@ -1,5 +1,3 @@
-// erreula: the system error viewer. Errors are logged and confirmed automatically (as if the
-// player pressed the first button), so the game never waits on a dialog nobody can see.
 #include <chrono>
 
 #include "../runtime.h"
@@ -8,6 +6,7 @@ namespace {
 enum State : uint32_t { kHidden = 0, kAppearing = 1, kVisible = 2, kDisappearing = 3 };
 State g_state = kHidden;
 bool g_decided = false;
+uint32_t g_type = 0;
 std::chrono::steady_clock::time_point g_since;
 bool g_home_nix = false;
 
@@ -26,34 +25,36 @@ void set_state(State s) {
     g_since = std::chrono::steady_clock::now();
 }
 double elapsed() { return std::chrono::duration<double>(std::chrono::steady_clock::now() - g_since).count(); }
+bool decided() { return g_decided && (g_state == kVisible || g_state == kDisappearing); }
 }  // namespace
 
 #define ERREULA(name) HLE(erreula, name)
 
 ERREULA(ErrEulaCreate__3RplFPUcQ3_2nn7erreula10RegionTypeQ3_2nn7erreula8LangTypeP8FSClient) { set_state(kHidden); ret(c, 1); }
-ERREULA(ErrEulaDestroy__3RplFv) { set_state(kHidden); }
+ERREULA(ErrEulaDestroy__3RplFv) { set_state(kHidden); g_decided = false; }
 
 ERREULA(ErrEulaAppearError__3RplFRCQ3_2nn7erreula9AppearArg) {
     uint32_t a = arg(c, 0);
     LOG("[erreula] error %u (type %u): %s %s", ld32(a + 0x10), ld32(a + 0x0), u16(ld32(a + 0x24)).c_str(), u16(ld32(a + 0x18)).c_str());
+    if (g_state != kHidden || ld32(a + 0x10) == 1509998) return;
+    g_type = ld32(a);
     g_decided = false;
     set_state(kAppearing);
 }
 ERREULA(ErrEulaDisappearError__3RplFv) {
     if (g_state == kVisible) set_state(kDisappearing);
 }
-// advance fades; once visible for a moment, confirm with the first (left) button
 ERREULA(ErrEulaCalc__3RplFRCQ3_2nn7erreula14ControllerInfo) {
     if (g_state == kAppearing && elapsed() > 0.2) set_state(kVisible);
     else if (g_state == kDisappearing && elapsed() > 0.2) set_state(kHidden);
-    else if (g_state == kVisible && !g_decided && elapsed() > 1.0) g_decided = true;
+    else if (g_state == kVisible && !g_decided && g_type != 1 && elapsed() > 1.0) g_decided = true;
 }
 ERREULA(ErrEulaGetStateErrorViewer__3RplFv) { ret(c, g_state); }
-ERREULA(ErrEulaIsDecideSelectButtonError__3RplFv) { ret(c, g_decided); }
-ERREULA(ErrEulaIsDecideSelectLeftButtonError__3RplFv) { ret(c, g_decided); }
+ERREULA(ErrEulaIsDecideSelectButtonError__3RplFv) { ret(c, decided()); }
+ERREULA(ErrEulaIsDecideSelectLeftButtonError__3RplFv) { ret(c, decided()); }
 ERREULA(ErrEulaIsDecideSelectRightButtonError__3RplFv) { ret(c, 0); }
 ERREULA(ErrEulaGetSelectButtonNumError__3RplFv) { ret(c, 0); }
-ERREULA(ErrEulaGetResultCode__3RplFv) { ret(c, 0); }
+ERREULA(ErrEulaGetResultCode__3RplFv) { ret(c, g_decided ? 0 : -1); }
 ERREULA(ErrEulaGetResultType__3RplFv) { ret(c, g_decided ? 1 : 0); }
 ERREULA(ErrEulaAppearHomeNixSign__3RplFRCQ3_2nn7erreula14HomeNixSignArg) { g_home_nix = true; }
 ERREULA(ErrEulaIsAppearHomeNixSign__3RplFv) { ret(c, g_home_nix); }
@@ -63,3 +64,6 @@ ERREULA(ErrEulaDrawTV__3RplFv) {}
 ERREULA(ErrEulaDrawDRC__3RplFv) {}
 ERREULA(ErrEulaIsSelectCursorActive__3RplFv) { ret(c, 0); }
 ERREULA(ErrEulaSetControllerRemo__3RplFQ3_2nn7erreula14ControllerType) {}
+ERREULA(ErrEulaSetVersion__3RplFi) {}
+ERREULA(ErrEulaPlayAppearSE__3RplFb) {}
+ERREULA(ErrEulaJump__3RplFPCcUi) { ret(c, 0); }
