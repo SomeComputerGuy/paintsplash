@@ -232,7 +232,7 @@ JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
     size_t n = fread(h, 1, sizeof h, f);
     fclose(f);
     if (n != sizeof h || memcmp(h, "\x7F" "ELF", 4) != 0) return env->NewStringUTF((path + " is not an RPX executable").c_str());
-    uint32_t entry = (uint32_t)h[0x18] << 24 | h[0x19] << 16 | h[0x1A] << 8 | h[0x1B];
+    uint32_t entry = gameid::entry_of((const char*)h);
 #ifdef WWHD_DEVICE_RECOMP
     if (!release::known_entry(entry) && !gameid::by_sha256(gameid::sha256_file(path))) return env->NewStringUTF((path + " is not a supported version of the game").c_str());
 #else
@@ -253,7 +253,7 @@ JNI_FN(jstring, gameRelease)(JNIEnv* env, jclass, jstring gameDir) {
         fread(h, 1, sizeof h, f);
         fclose(f);
     }
-    uint32_t entry = (uint32_t)h[0x18] << 24 | h[0x19] << 16 | h[0x1A] << 8 | h[0x1B];
+    uint32_t entry = gameid::entry_of((const char*)h);
     const char* r = release::name_of_entry(entry);
     return env->NewStringUTF(r);
 }
@@ -1326,11 +1326,11 @@ JNI_FN(jboolean, drcGameCursor)(JNIEnv*, jclass) { return g_started && aspect::d
 JNI_FN(void, setGamePaused)(JNIEnv*, jclass, jboolean on) {
     if (!on) return;
     mods::app_pause();  // (before the timer: no hit freeze's clearing leaves it alone)
-    if (g_started) st8(GD(0x101EACB7), 3);
+    if (g_started && !release::is_color_splash(release::id())) st8(GD(0x101EACB7), 3);
 }
 // the game's pause kind (101F8348, 0270E320): 0 while it plays, else one of its own pausing states runs
 // (2 Options / Save on the GamePad, 4 "look at the GamePad")
-JNI_FN(jint, pauseKind)(JNIEnv*, jclass) { return g_started ? (jint)ld32(GD(0x101F8348)) : 0; }
+JNI_FN(jint, pauseKind)(JNIEnv*, jclass) { return g_started && !release::is_color_splash(release::id()) ? (jint)ld32(GD(0x101F8348)) : 0; }
 
 // the app goes to the background: the last session's state (returns once it is taken)
 JNI_FN(void, saveStateOnLeave)(JNIEnv*, jclass) { if (g_started) ss::save_on_leave(); }

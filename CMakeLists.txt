@@ -333,7 +333,7 @@ elseif(ANDROID)
                                 runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
     set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp PROPERTIES
                                 INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
-    target_compile_definitions(wwhd PRIVATE WWHD_RECOMP=1 WWHD_RELEASE_MAPS=1)  # release.cpp: the EUR and JPN address maps
+    target_compile_definitions(wwhd PRIVATE WWHD_RECOMP=1 WWHD_RELEASE_MAPS=1)
     target_link_libraries(wwhd PRIVATE ${WWHD_LLVM_LIBS})
     list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${WWHD_LLVM_DIR}/LICENSE.TXT")
     # ops.c as LLVM bitcode (the instruction semantics the recompiler inlines), embedded with the hook lists
@@ -354,14 +354,12 @@ elseif(ANDROID)
     set(recomp_data_s
 "    .section .rodata
     .balign 16
-    .global wwhd_ops_bc, wwhd_ops_bc_end, wwhd_hooks, wwhd_hooks_end, wwhd_release_eur, wwhd_release_eur_end
-    .global wwhd_release_jpn, wwhd_release_jpn_end, wwhd_hot, wwhd_hot_end
+    .global wwhd_ops_bc, wwhd_ops_bc_end, wwhd_hooks, wwhd_hooks_end, wwhd_release_cs_eur, wwhd_release_cs_eur_end
+    .global wwhd_hot, wwhd_hot_end
 wwhd_hot: .incbin \"${HOOKS_DIR}/hot_functions.txt\"
 wwhd_hot_end:
-wwhd_release_eur: .incbin \"${HOOKS_DIR}/release_eur.txt\"
-wwhd_release_eur_end:
-wwhd_release_jpn: .incbin \"${HOOKS_DIR}/release_jpn.txt\"
-wwhd_release_jpn_end:
+wwhd_release_cs_eur: .incbin \"${HOOKS_DIR}/release_cs_eur.txt\"
+wwhd_release_cs_eur_end:
 wwhd_ops_bc: .incbin \"${OPS_BC}\"
 wwhd_ops_bc_end:
 wwhd_hooks:
@@ -376,7 +374,7 @@ wwhd_hooks:
       list(APPEND recomp_hook_paths "${HOOKS_DIR}/${hf}")
     endforeach()
     set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_DEPENDS
-      "${OPS_BC};${recomp_hook_paths};${HOOKS_DIR}/release_eur.txt;${HOOKS_DIR}/release_jpn.txt;${HOOKS_DIR}/hot_functions.txt")
+      "${OPS_BC};${recomp_hook_paths};${HOOKS_DIR}/release_cs_eur.txt;${HOOKS_DIR}/hot_functions.txt")
 
     if(WWHD_DEVICE_RECOMP)
       # The game code is linked at startup (loader.cpp). The game functions the runtime calls
@@ -472,14 +470,12 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   llvm_map_components_to_libnames(WWHD_LLVM_LIBS core bitreader passes aarch64codegen aarch64desc aarch64info target mc)
   file(WRITE ${CMAKE_BINARY_DIR}/recomp_maps.S
 "    .section .rodata
-    .global wwhd_release_eur, wwhd_release_eur_end, wwhd_release_jpn, wwhd_release_jpn_end
-wwhd_release_eur: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_eur.txt\"
-wwhd_release_eur_end:
-wwhd_release_jpn: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_jpn.txt\"
-wwhd_release_jpn_end:
+    .global wwhd_release_cs_eur, wwhd_release_cs_eur_end
+wwhd_release_cs_eur: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt\"
+wwhd_release_cs_eur_end:
 ")
   set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_maps.S PROPERTIES OBJECT_DEPENDS
-      "${CMAKE_SOURCE_DIR}/tools/recomp/release_eur.txt;${CMAKE_SOURCE_DIR}/tools/recomp/release_jpn.txt")
+      "${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt")
   add_executable(recomp_llvm runtime/tools/recomp_llvm.cpp runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp
                               runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                               runtime/src/release.cpp runtime/src/disc/crypto.cpp runtime/src/gameid.cpp runtime/src/sha256.cpp ${CMAKE_BINARY_DIR}/recomp_maps.S)

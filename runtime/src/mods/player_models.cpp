@@ -31,6 +31,7 @@
 
 #include "mods.h"
 #include "../mem_writes.h"
+#include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
 #ifdef __ANDROID__
@@ -1009,6 +1010,7 @@ void set_loot_armor(int slot, const std::vector<std::string>& ids) {
     g_gen++;
 }
 std::string loot_outfit_in_memory() {
+    if (release::is_color_splash(release::id())) return "";
     const std::string id = loot_header_id(kOutfitCorner);
     return id.substr(0, id.find('@'));
 }
@@ -1022,6 +1024,7 @@ uint32_t loot_armor_area(uint32_t* size) {
 }
 // the sword's / shield's id in memory now, "" the game's (its header only: for polling, any thread)
 std::string loot_in_memory(bool shield) {
+    if (release::is_color_splash(release::id())) return "";
     const Corner& c = shield ? kShieldCorner : kSwordCorner;
     const uint8_t* h = mem::ptr(c.area);
     if (memcmp(h, c.magic, 4) != 0) return "";

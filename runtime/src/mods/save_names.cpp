@@ -98,6 +98,7 @@ void rename_save_file(int file, const std::u16string& name) {
 }
 
 bool save_names(std::array<std::u16string, 3>& out) {
+    if (release::is_color_splash(release::id())) return false;
     uint32_t t = table();
     if (!t) return false;
     for (int f = 0; f < kFiles; f++) {

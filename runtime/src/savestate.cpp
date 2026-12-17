@@ -985,6 +985,7 @@ int older_auto_slot() {
 }  // namespace
 
 int front_screen() {
+    if (release::is_color_splash(release::id())) return 4;
     if (gfx::frame_count() == 0) return 4;  // (the game has drawn: its memory is set up)
     std::string st = stage_name();
     if (st.empty()) return 4;  // the logos (the title is the first stage)
@@ -1031,6 +1032,7 @@ void set_save_path(SavePath path) {
 
 SlotInfo slot_info(int slot) {
     SlotInfo info;
+    if (release::is_color_splash(release::id())) return info;
     if (slot < 1 || slot > kAllSlots) return info;
     info.path = slot_path(slot);
     struct stat st{};
@@ -1058,6 +1060,10 @@ SlotInfo slot_info(int slot) {
 }
 
 void request_save(int slot, std::function<void(bool, const std::string&)> done) {
+    if (release::is_color_splash(release::id())) {
+        if (done) try { done(false, "save states off"); } catch (...) {}
+        return;
+    }
     if (slot < 1 || slot > kSlots) {
         if (done) try { done(false, "invalid slot"); } catch (...) {}
         return;
@@ -1076,6 +1082,10 @@ void request_save(int slot, std::function<void(bool, const std::string&)> done) 
 
 void request_load(int slot, std::function<void(bool, const std::string&)> done) {
     LoadResult result(std::move(done));
+    if (release::is_color_splash(release::id())) {
+        result.complete(false, "save states off");
+        return;
+    }
     if (slot < 1 || slot > kAllSlots) {
         result.complete(false, "invalid slot");
         return;
@@ -1140,6 +1150,7 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
 
 void set_start_hold(bool on) {
     std::lock_guard<std::mutex> lk(g_mu);
+    if (release::is_color_splash(release::id())) on = false;
     g_hold = on ? 1 : 0;
     g_hold_cv.notify_all();
 }
@@ -1148,12 +1159,17 @@ int writes_pending() { return g_writes.load(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
 void set_auto_interval(int minutes) {
+    if (release::is_color_splash(release::id())) {
+        g_auto_minutes = 0;
+        return;
+    }
     g_auto_minutes = std::max(0, minutes);
     LOG("[savestate] auto save %s", minutes > 0 ? ("every " + std::to_string(minutes) + " min").c_str() : "off");
 }
 int auto_interval() { return g_auto_minutes.load(); }
 
 void save_on_leave() {
+    if (release::is_color_splash(release::id())) return;
     if (g_loading || g_save_req.load() || !in_play()) return;  // the previous last session stays
     auto t0 = std::chrono::steady_clock::now();
     g_save_quiet = true;

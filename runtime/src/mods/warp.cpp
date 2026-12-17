@@ -225,6 +225,7 @@ std::atomic<bool> g_title_change{false};
 }  // namespace
 
 bool request_warp(const char* stage, int room, int spawn, int layer, const uint8_t* story, size_t story_len) {
+    if (release::is_color_splash(release::id())) return false;
     if (!loaded_save_or_title()) return false;
     if (story && story_len != kStoryLen) return false;
     request(stage, room, spawn, layer, story ? std::vector<uint8_t>(story, story + story_len) : std::vector<uint8_t>());
@@ -352,6 +353,7 @@ void warp_title_draw(Cpu* c, uint32_t scene) {
 }
 
 std::vector<uint8_t> story_block() {
+    if (release::is_color_splash(release::id())) return {};
     uint32_t s = loaded_save();
     if (!s) return {};
     std::vector<uint8_t> b(kStoryLen);
@@ -364,6 +366,7 @@ std::vector<uint8_t> story_block() {
 // the north-west corner, as the sea's rooms are numbered). Read by the render thread: a stage being
 // changed may give a half-written name once, which only costs a short extra visit.
 std::string current_area() {
+    if (release::is_color_splash(release::id())) return "";
     std::string s = name_at(kPlay + kStartStage);
     for (char c : s)
         if (c < 0x20 || c > 0x7E) return "";
@@ -377,6 +380,7 @@ std::string current_area() {
 }
 
 std::string warp_where() {
+    if (release::is_color_splash(release::id())) return "";
     if (!loaded_save()) return "";
     uint32_t p = kPlay;
     char b[64];
@@ -389,6 +393,7 @@ void warp_status(int64_t out[3]) {
     int ph = g_phase.load();
     out[0] = ph;
     out[1] = ph == kLoaded ? g_load_ms.load() : ph == kIdle ? 0 : now_ms() - g_t0.load();
+    if (release::is_color_splash(release::id())) return void(out[2] = 0);
     out[2] = event_mode_now();  // turbo.cpp: 0 none, 1 dialogue, 2 / 3 cutscene
 }
 

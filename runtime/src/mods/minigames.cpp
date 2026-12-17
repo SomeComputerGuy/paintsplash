@@ -1124,6 +1124,7 @@ bool wind_compass() {
 }
 
 int minigame_mode() {
+    if (release::is_color_splash(release::id())) return 0;
     if (choice_shown()) return 6;
     if (sequence_shown()) return 13;
     if (wind_compass()) return 11;

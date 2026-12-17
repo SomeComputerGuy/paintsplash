@@ -17,9 +17,9 @@ namespace gameid {
 namespace {
 
 const Build kBuilds[] = {
-    {Game::ColorSplash, "CS-USA", release::Id::CS_USA, 0x0267B084u,
+    {Game::ColorSplash, "CS-USA", release::Id::CS_USA, release::kCsUsaEntry,
      "0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc"},
-    {Game::ColorSplash, "CS-EUR", release::Id::CS_EUR, 0x0267B160u,
+    {Game::ColorSplash, "CS-EUR", release::Id::CS_EUR, release::kCsEurEntry,
      "6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2"},
     {Game::WindWakerHD, "USA", release::Id::USA, 0x028EA120u,
      "c4f0ab300542e0bfc462696850534e71db2ad02288a7eb55e5a4cd4062f16153"},
@@ -57,6 +57,11 @@ const Build* by_entry(uint32_t entry) {
     return nullptr;
 }
 
+uint32_t entry_of(const char* header) {
+    const uint8_t* h = (const uint8_t*)header;
+    return (uint32_t)h[0x18] << 24 | (uint32_t)h[0x19] << 16 | (uint32_t)h[0x1A] << 8 | h[0x1B];
+}
+
 std::string sha256_hex(const uint8_t* data, size_t n) {
     shasum::Sha256 s;
     if (n > 0) s.update(data, n);
@@ -83,10 +88,7 @@ std::string sha256_file(const std::string& path) {
 
 bool select(const std::string& sha256, uint32_t entry) {
     const Build* b = by_sha256(sha256);
-    if (!b) {
-        b = by_entry(entry);
-        if (b && b->game != Game::WindWakerHD) b = nullptr;
-    }
+    if (!b) b = by_entry(entry);
     if (!b) return false;
     release::select_id(b->releaseId);
     return true;

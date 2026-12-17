@@ -97,6 +97,12 @@ bool conducting() { return player_save() && (ld32(kPlay + kPlayerStatus1) & kCon
 bool wind_waker_conducting() { return conducting(); }
 
 void song_state(int32_t out[kSongStateLen]) {
+    if (release::is_color_splash(release::id())) {
+        for (int i = 0; i < kSongStateLen; i++) out[i] = 0;
+        out[1] = -1;
+        out[8] = -1;
+        return;
+    }
     uint32_t s = player_save();
     int32_t compass[2];
     out[0] = conducting() && !hud_wind_compass(compass) ? 1 : 0;  // (the conduct bit stays on under the wind compass)

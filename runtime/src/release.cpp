@@ -9,31 +9,25 @@
 #include <vector>
 
 #ifdef WWHD_RELEASE_MAPS
-// recomp_data.S: tools/recomp/release_eur.txt, release_jpn.txt
-extern "C" const char wwhd_release_eur[], wwhd_release_eur_end[], wwhd_release_jpn[], wwhd_release_jpn_end[];
+extern "C" const char wwhd_release_cs_eur[], wwhd_release_cs_eur_end[];
 #endif
 
 namespace release {
 namespace {
-
-constexpr uint32_t kUsaEntry = 0x028EA120;
-constexpr uint32_t kCsUsaEntry = 0x0267B084;
-constexpr uint32_t kCsEurEntry = 0x0267B160;
 
 struct Range {
     uint32_t lo, hi;
     int32_t delta;
 };
 struct Map {
-    uint32_t entry = 0;
     std::vector<Range> code, data;
     // entries of changed functions and hook addresses inside them (USA, other), sorted by USA address
     std::vector<std::pair<uint32_t, uint32_t>> funcs, rfuncs;  // rfuncs: (other, USA), sorted
     std::string text;
 };
 
-Id g_id = Id::USA;
-Id g_boot = Id::USA;
+Id g_id = Id::CS_USA;
+Id g_boot = Id::CS_USA;
 
 // before every other initializer of the library (priority 101): the app sets WWHD_RELEASE from the game's
 // meta.xml before System.loadLibrary, so that GD() / GC() in file-level constants map to this game (upstream sets
@@ -41,10 +35,7 @@ Id g_boot = Id::USA;
 __attribute__((constructor(101))) void boot_release() {
     const char* r = getenv("WWHD_RELEASE");
     if (!r) return;
-    if (!strcmp(r, "EUR")) g_id = g_boot = Id::EUR;
-    else if (!strcmp(r, "JPN")) g_id = g_boot = Id::JPN;
-    else if (!strcmp(r, "CS-USA")) g_id = g_boot = Id::CS_USA;
-    else if (!strcmp(r, "CS-EUR")) g_id = g_boot = Id::CS_EUR;
+    if (!strcmp(r, "CS-EUR")) g_id = g_boot = Id::CS_EUR;
 }
 
 Map parse(const char* begin, const char* end) {
@@ -64,8 +55,7 @@ Map parse(const char* begin, const char* end) {
         char* q = (char*)c + strlen(kind);
         uint32_t a = (uint32_t)strtoul(q, &q, 16), b = (uint32_t)strtoul(q, &q, 16);
         int32_t d = (int32_t)strtol(q, &q, 16);
-        if (!strcmp(kind, "entry")) m.entry = b;
-        else if (!strcmp(kind, "func") || !strcmp(kind, "site")) m.funcs.push_back({a, b});
+        if (!strcmp(kind, "func") || !strcmp(kind, "site")) m.funcs.push_back({a, b});
         else if (!strcmp(kind, "code")) m.code.push_back({a, b, d});
         else if (!strcmp(kind, "data")) m.data.push_back({a, b, d});
     }
@@ -81,8 +71,7 @@ const Map& map_of(Id id) {
     static std::once_flag once;
     std::call_once(once, [] {
 #ifdef WWHD_RELEASE_MAPS
-        maps[(int)Id::EUR] = parse(wwhd_release_eur, wwhd_release_eur_end);
-        maps[(int)Id::JPN] = parse(wwhd_release_jpn, wwhd_release_jpn_end);
+        maps[(int)Id::CS_EUR] = parse(wwhd_release_cs_eur, wwhd_release_cs_eur_end);
 #endif
     });
     return maps[(int)id];
@@ -97,10 +86,6 @@ const Range* find(const std::vector<Range>& v, uint32_t a) {
 
 // the release with this executable entry point
 bool release_of(uint32_t entryPoint, Id& out) {
-    if (entryPoint == kUsaEntry) {
-        out = Id::USA;
-        return true;
-    }
     if (entryPoint == kCsUsaEntry) {
         out = Id::CS_USA;
         return true;
@@ -109,11 +94,6 @@ bool release_of(uint32_t entryPoint, Id& out) {
         out = Id::CS_EUR;
         return true;
     }
-    for (Id id : {Id::EUR, Id::JPN})
-        if (map_of(id).entry && entryPoint == map_of(id).entry) {
-            out = id;
-            return true;
-        }
     return false;
 }
 
@@ -130,6 +110,7 @@ void select_id(Id id) { g_id = id; }
 
 Id id() { return g_id; }
 Id boot_id() { return g_boot; }
+bool is_color_splash(Id id) { return id == Id::CS_USA || id == Id::CS_EUR; }
 const char* name() { return name_of(g_id); }
 const char* name_of(Id id) {
     switch (id) {
@@ -147,7 +128,7 @@ const char* name_of_entry(uint32_t entryPoint) {
 }
 
 uint32_t code(uint32_t usa) {
-    if (g_id == Id::USA) return usa;
+    if (g_id == Id::CS_USA) return usa;
     const Map& m = map_of(g_id);
     if (const Range* r = find(m.code, usa)) return usa + r->delta;
     auto it = std::lower_bound(m.funcs.begin(), m.funcs.end(), std::make_pair(usa, 0u));
@@ -156,13 +137,13 @@ uint32_t code(uint32_t usa) {
 }
 
 uint32_t data(uint32_t usa) {
-    if (g_id == Id::USA) return usa;
+    if (g_id == Id::CS_USA) return usa;
     const Range* r = find(map_of(g_id).data, usa);
     return r ? usa + r->delta : usa;
 }
 
 uint32_t usa_code(uint32_t addr) {
-    if (g_id == Id::USA) return addr;
+    if (g_id == Id::CS_USA) return addr;
     const Map& m = map_of(g_id);
     for (const Range& r : m.code)  // few ranges: a scan in this direction is fine
         if (addr >= r.lo + r.delta && addr < r.hi + r.delta) return addr - r.delta;
@@ -172,7 +153,7 @@ uint32_t usa_code(uint32_t addr) {
 
 std::string map_text(uint32_t entryPoint) {
     Id id;
-    if (!release_of(entryPoint, id) || id == Id::USA) return {};
+    if (!release_of(entryPoint, id) || id == Id::CS_USA) return {};
     return map_of(id).text;
 }
 

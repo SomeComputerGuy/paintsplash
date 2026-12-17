@@ -402,7 +402,10 @@ void set_picto_pages(bool on) {
 void picto_page_request(int dir) { g_request = dir; }
 bool picto_album_open() { return g_on && r_action() == 0x48; }
 int picto_count() { return save_object() ? ld8(working() + kCount) : 0; }
-bool picto_album_shown() { return save_object() && (r_action() == 0x48 || hud_album_screen()); }
+bool picto_album_shown() {
+    if (release::is_color_splash(release::id())) return false;
+    return save_object() && (r_action() == 0x48 || hud_album_screen());
+}
 
 // The picto the album shows and what it caught (the gold medal, "BestShotMark_00"): the album viewer (the texture
 // cache object above) keeps its counter's number at +0x880 and the count at +0x881; the slot is the order's entry

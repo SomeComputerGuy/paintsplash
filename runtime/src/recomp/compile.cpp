@@ -163,8 +163,10 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         err = "this game version is not supported (RPX sha256 " + prog.sha256 + ")";
         return false;
     }
+    const bool colorSplash = release::is_color_splash(release::id());
+    if (colorSplash) fprintf(stderr, "[recomp] %s: empty hook list for Color Splash (Wind Waker hooks and hot list are not applied)\n", release::name());
     Hooks hooks;
-    if (!hooks.parse(opt.hooksText, err)) return false;
+    if (!hooks.parse(colorSplash ? std::string() : opt.hooksText, err)) return false;
 
     static std::once_flag init;
     std::call_once(init, [] {
@@ -202,7 +204,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::vector<uint32_t> hot;
     std::set<uint32_t> hotSet;
     {
-        std::istringstream in(opt.hotText);
+        std::istringstream in(colorSplash ? std::string() : opt.hotText);
         std::string line, only;
         while (std::getline(in, line)) {
             if (parse_builds_directive(line, only)) {

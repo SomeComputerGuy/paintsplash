@@ -32,6 +32,7 @@ bool save_new_game(uint32_t save) {
 }
 
 int progress_data(uint8_t out[kProgressLen]) {
+    if (release::is_color_splash(release::id())) return 0;
     uint32_t s = player_save();
     char stage[9] = {};
     memcpy(stage, mem::ptr(kPlay + kStartStage), 8);
