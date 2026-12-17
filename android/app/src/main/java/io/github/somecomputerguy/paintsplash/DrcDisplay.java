@@ -41,7 +41,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private long generation; private Runnable recovery;
     private int failedDisplay = -1, invalidShows;
     private boolean wanted, invalidRetryPending;
-    private boolean fill;    // the GamePad picture takes the display's shape (else 16:9 with bars)
 
     DrcDisplay(MainActivity a, Listener l) {
         activity = a;
@@ -81,23 +80,19 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     // a phone as the GamePad (PadHost): the picture goes into its video encoder's surface instead of a display
     private android.view.Surface remote;
-    private float remoteAspect;  // the video's shape
 
     /** the GamePad picture into `s` (another device as the GamePad), null: back to a display or the main window */
-    void setRemote(android.view.Surface s, float aspect) {
-        remoteAspect = aspect;
+    void setRemote(android.view.Surface s) {
         if (s == remote) return;
         if (remote != null) {
             remote = null;
             Native.drcSurfaceChanged(null);
-            applyAspect();
             listener.onDrcDisplayChanged(false);
         }
         if (s != null) {
             if (screen != null) dismissScreen(screen);
             remote = s;
             Native.drcSurfaceChanged(s);
-            applyAspect();
             listener.onDrcDisplayChanged(true);
         }
         update();
@@ -108,15 +103,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (w != wanted || (w && invalidShows >= 4)) clearFailure();
         wanted = w;
         update();
-    }
-
-    /** the GamePad picture in the display's shape (the game draws it so), or 16:9 with bars */
-    void setFill(boolean f) { fill = f; applyAspect(); }
-
-    private void applyAspect() {
-        Screen s = screen;
-        if (s != null && s.tv) return;  // (the game picture there: the GamePad picture's shape is the main window's)
-        Native.setDrcAspect(remote != null ? (fill ? remoteAspect : 0) : (fill && s != null && s.w > 0 && s.h > 0 ? s.w / (float) s.h : 0));
     }
 
     void release() {
@@ -147,7 +133,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         Display d = wanted && remote == null ? available() : null;
         if (screen != null && (d == null || screen.getDisplay().getDisplayId() != d.getDisplayId())) {
             dismissScreen(screen);
-            applyAspect();
             listener.onDrcDisplayChanged(false);
         }
         if (screen == null && d != null && remote == null) {
@@ -155,13 +140,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (failedDisplay != d.getDisplayId()) invalidShows = 0;
             final long token = generation;
             try {
-                Screen s = new Screen(activity, d, this::applyAspect, () -> remote != null, tvPicture, token);
+                Screen s = new Screen(activity, d, () -> remote != null, tvPicture, token);
                 s.setOnDismissListener(x -> {
                     if (screen == s) {
                         screen = null;
                         ++generation;
                         publishNull(s);
-                        applyAspect();
                         listener.onDrcDisplayChanged(false);
                         scheduleRecovery(generation, 500);
                     }
@@ -196,7 +180,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private final class Screen extends Presentation implements SurfaceHolder.Callback {
         private int w, h;
         private android.view.Surface surface;
-        private final Runnable sizeChanged;
         private final java.util.function.BooleanSupplier remoteActive;
         private final long token;
         private final RectF pic = new RectF();
@@ -204,9 +187,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private float lastX, lastY;
         boolean tv;
 
-        Screen(Context outer, Display d, Runnable sizeChanged, java.util.function.BooleanSupplier remoteActive, boolean tv, long token) {
+        Screen(Context outer, Display d, java.util.function.BooleanSupplier remoteActive, boolean tv, long token) {
             super(outer, d);
-            this.sizeChanged = sizeChanged; this.remoteActive = remoteActive; this.tv = tv; this.token = token;
+            this.remoteActive = remoteActive; this.tv = tv; this.token = token;
         }
 
         @Override
@@ -245,7 +228,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (remoteActive.getAsBoolean()) return;
             Native.setDrcPhysical(width, height);
             Native.drcSurfaceChanged(holder.getSurface());
-            sizeChanged.run();
         }
 
         @Override
@@ -266,7 +248,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (tv == now) return;
             tv = now;
             if (surface != null && now) { Native.drcSurfaceChanged(null); Native.setDrcPhysical(0, 0); Native.setTvPhysical(w, h); Native.tvOutSurfaceChanged(surface); }
-            else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); sizeChanged.run(); }
+            else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); }
             if (now && touchPointer != -1) { touchPointer = -1; sendTouch(false, lastX, lastY); }
         }
 

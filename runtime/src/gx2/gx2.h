@@ -35,7 +35,7 @@ void copy_to_scan(uint32_t colorBuffer, uint32_t target);  // target: 1 = TV, 4 
 void swap();                     // present the TV scan buffer
 void cache_warm_held();          // the game holds without frames: more of the shader cache warming at once
 // aspect ratio of the TV and the GamePad picture from the next frame on (aspect.cpp)
-void set_frame_aspect(float a, float drc);
+void set_frame_aspect(float a);
 // a render target of this guest size is widened (taller) for the aspect ratio: by kx, ky
 bool target_aspect_factors(uint32_t w, uint32_t h, float& kx, float& ky);
 // a render target of the TV picture's shape (not the GamePad's 854x480), whatever the aspect setting

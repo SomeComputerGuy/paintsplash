@@ -177,16 +177,14 @@ static bool screen_shaped(const Surface* s) {
 // resolution scale. Draws keep their guest viewports, which then cover the wider image, and the
 // game's projections are widened to match (Hor+), so every full-screen pass lines up. The factor
 // travels with the swap command and changes between frames only (render thread).
-// The GamePad's 854x480 family gets its own factors: the GamePad picture on a second display of
-// another shape (aspect.cpp "GamePad picture"; only the layouts adapt to it).
-static float g_aspect_kx = 1.0f, g_aspect_ky = 1.0f, g_drc_kx = 1.0f, g_drc_ky = 1.0f;
+static float g_aspect_kx = 1.0f, g_aspect_ky = 1.0f;
 static void aspect_factors(float a, float& kx, float& ky) {
     const float base = 16.0f / 9.0f;
     if (!(a > 0.49f && a < 8.0f)) a = base;
     kx = a >= base ? a / base : 1.0f;
     ky = a >= base ? 1.0f : base / a;
 }
-void set_frame_aspect(float a, float drc) {
+void set_frame_aspect(float a) {
     float kx, ky;
     aspect_factors(a, kx, ky);
     if (kx != g_aspect_kx || ky != g_aspect_ky) LOG("[gfx] aspect %.4f: TV targets x%.4f wide, x%.4f tall", a, kx, ky);
@@ -194,10 +192,6 @@ void set_frame_aspect(float a, float drc) {
     g_aspect_ky = ky;
     g_tv_kx_shown = kx;
     g_tv_ky_shown = ky;
-    aspect_factors(drc, kx, ky);
-    if (kx != g_drc_kx || ky != g_drc_ky) LOG("[gfx] GamePad aspect %.4f: GamePad targets x%.4f wide, x%.4f tall", drc, kx, ky);
-    g_drc_kx = kx;
-    g_drc_ky = ky;
 }
 static float tv_base_scale() {
     return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, g_aspect_kx, g_aspect_ky,
@@ -218,10 +212,7 @@ bool target_is_tv(uint32_t w, uint32_t h) { return tv_shaped(w, h) && !is_drc_86
 bool target_is_drc(uint32_t w, uint32_t h) { return drc_shaped(w, h) || is_drc_864(w, h); }
 bool target_aspect_factors(uint32_t w, uint32_t h, float& kx, float& ky) {
     kx = ky = 1.0f;
-    if (drc_shaped(w, h) || is_drc_864(w, h)) {
-        kx = g_drc_kx;
-        ky = g_drc_ky;
-    } else if (tv_shaped(w, h)) {
+    if (target_is_tv(w, h)) {
         kx = g_aspect_kx;
         ky = g_aspect_ky;
     }

@@ -314,7 +314,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else if (padHost != null) {
             padHost.stop();
             padHost = null;
-            padRemote(null, 0);
+            padRemote(null);
             padTvOut(null);
             pushInput();
         }
@@ -435,10 +435,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** the GamePad picture into another device's video (null: back here) */
-    void padRemote(android.view.Surface s, float aspect) {
+    void padRemote(android.view.Surface s) {
         if (drcDisplay == null && s == null) return;
         updateDrcDisplay();
-        drcDisplay.setRemote(s, aspect);
+        drcDisplay.setRemote(s);
     }
 
     private boolean tvOut;  // the TV picture goes to another device (its screen)
@@ -1438,23 +1438,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
     }
 
-    // the GamePad picture there in the display's shape (its background reaches the edges) or 16:9
-    boolean drcFill() { return prefs.getBoolean("drc_fill", true); }
-
-    /** the TV picture covers the whole screen (rendered in the screen's shape, or stretched / filled), not 16:9 with bars */
-    boolean tvFillsScreen() { return prefs.getInt("render_aspect", 0) != 0 || prefs.getInt("tv_aspect", 0) != 0; }
-
-    void setDrcFill(boolean on) {
-        prefs.edit().putBoolean("drc_fill", on).apply();
-        if (drcDisplay != null) drcDisplay.setFill(on);
-        updateLayout();
-    }
-
     private void updateDrcDisplay() {
-        if (drcDisplay == null) {
-            drcDisplay = new DrcDisplay(this, active -> updateLayout());
-            drcDisplay.setFill(drcFill());
-        }
+        if (drcDisplay == null) drcDisplay = new DrcDisplay(this, active -> updateLayout());
         drcDisplay.setTvPicture(gameOnSecondDisplay());
         drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));
     }
@@ -1517,11 +1502,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setLayout(new float[] {shownTv.left * k, shownTv.top * k, shownTv.right < 0 ? -1 : shownTv.width() * k, shownTv.right < 0 ? -1 : shownTv.height() * k},
                 shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
         if (shownDrc != null) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
-        // the GamePad picture of + takes the TV picture's shape: no jump between the two. The game lays it out in
-        // that shape also while it's hidden (no GamePad picture in this layout), so + shows it ready, not 16:9 first
-        boolean fillDrc = (drcShown || drc == null) && tvFillsScreen();
-        if (!drcOnOwnDisplay()) Native.setDrcAspect(fillDrc ? W / H : 0);
-        controls.setDrcRect(drc == null ? null : fillDrc ? drc : fit(drc, DRC_ASPECT));
+        controls.setDrcRect(drc == null ? null : fit(drc, DRC_ASPECT));
         controls.setTvRect(tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(prefs.getBoolean("perf_hud", false));
         controls.setPerfItems(prefs.getInt("perf_items", ControlsView.PERF_ALL));

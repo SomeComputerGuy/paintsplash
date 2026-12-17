@@ -62,7 +62,6 @@ final class Native {
 
     static native void setPad(int buttons, float lx, float ly, float rx, float ry);
     static native void setTouch(boolean down, float x, float y);
-    static native void setDrcAspect(float aspect);
     static native void setTvPhysical(int w, int h);
     static native void setDrcPhysical(int w, int h);
     static native float drcPictureAspect();

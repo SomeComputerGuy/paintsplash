@@ -511,7 +511,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
 #endif
     case OP_SWAP:
-        if (n) gfx::set_frame_aspect(gx2::bitsf(p[0]), n > 1 ? gx2::bitsf(p[1]) : 0.0f);  // aspect ratios from the next frame on (aspect.cpp)
+        if (n) gfx::set_frame_aspect(gx2::bitsf(p[0]));
         gfx::swap();
         break;
     case OP_SETUP_CONTEXT:
@@ -890,9 +890,8 @@ HLE(gx2, GX2SwapScanBuffers) {
         }
         LOG("%s", buf);
     }
-    float drc;
-    float a = aspect::on_swap(drc);  // aspect ratios of the next frame (game projections, render targets)
-    emit_host(OP_SWAP, {gx2::fbits(a), gx2::fbits(drc)});
+    float a = aspect::on_swap();
+    emit_host(OP_SWAP, {gx2::fbits(a)});
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();
