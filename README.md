@@ -141,6 +141,9 @@ Fixes and features taken from the upstream projects ("ZeldaWWHDRecomp" is the or
 - The Wii U calendar clock (OSGetTime, `runtime/src/hle/os_time.h`, `threads.cpp`): ZeldaWWHDRecomp devel 2dd617a3 + 04e1618c (upstream #322).
 - OSRendezvous with one arrival flag per core (`threads.cpp`): upstream aaa5fcde.
 - Equivalent continuations when save states compare call chains (`thread_chain.h`): upstream #565.
+- The render queue lock is never destroyed, so exit() cannot pull it from the render thread (`gx2_core.cpp`): upstream 363af55e.
+- The scheduler cores are never destroyed, so exit() cannot pull them from running threads (`threads.cpp`): upstream 917ceeec.
+- Sounds the game plays on the GamePad alone are mixed into the main output (`ax.cpp`): upstream 0f6c3752 (#218).
 - GX2CopySurface finishes before it returns, which fixed an intermittent boot crash (`gx2_core.cpp`): ZeldaWWHDRecomp 5070881.
 - MUL/MULADD give 0 for 0 times anything, as Cemu does (`vk_draw.cpp`): ZeldaWWHDRecomp 0dfd3c3.
 - Uniform blocks are compared instead of reused by write tracking (`vk_draw.cpp`): a pull request's commit 4832d83.
@@ -154,5 +157,11 @@ Fixes and features taken from the upstream projects ("ZeldaWWHDRecomp" is the or
 - A 90/120 Hz panel may drop to 60 Hz (`vk_device.cpp`): pull request #8 by SSunnKing, 62a723b.
 - Turnip always renders in tiles (GMEM), except on Adreno 6xx (`MainActivity.java`): pull request #8 by SSunnKing.
 - Turnip without UBWC compression on Adreno 6xx (`MainActivity.java`): WindWakerHD-Android-Plus d2ef429, b3db777.
+- The generated 60 fps in-between frames (`reproj.cpp`): WindWakerHD-Android-Plus 84b0ff2 by Nycolazs.
+- Upload chunks beyond a few are given back after an area load (`vk_device.cpp`): WindWakerHD-Android-Plus e8d20b8.
+- Huawei GPUs use the CPU texture decoder (`bc_decoder_choice.h`, GreenNaugahyde/ZeldaWWHDRecompAndroid issue #53): Nycolazs/WindWakerHD-Android-Plus 74f24f4 via GreenNaugahyde/ZeldaWWHDRecompAndroid db65d60 (v0.9.9), MPL-2.0.
+- The BC texture decoder shader written for fragile mobile shader compilers (`bc_decode.comp`): ZeldaWWHDRecomp d17240e7 via WindWakerHD-Android-Plus 74f24f4.
+- Pixel colour outputs never carry NaN or infinity (`LatteDecompiler.h`): WindWakerHD-Android-Plus 5135aa9.
+- PowerVR D-Series byte swap done through floats (`LatteDecompilerEmitGLSLAttrDecoder.cpp`): ZeldaWWHDRecomp issue #207.
 
 How the recompilation works: [docs/how-it-works.md](docs/how-it-works.md).

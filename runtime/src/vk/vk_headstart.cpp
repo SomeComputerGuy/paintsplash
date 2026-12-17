@@ -326,7 +326,7 @@ bool build_pack(const Template& t, uint64_t fingerprint, const std::string& path
     FILE* f = fopen(tmp.c_str(), "wb");
     if (!f) return false;
     uint32_t hdr[4] = {kPackVersion, 0, (uint32_t)finder.found.size(), (uint32_t)raw.size()};
-    fwrite("WWHP", 4, 1, f);
+    fwrite("PSHP", 4, 1, f);
     fwrite(&hdr[0], 4, 1, f);
     fwrite(&fingerprint, 8, 1, f);
     fwrite(&hdr[2], 4, 2, f);
@@ -340,7 +340,7 @@ bool build_pack(const Template& t, uint64_t fingerprint, const std::string& path
 bool read_pack(const std::string& path, uint64_t fingerprint, size_t programs, Bytes& raw,
                std::vector<std::pair<const uint8_t*, uint32_t>>& code) {
     Bytes file;
-    if (!read_file(path, file) || file.size() < 24 || memcmp(file.data(), "WWHP", 4) != 0) return false;
+    if (!read_file(path, file) || file.size() < 24 || memcmp(file.data(), "PSHP", 4) != 0) return false;
     uint64_t fp;
     memcpy(&fp, &file[8], 8);
     if (le32(&file[4]) != kPackVersion || fp != fingerprint || le32(&file[16]) != programs) return false;

@@ -1,10 +1,4 @@
 #version 450
-// BC decoder (vk_surfaces.cpp bc_decoder): one invocation per 4x4 block on a 3D dispatch (x, y: block
-// column and row, z: slice). Written for fragile mobile shader compilers (the original project's
-// d17240e7, via WindWakerHD-Android-Plus 74f24f4): each block word is loaded once into a local, every
-// selector and endpoint is cut out of a known word with a bounded shift, there are no local arrays
-// (nothing indexed dynamically), no module-scope mutable state, no signed division (signed BC4/BC5
-// divide magnitudes), no division by a non-constant and no splitting of a 1D index into a 2D group grid.
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(std430, binding = 0) readonly buffer Src { uint src[]; };
 layout(std430, binding = 1) writeonly buffer Dst { uint dst[]; };

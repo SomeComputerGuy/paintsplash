@@ -334,14 +334,6 @@ Workers g_workers;
 // ---------------------------------------------------------------- fetch shaders
 static std::unordered_map<uint64_t, LatteFetchShader*> g_fetch;
 
-// Fetch "programs" besides the game's microcode: ours from GX2InitFetchShaderEx ("WWFS", see
-// gx2_resources.cpp) and the code-free form of a parsed microcode fetch shader ("WWFP", for shader
-// head-start templates): the attributes as parsed, plus the microcode's hash, so it gets the key of
-// the program it stands for. Big-endian words like guest memory: magic, size in bytes, hash (high,
-// low), valid groups, invalid groups, attributeBufferMask, 0; per group (valid ones first): buffer |
-// attribute count << 8 | vertex access << 16 | instance access << 17, minOffset,
-// totalAttribRangeSize; per attribute: semantic | format << 8 | fetchType << 16 | nfa << 24,
-// isSigned | endianSwap << 8 | buffer << 16, ds[0..3] (a byte each), aluDivisor, offset.
 constexpr uint32_t kFetchOurs = 0x57574653, kFetchCodeFree = 0x57574650;
 
 static std::vector<uint8_t> fetch_code_free(const LatteFetchShader* fs, uint64_t programHash) {
@@ -3927,7 +3919,7 @@ static void template_export(const std::string& cachePath) {
         if (FILE* a = fopen(ap.c_str(), "rb")) {
             char magic[4];
             uint32_t len, n;
-            while (fread(magic, 4, 1, a) == 1 && !memcmp(magic, "WWHA", 4) && fread(&len, 4, 1, a) == 1 && len < 256) {
+            while (fread(magic, 4, 1, a) == 1 && !memcmp(magic, "PSHA", 4) && fread(&len, 4, 1, a) == 1 && len < 256) {
                 std::string name(len, '\0');
                 if (fread(name.data(), 1, len, a) != len || fread(&n, 4, 1, a) != 1 || n > (1u << 24)) break;
                 std::vector<uint64_t> h(n);
@@ -3997,7 +3989,7 @@ uint32_t shader_use_load(const std::string& path) {
     if (!f) return 0;
     uint32_t hdr[4] = {};
     uint32_t sessions = 0;
-    if (fread(hdr, sizeof hdr, 1, f) == 1 && !memcmp(hdr, "WWHU", 4) && hdr[1] == 1) {
+    if (fread(hdr, sizeof hdr, 1, f) == 1 && !memcmp(hdr, "PSHU", 4) && hdr[1] == 1) {
         sessions = hdr[2];
         const uint32_t keep = cache_keep_sessions();
         std::vector<uint8_t> raw((size_t)hdr[3] * 12);
@@ -4037,7 +4029,7 @@ static void shader_use_save() {
     for (; g_used_merged < g_used_keys.size(); g_used_merged++) g_use[g_used_keys[g_used_merged]] = g_use_session;
     std::vector<uint8_t> data(16 + g_use.size() * 12);
     uint32_t hdr[4] = {0, 1, g_use_session, (uint32_t)g_use.size()};
-    memcpy(hdr, "WWHU", 4);
+    memcpy(hdr, "PSHU", 4);
     memcpy(data.data(), hdr, 16);
     size_t at = 16;
     for (auto& [key, last] : g_use) {

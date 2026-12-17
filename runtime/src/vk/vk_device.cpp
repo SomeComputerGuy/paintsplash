@@ -91,9 +91,6 @@ std::vector<VkDescriptorPool> g_pool_free, g_pool_used;
 VkDescriptorPool g_pool_cur = VK_NULL_HANDLE;
 }  // namespace
 
-// Free upload chunks beyond a few are given back (every 300 frames): an area's load uploads hundreds
-// of MB of textures in a few frames, and the chunks it took stayed allocated for the session
-// (WindWakerHD-Android-Plus e8d20b8). Larger-than-standard ones go first.
 static void trim_upload_chunks() {
     constexpr size_t kKeep = 4;
     if (R.frame % 300) return;

@@ -214,7 +214,7 @@ HLE(gx2, GX2SetComputeShader) {
 //   +0 location | buffer << 8 | indexType << 16 | endianSwap << 24
 //   +4 offset, +8 format | aluDivisor << 16, +C destSel
 namespace gx2 {
-constexpr uint32 kFetchMagic = 0x57574653;  // "WWFS"
+constexpr uint32 kFetchMagic = 0x57574653;
 
 static LatteConst::VertexFetchEndianMode default_endian(uint32 fmt) {
     switch (fmt) {

@@ -1,8 +1,3 @@
-// 60 fps (generated): the game runs at its own 30 frames a second, and after each real frame an
-// in-between one is made on the GPU and shown half a frame later (from WindWakerHD-Android-Plus,
-// vk/reproj.cpp at 84b0ff2, by Nycolazs).
-// It runs in the frame generation path (vk_device.cpp present_frame_fg): the window picture is
-// composed as usual, record() copies it and makes the in-between one, the present thread shows both.
 #include "reproj.h"
 
 #include <algorithm>

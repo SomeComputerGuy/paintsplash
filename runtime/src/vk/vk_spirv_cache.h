@@ -17,7 +17,7 @@ size_t spirv_cache_pending();
 }
 
 namespace gfx::spirv_cache {
-inline constexpr char kMagic[] = "WWVKSC04";
+inline constexpr char kMagic[] = "PSVKSC04";
 inline constexpr size_t kHeaderBytes = 40;
 inline constexpr size_t kMaxBytes = 128u * 1024u * 1024u;
 inline constexpr size_t kMaxSourceBytes = 4u * 1024u * 1024u;
