@@ -38,22 +38,23 @@ tasks.register('checkJniNames', Exec) {
 tasks.named('preBuild') { dependsOn tasks.named('checkJniNames') }
 
 android {
-    namespace 'io.github.somecomputerguy.paintsplash'
+    namespace = 'io.github.somecomputerguy.paintsplash'
     buildFeatures {
-        buildConfig true
+        buildConfig = true
     }
     // translations (res/values-xx) may cover only part of the texts: the rest shows in English
     lint {
         disable 'MissingTranslation'
     }
-    compileSdk 36
-    buildToolsVersion '35.0.0'
-    ndkVersion(project.findProperty('paintsplashNdkVersion') ?: '27.2.12479018')
+    compileSdk = 37
+    compileSdkMinor = 2
+    buildToolsVersion = '37.0.0'
+    ndkVersion = project.findProperty('paintsplashNdkVersion') ?: '30.0.16248370'
 
     defaultConfig {
         applicationId 'io.github.somecomputerguy.paintsplash'
         minSdk 30          // Vulkan 1.1, AAudio, 39-bit+ address space handling
-        targetSdk 36
+        targetSdk = 37
         // -PpaintsplashVersionCode / -PpaintsplashVersionName for a release; raise the code with every APK you share
         versionCode((project.findProperty('paintsplashVersionCode') ?: '25') as int)
         versionName project.findProperty('paintsplashVersionName') ?: '0.9.9f'
@@ -125,7 +126,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.findByName('release')
+            signingConfig = signingConfigs.findByName('release')
             externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release' } }
         }
         debug {
@@ -158,18 +159,19 @@ android {
     externalNativeBuild {
         cmake {
             path file('../../CMakeLists.txt')
+            version = '4.1.2'
             buildStagingDirectory file((project.findProperty('paintsplashBuildStagingDir') ?: file('../../build/android-cxx').path) as String)
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_24
+        targetCompatibility = JavaVersion.VERSION_24
     }
 
     packaging {
         jniLibs {
-            useLegacyPackaging false   // stored uncompressed and mapped directly from the APK
+            useLegacyPackaging = false   // stored uncompressed and mapped directly from the APK
         }
     }
 }

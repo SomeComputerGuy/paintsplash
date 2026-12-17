@@ -628,6 +628,8 @@
     <string name="pad_back_to_game">Terug naar het spel</string>
     <string name="pad_connecting">Met %1$s verbinden…</string>
     <string name="pad_failed">Geen verbinding: %1$s</string>
+    <string name="local_network_denied">Andere apparaten in deze wifi zijn alleen bereikbaar met de toestemming Apparaten in de buurt. Sta die toe in de instellingen van deze app (Rechten > Apparaten in de buurt) en probeer het opnieuw.</string>
+    <string name="local_network_settings">Instellingen openen</string>
     <string name="pad_lost">De verbinding met het andere apparaat is verloren. Opnieuw proberen…</string>
     <string name="pad_code_title">Code</string>
     <string name="pad_code_text">Typ de code die het andere apparaat toont:</string>

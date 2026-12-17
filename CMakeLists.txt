@@ -160,8 +160,8 @@ elseif(ANDROID)
                        URL_HASH SHA256=c4f6bbe6b5a45c2eb610ca9d231158e313086d5b1a40c9922cb42b597419b14e SOURCE_SUBDIR none)
   # volk: Vulkan entry points loaded at run time, from the system's libvulkan or (libadrenotools)
   # one that loads a GPU driver the user installed; tag matching the NDK's Vulkan headers
-  FetchContent_Declare(volk URL https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.3.275.0.tar.gz
-                       URL_HASH SHA256=b68d24e139190e49e5eafd72894f6e85c80472b8745bddc6ef91d6bf339df813 SOURCE_SUBDIR none)
+  FetchContent_Declare(volk URL https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.335.0.tar.gz
+                       URL_HASH SHA256=ca2beb1ab9bf272895bc0152ef29b437d178d837bae4a76d0022b7bbafb3c483 SOURCE_SUBDIR none)
   FetchContent_Declare(adrenotools GIT_REPOSITORY https://github.com/bylaws/libadrenotools.git
                        GIT_TAG 8fae8ce254dfc1344527e05301e43f37dea2df80 GIT_SUBMODULES_RECURSE TRUE)
   if(NOT CMAKE_ANDROID_ARCH_ABI)

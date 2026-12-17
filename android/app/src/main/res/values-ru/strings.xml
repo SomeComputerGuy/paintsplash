@@ -614,6 +614,8 @@
     <string name="pad_back_to_game">Назад в игру</string>
     <string name="pad_connecting">Подключение к %1$s…</string>
     <string name="pad_failed">Нет соединения: %1$s</string>
+    <string name="local_network_denied">Другие устройства в этой сети Wi-Fi доступны только с разрешением «Устройства поблизости». Разрешите его в настройках этого приложения (Разрешения > Устройства поблизости) и повторите попытку.</string>
+    <string name="local_network_settings">Открыть настройки</string>
     <string name="pad_lost">Связь с другим устройством потеряна. Пробую снова…</string>
     <string name="pad_code_title">Код</string>
     <string name="pad_code_text">Введите код, который показывает другое устройство:</string>

@@ -643,6 +643,8 @@
     <string name="pad_back_to_game">Back to the game</string>
     <string name="pad_connecting">Connecting to %1$s…</string>
     <string name="pad_failed">No connection: %1$s</string>
+    <string name="local_network_denied">Other devices in this Wi-Fi can be reached only with the Nearby devices permission. Allow it in this app\'s settings (Permissions > Nearby devices), then try again.</string>
+    <string name="local_network_settings">Open settings</string>
     <string name="pad_lost">The connection to the other device is lost. Trying again…</string>
     <string name="pad_code_title">Code</string>
     <string name="pad_code_text">Type the code the other device shows:</string>

@@ -413,7 +413,7 @@ public final class PadActivity extends Activity {
         box.addView(tvList);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.addView(GameUi.barButton(this, getString(R.string.pad_address), v -> askAddress()), buttonLp());
+        row.addView(GameUi.barButton(this, getString(R.string.pad_address), v -> localNetwork.use(this::askAddress)), buttonLp());
         row.addView(GameUi.barButton(this, getString(RECEIVER ? R.string.receiver_close : R.string.pad_back_to_game),
                 v -> leaveSearchNow()), buttonLp());
         box.addView(row);
@@ -512,7 +512,19 @@ public final class PadActivity extends Activity {
         return true;
     }
 
+    private final LocalNetwork localNetwork = GameUi.localNetwork(this, null);
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        localNetwork.onResult(code, results);
+    }
+
     private void startDiscovery() {
+        localNetwork.use(() -> { if (!isDestroyed()) discover(); });
+    }
+
+    private void discover() {
         if (screenRole() && waiting == null) waiting = new ScreenFinder.Waiting(this, PadHost.deviceName(this), this::invited);
         if (discovery != null) return;
         discovery = new NsdManager.DiscoveryListener() {

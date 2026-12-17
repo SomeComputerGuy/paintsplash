@@ -9,7 +9,7 @@ OUT_DIR="${TURNIP_OUT:-${OUT_DIR:-$HOME/.cache/paintsplash-turnip/out}}"
 JOBS="${BUILDQ_JOBS:-2}"
 REPO="$(pwd)"
 TURNIP_DIR="$REPO/tools/android/turnip"
-NDK_VERSION=28.2.13676358
+NDK_VERSION=30.0.16248370
 NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK:-$HOME/Android/Sdk/ndk/$NDK_VERSION}}"
 if ! grep -qx "Pkg.Revision = $NDK_VERSION" "$NDK_DIR/source.properties" 2>/dev/null; then
   echo "build-turnip.sh needs NDK $NDK_VERSION (the pinned driver in android/app/gpu_driver/pin.json is built with it), not $NDK_DIR" >&2

@@ -137,7 +137,7 @@ follow Cemu as noted in those files. Also vendored: [metal-cpp](https://develope
 (MIT, `runtime/third_party/fmt/LICENSE`).
 
 The Android app bundles a Turnip Vulkan driver for Adreno GPUs, built without changes from Mesa
-commit 16542c5a33 by `tools/android/build-turnip.sh` (NDK 28.2.13676358; the build checks the
+commit 16542c5a33 by `tools/android/build-turnip.sh` (NDK 30.0.16248370; the build checks the
 result against `android/app/gpu_driver/pin.json`). Mesa is MIT-licensed; the driver's notices,
 including xxHash (BSD-2-Clause) and Berkeley SoftFloat (BSD-3-Clause), are in
 `runtime/third_party/mesa-turnip/LICENSE`, inside the driver package and in the app's About and licenses.

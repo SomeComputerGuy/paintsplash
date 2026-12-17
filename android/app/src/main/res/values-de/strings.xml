@@ -608,6 +608,8 @@
     <string name="pad_back_to_game">Zurück zum Spiel</string>
     <string name="pad_connecting">Verbinde mit %1$s…</string>
     <string name="pad_failed">Keine Verbindung: %1$s</string>
+    <string name="local_network_denied">Andere Geräte in diesem WLAN sind nur mit der Berechtigung „Geräte in der Nähe“ erreichbar. Erlaube sie in den Einstellungen dieser App (Berechtigungen > Geräte in der Nähe) und versuche es dann erneut.</string>
+    <string name="local_network_settings">Einstellungen öffnen</string>
     <string name="pad_lost">Die Verbindung zum anderen Gerät ist weg. Neuer Versuch…</string>
     <string name="pad_code_title">Code</string>
     <string name="pad_code_text">Gib den Code ein, den das andere Gerät zeigt:</string>
