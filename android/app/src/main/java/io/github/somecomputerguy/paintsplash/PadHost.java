@@ -313,6 +313,14 @@ final class PadHost {
         });
     }
 
+    void drcShapeChanged() {
+        Session p = pad;
+        if (p != null && p.video != null) {
+            p.stopVideo();
+            p.startVideo();
+        }
+    }
+
     private Session slot(int role) { return role == PadLink.ROLE_SCREEN ? screen : pad; }
 
     private final class Session {
@@ -746,7 +754,7 @@ final class PadHost {
             if (want <= 0) return;  // a controller only: the GamePad picture stays on the TV (+)
             if (hidden) return;  // (not seen there now: SHOWN)
             boolean tv = role == PadLink.ROLE_SCREEN;  // (its own output: a GamePad device keeps its picture)
-            float aspect = tv ? shape : 16f / 9f;
+            float aspect = tv || (a.drcShape() == DrcShape.STRETCH && shape > 0) ? shape : 16f / 9f;
             // a console with little memory (a 3 GB TV box): the GamePad picture at the GamePad's own size at most. A
             // larger one's encoder and window buffers took the memory the game's resolution needed (Tegra X1:
             // dynamic resolution held at 0.65x while a GamePad device took 2112 x 976)

@@ -13,6 +13,8 @@
     <string name="dev_on">Ontwikkelaarsopties aan (tabblad Mods: Warp)</string>
     <string name="drc_in_layout">In de schermindeling</string>
     <string name="drc_second_display">Tweede scherm</string>
+    <string name="drc_shape_fit">Passend (16:9)</string>
+    <string name="drc_shape_stretch">Uitrekken tot vol scherm</string>
     <string name="dyn_res_down_to">Omlaag tot %1$s× (%2$s)</string>
     <string name="fg_about">Voegt geïnterpoleerde frames toe tussen de 30 fps-frames van het spel, met de framegeneratie van Lossless Scaling. Hiervoor heb je je eigen exemplaar van Lossless.dll uit je Lossless Scaling-installatie nodig (Steam: steamapps/common/Lossless Scaling). Kopieer het naar dit apparaat en kies het hier. Gegenereerde frames tonen het spel ongeveer één frame later.</string>
     <string name="fg_dll_tested_hint">Geïnstalleerd: een geteste versie</string>
@@ -104,6 +106,8 @@
     <string name="opt_display_res_hint">Automatisch: de afbeelding wordt getekend op de grootte die hij nodig heeft en het scherm vergroot hem, wat sneller is op schermen met hoge resolutie; Volledig: altijd op de eigen resolutie van het scherm</string>
     <string name="opt_drc_display">GamePad-scherm</string>
     <string name="opt_drc_display_hint">Er is een tweede scherm gevonden: het onderste scherm van een apparaat met twee schermen, of een tv via schermcasting of een HDMI-kabel. Kies op een tv de spelafbeelding: dit apparaat toont dan die van de GamePad.</string>
+    <string name="opt_drc_shape">Vorm van het onderste scherm</string>
+    <string name="opt_drc_shape_hint">Passend: de GamePad-afbeelding houdt haar 16:9-vorm met balken. Uitrekken: ze vult het hele scherm, uitgerekt naar de vorm ervan (ook op een apparaat dat als GamePad dient)</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
     <string name="opt_dyn_res_hint">Verlaagt de renderresolutie terwijl de GPU het spel onder zijn framerate houdt (het spel vertraagt dan), en verhoogt hem weer naar de instelling hierboven als er ruimte is. Het prestatieoverlay toont de huidige waarde</string>
     <string name="opt_export">Saves exporteren</string>

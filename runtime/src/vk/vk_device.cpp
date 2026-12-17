@@ -1638,6 +1638,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 // how the TV picture fills its rect (the app's setting): 0 keeps its aspect ratio with bars,
 // 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut)
 std::atomic<int> g_tv_aspect{0};
+std::atomic<int> g_drc_shape{0};
+int drc_fit_mode(int shape) { return shape == 1 ? 1 : 0; }
 
 // rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
 void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 0) {
@@ -1950,7 +1952,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     if (tvPicture) {  // the game renders the TV picture in this window's shape ("screen" aspect mode)
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
     } else {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent);  // the whole display, with bars (the TV picture: tvInDrc)
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)));
     }
     }
     vkCmdEndRenderPass(cmd);
@@ -2493,6 +2495,8 @@ bool builtin_frame_generation() { return rp::enabled(); }
 
 void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, 2); }
 int tv_aspect() { return g_tv_aspect.load(); }
+void set_drc_shape(int shape) { g_drc_shape = std::clamp(shape, 0, 2); }
+int drc_shape() { return g_drc_shape.load(); }
 
 void set_backdrop_tv(bool on) { g_backdrop_tv = on; }
 

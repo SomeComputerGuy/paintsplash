@@ -636,6 +636,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
         if (!getenv("PAINTSPLASH_DYN_RES_MIN")) gfx::set_dynamic_resolution_min(value / 100.0f);
     }
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
+    else if (n == "drc_shape") gfx::set_drc_shape(value);
     // aspect ratio the game renders at (aspect.cpp): 0 = 16:9 (original), 1 = the screen's shape
     else if (n == "render_aspect") {
         if (!getenv("PAINTSPLASH_ASPECT")) aspect::set_mode(value == 1 ? aspect::kWindow : aspect::kOriginal);
@@ -670,6 +671,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "upscale") return gfx::upscale_mode();
     if (n == "pro_controller") return input::pro_controller();
     if (n == "tv_aspect") return gfx::tv_aspect();
+    if (n == "drc_shape") return gfx::drc_shape();
     if (n == "work_done") return gfx::work_done();
     if (n == "pipelines_pending") return gfx::pipelines_pending();
     if (n == "dyn_res_min") return (int)lroundf(gfx::dynamic_resolution_min() * 100);

@@ -13,7 +13,6 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.widget.FrameLayout;
 import android.view.View;
-import android.graphics.RectF;
 import android.graphics.Canvas;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -182,7 +181,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private android.view.Surface surface;
         private final java.util.function.BooleanSupplier remoteActive;
         private final long token;
-        private final RectF pic = new RectF();
+        private final float[] pic = new float[4], uv = new float[2];
         private int touchPointer = -1;
         private float lastX, lastY;
         boolean tv;
@@ -252,28 +251,15 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (now && touchPointer != -1) { touchPointer = -1; sendTouch(false, lastX, lastY); }
         }
 
-        private boolean pictureRect(RectF out) {
-            if (w == 0 || h == 0) return false;
-            float pa = Native.drcPictureAspect();
-            if (!(pa > 0.1f)) pa = 16f / 9f;
-            float pw = w, ph = h;
-            if (pw / ph > pa) pw = ph * pa;
-            else ph = pw / pa;
-            out.set((w - pw) / 2, (h - ph) / 2, (w + pw) / 2, (h + ph) / 2);
-            return true;
-        }
-
         private boolean touch(MotionEvent e) {
             if (tv || generation != token || w == 0 || h == 0) return false;
-            if (!pictureRect(pic)) return false;
-            float pw = pic.width(), ph = pic.height(), px = pic.left, py = pic.top;
+            DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), w, h, pic);
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 if (touchPointer != -1) return true;
-                float fx = (e.getX(0) - px) / pw, fy = (e.getY(0) - py) / ph;
-                if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return false;
+                if (!DrcShape.toPicture(pic, e.getX(0), e.getY(0), uv)) return false;
                 touchPointer = e.getPointerId(0);
-                sendTouch(true, fx, fy);
+                sendTouch(true, uv[0], uv[1]);
                 return true;
             }
             if (touchPointer == -1) return false;
@@ -287,9 +273,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 return true;
             }
             if (a == MotionEvent.ACTION_MOVE) {
-                float fx = Math.max(0, Math.min(1, (e.getX(i) - px) / pw));
-                float fy = Math.max(0, Math.min(1, (e.getY(i) - py) / ph));
-                sendTouch(true, fx, fy);
+                DrcShape.toPicture(pic, e.getX(i), e.getY(i), uv);
+                sendTouch(true, Math.max(0, Math.min(1, uv[0])), Math.max(0, Math.min(1, uv[1])));
             }
             return true;
         }

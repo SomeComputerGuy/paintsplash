@@ -66,5 +66,7 @@ bool builtin_frame_generation();
 // how the TV picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut)
 void set_tv_aspect(int mode);
 int tv_aspect();
+void set_drc_shape(int shape);
+int drc_shape();
 
 }  // namespace gfx
