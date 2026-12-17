@@ -146,7 +146,7 @@ android {
         debug {
             if (privateAssets.isDirectory()) assets.srcDirs += [privateAssets]
         }
-        // without remote play no network at all (as up to 0.9.8): its permissions taken out again
+        // without remote play its permissions taken out again
         release {
             if (!remotePlay) manifest.srcFile 'src/noremote/AndroidManifest.xml'
         }
