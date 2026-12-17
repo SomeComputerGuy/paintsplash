@@ -19,9 +19,7 @@
 #include "runtime.h"
 #include "../no_destroy.h"
 #include "../aspect.h"
-#include <map>
 #include <unistd.h>
-#include <dirent.h>
 #include "mem_writes.h"
 #include "register_blocks.h"
 #include "thread_identity.h"
@@ -661,7 +659,53 @@ static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
     return false;
 }
 
+static std::atomic<uint64_t> g_watch_swaps{0};
+static void watchdog_thread() {
+    platform::set_thread_name("watchdog");
+    uint64_t lastSwaps = g_watch_swaps.load();
+    auto lastChange = std::chrono::steady_clock::now();
+    auto nextReport = lastChange + std::chrono::seconds(3);
+    int reports = 0;
+    for (;;) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        const auto now = std::chrono::steady_clock::now();
+        const uint64_t swaps = g_watch_swaps.load(std::memory_order_relaxed);
+        if (swaps != lastSwaps) {
+            if (reports) LOG("[watchdog] frames again after %.1f s", std::chrono::duration<double>(now - lastChange).count());
+            lastSwaps = swaps;
+            lastChange = now;
+            nextReport = now + std::chrono::seconds(3);
+            reports = 0;
+            continue;
+        }
+        if (now < nextReport || reports >= 6) continue;
+        reports++;
+        nextReport = now + std::chrono::seconds(15);
+        size_t pending = 0;
+        uint64_t issued = 0, done = 0;
+        bool idle = false, locked = false;
+        {
+            std::unique_lock<std::mutex> lk(g_q_mutex, std::defer_lock);
+            if ((locked = lk.try_lock())) {
+                pending = g_q_pending.size();
+                issued = g_fence_issued;
+                done = g_fence_done;
+                idle = g_q_waiting;
+            }
+        }
+        if (locked)
+            LOG("[watchdog] no frame for %.1f s (swap %llu). Render thread: %s; %zu command words queued; game syncs issued %llu, done %llu",
+                std::chrono::duration<double>(now - lastChange).count(), (unsigned long long)swaps,
+                idle ? "waiting for commands" : "executing", pending, (unsigned long long)issued, (unsigned long long)done);
+        else
+            LOG("[watchdog] no frame for %.1f s (swap %llu). Render queue locked", std::chrono::duration<double>(now - lastChange).count(),
+                (unsigned long long)swaps);
+        threads::dump_state();
+    }
+}
 HLE(gx2, GX2Init) {
+    static std::once_flag watchdog;
+    std::call_once(watchdog, [] { std::thread(watchdog_thread).detach(); });
     if (!gx2::note_gx2_init()) {
         LOG("[gx2] GX2Init() called while already initialized");
         return;
@@ -799,44 +843,6 @@ HLE(gx2, GX2Invalidate) {
 
 // ---------------------------------------------------------------- submission and presentation
 HLE(gx2, GX2Flush) { emit_host(OP_FLUSH, {}); }
-// CPU time a thread of this process (by its name) used since the previous call, in ms (Linux
-// /proc/self/task/<tid>/stat: utime + stime in clock ticks); 0 where unreadable
-static double thread_cpu_ms(const char* name) {
-#ifdef __linux__
-    static std::map<std::string, long long> last;
-    long long ticks = -1;
-    if (DIR* d = opendir("/proc/self/task")) {
-        while (dirent* e = readdir(d)) {
-            if (e->d_name[0] == '.') continue;
-            char path[64], comm[64] = {}, stat[512] = {};
-            snprintf(path, sizeof path, "/proc/self/task/%s/comm", e->d_name);
-            if (FILE* f = fopen(path, "r")) { if (!fgets(comm, sizeof comm, f)) comm[0] = 0; fclose(f); }
-            comm[strcspn(comm, "\n")] = 0;
-            if (strcmp(comm, name) != 0) continue;
-            snprintf(path, sizeof path, "/proc/self/task/%s/stat", e->d_name);
-            if (FILE* f = fopen(path, "r")) {
-                size_t n = fread(stat, 1, sizeof stat - 1, f);
-                stat[n] = 0;
-                fclose(f);
-                const char* p = strrchr(stat, ')');
-                unsigned long long ut = 0, st = 0;
-                // after ")": state ppid pgrp session tty tpgid flags minflt cminflt majflt cmajflt utime stime
-                if (p && sscanf(p + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &ut, &st) == 2) ticks = (long long)(ut + st);
-            }
-            break;
-        }
-        closedir(d);
-    }
-    if (ticks < 0) return 0;
-    long long& prev = last[name];
-    double ms = prev ? (ticks - prev) * 1000.0 / sysconf(_SC_CLK_TCK) : 0;
-    prev = ticks;
-    return ms;
-#else
-    (void)name;
-    return 0;
-#endif
-}
 
 // GX2DrawDone calls and the time the game spent in them, for the periodic frame report
 static std::atomic<uint64_t> g_drawdone_calls{0}, g_drawdone_us{0};
@@ -895,16 +901,17 @@ HLE(gx2, GX2SwapScanBuffers) {
         update_flips();
         g_swap_count++;
         g_pending_flips.push_back({g_swap_count});
+        g_watch_swaps++;
     }
-    if (g_swap_count % 300 == 1) {
+    static const bool report_stats = getenv("PAINTSPLASH_SCHED_STATS") || g_gen_stats;
+    if (report_stats && g_swap_count % 300 == 1) {
         static auto last = std::chrono::steady_clock::now();
         auto now = std::chrono::steady_clock::now();
         double s = std::chrono::duration<double>(now - last).count();
         last = now;
-        double renderMs = thread_cpu_ms("GX2 render");
-        LOG("[gx2] frame %llu, %.1f swaps/s, swap interval %u; GX2DrawDone %.1f/frame, %.1f ms/frame; render thread CPU %.1f ms/frame",
+        LOG("[gx2] frame %llu, %.1f swaps/s, swap interval %u; GX2DrawDone %.1f/frame, %.1f ms/frame",
             (unsigned long long)g_swap_count, 300 / s, g_swap_interval, g_drawdone_calls.exchange(0) / 300.0,
-            g_drawdone_us.exchange(0) / 300.0 / 1000.0, renderMs / 300.0);
+            g_drawdone_us.exchange(0) / 300.0 / 1000.0);
         if (getenv("PAINTSPLASH_SCHED_STATS")) threads::report_sched();
         if (g_gen_stats) {
             std::vector<std::pair<uint64_t, uint32>> top;

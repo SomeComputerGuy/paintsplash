@@ -2011,9 +2011,9 @@ void dump_state() {
                                   "join", "rendezvous", "sleep", "service", "entry", "semaphore"};
     std::unique_lock<std::mutex> lk(g_threads_mutex, std::defer_lock);
     for (int i = 0; i < 50 && !lk.try_lock(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    LOG("[watchdog] guest threads%s:", lk.owns_lock() ? "" : " (thread list locked: read anyway)");
+    LOG("[watchdog] guest threads%s", lk.owns_lock() ? ":" : ": thread list locked");
     auto guest_ok = [](uint32_t a) { return a >= 0x01000000u && a < 0xF0000000u && !(a & 3); };
-    for (auto& [g, t] : g_threads) {
+    if (lk.owns_lock()) for (auto& [g, t] : g_threads) {
         if (!t->started || t->exited) continue;
         const Cpu& c = t->cpu;
         char buf[512];
@@ -2039,11 +2039,14 @@ void dump_state() {
     for (int core = 0; core < 3; core++) {
         CoreSched& k = g_sched[core];
         std::unique_lock<std::mutex> kl(k.m, std::defer_lock);
-        const bool locked = kl.try_lock();
+        if (!kl.try_lock()) {
+            LOG("[watchdog]   core %d: locked", core);
+            continue;
+        }
         std::string ready;
         for (HostThread* t : k.ready) ready += " \"" + thread_name(t) + "\"";
-        LOG("[watchdog]   core %d: owner %s, waiting:%s%s", core, k.owner ? ("\"" + thread_name(k.owner) + "\"").c_str() : "none",
-            ready.empty() ? " none" : ready.c_str(), locked ? "" : " (core locked: read anyway)");
+        LOG("[watchdog]   core %d: owner %s, waiting:%s", core, k.owner ? ("\"" + thread_name(k.owner) + "\"").c_str() : "none",
+            ready.empty() ? " none" : ready.c_str());
     }
 }
 }  // namespace threads

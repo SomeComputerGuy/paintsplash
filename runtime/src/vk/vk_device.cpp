@@ -1161,6 +1161,7 @@ static void create_device() {
         }
     }
 #endif
+    if (has_ext(exts, "VK_KHR_portability_subset")) devExts.push_back("VK_KHR_portability_subset");
 
     // frame generation runs 16-bit float shaders where the GPU supports them
     VkPhysicalDeviceShaderFloat16Int8Features f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
