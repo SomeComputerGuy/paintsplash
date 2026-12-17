@@ -220,7 +220,8 @@ elseif(ANDROID)
   endforeach()
 
   add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES}
-                          ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS})
+                          ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
+                          runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
   add_dependencies(paintsplash paintsplash_build_info)
   target_include_directories(paintsplash PRIVATE runtime/include runtime/src runtime/src/gx2 ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
                                           ${volk_SOURCE_DIR} ${CMAKE_BINARY_DIR}/shaders)
@@ -287,11 +288,11 @@ elseif(ANDROID)
       list(APPEND PAINTSPLASH_LLVM_COMPONENTS orcjit jitlink orcshared orctargetprocess executionengine)
     endif()
     llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
-    target_sources(paintsplash PRIVATE runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp runtime/src/recomp/emit.cpp
+    target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp
                                 runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
     set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp PROPERTIES
                                 INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
-    target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RECOMP=1 PAINTSPLASH_RELEASE_MAPS=1)
+    target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RELEASE_MAPS=1)
     target_link_libraries(paintsplash PRIVATE ${PAINTSPLASH_LLVM_LIBS})
     list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${PAINTSPLASH_LLVM_DIR}/LICENSE.TXT")
     set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
