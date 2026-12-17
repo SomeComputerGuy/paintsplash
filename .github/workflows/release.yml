@@ -1,0 +1,98 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  compiler:
+    uses: ./.github/workflows/android-toolchain.yml
+
+  android:
+    needs: compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Release certificate pin
+        env:
+          CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          PIN=$(printf '%s' "$CERT_SHA256" | tr A-F a-f | tr -cd 0-9a-f)
+          [ "${#PIN}" -eq 64 ] || { echo "RELEASE_CERT_SHA256 must be the release certificate's SHA-256 digest (64 hex digits)"; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - uses: ./.github/actions/apt-timeouts
+
+      - name: Install the NDK and SDK packages
+        timeout-minutes: 15
+        uses: ./.github/actions/android-sdk
+
+      - uses: ./.github/actions/android-compiler
+
+      - uses: ./.github/actions/android-turnip
+
+      - name: Release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "release secrets not set"; exit 1; fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - uses: ./.github/actions/gradle-cache
+
+      - name: Game-free release APK (device recompilation)
+        working-directory: android
+        env:
+          VERSION_NAME: ${{ github.ref_name }}
+          PAINTSPLASH_KEYSTORE: ${{ runner.temp }}/release.jks
+          PAINTSPLASH_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          PAINTSPLASH_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          PAINTSPLASH_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 25))" "-PpaintsplashVersionName=$VERSION_NAME" :app:assembleRelease
+
+      - name: Legal check and certificate
+        env:
+          CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          python3 tools/release/guard.py android/app/build/outputs/apk/release/*.apk
+          APK=$(ls android/app/build/outputs/apk/release/*.apk)
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner.txt
+          PIN=$(printf '%s' "$CERT_SHA256" | tr A-F a-f | tr -cd 0-9a-f)
+          [ "${#PIN}" -eq 64 ] || { echo "RELEASE_CERT_SHA256 must be the release certificate's SHA-256 digest (64 hex digits)"; exit 1; }
+          grep -qx 'Number of signers: 1' apksigner.txt || { echo "not exactly one signer"; exit 1; }
+          CERTS=$(sed -n 's/^.*certificate SHA-256 digest: //p' apksigner.txt | tr A-F a-f | tr -cd '0-9a-f\n' | sort -u)
+          [ -n "$CERTS" ] && ! printf '%s\n' "$CERTS" | grep -qvx '[0-9a-f]\{64\}' || { echo "apksigner printed no valid certificate digest"; exit 1; }
+          [ "$CERTS" = "$PIN" ] || { echo "release certificate mismatch: $CERTS"; exit 1; }
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: paintsplash-android-${{ github.ref_name }}
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk)
+          gh release create "$TAG" "$APK" --title "Paint Splash $TAG" --notes "" || gh release upload "$TAG" "$APK" --clobber

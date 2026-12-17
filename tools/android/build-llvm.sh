@@ -72,3 +72,4 @@ cmake -S src/llvm -B android -G Ninja -DCMAKE_BUILD_TYPE=Release \
 ninja $JOPT -C android install
 cp src/llvm/LICENSE.TXT install/LICENSE.TXT  # shown in the app (Apache-2.0 with LLVM exception)
 du -sh install
+(cd install && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > manifest.txt

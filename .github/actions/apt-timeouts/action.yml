@@ -1,0 +1,9 @@
+name: Reliable apt
+description: apt on a GitHub Ubuntu runner, made to give up and retry instead of hang
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' |
+          sudo tee /etc/apt/apt.conf.d/80-ci-timeouts > /dev/null

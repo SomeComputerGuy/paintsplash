@@ -1,0 +1,34 @@
+name: Android SDK
+description: Install the NDK, SDK platform and build tools the app's Gradle files pin
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        G=android/app/build.gradle
+        pin() {
+          local v
+          v=$(sed -nE "s/^ *$1( *= *| +)['\"]?($2)['\"]? *\$/\2/p" "$G")
+          if [ -z "$v" ] && grep -qE "^ *$1( |=|\$)" "$G"; then
+            echo "::error::cannot read $1 in $G" >&2
+            return 1
+          fi
+          echo "$v"
+        }
+        NDK=$(sed -n 's/^paintsplashNdkVersion=//p' android/gradle.properties)
+        TURNIP_NDK=$(sed -n 's/^NDK_VERSION=//p' tools/android/build-turnip.sh)
+        SDK=$(pin compileSdk '[0-9]+') || exit 1
+        MINOR=$(pin compileSdkMinor '[0-9]+') || exit 1
+        TOOLS=$(pin buildToolsVersion '[0-9][0-9.]*') || exit 1
+        CMAKE=$(pin version '[0-9][0-9A-Za-z.+-]*') || exit 1
+        for v in NDK SDK TOOLS; do
+          [ -n "${!v}" ] || { echo "::error::no $v pin found in $G or android/gradle.properties" >&2; exit 1; }
+        done
+        PKGS=("ndk;$NDK" "platforms;android-$SDK${MINOR:+.$MINOR}" "build-tools;$TOOLS")
+        [ -z "$CMAKE" ] || PKGS+=("cmake;$CMAKE")
+        [ -z "$TURNIP_NDK" ] || [ "$TURNIP_NDK" = "$NDK" ] || PKGS+=("ndk;$TURNIP_NDK")
+        echo "APKSIGNER=$ANDROID_HOME/build-tools/$TOOLS/apksigner" >> "$GITHUB_ENV"
+        sudo apt-get update
+        sudo apt-get install -y ninja-build
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "${PKGS[@]}"

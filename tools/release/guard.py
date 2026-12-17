@@ -1,0 +1,89 @@
+import os
+import re
+import struct
+import sys
+import zipfile
+
+BAD_NAME = [
+    (re.compile(r"(^|/)code_\d+\.c$"), "generated game code"),
+    (re.compile(r"(^|/)(table|imports)\.c$"), "generated game code tables"),
+    (re.compile(r"(^|/)imports\.json$"), "generated import table"),
+    (re.compile(r"(^|/)funcs\.h$"), "generated function list"),
+    (re.compile(r"\.(rpx|rpl|wux|wud|iso|wua|rvz|gci)$", re.I), "game executable or disc image"),
+    (re.compile(r"\.key$", re.I), "key file"),
+    (re.compile(r"(^|/)title\.(tik|tmd|cert)$", re.I), "disc ticket/metadata"),
+    (re.compile(r"\.sav$", re.I), "save file"),
+    (re.compile(r"(^|/)(shaders|headstart|headstart-programs|headstart-template|template|areas|spirv)\.bin$", re.I), "shader cache"),
+    (re.compile(r"\.vkcache$", re.I), "Vulkan pipeline cache"),
+    (re.compile(r"\.(metallib|spv)$", re.I), "compiled shader cache"),
+    (re.compile(r"(^|/)(shadercache|vulkan-shaders)/", re.I), "local shader cache tree"),
+    (re.compile(r"(^|/)(game|code|content|meta)/"), "game file tree"),
+    (re.compile(r"(^|/)build/gen"), "recompiler output"),
+    (re.compile(r"(^|/)(lib)?gamecode\.(a|lib)$"), "compiled game code"),
+    (re.compile(r"(^|/)common\.key$", re.I), "Wii U common key"),
+]
+TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".h", ".hpp", ".c", ".cpp", ".inl",
+            ".cfg", ".ini", ".xml", ".plist", ".toml", ".yml", ".yaml", ".rsp", ""}
+KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
+GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
+GAME_SYMBOL = re.compile(rb"\bf_[0-9A-F]{8}\b")
+REQUIRED = ("lib/arm64-v8a/libpaintsplash.so",)
+CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
+
+
+def check(name, data, problems):
+    n = name.replace("\\", "/")
+    for pat, why in BAD_NAME:
+        if pat.search(n):
+            problems.append(name + ": " + why)
+            return
+    template = n == "assets/shader_template.bin"
+    if not data.startswith(b"PSHV") if template else data.startswith(CACHE_MAGIC):
+        problems.append(name + ": shader template, Vulkan cache or SPIR-V content")
+    if len(data) >= 14:
+        kind, raw, comp = struct.unpack_from("<III", data)
+        if kind in (1, 2, 3, 4, 5, 6) and 0 < raw <= 16 * 1024 * 1024 and 2 <= comp <= len(data) - 12 and data[12] & 15 == 8 and int.from_bytes(data[12:14], "big") % 31 == 0:
+            problems.append(name + ": local shader recipe stream")
+    if GEN_CODE.search(data):
+        problems.append(name + ": generated game code")
+    if n.endswith(".so") and GAME_SYMBOL.search(data):
+        problems.append(name + ": compiled game code (f_XXXXXXXX symbols)")
+    if os.path.splitext(n)[1].lower() in TEXT_EXT and b"\0" not in data[:8192] and KEYLIKE.search(data):
+        problems.append(name + ": key-like string")
+
+
+def main(paths):
+    if not paths:
+        print("usage: guard.py ARTIFACT...")
+        return 2
+    problems = []
+    for path in paths:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as z:
+                names = z.namelist()
+                for req in REQUIRED:
+                    if req not in names:
+                        problems.append(path + ": missing " + req)
+                for name in names:
+                    check(name, z.read(name), problems)
+        elif os.path.isdir(path):
+            rels = []
+            for root, dirs, files in os.walk(path):
+                for f in files:
+                    full = os.path.join(root, f)
+                    rel = os.path.relpath(full, path)
+                    rels.append(rel)
+                    with open(full, "rb") as fh:
+                        check(rel, fh.read(), problems)
+            for req in REQUIRED:
+                if req not in rels:
+                    problems.append(path + ": missing " + req)
+        else:
+            problems.append(path + ": not a zip or directory")
+    for p in problems:
+        print(p)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

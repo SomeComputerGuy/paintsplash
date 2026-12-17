@@ -13,6 +13,9 @@
 #include "../platform.h"
 #include "../release.h"
 #include "../runtime.h"
+#ifdef PAINTSPLASH_PGO_GENERATE_BUILD
+extern "C" int __llvm_profile_write_file(void);
+#endif
 
 // ---------------------------------------------------------------- guest printf
 // Arguments come either from registers (OSReport: r4.., f1..) or a PPC va_list.
@@ -317,7 +320,11 @@ HLE(coreinit, IMIsDimEnabled) { if (arg(c, 0)) st32(arg(c, 0), 0); ret(c, 0); }
 HLE(coreinit, ENVGetEnvironmentVariable) { if (arg(c, 1) && arg(c, 2)) st8(arg(c, 1), 0); ret(c, 1); }
 
 HLE(coreinit, exit) { int status = (int)arg(c, 0); LOG("[game] exit(%d)", status); ghs_exit(c, status); }
-HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); crash_log_close(); std::_Exit((int)arg(c, 0)); }
+HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); crash_log_close();
+#ifdef PAINTSPLASH_PGO_GENERATE_BUILD
+    __llvm_profile_write_file();
+#endif
+    std::_Exit((int)arg(c, 0)); }
 
 // ---------------------------------------------------------------- UC (system settings)
 // UCSysConfig entries are 0x54 bytes: name[64], access u32, dataType u32, error s32, dataSize u32, dataPtr u32
