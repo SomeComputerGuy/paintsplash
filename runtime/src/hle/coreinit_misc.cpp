@@ -336,7 +336,9 @@ static void system_language(uint32_t& language, uint32_t& country) {
     static const Lang langs[] = {{"en", 1, 49, 110}, {"fr", 2, 18, 77}, {"de", 3, 0, 78}, {"it", 4, 0, 83}, {"es", 5, 36, 105},
                                  {"nl", 8, 0, 94}, {"pt", 9, 0, 98}, {"ru", 10, 0, 100}};
     char* end = nullptr; long v = strtol(want.c_str(), &end, 10);
-    if (end != want.c_str() && *end == '\0' && v >= 1 && v <= 5) want = langs[v - 1].code;
+    if (end != want.c_str() && *end == '\0')
+        for (const Lang& g : langs)
+            if (v == (long)g.language) want = g.code;
     for (const Lang& g : langs)
         if (want == g.code && (eur ? g.euCountry : g.usCountry)) {
             language = g.language;
