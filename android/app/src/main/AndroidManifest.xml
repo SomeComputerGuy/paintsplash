@@ -5,8 +5,8 @@
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-    <!-- The local network only: a phone or tablet as the GamePad of a TV running the app (PadHost, PadActivity:
-         found by DNS-SD, then one TCP connection between the two). The app never goes online otherwise. -->
+    <!-- The local network: a phone or tablet as the GamePad of a TV running the app (PadHost, PadActivity:
+         found by DNS-SD, then one TCP connection between the two). Online only for the graphic pack download (GraphicPacks). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Wi-Fi in its low-latency mode while another device is connected (PadLink.WifiAwake) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
