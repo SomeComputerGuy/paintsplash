@@ -20,6 +20,7 @@ struct Build {
 
 const Build* by_sha256(const std::string& hex);
 const Build* by_entry(uint32_t entry);
+uint32_t entry_of(const char* header);
 
 std::string sha256_hex(const uint8_t* data, size_t n);
 std::string sha256_file(const std::string& path);

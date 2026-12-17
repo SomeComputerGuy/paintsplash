@@ -68,6 +68,7 @@ float angle(uint32_t actor) { return (int16_t)ld16(actor + kShapeAngleY) * (floa
 
 void minimap_state(float out[kMiniMapLen]) {
     for (int i = 0; i < kMiniMapLen; i++) out[i] = 0;
+    if (release::is_color_splash(release::id())) return;
     uint32_t s = player_save(), link = link_actor();
     char stage[9] = {};
     memcpy(stage, mem::ptr(kPlay + kStartStage), 8);
@@ -140,6 +141,7 @@ void minimap_state(float out[kMiniMapLen]) {
     }
 }
 std::string minimap_stage() {
+    if (release::is_color_splash(release::id())) return "";
     char stage[9] = {};
     memcpy(stage, mem::ptr(kPlay + kStartStage), 8);
     for (char c : stage)

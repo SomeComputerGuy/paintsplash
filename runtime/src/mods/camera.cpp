@@ -47,6 +47,7 @@
 #include "input.h"
 #include "mods.h"
 #include "runtime.h"
+#include "../release.h"
 
 extern "C" {
 void f_0250FDC8_orig(Cpu* c);  // dCamera_c::manualCamera
@@ -238,6 +239,14 @@ static void aim_stick_swap(input::PadState& s) {
 
 // end of input::read(): synthetic right stick for the mouse, R3 pulses for the wheel, left click
 void filter_pad(input::PadState& s) {
+    if (release::is_color_splash(release::id())) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            LOG("[mods] Color Splash: input mods off");
+        }
+        return;
+    }
     run_input(s.buttons);  // faster running's L3 (mods.cpp), Jump anywhere's and the moon jump's inputs
     s.buttons &= ~(input::kJump | input::kMoonJump);  // (not the game's)
     stick_input(s.lx, s.ly);  // the moon jump's steering (cheats.cpp)

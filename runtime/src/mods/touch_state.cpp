@@ -271,6 +271,8 @@ void touch_actor_seen(uint32_t a) {
 uint32_t player_save() { return save_address(); }
 
 void touch_state(int32_t out[kTouchStateLen]) {
+    for (int i = 0; i < kTouchStateLen; i++) out[i] = 0;
+    if (release::is_color_splash(release::id())) return;
     static bool texts_logged = false;  // the HUD's action table once (it may differ between the releases)
     if (!texts_logged) {
         int32_t t[kActionCodes];
@@ -281,7 +283,6 @@ void touch_state(int32_t out[kTouchStateLen]) {
             LOG("[touch] %s action texts: %s", release::name(), l.c_str());
         }
     }
-    for (int i = 0; i < kTouchStateLen; i++) out[i] = 0;
     out[30] = g_defeats;  // also on the title screen: the count only grows
     for (int i = 0; i < kClusterCount; i++) out[15 + i] = hud_cluster_alpha(i);
     for (int i = 0; i < 3; i++) out[20 + i] = hud_cluster_command(i);
@@ -341,6 +342,7 @@ void touch_state(int32_t out[kTouchStateLen]) {
 }
 
 bool inventory(uint8_t out[21]) {
+    if (release::is_color_splash(release::id())) return false;
     uint32_t s = save_address();
     if (!s) return false;
     for (int i = 0; i < 21; i++) out[i] = ld8(s + kInventory + i);
@@ -350,6 +352,7 @@ bool inventory(uint8_t out[21]) {
 // the HUD's action names: a table by action code of {label, length?} (8 bytes), the label one of its message
 // file's (CommandGuide_00) "T_ACT_Command_NN"; filled at start (USA 0264AB20)
 bool action_texts(int32_t out[kActionCodes]) {
+    if (release::is_color_splash(release::id())) return false;
     static const release::Data kTable{0x10491350};
     for (int i = 0; i < kActionCodes; i++) {
         uint32_t p = ld32((uint32_t)kTable + 8 * i);
@@ -573,6 +576,7 @@ int picto_box_button() {
 
 void item_ring_state(int32_t out[kItemRingLen]) {
     for (int i = 0; i < kItemRingLen; i++) out[i] = -1;
+    if (release::is_color_splash(release::id())) return;
     uint32_t s = save_address();
     const char* stage = (const char*)mem::ptr(kPlay + 0x5134);
     size_t n = strnlen(stage, 8);

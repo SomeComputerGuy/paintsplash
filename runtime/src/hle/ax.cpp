@@ -551,7 +551,7 @@ void output_frame(Cpu* c) {
 void keep_dsp_channels() {
     static const bool game_check = getenv("WWHD_DSP_KILL") != nullptr;
     static const release::Data kKillRatio{0x10170030};  // float 1.1
-    if (game_check || ld32(kKillRatio) != 0x3F8CCCCD) return;
+    if (game_check || release::is_color_splash(release::id()) || ld32(kKillRatio) != 0x3F8CCCCD) return;
     st32(kKillRatio, 0);
 }
 

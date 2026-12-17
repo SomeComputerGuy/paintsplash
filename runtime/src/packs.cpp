@@ -36,6 +36,7 @@ std::atomic<bool> g_fileSwitchSeen{false};  // the app has it (it asks the playe
 std::atomic<int> g_fileSwitchAnswer{0};     // 1: back to the file select (the player's Cancel)
 std::atomic<uint32_t> g_colorsGen{0};
 bool g_done = false;
+bool g_cs = false;
 recomp::CodePatch g_patch;
 std::vector<Status> g_status;
 uint32_t g_caveEnd = kCodeCave;
@@ -356,6 +357,27 @@ void add_randomizer() {
     recomp::set_code_patch(&g_patch);
 }
 
+uint64_t game_title(const std::string& gameDir, uint32_t crc) {
+    uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
+    std::string meta = read_file(gameDir + "/meta/meta.xml");
+    size_t at = meta.find("<title_id");
+    size_t gt = at == std::string::npos ? at : meta.find('>', at);
+    if (gt != std::string::npos) {
+        size_t i = gt + 1;
+        while (i < meta.size() && (meta[i] == ' ' || meta[i] == '\t' || meta[i] == '\n' || meta[i] == '\r')) i++;
+        uint64_t id = 0;
+        bool ok = i + 16 <= meta.size();
+        for (int k = 0; ok && k < 16; k++) {
+            char c = meta[i + k];
+            unsigned d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 16;
+            if (d > 15) ok = false;
+            else id = id * 16 + d;
+        }
+        if (ok && (id == 0x000500001F600900ull || id == 0x000500001F600A00ull || id == 0x000500001F600B00ull)) mine = id;
+    }
+    return mine;
+}
+
 }  // namespace
 
 void set_randomizer(const std::string& outDir) {
@@ -402,10 +424,21 @@ void init(const std::string& gameDir) {
     g_customShaders.clear();
     g_textureRules.clear();
     recomp::set_code_patch(nullptr);
+    {
+        std::ifstream f(gameid::game_rpx_path(gameDir), std::ios::binary);
+        char hdr[0x1C] = {};
+        uint32_t entry = 0;
+        if (f.read(hdr, sizeof hdr))
+            entry = gameid::entry_of(hdr);
+        const gameid::Build* b = gameid::by_entry(entry);
+        g_cs = b && b->game == gameid::Game::ColorSplash;
+    }
+    if (g_cs) g_randoUsed.clear();
     struct Last {  // on every way out: the randomizer last (its files win), then a player model's pack over it
         const std::string& dir;
         const std::string& cfg;
         ~Last() {
+            if (g_cs) return;
             add_randomizer();
             // (a GameCube player model, ModPacks.preparePlayerModel: its permanent_3d.pack is made from the one this game
             // plays, a randomized game's own included, so it goes over the randomizer's)
@@ -457,6 +490,15 @@ void init(const std::string& gameDir) {
             continue;
         }
         st.name = rules.name;
+        if (g_cs) {
+            if (!rules.titleIds.empty()) {
+                uint64_t mine = game_title(gameDir, m.crc);
+                if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
+                    g_status.push_back(st);
+                    continue;
+                }
+            }
+        }
         PackFiles pf = pack_files(pdir, rules);
         for (auto& u : pf.unsupported) st.notes.push_back("not supported yet: " + u);
         for (auto& e : list_dir(pdir))
@@ -785,27 +827,7 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
     }
     // made for another game version (rules.txt titleIds; USA 0005000010143500, EUR ...600, JPN ...400)
     if (!rules.titleIds.empty()) {
-        std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
-        uint32_t crc = gpack::module_crc(rpx);
-        uint64_t mine = crc == 0x475BD29F ? 0x0005000010143500ull : crc == 0xB7E748DE ? 0x0005000010143600ull : crc == 0x74BD3F6A ? 0x0005000010143400ull : crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
-        {
-            std::string meta = read_file(gameDir + "/meta/meta.xml");
-            size_t at = meta.find("<title_id");
-            size_t gt = at == std::string::npos ? at : meta.find('>', at);
-            if (gt != std::string::npos) {
-                size_t i = gt + 1;
-                while (i < meta.size() && (meta[i] == ' ' || meta[i] == '\t' || meta[i] == '\n' || meta[i] == '\r')) i++;
-                uint64_t id = 0;
-                bool ok = i + 16 <= meta.size();
-                for (int k = 0; ok && k < 16; k++) {
-                    char c = meta[i + k];
-                    unsigned d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 16;
-                    if (d > 15) ok = false;
-                    else id = id * 16 + d;
-                }
-                if (ok && (id == 0x000500001F600900ull || id == 0x000500001F600A00ull || id == 0x000500001F600B00ull)) mine = id;
-            }
-        }
+        uint64_t mine = game_title(gameDir, gpack::module_crc(read_bytes(gameid::game_rpx_path(gameDir))));
         if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
             std::string v;
             for (uint64_t t : rules.titleIds) {

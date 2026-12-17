@@ -142,15 +142,17 @@ std::string hex(const uint8_t* p, size_t n) {
 std::string code_base_key(const std::string& rpxPath, const std::string& features) {
     std::string rpx = read_file(rpxPath);
     if (rpx.empty()) return "";
+    uint32_t entry = rpx.size() >= 0x1C ? gameid::entry_of(rpx.data()) : 0;
+    const gameid::Build* build = gameid::by_entry(entry);
+    const bool colorSplash = build && build->game == gameid::Game::ColorSplash;
     uint8_t h[20], hk[20], hh[20];
     disc::sha1((const uint8_t*)rpx.data(), rpx.size(), h);
-    disc::sha1((const uint8_t*)wwhd_hooks, (size_t)(wwhd_hooks_end - wwhd_hooks), hk);
-    disc::sha1((const uint8_t*)wwhd_hot, (size_t)(wwhd_hot_end - wwhd_hot), hh);
+    disc::sha1((const uint8_t*)(colorSplash ? "" : wwhd_hooks), colorSplash ? 0 : (size_t)(wwhd_hooks_end - wwhd_hooks), hk);
+    disc::sha1((const uint8_t*)(colorSplash ? "" : wwhd_hot), colorSplash ? 0 : (size_t)(wwhd_hot_end - wwhd_hot), hh);
     const char* optEnv = getenv("WWHD_RECOMPILE_OPT");
     int optLevel = optEnv ? atoi(optEnv) : kDefaultOptLevel;
     std::string key = std::string("recompiler ") + WWHD_RECOMP_VERSION + "\nhooks " + hex(hk, 20) + "\nhot " + hex(hh, 20) + "\nrpx " + hex(h, 20) + "\ncpu " +
                       (features.empty() ? host_features() : features) + "\nopt " + std::to_string(optLevel) + "\n" + code_switches() + "\n";
-    uint32_t entry = rpx.size() >= 0x1C ? (uint8_t)rpx[0x18] << 24 | (uint8_t)rpx[0x19] << 16 | (uint8_t)rpx[0x1A] << 8 | (uint8_t)rpx[0x1B] : 0;
     {
         std::string map = release::map_text(entry);
         uint8_t hm[20];
@@ -454,7 +456,10 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
         snprintf(buf, sizeof buf, u ? "f_%08X" : "f_E%08X", u ? u : a);
         names.push_back(es.intern(buf));
     }
-    for (unsigned i = 0; i < wwhd_jit_count; i++) names.push_back(es.intern(wwhd_jit_names[i]));
+    const bool colorSplash = release::is_color_splash(release::id());
+    const unsigned jitCount = colorSplash ? 0 : wwhd_jit_count;
+    if (colorSplash) log_msg("[recomp] Color Splash: %u WWHD runtime function slots skipped", wwhd_jit_count);
+    for (unsigned i = 0; i < jitCount; i++) names.push_back(es.intern(wwhd_jit_names[i]));
     for (auto& n : names) want.add(n);
     auto syms = es.lookup(llvm::orc::makeJITDylibSearchOrder(&jd), std::move(want));
     if (!syms) {
@@ -466,7 +471,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     static std::vector<RecompEntry> funcs;
     funcs.clear();
     for (size_t i = 0; i < prog.entries.size(); i++) funcs.push_back({prog.entries[i], addr(i)});
-    for (unsigned i = 0; i < wwhd_jit_count; i++) wwhd_jit_slots[i] = addr(prog.entries.size() + i);
+    for (unsigned i = 0; i < wwhd_jit_count; i++) wwhd_jit_slots[i] = colorSplash ? nullptr : addr(prog.entries.size() + i);
 
     static std::vector<RecompImport> imports;
     imports.clear();

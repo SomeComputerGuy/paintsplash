@@ -108,7 +108,7 @@ int run_place(char* buf, int cap) {
     clock_gettime(CLOCK_MONOTONIC, &now);
     long secs = (long)(now.tv_sec - g_boot_time.tv_sec);
     int n = snprintf(buf, cap, "%ld min %ld s after start", secs / 60, secs % 60);
-    if (mem::game_loaded() && n < cap) {
+    if (mem::game_loaded() && !release::is_color_splash(release::id()) && n < cap) {
         const char* stage = (const char*)mem::ptr(release::data(0x1046F0B0) + 0x5134);  // as savestate.cpp stage_name
         char st[9] = {};
         for (int i = 0; i < 8 && stage[i] >= 0x20 && stage[i] <= 0x7E; i++) st[i] = stage[i];

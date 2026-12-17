@@ -243,12 +243,16 @@ void loot_world_chests(const std::string& stage, const std::vector<int>& keys, c
     g_chest_stage = stage, g_chests.swap(out);
 }
 bool loot_world_project(float* p) {
+    if (release::is_color_splash(release::id())) return false;
     float x, y;
     if (!project(camera(), p, x, y)) return false;
     p[0] = x, p[1] = y;
     return true;
 }
-int loot_world_rupees() { return (int)ld16(info() + kRupee) + (int32_t)ld32(rupee_change()); }
+int loot_world_rupees() {
+    if (release::is_color_splash(release::id())) return 0;
+    return (int)ld16(info() + kRupee) + (int32_t)ld32(rupee_change());
+}
 void loot_world_pay(int n) { g_pay += n; }
 void loot_world_test_enemy() { g_test_enemy = true; }
 }  // namespace mods
