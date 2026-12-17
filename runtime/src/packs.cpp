@@ -322,10 +322,10 @@ void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string,
 }
 
 uint64_t game_title(const std::string& gameDir, uint32_t crc) {
-    uint64_t mine = crc == 0x7467d6cf ? 0x000500001F600A00ull : crc == 0xca6b9a52 ? 0x000500001F600B00ull : 0;
     const uint64_t id = gameid::title_id(gameDir);
-    if (id == 0x000500001F600900ull || id == 0x000500001F600A00ull || id == 0x000500001F600B00ull) mine = id;
-    return mine;
+    release::Id r;
+    if (release::of_title(id, r)) return id;
+    return crc == 0x7467d6cf ? release::title_of(release::Id::CS_USA) : crc == 0xca6b9a52 ? release::title_of(release::Id::CS_EUR) : 0;
 }
 
 }  // namespace
@@ -674,7 +674,8 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
         if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
             std::string v;
             for (uint64_t t : rules.titleIds) {
-                const char* n = t == 0x000500001F600A00ull ? "CS-USA" : t == 0x000500001F600B00ull ? "CS-EUR" : t == 0x000500001F600900ull ? "CS-JPN" : "?";
+                release::Id r;
+                const char* n = release::of_title(t, r) ? release::name_of(r) : "?";
                 if (v.find(n) == std::string::npos) v += (v.empty() ? "" : ", ") + std::string(n);
             }
             out += "versions\t" + v + "\n";

@@ -27,12 +27,11 @@ struct Map {
 };
 
 Id g_id = Id::CS_USA;
-Id g_boot = Id::CS_USA;
 
 __attribute__((constructor(101))) void boot_release() {
     const char* r = getenv("PAINTSPLASH_RELEASE");
     if (!r) return;
-    if (!strcmp(r, "CS-EUR")) g_id = g_boot = Id::CS_EUR;
+    if (!strcmp(r, "CS-EUR")) g_id = Id::CS_EUR;
 }
 
 Map parse(const char* begin, const char* end) {
@@ -64,7 +63,7 @@ Map parse(const char* begin, const char* end) {
 
 // the address map of a release other than USA (empty for USA or without maps)
 const Map& map_of(Id id) {
-    static Map maps[2];
+    static Map maps[std::size(kTitleIds)];
     static std::once_flag once;
     std::call_once(once, [] {
 #ifdef PAINTSPLASH_RELEASE_MAPS
@@ -101,12 +100,9 @@ bool known_entry(uint32_t entryPoint) {
     return release_of(entryPoint, id);
 }
 
-bool select(uint32_t entryPoint) { return release_of(entryPoint, g_id); }
-
 void select_id(Id id) { g_id = id; }
 
 Id id() { return g_id; }
-Id boot_id() { return g_boot; }
 const char* name() { return name_of(g_id); }
 const char* name_of(Id id) {
     return id == Id::CS_EUR ? "CS-EUR" : id == Id::CS_JPN ? "CS-JPN" : "CS-USA";

@@ -169,7 +169,7 @@ final class ModPacks {
 
     static void seedColorSplashPacks(File base, SharedPreferences prefs, String gameId) {
         if (prefs.getBoolean("cs_packs_seeded", false)) return;
-        if (!gameId.startsWith("000500001F600900") && !gameId.startsWith("000500001F600A00") && !gameId.startsWith("000500001F600B00")) return;
+        if (java.util.Arrays.stream(PadLink.TITLE_IDS).noneMatch(gameId::startsWith)) return;
         SharedPreferences.Editor e = prefs.edit();
         for (String f : new String[] {"ColorSplash_GreenCharactersTint", "ColorSplash_InvisibleCharactersCutoutMode"})
             if (!prefs.contains(onKey(f))) e.putBoolean(onKey(f), true);
@@ -256,7 +256,7 @@ final class ModPacks {
     }
 
     private static String rulesText(String packName, String archiveName) {
-        return "[Definition]\ntitleIds = 000500001F600900,000500001F600A00,000500001F600B00\nname = \"" + packName.replace("\"", "'")
+        return "[Definition]\ntitleIds = " + String.join(",", PadLink.TITLE_IDS) + "\nname = \"" + packName.replace("\"", "'")
                 + "\"\ndescription = Game files from " + archiveName.replace("\n", " ") + "\nversion = 6\n";
     }
 

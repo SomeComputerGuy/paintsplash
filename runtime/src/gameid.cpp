@@ -17,9 +17,9 @@ namespace gameid {
 namespace {
 
 const Build kBuilds[] = {
-    {"CS-USA", release::Id::CS_USA, release::kCsUsaEntry,
+    {release::Id::CS_USA, release::kCsUsaEntry,
      "0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc"},
-    {"CS-EUR", release::Id::CS_EUR, release::kCsEurEntry,
+    {release::Id::CS_EUR, release::kCsEurEntry,
      "6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2"},
 };
 
@@ -113,7 +113,7 @@ uint64_t title_id(const std::string& gameDir) {
 }
 
 release::Id dump_release(release::Id code, uint64_t title) {
-    return code == release::Id::CS_USA && title == 0x000500001F600900ull ? release::Id::CS_JPN : code;
+    return code == release::Id::CS_USA && title == release::title_of(release::Id::CS_JPN) ? release::Id::CS_JPN : code;
 }
 
 std::string game_rpx_path(const std::string& gameDir) {
