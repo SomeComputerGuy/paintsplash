@@ -249,6 +249,8 @@
     <string name="opt_page_advanced_hint">Драйвер GPU, VSync, поток записи команд, кэш шейдеров</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">Выкл.: на экране нет кнопок и стиков, только кнопка меню (для игры только с геймпадом)</string>
+    <string name="opt_osd_builtin_off">Отключить кнопки на экране</string>
+    <string name="opt_osd_builtin_off_hint">Только на устройствах со встроенным геймпадом: кнопки на экране скрыты с самого начала, и касание не возвращает их. Включите «Кнопки на экране», чтобы снова их показать</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>

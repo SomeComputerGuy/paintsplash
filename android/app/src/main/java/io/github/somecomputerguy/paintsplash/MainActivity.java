@@ -269,7 +269,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     boolean tv;  // isTv, at the start
 
     /** Controls > On-screen controls: on by default, off on a TV */
-    boolean onscreenControls() { return prefs.getBoolean("onscreen_controls", !tv); }
+    boolean onscreenControls() { return OnscreenControls.enabled(prefs, tv); }
 
     File importDir() { return new File(baseDir(), "import"); }
 
@@ -1340,7 +1340,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls == null) return;
         // Controls > On-screen controls (back for #63; its own pref: the old switch's controls_visible stays ignored)
         // (not while another device is the GamePad: it is the controller then)
-        boolean visible = onscreenControls() && !autoHidden && !(padHost != null && padHost.connected());
+        boolean visible = OnscreenControls.visible(prefs, tv, autoHidden) && !(padHost != null && padHost.connected());
         controls.setTouchless(tv);
         final boolean nw = NEW_TOUCH_CONTROLS;
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
@@ -1657,6 +1657,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Controls > On-screen controls: off, only the menu button stays (a touch doesn't bring them back) */
     void setOnscreenControls(boolean on) {
         prefs.edit().putBoolean("onscreen_controls", on).apply();
+        autoHidden = false;
+        applyControlsAppearance();
+    }
+
+    void setBuiltInOsdOff(boolean on) {
+        OnscreenControls.setBuiltInOff(prefs, on);
         autoHidden = false;
         applyControlsAppearance();
     }

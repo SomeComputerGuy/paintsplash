@@ -245,6 +245,8 @@
     <string name="opt_page_advanced_hint">Driver GPU, VSync, thread di registrazione, cache degli shader</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Disattivati: niente pulsanti né levette sullo schermo, solo il pulsante del menu (per giocare solo con un controller)</string>
+    <string name="opt_osd_builtin_off">Disattiva comandi su schermo</string>
+    <string name="opt_osd_builtin_off_hint">Solo sui dispositivi con controller integrato: i comandi su schermo partono nascosti e un tocco non li fa ricomparire. Attivando «Comandi su schermo» ricompaiono</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_packs">Pacchetti mod</string>
     <string name="opt_packs_hint">Pacchetti grafici Cemu e mod dei file del gioco, importati da file .zip, .rar e .7z</string>
