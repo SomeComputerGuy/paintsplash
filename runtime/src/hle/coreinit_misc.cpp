@@ -288,7 +288,7 @@ HLE(coreinit, MCP_Close) { ret(c, 0); }
 HLE(coreinit, MCP_GetSysProdSettings) {
     if (uint32_t out = arg(c, 1)) {
         memset(mem::ptr(out), 0, 0x46);
-        uint8_t region = release::id() == release::Id::CS_EUR ? 4 : 2;
+        uint8_t region = release::id() == release::Id::CS_JPN ? 1 : release::id() == release::Id::CS_EUR ? 4 : 2;
         st8(out + 0x03, region);
         st8(out + 0x0B, region);
     }
@@ -326,13 +326,17 @@ HLE(coreinit, _Exit) { LOG("[game] _Exit(%d)", (int)arg(c, 0)); crash_log_close(
 HLE(coreinit, UCOpen) { ret(c, 1); }
 HLE(coreinit, UCClose) { ret(c, 0); }
 static void system_language(uint32_t& language, uint32_t& country) {
+    if (release::id() == release::Id::CS_JPN) {
+        language = 0;
+        country = 1;
+        return;
+    }
     const char* l = getenv("PAINTSPLASH_LANGUAGE");
     std::string want = l ? l : "en";
     const bool eur = release::id() == release::Id::CS_EUR;
     struct Lang { const char* code; uint32_t language, usCountry, euCountry; };
-    // cafe.language: 1 English, 2 French, 3 German, 4 Italian, 5 Spanish. Countries: 49 USA,
-    // 18 Canada, 36 Mexico; 110 United Kingdom, 77 France, 78 Germany, 83 Italy, 105 Spain
-    static const Lang langs[] = {{"en", 1, 49, 110}, {"fr", 2, 18, 77}, {"de", 3, 0, 78}, {"it", 4, 0, 83}, {"es", 5, 36, 105}};
+    static const Lang langs[] = {{"en", 1, 49, 110}, {"fr", 2, 18, 77}, {"de", 3, 0, 78}, {"it", 4, 0, 83}, {"es", 5, 36, 105},
+                                 {"nl", 8, 0, 94}, {"pt", 9, 0, 98}, {"ru", 10, 0, 100}};
     char* end = nullptr; long v = strtol(want.c_str(), &end, 10);
     if (end != want.c_str() && *end == '\0' && v >= 1 && v <= 5) want = langs[v - 1].code;
     for (const Lang& g : langs)

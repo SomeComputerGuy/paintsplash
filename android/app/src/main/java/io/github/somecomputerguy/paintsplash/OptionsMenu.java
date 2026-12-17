@@ -963,7 +963,7 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_language, R.string.opt_language_hint, names, curLang, i -> a.setGameLanguage(MainActivity.LANGUAGES[langs[i]]));
         java.util.List<Integer> menuLangs = new java.util.ArrayList<>();
         menuLangs.add(0);
-        for (int l : langs) if (l != 0) menuLangs.add(l);
+        for (int l : langs) if (l != 0 && l < MainActivity.MENU_LANGUAGES.length) menuLangs.add(l);
         int ru = java.util.Arrays.asList(MainActivity.MENU_LANGUAGES).indexOf("ru");
         if (ru >= 0 && !menuLangs.contains(ru)) menuLangs.add(ru);
         String[] menuNames = new String[menuLangs.size()];

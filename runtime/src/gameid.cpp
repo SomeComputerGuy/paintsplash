@@ -88,6 +88,34 @@ bool select(const std::string& sha256, uint32_t entry) {
     return true;
 }
 
+uint64_t title_id(const std::string& gameDir) {
+    FILE* f = fopen((gameDir + "/meta/meta.xml").c_str(), "rb");
+    if (!f) return 0;
+    std::string meta;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) meta.append(buf, n);
+    fclose(f);
+    size_t at = meta.find("<title_id");
+    size_t gt = at == std::string::npos ? at : meta.find('>', at);
+    if (gt == std::string::npos) return 0;
+    size_t i = gt + 1;
+    while (i < meta.size() && (meta[i] == ' ' || meta[i] == '\t' || meta[i] == '\n' || meta[i] == '\r')) i++;
+    if (i + 16 > meta.size()) return 0;
+    uint64_t id = 0;
+    for (int k = 0; k < 16; k++) {
+        char c = meta[i + k];
+        unsigned d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 16;
+        if (d > 15) return 0;
+        id = id * 16 + d;
+    }
+    return id;
+}
+
+release::Id dump_release(release::Id code, uint64_t title) {
+    return code == release::Id::CS_USA && title == 0x000500001F600900ull ? release::Id::CS_JPN : code;
+}
+
 std::string game_rpx_path(const std::string& gameDir) {
     const std::string dir = gameDir + "/code";
     if (file_exists(dir + "/main.rpx")) return dir + "/main.rpx";
