@@ -295,7 +295,7 @@ final class OptionsMenu extends Dialog {
         }
         LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(-1, -2);
         if (gameStyle) {
-            topLp.topMargin = -Math.round(tabH * 0.3f);
+            topLp.topMargin = -Math.round(Math.min(tabH * 0.3f, pageArea.top + px(4)));
             panel.setClipChildren(false);
             root.setClipChildren(false);
         }
@@ -315,6 +315,9 @@ final class OptionsMenu extends Dialog {
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(0, px(10), 0, px(10));
         scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(px(48));
+        scroll.setScrollbarFadingEnabled(false);
         body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -346,11 +349,15 @@ final class OptionsMenu extends Dialog {
             hint.setMaxLines(2);
             hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
             if (gameStyle) {
-                hint.setPadding(0, 0, 0, Math.round(tabH * 0.3f));
-                hint.setTextColor(0xFFF2EEDC);
-                hint.setShadowLayer(px(3), 0, px(1), 0xE0142430);
+                sp(hint, 14);
+                hint.setTextColor(GameUi.OPTION_HINT);
+                hint.setGravity(Gravity.CENTER);
+                hint.setPadding(px(8), px(4), px(8), 0);
+                panel.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+                bottom.addView(new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
+            } else {
+                bottom.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
             }
-            bottom.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
             if (gameStyle && !atStart) {
                 GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameUi.AMBER, this::closeToGame);
@@ -359,7 +366,7 @@ final class OptionsMenu extends Dialog {
                 lp.leftMargin = Math.round(tabH * 0.12f);
                 bottom.addView(t, lp);
             }
-            if (gameStyle) blp.bottomMargin = -Math.round(tabH * 0.3f);
+            if (gameStyle) blp.bottomMargin = -Math.round(Math.min(tabH * 0.3f, pageArea.top + px(4)));
             panel.addView(bottom, blp);
         } else {
             panel.addView(hint, new LinearLayout.LayoutParams(-1, -2));

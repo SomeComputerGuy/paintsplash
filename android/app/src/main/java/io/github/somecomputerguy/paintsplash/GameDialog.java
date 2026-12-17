@@ -353,10 +353,10 @@ final class GameDialog extends Dialog {
                 Object[] b = buttons.get(i);
                 Runnable run = (Runnable) b[1];
                 // the last button confirms: green (a lone OK too)
-                TextView v = GameUi.barButton(c, (String) b[0], x -> {
+                TextView v = GameUi.artButton(c, (String) b[0], x -> {
                     dismiss();
                     if (run != null) run.run();
-                }, i == buttons.size() - 1, true);
+                }, i == buttons.size() - 1);
                 v.setMinWidth(px(130));
                 if (!(Boolean) b[2]) {
                     v.setEnabled(false);
@@ -371,6 +371,7 @@ final class GameDialog extends Dialog {
             card.addView(row, rowLp);
         }
         setContentView(root);
+        MainActivity.checkButtons("dialog " + title, root);
         preselect(body, rows);
         WindowInsetsController ic = w.getInsetsController();
         if (ic != null) {

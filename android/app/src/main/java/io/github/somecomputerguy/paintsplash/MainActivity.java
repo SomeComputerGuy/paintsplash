@@ -1,7 +1,6 @@
 package io.github.somecomputerguy.paintsplash;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.RectF;
@@ -692,6 +691,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     h.postDelayed(this, 250);
                 }
             });
+        } else if (p.equals("stopped")) {
+            showCompileStopped(getString(R.string.compile_running));
+        } else if (p.equals("error")) {
+            showSetup("preview", false);
+            screenRoot.postDelayed(() -> showProblem(R.string.setup_extract, getString(R.string.extract_missing, "✗")), 500);
         } else {
             showSetup("preview", false);
         }
@@ -1020,6 +1024,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // a TV: the remote's d-pad starts on the first button (else its first press goes to the scrolling text)
         if (tv && !buttons.isEmpty()) root.post(() -> buttons.get(0).requestFocus());
         else if (tv && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
+        checkButtons("page", root);
         return root;
     }
 
@@ -1088,26 +1093,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private TextView cardButton(CharSequence text, View.OnClickListener click) { return cardButton(text, click, true); }
 
     private TextView cardButton(CharSequence text, View.OnClickListener click, boolean main) {
-        TextView b = new TextView(this);
-        b.setText(text);
-        b.setOnClickListener(click);
-        cardButtonStyle(b, main);
-        return b;
-    }
-
-    private void cardButtonStyle(TextView b, boolean main) {
-        b.setGravity(Gravity.CENTER);
-        b.setTextSize(17);
-        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        b.setFocusable(true);
-        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-        states.addState(new int[] {android.R.attr.state_pressed}, getDrawable(R.drawable.setup_btn_pressed));
-        states.addState(new int[] {android.R.attr.state_focused}, getDrawable(R.drawable.setup_btn_selected));
-        states.addState(new int[0], getDrawable(main ? R.drawable.setup_btn_main : R.drawable.setup_btn_normal));
-        b.setBackground(states);
-        b.setTextColor(new android.content.res.ColorStateList(
-                new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
-                new int[] {0xFFFFFFFF, 0xFF0B1A0B, main ? 0xFF0B1A0B : 0xFFFFFFFF}));
+        return GameUi.artButton(this, text, click, main);
     }
 
     private static void styleCardText(android.view.ViewGroup g) {
@@ -2381,7 +2367,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new Thread(() -> {
             List<String[]> files = new ArrayList<>(); String err = null;
             try { String[] f = findWua(tree, android.provider.DocumentsContract.getTreeDocumentId(tree), 0); if (f != null) files.add(f); } catch (RuntimeException e) { err = String.valueOf(e.getMessage()); }
-            final String msg = err; runOnUiThread(() -> { if (isFinishing() || isDestroyed()) return; if (msg != null) new AlertDialog.Builder(this).setTitle(R.string.setup_extract).setMessage(msg).setPositiveButton(android.R.string.ok, null).show(); else extractFrom(files); });
+            final String msg = err; runOnUiThread(() -> { if (isFinishing() || isDestroyed()) return; if (msg != null) showProblem(R.string.setup_extract, msg); else extractFrom(files); });
         }, "folder").start();
     }
 
@@ -2417,9 +2403,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (lower.endsWith(".wua") && archive == null) archive = android.net.Uri.parse(f[1]);
         }
         if (archive == null) {
-            new AlertDialog.Builder(this).setTitle(R.string.setup_extract)
-                    .setMessage(getString(R.string.extract_missing, "✗"))
-                    .setPositiveButton(android.R.string.ok, null).show();
+            showProblem(R.string.setup_extract, getString(R.string.extract_missing, "✗"));
             return;
         }
         int fd;
@@ -2428,8 +2412,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (pfd == null) throw new IOException("cannot open the archive");
             fd = pfd.detachFd();
         } catch (IOException e) {
-            new AlertDialog.Builder(this).setTitle(R.string.setup_extract).setMessage(e.getMessage())
-                    .setPositiveButton(android.R.string.ok, null).show();
+            showProblem(R.string.setup_extract, e.getMessage());
             return;
         }
         if (!enoughSpace(baseDir(), 2000L << 20)) {
@@ -2489,7 +2472,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             cancel[0].setAlpha(0.5f);
             cancel[0].setText(R.string.compile_stopping);
         }, false, true);
-        cardButtonStyle(cancel[0], false);
+        GameUi.artButton(cancel[0], false);
         setContentView(bannerScreen(box, workFooter(bar, detail, cancel[0])));
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -2552,9 +2535,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean enoughSpace(File dir, long need) {
         long free = new android.os.StatFs(dir.getAbsolutePath()).getAvailableBytes();
         if (free >= need) return true;
-        new AlertDialog.Builder(this).setTitle(R.string.space_title)
-                .setMessage(getString(R.string.space_text, need / 1048576, free / 1048576))
-                .setPositiveButton(android.R.string.ok, null).show();
+        showProblem(R.string.space_title, getString(R.string.space_text, need / 1048576, free / 1048576));
         return false;
     }
 
@@ -2587,6 +2568,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         d.button(R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs), !logs.isEmpty());
         d.button(R.string.game_log_share, () -> CrashLogs.askGameLog(this, prefs, Native.gameRelease(gameDir())));
         d.button(R.string.opt_ok, null).show();
+    }
+
+    private void showProblem(int title, String message) {
+        new GameDialog(this).title(title).message(message).within(screenRoot != null ? bannerDialogBox : null).button(R.string.opt_ok, null).show();
+    }
+
+    static void checkButtons(String where, View root) {
+        if (Os.getenv("PAINTSPLASH_BUTTONCHECK") == null) return;
+        root.post(() -> {
+            List<TextView> all = new ArrayList<>();
+            GameUi.buttons(root, all);
+            List<String> bad = new ArrayList<>();
+            for (TextView b : all) if (!GameUi.isArtButton(b)) bad.add(String.valueOf(b.getText()));
+            Log.i("ButtonCheck", (bad.isEmpty() && !all.isEmpty() ? "PASS " : "FAIL ") + where + " buttons=" + all.size() + " plain=" + bad);
+        });
     }
 
     private void showCompileStopped(String message) {

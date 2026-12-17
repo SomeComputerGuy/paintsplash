@@ -413,9 +413,9 @@ public final class PadActivity extends Activity {
         box.addView(tvList);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.addView(GameUi.barButton(this, getString(R.string.pad_address), v -> localNetwork.use(this::askAddress)), buttonLp());
-        row.addView(GameUi.barButton(this, getString(RECEIVER ? R.string.receiver_close : R.string.pad_back_to_game),
-                v -> leaveSearchNow()), buttonLp());
+        row.addView(GameUi.artButton(this, getString(R.string.pad_address), v -> localNetwork.use(this::askAddress), false), buttonLp());
+        row.addView(GameUi.artButton(this, getString(RECEIVER ? R.string.receiver_close : R.string.pad_back_to_game),
+                v -> leaveSearchNow(), false), buttonLp());
         box.addView(row);
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
@@ -427,6 +427,7 @@ public final class PadActivity extends Activity {
         page.addView(sv, new LinearLayout.LayoutParams(0, -1, 1));
         page.setBackground(seaBackground());
         setContentView(page);
+        MainActivity.checkButtons("pad search", page);
         hideBars();
         listFound();
         startDiscovery();
@@ -466,7 +467,7 @@ public final class PadActivity extends Activity {
         tvList.removeAllViews();
         List<String> names = new ArrayList<>();
         for (Tv t : found) {
-            tvList.addView(GameUi.barButton(this, t.name, v -> connect(t), true), buttonLp());
+            tvList.addView(GameUi.artButton(this, t.name, v -> connect(t), true), buttonLp());
             names.add(t.name);
         }
         if (board != null) board.setDevices(names);

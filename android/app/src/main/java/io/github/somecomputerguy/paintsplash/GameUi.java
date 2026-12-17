@@ -87,6 +87,54 @@ final class GameUi {
         return b;
     }
 
+    static final int[] ART_BUTTONS = {R.drawable.setup_btn_main, R.drawable.setup_btn_normal, R.drawable.setup_btn_pressed, R.drawable.setup_btn_selected};
+
+    static TextView artButton(Context c, CharSequence text, View.OnClickListener click, boolean main) {
+        TextView b = new TextView(c);
+        b.setText(text);
+        b.setOnClickListener(click);
+        artButton(b, main);
+        return b;
+    }
+
+    static void artButton(TextView b, boolean main) {
+        Context c = b.getContext();
+        b.setGravity(Gravity.CENTER);
+        b.setTextSize(17);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setFocusable(true);
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[] {android.R.attr.state_pressed}, c.getDrawable(R.drawable.setup_btn_pressed));
+        s.addState(new int[] {android.R.attr.state_focused}, c.getDrawable(R.drawable.setup_btn_selected));
+        s.addState(new int[0], c.getDrawable(main ? R.drawable.setup_btn_main : R.drawable.setup_btn_normal));
+        b.setBackground(s);
+        b.setTextColor(new android.content.res.ColorStateList(
+                new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
+                new int[] {0xFFFFFFFF, 0xFF0B1A0B, main ? 0xFF0B1A0B : 0xFFFFFFFF}));
+    }
+
+    static void buttons(View v, java.util.List<TextView> out) {
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) buttons(g.getChildAt(i), out);
+        } else if (v instanceof TextView && v.hasOnClickListeners() && v.getContentDescription() == null) {
+            out.add((TextView) v);
+        }
+    }
+
+    static boolean isArtButton(TextView b) {
+        if (!(b.getBackground() instanceof StateListDrawable)) return false;
+        StateListDrawable s = (StateListDrawable) b.getBackground();
+        if (s.getStateCount() == 0) return false;
+        for (int i = 0; i < s.getStateCount(); i++) {
+            Drawable.ConstantState cs = s.getStateDrawable(i).getConstantState();
+            boolean art = false;
+            for (int id : ART_BUTTONS) art |= cs == b.getContext().getDrawable(id).getConstantState();
+            if (!art) return false;
+        }
+        return true;
+    }
+
     private static Drawable bar(Context c, boolean lit) {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 lit ? new int[] {0xFFFFF7B8, 0xFFF5DC4A} : new int[] {0xFFA6E4FB, 0xFF4AB6EC});
