@@ -1,0 +1,136 @@
+package io.github.somecomputerguy.paintsplash;
+
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+final class GameIcons {
+    private GameIcons() {}
+
+    static final String SHEET = "SettingDlg";
+    static final String[] CURSOR = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
+    private static final String[][] WANTED = {
+            {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.01"},
+            {"Graphics/UI/Fld/TabPanel", "Panel.00"}, {"Graphics/UI/Fld/TabPanel", "Panel.01"},
+            {"Graphics/UI/Fld/TabStatus", "Status.00"}, {"Graphics/UI/Fld/TabStatus", "Status.01"},
+            {"Graphics/UI/Fld/Setting", SHEET},
+            {"Graphics/UI/Cmn/SelectCur", CURSOR[0]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[1]},
+            {"Graphics/UI/Cmn/SelectCur", CURSOR[2]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[3]}};
+    private static final int VERSION = 1;
+
+    private static final Map<String, Bitmap> loaded = new HashMap<>();
+    private static final List<Runnable> waiting = new ArrayList<>();
+    private static boolean started;
+
+    static synchronized void prepare(MainActivity a, Runnable whenDone) {
+        if (!loaded.isEmpty()) {
+            whenDone.run();
+            return;
+        }
+        waiting.add(whenDone);
+        start(a, false);
+    }
+
+    static synchronized void preload(MainActivity a) {
+        if (loaded.isEmpty()) start(a, true);
+    }
+
+    private static void start(MainActivity a, boolean cachedOnly) {
+        if (started) return;
+        started = true;
+        File dir = new File(a.getFilesDir(), "game_icons/v" + VERSION);
+        String gameDir = a.gameDir();
+        new Thread(() -> {
+            String[] files = new String[WANTED.length], textures = new String[WANTED.length], paths = new String[WANTED.length];
+            for (int i = 0; i < WANTED.length; i++) {
+                files[i] = WANTED[i][0];
+                textures[i] = WANTED[i][1];
+                paths[i] = gameDir + "/content/" + files[i] + ".bfres.lz";
+            }
+            String key = sourceKey(paths);
+            if (!key.equals(marker(dir))) {
+                synchronized (GameIcons.class) {
+                    if (cachedOnly && waiting.isEmpty()) {
+                        started = false;
+                        return;
+                    }
+                }
+                Backup.deleteTree(dir);
+                if (dir.mkdirs() && Native.extractUiTextures(gameDir, dir.getAbsolutePath(), files, textures) == WANTED.length) mark(dir, key);
+            }
+            Map<String, Bitmap> got = new HashMap<>();
+            for (String[] w : WANTED) {
+                Bitmap b = loadRgba(new File(dir, w[1] + ".rgba"));
+                if (b != null) got.put(w[1], b);
+            }
+            finish(got);
+        }, "game-icons").start();
+    }
+
+    private static void finish(Map<String, Bitmap> got) {
+        List<Runnable> run;
+        synchronized (GameIcons.class) {
+            loaded.putAll(got);
+            started = !loaded.isEmpty();
+            run = new ArrayList<>(waiting);
+            waiting.clear();
+        }
+        Handler h = new Handler(Looper.getMainLooper());
+        for (Runnable r : run) h.post(r);
+    }
+
+    static String sourceKey(String... paths) {
+        StringBuilder k = new StringBuilder();
+        for (String p : paths) {
+            File f = new File(p);
+            k.append(p).append(' ').append(f.length()).append(' ').append(f.lastModified()).append('\n');
+        }
+        return k.toString();
+    }
+
+    static String marker(File dir) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(new File(dir, "done").toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    static void mark(File dir, String key) {
+        try {
+            java.nio.file.Files.write(new File(dir, "done").toPath(), key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+        }
+    }
+
+    static synchronized Bitmap get(String texture) { return loaded.get(texture); }
+
+    static Bitmap loadRgba(File f) {
+        try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
+            byte[] hdr = new byte[8];
+            in.readFully(hdr);
+            ByteBuffer h = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN);
+            int w = h.getInt(), ht = h.getInt();
+            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096) return null;
+            byte[] px = new byte[w * ht * 4];
+            in.readFully(px);
+            int[] argb = new int[w * ht];
+            for (int i = 0; i < argb.length; i++)
+                argb[i] = (px[i * 4 + 3] & 0xFF) << 24 | (px[i * 4] & 0xFF) << 16 | (px[i * 4 + 1] & 0xFF) << 8 | (px[i * 4 + 2] & 0xFF);
+            return Bitmap.createBitmap(argb, w, ht, Bitmap.Config.ARGB_8888);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+}

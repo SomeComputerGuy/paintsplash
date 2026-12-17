@@ -51,7 +51,7 @@ final class OptionsMenu extends Dialog {
     private LinearLayout rows;
     private ScrollView scroll;
     private static final int TABS = 5;
-    private static final GameUi.Palette[] TAB_COLORS = {GameUi.GREEN, GameUi.VIOLET, GameUi.BLUE, GameUi.AMBER, GameUi.CORAL};
+    private static final GameUi.Palette[] TAB_COLORS = {GameUi.AMBER, GameUi.BLUE, GameUi.CORAL, GameUi.AMBER, GameUi.BLUE};
     private final TextView[] tabs = new TextView[TABS];
 
     private String languageAtOpen, menuLanguageAtOpen;
@@ -91,9 +91,12 @@ final class OptionsMenu extends Dialog {
         android.graphics.Paint p = new android.graphics.Paint();
         p.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         p.setTextSize(100);
+        boolean font = true;
+        for (TextView v : new TextView[] {tabs[0], tabs[1], tabs[2], tabs[3], tabs[4], startPlate, footTabs[0], footTabs[1], footTabs[2]})
+            if (v != null) font &= GameFont.covers(v.getText().toString());
         for (int i = 0; i < TABS && tabs[0] != null; i++) {
             String t = tabs[i].getText().toString();
-            w[i] = p.measureText(t) / 100f;
+            w[i] = font ? GameFont.width(t) / GameFont.cellHeight() : p.measureText(t) / 100f;
             boolean on = i == tab;
             sum += w[i] * (on ? CHOSEN_TEXT * CHOSEN_PLATE : 1);
             margins += 2 * margin * (on ? CHOSEN_PLATE : 1);
@@ -101,8 +104,9 @@ final class OptionsMenu extends Dialog {
         float cell = sum > 0 ? Math.min(tabH * 0.58f, (avail - margins) / sum) : tabH * 0.58f;
         if (startPlate != null) {
             String t = startPlate.getText().toString();
-            float c = cell * CHOSEN_TEXT, fw = p.measureText(t) / 100f;
+            float c = cell * CHOSEN_TEXT, fw = font ? GameFont.width(t) / GameFont.cellHeight() : p.measureText(t) / 100f;
             startPlate.setTextSize(TypedValue.COMPLEX_UNIT_PX, c * 0.8f);
+            startPlate.gameFontScale = font ? c / GameFont.cellHeight() : 0;
             int h = Math.round(tabH * CHOSEN_HEIGHT);
             startPlate.setPadding(0, 0, 0, Math.round(h * 0.1f));
             ViewGroup.LayoutParams lp = startPlate.getLayoutParams();
@@ -115,6 +119,7 @@ final class OptionsMenu extends Dialog {
             boolean on = i == tab;
             float c = cell * (on ? CHOSEN_TEXT : 1);
             v.setTextSize(TypedValue.COMPLEX_UNIT_PX, c * 0.8f);
+            v.gameFontScale = font ? c / GameFont.cellHeight() : 0;
             int h = Math.round(tabH * (on ? CHOSEN_HEIGHT : 1));
             v.setPadding(0, 0, 0, Math.round(h * 0.1f));
             ViewGroup.LayoutParams lp = v.getLayoutParams();
@@ -127,8 +132,9 @@ final class OptionsMenu extends Dialog {
             if (f == null) continue;
             GameUi.OutlinedText v = (GameUi.OutlinedText) f;
             String t = v.getText().toString();
-            float fw = p.measureText(t) / 100f;
+            float fw = font ? GameFont.width(t) / GameFont.cellHeight() : p.measureText(t) / 100f;
             v.setTextSize(TypedValue.COMPLEX_UNIT_PX, cell * 0.8f);
+            v.gameFontScale = font ? cell / GameFont.cellHeight() : 0;
             ViewGroup.LayoutParams lp = v.getLayoutParams();
             lp.width = Math.round(fw * cell + 2 * margin);
             v.setLayoutParams(lp);
@@ -136,6 +142,16 @@ final class OptionsMenu extends Dialog {
         }
     }
     private FrameLayout root;
+    private android.widget.ProgressBar loading;
+    private int artPending = 2;
+
+    private void artDone() {
+        if (--artPending > 0 || loading == null) return;
+        ((ViewGroup) loading.getParent()).removeView(loading);
+        loading = null;
+        sizeGameTabs();
+        root.setVisibility(View.VISIBLE);
+    }
 
     OptionsMenu(MainActivity a) { this(a, false); }
 
@@ -146,6 +162,9 @@ final class OptionsMenu extends Dialog {
         gameStyle = true;
         languageAtOpen = a.gameLanguage();
         menuLanguageAtOpen = a.menuLanguage();
+        MenuSounds.prepare(a);
+        GameIcons.prepare(a, this::artDone);
+        GameFont.prepare(a, this::artDone);
         dp = a.getResources().getDisplayMetrics().density;
         tab = lastTab;
         android.graphics.Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();
@@ -194,7 +213,7 @@ final class OptionsMenu extends Dialog {
         if (!gameStyle) panel.setBackground(new GameUi.Parchment(getContext()));
         if (gameStyle) {
             View sheet = new View(getContext());
-            sheet.setBackground(new GameUi.Parchment(getContext()));
+            sheet.setBackground(new GameUi.GameSheet(getContext()));
             FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(Math.round(paper.width()), Math.round(paper.height()));
             slp.leftMargin = Math.round(paper.left);
             slp.topMargin = Math.round(paper.top);
@@ -255,7 +274,7 @@ final class OptionsMenu extends Dialog {
             v.setGravity(Gravity.CENTER);
             v.setPadding(px(26), px(6), px(26), px(8));
             v.setFocusable(true);
-            v.setOnClickListener(x -> { selectTab(t); });
+            v.setOnClickListener(x -> { if (t != tab) sound(MenuSounds.TAB); selectTab(t); });
             tabs[i] = v;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = px(10);
@@ -334,7 +353,7 @@ final class OptionsMenu extends Dialog {
             bottom.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
             if (gameStyle && !atStart) {
-                GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameUi.GREEN, this::closeToGame);
+                GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameUi.AMBER, this::closeToGame);
                 footTabs[2] = t;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, tabH);
                 lp.leftMargin = Math.round(tabH * 0.12f);
@@ -348,6 +367,11 @@ final class OptionsMenu extends Dialog {
 
         setContentView(root);
         fitToWindow(root);
+        if (artPending > 0) {
+            root.setVisibility(View.INVISIBLE);
+            loading = new android.widget.ProgressBar(getContext());
+            addContentView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        }
         WindowInsetsController ic = w.getInsetsController();
         if (ic != null) {
             ic.hide(WindowInsets.Type.systemBars());
@@ -379,8 +403,8 @@ final class OptionsMenu extends Dialog {
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         switch (code) {
-            case KeyEvent.KEYCODE_BUTTON_L1: if (!atStart) { selectTab((tab + TABS - 1) % TABS); } return true;
-            case KeyEvent.KEYCODE_BUTTON_R1: if (!atStart) { selectTab((tab + 1) % TABS); } return true;
+            case KeyEvent.KEYCODE_BUTTON_L1: if (!atStart) { sound(MenuSounds.TAB); selectTab((tab + TABS - 1) % TABS); } return true;
+            case KeyEvent.KEYCODE_BUTTON_R1: if (!atStart) { sound(MenuSounds.TAB); selectTab((tab + 1) % TABS); } return true;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B: {
                 if (code == InputMapper.menuBack()) { onBackPressed(); return true; }
                 View f = getCurrentFocus();
@@ -393,6 +417,19 @@ final class OptionsMenu extends Dialog {
                 return true;
             default: return super.onKeyDown(code, e);
         }
+    }
+
+    private void sound(int s) { MenuSounds.play(a, s); }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean dpad = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT);
+        View before = dpad ? getCurrentFocus() : null;
+        boolean r = super.dispatchKeyEvent(e);
+        if (before != null && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
+        return r;
     }
 
     private Runnable page;
@@ -412,6 +449,7 @@ final class OptionsMenu extends Dialog {
         if (atStart) dismiss();
         else if (onPacksPage && a.askRestartForPacks(this::onBackPressed)) {
         } else if (page != null) {
+            sound(MenuSounds.CANCEL);
             page = pageStack.poll();
             fill();
         } else {
@@ -421,6 +459,7 @@ final class OptionsMenu extends Dialog {
 
     private void closeToGame() {
         if (!atStart && a.askRestartForPacks(this::closeToGame)) return;
+        if (!atStart) sound(MenuSounds.CLOSE);
         dismiss();
     }
 
@@ -439,6 +478,7 @@ final class OptionsMenu extends Dialog {
         super.onStart();
         if (onlyOnGamePad) onlyOnGamePad(true);
         MainActivity.dialogShown(this);
+        if (!atStart) sound(MenuSounds.OPEN);
         ((android.hardware.input.InputManager) a.getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(devices, null);
     }
 
@@ -1515,7 +1555,7 @@ final class OptionsMenu extends Dialog {
         TextView pill = GameUi.pill(getContext(), on, gameStyle);
         sp(pill, 16);
         r.addView(pill, new LinearLayout.LayoutParams(px(gameStyle ? 104 : 92), px(gameStyle ? 46 : 38)));
-        r.setOnClickListener(v -> { set.set(!on); fill(); });
+        r.setOnClickListener(v -> { sound(MenuSounds.DECIDE); set.set(!on); fill(); });
     }
 
     private void choice(int label, int hint, String[] values, int cur, IntSetter set) {
@@ -1545,8 +1585,8 @@ final class OptionsMenu extends Dialog {
         r.addView(prev, new LinearLayout.LayoutParams(px(40), px(40)));
         r.addView(value, new LinearLayout.LayoutParams(-2, -2));
         r.addView(next, new LinearLayout.LayoutParams(px(40), px(40)));
-        Runnable dec = () -> { set.set((idx + values.length - 1) % values.length); fill(); };
-        Runnable inc = () -> { set.set((idx + 1) % values.length); fill(); };
+        Runnable dec = () -> { sound(MenuSounds.DECIDE); set.set((idx + values.length - 1) % values.length); fill(); };
+        Runnable inc = () -> { sound(MenuSounds.DECIDE); set.set((idx + 1) % values.length); fill(); };
         prev.setOnClickListener(v -> dec.run());
         next.setOnClickListener(v -> inc.run());
         r.setOnClickListener(v -> inc.run());
@@ -1586,13 +1626,14 @@ final class OptionsMenu extends Dialog {
             v.setMinWidth(px(76));
             r.addView(v, new LinearLayout.LayoutParams(-2, -2));
             r.setOnClickListener(x -> {
+                sound(MenuSounds.DECIDE);
                 v.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
                         v.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
             });
             return;
         }
         r.addView(v, new LinearLayout.LayoutParams(-2, -2));
-        r.setOnClickListener(x -> { open.run(); });
+        r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); open.run(); });
     }
 
     private TextView arrow(String s) {

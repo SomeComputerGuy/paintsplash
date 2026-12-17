@@ -30,6 +30,7 @@
 #include "../vk/vk_window.h"
 #include "jni_bridge.h"
 #include "recomp_table.h"
+#include "ui_icons.h"
 
 namespace gfx {
 int ao_mode();
@@ -266,6 +267,22 @@ JNI_FN(jint, takeRemoteAudio)(JNIEnv* env, jclass, jint stream, jshortArray out)
 
 // the licenses of everything in the APK (assembled by CMakeLists.txt)
 extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
+JNI_FN(jboolean, extractUiFont)(JNIEnv* env, jclass, jstring gameDir, jstring outDir, jstring font) {
+    return ui_icons::extract_font(jstr(env, gameDir), jstr(env, outDir), jstr(env, font));
+}
+
+JNI_FN(jint, extractUiTextures)(JNIEnv* env, jclass, jstring gameDir, jstring outDir, jobjectArray files, jobjectArray textures) {
+    std::vector<ui_icons::Request> req;
+    jsize n = env->GetArrayLength(files);
+    for (jsize i = 0; i < n; i++) {
+        auto f = (jstring)env->GetObjectArrayElement(files, i), t = (jstring)env->GetObjectArrayElement(textures, i);
+        req.push_back({jstr(env, f), jstr(env, t)});
+        env->DeleteLocalRef(f);
+        env->DeleteLocalRef(t);
+    }
+    return ui_icons::extract(jstr(env, gameDir), jstr(env, outDir), req);
+}
+
 JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {
     return env->NewStringUTF(std::string(paintsplash_licenses, paintsplash_licenses_end).c_str());
 }
