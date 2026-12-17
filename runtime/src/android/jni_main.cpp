@@ -315,31 +315,36 @@ JNI_FN(jlongArray, cacheProgress)(JNIEnv* env, jclass) {
 }
 
 static std::atomic<uint64_t> g_extract_done{0}, g_extract_total{0};
-static std::atomic<bool> g_extract_cancel{false};
+static std::atomic<bool> g_extract_cancel{false}, g_extract_checking{false};
 
 JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir) {
     g_extract_done = 0;
     g_extract_total = 0;
     g_extract_cancel = false;
+    g_extract_checking = true;
+    auto progress = [](uint64_t done, uint64_t total) {
+        g_extract_done = done;
+        g_extract_total = total;
+        return !g_extract_cancel.load();
+    };
     disc::Archive wua;
     std::string err;
-    bool ok = wua.open(fd, err);
+    bool ok = wua.open(fd, progress, err);
+    g_extract_done = 0;
+    g_extract_total = 0;
+    g_extract_checking = false;
     if (ok) {
         LOG("[wua] title %s, %zu files", wua.title_id().c_str(), wua.files().size());
-        ok = wua.extract(jstr(env, outDir), [](uint64_t done, uint64_t total, const std::string&) {
-            g_extract_done = done;
-            g_extract_total = total;
-            return !g_extract_cancel.load();
-        }, err);
+        ok = wua.extract(jstr(env, outDir), [&](uint64_t done, uint64_t total, const std::string&) { return progress(done, total); }, err);
     }
     close(fd);
     if (!ok) LOG("[wua] extraction failed: %s", err.c_str());
     return ok ? nullptr : env->NewStringUTF(err.c_str());
 }
 JNI_FN(jlongArray, extractProgress)(JNIEnv* env, jclass) {
-    jlong v[2] = {(jlong)g_extract_done.load(), (jlong)g_extract_total.load()};
-    jlongArray a = env->NewLongArray(2);
-    env->SetLongArrayRegion(a, 0, 2, v);
+    jlong v[3] = {(jlong)g_extract_done.load(), (jlong)g_extract_total.load(), (jlong)g_extract_checking.load()};
+    jlongArray a = env->NewLongArray(3);
+    env->SetLongArrayRegion(a, 0, 3, v);
     return a;
 }
 JNI_FN(void, extractCancel)(JNIEnv*, jclass) { g_extract_cancel = true; }

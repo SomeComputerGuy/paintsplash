@@ -2391,17 +2391,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setContentView(bannerScreen(box, workFooter(bar, detail, cancel[0])));
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final long[] since = {-1, 0, 0};
         h.post(new Runnable() {
             @Override
             public void run() {
                 if (WorkService.Work.running() != kind || screenRoot != myRoot) return;
                 long[] p = extract ? Native.extractProgress() : Native.compileProgress();
                 long s = WorkService.Work.elapsedSeconds();
+                if (extract && p[2] != since[0]) {
+                    since[0] = p[2];
+                    since[1] = p[0];
+                    since[2] = s;
+                }
                 if (p[1] > 0) {
                     bar.setProgress((int) (p[0] * 1000 / p[1]));
                 }
                 if (extract) {
-                    if (p[1] > 0) detail.setText(getString(R.string.extract_detail, p[0] / 1048576, p[1] / 1048576, s > 0 ? p[0] / 1048576.0 / s : 0));
+                    if (p[1] > 0) detail.setText(getString(p[2] != 0 ? R.string.extract_checking : R.string.extract_detail, p[0] / 1048576, p[1] / 1048576,
+                            s > since[2] ? (p[0] - since[1]) / 1048576.0 / (s - since[2]) : 0));
                 } else if (p[1] > 0) {
                     detail.setText(getString(R.string.compile_detail, p[0], p[1], s / 60, s % 60));
                 } else {  // (the first seconds, before the recompiler knows its parts: no "0 of 0")

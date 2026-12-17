@@ -408,6 +408,8 @@
     <string name="extract_running">.wuaアーカイブからゲームを取り出しています…</string>
     <string name="extract_detail">%1$d / %2$d MB（%3$.0f MB/s）</string>
     <string name="extract_detail_short">%1$d / %2$d MB</string>
+    <string name="extract_checking">ゲームファイルを確認しています… %1$d / %2$d MB（%3$.0f MB/s）</string>
+    <string name="extract_checking_short">ゲームファイルを確認しています… %1$d / %2$d MB</string>
     <string name="work_channel">ゲームの準備</string>
     <string name="work_extracting">ゲームファイルを取り出し中</string>
     <string name="work_compiling">ゲームのコードを準備中</string>

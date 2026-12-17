@@ -409,6 +409,8 @@
     <string name="extract_running">Das Spiel wird aus deinem .wua-Archiv entpackt…</string>
     <string name="extract_detail">%1$d von %2$d MB (%3$.0f MB/s)</string>
     <string name="extract_detail_short">%1$d von %2$d MB</string>
+    <string name="extract_checking">Spieldatei wird geprüft… %1$d von %2$d MB (%3$.0f MB/s)</string>
+    <string name="extract_checking_short">Spieldatei wird geprüft… %1$d von %2$d MB</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_extracting">Spieldateien werden entpackt</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>

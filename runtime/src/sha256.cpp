@@ -4,6 +4,11 @@
 #include <cmath>
 #include <cstring>
 
+#if defined(__aarch64__) && defined(__linux__)
+#include <arm_neon.h>
+#include <sys/auxv.h>
+#endif
+
 namespace shasum {
 namespace {
 
@@ -75,6 +80,46 @@ void block(uint32_t h[8], const uint8_t* p) {
     h[7] += hh;
 }
 
+void blocks_soft(uint32_t h[8], const uint8_t* p, size_t n) {
+    for (; n; --n, p += 64) block(h, p);
+}
+
+#if defined(__aarch64__) && defined(__linux__)
+__attribute__((target("sha2"))) void blocks_arm(uint32_t h[8], const uint8_t* p, size_t n) {
+    const uint32_t* k = tables().k;
+    uint32x4_t s0 = vld1q_u32(h), s1 = vld1q_u32(h + 4);
+    for (; n; --n, p += 64) {
+        uint32x4_t m[4];
+        for (int i = 0; i < 4; ++i) m[i] = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(p + 16 * i)));
+        uint32x4_t a = s0, b = s1;
+        for (int i = 0; i < 16; ++i) {
+            uint32x4_t wk = vaddq_u32(m[i & 3], vld1q_u32(k + 4 * i));
+            if (i < 12) m[i & 3] = vsha256su1q_u32(vsha256su0q_u32(m[i & 3], m[(i + 1) & 3]), m[(i + 2) & 3], m[(i + 3) & 3]);
+            uint32x4_t t = a;
+            a = vsha256hq_u32(a, b, wk);
+            b = vsha256h2q_u32(b, t, wk);
+        }
+        s0 = vaddq_u32(s0, a);
+        s1 = vaddq_u32(s1, b);
+    }
+    vst1q_u32(h, s0);
+    vst1q_u32(h + 4, s1);
+}
+#endif
+
+using BlocksFn = void (*)(uint32_t*, const uint8_t*, size_t);
+BlocksFn pick_blocks() {
+#if defined(__aarch64__) && defined(__linux__)
+    if (getauxval(AT_HWCAP) & HWCAP_SHA2) return blocks_arm;
+#endif
+    return blocks_soft;
+}
+
+void blocks(uint32_t h[8], const uint8_t* p, size_t n) {
+    static const BlocksFn f = pick_blocks();
+    f(h, p, n);
+}
+
 }  // namespace
 
 Sha256::Sha256() { std::memcpy(h, tables().h0, sizeof h); }
@@ -89,13 +134,11 @@ void Sha256::update(const void* data, size_t n) {
         p += take;
         n -= take;
         if (have + take < 64) return;
-        block(h, buf);
+        blocks(h, buf, 1);
     }
-    while (n >= 64) {
-        block(h, p);
-        p += 64;
-        n -= 64;
-    }
+    blocks(h, p, n / 64);
+    p += n / 64 * 64;
+    n %= 64;
     if (n) std::memcpy(buf, p, n);
 }
 
