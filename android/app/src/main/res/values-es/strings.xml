@@ -16,6 +16,8 @@
     <string name="dev_on">Opciones de desarrollador activadas (pestaña Mods: Warp)</string>
     <string name="drc_in_layout">En la disposición de pantalla</string>
     <string name="drc_second_display">Segunda pantalla</string>
+    <string name="drc_shape_fit">Ajustar (16:9)</string>
+    <string name="drc_shape_stretch">Estirar para llenar</string>
     <string name="dyn_res_down_to">Hasta %1$s× (%2$s)</string>
     <string name="fg_about">Añade fotogramas interpolados entre los fotogramas a 30 fps del juego, con la generación de fotogramas de Lossless Scaling. Necesita tu propia copia de Lossless.dll de tu instalación de Lossless Scaling (Steam: steamapps/common/Lossless Scaling). Cópiala a este dispositivo y elígela aquí. Los fotogramas generados muestran el juego aproximadamente un fotograma más tarde.</string>
     <string name="fg_dll_tested_hint">Instalada: una versión probada</string>
@@ -102,6 +104,8 @@
     <string name="opt_display_res_hint">Auto: la imagen se dibuja al tamaño que necesita y la pantalla la amplía, lo que es más rápido en pantallas de alta resolución; Completa: siempre a la resolución propia de la pantalla</string>
     <string name="opt_drc_display">Pantalla del GamePad</string>
     <string name="opt_drc_display_hint">Se encontró una segunda pantalla: la inferior de un dispositivo de doble pantalla, o un televisor por envío de pantalla o cable HDMI. Para un televisor elige la imagen del juego: este dispositivo muestra entonces la del GamePad.</string>
+    <string name="opt_drc_shape">Forma de la pantalla inferior</string>
+    <string name="opt_drc_shape_hint">Ajustar: la imagen del GamePad mantiene su forma 16:9 con bandas. Estirar: llena toda la pantalla, estirada a su forma (también en un dispositivo usado como GamePad)</string>
     <string name="opt_dyn_res">Resolución dinámica</string>
     <string name="opt_dyn_res_hint">Baja la resolución de renderizado mientras la GPU mantiene el juego por debajo de su tasa de fotogramas (el juego se ralentiza entonces), y la vuelve a subir hasta el ajuste de arriba cuando hay margen. La superposición de rendimiento muestra el valor actual</string>
     <string name="opt_export">Exportar partidas</string>

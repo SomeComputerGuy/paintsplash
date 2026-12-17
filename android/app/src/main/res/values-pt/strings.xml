@@ -13,6 +13,8 @@
     <string name="dev_on">Opções de programador ligadas (separador Mods: Warp)</string>
     <string name="drc_in_layout">Na disposição do ecrã</string>
     <string name="drc_second_display">Segundo ecrã</string>
+    <string name="drc_shape_fit">Ajustar (16:9)</string>
+    <string name="drc_shape_stretch">Esticar para preencher</string>
     <string name="dyn_res_down_to">Até %1$s× (%2$s)</string>
     <string name="fg_about">Adiciona fotogramas interpolados entre os fotogramas de 30 fps do jogo, usando a geração de fotogramas do Lossless Scaling. Precisas da tua própria cópia de Lossless.dll da tua instalação Lossless Scaling (Steam: steamapps/common/Lossless Scaling). Copia-a para este dispositivo e escolhe-a aqui. Os fotogramas gerados mostram o jogo cerca de um fotograma mais tarde.</string>
     <string name="fg_dll_tested_hint">Instalada: uma versão testada</string>
@@ -104,6 +106,8 @@
     <string name="opt_display_res_hint">Automática: a imagem é desenhada no tamanho de que precisa e o ecrã amplia-a, o que é mais rápido em ecrãs de alta resolução; Completa: sempre na resolução própria do ecrã</string>
     <string name="opt_drc_display">Ecrã do GamePad</string>
     <string name="opt_drc_display_hint">Foi encontrado um segundo ecrã: o ecrã inferior de um dispositivo de ecrã duplo, ou uma TV por transmissão de ecrã ou cabo HDMI. Numa TV escolhe a imagem do jogo: este dispositivo mostra então a do GamePad.</string>
+    <string name="opt_drc_shape">Forma do ecrã inferior</string>
+    <string name="opt_drc_shape_hint">Ajustar: a imagem do GamePad mantém a forma 16:9 com barras. Esticar: preenche o ecrã todo, esticada para a sua forma (também num dispositivo usado como GamePad)</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>
     <string name="opt_dyn_res_hint">Baixa a resolução de renderização enquanto a GPU mantém o jogo abaixo da taxa de fotogramas dele (o jogo abranda então) e volta a subi-la até à definição acima quando há espaço. A sobreposição de desempenho mostra o valor atual</string>
     <string name="opt_export">Exportar guardados</string>

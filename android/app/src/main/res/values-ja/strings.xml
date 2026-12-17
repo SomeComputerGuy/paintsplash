@@ -16,6 +16,8 @@
     <string name="dev_on">開発者オプション オン（Modタブ：ワープ）</string>
     <string name="drc_in_layout">画面レイアウト内</string>
     <string name="drc_second_display">2つ目の画面</string>
+    <string name="drc_shape_fit">フィット (16:9)</string>
+    <string name="drc_shape_stretch">引き伸ばして全画面</string>
     <string name="dyn_res_down_to">%1$s×まで（%2$s）</string>
     <string name="fg_about">Lossless Scalingのフレーム生成で、ゲームの30fpsのフレームの間に補間フレームを加えます。お持ちのLossless ScalingのLossless.dllが必要です（Steam：steamapps/common/Lossless Scaling）。この端末にコピーして、ここで選んでください。生成されたフレームは約1フレーム遅れてゲームを表示します。</string>
     <string name="fg_dll_tested_hint">インストール済み：テスト済みのバージョン</string>
@@ -102,6 +104,8 @@
     <string name="opt_display_res_hint">オート：必要なサイズで描いて画面が拡大します。高解像度の画面では速くなります。フル：常に画面そのものの解像度</string>
     <string name="opt_drc_display">Wii U GamePadの画面</string>
     <string name="opt_drc_display_hint">2つ目の画面が見つかりました：2画面端末の下の画面、または画面キャストやHDMIケーブルのテレビです。テレビならゲーム画面を選んでください：この端末にはGamePadの画面が映ります。</string>
+    <string name="opt_drc_shape">下画面の形</string>
+    <string name="opt_drc_shape_hint">フィット：GamePadの映像は16:9のまま、余白に帯が入ります。引き伸ばし：画面全体に合わせて引き伸ばします（GamePadとして使う端末でも）</string>
     <string name="opt_dyn_res">動的解像度</string>
     <string name="opt_dyn_res_hint">GPUがゲームのフレームレートを下回らせている間はレンダリング解像度を下げ（そのときゲームは遅くなります）、余裕があれば上の設定までもどします。パフォーマンス表示に現在の値が出ます</string>
     <string name="opt_export">セーブを書き出す</string>

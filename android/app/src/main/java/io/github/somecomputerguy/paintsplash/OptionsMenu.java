@@ -968,6 +968,11 @@ final class OptionsMenu extends Dialog {
                 else a.setDrcOnSecondDisplay(i == 0);
             });
         }
+        if (a.drcShapeApplies()) {
+            String[] shapes = {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
+            indentNext = a.hasSecondDisplay();
+            choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShape(), a::setDrcShape);
+        }
         String[] layouts = a.getResources().getStringArray(R.array.layouts);
         if (!MainActivity.NEW_TOUCH_CONTROLS) layouts = java.util.Arrays.copyOf(layouts, MainActivity.LAYOUT_ON_DEMAND);
         int layout = a.layoutSetting();

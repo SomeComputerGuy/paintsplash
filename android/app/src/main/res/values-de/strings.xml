@@ -16,6 +16,8 @@
     <string name="dev_on">Entwickleroptionen an (Tab Mods: Warp)</string>
     <string name="drc_in_layout">Im Bildschirm-Layout</string>
     <string name="drc_second_display">Zweiter Bildschirm</string>
+    <string name="drc_shape_fit">Anpassen (16:9)</string>
+    <string name="drc_shape_stretch">Strecken</string>
     <string name="dyn_res_down_to">Bis zu %1$s× (%2$s)</string>
     <string name="fg_about">Fügt zwischen den 30-fps-Bildern des Spiels interpolierte Bilder ein, mit der Bildgenerierung von Lossless Scaling. Dafür brauchst du deine eigene Lossless.dll aus deiner Lossless-Scaling-Installation (Steam: steamapps/common/Lossless Scaling). Kopiere sie auf dieses Gerät und wähle sie hier aus. Generierte Bilder zeigen das Spiel etwa ein Bild später.</string>
     <string name="fg_dll_tested_hint">Installiert: eine getestete Version</string>
@@ -102,6 +104,8 @@
     <string name="opt_display_res_hint">Auto: Das Bild wird in der nötigen Größe gezeichnet und vom Bildschirm vergrößert, das ist auf hochauflösenden Bildschirmen schneller; Voll: immer in der eigenen Auflösung des Bildschirms</string>
     <string name="opt_drc_display">GamePad-Bildschirm</string>
     <string name="opt_drc_display_hint">Ein zweites Display wurde gefunden: der untere Bildschirm eines Dual-Screen-Geräts oder ein Fernseher per Bildschirmübertragung oder HDMI-Kabel. Bei einem Fernseher das Spielbild wählen: Dieses Gerät zeigt dann das des GamePads.</string>
+    <string name="opt_drc_shape">Form des unteren Bildschirms</string>
+    <string name="opt_drc_shape_hint">Anpassen: Das GamePad-Bild behält seine 16:9-Form mit Balken. Strecken: Es füllt den ganzen Bildschirm und wird auf dessen Form gestreckt (auch auf einem Gerät, das als GamePad dient)</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
     <string name="opt_dyn_res_hint">Senkt die Renderauflösung, solange die GPU das Spiel unter seiner Bildrate hält (das Spiel wird dann langsamer), und hebt sie bis zur Einstellung oben wieder an, wenn Luft ist. Das Leistungs-Overlay zeigt den aktuellen Wert</string>
     <string name="opt_export">Spielstände exportieren</string>

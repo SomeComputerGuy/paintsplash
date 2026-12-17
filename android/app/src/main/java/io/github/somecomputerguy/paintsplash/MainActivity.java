@@ -1412,6 +1412,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("pro_controller", 0);
         if (prefs.contains("pro_controller")) prefs.edit().remove("pro_controller").apply();
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
+        Native.setOption("drc_shape", drcShape());
         Native.setOption("render_aspect", prefs.getInt("render_aspect", 0));
         Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0));
         applyGameOptions();
@@ -1513,6 +1514,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putBoolean("drc_second_display", on).putBoolean("second_display_game", false).apply();
         updateDrcDisplay();
         if (surfaceW > 0) Native.setTvPhysical(surfaceW, surfaceH);
+    }
+
+    int drcShape() { return prefs.getInt("drc_shape", DrcShape.DEFAULT); }
+
+    boolean drcShapeApplies() { return (hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay()) || padHost != null; }
+
+    void setDrcShape(int shape) {
+        prefs.edit().putInt("drc_shape", shape).apply();
+        Native.setOption("drc_shape", shape);
+        if (padHost != null) padHost.drcShapeChanged();
     }
 
     void setGameOnSecondDisplay() {

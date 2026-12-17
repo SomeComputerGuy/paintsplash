@@ -17,6 +17,8 @@
     <string name="dev_on">Developer options on (Mods tab: Warp)</string>
     <string name="drc_in_layout">In the screen layout</string>
     <string name="drc_second_display">Second display</string>
+    <string name="drc_shape_fit">Fit (16:9)</string>
+    <string name="drc_shape_stretch">Stretch to fill</string>
     <string name="dyn_res_down_to">Down to %1$s× (%2$s)</string>
     <string name="fg_about">Adds interpolated frames between the game\'s 30 fps frames, using the frame generation of Lossless Scaling. It needs your own copy of Lossless.dll from your Lossless Scaling installation (Steam: steamapps/common/Lossless Scaling). Copy it to this device and choose it here. Generated frames show the game about one frame later.</string>
     <string name="fg_dll_tested_hint">Installed: a tested version</string>
@@ -110,6 +112,8 @@
     <string name="opt_display_res_hint">Auto: the picture is drawn at the size it needs and the screen enlarges it, which is faster on high-resolution screens; Full: always at the screen\'s own resolution</string>
     <string name="opt_drc_display">GamePad screen</string>
     <string name="opt_drc_display_hint">A second display was found: the lower screen of a dual-screen device, or a TV by screen casting or an HDMI cable. On a TV choose the game picture: this device then shows the GamePad\'s.</string>
+    <string name="opt_drc_shape">Bottom screen shape</string>
+    <string name="opt_drc_shape_hint">Fit: the GamePad picture keeps its 16:9 shape with bars. Stretch: it fills the whole screen, stretched to its shape (also on a device used as the GamePad)</string>
     <string name="opt_dyn_res">Dynamic resolution</string>
     <string name="opt_dyn_res_hint">Lowers the rendering resolution while the GPU keeps the game below its frame rate (the game slows down then), and raises it back up to the setting above when there is room. The performance overlay shows the current value</string>
     <string name="opt_export">Export saves</string>
