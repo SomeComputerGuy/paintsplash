@@ -236,6 +236,10 @@ std::vector<uint8_t> read_bytes(const std::string& p) {
 }
 
 std::map<std::string, uint32_t> g_packImportAddrs;
+bool task_perf_on() {
+    const char* tp = getenv("PAINTSPLASH_CS_TASK_PERF");
+    return !(tp && atoi(tp) == 0);
+}
 const char* kCsTaskPerfAsm = R"ASM([SharedConstants]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
 TASK_MGR_OBJ_SIZE = 0x3878
@@ -334,8 +338,7 @@ void init(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
     const std::string dir = parent(gameDir) + "/packs";
     std::string cfg = read_file(dir + "/enabled.txt");
-    const char* tp = getenv("PAINTSPLASH_CS_TASK_PERF");
-    const bool taskPerf = !(tp && atoi(tp) == 0);
+    const bool taskPerf = task_perf_on();
     if (g_done && g_gameDir == gameDir && g_cfg == cfg + (taskPerf ? "\ncs-task-perf" : "")) return;
     g_done = true;
     g_gameDir = gameDir;
@@ -686,3 +689,35 @@ std::string describe(const std::string& packDir, const std::string& selectionTex
 }
 
 }  // namespace packs
+
+extern "C" void imp_coreinit_OSInitSemaphore(Cpu* c);
+extern "C" void imp_coreinit_OSSignalSemaphore(Cpu* c);
+extern "C" void imp_coreinit_OSWaitSemaphore(Cpu* c);
+
+namespace {
+constexpr uint32_t kTaskMgrSize = 0x3878, kSemaphoreSize = 0x20;
+bool task_perf() {
+    static const bool on = packs::task_perf_on();
+    return on;
+}
+void task_mgr_alloc(Cpu* c) {
+    if (task_perf()) c->r[3] += kSemaphoreSize;
+}
+void task_mgr_semaphore(Cpu* c, uint32_t mgr, void (*fn)(Cpu*)) {
+    if (!task_perf()) return;
+    const uint32_t r3 = c->r[3], r4 = c->r[4];
+    c->r[3] = mgr + kTaskMgrSize;
+    c->r[4] = 0;
+    fn(c);
+    c->r[3] = r3;
+    c->r[4] = r4;
+}
+}
+
+extern "C" void site_0233CF90(Cpu* c) { task_mgr_alloc(c); }
+extern "C" void site_0233CFC0(Cpu* c) { task_mgr_alloc(c); }
+extern "C" void site_0243C1AC(Cpu* c) { task_mgr_alloc(c); }
+extern "C" void site_025E23C4(Cpu* c) { task_mgr_alloc(c); }
+extern "C" void site_025E24AC(Cpu* c) { task_mgr_semaphore(c, c->r[31], imp_coreinit_OSInitSemaphore); }
+extern "C" void site_025E29CC(Cpu* c) { task_mgr_semaphore(c, c->r[31], imp_coreinit_OSSignalSemaphore); }
+extern "C" void site_025E1E38(Cpu* c) { task_mgr_semaphore(c, c->r[3], imp_coreinit_OSWaitSemaphore); }
