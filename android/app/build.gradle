@@ -6,16 +6,7 @@ plugins {
 
 def shaderTemplate = file((project.findProperty('paintsplashShaderTemplate') ?: rootProject.file('../../private/shader-template/template.bin').path) as String)
 def templateAssets = layout.buildDirectory.dir('generated/shader-template').get().asFile
-def gitBranch = { ->
-    try {
-        return providers.exec { commandLine 'git', '-C', rootProject.projectDir.path, 'rev-parse', '--abbrev-ref', 'HEAD' }
-                .standardOutput.asText.get().trim()
-    } catch (Exception ignored) {
-        return ''
-    }
-}()
-def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.property('paintsplashPublicRelease').toString().toBoolean()
-                                                             : (gitBranch == 'android' || gitBranch.startsWith('release-'))
+def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.property('paintsplashPublicRelease').toString().toBoolean() : false
 // remote play (this device as another's GamePad or screen, others joining it, Show on a TV): not in published releases
 // yet (-PpaintsplashRemotePlay=true there too); test builds have it
 def remotePlay = project.hasProperty('paintsplashRemotePlay') ? project.property('paintsplashRemotePlay').toString().toBoolean() : !publicRelease
@@ -82,9 +73,10 @@ android {
                 if (project.hasProperty('paintsplashDecomp')) arguments '-DPAINTSPLASH_DECOMP=ON'
                 if (project.hasProperty('paintsplashDecompRuntimeOnly')) arguments '-DPAINTSPLASH_DECOMP=ON', '-DPAINTSPLASH_DECOMP_RUNTIME_ONLY=ON'
                 if (project.hasProperty('paintsplashDecompDir')) arguments "-DPAINTSPLASH_DECOMP_DIR=${project.property('paintsplashDecompDir')}"
-                // published releases (built from the branches android / release-*, or -PpaintsplashPublicRelease=true):
-                // developer exports such as PAINTSPLASH_TEMPLATE_EXPORT are off; every other build (tests) keeps them
+                // published releases (-PpaintsplashPublicRelease=true): developer exports such as
+                // PAINTSPLASH_TEMPLATE_EXPORT are off; every other build (tests) keeps them
                 if (publicRelease) arguments '-DPAINTSPLASH_PUBLIC_RELEASE=ON'
+                if (project.hasProperty('paintsplashVersionName')) arguments "-DPAINTSPLASH_VERSION=${project.property('paintsplashVersionName')}"
             }
         }
     }

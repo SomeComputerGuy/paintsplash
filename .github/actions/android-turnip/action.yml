@@ -1,0 +1,51 @@
+name: Turnip GPU driver
+description: Restore or build the Turnip package public releases bundle (tools/android/build-turnip.sh) and point Gradle at it
+inputs:
+  lookup-only:
+    description: "true: only make sure the cache exists"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: pins
+      shell: bash
+      run: |
+        NDK=$(sed -n 's/^NDK_VERSION=//p' tools/android/build-turnip.sh)
+        [ -n "$NDK" ]
+        echo "ndk=$NDK" >> "$GITHUB_OUTPUT"
+        echo "key=android-turnip-v1-$ImageOS-ndk-$NDK-${{ hashFiles('tools/android/build-turnip.sh', 'tools/android/turnip/**', 'android/app/gpu_driver/pin.json', 'runtime/third_party/mesa-turnip/LICENSE') }}" >> "$GITHUB_OUTPUT"
+        echo "TURNIP_OUT=$GITHUB_WORKSPACE/build/turnip/out" >> "$GITHUB_ENV"
+
+    - id: restore
+      uses: actions/cache/restore@v5
+      with:
+        path: build/turnip/out
+        key: ${{ steps.pins.outputs.key }}
+        lookup-only: ${{ inputs.lookup-only }}
+
+    - id: need
+      shell: bash
+      run: |
+        if [ "${{ steps.restore.outputs.cache-hit }}" = "true" ] && { [ "${{ inputs.lookup-only }}" = "true" ] || [ -f build/turnip/out/turnip_paintsplash.zip ]; }; then
+          echo "build=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "build=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - if: steps.need.outputs.build == 'true'
+      shell: bash
+      env:
+        NDK: ${{ steps.pins.outputs.ndk }}
+      run: |
+        rm -rf build/turnip
+        sudo apt-get update
+        sudo apt-get install -y bison flex pkg-config python3-venv
+        ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" TURNIP_WORK="$RUNNER_TEMP/turnip-work" TURNIP_OUT="$GITHUB_WORKSPACE/build/turnip/out" BUILDQ_JOBS="$(nproc)" bash tools/android/build-turnip.sh
+        PIN=$(python3 -c 'import json; print(json.load(open("android/app/gpu_driver/pin.json"))["sha256So"])')
+        echo "$PIN  build/turnip/out/libvulkan_freedreno.stripped.so" | sha256sum -c -
+
+    - if: steps.need.outputs.build == 'true' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: build/turnip/out
+        key: ${{ steps.pins.outputs.key }}

@@ -1,0 +1,32 @@
+name: Android-hosted compiler
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/apt-timeouts
+      - uses: ./.github/actions/android-sdk
+      - uses: ./.github/actions/android-compiler
+        with:
+          lookup-only: "true"
+
+  turnip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/apt-timeouts
+      - uses: ./.github/actions/android-sdk
+      - uses: ./.github/actions/android-turnip
+        with:
+          lookup-only: "true"

@@ -1,0 +1,68 @@
+name: android
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compiler:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    uses: ./.github/workflows/android-toolchain.yml
+
+  apk:
+    needs: compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Gradle downloads (cached)
+        uses: ./.github/actions/gradle-cache
+
+      - uses: ./.github/actions/apt-timeouts
+
+      - name: Install the NDK and SDK packages
+        timeout-minutes: 15
+        uses: ./.github/actions/android-sdk
+
+      - uses: ./.github/actions/android-compiler
+
+      - uses: ./.github/actions/android-turnip
+
+      - name: Throwaway signing key (this APK is not a release)
+        run: keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/ci.jks" -storepass ci-only-key -alias ci -keyalg RSA -keysize 2048 -validity 7 -dname CN=paintsplash-ci
+
+      - name: Game-free APK (device recompilation, built like a release)
+        working-directory: android
+        env:
+          PAINTSPLASH_KEYSTORE: ${{ runner.temp }}/ci.jks
+          PAINTSPLASH_KEYSTORE_PASSWORD: ci-only-key
+          PAINTSPLASH_KEY_ALIAS: ci
+        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true :app:assembleRelease
+
+      - name: Legal check of the APK
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          python3 tools/release/guard.py android/app/build/outputs/apk/release/*.apk
+
+      - name: Keep the APK for a few days (no game code, not a release)
+        uses: actions/upload-artifact@v5
+        with:
+          name: paintsplash-android-${{ github.sha }}
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 3
+          if-no-files-found: error
