@@ -4,7 +4,7 @@
 <resources>
     <!-- options menu -->
     <string name="opt_jump_button">Controller-Taste</string>
-    <string name="opt_jump_button_hint">Per Touch hat er eine eigene Taste. Eine Controller-Taste, die das Spiel beim Spielen nutzt, gibt das an eine andere ab, oder eine Item-Taste fällt weg</string>
+    <string name="opt_jump_button_hint">Die Controller-Taste dafür. Nutzt das Spiel sie schon, wandert seine Aktion auf eine andere Taste.</string>
     <string name="opt_jump_clash">%1$s drückt im Spiel %2$s. Mit %3$s darauf würde sie beides tun.</string>
     <string name="opt_jump_clash_move">Verschieben: %1$s kommt auf %2$s.</string>
     <string name="opt_jump_clash_nofree">Für %1$s ist keine Controller-Taste mehr frei.</string>
@@ -13,47 +13,59 @@
     <string name="controls_classic">Klassisch</string>
     <string name="controls_flexible">Flexibel</string>
     <string name="dev_off">Entwickleroptionen aus</string>
-    <string name="dev_on">Entwickleroptionen an (Tab Mods: Warp)</string>
-    <string name="drc_in_layout">Im Bildschirm-Layout</string>
+    <string name="dev_on">Entwickleroptionen an</string>
+    <string name="drc_in_layout">Im Layout</string>
     <string name="drc_second_display">Zweiter Bildschirm</string>
-    <string name="drc_shape_fit">Anpassen (16:9)</string>
+    <string name="drc_shape_fit">Anpassen</string>
     <string name="drc_shape_stretch">Strecken</string>
-    <string name="dyn_res_down_to">Bis zu %1$s× (%2$s)</string>
-    <string name="fg_about">Fügt zwischen den 30-fps-Bildern des Spiels interpolierte Bilder ein, mit der Bildgenerierung von Lossless Scaling. Dafür brauchst du deine eigene Lossless.dll aus deiner Lossless-Scaling-Installation (Steam: steamapps/common/Lossless Scaling). Kopiere sie auf dieses Gerät und wähle sie hier aus. Generierte Bilder zeigen das Spiel etwa ein Bild später.</string>
+    <string name="dyn_res_down_to">Bis %1$s</string>
+    <string name="fg_about">Fügt zwischen den 30-fps-Bildern des Spiels zusätzliche Bilder ein, für flüssigere Bewegung, mit Lossless Scaling. Dafür brauchst du die Lossless.dll aus deinem eigenen Lossless Scaling (bei Steam: steamapps/common/Lossless Scaling). Kopiere die Datei auf dieses Gerät und wähle sie hier aus. Die Bildgenerierung bringt etwa ein Bild Verzögerung.</string>
     <string name="fg_dll_tested_hint">Installiert: eine getestete Version</string>
     <string name="fg_dll_untested_hint">Installiert: eine ungetestete Version (Bilder können falsch aussehen)</string>
     <string name="fg_error">Die Bildgenerierung funktioniert nicht: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d (%2$d fps)</string>
-    <string name="fg_multiplier_item_over">×%1$d (%2$d fps: mehr als der Bildschirm zeigt, keine generierten Bilder)</string>
+    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Leistung</string>
-    <string name="fg_quality">Qualität (mehr GPU-Last)</string>
-    <string name="gpu_driver_about">Auf Adreno-GPUs kann das Spiel mit einem anderen Vulkan-Treiber als dem des Systems laufen, zum Beispiel einem Mesa-Turnip-Build oder einem neueren Qualcomm-Treiber. Nutze Treiberpakete im AdrenoTools-Format (eine .zip mit meta.json und dem Treiber), wie andere Emulatoren sie verwenden. Ein neuer Treiber gilt nach einem Neustart. Startet das Spiel damit nicht, kehrt der nächste Start zum Systemtreiber zurück.</string>
+    <string name="fg_quality">Qualität</string>
+    <string name="opt_fg_network_hint">Qualität sieht flüssiger aus und ist anspruchsvoller</string>
+    <string name="gpu_driver_about">Auf Geräten mit Adreno-GPU kann das Spiel einen anderen Grafiktreiber als den des Systems nutzen. Ein Turnip-Treiber liegt der App bei und wird auf Adreno-GPUs standardmäßig genutzt. Hier kannst du zum Systemtreiber wechseln oder ein eigenes Treiberpaket installieren: eine .zip im AdrenoTools-Format, wie andere Emulatoren sie nutzen. Ein neuer Treiber gilt nach einem Neustart. Startet das Spiel damit nicht, kehrt der nächste Start zum Systemtreiber zurück.</string>
+    <string name="gpu_driver_bundled">in der App enthalten</string>
     <string name="gpu_driver_fell_back">%1$s hat nicht funktioniert, daher läuft der Systemtreiber. Der nächste Start wechselt wieder zu ihm.</string>
     <string name="gpu_driver_install">Treiberpaket installieren…</string>
-    <string name="gpu_driver_install_hint">Eine .zip mit meta.json und dem Treiber</string>
+    <string name="gpu_driver_install_hint">Eine Treiber-.zip im AdrenoTools-Format</string>
     <string name="gpu_driver_remove">Entfernen</string>
     <string name="gpu_driver_running">Läuft gerade: %1$s</string>
     <string name="gpu_driver_system">Systemtreiber</string>
     <string name="gpu_driver_system_hint">Der Treiber, der mit dem Gerät kam</string>
     <string name="gpu_driver_use">Verwenden</string>
-    <string name="interp_off">30 fps (Original)</string>
-    <string name="fps_generated">60 fps (generiert)</string>
+    <string name="interp_off">30 fps</string>
+    <string name="fps_generated">60 fps</string>
+    <string name="opt_interp_hint">60 fps fügt zwischen den Bildern des Spiels je ein generiertes Bild ein</string>
     <string name="opt_about">Info</string>
-    <string name="opt_aniso">16× anisotrope Filterung</string>
+    <string name="opt_aniso">Schärfere schräge Texturen</string>
+    <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
     <string name="opt_ao">Umgebungsverdeckung</string>
-    <string name="opt_ao_hires">Verdeckungstiefe in voller Größe</string>
+    <string name="opt_ao_hint">Original: wie auf der Wii U. Linien: entfernt Streifen auf schrägem Boden im Schatten. Komplett: glättet zusätzlich das Rauschen.</string>
+    <string name="opt_ao_hires">Schärfere Umgebungsverdeckung</string>
+    <string name="opt_ao_hires_hint">Feinere Schattierung in Ecken und Falten. Etwas anspruchsvoller.</string>
     <string name="opt_area_blur">Glatte Unschärfe bei hoher Auflösung</string>
-    <string name="opt_area_blur_hint">Über 1,5x Auflösung deckt die Licht- und Glow-Unschärfe des Spiels so viel ab wie bei 720p: kein feines Gitter um Dinge am Boden</string>
+    <string name="opt_area_blur_hint">Hält Leuchten und Lichtunschärfe über 1,5× Auflösung weich, ohne feines Gittermuster am Boden</string>
+    <string name="opt_bloom">Bloom-Stärke</string>
+    <string name="opt_bloom_hint">Leuchten um helle Bereiche. 100% entspricht dem Originalspiel.</string>
+    <string name="opt_distant_shadows">Ferne Schatten</string>
+    <string name="opt_distant_shadows_hint">Schatten weit weg von der Kamera. Aus: schneller in Wäldern und offenen Gebieten auf schwächeren Geräten.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
+    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
-    <string name="opt_auto_state_hint">Speichert beim Spielen einen Stand, ohne das Spiel anzuhalten, abwechselnd in zwei Auto-Plätze</string>
+    <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>
+    <string name="opt_save_path">Methode für Speicherstände</string>
+    <string name="opt_save_path_hint">Wie Speicherstände geschrieben werden. Automatisch wählt den besten Weg für dieses Gerät.</string>
     <string name="opt_back">Zurück</string>
     <string name="opt_buttons">Controller-Tasten</string>
     <string name="opt_buttons_custom">Eigene</string>
     <string name="opt_buttons_default">Standard</string>
     <string name="opt_buttons_hint">Welche Controller-Taste welche Wii-U-Taste drückt</string>
-    <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Eine schon belegte Taste tauscht den Platz, so behält jede Wii-U-Taste eine. Springen überall und der Mondsprung fragen erst nach, wenn das Spiel die Taste beim Spielen nutzt. Home / Guide und Select gedrückt halten öffnen immer das Menü, und das Menü nutzt die Tasten weiter nach ihrer Position.</string>
+    <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Langsam gehen fragt nach, bevor es eine Taste nimmt, die das Spiel beim Spielen nutzt. Home / Guide und Select gedrückt halten öffnen immer das Menü. Im Menü gelten die Tasten immer nach ihrer Position.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -62,31 +74,31 @@
     <string name="cs_no_controller">Kein Controller verbunden. Verbinde einen (oder drücke eine seiner Tasten) und versuche es noch einmal.</string>
     <string name="cs_buttons_for">Für: %1$s</string>
     <string name="cs_offer_title">Neuer Controller</string>
-    <string name="cs_offer_text">%1$s ist verbunden.\n\nEinrichten? Ein paar Schritte zeigen, was seine Tasten im Spiel tun, und schlagen eine Belegung vor, auch eine für Springen überall. Alles lässt sich später unter Steuerung › Controller einrichten ändern.</string>
+    <string name="cs_offer_text">%1$s ist verbunden.\n\nEinrichten? Ein paar Schritte zeigen, was seine Tasten im Spiel tun, und schlagen eine Tastenbelegung vor. Du kannst alles später unter Steuerung › Controller › Controller einrichten ändern.</string>
     <string name="cs_offer_never">Nicht fragen</string>
     <string name="cs_offer_later">Später</string>
     <string name="cs_offer_yes">Einrichten</string>
-    <string name="cs_intro">%1$s\n\nDas Spiel kennt nur das Wii U GamePad. Jede seiner Tasten wird von einer Taste deines Controllers gedrückt. Welche, lässt sich frei ändern, und jeder Controller behält seine eigene Belegung.\n\nIm Spiel sind alle Tasten außer L und Steuerkreuz unten belegt. Springen überall und der Mondsprung teilen sich daher L (L1 / LB) oder nehmen dem Spiel eine Taste: Was sie tat, wandert dann auf L oder wird, bei einer Item-Taste, abgelegt.</string>
+    <string name="cs_intro">%1$s\n\nDas Spiel wurde für das Wii U GamePad gemacht. Jede GamePad-Taste wird von einer Taste deines Controllers gedrückt. Du kannst ändern, von welcher, und jeder Controller behält seine eigene Belegung.</string>
     <string name="cs_next">Weiter</string>
     <string name="cs_letters_title">Buchstaben auf deinem Controller (%1$d/4)</string>
-    <string name="cs_letters_first">Welche Buchstaben stehen auf den vier Tasten rechts? Jeder Hersteller setzt sie anders, und bei manchen Controllern lassen sie sich tauschen.\n\nDrücke die Taste mit %1$s.\n\nDie Item-Tasten im Spiel und die Item-Plätze des GamePads zeigen dann die Buchstaben deines Controllers, und die Tasten des Spiels auf dem Fernseher sitzen wie auf deinem Controller.</string>
+    <string name="cs_letters_first">Welche Buchstaben stehen auf den vier Tasten rechts? Jeder Hersteller setzt sie anders, und bei manchen Controllern lassen sie sich tauschen.\n\nDrücke die Taste mit %1$s.\n\nDas Spiel zeigt dann die Buchstaben deines Controllers auf seinen Item-Tasten und Item-Plätzen, und seine Tastenhinweise auf dem Fernseher passen zu deinem Controller.</string>
     <string name="cs_letters_next">Drücke die Taste mit %1$s.</string>
     <string name="cs_letters_none">Keine Buchstaben</string>
     <string name="cs_letters_keep">Beibehalten</string>
     <string name="cs_letters_not_face">Das ist keine der vier Tasten rechts.</string>
     <string name="cs_letters_taken">Diese Taste ist schon %1$s.</string>
-    <string name="cs_place_text">Wo sitzt die Taste mit %1$s?\n\nDie Tasten des Spiels auf dem Fernseher werden dann so angeordnet wie auf deinem Controller.</string>
-    <string name="cs_place_south">Süden (unten)</string>
-    <string name="cs_place_east">Osten (rechts)</string>
-    <string name="cs_place_north">Norden (oben)</string>
-    <string name="cs_place_west">Westen (links)</string>
+    <string name="cs_place_text">Wo sitzt die Taste mit %1$s?\n\nDie Tastenhinweise des Spiels auf dem Fernseher passen dann zu deinem Controller.</string>
+    <string name="cs_place_south">Unten</string>
+    <string name="cs_place_east">Rechts</string>
+    <string name="cs_place_north">Oben</string>
+    <string name="cs_place_west">Links</string>
     <string name="cs_place_marks">Nintendo %1$s · Xbox %2$s · PlayStation %3$s</string>
     <string name="cs_face_title">Aktionstasten</string>
     <string name="cs_face_text">Wie sollen die vier Tasten rechts belegt sein?\n\nNach Lage: wie auf dem Wii U GamePad. Die untere ist das B der Wii U, die rechte das A.\n\nNach Buchstaben: A deines Controllers ist das A des Spiels, B ist B, X ist X und Y ist Y.</string>
     <string name="cs_face_letters">Nach Buchstaben</string>
     <string name="cs_face_position">Nach Lage</string>
     <string name="cs_try_title">Ausprobieren</string>
-    <string name="cs_try_text">Drücke die Tasten des Controllers: Jede leuchtet mit dem auf, was sie im Spiel tut. %1$s halten zum Beenden (Fertig), %2$s zum Ändern (Ändern). Einzelne Tasten: Steuerung › Controller-Tasten.</string>
+    <string name="cs_try_text">Drücke die Tasten des Controllers: Jede leuchtet auf und zeigt, was sie im Spiel tut. %1$s halten für Fertig oder %2$s für Ändern. Einzelne Tasten später ändern: Steuerung › Controller › Controller-Tasten.</string>
     <string name="cs_change">Ändern</string>
     <string name="cs_done">Fertig</string>
     <string name="cs_nothing">nichts</string>
@@ -97,26 +109,26 @@
     <string name="opt_capture_hint">Zur Fehlersuche: wird in den Ordner der App geschrieben</string>
     <string name="opt_controls">Steuerung</string>
     <string name="opt_controls_edit">Bildschirm-Layout bearbeiten</string>
-    <string name="opt_controls_edit_hint">Jede Taste verschieben, in der Größe ändern und ausblenden; Deckkraft und Stil (Umriss oder gefüllt)</string>
-    <string name="opt_controls_style">Touch-Steuerung</string>
-    <string name="opt_controls_style_hint">Flexibel: Die Sticks erscheinen, wo dein Daumen den Bildschirm berührt (linke Hälfte: Bewegung, rechte Hälfte: Kamera)</string>
+    <string name="opt_controls_edit_hint">Tasten verschieben, in der Größe ändern und ausblenden; Deckkraft und Stil</string>
+    <string name="opt_controls_style">Stil der Bildschirm-Steuerung</string>
+    <string name="opt_controls_style_hint">Flexibel: Ein Stick erscheint, wo dein Daumen aufsetzt. Die linke Hälfte bewegt, die rechte dreht die Kamera.</string>
     <string name="opt_display_res">Anzeigeauflösung</string>
-    <string name="opt_display_res_hint">Auto: Das Bild wird in der nötigen Größe gezeichnet und vom Bildschirm vergrößert, das ist auf hochauflösenden Bildschirmen schneller; Voll: immer in der eigenen Auflösung des Bildschirms</string>
+    <string name="opt_display_res_hint">Automatisch ist auf hochauflösenden Bildschirmen schneller. Voll zeichnet immer in der eigenen Auflösung des Bildschirms.</string>
     <string name="opt_drc_display">GamePad-Bildschirm</string>
-    <string name="opt_drc_display_hint">Ein zweites Display wurde gefunden: der untere Bildschirm eines Dual-Screen-Geräts oder ein Fernseher per Bildschirmübertragung oder HDMI-Kabel. Bei einem Fernseher das Spielbild wählen: Dieses Gerät zeigt dann das des GamePads.</string>
+    <string name="opt_drc_display_hint">Wohin das GamePad-Bild kommt, wenn ein zweiter Bildschirm verbunden ist. Bei einem Fernseher das TV-Bild dorthin legen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
-    <string name="opt_drc_shape_hint">Anpassen: Das GamePad-Bild behält seine 16:9-Form mit Balken. Strecken: Es füllt den ganzen Bildschirm und wird auf dessen Form gestreckt (auch auf einem Gerät, das als GamePad dient)</string>
+    <string name="opt_drc_shape_hint">Anpassen hält das GamePad-Bild bei 16:9 mit Balken. Strecken füllt den ganzen Bildschirm.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
-    <string name="opt_dyn_res_hint">Senkt die Renderauflösung, solange die GPU das Spiel unter seiner Bildrate hält (das Spiel wird dann langsamer), und hebt sie bis zur Einstellung oben wieder an, wenn Luft ist. Das Leistungs-Overlay zeigt den aktuellen Wert</string>
+    <string name="opt_dyn_res_hint">Senkt die Auflösung, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht</string>
     <string name="opt_export">Speicherstände und Einstellungen sichern</string>
-    <string name="opt_export_hint">Speicherstände und Einstellungen in eine Sicherungsdatei speichern</string>
+    <string name="opt_export_hint">Kopiert deine Speicherstände und Einstellungen in eine Sicherungsdatei</string>
     <string name="opt_fg_choose_dll">Lossless.dll auswählen</string>
-    <string name="opt_fg_flow">Flow-Skalierung</string>
-    <string name="opt_fg_flow_hint">Auflösung der Bewegungsschätzung: niedriger ist schneller</string>
+    <string name="opt_fg_flow">Bewegungsdetail</string>
+    <string name="opt_fg_flow_hint">Genauigkeit der Bewegungsverfolgung. Niedriger ist schneller.</string>
     <string name="opt_fg_multiplier">Multiplikator</string>
-    <string name="opt_fg_multiplier_hint">Gezeigte Bilder pro Spielbild</string>
-    <string name="opt_fg_network">Netzwerk</string>
-    <string name="opt_fg_remove_confirm">Lossless.dll aus der App entfernen? Die Bildgenerierung ist aus, bis du sie wieder auswählst.</string>
+    <string name="opt_fg_multiplier_hint">Gezeigte Bilder pro Spielbild. Mehr, als dieser Bildschirm zeigen kann, fügt keine Bilder hinzu.</string>
+    <string name="opt_fg_network">Modus</string>
+    <string name="opt_fg_remove_confirm">Lossless.dll aus der App entfernen? Die Bildgenerierung bleibt aus, bis du sie wieder auswählst.</string>
     <string name="opt_fg_remove_dll">Lossless.dll entfernen</string>
     <string name="opt_fg_replace_dll">Lossless.dll auswählen</string>
     <string name="opt_fg_ui">UI-Erkennung</string>
@@ -124,10 +136,10 @@
     <string name="opt_framegen">Bildgenerierung</string>
     <string name="opt_game">Spiel</string>
     <string name="opt_gpu_driver">GPU-Treiber</string>
-    <string name="opt_gpu_driver_hint">Der des Systems oder ein installiertes Treiberpaket</string>
+    <string name="opt_gpu_driver_hint">Der Systemtreiber, der mitgelieferte oder einer, den du installierst</string>
     <string name="opt_graphics">Grafik</string>
     <string name="opt_import">Speicherstände und Einstellungen wiederherstellen</string>
-    <string name="opt_import_hint">Speicherstände oder Einstellungen aus einer Sicherung wiederherstellen; wiederhergestellte Einstellungen starten das Spiel neu</string>
+    <string name="opt_import_hint">Holt Speicherstände oder Einstellungen aus einer Sicherung zurück. Wiederhergestellte Einstellungen starten das Spiel neu.</string>
     <string name="opt_interp">Bildrate</string>
     <string name="opt_language">Spielsprache</string>
     <string name="opt_language_hint">Die Sprachen deiner Kopie des Spiels; gilt nach einem Neustart</string>
@@ -135,28 +147,31 @@
     <string name="opt_menu_language_hint">Die Sprache der Menüs, Hinweise und Dialoge der App; gilt nach einem Neustart</string>
     <string name="opt_last_slot">Letzte Sitzung</string>
     <string name="opt_layout">Bildschirm-Layout</string>
+    <string name="opt_layout_hint">Klein: das andere Bild klein in einer Ecke. GamePad auf +: + drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
     <string name="opt_leave_state">Speicherstand beim Verlassen der App</string>
-    <string name="opt_leave_state_hint">Behält, wo du warst, falls Android das Spiel im Hintergrund schließt</string>
+    <string name="opt_leave_state_hint">Behält deinen Platz, falls Android das Spiel im Hintergrund schließt</string>
     <string name="opt_slow_walk">Langsam gehen (halten)</string>
-    <string name="opt_slow_walk_hint">Seine Controller-Taste halten: du gehst langsam</string>
+    <string name="opt_slow_walk_hint">Langsam gehen, solange du seine Controller-Taste hältst</string>
     <string name="opt_slow_walk_share">Gehtempo</string>
-    <string name="opt_slow_walk_share_hint">Wie weit der linke Stick reicht, solange sie gehalten wird</string>
+    <string name="opt_slow_walk_share_hint">Wie schnell du gehst, solange die Taste für Langsam gehen gehalten wird</string>
+    <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
+    <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
     <string name="opt_l_drc_pages">L blättert das GamePad um</string>
-    <string name="opt_l_drc_pages_hint">Im Spiel wechselt L den GamePad-Bildschirm zwischen Items und Karte, wie auf der Wii U (für ein GamePad-Bild auf einem zweiten Bildschirm); aus: nicht im Spiel</string>
+    <string name="opt_l_drc_pages_hint">Im Spiel wechselt L das GamePad-Bild zwischen Items und Karte, wie auf der Wii U</string>
     <string name="opt_pad_zl_every">ZL visiert jeden Gegner an</string>
-    <string name="opt_pad_zl_every_hint">Solange ZL gehalten wird, wird jeder Gegner, der in Reichweite kommt, von selbst anvisiert, und ein näherer Gegner übernimmt das Anvisieren (das Touch-ZL hat das als ZL, wenn das Ziel besiegt ist: Jeder Gegner)</string>
+    <string name="opt_pad_zl_every_hint">Solange ZL gehalten wird, wird jeder Gegner in Reichweite von selbst anvisiert. Ein näherer Gegner übernimmt das Anvisieren.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Bewegungssteuerung</string>
     <string name="opt_motion_hint">Zielen durch Neigen des Geräts oder eines Controllers mit Bewegungssensoren</string>
-    <string name="opt_motion_hint_missing">Zielen durch Neigen dieses Geräts: Die Bewegungssensoren von %1$s erreichen hier keine Apps (warum: Controller &gt; Controller-Details)</string>
+    <string name="opt_motion_hint_missing">Neige dieses Gerät zum Zielen: Es kann die Bewegungssensoren von %1$s nicht lesen. Mehr unter Controller &gt; Controller-Details.</string>
     <string name="opt_off">AUS</string>
     <string name="opt_on">AN</string>
     <string name="opt_page_touch">Touch</string>
-    <string name="opt_page_touch_hint">Größe, Sticks, Item-Tasten, Symbole, Menütaste</string>
+    <string name="opt_page_touch_hint">Layout, Größe, Sticks, Haupttasten, Blindtasten</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Einrichten, Tasten, Controller-Details</string>
     <string name="cd_title">Controller-Details</string>
-    <string name="cd_hint">Name, IDs, Akku, Vibration, Bewegungssensoren, Lichter, Tasten, Achsen</string>
+    <string name="cd_hint">Name, Akku, Vibration, Bewegungssensoren, Lichter, Tasten, Sticks</string>
     <string name="cd_sec_general">Controller</string>
     <string name="cd_sec_app">In dieser App</string>
     <string name="cd_sec_battery">Akku</string>
@@ -164,7 +179,7 @@
     <string name="cd_sec_motion">Bewegungssensoren</string>
     <string name="cd_sec_lights">Lichter</string>
     <string name="cd_sec_buttons">Tasten</string>
-    <string name="cd_sec_axes">Sticks und Trigger (Achsen)</string>
+    <string name="cd_sec_axes">Sticks und Trigger</string>
     <string name="cd_name">Name</string>
     <string name="cd_vendor">Hersteller-ID</string>
     <string name="cd_product">Produkt-ID</string>
@@ -186,7 +201,7 @@
     <string name="cd_face_xbox">Xbox-Buchstaben</string>
     <string name="cd_in_use">Gerade in Benutzung</string>
     <string name="cd_set_up">Eingerichtet</string>
-    <string name="cd_motion_from">Gyro-Zielen von</string>
+    <string name="cd_motion_from">Bewegungssteuerung von</string>
     <string name="cd_rumble_on">Vibration an</string>
     <string name="cd_this_controller">Diesem Controller</string>
     <string name="cd_this_device">Diesem Gerät</string>
@@ -194,8 +209,8 @@
     <string name="opt_src_device">Dieses Gerät</string>
     <string name="opt_src_controller">Controller</string>
     <string name="opt_src_both">Beide</string>
-    <string name="opt_motion_from_hint">Automatisch: der Controller, solange du mit ihm spielst (wenn er Bewegungssensoren hat), dieses Gerät beim Spielen per Touch</string>
-    <string name="opt_rumble_on_hint">Automatisch: der Controller, solange du mit ihm spielst (wenn er vibriert), dieses Gerät beim Spielen per Touch</string>
+    <string name="opt_motion_from_hint">Automatisch: der Controller, wenn er Bewegungssensoren hat, dieses Gerät, wenn du per Touch spielst</string>
+    <string name="opt_rumble_on_hint">Automatisch: der Controller, wenn er vibrieren kann, dieses Gerät, wenn du per Touch spielst</string>
     <string name="cd_both">Diesem Controller und diesem Gerät</string>
     <string name="cd_battery">Akku</string>
     <string name="cd_charge">Ladung</string>
@@ -235,79 +250,84 @@
     <string name="cd_no">Nein</string>
     <string name="cd_none">Keine</string>
     <string name="cd_none_reported">Keine gemeldet</string>
-    <string name="cd_why_motion">Warum keine: Android gibt die Bewegungssensoren eines Controllers nur an Apps weiter, wenn der Linux-Kernel des Geräts den Controller mit einem eigenen Treiber betreibt, bei diesem %1$s. Der Kernel dieses Geräts (%2$s) hat keinen dafür, also läuft der Controller als einfaches HID-Gamepad: Tasten und Sticks gehen, aber Android macht keine Bewegungssensoren daraus (kein Eingabegerät \"Motion Sensors\"). Eine App kommt daran nicht vorbei: Über Bluetooth behält das System die Rohdaten des Controllers für sich. Ein System-Update oder ein Kernel mit dem Treiber (bei einem Custom-ROM: dessen Macher fragen) bringt sie; bis dahin nutzt die Bewegungssteuerung die Sensoren dieses Geräts.</string>
-    <string name="cd_why_rumble">Warum keine: Android gibt die Vibrationsmotoren eines Controllers nur an Apps weiter, wenn der Linux-Kernel des Geräts den Controller mit einem eigenen Treiber betreibt, bei diesem %1$s. Der Kernel dieses Geräts (%2$s) hat keinen dafür, also läuft der Controller als einfaches HID-Gamepad: Tasten und Sticks gehen, aber Android bekommt keine Vibration (Force Feedback) dafür. Eine App kommt daran nicht vorbei: Über Bluetooth behält das System den Controller für sich. Ein System-Update oder ein Kernel mit dem Treiber (bei einem Custom-ROM: dessen Macher fragen) bringt sie; bis dahin vibriert dieses Gerät.</string>
-    <string name="cd_why_motion_android">Warum keine: Android gibt die Bewegungssensoren eines Controllers erst ab Android 12 an Apps weiter; dieses Gerät hat Android %1$s. Die Bewegungssteuerung nutzt die Sensoren dieses Geräts.</string>
+    <string name="cd_why_motion">Warum keine: Android gibt die Bewegungssensoren eines Controllers nur an Apps weiter, wenn das Gerät einen eigenen Treiber für diesen Controller hat (für diesen: %1$s). Die Systemsoftware dieses Geräts (Kernel %2$s) hat ihn nicht, daher gehen nur Tasten und Sticks. Eine App kann das nicht umgehen. Ein System-Update kann den Treiber bringen; bei einem Custom-ROM frag dessen Macher. Bis dahin nutzt die Bewegungssteuerung die Sensoren dieses Geräts.</string>
+    <string name="cd_why_rumble">Warum keine: Android gibt die Vibration eines Controllers nur an Apps weiter, wenn das Gerät einen eigenen Treiber für diesen Controller hat (für diesen: %1$s). Die Systemsoftware dieses Geräts (Kernel %2$s) hat ihn nicht, daher gehen nur Tasten und Sticks. Eine App kann das nicht umgehen. Ein System-Update kann den Treiber bringen; bei einem Custom-ROM frag dessen Macher. Bis dahin vibriert stattdessen dieses Gerät.</string>
+    <string name="cd_why_motion_android">Warum keine: Apps können die Bewegungssensoren eines Controllers erst ab Android 12 nutzen. Dieses Gerät hat Android %1$s, daher nutzt die Bewegungssteuerung die Sensoren dieses Geräts.</string>
     <string name="cd_unknown">Unbekannt</string>
     <string name="opt_page_res">Auflösung &amp; Hochskalierung</string>
-    <string name="opt_page_res_hint">Dynamische Auflösung, Hochskalierung, Anzeigeauflösung</string>
+    <string name="opt_page_res_hint">Render- und Anzeigeauflösung, dynamische Auflösung, Hochskalierung</string>
     <string name="opt_page_quality">Bildqualität</string>
-    <string name="opt_page_quality_hint">Umgebungsverdeckung, Texturfilterung</string>
+    <string name="opt_page_quality_hint">Umgebungsverdeckung, Schatten, Bloom, Texturfilterung</string>
     <string name="opt_page_screen">Bildschirme</string>
-    <string name="opt_page_screen_hint">Breitbild, Sichtfeld, Seitenverhältnis, TV- und GamePad-Bild</string>
+    <string name="opt_page_screen_hint">Bildschirm-Layout, GamePad-Bildschirm, Seitenverhältnis, Breitbild</string>
     <string name="opt_page_advanced">Erweitert</string>
-    <string name="opt_page_advanced_hint">GPU-Treiber, VSync, Aufzeichnungs-Thread, Shader-Cache</string>
+    <string name="opt_page_states">Speicherstände</string>
+    <string name="opt_page_backup">Sichern &amp; wiederherstellen</string>
+    <string name="opt_group_delete">Daten löschen</string>
+    <string name="opt_page_blind">Ohne Hinsehen spielen</string>
+    <string name="opt_page_advanced_hint">Selten gebrauchte Einstellungen und Daten löschen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
-    <string name="opt_onscreen_hint">Aus: keine Tasten und Sticks auf dem Bildschirm, nur die Menütaste (nur mit Controller spielen)</string>
-    <string name="opt_osd_builtin_off">Bildschirm-Steuerung deaktivieren</string>
-    <string name="opt_osd_builtin_off_hint">Nur auf Geräten mit eingebautem Controller: Die Bildschirm-Steuerung ist zu Beginn ausgeblendet, und eine Berührung bringt sie nicht zurück. Mit „Bildschirm-Steuerung“ an erscheint sie wieder</string>
+    <string name="opt_onscreen_hint">Bis Antippen aus: ausgeblendet, solange du einen Controller benutzt, wieder da, wenn du den Bildschirm berührst. Nie: Nur die Menütaste bleibt.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
+    <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_packs">Mod-Pakete</string>
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
     <string name="opt_pad_hint">Controller: Select halten / Home: Menü · L / R: Tabs · Steuerkreuz: bewegen, ändern · rechte Taste: wählen · untere: zurück</string>
     <string name="opt_perf">Leistungs-Overlay</string>
-    <string name="opt_perf_hint">FPS, Last und Temperaturen</string>
+    <string name="opt_perf_hint">Bildrate, Last und Temperaturen</string>
     <string name="opt_perf_move">Overlay verschieben</string>
     <string name="opt_perf_move_hint">Schließt das Menü: Zieh das Overlay mit dem Finger, tippe danach woanders hin</string>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="opt_preset">Voreinstellung</string>
-    <string name="opt_preset_hint">Stellt Renderauflösung, dynamische Auflösung und Bildrate zusammen ein (mit Bildgenerierung: 30 fps verdoppelt, höhere Auflösungen). Ändert man eine davon von Hand, wird sie Eigene</string>
+    <string name="opt_preset_hint">Stellt Auflösung, dynamische Auflösung und Bildrate in einem Schritt ein. Ändert man eins davon, wird es Eigene.</string>
     <string name="opt_quit">Beenden</string>
-    <string name="opt_record_thread">Thread für die Befehlsaufzeichnung</string>
-    <string name="opt_record_thread_hint">Ein zweiter CPU-Thread bereitet die GPU-Arbeit vor: auf den meisten Geräten schneller, auf manchen langsamer (z. B. Snapdragon 855)</string>
+    <string name="opt_record_thread">Multithread-Rendering</string>
+    <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
     <string name="opt_vsync">VSync</string>
-    <string name="opt_vsync_hint">Jedes Bild wartet auf den Bildaufbau des Bildschirms. Einschalten, wenn das Bild auf deinem Gerät stark ruckelt oder zur Diashow wird; kann die Eingabe etwas verzögern. Aus: nur mit Bildgenerierung</string>
+    <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
+    <string name="dc_text">Rekompilierte Version (empfohlen): Der Spielcode wird genau so aus deiner Kopie umgewandelt, wie er ist.\n\nDekompilierte Version: Die Teile des Spiels, die von Hand neu geschrieben wurden, ersetzen den umgewandelten Code; der Rest bleibt umgewandelt. Nur manche Versionen der App enthalten sie; ohne sie startet das Spiel mit der rekompilierten Version. Randomisierte Spiele nutzen immer die rekompilierte Version.</string>
+    <string name="dc_missing">Die dekompilierte Version ist nicht verfügbar: Diese Version der App enthält sie nicht, oder das Spiel ist randomisiert. Das Spiel startet mit der rekompilierten Version.</string>
     <string name="st_yes">Ja</string>
     <string name="st_no">Nein</string>
     <string name="opt_render_aspect">Breitbild</string>
-    <string name="opt_render_aspect_hint">Bildschirmform: Das Spiel rendert im Seitenverhältnis deines Bildschirms und zeigt mehr zu den Seiten; das HUD behält seine Proportionen an den Bildschirmrändern</string>
+    <string name="opt_render_aspect_hint">Bildschirmform: füllt deinen Bildschirm und zeigt mehr an den Seiten. Menüs und Symbole behalten ihre Form.</string>
     <string name="opt_resolution">Renderauflösung</string>
     <string name="opt_rumble">Vibration</string>
-    <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn der Controller nicht vibriert oder per Touch gespielt wird</string>
-    <string name="opt_rumble_hint_missing">An diesem Gerät: Die Vibration von %1$s erreicht hier keine Apps (warum: Controller &gt; Controller-Details)</string>
+    <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn du per Touch spielst oder der Controller nicht vibrieren kann</string>
+    <string name="opt_rumble_hint_missing">An diesem Gerät: Es kann die Vibration von %1$s nicht nutzen. Mehr unter Controller &gt; Controller-Details.</string>
     <string name="opt_saves">Speichern</string>
     <string name="opt_shaders">Shader-Cache löschen</string>
-    <string name="opt_shaders_hint">Startet das Spiel neu wie beim ersten Start</string>
-    <string name="opt_controls_blind">Blind-Controlleransicht</string>
-    <string name="opt_controls_blind_hint">Spiel auf einem anderen Bildschirm: jede Taste immer an ihrem Platz, große Haupttasten, schwebende Sticks, eigene Vibration je Taste. Aus: dein Touch-Layout</string>
-    <string name="opt_controls_edit_blind">Blind-Layout bearbeiten</string>
-    <string name="opt_controls_edit_blind_hint">Das eigene Layout der Blind-Controlleransicht: jede Taste verschieben, Größe, Form, ausblenden. Zurücksetzen bringt die ersten Plätze zurück</string>
+    <string name="opt_shaders_hint">Startet das Spiel neu. Szenen laden langsamer und können ruckeln, bis der Cache neu aufgebaut ist.</string>
+    <string name="opt_controls_blind">Große Blindtasten</string>
+    <string name="opt_controls_blind_hint">Zum Spielen, ohne auf diesen Bildschirm zu schauen: große feste Tasten, die beim Drücken vibrieren</string>
+    <string name="opt_controls_edit_blind">Blindtasten bearbeiten</string>
+    <string name="opt_controls_edit_blind_hint">Blindtasten verschieben, in der Größe ändern, umformen und ausblenden</string>
     <string name="opt_blind_face">Haupttasten</string>
-    <string name="opt_blind_face_hint">Raute: A, B, X und Y an ihren Plätzen. Wischen: Daumen irgendwo in ihren Kreis setzen und schieben: hoch X, rechts A, runter B, links Y (gehalten, solange der Daumen bleibt). Antippen ist A</string>
-    <string name="opt_classic_face">Haupttasten (Klassisch)</string>
+    <string name="opt_blind_face_hint">Raute: vier Tasten. Wischen: eine große Fläche. Tippen für A, oder schieben: hoch X, rechts A, runter B, links Y.</string>
+    <string name="opt_classic_face">Klassische Haupttasten</string>
     <string name="blind_face_diamond">Raute</string>
     <string name="blind_face_swipe">Wischen</string>
     <string name="opt_controls_tv_backdrop">TV-Bild in der Controlleransicht</string>
-    <string name="opt_controls_tv_backdrop_hint">Spiel auf einem anderen Bildschirm: das TV-Bild blass hinter den Tasten statt des abgedunkelten GamePad-Bilds, damit dir beim Blick aufs Handy nichts entgeht. Die Bildschirmtaste zeigt weiterhin das GamePad</string>
+    <string name="opt_controls_tv_backdrop_hint">Zeigt das TV-Bild statt des GamePad-Bilds hinter den Tasten, damit dir nichts entgeht</string>
     <string name="opt_show_sticks">Sticks anzeigen</string>
-    <string name="opt_show_sticks_hint">Aus: Die Sticks funktionieren auf leerem Bildschirm</string>
+    <string name="opt_show_sticks_hint">Aus: Die Sticks funktionieren weiter, werden aber nicht gezeichnet</string>
     <string name="opt_stick_follows">Linker Stick folgt dem Daumen</string>
-    <string name="opt_stick_follows_hint">Gleitet der Daumen über den Rand des linken Sticks, wird der Stick mitgezogen. Aus: Der Stick bleibt an seinem Platz</string>
+    <string name="opt_stick_follows_hint">Der linke Stick wandert mit, wenn dein Daumen über seinen Rand gleitet. Aus: Er bleibt an seinem Platz.</string>
     <string name="opt_slot">Speicherstand %1$d</string>
     <string name="opt_slot_empty">Leer</string>
-    <string name="opt_slot_incompatible">%1$s · aus einem anderen Build, kann nicht geladen werden</string>
+    <string name="opt_slot_incompatible">%1$s · aus einer anderen App-Version, kann nicht geladen werden</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Speichern</string>
     <string name="opt_start_mode">Beim Start</string>
-    <string name="opt_start_mode_hint">Vor dem Intro: einen Speicherstand wählen oder direkt dorthin zurück, wo du das Spiel verlassen hast</string>
+    <string name="opt_start_mode_hint">Womit das Spiel startet: mit dem Intro, einer Liste der Speicherstände oder dort, wo du aufgehört hast</string>
     <string name="opt_upscale">Hochskalierung</string>
-    <string name="opt_upscale_hint">Wie das Bild auf den Bildschirm vergrößert wird: Scharf hält Kanten bei niedrigeren Renderauflösungen klar, Pixelgenau zeigt jedes gerenderte Pixel als klaren Block</string>
-    <string name="packs_about">Importiert Mods aus .zip-, .rar- und .7z-Dateien: Cemu-Grafikpakete (zum Beispiel von GameBanana oder GitHub) und einfache Mods für Spieldateien (ein content-Ordner). Code-Patches (patch_*.asm), ersetzte Spieldateien, ersetzte Pixel-Shader und Regeln für Texturfilterung funktionieren; Vertex-Shader und Regeln für Texturauflösung noch nicht. Ein Code-Patch gilt nur für die Spielversion, für die er gemacht wurde. Pakete an- oder ausschalten oder ihre Einstellungen ändern wirkt nach einem Neustart.</string>
+    <string name="opt_upscale_hint">Wie das Bild auf den Bildschirm vergrößert wird. Scharf hält Kanten klar. Pixelgenau zeigt eckige Pixel.</string>
+    <string name="packs_about">Importiert Mods aus .zip-, .rar- und .7z-Dateien: Cemu-Grafikpakete (zum Beispiel von GameBanana oder GitHub) und Mods, die Spieldateien ersetzen. Die meisten Pakete funktionieren. Pakete, die Vertex-Shader ersetzen oder die Texturauflösung ändern, gehen noch nicht. Ein Paket, das Spielcode ändert, funktioniert nur mit der Spielversion, für die es gemacht wurde. Änderungen an Paketen wirken nach einem Neustart.</string>
     <string name="packs_delete">Paket löschen</string>
     <string name="packs_delete_confirm">Dieses Paket vom Gerät löschen?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Ladereihenfolge</string>
-    <string name="packs_order_note">Oben wird zuerst geladen. Ändern Pakete dieselbe Spieldatei, denselben Shader oder Code, gewinnt das untere. Zieh ≡, um ein Paket zu verschieben; mit einem Controller nimm es mit A auf und bewege es nach oben oder unten.</string>
+    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ziehe ≡, um ein Paket zu verschieben. Mit einem Controller: mit A aufnehmen und nach oben oder unten bewegen.</string>
     <string name="packs_order_moving">Verschieben: hoch / runter, nochmal drücken zum Ablegen</string>
     <string name="packs_order_over">Über %1$s</string>
     <plurals name="packs_order_files">
@@ -322,8 +342,8 @@
     <string name="packs_on_count">%d an</string>
     <string name="packs_preset">Einstellung</string>
     <string name="packs_restart">Jetzt neu starten</string>
-    <string name="packs_restart_note">Änderungen gelten nach einem Neustart; geänderter Code wird dann neu kompiliert (kurz, oder gar nicht für eine schon benutzte Kombination).</string>
-    <string name="packs_title_hint">Nachdem du ein Paket angeschaltet hast, das Code patcht, starte einmal vom Titelbildschirm und lade dort deinen Spielstand: Das Paket richtet sich ein, während das Spiel lädt. Speicherstände ohne das Paket haben es nicht eingerichtet.</string>
+    <string name="packs_restart_note">Änderungen wirken nach einem Neustart. Ändert ein Paket Spielcode, dauert dieser Neustart beim ersten Mal etwas länger.</string>
+    <string name="packs_title_hint">Hast du ein Paket eingeschaltet, das Spielcode ändert, starte einmal vom Titelbildschirm und lade dort deinen Spielstand. Speicherstände von vor dem Einschalten enthalten es nicht.</string>
     <string name="packs_unsupported">Noch nicht unterstützt: %s</string>
     <string name="packs_versions">Gemacht für: %s (nicht diese Spielversion)</string>
     <string name="perf_show">Overlay anzeigen</string>
@@ -333,16 +353,16 @@
     <string name="start_states_pad_hint">Controller: Steuerkreuz bewegt · rechte Taste wählt · untere Taste startet das Spiel</string>
     <string name="start_states_title">Fortsetzen</string>
     <string name="start_states_title_hint">Das Spiel wie gewohnt starten</string>
-    <string name="state_overwrite">Den Stand in Platz %1$d ersetzen?</string>
+    <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
     <string-array name="ao_modes">
-        <item>Original (wie auf der Wii U)</item>
-        <item>Mitte korrigiert</item>
-        <item>Mitte + Rauschen korrigiert</item>
+        <item>Original</item>
+        <item>Linien</item>
+        <item>Komplett</item>
     </string-array>
     <string-array name="aspect_modes">
-        <item>Original 16:9 (Balken)</item>
-        <item>Auf Bildschirm strecken</item>
-        <item>Bildschirm füllen (Ränder abgeschnitten)</item>
+        <item>16:9</item>
+        <item>Strecken</item>
+        <item>Füllen</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>Aus</item>
@@ -350,16 +370,21 @@
         <item>Alle 5 Min.</item>
         <item>Alle 10 Min.</item>
     </string-array>
+    <string-array name="save_path_modes">
+        <item>Automatisch</item>
+        <item>Weniger Speicher</item>
+        <item>Schnell</item>
+    </string-array>
     <string-array name="display_res_modes">
-        <item>Auto</item>
-        <item>Voll (klassisch)</item>
+        <item>Automatisch</item>
+        <item>Voll</item>
     </string-array>
     <string-array name="layouts">
-        <item>TV mit eingeblendetem GamePad</item>
-        <item>TV und GamePad nebeneinander</item>
-        <item>TV, GamePad auf +</item>
-        <item>GamePad mit eingeblendetem TV</item>
-        <item>TV, GamePad bei Bedarf</item>
+        <item>GamePad klein</item>
+        <item>Nebeneinander</item>
+        <item>GamePad auf +</item>
+        <item>TV klein</item>
+        <item>Bei Bedarf</item>
     </string-array>
     <string-array name="preset_steps">
         <item>Am niedrigsten</item>
@@ -378,11 +403,16 @@
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
-        <item>Speicherstände anbieten</item>
-        <item>Letzte Sitzung laden</item>
+        <item>Speicherstände</item>
+        <item>Letzte Sitzung</item>
+    </string-array>
+    <string-array name="onscreen_modes">
+        <item>Immer sichtbar</item>
+        <item>Bis Antippen aus</item>
+        <item>Nie</item>
     </string-array>
     <string-array name="upscale_modes">
-        <item>Bilinear (klassisch)</item>
+        <item>Weich</item>
         <item>Scharf</item>
         <item>Pixelgenau</item>
     </string-array>
@@ -405,18 +435,18 @@
         <item>Steuerkreuz rechts</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">Die Spieldateien wurden nicht gefunden oder passen nicht zu diesem Build.\n\nDiese App enthält nur den neu kompilierten Code aus deiner eigenen Kopie des Spiels; sie braucht die entpackten Spieldateien aus demselben Dump. Entpacke dein entschlüsseltes .wua-Archiv mit der Schaltfläche unten auf diesem Gerät in:\n\n%1$s\n\nProblem: %2$s</string>
+    <string name="setup_text">Die Spieldateien wurden nicht gefunden oder passen nicht zum Spielcode in dieser App.\n\nDie App braucht die Spieldateien, entpackt aus derselben Kopie des Spiels. Mit dem Knopf unten entpackst du dein .wua-Archiv auf diesem Gerät nach:\n\n%1$s\n\nProblem: %2$s</string>
     <string name="setup_retry">Erneut prüfen</string>
     <string name="setup_welcome">Willkommen!\n\nDiese App enthält keine Spieldateien. Sie spielt deine eigene Kopie von Paper Mario: Color Splash für Wii U (US- oder europäische Version).\n\nWähle ein Cemu-Archiv deines Spiels (.wua).\n\nDie App entpackt dann die Spieldateien und bereitet den Spielcode für dieses Gerät vor. Das passiert einmal und dauert je nach Prozessor des Geräts eine Weile.</string>
     <string name="setup_problem">Die gefundenen Spieldateien funktionieren nicht: %1$s</string>
-    <string name="setup_choose">Wähle deine entschlüsselte .wua-Spieldatei.</string>
-    <string name="setup_copy">Kopiere deine entschlüsselte .wua-Spieldatei in den App-Ordner und wähle dann „Dateien im App-Ordner verwenden“.</string>
-    <string name="setup_files_bad">Die gefundenen Spieldateien funktionieren nicht. Wähle deine entschlüsselte .wua-Spieldatei noch einmal.</string>
-    <string name="setup_extract_bad">Die Spieldatei konnte nicht entpackt werden. Wähle deine entschlüsselte .wua-Spieldatei noch einmal.</string>
+    <string name="setup_choose">Wähle dein .wua-Archiv.</string>
+    <string name="setup_copy">Kopiere dein .wua-Archiv in den App-Ordner und wähle dann „Dateien im App-Ordner verwenden“.</string>
+    <string name="setup_files_bad">Die gefundenen Spieldateien funktionieren nicht. Wähle dein .wua-Archiv erneut.</string>
+    <string name="setup_extract_bad">Das Archiv konnte nicht entpackt werden. Wähle dein .wua-Archiv erneut.</string>
     <string name="setup_details">Details</string>
     <string name="setup_extract">Aus deinem .wua-Archiv entpacken…</string>
     <string name="setup_extract_files">Deine Spieldateien auswählen…</string>
-    <string name="extract_missing">Wähle ein Cemu-Archiv deines Spiels (.wua):\n\n%1$s das Archiv (.wua)\n\nZeigt die Auswahl deine Datei nicht, lege sie direkt in Download und öffne dort Downloads.</string>
+    <string name="extract_missing">Wähle ein Cemu-Archiv deines Spiels (.wua):\n\n%1$s das Archiv (.wua)\n\nZeigt die Auswahl deine Datei nicht, verschiebe sie in den Ordner Download und öffne in der Auswahl Downloads.</string>
     <string name="extract_running">Das Spiel wird aus deinem .wua-Archiv entpackt…</string>
     <string name="extract_detail">%1$d von %2$d MB (%3$.0f MB/s)</string>
     <string name="extract_detail_short">%1$d von %2$d MB</string>
@@ -436,9 +466,10 @@
     <string name="compile_continue">Weiter</string>
     <string name="compile_stopping">Wird angehalten…</string>
     <string name="compile_cancelled">Das Vorbereiten des Spielcodes wurde abgebrochen. Es geht beim nächsten Start dort weiter, wo es aufgehört hat.</string>
-    <string name="res_original">Original (%1$s)</string>
-    <string name="res_scaled_up">%1$s× (%2$s, mehr GPU-Last)</string>
-    <string name="res_scaled_down">%1$s× (%2$s, weniger GPU-Last)</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="res_auto">Automatisch</string>
+    <string name="opt_resolution_hint">Automatisch passt zu diesem Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
+    <string name="opt_drc_resolution">Render-Auflösung des GamePads</string>
     <string name="res_restart_now">Jetzt neu starten</string>
     <string name="res_restart_later">Später</string>
     <string name="backup_title">Sichern und wiederherstellen</string>
@@ -459,11 +490,13 @@
     <string name="backup_importing">Wird importiert…</string>
     <string name="backup_imported_states">Speicherstände importiert. Stände aus einem anderen Build der App können nicht geladen werden.</string>
     <string name="backup_imported_save">Spielstand importiert. Das Spiel startet jetzt neu, um ihn zu nutzen (der vorige Spielstand bleibt in save-before-import).</string>
+    <string name="backup_imported_settings">Einstellungen importiert. Die App startet jetzt neu, um sie zu nutzen.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
     <string name="fg_title">Bildgenerierung (Lossless Scaling)</string>
     <string name="fg_no_dll">braucht Lossless.dll</string>
+    <string name="fg_not_installed">Nicht installiert</string>
     <string name="fg_bad_dll">Diese Datei ist nicht nutzbar: %1$s</string>
-    <string name="fg_dll_untested">Lossless.dll ist installiert und die Bildgenerierung an, aber diese Version ihrer Shader wurde nicht mit der App getestet: Generierte Bilder können falsch aussehen. Dann wähle eine andere Lossless.dll (die README nennt die getestete).</string>
+    <string name="fg_dll_untested">Lossless.dll ist installiert und die Bildgenerierung an, aber diese Version wurde nicht mit der App getestet: Generierte Bilder können falsch aussehen. Dann wähle eine andere Lossless.dll. Die README der App nennt die getestete Version.</string>
     <string name="fg_not_working">funktioniert nicht</string>
     <string name="fg_risk_title">Bildgenerierung auf dieser GPU</string>
     <string name="fg_risk_text">Auf dieser GPU (%1$s) kann die Bildgenerierung die GPU hängen lassen. Das Spiel kann abstürzen, und in seltenen Fällen kann das ganze Gerät einfrieren oder neu starten.\n\nStürzt das Spiel ab, bietet der Dialog beim nächsten Start an, ohne Bildgenerierung zu starten.</string>
@@ -490,32 +523,32 @@
     <string name="packs_applies">Patcht den Spielcode dieser Spielversion</string>
     <string name="packs_other_version">Für eine andere Spielversion gemacht: bewirkt hier nichts</string>
     <string name="packs_error">Funktioniert nicht: %s</string>
-    <string name="packs_nothing">Nichts, was diese Portierung nutzen kann</string>
-    <string name="packs_restart_ask">Deine Änderungen an Mod-Paketen wirken erst nach einem Neustart. Das Spiel jetzt neu starten? Fortschritt seit deinem letzten Speichern geht verloren.</string>
+    <string name="packs_nothing">Nichts, was diese App nutzen kann</string>
+    <string name="packs_restart_ask">Änderungen an Mod-Paketen wirken nach einem Neustart. Spiel jetzt neu starten? Fortschritt seit dem letzten Speichern geht verloren.</string>
     <string name="language_restart">Das Spiel nutzt die neue Sprache nach einem Neustart.</string>
     <string name="menu_language_restart">Die Menüs nutzen die neue Sprache nach einem Neustart.</string>
     <string name="cache_loading">Shader-Cache wird geladen…</string>
-    <string name="cache_loading_detail">%1$,d Shader-Varianten vorbereitet</string>
-    <string name="headstart_building">Die Shader des Spiels werden in deinen Spieldateien gesucht… (nur dieses eine Mal)</string>
+    <string name="cache_loading_detail">%1$,d Shader geladen</string>
+    <string name="headstart_building">Die Shader des Spiels werden in deinen Spieldateien gesucht… Das passiert nur einmal.</string>
     <string name="headstart_building_detail">%1$,d Shader gefunden</string>
     <string name="record_thread_restart">Die Einstellung gilt nach einem Neustart.</string>
     <string name="gpu_driver_installing">Das Treiberpaket wird installiert…</string>
     <string name="gpu_driver_install_failed">Das Treiberpaket konnte nicht installiert werden: %1$s</string>
-    <string name="gpu_driver_not_package">dies ist kein Treiberpaket (eine .zip mit meta.json und der .so-Datei des Treibers)</string>
+    <string name="gpu_driver_not_package">dies ist kein Treiberpaket im AdrenoTools-Format</string>
     <string name="gpu_driver_installed">%1$s ist installiert. Jetzt verwenden? Das Spiel startet neu.</string>
     <string name="gpu_driver_use_now">Verwenden und neu starten</string>
     <string name="gpu_lost_title">Der GPU-Treiber reagierte nicht mehr</string>
-    <string name="gpu_lost_system">Das Spiel wurde letztes Mal geschlossen, weil der GPU-Treiber des Telefons hing:\n%1$s\n\nDas kann bei fehlerhaften Systemtreibern passieren. Ein Turnip-Treiber führt das Spiel meist aus. Wähle ein Treiberpaket (eine .zip im AdrenoTools-Format, z. B. ein aktueller Turnip-Build für deine Adreno), um es ab jetzt zu nutzen, oder starte das Spiel so, wie es ist.</string>
-    <string name="gpu_lost_custom">Das Spiel wurde letztes Mal geschlossen, weil der installierte GPU-Treiber hing:\n%1$s\n\nKehre zum Systemtreiber zurück, wähle ein anderes Treiberpaket oder starte das Spiel noch einmal mit diesem.</string>
+    <string name="gpu_lost_system">Das Spiel wurde letztes Mal geschlossen, weil der GPU-Treiber dieses Geräts nicht mehr reagierte:\n%1$s\n\nDas kann bei fehlerhaften Systemtreibern passieren. Ein Turnip-Treiber funktioniert meist. Wähle ein Treiberpaket, das ab jetzt genutzt wird (eine .zip im AdrenoTools-Format, zum Beispiel ein aktueller Turnip-Build für deine Adreno-GPU), oder starte das Spiel so, wie es ist.</string>
+    <string name="gpu_lost_custom">Das Spiel wurde letztes Mal geschlossen, weil der installierte GPU-Treiber nicht mehr reagierte:\n%1$s\n\nKehre zum Systemtreiber zurück, wähle ein anderes Treiberpaket oder starte das Spiel noch einmal mit diesem.</string>
     <string name="gpu_lost_unknown_driver">(unbekannter Treiber)</string>
     <string name="gpu_lost_start">Spiel starten</string>
-    <string name="gpu_lost_choose">Eine Treiberdatei wählen…</string>
-    <string name="gpu_lost_choose_other">Eine andere Treiberdatei…</string>
+    <string name="gpu_lost_choose">Ein Treiberpaket wählen…</string>
+    <string name="gpu_lost_choose_other">Ein anderes Treiberpaket…</string>
     <string name="gpu_lost_system_driver">Zurück zum Systemtreiber</string>
     <string name="gpu_driver_later">Später</string>
-    <string name="gpu_driver_switch">Zu %1$s wechseln? Das Spiel startet neu; der erste Start mit einem anderen Treiber kompiliert seine Pipelines neu und dauert länger.</string>
+    <string name="gpu_driver_switch">Zu %1$s wechseln? Das Spiel startet neu. Der erste Start mit einem neuen Treiber dauert länger.</string>
     <string name="gpu_driver_remove_active">Dieser Treiber ist in Gebrauch. Entfernen und mit dem Systemtreiber neu starten?</string>
-    <string name="gpu_driver_failed">Das Spiel startete nicht mit dem GPU-Treiber %1$s, daher läuft es wieder mit dem Systemtreiber. Du kannst den Treiber unter Grafik › GPU-Treiber erneut wählen.</string>
+    <string name="gpu_driver_failed">Das Spiel startete nicht mit dem GPU-Treiber %1$s, daher läuft es wieder mit dem Systemtreiber. Du kannst den Treiber unter Grafik › Erweitert › GPU-Treiber erneut wählen.</string>
     <string name="crash_title">Das Spiel wurde unerwartet beendet</string>
     <string name="crash_text">Ein Absturzprotokoll wurde gespeichert. Wenn du das Problem meldest (zum Beispiel als Issue auf GitHub), hänge es bitte an. Es zeigt, wo das Spiel abstürzte, die App-Version, die Spielversion, dein Gerätemodell und die genutzten Einstellungen. Es enthält keine persönlichen Daten.</string>
     <string name="crash_share">Absturzprotokoll teilen</string>
@@ -524,13 +557,13 @@
     <string name="game_log_share">Spielprotokoll teilen</string>
     <string name="game_log_subject">Paint Splash Spielprotokoll</string>
     <string name="game_log_failed">Das Spielprotokoll konnte nicht gesammelt werden.</string>
-    <string name="game_log_text">Sammelt das Protokoll des Spiels seit dem letzten Start, mit allem, was zum Nachstellen eines Problems nötig ist: App- und Spielversion, Gerät, GPU und Treiber sowie die Einstellungen. Nur die eigenen Zeilen dieser App werden genommen, nichts von anderen Apps. Es ist nichts Persönliches enthalten: keine Namen oder Konten; Ordnerpfade, Links, E-Mail-, Netzwerk- und Bluetooth-Adressen und Geräte-IDs werden weggelassen. Das ZIP geht dann dorthin, wo du es im Teilen-Menü auswählst.\n\nMit dem Schalter werden auch die Spielstände hinzugefügt: dein Fortschritt, wie zuletzt im Spiel gespeichert.</string>
+    <string name="game_log_text">Sammelt das Protokoll der App aus dieser Sitzung, mit allem, was zum Nachstellen eines Problems nötig ist: App- und Spielversion, Gerät, GPU und Treiber sowie die Einstellungen. Es enthält nur die Zeilen dieser App, nichts von anderen Apps und nichts Persönliches: keine Namen oder Konten und keine Ordnerpfade, Links, E-Mail-Adressen, Netzwerk- oder Bluetooth-Adressen oder Geräte-IDs. Die .zip-Datei geht dann dorthin, wo du sie im Teilen-Menü hinschickst.\n\nMit dem Schalter an kommen auch die Speicherdateien dazu: dein Fortschritt, wie zuletzt im Spiel gespeichert.</string>
     <string name="game_log_saves">Spielstände anhängen</string>
     <string name="game_log_share_button">Teilen</string>
     <string name="crash_start_game">Spiel starten</string>
     <string name="crash_without_packs">Ohne Mod-Pakete starten</string>
     <string name="crash_subject">Absturzprotokoll von Paint Splash</string>
-    <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Shader werden neu kompiliert, wenn Szenen erscheinen, daher lädt der erste Besuch jeder Szene langsamer und kann ruckeln. Spielstände, Speicherstände und Einstellungen bleiben. (Ungespeicherter Fortschritt geht verloren.)</string>
+    <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände, Speicherstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="clear_shaders_restart">Löschen und neu starten</string>
     <string name="on">an</string>
     <string name="off">aus</string>
@@ -557,7 +590,7 @@
     <string name="edit_presets">Vorlagen</string>
     <string name="edit_reset">Zurücksetzen</string>
     <string name="edit_done">Fertig</string>
-    <string name="edit_help">Ziehen zum Verschieben (rastet ein, wenn das Raster an ist), mit zwei Fingern oder Größe die Größe ändern, Tippen zum Auswählen.</string>
+    <string name="edit_help">Ziehen zum Verschieben (rastet am Raster ein, solange Raster an ist), mit zwei Fingern oder Größe die Größe ändern, Tippen zum Auswählen.</string>
     <string name="edit_opacity_one">Deckkraft: nur das ausgewählte Element (leere Stelle antippen für alle)</string>
     <string name="edit_opacity_all">Deckkraft: alle Elemente (ein Element antippen für nur dieses)</string>
     <string name="lp_title">Layout-Vorlagen</string>
@@ -584,41 +617,41 @@
     <string name="edit_layout_flexible">Flexibles Layout: die Sticks erscheinen dort, wo die Daumen aufsetzen</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">Auf einem Fernseher: Du spielst mit einem Controller (Bluetooth oder USB); die Fernbedienung geht in den Menüs. Hat dieser Fernseher keine Dateiauswahl, kopiere die Dateien in diesen Ordner (mit adb push oder einem Dateimanager, der dort schreiben darf) und wähle „Dateien im App-Ordner verwenden“:\n%1$s</string>
+    <string name="tv_setup_text">Auf einem Fernseher spielst du mit einem Controller (Bluetooth oder USB); die Fernbedienung geht in den Menüs. Hat dieser Fernseher keine Dateiauswahl, kopiere die Dateien in diesen Ordner (mit adb push oder einem Dateimanager, der ihn öffnen kann) und wähle „Dateien im App-Ordner verwenden“:\n%1$s</string>
     <string name="tv_import_button">Dateien im App-Ordner verwenden</string>
     <string name="tv_import_title">Dateien im App-Ordner</string>
     <string name="tv_import_empty">Der Ordner ist leer. Kopiere ein Cemu-Archiv (.wua) deines Spiels hierhin:\n%1$s\n\nZum Beispiel von einem Computer: adb push MeinSpiel.wua %1$s/</string>
     <string name="tv_no_chooser_title">Keine Dateiauswahl</string>
     <string name="tv_no_chooser">Dieses Gerät hat keine Dateiauswahl für Apps (häufig bei Fernsehern). Installiere einen Dateimanager, der eine anbietet, oder kopiere die Dateien mit adb push in diesen Ordner:\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->
-    <string name="pad_title">Handy als GamePad</string>
+    <string name="pad_title">GamePad für ein anderes Gerät</string>
     <string name="opt_page_devices">Andere Geräte</string>
-    <string name="opt_page_devices_hint">Handys, Tablets und Fernseher zusammen im selben WLAN: eines spielt das Spiel, die anderen sind sein GamePad oder sein Bildschirm</string>
-    <string name="devices_note">Ein Gerät spielt das Spiel, die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, das Bild auf einem Fernseher oder Tablet: unten „Andere können sich anschließen“ einschalten. Dann auf dem Fernseher oder Tablet: Spiel > Andere Geräte > Bildschirm eines anderen Geräts sein.\n\nDas Spiel auf einem Fernseher, dieses Gerät als GamePad: Auf anderem Bildschirm spielen.\n\nEin Gerät ohne das Spiel schließt sich gleich an: lange auf das App-Symbol drücken (GamePad oder Bildschirm), oder die Knöpfe auf seiner Einrichtungsseite.</string>
-    <string name="devices_note_tv">Ein Gerät spielt das Spiel, die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, ein Handy oder Tablet als GamePad: „Andere können sich anschließen“ an lassen. Auf dem Handy: Spiel > Andere Geräte > Auf anderem Bildschirm spielen, oder lange auf das App-Symbol > GamePad.\n\nDas Spiel auf einem Handy, dieser Fernseher als sein Bildschirm: auf dem Handy Spiel > Andere Geräte > „Andere können sich anschließen“ einschalten, dann hier Bildschirm eines anderen Geräts sein wählen.</string>
+    <string name="opt_page_devices_hint">Ein zweites Handy, Tablet oder einen Fernseher im selben WLAN als GamePad oder Bildschirm nutzen</string>
+    <string name="devices_note">Ein Gerät spielt das Spiel. Die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, das Bild auf einem Fernseher oder Tablet: Schalte unten „Andere können sich anschließen“ ein. Wähle dann auf dem Fernseher oder Tablet Spiel &gt; Andere Geräte &gt; Bildschirm eines anderen Geräts sein.\n\nDas Spiel auf einem Fernseher, dieses Gerät als GamePad: Wähle „Auf anderem Bildschirm spielen“.\n\nEin Gerät ohne das Spiel kann sich sofort anschließen: Drücke lange auf das App-Symbol und wähle GamePad oder Bildschirm, oder nutze die Knöpfe auf seiner Einrichtungsseite.</string>
+    <string name="devices_note_tv">Ein Gerät spielt das Spiel. Die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, ein Handy oder Tablet als GamePad: Lass „Andere können sich anschließen“ an. Wähle auf dem Handy oder Tablet Spiel &gt; Andere Geräte &gt; Auf anderem Bildschirm spielen, oder drücke lange auf das App-Symbol und wähle GamePad.\n\nDas Spiel auf einem Handy, dieser Fernseher als sein Bildschirm: Schalte auf dem Handy Spiel &gt; Andere Geräte &gt; Andere können sich anschließen ein und wähle dann hier „Bildschirm eines anderen Geräts sein“.</string>
     <string name="opt_pad_host">Andere können sich anschließen</string>
-    <string name="opt_pad_host_hint">Dieses Gerät spielt das Spiel: Handys, Tablets und Fernseher mit der App im selben WLAN finden es und werden sein GamePad oder sein Bildschirm. Auf einem Fernseher standardmäßig an.</string>
+    <string name="opt_pad_host_hint">Lässt andere Geräte mit der App im selben WLAN als GamePad oder Bildschirm beitreten</string>
     <string name="opt_pad_play">Auf anderem Bildschirm spielen</string>
-    <string name="opt_pad_play_hint">Dieses Gerät wird das GamePad eines Fernsehers, Handys oder Tablets mit dieser App im selben Netz: Jenes zeigt das Spiel, dieser Bildschirm den des GamePads. Deine Spielstände kommen mit.</string>
-    <string name="pad_become_text">Das Spiel hier wird beendet (gespeichert wie bei Beenden), und dieses Gerät sucht Fernseher, Handys und Tablets mit der App in deinem Netz.</string>
+    <string name="opt_pad_play_hint">Dieses Gerät wird das GamePad für ein Spiel, das auf einem anderen Gerät läuft. Deine Spielstände kommen mit.</string>
+    <string name="pad_become_text">Das Spiel hier wird gespeichert und geschlossen. Dann sucht dieses Gerät nach Geräten mit der App im selben WLAN.</string>
     <string name="pad_become">Suchen</string>
-    <string name="pad_searching">Suche Geräte mit der App in diesem Netz…</string>
-    <string name="pad_none_hint">Auf dem anderen Gerät: die App offen, Spiel > Andere Geräte > Andere können sich anschließen an, und beide im selben WLAN.</string>
+    <string name="pad_searching">Suche Geräte mit der App in diesem WLAN…</string>
+    <string name="pad_none_hint">Öffne auf dem anderen Gerät die App und schalte Spiel &gt; Andere Geräte &gt; Andere können sich anschließen ein. Beide Geräte müssen im selben WLAN sein.</string>
     <string name="pad_address">Adresse eingeben…</string>
-    <string name="pad_address_hint">Die Adresse des Fernsehers im Netz (zum Beispiel 192.168.1.20), falls er nicht von selbst gefunden wird:</string>
+    <string name="pad_address_hint">Die Adresse des anderen Geräts im Netz (zum Beispiel 192.168.1.20), falls es nicht von selbst gefunden wird:</string>
     <string name="pad_leave_search">Suche beenden und zurück zum Start?</string>
     <string name="pad_keep_looking">Weiter suchen</string>
     <string name="pad_back_to_game">Zurück zum Spiel</string>
     <string name="pad_connecting">Verbinde mit %1$s…</string>
     <string name="pad_failed">Keine Verbindung: %1$s</string>
-    <string name="local_network_denied">Andere Geräte in diesem WLAN sind nur mit der Berechtigung „Geräte in der Nähe“ erreichbar. Erlaube sie in den Einstellungen dieser App (Berechtigungen > Geräte in der Nähe) und versuche es dann erneut.</string>
+    <string name="local_network_denied">Um andere Geräte in diesem WLAN zu finden, braucht die App die Berechtigung „Geräte in der Nähe“. Erlaube sie in den Einstellungen dieser App unter Berechtigungen &gt; Geräte in der Nähe und versuche es dann erneut.</string>
     <string name="local_network_settings">Einstellungen öffnen</string>
-    <string name="pad_lost">Die Verbindung zum anderen Gerät ist weg. Neuer Versuch…</string>
-    <string name="pad_code_title">Code</string>
+    <string name="pad_lost">Die Verbindung zum anderen Gerät ist abgebrochen. Neuer Versuch…</string>
+    <string name="pad_code_title">Kopplungscode</string>
     <string name="pad_code_text">Gib den Code ein, den das andere Gerät zeigt:</string>
     <string name="pad_code_wrong">Falscher Code. Gib den Code ein, den das andere Gerät zeigt:</string>
-    <string name="pad_old_version">Der Fernseher hat eine andere Version der App. Installiere auf beiden dieselbe.</string>
-    <string name="pad_waiting">Mit %1$s verbunden. Das Bild kommt, sobald das Spiel dort läuft.</string>
+    <string name="pad_old_version">Das andere Gerät hat eine andere Version der App. Installiere auf beiden dieselbe Version.</string>
+    <string name="pad_waiting">Verbunden mit %1$s. Das Bild erscheint, sobald das Spiel dort läuft.</string>
     <string name="pad_send_game_title">%1$s hat keine Spieldateien</string>
     <string name="pad_send_game_text">Die Spieldateien dieses Geräts (%1$s) an %2$s senden? Es bereitet das Spiel dann vor, das dauert eine Weile.</string>
     <string name="pad_send">Senden</string>
@@ -627,7 +660,7 @@
     <string name="pad_send_failed">Senden fehlgeschlagen.</string>
     <string name="pad_space_states">%1$s hat nur noch %2$s freien Speicher: Speicherstände (%3$s) bleiben auf diesem Gerät, der Rest geht jetzt mit. Mach dort Speicher frei, um sie auch mitzunehmen.</string>
     <string name="pad_space_none">%1$s hat nur noch %2$s freien Speicher, nötig sind etwa %3$s: Es wurde nichts gesendet. Mach dort Speicher frei und verbinde dich erneut.</string>
-    <string name="pad_tv_preparing">%1$s bereitet das Spiel vor. Das Bild kommt, sobald es läuft.</string>
+    <string name="pad_tv_preparing">%1$s bereitet das Spiel vor. Das Bild erscheint, sobald es läuft.</string>
     <string name="pad_saves_restart">Deine Spielstände sind auf %1$s: Es startet mit ihnen neu…</string>
     <string name="pad_end_saving">Hole die Spielstände zurück…</string>
     <string name="pad_touch_buttons">Touch-Tasten</string>
@@ -642,35 +675,35 @@
     <string name="pad_tv_left">%1$s ist nicht mehr das GamePad.</string>
     <string name="pad_tv_receiving">Empfange %1$s von %2$s: %3$d %%</string>
     <string name="pad_tv_game_failed">Die Spieldateien konnten nicht abgelegt werden.</string>
-    <string name="pad_tv_restart">Die Spielstände vom Handy sind da: Das Spiel startet neu.</string>
+    <string name="pad_tv_restart">Die Spielstände vom anderen Gerät sind da: Das Spiel startet neu.</string>
     <string name="pad_picture">GamePad-Bild</string>
-    <string name="pad_picture_text">Die Größe, in der das andere Gerät das GamePad-Bild sendet (jetzt: %1$s). Größer ist schärfer, fordert aber beide Geräte und das Netz mehr. Keins: Dieses Gerät ist nur Controller; das andere behält das GamePad-Bild (+ zeigt es dort) und sendet nichts.</string>
+    <string name="pad_picture_text">Die Größe des GamePad-Bilds, das das andere Gerät sendet (jetzt: %1$s). Größer ist schärfer, braucht aber schnellere Geräte und ein schnelleres Netz. Keins: Dieses Gerät ist nur ein Controller. Das andere Gerät behält das GamePad-Bild, und + zeigt es dort.</string>
     <string name="pad_picture_none">Keins (Controller)</string>
     <string name="pad_screen_options">OPTIONEN</string>
-    <string name="pad_picture_on_tv">Das GamePad-Bild bleibt auf dem Fernseher: + zeigt es dort.</string>
-    <string name="pad_other_release">Das andere Gerät spielt die %1$s-Version des Spiels, dieses die %2$s-Version. Der Spielstand kommt trotzdem mit (passend für die andere Version gemacht); Speicherstände nicht: Sie gehören zum Spiel einer Version und bleiben daher, wo sie sind.</string>
+    <string name="pad_picture_on_tv">Das GamePad-Bild bleibt auf dem anderen Gerät: + zeigt es dort.</string>
+    <string name="pad_other_release">Das andere Gerät hat die %1$s-Version des Spiels, dieses die %2$s-Version. Dein Spielstand kommt trotzdem mit. Speicherstände funktionieren nur mit der Version, auf der sie gemacht wurden, daher bleiben sie, wo sie sind.</string>
     <string name="pad_screen_title">Bildschirm für ein anderes Gerät</string>
-    <string name="pad_screen_become_text">Das Spiel hier wird beendet (gespeichert wie bei Beenden), und dieses Gerät sucht ein Gerät mit der App in deinem Netz, um dessen Bildschirm zu sein: Es zeigt das Spiel und spielt seinen Ton, das andere spielt und zeigt das GamePad.</string>
-    <string name="pad_screen_picture">Spielbild</string>
-    <string name="pad_screen_picture_text">Die Größe, in der das andere Gerät das Spielbild sendet (jetzt: %1$s). Größer ist schärfer, fordert aber das Netz mehr.</string>
+    <string name="pad_screen_become_text">Das Spiel hier wird gespeichert und geschlossen. Dann sucht dieses Gerät nach einem Gerät mit der App im selben WLAN und wird sein Bildschirm: Es zeigt das Spiel und spielt seinen Ton. Das andere Gerät führt das Spiel aus und zeigt das GamePad-Bild.</string>
+    <string name="pad_screen_picture">TV-Bild</string>
+    <string name="pad_screen_picture_text">Die Größe des TV-Bilds, das das andere Gerät sendet (jetzt: %1$s). Größer ist schärfer, braucht aber ein schnelleres Netz.</string>
     <string name="opt_pad_screen">Bildschirm eines anderen Geräts sein</string>
-    <string name="opt_pad_screen_hint">Dieses Gerät zeigt das Spiel eines Handys oder Tablets mit dieser App im selben Netz (und spielt seinen Ton): Jenes führt das Spiel aus, zeigt das GamePad und ist der Controller. Für ein schwaches Gerät mit großem Bildschirm.</string>
+    <string name="opt_pad_screen_hint">Dieses Gerät zeigt das Spiel, das ein Handy oder Tablet ausführt, und spielt seinen Ton. Gut für ein großes, langsames Gerät.</string>
     <string name="pad_tv_screen_joined">%1$s ist jetzt der Bildschirm.</string>
     <string name="pad_sound_screen">Ton hier</string>
     <string name="pad_sound_pad">GamePad-Töne hier</string>
-    <string name="pad_delays">Verzögerung: Bild %1$s ms, Netz hin und zurück %2$s ms, Ton %3$s ms</string>
+    <string name="pad_delays">Verzögerung: Bild %1$s ms, Netz %2$s ms, Ton %3$s ms</string>
     <string name="shortcut_pad">GamePad</string>
     <string name="shortcut_pad_long">GamePad für ein anderes Gerät</string>
     <string name="shortcut_screen">Bildschirm</string>
     <string name="shortcut_screen_long">Bildschirm für ein anderes Gerät</string>
     <string name="pad_console_options">Optionen der Konsole</string>
-    <string name="pad_send_game_code_text">Die Spieldateien dieses Geräts (%1$s) an %2$s senden? Dieses Gerät bereitet zuerst den Spielcode für dessen Prozessor vor (hier ein paar Minuten), damit %2$s das Spiel gleich starten kann, statt ihn selbst vorzubereiten, was dort viel länger dauert.</string>
+    <string name="pad_send_game_code_text">Die Spieldateien dieses Geräts (%1$s) an %2$s senden? Dieses Gerät bereitet zuerst den Spielcode für %2$s vor, das dauert ein paar Minuten. %2$s kann das Spiel dann sofort starten; dort würde das Vorbereiten viel länger dauern.</string>
     <string name="pad_preparing_code">Bereite den Spielcode für %1$s vor: %2$d von %3$d</string>
     <string name="pad_what_code">den Spielcode</string>
     <string name="tv_setup_screen">Oder ganz ohne Spieldateien hier: Wähle „Bildschirm eines anderen Geräts sein“. Ein Handy oder Tablet mit der App und deinem Spiel führt es dann aus und ist das GamePad; dieser Fernseher zeigt das Spiel und spielt den Ton.</string>
-    <string name="drc_game_there">Spielbild dort (Fernseher per Cast oder Kabel)</string>
+    <string name="drc_game_there">TV-Bild</string>
     <string name="pad_code_title_other">%1$s bereitet seinen Spielcode vor</string>
-    <string name="pad_code_offer">%1$s bereitet den Spielcode für seinen Prozessor selbst vor, was dort lange dauern kann (auf einer TV-Box bis zu einer Stunde). Dieses Gerät schafft das in ein paar Minuten und sendet ihn; %1$s startet dann das Spiel. Hier vorbereiten?</string>
+    <string name="pad_code_offer">%1$s bereitet den Spielcode selbst vor, was dort lange dauern kann: auf einer TV-Box bis zu einer Stunde. Dieses Gerät schafft es in ein paar Minuten und kann ihn senden. Hier vorbereiten?</string>
     <string name="pad_code_prepare">Hier vorbereiten</string>
     <string name="choice_text">Wie möchtest du jetzt spielen?</string>
     <string name="choice_here">Hier spielen</string>
@@ -679,33 +712,33 @@
     <string name="choice_pad_text">Ein anderes Gerät führt das Spiel aus, dieses ist sein GamePad.</string>
     <string name="choice_screen">Auf ein Gerät warten</string>
     <string name="choice_screen_text">Dieses Gerät zeigt das Spiel eines Handys oder Tablets, das sich verbindet.</string>
-    <string name="choice_later">Diese Seite kommt bei jedem Start: Spiel > Andere Geräte > Beim Start wählen.</string>
-    <string name="pad_none_hint_screen">Auf dem Handy oder Tablet mit dem Spiel: Spiel > Andere Geräte > Auf einem Fernseher zeigen, dann dieses Gerät wählen. Oder dieses findet es hier, sobald dort Andere können sich anschließen an ist (beide im selben WLAN): Das erste gefundene Gerät wird verbunden.</string>
+    <string name="choice_later">Diese Seite erscheint bei jedem Start. Ändern unter: Spiel &gt; Andere Geräte &gt; Beim Start wählen.</string>
+    <string name="pad_none_hint_screen">Wähle auf dem Handy oder Tablet mit dem Spiel Spiel &gt; Andere Geräte &gt; Auf anderem Bildschirm zeigen und dann dieses Gerät. Oder schalte dort „Andere können sich anschließen“ ein: Dieses Gerät schließt sich dann dem ersten an, das es findet. Beide Geräte müssen im selben WLAN sein.</string>
     <string name="receiver_close">Schließen</string>
     <string name="receiver_leave">Suche beenden und schließen?</string>
     <string name="search_splash">Platsch!</string>
     <string name="search_boom">Kawumm!</string>
     <string name="opt_start_choice">Beim Start wählen</string>
-    <string name="opt_start_choice_hint">Jeder Start der App fragt zuerst: hier spielen, GamePad eines anderen Geräts sein oder auf ein Gerät warten und sein Bildschirm sein.</string>
+    <string name="opt_start_choice_hint">Fragt bei jedem Start: hier spielen, GamePad eines anderen Geräts sein oder sein Bildschirm sein</string>
     <string name="pad_tv_code_screen">%1$s will der Bildschirm dieses Geräts sein. Gib dort diesen Code ein: %2$s</string>
-    <string name="opt_pad_cast">Auf einem Fernseher zeigen</string>
-    <string name="opt_pad_cast_hint">Wähle einen Fernseher oder ein Tablet, das als Bildschirm wartet (dort die Bildschirm-App offen oder Bildschirm eines anderen Geräts sein): Es zeigt das Spiel und spielt den Ton, dieses Gerät bleibt das GamePad. Kein Code nötig.</string>
-    <string name="pad_cast_looking">Suche nach Bildschirmen in diesem WLAN… Auf dem Fernseher: die Bildschirm-App offen (oder dort Spiel > Andere Geräte > Bildschirm eines anderen Geräts sein).</string>
+    <string name="opt_pad_cast">Auf anderem Bildschirm zeigen</string>
+    <string name="opt_pad_cast_hint">Wähle einen Fernseher oder ein Tablet, das darauf wartet, Bildschirm zu sein. Dieses Gerät bleibt das GamePad.</string>
+    <string name="pad_cast_looking">Suche Bildschirme in diesem WLAN… Öffne auf dem Fernseher die App und wähle „Bildschirm eines anderen Geräts sein“.</string>
     <string name="pad_cast_pick">Diese warten darauf, der Bildschirm zu sein. Wähle einen: Er verbindet sich mit diesem Gerät.</string>
     <string name="pad_cast_sent">%1$s wird gefragt, der Bildschirm zu sein…</string>
     <string name="pad_cast_failed">%1$s hat nicht geantwortet. Ist dort die Suche noch offen?</string>
     <string name="opt_backup_save">Spielstand sichern</string>
-    <string name="opt_backup_save_hint">Den Spielstand (deinen Fortschritt) in eine Sicherungsdatei speichern</string>
+    <string name="opt_backup_save_hint">Kopiert deinen Spielstand (deinen Fortschritt) in eine Sicherungsdatei</string>
     <string name="opt_restore_save">Spielstand wiederherstellen</string>
-    <string name="opt_restore_save_hint">Den Spielstand durch den aus einer Sicherung ersetzen; das Spiel startet neu</string>
+    <string name="opt_restore_save_hint">Ersetzt deinen Spielstand durch den aus einer Sicherung. Das Spiel startet neu.</string>
     <string name="opt_delete_save">Spielstand löschen</string>
-    <string name="opt_delete_save_hint">Den Spielstand (deinen Fortschritt) löschen; Speicherstände, Einstellungen und Spieldateien bleiben</string>
+    <string name="opt_delete_save_hint">Löscht deinen Spielstand (deinen Fortschritt). Speicherstände, Einstellungen und Spieldateien bleiben.</string>
     <string name="opt_remove_game">Spieldateien entfernen</string>
-    <string name="opt_remove_game_hint">Den Platz des importierten Spiels freigeben; dein Spielstand bleibt, das Spiel kann wieder importiert werden</string>
+    <string name="opt_remove_game_hint">Gibt den Speicher der Spieldateien frei. Dein Spielstand bleibt, und du kannst das Spiel wieder einrichten.</string>
     <string name="remove_game_title">Spieldateien entfernen</string>
-    <string name="remove_game_text">Das löscht die importierten Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den übersetzten Spielcode und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Speicherstände, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder importieren und erneut zwischen rekompiliertem und dekompiliertem Code wählen.</string>
+    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Speicherstände, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten und erneut die rekompilierte oder dekompilierte Version wählen.</string>
     <string name="remove_game_go">Entfernen</string>
-    <string name="remove_game_done">Die Spieldateien sind entfernt. Importiere das Spiel wieder, um zu spielen; dein Spielstand ist noch da.</string>
+    <string name="remove_game_done">Die Spieldateien sind entfernt. Richte das Spiel wieder ein, um zu spielen. Dein Spielstand ist noch da.</string>
     <string name="remove_progress">%1$d von %2$d Dateien</string>
     <plurals name="remove_failed">
         <item quantity="one">%1$d Datei konnte nicht entfernt werden:\n%2$s</item>
@@ -714,12 +747,12 @@
     <string name="remove_error">Das Entfernen wurde abgebrochen: %1$s</string>
     <string name="remove_busy">Das Spiel wird gerade importiert oder sein Code übersetzt. Versuche es wieder, wenn das fertig ist.</string>
     <string name="delete_save_title">Spielstand löschen</string>
-    <string name="delete_save_text">Das löscht den Spielstand (deinen Fortschritt), auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
+    <string name="delete_save_text">Das löscht deinen Spielstand (deinen Fortschritt) und auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
     <string name="delete_save_go">Löschen</string>
     <string name="delete_save_done">Der Spielstand ist gelöscht.</string>
     <string name="restore_save_none">Unter der Auswahl ist kein Spielstand.</string>
     <string name="restore_save_text">Den aktuellen Spielstand durch den aus %1$s ersetzen? Das Spiel startet neu.</string>
 
     <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
-    <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt beim nächsten Start</string>
+    <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
 </resources>

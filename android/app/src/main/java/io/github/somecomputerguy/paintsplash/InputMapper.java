@@ -308,6 +308,19 @@ final class InputMapper {
             default: return KeyEvent.keyCodeToString(code).replace("KEYCODE_", "").replace('_', ' ');
         }
     }
+    static String shortName(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return "A / Cross";
+            case KeyEvent.KEYCODE_BUTTON_B: return "B / Circle";
+            case KeyEvent.KEYCODE_BUTTON_X: return "X / Square";
+            case KeyEvent.KEYCODE_BUTTON_Y: return "Y / Triangle";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BACK: return "Select";
+            case KeyEvent.KEYCODE_BUTTON_START: return "Start";
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
+            default: return buttonName(code);
+        }
+    }
     float lx, ly, rx, ry;          // controller sticks
     private boolean kW, kA, kS, kD, kUp, kDown, kLeft, kRight;
     private float hatX, hatY;

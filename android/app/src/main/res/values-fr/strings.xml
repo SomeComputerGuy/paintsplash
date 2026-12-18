@@ -4,7 +4,7 @@
 <resources>
     <!-- options menu -->
     <string name="opt_jump_button">Bouton de la manette</string>
-    <string name="opt_jump_button_hint">Au tactile, il a son propre bouton. Un bouton de manette que le jeu utilise en jouant cède cette fonction à un autre, ou un bouton d\'objet est retiré</string>
+    <string name="opt_jump_button_hint">Le bouton de la manette pour cela. Si le jeu l\'utilise déjà, son action passe sur un autre bouton.</string>
     <string name="opt_jump_clash">%1$s appuie sur %2$s dans le jeu. Avec %3$s en plus, il ferait les deux.</string>
     <string name="opt_jump_clash_move">Déplacer : %1$s passe sur %2$s.</string>
     <string name="opt_jump_clash_nofree">Aucun bouton de manette n\'est libre pour %1$s.</string>
@@ -13,47 +13,59 @@
     <string name="controls_classic">Classique</string>
     <string name="controls_flexible">Flexible</string>
     <string name="dev_off">Options développeur désactivées</string>
-    <string name="dev_on">Options développeur activées (onglet Mods : Warp)</string>
-    <string name="drc_in_layout">Dans la disposition de l\'écran</string>
+    <string name="dev_on">Options développeur activées</string>
+    <string name="drc_in_layout">Intégré</string>
     <string name="drc_second_display">Deuxième écran</string>
-    <string name="drc_shape_fit">Ajuster (16:9)</string>
-    <string name="drc_shape_stretch">Étirer pour remplir</string>
-    <string name="dyn_res_down_to">Jusqu\'à %1$s× (%2$s)</string>
-    <string name="fg_about">Ajoute des images interpolées entre les images à 30 fps du jeu, avec la génération d\'images de Lossless Scaling. Il faut votre propre Lossless.dll de votre installation de Lossless Scaling (Steam : steamapps/common/Lossless Scaling). Copiez-la sur cet appareil et choisissez-la ici. Les images générées montrent le jeu environ une image plus tard.</string>
+    <string name="drc_shape_fit">Ajuster</string>
+    <string name="drc_shape_stretch">Étirer</string>
+    <string name="dyn_res_down_to">Jusqu\'à %1$s</string>
+    <string name="fg_about">Ajoute des images entre les images à 30 fps du jeu pour un mouvement plus fluide, avec Lossless Scaling. Il faut Lossless.dll de votre propre copie de Lossless Scaling (sur Steam : steamapps/common/Lossless Scaling). Copiez le fichier sur cet appareil et sélectionnez-le ici. La génération d\'images ajoute environ une image de retard.</string>
     <string name="fg_dll_tested_hint">Installée : une version testée</string>
     <string name="fg_dll_untested_hint">Installée : une version non testée (les images peuvent être incorrectes)</string>
     <string name="fg_error">La génération d\'images ne fonctionne pas : %1$s</string>
-    <string name="fg_multiplier_item">×%1$d (%2$d fps)</string>
-    <string name="fg_multiplier_item_over">×%1$d (%2$d fps : plus que ce que l\'écran affiche, pas d\'images générées)</string>
+    <string name="fg_multiplier_item">×%1$d : %2$d fps</string>
     <string name="fg_performance">Performances</string>
-    <string name="fg_quality">Qualité (plus de charge GPU)</string>
-    <string name="gpu_driver_about">Sur les GPU Adreno, le jeu peut utiliser un autre pilote Vulkan que celui du système, par exemple une version Mesa Turnip ou un pilote Qualcomm plus récent. Utilisez des paquets de pilotes au format AdrenoTools (un .zip avec meta.json et le pilote), comme d\'autres émulateurs. Un nouveau pilote s\'applique après un redémarrage. Si le jeu ne démarre pas avec lui, le démarrage suivant revient au pilote du système.</string>
+    <string name="fg_quality">Qualité</string>
+    <string name="opt_fg_network_hint">Qualité est plus fluide et plus exigeant</string>
+    <string name="gpu_driver_about">Sur les appareils avec un GPU Adreno, le jeu peut utiliser un autre pilote graphique que celui du système. Un pilote Turnip est fourni avec l\'application et utilisé par défaut sur les GPU Adreno. Ici, vous pouvez passer au pilote du système ou installer votre propre paquet de pilote : un .zip au format AdrenoTools, comme en utilisent d\'autres émulateurs. Un nouveau pilote s\'applique après un redémarrage. Si le jeu ne démarre pas avec lui, le démarrage suivant revient au pilote du système.</string>
+    <string name="gpu_driver_bundled">inclus dans l\'appli</string>
     <string name="gpu_driver_fell_back">%1$s n\'a pas fonctionné, le pilote du système est donc utilisé. Le prochain démarrage repassera à celui-ci.</string>
     <string name="gpu_driver_install">Installer un paquet de pilote…</string>
-    <string name="gpu_driver_install_hint">Un .zip avec meta.json et le pilote</string>
+    <string name="gpu_driver_install_hint">Un .zip de pilote au format AdrenoTools</string>
     <string name="gpu_driver_remove">Supprimer</string>
     <string name="gpu_driver_running">En cours : %1$s</string>
     <string name="gpu_driver_system">Pilote du système</string>
     <string name="gpu_driver_system_hint">Le pilote fourni avec l\'appareil</string>
     <string name="gpu_driver_use">Utiliser</string>
-    <string name="interp_off">30 fps (original)</string>
-    <string name="fps_generated">60 fps (générées)</string>
+    <string name="interp_off">30 fps</string>
+    <string name="fps_generated">60 fps</string>
+    <string name="opt_interp_hint">60 fps ajoute une image générée entre les images du jeu</string>
     <string name="opt_about">À propos</string>
-    <string name="opt_aniso">Filtrage anisotrope 16×</string>
+    <string name="opt_aniso">Textures inclinées plus nettes</string>
+    <string name="opt_aniso_hint">Sols et murs restent nets vus sous un angle rasant</string>
     <string name="opt_ao">Occlusion ambiante</string>
-    <string name="opt_ao_hires">Profondeur d\'occlusion en taille réelle</string>
+    <string name="opt_ao_hint">Original : comme sur Wii U. Lignes : retire les rayures sur le sol en pente à l\'ombre. Complet : lisse aussi le grain.</string>
+    <string name="opt_ao_hires">Occlusion ambiante plus nette</string>
+    <string name="opt_ao_hires_hint">Ombrage plus fin dans les coins et les creux. Un peu plus exigeant.</string>
     <string name="opt_area_blur">Flou lisse en haute résolution</string>
-    <string name="opt_area_blur_hint">Au-delà de 1,5x, le flou de lumière et de lueur du jeu couvre la même zone qu\'en 720p : plus de fine grille autour des objets au sol</string>
+    <string name="opt_area_blur_hint">Garde la lueur et le flou de lumière doux au-delà de 1,5× de résolution, sans fine grille au sol</string>
+    <string name="opt_bloom">Intensité du bloom</string>
+    <string name="opt_bloom_hint">Lueur autour des zones claires. 100% correspond au jeu original.</string>
+    <string name="opt_distant_shadows">Ombres lointaines</string>
+    <string name="opt_distant_shadows_hint">Ombres loin de la caméra. Désactivé : plus rapide dans les forêts et les zones ouvertes sur les appareils modestes.</string>
     <string name="opt_aspect">Format d\'image</string>
+    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
     <string name="opt_auto_state">État de sauvegarde automatique</string>
-    <string name="opt_auto_state_hint">Enregistre un état pendant que vous jouez, sans arrêter le jeu, dans deux emplacements auto utilisés à tour de rôle</string>
+    <string name="opt_auto_state_hint">Crée un état de sauvegarde à intervalles pendant que vous jouez. Les deux emplacements auto servent à tour de rôle.</string>
+    <string name="opt_save_path">Méthode des états</string>
+    <string name="opt_save_path_hint">Comment les états sont écrits. Automatique choisit la meilleure méthode pour cet appareil.</string>
     <string name="opt_back">Retour</string>
     <string name="opt_buttons">Boutons de la manette</string>
     <string name="opt_buttons_custom">Personnalisé</string>
     <string name="opt_buttons_default">Par défaut</string>
     <string name="opt_buttons_hint">Quel bouton de la manette appuie sur quel bouton Wii U</string>
-    <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Un bouton déjà utilisé change de place, ainsi chaque bouton Wii U en garde un. Sauter partout et le saut lunaire demandent d\'abord sur un bouton que le jeu utilise en jouant. Home / Guide et un appui long sur Select ouvrent toujours le menu, et le menu utilise toujours les boutons selon leur position.</string>
+    <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Marcher lentement demande avant de prendre un bouton que le jeu utilise en jouant. Home / Guide et un appui long sur Select ouvrent toujours le menu. Dans le menu, les boutons fonctionnent toujours selon leur position.</string>
     <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
     <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -62,31 +74,31 @@
     <string name="cs_no_controller">Aucune manette n\'est connectée. Connectez-en une (ou appuyez sur un de ses boutons) et réessayez.</string>
     <string name="cs_buttons_for">Pour : %1$s</string>
     <string name="cs_offer_title">Nouvelle manette</string>
-    <string name="cs_offer_text">%1$s est connectée.\n\nLa configurer ? Quelques étapes montrent ce que font ses boutons dans le jeu et proposent une disposition, aussi pour Sauter partout. Tout se modifie plus tard dans Commandes › Configurer la manette.</string>
+    <string name="cs_offer_text">%1$s est connectée.\n\nLa configurer ? Quelques étapes montrent ce que font ses boutons dans le jeu et proposent une disposition des boutons. Vous pouvez tout modifier plus tard dans Commandes › Manette › Configurer la manette.</string>
     <string name="cs_offer_never">Ne plus demander</string>
     <string name="cs_offer_later">Plus tard</string>
     <string name="cs_offer_yes">Configurer</string>
-    <string name="cs_intro">%1$s\n\nLe jeu ne connaît que le Wii U GamePad. Chacun de ses boutons est actionné par un bouton de votre manette. Lequel se change librement, et chaque manette garde le sien.\n\nEn jeu, tous les boutons sauf L et le bas de la croix servent. Sauter partout et le saut lunaire partagent donc L (L1 / LB), ou prennent un bouton au jeu : ce qu\'il faisait passe alors sur L ou, pour un bouton d\'objet, est retiré.</string>
+    <string name="cs_intro">%1$s\n\nLe jeu a été conçu pour le Wii U GamePad. Chaque bouton du GamePad est actionné par un bouton de votre manette. Vous pouvez changer lequel, et chaque manette garde sa propre disposition.</string>
     <string name="cs_next">Suivant</string>
     <string name="cs_letters_title">Lettres de votre manette (%1$d/4)</string>
-    <string name="cs_letters_first">Quelles lettres sont imprimées sur les quatre boutons de droite ? Chaque marque les place différemment, et sur certaines manettes on peut les échanger.\n\nAppuyez sur le bouton marqué %1$s.\n\nLes boutons d\'objet du jeu et les emplacements d\'objet du GamePad affichent alors les lettres de votre manette, et les boutons du jeu sur la télé sont placés comme sur votre manette.</string>
+    <string name="cs_letters_first">Quelles lettres sont imprimées sur les quatre boutons de droite ? Chaque marque les place différemment, et sur certaines manettes on peut les échanger.\n\nAppuyez sur le bouton marqué %1$s.\n\nLe jeu affiche alors les lettres de votre manette sur ses boutons et emplacements d\'objet, et ses indications de boutons sur la télé correspondent à votre manette.</string>
     <string name="cs_letters_next">Appuyez sur le bouton marqué %1$s.</string>
     <string name="cs_letters_none">Pas de lettres</string>
     <string name="cs_letters_keep">Garder</string>
     <string name="cs_letters_not_face">Ce n\'est pas l\'un des quatre boutons de droite.</string>
     <string name="cs_letters_taken">Ce bouton est déjà %1$s.</string>
-    <string name="cs_place_text">Où se trouve le bouton marqué %1$s ?\n\nLes boutons du jeu sur la télé sont alors disposés comme sur votre manette.</string>
-    <string name="cs_place_south">Sud (en bas)</string>
-    <string name="cs_place_east">Est (à droite)</string>
-    <string name="cs_place_north">Nord (en haut)</string>
-    <string name="cs_place_west">Ouest (à gauche)</string>
+    <string name="cs_place_text">Où se trouve le bouton marqué %1$s ?\n\nLes indications de boutons du jeu sur la télé correspondent alors à votre manette.</string>
+    <string name="cs_place_south">En bas</string>
+    <string name="cs_place_east">À droite</string>
+    <string name="cs_place_north">En haut</string>
+    <string name="cs_place_west">À gauche</string>
     <string name="cs_place_marks">Nintendo %1$s · Xbox %2$s · PlayStation %3$s</string>
     <string name="cs_face_title">Boutons de façade</string>
     <string name="cs_face_text">Comment les quatre boutons de droite doivent-ils fonctionner ?\n\nPar position : comme sur le Wii U GamePad. Celui du bas est le B de la Wii U, celui de droite le A.\n\nPar lettres : le A de votre manette est le A du jeu, B est B, X est X et Y est Y.</string>
     <string name="cs_face_letters">Par lettres</string>
     <string name="cs_face_position">Par position</string>
     <string name="cs_try_title">Essayer</string>
-    <string name="cs_try_text">Appuyez sur les boutons de la manette : chacun s\'allume avec ce qu\'il fait dans le jeu. Maintenez %1$s pour terminer (Terminé), %2$s pour modifier (Modifier). Boutons un par un : Commandes › Boutons de la manette.</string>
+    <string name="cs_try_text">Appuyez sur les boutons de la manette : chacun s\'allume et montre ce qu\'il fait dans le jeu. Maintenez %1$s pour Terminé ou %2$s pour Modifier. Pour changer des boutons un par un plus tard : Commandes › Manette › Boutons de la manette.</string>
     <string name="cs_change">Modifier</string>
     <string name="cs_done">Terminé</string>
     <string name="cs_nothing">rien</string>
@@ -97,26 +109,26 @@
     <string name="opt_capture_hint">Pour le débogage : écrite dans le dossier de l\'application</string>
     <string name="opt_controls">Commandes</string>
     <string name="opt_controls_edit">Modifier la disposition à l\'écran</string>
-    <string name="opt_controls_edit_hint">Déplacer, redimensionner et masquer chaque bouton ; opacité et style (contour ou plein)</string>
-    <string name="opt_controls_style">Commandes tactiles</string>
-    <string name="opt_controls_style_hint">Flexible : les sticks apparaissent là où votre pouce touche l\'écran (moitié gauche : déplacement, moitié droite : caméra)</string>
+    <string name="opt_controls_edit_hint">Déplacer, redimensionner et masquer les boutons ; opacité et style</string>
+    <string name="opt_controls_style">Style des commandes à l\'écran</string>
+    <string name="opt_controls_style_hint">Flexible : un stick apparaît là où votre pouce se pose. La moitié gauche déplace, la droite tourne la caméra.</string>
     <string name="opt_display_res">Résolution d\'affichage</string>
-    <string name="opt_display_res_hint">Auto : l\'image est dessinée à la taille nécessaire et l\'écran l\'agrandit, ce qui est plus rapide sur les écrans haute résolution ; Pleine : toujours à la résolution propre de l\'écran</string>
+    <string name="opt_display_res_hint">Automatique est plus rapide sur les écrans haute résolution. Pleine dessine toujours à la résolution propre de l\'écran.</string>
     <string name="opt_drc_display">Écran du GamePad</string>
-    <string name="opt_drc_display_hint">Un second écran a été trouvé : l\'écran inférieur d\'un appareil à deux écrans, ou un téléviseur par diffusion d\'écran ou câble HDMI. Pour un téléviseur, choisissez l\'image du jeu : cet appareil affiche alors celle du GamePad.</string>
+    <string name="opt_drc_display_hint">Où va l\'image du GamePad quand un second écran est connecté. Pour un téléviseur, mettez-y l\'image TV.</string>
     <string name="opt_drc_shape">Forme de l\'écran du bas</string>
-    <string name="opt_drc_shape_hint">Ajuster : l\'image du GamePad garde sa forme 16:9 avec des bandes. Étirer : elle remplit tout l\'écran, étirée à sa forme (aussi sur un appareil utilisé comme GamePad)</string>
+    <string name="opt_drc_shape_hint">Ajuster garde l\'image du GamePad en 16:9 avec des bandes. Étirer remplit tout l\'écran.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
-    <string name="opt_dyn_res_hint">Baisse la résolution de rendu tant que le GPU maintient le jeu sous sa fréquence d\'images (le jeu ralentit alors), et la remonte jusqu\'au réglage ci-dessus quand il y a de la marge. La superposition des performances affiche la valeur actuelle</string>
+    <string name="opt_dyn_res_hint">Baisse la résolution quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut</string>
     <string name="opt_export">Sauvegarder états et réglages</string>
-    <string name="opt_export_hint">Enregistrer vos états et réglages dans un fichier de sauvegarde</string>
+    <string name="opt_export_hint">Copie vos états et réglages dans un fichier de sauvegarde</string>
     <string name="opt_fg_choose_dll">Choisir Lossless.dll</string>
-    <string name="opt_fg_flow">Échelle du flux</string>
-    <string name="opt_fg_flow_hint">Résolution de l\'estimation du mouvement : plus basse est plus rapide</string>
+    <string name="opt_fg_flow">Détail du mouvement</string>
+    <string name="opt_fg_flow_hint">Précision du suivi du mouvement. Plus bas est plus rapide.</string>
     <string name="opt_fg_multiplier">Multiplicateur</string>
-    <string name="opt_fg_multiplier_hint">Images affichées par image du jeu</string>
-    <string name="opt_fg_network">Réseau</string>
-    <string name="opt_fg_remove_confirm">Retirer Lossless.dll de l\'application ? La génération d\'images est désactivée jusqu\'à ce que vous la choisissiez à nouveau.</string>
+    <string name="opt_fg_multiplier_hint">Images affichées par image du jeu. Au-delà de ce que cet écran peut afficher, aucune image n\'est ajoutée.</string>
+    <string name="opt_fg_network">Mode</string>
+    <string name="opt_fg_remove_confirm">Retirer Lossless.dll de l\'application ? La génération d\'images reste désactivée jusqu\'à ce que vous la sélectionniez à nouveau.</string>
     <string name="opt_fg_remove_dll">Retirer Lossless.dll</string>
     <string name="opt_fg_replace_dll">Choisir Lossless.dll</string>
     <string name="opt_fg_ui">Détection de l\'interface</string>
@@ -124,10 +136,10 @@
     <string name="opt_framegen">Génération d\'images</string>
     <string name="opt_game">Jeu</string>
     <string name="opt_gpu_driver">Pilote GPU</string>
-    <string name="opt_gpu_driver_hint">Celui du système, ou un paquet de pilote installé</string>
+    <string name="opt_gpu_driver_hint">Le pilote du système, celui fourni ou un que vous installez</string>
     <string name="opt_graphics">Graphismes</string>
     <string name="opt_import">Restaurer états et réglages</string>
-    <string name="opt_import_hint">Restaurer des états ou des réglages depuis une sauvegarde ; des réglages restaurés redémarrent le jeu</string>
+    <string name="opt_import_hint">Récupère des états ou des réglages depuis une sauvegarde. Restaurer les réglages redémarre le jeu.</string>
     <string name="opt_interp">Fréquence d\'images</string>
     <string name="opt_language">Langue du jeu</string>
     <string name="opt_language_hint">Les langues de votre copie du jeu ; s\'applique après un redémarrage</string>
@@ -135,28 +147,31 @@
     <string name="opt_menu_language_hint">La langue des menus, astuces et dialogues de l\'appli ; s\'applique après un redémarrage</string>
     <string name="opt_last_slot">Dernière session</string>
     <string name="opt_layout">Disposition de l\'écran</string>
+    <string name="opt_layout_hint">Incrusté : l\'autre image en petit dans un coin. GamePad sur + : appuyez sur + pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>
     <string name="opt_leave_state">État en quittant l\'application</string>
-    <string name="opt_leave_state_hint">Garde l\'endroit où vous étiez si Android ferme le jeu en arrière-plan</string>
+    <string name="opt_leave_state_hint">Garde votre place si Android ferme le jeu pendant qu\'il est en arrière-plan</string>
     <string name="opt_slow_walk">Marcher lentement (maintenir)</string>
-    <string name="opt_slow_walk_hint">Maintenez son bouton de manette : vous marchez lentement</string>
+    <string name="opt_slow_walk_hint">Marcher lentement tant que vous maintenez son bouton de manette</string>
     <string name="opt_slow_walk_share">Vitesse de marche</string>
-    <string name="opt_slow_walk_share_hint">Jusqu\'où va le stick gauche tant qu\'il est maintenu</string>
+    <string name="opt_slow_walk_share_hint">La vitesse de marche tant que le bouton Marcher lentement est maintenu</string>
+    <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
+    <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
     <string name="opt_l_drc_pages">L tourne la page du GamePad</string>
-    <string name="opt_l_drc_pages_hint">En jeu, L fait passer l\'écran du GamePad des objets à la carte, comme sur Wii U (pour l\'image du GamePad sur un second écran) ; désactivé : pas en jeu</string>
+    <string name="opt_l_drc_pages_hint">En jeu, L fait passer l\'image du GamePad des objets à la carte, comme sur Wii U</string>
     <string name="opt_pad_zl_every">ZL vise chaque ennemi</string>
-    <string name="opt_pad_zl_every_hint">Tant que ZL est maintenu, chaque ennemi qui arrive à portée est visé tout seul, et un ennemi plus proche prend la visée (le ZL tactile l\'a avec ZL quand la cible est vaincue : Chaque ennemi)</string>
+    <string name="opt_pad_zl_every_hint">Tant que ZL est maintenu, chaque ennemi qui arrive à portée est visé tout seul. Un ennemi plus proche prend la visée.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Détection de mouvements</string>
     <string name="opt_motion_hint">Visez en inclinant l\'appareil, ou une manette dotée de capteurs de mouvement</string>
-    <string name="opt_motion_hint_missing">Visez en inclinant cet appareil : les capteurs de mouvement de %1$s n\'arrivent pas aux applis ici (pourquoi : Manette &gt; Détails de la manette)</string>
+    <string name="opt_motion_hint_missing">Inclinez cet appareil pour viser : il ne peut pas lire les capteurs de mouvement de %1$s. Plus dans Manette &gt; Détails de la manette.</string>
     <string name="opt_off">NON</string>
     <string name="opt_on">OUI</string>
     <string name="opt_page_touch">Tactile</string>
-    <string name="opt_page_touch_hint">Taille, sticks, boutons d\'objets, icônes, bouton menu</string>
+    <string name="opt_page_touch_hint">Disposition, taille, sticks, boutons d\'action, boutons à l\'aveugle</string>
     <string name="opt_page_controller">Manette</string>
     <string name="opt_page_controller_hint">Configuration, boutons, détails de la manette</string>
     <string name="cd_title">Détails de la manette</string>
-    <string name="cd_hint">Nom, identifiants, batterie, vibrations, capteurs de mouvement, voyants, boutons, axes</string>
+    <string name="cd_hint">Nom, batterie, vibrations, capteurs de mouvement, voyants, boutons, sticks</string>
     <string name="cd_sec_general">Manette</string>
     <string name="cd_sec_app">Dans cette appli</string>
     <string name="cd_sec_battery">Batterie</string>
@@ -164,7 +179,7 @@
     <string name="cd_sec_motion">Capteurs de mouvement</string>
     <string name="cd_sec_lights">Voyants</string>
     <string name="cd_sec_buttons">Boutons</string>
-    <string name="cd_sec_axes">Sticks et gâchettes (axes)</string>
+    <string name="cd_sec_axes">Sticks et gâchettes</string>
     <string name="cd_name">Nom</string>
     <string name="cd_vendor">ID du fabricant</string>
     <string name="cd_product">ID du produit</string>
@@ -186,7 +201,7 @@
     <string name="cd_face_xbox">Lettres Xbox</string>
     <string name="cd_in_use">Utilisée maintenant</string>
     <string name="cd_set_up">Configurée</string>
-    <string name="cd_motion_from">Visée gyroscopique par</string>
+    <string name="cd_motion_from">Commandes par mouvement de</string>
     <string name="cd_rumble_on">Vibrations sur</string>
     <string name="cd_this_controller">Cette manette</string>
     <string name="cd_this_device">Cet appareil</string>
@@ -194,8 +209,8 @@
     <string name="opt_src_device">Cet appareil</string>
     <string name="opt_src_controller">Manette</string>
     <string name="opt_src_both">Les deux</string>
-    <string name="opt_motion_from_hint">Automatique : la manette quand vous jouez avec (si elle a des capteurs de mouvement), cet appareil en jouant au toucher</string>
-    <string name="opt_rumble_on_hint">Automatique : la manette quand vous jouez avec (si elle vibre), cet appareil en jouant au toucher</string>
+    <string name="opt_motion_from_hint">Automatique : la manette si elle a des capteurs de mouvement, cet appareil quand vous jouez au toucher</string>
+    <string name="opt_rumble_on_hint">Automatique : la manette si elle peut vibrer, cet appareil quand vous jouez au toucher</string>
     <string name="cd_both">Cette manette et cet appareil</string>
     <string name="cd_battery">Batterie</string>
     <string name="cd_charge">Charge</string>
@@ -235,79 +250,84 @@
     <string name="cd_no">Non</string>
     <string name="cd_none">Aucun</string>
     <string name="cd_none_reported">Aucun signalé</string>
-    <string name="cd_why_motion">Pourquoi aucun : Android ne transmet les capteurs de mouvement d\'une manette aux applis que si le noyau Linux de l\'appareil gère la manette avec son propre pilote, pour celle-ci %1$s. Le noyau de cet appareil (%2$s) n\'en a pas, la manette fonctionne donc comme une simple manette HID : boutons et sticks marchent, mais Android n\'en tire aucun capteur de mouvement (pas de périphérique d\'entrée « Motion Sensors »). Une appli ne peut pas contourner cela : en Bluetooth, le système garde les données brutes de la manette pour lui. Une mise à jour du système ou un noyau avec le pilote (sur une ROM personnalisée : demandez à son auteur) les apporte ; d\'ici là, les commandes par mouvement utilisent les capteurs de cet appareil.</string>
-    <string name="cd_why_rumble">Pourquoi aucun : Android ne transmet les moteurs de vibration d\'une manette aux applis que si le noyau Linux de l\'appareil gère la manette avec son propre pilote, pour celle-ci %1$s. Le noyau de cet appareil (%2$s) n\'en a pas, la manette fonctionne donc comme une simple manette HID : boutons et sticks marchent, mais Android n\'obtient aucune vibration (retour de force) pour elle. Une appli ne peut pas contourner cela : en Bluetooth, le système garde la manette pour lui. Une mise à jour du système ou un noyau avec le pilote (sur une ROM personnalisée : demandez à son auteur) l\'apporte ; d\'ici là, c\'est cet appareil qui vibre.</string>
-    <string name="cd_why_motion_android">Pourquoi aucun : Android ne transmet les capteurs de mouvement d\'une manette aux applis qu\'à partir d\'Android 12 ; cet appareil a Android %1$s. Les commandes par mouvement utilisent les capteurs de cet appareil.</string>
+    <string name="cd_why_motion">Pourquoi aucun : Android ne transmet les capteurs de mouvement d\'une manette aux applis que si l\'appareil a un pilote propre à cette manette (pour celle-ci : %1$s). Le logiciel système de cet appareil (noyau %2$s) ne l\'a pas, donc seuls les boutons et les sticks fonctionnent. Une appli ne peut pas contourner cela. Une mise à jour du système peut ajouter le pilote ; sur une ROM personnalisée, demandez à son auteur. D\'ici là, les commandes par mouvement utilisent les capteurs de cet appareil.</string>
+    <string name="cd_why_rumble">Pourquoi aucun : Android ne transmet la vibration d\'une manette aux applis que si l\'appareil a un pilote propre à cette manette (pour celle-ci : %1$s). Le logiciel système de cet appareil (noyau %2$s) ne l\'a pas, donc seuls les boutons et les sticks fonctionnent. Une appli ne peut pas contourner cela. Une mise à jour du système peut ajouter le pilote ; sur une ROM personnalisée, demandez à son auteur. D\'ici là, c\'est cet appareil qui vibre.</string>
+    <string name="cd_why_motion_android">Pourquoi aucun : les applis ne peuvent utiliser les capteurs de mouvement d\'une manette qu\'à partir d\'Android 12. Cet appareil a Android %1$s, donc les commandes par mouvement utilisent les capteurs de cet appareil.</string>
     <string name="cd_unknown">Inconnu</string>
     <string name="opt_page_res">Résolution et mise à l\'échelle</string>
-    <string name="opt_page_res_hint">Résolution dynamique, mise à l\'échelle, résolution d\'affichage</string>
+    <string name="opt_page_res_hint">Résolution de rendu et d\'affichage, résolution dynamique, mise à l\'échelle</string>
     <string name="opt_page_quality">Qualité d\'image</string>
-    <string name="opt_page_quality_hint">Occlusion ambiante, filtrage des textures</string>
+    <string name="opt_page_quality_hint">Occlusion ambiante, ombres, bloom, filtrage des textures</string>
     <string name="opt_page_screen">Écrans</string>
-    <string name="opt_page_screen_hint">Écran large, champ de vision, format, écrans TV et GamePad</string>
+    <string name="opt_page_screen_hint">Disposition de l\'écran, écran du GamePad, format, écran large</string>
     <string name="opt_page_advanced">Avancé</string>
-    <string name="opt_page_advanced_hint">Pilote GPU, VSync, thread d\'enregistrement, cache des shaders</string>
+    <string name="opt_page_states">États</string>
+    <string name="opt_page_backup">Sauvegarde et restauration</string>
+    <string name="opt_group_delete">Supprimer des données</string>
+    <string name="opt_page_blind">Jouer sans regarder</string>
+    <string name="opt_page_advanced_hint">Réglages rarement utiles et suppression de données</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
-    <string name="opt_onscreen_hint">Désactivé : ni boutons ni sticks à l\'écran, seulement le bouton du menu (pour jouer uniquement à la manette)</string>
-    <string name="opt_osd_builtin_off">Désactiver les commandes à l\'écran</string>
-    <string name="opt_osd_builtin_off_hint">Uniquement sur les appareils avec une manette intégrée : les commandes à l\'écran sont masquées au départ, et toucher l\'écran ne les fait pas revenir. Activer « Commandes à l\'écran » les réaffiche</string>
+    <string name="opt_onscreen_hint">Jusqu\'au toucher : masquées pendant que vous utilisez une manette, de retour quand vous touchez l\'écran. Jamais : seul le bouton du menu reste.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
+    <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
     <string name="opt_pad_hint">Manette : Select maintenu / Home : menu · L / R : onglets · croix : déplacer, changer · bouton droit : valider · bas : retour</string>
     <string name="opt_perf">Superposition des performances</string>
-    <string name="opt_perf_hint">FPS, charge et températures</string>
+    <string name="opt_perf_hint">Fréquence d\'images, charge et températures</string>
     <string name="opt_perf_move">Déplacer la superposition</string>
     <string name="opt_perf_move_hint">Ferme le menu : faites glisser la superposition avec un doigt, puis touchez ailleurs</string>
     <string name="opt_perf_reset">Réinitialiser sa position</string>
     <string name="opt_preset">Préréglage</string>
-    <string name="opt_preset_hint">Règle ensemble la résolution de rendu, la résolution dynamique et la fréquence d\'images (avec la génération d\'images : 30 fps doublés, résolutions plus élevées). En changer un à la main le rend Personnalisé</string>
+    <string name="opt_preset_hint">Règle la résolution, la résolution dynamique et la fréquence d\'images en une fois. En changer une passe en Personnalisé.</string>
     <string name="opt_quit">Quitter</string>
-    <string name="opt_record_thread">Thread d\'enregistrement des commandes</string>
-    <string name="opt_record_thread_hint">Un deuxième thread du processeur prépare le travail du GPU : plus rapide sur la plupart des appareils, plus lent sur certains (par ex. Snapdragon 855)</string>
+    <string name="opt_record_thread">Rendu multithread</string>
+    <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>
     <string name="opt_vsync">VSync</string>
-    <string name="opt_vsync_hint">Chaque image attend le rafraîchissement de l\'écran. À activer si l\'image saccade fortement ou devient un diaporama sur votre appareil ; peut ajouter un léger retard des commandes. Désactivé : seulement avec la génération d\'images</string>
+    <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
+    <string name="dc_text">Version recompilée (recommandée) : le code du jeu est converti depuis votre copie exactement tel quel.\n\nVersion décompilée : les parties du jeu réécrites à la main remplacent le code converti ; le reste reste converti. Seules certaines versions de l\'app l\'incluent ; sans elle, le jeu démarre avec la version recompilée. Les jeux randomisés utilisent toujours la version recompilée.</string>
+    <string name="dc_missing">La version décompilée n\'est pas disponible : cette version de l\'app ne l\'inclut pas, ou le jeu est randomisé. Le jeu démarre avec la version recompilée.</string>
     <string name="st_yes">Oui</string>
     <string name="st_no">Non</string>
     <string name="opt_render_aspect">Écran large</string>
-    <string name="opt_render_aspect_hint">Forme de l\'écran : le jeu est rendu au format de votre écran et montre plus sur les côtés ; l\'interface garde ses proportions sur les bords de l\'écran</string>
+    <string name="opt_render_aspect_hint">Forme de l\'écran : remplit votre écran et montre plus sur les côtés. Les menus et les icônes gardent leur forme.</string>
     <string name="opt_resolution">Résolution de rendu</string>
     <string name="opt_rumble">Vibrations</string>
-    <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil si la manette ne vibre pas ou en jouant au toucher</string>
-    <string name="opt_rumble_hint_missing">Sur cet appareil : la vibration de %1$s n\'arrive pas aux applis ici (pourquoi : Manette &gt; Détails de la manette)</string>
+    <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil quand vous jouez au toucher ou que la manette ne peut pas vibrer</string>
+    <string name="opt_rumble_hint_missing">Sur cet appareil : il ne peut pas utiliser la vibration de %1$s. Plus dans Manette &gt; Détails de la manette.</string>
     <string name="opt_saves">Sauvegardes</string>
     <string name="opt_shaders">Supprimer le cache des shaders</string>
-    <string name="opt_shaders_hint">Redémarre le jeu comme lors du premier démarrage</string>
-    <string name="opt_controls_blind">Vue manette à l\'aveugle</string>
-    <string name="opt_controls_blind_hint">Jeu sur un autre écran : chaque bouton toujours à sa place, grands boutons, sticks flottants, une vibration par bouton. Désactivé : ta disposition tactile</string>
-    <string name="opt_controls_edit_blind">Modifier la disposition à l\'aveugle</string>
-    <string name="opt_controls_edit_blind_hint">La disposition propre à la vue manette à l\'aveugle : déplacer, redimensionner, changer la forme et masquer chaque bouton. Réinitialiser rend les places d\'origine</string>
+    <string name="opt_shaders_hint">Redémarre le jeu. Les scènes chargent plus lentement et peuvent saccader jusqu\'à ce que le cache soit reconstruit.</string>
+    <string name="opt_controls_blind">Grands boutons à l\'aveugle</string>
+    <string name="opt_controls_blind_hint">Pour jouer sans regarder cet écran : de grands boutons fixes qui vibrent quand on les appuie</string>
+    <string name="opt_controls_edit_blind">Modifier les boutons à l\'aveugle</string>
+    <string name="opt_controls_edit_blind_hint">Déplacer, redimensionner, changer la forme et masquer les boutons à l\'aveugle</string>
     <string name="opt_blind_face">Boutons principaux</string>
-    <string name="opt_blind_face_hint">Losange : A, B, X et Y à leur place. Glisser : pose le pouce n\'importe où dans leur cercle et glisse : haut X, droite A, bas B, gauche Y (maintenu tant que le pouce reste). Un toucher est A</string>
-    <string name="opt_classic_face">Boutons principaux (Classique)</string>
+    <string name="opt_blind_face_hint">Losange : quatre boutons. Glisser : une grande zone. Touchez pour A, ou glissez : haut X, droite A, bas B, gauche Y.</string>
+    <string name="opt_classic_face">Boutons principaux classiques</string>
     <string name="blind_face_diamond">Losange</string>
     <string name="blind_face_swipe">Glisser</string>
     <string name="opt_controls_tv_backdrop">Image TV en vue manette</string>
-    <string name="opt_controls_tv_backdrop_hint">Jeu sur un autre écran : l\'image TV estompée derrière les boutons au lieu de l\'image GamePad assombrie, pour ne rien manquer en regardant le téléphone. Le bouton écran affiche toujours le GamePad</string>
+    <string name="opt_controls_tv_backdrop_hint">Affiche l\'image TV derrière les commandes au lieu de l\'image GamePad, pour ne rien manquer</string>
     <string name="opt_show_sticks">Afficher les sticks</string>
-    <string name="opt_show_sticks_hint">Désactivé : les sticks fonctionnent sur un écran vide</string>
+    <string name="opt_show_sticks_hint">Désactivé : les sticks fonctionnent toujours mais ne sont pas dessinés</string>
     <string name="opt_stick_follows">Le stick gauche suit le pouce</string>
-    <string name="opt_stick_follows_hint">Un pouce qui glisse au-delà du bord du stick gauche l\'entraîne avec lui. Désactivé : le stick reste à sa place</string>
+    <string name="opt_stick_follows_hint">Le stick gauche suit quand votre pouce glisse au-delà de son bord. Désactivé : il reste en place.</string>
     <string name="opt_slot">État %1$d</string>
     <string name="opt_slot_empty">Vide</string>
-    <string name="opt_slot_incompatible">%1$s · d\'une autre version, ne peut pas être chargé</string>
+    <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>
     <string name="opt_slot_load">Charger</string>
     <string name="opt_slot_save">Enregistrer</string>
     <string name="opt_start_mode">Au démarrage</string>
-    <string name="opt_start_mode_hint">Avant l\'intro : choisir un état, ou revenir directement là où vous avez quitté le jeu</string>
+    <string name="opt_start_mode_hint">Ce par quoi le jeu commence : l\'intro, une liste d\'états, ou là où vous vous êtes arrêté</string>
     <string name="opt_upscale">Mise à l\'échelle</string>
-    <string name="opt_upscale_hint">Comment l\'image est agrandie à l\'écran : Net garde les bords nets aux résolutions de rendu plus basses, Pixels nets montre chaque pixel rendu comme un bloc net</string>
-    <string name="packs_about">Importe des mods depuis des fichiers .zip, .rar et .7z : packs graphiques Cemu (par exemple de GameBanana ou GitHub) et mods simples de fichiers du jeu (un dossier content). Les patchs de code (patch_*.asm), les remplacements de fichiers du jeu, les remplacements de pixel shaders et les règles de filtrage des textures fonctionnent ; les vertex shaders et les règles de résolution des textures pas encore. Un patch de code ne s\'applique qu\'à la version du jeu pour laquelle il a été fait. Activer ou désactiver des packs, ou changer leurs réglages, prend effet après un redémarrage.</string>
+    <string name="opt_upscale_hint">Comment l\'image est agrandie pour remplir l\'écran. Net garde des bords précis. Pixels nets montre des pixels carrés.</string>
+    <string name="packs_about">Importe des mods depuis des fichiers .zip, .rar et .7z : packs graphiques Cemu (par exemple de GameBanana ou GitHub) et mods qui remplacent des fichiers du jeu. La plupart des packs fonctionnent. Les packs qui remplacent des vertex shaders ou changent la résolution des textures ne marchent pas encore. Un pack qui change le code du jeu ne marche qu\'avec la version du jeu pour laquelle il a été fait. Les changements de packs s\'appliquent après un redémarrage.</string>
     <string name="packs_delete">Supprimer le pack</string>
     <string name="packs_delete_confirm">Supprimer ce pack de l\'appareil ?</string>
     <string name="packs_details">Détails</string>
     <string name="packs_order">Ordre de chargement</string>
-    <string name="packs_order_note">Le haut se charge en premier. Quand des packs modifient le même fichier du jeu, le même shader ou le même code, celui du bas l\'emporte. Fais glisser ≡ pour déplacer un pack ; avec une manette, prends-le avec A et déplace-le vers le haut ou le bas.</string>
+    <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser ≡ pour déplacer un pack. À la manette, prenez-le avec A et déplacez-le vers le haut ou le bas.</string>
     <string name="packs_order_moving">Déplacement : haut / bas, appuie à nouveau pour le poser</string>
     <string name="packs_order_over">Par-dessus %1$s</string>
     <plurals name="packs_order_files">
@@ -322,8 +342,8 @@
     <string name="packs_on_count">%d activés</string>
     <string name="packs_preset">Réglage</string>
     <string name="packs_restart">Redémarrer maintenant</string>
-    <string name="packs_restart_note">Les changements s\'appliquent après un redémarrage ; le code modifié est alors recompilé (une courte compilation, ou aucune pour une combinaison déjà utilisée).</string>
-    <string name="packs_title_hint">Après avoir activé un pack qui modifie le code, démarrez une fois depuis l\'écran titre et chargez-y votre sauvegarde : le pack se met en place pendant le chargement. Les états enregistrés sans le pack ne l\'ont pas en place.</string>
+    <string name="packs_restart_note">Les changements s\'appliquent après un redémarrage. Si un pack change le code du jeu, ce redémarrage prend un peu plus de temps la première fois.</string>
+    <string name="packs_title_hint">Après avoir activé un pack qui change le code du jeu, partez une fois de l\'écran titre et chargez-y votre sauvegarde. Les états faits avant l\'activation du pack ne l\'incluent pas.</string>
     <string name="packs_unsupported">Pas encore pris en charge : %s</string>
     <string name="packs_versions">Fait pour : %s (pas cette version du jeu)</string>
     <string name="perf_show">Afficher la superposition</string>
@@ -333,16 +353,16 @@
     <string name="start_states_pad_hint">Manette : la croix déplace · le bouton de droite valide · le bouton du bas lance le jeu</string>
     <string name="start_states_title">Continuer</string>
     <string name="start_states_title_hint">Lancer le jeu normalement</string>
-    <string name="state_overwrite">Remplacer l\'état de l\'emplacement %1$d ?</string>
+    <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
     <string-array name="ao_modes">
-        <item>Original (comme sur Wii U)</item>
-        <item>Centre corrigé</item>
-        <item>Centre + bruit corrigés</item>
+        <item>Original</item>
+        <item>Lignes</item>
+        <item>Complet</item>
     </string-array>
     <string-array name="aspect_modes">
-        <item>Original 16:9 (bandes)</item>
-        <item>Étirer à l\'écran</item>
-        <item>Remplir l\'écran (bords coupés)</item>
+        <item>16:9</item>
+        <item>Étirer</item>
+        <item>Remplir</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>Désactivé</item>
@@ -350,16 +370,21 @@
         <item>Toutes les 5 min</item>
         <item>Toutes les 10 min</item>
     </string-array>
+    <string-array name="save_path_modes">
+        <item>Automatique</item>
+        <item>Moins de mémoire</item>
+        <item>Rapide</item>
+    </string-array>
     <string-array name="display_res_modes">
-        <item>Auto</item>
-        <item>Pleine (classique)</item>
+        <item>Automatique</item>
+        <item>Pleine</item>
     </string-array>
     <string-array name="layouts">
-        <item>TV avec GamePad en incrustation</item>
-        <item>TV et GamePad côte à côte</item>
-        <item>TV, GamePad sur +</item>
-        <item>GamePad avec TV en incrustation</item>
-        <item>TV, GamePad à la demande</item>
+        <item>GamePad incrusté</item>
+        <item>Côte à côte</item>
+        <item>GamePad sur +</item>
+        <item>TV incrustée</item>
+        <item>À la demande</item>
     </string-array>
     <string-array name="preset_steps">
         <item>Minimal</item>
@@ -378,11 +403,16 @@
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
-        <item>Proposer les états</item>
-        <item>Charger la dernière session</item>
+        <item>États</item>
+        <item>Dernière session</item>
+    </string-array>
+    <string-array name="onscreen_modes">
+        <item>Toujours</item>
+        <item>Jusqu\'au toucher</item>
+        <item>Jamais</item>
     </string-array>
     <string-array name="upscale_modes">
-        <item>Bilinéaire (classique)</item>
+        <item>Doux</item>
         <item>Net</item>
         <item>Pixels nets</item>
     </string-array>
@@ -405,18 +435,18 @@
         <item>Croix droite</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">Les fichiers du jeu sont introuvables ou ne correspondent pas à cette version.\n\nCette application ne contient que le code recompilé à partir de votre propre copie du jeu ; elle a besoin des fichiers du jeu extraits du même dump. Extrayez votre archive .wua déchiffrée avec le bouton ci-dessous sur cet appareil dans :\n\n%1$s\n\nProblème : %2$s</string>
+    <string name="setup_text">Les fichiers du jeu sont introuvables ou ne correspondent pas au code du jeu de cette app.\n\nL\'app a besoin des fichiers du jeu extraits de la même copie du jeu. Utilisez le bouton ci-dessous pour extraire votre archive .wua sur cet appareil dans :\n\n%1$s\n\nProblème : %2$s</string>
     <string name="setup_retry">Vérifier à nouveau</string>
     <string name="setup_welcome">Bienvenue !\n\nCette application ne contient aucun fichier du jeu. Elle lance votre propre copie de Paper Mario: Color Splash pour Wii U (version américaine ou européenne).\n\nChoisissez une archive Cemu de votre jeu (.wua).\n\nL\'application extrait alors les fichiers du jeu et prépare le code du jeu pour cet appareil. Cela se fait une seule fois et prend un moment, selon le processeur de l\'appareil.</string>
     <string name="setup_problem">Les fichiers du jeu trouvés ne fonctionnent pas : %1$s</string>
-    <string name="setup_choose">Choisissez votre fichier du jeu .wua déchiffré.</string>
-    <string name="setup_copy">Copiez votre fichier du jeu .wua déchiffré dans le dossier de l\'app, puis choisissez « Utiliser les fichiers du dossier de l\'app ».</string>
-    <string name="setup_files_bad">Les fichiers du jeu trouvés ne fonctionnent pas. Choisissez à nouveau votre fichier du jeu .wua déchiffré.</string>
-    <string name="setup_extract_bad">Le fichier du jeu n\'a pas pu être extrait. Choisissez à nouveau votre fichier du jeu .wua déchiffré.</string>
+    <string name="setup_choose">Choisissez votre archive .wua.</string>
+    <string name="setup_copy">Copiez votre archive .wua dans le dossier de l\'app, puis choisissez « Utiliser les fichiers du dossier de l\'app ».</string>
+    <string name="setup_files_bad">Les fichiers du jeu trouvés ne fonctionnent pas. Choisissez de nouveau votre archive .wua.</string>
+    <string name="setup_extract_bad">L\'archive n\'a pas pu être extraite. Choisissez de nouveau votre archive .wua.</string>
     <string name="setup_details">Détails</string>
     <string name="setup_extract">Extraire de votre archive .wua…</string>
     <string name="setup_extract_files">Choisir vos fichiers du jeu…</string>
-    <string name="extract_missing">Choisissez une archive Cemu de votre jeu (.wua) :\n\n%1$s l\'archive (.wua)\n\nSi le sélecteur n\'affiche pas votre fichier, placez-le directement dans Download et ouvrez Téléchargements.</string>
+    <string name="extract_missing">Choisissez une archive Cemu de votre jeu (.wua) :\n\n%1$s l\'archive (.wua)\n\nSi le sélecteur n\'affiche pas votre fichier, déplacez-le dans le dossier Download et ouvrez Téléchargements dans le sélecteur.</string>
     <string name="extract_running">Extraction du jeu depuis votre archive .wua…</string>
     <string name="extract_detail">%1$d sur %2$d Mo (%3$.0f Mo/s)</string>
     <string name="extract_detail_short">%1$d sur %2$d Mo</string>
@@ -436,9 +466,10 @@
     <string name="compile_continue">Continuer</string>
     <string name="compile_stopping">Arrêt…</string>
     <string name="compile_cancelled">La préparation du code du jeu a été annulée. Elle reprendra où elle s\'est arrêtée au prochain démarrage.</string>
-    <string name="res_original">Original (%1$s)</string>
-    <string name="res_scaled_up">%1$s× (%2$s, plus de charge GPU)</string>
-    <string name="res_scaled_down">%1$s× (%2$s, moins de charge GPU)</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="res_auto">Automatique</string>
+    <string name="opt_resolution_hint">Automatique s\'adapte à cet écran. Plus haut est plus net et plus exigeant.</string>
+    <string name="opt_drc_resolution">Résolution de rendu du GamePad</string>
     <string name="res_restart_now">Redémarrer maintenant</string>
     <string name="res_restart_later">Plus tard</string>
     <string name="backup_title">Sauvegarder et restaurer</string>
@@ -459,11 +490,13 @@
     <string name="backup_importing">Importation…</string>
     <string name="backup_imported_states">États importés. Les états d\'une autre version de l\'application ne peuvent pas être chargés.</string>
     <string name="backup_imported_save">Sauvegarde importée. Le jeu redémarre maintenant pour l\'utiliser (la sauvegarde précédente est gardée dans save-before-import).</string>
+    <string name="backup_imported_settings">Réglages importés. L\'application redémarre maintenant pour les utiliser.</string>
     <string name="backup_failed">Échec : %1$s</string>
     <string name="fg_title">Génération d\'images (Lossless Scaling)</string>
     <string name="fg_no_dll">nécessite Lossless.dll</string>
+    <string name="fg_not_installed">Non installé</string>
     <string name="fg_bad_dll">Ce fichier ne peut pas être utilisé : %1$s</string>
-    <string name="fg_dll_untested">Lossless.dll est installée et la génération d\'images activée, mais cette version de ses shaders n\'a pas été testée avec l\'application : les images générées peuvent être incorrectes. Si c\'est le cas, choisissez une autre Lossless.dll (le README indique celle testée).</string>
+    <string name="fg_dll_untested">Lossless.dll est installée et la génération d\'images activée, mais cette version n\'a pas été testée avec l\'application : les images générées peuvent être incorrectes. Si c\'est le cas, sélectionnez une autre Lossless.dll. Le README de l\'application indique la version testée.</string>
     <string name="fg_not_working">ne fonctionne pas</string>
     <string name="fg_risk_title">Génération d\'images sur ce GPU</string>
     <string name="fg_risk_text">Sur ce GPU (%1$s), la génération d\'images peut bloquer le GPU. Le jeu peut planter et, dans de rares cas, tout l\'appareil peut se figer ou redémarrer.\n\nSi le jeu plante, la fenêtre au démarrage suivant propose de démarrer sans génération d\'images.</string>
@@ -490,32 +523,32 @@
     <string name="packs_applies">Modifie le code de cette version du jeu</string>
     <string name="packs_other_version">Fait pour une autre version du jeu : sans effet ici</string>
     <string name="packs_error">Ne fonctionne pas : %s</string>
-    <string name="packs_nothing">Rien que ce portage puisse utiliser</string>
-    <string name="packs_restart_ask">Vos changements de packs de mods ne prennent effet qu\'après un redémarrage. Redémarrer le jeu maintenant ? La progression depuis votre dernière sauvegarde est perdue.</string>
+    <string name="packs_nothing">Rien que cette app puisse utiliser</string>
+    <string name="packs_restart_ask">Les changements de packs de mods s\'appliquent après un redémarrage. Redémarrer le jeu maintenant ? La progression depuis la dernière sauvegarde sera perdue.</string>
     <string name="language_restart">Le jeu utilise la nouvelle langue après un redémarrage.</string>
     <string name="menu_language_restart">Les menus utilisent la nouvelle langue après un redémarrage.</string>
     <string name="cache_loading">Chargement du cache des shaders…</string>
-    <string name="cache_loading_detail">%1$,d variantes de shaders préparées</string>
-    <string name="headstart_building">Recherche des shaders du jeu dans vos fichiers… (une seule fois)</string>
+    <string name="cache_loading_detail">%1$,d shaders chargés</string>
+    <string name="headstart_building">Recherche des shaders du jeu dans vos fichiers… Cela n\'arrive qu\'une fois.</string>
     <string name="headstart_building_detail">%1$,d shaders trouvés</string>
     <string name="record_thread_restart">Le réglage s\'applique après un redémarrage.</string>
     <string name="gpu_driver_installing">Installation du paquet de pilote…</string>
     <string name="gpu_driver_install_failed">Le paquet de pilote n\'a pas pu être installé : %1$s</string>
-    <string name="gpu_driver_not_package">ce n\'est pas un paquet de pilote (un .zip avec meta.json et le fichier .so du pilote)</string>
+    <string name="gpu_driver_not_package">ce n\'est pas un paquet de pilote au format AdrenoTools</string>
     <string name="gpu_driver_installed">%1$s est installé. L\'utiliser maintenant ? Le jeu redémarre.</string>
     <string name="gpu_driver_use_now">Utiliser et redémarrer</string>
     <string name="gpu_lost_title">Le pilote GPU a cessé de répondre</string>
-    <string name="gpu_lost_system">Le jeu s\'est fermé la dernière fois parce que le pilote GPU du téléphone s\'est bloqué :\n%1$s\n\nCela arrive avec des pilotes système bogués. Un pilote Turnip fait généralement tourner le jeu. Choisissez un paquet de pilote (un .zip au format AdrenoTools, par ex. une version récente de Turnip pour votre Adreno) pour l\'utiliser désormais, ou lancez le jeu tel quel.</string>
-    <string name="gpu_lost_custom">Le jeu s\'est fermé la dernière fois parce que le pilote GPU installé s\'est bloqué :\n%1$s\n\nRevenez au pilote du système, choisissez un autre paquet de pilote, ou relancez le jeu avec celui-ci.</string>
+    <string name="gpu_lost_system">Le jeu s\'est fermé la dernière fois parce que le pilote GPU de cet appareil ne répondait plus :\n%1$s\n\nCela peut arriver avec des pilotes système défectueux. Un pilote Turnip fonctionne en général. Choisissez un paquet de pilote à utiliser désormais (un .zip au format AdrenoTools, par exemple une version récente de Turnip pour votre GPU Adreno), ou lancez le jeu tel quel.</string>
+    <string name="gpu_lost_custom">Le jeu s\'est fermé la dernière fois parce que le pilote GPU installé ne répondait plus :\n%1$s\n\nRevenez au pilote du système, choisissez un autre paquet de pilote, ou relancez le jeu avec celui-ci.</string>
     <string name="gpu_lost_unknown_driver">(pilote inconnu)</string>
     <string name="gpu_lost_start">Lancer le jeu</string>
-    <string name="gpu_lost_choose">Choisir un fichier de pilote…</string>
-    <string name="gpu_lost_choose_other">Un autre fichier de pilote…</string>
+    <string name="gpu_lost_choose">Choisir un paquet de pilote…</string>
+    <string name="gpu_lost_choose_other">Un autre paquet de pilote…</string>
     <string name="gpu_lost_system_driver">Revenir au pilote du système</string>
     <string name="gpu_driver_later">Plus tard</string>
-    <string name="gpu_driver_switch">Passer à %1$s ? Le jeu redémarre ; le premier démarrage avec un autre pilote recompile ses pipelines et prend plus de temps.</string>
+    <string name="gpu_driver_switch">Passer à %1$s ? Le jeu redémarre. Le premier démarrage avec un nouveau pilote prend plus de temps.</string>
     <string name="gpu_driver_remove_active">Ce pilote est en cours d\'utilisation. Le supprimer et redémarrer avec le pilote du système ?</string>
-    <string name="gpu_driver_failed">Le jeu n\'a pas démarré avec le pilote GPU %1$s, il tourne donc à nouveau avec le pilote du système. Vous pouvez choisir à nouveau le pilote dans Graphismes › Pilote GPU.</string>
+    <string name="gpu_driver_failed">Le jeu n\'a pas démarré avec le pilote GPU %1$s, il tourne donc à nouveau avec le pilote du système. Vous pouvez choisir à nouveau le pilote dans Graphismes › Avancé › Pilote GPU.</string>
     <string name="crash_title">Le jeu s\'est fermé de manière inattendue</string>
     <string name="crash_text">Un journal de plantage a été enregistré. Si vous signalez le problème (par exemple dans une issue sur GitHub), joignez-le. Il indique où le jeu a planté, la version de l\'application, la version du jeu, le modèle de votre appareil et les réglages utilisés. Il ne contient aucune donnée personnelle.</string>
     <string name="crash_share">Partager le journal de plantage</string>
@@ -524,13 +557,13 @@
     <string name="game_log_share">Partager le journal du jeu</string>
     <string name="game_log_subject">Journal du jeu Paint Splash</string>
     <string name="game_log_failed">Impossible de collecter le journal du jeu.</string>
-    <string name="game_log_text">Rassemble le journal du jeu depuis son dernier lancement, avec ce qu\'il faut pour reproduire un problème : versions de l\'app et du jeu, appareil, GPU et pilote, et les réglages. Seules les lignes de cette app sont prises, rien des autres apps. Rien de personnel n\'est inclus : ni noms ni comptes ; les chemins de dossiers, liens, adresses e-mail, réseau et Bluetooth et identifiants d\'appareil sont retirés. Le zip va ensuite là où vous le choisissez dans le menu de partage.\n\nAvec l\'interrupteur, les sauvegardes sont ajoutées aussi : votre progression telle que sauvegardée en dernier dans le jeu.</string>
+    <string name="game_log_text">Rassemble le journal de l\'app pour cette session, avec ce qu\'il faut pour reproduire un problème : version de l\'app et du jeu, appareil, GPU et pilote, et les réglages. Il ne contient que les lignes de cette app, rien d\'autres apps et rien de personnel : ni noms ni comptes, ni chemins de dossiers, liens, adresses e-mail, adresses réseau ou Bluetooth, ni identifiants d\'appareil. Le fichier .zip va ensuite où vous choisissez dans le menu de partage.\n\nAvec l\'interrupteur activé, les fichiers de sauvegarde sont ajoutés aussi : votre progression telle que sauvegardée en dernier dans le jeu.</string>
     <string name="game_log_saves">Joindre les sauvegardes</string>
     <string name="game_log_share_button">Partager</string>
     <string name="crash_start_game">Lancer le jeu</string>
     <string name="crash_without_packs">Démarrer sans packs de mods</string>
     <string name="crash_subject">Journal de plantage de Paint Splash</string>
-    <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : les shaders sont recompilés à l\'apparition des scènes, donc la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes, états et réglages restent. (La progression non sauvegardée est perdue.)</string>
+    <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes du jeu, les états et les réglages restent. La progression non sauvegardée est perdue.</string>
     <string name="clear_shaders_restart">Supprimer et redémarrer</string>
     <string name="on">activé</string>
     <string name="off">désactivé</string>
@@ -557,7 +590,7 @@
     <string name="edit_presets">Préréglages</string>
     <string name="edit_reset">Réinitialiser</string>
     <string name="edit_done">Terminé</string>
-    <string name="edit_help">Faites glisser pour déplacer (s’aligne sur la grille si elle est activée), pincez ou utilisez Taille pour redimensionner, touchez pour sélectionner.</string>
+    <string name="edit_help">Faites glisser pour déplacer (s\'aligne sur la grille tant que Grille est activée), pincez ou utilisez Taille pour redimensionner, touchez pour sélectionner.</string>
     <string name="edit_opacity_one">Opacité : seulement la commande choisie (touchez un endroit vide pour toutes)</string>
     <string name="edit_opacity_all">Opacité : toutes les commandes (touchez une commande pour elle seule)</string>
     <string name="lp_title">Préréglages de disposition</string>
@@ -584,41 +617,41 @@
     <string name="edit_layout_flexible">Disposition flexible : les sticks apparaissent là où se posent les pouces</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">Sur un téléviseur : vous jouez avec une manette (Bluetooth ou USB) ; la télécommande fonctionne dans les menus. Si ce téléviseur n\'a pas de sélecteur de fichiers, copiez les fichiers dans ce dossier (avec adb push, ou un gestionnaire de fichiers autorisé à y écrire) et choisissez « Utiliser les fichiers du dossier de l\'app » :\n%1$s</string>
+    <string name="tv_setup_text">Sur une TV, on joue avec une manette (Bluetooth ou USB) ; la télécommande fonctionne dans les menus. Si cette TV n\'a pas de sélecteur de fichiers, copiez les fichiers dans ce dossier (avec adb push, ou un gestionnaire de fichiers qui peut l\'ouvrir) et choisissez « Utiliser les fichiers du dossier de l\'app » :\n%1$s</string>
     <string name="tv_import_button">Utiliser les fichiers du dossier de l\'app</string>
     <string name="tv_import_title">Fichiers du dossier de l\'app</string>
     <string name="tv_import_empty">Le dossier est vide. Copiez une archive Cemu (.wua) de votre jeu dans :\n%1$s\n\nPar exemple depuis un ordinateur : adb push MonJeu.wua %1$s/</string>
     <string name="tv_no_chooser_title">Pas de sélecteur de fichiers</string>
-    <string name="tv_no_chooser">Cet appareil n\'a pas de sélecteur de fichiers pour les apps (fréquent sur les téléviseurs). Installez un gestionnaire de fichiers qui en propose un, ou copiez les fichiers dans ce dossier avec adb push :\n%1$s</string>
+    <string name="tv_no_chooser">Cet appareil n\'a pas de sélecteur de fichiers pour les apps (courant sur les TV). Installez un gestionnaire de fichiers qui en propose un, ou copiez les fichiers dans ce dossier avec adb push :\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->
-    <string name="pad_title">Téléphone comme GamePad</string>
+    <string name="pad_title">GamePad pour un autre appareil</string>
     <string name="opt_page_devices">Autres appareils</string>
-    <string name="opt_page_devices_hint">Téléphones, tablettes et téléviseurs ensemble sur le même Wi-Fi : l\'un fait tourner le jeu, les autres sont son GamePad ou son écran</string>
-    <string name="devices_note">Un appareil fait tourner le jeu, les autres le rejoignent sur le même Wi-Fi.\n\nLe jeu ici, l\'image sur un téléviseur ou une tablette : active « D\'autres peuvent rejoindre » ci-dessous. Puis sur le téléviseur ou la tablette : Jeu > Autres appareils > Être l\'écran d\'un autre appareil.\n\nLe jeu sur un téléviseur, cet appareil comme GamePad : Jouer sur un autre écran.\n\nUn appareil sans le jeu rejoint directement : appui long sur l\'icône de l\'app (GamePad ou Écran), ou les boutons de son écran de configuration.</string>
-    <string name="devices_note_tv">Un appareil fait tourner le jeu, les autres le rejoignent sur le même Wi-Fi.\n\nLe jeu ici, un téléphone ou une tablette comme GamePad : laisse « D\'autres peuvent rejoindre » activé. Sur le téléphone : Jeu > Autres appareils > Jouer sur un autre écran, ou appui long sur l\'icône de l\'app > GamePad.\n\nLe jeu sur un téléphone, ce téléviseur comme écran : sur le téléphone active Jeu > Autres appareils > « D\'autres peuvent rejoindre », puis choisis ici Être l\'écran d\'un autre appareil.</string>
+    <string name="opt_page_devices_hint">Utiliser un autre téléphone, une tablette ou une TV sur le même réseau Wi-Fi comme GamePad ou comme écran</string>
+    <string name="devices_note">Un appareil fait tourner le jeu. Les autres le rejoignent sur le même réseau Wi-Fi.\n\nLe jeu ici, l\'image sur une TV ou une tablette : activez « D\'autres peuvent rejoindre » ci-dessous. Puis, sur la TV ou la tablette, choisissez Jeu &gt; Autres appareils &gt; Être l\'écran d\'un autre appareil.\n\nLe jeu sur une TV, cet appareil comme GamePad : choisissez « Jouer sur un autre écran ».\n\nUn appareil sans le jeu peut rejoindre tout de suite : appui long sur l\'icône de l\'app, puis GamePad ou Écran, ou les boutons de son écran de configuration.</string>
+    <string name="devices_note_tv">Un appareil fait tourner le jeu. Les autres le rejoignent sur le même réseau Wi-Fi.\n\nLe jeu ici, un téléphone ou une tablette comme GamePad : laissez « D\'autres peuvent rejoindre » activé. Sur le téléphone ou la tablette, choisissez Jeu &gt; Autres appareils &gt; Jouer sur un autre écran, ou faites un appui long sur l\'icône de l\'app et choisissez GamePad.\n\nLe jeu sur un téléphone, cette TV comme écran : sur le téléphone, activez Jeu &gt; Autres appareils &gt; D\'autres peuvent rejoindre, puis choisissez ici « Être l\'écran d\'un autre appareil ».</string>
     <string name="opt_pad_host">D\'autres peuvent rejoindre</string>
-    <string name="opt_pad_host_hint">Cet appareil fait tourner le jeu : les téléphones, tablettes et téléviseurs avec l\'app sur le même Wi-Fi le trouvent et deviennent son GamePad ou son écran. Activé par défaut sur un téléviseur.</string>
+    <string name="opt_pad_host_hint">Permet à d\'autres appareils avec l\'app sur le même réseau Wi-Fi de rejoindre comme GamePad ou comme écran</string>
     <string name="opt_pad_play">Jouer sur un autre écran</string>
-    <string name="opt_pad_play_hint">Cet appareil devient le GamePad d\'un téléviseur, téléphone ou tablette avec cette app sur le même réseau : celui-ci affiche le jeu, cet écran celui du GamePad. Vos sauvegardes suivent.</string>
-    <string name="pad_become_text">Le jeu ici se ferme (sauvegardé comme avec Quitter), et cet appareil cherche les téléviseurs, téléphones et tablettes avec l\'app sur votre réseau.</string>
+    <string name="opt_pad_play_hint">Cet appareil devient le GamePad d\'un jeu qui tourne sur un autre appareil. Vos sauvegardes suivent.</string>
+    <string name="pad_become_text">Le jeu ici est sauvegardé et fermé. Cet appareil cherche ensuite des appareils avec l\'app sur le même réseau Wi-Fi.</string>
     <string name="pad_become">Chercher</string>
-    <string name="pad_searching">Recherche d\'appareils avec l\'app sur ce réseau…</string>
-    <string name="pad_none_hint">Sur l\'autre appareil : l\'app ouverte, Jeu > Autres appareils > D\'autres peuvent rejoindre activé, et les deux sur le même Wi-Fi.</string>
+    <string name="pad_searching">Recherche d\'appareils avec l\'app sur ce réseau Wi-Fi…</string>
+    <string name="pad_none_hint">Sur l\'autre appareil, ouvrez l\'app et activez Jeu &gt; Autres appareils &gt; D\'autres peuvent rejoindre. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
     <string name="pad_address">Saisir l\'adresse…</string>
-    <string name="pad_address_hint">L\'adresse du téléviseur sur le réseau (par exemple 192.168.1.20), s\'il n\'est pas trouvé tout seul :</string>
+    <string name="pad_address_hint">L\'adresse de l\'autre appareil sur le réseau (par exemple 192.168.1.20), s\'il n\'est pas trouvé tout seul :</string>
     <string name="pad_leave_search">Arrêter la recherche et revenir au début ?</string>
     <string name="pad_keep_looking">Continuer à chercher</string>
     <string name="pad_back_to_game">Retour au jeu</string>
     <string name="pad_connecting">Connexion à %1$s…</string>
     <string name="pad_failed">Pas de connexion : %1$s</string>
-    <string name="local_network_denied">Les autres appareils de ce Wi-Fi ne sont accessibles qu\'avec l\'autorisation Appareils à proximité. Autorisez-la dans les paramètres de cette appli (Autorisations > Appareils à proximité), puis réessayez.</string>
+    <string name="local_network_denied">Pour trouver d\'autres appareils sur ce réseau Wi-Fi, l\'app a besoin de l\'autorisation Appareils à proximité. Autorisez-la dans les paramètres de cette app sous Autorisations &gt; Appareils à proximité, puis réessayez.</string>
     <string name="local_network_settings">Ouvrir les paramètres</string>
-    <string name="pad_lost">La connexion à l\'autre appareil est perdue. Nouvel essai…</string>
-    <string name="pad_code_title">Code</string>
+    <string name="pad_lost">La connexion à l\'autre appareil a été perdue. Nouvel essai…</string>
+    <string name="pad_code_title">Code d\'appairage</string>
     <string name="pad_code_text">Saisissez le code affiché par l\'autre appareil :</string>
     <string name="pad_code_wrong">Code erroné. Saisissez le code affiché par l\'autre appareil :</string>
-    <string name="pad_old_version">Le téléviseur a une autre version de l\'app. Installez la même sur les deux.</string>
-    <string name="pad_waiting">Connecté à %1$s. L\'image arrive dès que le jeu y tourne.</string>
+    <string name="pad_old_version">L\'autre appareil a une autre version de l\'app. Installez la même version sur les deux.</string>
+    <string name="pad_waiting">Connecté à %1$s. L\'image apparaît dès que le jeu tourne là-bas.</string>
     <string name="pad_send_game_title">%1$s n\'a pas les fichiers du jeu</string>
     <string name="pad_send_game_text">Envoyer les fichiers du jeu de cet appareil (%1$s) à %2$s ? Il prépare ensuite le jeu, ce qui prend un moment.</string>
     <string name="pad_send">Envoyer</string>
@@ -627,7 +660,7 @@
     <string name="pad_send_failed">L\'envoi a échoué.</string>
     <string name="pad_space_states">%1$s n\'a plus que %2$s de stockage libre : des états de sauvegarde (%3$s) restent sur cet appareil, le reste part maintenant. Libérez de l\'espace là-bas pour les emporter aussi.</string>
     <string name="pad_space_none">%1$s n\'a plus que %2$s de stockage libre, il faut environ %3$s : rien n\'a été envoyé. Libérez de l\'espace là-bas et reconnectez-vous.</string>
-    <string name="pad_tv_preparing">%1$s prépare le jeu. L\'image arrive dès qu\'il tourne.</string>
+    <string name="pad_tv_preparing">%1$s prépare le jeu. L\'image apparaît dès qu\'il tourne.</string>
     <string name="pad_saves_restart">Vos sauvegardes sont sur %1$s : il redémarre avec elles…</string>
     <string name="pad_end_saving">Récupération des sauvegardes…</string>
     <string name="pad_touch_buttons">Boutons tactiles</string>
@@ -642,35 +675,35 @@
     <string name="pad_tv_left">%1$s n\'est plus le GamePad.</string>
     <string name="pad_tv_receiving">Réception de %1$s depuis %2$s : %3$d %%</string>
     <string name="pad_tv_game_failed">Les fichiers du jeu n\'ont pas pu être mis en place.</string>
-    <string name="pad_tv_restart">Les sauvegardes du téléphone sont là : le jeu redémarre.</string>
+    <string name="pad_tv_restart">Les sauvegardes de l\'autre appareil sont là : le jeu redémarre.</string>
     <string name="pad_picture">Image du GamePad</string>
-    <string name="pad_picture_text">La taille dans laquelle l\'autre appareil envoie l\'image du GamePad (actuellement : %1$s). Plus grand est plus net mais demande plus aux deux appareils et au réseau. Aucune : cet appareil n\'est qu\'une manette ; l\'autre garde l\'image du GamePad (+ l\'y affiche) et n\'envoie rien.</string>
+    <string name="pad_picture_text">La taille de l\'image du GamePad que l\'autre appareil envoie (actuellement : %1$s). Plus grand est plus net, mais demande des appareils et un réseau plus rapides. Aucune : cet appareil n\'est qu\'une manette. L\'autre appareil garde l\'image du GamePad, et + l\'y affiche.</string>
     <string name="pad_picture_none">Aucune (manette)</string>
     <string name="pad_screen_options">OPTIONS</string>
-    <string name="pad_picture_on_tv">L\'image du GamePad reste sur le téléviseur : + l\'y affiche.</string>
-    <string name="pad_other_release">L\'autre appareil joue la version %1$s du jeu, celui-ci la version %2$s. La sauvegarde du jeu suit quand même (adaptée à l\'autre version) ; les états de sauvegarde non : ils appartiennent au jeu d\'une version, ils restent donc où ils sont.</string>
+    <string name="pad_picture_on_tv">L\'image du GamePad reste sur l\'autre appareil : + l\'y affiche.</string>
+    <string name="pad_other_release">L\'autre appareil a la version %1$s du jeu, celui-ci la version %2$s. Votre sauvegarde suit quand même. Les états ne marchent qu\'avec la version sur laquelle ils ont été faits, donc ils restent où ils sont.</string>
     <string name="pad_screen_title">Écran pour un autre appareil</string>
-    <string name="pad_screen_become_text">Le jeu ici se ferme (sauvegardé comme avec Quitter), et cet appareil cherche un appareil avec l\'app sur votre réseau pour être son écran : il affiche le jeu et joue son son, l\'autre fait tourner le jeu et affiche le GamePad.</string>
-    <string name="pad_screen_picture">Image du jeu</string>
-    <string name="pad_screen_picture_text">La taille dans laquelle l\'autre appareil envoie l\'image du jeu (actuellement : %1$s). Plus grand est plus net mais demande plus au réseau.</string>
+    <string name="pad_screen_become_text">Le jeu ici est sauvegardé et fermé. Cet appareil cherche ensuite un appareil avec l\'app sur le même réseau Wi-Fi et devient son écran : il affiche le jeu et joue son son. L\'autre appareil fait tourner le jeu et affiche l\'image du GamePad.</string>
+    <string name="pad_screen_picture">Image TV</string>
+    <string name="pad_screen_picture_text">La taille de l\'image TV que l\'autre appareil envoie (actuellement : %1$s). Plus grand est plus net, mais demande un réseau plus rapide.</string>
     <string name="opt_pad_screen">Être l\'écran d\'un autre appareil</string>
-    <string name="opt_pad_screen_hint">Cet appareil affiche le jeu d\'un téléphone ou d\'une tablette avec cette app sur le même réseau (et joue son son) : celui-ci fait tourner le jeu, affiche le GamePad et sert de manette. Pour un appareil peu puissant avec un grand écran.</string>
+    <string name="opt_pad_screen_hint">Cet appareil affiche le jeu qu\'un téléphone ou une tablette fait tourner, et joue son son. Idéal pour un grand appareil lent.</string>
     <string name="pad_tv_screen_joined">%1$s est maintenant l\'écran.</string>
     <string name="pad_sound_screen">Son ici</string>
     <string name="pad_sound_pad">Sons du GamePad ici</string>
-    <string name="pad_delays">Délai : image %1$s ms, aller-retour réseau %2$s ms, son %3$s ms</string>
+    <string name="pad_delays">Délai : image %1$s ms, réseau %2$s ms, son %3$s ms</string>
     <string name="shortcut_pad">GamePad</string>
     <string name="shortcut_pad_long">GamePad d\'un autre appareil</string>
     <string name="shortcut_screen">Écran</string>
     <string name="shortcut_screen_long">Écran d\'un autre appareil</string>
     <string name="pad_console_options">Options de la console</string>
-    <string name="pad_send_game_code_text">Envoyer les fichiers du jeu de cet appareil (%1$s) à %2$s ? Cet appareil prépare d\'abord le code du jeu pour son processeur (quelques minutes ici), pour que %2$s lance le jeu tout de suite au lieu de le préparer lui-même, ce qui y prend bien plus longtemps.</string>
+    <string name="pad_send_game_code_text">Envoyer les fichiers du jeu de cet appareil (%1$s) à %2$s ? Cet appareil prépare d\'abord le code du jeu pour %2$s, ce qui prend quelques minutes. %2$s peut ensuite lancer le jeu tout de suite ; le préparer là-bas prendrait beaucoup plus de temps.</string>
     <string name="pad_preparing_code">Préparation du code du jeu pour %1$s : %2$d sur %3$d</string>
     <string name="pad_what_code">le code du jeu</string>
     <string name="tv_setup_screen">Ou sans aucun fichier du jeu ici : choisissez « Être l\'écran d\'un autre appareil ». Un téléphone ou une tablette avec l\'app et votre jeu le fait alors tourner et sert de GamePad ; ce téléviseur affiche le jeu et joue le son.</string>
-    <string name="drc_game_there">Image du jeu là-bas (TV par Cast ou câble)</string>
+    <string name="drc_game_there">Image TV</string>
     <string name="pad_code_title_other">%1$s prépare son code du jeu</string>
-    <string name="pad_code_offer">%1$s prépare lui-même le code du jeu pour son processeur, ce qui peut y prendre longtemps (sur un boîtier TV jusqu\'à une heure). Cet appareil le fait en quelques minutes et l\'envoie ; %1$s lance alors le jeu. Le préparer ici ?</string>
+    <string name="pad_code_offer">%1$s prépare lui-même le code du jeu, ce qui peut y prendre longtemps : jusqu\'à une heure sur un boîtier TV. Cet appareil peut le faire en quelques minutes et l\'envoyer. Le préparer ici ?</string>
     <string name="pad_code_prepare">Préparer ici</string>
     <string name="choice_text">Comment veux-tu jouer maintenant ?</string>
     <string name="choice_here">Jouer ici</string>
@@ -679,33 +712,33 @@
     <string name="choice_pad_text">Un autre appareil fait tourner le jeu, celui-ci est son GamePad.</string>
     <string name="choice_screen">Attendre un appareil</string>
     <string name="choice_screen_text">Cet appareil affiche le jeu d\'un téléphone ou d\'une tablette qui le rejoint.</string>
-    <string name="choice_later">Cette page vient à chaque démarrage : Jeu > Autres appareils > Choisir au démarrage.</string>
-    <string name="pad_none_hint_screen">Sur le téléphone ou la tablette avec le jeu : Jeu > Autres appareils > Afficher sur une TV, puis choisis cet appareil. Ou celui-ci le trouve ici dès que D\'autres peuvent rejoindre y est activé (les deux sur le même Wi-Fi) : le premier appareil trouvé est rejoint.</string>
+    <string name="choice_later">Cette page s\'affiche à chaque démarrage. Pour changer cela : Jeu &gt; Autres appareils &gt; Choisir au démarrage.</string>
+    <string name="pad_none_hint_screen">Sur le téléphone ou la tablette avec le jeu, choisissez Jeu &gt; Autres appareils &gt; Afficher sur un autre écran, puis cet appareil. Ou activez-y « D\'autres peuvent rejoindre » : cet appareil rejoint alors le premier qu\'il trouve. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
     <string name="receiver_close">Fermer</string>
     <string name="receiver_leave">Arrêter de chercher et fermer ?</string>
     <string name="search_splash">Plouf !</string>
     <string name="search_boom">Boum !</string>
     <string name="opt_start_choice">Choisir au démarrage</string>
-    <string name="opt_start_choice_hint">Chaque démarrage de l\'app demande d\'abord : jouer ici, être le GamePad d\'un autre appareil, ou attendre un appareil et être son écran.</string>
+    <string name="opt_start_choice_hint">Demande à chaque démarrage : jouer ici, être le GamePad d\'un autre appareil ou être son écran</string>
     <string name="pad_tv_code_screen">%1$s veut être l\'écran de cet appareil. Saisissez-y ce code : %2$s</string>
-    <string name="opt_pad_cast">Afficher sur une TV</string>
-    <string name="opt_pad_cast_hint">Choisis une TV ou une tablette qui attend d\'être l\'écran (l\'app écran ouverte, ou Être l\'écran d\'un autre appareil) : elle affiche le jeu et joue le son, cet appareil reste le GamePad. Aucun code à saisir.</string>
-    <string name="pad_cast_looking">Recherche d\'écrans sur ce Wi-Fi… Sur la TV : l\'app écran ouverte (ou Jeu > Autres appareils > Être l\'écran d\'un autre appareil).</string>
+    <string name="opt_pad_cast">Afficher sur un autre écran</string>
+    <string name="opt_pad_cast_hint">Choisissez une TV ou une tablette qui attend d\'être l\'écran. Cet appareil reste le GamePad.</string>
+    <string name="pad_cast_looking">Recherche d\'écrans sur ce réseau Wi-Fi… Sur la TV, ouvrez l\'app et choisissez « Être l\'écran d\'un autre appareil ».</string>
     <string name="pad_cast_pick">Ces appareils attendent d\'être l\'écran. Choisis-en un : il rejoint cet appareil.</string>
     <string name="pad_cast_sent">Demande à %1$s d\'être l\'écran…</string>
     <string name="pad_cast_failed">%1$s n\'a pas répondu. Sa page de recherche est-elle encore ouverte ?</string>
     <string name="opt_backup_save">Sauvegarder la partie</string>
-    <string name="opt_backup_save_hint">Enregistrer la sauvegarde du jeu (votre progression) dans un fichier</string>
+    <string name="opt_backup_save_hint">Copie votre sauvegarde du jeu (votre progression) dans un fichier de sauvegarde</string>
     <string name="opt_restore_save">Restaurer la partie</string>
-    <string name="opt_restore_save_hint">Remplacer la sauvegarde du jeu par celle d\'un fichier ; le jeu redémarre</string>
+    <string name="opt_restore_save_hint">Remplace votre sauvegarde du jeu par celle d\'une sauvegarde. Le jeu redémarre.</string>
     <string name="opt_delete_save">Supprimer la partie</string>
-    <string name="opt_delete_save_hint">Supprimer la sauvegarde du jeu (votre progression) ; les états, les réglages et les fichiers du jeu restent</string>
+    <string name="opt_delete_save_hint">Supprime votre sauvegarde du jeu (votre progression). Les états, les réglages et les fichiers du jeu restent.</string>
     <string name="opt_remove_game">Retirer les fichiers du jeu</string>
-    <string name="opt_remove_game_hint">Libérer la place du jeu importé ; votre sauvegarde reste et le jeu peut être importé de nouveau</string>
+    <string name="opt_remove_game_hint">Libère le stockage utilisé par les fichiers du jeu. Votre sauvegarde reste, et vous pouvez configurer le jeu de nouveau.</string>
     <string name="remove_game_title">Retirer les fichiers du jeu</string>
-    <string name="remove_game_text">Cela supprime les fichiers du jeu importés et tout ce qui en a été tiré : le jeu extrait, le code du jeu compilé et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les états, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU, les packs de mods et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y importer le jeu de nouveau et choisir encore entre code recompilé et décompilé.</string>
+    <string name="remove_game_text">Cela supprime les fichiers du jeu et tout ce qui en a été tiré : le jeu extrait, le code du jeu préparé et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les états, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU, les packs de mods et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y configurer le jeu de nouveau et choisir encore la version recompilée ou décompilée.</string>
     <string name="remove_game_go">Retirer</string>
-    <string name="remove_game_done">Les fichiers du jeu sont retirés. Importez le jeu de nouveau pour jouer ; votre sauvegarde est toujours là.</string>
+    <string name="remove_game_done">Les fichiers du jeu sont retirés. Configurez le jeu de nouveau pour jouer. Votre sauvegarde est toujours là.</string>
     <string name="remove_progress">%1$d fichiers sur %2$d</string>
     <plurals name="remove_failed">
         <item quantity="one">%1$d fichier n\'a pas pu être retiré :\n%2$s</item>
@@ -714,12 +747,12 @@
     <string name="remove_error">La suppression s\'est arrêtée : %1$s</string>
     <string name="remove_busy">Le jeu est en cours d\'import ou son code en cours de compilation. Réessayez quand ce sera fini.</string>
     <string name="delete_save_title">Supprimer la partie</string>
-    <string name="delete_save_text">Cela supprime la sauvegarde du jeu (votre progression), y compris la précédente gardée par la dernière restauration. C\'est définitif : sauvegardez la partie avant si vous en aurez peut-être besoin plus tard.\n\nRestent : les états, les sauvegardes exportées, les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
+    <string name="delete_save_text">Cela supprime votre sauvegarde du jeu (votre progression), ainsi que la précédente gardée par la dernière restauration. C\'est définitif : sauvegardez la partie avant si vous en aurez peut-être besoin plus tard.\n\nRestent : les états, les sauvegardes, les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
     <string name="delete_save_go">Supprimer</string>
     <string name="delete_save_done">La sauvegarde du jeu est supprimée.</string>
     <string name="restore_save_none">Aucune sauvegarde du jeu parmi les fichiers choisis.</string>
     <string name="restore_save_text">Remplacer la sauvegarde actuelle par celle de %1$s ? Le jeu redémarre.</string>
 
     <string name="opt_low_latency_audio">Audio à faible latence</string>
-    <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte au prochain démarrage</string>
+    <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte après un redémarrage.</string>
 </resources>

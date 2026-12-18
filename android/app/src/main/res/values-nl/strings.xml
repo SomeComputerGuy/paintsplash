@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="opt_jump_button">Controllerknop</string>
-    <string name="opt_jump_button_hint">Bij aanraking heeft hij een eigen knop. Een controllerknop die het spel tijdens het spelen gebruikt, geeft die over aan een andere, of een voorwerpknop wordt afgenomen</string>
+    <string name="opt_jump_button_hint">De controllerknop hiervoor. Gebruikt het spel die al, dan gaat de actie van het spel naar een andere knop.</string>
     <string name="opt_jump_clash">%1$s drukt %2$s in het spel in. Met %3$s er ook op zou het beide doen.</string>
     <string name="opt_jump_clash_move">Verplaatsen: %1$s gaat naar %2$s.</string>
     <string name="opt_jump_clash_nofree">Er blijft geen vrije controllerknop over voor %1$s.</string>
@@ -10,53 +10,59 @@
     <string name="controls_classic">Klassiek</string>
     <string name="controls_flexible">Flexibel</string>
     <string name="dev_off">Ontwikkelaarsopties uit</string>
-    <string name="dev_on">Ontwikkelaarsopties aan (tabblad Mods: Warp)</string>
-    <string name="drc_in_layout">In de schermindeling</string>
+    <string name="dev_on">Ontwikkelaarsopties aan</string>
+    <string name="drc_in_layout">In indeling</string>
     <string name="drc_second_display">Tweede scherm</string>
-    <string name="drc_shape_fit">Passend (16:9)</string>
-    <string name="drc_shape_stretch">Uitrekken tot vol scherm</string>
-    <string name="dyn_res_down_to">Omlaag tot %1$s× (%2$s)</string>
-    <string name="fg_about">Voegt geïnterpoleerde frames toe tussen de 30 fps-frames van het spel, met de framegeneratie van Lossless Scaling. Hiervoor heb je je eigen exemplaar van Lossless.dll uit je Lossless Scaling-installatie nodig (Steam: steamapps/common/Lossless Scaling). Kopieer het naar dit apparaat en kies het hier. Gegenereerde frames tonen het spel ongeveer één frame later.</string>
+    <string name="drc_shape_fit">Passend</string>
+    <string name="drc_shape_stretch">Uitrekken</string>
+    <string name="dyn_res_down_to">Tot %1$s</string>
+    <string name="fg_about">Voegt extra frames toe tussen de 30 fps-frames van het spel voor vloeiendere beweging, met Lossless Scaling. Hiervoor is Lossless.dll uit je eigen Lossless Scaling nodig (op Steam: steamapps/common/Lossless Scaling). Kopieer het bestand naar dit apparaat en selecteer het hier. Framegeneratie voegt ongeveer één frame vertraging toe.</string>
     <string name="fg_dll_tested_hint">Geïnstalleerd: een geteste versie</string>
     <string name="fg_dll_untested_hint">Geïnstalleerd: een niet-geteste versie (frames kunnen er verkeerd uitzien)</string>
     <string name="fg_error">Framegeneratie werkt niet: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d (%2$d fps)</string>
-    <string name="fg_multiplier_item_over">×%1$d (%2$d fps: meer dan het scherm toont, geen gegenereerde frames)</string>
+    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Prestaties</string>
-    <string name="fg_quality">Kwaliteit (meer GPU-belasting)</string>
-    <string name="gpu_driver_about">Op Adreno-GPU\'s kan het spel draaien op een andere Vulkan-driver dan die van het systeem, bijvoorbeeld een Mesa Turnip-build of een nieuwere Qualcomm-driver. Een door Paint Splash gebouwde Turnip-driver zit bij de app en wordt op Adreno-GPU\'s standaard gebruikt; je kunt hier in plaats daarvan de systeemdriver of je eigen driver kiezen. Gebruik driverpakketten in AdrenoTools-formaat (een .zip met meta.json en de driver), zoals andere emulators ze gebruiken. Een nieuwe driver wordt toegepast na een herstart. Als het spel er niet mee start, gaat de volgende start terug naar de systeemdriver.</string>
+    <string name="fg_quality">Kwaliteit</string>
+    <string name="opt_fg_network_hint">Kwaliteit oogt vloeiender en is zwaarder</string>
+    <string name="gpu_driver_about">Op apparaten met een Adreno-GPU kan het spel een andere grafische driver gebruiken dan die van het systeem. Er zit een Turnip-driver bij de app die op Adreno-GPU\'s standaard wordt gebruikt. Hier kun je overschakelen naar de systeemdriver of je eigen driverpakket installeren: een .zip in AdrenoTools-formaat, zoals andere emulators gebruiken. Een nieuwe driver geldt na een herstart. Als het spel er niet mee start, gaat de volgende start terug naar de systeemdriver.</string>
+    <string name="gpu_driver_bundled">meegeleverd met de app</string>
     <string name="gpu_driver_fell_back">%1$s kon niet worden geladen, dus draait de systeemdriver. De volgende start schakelt daar weer naar terug.</string>
     <string name="gpu_driver_install">Driverpakket installeren…</string>
-    <string name="gpu_driver_install_hint">Een .zip met meta.json en de driver</string>
+    <string name="gpu_driver_install_hint">Een driver-.zip in AdrenoTools-formaat</string>
     <string name="gpu_driver_remove">Verwijderen</string>
     <string name="gpu_driver_running">Nu actief: %1$s</string>
     <string name="gpu_driver_system">Systeemdriver</string>
     <string name="gpu_driver_system_hint">De driver die bij het apparaat werd geleverd</string>
     <string name="gpu_driver_use">Gebruiken</string>
-    <string name="interp_off">30 fps (origineel)</string>
-    <string name="fps_generated">60 fps (gegenereerd)</string>
+    <string name="interp_off">30 fps</string>
+    <string name="fps_generated">60 fps</string>
+    <string name="opt_interp_hint">60 fps voegt een gegenereerde frame toe tussen de frames van het spel</string>
     <string name="opt_about">Over</string>
-    <string name="opt_aniso">16× anisotropische filtering</string>
+    <string name="opt_aniso">Scherpere schuine texturen</string>
+    <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_ao">Omgevingsocclusie</string>
-    <string name="opt_ao_hires">Volledige occlusiediepte</string>
+    <string name="opt_ao_hint">Origineel: zoals op Wii U. Lijnen: haalt strepen weg op schuine grond in de schaduw. Volledig: maakt ook de ruis gelijkmatig.</string>
+    <string name="opt_ao_hires">Scherpere omgevingsocclusie</string>
+    <string name="opt_ao_hires_hint">Fijnere schaduw in hoeken en plooien. Iets zwaarder.</string>
     <string name="opt_area_blur">Zachte vervaging bij hoge resolutie</string>
-    <string name="opt_area_blur_hint">Boven 1.5x resolutie dekt de licht- en bloomvervaging van het spel wat hij bij 720p dekt: geen fijn raster rond dingen op de grond</string>
+    <string name="opt_area_blur_hint">Houdt gloed en lichtvervaging zacht boven 1.5× resolutie, zonder fijn rasterpatroon op de grond</string>
     <string name="opt_bloom">Bloomsterkte</string>
-    <string name="opt_bloom_hint">Gloed rond lichte delen. 100% komt overeen met het originele spel</string>
+    <string name="opt_bloom_hint">Gloed rond lichte delen. 100% komt overeen met het originele spel.</string>
     <string name="opt_distant_shadows">Verre schaduwen</string>
-    <string name="opt_distant_shadows_hint">De verre schaduwen. Uit: minder GPU-werk in bossen en open gebieden, voor zwakkere telefoons</string>
+    <string name="opt_distant_shadows_hint">Schaduwen ver van de camera. Uit: sneller in bossen en open gebieden op zwakkere apparaten.</string>
     <string name="opt_aspect">Beeldverhouding</string>
+    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
     <string name="opt_auto_slot">Automatisch opslaan %1$d</string>
     <string name="opt_auto_state">Automatische save state</string>
-    <string name="opt_auto_state_hint">Slaat tijdens het spelen een state op, zonder het spel te stoppen, in twee automatische slots die elkaar afwisselen</string>
-    <string name="opt_save_path">Opslagpad</string>
-    <string name="opt_save_path_hint">Hoe een save state wordt weggeschreven. Automatisch streamt dit op dit apparaat en gebruikt minder geheugen</string>
+    <string name="opt_auto_state_hint">Maakt tijdens het spelen met tussenpozen een save state. De twee automatische slots wisselen elkaar af.</string>
+    <string name="opt_save_path">Methode voor save states</string>
+    <string name="opt_save_path_hint">Hoe save states worden geschreven. Automatisch kiest de beste manier voor dit apparaat.</string>
     <string name="opt_back">Terug</string>
     <string name="opt_buttons">Controllerknoppen</string>
     <string name="opt_buttons_custom">Aangepast</string>
     <string name="opt_buttons_default">Standaard</string>
     <string name="opt_buttons_hint">Welke controllerknop welke Wii U-knop indrukt</string>
-    <string name="opt_buttons_note">Kies een Wii U-knop en druk daarna de controllerknop ervoor in. Een knop die al in gebruik is, wisselt van plek, zodat elke Wii U-knop er één behoudt. Overal springen en de maansprong vragen eerst om een knop die het spel tijdens het spelen gebruikt. Home / Guide en Select ingedrukt houden openen altijd het menu, en het menu blijft de knoppen op positie gebruiken.</string>
+    <string name="opt_buttons_note">Kies een Wii U-knop en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke Wii U-knop een knop houdt. Langzaam lopen vraagt het eerst voordat het een knop neemt die het spel tijdens het spelen gebruikt. Home / Guide en Select ingedrukt houden openen altijd het menu. In het menu werken knoppen altijd op positie.</string>
     <string name="opt_buttons_press">Druk de controllerknop in voor %1$s (nu: %2$s).\n\nHome / Guide of Annuleren houdt het zoals het is.</string>
     <string name="opt_buttons_reset">Naar standaard terugzetten</string>
     <string name="cs_title">Controller instellen</string>
@@ -64,31 +70,31 @@
     <string name="cs_no_controller">Er is geen controller aangesloten. Sluit er een aan (of druk op een van zijn knoppen) en probeer het opnieuw.</string>
     <string name="cs_buttons_for">Voor: %1$s</string>
     <string name="cs_offer_title">Nieuwe controller</string>
-    <string name="cs_offer_text">%1$s is aangesloten.\n\nInstellen? Enkele stappen tonen wat zijn knoppen in het spel doen en stellen een indeling voor, ook een voor Overal springen. Alles kan later worden gewijzigd bij Besturing › Controller instellen.</string>
+    <string name="cs_offer_text">%1$s is aangesloten.\n\nInstellen? Enkele stappen tonen wat zijn knoppen in het spel doen en stellen een knopindeling voor. Je kunt alles later wijzigen bij Besturing › Controller › Controller instellen.</string>
     <string name="cs_offer_never">Niet vragen</string>
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Instellen</string>
-    <string name="cs_intro">%1$s\n\nHet spel kent alleen de Wii U GamePad. Elke knop ervan wordt ingedrukt door één knop van jouw controller. Welke kan vrij worden veranderd, en elke controller behoudt zijn eigen.\n\nTijdens het spelen gebruikt het spel elke knop behalve L en D-pad omlaag. Dus Overal springen en de maansprong delen ofwel L (L1 / LB), of nemen een knop van het spel: wat die knop deed verhuist dan naar L of wordt, voor een voorwerpknop, afgenomen.</string>
+    <string name="cs_intro">%1$s\n\nHet spel is gemaakt voor de Wii U GamePad. Elke GamePad-knop wordt ingedrukt door één knop van jouw controller. Je kunt veranderen welke, en elke controller houdt zijn eigen indeling.</string>
     <string name="cs_next">Volgende</string>
     <string name="cs_letters_title">Letters op je controller (%1$d/4)</string>
-    <string name="cs_letters_first">Welke letters staan op de vier knoppen rechts? Merken zetten ze op verschillende plekken, en op sommige controllers kunnen ze worden verwisseld.\n\nDruk op de knop met %1$s erop.\n\nDe voorwerpknoppen van het spel en de voorwerpplekken van de GamePad tonen dan de letters van jouw controller, en de knoppen van het spel op de tv zitten zoals op jouw controller.</string>
+    <string name="cs_letters_first">Welke letters staan op de vier knoppen rechts? Merken zetten ze op verschillende plekken, en op sommige controllers kunnen ze worden verwisseld.\n\nDruk op de knop met %1$s erop.\n\nHet spel toont dan de letters van jouw controller op zijn voorwerpknoppen en voorwerpplekken, en zijn knopaanwijzingen op de tv passen bij jouw controller.</string>
     <string name="cs_letters_next">Druk op de knop met %1$s erop.</string>
     <string name="cs_letters_none">Geen letters</string>
     <string name="cs_letters_keep">Behouden</string>
     <string name="cs_letters_not_face">Dat is geen van de vier knoppen rechts.</string>
     <string name="cs_letters_taken">Die knop is al %1$s.</string>
-    <string name="cs_place_text">Waar zit de knop met %1$s erop?\n\nDe knoppen van het spel op de tv worden dan getekend zoals ze op je controller zitten.</string>
-    <string name="cs_place_south">Zuid (onder)</string>
-    <string name="cs_place_east">Oost (rechts)</string>
-    <string name="cs_place_north">Noord (boven)</string>
-    <string name="cs_place_west">West (links)</string>
+    <string name="cs_place_text">Waar zit de knop met %1$s erop?\n\nDe knopaanwijzingen van het spel op de tv passen dan bij je controller.</string>
+    <string name="cs_place_south">Onder</string>
+    <string name="cs_place_east">Rechts</string>
+    <string name="cs_place_north">Boven</string>
+    <string name="cs_place_west">Links</string>
     <string name="cs_place_marks">Nintendo %1$s · Xbox %2$s · PlayStation %3$s</string>
     <string name="cs_face_title">Actieknoppen</string>
     <string name="cs_face_text">Hoe moeten de vier knoppen rechts werken?\n\nOp positie: zoals op de Wii U GamePad. De onderste is de B van de Wii U, de rechter de A.\n\nOp letters: de A van je controller is de A van het spel, B is B, X is X en Y is Y.</string>
     <string name="cs_face_letters">Op letters</string>
     <string name="cs_face_position">Op positie</string>
     <string name="cs_try_title">Probeer het</string>
-    <string name="cs_try_text">Druk op de knoppen van de controller: elk licht op met wat hij in het spel doet. Houd %1$s ingedrukt om te voltooien (Klaar), %2$s om te wijzigen (Wijzigen). Enkele knoppen: Besturing › Controllerknoppen.</string>
+    <string name="cs_try_text">Druk op de knoppen van de controller: elk licht op en toont wat hij in het spel doet. Houd %1$s ingedrukt voor Klaar of %2$s voor Wijzigen. Losse knoppen later wijzigen: Besturing › Controller › Controllerknoppen.</string>
     <string name="cs_change">Wijzigen</string>
     <string name="cs_done">Klaar</string>
     <string name="cs_nothing">niets</string>
@@ -99,26 +105,26 @@
     <string name="opt_capture_hint">Voor debuggen: weggeschreven naar de map van de app</string>
     <string name="opt_controls">Besturing</string>
     <string name="opt_controls_edit">Schermindeling bewerken</string>
-    <string name="opt_controls_edit_hint">Verplaats, vergroot en verberg elke knop; dekking en stijl (omtrek of gevuld)</string>
-    <string name="opt_controls_style">Aanraakbesturing</string>
-    <string name="opt_controls_style_hint">Flexibel: de sticks verschijnen waar je duim aanraakt (linkerhelft: beweging, rechterhelft: camera)</string>
+    <string name="opt_controls_edit_hint">Knoppen verplaatsen, vergroten en verbergen; dekking en stijl</string>
+    <string name="opt_controls_style">Stijl van besturing op scherm</string>
+    <string name="opt_controls_style_hint">Flexibel: er verschijnt een stick waar je duim neerkomt. De linkerhelft beweegt, de rechterhelft draait de camera.</string>
     <string name="opt_display_res">Schermresolutie</string>
-    <string name="opt_display_res_hint">Automatisch: de afbeelding wordt getekend op de grootte die hij nodig heeft en het scherm vergroot hem, wat sneller is op schermen met hoge resolutie; Volledig: altijd op de eigen resolutie van het scherm</string>
+    <string name="opt_display_res_hint">Automatisch is sneller op schermen met hoge resolutie. Volledig tekent altijd op de eigen resolutie van het scherm.</string>
     <string name="opt_drc_display">GamePad-scherm</string>
-    <string name="opt_drc_display_hint">Er is een tweede scherm gevonden: het onderste scherm van een apparaat met twee schermen, of een tv via schermcasting of een HDMI-kabel. Kies op een tv de spelafbeelding: dit apparaat toont dan die van de GamePad.</string>
+    <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten. Zet bij een tv het tv-beeld daar.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
-    <string name="opt_drc_shape_hint">Passend: de GamePad-afbeelding houdt haar 16:9-vorm met balken. Uitrekken: ze vult het hele scherm, uitgerekt naar de vorm ervan (ook op een apparaat dat als GamePad dient)</string>
+    <string name="opt_drc_shape_hint">Passend houdt het GamePad-beeld op 16:9 met balken. Uitrekken vult het hele scherm.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
-    <string name="opt_dyn_res_hint">Verlaagt de renderresolutie terwijl de GPU het spel onder zijn framerate houdt (het spel vertraagt dan), en verhoogt hem weer naar de instelling hierboven als er ruimte is. Het prestatieoverlay toont de huidige waarde</string>
+    <string name="opt_dyn_res_hint">Verlaagt de resolutie als het spel zijn framerate niet haalt, en verhoogt die weer als het kan</string>
     <string name="opt_export">Back-up van states en instellingen</string>
-    <string name="opt_export_hint">Sla je save states en instellingen op in een back-upbestand</string>
+    <string name="opt_export_hint">Kopieert je save states en instellingen naar een back-upbestand</string>
     <string name="opt_fg_choose_dll">Lossless.dll selecteren</string>
-    <string name="opt_fg_flow">Stroomschaal</string>
-    <string name="opt_fg_flow_hint">Resolutie van de bewegingsschatting: lager is sneller</string>
+    <string name="opt_fg_flow">Bewegingsdetail</string>
+    <string name="opt_fg_flow_hint">Detail van het volgen van beweging. Lager is sneller.</string>
     <string name="opt_fg_multiplier">Vermenigvuldiger</string>
-    <string name="opt_fg_multiplier_hint">Frames per spelframe getoond</string>
-    <string name="opt_fg_network">Netwerk</string>
-    <string name="opt_fg_remove_confirm">Lossless.dll uit de app verwijderen? Framegeneratie is uitgeschakeld tot je hem opnieuw kiest.</string>
+    <string name="opt_fg_multiplier_hint">Frames per spelframe getoond. Meer dan dit scherm kan tonen voegt geen frames toe.</string>
+    <string name="opt_fg_network">Modus</string>
+    <string name="opt_fg_remove_confirm">Lossless.dll uit de app verwijderen? Framegeneratie blijft uit tot je hem opnieuw selecteert.</string>
     <string name="opt_fg_remove_dll">Lossless.dll verwijderen</string>
     <string name="opt_fg_replace_dll">Lossless.dll selecteren</string>
     <string name="opt_fg_ui">UI-detectie</string>
@@ -126,10 +132,10 @@
     <string name="opt_framegen">Framegeneratie</string>
     <string name="opt_game">Spel</string>
     <string name="opt_gpu_driver">GPU-driver</string>
-    <string name="opt_gpu_driver_hint">De van het systeem, of een geïnstalleerd driverpakket</string>
+    <string name="opt_gpu_driver_hint">De systeemdriver, de meegeleverde of een die je installeert</string>
     <string name="opt_graphics">Graphics</string>
     <string name="opt_import">States en instellingen herstellen</string>
-    <string name="opt_import_hint">Herstel save states of instellingen uit een back-up; herstelde instellingen herstarten het spel</string>
+    <string name="opt_import_hint">Haalt save states of instellingen terug uit een back-up. Instellingen herstellen herstart het spel.</string>
     <string name="opt_interp">Framerate</string>
     <string name="opt_language">Speltaal</string>
     <string name="opt_language_hint">De talen van jouw exemplaar van het spel; wordt toegepast na een herstart</string>
@@ -137,30 +143,31 @@
     <string name="opt_menu_language_hint">De taal van de menu\'s, tips en dialogen van de app; wordt toegepast na een herstart</string>
     <string name="opt_last_slot">Laatste sessie</string>
     <string name="opt_layout">Schermindeling</string>
+    <string name="opt_layout_hint">Inzet: het andere beeld klein in een hoek. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
     <string name="opt_leave_state">Save state bij verlaten van de app</string>
     <string name="opt_leave_state_hint">Bewaart waar je was als Android het spel sluit terwijl het op de achtergrond draait</string>
     <string name="opt_slow_walk">Langzaam lopen (ingedrukt houden)</string>
-    <string name="opt_slow_walk_hint">Houd zijn controllerknop ingedrukt: je loopt langzaam</string>
+    <string name="opt_slow_walk_hint">Langzaam lopen zolang je de controllerknop ervan ingedrukt houdt</string>
     <string name="opt_slow_walk_share">Loopsnelheid</string>
-    <string name="opt_slow_walk_share_hint">Hoe ver de linkerstick reikt terwijl hij ingehouden is</string>
-    <string name="opt_cs_task_perf">Prestatie-fix voor Color Splash-taken</string>
-    <string name="opt_cs_task_perf_hint">Laat de Color Splash-taakthreads wachten op werk in plaats van bezig te wachten (ingebouwd). Wordt van kracht bij de volgende start</string>
+    <string name="opt_slow_walk_share_hint">Hoe snel je loopt terwijl de knop Langzaam lopen ingedrukt is</string>
+    <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
+    <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
     <string name="opt_l_drc_pages">L draait de GamePad-pagina</string>
-    <string name="opt_l_drc_pages_hint">Tijdens het spelen schakelt L het GamePad-scherm tussen Voorwerpen en Kaart, zoals op de Wii U (voor een GamePad-afbeelding op een tweede scherm); uit: niet in het spel</string>
+    <string name="opt_l_drc_pages_hint">Tijdens het spelen schakelt L het GamePad-beeld tussen Voorwerpen en Kaart, zoals op de Wii U</string>
     <string name="opt_pad_zl_every">ZL vergrendelt elke vijand</string>
-    <string name="opt_pad_zl_every_hint">Terwijl ZL is ingehouden, wordt elke vijand die binnen bereik komt vanzelf vergrendeld, en een dichtere vijand neemt de vergrendeling over (de aanraak-ZL heeft dit als ZL als het doel is verslagen: Elke vijand)</string>
+    <string name="opt_pad_zl_every_hint">Terwijl ZL is ingehouden, wordt elke vijand die binnen bereik komt vanzelf vergrendeld. Een dichtere vijand neemt het over.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Bewegingsbesturing</string>
     <string name="opt_motion_hint">Mik door het apparaat te kantelen, of een controller met bewegingssensoren</string>
-    <string name="opt_motion_hint_missing">Mik door dit apparaat te kantelen: de bewegingssensoren van %1$s reiken niet tot apps erop (waarom: Controller &gt; Controllerdetails)</string>
+    <string name="opt_motion_hint_missing">Kantel dit apparaat om te mikken: het kan de bewegingssensoren van %1$s niet lezen. Meer bij Controller &gt; Controllerdetails.</string>
     <string name="opt_off">UIT</string>
     <string name="opt_on">AAN</string>
     <string name="opt_page_touch">Aanraking</string>
-    <string name="opt_page_touch_hint">Grootte, sticks, voorwerpknoppen, pictogrammen, menuknop</string>
+    <string name="opt_page_touch_hint">Indeling, grootte, sticks, actieknoppen, blinde knoppen</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Instellen, knoppen, controllerdetails</string>
     <string name="cd_title">Controllerdetails</string>
-    <string name="cd_hint">Naam, ID\'s, batterij, trilfunctie, bewegingssensoren, lampjes, knoppen, assen</string>
+    <string name="cd_hint">Naam, batterij, trilfunctie, bewegingssensoren, lampjes, knoppen, sticks</string>
     <string name="cd_sec_general">Controller</string>
     <string name="cd_sec_app">In deze app</string>
     <string name="cd_sec_battery">Batterij</string>
@@ -168,7 +175,7 @@
     <string name="cd_sec_motion">Bewegingssensoren</string>
     <string name="cd_sec_lights">Lampjes</string>
     <string name="cd_sec_buttons">Knoppen</string>
-    <string name="cd_sec_axes">Sticks en triggers (assen)</string>
+    <string name="cd_sec_axes">Sticks en triggers</string>
     <string name="cd_name">Naam</string>
     <string name="cd_vendor">Vendor-ID</string>
     <string name="cd_product">Product-ID</string>
@@ -190,7 +197,7 @@
     <string name="cd_face_xbox">Xbox-letters</string>
     <string name="cd_in_use">Nu in gebruik</string>
     <string name="cd_set_up">Instellen</string>
-    <string name="cd_motion_from">Gyro mikken vanaf</string>
+    <string name="cd_motion_from">Bewegingsbesturing van</string>
     <string name="cd_rumble_on">Trilfunctie aan</string>
     <string name="cd_this_controller">Deze controller</string>
     <string name="cd_this_device">Dit apparaat</string>
@@ -198,8 +205,8 @@
     <string name="opt_src_device">Dit apparaat</string>
     <string name="opt_src_controller">Controller</string>
     <string name="opt_src_both">Beide</string>
-    <string name="opt_motion_from_hint">Automatisch: de controller terwijl je ermee speelt (als hij bewegingssensoren heeft), dit apparaat terwijl je met aanraking speelt</string>
-    <string name="opt_rumble_on_hint">Automatisch: de controller terwijl je ermee speelt (als hij trilfunctie heeft), dit apparaat terwijl je met aanraking speelt</string>
+    <string name="opt_motion_from_hint">Automatisch: de controller als hij bewegingssensoren heeft, dit apparaat als je met aanraking speelt</string>
+    <string name="opt_rumble_on_hint">Automatisch: de controller als hij kan trillen, dit apparaat als je met aanraking speelt</string>
     <string name="cd_both">Deze controller en dit apparaat</string>
     <string name="cd_battery">Batterij</string>
     <string name="cd_charge">Lading</string>
@@ -239,84 +246,87 @@
     <string name="cd_no">Nee</string>
     <string name="cd_none">Geen</string>
     <string name="cd_none_reported">Geen gemeld</string>
-    <string name="cd_why_motion">Waarom geen: Android geeft de bewegingssensoren van een controller alleen aan apps door als de Linux-kernel van het apparaat de controller met zijn eigen driver aanstuurt, voor deze ene %1$s. De kernel van dit apparaat (%2$s) heeft er geen voor, dus de controller draait als een gewone HID-gamepad: knoppen en sticks werken, maar Android maakt er geen bewegingssensoren van (geen invoerapparaat “Bewegingssensoren”). Een app kan daar niet overheen: via Bluetooth houdt het systeem de ruwe gegevens van de controller voor zichzelf. Een systeemupdate of een kernel met de driver (bij een aangepaste ROM: vraag de maker) brengt ze; tot dan gebruiken bewegingsbesturingen de sensoren van dit apparaat.</string>
-    <string name="cd_why_rumble">Waarom geen: Android geeft de trilmotoren van een controller alleen aan apps door als de Linux-kernel van het apparaat de controller met zijn eigen driver aanstuurt, voor deze ene %1$s. De kernel van dit apparaat (%2$s) heeft er geen voor, dus de controller draait als een gewone HID-gamepad: knoppen en sticks werken, maar Android krijgt er geen trilfunctie (force feedback) voor. Een app kan daar niet overheen: via Bluetooth houdt het systeem de controller voor zichzelf. Een systeemupdate of een kernel met de driver (bij een aangepaste ROM: vraag de maker) brengt ze; tot dan trilt dit apparaat.</string>
-    <string name="cd_why_motion_android">Waarom geen: Android geeft bewegingssensoren van een controller door aan apps vanaf Android 12; dit apparaat heeft Android %1$s. Bewegingsbesturingen gebruiken de sensoren van dit apparaat.</string>
+    <string name="cd_why_motion">Waarom geen: Android geeft de bewegingssensoren van een controller alleen aan apps door als het apparaat een eigen driver voor die controller heeft (voor deze: %1$s). De systeemsoftware van dit apparaat (kernel %2$s) heeft die niet, dus alleen de knoppen en sticks werken. Een app kan daar niet omheen. Een systeemupdate kan de driver toevoegen; bij een aangepaste ROM: vraag de maker. Tot dan gebruiken bewegingsbesturingen de sensoren van dit apparaat.</string>
+    <string name="cd_why_rumble">Waarom geen: Android geeft de trilfunctie van een controller alleen aan apps door als het apparaat een eigen driver voor die controller heeft (voor deze: %1$s). De systeemsoftware van dit apparaat (kernel %2$s) heeft die niet, dus alleen de knoppen en sticks werken. Een app kan daar niet omheen. Een systeemupdate kan de driver toevoegen; bij een aangepaste ROM: vraag de maker. Tot dan trilt dit apparaat in plaats daarvan.</string>
+    <string name="cd_why_motion_android">Waarom geen: apps kunnen de bewegingssensoren van een controller pas vanaf Android 12 gebruiken. Dit apparaat heeft Android %1$s, dus bewegingsbesturingen gebruiken de sensoren van dit apparaat.</string>
     <string name="cd_unknown">Onbekend</string>
     <string name="opt_page_res">Resolutie &amp; opschaling</string>
-    <string name="opt_page_res_hint">Dynamische resolutie, opschaling, schermresolutie</string>
+    <string name="opt_page_res_hint">Render- en schermresolutie, dynamische resolutie, opschaling</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
-    <string name="opt_page_quality_hint">Omgevingsocclusie, textuurfiltering</string>
+    <string name="opt_page_quality_hint">Omgevingsocclusie, schaduwen, bloom, textuurfiltering</string>
     <string name="opt_page_screen">Schermen</string>
-    <string name="opt_page_screen_hint">Breedbeeld, gezichtsveld, beeldverhouding, tv- en GamePad-schermen</string>
+    <string name="opt_page_screen_hint">Schermindeling, GamePad-scherm, beeldverhouding, breedbeeld</string>
     <string name="opt_page_advanced">Geavanceerd</string>
-    <string name="opt_page_advanced_hint">GPU-driver, VSync, opnamethread, shadercache</string>
+    <string name="opt_page_states">Save states</string>
+    <string name="opt_page_backup">Back-up en herstel</string>
+    <string name="opt_group_delete">Gegevens wissen</string>
+    <string name="opt_page_blind">Spelen zonder te kijken</string>
+    <string name="opt_page_advanced_hint">Zelden nodige instellingen en gegevens wissen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
-    <string name="opt_onscreen_hint">Uit: geen knoppen of sticks op het scherm, alleen de menuknop (alleen om met een controller te spelen)</string>
-    <string name="opt_osd_builtin_off">Besturing op scherm uitschakelen</string>
-    <string name="opt_osd_builtin_off_hint">Alleen op apparaten met een ingebouwde controller: de besturing op scherm is bij de start verborgen, en aanraken brengt die niet terug. Met “Besturing op scherm” aan verschijnt die weer</string>
+    <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop blijft.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
+    <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_pad_hint">Controller: houd Select ingedrukt of druk op Home om te openen en sluiten · L / R wisselt van tabblad · D-pad beweegt en verandert waarden · rechterknop selecteert · onderste knop gaat terug</string>
     <string name="opt_perf">Prestatieweergave</string>
-    <string name="opt_perf_hint">FPS, belasting en temperaturen</string>
+    <string name="opt_perf_hint">Framerate, belasting en temperaturen</string>
     <string name="opt_perf_move">Weergave verplaatsen</string>
     <string name="opt_perf_move_hint">Sluit het menu: sleep de weergave met een vinger, tik elders als je klaar bent</string>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Stelt renderresolutie, dynamische resolutie en framerate samen in (met framegeneratie aan: 30 fps verdubbeld, hogere resoluties). Een daarvan met de hand veranderen maakt het Aangepast</string>
+    <string name="opt_preset_hint">Stelt resolutie, dynamische resolutie en framerate in één keer in. Een ervan veranderen maakt het Aangepast.</string>
     <string name="opt_quit">Stoppen</string>
-    <string name="opt_record_thread">Opnamethread voor commando\'s</string>
-    <string name="opt_record_thread_hint">Een tweede CPU-thread bereidt het GPU-werk voor: sneller op de meeste apparaten, langzamer op sommige (bijv. Snapdragon 855)</string>
+    <string name="opt_record_thread">Multithreaded renderen</string>
+    <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
     <string name="opt_vsync">VSync</string>
-    <string name="opt_vsync_hint">Elk frame wacht op de vernieuwing van het scherm. Zet het aan als de afbeelding erg hapert of in een diavoorstelling verandert op je apparaat; het kan een beetje input-lag toevoegen. Uit: alleen met framegeneratie</string>
+    <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
     <string name="dc_title">Welke versie te bouwen</string>
-    <string name="dc_text">Gerecompileerde versie (aanbevolen): de spelcode wordt uit jouw exemplaar exact zoals ze is herbouwd.\n\nGedecompileerde versie: de functies die al in leesbare C++ zijn herschreven draaien in plaats van de gerecompileerde code, de rest blijft gerecompileerd. Beschikbaar alleen in een build met de gedecompileerde functies ingelinkt; zonder zo\'n build start het spel gerecompileerd. Gerandomiseerde spellen spelen altijd de gerecompileerde versie.</string>
+    <string name="dc_text">Gehercompileerde versie (aanbevolen): de spelcode wordt precies zoals ze is uit jouw exemplaar omgezet.\n\nGedecompileerde versie: de delen van het spel die met de hand zijn herschreven vervangen de omgezette code; de rest blijft omgezet. Alleen sommige versies van de app bevatten haar; zonder start het spel met de gehercompileerde versie. Gerandomiseerde spellen gebruiken altijd de gehercompileerde versie.</string>
     <string name="dc_recomp">Gerecompileerde versie</string>
     <string name="dc_decomp">Gedecompileerde versie</string>
-    <string name="dc_missing">De gedecompileerde versie is niet beschikbaar in deze build (hij heeft een build nodig met de gedecompileerde functies ingelinkt, en gerandomiseerde spellen spelen altijd gerecompileerd), dus het spel start met de gerecompileerde versie.</string>
+    <string name="dc_missing">De gedecompileerde versie is niet beschikbaar: deze versie van de app bevat haar niet, of het spel is gerandomiseerd. Het spel start met de gehercompileerde versie.</string>
     <string name="st_yes">Ja</string>
     <string name="st_no">Nee</string>
     <string name="opt_render_aspect">Breedbeeld</string>
-    <string name="opt_render_aspect_hint">Schermvorm: het spel rendert op de beeldverhouding van je scherm en toont meer aan de zijkanten; de HUD behoudt zijn verhoudingen aan de schermranden</string>
+    <string name="opt_render_aspect_hint">Schermvorm: vult je scherm en toont meer aan de zijkanten. Menu\'s en pictogrammen houden hun vorm.</string>
     <string name="opt_resolution">Renderresolutie</string>
     <string name="opt_rumble">Trilfunctie</string>
-    <string name="opt_rumble_hint">Op de controller, of dit apparaat als de controller geen trilfunctie heeft of terwijl je met aanraking speelt</string>
-    <string name="opt_rumble_hint_missing">Op dit apparaat: de trilfunctie van %1$s reikt niet tot apps erop (waarom: Controller &gt; Controllerdetails)</string>
+    <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>
+    <string name="opt_rumble_hint_missing">Op dit apparaat: het kan de trilfunctie van %1$s niet gebruiken. Meer bij Controller &gt; Controllerdetails.</string>
     <string name="opt_saves">Saves</string>
     <string name="opt_shaders">Shadercache wissen</string>
-    <string name="opt_shaders_hint">Herstart het spel zoals bij de eerste start</string>
-    <string name="opt_controls_blind">Besturing zonder te kijken</string>
-    <string name="opt_controls_blind_hint">Met het spel op een ander scherm: elke knop altijd op zijn plek, grote actieknoppen, zwevende sticks, een trilling per knop. Uit: je eigen aanraakindeling</string>
-    <string name="opt_controls_edit_blind">Indeling zonder te kijken bewerken</string>
-    <string name="opt_controls_edit_blind_hint">De eigen indeling van de besturingsweergave zonder te kijken: verplaats, vergroot, hervorm en verberg elke knop. Terugzetten geeft zijn eerste plekken terug</string>
+    <string name="opt_shaders_hint">Herstart het spel. Scènes laden trager en kunnen haperen tot de cache opnieuw is opgebouwd.</string>
+    <string name="opt_controls_blind">Grote blinde knoppen</string>
+    <string name="opt_controls_blind_hint">Om te spelen zonder naar dit scherm te kijken: grote vaste knoppen die trillen als je ze indrukt</string>
+    <string name="opt_controls_edit_blind">Blinde knoppen bewerken</string>
+    <string name="opt_controls_edit_blind_hint">De blinde knoppen verplaatsen, vergroten, hervormen en verbergen</string>
     <string name="opt_blind_face">Actieknoppen</string>
-    <string name="opt_blind_face_hint">Ruit: A, B, X en Y op hun plekken. Veeg: zet je duim ergens in hun cirkel neer en schuif hem: omhoog X, rechts A, omlaag B, links Y (ingehouden terwijl de duim blijft). Een tik is A</string>
-    <string name="opt_classic_face">Actieknoppen (Klassiek)</string>
+    <string name="opt_blind_face_hint">Ruit: vier knoppen. Veeg: één groot vlak. Tik voor A, of schuif omhoog X, rechts A, omlaag B, links Y.</string>
+    <string name="opt_classic_face">Klassieke actieknoppen</string>
     <string name="blind_face_diamond">Ruit</string>
     <string name="blind_face_swipe">Veeg</string>
     <string name="opt_controls_tv_backdrop">Tv-afbeelding in de controllerweergave</string>
-    <string name="opt_controls_tv_backdrop_hint">Met het spel op een ander scherm: de tv-afbeelding vervaagd achter de besturing in plaats van de gedimde GamePad-afbeelding, zodat een blik op de telefoon niets mist. De schermknop toont nog steeds de GamePad</string>
+    <string name="opt_controls_tv_backdrop_hint">Toont het tv-beeld achter de besturing in plaats van het GamePad-beeld, zodat je niets mist</string>
     <string name="opt_show_sticks">Sticks tonen</string>
-    <string name="opt_show_sticks_hint">Uit: de sticks werken vanaf een blanco scherm</string>
+    <string name="opt_show_sticks_hint">Uit: de sticks werken nog maar worden niet getekend</string>
     <string name="opt_stick_follows">Linkerstick volgt de duim</string>
-    <string name="opt_stick_follows_hint">Een duim die voorbij de rand van de linkerstick schuift, trekt de stick mee. Uit: de stick behoudt zijn plek</string>
+    <string name="opt_stick_follows_hint">De linkerstick schuift mee als je duim voorbij de rand glijdt. Uit: hij blijft op zijn plek.</string>
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Leeg</string>
-    <string name="opt_slot_incompatible">%1$s · van een andere build, kan niet worden geladen</string>
+    <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Opslaan</string>
     <string name="opt_start_mode">Bij start</string>
-    <string name="opt_start_mode_hint">Voor de intro: kies een save state, of ga meteen terug waar je het spel achterliet</string>
+    <string name="opt_start_mode_hint">Waarmee het spel begint: de intro, een lijst met save states, of precies waar je gebleven was</string>
     <string name="opt_upscale">Opschaling</string>
-    <string name="opt_upscale_hint">Hoe de afbeelding naar het scherm wordt vergroot: Scherp houdt randen scherp bij lagere renderresoluties, Perfecte pixel toont elke gerenderde pixel als een scherp blok</string>
-    <string name="packs_about">Importeert mods uit .zip-, .rar- en .7z-bestanden: Cemu-graphics packs (bijvoorbeeld van GameBanana of GitHub) en gewone mods voor spelbestanden (een contentmap). Codepatches (patch_*.asm), vervangingen van spelbestanden, vervangingen van pixelshaders en regels voor textuurfiltering werken; vertexshaders en regels voor textuurresolutie nog niet. Een codepatch geldt alleen voor de spelversie waarvoor hij is gemaakt. Packs aan- of uitzetten, of hun instellingen veranderen, wordt van kracht na een herstart.</string>
+    <string name="opt_upscale_hint">Hoe het beeld wordt vergroot tot het scherm. Scherp houdt randen strak. Pixelperfect toont vierkante pixels.</string>
+    <string name="packs_about">Importeert mods uit .zip-, .rar- en .7z-bestanden: Cemu-grafische pakketten (bijvoorbeeld van GameBanana of GitHub) en mods die spelbestanden vervangen. De meeste pakketten werken. Pakketten die vertex shaders vervangen of de textuurresolutie veranderen werken nog niet. Een pakket dat spelcode verandert werkt alleen met de spelversie waarvoor het is gemaakt. Wijzigingen in pakketten werken na een herstart.</string>
     <string name="packs_delete">Pack verwijderen</string>
     <string name="packs_delete_confirm">Dit pack van het apparaat verwijderen?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Laadvolgorde</string>
-    <string name="packs_order_note">Boven laadt eerst. Waar packs hetzelfde spelbestand, dezelfde shader of code veranderen, wint de onderste. Sleep ≡ om een pack te verplaatsen; pak hem met een controller op met A en verplaats hem omhoog of omlaag.</string>
+    <string name="packs_order_note">Pakketten laden van boven naar beneden. Als twee pakketten hetzelfde veranderen, wint de onderste. Sleep ≡ om een pakket te verplaatsen. Met een controller: pak het op met A en beweeg het omhoog of omlaag.</string>
     <string name="packs_order_moving">Verplaatsen: omhoog / omlaag, druk nog eens om hem neer te zetten</string>
     <string name="packs_order_over">Boven %1$s</string>
     <plurals name="packs_order_files">
@@ -331,8 +341,8 @@
     <string name="packs_on_count">%d aan</string>
     <string name="packs_preset">Instelling</string>
     <string name="packs_restart">Nu herstarten</string>
-    <string name="packs_restart_note">Veranderingen worden toegepast na een herstart; veranderde code wordt dan opnieuw gecompileerd (een korte compilatie, of geen voor een eerder gebruikte combinatie).</string>
-    <string name="packs_title_hint">Na het aanzetten van een pack dat code patched, start eenmaal vanaf het titelscherm en laad daar je questlog: het pack stelt zichzelf in terwijl het spel laadt. Save states gemaakt zonder het pack hebben het niet ingesteld.</string>
+    <string name="packs_restart_note">Wijzigingen werken na een herstart. Als een pakket spelcode verandert, duurt die herstart de eerste keer iets langer.</string>
+    <string name="packs_title_hint">Nadat je een pakket hebt aangezet dat spelcode verandert, begin één keer vanaf het titelscherm en laad daar je spel-save. Save states van voordat het pakket aan stond bevatten het niet.</string>
     <string name="packs_unsupported">Nog niet ondersteund: %s</string>
     <string name="packs_versions">Gemaakt voor: %s (niet deze spelversie)</string>
     <string name="perf_show">Weergave tonen</string>
@@ -342,16 +352,16 @@
     <string name="start_states_pad_hint">Controller: D-pad beweegt · rechterknop selecteert · onderste knop start het spel</string>
     <string name="start_states_title">Verder spelen</string>
     <string name="start_states_title_hint">Start het spel zoals gebruikelijk</string>
-    <string name="state_overwrite">State in sleuf %1$d vervangen?</string>
+    <string name="state_overwrite">Save state %1$d vervangen?</string>
     <string-array name="ao_modes">
-        <item>Origineel (zoals op Wii U)</item>
-        <item>Middenfix</item>
-        <item>Midden + ruisfix</item>
+        <item>Origineel</item>
+        <item>Lijnen</item>
+        <item>Volledig</item>
     </string-array>
     <string-array name="aspect_modes">
-        <item>Origineel 16:9 (balken)</item>
-        <item>Naar scherm uitrekken</item>
-        <item>Scherm vullen (randen afsnijden)</item>
+        <item>16:9</item>
+        <item>Uitrekken</item>
+        <item>Vullen</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>Uit</item>
@@ -361,19 +371,19 @@
     </string-array>
     <string-array name="save_path_modes">
         <item>Automatisch</item>
-        <item>Streaming (minder geheugen)</item>
+        <item>Minder geheugen</item>
         <item>Snel</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Automatisch</item>
-        <item>Volledig (klassiek)</item>
+        <item>Volledig</item>
     </string-array>
     <string-array name="layouts">
-        <item>TV met GamePad-inzet</item>
-        <item>TV en GamePad naast elkaar</item>
-        <item>TV, GamePad op +</item>
-        <item>GamePad met tv-inzet</item>
-        <item>TV, GamePad op aanvraag</item>
+        <item>GamePad-inzet</item>
+        <item>Naast elkaar</item>
+        <item>GamePad op +</item>
+        <item>Tv-inzet</item>
+        <item>Op aanvraag</item>
     </string-array>
     <string-array name="preset_steps">
         <item>Laagste</item>
@@ -392,11 +402,16 @@
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
-        <item>Save states aanbieden</item>
-        <item>Laatste sessie laden</item>
+        <item>Save states</item>
+        <item>Laatste sessie</item>
+    </string-array>
+    <string-array name="onscreen_modes">
+        <item>Altijd</item>
+        <item>Tot aanraken</item>
+        <item>Nooit</item>
     </string-array>
     <string-array name="upscale_modes">
-        <item>Bilineair (klassiek)</item>
+        <item>Zacht</item>
         <item>Scherp</item>
         <item>Pixelperfect</item>
     </string-array>
@@ -418,18 +433,18 @@
         <item>D-pad links</item>
         <item>D-pad rechts</item>
     </string-array>
-    <string name="setup_text">De spelbestanden zijn niet gevonden of komen niet overeen met deze build.\n\nDeze app bevat alleen de gerecompileerde code die uit je eigen exemplaar van het spel is gebouwd; hij heeft de uitgepakte spelbestanden uit dezelfde dump nodig. Gebruik de knop hieronder om je ontsleutelde .wua-archief op dit apparaat uit te pakken in:\n\n%1$s\n\nProbleem: %2$s</string>
+    <string name="setup_text">De spelbestanden zijn niet gevonden of passen niet bij de spelcode in deze app.\n\nDe app heeft de spelbestanden nodig, uitgepakt uit hetzelfde exemplaar van het spel. Gebruik de knop hieronder om je .wua-archief op dit apparaat uit te pakken naar:\n\n%1$s\n\nProbleem: %2$s</string>
     <string name="setup_retry">Opnieuw controleren</string>
     <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS- of Europese versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nDe app pakt dan de spelbestanden uit en bereidt de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
     <string name="setup_problem">De gevonden spelbestanden werken niet: %1$s</string>
-    <string name="setup_choose">Kies je ontsleutelde .wua-spelbestand.</string>
-    <string name="setup_copy">Kopieer je ontsleutelde .wua-spelbestand naar de map van de app en kies dan “Gebruik de bestanden in de map van de app”.</string>
-    <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je ontsleutelde .wua-spelbestand opnieuw.</string>
-    <string name="setup_extract_bad">Het spelbestand kon niet worden uitgepakt. Kies je ontsleutelde .wua-spelbestand opnieuw.</string>
+    <string name="setup_choose">Kies je .wua-archief.</string>
+    <string name="setup_copy">Kopieer je .wua-archief naar de map van de app en kies dan “Gebruik de bestanden in de map van de app”.</string>
+    <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je .wua-archief opnieuw.</string>
+    <string name="setup_extract_bad">Het archief kon niet worden uitgepakt. Kies je .wua-archief opnieuw.</string>
     <string name="setup_details">Details</string>
     <string name="setup_extract">Uit je .wua-archief uitpakken…</string>
     <string name="setup_extract_files">Kies je spelbestanden…</string>
-    <string name="extract_missing">Kies een Cemu-archief van je spel (.wua):\n\n%1$s het archief (.wua)\n\nAls de kiezer je bestand niet toont, zet het dan direct in Download en open Downloads daar.</string>
+    <string name="extract_missing">Kies een Cemu-archief van je spel (.wua):\n\n%1$s het archief (.wua)\n\nAls de kiezer je bestand niet toont, verplaats het naar de map Download en open Downloads in de kiezer.</string>
     <string name="extract_running">Het spel uit je .wua-archief uitpakken…</string>
     <string name="extract_detail">%1$d van %2$d MB (%3$.0f MB/s)</string>
     <string name="extract_detail_short">%1$d van %2$d MB</string>
@@ -449,11 +464,10 @@
     <string name="compile_continue">Verder</string>
     <string name="compile_stopping">Stoppen…</string>
     <string name="compile_cancelled">Spelcode voorbereiden is geannuleerd. Het gaat door waar het stopte als je opnieuw start.</string>
-    <string name="res_original">Origineel (%1$s)</string>
-    <string name="res_auto">Automatisch (past op dit scherm)</string>
+    <string name="res_original">Origineel %1$s</string>
+    <string name="res_auto">Automatisch</string>
+    <string name="opt_resolution_hint">Automatisch past op dit scherm. Hoger is scherper en zwaarder.</string>
     <string name="opt_drc_resolution">GamePad-renderresolutie</string>
-    <string name="res_scaled_up">%1$s× (%2$s, meer GPU-belasting)</string>
-    <string name="res_scaled_down">%1$s× (%2$s, minder GPU-belasting)</string>
     <string name="res_restart_now">Nu herstarten</string>
     <string name="res_restart_later">Later</string>
     <string name="backup_title">Back-up en herstel</string>
@@ -474,11 +488,13 @@
     <string name="backup_importing">Importeren…</string>
     <string name="backup_imported_states">Save states geïmporteerd. States van een andere build van de app kunnen niet worden geladen.</string>
     <string name="backup_imported_save">Spel-save geïmporteerd. Het spel herstart nu om hem te gebruiken (de vorige save blijft bewaard in save-before-import).</string>
+    <string name="backup_imported_settings">Instellingen geïmporteerd. De app herstart nu om ze te gebruiken.</string>
     <string name="backup_failed">Mislukt: %1$s</string>
     <string name="fg_title">Framegeneratie (Lossless Scaling)</string>
     <string name="fg_no_dll">Lossless.dll nodig</string>
+    <string name="fg_not_installed">Niet geïnstalleerd</string>
     <string name="fg_bad_dll">Dit bestand kan niet worden gebruikt: %1$s</string>
-    <string name="fg_dll_untested">Lossless.dll is geïnstalleerd en framegeneratie staat aan, maar deze versie van zijn shaders is niet met de app getest: gegenereerde frames kunnen er verkeerd uitzien. Zo ja, kies een andere Lossless.dll (de README noemt de geteste).</string>
+    <string name="fg_dll_untested">Lossless.dll is geïnstalleerd en framegeneratie staat aan, maar deze versie is niet met de app getest: gegenereerde frames kunnen er verkeerd uitzien. Zo ja, selecteer een andere Lossless.dll. De README van de app noemt de geteste versie.</string>
     <string name="fg_not_working">werkt niet</string>
     <string name="fg_risk_title">Framegeneratie op deze GPU</string>
     <string name="fg_risk_text">Op deze GPU (%1$s) kan framegeneratie de GPU laten hangen. Het spel kan crashen, en in zeldzame gevallen kan het hele apparaat bevriezen of herstarten.\n\nAls het spel crasht, biedt het dialoogvenster bij de volgende start aan te starten zonder framegeneratie.</string>
@@ -505,32 +521,32 @@
     <string name="packs_applies">Patcht de spelcode van deze spelversie</string>
     <string name="packs_other_version">Gemaakt voor een andere spelversie: doet hier niets</string>
     <string name="packs_error">Werkt niet: %s</string>
-    <string name="packs_nothing">Niets dat deze port kan gebruiken</string>
-    <string name="packs_restart_ask">Je modpack-wijzigingen worden pas van kracht na een herstart. Het spel nu herstarten? Voortgang sinds je laatste save gaat verloren.</string>
+    <string name="packs_nothing">Niets dat deze app kan gebruiken</string>
+    <string name="packs_restart_ask">Wijzigingen in modpakketten werken na een herstart. Het spel nu herstarten? Voortgang sinds je laatste save gaat verloren.</string>
     <string name="language_restart">Het spel gebruikt de nieuwe taal na een herstart.</string>
     <string name="menu_language_restart">De menu\'s gebruiken de nieuwe taal na een herstart.</string>
     <string name="cache_loading">Shadercache laden…</string>
-    <string name="cache_loading_detail">%1$,d shader-varianten voorbereid</string>
-    <string name="headstart_building">De shaders van het spel in je spelbestanden zoeken… (alleen deze keer)</string>
+    <string name="cache_loading_detail">%1$,d shaders geladen</string>
+    <string name="headstart_building">De shaders van het spel in je spelbestanden zoeken… Dit gebeurt maar één keer.</string>
     <string name="headstart_building_detail">%1$,d shaders gevonden</string>
     <string name="record_thread_restart">De instelling wordt toegepast na een herstart.</string>
     <string name="gpu_driver_installing">Driverpakket installeren…</string>
     <string name="gpu_driver_install_failed">Het driverpakket kon niet worden geïnstalleerd: %1$s</string>
-    <string name="gpu_driver_not_package">dit is geen driverpakket (een .zip met meta.json en het .so-bestand van de driver)</string>
+    <string name="gpu_driver_not_package">dit is geen driverpakket in AdrenoTools-formaat</string>
     <string name="gpu_driver_installed">%1$s is geïnstalleerd. Nu gebruiken? Het spel herstart.</string>
     <string name="gpu_driver_use_now">Gebruiken en herstarten</string>
     <string name="gpu_lost_title">De GPU-driver reageerde niet meer</string>
-    <string name="gpu_lost_system">Het spel sloot de vorige keer omdat de GPU-driver van de telefoon vastliep:\n%1$s\n\nDit kan gebeuren met buggy systeemdrivers. Een Turnip-driver draait het spel meestal. Kies een driverpakket (een .zip in AdrenoTools-formaat, bijv. een recente Turnip-build voor je Adreno) om het vanaf nu te gebruiken, of start het spel zoals het is.</string>
-    <string name="gpu_lost_custom">Het spel sloot de vorige keer omdat de geïnstalleerde GPU-driver vastliep:\n%1$s\n\nGa terug naar de systeemdriver, kies een ander driverpakket, of start het spel opnieuw met deze.</string>
+    <string name="gpu_lost_system">Het spel sloot de vorige keer omdat de GPU-driver van dit apparaat niet meer reageerde:\n%1$s\n\nDit kan gebeuren met foutieve systeemdrivers. Een Turnip-driver werkt meestal. Kies een driverpakket om vanaf nu te gebruiken (een .zip in AdrenoTools-formaat, bijvoorbeeld een recente Turnip-build voor je Adreno-GPU), of start het spel zoals het is.</string>
+    <string name="gpu_lost_custom">Het spel sloot de vorige keer omdat de geïnstalleerde GPU-driver niet meer reageerde:\n%1$s\n\nGa terug naar de systeemdriver, kies een ander driverpakket, of start het spel opnieuw met deze.</string>
     <string name="gpu_lost_unknown_driver">(onbekende driver)</string>
     <string name="gpu_lost_start">Spel starten</string>
-    <string name="gpu_lost_choose">Driverbestand kiezen…</string>
-    <string name="gpu_lost_choose_other">Ander driverbestand…</string>
+    <string name="gpu_lost_choose">Driverpakket kiezen…</string>
+    <string name="gpu_lost_choose_other">Ander driverpakket…</string>
     <string name="gpu_lost_system_driver">Terug naar de systeemdriver</string>
     <string name="gpu_driver_later">Later</string>
-    <string name="gpu_driver_switch">Overschakelen naar %1$s? Het spel herstart; de eerste start met een andere driver compileert zijn pijplijnen opnieuw en duurt langer.</string>
+    <string name="gpu_driver_switch">Overschakelen naar %1$s? Het spel herstart. De eerste start met een nieuwe driver duurt langer.</string>
     <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de systeemdriver?</string>
-    <string name="gpu_driver_failed">Het spel startte niet met GPU-driver %1$s, dus draait hij weer op de systeemdriver. Je kunt de driver opnieuw kiezen bij Graphics › GPU-driver.</string>
+    <string name="gpu_driver_failed">Het spel startte niet met GPU-driver %1$s, dus draait hij weer op de systeemdriver. Je kunt de driver opnieuw kiezen bij Graphics › Geavanceerd › GPU-driver.</string>
     <string name="crash_title">Het spel sloot onverwacht</string>
     <string name="crash_text">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens.</string>
     <string name="crash_share">Crashlog delen</string>
@@ -539,13 +555,13 @@
     <string name="game_log_share">Spellog delen</string>
     <string name="game_log_subject">Paint Splash-spellog</string>
     <string name="game_log_failed">Het spellog kon niet worden verzameld.</string>
-    <string name="game_log_text">Verzamelt het log van dit spel van de huidige run, met wat nodig is om een probleem te reproduceren: app- en spelversie, apparaat, GPU en driver, en de instellingen. Alleen de eigen regels van deze app worden genomen, niets van andere apps. Niets persoonlijks is erin: geen namen of accounts, en mappaden, links, e-mail, netwerk- en Bluetooth-adressen en apparaat-ID\'s worden weggelaten. De zip gaat dan waar je kiest in het deelmenu.\n\nMet de schakelaar aan worden ook de savebestanden toegevoegd: je voortgang zoals laatst opgeslagen in het spel.</string>
+    <string name="game_log_text">Verzamelt het logboek van de app van deze sessie, met wat nodig is om een probleem na te bootsen: app- en spelversie, apparaat, GPU en driver, en de instellingen. Het bevat alleen de eigen regels van deze app, niets van andere apps en niets persoonlijks: geen namen of accounts, en geen mappaden, links, e-mailadressen, netwerk- of Bluetooth-adressen of apparaat-ID\'s. Het .zip-bestand gaat daarna naar waar je kiest in het deelmenu.\n\nMet de schakelaar aan worden ook de savebestanden toegevoegd: je voortgang zoals laatst opgeslagen in het spel.</string>
     <string name="game_log_saves">Savebestanden meenemen</string>
     <string name="game_log_share_button">Delen</string>
     <string name="crash_start_game">Spel starten</string>
     <string name="crash_without_packs">Starten zonder modpacks</string>
     <string name="crash_subject">Paint Splash-crashlog</string>
-    <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: shaders worden opnieuw gecompileerd als scènes verschijnen, dus het eerste bezoek aan elke scène laadt trager en kan haperen. Saves, save states en instellingen blijven. (Niet-opgeslagen voortgang gaat verloren.)</string>
+    <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves, save states en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="clear_shaders_restart">Wissen en herstarten</string>
     <string name="on">aan</string>
     <string name="off">uit</string>
@@ -571,7 +587,7 @@
     <string name="edit_presets">Presets</string>
     <string name="edit_reset">Terugzetten</string>
     <string name="edit_done">Klaar</string>
-    <string name="edit_help">Sleep om te verplaatsen (vergrendelt op het raster terwijl Raster aan is), knijp of Grootte om te vergroten, tik om te selecteren.</string>
+    <string name="edit_help">Sleep om te verplaatsen (klikt vast aan het raster zolang Raster aan staat), knijp of Grootte om te vergroten, tik om te selecteren.</string>
     <string name="edit_opacity_one">Dekking: alleen de geselecteerde besturing (tik op een lege plek voor alle)</string>
     <string name="edit_opacity_all">Dekking: alle besturingen (tik op een besturing voor alleen die)</string>
     <string name="lp_title">Indelingspresets</string>
@@ -596,40 +612,40 @@
     <string name="lp_import_skipped">%1$d overgeslagen</string>
     <string name="edit_layout_classic">Klassieke indeling</string>
     <string name="edit_layout_flexible">Flexibele indeling: de sticks verschijnen waar je duimen landen</string>
-    <string name="tv_setup_text">Op een tv: je speelt met een gamecontroller (Bluetooth of USB); de afstandsbediening werkt in de menu\'s. Als deze tv geen bestandskiezer heeft, kopieer de bestanden in deze map (met adb push, of een bestandsbeheerder die dat mag) en kies “Gebruik de bestanden in de map van de app”:\n%1$s</string>
+    <string name="tv_setup_text">Op een tv speel je met een gamecontroller (Bluetooth of USB); de afstandsbediening werkt in de menu\'s. Als deze tv geen bestandskiezer heeft, kopieer de bestanden naar deze map (met adb push, of een bestandsbeheerder die hem kan openen) en kies “Gebruik de bestanden in de map van de app”:\n%1$s</string>
     <string name="tv_import_button">Gebruik de bestanden in de map van de app</string>
     <string name="tv_import_title">Bestanden in de map van de app</string>
     <string name="tv_import_empty">De map is leeg. Kopieer een Cemu-archief (.wua) van je spel in:\n%1$s\n\nBijvoorbeeld vanaf een computer: adb push MyGame.wua %1$s/</string>
     <string name="tv_no_chooser_title">Geen bestandskiezer</string>
-    <string name="tv_no_chooser">Dit apparaat heeft geen bestandskiezer voor apps (gebruikelijk op tv\'s). Installeer een bestandsbeheerder die er een aanbiedt, of kopieer de bestanden met adb push in deze map:\n%1$s</string>
-    <string name="pad_title">Telefoon als GamePad</string>
+    <string name="tv_no_chooser">Dit apparaat heeft geen bestandskiezer voor apps (vaak zo op tv\'s). Installeer een bestandsbeheerder die er een biedt, of kopieer de bestanden met adb push naar deze map:\n%1$s</string>
+    <string name="pad_title">GamePad voor een ander apparaat</string>
     <string name="opt_page_devices">Andere apparaten</string>
-    <string name="opt_page_devices_hint">Telefoons, tablets en tv\'s samen in hetzelfde wifi: één draait het spel, de andere zijn zijn GamePad of zijn scherm</string>
-    <string name="devices_note">Één apparaat draait het spel, de andere doen mee in hetzelfde wifi.\n\nHet spel hier, de afbeelding op een tv of tablet: zet “Anderen kunnen dit apparaat joinen” hieronder aan. Dan op de tv of tablet: Spel &gt; Andere apparaten &gt; Het scherm van een ander apparaat zijn.\n\nHet spel op een tv, dit apparaat als de GamePad: Speel op een ander scherm.\n\nEen apparaat zonder het spel doet meteen mee: houd het app-pictogram lang ingedrukt (GamePad of Scherm), of de knoppen op zijn instelscherm.</string>
-    <string name="devices_note_tv">Één apparaat draait het spel, de andere doen mee in hetzelfde wifi.\n\nHet spel hier, een telefoon of tablet als de GamePad: laat “Anderen kunnen dit apparaat joinen” aan staan. Op de telefoon: Spel &gt; Andere apparaten &gt; Speel op een ander scherm, of houd het app-pictogram lang ingedrukt &gt; GamePad.\n\nHet spel op een telefoon, deze tv als zijn scherm: zet op de telefoon Spel &gt; Andere apparaten &gt; “Anderen kunnen dit apparaat joinen” aan, kies dan hier Het scherm van een ander apparaat zijn.</string>
+    <string name="opt_page_devices_hint">Gebruik een tweede telefoon, tablet of tv op hetzelfde wifi-netwerk als GamePad of als scherm</string>
+    <string name="devices_note">Eén apparaat draait het spel. De andere doen mee op hetzelfde wifi-netwerk.\n\nHet spel hier, het beeld op een tv of tablet: zet hieronder “Anderen kunnen dit apparaat joinen” aan. Kies dan op de tv of tablet Spel &gt; Andere apparaten &gt; Het scherm van een ander apparaat zijn.\n\nHet spel op een tv, dit apparaat als de GamePad: kies “Op een ander scherm spelen”.\n\nEen apparaat zonder het spel kan meteen meedoen: houd het app-pictogram lang ingedrukt en kies GamePad of Scherm, of gebruik de knoppen op zijn instelscherm.</string>
+    <string name="devices_note_tv">Eén apparaat draait het spel. De andere doen mee op hetzelfde wifi-netwerk.\n\nHet spel hier, een telefoon of tablet als de GamePad: laat “Anderen kunnen dit apparaat joinen” aan. Kies op de telefoon of tablet Spel &gt; Andere apparaten &gt; Op een ander scherm spelen, of houd het app-pictogram lang ingedrukt en kies GamePad.\n\nHet spel op een telefoon, deze tv als zijn scherm: zet op de telefoon Spel &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan en kies dan hier “Het scherm van een ander apparaat zijn”.</string>
     <string name="opt_pad_host">Anderen kunnen dit apparaat joinen</string>
-    <string name="opt_pad_host_hint">Dit apparaat draait het spel: telefoons, tablets en tv\'s met de app in hetzelfde wifi vinden het en worden zijn GamePad of zijn scherm. Standaard aan op een tv.</string>
+    <string name="opt_pad_host_hint">Laat andere apparaten met de app op hetzelfde wifi-netwerk meedoen als GamePad of als scherm</string>
     <string name="opt_pad_play">Op een ander scherm spelen</string>
-    <string name="opt_pad_play_hint">Dit apparaat wordt de GamePad van een tv, telefoon of tablet die deze app draait in hetzelfde netwerk: die toont het spel, dit scherm dat van de GamePad. Je saves gaan mee.</string>
-    <string name="pad_become_text">Het spel hier sluit (opgeslagen zoals bij Stoppen), en dit apparaat zoekt naar tv\'s, telefoons en tablets die de app draaien in je netwerk.</string>
+    <string name="opt_pad_play_hint">Dit apparaat wordt de GamePad voor een spel dat op een ander apparaat draait. Je saves gaan mee.</string>
+    <string name="pad_become_text">Het spel hier wordt opgeslagen en gesloten. Daarna zoekt dit apparaat naar apparaten met de app op hetzelfde wifi-netwerk.</string>
     <string name="pad_become">Zoeken</string>
-    <string name="pad_searching">Naar apparaten zoeken die de app draaien in dit netwerk…</string>
-    <string name="pad_none_hint">Op het andere apparaat: de app open, Spel &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan, en beide in hetzelfde wifi.</string>
+    <string name="pad_searching">Zoeken naar apparaten met de app op dit wifi-netwerk…</string>
+    <string name="pad_none_hint">Open op het andere apparaat de app en zet Spel &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
     <string name="pad_address">Adres invoeren…</string>
-    <string name="pad_address_hint">Het adres van de tv in het netwerk (bijvoorbeeld 192.168.1.20), als hij niet vanzelf wordt gevonden:</string>
+    <string name="pad_address_hint">Het adres van het andere apparaat in het netwerk (bijvoorbeeld 192.168.1.20), als het niet vanzelf wordt gevonden:</string>
     <string name="pad_leave_search">Stoppen met zoeken en terug naar het begin?</string>
     <string name="pad_keep_looking">Blijf zoeken</string>
     <string name="pad_back_to_game">Terug naar het spel</string>
     <string name="pad_connecting">Met %1$s verbinden…</string>
     <string name="pad_failed">Geen verbinding: %1$s</string>
-    <string name="local_network_denied">Andere apparaten in deze wifi zijn alleen bereikbaar met de toestemming Apparaten in de buurt. Sta die toe in de instellingen van deze app (Rechten > Apparaten in de buurt) en probeer het opnieuw.</string>
+    <string name="local_network_denied">Om andere apparaten op dit wifi-netwerk te vinden, heeft de app de toestemming Apparaten in de buurt nodig. Sta die toe in de instellingen van deze app onder Rechten &gt; Apparaten in de buurt en probeer het opnieuw.</string>
     <string name="local_network_settings">Instellingen openen</string>
-    <string name="pad_lost">De verbinding met het andere apparaat is verloren. Opnieuw proberen…</string>
-    <string name="pad_code_title">Code</string>
+    <string name="pad_lost">De verbinding met het andere apparaat is verbroken. Opnieuw proberen…</string>
+    <string name="pad_code_title">Koppelcode</string>
     <string name="pad_code_text">Typ de code die het andere apparaat toont:</string>
     <string name="pad_code_wrong">Verkeerde code. Typ de code die het andere apparaat toont:</string>
-    <string name="pad_old_version">De tv heeft een andere versie van de app. Installeer dezelfde versie op beide.</string>
-    <string name="pad_waiting">Verbonden met %1$s. De afbeelding komt zodra het spel daar draait.</string>
+    <string name="pad_old_version">Het andere apparaat heeft een andere versie van de app. Installeer op beide dezelfde versie.</string>
+    <string name="pad_waiting">Verbonden met %1$s. Het beeld verschijnt zodra het spel daar draait.</string>
     <string name="pad_send_game_title">%1$s heeft geen spelbestanden</string>
     <string name="pad_send_game_text">De spelbestanden van dit apparaat (%1$s) naar %2$s sturen? Het bereidt dan het spel voor, wat even duurt.</string>
     <string name="pad_send">Sturen</string>
@@ -638,7 +654,7 @@
     <string name="pad_send_failed">Sturen mislukt.</string>
     <string name="pad_space_states">%1$s heeft maar %2$s vrije opslag: save states (%3$s) blijven op dit apparaat, de rest gaat nu mee. Maak daar opslag vrij om ze ook mee te brengen.</string>
     <string name="pad_space_none">%1$s heeft maar %2$s vrije opslag, ongeveer %3$s zijn nodig: er is niets gestuurd. Maak daar opslag vrij en verbind opnieuw.</string>
-    <string name="pad_tv_preparing">%1$s bereidt het spel voor. De afbeelding komt zodra het draait.</string>
+    <string name="pad_tv_preparing">%1$s bereidt het spel voor. Het beeld verschijnt zodra het draait.</string>
     <string name="pad_saves_restart">Je saves staan op %1$s: het herstart ermee…</string>
     <string name="pad_end_saving">Saves terugbrengen…</string>
     <string name="pad_touch_buttons">Aanraakknoppen</string>
@@ -653,35 +669,35 @@
     <string name="pad_tv_left">%1$s is geen GamePad meer.</string>
     <string name="pad_tv_receiving">%1$s van %2$s ontvangen: %3$d %%</string>
     <string name="pad_tv_game_failed">De spelbestanden konden niet op hun plek worden gezet.</string>
-    <string name="pad_tv_restart">De saves van de telefoon zijn hier: het spel herstart.</string>
+    <string name="pad_tv_restart">De saves van het andere apparaat zijn hier: het spel herstart.</string>
     <string name="pad_picture">GamePad-afbeelding</string>
-    <string name="pad_picture_text">De grootte waarin het andere apparaat de GamePad-afbeelding stuurt (nu: %1$s). Groter is scherper maar vraagt meer van beide apparaten en het netwerk. Geen: dit apparaat is alleen een controller; het andere apparaat behoudt de GamePad-afbeelding (+ toont hem daar) en stuurt niets.</string>
+    <string name="pad_picture_text">De grootte van het GamePad-beeld dat het andere apparaat stuurt (nu: %1$s). Groter is scherper maar vraagt snellere apparaten en een sneller netwerk. Geen: dit apparaat is alleen een controller. Het andere apparaat houdt het GamePad-beeld, en + toont het daar.</string>
     <string name="pad_picture_none">Geen (controller)</string>
     <string name="pad_screen_options">OPTIES</string>
-    <string name="pad_picture_on_tv">De GamePad-afbeelding blijft op de tv: + toont hem daar.</string>
-    <string name="pad_other_release">Het andere apparaat speelt de %1$s-versie van het spel, dit de %2$s-versie. De spel-save gaat toch mee (geschikt gemaakt voor de andere versie); save states kunnen niet: ze horen bij het spel van één versie, dus ze blijven waar ze zijn.</string>
+    <string name="pad_picture_on_tv">Het GamePad-beeld blijft op het andere apparaat: + toont het daar.</string>
+    <string name="pad_other_release">Het andere apparaat heeft de %1$s-versie van het spel, dit apparaat de %2$s-versie. Je spel-save gaat toch mee. Save states werken alleen met de versie waarop ze zijn gemaakt, dus die blijven waar ze zijn.</string>
     <string name="pad_screen_title">Scherm voor een ander apparaat</string>
-    <string name="pad_screen_become_text">Het spel hier sluit (opgeslagen zoals bij Stoppen), en dit apparaat zoekt naar een apparaat dat de app draait in je netwerk om zijn scherm te zijn: het toont het spel en speelt zijn geluid, het andere speelt en toont de GamePad.</string>
-    <string name="pad_screen_picture">Spelafbeelding</string>
-    <string name="pad_screen_picture_text">De grootte waarin het andere apparaat de spelafbeelding stuurt (nu: %1$s). Groter is scherper maar vraagt meer van het netwerk.</string>
+    <string name="pad_screen_become_text">Het spel hier wordt opgeslagen en gesloten. Daarna zoekt dit apparaat een apparaat met de app op hetzelfde wifi-netwerk en wordt zijn scherm: het toont het spel en speelt het geluid af. Het andere apparaat draait het spel en toont het GamePad-beeld.</string>
+    <string name="pad_screen_picture">Tv-beeld</string>
+    <string name="pad_screen_picture_text">De grootte van het tv-beeld dat het andere apparaat stuurt (nu: %1$s). Groter is scherper maar vraagt een sneller netwerk.</string>
     <string name="opt_pad_screen">Het scherm van een ander apparaat zijn</string>
-    <string name="opt_pad_screen_hint">Dit apparaat toont het spel van een telefoon of tablet die deze app draait in hetzelfde netwerk (en speelt zijn geluid): die draait het spel, toont de GamePad en is de controller. Voor een zwak apparaat met een groot scherm.</string>
+    <string name="opt_pad_screen_hint">Dit apparaat toont het spel dat een telefoon of tablet draait, en speelt het geluid af. Goed voor een groot, traag apparaat.</string>
     <string name="pad_tv_screen_joined">%1$s is nu het scherm.</string>
     <string name="pad_sound_screen">Geluid hier</string>
     <string name="pad_sound_pad">GamePad-geluiden hier</string>
-    <string name="pad_delays">Vertraging: afbeelding %1$s ms, netwerk heen-en-terug %2$s ms, geluid %3$s ms</string>
+    <string name="pad_delays">Vertraging: beeld %1$s ms, netwerk %2$s ms, geluid %3$s ms</string>
     <string name="shortcut_pad">GamePad</string>
     <string name="shortcut_pad_long">GamePad voor een ander apparaat</string>
     <string name="shortcut_screen">Scherm</string>
     <string name="shortcut_screen_long">Scherm voor een ander apparaat</string>
     <string name="pad_console_options">Consoleopties</string>
-    <string name="pad_send_game_code_text">De spelbestanden van dit apparaat (%1$s) naar %2$s sturen? Dit apparaat bereidt eerst de spelcode voor zijn processor voor (enkele minuten hier), zodat %2$s het spel meteen kan starten in plaats van het zelf voor te bereiden, wat daar veel langer duurt.</string>
+    <string name="pad_send_game_code_text">De spelbestanden van dit apparaat (%1$s) naar %2$s sturen? Dit apparaat bereidt eerst de spelcode voor %2$s voor, dat duurt een paar minuten. %2$s kan het spel dan meteen starten; daar voorbereiden zou veel langer duren.</string>
     <string name="pad_preparing_code">Spelcode voor %1$s voorbereiden: %2$d van %3$d</string>
     <string name="pad_what_code">de spelcode</string>
     <string name="tv_setup_screen">Of zonder spelbestanden hier: kies “Het scherm van een ander apparaat zijn”. Een telefoon of tablet met de app en je spel draait het dan en is de GamePad; deze tv toont het spel en speelt zijn geluid.</string>
-    <string name="drc_game_there">Spelafbeelding daar (tv via cast of kabel)</string>
+    <string name="drc_game_there">Tv-beeld</string>
     <string name="pad_code_title_other">%1$s bereidt zijn spelcode voor</string>
-    <string name="pad_code_offer">%1$s bereidt de spelcode zelf voor voor zijn processor, wat daar lang kan duren (op een tv-box tot een uur). Dit apparaat kan het in enkele minuten doen en sturen; %1$s start dan het spel. Hier voorbereiden?</string>
+    <string name="pad_code_offer">%1$s bereidt de spelcode zelf voor, wat daar lang kan duren: tot een uur op een tv-box. Dit apparaat kan het in een paar minuten en het opsturen. Hier voorbereiden?</string>
     <string name="pad_code_prepare">Hier voorbereiden</string>
     <string name="choice_text">Hoe wil je nu spelen?</string>
     <string name="choice_here">Hier spelen</string>
@@ -690,33 +706,33 @@
     <string name="choice_pad_text">Een ander apparaat draait het spel, dit is zijn GamePad.</string>
     <string name="choice_screen">Op een apparaat wachten</string>
     <string name="choice_screen_text">Dit apparaat toont het spel van een telefoon of tablet die ermee joinet.</string>
-    <string name="choice_later">Deze pagina komt bij elke start: Spel &gt; Andere apparaten &gt; Kies bij de start.</string>
-    <string name="pad_none_hint_screen">Op de telefoon of tablet met het spel: Spel &gt; Andere apparaten &gt; Op een tv tonen, kies dan dit apparaat. Of deze vindt hem hier zodra Anderen kunnen dit apparaat joinen daar aan is (beide in hetzelfde wifi): het eerste gevonden apparaat wordt gejoined.</string>
+    <string name="choice_later">Deze pagina verschijnt bij elke start. Wijzigen: Spel &gt; Andere apparaten &gt; Bij de start kiezen.</string>
+    <string name="pad_none_hint_screen">Kies op de telefoon of tablet met het spel Spel &gt; Andere apparaten &gt; Op een ander scherm tonen en dan dit apparaat. Of zet daar “Anderen kunnen dit apparaat joinen” aan: dit apparaat doet dan mee met het eerste dat het vindt. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
     <string name="receiver_close">Sluiten</string>
     <string name="receiver_leave">Stoppen met zoeken en sluiten?</string>
     <string name="search_splash">Plons!</string>
     <string name="search_boom">Boem!</string>
     <string name="opt_start_choice">Bij de start kiezen</string>
-    <string name="opt_start_choice_hint">Elke start van de app vraagt eerst: hier spelen, de GamePad van een ander apparaat zijn, of wachten op een apparaat en zijn scherm zijn.</string>
+    <string name="opt_start_choice_hint">Vraagt bij elke start: hier spelen, de GamePad van een ander apparaat zijn, of zijn scherm zijn</string>
     <string name="pad_tv_code_screen">%1$s wil het scherm van dit apparaat zijn. Typ deze code erop: %2$s</string>
-    <string name="opt_pad_cast">Op een tv tonen</string>
-    <string name="opt_pad_cast_hint">Kies een tv of tablet die wacht om het scherm te zijn (de scherm-app daar open, of Het scherm van een ander apparaat zijn daar): hij toont het spel en speelt zijn geluid, dit apparaat blijft de GamePad. Geen code te typen.</string>
-    <string name="pad_cast_looking">Naar schermen zoeken in dit wifi… Op de tv: de scherm-app open (of Spel &gt; Andere apparaten &gt; Het scherm van een ander apparaat zijn daar).</string>
+    <string name="opt_pad_cast">Op een ander scherm tonen</string>
+    <string name="opt_pad_cast_hint">Kies een tv of tablet die wacht om het scherm te zijn. Dit apparaat blijft de GamePad.</string>
+    <string name="pad_cast_looking">Zoeken naar schermen op dit wifi-netwerk… Open op de tv de app en kies “Het scherm van een ander apparaat zijn”.</string>
     <string name="pad_cast_pick">Deze wachten om het scherm te zijn. Kies er een: hij joinet dit apparaat.</string>
     <string name="pad_cast_sent">%1$s vragen om het scherm te zijn…</string>
     <string name="pad_cast_failed">%1$s antwoordde niet. Staat zijn zoekpagina nog open?</string>
     <string name="opt_backup_save">Back-up van de save</string>
-    <string name="opt_backup_save_hint">Sla de spel-save (je voortgang) op in een back-upbestand</string>
+    <string name="opt_backup_save_hint">Kopieert je spel-save (je voortgang) naar een back-upbestand</string>
     <string name="opt_restore_save">Save herstellen</string>
-    <string name="opt_restore_save_hint">Vervang de spel-save door die uit een back-up; het spel herstart</string>
+    <string name="opt_restore_save_hint">Vervangt je spel-save door die uit een back-up. Het spel herstart.</string>
     <string name="opt_delete_save">Save verwijderen</string>
-    <string name="opt_delete_save_hint">Verwijder de spel-save (je voortgang); save states, instellingen en spelbestanden blijven</string>
+    <string name="opt_delete_save_hint">Verwijdert je spel-save (je voortgang). Save states, instellingen en spelbestanden blijven.</string>
     <string name="opt_remove_game">Spelbestanden verwijderen</string>
-    <string name="opt_remove_game_hint">Maak de ruimte van het geïmporteerde spel vrij; je save blijft en het spel kan opnieuw worden geïmporteerd</string>
+    <string name="opt_remove_game_hint">Maakt de opslag van de spelbestanden vrij. Je spel-save blijft en je kunt het spel opnieuw instellen.</string>
     <string name="remove_game_title">Spelbestanden verwijderen</string>
-    <string name="remove_game_text">Dit verwijdert de geïmporteerde spelbestanden en alles wat ervan is gemaakt: het uitgepakte spel, de gecompileerde spelcode en de menuplaatjes, het lettertype en de geluiden uit het spel.\n\nBlijft: je spel-save, save states, back-ups, instellingen, crashlogs, GPU-drivers, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw importeren en opnieuw kiezen tussen gehercompileerde en gedecompileerde code.</string>
+    <string name="remove_game_text">Dit verwijdert de spelbestanden en alles wat ervan is gemaakt: het uitgepakte spel, de voorbereide spelcode en de menuplaatjes, het lettertype en de geluiden uit het spel.\n\nBlijft: je spel-save, save states, back-ups, instellingen, crashlogs, GPU-drivers, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen en opnieuw kiezen tussen de gehercompileerde en gedecompileerde versie.</string>
     <string name="remove_game_go">Verwijderen</string>
-    <string name="remove_game_done">De spelbestanden zijn verwijderd. Importeer het spel opnieuw om te spelen; je save is er nog.</string>
+    <string name="remove_game_done">De spelbestanden zijn verwijderd. Stel het spel opnieuw in om te spelen. Je spel-save is er nog.</string>
     <string name="remove_progress">%1$d van %2$d bestanden</string>
     <plurals name="remove_failed">
         <item quantity="one">%1$d bestand kon niet worden verwijderd:\n%2$s</item>
@@ -725,11 +741,11 @@
     <string name="remove_error">Het verwijderen is gestopt: %1$s</string>
     <string name="remove_busy">Het spel wordt geïmporteerd of de code ervan gecompileerd. Probeer het opnieuw als dat klaar is.</string>
     <string name="delete_save_title">Save verwijderen</string>
-    <string name="delete_save_text">Dit verwijdert de spel-save (je voortgang), ook de vorige die de laatste herstelling heeft bewaard. Dit kan niet ongedaan worden gemaakt: maak eerst een back-up van de save als je die later misschien nog wilt.\n\nBlijft: save states, back-ups, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
+    <string name="delete_save_text">Dit verwijdert je spel-save (je voortgang), en ook de vorige save die de laatste herstelling heeft bewaard. Dit kan niet ongedaan worden gemaakt: maak eerst een back-up van de save als je die later misschien nog wilt.\n\nBlijft: save states, back-ups, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
     <string name="delete_save_go">Verwijderen</string>
     <string name="delete_save_done">De spel-save is verwijderd.</string>
     <string name="restore_save_none">Geen spel-save bij wat je hebt gekozen.</string>
     <string name="restore_save_text">De huidige spel-save vervangen door die uit %1$s? Het spel herstart.</string>
     <string name="opt_low_latency_audio">Audio met lage latentie</string>
-    <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Wordt van kracht bij de volgende start</string>
+    <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>
 </resources>
