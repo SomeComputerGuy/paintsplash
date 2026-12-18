@@ -3,7 +3,7 @@ package io.github.somecomputerguy.paintsplash;
 final class BannerFit {
     static final float IMAGE_W = 1920, IMAGE_H = 1080;
     static final float TITLE_L = 514, TITLE_T = 56, TITLE_R = 1610, TITLE_B = 287;
-    static final float FREE_L = 380, FREE_T = 310, FREE_R = 1540, FREE_B = 850;
+    static final float FREE_L = 460, FREE_R = 1440;
     static final float MARGIN = 0.04f;
 
     private BannerFit() {}
@@ -22,10 +22,14 @@ final class BannerFit {
 
     static float[] box(float[] p, float w, float h, float m) {
         float s = p[0], tx = p[1], ty = p[2];
-        return new float[] {Math.max(m, FREE_L * s + tx), Math.max(m, FREE_T * s + ty), Math.min(w - m, FREE_R * s + tx), Math.min(h - m, FREE_B * s + ty)};
+        return new float[] {Math.max(m, FREE_L * s + tx), Math.max(m, TITLE_B * s + ty), Math.min(w - m, FREE_R * s + tx), h - m};
     }
 
-    static float[] dialog(float[] box, float h, float m) { return new float[] {box[0], box[1], box[2], h - m}; }
+    static float cardTop(float slot, float card) { return Math.max(0, slot - card) * 3 / 4; }
+
+    static float progressTop(float slot, float card) { return Math.max(0, slot - card) / 2; }
+
+    static float[] dialog(float[] box, float h, float m) { return new float[] {box[0], m, box[2], h - m}; }
 
     static boolean inside(float[] p, float l, float t, float r, float b) {
         float s = p[0], tx = p[1], ty = p[2];
