@@ -440,17 +440,18 @@
     <string name="res_scaled_down">%1$s×（%2$s、GPU負荷が少なめ）</string>
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>
-    <string name="backup_title">セーブの読み込み / 書き出し</string>
+    <string name="backup_title">バックアップと復元</string>
     <string name="backup_export_title">書き出す</string>
     <string name="backup_states">ステート（%1$d MB）</string>
     <string name="backup_save_file">ファイルとして保存…</string>
     <string name="backup_scanning">セーブを探しています…</string>
     <string name="backup_exporting">書き出し中…</string>
     <string name="backup_exported">「%1$s」に書き出しました。</string>
-    <string name="backup_import_how">ここで作ったバックアップ（Paint Splash backup ….zip）、またはファイルそのものをまとめて選んでください（最初のものを長押しして、ほかをタップ）：セーブデータのファイル、ステートのslot1–5.binと.png。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
+    <string name="backup_import_how">ここで作ったバックアップ（Paint Splash backup ….zip）、またはステートのslot1–5.binと.pngのファイルをまとめて選んでください（最初のものを長押しして、ほかをタップ）。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
+    <string name="restore_save_how">ここで作ったバックアップ（Paint Splash backup ….zip）、またはセーブデータのファイルをまとめて選んでください（最初のものを長押しして、ほかをタップ）。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
     <string name="backup_choose_files">ファイルを選ぶ…</string>
     <string name="backup_picked_files">選んだファイル</string>
-    <string name="backup_nothing_files">選んだファイルにセーブデータもステート（slot1–5.bin）もありません。</string>
+    <string name="backup_nothing_files">選んだファイルにステート（slot1–5.bin）も設定もありません。セーブデータは「セーブデータを元にもどす」で復元します。</string>
     <string name="backup_import_title">読み込む（今あるものを置き換えます）</string>
     <string name="backup_import_states">ステート：枠 %1$s</string>
     <string name="backup_import_go">読み込む</string>
@@ -705,7 +706,11 @@
     <string name="remove_game_go">削除</string>
     <string name="remove_game_done">ゲームファイルを削除しました。遊ぶにはゲームをもう一度取りこんでください。セーブデータは残っています。</string>
     <string name="remove_progress">%2$d個中%1$d個のファイル</string>
-    <string name="remove_failed">%1$d個のファイルを削除できませんでした：\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="other">%1$d個のファイルを削除できませんでした：\n%2$s</item>
+    </plurals>
+    <string name="remove_error">削除が止まりました：%1$s</string>
+    <string name="remove_busy">ゲームの読み込みかコードのコンパイルの最中です。終わってからもう一度試してください。</string>
     <string name="delete_save_title">セーブデータを削除</string>
     <string name="delete_save_text">セーブデータ（進行状況）を削除します。前回元にもどしたときに残した以前のセーブデータも削除します。元にはもどせません。あとで使うかもしれない場合は、先にバックアップしてください。\n\n残るもの：ステート、バックアップ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
     <string name="delete_save_go">削除</string>

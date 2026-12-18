@@ -441,17 +441,18 @@
     <string name="res_scaled_down">%1$s× (%2$s, weniger GPU-Last)</string>
     <string name="res_restart_now">Jetzt neu starten</string>
     <string name="res_restart_later">Später</string>
-    <string name="backup_title">Spielstände importieren / exportieren</string>
+    <string name="backup_title">Sichern und wiederherstellen</string>
     <string name="backup_export_title">Exportieren</string>
     <string name="backup_states">Speicherstände (%1$d MB)</string>
     <string name="backup_save_file">Als Datei speichern…</string>
     <string name="backup_scanning">Suche nach Spielständen…</string>
     <string name="backup_exporting">Wird exportiert…</string>
     <string name="backup_exported">Exportiert nach „%1$s“.</string>
-    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien selbst zusammen (die erste lange drücken, dann die anderen antippen): die Dateien eines Spielstands, slot1–5.bin und .png von Speicherständen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien slot1–5.bin und .png von Speicherständen zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="restore_save_how">Wähle eine hier erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien eines Spielstands zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="backup_choose_files">Dateien auswählen…</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
-    <string name="backup_nothing_files">Kein Spielstand und keine Speicherstände (slot1–5.bin) unter den gewählten Dateien.</string>
+    <string name="backup_nothing_files">Keine Speicherstände (slot1–5.bin) und keine Einstellungen unter den gewählten Dateien. Einen Spielstand stellt „Spielstand wiederherstellen“ wieder her.</string>
     <string name="backup_import_title">Importieren (ersetzt, was da ist)</string>
     <string name="backup_import_states">Speicherstände: Platz %1$s</string>
     <string name="backup_import_go">Importieren</string>
@@ -706,7 +707,12 @@
     <string name="remove_game_go">Entfernen</string>
     <string name="remove_game_done">Die Spieldateien sind entfernt. Importiere das Spiel wieder, um zu spielen; dein Spielstand ist noch da.</string>
     <string name="remove_progress">%1$d von %2$d Dateien</string>
-    <string name="remove_failed">%1$d Dateien konnten nicht entfernt werden:\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="one">%1$d Datei konnte nicht entfernt werden:\n%2$s</item>
+        <item quantity="other">%1$d Dateien konnten nicht entfernt werden:\n%2$s</item>
+    </plurals>
+    <string name="remove_error">Das Entfernen wurde abgebrochen: %1$s</string>
+    <string name="remove_busy">Das Spiel wird gerade importiert oder sein Code übersetzt. Versuche es wieder, wenn das fertig ist.</string>
     <string name="delete_save_title">Spielstand löschen</string>
     <string name="delete_save_text">Das löscht den Spielstand (deinen Fortschritt), auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
     <string name="delete_save_go">Löschen</string>

@@ -130,13 +130,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // page in PadActivity's process: nothing of the game loaded for the other two); "play here" comes back with
         // EXTRA_CHOSEN
         if (BuildConfig.REMOTE_PLAY && !libraryLoaded && state == null && !getIntent().getBooleanExtra(EXTRA_CHOSEN, false)
-                && getSharedPreferences("settings", MODE_PRIVATE).getBoolean(PREF_START_CHOICE, false)) {
+                && getSharedPreferences("settings", MODE_PRIVATE).getBoolean(PREF_START_CHOICE, false)
+                && Backup.pendingRemoval(getNoBackupFilesDir()) == null) {
             PadActivity.open(this, PadActivity.ROLE_CHOOSE);
             finish();
             return;
         }
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        if (state != null) importSaveOnly = state.getBoolean(STATE_IMPORT_SAVE_ONLY);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
@@ -184,11 +186,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // the crash log's app section, kept current while settings change
         CrashLogs.updateInfo(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(crashInfoUpdater);
-        String remove = getIntent().getStringExtra(RestartActivity.EXTRA_REMOVE);
-        getIntent().removeExtra(RestartActivity.EXTRA_REMOVE);
+        String remove = Backup.pendingRemoval(getNoBackupFilesDir());
         if (started) showGame();
-        else if (remove != null) removeNow(remove.equals(REMOVE_SAVE));
+        else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
         else checkAndStart();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean(STATE_IMPORT_SAVE_ONLY, importSaveOnly);
     }
 
     // ------------------------------------------------------------------ game language
@@ -715,7 +722,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (WorkService.Work.takeFinished(this)) return;
-        File keep = new File(baseDir(), "game-before-extract"); if (new File(gameDir()).exists()) Backup.deleteTree(keep); else if (keep.exists()) keep.renameTo(new File(gameDir()));
+        Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()));
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
         if (problem != null) {
             showSetup(problem, false);
@@ -2832,20 +2839,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void restartForPacks() { restartApp(); }
 
+    private static final String STATE_IMPORT_SAVE_ONLY = "import_save_only";
     private boolean importSaveOnly;
 
     void restoreSave() {
         importSaveOnly = true;
-        askImportFiles(R.string.opt_restore_save);
+        askImportFiles(R.string.opt_restore_save, R.string.restore_save_how);
     }
 
     void chooseImport() {
         importSaveOnly = false;
-        askImportFiles(R.string.opt_import);
+        askImportFiles(R.string.opt_import, R.string.backup_import_how);
     }
 
-    private void askImportFiles(int title) {
-        new GameDialog(this).title(title).message(R.string.backup_import_how)
+    private void askImportFiles(int title, int how) {
+        new GameDialog(this).title(title).message(how)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.backup_choose_files, () -> {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -2877,17 +2885,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 return "";
             }, r -> {
                 if (r.startsWith("!")) info(getString(R.string.backup_failed, r.substring(1)));
-                else if (found[0].empty()) info(getString(R.string.backup_nothing_files));
                 else chooseWhatToImport(found[0]);
             });
             return;
         }
-        Backup.Found f = Backup.fromFiles(names, kept, getString(R.string.backup_picked_files));
-        if (f.empty()) {
-            info(getString(R.string.backup_nothing_files));
-            return;
-        }
-        chooseWhatToImport(f);
+        chooseWhatToImport(Backup.fromFiles(names, kept, getString(R.string.backup_picked_files)));
     }
 
     /** runs `work` off the UI thread behind a progress dialog; `done` gets null or an error */
@@ -3154,19 +3156,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void restartApp(boolean clearShaders) { restartApp(clearShaders, null); }
 
     /** restarts the game; `deleteAfter`: a file to delete once this process has ended */
-    private void restartApp(boolean clearShaders, File deleteAfter) { restartApp(clearShaders, deleteAfter, null); }
-
-    private void restartApp(boolean clearShaders, File deleteAfter, String remove) {
+    private void restartApp(boolean clearShaders, File deleteAfter) {
         Native.setPaused(true);  // also writes the pipeline cache
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
         i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);
         if (deleteAfter != null) i.putExtra(RestartActivity.EXTRA_DELETE, deleteAfter.getAbsolutePath());
-        if (remove != null) i.putExtra(RestartActivity.EXTRA_REMOVE, remove);
         startActivity(i);
     }
-
-    static final String REMOVE_GAME = "game", REMOVE_SAVE = "save";
 
     void askRemoveGame() {
         new GameDialog(this).title(R.string.remove_game_title).message(R.string.remove_game_text)
@@ -3181,8 +3178,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void removeData(boolean save) {
-        if (WorkService.Work.running() != 0) return;
-        if (started) restartApp(false, null, save ? REMOVE_SAVE : REMOVE_GAME);
+        int title = save ? R.string.delete_save_title : R.string.remove_game_title;
+        if (WorkService.Work.running() != 0) {
+            new GameDialog(this).title(title).message(R.string.remove_busy).button(R.string.opt_ok, null).show();
+            return;
+        }
+        try {
+            Backup.requestRemoval(getNoBackupFilesDir(), save ? Backup.REMOVE_SAVE : Backup.REMOVE_GAME);
+        } catch (IOException e) {
+            new GameDialog(this).title(title).message(getString(R.string.remove_error, e.getMessage())).button(R.string.opt_ok, null).show();
+            return;
+        }
+        if (started) restartApp();
         else removeNow(save);
     }
 
@@ -3190,13 +3197,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String title = getString(save ? R.string.delete_save_title : R.string.remove_game_title);
         withProgressLines(title, p -> {
             Backup.Counter c = (done, total) -> p.at(getString(R.string.remove_progress, done, total));
-            List<String> failed = save ? Backup.deleteSave(baseDir(), c) : Backup.removeGame(baseDir(), getFilesDir(), getNoBackupFilesDir(), prefs, c);
+            List<String> failed;
+            try {
+                failed = Backup.runRemoval(baseDir(), getFilesDir(), getNoBackupFilesDir(), prefs, c);
+            } catch (IOException e) {
+                return "!" + e.getMessage();
+            }
             Log.i(TAG, (save ? "save" : "game files") + " removed, " + failed.size() + " not: " + failed);
             if (failed.isEmpty()) return "";
-            return getString(R.string.remove_failed, failed.size(), android.text.TextUtils.join("\n", failed.subList(0, Math.min(8, failed.size()))));
+            return getResources().getQuantityString(R.plurals.remove_failed, failed.size(), failed.size(),
+                    android.text.TextUtils.join("\n", failed.subList(0, Math.min(8, failed.size()))));
         }, res -> {
             if (!save) GameWidget.refresh(this);
-            String msg = res.startsWith("!") ? getString(R.string.remove_failed, 1, res.substring(1))
+            String msg = res.startsWith("!") ? getString(R.string.remove_error, res.substring(1))
                     : !res.isEmpty() ? res : getString(save ? R.string.delete_save_done : R.string.remove_game_done);
             new GameDialog(this).title(title).message(msg).cancelable(false).button(R.string.opt_ok, this::checkAndStart).show();
         });

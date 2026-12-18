@@ -18,7 +18,6 @@ public final class RestartActivity extends Activity {
     static final String EXTRA_CLEAR_SHADERS = "clear_shaders";
     static final String EXTRA_DELETE = "delete";  // a file in the shader cache to delete (a removed GPU driver's)
     static final String EXTRA_RESTARTED = "restarted";  // to MainActivity: a restart of the app's own (the game played stays)
-    static final String EXTRA_REMOVE = "remove";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -33,7 +32,6 @@ public final class RestartActivity extends Activity {
         int pid = getIntent().getIntExtra(EXTRA_PID, -1);
         boolean clearShaders = getIntent().getBooleanExtra(EXTRA_CLEAR_SHADERS, false);
         String delete = getIntent().getStringExtra(EXTRA_DELETE);
-        String remove = getIntent().getStringExtra(EXTRA_REMOVE);
         new Thread(() -> {
             if (pid > 0) {
                 Process.killProcess(pid);
@@ -55,7 +53,6 @@ public final class RestartActivity extends Activity {
                 Intent i = new Intent(this, MainActivity.class);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 i.putExtra(EXTRA_RESTARTED, true);
-                if (remove != null) i.putExtra(EXTRA_REMOVE, remove);
                 startActivity(i);
                 finish();
                 Process.killProcess(Process.myPid());

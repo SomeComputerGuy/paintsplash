@@ -447,17 +447,18 @@
     <string name="res_scaled_down">%1$s× (%2$s, меньшая нагрузка на GPU)</string>
     <string name="res_restart_now">Перезапустить</string>
     <string name="res_restart_later">Позже</string>
-    <string name="backup_title">Импорт / экспорт сохранений</string>
+    <string name="backup_title">Резервная копия и восстановление</string>
     <string name="backup_export_title">Экспорт</string>
     <string name="backup_states">Сохранения (%1$d МБ)</string>
     <string name="backup_save_file">Сохранить как файл…</string>
     <string name="backup_scanning">Поиск сохранений…</string>
     <string name="backup_exporting">Экспорт…</string>
     <string name="backup_exported">Экспортировано в «%1$s».</string>
-    <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash backup ….zip), или сами файлы вместе (долгое нажатие на первый, затем коснитесь остальных): файлы сохранения игры, slot1–5.bin и .png сохранённых состояний. Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
+    <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash backup ….zip), или файлы slot1–5.bin и .png сохранённых состояний вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
+    <string name="restore_save_how">Выберите резервную копию, сделанную здесь (Paint Splash backup ….zip), или файлы сохранения игры вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
     <string name="backup_choose_files">Выбрать файлы…</string>
     <string name="backup_picked_files">выбранные файлы</string>
-    <string name="backup_nothing_files">Среди выбранных файлов нет сохранения игры или сохранений (slot1–5.bin).</string>
+    <string name="backup_nothing_files">Среди выбранных файлов нет сохранённых состояний (slot1–5.bin) или настроек. Сохранение игры восстанавливается через «Восстановить сохранение».</string>
     <string name="backup_import_title">Импорт (заменяет то, что есть)</string>
     <string name="backup_import_states">Сохранения: слот %1$s</string>
     <string name="backup_import_go">Импортировать</string>
@@ -712,7 +713,14 @@
     <string name="remove_game_go">Удалить</string>
     <string name="remove_game_done">Файлы игры удалены. Чтобы играть, импортируйте игру снова; сохранение на месте.</string>
     <string name="remove_progress">%1$d из %2$d файлов</string>
-    <string name="remove_failed">Не удалось удалить файлов: %1$d\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="one">Не удалось удалить %1$d файл:\n%2$s</item>
+        <item quantity="few">Не удалось удалить %1$d файла:\n%2$s</item>
+        <item quantity="many">Не удалось удалить %1$d файлов:\n%2$s</item>
+        <item quantity="other">Не удалось удалить %1$d файла:\n%2$s</item>
+    </plurals>
+    <string name="remove_error">Удаление остановлено: %1$s</string>
+    <string name="remove_busy">Игра сейчас импортируется или её код компилируется. Повторите, когда это закончится.</string>
     <string name="delete_save_title">Удалить сохранение</string>
     <string name="delete_save_text">Будет удалено сохранение игры (ваш прогресс), а также предыдущее, оставленное последним восстановлением. Это нельзя отменить: если сохранение может понадобиться позже, сначала сделайте резервную копию.\n\nОстаются: сохранения в слотах, резервные копии, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
     <string name="delete_save_go">Удалить</string>
