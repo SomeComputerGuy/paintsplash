@@ -108,8 +108,8 @@
     <string name="opt_drc_shape_hint">Anpassen: Das GamePad-Bild behält seine 16:9-Form mit Balken. Strecken: Es füllt den ganzen Bildschirm und wird auf dessen Form gestreckt (auch auf einem Gerät, das als GamePad dient)</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
     <string name="opt_dyn_res_hint">Senkt die Renderauflösung, solange die GPU das Spiel unter seiner Bildrate hält (das Spiel wird dann langsamer), und hebt sie bis zur Einstellung oben wieder an, wenn Luft ist. Das Leistungs-Overlay zeigt den aktuellen Wert</string>
-    <string name="opt_export">Spielstände exportieren</string>
-    <string name="opt_export_hint">Spielstand und Speicherstände in eine Sicherungsdatei speichern</string>
+    <string name="opt_export">Speicherstände und Einstellungen sichern</string>
+    <string name="opt_export_hint">Speicherstände und Einstellungen in eine Sicherungsdatei speichern</string>
     <string name="opt_fg_choose_dll">Lossless.dll auswählen</string>
     <string name="opt_fg_flow">Flow-Skalierung</string>
     <string name="opt_fg_flow_hint">Auflösung der Bewegungsschätzung: niedriger ist schneller</string>
@@ -126,8 +126,8 @@
     <string name="opt_gpu_driver">GPU-Treiber</string>
     <string name="opt_gpu_driver_hint">Der des Systems oder ein installiertes Treiberpaket</string>
     <string name="opt_graphics">Grafik</string>
-    <string name="opt_import">Spielstände importieren</string>
-    <string name="opt_import_hint">Aus ihren Dateien wiederherstellen; ein importierter Spielstand startet das Spiel neu</string>
+    <string name="opt_import">Speicherstände und Einstellungen wiederherstellen</string>
+    <string name="opt_import_hint">Speicherstände oder Einstellungen aus einer Sicherung wiederherstellen; wiederhergestellte Einstellungen starten das Spiel neu</string>
     <string name="opt_interp">Bildrate</string>
     <string name="opt_language">Spielsprache</string>
     <string name="opt_language_hint">Die Sprachen deiner Kopie des Spiels; gilt nach einem Neustart</string>
@@ -443,18 +443,16 @@
     <string name="res_restart_later">Später</string>
     <string name="backup_title">Spielstände importieren / exportieren</string>
     <string name="backup_export_title">Exportieren</string>
-    <string name="backup_game_save">Spielstand</string>
     <string name="backup_states">Speicherstände (%1$d MB)</string>
     <string name="backup_save_file">Als Datei speichern…</string>
     <string name="backup_scanning">Suche nach Spielständen…</string>
     <string name="backup_exporting">Wird exportiert…</string>
     <string name="backup_exported">Exportiert nach „%1$s“.</string>
-    <string name="backup_import_how">Wähle eine mit Exportieren erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien selbst zusammen (die erste lange drücken, dann die anderen antippen): die Dateien eines Spielstands, slot1–5.bin und .png von Speicherständen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien selbst zusammen (die erste lange drücken, dann die anderen antippen): die Dateien eines Spielstands, slot1–5.bin und .png von Speicherständen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="backup_choose_files">Dateien auswählen…</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
     <string name="backup_nothing_files">Kein Spielstand und keine Speicherstände (slot1–5.bin) unter den gewählten Dateien.</string>
     <string name="backup_import_title">Importieren (ersetzt, was da ist)</string>
-    <string name="backup_import_save">Spielstand (aus %1$s)</string>
     <string name="backup_import_states">Speicherstände: Platz %1$s</string>
     <string name="backup_import_go">Importieren</string>
     <string name="backup_importing">Wird importiert…</string>
@@ -695,5 +693,24 @@
     <string name="pad_cast_pick">Diese warten darauf, der Bildschirm zu sein. Wähle einen: Er verbindet sich mit diesem Gerät.</string>
     <string name="pad_cast_sent">%1$s wird gefragt, der Bildschirm zu sein…</string>
     <string name="pad_cast_failed">%1$s hat nicht geantwortet. Ist dort die Suche noch offen?</string>
-
+    <string name="opt_backup_save">Spielstand sichern</string>
+    <string name="opt_backup_save_hint">Den Spielstand (deinen Fortschritt) in eine Sicherungsdatei speichern</string>
+    <string name="opt_restore_save">Spielstand wiederherstellen</string>
+    <string name="opt_restore_save_hint">Den Spielstand durch den aus einer Sicherung ersetzen; das Spiel startet neu</string>
+    <string name="opt_delete_save">Spielstand löschen</string>
+    <string name="opt_delete_save_hint">Den Spielstand (deinen Fortschritt) löschen; Speicherstände, Einstellungen und Spieldateien bleiben</string>
+    <string name="opt_remove_game">Spieldateien entfernen</string>
+    <string name="opt_remove_game_hint">Den Platz des importierten Spiels freigeben; dein Spielstand bleibt, das Spiel kann wieder importiert werden</string>
+    <string name="remove_game_title">Spieldateien entfernen</string>
+    <string name="remove_game_text">Das löscht die importierten Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den übersetzten Spielcode und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Speicherstände, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder importieren und erneut zwischen rekompiliertem und dekompiliertem Code wählen.</string>
+    <string name="remove_game_go">Entfernen</string>
+    <string name="remove_game_done">Die Spieldateien sind entfernt. Importiere das Spiel wieder, um zu spielen; dein Spielstand ist noch da.</string>
+    <string name="remove_progress">%1$d von %2$d Dateien</string>
+    <string name="remove_failed">%1$d Dateien konnten nicht entfernt werden:\n%2$s</string>
+    <string name="delete_save_title">Spielstand löschen</string>
+    <string name="delete_save_text">Das löscht den Spielstand (deinen Fortschritt), auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
+    <string name="delete_save_go">Löschen</string>
+    <string name="delete_save_done">Der Spielstand ist gelöscht.</string>
+    <string name="restore_save_none">Unter der Auswahl ist kein Spielstand.</string>
+    <string name="restore_save_text">Den aktuellen Spielstand durch den aus %1$s ersetzen? Das Spiel startet neu.</string>
 </resources>

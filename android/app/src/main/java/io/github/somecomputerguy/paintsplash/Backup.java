@@ -14,6 +14,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -363,6 +365,50 @@ final class Backup {
     private static void copy(InputStream in, OutputStream out) throws IOException {
         byte[] buf = new byte[1 << 20];
         for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+    }
+
+    static List<File> gameFiles(File base, File files, File noBackup) {
+        return java.util.Arrays.asList(new File(base, "game"), new File(base, "game-extracting"), new File(base, "game-before-extract"),
+                new File(base, "shaders"), new File(files, "game_icons"), new File(files, "game_font"), new File(files, "menu_sounds"),
+                new File(noBackup, "codecache"), new File(noBackup, "codecache_test"), new File(noBackup, "codecache-for-other"));
+    }
+
+    static List<File> saveFiles(File base) {
+        return java.util.Arrays.asList(new File(base, "save"), new File(base, "save-before-import"), new File(base, "save-importing"));
+    }
+
+    interface Counter { void at(int done, int total); }
+
+    static List<String> removeGame(File base, File files, File noBackup, SharedPreferences prefs, Counter progress) {
+        List<String> failed = remove(gameFiles(base, files, noBackup), progress);
+        if (!prefs.edit().remove("decomp_chosen").commit()) failed.add("decomp_chosen");
+        return failed;
+    }
+
+    static List<String> deleteSave(File base, Counter progress) { return remove(saveFiles(base), progress); }
+
+    static List<String> remove(List<File> what, Counter progress) {
+        List<File> all = new ArrayList<>();
+        for (File f : what) listTree(f, all);
+        List<String> failed = new ArrayList<>();
+        int done = 0;
+        for (File f : all) {
+            if (!f.delete() && exists(f)) failed.add(f.getPath());
+            if (++done % 64 == 0 || done == all.size()) progress.at(done, all.size());
+        }
+        return failed;
+    }
+
+    private static boolean exists(File f) { return Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS); }
+
+    private static void listTree(File f, List<File> out) {
+        if (!exists(f)) return;
+        if (!Files.isSymbolicLink(f.toPath())) {
+            File[] list = f.listFiles();
+            if (list != null)
+                for (File c : list) listTree(c, out);
+        }
+        out.add(f);
     }
 
     static void deleteTree(File f) {

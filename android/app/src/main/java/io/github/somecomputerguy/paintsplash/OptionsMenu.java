@@ -759,8 +759,12 @@ final class OptionsMenu extends Dialog {
         if (leave || Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, a.getString(R.string.opt_last_slot), false);
         choice(R.string.opt_start_mode, R.string.opt_start_mode_hint, a.getResources().getStringArray(R.array.start_modes), a.startMode(),
                 i -> a.prefs.edit().putInt("start_mode", i).apply());
+        submenu(R.string.opt_backup_save, R.string.opt_backup_save_hint, "", a::backupSave);
+        submenu(R.string.opt_restore_save, R.string.opt_restore_save_hint, "", a::restoreSave);
+        submenu(R.string.opt_delete_save, R.string.opt_delete_save_hint, "", a::askDeleteSave);
         submenu(R.string.opt_export, R.string.opt_export_hint, "", a::chooseExport);
         submenu(R.string.opt_import, R.string.opt_import_hint, "", a::chooseImport);
+        submenu(R.string.opt_remove_game, R.string.opt_remove_game_hint, "", a::askRemoveGame);
     }
 
     private void startPage() {

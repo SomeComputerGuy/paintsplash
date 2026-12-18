@@ -108,8 +108,8 @@
     <string name="opt_drc_shape_hint">Ajustar: la imagen del GamePad mantiene su forma 16:9 con bandas. Estirar: llena toda la pantalla, estirada a su forma (también en un dispositivo usado como GamePad)</string>
     <string name="opt_dyn_res">Resolución dinámica</string>
     <string name="opt_dyn_res_hint">Baja la resolución de renderizado mientras la GPU mantiene el juego por debajo de su tasa de fotogramas (el juego se ralentiza entonces), y la vuelve a subir hasta el ajuste de arriba cuando hay margen. La superposición de rendimiento muestra el valor actual</string>
-    <string name="opt_export">Exportar partidas</string>
-    <string name="opt_export_hint">Guarda tu partida y tus estados en un solo archivo de copia de seguridad</string>
+    <string name="opt_export">Copia de estados y ajustes</string>
+    <string name="opt_export_hint">Guarda tus estados y ajustes en un archivo de copia de seguridad</string>
     <string name="opt_fg_choose_dll">Elegir Lossless.dll</string>
     <string name="opt_fg_flow">Escala del flujo</string>
     <string name="opt_fg_flow_hint">Resolución de la estimación de movimiento: más baja es más rápida</string>
@@ -126,8 +126,8 @@
     <string name="opt_gpu_driver">Controlador de GPU</string>
     <string name="opt_gpu_driver_hint">El del sistema o un paquete de controlador instalado</string>
     <string name="opt_graphics">Gráficos</string>
-    <string name="opt_import">Importar partidas</string>
-    <string name="opt_import_hint">Restaurarlas desde sus archivos; una partida importada reinicia el juego</string>
+    <string name="opt_import">Restaurar estados y ajustes</string>
+    <string name="opt_import_hint">Restaura estados o ajustes desde una copia; los ajustes restaurados reinician el juego</string>
     <string name="opt_interp">Tasa de fotogramas</string>
     <string name="opt_language">Idioma del juego</string>
     <string name="opt_language_hint">Los idiomas de tu copia del juego; se aplica tras reiniciar</string>
@@ -443,18 +443,16 @@
     <string name="res_restart_later">Más tarde</string>
     <string name="backup_title">Importar / exportar partidas</string>
     <string name="backup_export_title">Exportar</string>
-    <string name="backup_game_save">Partida del juego</string>
     <string name="backup_states">Estados (%1$d MB)</string>
     <string name="backup_save_file">Guardar como archivo…</string>
     <string name="backup_scanning">Buscando partidas…</string>
     <string name="backup_exporting">Exportando…</string>
     <string name="backup_exported">Exportado a «%1$s».</string>
-    <string name="backup_import_how">Elige una copia hecha con Exportar (Paint Splash backup ….zip) o los archivos mismos juntos (mantén pulsado el primero y toca los demás): los archivos de una partida guardada, slot1–5.bin y .png de los estados guardados. Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
+    <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash backup ….zip) o los archivos mismos juntos (mantén pulsado el primero y toca los demás): los archivos de una partida guardada, slot1–5.bin y .png de los estados guardados. Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
     <string name="backup_choose_files">Elegir archivos…</string>
     <string name="backup_picked_files">los archivos elegidos</string>
     <string name="backup_nothing_files">No hay partida ni estados (slot1–5.bin) entre los archivos elegidos.</string>
     <string name="backup_import_title">Importar (sustituye lo que hay)</string>
-    <string name="backup_import_save">Partida del juego (de %1$s)</string>
     <string name="backup_import_states">Estados: ranura %1$s</string>
     <string name="backup_import_go">Importar</string>
     <string name="backup_importing">Importando…</string>
@@ -695,5 +693,24 @@
     <string name="pad_cast_pick">Estos esperan ser la pantalla. Elige uno: se une a este dispositivo.</string>
     <string name="pad_cast_sent">Pidiendo a %1$s que sea la pantalla…</string>
     <string name="pad_cast_failed">%1$s no ha respondido. ¿Sigue abierta su página de búsqueda?</string>
-
+    <string name="opt_backup_save">Copia de la partida</string>
+    <string name="opt_backup_save_hint">Guarda la partida del juego (tu progreso) en un archivo de copia de seguridad</string>
+    <string name="opt_restore_save">Restaurar partida</string>
+    <string name="opt_restore_save_hint">Sustituye la partida del juego por la de una copia; el juego se reinicia</string>
+    <string name="opt_delete_save">Borrar partida</string>
+    <string name="opt_delete_save_hint">Borra la partida del juego (tu progreso); los estados, los ajustes y los archivos del juego se quedan</string>
+    <string name="opt_remove_game">Quitar archivos del juego</string>
+    <string name="opt_remove_game_hint">Libera el espacio del juego importado; tu partida se queda y el juego se puede importar otra vez</string>
+    <string name="remove_game_title">Quitar archivos del juego</string>
+    <string name="remove_game_text">Esto borra los archivos del juego importados y todo lo hecho a partir de ellos: el juego extraído, el código del juego compilado y el arte, la fuente y los sonidos de menú tomados del juego.\n\nSe quedan: tu partida, los estados, las copias de seguridad, los ajustes, los registros de fallos, los controladores de GPU, los paquetes de mods y la caché de shaders.\n\nEl juego se detiene y se abre la pantalla de configuración, donde puedes importar el juego otra vez y volver a elegir código recompilado o descompilado.</string>
+    <string name="remove_game_go">Quitar</string>
+    <string name="remove_game_done">Los archivos del juego se han quitado. Importa el juego otra vez para jugar; tu partida sigue ahí.</string>
+    <string name="remove_progress">%1$d de %2$d archivos</string>
+    <string name="remove_failed">No se pudieron quitar %1$d archivos:\n%2$s</string>
+    <string name="delete_save_title">Borrar partida</string>
+    <string name="delete_save_text">Esto borra la partida del juego (tu progreso), también la anterior guardada por la última restauración. No se puede deshacer: haz antes una copia de la partida si quizá la quieras más tarde.\n\nSe quedan: los estados, las copias de seguridad, los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
+    <string name="delete_save_go">Borrar</string>
+    <string name="delete_save_done">La partida del juego se ha borrado.</string>
+    <string name="restore_save_none">No hay ninguna partida del juego entre lo elegido.</string>
+    <string name="restore_save_text">¿Sustituir la partida actual por la de %1$s? El juego se reinicia.</string>
 </resources>
