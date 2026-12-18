@@ -1032,6 +1032,8 @@ final class OptionsMenu extends Dialog {
                 i -> a.setMenuLanguage(MainActivity.LANGUAGES[menuLangs.get(i)]));
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
                 on -> a.prefs.edit().putBoolean("cs_task_perf", on).apply());
+        toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
+                on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
     }
 
     private void mods() {

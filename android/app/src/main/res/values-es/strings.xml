@@ -713,4 +713,7 @@
     <string name="delete_save_done">La partida del juego se ha borrado.</string>
     <string name="restore_save_none">No hay ninguna partida del juego entre lo elegido.</string>
     <string name="restore_save_text">¿Sustituir la partida actual por la de %1$s? El juego se reinicia.</string>
+
+    <string name="opt_low_latency_audio">Audio de baja latencia</string>
+    <string name="opt_low_latency_audio_hint">Reduce el retardo del sonido, pero puede crepitar en algunos dispositivos. Se aplica en el próximo inicio</string>
 </resources>
