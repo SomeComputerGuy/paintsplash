@@ -12,8 +12,6 @@
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Clásico</string>
     <string name="controls_flexible">Flexible</string>
-    <string name="dev_off">Opciones de desarrollador desactivadas</string>
-    <string name="dev_on">Opciones de desarrollador activadas</string>
     <string name="drc_in_layout">En el diseño</string>
     <string name="drc_second_display">Segunda pantalla</string>
     <string name="drc_shape_fit">Ajustar</string>
@@ -42,7 +40,6 @@
     <string name="fps_builtin">60 fps integrado</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">Integrado añade un fotograma generado entre los del juego; Lossless usa tu Lossless.dll</string>
-    <string name="opt_about">Acerca de</string>
     <string name="opt_aniso">Texturas en ángulo más nítidas</string>
     <string name="opt_aniso_hint">Suelos y paredes siguen nítidos vistos en ángulo</string>
     <string name="opt_ao">Oclusión ambiental</string>
@@ -131,10 +128,9 @@
     <string name="opt_fg_network">Modo</string>
     <string name="opt_fg_remove_confirm">¿Quitar Lossless.dll de la app? La generación de fotogramas queda desactivada hasta que la vuelvas a seleccionar.</string>
     <string name="opt_fg_remove_dll">Quitar Lossless.dll</string>
-    <string name="opt_fg_replace_dll">Elegir Lossless.dll</string>
     <string name="opt_fg_ui">Detección de interfaz</string>
     <string name="opt_fg_ui_hint">Mantiene nítidos los menús y el texto</string>
-    <string name="opt_framegen">Generación de fotogramas</string>
+    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Juego</string>
     <string name="opt_gpu_driver">Controlador de GPU</string>
     <string name="opt_gpu_driver_hint">El controlador del sistema, el incluido o uno que instales</string>
@@ -155,10 +151,6 @@
     <string name="opt_slow_walk_share_hint">Lo rápido que caminas mientras mantienes el botón de Caminar despacio</string>
     <string name="opt_cs_task_perf">Corrección de espera de CPU</string>
     <string name="opt_cs_task_perf_hint">Evita que el juego malgaste tiempo de CPU mientras espera. Se aplica tras reiniciar.</string>
-    <string name="opt_l_drc_pages">L pasa la página del GamePad</string>
-    <string name="opt_l_drc_pages_hint">Al jugar, L cambia la imagen del GamePad entre objetos y mapa, como en Wii U</string>
-    <string name="opt_pad_zl_every">ZL fija a cada enemigo</string>
-    <string name="opt_pad_zl_every_hint">Mientras mantienes ZL, cada enemigo que llega a tu alcance se fija solo. Un enemigo más cercano toma la fijación.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Control por movimiento</string>
     <string name="opt_motion_hint">Apunta inclinando el dispositivo, o un mando con sensores de movimiento</string>
@@ -294,7 +286,7 @@
     <string name="opt_perf_move_hint">Cierra el menú: arrastra la superposición con un dedo y toca en otro sitio al terminar</string>
     <string name="opt_perf_reset">Restablecer su posición</string>
     <string name="opt_preset">Perfil</string>
-    <string name="opt_preset_hint">Ajusta la resolución, la resolución dinámica y la tasa de fotogramas de una vez. Cambiar una lo deja en Personalizado.</string>
+    <string name="opt_preset_hint">Ajusta la resolución de renderizado, la resolución dinámica, las texturas en ángulo más nítidas y la oclusión ambiental más nítida de una vez. Cambiar una lo deja en Personalizado.</string>
     <string name="opt_quit">Salir</string>
     <string name="opt_record_thread">Renderizado multihilo</string>
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
@@ -787,4 +779,16 @@
     <string name="opt_audio_boost">Refuerzo de volumen</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">No</string>
+    <string name="fg_needs_rate">Estos ajustes se aplican cuando la tasa de fotogramas está en una tasa Lossless.</string>
+    <string name="opt_rumble_test">Probar vibración</string>
+    <string name="quit_confirm">¿Salir del juego ahora?</string>
+    <string name="opt_text_size">Tamaño del texto</string>
+    <string name="opt_text_size_hint">Tamaño de los textos de la app, no los del juego. El menú cambia al momento; las demás pantallas, en el próximo inicio.</string>
+    <string name="opt_orientation">Orientación de pantalla</string>
+    <string name="opt_orientation_hint">Automática gira la imagen cuando das la vuelta al dispositivo.</string>
+    <string-array name="orientation_modes">
+        <item>Automática</item>
+        <item>Horizontal</item>
+        <item>Horizontal invertida</item>
+    </string-array>
 </resources>

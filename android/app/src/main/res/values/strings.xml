@@ -13,8 +13,6 @@
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Classic</string>
     <string name="controls_flexible">Flexible</string>
-    <string name="dev_off">Developer options off</string>
-    <string name="dev_on">Developer options on</string>
     <string name="drc_in_layout">In layout</string>
     <string name="drc_second_display">Second screen</string>
     <string name="drc_shape_fit">Fit</string>
@@ -43,7 +41,6 @@
     <string name="fps_builtin">60 fps built-in</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">Built-in adds a generated frame between the game\'s own frames; Lossless uses your Lossless.dll</string>
-    <string name="opt_about">About</string>
     <string name="opt_aniso">Sharper textures at an angle</string>
     <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
     <string name="opt_ao">Ambient occlusion</string>
@@ -132,10 +129,9 @@
     <string name="opt_fg_network">Mode</string>
     <string name="opt_fg_remove_confirm">Remove Lossless.dll from the app? Frame generation stays off until you select it again.</string>
     <string name="opt_fg_remove_dll">Remove Lossless.dll</string>
-    <string name="opt_fg_replace_dll">Select Lossless.dll</string>
     <string name="opt_fg_ui">UI detection</string>
     <string name="opt_fg_ui_hint">Keeps menus and text sharp</string>
-    <string name="opt_framegen">Frame generation</string>
+    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Game</string>
     <string name="opt_gpu_driver">GPU driver</string>
     <string name="opt_gpu_driver_hint">The system driver, the bundled one or one you install</string>
@@ -156,10 +152,6 @@
     <string name="opt_slow_walk_share_hint">How fast you walk while the Slow walk button is held</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
-    <string name="opt_l_drc_pages">L turns the GamePad page</string>
-    <string name="opt_l_drc_pages_hint">While playing, L switches the GamePad picture between Items and Map, as on the Wii U</string>
-    <string name="opt_pad_zl_every">ZL locks every enemy</string>
-    <string name="opt_pad_zl_every_hint">While ZL is held, every enemy that comes in reach is locked on by itself. A nearer enemy takes the lock.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Motion controls</string>
     <string name="opt_motion_hint">Aim by tilting the device, or a controller with motion sensors</string>
@@ -295,7 +287,7 @@
     <string name="opt_perf_move_hint">Closes the menu: drag the overlay with a finger, tap elsewhere when done</string>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Sets resolution, dynamic resolution and frame rate in one step. Changing one of them makes it Custom.</string>
+    <string name="opt_preset_hint">Sets rendering resolution, dynamic resolution, sharper textures and sharper ambient occlusion in one step. Changing one of them makes it Custom.</string>
     <string name="opt_quit">Quit</string>
     <string name="opt_record_thread">Multithreaded rendering</string>
     <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few.</string>
@@ -791,4 +783,16 @@
     <string name="opt_audio_boost">Volume boost</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Off</string>
+    <string name="fg_needs_rate">These settings apply when Frame rate is set to a Lossless rate.</string>
+    <string name="opt_rumble_test">Test rumble</string>
+    <string name="quit_confirm">Quit the game now?</string>
+    <string name="opt_text_size">Text size</string>
+    <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other screens at the next start.</string>
+    <string name="opt_orientation">Screen orientation</string>
+    <string name="opt_orientation_hint">Automatic turns the picture over when you turn the device over.</string>
+    <string-array name="orientation_modes">
+        <item>Automatic</item>
+        <item>Landscape</item>
+        <item>Upside-down landscape</item>
+    </string-array>
 </resources>

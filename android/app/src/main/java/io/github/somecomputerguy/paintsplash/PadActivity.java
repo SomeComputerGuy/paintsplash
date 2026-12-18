@@ -148,6 +148,7 @@ public final class PadActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        MainActivity.applyOrientation(this, prefs);
         Backup.forgetOtherDevice(prefs, android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID));
         int asked = getIntent().getIntExtra(EXTRA_ROLE, PadLink.ROLE_PAD);
         role = RECEIVER || asked == PadLink.ROLE_SCREEN ? PadLink.ROLE_SCREEN : PadLink.ROLE_PAD;
@@ -1958,7 +1959,7 @@ public final class PadActivity extends Activity {
             ctls.add(new Ctl(K_BUTTON, Native.Y, "Y"));
             ctls.add(rStick);
             ctls.add(new Ctl(K_BUTTON, Native.MINUS, "−"));
-            ctls.add(new Ctl(K_MENU, 0, "☰"));
+            ctls.add(new Ctl(K_MENU, 0, ""));
             ctls.add(new Ctl(K_BUTTON, Native.PLUS, "+"));
             ctls.add(new Ctl(K_SCREEN, 0, ""));
             ctls.add(new Ctl(K_BUTTON, Native.STICK_L, "L3"));  // 15, 16: the eyes-free layout's stick clicks

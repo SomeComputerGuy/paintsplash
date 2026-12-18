@@ -77,6 +77,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     /** the game picture is on the second display now */
     boolean tvShown() { return screen != null && screen.tv; }
 
+    boolean showPause(Runnable resume) {
+        if (screen == null || screen.tv || screen.root == null) return false;
+        screen.pause(resume);
+        return true;
+    }
+
+    void hidePause() { if (screen != null) screen.pause(null); }
+
     // a phone as the GamePad (PadHost): the picture goes into its video encoder's surface instead of a display
     private android.view.Surface remote;
 
@@ -209,7 +217,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private final java.util.function.BooleanSupplier remoteActive;
         private final long token;
         private final float[] pic = new float[4], uv = new float[2], menu = new float[4];
-        private View menuView;
+        private View menuView, pauseView;
+        private FrameLayout root;
         private final android.graphics.Paint art = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
         private boolean menuShown, menuDown;
         private int touchPointer = -1;
@@ -232,7 +241,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setBackgroundColor(Color.TRANSPARENT);
             v.getHolder().addCallback(this);
             v.setOnTouchListener((view, e) -> touch(e));
-            FrameLayout root = new FrameLayout(getContext());
+            root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
             menuView = new View(getContext()) {
                 @Override protected void onDraw(Canvas c) { drawMenu(c); drawPerf(c); }
@@ -277,6 +286,17 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 Native.drcSurfaceChanged(null);
                 Native.setDrcPhysical(0, 0);
             }
+        }
+
+        void pause(Runnable resume) {
+            if (pauseView != null) root.removeView(pauseView);
+            pauseView = null;
+            if (resume == null) return;
+            FrameLayout p = new FrameLayout(getContext());
+            p.addView(PauseScreen.fill(getContext()), new FrameLayout.LayoutParams(-1, -1));
+            p.addView(PauseScreen.logoAndResume(getContext(), resume, true), new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+            pauseView = p;
+            root.addView(p, new FrameLayout.LayoutParams(-1, -1));
         }
 
         void setTv(boolean now) {

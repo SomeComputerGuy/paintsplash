@@ -111,10 +111,6 @@ final class GameDialog extends Dialog {
 
     GameDialog centred() { centred = true; return this; }
 
-    private boolean padFocus;
-
-    GameDialog padFocus() { padFocus = true; return this; }
-
     private Runnable info;
 
     GameDialog info(Runnable tap) { info = tap; return this; }
@@ -227,7 +223,7 @@ final class GameDialog extends Dialog {
 
     /** With a controller, the first row of the content / toggles, else the last enabled button (the green one). */
     private void preselect(View body, List<View> rows) {
-        if (capture != null || watch != null || !(padFocus || controllerConnected())) return;
+        if (capture != null || watch != null || !controllerConnected()) return;
         View target = null;
         ArrayList<View> f = body.getFocusables(View.FOCUS_DOWN);
         if (!f.isEmpty()) target = f.get(0);
@@ -291,6 +287,7 @@ final class GameDialog extends Dialog {
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
 
         Context c = getContext();
+        boolean bare = message == null && content == null && toggles.isEmpty();
         FrameLayout root = new FrameLayout(c);
         int screenW = c.getResources().getDisplayMetrics().widthPixels, screenH = c.getResources().getDisplayMetrics().heightPixels;
         int maxW = Math.min(screenW - px(64), px(760));
@@ -338,6 +335,7 @@ final class GameDialog extends Dialog {
             t.outline = GameUi.GREEN.dark;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
+            if (bare) lp.gravity = Gravity.CENTER_HORIZONTAL;
             if (info == null) card.addView(t, lp);
             else {
                 LinearLayout head = new LinearLayout(c);
@@ -389,7 +387,7 @@ final class GameDialog extends Dialog {
         GameUi.themeScroll(scroll);
         scroll.addView(body);
         this.scroll = scroll;
-        card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+        if (!bare) card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
         List<View> rows = new ArrayList<>();
         // (more than a few: they scroll with the message, else they and the buttons would not fit a phone held
         // sideways, the GamePad device's menu)
@@ -404,16 +402,22 @@ final class GameDialog extends Dialog {
         if (!buttons.isEmpty()) {
             // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
             GameUi.ButtonRows row = new GameUi.ButtonRows(c, px(12));
-            row.centre = centred;
+            row.centre = centred || bare;
             for (int i = 0; i < buttons.size(); i++) {
                 Object[] b = buttons.get(i);
                 Runnable run = (Runnable) b[1];
                 // the last button confirms: green (a lone OK too)
-                TextView v = GameUi.artButton(c, (String) b[0], x -> {
+                GameUi.OutlinedText v = new GameUi.OutlinedText(c);
+                v.setText((String) b[0]);
+                v.setOnClickListener(x -> {
                     dismiss();
                     if (run != null) run.run();
-                }, i == primaryIndex());
+                });
+                GameUi.artButton(v, i == primaryIndex());
                 if (red.contains(i)) GameUi.redButton(v);
+                v.outlines = GameUi.valueEdge(i == primaryIndex() && !red.contains(i));
+                v.setMaxLines(1);
+                v.fit = 0.5f;
                 v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
                 v.setMinWidth(px(130));
                 int bw = -2;
@@ -453,7 +457,7 @@ final class GameDialog extends Dialog {
                 inner = Math.max(inner, content.getMeasuredWidth());
             }
             int wanted = inner + card.getPaddingLeft() + card.getPaddingRight() + scroll.getPaddingLeft() + scroll.getPaddingRight();
-            clp.width = Math.max(Math.min(maxW, px(420)), Math.min(maxW, wanted));
+            clp.width = bare ? Math.min(maxW, wanted) : Math.max(Math.min(maxW, px(420)), Math.min(maxW, wanted));
         }
         setContentView(root);
         MainActivity.checkButtons("dialog " + title, root);

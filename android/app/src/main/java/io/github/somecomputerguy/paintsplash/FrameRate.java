@@ -23,6 +23,15 @@ final class FrameRate {
         return OFF;
     }
 
+    static int fit(int multiplier, int[] rates) {
+        int best = multiplier;
+        for (int r : rates) {
+            if (r == multiplier) return multiplier;
+            if (lossless(r)) best = r;
+        }
+        return best;
+    }
+
     static boolean builtin(int rate) { return rate == BUILTIN; }
 
     static boolean lossless(int rate) { return rate >= 2; }

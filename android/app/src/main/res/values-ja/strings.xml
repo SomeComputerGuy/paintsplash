@@ -12,8 +12,6 @@
     <string name="controller_pro">Wii U PRO コントローラー</string>
     <string name="controls_classic">クラシック</string>
     <string name="controls_flexible">フレキシブル</string>
-    <string name="dev_off">開発者オプション オフ</string>
-    <string name="dev_on">開発者オプション オン</string>
     <string name="drc_in_layout">レイアウト内</string>
     <string name="drc_second_display">2つ目の画面</string>
     <string name="drc_shape_fit">フィット</string>
@@ -42,7 +40,6 @@
     <string name="fps_builtin">60 fps 内蔵</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">内蔵はゲームのフレームの間に生成フレームを加えます。LosslessはあなたのLossless.dllを使います</string>
-    <string name="opt_about">このアプリについて</string>
     <string name="opt_aniso">斜めのテクスチャをくっきり</string>
     <string name="opt_aniso_hint">斜めから見た床や壁もくっきり表示します</string>
     <string name="opt_ao">アンビエントオクルージョン</string>
@@ -131,10 +128,9 @@
     <string name="opt_fg_network">モード</string>
     <string name="opt_fg_remove_confirm">アプリからLossless.dllを削除しますか？もう一度選ぶまで、フレーム生成はオフのままです。</string>
     <string name="opt_fg_remove_dll">Lossless.dllを削除</string>
-    <string name="opt_fg_replace_dll">Lossless.dllを選ぶ</string>
     <string name="opt_fg_ui">UI検出</string>
     <string name="opt_fg_ui_hint">メニューや文字をくっきり保ちます</string>
-    <string name="opt_framegen">フレーム生成</string>
+    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">ゲーム</string>
     <string name="opt_gpu_driver">GPUドライバー</string>
     <string name="opt_gpu_driver_hint">システムのドライバー、付属のもの、または自分で入れたもの</string>
@@ -155,10 +151,6 @@
     <string name="opt_slow_walk_share_hint">ゆっくり歩くボタンを押している間の歩く速さ</string>
     <string name="opt_cs_task_perf">CPU待機の修正</string>
     <string name="opt_cs_task_perf_hint">ゲームが待っている間にCPU時間をむだにしないようにします。再起動後に有効になります。</string>
-    <string name="opt_l_drc_pages">LでGamePadのページ切り替え</string>
-    <string name="opt_l_drc_pages_hint">プレイ中にLでGamePadの映像をアイテムとマップで切り替えます。Wii Uと同じです</string>
-    <string name="opt_pad_zl_every">ZLですべての敵に注目</string>
-    <string name="opt_pad_zl_every_hint">ZLを押している間、近づいた敵に自動で注目します。より近い敵がいれば注目が移ります。</string>
     <string name="opt_mods">Mod</string>
     <string name="opt_motion">ジャイロ操作</string>
     <string name="opt_motion_hint">端末、またはジャイロ付きコントローラーをかたむけてねらいます</string>
@@ -294,7 +286,7 @@
     <string name="opt_perf_move_hint">メニューを閉じます：指で表示をドラッグし、終わったら別の場所をタップ</string>
     <string name="opt_perf_reset">位置をもどす</string>
     <string name="opt_preset">プリセット</string>
-    <string name="opt_preset_hint">解像度、動的解像度、フレームレートを一度に設定します。どれかを変えるとカスタムになります。</string>
+    <string name="opt_preset_hint">レンダリング解像度、動的解像度、「斜めのテクスチャをくっきり」、「くっきりしたアンビエントオクルージョン」を一度に設定します。どれかを変えるとカスタムになります。</string>
     <string name="opt_quit">おわる</string>
     <string name="opt_record_thread">マルチスレッド描画</string>
     <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末では遅くなります。</string>
@@ -785,4 +777,16 @@
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">オフ</string>
+    <string name="fg_needs_rate">これらの設定は、フレームレートがLosslessのレートのときに使われます。</string>
+    <string name="opt_rumble_test">振動をテスト</string>
+    <string name="quit_confirm">ゲームをおわりますか？</string>
+    <string name="opt_text_size">文字の大きさ</string>
+    <string name="opt_text_size_hint">アプリの文字の大きさです。ゲームの文字は変わりません。メニューはすぐに、ほかの画面は次の起動から変わります。</string>
+    <string name="opt_orientation">画面の向き</string>
+    <string name="opt_orientation_hint">自動にすると、本体を逆さにしたときに画面も逆さになります。</string>
+    <string-array name="orientation_modes">
+        <item>自動</item>
+        <item>横向き</item>
+        <item>逆さの横向き</item>
+    </string-array>
 </resources>

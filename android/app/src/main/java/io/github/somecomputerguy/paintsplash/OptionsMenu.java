@@ -44,7 +44,8 @@ final class OptionsMenu extends Dialog {
 
     private final MainActivity a;
     private final float dp;
-    private final float s, ts;
+    private final float s, tsBase;
+    private float ts;
     private final boolean compact;
     private android.widget.HorizontalScrollView tabScroll;
     private int tab;
@@ -66,7 +67,7 @@ final class OptionsMenu extends Dialog {
     private RectF pageArea;
     private int tabH;
 
-    private final TextView[] footTabs = new TextView[3];
+    private final TextView[] footTabs = new TextView[2];
 
     private GameUi.OutlinedText footPlate(String label, GameUi.Palette pal, Runnable run) {
         GameUi.OutlinedText t = new GameUi.OutlinedText(getContext());
@@ -89,23 +90,19 @@ final class OptionsMenu extends Dialog {
     private static final float CHOSEN_TEXT = 1.12f, CHOSEN_PLATE = 1.08f, CHOSEN_HEIGHT = 1.2f;
 
     private void sizeGameTabs() {
-        float avail = pageArea.width() - px(16) - 4 * tabH * 0.12f, margin = tabH * 0.3f;
+        float avail = pageArea.width() - px(16) - 5 * tabH * 0.12f - infoSize(), margin = tabH * 0.3f;
         float[] w = new float[TABS];
-        float sum = 0, margins = 0;
         android.graphics.Paint p = new android.graphics.Paint();
         p.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         p.setTextSize(100);
         boolean font = true;
-        for (TextView v : new TextView[] {tabs[0], tabs[1], tabs[2], tabs[3], tabs[4], startPlate, footTabs[0], footTabs[1], footTabs[2]})
+        for (TextView v : new TextView[] {tabs[0], tabs[1], tabs[2], tabs[3], tabs[4], startPlate, footTabs[0], footTabs[1]})
             if (v != null) font &= GameFont.covers(v.getText().toString());
         for (int i = 0; i < TABS && tabs[0] != null; i++) {
             String t = tabs[i].getText().toString();
             w[i] = font ? GameFont.width(t) / GameFont.cellHeight() : p.measureText(t) / 100f;
-            boolean on = i == tab;
-            sum += w[i] * (on ? CHOSEN_TEXT * CHOSEN_PLATE : 1);
-            margins += 2 * margin * (on ? CHOSEN_PLATE : 1);
         }
-        float cell = sum > 0 ? Math.min(tabH * 0.58f, (avail - margins) / sum) : tabH * 0.58f;
+        float cell = tabs[0] != null ? MenuRules.tabCell(w, avail, margin, tabH * 0.58f, CHOSEN_TEXT, CHOSEN_PLATE) : tabH * 0.58f;
         if (startPlate != null) {
             String t = startPlate.getText().toString();
             float c = cell * CHOSEN_TEXT, fw = font ? GameFont.width(t) / GameFont.cellHeight() : p.measureText(t) / 100f;
@@ -189,12 +186,17 @@ final class OptionsMenu extends Dialog {
             hDp = pageArea.height() / dp * 1.25f;
         }
         s = Math.max(0.75f, Math.min(1f, Math.min(wDp / 1100f, hDp / 600f)));
-        ts = 1 - (1 - s) * 0.6f;
+        tsBase = 1 - (1 - s) * 0.6f;
+        scaleText();
         compact = gameStyle || wDp < 1000 || hDp < 520;
         arrowW = px(56);
     }
 
     private int px(float v) { return Math.round(v * dp * s); }
+
+    private void scaleText() { ts = tsBase * AppDensity.textScale(a.prefs) / a.getResources().getConfiguration().fontScale; }
+
+    private int infoSize() { return Math.round(tabH * 0.8f); }
 
     private void sp(TextView v, float size) { v.setTextSize(TypedValue.COMPLEX_UNIT_SP, size * ts); }
 
@@ -246,6 +248,19 @@ final class OptionsMenu extends Dialog {
         tabScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         tabScroll.addView(strip, new FrameLayout.LayoutParams(-2, -2));
         top.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
+        if (gameStyle) {
+            ImageView info = new ImageView(getContext());
+            info.setImageResource(R.drawable.setup_info);
+            info.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            info.setFocusable(true);
+            info.setContentDescription(a.getString(R.string.menu_about));
+            info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+            info.setImageTintList(GameUi.pressTint());
+            info.setOnClickListener(v -> { sound(MenuSounds.DECIDE); a.showLicenses(); });
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(infoSize(), infoSize());
+            ilp.leftMargin = Math.round(tabH * 0.12f);
+            top.addView(info, ilp);
+        }
         if (atStart) {
             TextView v = new GameUi.OutlinedText(getContext());
             v.setText(a.getString(R.string.start_states_title).toUpperCase(java.util.Locale.ROOT));
@@ -305,14 +320,6 @@ final class OptionsMenu extends Dialog {
         panel.addView(top, topLp);
 
         LinearLayout body = new LinearLayout(getContext());
-        if (!compact) {
-            LinearLayout left = new LinearLayout(getContext());
-            left.setOrientation(LinearLayout.VERTICAL);
-            left.setPadding(0, px(14), px(18), 0);
-            developerSwitch(addAction(left, R.string.opt_about, a::showLicenses));
-            addAction(left, R.string.opt_quit, a::quitApp);
-            body.addView(left, new LinearLayout.LayoutParams(px(220), -1));
-        }
         scroll = new ScrollView(getContext());
         rows = new LinearLayout(getContext());
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -333,21 +340,15 @@ final class OptionsMenu extends Dialog {
             LinearLayout bottom = new LinearLayout(getContext());
             bottom.setGravity(Gravity.CENTER_VERTICAL);
             bottom.setPadding(0, px(6), 0, 0);
-            for (int i = 0; i < 2; i++) {
-                Runnable run = i == 0 ? a::showLicenses : a::quitApp;
-                TextView b = barButton(a.getString(i == 0 ? R.string.opt_about : R.string.opt_quit), v -> run.run());
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(130), px(46));
-                lp.rightMargin = px(10);
-                if (gameStyle) {
-                    GameUi.OutlinedText t = footPlate(a.getString(i == 0 ? R.string.opt_about : R.string.opt_quit), i == 0 ? GameUi.BLUE : GameUi.CORAL, run);
-                    footTabs[i] = t;
-                    b = t;
-                    lp = new LinearLayout.LayoutParams(-2, tabH);
-                    lp.rightMargin = Math.round(tabH * 0.12f);
-                }
-                if (i == 0) developerSwitch(b);
-                bottom.addView(b, lp);
+            TextView quit = barButton(a.getString(R.string.opt_quit), v -> askQuit());
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(px(130), px(46));
+            qlp.rightMargin = px(10);
+            if (gameStyle) {
+                quit = footTabs[0] = footPlate(a.getString(R.string.opt_quit), GameUi.CORAL, this::askQuit);
+                qlp = new LinearLayout.LayoutParams(-2, tabH);
+                qlp.rightMargin = Math.round(tabH * 0.12f);
             }
+            bottom.addView(quit, qlp);
             sp(hint, 11);
             hint.setMaxLines(2);
             hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -364,7 +365,7 @@ final class OptionsMenu extends Dialog {
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
             if (gameStyle && !atStart) {
                 GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameUi.AMBER, this::onBackPressed);
-                footTabs[2] = t;
+                footTabs[1] = t;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, tabH);
                 lp.leftMargin = Math.round(tabH * 0.12f);
                 bottom.addView(t, lp);
@@ -432,6 +433,12 @@ final class OptionsMenu extends Dialog {
 
     private void sound(int s) { MenuSounds.play(a, s); }
 
+    private void askQuit() {
+        new GameDialog(getContext()).title(R.string.opt_quit).message(R.string.quit_confirm)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.opt_quit, a::quitApp).destructive().show();
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
@@ -446,6 +453,9 @@ final class OptionsMenu extends Dialog {
     private Runnable page;
     private boolean onPacksPage;
     private final java.util.ArrayDeque<Runnable> pageStack = new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<Integer> openers = new java.util.ArrayDeque<>();
+    private Runnable filledPage;
+    private int filledTab = -1;
 
     private final java.util.Map<View, Runnable> opens = new java.util.HashMap<>();
     private final java.util.Map<GameUi.OutlinedText, String[]> values = new java.util.LinkedHashMap<>();
@@ -495,7 +505,7 @@ final class OptionsMenu extends Dialog {
             if (!row) continue;
             n++;
             String label = firstText(v);
-            android.util.Log.i("MenuCheck", "row " + path + " | " + label + " | " + group);
+            android.util.Log.i("MenuCheck", "row " + path + " | " + label + " | " + group + (v.getTag() == DISABLED ? " | disabled" : ""));
             if (opens.containsKey(v)) sub.add(new Object[] {t, opens.get(v), path + " › " + label});
         }
         android.util.Log.i("MenuCheck", "page " + path + " | rows=" + n);
@@ -555,11 +565,38 @@ final class OptionsMenu extends Dialog {
     }
 
     private void openPage(Runnable p) {
+        int[] at = focusPath(getCurrentFocus());
+        openers.push(at == null ? -1 : at[0]);
         if (page != null) pageStack.push(page);
         page = p;
         fill();
         scroll.scrollTo(0, 0);
-        if (rows.getChildCount() > 1) rows.getChildAt(1).requestFocus();
+        int n = rows.getChildCount();
+        boolean[] can = new boolean[n], delete = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            View v = rows.getChildAt(i);
+            can[i] = v.getTag() != GameUi.TITLE && v.isEnabled()
+                    && (v.isFocusable() || v instanceof ViewGroup && !v.getFocusables(View.FOCUS_DOWN).isEmpty());
+            delete[i] = v.getTag() == DELETE;
+        }
+        int first = MenuRules.firstFocus(can, delete);
+        if (first >= 0) rows.getChildAt(first).requestFocus();
+        else if (n > 0) rows.getChildAt(0).requestFocus();
+    }
+
+    private void popPage() {
+        page = pageStack.poll();
+        Integer at = openers.poll();
+        fill();
+        if (at != null && at >= 0 && at < rows.getChildCount()) rows.getChildAt(at).requestFocus();
+    }
+
+    private int[] focusPath(View f) {
+        if (f == null || rows == null) return null;
+        if (f.getParent() == rows) return new int[] {rows.indexOfChild(f), -1};
+        if (!(f.getParent() instanceof ViewGroup) || ((View) f.getParent()).getParent() != rows) return null;
+        ViewGroup row = (ViewGroup) f.getParent();
+        return new int[] {rows.indexOfChild(row), row.indexOfChild(f)};
     }
 
     @Override
@@ -568,8 +605,7 @@ final class OptionsMenu extends Dialog {
         else if (onPacksPage && a.askRestartForPacks(this::onBackPressed)) {
         } else if (page != null) {
             sound(MenuSounds.CANCEL);
-            page = pageStack.poll();
-            fill();
+            popPage();
         } else {
             closeToGame();
         }
@@ -660,30 +696,68 @@ final class OptionsMenu extends Dialog {
         }
         String err = Native.frameGenError();
         if (a.frameGenSwitchedOn() && !err.isEmpty()) note(a.getString(R.string.fg_error, err));
+        boolean live = FrameRate.lossless(frameRate(frameRates()));
+        if (!live) note(a.getString(R.string.fg_needs_rate));
         String[] modes = {a.getString(R.string.fg_performance), a.getString(R.string.fg_quality)};
         choice(R.string.opt_fg_network, R.string.opt_fg_network_hint, modes, a.prefs.getBoolean("fg_quality", false) ? 1 : 0, i -> a.setFrameGen("fg_quality", i == 1));
+        if (!live) dimLast();
         String[] flows = new String[MainActivity.FG_FLOW_SCALES.length];
         for (int i = 0; i < flows.length; i++) flows[i] = Math.round(Float.parseFloat(MainActivity.FG_FLOW_SCALES[i]) * 100) + "%";
         choice(R.string.opt_fg_flow, R.string.opt_fg_flow_hint, flows, indexOf(MainActivity.FG_FLOW_SCALES, a.prefs.getString("fg_flow_scale", "0.5"), 1),
                 i -> a.setFrameGenFlow(MainActivity.FG_FLOW_SCALES[i]));
+        if (!live) dimLast();
         toggle(R.string.opt_fg_ui, R.string.opt_fg_ui_hint, a.prefs.getBoolean("fg_ui_detection", true), on -> a.setFrameGen("fg_ui_detection", on));
-        LinearLayout dll = row(R.string.opt_fg_replace_dll, a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint);
+        if (!live) dimLast();
+        LinearLayout dll = row(R.string.opt_fg_choose_dll, a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint);
         addTrash(dll, a.getString(R.string.opt_fg_remove_dll), this::askRemoveDll);
         submenu(dll, "", a::pickDll);
     }
 
-    private void addTrash(LinearLayout row, String desc, Runnable ask) {
+    private static final Object DISABLED = new Object(), DELETE = new Object();
+
+    private void dimLast() {
+        View r = rows.getChildAt(rows.getChildCount() - 1);
+        r.setEnabled(false);
+        r.setFocusable(false);
+        r.setClickable(false);
+        r.setAlpha(0.4f);
+        r.setTag(DISABLED);
+    }
+
+    private int[] frameRates() { return FrameRate.values(a.hasFrameGenDll(), a.displayHz()); }
+
+    private int frameRate(int[] rates) {
+        return FrameRate.current(a.prefs.getBoolean("fps_generated", false), a.frameGenSwitchedOn() && a.hasFrameGenDll(),
+                a.prefs.getInt("fg_multiplier", 2), rates);
+    }
+
+    private void addTrash(LinearLayout row, String desc, Runnable ask) { addIconButton(row, R.drawable.opt_trash, desc, ask); }
+
+    private GameUi.OutlinedText addIconButton(LinearLayout row, int art, String desc, Runnable run) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(iconW(), valueH());
         lp.rightMargin = px(10);
-        GameUi.OutlinedText trash = trashButton(desc, ask);
-        row.addView(trash, lp);
-        row.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT && trash.requestFocus());
-        trash.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT && row.requestFocus());
+        GameUi.OutlinedText b = iconButton(art, desc, run);
+        row.addView(b, lp);
+        row.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT && b.requestFocus());
+        b.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT && row.requestFocus());
+        return b;
+    }
+
+    private void rumbleButton(LinearLayout row) {
+        int state = MenuRules.rumbleTest(a.prefs.getBoolean("rumble", true), a.canRumble());
+        if (state == MenuRules.RUMBLE_ABSENT) return;
+        GameUi.OutlinedText b = addIconButton(row, R.drawable.opt_rumble, a.getString(R.string.opt_rumble_test), a::testRumble);
+        if (state == MenuRules.RUMBLE_ACTIVE) return;
+        b.setEnabled(false);
+        b.setFocusable(false);
+        b.setAlpha(0.4f);
+        row.setOnKeyListener(null);
     }
 
     private void deleteRow(int label, int hint, Runnable ask) {
         LinearLayout r = row(label, hint);
-        GameUi.OutlinedText b = trashButton(a.getString(label), ask);
+        GameUi.OutlinedText b = iconButton(R.drawable.opt_trash, a.getString(label), ask);
+        r.setTag(DELETE);
         b.setFocusable(false);
         b.setClickable(false);
         b.setDuplicateParentStateEnabled(true);
@@ -692,11 +766,11 @@ final class OptionsMenu extends Dialog {
         r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); ask.run(); });
     }
 
-    private GameUi.OutlinedText trashButton(String desc, Runnable ask) {
+    private GameUi.OutlinedText iconButton(int art, String desc, Runnable ask) {
         int h = valueH();
         GameUi.OutlinedText b = new GameUi.OutlinedText(getContext());
         GameUi.gameValue(b, false);
-        Drawable d = getContext().getDrawable(R.drawable.opt_trash);
+        Drawable d = getContext().getDrawable(art);
         int ih = Math.round(h * 0.9f);
         d.setBounds(0, 0, ih * d.getIntrinsicWidth() / d.getIntrinsicHeight(), ih);
         b.setCompoundDrawables(d, null, null, null);
@@ -835,6 +909,7 @@ final class OptionsMenu extends Dialog {
             int bit = MainActivity.PERF_BITS[i];
             indentNext = true;
             toggle(MainActivity.PERF_LABELS[i], 0, (bits & bit) != 0, on -> a.setPerfItem(bit, on));
+            if (!a.prefs.getBoolean("perf_hud", false)) dimLast();
         }
         submenu(R.string.opt_perf_move, R.string.opt_perf_move_hint, "", () -> {
             a.movePerfOverlay();
@@ -873,6 +948,7 @@ final class OptionsMenu extends Dialog {
         if (onPacksPage && a.askRestartForPacks(() -> selectTab(t))) return;
         page = null;
         pageStack.clear();
+        openers.clear();
         tab = lastTab = t;
         for (int i = 0; i < TABS; i++) {
             boolean on = i == t;
@@ -898,8 +974,7 @@ final class OptionsMenu extends Dialog {
 
     private void fill() {
         if (rows == null) return;
-        View focused = getCurrentFocus();
-        int focusIndex = focused != null && focused.getParent() == rows ? rows.indexOfChild(focused) : -1;
+        int[] focusAt = page == filledPage && tab == filledTab ? focusPath(getCurrentFocus()) : null;
         rows.removeAllViews();
         opens.clear();
         values.clear();
@@ -913,7 +988,13 @@ final class OptionsMenu extends Dialog {
         else mods();
         if (!onPacksPage) orderHeld = null;
         sizeValues();
-        if (focusIndex >= 0 && focusIndex < rows.getChildCount()) rows.getChildAt(focusIndex).requestFocus();
+        filledPage = page;
+        filledTab = tab;
+        if (focusAt != null && focusAt[0] < rows.getChildCount()) {
+            View r = rows.getChildAt(focusAt[0]);
+            if (!(focusAt[1] >= 0 && r instanceof ViewGroup && focusAt[1] < ((ViewGroup) r).getChildCount()
+                    && ((ViewGroup) r).getChildAt(focusAt[1]).requestFocus())) r.requestFocus();
+        }
         View first = rows.getChildAt(0);
         MainActivity.checkButtons(page == null ? "options tab " + tab
                 : "options page " + (first instanceof TextView ? ((TextView) first).getText() : ""), rows, true);
@@ -933,7 +1014,10 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_start_mode, R.string.opt_start_mode_hint, a.getResources().getStringArray(R.array.start_modes), a.startMode(),
                 i -> a.prefs.edit().putInt("start_mode", i).apply());
         pageRow(R.string.opt_page_backup, 0, "", this::backupPage);
-        pageRow(R.string.opt_page_advanced, 0, "", this::savesAdvancedPage);
+        choice(R.string.opt_save_path, R.string.opt_save_path_hint, a.getResources().getStringArray(R.array.save_path_modes), Native.getOption("save_path"),
+                i -> { Native.setOption("save_path", i); a.prefs.edit().putInt("save_path", i).apply(); });
+        group(R.string.opt_group_delete);
+        deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, a::askDeleteSave);
     }
 
     private void statesPage() {
@@ -951,14 +1035,6 @@ final class OptionsMenu extends Dialog {
         submenu(R.string.opt_restore_save, R.string.opt_restore_save_hint, "", a::restoreSave);
         submenu(R.string.opt_export, R.string.opt_export_hint, "", a::chooseExport);
         submenu(R.string.opt_import, R.string.opt_import_hint, "", a::chooseImport);
-    }
-
-    private void savesAdvancedPage() {
-        pageTitle(R.string.opt_page_advanced);
-        choice(R.string.opt_save_path, R.string.opt_save_path_hint, a.getResources().getStringArray(R.array.save_path_modes), Native.getOption("save_path"),
-                i -> { Native.setOption("save_path", i); a.prefs.edit().putInt("save_path", i).apply(); });
-        group(R.string.opt_group_delete);
-        deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, a::askDeleteSave);
     }
 
     private void startPage() {
@@ -1096,9 +1172,8 @@ final class OptionsMenu extends Dialog {
         });
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)]), this::resolutionPage);
-        int[] rates = FrameRate.values(a.hasFrameGenDll(), a.displayHz());
-        int rate = FrameRate.current(a.prefs.getBoolean("fps_generated", false), a.frameGenSwitchedOn() && a.hasFrameGenDll(),
-                a.prefs.getInt("fg_multiplier", 2), rates);
+        int[] rates = frameRates();
+        int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];
         for (int i = 0; i < rates.length; i++)
             rateNames[i] = rates[i] == FrameRate.OFF ? a.getString(R.string.interp_off)
@@ -1112,7 +1187,8 @@ final class OptionsMenu extends Dialog {
             a.setFrameGenMultiplier(rates[i]);
             if (!a.frameGenSwitchedOn()) a.enableFrameGen(this::fill);
         });
-        pageRow(R.string.opt_framegen, 0, a.frameGenLabel(), this::frameGenPage);
+        pageRow(R.string.opt_framegen, !a.hasFrameGenDll() ? R.string.fg_not_installed
+                : a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint, a.frameGenLabel(), this::frameGenPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         pageRow(R.string.opt_page_screen, R.string.opt_page_screen_hint, "", this::screenPage);
         pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, "", this::advancedPage);
@@ -1179,6 +1255,7 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putInt("layout", i).apply();
             a.updateLayout();
         });
+        if (!MenuRules.layoutLive(a.hasSecondDisplay(), a.drcOnSecondDisplay(), a.gameOnSecondDisplay())) dimLast();
         if (a.hasSecondDisplay()) {
             String[] where = {a.getString(R.string.drc_second_display), a.getString(R.string.drc_in_layout), a.getString(R.string.drc_game_there)};
             choice(R.string.opt_drc_display, R.string.opt_drc_display_hint, where, a.gameOnSecondDisplay() ? 2 : a.drcOnSecondDisplay() ? 0 : 1, i -> {
@@ -1198,13 +1275,17 @@ final class OptionsMenu extends Dialog {
         });
         choice(R.string.opt_render_aspect, R.string.opt_render_aspect_hint, a.getResources().getStringArray(R.array.render_aspect_modes),
                a.prefs.getInt("render_aspect", 0), a::setRenderAspect);
+        choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
+                a.screenOrientation(), a::setScreenOrientation);
     }
 
     private void advancedPage() {
         pageTitle(R.string.opt_page_advanced);
         if (GpuDrivers.supported())
             pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, a.gpuDriverLabel(), this::gpuDriverPage);
-        toggle(R.string.opt_vsync, R.string.opt_vsync_hint, Native.getOption("vsync") != 0, on -> a.setBool("vsync", on));
+        boolean vsync = MenuRules.vsyncLive(frameRate(frameRates()));
+        toggle(R.string.opt_vsync, R.string.opt_vsync_hint, !vsync || Native.getOption("vsync") != 0, on -> a.setBool("vsync", on));
+        if (!vsync) dimLast();
         choice(R.string.opt_record_thread, R.string.opt_record_thread_hint, a.getResources().getStringArray(R.array.record_thread_modes),
                 a.prefs.getInt("record_thread", 0), a::setRecordThread);
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
@@ -1224,17 +1305,24 @@ final class OptionsMenu extends Dialog {
             if (MainActivity.LANGUAGES[langs[i]].equals(a.gameLanguage())) curLang = i;
         }
         choice(R.string.opt_language, R.string.opt_language_hint, names, curLang, i -> a.setGameLanguage(MainActivity.LANGUAGES[langs[i]]));
+        String[] sizes = new String[AppDensity.TEXT_SIZES.length];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = AppDensity.TEXT_SIZES[i] + "%";
+        choice(R.string.opt_text_size, R.string.opt_text_size_hint, sizes, a.prefs.getInt("text_size", AppDensity.TEXT_DEFAULT), i -> {
+            a.setTextSize(i);
+            scaleText();
+        });
         if (BuildConfig.REMOTE_PLAY)
             pageRow(R.string.opt_page_devices, R.string.opt_page_devices_hint, a.padHostState(), this::devicesPage);
-        pageRow(R.string.opt_page_advanced, 0, "", this::gameAdvancedPage);
-    }
-
-    private void gameAdvancedPage() {
-        pageTitle(R.string.opt_page_advanced);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
                 on -> a.prefs.edit().putBoolean("cs_task_perf", on).apply());
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
+        String[] boosts = new String[11];
+        for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_audio_boost_off) : a.getString(R.string.opt_audio_boost_db, i);
+        choice(R.string.opt_audio_boost, 0, boosts, Math.max(0, Math.min(10, a.prefs.getInt("audio_boost_db", 0))), i -> {
+            a.prefs.edit().putInt("audio_boost_db", i).apply();
+            Native.setOption("audio_boost_db", i);
+        });
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_remove_game, R.string.opt_remove_game_hint, a::askRemoveGame);
     }
@@ -1258,18 +1346,6 @@ final class OptionsMenu extends Dialog {
             choice(R.string.opt_slow_walk_share, R.string.opt_slow_walk_share_hint, shares, Math.max(cur, 0),
                     k -> a.prefs.edit().putInt("slow_walk_share", MainActivity.SLOW_WALK_SHARES[k]).apply());
         }
-    }
-
-    private boolean developer() { return a.debuggable() || a.prefs.getBoolean("developer", false); }
-
-    private void developerSwitch(View about) {
-        about.setOnLongClickListener(v -> {
-            boolean on = !a.prefs.getBoolean("developer", false);
-            a.prefs.edit().putBoolean("developer", on).apply();
-            android.widget.Toast.makeText(a, on ? R.string.dev_on : R.string.dev_off, android.widget.Toast.LENGTH_SHORT).show();
-            fill();
-            return true;
-        });
     }
 
     private void packsPage() {
@@ -1462,8 +1538,7 @@ final class OptionsMenu extends Dialog {
                 .button(R.string.opt_cancel, null)
                 .button(R.string.packs_delete, () -> {
                     packsEdit(() -> ModPacks.delete(base, a.prefs, folder), false);
-                    page = pageStack.poll();
-                    fill();
+                    popPage();
                 }).destructive().show());
     }
 
@@ -1473,8 +1548,11 @@ final class OptionsMenu extends Dialog {
         else toggle(sourceRow(R.string.opt_motion, R.string.opt_motion_hint, R.string.opt_motion_hint_missing, true),
                 a.prefs.getBoolean("motion", true), a::setMotion);
         if (a.sourceChoice(false)) pageRow(R.string.opt_rumble, R.string.opt_rumble_hint, sourceValue("rumble", "rumble_on"), this::rumblePage);
-        else toggle(sourceRow(R.string.opt_rumble, R.string.opt_rumble_hint, R.string.opt_rumble_hint_missing, false),
-                a.prefs.getBoolean("rumble", true), a::setRumble);
+        else {
+            LinearLayout r = sourceRow(R.string.opt_rumble, R.string.opt_rumble_hint, R.string.opt_rumble_hint_missing, false);
+            rumbleButton(r);
+            toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
+        }
         choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
         if (MainActivity.NEW_TOUCH_CONTROLS) {
@@ -1483,6 +1561,7 @@ final class OptionsMenu extends Dialog {
                 a.prefs.edit().putInt("controls_style", i).apply();
                 a.applyControlsAppearance();
             });
+            if (!touchLive()) dimLast();
         }
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
     }
@@ -1515,18 +1594,25 @@ final class OptionsMenu extends Dialog {
     private void rumblePage() {
         pageTitle(R.string.opt_rumble);
         boolean on = a.prefs.getBoolean("rumble", true);
-        toggle(R.string.opt_rumble, R.string.opt_rumble_hint, on, a::setRumble);
+        LinearLayout r = row(R.string.opt_rumble, R.string.opt_rumble_hint);
+        rumbleButton(r);
+        toggle(r, on, a::setRumble);
         if (on) choice(R.string.cd_rumble_on, R.string.opt_rumble_on_hint, sources(true),
                 a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO), a::setRumbleOn);
     }
 
+    private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }
+
     private void touchPage() {
         pageTitle(R.string.opt_page_touch);
-        if (MainActivity.NEW_TOUCH_CONTROLS)
+        boolean live = touchLive();
+        if (MainActivity.NEW_TOUCH_CONTROLS) {
             submenu(R.string.opt_controls_edit, R.string.opt_controls_edit_hint, "", () -> {
                 a.editControls();
                 dismiss();
             });
+            if (!live) dimLast();
+        }
         String[] sizes = new String[MainActivity.CONTROL_SIZES.length];
         int cur = 2;
         for (int i = 0; i < sizes.length; i++) {
@@ -1537,6 +1623,7 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putFloat("controls_scale", MainActivity.CONTROL_SIZES[i]).apply();
             a.applyControlsAppearance();
         });
+        if (!live) dimLast();
         choice(R.string.opt_menu_place, R.string.opt_menu_place_hint, a.getResources().getStringArray(R.array.menu_places),
                 a.menuPlace(a.menuBottom() && a.hasSecondDisplay()), a::setMenuPlace);
         if (a.hasSecondDisplay())
@@ -1547,11 +1634,13 @@ final class OptionsMenu extends Dialog {
                 a.prefs.edit().putBoolean("stick_follows", on).apply();
                 a.applyControlsAppearance();
             });
+            if (!live) dimLast();
             if (a.prefs.getInt("controls_style", 0) == 1) {
                 toggle(R.string.opt_show_sticks, R.string.opt_show_sticks_hint, a.prefs.getBoolean("controls_show_sticks", true), on -> {
                     a.prefs.edit().putBoolean("controls_show_sticks", on).apply();
                     a.applyControlsAppearance();
                 });
+                if (!live) dimLast();
             }
             if (a.prefs.getInt("controls_style", 0) == 0) {
                 String[] faces = {a.getString(R.string.blind_face_diamond), a.getString(R.string.blind_face_swipe)};
@@ -1559,6 +1648,7 @@ final class OptionsMenu extends Dialog {
                     a.prefs.edit().putInt("controls_classic_face", i).apply();
                     a.applyControlsAppearance();
                 });
+                if (!live) dimLast();
             }
         }
         if (MainActivity.NEW_TOUCH_CONTROLS) pageRow(R.string.opt_page_blind, R.string.opt_controls_blind_hint, "", this::blindPage);
@@ -1605,12 +1695,6 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_buttons, R.string.opt_buttons_hint,
                 a.getString(a.inputMapper().isDefaultMap() ? R.string.opt_buttons_default : R.string.opt_buttons_custom),
                 this::buttonsPage);
-        toggle(R.string.opt_l_drc_pages, R.string.opt_l_drc_pages_hint, a.prefs.getBoolean("l_drc_pages", false),
-                on -> a.prefs.edit().putBoolean("l_drc_pages", on).apply());
-        toggle(R.string.opt_pad_zl_every, R.string.opt_pad_zl_every_hint, a.prefs.getBoolean("pad_zl_every", false), on -> {
-            a.prefs.edit().putBoolean("pad_zl_every", on).apply();
-            a.applyControlsAppearance();
-        });
         if (!ControllerInfo.connected(null).isEmpty())
             pageRow(R.string.cd_title, R.string.cd_hint, "", detailsPage);
     }
@@ -1657,7 +1741,7 @@ final class OptionsMenu extends Dialog {
 
         private void changed() {
             if (page == detailsPage && ControllerInfo.connected(null).isEmpty()) onBackPressed();
-            else if (page != null) fill();
+            else if (page != null || tab == 2) fill();
         }
     };
 
@@ -1933,12 +2017,11 @@ final class OptionsMenu extends Dialog {
         return t;
     }
 
-    private TextView addAction(LinearLayout col, int label, Runnable run) {
+    private void addAction(LinearLayout col, int label, Runnable run) {
         TextView b = barButton(a.getString(label), v -> run.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, gameStyle ? valueH() : px(54));
         lp.bottomMargin = px(12);
         col.addView(b, lp);
-        return b;
     }
 
     private TextView barButton(String text, View.OnClickListener click) {
