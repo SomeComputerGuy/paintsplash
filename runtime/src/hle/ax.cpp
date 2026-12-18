@@ -102,6 +102,7 @@ ProtEntry g_voice_prot[kMaxVoices];
 uint64_t g_voice_seq[kMaxVoices] = {}, g_voice_seq_next = 1;
 std::atomic<bool> g_frame_active{false};
 uint32_t g_frame_cb = 0;
+uint32_t g_ax_core = 0;
 uint32_t g_default_mixer = 1;
 uint32_t g_drc_vs_mode = 0;
 uint32_t g_aux_drc_cb[2][kAuxBuses] = {};
@@ -523,7 +524,7 @@ void output_frame(Cpu* c) {
 void frame_thread() {
     Cpu* c = threads::make_service_cpu("AX frame", 0x20000);
     platform::set_thread_name("AX frame");
-    threads::set_service_core(0);  // the game's audio threads live on core 0
+    threads::set_service_core(g_ax_core);
     auto next = std::chrono::steady_clock::now();
     while (g_running) {
         // pace frames by the device: run slightly faster/slower to keep ~40 ms queued
@@ -531,12 +532,12 @@ void frame_thread() {
         double stretch = 1.0 + std::clamp(level * 0.05, -0.05, 0.05);
         next += std::chrono::microseconds((int64_t)(3000 * stretch));
         threads::service_begin();  // a save state waits until the frame is done (voices, callbacks)
-        g_frame_active = true;
         {
             std::lock_guard<std::mutex> lk(g_ax_mutex);
             process_voices();
         }
         bool took = threads::ensure_core();  // callbacks run guest code
+        g_frame_active = true;
         run_aux_callbacks(c);
         uint32_t cbs[64]; uint32_t frame_cb = 0;
         { std::lock_guard<std::mutex> lk(g_ax_mutex); memcpy(cbs, g_app_frame_cb, sizeof cbs); frame_cb = g_frame_cb; }
@@ -628,8 +629,9 @@ uint32_t ax_acquire(Cpu* c, uint32_t prio, uint32_t cb, uint32_t cb_ex, uint32_t
     return dvpb;
 }
 
-void ax_init_locked() {
+void ax_init_locked(uint32_t core) {
     if (g_running) return;
+    g_ax_core = core;
     g_vpb_base = mem::runtime_alloc(kVpbSize * kMaxVoices, 32);
     for (int i = 0; i < kMaxVoices; i++) {
         g_voices[i] = Voice{};
@@ -647,7 +649,7 @@ void ax_init_locked() {
     audio::init();
     g_running = true;
     g_frame_thread.t = std::thread(frame_thread);
-    LOG("[ax] initialized, %d voices", kMaxVoices);
+    LOG("[ax] initialized, %d voices, frames on core %u", kMaxVoices, core);
 }
 
 }  // namespace
@@ -713,11 +715,11 @@ void ax_ss_load(ss::Reader& r) {
 
 HLE(snd_core, AXInit) {
     std::scoped_lock lk(g_frame_thread.m, g_ax_mutex);
-    ax_init_locked();
+    ax_init_locked(c->core);
 }
 HLE(snd_core, AXInitWithParams) {
     std::scoped_lock lk(g_frame_thread.m, g_ax_mutex);
-    ax_init_locked();
+    ax_init_locked(c->core);
     ret(c, 0);
 }
 HLE(snd_core, AXQuit) {
@@ -760,7 +762,7 @@ HLE(snd_core, AXUserIsProtected) {
 }
 HLE(snd_core, AXInitProfile) {
     std::scoped_lock lk(g_frame_thread.m, g_ax_mutex);
-    ax_init_locked();
+    ax_init_locked(c->core);
 }
 HLE(snd_core, AXGetSwapProfile) { ret(c, 0); }
 
