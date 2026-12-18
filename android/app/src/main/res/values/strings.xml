@@ -455,8 +455,6 @@
     <string name="extract_running">Extracting the game from your .wua archive…</string>
     <string name="extract_detail">%1$d of %2$d MB (%3$.0f MB/s)</string>
     <string name="extract_detail_short">%1$d of %2$d MB</string>
-    <string name="extract_checking">Checking your game file… %1$d of %2$d MB (%3$.0f MB/s)</string>
-    <string name="extract_checking_short">Checking your game file… %1$d of %2$d MB</string>
     <string name="work_channel">Game setup</string>
     <string name="work_extracting">Extracting the game files</string>
     <string name="work_compiling">Preparing the game code</string>

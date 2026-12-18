@@ -8,7 +8,7 @@ namespace disc {
 
 class Archive {
 public:
-    bool open(int fd, const std::function<bool(uint64_t, uint64_t)>& checked, std::string& err);
+    bool open(int fd, std::string& err);
     std::string title_id() const { return titleId_; }
 
     struct File {
@@ -17,10 +17,7 @@ public:
     };
     const std::vector<File>& files() const { return files_; }
 
-    // writes the title's files under `outDir` (code/, content/, meta/). `progress` gets the bytes
-    // written so far, the total and the current file; returning false cancels.
-    bool extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t, const std::string&)>& progress,
-                 std::string& err);
+    bool extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err);
 
 private:
     struct Node {
@@ -29,7 +26,6 @@ private:
         uint64_t a, b;  // file: offset, size; directory: first child, count
     };
     bool read(uint64_t offset, void* out, size_t n) const;
-    bool verify(const std::function<bool(uint64_t, uint64_t)>& checked, std::string& err);
     // the file position and stored size of data block `i`
     bool block_at(uint64_t i, uint64_t& pos, uint32_t& size) const;
     void collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth);
@@ -41,6 +37,7 @@ private:
     std::vector<uint8_t> records_;
     std::string titleId_;
     std::vector<File> files_;
+    std::vector<uint64_t> blocks_;
 };
 
 }  // namespace disc

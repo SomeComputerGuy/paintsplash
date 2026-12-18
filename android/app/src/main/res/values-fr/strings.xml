@@ -450,8 +450,6 @@
     <string name="extract_running">Extraction du jeu depuis votre archive .wua…</string>
     <string name="extract_detail">%1$d sur %2$d Mo (%3$.0f Mo/s)</string>
     <string name="extract_detail_short">%1$d sur %2$d Mo</string>
-    <string name="extract_checking">Vérification du fichier du jeu… %1$d sur %2$d Mo (%3$.0f Mo/s)</string>
-    <string name="extract_checking_short">Vérification du fichier du jeu… %1$d sur %2$d Mo</string>
     <string name="work_channel">Installation du jeu</string>
     <string name="work_extracting">Extraction des fichiers du jeu</string>
     <string name="work_compiling">Préparation du code du jeu</string>
