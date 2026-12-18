@@ -3139,11 +3139,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void runImport(Backup.Found f, boolean save, boolean states, boolean settings) {
         if (!save && !states && !settings) return;
+        int[] skipped = {0};
         withProgress(R.string.backup_importing, () -> {
+            long gameId = Native.stateGameId(gameDir());
             if (f.zip != null) {
-                Backup.importZip(getContentResolver(), f, baseDir(), save, states, settings, prefs);
+                skipped[0] = Backup.importZip(getContentResolver(), f, baseDir(), save, states, settings, prefs, gameId);
             } else {
-                if (states) Backup.importStates(getContentResolver(), f, baseDir());
+                if (states) skipped[0] = Backup.importStates(getContentResolver(), f, baseDir(), gameId);
                 if (save) Backup.importSave(getContentResolver(), f, baseDir());
             }
             return "";
@@ -3154,7 +3156,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             String msg = settings ? getString(R.string.backup_imported_settings) : "";
             if (save) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_save);
-            if (states) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_states);
+            if (states) msg += (msg.isEmpty() ? "" : "\n") + getString(skipped[0] > 0 ? R.string.backup_states_other_edition : R.string.backup_imported_states);
             if (save || settings) {
                 new GameDialog(this).title(R.string.backup_title).message(msg).cancelable(false)
                         .button(R.string.res_restart_now, this::restartApp).show();

@@ -504,6 +504,7 @@
     <string name="backup_import_go">元にもどす</string>
     <string name="backup_importing">元にもどしています…</string>
     <string name="backup_imported_states">ステートを元にもどしました。別のバージョンのアプリのステートは読み込めません。</string>
+    <string name="backup_states_other_edition">一部のステートは別の版またはバージョンのゲームのものなので、取りこみませんでした。</string>
     <string name="backup_imported_save">セーブデータを読み込みました。使うためにゲームを再起動します。前のセーブデータはsave-before-importフォルダーに残ります。</string>
     <string name="backup_imported_settings">設定を元にもどしました。使うためにアプリを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>
@@ -763,7 +764,7 @@
     <string name="opt_remove_game">ゲームファイルを削除</string>
     <string name="opt_remove_game_hint">ゲームファイルが使う容量を空けます。セーブデータは残り、ゲームはもう一度セットアップできます。</string>
     <string name="remove_game_title">ゲームファイルを削除</string>
-    <string name="remove_game_text">ゲームファイルと、そこから作られたものを削除します：展開したゲーム、準備したゲームコード、ゲームから取ったメニューの絵・フォント・音。\n\n残るもの：セーブデータ、ステート、バックアップ、設定、クラッシュログ、GPUドライバー、Modパック、シェーダーキャッシュ。\n\nゲームは終了し、セットアップ画面が開きます。そこでゲームをもう一度セットアップし、リコンパイル版とデコンパイル版を選びなおせます。</string>
+    <string name="remove_game_text">ゲームファイルと、そこから作られたものを削除します：展開したゲーム、準備したゲームコード、ステート、ゲームから取ったメニューの絵・フォント・音。\n\n残るもの：セーブデータ、バックアップ、設定、クラッシュログ、GPUドライバー、Modパック、シェーダーキャッシュ。\n\nゲームは終了し、セットアップ画面が開きます。そこでゲームをもう一度セットアップし、リコンパイル版とデコンパイル版を選びなおせます。</string>
     <string name="remove_game_go">削除</string>
     <string name="remove_game_done">ゲームファイルを削除しました。遊ぶにはゲームをもう一度セットアップしてください。セーブデータは残っています。</string>
     <string name="remove_progress">%2$d個中%1$d個のファイル</string>

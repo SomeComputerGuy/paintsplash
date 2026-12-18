@@ -505,6 +505,7 @@
     <string name="backup_import_go">Ripristina</string>
     <string name="backup_importing">Ripristino…</string>
     <string name="backup_imported_states">Stati ripristinati. Gli stati di un\'altra versione dell\'app non si possono caricare.</string>
+    <string name="backup_states_other_edition">Alcuni stati sono di un\'altra edizione o versione del gioco e non sono stati importati.</string>
     <string name="backup_imported_save">Salvataggio del gioco importato. Il gioco ora si riavvia per usarlo. Il salvataggio precedente resta nella cartella save-before-import.</string>
     <string name="backup_imported_settings">Impostazioni ripristinate. L\'app ora si riavvia per usarle.</string>
     <string name="backup_failed">Non riuscito: %1$s</string>
@@ -764,7 +765,7 @@
     <string name="opt_remove_game">Rimuovi i file del gioco</string>
     <string name="opt_remove_game_hint">Libera lo spazio usato dai file del gioco. Il salvataggio resta e puoi configurare di nuovo il gioco.</string>
     <string name="remove_game_title">Rimuovi i file del gioco</string>
-    <string name="remove_game_text">Questo elimina i file del gioco e tutto ciò che ne è stato ricavato: il gioco estratto, il codice del gioco preparato e la grafica, il carattere e i suoni dei menu presi dal gioco.\n\nRestano: il salvataggio, gli stati, i backup, le impostazioni, i registri degli arresti, i driver GPU, i pacchetti mod e la cache degli shader.\n\nIl gioco si ferma e si apre la schermata di configurazione, dove puoi configurare di nuovo il gioco e scegliere ancora la versione ricompilata o decompilata.</string>
+    <string name="remove_game_text">Questo elimina i file del gioco e tutto ciò che ne è stato ricavato: il gioco estratto, il codice del gioco preparato, i tuoi stati e la grafica, il carattere e i suoni dei menu presi dal gioco.\n\nRestano: il salvataggio, i backup, le impostazioni, i registri degli arresti, i driver GPU, i pacchetti mod e la cache degli shader.\n\nIl gioco si ferma e si apre la schermata di configurazione, dove puoi configurare di nuovo il gioco e scegliere ancora la versione ricompilata o decompilata.</string>
     <string name="remove_game_go">Rimuovi</string>
     <string name="remove_game_done">I file del gioco sono stati rimossi. Configura di nuovo il gioco per giocare. Il salvataggio c\'è ancora.</string>
     <string name="remove_progress">%1$d di %2$d file</string>

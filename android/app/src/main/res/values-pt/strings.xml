@@ -503,6 +503,7 @@
     <string name="backup_import_go">Repor</string>
     <string name="backup_importing">A repor…</string>
     <string name="backup_imported_states">Estados guardados repostos. Estados guardados de outra versão da aplicação não podem ser carregados.</string>
+    <string name="backup_states_other_edition">Alguns estados guardados são de outra edição ou versão do jogo e não foram importados.</string>
     <string name="backup_imported_save">Jogo guardado importado. O jogo reinicia agora para o usar. O jogo guardado anterior fica na pasta save-before-import.</string>
     <string name="backup_imported_settings">Definições repostas. A aplicação reinicia agora para as usar.</string>
     <string name="backup_failed">Falhou: %1$s</string>
@@ -758,7 +759,7 @@
     <string name="opt_remove_game">Remover ficheiros do jogo</string>
     <string name="opt_remove_game_hint">Liberta o armazenamento usado pelos ficheiros do jogo. O teu jogo guardado fica e podes configurar o jogo de novo.</string>
     <string name="remove_game_title">Remover ficheiros do jogo</string>
-    <string name="remove_game_text">Isto apaga os ficheiros do jogo e tudo o que foi feito a partir deles: o jogo extraído, o código do jogo preparado e as imagens, a letra e os sons de menu tirados do jogo.\n\nFicam: o teu jogo guardado, os estados, as cópias de segurança, as definições, os registos de falhas, os controladores de GPU, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se o ecrã de configuração, onde podes configurar o jogo de novo e voltar a escolher a versão recompilada ou descompilada.</string>
+    <string name="remove_game_text">Isto apaga os ficheiros do jogo e tudo o que foi feito a partir deles: o jogo extraído, o código do jogo preparado, os teus estados e as imagens, a letra e os sons de menu tirados do jogo.\n\nFicam: o teu jogo guardado, as cópias de segurança, as definições, os registos de falhas, os controladores de GPU, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se o ecrã de configuração, onde podes configurar o jogo de novo e voltar a escolher a versão recompilada ou descompilada.</string>
     <string name="remove_game_go">Remover</string>
     <string name="remove_game_done">Os ficheiros do jogo foram removidos. Configura o jogo de novo para jogar. O teu jogo guardado continua lá.</string>
     <string name="remove_progress">%1$d de %2$d ficheiros</string>

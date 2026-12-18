@@ -313,17 +313,7 @@ bool chunk_zero(const uint8_t* p) {
 }
 
 uint64_t game_id() {
-    static const uint64_t id = [] {
-        uint64_t h = 0xcbf29ce484222325ull;
-        FILE* f = fopen(gameid::game_rpx_path(config::game_dir).c_str(), "rb");
-        if (!f) return h;
-        std::vector<uint8_t> buf(1 << 20);
-        size_t n;
-        while ((n = fread(buf.data(), 1, buf.size(), f)) > 0)
-            for (size_t i = 0; i < n; i++) h = (h ^ buf[i]) * 0x100000001b3ull;
-        fclose(f);
-        return h;
-    }();
+    static const uint64_t id = gameid::state_id(config::game_dir);
     return id;
 }
 
@@ -409,7 +399,7 @@ bool read_header(FILE* f, FullStateHeader& h, std::string& why) {
     if (!full_state_version_supported(h.version)) { why = "saved by another version"; return false; }
     if (!memchr(h.area, 0, sizeof h.area)) { why = "invalid state area"; return false; }
     if (h.cpu_size != sizeof(Cpu)) { why = "saved by an incompatible build"; return false; }
-    if (h.game_id != game_id()) { why = "saved with a different game executable"; return false; }
+    if (h.game_id != game_id()) { why = "saved with another edition or version of the game"; return false; }
     return true;
 }
 

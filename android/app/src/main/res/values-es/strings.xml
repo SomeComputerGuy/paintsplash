@@ -505,6 +505,7 @@
     <string name="backup_import_go">Restaurar</string>
     <string name="backup_importing">Restaurando…</string>
     <string name="backup_imported_states">Estados restaurados. Los estados de otra versión de la app no se pueden cargar.</string>
+    <string name="backup_states_other_edition">Algunos estados son de otra edición o versión del juego y no se han importado.</string>
     <string name="backup_imported_save">Partida importada. El juego se reinicia ahora para usarla. La partida anterior se guarda en la carpeta save-before-import.</string>
     <string name="backup_imported_settings">Ajustes restaurados. La app se reinicia ahora para usarlos.</string>
     <string name="backup_failed">Error: %1$s</string>
@@ -764,7 +765,7 @@
     <string name="opt_remove_game">Quitar archivos del juego</string>
     <string name="opt_remove_game_hint">Libera el almacenamiento que usan los archivos del juego. Tu partida se queda y puedes volver a configurar el juego.</string>
     <string name="remove_game_title">Quitar archivos del juego</string>
-    <string name="remove_game_text">Esto borra los archivos del juego y todo lo hecho a partir de ellos: el juego extraído, el código del juego preparado y el arte, la fuente y los sonidos de menú tomados del juego.\n\nSe quedan: tu partida, los estados, las copias de seguridad, los ajustes, los registros de fallos, los controladores de GPU, los paquetes de mods y la caché de shaders.\n\nEl juego se detiene y se abre la pantalla de configuración, donde puedes configurar el juego otra vez y volver a elegir la versión recompilada o descompilada.</string>
+    <string name="remove_game_text">Esto borra los archivos del juego y todo lo hecho a partir de ellos: el juego extraído, el código del juego preparado, tus estados y el arte, la fuente y los sonidos de menú tomados del juego.\n\nSe quedan: tu partida, las copias de seguridad, los ajustes, los registros de fallos, los controladores de GPU, los paquetes de mods y la caché de shaders.\n\nEl juego se detiene y se abre la pantalla de configuración, donde puedes configurar el juego otra vez y volver a elegir la versión recompilada o descompilada.</string>
     <string name="remove_game_go">Quitar</string>
     <string name="remove_game_done">Los archivos del juego se han quitado. Configura el juego otra vez para jugar. Tu partida sigue ahí.</string>
     <string name="remove_progress">%1$d de %2$d archivos</string>

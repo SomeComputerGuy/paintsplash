@@ -505,6 +505,7 @@
     <string name="backup_import_go">Restaurer</string>
     <string name="backup_importing">Restauration…</string>
     <string name="backup_imported_states">États restaurés. Les états d\'une autre version de l\'application ne peuvent pas être chargés.</string>
+    <string name="backup_states_other_edition">Certains états viennent d\'une autre édition ou version du jeu et n\'ont pas été importés.</string>
     <string name="backup_imported_save">Sauvegarde du jeu importée. Le jeu redémarre maintenant pour l\'utiliser. La sauvegarde précédente est gardée dans le dossier save-before-import.</string>
     <string name="backup_imported_settings">Réglages restaurés. L\'application redémarre maintenant pour les utiliser.</string>
     <string name="backup_failed">Échec : %1$s</string>
@@ -764,7 +765,7 @@
     <string name="opt_remove_game">Retirer les fichiers du jeu</string>
     <string name="opt_remove_game_hint">Libère le stockage utilisé par les fichiers du jeu. Votre sauvegarde reste, et vous pouvez configurer le jeu de nouveau.</string>
     <string name="remove_game_title">Retirer les fichiers du jeu</string>
-    <string name="remove_game_text">Cela supprime les fichiers du jeu et tout ce qui en a été tiré : le jeu extrait, le code du jeu préparé et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les états, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU, les packs de mods et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y configurer le jeu de nouveau et choisir encore la version recompilée ou décompilée.</string>
+    <string name="remove_game_text">Cela supprime les fichiers du jeu et tout ce qui en a été tiré : le jeu extrait, le code du jeu préparé, vos états et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU, les packs de mods et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y configurer le jeu de nouveau et choisir encore la version recompilée ou décompilée.</string>
     <string name="remove_game_go">Retirer</string>
     <string name="remove_game_done">Les fichiers du jeu sont retirés. Configurez le jeu de nouveau pour jouer. Votre sauvegarde est toujours là.</string>
     <string name="remove_progress">%1$d fichiers sur %2$d</string>

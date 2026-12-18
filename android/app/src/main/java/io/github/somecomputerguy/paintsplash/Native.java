@@ -41,6 +41,7 @@ final class Native {
     static native long[] compileProgress();
     static native void compileCancel();
     static native String gameRelease(String gameDir);
+    static native long stateGameId(String gameDir);
     static native String licenses();
     static native boolean extractUiFont(String gameDir, String outDir, String font);
     static native int extractUiTextures(String gameDir, String outDir, String[] files, String[] textures);

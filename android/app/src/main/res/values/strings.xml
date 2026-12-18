@@ -509,6 +509,7 @@
     <string name="backup_import_go">Restore</string>
     <string name="backup_importing">Restoring…</string>
     <string name="backup_imported_states">Save states restored. Save states from another app version can\'t be loaded.</string>
+    <string name="backup_states_other_edition">Some save states are from another edition or version of the game and were not imported.</string>
     <string name="backup_imported_save">Game save imported. The game restarts now to use it. The previous save is kept in the folder save-before-import.</string>
     <string name="backup_imported_settings">Settings restored. The app restarts now to use them.</string>
     <string name="backup_failed">Failed: %1$s</string>
@@ -768,7 +769,7 @@
     <string name="opt_remove_game">Remove game files</string>
     <string name="opt_remove_game_hint">Frees the storage the game files use. Your game save stays, and you can set up the game again.</string>
     <string name="remove_game_title">Remove game files</string>
-    <string name="remove_game_text">This deletes the game files and everything made from them: the extracted game, the prepared game code and the menu art, font and sounds taken from the game.\n\nKept: your game save, save states, backups, settings, crash logs, GPU drivers, mod packs and the shader cache.\n\nThe game stops and the setup screen opens, where you can set up the game again and choose the recompiled or decompiled version again.</string>
+    <string name="remove_game_text">This deletes the game files and everything made from them: the extracted game, the prepared game code, your save states and the menu art, font and sounds taken from the game.\n\nKept: your game save, backups, settings, crash logs, GPU drivers, mod packs and the shader cache.\n\nThe game stops and the setup screen opens, where you can set up the game again and choose the recompiled or decompiled version again.</string>
     <string name="remove_game_go">Remove</string>
     <string name="remove_game_done">The game files are removed. Set up the game again to play. Your game save is still there.</string>
     <string name="remove_progress">%1$d of %2$d files</string>
