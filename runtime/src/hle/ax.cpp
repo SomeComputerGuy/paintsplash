@@ -674,6 +674,7 @@ void ax_ss_save(ss::Writer& w) {
     w.pod(g_aux_drc_cb); w.pod(g_aux_drc_user); w.pod(g_aux_rmt_cb); w.pod(g_aux_rmt_user);
     w.u32(g_default_mixer); w.u32(g_drc_vs_mode);
 }
+bool ax_running() { return g_running; }
 bool ax_ss_check(ss::Reader r, std::string& why) {
     bool running = r.u8();
     uint32_t base = r.u32();

@@ -195,9 +195,13 @@ static std::atomic<uint32_t> g_host_top{kHostStart};
 uint32_t host_alloc(uint32_t size, uint32_t align) { return bump(g_host_top, size, align, kFixedStart); }
 
 uint32_t runtime_top() { return g_runtime_top.load(); }
-void raise_runtime_top(uint32_t top) {
+void adopt_runtime_objects(uint32_t top, const std::vector<AllocRec>& recs) {
     uint32_t cur = g_runtime_top.load();
     while (cur < top && !g_runtime_top.compare_exchange_weak(cur, top)) {}
+    std::lock_guard<std::mutex> lk(g_alloc_log_m);
+    for (const AllocRec& r : recs)
+        if (std::none_of(g_alloc_log.begin(), g_alloc_log.end(), [&](const AllocRec& a) { return a.addr == r.addr; }))
+            g_alloc_log.push_back(r);
 }
 std::vector<AllocRec> runtime_alloc_log() {
     std::vector<AllocRec> v;
