@@ -9,6 +9,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
 #include "../packs.h"
 #include "area_sample.h"
+#include "texture_swizzle.h"
 #include "hud_coverage.h"
 #include "../../third_party/paintsplash_vk/sampler_filtering.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -2479,10 +2480,13 @@ struct CachedView {
 static std::unordered_map<uint64_t, CachedView> g_views;
 static HotCache<VkImageView, 1024> g_views_hot;  // the frame's views first; cleared with g_views' erasures
 
-static VkImageView texture_view(Surface* s, VkImageViewType type, uint32_t word4) {
+static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t* words) {
+    LATTE_SQ_TEX_RESOURCE_WORD1_N w1;
     LATTE_SQ_TEX_RESOURCE_WORD4_N w4;
-    memcpy(&w4, &word4, 4);
-    uint32_t sel[4] = {(uint32_t)w4.get_DST_SEL_X(), (uint32_t)w4.get_DST_SEL_Y(), (uint32_t)w4.get_DST_SEL_Z(), (uint32_t)w4.get_DST_SEL_W()};
+    memcpy(&w1, &words[1], 4);
+    memcpy(&w4, &words[4], 4);
+    uint32_t sel[4];
+    texture_swizzle::components(LatteTexture_ReconstructGX2Format(w1, w4), words[4], sel);
     if (s->fmt.depth) sel[0] = 0, sel[1] = 1, sel[2] = 2, sel[3] = 3;  // depth: shaders read .x
     uint64_t key = (uint64_t)(uintptr_t)s->img.image ^ ((uint64_t)type << 56) ^ ((uint64_t)(sel[0] | sel[1] << 4 | sel[2] << 8 | sel[3] << 12) << 40);
     if (VkImageView* hv = g_views_hot.find(key)) return *hv;
@@ -2769,7 +2773,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             for (int c = 0; c < 8 && !attached; c++) attached = colors[c] == s;
             if (attached) s = feedback_copy(s);
         }
-        VkImageView v = s && s->img.image ? texture_view(s, type, tw[4]) : VK_NULL_HANDLE;
+        VkImageView v = s && s->img.image ? texture_view(s, type, tw) : VK_NULL_HANDLE;
         uint32_t samplerIdx = dec->textureUnitSamplerAssignment[unit];
         if (samplerIdx >= LATTE_NUM_MAX_TEX_UNITS) samplerIdx = LATTE_NUM_MAX_TEX_UNITS;  // none assigned
         DLOG("[draw]   %s tex%u %08X %ux%u fmt %X gpu=%d view=%d smp %08X %08X %08X", vertex ? "VS" : "PS", unit, tw[2] << 8,
