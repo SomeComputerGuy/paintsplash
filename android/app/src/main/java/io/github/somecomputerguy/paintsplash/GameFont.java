@@ -21,7 +21,7 @@ final class GameFont {
     private GameFont() {}
 
     static final String FONT = "mario";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     static final class Glyph { int sheet, x, y, left, w, advance; }
 

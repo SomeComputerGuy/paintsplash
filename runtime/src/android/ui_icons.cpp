@@ -16,7 +16,7 @@ using game_archive::Bytes;
 
 namespace {
 bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h, uint32_t gx2Format, uint32_t tileMode,
-                    uint32_t swizzle, Bytes& out, uint32_t& ch) {
+                    uint32_t swizzle, Bytes& out, uint32_t& ch, uint32_t slice = 0) {
     gfx::Convert cv;
     switch (gx2Format & 0x3F) {
         case 0x33: cv = gfx::Convert::BC3; ch = 4; break;
@@ -27,7 +27,7 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
     LatteAddrLib::AddrSurfaceInfo_OUT info{};
     LatteAddrLib::GX2CalculateSurfaceInfo((Latte::E_GX2SURFFMT)gx2Format, w, h, 1, Latte::E_DIM::DIM_2D,
                                           Latte::MakeGX2TileMode((Latte::E_HWTILEMODE)(tileMode & 31)), 0, 0, &info);
-    if (info.surfSize > dataSize) return false;
+    if (info.surfSize > dataSize / (slice + 1)) return false;
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
     uint32_t pipe = (swizzle >> 8) & 1, bank = (swizzle >> 9) & 3;
     uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4;
@@ -35,8 +35,8 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
     for (uint32_t y = 0; y < bh; y++)
         for (uint32_t x = 0; x < bw; x++) {
             uint32_t off = Latte::TM_IsMacroTiled(tm)
-                               ? LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiled(x, y, 0, 0, 128, info.pitch, info.height, 1, tm, false, pipe, bank)
-                               : LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, 0, 128, info.pitch, info.height, tm, false);
+                               ? LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiled(x, y, slice, 0, 128, info.pitch, info.height, 1, tm, false, pipe, bank)
+                               : LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, slice, 128, info.pitch, info.height, tm, false);
             if (off <= dataSize && 16 <= dataSize - off) memcpy(&lin[((size_t)y * bw + x) * 16], &b[off], 16);
         }
     uint32_t pw = bw * 4;
@@ -180,7 +180,7 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
         if (data > f.size() || (uint64_t)(i + 1) * sheetSize > f.size() - data) return false;
         Bytes raw, rgba;
         uint32_t ch;
-        if (!decode_surface(&f[data + (size_t)i * sheetSize], sheetSize, sw, sh, 0x35, 4, 0, raw, ch)) return false;
+        if (!decode_surface(&f[data], (i + 1) * sheetSize, sw, sh, 0x35, 4, 0, raw, ch, i)) return false;
         to_rgba(raw, ch, rgba);
         if (!write_rgba(outDir + "/" + font + "_" + std::to_string(i) + ".rgba", sw, sh, rgba)) return false;
     }
