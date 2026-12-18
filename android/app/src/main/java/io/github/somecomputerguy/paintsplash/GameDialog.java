@@ -232,6 +232,10 @@ final class GameDialog extends Dialog {
         ArrayList<View> f = body.getFocusables(View.FOCUS_DOWN);
         if (!f.isEmpty()) target = f.get(0);
         else if (!rows.isEmpty()) target = rows.get(0);
+        else if (red.contains(primaryIndex())) {
+            for (int i = 0; i < buttonViews.size() && target == null; i++)
+                if (!red.contains(i) && buttonViews.get(i).isEnabled()) target = buttonViews.get(i);
+        }
         else if (primaryIndex() >= 0 && primaryIndex() < buttonViews.size() && buttonViews.get(primaryIndex()).isEnabled()) target = buttonViews.get(primaryIndex());
         else for (int i = buttonViews.size() - 1; i >= 0 && target == null; i--)
             if (buttonViews.get(i).isEnabled()) target = buttonViews.get(i);
