@@ -7,11 +7,23 @@
 #if defined(__aarch64__) && defined(__linux__)
 #include <sys/auxv.h>
 #endif
+#include <dirent.h>
+#include <signal.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <sys/prctl.h>
+#endif
+
 #include <algorithm>
+#include <cerrno>
+#include <new>
 #include <functional>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <mutex>
 #include <set>
@@ -53,17 +65,21 @@ std::string host_features() {
     return f;
 }
 
-unsigned long long available_memory_bytes() {
+static unsigned long long meminfo_bytes(const char* field) {
 #if defined(__linux__)
-    {
-        std::ifstream f("/proc/meminfo");
-        std::string line;
-        while (std::getline(f, line))
-            if (line.rfind("MemAvailable:", 0) == 0) return strtoull(line.c_str() + 13, nullptr, 10) << 10;
-    }
+    std::ifstream f("/proc/meminfo");
+    std::string line;
+    size_t n = strlen(field);
+    while (std::getline(f, line))
+        if (line.compare(0, n, field) == 0 && line.size() > n && line[n] == ':') return strtoull(line.c_str() + n + 1, nullptr, 10) << 10;
 #endif
+    (void)field;
     return 0;
 }
+
+unsigned long long available_memory_bytes() { return meminfo_bytes("MemAvailable"); }
+
+unsigned long long total_memory_bytes() { return meminfo_bytes("MemTotal"); }
 
 size_t module_count(size_t functions, size_t perModule) {
     perModule = clamp_per_module(perModule);
@@ -72,7 +88,7 @@ size_t module_count(size_t functions, size_t perModule) {
 
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
     auto t0 = std::chrono::steady_clock::now();
-    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency(), available_memory_bytes());
+    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency(), total_memory_bytes(), available_memory_bytes());
     res.jobs = jobs;
     Program prog;
     if (!prog.load(opt.rpxPath, err)) return false;
@@ -147,7 +163,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (size_t i = 0; i < modules.size(); i++)
         if (!llvm::sys::fs::exists(opt.outDir + "/" + names[i] + ".o")) todo.push_back(i);
     if (opt.modulesTotal) *opt.modulesTotal = todo.size();
-    std::atomic<size_t> next{0}, instructions{0}, unhandled{0}, localized{0}, localFallback{0};
+    std::atomic<size_t> next{0}, written{0}, instructions{0}, unhandled{0}, localized{0}, localFallback{0};
     std::atomic<bool> failed{false};
     std::mutex errm;
     auto fail = [&](const std::string& why) {
@@ -156,7 +172,6 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     };
     auto worker = [&] {
         for (size_t n; !failed && (n = next++) < todo.size();) {
-            if (opt.cancel && *opt.cancel) return fail("cancelled");
             const size_t i = todo[n];
             EmitStats st;
             LocalsStats ls;
@@ -167,6 +182,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             localFallback += ls.fallback;
             instructions += st.instructions;
             unhandled += st.unhandled;
+            ++written;
             if (opt.modulesDone) ++*opt.modulesDone;
         }
     };
@@ -177,7 +193,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (auto& t : pool) t.join();
     res.functions = prog.entries.size();
     res.modules = modules.size();
-    res.compiled = todo.size();
+    res.compiled = written;
     for (auto& n : names) res.objects.push_back(n + ".o");
     res.instructions = instructions;
     res.unhandled = unhandled;
@@ -185,6 +201,110 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     res.localFallback = localFallback;
     res.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return !failed;
+}
+
+namespace {
+struct ChildResult {
+    std::atomic<size_t> done{0}, total{0};
+    size_t functions = 0, modules = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0, compiled = 0;
+    unsigned jobs = 0;
+    double seconds = 0;
+    char err[2048] = {};
+    char objects[65536] = {};
+};
+
+long child_peak_kb(pid_t pid) {
+    std::ifstream f("/proc/" + std::to_string(pid) + "/status");
+    std::string line;
+    while (std::getline(f, line))
+        if (line.rfind("VmHWM:", 0) == 0) return strtol(line.c_str() + 6, nullptr, 10);
+    return 0;
+}
+
+void remove_partial_files(const std::string& dir) {
+    if (DIR* d = opendir(dir.c_str())) {
+        while (dirent* e = readdir(d)) {
+            std::string n = e->d_name;
+            if (n.size() > 5 && n.compare(n.size() - 5, 5, ".part") == 0) unlink((dir + "/" + n).c_str());
+        }
+        closedir(d);
+    }
+}
+}
+
+bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err) {
+    void* mem = mmap(nullptr, sizeof(ChildResult), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (mem == MAP_FAILED) {
+        err = "cannot start the compile process";
+        return false;
+    }
+    ChildResult* sh = new (mem) ChildResult();
+    auto t0 = std::chrono::steady_clock::now();
+    pid_t parent = getpid();
+    pid_t pid = fork();
+    if (pid == 0) {
+#if defined(__linux__)
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+#endif
+        if (getppid() != parent) _exit(2);
+        CompileOptions o = opt;
+        o.modulesDone = &sh->done;
+        o.modulesTotal = &sh->total;
+        CompileResult r;
+        std::string e;
+        bool ok = compile_game(o, r, e);
+        sh->functions = r.functions, sh->modules = r.modules, sh->instructions = r.instructions, sh->unhandled = r.unhandled;
+        sh->localized = r.localized, sh->localFallback = r.localFallback, sh->compiled = r.compiled, sh->jobs = r.jobs, sh->seconds = r.seconds;
+        snprintf(sh->err, sizeof sh->err, "%s", e.c_str());
+        std::string names;
+        for (auto& n : r.objects) names += n + "\n";
+        if (names.size() >= sizeof sh->objects) {
+            snprintf(sh->err, sizeof sh->err, "too many object files");
+            ok = false;
+        } else {
+            memcpy(sh->objects, names.c_str(), names.size() + 1);
+        }
+        _exit(ok ? 0 : 1);
+    }
+    if (pid < 0) {
+        munmap(mem, sizeof(ChildResult));
+        err = "cannot start the compile process";
+        return false;
+    }
+    bool killed = false;
+    int status = 0;
+    for (int t = 0;; t++) {
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (opt.modulesDone) *opt.modulesDone = sh->done.load();
+        if (opt.modulesTotal) *opt.modulesTotal = sh->total.load();
+        if (w == 0 && opt.peakKB && t % 25 == 0) *opt.peakKB = std::max(opt.peakKB->load(), child_peak_kb(pid));
+        if (w == pid || (w < 0 && errno != EINTR)) break;
+        if (!killed && opt.cancel && *opt.cancel) {
+            kill(pid, SIGKILL);
+            killed = true;
+        }
+        usleep(20000);
+    }
+    remove_partial_files(opt.outDir);
+    res.functions = sh->functions, res.modules = sh->modules, res.instructions = sh->instructions, res.unhandled = sh->unhandled;
+    res.localized = sh->localized, res.localFallback = sh->localFallback, res.jobs = sh->jobs ? sh->jobs : opt.jobs;
+    res.compiled = killed || !WIFEXITED(status) ? sh->done.load() : sh->compiled;
+    res.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    bool ok = false;
+    if (killed) {
+        err = "cancelled";
+    } else if (!WIFEXITED(status)) {
+        err = "the compile process ended (signal " + std::to_string(WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
+    } else {
+        ok = WEXITSTATUS(status) == 0;
+        if (!ok) err = sh->err[0] ? sh->err : "failed";
+        std::istringstream names(sh->objects);
+        for (std::string n; std::getline(names, n);)
+            if (!n.empty()) res.objects.push_back(n);
+    }
+    sh->~ChildResult();
+    munmap(mem, sizeof(ChildResult));
+    return ok;
 }
 
 }  // namespace recomp

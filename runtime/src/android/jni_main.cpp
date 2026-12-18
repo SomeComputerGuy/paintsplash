@@ -357,7 +357,6 @@ JNI_FN(jlongArray, extractProgress)(JNIEnv* env, jclass) {
 }
 JNI_FN(void, extractCancel)(JNIEnv*, jclass) { g_extract_cancel = true; }
 #ifdef PAINTSPLASH_DEVICE_RECOMP
-#include <sys/resource.h>
 #include <sys/sysinfo.h>
 
 #include "../recomp/compile.h"
@@ -379,7 +378,7 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     opt.baseKey = recomp::code_base_key(opt.rpxPath, features);
     opt.features = features;
     opt.tune = tune;
-    opt.jobs = recomp::choose_jobs(std::thread::hardware_concurrency(), recomp::available_memory_bytes());
+    opt.jobs = recomp::choose_jobs(std::thread::hardware_concurrency(), recomp::total_memory_bytes(), recomp::available_memory_bytes());
     if (const char* j = getenv("PAINTSPLASH_RECOMPILE_JOBS")) {
         long jn = strtol(j, nullptr, 10);
         if (jn > 0) opt.jobs = (unsigned)(jn > INT_MAX ? INT_MAX : jn);
@@ -391,28 +390,31 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     opt.modulesDone = &g_compile_done;
     opt.modulesTotal = &g_compile_total;
     opt.cancel = &g_compile_cancel;
+    std::atomic<long> peak{0};
+    opt.peakKB = &peak;
     std::atomic<bool> finished{false};
     std::thread progress([&] {
         for (int t = 0; !finished; t++) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             if (t % 100 != 99) continue;
-            struct rusage ru;
-            getrusage(RUSAGE_SELF, &ru);
-            LOG("[recomp] %zu of %zu modules done, peak memory %ld MB", g_compile_done.load(), g_compile_total.load(), ru.ru_maxrss / 1024);
+            LOG("[recomp] %zu of %zu modules done, peak memory %ld MB", g_compile_done.load(), g_compile_total.load(), peak.load() / 1024);
         }
     });
     LOG("[recomp] compiling at -O%d with %u jobs", opt.optLevel, opt.jobs);
     recomp::CompileResult res;
     std::string err;
-    bool ok = recomp::compile_game(opt, res, err);
+    bool ok = recomp::compile_game_killable(opt, res, err);
     finished = true;
     progress.join();
-    struct rusage ru;
-    getrusage(RUSAGE_SELF, &ru);
     objects = res.objects;
+    if (err == "cancelled") {
+        LOG("[recomp] cancelled: %zu of %zu modules compiled now in %.1f s with %u jobs, peak memory %ld MB", res.compiled, (size_t)g_compile_total.load(),
+            res.seconds, res.jobs, peak.load() / 1024);
+        return err;
+    }
     LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now), %zu instructions in %.1f s with %u jobs, peak memory %ld MB; registers in locals: %zu "
         "functions, %zu kept in the struct (%s)%s%s", ok ? "done" : "FAILED", res.functions, res.modules, res.compiled, res.instructions, res.seconds,
-        res.jobs, ru.ru_maxrss / 1024, res.localized, res.localFallback, recomp::code_switches().c_str(), ok ? "" : ": ", ok ? "" : err.c_str());
+        res.jobs, peak.load() / 1024, res.localized, res.localFallback, recomp::code_switches().c_str(), ok ? "" : ": ", ok ? "" : err.c_str());
     return ok ? "" : err.empty() ? "failed" : err;
 }
 #endif
@@ -459,7 +461,10 @@ JNI_FN(jlongArray, compileProgress)(JNIEnv* env, jclass) {
     return a;
 }
 
-JNI_FN(void, compileCancel)(JNIEnv*, jclass) { g_compile_cancel = true; }
+JNI_FN(void, compileCancel)(JNIEnv*, jclass) {
+    LOG("[recomp] stop requested");
+    g_compile_cancel = true;
+}
 
 // ---- the game code for another device (PadActivity: a phone prepares it for a TV): that device's CPU features
 // and model, and the compile with them into a code cache of their own (the plain game: no mod packs)

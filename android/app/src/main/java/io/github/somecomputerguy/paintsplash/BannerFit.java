@@ -25,9 +25,7 @@ final class BannerFit {
         return new float[] {Math.max(m, FREE_L * s + tx), Math.max(m, TITLE_B * s + ty), Math.min(w - m, FREE_R * s + tx), h - m};
     }
 
-    static float cardTop(float slot, float card) { return Math.max(0, slot - card) * 3 / 4; }
-
-    static float progressTop(float slot, float card) { return Math.max(0, slot - card) / 2; }
+    static float cardTop(float slot, float card) { return Math.max(0, slot - card); }
 
     static float[] dialog(float[] box, float h, float m) { return new float[] {box[0], m, box[2], h - m}; }
 
