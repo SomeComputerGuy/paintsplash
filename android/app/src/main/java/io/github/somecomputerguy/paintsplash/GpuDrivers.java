@@ -186,6 +186,21 @@ final class GpuDrivers {
         return id;
     }
 
+    static String chosenId(Context c, android.content.SharedPreferences prefs) {
+        String id = prefs.getString("gpu_driver", "");
+        if (id.isEmpty() ? !prefs.contains("gpu_driver") : id.startsWith(BUNDLED_PREFIX)) {
+            String seeded = seedBundled(c);
+            if (seeded != null) return seeded;
+        }
+        return id;
+    }
+
+    static String chosenLabel(Context c, android.content.SharedPreferences prefs, String systemVersion) {
+        Driver d = supported() ? find(c, chosenId(c, prefs)) : null;
+        if (d == null) return "system driver" + (systemVersion.isEmpty() ? "" : " (" + systemVersion + ")");
+        return d.id.startsWith(BUNDLED_PREFIX) ? "bundled " + d.name + " " + d.version : d.name + " " + d.version + " (user driver)";
+    }
+
     static Driver bundled(Context c) {
         String id = seedBundled(c);
         return id == null ? null : find(c, id);

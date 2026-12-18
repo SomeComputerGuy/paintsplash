@@ -107,6 +107,14 @@ final class GameDialog extends Dialog {
 
     GameDialog cancelable(boolean c) { cancelable = c; return this; }
 
+    private boolean centred;
+
+    GameDialog centred() { centred = true; return this; }
+
+    private Runnable info;
+
+    GameDialog info(Runnable tap) { info = tap; return this; }
+
     interface Capture { void got(int keyCode); }
     private Capture capture;
     private int captureCode;  // the controller button pressed, taken when it is released
@@ -322,7 +330,28 @@ final class GameDialog extends Dialog {
             t.outline = GameUi.GREEN.dark;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
-            card.addView(t, lp);
+            if (info == null) card.addView(t, lp);
+            else {
+                LinearLayout head = new LinearLayout(c);
+                head.setGravity(Gravity.CENTER_VERTICAL);
+                lp.bottomMargin = 0;
+                head.addView(t, lp);
+                head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+                android.widget.ImageView i = new android.widget.ImageView(c);
+                i.setImageResource(R.drawable.setup_info);
+                i.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                i.setFocusable(true);
+                i.setContentDescription(c.getString(R.string.setup_details));
+                i.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+                i.setImageTintList(GameUi.pressTint());
+                i.setOnClickListener(v -> info.run());
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(52), px(52));
+                ilp.leftMargin = px(16);
+                head.addView(i, ilp);
+                LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
+                hlp.bottomMargin = px(14);
+                card.addView(head, hlp);
+            }
         }
 
         // message and content scroll together when they don't fit; the toggles and the buttons stay in view below
@@ -367,6 +396,7 @@ final class GameDialog extends Dialog {
         if (!buttons.isEmpty()) {
             // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
             GameUi.ButtonRows row = new GameUi.ButtonRows(c, px(12));
+            row.centre = centred;
             for (int i = 0; i < buttons.size(); i++) {
                 Object[] b = buttons.get(i);
                 Runnable run = (Runnable) b[1];
@@ -384,9 +414,7 @@ final class GameDialog extends Dialog {
                     v.setContentDescription((String) b[0]);
                     v.setBackground(art);
                     v.setBackgroundTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
-                    v.setBackgroundTintList(new android.content.res.ColorStateList(
-                            new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
-                            new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF}));
+                    v.setBackgroundTintList(GameUi.pressTint());
                     bw = px(52) * art.getIntrinsicWidth() / art.getIntrinsicHeight();
                     v.setMinWidth(bw);
                 }

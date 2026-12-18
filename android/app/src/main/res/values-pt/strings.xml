@@ -561,13 +561,14 @@
     <string name="gpu_driver_remove_active">Este driver está em uso. Removê-lo e reiniciar com o driver incluído na aplicação?</string>
     <string name="gpu_driver_failed">O jogo não arrancou com o driver da GPU %1$s, por isso corre outra vez no driver do sistema. Podes escolher o driver outra vez em Gráficos › Avançado › Driver da GPU.</string>
     <string name="crash_title">O jogo fechou inesperadamente</string>
-    <string name="crash_text">Foi guardado um registo de falha. Se relatar o problema (por exemplo como issue no GitHub), anexa-o. Mostra onde o jogo falhou, a versão da aplicação, a versão do jogo, o modelo do dispositivo e as definições em uso. Não contém dados pessoais.</string>
+    <string name="crash_text">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub.</string>
+    <string name="crash_info">Foi guardado um registo de falha. Se relatar o problema (por exemplo como issue no GitHub), anexa-o. Mostra onde o jogo falhou, a versão da aplicação, a versão do jogo, o modelo do dispositivo e as definições em uso. Não contém dados pessoais.</string>
     <string name="crash_share">Partilhar registo de falha</string>
     <string name="crash_github">Relatar no GitHub</string>
-    <string name="crash_github_text">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos. O relatório completo mostrado abaixo é copiado para a área de transferência: no GitHub, mantenha premida a caixa de texto por baixo do resumo e escolha Colar. Nada é enviado até publicar a issue lá.\n\nO relatório não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados. Para anexar também o ficheiro de registo, escolha depois “Partilhar registo de falha” e anexe o ficheiro à issue.</string>
+    <string name="crash_github_text">Abre uma nova issue no GitHub e copia o relatório completo para a área de transferência.</string>
+    <string name="crash_github_info">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos. O relatório completo mostrado abaixo é copiado para a área de transferência: no GitHub, mantenha premida a caixa de texto por baixo do resumo e escolha Colar. Nada é enviado até publicar a issue lá.\n\nO relatório não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados. Para anexar também o ficheiro de registo, escolha depois “Partilhar registo de falha” e anexe o ficheiro à issue.</string>
     <string name="crash_github_paste">O relatório completo da falha está na área de transferência. Mantenha premida esta caixa de texto por baixo desta linha e escolha Colar. Se puder, anexe também o ficheiro de registo da falha: na aplicação, “Partilhar registo de falha”.</string>
     <string name="crash_github_send">Enviar</string>
-    <string name="crash_github_packed">Os registos acima estão comprimidos para caberem numa só issue. Aqui estão como texto:</string>
     <string name="crash_github_no_browser">Não foi encontrado nenhum navegador para abrir o GitHub. O relatório está na área de transferência.</string>
     <string name="crash_without_fg">Arrancar sem geração de fotogramas</string>
     <string name="crash_share_all">Partilhar registos de falha</string>

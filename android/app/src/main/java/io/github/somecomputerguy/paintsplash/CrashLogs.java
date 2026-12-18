@@ -80,13 +80,14 @@ final class CrashLogs {
     }
 
     private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then) {
-        GameDialog d = new GameDialog(a).title(R.string.crash_title).message(R.string.crash_text).cancelable(false)
-                .button(R.string.crash_start_game, then)
+        GameDialog d = new GameDialog(a).title(R.string.crash_title).message(R.string.crash_text).cancelable(false).centred()
+                .info(() -> details(a, R.string.crash_info))
+                .button(R.string.crash_start_game, then).primary()
                 .button(R.string.crash_share, () -> {
                     share(a, prefs, logs.subList(0, 1));
                     then.run();
                 })
-                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, logs.get(0), () -> showOffer(a, prefs, logs, then), then));
+                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, logs.get(0), () -> showOffer(a, prefs, logs, then), then));
         // a mod pack may be why the game doesn't start: start without them (their files stay)
         final File packsBase = filesBase(a);
         if (ModPacks.countOn(packsBase, prefs) > 0)
@@ -96,9 +97,9 @@ final class CrashLogs {
             });
         // frame generation was showing frames when it crashed (Lossless.dll's shaders on this GPU): start
         // without it (Lossless.dll stays; Graphics > Frame generation turns it on again)
-        android.util.Log.i("paintsplash", "crash dialog: frame generation " + prefs.getBoolean("fg_enabled", false) + ", marker "
-                + MainActivity.frameGenMarker(a).exists());
-        if (prefs.getBoolean("fg_enabled", false) && MainActivity.frameGenMarker(a).exists())
+        android.util.Log.i("paintsplash", "crash dialog: frame generation " + prefs.getBoolean("fg_enabled", false) + ", in the previous run "
+                + MainActivity.frameGenInPreviousRun());
+        if (prefs.getBoolean("fg_enabled", false) && MainActivity.frameGenInPreviousRun())
             d.button(R.string.crash_without_fg, () -> {
                 prefs.edit().putBoolean("fg_enabled", false).remove("fg_risk_ok").commit();
                 then.run();
@@ -106,8 +107,13 @@ final class CrashLogs {
         d.show();
     }
 
-    private static void reportOnGitHub(Activity a, File log, Runnable back, Runnable then) {
+    private static void details(Activity a, int text) {
+        new GameDialog(a).title(R.string.setup_details).message(text).button(R.string.opt_ok, null).show();
+    }
+
+    private static void reportOnGitHub(Activity a, SharedPreferences prefs, File log, Runnable back, Runnable then) {
         String hint = a.getString(R.string.crash_github_paste);
+        String graphics = graphics(a, prefs);
         new Thread(() -> {
             String text;
             try {
@@ -115,15 +121,40 @@ final class CrashLogs {
             } catch (java.io.IOException e) {
                 text = "";
             }
-            CrashReport r = CrashReport.build(text, logcat("--pid=" + android.os.Process.myPid(), RUN_LINES), hint);
+            CrashReport r = CrashReport.build(text, logcat("--pid=" + android.os.Process.myPid(), RUN_LINES), hint, graphics);
             a.runOnUiThread(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
-                android.widget.TextView t = new android.widget.TextView(a);
-                t.setTextSize(11);
-                t.setTypeface(android.graphics.Typeface.MONOSPACE);
-                t.setTextColor(GameUi.INK);
-                t.setText(r.packed ? r.preview() + "\n\n" + a.getString(R.string.crash_github_packed) + "\n\n" + r.fullText : r.preview());
-                new GameDialog(a).title(R.string.crash_github).message(R.string.crash_github_text).content(t).cancelable(false)
+                android.text.SpannableStringBuilder f = new android.text.SpannableStringBuilder();
+                for (int i = 0; i < CrashReport.NAMES.length; i++) {
+                    if (i > 0) f.append('\n');
+                    int at = f.length();
+                    f.append(CrashReport.NAMES[i]).append(": ");
+                    f.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, f.length(), 0);
+                    f.append(r.facts[i]);
+                }
+                android.widget.TextView facts = new android.widget.TextView(a);
+                facts.setTextSize(15);
+                facts.setTextColor(GameUi.INK);
+                facts.setText(f);
+                android.widget.TextView full = new android.widget.TextView(a) {
+                    @Override
+                    protected void onMeasure(int w, int h) {
+                        if (MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED) setMeasuredDimension(0, 0);
+                        else super.onMeasure(w, h);
+                    }
+                };
+                full.setTextSize(11);
+                full.setTypeface(android.graphics.Typeface.MONOSPACE);
+                full.setTextColor(GameUi.INK);
+                full.setText(r.fullText);
+                android.widget.LinearLayout preview = new android.widget.LinearLayout(a);
+                preview.setOrientation(android.widget.LinearLayout.VERTICAL);
+                preview.addView(facts);
+                android.widget.LinearLayout.LayoutParams flp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                flp.topMargin = GameUi.px(a, 12);
+                preview.addView(full, flp);
+                new GameDialog(a).title(R.string.crash_github).message(R.string.crash_github_text).content(preview).cancelable(false).centred()
+                        .info(() -> details(a, R.string.crash_github_info))
                         .button(R.string.opt_cancel, back)
                         .imageButton(R.string.crash_github_send, R.drawable.crash_github, () -> {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -464,6 +495,7 @@ final class CrashLogs {
         s.append("mod packs:").append(packs.length() > 0 ? packs : " none").append('\n');
         s.append("Lossless.dll: ").append(dllInfo(MainActivity.frameGenDll(a))).append('\n');
         s.append("GPU drivers installed:").append(drivers(a)).append('\n');
+        s.append(graphics(a, prefs)).append('\n');
         java.util.TreeMap<String, ?> all = new java.util.TreeMap<>(prefs.getAll());
         StringBuilder set = new StringBuilder("settings:");
         for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
@@ -477,6 +509,42 @@ final class CrashLogs {
     }
 
     private static String dllKey = "", dllText = "";
+
+    private static String[] gl;
+
+    private static String graphics(Context c, SharedPreferences prefs) {
+        String[] g = gl();
+        return CrashReport.GRAPHICS + (g[0].isEmpty() ? "unknown GPU" : g[0]) + CrashReport.DRIVER_CHOSEN + GpuDrivers.chosenLabel(c, prefs, g[1]);
+    }
+
+    private static synchronized String[] gl() {
+        if (gl != null) return gl;
+        gl = new String[] {"", ""};
+        android.opengl.EGLDisplay d = android.opengl.EGL14.eglGetDisplay(android.opengl.EGL14.EGL_DEFAULT_DISPLAY);
+        int[] v = new int[2];
+        if (d == android.opengl.EGL14.EGL_NO_DISPLAY || !android.opengl.EGL14.eglInitialize(d, v, 0, v, 1)) return gl;
+        android.opengl.EGLConfig[] cfg = new android.opengl.EGLConfig[1];
+        int[] n = new int[1];
+        int[] want = {android.opengl.EGL14.EGL_RENDERABLE_TYPE, android.opengl.EGL14.EGL_OPENGL_ES2_BIT,
+                android.opengl.EGL14.EGL_SURFACE_TYPE, android.opengl.EGL14.EGL_PBUFFER_BIT, android.opengl.EGL14.EGL_NONE};
+        if (!android.opengl.EGL14.eglChooseConfig(d, want, 0, cfg, 0, 1, n, 0) || n[0] == 0) return gl;
+        android.opengl.EGLContext ctx = android.opengl.EGL14.eglCreateContext(d, cfg[0], android.opengl.EGL14.EGL_NO_CONTEXT,
+                new int[] {android.opengl.EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, android.opengl.EGL14.EGL_NONE}, 0);
+        android.opengl.EGLSurface surface = android.opengl.EGL14.eglCreatePbufferSurface(d, cfg[0],
+                new int[] {android.opengl.EGL14.EGL_WIDTH, 1, android.opengl.EGL14.EGL_HEIGHT, 1, android.opengl.EGL14.EGL_NONE}, 0);
+        if (ctx != android.opengl.EGL14.EGL_NO_CONTEXT && surface != android.opengl.EGL14.EGL_NO_SURFACE
+                && android.opengl.EGL14.eglMakeCurrent(d, surface, surface, ctx)) {
+            String name = android.opengl.GLES20.glGetString(android.opengl.GLES20.GL_RENDERER);
+            String version = android.opengl.GLES20.glGetString(android.opengl.GLES20.GL_VERSION);
+            version = version != null ? version.trim() : "";
+            gl = new String[] {name != null ? name.trim() : "", version.contains(" (") ? version.substring(0, version.indexOf(" (")) : version};
+            android.opengl.EGL14.eglMakeCurrent(d, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_SURFACE,
+                    android.opengl.EGL14.EGL_NO_CONTEXT);
+        }
+        if (surface != android.opengl.EGL14.EGL_NO_SURFACE) android.opengl.EGL14.eglDestroySurface(d, surface);
+        if (ctx != android.opengl.EGL14.EGL_NO_CONTEXT) android.opengl.EGL14.eglDestroyContext(d, ctx);
+        return gl;
+    }
 
     private static long driversKey = -1;
     private static String driversText = "";
