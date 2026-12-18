@@ -91,6 +91,7 @@ final class Native {
 
     static native void saveStateOnLeave();
     static native int stateWritesPending();
+    static native int leaveStateOutcome();
     static native String saveStateMessage();
     static native void applyFrameGen(boolean on, String dll, boolean quality, float flowScale, int multiplier, boolean uiDetection);
     static native float[] perfStats();

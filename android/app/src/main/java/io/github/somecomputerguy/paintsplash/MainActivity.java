@@ -324,10 +324,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- the app's dialogs (OptionsMenu, GameDialog) open on this device, the newest last: a remote GamePad's
     // controller works the top one as a controller connected here would (its game input waits meanwhile)
     private static final List<android.app.Dialog> openDialogs = new ArrayList<>();
+    private static final java.util.Set<android.app.Dialog> focusWatched = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     static void dialogShown(android.app.Dialog d) {
         openDialogs.remove(d);
         openDialogs.add(d);
+        if (d.getWindow() != null && focusWatched.add(d))
+            d.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(has -> {
+                MainActivity a = instance;
+                if (a != null) a.windowFocusMoved(has);
+            });
         dialogsChanged();
     }
 
@@ -2101,6 +2107,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        windowFocusMoved(hasFocus);
         if (hasFocus) hideSystemBars();
         else if (started) {
             mapper.reset();
@@ -2117,17 +2124,39 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         resumed = false;
         // Android may end the app any time once it's in the background, without a word: the moment it
         // leaves is the last chance for a state (taken now while the game still runs, written after)
-        if (started && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
+        if (!leaveSaved || Native.leaveStateOutcome() == 2) saveOnLeave();
         updateDrcDisplay();
         if (started) Native.setPaused(true);
         if (motion != null) motion.stop();
         if (rumble != null) rumble.stop();
     }
 
+    private boolean leaveSaved;
+    private final Runnable leaveCheck = () -> {
+        if (leaveSaved || hasWindowFocus()) return;
+        for (android.app.Dialog d : openDialogs)
+            if (d.isShowing() && d.getWindow() != null && d.getWindow().getDecorView().hasWindowFocus()) return;
+        saveOnLeave();
+    };
+
+    void windowFocusMoved(boolean has) {
+        keyHandler.removeCallbacks(leaveCheck);
+        if (has) leaveSaved = false;
+        else keyHandler.postDelayed(leaveCheck, 200);
+    }
+
+    private void saveOnLeave() {
+        if (!started || !prefs.getBoolean("leave_state", false)) return;
+        leaveSaved = true;
+        WorkService.keepForLastSession(this);
+        Native.saveStateOnLeave();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
+        leaveSaved = false;
         updateDrcDisplay();
         if (started) {
             Native.setPaused(false);
