@@ -72,13 +72,14 @@ Verified on the AYN Thor (Adreno 740) with the USA release:
   get apps killed for lack of memory.
 - GPU drivers: the Qualcomm system driver, the bundled Turnip driver and a user-installed Turnip driver.
 - LSFG frame generation (about 60 fps presented).
+- Restoring a backup of the game save.
 
 Not yet tested:
 
 - The Japanese and European releases.
 - The AYANEO Pocket DS.
 - The fallback to the system driver on real Adreno hardware (checked only with host tests against fake drivers).
-- Restoring a backup of the game save and settings.
+- Restoring a backup of the settings.
 
 ## Planned features
 
