@@ -496,8 +496,8 @@
     <string name="backup_scanning">Looking for saves…</string>
     <string name="backup_exporting">Exporting…</string>
     <string name="backup_exported">Exported to \"%1$s\".</string>
-    <string name="backup_import_how">Choose a backup made here (Paint Splash backup ….zip), or the slot1–5.bin and .png files of save states together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
-    <string name="restore_save_how">Choose a backup made here (Paint Splash backup ….zip), or the files of a game save together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
+    <string name="backup_import_how">Choose a backup made here (Paint Splash ….zip), or the slot1–5.bin and .png files of save states together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
+    <string name="restore_save_how">Choose a backup made here (Paint Splash ….zip), or the files of a game save together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
     <string name="backup_choose_files">Choose files…</string>
     <string name="backup_picked_files">the files picked</string>
     <string name="backup_nothing_files">No save states (slot1–5.bin) or settings among the files picked. A game save is restored with Restore save.</string>
@@ -510,6 +510,10 @@
     <string name="backup_imported_save">Game save imported. The game restarts now to use it. The previous save is kept in the folder save-before-import.</string>
     <string name="backup_imported_settings">Settings restored. The app restarts now to use them.</string>
     <string name="backup_failed">Failed: %1$s</string>
+    <string name="backup_name_save">save</string>
+    <string name="backup_name_states">save states</string>
+    <string name="backup_name_settings">settings</string>
+    <string name="backup_name_states_settings">save states and settings</string>
     <string name="fg_title">Frame generation (Lossless Scaling)</string>
     <string name="fg_no_dll">needs Lossless.dll</string>
     <string name="fg_not_installed">Not installed</string>

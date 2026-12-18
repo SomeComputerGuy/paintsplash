@@ -2841,7 +2841,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/zip");
-        i.putExtra(Intent.EXTRA_TITLE, Backup.exportName());
+        i.putExtra(Intent.EXTRA_TITLE, Backup.exportName(this, save, states, settings));
         startPicker(i, PICK_EXPORT);
     }
 

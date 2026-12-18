@@ -491,8 +491,8 @@
     <string name="backup_scanning">セーブを探しています…</string>
     <string name="backup_exporting">書き出し中…</string>
     <string name="backup_exported">「%1$s」に書き出しました。</string>
-    <string name="backup_import_how">ここで作ったバックアップ（Paint Splash backup ….zip）、またはステートのslot1–5.binと.pngのファイルをまとめて選んでください（最初のものを長押しして、ほかをタップ）。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
-    <string name="restore_save_how">ここで作ったバックアップ（Paint Splash backup ….zip）、またはセーブデータのファイルをまとめて選んでください（最初のものを長押しして、ほかをタップ）。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
+    <string name="backup_import_how">ここで作ったバックアップ（Paint Splash ….zip）、またはステートのslot1–5.binと.pngのファイルをまとめて選んでください（最初のものを長押しして、ほかをタップ）。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
+    <string name="restore_save_how">ここで作ったバックアップ（Paint Splash ….zip）、またはセーブデータのファイルをまとめて選んでください（最初のものを長押しして、ほかをタップ）。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
     <string name="backup_choose_files">ファイルを選ぶ…</string>
     <string name="backup_picked_files">選んだファイル</string>
     <string name="backup_nothing_files">選んだファイルにステート（slot1–5.bin）も設定もありません。セーブデータは「セーブデータを元にもどす」で復元します。</string>
@@ -505,6 +505,10 @@
     <string name="backup_imported_save">セーブデータを読み込みました。使うためにゲームを再起動します。前のセーブデータはsave-before-importフォルダーに残ります。</string>
     <string name="backup_imported_settings">設定を元にもどしました。使うためにアプリを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>
+    <string name="backup_name_save">セーブデータ</string>
+    <string name="backup_name_states">ステート</string>
+    <string name="backup_name_settings">設定</string>
+    <string name="backup_name_states_settings">ステートと設定</string>
     <string name="fg_title">フレーム生成（Lossless Scaling）</string>
     <string name="fg_no_dll">Lossless.dllが必要</string>
     <string name="fg_not_installed">未インストール</string>

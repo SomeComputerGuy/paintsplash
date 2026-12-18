@@ -494,8 +494,8 @@
     <string name="backup_scanning">Поиск сохранений…</string>
     <string name="backup_exporting">Экспорт…</string>
     <string name="backup_exported">Экспортировано в «%1$s».</string>
-    <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash backup ….zip), или файлы slot1–5.bin и .png сохранённых состояний вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
-    <string name="restore_save_how">Выберите резервную копию, сделанную здесь (Paint Splash backup ….zip), или файлы сохранения игры вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
+    <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash ….zip), или файлы slot1–5.bin и .png сохранённых состояний вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
+    <string name="restore_save_how">Выберите резервную копию, сделанную здесь (Paint Splash ….zip), или файлы сохранения игры вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
     <string name="backup_choose_files">Выбрать файлы…</string>
     <string name="backup_picked_files">выбранные файлы</string>
     <string name="backup_nothing_files">Среди выбранных файлов нет сохранённых состояний (slot1–5.bin) или настроек. Сохранение игры восстанавливается через «Восстановить сохранение».</string>
@@ -508,6 +508,10 @@
     <string name="backup_imported_save">Сохранение игры импортировано. Игра сейчас перезапустится, чтобы его использовать. Прежнее сохранение осталось в папке save-before-import.</string>
     <string name="backup_imported_settings">Настройки восстановлены. Приложение сейчас перезапустится, чтобы их использовать.</string>
     <string name="backup_failed">Не удалось: %1$s</string>
+    <string name="backup_name_save">сохранение</string>
+    <string name="backup_name_states">слоты</string>
+    <string name="backup_name_settings">настройки</string>
+    <string name="backup_name_states_settings">слоты и настройки</string>
     <string name="fg_title">Генерация кадров (Lossless Scaling)</string>
     <string name="fg_no_dll">нужен Lossless.dll</string>
     <string name="fg_not_installed">Не установлен</string>

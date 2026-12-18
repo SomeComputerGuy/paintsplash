@@ -1,6 +1,7 @@
 package io.github.somecomputerguy.paintsplash;
 
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.system.ErrnoException;
@@ -91,8 +92,11 @@ final class Backup {
         }
     }
 
-    static String exportName() {
-        return "Paint Splash backup " + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()) + ".zip";
+    static String exportName(Context c, boolean save, boolean states, boolean settings) {
+        String what = c.getString(save ? R.string.backup_name_save : states && settings ? R.string.backup_name_states_settings
+                : states ? R.string.backup_name_states : R.string.backup_name_settings);
+        return ("Paint Splash " + what + " " + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()) + ".zip")
+                .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "");
     }
 
     private static void zipTree(ZipOutputStream zip, File dir, String path) throws IOException {
