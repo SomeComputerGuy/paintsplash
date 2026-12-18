@@ -787,4 +787,7 @@
     <string name="restore_save_text">Заменить текущее сохранение игры сохранением из %1$s? Игра перезапустится.</string>
     <string name="opt_low_latency_audio">Звук с малой задержкой</string>
     <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу после перезапуска.</string>
+    <string name="opt_audio_boost">Усиление громкости</string>
+    <string name="opt_audio_boost_db">+%1$d дБ</string>
+    <string name="opt_audio_boost_off">Выкл.</string>
 </resources>

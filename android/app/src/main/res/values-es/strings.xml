@@ -784,4 +784,7 @@
 
     <string name="opt_low_latency_audio">Audio de baja latencia</string>
     <string name="opt_low_latency_audio_hint">Reduce el retardo del sonido, pero puede crepitar en algunos dispositivos. Se aplica tras reiniciar.</string>
+    <string name="opt_audio_boost">Refuerzo de volumen</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">No</string>
 </resources>

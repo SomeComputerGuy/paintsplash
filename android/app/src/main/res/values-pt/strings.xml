@@ -777,4 +777,7 @@
     <string name="restore_save_text">Substituir o jogo guardado atual pelo de %1$s? O jogo reinicia.</string>
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
+    <string name="opt_audio_boost">Reforço de volume</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">Desligado</string>
 </resources>

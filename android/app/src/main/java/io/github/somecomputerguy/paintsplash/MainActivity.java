@@ -1435,6 +1435,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("save_path", prefs.getInt("save_path", 0));
         Native.setOption("gamepad_sounds", prefs.getBoolean("gamepad_sounds", true) ? 1 : 0);
+        Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
     }
 
     void applyControlsAppearance() {

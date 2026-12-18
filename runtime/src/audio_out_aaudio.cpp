@@ -29,6 +29,10 @@ std::atomic<bool> g_muted{false};   // silence goes in instead of the game's sou
 std::mutex g_stream_mutex;
 AAudioStream* g_stream = nullptr;
 std::atomic<float> g_gain{1.0f};
+std::atomic<float> g_boost{1.0f};
+constexpr float kCeiling = 31000.0f;
+constexpr float kRelease = 2.1e-4f;
+float g_limit = 1.0f;
 std::atomic<bool> g_gamepad_sounds{true};
 std::atomic<float> g_gamepad_gain{1.0f};
 
@@ -83,7 +87,17 @@ aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, in
         out[i * 2 + 1] = g_ring[idx * 2 + 1];
     }
     const float volume = g_gain.load(std::memory_order_relaxed);
-    if (volume != 1.0f)
+    const float boost = g_boost.load(std::memory_order_relaxed);
+    if (boost != 1.0f) {
+        const float gain = volume * boost;
+        for (uint32_t i = 0; i < n; i++) {
+            float l = out[i * 2] * gain, r = out[i * 2 + 1] * gain;
+            float peak = std::max(std::fabs(l), std::fabs(r));
+            g_limit = std::min(peak > kCeiling ? kCeiling / peak : 1.0f, g_limit + (1.0f - g_limit) * kRelease);
+            out[i * 2] = (int16_t)(l * g_limit);
+            out[i * 2 + 1] = (int16_t)(r * g_limit);
+        }
+    } else if (volume != 1.0f)
         for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume);
     if (n < (uint32_t)frames) {  // underrun: silence
         memset(out + n * 2, 0, (frames - n) * 4);
@@ -231,6 +245,7 @@ void set_paused(bool paused) {
 float master_volume() { return g_gain.load(); }
 bool master_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_VOLUME") != nullptr; }
 void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
+void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 10) / 20.0f); }
 bool gamepad_sounds() { return g_gamepad_sounds.load(); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
 bool gamepad_sounds_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS") != nullptr; }

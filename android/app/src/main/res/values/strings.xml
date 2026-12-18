@@ -788,4 +788,7 @@
 
     <string name="opt_low_latency_audio">Low-latency audio</string>
     <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Applies after a restart.</string>
+    <string name="opt_audio_boost">Volume boost</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">Off</string>
 </resources>
