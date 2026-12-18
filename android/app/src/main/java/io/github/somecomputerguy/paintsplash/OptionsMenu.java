@@ -188,8 +188,7 @@ final class OptionsMenu extends Dialog {
             hDp = pageArea.height() / dp * 1.25f;
         }
         s = Math.max(0.75f, Math.min(1f, Math.min(wDp / 1100f, hDp / 600f)));
-        float fontScale = a.getResources().getConfiguration().fontScale;
-        ts = (1 - (1 - s) * 0.6f) * Math.min(1f, 1.3f / fontScale);
+        ts = 1 - (1 - s) * 0.6f;
         compact = gameStyle || wDp < 1000 || hDp < 520;
         arrowW = px(56);
     }

@@ -27,6 +27,12 @@ final class BannerFit {
 
     static float cardTop(float slot, float card) { return Math.max(0, slot - card); }
 
+    static float cornerTop(float l, float r, float top, float size, float gap, java.util.List<float[]> cuts) {
+        for (float[] c : cuts)
+            if (c[0] < r && c[2] > l && c[1] < top + size) top = Math.max(top, c[3] + gap);
+        return top;
+    }
+
     static float[] dialog(float[] box, float h, float m) { return new float[] {box[0], m, box[2], h - m}; }
 
     static boolean inside(float[] p, float l, float t, float r, float b) {

@@ -107,9 +107,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
-        android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
-        c.setLocale(AppLanguage.locale(base.getSharedPreferences("settings", MODE_PRIVATE)));
-        super.attachBaseContext(base.createConfigurationContext(c));
+        super.attachBaseContext(AppDensity.wrap(base));
     }
 
     @Override
@@ -1187,10 +1185,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(infoSize(), infoSize(),
                 Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
         info.setOnApplyWindowInsetsListener((v, in) -> {
-            android.graphics.Insets safe = in.getInsets(WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
-            ilp.topMargin = (int) (12 * d) + safe.top;
-            if (left) ilp.leftMargin = (int) (12 * d) + safe.left;
-            else ilp.rightMargin = (int) (12 * d) + safe.right;
+            android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars());
+            int gap = (int) (12 * d), size = ilp.width, side = gap + (left ? bars.left : bars.right);
+            int x = left ? side : getWindowManager().getCurrentWindowMetrics().getBounds().width() - side - size;
+            java.util.List<float[]> cuts = new java.util.ArrayList<>();
+            if (in.getDisplayCutout() != null)
+                for (android.graphics.Rect c : in.getDisplayCutout().getBoundingRects()) cuts.add(new float[] {c.left, c.top, c.right, c.bottom});
+            ilp.topMargin = (int) BannerFit.cornerTop(x, x + size, gap + bars.top, size, gap, cuts);
+            if (left) ilp.leftMargin = side;
+            else ilp.rightMargin = side;
             v.setLayoutParams(ilp);
             return in;
         });
