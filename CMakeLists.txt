@@ -311,22 +311,19 @@ elseif(ANDROID)
     set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes aarch64codegen aarch64desc aarch64info target mc
         orcjit jitlink orcshared orctargetprocess executionengine)
     llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
-    target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp
-                                runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
-    set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp PROPERTIES
+    target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
+                                runtime/src/recomp/codegen.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
+    set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
+                                runtime/src/recomp/codegen.cpp PROPERTIES
                                 INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
     target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RELEASE_MAPS=1)
     target_link_libraries(paintsplash PRIVATE ${PAINTSPLASH_LLVM_LIBS})
     list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${PAINTSPLASH_LLVM_DIR}/LICENSE.TXT")
     set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
-    set(OPS_NAN_FLAG "")
-    if(PAINTSPLASH_PPC_NAN_PROPAGATION)
-      set(OPS_NAN_FLAG -DPPC_NAN_PROPAGATION=1)
-    endif()
+    include(cmake/recomp_inputs.cmake)
     add_custom_command(OUTPUT ${OPS_BC}
       # relative paths: the bitcode records the source file name as given (embedded in the APK)
-      COMMAND ${CMAKE_C_COMPILER} --target=aarch64-linux-android30 -O2 -ffp-contract=off -fno-strict-aliasing -fwrapv -emit-llvm
-              ${OPS_NAN_FLAG}
+      COMMAND ${CMAKE_C_COMPILER} ${RECOMP_OPS_FLAGS} -emit-llvm
               -c runtime/src/recomp/ops.c -Iruntime/include -o ${OPS_BC}
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
@@ -346,17 +343,12 @@ paintsplash_ops_bc_end:
       target_sources(paintsplash PRIVATE runtime/src/recomp/loader.cpp)
       # the code cache's version: the recompiler's sources, the instruction semantics (ops.c, the
       # Cpu layout in ppc.h) and LLVM; the hook lists are hashed at runtime (loader.cpp)
-      set(RECOMP_VERSION_FILES runtime/src/gameid.cpp runtime/src/gameid.h runtime/src/recomp/compile.cpp runtime/src/recomp/compile.h runtime/src/recomp/decode.cpp
-          runtime/src/recomp/decode.h runtime/src/recomp/emit.cpp runtime/src/recomp/emit.h runtime/src/recomp/program.cpp
-          runtime/src/recomp/program.h runtime/src/rpx_inflate.h runtime/src/recomp/locals.cpp runtime/src/recomp/locals.h runtime/src/recomp/ops.c
-          runtime/src/recomp/loader.cpp runtime/src/recomp/loader.h runtime/src/release.cpp runtime/src/release.h
-          runtime/include/ppc.h runtime/include/ppc_nan.h runtime/include/recomp_table.h)
-      list(TRANSFORM RECOMP_VERSION_FILES PREPEND ${CMAKE_SOURCE_DIR}/)
-      string(REPLACE ";" "|" files_arg "${RECOMP_VERSION_FILES}")
+      set(RECOMP_VERSION_DEPENDS ${RECOMP_VERSION_FILES})
+      list(TRANSFORM RECOMP_VERSION_DEPENDS PREPEND ${CMAKE_SOURCE_DIR}/)
       add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/recomp_version.h
-        COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/recomp_version.h "-DFILES=${files_arg}" "-DEXTRA=LLVM ${LLVM_PACKAGE_VERSION} nanprop ${PAINTSPLASH_PPC_NAN_PROPAGATION}"
+        COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/recomp_version.h -DSRC=${CMAKE_SOURCE_DIR} "-DEXTRA=${RECOMP_VERSION_EXTRA}"
                 -P ${CMAKE_SOURCE_DIR}/cmake/recomp_version.cmake
-        DEPENDS ${RECOMP_VERSION_FILES} ${CMAKE_SOURCE_DIR}/cmake/recomp_version.cmake VERBATIM)
+        DEPENDS ${RECOMP_VERSION_DEPENDS} ${CMAKE_SOURCE_DIR}/cmake/recomp_version.cmake ${CMAKE_SOURCE_DIR}/cmake/recomp_inputs.cmake VERBATIM)
       set_source_files_properties(runtime/src/recomp/loader.cpp PROPERTIES
         INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS};${CMAKE_BINARY_DIR}" OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/recomp_version.h)
       target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_DEVICE_RECOMP=1)
@@ -416,7 +408,7 @@ paintsplash_release_cs_eur_end:
       "${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt")
   add_executable(recomp_llvm runtime/tools/recomp_llvm.cpp runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp
                               runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                              runtime/src/release.cpp runtime/src/disc/crypto.cpp runtime/src/gameid.cpp runtime/src/sha256.cpp ${CMAKE_BINARY_DIR}/recomp_maps.S)
+                              runtime/src/recomp/codegen.cpp runtime/src/release.cpp runtime/src/disc/crypto.cpp runtime/src/gameid.cpp runtime/src/sha256.cpp ${CMAKE_BINARY_DIR}/recomp_maps.S)
   target_compile_definitions(recomp_llvm PRIVATE PAINTSPLASH_RELEASE_MAPS=1)
   target_include_directories(recomp_llvm PRIVATE runtime/include runtime/src ${LLVM_INCLUDE_DIRS})
   find_package(ZLIB REQUIRED)

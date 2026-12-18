@@ -9,11 +9,9 @@
 #include <string>
 #include <vector>
 
-namespace recomp {
+#include "codegen.h"
 
-// -O3: the game thread spends most of its time in this code (part of the code cache key, so a change
-// recompiles once)
-constexpr int kDefaultOptLevel = 3;
+namespace recomp {
 
 struct CompileOptions {
     std::string rpxPath;

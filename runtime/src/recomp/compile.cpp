@@ -1,21 +1,8 @@
 // LLVM compile pipeline for the recompiled game (see compile.h).
 #include "compile.h"
 
-#include <llvm/IR/Constants.h>
-#include <llvm/IR/Instructions.h>
-#include <llvm/IR/LLVMContext.h>
-#include <llvm/IR/LegacyPassManager.h>
-#include <llvm/IR/Module.h>
-#include <llvm/IR/Verifier.h>
-#include <llvm/MC/TargetRegistry.h>
-#include <llvm/Passes/PassBuilder.h>
 #include <llvm/Support/FileSystem.h>
-#include <llvm/Support/TargetSelect.h>
-#include <llvm/Support/raw_ostream.h>
-#include <llvm/Target/TargetMachine.h>
 #include <llvm/TargetParser/Host.h>
-#include <llvm/Transforms/IPO/AlwaysInliner.h>
-#include <llvm/Transforms/Scalar/InstSimplifyPass.h>
 
 #if defined(__aarch64__) && defined(__linux__)
 #include <sys/auxv.h>
@@ -35,76 +22,12 @@
 #include "../disc/crypto.h"
 #include "../gameid.h"
 #include "../release.h"
+#include "codegen.h"
 #include "emit.h"
 #include "locals.h"
 #include "program.h"
 
 namespace recomp {
-
-namespace {
-// Paired-single and single multiplies round their second operand to 25 bits (round25 in ppc.h: the
-// double's bits masked and rounded at bit 27). A value widened from a float has its low 29 mantissa
-// bits clear, so for it the masks are no-ops; LLVM can't see through fpext to the bits. Here the
-// masks on such values fold away (round25(x) = x), as do other ands that keep or clear only those bits.
-struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
-    static bool single(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen, int depth) {
-        using namespace llvm;
-        if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->getScalarType()->isFloatTy();
-        if (auto* c = dyn_cast<ConstantFP>(v)) return (c->getValueAPF().bitcastToAPInt().getZExtValue() & 0x1FFFFFFFull) == 0;
-        if (auto* c = dyn_cast<Constant>(v); c && c->getType()->isVectorTy()) {
-            auto* vt = cast<FixedVectorType>(c->getType());
-            for (unsigned k = 0; k < vt->getNumElements(); k++) {
-                Constant* el = c->getAggregateElement(k);
-                if (!el || !(isa<UndefValue>(el) || (isa<ConstantFP>(el) && (cast<ConstantFP>(el)->getValueAPF().bitcastToAPInt().getZExtValue() & 0x1FFFFFFFull) == 0)))
-                    return false;
-            }
-            return true;
-        }
-        if (depth > 6) return false;
-        if (!seen.insert(v).second) return true;  // a cycle of phis: single if everything entering it is
-        if (auto* p = dyn_cast<PHINode>(v)) {
-            for (Value* in : p->incoming_values())
-                if (!single(in, seen, depth + 1)) return false;
-            return true;
-        }
-        if (auto* s = dyn_cast<SelectInst>(v)) return single(s->getTrueValue(), seen, depth + 1) && single(s->getFalseValue(), seen, depth + 1);
-        if (auto* u = dyn_cast<UnaryOperator>(v)) return u->getOpcode() == Instruction::FNeg && single(u->getOperand(0), seen, depth + 1);
-        if (auto* c = dyn_cast<CallInst>(v))
-            if (c->getIntrinsicID() == Intrinsic::fabs) return single(c->getArgOperand(0), seen, depth + 1);
-        // a lane of a vector of such values (paired-single loads widen both floats at once)
-        if (auto* e = dyn_cast<ExtractElementInst>(v)) return single(e->getVectorOperand(), seen, depth + 1);
-        if (auto* e = dyn_cast<InsertElementInst>(v))
-            return single(e->getOperand(0), seen, depth + 1) && single(e->getOperand(1), seen, depth + 1);
-        if (auto* sv = dyn_cast<ShuffleVectorInst>(v))
-            return single(sv->getOperand(0), seen, depth + 1) && single(sv->getOperand(1), seen, depth + 1);
-        if (isa<PoisonValue>(v) || isa<UndefValue>(v)) return true;  // (lanes nobody reads)
-        return false;
-    }
-    llvm::PreservedAnalyses run(llvm::Function& f, llvm::FunctionAnalysisManager&) {
-        using namespace llvm;
-        constexpr uint64_t kLow = 0x1FFFFFFFull;
-        bool changed = false;
-        for (BasicBlock& b : f)
-            for (Instruction& i : make_early_inc_range(b)) {
-                auto* bc = dyn_cast<BitCastInst>(&i);
-                if (!bc || !bc->getSrcTy()->isDoubleTy() || !bc->getDestTy()->isIntegerTy(64)) continue;
-                SmallPtrSet<Value*, 16> seen;
-                if (!single(bc->getOperand(0), seen, 0)) continue;
-                for (User* u : make_early_inc_range(bc->users())) {
-                    auto* a = dyn_cast<BinaryOperator>(u);
-                    ConstantInt* c = nullptr;
-                    if (!a || a->getOpcode() != Instruction::And || !(c = dyn_cast<ConstantInt>(a->getOperand(1)))) continue;
-                    uint64_t m = c->getZExtValue();
-                    if ((m | kLow) == ~0ull) a->replaceAllUsesWith(bc);
-                    else if ((m & ~kLow) == 0) a->replaceAllUsesWith(ConstantInt::get(a->getType(), 0));
-                    else continue;
-                    changed = true;
-                }
-            }
-        return changed ? PreservedAnalyses::none() : PreservedAnalyses::all();
-    }
-};
-}  // namespace
 
 std::string host_cpu_model() { return llvm::sys::getHostCPUName().str(); }
 
@@ -160,16 +83,6 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     Hooks hooks;
     if (!hooks.parse(opt.hooksText, err)) return false;
 
-    static std::once_flag init;
-    std::call_once(init, [] {
-        LLVMInitializeAArch64TargetInfo();
-        LLVMInitializeAArch64Target();
-        LLVMInitializeAArch64TargetMC();
-        LLVMInitializeAArch64AsmPrinter();
-    });
-    const std::string triple = "aarch64-unknown-linux-android30";
-    const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, err);
-    if (!target) return false;
     std::string cpu = opt.cpu.empty() ? "generic" : opt.cpu;
     std::string features = !opt.features.empty() ? opt.features : opt.cpu.empty() ? host_features() : "";
     std::string tune = !opt.features.empty() ? opt.tune : opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
@@ -245,62 +158,13 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         for (size_t n; !failed && (n = next++) < todo.size();) {
             if (opt.cancel && *opt.cancel) return fail("cancelled");
             const size_t i = todo[n];
-            llvm::LLVMContext ctx;
             EmitStats st;
-            std::string e;
-            const char* name = names[i].c_str();
-            auto m = emit_module(ctx, prog, hooks, modules[i], opt.opsBitcode, name, st, e);
-            if (!m) return fail(std::string(name) + ": " + e);
-            m->setTargetTriple(triple);
-            llvm::TargetOptions to;
-            to.AllowFPOpFusion = llvm::FPOpFusion::Strict;  // exact FP: no contraction into FMA
-            std::unique_ptr<llvm::TargetMachine> tm(target->createTargetMachine(
-                triple, cpu, features, to, llvm::Reloc::PIC_, std::nullopt,
-                opt.optLevel >= 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default));
-            m->setDataLayout(tm->createDataLayout());
-            for (llvm::Function& f : *m) {
-                if (f.isDeclaration()) continue;
-                if (!tune.empty() && tune != "generic") f.addFnAttr("tune-cpu", tune);
-                // unwind tables (.eh_frame, registered by the loader): native backtraces go through the
-                // game code, so crash logs name the game functions of the call chain
-                f.setUWTableKind(llvm::UWTableKind::Async);
-            }
-            std::string verr;
-            llvm::raw_string_ostream vs(verr);
-            if (llvm::verifyModule(*m, &vs)) return fail(std::string(name) + ": invalid IR: " + verr.substr(0, 500));
-            // inlines the ops and folds their decoding
-            llvm::LoopAnalysisManager lam;
-            llvm::FunctionAnalysisManager fam;
-            llvm::CGSCCAnalysisManager cgam;
-            llvm::ModuleAnalysisManager mam;
-            llvm::PassBuilder pb(tm.get());
-            pb.registerPeepholeEPCallback([](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass()); });
-            pb.registerModuleAnalyses(mam);
-            pb.registerCGSCCAnalyses(cgam);
-            pb.registerFunctionAnalyses(fam);
-            pb.registerLoopAnalyses(lam);
-            pb.crossRegisterProxies(lam, fam, cgam, mam);
-            {  // the ops inlined and their decoding folded first: the register copy's accesses are then known
-                llvm::ModulePassManager mpm;
-                mpm.addPass(llvm::AlwaysInlinerPass());
-                mpm.addPass(llvm::createModuleToFunctionPassAdaptor(llvm::InstSimplifyPass()));
-                mpm.run(*m, mam);
-            }
             LocalsStats ls;
-            localize_registers(*m, locals_options(), ls);
+            std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
+            if (!compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, st, ls, e)) return fail(e);
+            if (llvm::sys::fs::rename(tmp, path)) return fail(std::string("cannot write ") + path);
             localized += ls.functions;
             localFallback += ls.fallback;
-            pb.buildPerModuleDefaultPipeline(opt.optLevel >= 3 ? llvm::OptimizationLevel::O3 : llvm::OptimizationLevel::O2).run(*m, mam);
-            std::string path = opt.outDir + "/" + name + ".o", tmp = path + ".part";
-            {
-                std::error_code ec;
-                llvm::raw_fd_ostream out(tmp, ec, llvm::sys::fs::OF_None);
-                llvm::legacy::PassManager cg;
-                if (ec || tm->addPassesToEmitFile(cg, out, nullptr, llvm::CodeGenFileType::ObjectFile))
-                    return fail(std::string("cannot write ") + path);
-                cg.run(*m);
-            }
-            if (llvm::sys::fs::rename(tmp, path)) return fail(std::string("cannot write ") + path);
             instructions += st.instructions;
             unhandled += st.unhandled;
             if (opt.modulesDone) ++*opt.modulesDone;
