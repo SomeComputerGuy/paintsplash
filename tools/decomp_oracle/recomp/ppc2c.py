@@ -488,8 +488,8 @@ def translate63(w, d, a, b, cc):
             26: "ppc_frsqrte(%s)" % fb,
             28: nan3(fa, fb, fc, "fma(%s, %s, -%s)" % (fa, fc, fb)),
             29: nan3(fa, fb, fc, "fma(%s, %s, %s)" % (fa, fc, fb)),
-            30: nan3(fa, fb, fc, "-fma(%s, %s, -%s)" % (fa, fc, fb)),
-            31: nan3(fa, fb, fc, "-fma(%s, %s, %s)" % (fa, fc, fb)),
+            30: nan3(fa, fb, fc, "({ volatile double fnm_v = fma(%s, %s, -%s); double fnm_x = fnm_v; fnm_x != fnm_x ? fnm_x : -fnm_x; })" % (fa, fc, fb)),
+            31: nan3(fa, fb, fc, "({ volatile double fnm_v = fma(%s, %s, %s); double fnm_x = fnm_v; fnm_x != fnm_x ? fnm_x : -fnm_x; })" % (fa, fc, fb)),
         }[xo5]
         return "%s = %s;%s" % (F0(d), ex, fp_rc(w))
     xo = (w >> 1) & 0x3FF
