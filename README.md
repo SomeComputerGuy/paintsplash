@@ -10,7 +10,7 @@ and its graphics run on Vulkan.
 The decompilation of the game into C++ lives in its own repository,
 [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp).
 
-**Playable alpha (v0.0.1, pre-release) on the AYN Thor.**
+**Beta: v0.0.1 is the initial release, playable on the AYN Thor. Bugs are expected.**
 
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
 the game. Nothing here helps you obtain one.
@@ -68,7 +68,7 @@ byte for byte, so check the executable rather than the archive: setup computes t
 
 ## Project status
 
-Playable alpha (v0.0.1, pre-release) on the AYN Thor. Not there yet: save states, the Japanese and
+Beta (v0.0.1, initial release), playable on the AYN Thor; bugs are expected. Not there yet: save states, the Japanese and
 European releases, and several features in the list below.
 
 For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): TV picture on the top screen, GamePad
