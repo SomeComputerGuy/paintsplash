@@ -803,6 +803,12 @@ final class GameUi {
             return scale;
         }
 
+        private float textTop(Layout layout) {
+            int room = getHeight() - getExtendedPaddingTop() - getExtendedPaddingBottom() - layout.getHeight();
+            int g = getGravity() & Gravity.VERTICAL_GRAVITY_MASK;
+            return getExtendedPaddingTop() + (room <= 0 || g == Gravity.TOP ? 0 : g == Gravity.BOTTOM ? room : room / 2f);
+        }
+
         RectF[] parts() {
             RectF[] p = new RectF[3];
             Drawable[] d = getCompoundDrawables();
@@ -821,7 +827,7 @@ final class GameUi {
                 p[1] = new RectF(x, y, x + w, y + h);
             } else if (getLayout() != null) {
                 Layout layout = getLayout();
-                float top = getExtendedPaddingTop();
+                float top = textTop(layout);
                 p[1] = new RectF(l + layout.getLineLeft(0), top + layout.getLineTop(0), l + layout.getLineRight(0), top + layout.getLineBottom(0));
             }
             return p;
@@ -850,7 +856,7 @@ final class GameUi {
                 canvas.drawBitmap(b, null, new RectF(x, y, x + w, y + h), ART);
             } else if (layout != null) {
                 TextPaint tp = getPaint();
-                canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
+                canvas.translate(getCompoundPaddingLeft(), textTop(layout));
                 tp.setStyle(Paint.Style.STROKE);
                 tp.setStrokeJoin(Paint.Join.ROUND);
                 tp.setStrokeWidth(getTextSize() * 0.16f);

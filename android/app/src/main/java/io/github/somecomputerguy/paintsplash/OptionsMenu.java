@@ -76,6 +76,7 @@ final class OptionsMenu extends Dialog {
         GameUi.TabPlate plate = new GameUi.TabPlate(getContext(), false, pal);
         plate.flip = true;
         t.setBackground(plate);
+        t.setGravity(Gravity.CENTER);
         t.setMaxLines(1);
         t.setFocusable(true);
         t.setOnClickListener(v -> run.run());
