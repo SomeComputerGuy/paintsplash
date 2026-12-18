@@ -495,8 +495,11 @@
     <string name="backup_import_states">ステート：枠 %1$s</string>
     <string name="backup_import_go">元にもどす</string>
     <string name="backup_importing">元にもどしています…</string>
-    <string name="backup_imported_states">ステートを元にもどしました。別のバージョンのアプリのステートは読み込めません。</string>
+    <string name="backup_imported_states">ステートを元にもどしました。</string>
     <string name="backup_states_other_edition">一部のステートは別の版またはバージョンのゲームのものなので、取りこみませんでした。</string>
+    <string name="backup_states_older_app">一部のステートは古いバージョンのアプリで作られたもので読み込めないため、取りこみませんでした。</string>
+    <string name="backup_states_newer_app">一部のステートは新しいバージョンのアプリで作られたものなので、取りこみませんでした。</string>
+    <string name="backup_states_damaged">一部のステートのファイルがこわれているので、取りこみませんでした。</string>
     <string name="backup_imported_save">セーブデータを読み込みました。使うためにゲームを再起動します。前のセーブデータはsave-before-importフォルダーに残ります。</string>
     <string name="backup_imported_settings">設定を元にもどしました。使うためにアプリを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>

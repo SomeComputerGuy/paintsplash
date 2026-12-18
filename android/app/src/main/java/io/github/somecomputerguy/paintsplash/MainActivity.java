@@ -1165,7 +1165,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 PadActivity.open(this, PadLink.ROLE_SCREEN);
                 finish();
             }, false));
-        if (Backup.gameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()).stream().anyMatch(File::exists))
+        if (Backup.hasGameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()))
             box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
         View screen = corner(withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed), true),
                 R.drawable.setup_help, R.string.menu_about, this::showLicenses, false);
@@ -1527,25 +1527,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private DrcDisplay drcDisplay;
 
     static void applyOrientation(Activity act, android.content.SharedPreferences p) {
-        int o = MenuRules.orientation(p.getInt("screen_orientation", -1), builtInSecondDisplay(act));
+        int o = MenuRules.orientation(p.getInt("screen_orientation", -1), presentationDisplay(act));
         act.setRequestedOrientation(o == MenuRules.ORIENT_LANDSCAPE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : o == MenuRules.ORIENT_UPSIDE_DOWN ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
-    static boolean builtInSecondDisplay(android.content.Context c) {
-        for (android.view.Display d : c.getSystemService(android.hardware.display.DisplayManager.class).getDisplays()) {
-            if (d.getDisplayId() == android.view.Display.DEFAULT_DISPLAY) continue;
-            try {
-                if ((int) android.view.Display.class.getMethod("getType").invoke(d) == 1) return true;
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                return false;
-            }
-        }
-        return false;
+    static boolean presentationDisplay(android.content.Context c) {
+        return c.getSystemService(android.hardware.display.DisplayManager.class)
+                .getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0;
     }
 
-    int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), builtInSecondDisplay(this)); }
+    int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), presentationDisplay(this)); }
 
     void setScreenOrientation(int o) {
         prefs.edit().putInt("screen_orientation", o).apply();
@@ -2770,6 +2763,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } else if (v instanceof TextView) {
             android.graphics.Rect r = new android.graphics.Rect();
             if (v.getHeight() > 0 && (!v.getGlobalVisibleRect(r) || r.height() < v.getHeight())) out.add(String.valueOf(((TextView) v).getText()));
+            else if (GameUi.textCut((TextView) v)) out.add(((TextView) v).getText() + " (cut)");
         }
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
@@ -2801,7 +2795,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         TextView t = cardText();
         t.setText(message);
         box.addView(t);
-        if (Backup.gameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()).stream().anyMatch(File::exists))
+        if (Backup.hasGameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()))
             box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
         box.addView(cardButton(getText(R.string.opt_quit), v -> quitApp(), false));
         box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()));
@@ -3224,7 +3218,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void runImport(Backup.Found f, boolean save, boolean states, boolean settings) {
         if (!save && !states && !settings) return;
-        int[] skipped = {0};
+        int[][] skipped = {new int[Backup.SKIPPED_TEXT.length]};
         withProgress(R.string.backup_importing, () -> {
             long gameId = Native.stateGameId(gameDir());
             if (f.zip != null) {
@@ -3241,7 +3235,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             String msg = settings ? getString(R.string.backup_imported_settings) : "";
             if (save) msg += (msg.isEmpty() ? "" : "\n") + getString(R.string.backup_imported_save);
-            if (states) msg += (msg.isEmpty() ? "" : "\n") + getString(skipped[0] > 0 ? R.string.backup_states_other_edition : R.string.backup_imported_states);
+            if (states) {
+                String why = "";
+                int left = f.slots().size();
+                for (int i = 1; i < Backup.SKIPPED_TEXT.length; i++) {
+                    left -= skipped[0][i];
+                    if (skipped[0][i] > 0) why += "\n" + getString(Backup.SKIPPED_TEXT[i]);
+                }
+                msg += (msg.isEmpty() ? "" : "\n") + (left > 0 || why.isEmpty() ? getString(R.string.backup_imported_states) + why : why.substring(1));
+            }
             if (save || settings) {
                 new GameDialog(this).title(R.string.backup_title).message(msg).cancelable(false)
                         .button(R.string.res_restart_now, this::restartApp).show();
@@ -3355,10 +3357,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             r.run();
             return;
         }
-        setFpsGenerated(false);
-        prefs.edit().putInt("fg_multiplier", FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz()))).commit();
         enableFrameGen(() -> {
             if (!frameGenOn()) return;  // (the warning for this GPU declined)
+            setFpsGenerated(false);
+            setFrameGenMultiplier(FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz())));
             new GameDialog(this).title(R.string.fg_title)
                     .message(Native.frameGenDllTested(frameGenDll(this).getAbsolutePath()) ? R.string.fg_dll_ok : R.string.fg_dll_untested)
                     .button(R.string.opt_ok, null).show();

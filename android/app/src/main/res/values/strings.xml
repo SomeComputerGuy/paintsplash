@@ -500,8 +500,11 @@
     <string name="backup_import_states">Save states: slot %1$s</string>
     <string name="backup_import_go">Restore</string>
     <string name="backup_importing">Restoring…</string>
-    <string name="backup_imported_states">Save states restored. Save states from another app version can\'t be loaded.</string>
+    <string name="backup_imported_states">Save states restored.</string>
     <string name="backup_states_other_edition">Some save states are from another edition or version of the game and were not imported.</string>
+    <string name="backup_states_older_app">Some save states were made by an older version of the app, can\'t be loaded and were not imported.</string>
+    <string name="backup_states_newer_app">Some save states were made by a newer version of the app and were not imported.</string>
+    <string name="backup_states_damaged">Some save state files are damaged and were not imported.</string>
     <string name="backup_imported_save">Game save imported. The game restarts now to use it. The previous save is kept in the folder save-before-import.</string>
     <string name="backup_imported_settings">Settings restored. The app restarts now to use them.</string>
     <string name="backup_failed">Failed: %1$s</string>

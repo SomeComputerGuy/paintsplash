@@ -496,8 +496,11 @@
     <string name="backup_import_states">Estados: ranura %1$s</string>
     <string name="backup_import_go">Restaurar</string>
     <string name="backup_importing">Restaurando…</string>
-    <string name="backup_imported_states">Estados restaurados. Los estados de otra versión de la app no se pueden cargar.</string>
+    <string name="backup_imported_states">Estados restaurados.</string>
     <string name="backup_states_other_edition">Algunos estados son de otra edición o versión del juego y no se han importado.</string>
+    <string name="backup_states_older_app">Algunos estados son de una versión anterior de la app, no se pueden cargar y no se han importado.</string>
+    <string name="backup_states_newer_app">Algunos estados son de una versión más reciente de la app y no se han importado.</string>
+    <string name="backup_states_damaged">Algunos archivos de estado están dañados y no se han importado.</string>
     <string name="backup_imported_save">Partida importada. El juego se reinicia ahora para usarla. La partida anterior se guarda en la carpeta save-before-import.</string>
     <string name="backup_imported_settings">Ajustes restaurados. La app se reinicia ahora para usarlos.</string>
     <string name="backup_failed">Error: %1$s</string>

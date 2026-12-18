@@ -496,8 +496,11 @@
     <string name="backup_import_states">Speicherstände: Platz %1$s</string>
     <string name="backup_import_go">Wiederherstellen</string>
     <string name="backup_importing">Wird wiederhergestellt…</string>
-    <string name="backup_imported_states">Speicherstände wiederhergestellt. Speicherstände aus einer anderen App-Version können nicht geladen werden.</string>
+    <string name="backup_imported_states">Speicherstände wiederhergestellt.</string>
     <string name="backup_states_other_edition">Einige Speicherstände stammen von einer anderen Ausgabe oder Version des Spiels und wurden nicht importiert.</string>
+    <string name="backup_states_older_app">Einige Speicherstände stammen aus einer älteren Version der App, können nicht geladen werden und wurden nicht importiert.</string>
+    <string name="backup_states_newer_app">Einige Speicherstände stammen aus einer neueren Version der App und wurden nicht importiert.</string>
+    <string name="backup_states_damaged">Einige Speicherstand-Dateien sind beschädigt und wurden nicht importiert.</string>
     <string name="backup_imported_save">Spielstand importiert. Das Spiel startet jetzt neu, um ihn zu nutzen. Der vorige Spielstand bleibt im Ordner save-before-import.</string>
     <string name="backup_imported_settings">Einstellungen wiederhergestellt. Die App startet jetzt neu, um sie zu nutzen.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>

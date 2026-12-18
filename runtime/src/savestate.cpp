@@ -41,6 +41,7 @@
 #include "mem_writes.h"
 #include "gameid.h"
 #include "release.h"
+#include "no_destroy.h"
 
 // module sections
 bool threads_ss_save(ss::Writer& w, std::string& why);
@@ -157,7 +158,8 @@ struct Snapshot {
     }
 };
 
-std::mutex g_mu;  // messages, pending requests
+NoDestroy<std::mutex> g_mu_store;
+std::mutex& g_mu = g_mu_store.value;
 std::mutex g_io;  // one slot file operation at a time
 std::string g_message;
 std::chrono::steady_clock::time_point g_message_time;
@@ -166,7 +168,8 @@ int g_done_slot = 0;
 std::function<void(bool, const std::string&)> g_done;
 std::shared_ptr<Snapshot> g_load_ready;   // decompressed, waiting for the frame boundary
 std::atomic<bool> g_loading{false};       // a slot file is being read
-std::condition_variable g_hold_cv;        // (g_mu) the start hold ends, or a state is ready to load
+NoDestroy<std::condition_variable> g_hold_cv_store;
+std::condition_variable& g_hold_cv = g_hold_cv_store.value;
 std::atomic<int> g_hold{0};               // start_hold_state()
 std::atomic<int> g_pause{0};
 std::atomic<bool> g_paused{false};

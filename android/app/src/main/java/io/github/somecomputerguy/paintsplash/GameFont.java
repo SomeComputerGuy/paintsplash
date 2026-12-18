@@ -55,6 +55,7 @@ final class GameFont {
         File dir = new File(a.getFilesDir(), "game_font/v" + VERSION);
         String gameDir = a.gameDir();
         new Thread(() -> {
+            Backup.deleteOtherVersions(dir);
             String key = GameIcons.sourceKey(gameDir + "/content/fonts/" + FONT + ".bffnt.lz");
             if (!key.equals(GameIcons.marker(dir))) {
                 synchronized (GameFont.class) {

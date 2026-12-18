@@ -46,6 +46,8 @@ final class OptionsMenu extends Dialog {
     private final float dp;
     private final float s, tsBase;
     private float ts;
+    private TextView hintLine;
+    private float hintSp;
     private final boolean compact;
     private android.widget.HorizontalScrollView tabScroll;
     private int tab;
@@ -248,7 +250,7 @@ final class OptionsMenu extends Dialog {
         tabScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         tabScroll.addView(strip, new FrameLayout.LayoutParams(-2, -2));
         top.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
-        if (gameStyle) {
+        if (gameStyle && !atStart) {
             ImageView info = new ImageView(getContext());
             info.setImageResource(R.drawable.setup_info);
             info.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -334,7 +336,8 @@ final class OptionsMenu extends Dialog {
         TextView hint = new TextView(getContext());
         hint.setText(atStart ? R.string.start_states_pad_hint : R.string.opt_pad_hint);
         hint.setTextColor(HINT);
-        sp(hint, 13);
+        hintLine = hint;
+        sp(hint, hintSp = 13);
         hint.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         if (compact) {
             LinearLayout bottom = new LinearLayout(getContext());
@@ -349,11 +352,11 @@ final class OptionsMenu extends Dialog {
                 qlp.rightMargin = Math.round(tabH * 0.12f);
             }
             bottom.addView(quit, qlp);
-            sp(hint, 11);
+            sp(hint, hintSp = 11);
             hint.setMaxLines(2);
             hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
             if (gameStyle) {
-                sp(hint, 14);
+                sp(hint, hintSp = 14);
                 hint.setTextColor(GameUi.OPTION_HINT);
                 hint.setGravity(Gravity.CENTER);
                 hint.setPadding(px(8), px(4), px(8), 0);
@@ -572,6 +575,14 @@ final class OptionsMenu extends Dialog {
         fill();
         scroll.scrollTo(0, 0);
         int n = rows.getChildCount();
+        boolean[][] f = focusables();
+        int first = MenuRules.firstFocus(f[0], f[1]);
+        if (first >= 0) rows.getChildAt(first).requestFocus();
+        else if (n > 0) rows.getChildAt(0).requestFocus();
+    }
+
+    private boolean[][] focusables() {
+        int n = rows.getChildCount();
         boolean[] can = new boolean[n], delete = new boolean[n];
         for (int i = 0; i < n; i++) {
             View v = rows.getChildAt(i);
@@ -579,9 +590,7 @@ final class OptionsMenu extends Dialog {
                     && (v.isFocusable() || v instanceof ViewGroup && !v.getFocusables(View.FOCUS_DOWN).isEmpty());
             delete[i] = v.getTag() == DELETE;
         }
-        int first = MenuRules.firstFocus(can, delete);
-        if (first >= 0) rows.getChildAt(first).requestFocus();
-        else if (n > 0) rows.getChildAt(0).requestFocus();
+        return new boolean[][] {can, delete};
     }
 
     private void popPage() {
@@ -990,10 +999,15 @@ final class OptionsMenu extends Dialog {
         sizeValues();
         filledPage = page;
         filledTab = tab;
-        if (focusAt != null && focusAt[0] < rows.getChildCount()) {
+        if (focusAt != null && rows.getChildCount() > 0) {
+            if (focusAt[0] >= rows.getChildCount()) focusAt = new int[] {rows.getChildCount() - 1, -1};
             View r = rows.getChildAt(focusAt[0]);
             if (!(focusAt[1] >= 0 && r instanceof ViewGroup && focusAt[1] < ((ViewGroup) r).getChildCount()
-                    && ((ViewGroup) r).getChildAt(focusAt[1]).requestFocus())) r.requestFocus();
+                    && ((ViewGroup) r).getChildAt(focusAt[1]).requestFocus()) && !r.requestFocus()) {
+                boolean[][] f = focusables();
+                int next = MenuRules.focusFrom(f[0], f[1], focusAt[0]);
+                if (next >= 0) rows.getChildAt(next).requestFocus();
+            }
         }
         View first = rows.getChildAt(0);
         MainActivity.checkButtons(page == null ? "options tab " + tab
@@ -1310,6 +1324,7 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_text_size, R.string.opt_text_size_hint, sizes, a.prefs.getInt("text_size", AppDensity.TEXT_DEFAULT), i -> {
             a.setTextSize(i);
             scaleText();
+            sp(hintLine, hintSp);
         });
         if (BuildConfig.REMOTE_PLAY)
             pageRow(R.string.opt_page_devices, R.string.opt_page_devices_hint, a.padHostState(), this::devicesPage);
