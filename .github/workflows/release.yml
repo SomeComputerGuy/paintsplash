@@ -50,7 +50,7 @@ jobs:
 
       - name: Release keystore
         env:
-          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then echo "release secrets not set"; exit 1; fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -62,10 +62,10 @@ jobs:
         env:
           VERSION_NAME: ${{ github.ref_name }}
           PAINTSPLASH_KEYSTORE: ${{ runner.temp }}/release.jks
-          PAINTSPLASH_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          PAINTSPLASH_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          PAINTSPLASH_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 25))" "-PpaintsplashVersionName=$VERSION_NAME" :app:assembleRelease
+          PAINTSPLASH_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          PAINTSPLASH_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          PAINTSPLASH_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 25))" "-PpaintsplashVersionName=${VERSION_NAME#v}" :app:assembleRelease
 
       - name: Legal check and certificate
         env:
@@ -95,4 +95,4 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           APK=$(ls android/app/build/outputs/apk/release/*.apk)
-          gh release create "$TAG" "$APK" --title "Paint Splash $TAG" --notes "" || gh release upload "$TAG" "$APK" --clobber
+          PRE=""; case "$TAG" in v0.*|*-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" --title "Paint Splash $TAG" $PRE --notes "Bring your own decrypted copy of Paper Mario: Color Splash (.wua or game folder). Install the APK, pick your game, and the app prepares it on your device." || gh release upload "$TAG" "$APK" --clobber
