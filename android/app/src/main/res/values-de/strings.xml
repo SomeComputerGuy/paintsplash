@@ -492,8 +492,8 @@
     <string name="backup_scanning">Suche nach Spielständen…</string>
     <string name="backup_exporting">Wird exportiert…</string>
     <string name="backup_exported">Exportiert nach „%1$s“.</string>
-    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien slot1–5.bin und .png von Speicherständen zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
-    <string name="restore_save_how">Wähle eine hier erstellte Sicherung (Paint Splash backup ….zip) oder die Dateien eines Spielstands zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash ….zip) oder die Dateien slot1–5.bin und .png von Speicherständen zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="restore_save_how">Wähle eine hier erstellte Sicherung (Paint Splash ….zip) oder die Dateien eines Spielstands zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="backup_choose_files">Dateien auswählen…</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
     <string name="backup_nothing_files">Keine Speicherstände (slot1–5.bin) und keine Einstellungen unter den gewählten Dateien. Einen Spielstand stellt „Spielstand wiederherstellen“ wieder her.</string>
@@ -506,6 +506,10 @@
     <string name="backup_imported_save">Spielstand importiert. Das Spiel startet jetzt neu, um ihn zu nutzen. Der vorige Spielstand bleibt im Ordner save-before-import.</string>
     <string name="backup_imported_settings">Einstellungen wiederhergestellt. Die App startet jetzt neu, um sie zu nutzen.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
+    <string name="backup_name_save">Spielstand</string>
+    <string name="backup_name_states">Speicherstände</string>
+    <string name="backup_name_settings">Einstellungen</string>
+    <string name="backup_name_states_settings">Speicherstände und Einstellungen</string>
     <string name="fg_title">Bildgenerierung (Lossless Scaling)</string>
     <string name="fg_no_dll">braucht Lossless.dll</string>
     <string name="fg_not_installed">Nicht installiert</string>

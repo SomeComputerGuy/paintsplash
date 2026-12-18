@@ -490,8 +490,8 @@
     <string name="backup_scanning">Naar saves zoeken…</string>
     <string name="backup_exporting">Exporteren…</string>
     <string name="backup_exported">Geëxporteerd naar “%1$s”.</string>
-    <string name="backup_import_how">Kies een hier gemaakte back-up (Paint Splash backup ….zip), of de bestanden slot1–5.bin en .png van save states samen (houd de eerste lang ingedrukt, tik dan op de andere). Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
-    <string name="restore_save_how">Kies een hier gemaakte back-up (Paint Splash backup ….zip), of de bestanden van een spel-save samen (houd de eerste lang ingedrukt, tik dan op de andere). Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
+    <string name="backup_import_how">Kies een hier gemaakte back-up (Paint Splash ….zip), of de bestanden slot1–5.bin en .png van save states samen (houd de eerste lang ingedrukt, tik dan op de andere). Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
+    <string name="restore_save_how">Kies een hier gemaakte back-up (Paint Splash ….zip), of de bestanden van een spel-save samen (houd de eerste lang ingedrukt, tik dan op de andere). Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
     <string name="backup_choose_files">Bestanden kiezen…</string>
     <string name="backup_picked_files">de gekozen bestanden</string>
     <string name="backup_nothing_files">Geen save states (slot1–5.bin) of instellingen onder de gekozen bestanden. Een spel-save herstel je met Save herstellen.</string>
@@ -504,6 +504,10 @@
     <string name="backup_imported_save">Spel-save geïmporteerd. Het spel herstart nu om hem te gebruiken. De vorige save blijft bewaard in de map save-before-import.</string>
     <string name="backup_imported_settings">Instellingen hersteld. De app herstart nu om ze te gebruiken.</string>
     <string name="backup_failed">Mislukt: %1$s</string>
+    <string name="backup_name_save">save</string>
+    <string name="backup_name_states">save states</string>
+    <string name="backup_name_settings">instellingen</string>
+    <string name="backup_name_states_settings">save states en instellingen</string>
     <string name="fg_title">Framegeneratie (Lossless Scaling)</string>
     <string name="fg_no_dll">Lossless.dll nodig</string>
     <string name="fg_not_installed">Niet geïnstalleerd</string>

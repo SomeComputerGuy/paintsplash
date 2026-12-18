@@ -492,8 +492,8 @@
     <string name="backup_scanning">Recherche des sauvegardes…</string>
     <string name="backup_exporting">Exportation…</string>
     <string name="backup_exported">Exporté vers « %1$s ».</string>
-    <string name="backup_import_how">Choisissez une sauvegarde créée ici (Paint Splash backup ….zip), ou les fichiers slot1–5.bin et .png des états sauvegardés ensemble (appui long sur le premier, puis touchez les autres). Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
-    <string name="restore_save_how">Choisissez une sauvegarde créée ici (Paint Splash backup ….zip), ou les fichiers d\'une sauvegarde du jeu ensemble (appui long sur le premier, puis touchez les autres). Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
+    <string name="backup_import_how">Choisissez une sauvegarde créée ici (Paint Splash ….zip), ou les fichiers slot1–5.bin et .png des états sauvegardés ensemble (appui long sur le premier, puis touchez les autres). Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
+    <string name="restore_save_how">Choisissez une sauvegarde créée ici (Paint Splash ….zip), ou les fichiers d\'une sauvegarde du jeu ensemble (appui long sur le premier, puis touchez les autres). Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
     <string name="backup_choose_files">Choisir des fichiers…</string>
     <string name="backup_picked_files">les fichiers choisis</string>
     <string name="backup_nothing_files">Aucun état (slot1–5.bin) ni réglage parmi les fichiers choisis. La sauvegarde du jeu se restaure avec Restaurer la partie.</string>
@@ -506,6 +506,10 @@
     <string name="backup_imported_save">Sauvegarde du jeu importée. Le jeu redémarre maintenant pour l\'utiliser. La sauvegarde précédente est gardée dans le dossier save-before-import.</string>
     <string name="backup_imported_settings">Réglages restaurés. L\'application redémarre maintenant pour les utiliser.</string>
     <string name="backup_failed">Échec : %1$s</string>
+    <string name="backup_name_save">partie</string>
+    <string name="backup_name_states">états</string>
+    <string name="backup_name_settings">réglages</string>
+    <string name="backup_name_states_settings">états et réglages</string>
     <string name="fg_title">Génération d\'images (Lossless Scaling)</string>
     <string name="fg_no_dll">nécessite Lossless.dll</string>
     <string name="fg_not_installed">Non installé</string>

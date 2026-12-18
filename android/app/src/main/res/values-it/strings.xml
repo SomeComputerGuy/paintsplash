@@ -492,8 +492,8 @@
     <string name="backup_scanning">Ricerca dei salvataggi…</string>
     <string name="backup_exporting">Esportazione…</string>
     <string name="backup_exported">Esportato in «%1$s».</string>
-    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash backup ….zip) o i file slot1–5.bin e .png degli stati salvati insieme (tieni premuto il primo, poi tocca gli altri). Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
-    <string name="restore_save_how">Scegli un backup fatto qui (Paint Splash backup ….zip) o i file di un salvataggio insieme (tieni premuto il primo, poi tocca gli altri). Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash ….zip) o i file slot1–5.bin e .png degli stati salvati insieme (tieni premuto il primo, poi tocca gli altri). Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="restore_save_how">Scegli un backup fatto qui (Paint Splash ….zip) o i file di un salvataggio insieme (tieni premuto il primo, poi tocca gli altri). Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
     <string name="backup_choose_files">Scegli i file…</string>
     <string name="backup_picked_files">i file scelti</string>
     <string name="backup_nothing_files">Nessuno stato (slot1–5.bin) né impostazione tra i file scelti. Il salvataggio si ripristina con Ripristina salvataggio.</string>
@@ -506,6 +506,10 @@
     <string name="backup_imported_save">Salvataggio del gioco importato. Il gioco ora si riavvia per usarlo. Il salvataggio precedente resta nella cartella save-before-import.</string>
     <string name="backup_imported_settings">Impostazioni ripristinate. L\'app ora si riavvia per usarle.</string>
     <string name="backup_failed">Non riuscito: %1$s</string>
+    <string name="backup_name_save">salvataggio</string>
+    <string name="backup_name_states">stati</string>
+    <string name="backup_name_settings">impostazioni</string>
+    <string name="backup_name_states_settings">stati e impostazioni</string>
     <string name="fg_title">Generazione di fotogrammi (Lossless Scaling)</string>
     <string name="fg_no_dll">serve Lossless.dll</string>
     <string name="fg_not_installed">Non installato</string>

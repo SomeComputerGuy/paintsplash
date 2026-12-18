@@ -492,8 +492,8 @@
     <string name="backup_scanning">Buscando partidas…</string>
     <string name="backup_exporting">Exportando…</string>
     <string name="backup_exported">Exportado a «%1$s».</string>
-    <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash backup ….zip) o los archivos slot1–5.bin y .png de los estados guardados juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
-    <string name="restore_save_how">Elige una copia hecha aquí (Paint Splash backup ….zip) o los archivos de una partida guardada juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
+    <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash ….zip) o los archivos slot1–5.bin y .png de los estados guardados juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
+    <string name="restore_save_how">Elige una copia hecha aquí (Paint Splash ….zip) o los archivos de una partida guardada juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
     <string name="backup_choose_files">Elegir archivos…</string>
     <string name="backup_picked_files">los archivos elegidos</string>
     <string name="backup_nothing_files">No hay estados (slot1–5.bin) ni ajustes entre los archivos elegidos. La partida se restaura con Restaurar partida.</string>
@@ -506,6 +506,10 @@
     <string name="backup_imported_save">Partida importada. El juego se reinicia ahora para usarla. La partida anterior se guarda en la carpeta save-before-import.</string>
     <string name="backup_imported_settings">Ajustes restaurados. La app se reinicia ahora para usarlos.</string>
     <string name="backup_failed">Error: %1$s</string>
+    <string name="backup_name_save">partida</string>
+    <string name="backup_name_states">estados</string>
+    <string name="backup_name_settings">ajustes</string>
+    <string name="backup_name_states_settings">estados y ajustes</string>
     <string name="fg_title">Generación de fotogramas (Lossless Scaling)</string>
     <string name="fg_no_dll">necesita Lossless.dll</string>
     <string name="fg_not_installed">No instalado</string>
