@@ -11,8 +11,10 @@ handhelds such as the AYN Thor and the AYANEO Pocket DS, made by static recompil
 PowerPC code is recompiled to native ARM code, the Wii U system libraries it uses are reimplemented,
 and its graphics run on Vulkan.
 
-The decompilation of the game into C++ lives in its own repository,
-[Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp).
+The app plays the recompiled game, and that works now. The decompilation of the game into C++
+is a work in progress in its own repository,
+[Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp); you do not
+need it to play.
 
 **Beta: v0.0.1 is the initial release, playable on the AYN Thor. Bugs are expected.**
 
