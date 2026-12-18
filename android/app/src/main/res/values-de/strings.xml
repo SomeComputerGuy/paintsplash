@@ -450,7 +450,6 @@
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_text">Die Spieldateien wurden nicht gefunden oder passen nicht zum Spielcode in dieser App.\n\nDie App braucht die Spieldateien, entpackt aus derselben Kopie des Spiels. Mit „Spiel-.wua auswählen“ oder „Spielordner auswählen“ auf diesem Bildschirm entpackst du dein .wua-Archiv auf diesem Gerät nach:\n\n%1$s\n\nProblem: %2$s</string>
-    <string name="setup_retry">Erneut prüfen</string>
     <string name="setup_welcome">Willkommen!\n\nDiese App enthält keine Spieldateien. Sie spielt deine eigene Kopie von Paper Mario: Color Splash für Wii U (US- oder europäische Version).\n\nWähle ein Cemu-Archiv deines Spiels (.wua).\n\nDie App entpackt dann die Spieldateien und bereitet den Spielcode für dieses Gerät vor. Das passiert einmal und dauert je nach Prozessor des Geräts eine Weile.</string>
     <string name="setup_problem">Die gefundenen Spieldateien funktionieren nicht: %1$s</string>
     <string name="setup_copy">Kopiere dein .wua-Archiv in den App-Ordner und wähle dann „Dateien im App-Ordner verwenden“.</string>
@@ -461,9 +460,9 @@
     <string name="setup_extract_files">Spiel-.wua auswählen</string>
     <string name="setup_extract_folder">Spielordner auswählen</string>
     <string name="extract_missing">Wähle ein Cemu-Archiv deines Spiels (.wua):\n\n%1$s das Archiv (.wua)\n\nZeigt die Auswahl deine Datei nicht, verschiebe sie in den Ordner Download und öffne in der Auswahl Downloads.</string>
-    <string name="extract_running">Das Spiel wird aus deinem .wua-Archiv entpackt…</string>
-    <string name="extract_detail">%1$d von %2$d MB (%3$.0f MB/s)</string>
-    <string name="extract_detail_short">%1$d von %2$d MB</string>
+    <string name="extract_running">Spiel wird entpackt…</string>
+    <string name="extract_detail">%1$d / %2$d MB · %3$.0f MB/s</string>
+    <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_extracting">Spieldateien werden entpackt</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>
@@ -472,8 +471,8 @@
     <string name="extract_failed">Entpacken fehlgeschlagen: %1$s</string>
     <string name="compile_running">Spielcode wird vorbereitet…</string>
     <string name="compile_info">Das passiert einmal und dauert je nach Prozessor eine Weile: einige Minuten auf schnellen Geräten, länger auf langsameren. Du kannst die App solange verlassen: Es geht im Hintergrund weiter (siehe Benachrichtigung). Wird es angehalten oder die App geschlossen, geht es dort weiter, wo es aufgehört hat.</string>
-    <string name="compile_detail">Teil %1$d von %2$d (%3$d:%4$02d)</string>
-    <string name="compile_detail_split">Der Spielcode wird in Teile aufgeteilt (%1$d:%2$02d)</string>
+    <string name="compile_detail">Teil %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="compile_detail_split">Code wird aufgeteilt · %1$d:%2$02d</string>
     <string name="compile_failed">Vorbereiten des Spielcodes fehlgeschlagen: %1$s</string>
     <string name="menu_about">Info und Lizenzen</string>
     <string name="compile_continue">Weiter</string>

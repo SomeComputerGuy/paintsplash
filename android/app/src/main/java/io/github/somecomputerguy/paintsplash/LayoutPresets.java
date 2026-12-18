@@ -123,7 +123,7 @@ final class LayoutPresets {
                             list.removeIf(q -> q.name.equals(p.name) && q.flexible == p.flexible);
                             store(list);
                             show();
-                        }).show())
+                        }).destructive().show()).destructive()
                 .button(R.string.lp_export, () -> {
                     List<Preset> one = new ArrayList<>();
                     one.add(p);
