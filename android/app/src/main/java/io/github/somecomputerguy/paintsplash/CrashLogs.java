@@ -455,7 +455,7 @@ final class CrashLogs {
     }
 
     // settings that say nothing about a problem
-    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("device_id", "perf_x", "perf_y", "crash_seen", "crash_seen_ms", "crash_shared", "exit_seen_ms", "asked_notifications"));
+    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("device_id", "perf_line_x", "perf_line_y", "crash_seen", "crash_seen_ms", "crash_shared", "exit_seen_ms", "asked_notifications"));
 
     /**
      * The crash log's "app" section (runtime/src/crash_info.h): app version, Android, device, screen,

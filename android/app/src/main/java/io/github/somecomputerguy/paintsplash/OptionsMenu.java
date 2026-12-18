@@ -829,7 +829,7 @@ final class OptionsMenu extends Dialog {
     private void perfPage() {
         pageTitle(R.string.opt_perf);
         toggle(R.string.perf_show, 0, a.prefs.getBoolean("perf_hud", false), a::setPerfHud);
-        int bits = a.prefs.getInt("perf_items", ControlsView.PERF_ALL);
+        int bits = a.prefs.getInt("perf_items", PerfLine.ALL);
         for (int i = 0; i < MainActivity.PERF_BITS.length; i++) {
             int bit = MainActivity.PERF_BITS[i];
             indentNext = true;
