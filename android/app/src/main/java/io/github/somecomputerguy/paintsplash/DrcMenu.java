@@ -1,0 +1,40 @@
+package io.github.somecomputerguy.paintsplash;
+
+final class DrcMenu {
+    static final float WIDE = 1.6f;
+    static final int DEFAULT_SCREEN = 1;
+
+    static int defaultPlace(boolean bottomScreen) { return bottomScreen ? 4 : 0; }
+
+    private DrcMenu() {}
+
+    static boolean place(int place, float w, float h, float[] pic, float size, float min, float[] out) {
+        boolean top = place < 3;
+        int col = place % 3;
+        float gap = Math.max(1f, size * 0.15f);
+        float bar = top ? pic[1] : h - pic[1] - pic[3];
+        float bh = Math.min(size, bar - 2 * gap);
+        if (bh >= min) {
+            float bw = Math.min(bh * WIDE, w - 2 * gap);
+            float cx = col == 0 ? gap + bw / 2 : col == 1 ? w / 2 : w - gap - bw / 2;
+            float cy = top ? bar / 2 : h - bar / 2;
+            return set(out, cx, cy, bw, bh);
+        }
+        boolean left = col == 0 || (col == 1 && top);
+        float side = left ? pic[0] : w - pic[0] - pic[2];
+        float bw = Math.min(size * WIDE, side - 2 * gap);
+        bh = Math.min(bw / WIDE, h - 2 * gap);
+        if (bh < min) return false;
+        float cx = left ? side / 2 : w - side / 2;
+        float cy = top ? gap + bh / 2 : h - gap - bh / 2;
+        return set(out, cx, cy, bw, bh);
+    }
+
+    private static boolean set(float[] out, float cx, float cy, float bw, float bh) {
+        out[0] = (float) Math.ceil(cx - bw / 2);
+        out[1] = (float) Math.ceil(cy - bh / 2);
+        out[2] = (float) Math.floor(cx + bw / 2);
+        out[3] = (float) Math.floor(cy + bh / 2);
+        return out[2] > out[0] && out[3] > out[1];
+    }
+}

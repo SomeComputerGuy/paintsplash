@@ -23,7 +23,6 @@
     <string name="fg_dll_tested_hint">Instalada: una versión probada</string>
     <string name="fg_dll_untested_hint">Instalada: una versión sin probar (los fotogramas pueden verse mal)</string>
     <string name="fg_error">La generación de fotogramas no funciona: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Rendimiento</string>
     <string name="fg_quality">Calidad</string>
     <string name="opt_fg_network_hint">Calidad se ve más fluido y es más exigente</string>
@@ -33,13 +32,16 @@
     <string name="gpu_driver_install">Instalar paquete de controlador…</string>
     <string name="gpu_driver_install_hint">Un .zip de controlador en formato AdrenoTools</string>
     <string name="gpu_driver_remove">Quitar</string>
+    <string name="gpu_driver_remove_named">Quitar %1$s</string>
+    <string name="gpu_driver_remove_confirm">¿Quitar este paquete de controlador de la app?</string>
     <string name="gpu_driver_running">En uso ahora: %1$s</string>
     <string name="gpu_driver_system">Controlador del sistema</string>
     <string name="gpu_driver_system_hint">El controlador que venía con el dispositivo</string>
     <string name="gpu_driver_use">Usar</string>
     <string name="interp_off">30 fps</string>
-    <string name="fps_generated">60 fps</string>
-    <string name="opt_interp_hint">60 fps añade un fotograma generado entre los del juego</string>
+    <string name="fps_builtin">60 fps integrado</string>
+    <string name="fps_lossless">%1$d fps Lossless</string>
+    <string name="opt_interp_hint">Integrado añade un fotograma generado entre los del juego; Lossless usa tu Lossless.dll</string>
     <string name="opt_about">Acerca de</string>
     <string name="opt_aniso">Texturas en ángulo más nítidas</string>
     <string name="opt_aniso_hint">Suelos y paredes siguen nítidos vistos en ángulo</string>
@@ -125,8 +127,6 @@
     <string name="opt_fg_choose_dll">Elegir Lossless.dll</string>
     <string name="opt_fg_flow">Detalle del movimiento</string>
     <string name="opt_fg_flow_hint">Detalle del seguimiento del movimiento. Más bajo es más rápido.</string>
-    <string name="opt_fg_multiplier">Multiplicador</string>
-    <string name="opt_fg_multiplier_hint">Fotogramas mostrados por fotograma del juego. Más de los que esta pantalla puede mostrar no añade fotogramas.</string>
     <string name="opt_fg_network">Modo</string>
     <string name="opt_fg_remove_confirm">¿Quitar Lossless.dll de la app? La generación de fotogramas queda desactivada hasta que la vuelvas a seleccionar.</string>
     <string name="opt_fg_remove_dll">Quitar Lossless.dll</string>
@@ -142,9 +142,7 @@
     <string name="opt_import_hint">Recupera estados o ajustes de una copia de seguridad. Restaurar los ajustes reinicia el juego.</string>
     <string name="opt_interp">Tasa de fotogramas</string>
     <string name="opt_language">Idioma del juego</string>
-    <string name="opt_language_hint">Los idiomas de tu copia del juego; se aplica tras reiniciar</string>
-    <string name="opt_menu_language">Idioma de los menús</string>
-    <string name="opt_menu_language_hint">El idioma de los menús, consejos y diálogos de la app; se aplica tras reiniciar</string>
+    <string name="opt_language_hint">El idioma de tu copia del juego, para el juego y la app; se aplica tras reiniciar</string>
     <string name="opt_last_slot">Última sesión</string>
     <string name="opt_layout">Disposición de pantalla</string>
     <string name="opt_layout_hint">Recuadro: la otra imagen pequeña en una esquina. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
@@ -270,6 +268,22 @@
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: solo queda el botón del menú.</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
+    <string name="opt_menu_place">Posición del botón de menú</string>
+    <string name="opt_menu_place_hint">Dónde está el botón de menú. Si hay controles en pantalla en ese sitio, se coloca a su lado.</string>
+    <string-array name="menu_places">
+        <item>Arriba a la izquierda</item>
+        <item>Arriba en el centro</item>
+        <item>Arriba a la derecha</item>
+        <item>Abajo a la izquierda</item>
+        <item>Abajo en el centro</item>
+        <item>Abajo a la derecha</item>
+    </string-array>
+    <string name="opt_menu_screen">Pantalla del botón de menú</string>
+    <string name="opt_menu_screen_hint">Arriba: sobre el juego. Abajo: en la pantalla inferior, junto a la imagen del GamePad. El menú siempre se abre en la pantalla superior.</string>
+    <string-array name="menu_screens">
+        <item>Arriba</item>
+        <item>Abajo</item>
+    </string-array>
     <string name="opt_packs">Paquetes de mods</string>
     <string name="opt_packs_hint">Paquetes gráficos de Cemu y mods de archivos del juego, importados de archivos .zip, .rar y .7z</string>
     <string name="opt_pad_hint">Mando: mantén Select / Home: menú · L / R: pestañas · cruceta: mover, cambiar · botón derecho: elegir · inferior: volver</string>
@@ -524,8 +538,7 @@
     <string name="packs_error">No funciona: %s</string>
     <string name="packs_nothing">Nada que esta app pueda usar</string>
     <string name="packs_restart_ask">Los cambios en los paquetes de mods se aplican tras reiniciar. ¿Reiniciar el juego ahora? Se perderá el progreso desde la última vez que guardaste.</string>
-    <string name="language_restart">El juego usará el nuevo idioma tras reiniciar.</string>
-    <string name="menu_language_restart">Los menús usarán el nuevo idioma tras reiniciar.</string>
+    <string name="language_restart">El juego y la app usan el nuevo idioma tras reiniciar.</string>
     <string name="cache_loading">Cargando la caché de shaders…</string>
     <string name="cache_loading_detail">%1$,d shaders cargados</string>
     <string name="headstart_building">Buscando los shaders del juego en tus archivos… Esto solo pasa una vez.</string>
@@ -546,7 +559,7 @@
     <string name="gpu_lost_system_driver">Volver al controlador del sistema</string>
     <string name="gpu_driver_later">Más tarde</string>
     <string name="gpu_driver_switch">¿Cambiar a %1$s? El juego se reinicia. El primer inicio con un controlador nuevo tarda más.</string>
-    <string name="gpu_driver_remove_active">Este controlador está en uso. ¿Quitarlo y reiniciar con el controlador del sistema?</string>
+    <string name="gpu_driver_remove_active">Este controlador está en uso. ¿Quitarlo y reiniciar con el controlador incluido en la app?</string>
     <string name="gpu_driver_failed">El juego no arrancó con el controlador de GPU %1$s, así que vuelve a usar el controlador del sistema. Puedes elegir de nuevo el controlador en Gráficos › Avanzado › Controlador de GPU.</string>
     <string name="crash_title">El juego se cerró inesperadamente</string>
     <string name="crash_text">Se guardó un registro del fallo. Si informas del problema (por ejemplo, en una issue de GitHub), adjúntalo. Muestra dónde falló el juego, la versión de la app, la versión del juego, el modelo de tu dispositivo y los ajustes en uso. No contiene datos personales.</string>

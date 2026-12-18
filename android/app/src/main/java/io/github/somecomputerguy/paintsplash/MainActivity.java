@@ -105,12 +105,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private float bufRequested = 1;  // what was last asked for (setFixedSize)
     private float renderScale = 1;   // the rendering resolution setting (the 3D view is 720 lines at 1x)
 
-    // the app's own texts in the menu language (Game > Menu language, English by default, #62;
-    // res/values-xx, what isn't translated stays English)
     @Override
     protected void attachBaseContext(android.content.Context base) {
         android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
-        c.setLocale(new java.util.Locale(menuLanguage(base.getSharedPreferences("settings", MODE_PRIVATE))));
+        c.setLocale(AppLanguage.locale(base.getSharedPreferences("settings", MODE_PRIVATE)));
         super.attachBaseContext(base.createConfigurationContext(c));
     }
 
@@ -201,42 +199,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ game language
     // The console language the game sees (runtime: UCReadSysConfig), from the release's languages;
     // by default the device's, else English. Applies at the next start.
-    static final String[] LANGUAGES = {"en", "fr", "de", "it", "es", "ja", "ru", "nl", "pt"};
+    static final String[] LANGUAGES = AppLanguage.LANGUAGES;
     static final String[] LANGUAGE_NAMES = {"English", "Français", "Deutsch", "Italiano", "Español", "日本語", "Русский", "Nederlands", "Português"};
 
     int[] gameLanguages() {
+        return AppLanguage.forRelease(prefs.getString("game_release", ""));
+    }
+
+    private String release() {
         String r = Native.gameRelease(gameDir());
-        if ("CS-EUR".equals(r)) return new int[] {0, 1, 2, 3, 4, 7, 8, 6};
-        if ("CS-JPN".equals(r)) return new int[] {5};
-        return new int[] {0, 1, 4};
+        return r == null ? "" : r;
     }
 
     String gameLanguage() {
-        String l = prefs.getString("language", "");
-        if (l.isEmpty()) l = java.util.Locale.getDefault().getLanguage();
-        for (String s : LANGUAGES)
-            if (s.equals(l)) return l;
-        return "en";
+        return AppLanguage.pick(prefs.getString("language", ""), prefs.getString("game_release", ""), java.util.Locale.getDefault().getLanguage())[0];
     }
 
     void setGameLanguage(String l) {
         prefs.edit().putString("language", l).commit();
-    }
-
-    /** the language of the app's own texts (menus, hints, dialogs): its own setting, English unless chosen;
-     *  English, Russian (res/values-ru) or one of the release's languages (Menu language), whose letters the
-     *  game's font has */
-    static String menuLanguage(android.content.SharedPreferences p) {
-        String l = p.getString("menu_language", "en");
-        for (String s : LANGUAGES)
-            if (s.equals(l)) return l;
-        return "en";
-    }
-
-    String menuLanguage() { return menuLanguage(prefs); }
-
-    void setMenuLanguage(String l) {
-        prefs.edit().putString("menu_language", l).commit();
     }
 
     // the command recording thread applies from the next start
@@ -250,8 +230,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** after the options menu closed with another game language (game) or menu language than it opened with */
     void askRestartForLanguage(boolean game) {
-        new GameDialog(this).title(game ? R.string.opt_language : R.string.opt_menu_language)
-                .message(game ? R.string.language_restart : R.string.menu_language_restart)
+        new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
                 .button(R.string.gpu_driver_later, null)
                 .button(R.string.res_restart_now, this::restartApp).show();
     }
@@ -720,6 +699,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (WorkService.Work.takeFinished(this)) return;
         Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()));
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
+        String release = problem == null ? release() : "";
+        if (!release.equals(prefs.getString("game_release", ""))) {
+            prefs.edit().putString("game_release", release).remove("menu_language").commit();
+            recreate();
+            return;
+        }
+        if (prefs.contains("menu_language")) prefs.edit().remove("menu_language").apply();
         if (problem != null) {
             showSetup(problem, false);
             return;
@@ -922,7 +908,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }).show();
     }
 
-    /** Deletes an installed driver; the one in use only with a restart onto the system driver. */
     void removeGpuDriver(String id, Runnable refresh) {
         if (!id.equals(gpuDriverId())) {
             GpuDrivers.remove(this, id);
@@ -932,7 +917,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.opt_gpu_driver).message(R.string.gpu_driver_remove_active)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.res_restart_now, () -> {
-                    prefs.edit().putString("gpu_driver", "").commit();
+                    prefs.edit().remove("gpu_driver").commit();
                     // the game writes this driver's pipeline cache once more while it closes: the
                     // restart deletes it once the game's process has ended
                     File cache = GpuDrivers.pipelineCache(this, id);
@@ -993,6 +978,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             for (int i = 0; i < content.getChildCount(); i++)
                 if (content.getChildAt(i) instanceof TextView) ((TextView) content.getChildAt(i)).setGravity(Gravity.CENTER_HORIZONTAL);
         ScrollView sv = new ScrollView(this);
+        GameUi.themeScroll(sv);
         sv.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -2));
         LinearLayout card = new LinearLayout(this) {
             @Override protected int getSuggestedMinimumHeight() { return 0; }
@@ -1415,7 +1401,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     any |= info[0].equals("1") && info[1].equals("1");
                 }
                 boolean picker = startMode() == START_STATES || lastFailed || lastUnusable;
-                if (any && picker && !isFinishing()) new OptionsMenu(MainActivity.this, true).show();
+                if (any && picker && !isFinishing()) showMenu(new OptionsMenu(MainActivity.this, true));
                 else Native.setStartHold(false);
             }
         });
@@ -1470,6 +1456,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (that view: the TV picture there)
         controls.setFilled(nw && prefs.getBoolean("controls_filled", false));
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
+        controls.setMenuPlace(menuPlace(false));
+        if (drcDisplay != null) drcDisplay.setMenu(menuBottom(), menuPlace(true));
+        menuScreenChanged();
         if (!controls.editing()) {
             controls.setLayoutString(nw ? controlsLayout() : "");
             controls.setBlindLayoutString(nw ? prefs.getString("controls_layout_blind", "") : "");
@@ -1553,6 +1542,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setDrcShape(int shape) {
         prefs.edit().putInt("drc_shape", shape).apply();
         Native.setOption("drc_shape", shape);
+        if (drcDisplay != null) drcDisplay.menuChanged();
         if (padHost != null) padHost.drcShapeChanged();
     }
 
@@ -1562,7 +1552,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void updateDrcDisplay() {
-        if (drcDisplay == null) drcDisplay = new DrcDisplay(this, active -> updateLayout());
+        if (drcDisplay == null) {
+            drcDisplay = new DrcDisplay(this, active -> updateLayout());
+            drcDisplay.setMenu(menuBottom(), menuPlace(true));
+        }
         drcDisplay.setTvPicture(gameOnSecondDisplay());
         drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));
     }
@@ -1817,6 +1810,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
+    void setMenuPlace(int place) {
+        SharedPreferences.Editor e = prefs.edit().putInt("menu_place", place);
+        for (String k : new String[] {"controls_layout", "controls_layout_flex", "controls_layout_blind"})
+            if (prefs.contains(k)) e.putString(k, ControlsView.withoutMenuPlace(prefs.getString(k, "")));
+        e.commit();
+        applyControlsAppearance();
+    }
+
+    boolean menuBottom() { return prefs.getInt("menu_screen", DrcMenu.DEFAULT_SCREEN) == 1; }
+
+    int menuPlace(boolean bottomScreen) { return prefs.getInt("menu_place", DrcMenu.defaultPlace(bottomScreen)); }
+
+    void setMenuScreen(int screen) {
+        prefs.edit().putInt("menu_screen", screen).apply();
+        applyControlsAppearance();
+    }
+
+    void menuScreenChanged() {
+        if (controls != null) controls.setMenuElsewhere(drcDisplay != null && drcDisplay.menuHere());
+    }
+
     private String controlsLayoutKey() {
         return NEW_TOUCH_CONTROLS && prefs.getInt("controls_style", 0) == 1 ? "controls_layout_flex" : "controls_layout";
     }
@@ -2153,9 +2167,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putBoolean(key, v).apply();
     }
 
+    private OptionsMenu openMenu;
+
     @Override
     public void onMenu() {
-        new OptionsMenu(this).show();
+        if (openMenu != null && openMenu.isShowing()) {
+            openMenu.getWindow().setWindowAnimations(0);
+            openMenu.closeToGame();
+            return;
+        }
+        showMenu(new OptionsMenu(this));
+    }
+
+    private void showMenu(OptionsMenu m) {
+        m.setOnDismissListener(x -> { if (openMenu == m) openMenu = null; });
+        openMenu = m;
+        m.show();
     }
 
     // ---- actions of the in-game menu (OptionsMenu)
@@ -2704,9 +2731,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void applyFrameGenSettings() {
         // the renderer generates frames only if the display can show them (also when switched on later)
-        float hz = 60;
-        for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
-            hz = Math.max(hz, m.getRefreshRate());
+        float hz = displayHz();
         setenv("PAINTSPLASH_DISPLAY_HZ", String.valueOf(Math.round(hz)));
         preferDisplayMode(frameGenOn() ? Math.round(hz) : 0);
         setenv("PAINTSPLASH_FG_MARKER", frameGenMarker(this).getAbsolutePath());
@@ -2717,6 +2742,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("PAINTSPLASH_LSFG_QUALITY", prefs.getBoolean("fg_quality", false) ? "1" : "0");
         setenv("PAINTSPLASH_LSFG_FLOW_SCALE", prefs.getString("fg_flow_scale", "0.5"));
         setenv("PAINTSPLASH_LSFG_UI_DETECTION", prefs.getBoolean("fg_ui_detection", true) ? "1" : "0");
+    }
+
+    float displayHz() {
+        float hz = 60;
+        for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+            hz = Math.max(hz, m.getRefreshRate());
+        return hz;
     }
 
     /** the frame generation settings as they are now, applied from the game's next frame on */

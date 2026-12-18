@@ -142,7 +142,7 @@ public final class PadActivity extends Activity {
     @Override
     protected void attachBaseContext(android.content.Context base) {
         android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
-        c.setLocale(new java.util.Locale(MainActivity.menuLanguage(base.getSharedPreferences("settings", MODE_PRIVATE))));
+        c.setLocale(AppLanguage.locale(base.getSharedPreferences("settings", MODE_PRIVATE)));
         super.attachBaseContext(base.createConfigurationContext(c));
     }
 
@@ -210,6 +210,7 @@ public final class PadActivity extends Activity {
         later.setPadding(0, GameUi.px(this, 14), 0, 0);
         box.addView(later);
         ScrollView sv = new ScrollView(this);
+        GameUi.themeScroll(sv);
         sv.setFillViewport(true);
         box.setMinimumHeight(getResources().getDisplayMetrics().heightPixels);
         sv.addView(box);
@@ -418,6 +419,7 @@ public final class PadActivity extends Activity {
                 v -> leaveSearchNow(), false), buttonLp());
         box.addView(row);
         ScrollView sv = new ScrollView(this);
+        GameUi.themeScroll(sv);
         sv.addView(box);
         // the board on the left (a sea battle: misses while looking, a hit for each device found), the rest beside it
         LinearLayout page = new LinearLayout(this);
@@ -1941,7 +1943,7 @@ public final class PadActivity extends Activity {
         private final Ctl lStick = new Ctl(K_STICK, Native.STICK_L, ""), rStick = new Ctl(K_STICK, Native.STICK_R, "");
         private final Ctl dpad = new Ctl(K_DPAD, 0, "");
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
-                text = new Paint(Paint.ANTI_ALIAS_FLAG);
+                text = new Paint(Paint.ANTI_ALIAS_FLAG), art = new Paint(Paint.FILTER_BITMAP_FLAG);
         private int touchPointer = -1;  // the finger on the GamePad's touch screen
 
         Controls() {
@@ -2404,7 +2406,18 @@ public final class PadActivity extends Activity {
                 fill.setColor(keep);
                 return;
             }
+            if (c.kind == K_MENU) {
+                art.setAlpha(Color.alpha(text.getColor()));
+                GameUi.drawFit(cv, GameUi.bitmap(PadActivity.this, overPicture(c) ? R.drawable.ctl_menu_overlay : R.drawable.ctl_menu_lines),
+                        c.x, c.y, overPicture(c) ? 2 * c.r : 1.3f * c.r, art);
+                return;
+            }
             cv.drawText(c.label, c.x, c.y + text.getTextSize() * 0.35f, text);
+        }
+
+        private boolean overPicture(Ctl c) {
+            return picture.getVisibility() == View.VISIBLE && c.x >= picture.getLeft() && c.x <= picture.getRight()
+                    && c.y >= picture.getTop() && c.y <= picture.getBottom();
         }
 
         private Ctl at(float x, float y) {

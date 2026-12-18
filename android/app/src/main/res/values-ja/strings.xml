@@ -23,7 +23,6 @@
     <string name="fg_dll_tested_hint">インストール済み：テスト済みのバージョン</string>
     <string name="fg_dll_untested_hint">インストール済み：未テストのバージョン（フレームが正しく見えないことがあります）</string>
     <string name="fg_error">フレーム生成が動いていません：%1$s</string>
-    <string name="fg_multiplier_item">×%1$d：%2$d fps</string>
     <string name="fg_performance">パフォーマンス</string>
     <string name="fg_quality">品質</string>
     <string name="opt_fg_network_hint">品質はなめらかですが負荷が多めです</string>
@@ -33,13 +32,16 @@
     <string name="gpu_driver_install">ドライバーパッケージをインストール…</string>
     <string name="gpu_driver_install_hint">AdrenoTools形式のドライバーの.zip</string>
     <string name="gpu_driver_remove">削除</string>
+    <string name="gpu_driver_remove_named">%1$sを削除</string>
+    <string name="gpu_driver_remove_confirm">このドライバーパッケージをアプリから削除しますか？</string>
     <string name="gpu_driver_running">現在使用中：%1$s</string>
     <string name="gpu_driver_system">システムのドライバー</string>
     <string name="gpu_driver_system_hint">端末に付いてきたドライバー</string>
     <string name="gpu_driver_use">使う</string>
     <string name="interp_off">30 fps</string>
-    <string name="fps_generated">60 fps</string>
-    <string name="opt_interp_hint">60 fpsではゲームのフレームの間に生成フレームを加えます</string>
+    <string name="fps_builtin">60 fps 内蔵</string>
+    <string name="fps_lossless">%1$d fps Lossless</string>
+    <string name="opt_interp_hint">内蔵はゲームのフレームの間に生成フレームを加えます。LosslessはあなたのLossless.dllを使います</string>
     <string name="opt_about">このアプリについて</string>
     <string name="opt_aniso">斜めのテクスチャをくっきり</string>
     <string name="opt_aniso_hint">斜めから見た床や壁もくっきり表示します</string>
@@ -125,8 +127,6 @@
     <string name="opt_fg_choose_dll">Lossless.dllを選ぶ</string>
     <string name="opt_fg_flow">動きの細かさ</string>
     <string name="opt_fg_flow_hint">動きの追跡の細かさ。低いほど速くなります。</string>
-    <string name="opt_fg_multiplier">倍率</string>
-    <string name="opt_fg_multiplier_hint">ゲームの1フレームあたりに表示するフレーム。この画面で表示できる数を超えるとフレームは増えません。</string>
     <string name="opt_fg_network">モード</string>
     <string name="opt_fg_remove_confirm">アプリからLossless.dllを削除しますか？もう一度選ぶまで、フレーム生成はオフのままです。</string>
     <string name="opt_fg_remove_dll">Lossless.dllを削除</string>
@@ -142,9 +142,7 @@
     <string name="opt_import_hint">バックアップからステートや設定を元にもどします。設定をもどすとゲームを再起動します。</string>
     <string name="opt_interp">フレームレート</string>
     <string name="opt_language">ゲームの言語</string>
-    <string name="opt_language_hint">お持ちのゲームの言語。再起動後に適用されます</string>
-    <string name="opt_menu_language">メニューの言語</string>
-    <string name="opt_menu_language_hint">アプリのメニュー・ヒント・ダイアログの言語。再起動後に適用されます</string>
+    <string name="opt_language_hint">お持ちのゲームの言語。ゲームとアプリで使います。再起動後に適用されます</string>
     <string name="opt_last_slot">前回のセッション</string>
     <string name="opt_layout">画面レイアウト</string>
     <string name="opt_layout_hint">小さく：もう一方の映像を隅に小さく表示。+でGamePad：+を押すと表示。必要なとき：画面のボタンで表示。</string>
@@ -270,6 +268,22 @@
     <string name="opt_onscreen_hint">タッチで表示：コントローラーを使っている間は隠れ、画面に触れると戻ります。表示しない：メニューボタンだけが残ります。</string>
     <string name="opt_onscreen_size">画面上の操作の大きさ</string>
     <string name="opt_onscreen_size_hint">この画面のタッチボタンの大きさ</string>
+    <string name="opt_menu_place">メニューボタンの位置</string>
+    <string name="opt_menu_place_hint">メニューボタンを置く場所。画面上の操作と重なる場合は、その横にずらします。</string>
+    <string-array name="menu_places">
+        <item>左上</item>
+        <item>上中央</item>
+        <item>右上</item>
+        <item>左下</item>
+        <item>下中央</item>
+        <item>右下</item>
+    </string-array>
+    <string name="opt_menu_screen">メニューボタンの画面</string>
+    <string name="opt_menu_screen_hint">上：ゲームの上に表示。下：下の画面のGamePad画像の横に表示。メニューはいつも上の画面で開きます。</string>
+    <string-array name="menu_screens">
+        <item>上</item>
+        <item>下</item>
+    </string-array>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>
     <string name="opt_pad_hint">コントローラー：Selectの長押しかHomeで開閉 · L / Rでタブ切り替え · 十字ボタンで移動と値の変更 · 右のボタンで決定 · 下のボタンでもどる</string>
@@ -523,8 +537,7 @@
     <string name="packs_error">動きません：%s</string>
     <string name="packs_nothing">このアプリで使えるものがありません</string>
     <string name="packs_restart_ask">Modパックの変更は再起動後に有効になります。今すぐゲームを再起動しますか？ 最後にセーブしてからの進み具合は失われます。</string>
-    <string name="language_restart">ゲームは再起動後に新しい言語を使います。</string>
-    <string name="menu_language_restart">メニューは再起動後に新しい言語になります。</string>
+    <string name="language_restart">ゲームとアプリは再起動後に新しい言語になります。</string>
     <string name="cache_loading">シェーダーキャッシュを読み込み中…</string>
     <string name="cache_loading_detail">%1$,d個のシェーダーを読み込みました</string>
     <string name="headstart_building">ゲームファイルからゲームのシェーダーを探しています…これは一度だけです。</string>
@@ -545,7 +558,7 @@
     <string name="gpu_lost_system_driver">システムのドライバーにもどす</string>
     <string name="gpu_driver_later">あとで</string>
     <string name="gpu_driver_switch">%1$sに切り替えますか？ゲームが再起動します。新しいドライバーでの最初の起動は時間がかかります。</string>
-    <string name="gpu_driver_remove_active">このドライバーは使用中です。削除してシステムのドライバーで再起動しますか？</string>
+    <string name="gpu_driver_remove_active">このドライバーは使用中です。削除してアプリ付属のドライバーで再起動しますか？</string>
     <string name="gpu_driver_failed">GPUドライバー%1$sでゲームが起動しなかったため、システムのドライバーにもどしました。グラフィック › 詳細 › GPUドライバーでもう一度選べます。</string>
     <string name="crash_title">ゲームが予期せず終了しました</string>
     <string name="crash_text">クラッシュログを保存しました。問題を報告するとき（例えばGitHubのissue）、添付してください。ゲームが落ちた場所、アプリのバージョン、ゲームのバージョン、端末の機種、使っている設定がわかります。個人情報は含まれません。</string>
