@@ -221,6 +221,10 @@ JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
     return nullptr;
 }
 
+JNI_FN(jlong, stateGameId)(JNIEnv* env, jclass, jstring gameDir) {
+    return (jlong)gameid::state_id(jstr(env, gameDir));
+}
+
 JNI_FN(jstring, gameRelease)(JNIEnv* env, jclass, jstring gameDir) {
     const std::string dir = jstr(env, gameDir);
     std::string path = gameid::game_rpx_path(dir);

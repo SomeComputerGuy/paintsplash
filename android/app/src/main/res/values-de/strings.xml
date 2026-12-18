@@ -505,6 +505,7 @@
     <string name="backup_import_go">Wiederherstellen</string>
     <string name="backup_importing">Wird wiederhergestellt…</string>
     <string name="backup_imported_states">Speicherstände wiederhergestellt. Speicherstände aus einer anderen App-Version können nicht geladen werden.</string>
+    <string name="backup_states_other_edition">Einige Speicherstände stammen von einer anderen Ausgabe oder Version des Spiels und wurden nicht importiert.</string>
     <string name="backup_imported_save">Spielstand importiert. Das Spiel startet jetzt neu, um ihn zu nutzen. Der vorige Spielstand bleibt im Ordner save-before-import.</string>
     <string name="backup_imported_settings">Einstellungen wiederhergestellt. Die App startet jetzt neu, um sie zu nutzen.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
@@ -764,7 +765,7 @@
     <string name="opt_remove_game">Spieldateien entfernen</string>
     <string name="opt_remove_game_hint">Gibt den Speicher der Spieldateien frei. Dein Spielstand bleibt, und du kannst das Spiel wieder einrichten.</string>
     <string name="remove_game_title">Spieldateien entfernen</string>
-    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Speicherstände, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten und erneut die rekompilierte oder dekompilierte Version wählen.</string>
+    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode, deine Speicherstände und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten und erneut die rekompilierte oder dekompilierte Version wählen.</string>
     <string name="remove_game_go">Entfernen</string>
     <string name="remove_game_done">Die Spieldateien sind entfernt. Richte das Spiel wieder ein, um zu spielen. Dein Spielstand ist noch da.</string>
     <string name="remove_progress">%1$d von %2$d Dateien</string>

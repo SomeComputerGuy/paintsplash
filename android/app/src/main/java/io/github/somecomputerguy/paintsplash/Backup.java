@@ -170,8 +170,8 @@ final class Backup {
     }
 
     /** Imports from a backup zip in one pass: the game save (if `save`) and the states found (if `states`). */
-    static void importZip(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
-                          SharedPreferences prefs) throws IOException {
+    static int importZip(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
+                         SharedPreferences prefs, long gameId) throws IOException {
         File incoming = new File(base, "save-importing"), dir = new File(base, "states");
         deleteTree(incoming);
         File user = new File(incoming, "user"), common = new File(incoming, "common");
@@ -220,8 +220,17 @@ final class Backup {
                 }
             }
         }
+        int skipped = 0;
         if (states) {
             for (int slot : f.slots()) {  // a slot is its state and its picture: an old picture goes
+                if (!fitsGame(new File(dir, "slot" + slot + ".bin.importing"), gameId)) {
+                    skipped++;
+                    for (String ext : new String[] {"bin", "png"}) {
+                        stateFiles.remove("slot" + slot + "." + ext);
+                        new File(dir, "slot" + slot + "." + ext + ".importing").delete();
+                    }
+                    continue;
+                }
                 //noinspection ResultOfMethodCallIgnored
                 new File(dir, "slot" + slot + ".png").delete();
             }
@@ -235,6 +244,20 @@ final class Backup {
         }
         if (save) putSaveInPlace(base, incoming);
         if (pendingSettings != null && !applySettings(pendingSettings, prefs)) throw new IOException("cannot write settings");
+        return skipped;
+    }
+
+    static boolean fitsGame(File state, long gameId) {
+        if (gameId == 0) return true;
+        byte[] h = new byte[80];
+        try (InputStream in = new FileInputStream(state)) {
+            for (int n = 0, r; n < h.length; n += r)
+                if ((r = in.read(h, n, h.length - n)) < 0) return false;
+        } catch (IOException e) {
+            return false;
+        }
+        return new String(h, 0, 8, java.nio.charset.StandardCharsets.ISO_8859_1).equals("PSHDSTAT")
+                && java.nio.ByteBuffer.wrap(h, 72, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() == gameId;
     }
 
     private static boolean applySettings(java.util.Properties p, SharedPreferences prefs) {
@@ -285,11 +308,19 @@ final class Backup {
     }
 
     /** Copies the found save states over the slots with the same numbers. */
-    static void importStates(ContentResolver cr, Found f, File base) throws IOException {
+    static int importStates(ContentResolver cr, Found f, File base, long gameId) throws IOException {
         File dir = new File(base, "states");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
+        int skipped = 0;
         for (int slot : f.slots()) {
+            File state = new File(dir, "slot" + slot + ".bin.importing");
+            copyIn(cr, f.states.get("slot" + slot + ".bin"), state);
+            if (!fitsGame(state, gameId)) {
+                skipped++;
+                state.delete();
+                continue;
+            }
             // a slot is its state and its picture: drop an old picture the import doesn't replace
             //noinspection ResultOfMethodCallIgnored
             new File(dir, "slot" + slot + ".png").delete();
@@ -297,7 +328,7 @@ final class Backup {
                 Uri u = f.states.get("slot" + slot + "." + ext);
                 if (u == null) continue;
                 File tmp = new File(dir, "slot" + slot + "." + ext + ".importing");
-                copyIn(cr, u, tmp);
+                if (ext.equals("png")) copyIn(cr, u, tmp);
                 File dst = new File(dir, "slot" + slot + "." + ext);
                 //noinspection ResultOfMethodCallIgnored
                 dst.delete();
@@ -305,6 +336,7 @@ final class Backup {
             }
         }
         syncDir(dir);
+        return skipped;
     }
 
     private static long copySave(InputStream in, OutputStream out, long totalSoFar) throws IOException {
@@ -376,7 +408,7 @@ final class Backup {
 
     static List<File> gameFiles(File base, File files, File noBackup) {
         return java.util.Arrays.asList(new File(base, "game-extracting"), new File(base, "game-before-extract"), new File(base, "game"),
-                new File(base, "shaders"), new File(files, "game_icons"), new File(files, "game_font"), new File(files, "menu_sounds"),
+                new File(base, "shaders"), new File(base, "states"), new File(files, "game_icons"), new File(files, "game_font"), new File(files, "menu_sounds"),
                 new File(noBackup, "codecache"), new File(noBackup, "codecache_test"), new File(noBackup, "codecache-for-other"));
     }
 
