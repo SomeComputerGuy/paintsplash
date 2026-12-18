@@ -33,6 +33,13 @@ final class BannerFit {
         return top;
     }
 
+    static int[] corner(int w, int size, int gap, int barL, int barT, int barR, boolean left, java.util.List<float[]> cuts) {
+        int side = gap + (left ? barL : barR), x = left ? side : w - side - size;
+        return new int[] {x, (int) cornerTop(x, x + size, gap + barT, size, gap, cuts), side};
+    }
+
+    static int cornerSize(int w, int h) { return Math.round(Math.min(w, h) * 100f / 1080f); }
+
     static float[] dialog(float[] box, float h, float m) { return new float[] {box[0], m, box[2], h - m}; }
 
     static boolean inside(float[] p, float l, float t, float r, float b) {

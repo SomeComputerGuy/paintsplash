@@ -765,6 +765,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         started = true;
         GameIcons.preload(this);
         GameFont.preload(this);
+        MenuBackground.build(getFilesDir(), gameDir());
         MenuSounds.prepare(this);
         applyOptions();
         startMotion();
@@ -1191,16 +1192,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(infoSize(), infoSize(),
                 Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
         info.setOnApplyWindowInsetsListener((v, in) -> {
-            android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars());
-            int gap = (int) (12 * d), size = ilp.width, side = gap + (left ? bars.left : bars.right);
-            int x = left ? side : getWindowManager().getCurrentWindowMetrics().getBounds().width() - side - size;
-            java.util.List<float[]> cuts = new java.util.ArrayList<>();
-            if (in.getDisplayCutout() != null)
-                for (android.graphics.Rect c : in.getDisplayCutout().getBoundingRects()) cuts.add(new float[] {c.left, c.top, c.right, c.bottom});
-            ilp.topMargin = (int) BannerFit.cornerTop(x, x + size, gap + bars.top, size, gap, cuts);
-            if (left) ilp.leftMargin = side;
-            else ilp.rightMargin = side;
-            v.setLayoutParams(ilp);
+            placeCorner(v, ilp, in, left, getWindowManager().getCurrentWindowMetrics().getBounds().width(), d);
             return in;
         });
         ((android.widget.FrameLayout) screen).addView(info, ilp);
@@ -1213,7 +1205,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int infoSize() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        return Math.round(Math.min(m.widthPixels, m.heightPixels) * 100f / 1080f);
+        return BannerFit.cornerSize(m.widthPixels, m.heightPixels);
+    }
+
+    static int[] placeCorner(View v, android.widget.FrameLayout.LayoutParams lp, WindowInsets in, boolean left, int winW, float density) {
+        android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars());
+        java.util.List<float[]> cuts = new java.util.ArrayList<>();
+        if (in.getDisplayCutout() != null)
+            for (android.graphics.Rect c : in.getDisplayCutout().getBoundingRects()) cuts.add(new float[] {c.left, c.top, c.right, c.bottom});
+        int[] p = BannerFit.corner(winW, lp.width, (int) (12 * density), bars.left, bars.top, bars.right, left, cuts);
+        lp.topMargin = p[1];
+        if (left) lp.leftMargin = p[2];
+        else lp.rightMargin = p[2];
+        v.setLayoutParams(lp);
+        return p;
     }
 
     private void showSetupDetails(SetupNotice notice, String problem, boolean extractFailed) {
@@ -2621,6 +2626,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else {
                 Backup.deleteTree(work);
             }
+            if (err == null) MenuBackground.make(getFilesDir(), game.getPath());
             return err;
         });
         if (ok) showWorkScreen(WorkService.Work.EXTRACT);

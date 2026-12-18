@@ -45,6 +45,7 @@ final class Native {
     static native String licenses();
     static native boolean extractUiFont(String gameDir, String outDir, String font);
     static native int extractUiTextures(String gameDir, String outDir, String[] files, String[] textures);
+    static native boolean buildMenuBackground(String gameDir, String outDir);
     static native void start(String gameDir, String saveDir, String cacheDir, String workDir);
     static native String checkFrameGenDll(String path);
     static native boolean frameGenDllTested(String path);
