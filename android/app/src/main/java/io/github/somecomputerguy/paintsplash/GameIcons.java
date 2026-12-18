@@ -20,14 +20,17 @@ final class GameIcons {
 
     static final String SHEET = "SettingDlg";
     static final String[] CURSOR = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
+    static final String VALUE_ON = "BtnOpe.0", VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
     private static final String[][] WANTED = {
             {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.01"},
             {"Graphics/UI/Fld/TabPanel", "Panel.00"}, {"Graphics/UI/Fld/TabPanel", "Panel.01"},
             {"Graphics/UI/Fld/TabStatus", "Status.00"}, {"Graphics/UI/Fld/TabStatus", "Status.01"},
             {"Graphics/UI/Fld/Setting", SHEET},
             {"Graphics/UI/Cmn/SelectCur", CURSOR[0]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[1]},
-            {"Graphics/UI/Cmn/SelectCur", CURSOR[2]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[3]}};
-    private static final int VERSION = 1;
+            {"Graphics/UI/Cmn/SelectCur", CURSOR[2]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[3]},
+            {"Graphics/UI/Fld/BtnOpeType", VALUE_ON}, {"Graphics/UI/Fld/BtnOpeType", VALUE},
+            {"Graphics/UI/Fld/BtnSort", VALUE_FOCUS}, {"Graphics/UI/Fld/BtnSort", VALUE_PRESSED}};
+    private static final int VERSION = 2;
 
     private static final Map<String, Bitmap> loaded = new HashMap<>();
     private static final List<Runnable> waiting = new ArrayList<>();
@@ -66,7 +69,8 @@ final class GameIcons {
                         return;
                     }
                 }
-                Backup.deleteTree(dir);
+                File[] old = dir.getParentFile().listFiles();
+                if (old != null) for (File f : old) Backup.deleteTree(f);
                 if (dir.mkdirs() && Native.extractUiTextures(gameDir, dir.getAbsolutePath(), files, textures) == WANTED.length) mark(dir, key);
             }
             Map<String, Bitmap> got = new HashMap<>();

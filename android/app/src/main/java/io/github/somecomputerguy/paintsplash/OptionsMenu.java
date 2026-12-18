@@ -150,6 +150,7 @@ final class OptionsMenu extends Dialog {
         ((ViewGroup) loading.getParent()).removeView(loading);
         loading = null;
         sizeGameTabs();
+        fill();
         root.setVisibility(View.VISIBLE);
     }
 
@@ -531,6 +532,7 @@ final class OptionsMenu extends Dialog {
         t.setFocusable(true);
         t.setBackground(gameStyle ? pressed(slot(GLOW, YELLOW)) : states(new ColorDrawable(0), slot(GLOW, YELLOW)));
         t.setOnClickListener(v -> onBackPressed());
+        t.setTag(GameUi.TITLE);
         rows.addView(t, new LinearLayout.LayoutParams(-2, -2));
     }
 
@@ -607,13 +609,19 @@ final class OptionsMenu extends Dialog {
 
     private void driverRow(String label, String hint, boolean active, Runnable click) {
         LinearLayout r = rowText(label, hint == null || hint.isEmpty() ? null : hint);
+        r.setOnClickListener(x -> click.run());
+        if (gameStyle) {
+            GameUi.OutlinedText b = active ? valueButton("✓", false, false) : valueButton("", false, true);
+            if (active) GameUi.gameValue(b, true);
+            r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
+            return;
+        }
         TextView v = new TextView(getContext());
         v.setText(active ? "✓" : "›");
         v.setTextColor(active ? GameUi.GREEN.dark : INK);
         sp(v, active ? 22 : 16);
         v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         r.addView(v, new LinearLayout.LayoutParams(-2, -2));
-        r.setOnClickListener(x -> click.run());
     }
 
     private void devicesPage() {
@@ -737,6 +745,9 @@ final class OptionsMenu extends Dialog {
         else controls();
         if (!onPacksPage) orderHeld = null;
         if (focusIndex >= 0 && focusIndex < rows.getChildCount()) rows.getChildAt(focusIndex).requestFocus();
+        View first = rows.getChildAt(0);
+        MainActivity.checkButtons(page == null ? "options tab " + tab
+                : "options page " + (first instanceof TextView ? ((TextView) first).getText() : ""), rows, true);
     }
 
     static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
@@ -809,7 +820,7 @@ final class OptionsMenu extends Dialog {
         TextView probe = smallButton(a.getString(R.string.opt_slot_save), true, null);
         float words = Math.max(probe.getPaint().measureText(a.getString(R.string.opt_slot_save)),
                 probe.getPaint().measureText(a.getString(R.string.opt_slot_load)));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Math.max(px(96), Math.round(words) + px(24)), px(44));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Math.max(px(112), Math.round(words) + px(24) + valueH()), gameStyle ? valueH() : px(44));
         blp.leftMargin = px(10);
         if (canSave) {
             TextView save = smallButton(a.getString(R.string.opt_slot_save), true, v -> {
@@ -883,7 +894,7 @@ final class OptionsMenu extends Dialog {
 
     private TextView smallButton(String text, boolean enabled, View.OnClickListener click) {
         TextView b = barButton(text, click);
-        sp(b, 15);
+        if (!gameStyle) sp(b, 15);
         b.setEnabled(enabled);
         b.setFocusable(enabled);
         if (!enabled) b.setAlpha(0.4f);
@@ -1459,6 +1470,10 @@ final class OptionsMenu extends Dialog {
     }
 
     private void buttonValue(LinearLayout r, int code) {
+        if (gameStyle) {
+            r.addView(valueButton(InputMapper.buttonName(code), false, true), new LinearLayout.LayoutParams(-2, valueH()));
+            return;
+        }
         TextView v = new TextView(getContext());
         v.setText(InputMapper.buttonName(code) + "  ›");
         v.setTextColor(INK);
@@ -1569,8 +1584,9 @@ final class OptionsMenu extends Dialog {
 
     private void toggle(LinearLayout r, boolean on, BoolSetter set) {
         TextView pill = GameUi.pill(getContext(), on, gameStyle);
-        sp(pill, 16);
-        r.addView(pill, new LinearLayout.LayoutParams(px(gameStyle ? 104 : 92), px(gameStyle ? 46 : 38)));
+        if (gameStyle) GameUi.sizeValue((GameUi.OutlinedText) pill, valueH());
+        else sp(pill, 16);
+        r.addView(pill, new LinearLayout.LayoutParams(px(gameStyle ? 112 : 92), gameStyle ? valueH() : px(38)));
         r.setOnClickListener(v -> { sound(MenuSounds.DECIDE); set.set(!on); fill(); });
     }
 
@@ -1580,38 +1596,66 @@ final class OptionsMenu extends Dialog {
 
     private void choice(LinearLayout r, String[] values, int cur, IntSetter set) {
         int idx = Math.max(0, Math.min(values.length - 1, cur));
-        TextView prev = arrow("◀"), next = arrow("▶");
-        TextView value = new TextView(getContext());
-        value.setText(values[idx]);
-        value.setTextColor(INK);
-        sp(value, 16);
-        value.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        value.setGravity(Gravity.CENTER);
-        value.setMinWidth(px(150));
-        if (gameStyle) {
-            prev.setText("");
-            next.setText("");
-            prev.setBackground(new GameUi.OptionArrow(getContext(), true));
-            next.setBackground(new GameUi.OptionArrow(getContext(), false));
-            value.setTextColor(GameUi.OPTION_BUTTON_TEXT);
-            value.setBackground(GameUi.slot(getContext(), GameUi.GREEN.mid, GameUi.GREEN.dark));
-            value.setPadding(px(16), 0, px(20), px(4));
-            value.setMinHeight(px(44));
-        }
-        r.addView(prev, new LinearLayout.LayoutParams(px(40), px(40)));
-        r.addView(value, new LinearLayout.LayoutParams(-2, -2));
-        r.addView(next, new LinearLayout.LayoutParams(px(40), px(40)));
         Runnable dec = () -> { sound(MenuSounds.DECIDE); set.set((idx + values.length - 1) % values.length); fill(); };
         Runnable inc = () -> { sound(MenuSounds.DECIDE); set.set((idx + 1) % values.length); fill(); };
-        prev.setOnClickListener(v -> dec.run());
-        next.setOnClickListener(v -> inc.run());
-        r.setOnClickListener(v -> inc.run());
+        if (gameStyle) {
+            int h = valueH();
+            GameUi.OutlinedText value = valueButton(values[idx], true, true);
+            value.setMinWidth(px(190));
+            float[] at = {-1};
+            r.setOnTouchListener((v, e) -> { at[0] = e.getX() - value.getLeft(); return false; });
+            r.addView(value, new LinearLayout.LayoutParams(-2, h));
+            r.setOnClickListener(v -> {
+                boolean back = at[0] >= 0 && at[0] < value.getWidth() / 2f;
+                at[0] = -1;
+                (back ? dec : inc).run();
+            });
+        } else {
+            TextView prev = arrow("◀"), next = arrow("▶");
+            TextView value = new TextView(getContext());
+            value.setText(values[idx]);
+            value.setTextColor(INK);
+            sp(value, 16);
+            value.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            value.setGravity(Gravity.CENTER);
+            value.setMinWidth(px(150));
+            r.addView(prev, new LinearLayout.LayoutParams(px(40), px(40)));
+            r.addView(value, new LinearLayout.LayoutParams(-2, -2));
+            r.addView(next, new LinearLayout.LayoutParams(px(40), px(40)));
+            prev.setOnClickListener(v -> dec.run());
+            next.setOnClickListener(v -> inc.run());
+            r.setOnClickListener(v -> inc.run());
+        }
         r.setOnKeyListener((v, code, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (code == KeyEvent.KEYCODE_DPAD_LEFT) { dec.run(); return true; }
             if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { inc.run(); return true; }
             return false;
         });
+    }
+
+    private int valueH() { return px(48); }
+
+    private GameUi.OutlinedText valueButton(String text, boolean left, boolean right) {
+        int h = valueH();
+        GameUi.OutlinedText v = new GameUi.OutlinedText(getContext());
+        v.setText(text);
+        GameUi.gameValue(v, false);
+        GameUi.sizeValue(v, h);
+        v.setDuplicateParentStateEnabled(true);
+        Drawable[] d = new Drawable[2];
+        for (int i = 0; i < 2; i++) {
+            if (i == 0 ? !left : !right) continue;
+            d[i] = GameUi.optionArrow(getContext(), i == 0);
+            int ah = Math.round(h * 0.9f);
+            d[i].setBounds(0, 0, ah * d[i].getIntrinsicWidth() / d[i].getIntrinsicHeight(), ah);
+        }
+        v.setCompoundDrawables(d[0], null, d[1], null);
+        v.setCompoundDrawablePadding(text.isEmpty() ? 0 : Math.round(h * 0.06f));
+        int side = Math.round(h * 0.12f), pad = Math.round(h * 0.45f);
+        v.setPadding(left ? side : pad, 0, right ? side : pad, 0);
+        if (text.isEmpty()) v.setMinWidth(Math.round(h * 1.3f));
+        return v;
     }
 
     private void submenu(int label, int hint, String value, Runnable open) {
@@ -1629,22 +1673,12 @@ final class OptionsMenu extends Dialog {
         sp(v, 16);
         v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         if (gameStyle) {
-            v.setText(value);
-            v.setTextColor(GameUi.OPTION_BUTTON_TEXT);
-            v.setGravity(Gravity.CENTER);
-            v.setBackground(GameUi.slot(getContext(), GameUi.GREEN.mid, GameUi.GREEN.dark));
-            android.graphics.drawable.Drawable arrow = new GameUi.OptionArrow(getContext(), false, GameUi.OPTION_BUTTON_TEXT);
-            arrow.setBounds(0, 0, px(26), px(20));
-            v.setCompoundDrawables(null, null, arrow, null);
-            v.setCompoundDrawablePadding(value.isEmpty() ? 0 : px(8));
-            v.setPadding(px(value.isEmpty() ? 22 : 18), 0, px(20), px(4));
-            v.setMinHeight(px(44));
-            v.setMinWidth(px(76));
-            r.addView(v, new LinearLayout.LayoutParams(-2, -2));
+            GameUi.OutlinedText b = valueButton(value, false, true);
+            r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
             r.setOnClickListener(x -> {
                 sound(MenuSounds.DECIDE);
-                v.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
-                        v.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
+                b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
+                        b.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
             });
             return;
         }
@@ -1663,7 +1697,7 @@ final class OptionsMenu extends Dialog {
 
     private TextView addAction(LinearLayout col, int label, Runnable run) {
         TextView b = barButton(a.getString(label), v -> run.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, px(54));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, gameStyle ? valueH() : px(54));
         lp.bottomMargin = px(12);
         col.addView(b, lp);
         return b;
@@ -1671,8 +1705,11 @@ final class OptionsMenu extends Dialog {
 
     private TextView barButton(String text, View.OnClickListener click) {
         TextView b = GameUi.barButton(getContext(), text, click, gameStyle, gameStyle);
-        sp(b, 18);
-        if (!gameStyle) b.setPadding(px(16), 0, px(16), 0);
+        if (gameStyle) GameUi.sizeValue((GameUi.OutlinedText) b, valueH());
+        else {
+            sp(b, 18);
+            b.setPadding(px(16), 0, px(16), 0);
+        }
         return b;
     }
 

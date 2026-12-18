@@ -63,15 +63,11 @@ final class GameUi {
 
     static TextView barButton(Context c, String text, View.OnClickListener click, boolean green, boolean game) {
         if (game) {
-            TextView b = new TextView(c);
+            OutlinedText b = new OutlinedText(c);
             b.setText(text);
-            b.setGravity(Gravity.CENTER);
-            b.setTextColor(green ? OPTION_BUTTON_TEXT : 0xFF3A3A32);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            b.setPadding(px(c, 18), 0, px(c, 22), px(c, 4));
+            gameValue(b, false);
             b.setFocusable(true);
             b.setOnClickListener(click);
-            b.setBackground(states(valueButton(c, green), slot(c, GLOW, YELLOW)));
             return b;
         }
         TextView b = new TextView(c);
@@ -117,9 +113,39 @@ final class GameUi {
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) buttons(g.getChildAt(i), out);
-        } else if (v instanceof TextView && v.hasOnClickListeners() && v.getContentDescription() == null) {
+        } else if (v instanceof TextView && v.getContentDescription() == null && (v.hasOnClickListeners()
+                || v.getBackground() != null && v.getParent() instanceof View && ((View) v.getParent()).hasOnClickListeners())) {
             out.add((TextView) v);
         }
+    }
+
+    static final Object TITLE = new Object();
+
+    static void rowControls(android.view.ViewGroup rows, java.util.List<TextView> out) {
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View v = rows.getChildAt(i);
+            if (v instanceof android.view.ViewGroup) controls(v, out);
+            else if (v instanceof TextView && v.hasOnClickListeners() && v.getTag() != TITLE) out.add((TextView) v);
+        }
+    }
+
+    private static void controls(View v, java.util.List<TextView> out) {
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) controls(g.getChildAt(i), out);
+        } else if (v instanceof TextView && (v.getBackground() != null || v.hasOnClickListeners())) {
+            out.add((TextView) v);
+        }
+    }
+
+    static boolean hasArtArrows(TextView b) {
+        android.view.ViewGroup.LayoutParams lp = b.getLayoutParams();
+        for (Drawable d : b.getCompoundDrawables()) {
+            if (d == null) continue;
+            if (!(d instanceof StateListDrawable || d instanceof android.graphics.drawable.BitmapDrawable)) return false;
+            if (lp != null && lp.height > 0 && d.getBounds().height() < lp.height * 0.8f) return false;
+        }
+        return true;
     }
 
     static boolean isArtButton(TextView b) {
@@ -127,6 +153,7 @@ final class GameUi {
         StateListDrawable s = (StateListDrawable) b.getBackground();
         if (s.getStateCount() == 0) return false;
         for (int i = 0; i < s.getStateCount(); i++) {
+            if (s.getStateDrawable(i) instanceof GameButton) continue;
             Drawable.ConstantState cs = s.getStateDrawable(i).getConstantState();
             boolean art = false;
             for (int id : ART_BUTTONS) art |= cs == b.getContext().getDrawable(id).getConstantState();
@@ -158,8 +185,100 @@ final class GameUi {
         return g;
     }
 
-    static Drawable valueButton(Context c, boolean on) {
-        return slot(c, on ? GREEN.mid : 0xFFCBC8B6, on ? GREEN.dark : 0xFFA9A595);
+    static final int VALUE_EDGE = 0xFF1B4F4D, VALUE_ON_INK = 0xFF1F5E50, VALUE_FOCUS_INK = 0xFF6E3A00;
+    private static final int[][] VALUE_STATES = {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}};
+
+    static android.content.res.ColorStateList valueInk(boolean on) {
+        return new android.content.res.ColorStateList(VALUE_STATES, new int[] {Color.WHITE, VALUE_FOCUS_INK, on ? VALUE_ON_INK : Color.WHITE});
+    }
+
+    static android.content.res.ColorStateList valueEdge(boolean on) {
+        return new android.content.res.ColorStateList(VALUE_STATES, new int[] {VALUE_FOCUS_INK, Color.WHITE, on ? Color.WHITE : VALUE_EDGE});
+    }
+
+    static void gameValue(OutlinedText v, boolean on) {
+        Context c = v.getContext();
+        StateListDrawable s = new StateListDrawable();
+        s.addState(VALUE_STATES[0], new GameButton(c, GameIcons.VALUE_PRESSED, R.drawable.setup_btn_pressed));
+        s.addState(VALUE_STATES[1], new GameButton(c, GameIcons.VALUE_FOCUS, R.drawable.setup_btn_selected));
+        s.addState(VALUE_STATES[2], on ? new GameButton(c, GameIcons.VALUE_ON, R.drawable.setup_btn_main)
+                : new GameButton(c, GameIcons.VALUE, R.drawable.setup_btn_normal));
+        v.setBackground(s);
+        v.setTextColor(valueInk(on));
+        v.outlines = valueEdge(on);
+        v.setGravity(Gravity.CENTER);
+        v.setMaxLines(1);
+        v.fit = 0.62f;
+    }
+
+    static void sizeValue(OutlinedText v, int h) {
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, h * 0.4f);
+        int pad = Math.round(h * 0.45f);
+        v.setPadding(pad, 0, pad, 0);
+        v.setMinWidth(Math.round(h * 1.6f));
+    }
+
+    static final class GameButton extends Drawable {
+        private final Context c;
+        private final String art;
+        private final int fallback;
+
+        GameButton(Context c, String art, int fallback) {
+            this.c = c;
+            this.art = art;
+            this.fallback = fallback;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF b = new RectF(getBounds());
+            android.graphics.Bitmap tex = GameIcons.get(art);
+            if (tex != null) {
+                drawPill(canvas, tex, b);
+                return;
+            }
+            Drawable d = c.getDrawable(fallback);
+            float k = Math.min(1f, b.height() / d.getIntrinsicHeight());
+            d.setBounds(0, 0, Math.round(b.width() / k), Math.round(b.height() / k));
+            canvas.save();
+            canvas.translate(b.left, b.top);
+            canvas.scale(k, k);
+            d.draw(canvas);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final java.util.Map<android.graphics.Bitmap, android.graphics.Rect> opaque = new java.util.WeakHashMap<>();
+
+    static synchronized android.graphics.Rect opaque(android.graphics.Bitmap tex) {
+        android.graphics.Rect r = opaque.get(tex);
+        if (r != null) return r;
+        int w = tex.getWidth(), h = tex.getHeight();
+        int[] row = new int[w];
+        r = new android.graphics.Rect(w, h, 0, 0);
+        for (int y = 0; y < h; y++) {
+            tex.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x++) {
+                if (row[x] >>> 24 < 64) continue;
+                r.union(x, y, x + 1, y + 1);
+            }
+        }
+        if (r.isEmpty()) r.set(0, 0, w, h);
+        opaque.put(tex, r);
+        return r;
+    }
+
+    static void drawPill(Canvas canvas, android.graphics.Bitmap tex, RectF b) {
+        android.graphics.Rect o = opaque(tex);
+        int cap = Math.min(o.height() / 2, o.width() / 2);
+        float dc = Math.min(b.height() / 2, b.width() / 2);
+        canvas.drawBitmap(tex, new android.graphics.Rect(o.left, o.top, o.left + cap, o.bottom), new RectF(b.left, b.top, b.left + dc, b.bottom), ART);
+        canvas.drawBitmap(tex, new android.graphics.Rect(o.left + cap, o.top, o.right - cap, o.bottom), new RectF(b.left + dc, b.top, b.right - dc, b.bottom), ART);
+        canvas.drawBitmap(tex, new android.graphics.Rect(o.right - cap, o.top, o.right, o.bottom), new RectF(b.right - dc, b.top, b.right, b.bottom), ART);
     }
 
     static Drawable slotStates(Context c) { return states(slot(c, 0x1F000000, 0), slot(c, GLOW, YELLOW)); }
@@ -176,13 +295,11 @@ final class GameUi {
 
     static TextView pill(Context c, boolean on, boolean game) {
         if (game) {
-            TextView b = new TextView(c);
+            OutlinedText b = new OutlinedText(c);
             b.setText(on ? R.string.opt_on : R.string.opt_off);
-            b.setGravity(Gravity.CENTER);
-            b.setTextSize(16);
-            b.setTextColor(on ? OPTION_BUTTON_TEXT : 0xFF45453C);
-            b.setPadding(0, 0, px(c, 4), px(c, 4));
-            b.setBackground(valueButton(c, on));
+            gameValue(b, on);
+            b.setTextSize(15);
+            b.setDuplicateParentStateEnabled(true);
             return b;
         }
         TextView pill = new TextView(c);
@@ -482,30 +599,11 @@ final class GameUi {
         }
     }
 
-    static final int OPTION_TEXT = 0xFF2E3D47, OPTION_HINT = 0xFF5E6B73, OPTION_BUTTON_TEXT = 0xFF001E00;
+    static final int OPTION_TEXT = 0xFF2E3D47, OPTION_HINT = 0xFF5E6B73;
 
-    static final class OptionArrow extends Drawable {
-        private final boolean left;
-        private final Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        OptionArrow(Context c, boolean left) { this(c, left, OPTION_TEXT); }
-
-        OptionArrow(Context c, boolean left, int color) {
-            this.left = left;
-            t.setColor(color);
-            t.setTextAlign(Paint.Align.CENTER);
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            android.graphics.Rect bd = getBounds();
-            t.setTextSize(bd.height() * 0.6f);
-            canvas.drawText(left ? "◀" : "▶", bd.exactCenterX(), bd.exactCenterY() + bd.height() * 0.2f, t);
-        }
-
-        @Override public void setAlpha(int alpha) { t.setAlpha(alpha); }
-        @Override public void setColorFilter(ColorFilter cf) {}
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    static Drawable optionArrow(Context c, boolean left) {
+        if (GameIcons.get(GameIcons.VALUE) == null) return c.getDrawable(left ? R.drawable.opt_arrow_left_fallback : R.drawable.opt_arrow_right_fallback);
+        return c.getDrawable(left ? R.drawable.opt_arrow_left : R.drawable.opt_arrow_right);
     }
 
     static final class OptionCursor extends Drawable {
@@ -541,32 +639,64 @@ final class GameUi {
 
     static final class OutlinedText extends TextView {
         int outline = CYAN_DARK;
-        float gameFontScale;
+        android.content.res.ColorStateList outlines;
+        float gameFontScale, fit;
 
         OutlinedText(Context c) { super(c); }
 
+        private float fitScale(int h) {
+            return fit > 0 && getText().length() > 0 && GameFont.covers(getText().toString()) ? h * fit / GameFont.cellHeight() : 0;
+        }
+
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            super.onMeasure(wSpec, hSpec);
+            float k = fitScale(getMeasuredHeight());
+            if (k <= 0 || MeasureSpec.getMode(wSpec) == MeasureSpec.EXACTLY) return;
+            int want = Math.round(GameFont.width(getText().toString()) * k) + getCompoundPaddingLeft() + getCompoundPaddingRight();
+            setMeasuredDimension(resolveSize(Math.max(want, getSuggestedMinimumWidth()), wSpec), getMeasuredHeight());
+        }
+
+        private void drawSides(Canvas canvas) {
+            Drawable[] d = getCompoundDrawables();
+            for (int i = 0; i <= 2; i += 2) {
+                if (d[i] == null) continue;
+                android.graphics.Rect r = d[i].getBounds();
+                float x = i == 0 ? getPaddingLeft() : getWidth() - getPaddingRight() - r.width();
+                canvas.save();
+                canvas.translate(x, (getHeight() - r.height()) / 2f);
+                d[i].draw(canvas);
+                canvas.restore();
+            }
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
-            if (gameFontScale > 0) {
-                android.graphics.Bitmap b = GameFont.label(getText().toString(), getCurrentTextColor(), outline);
-                float w = b.getWidth() * gameFontScale, h = b.getHeight() * gameFontScale;
-                float x = (getWidth() - w) / 2, y = getPaddingTop() + (getHeight() - getPaddingTop() - getPaddingBottom() - h) / 2;
+            int edge = outlines != null ? outlines.getColorForState(getDrawableState(), outline) : outline;
+            drawSides(canvas);
+            float scale = gameFontScale > 0 ? gameFontScale : fitScale(getHeight());
+            int l = getCompoundPaddingLeft(), r = getCompoundPaddingRight();
+            if (scale > 0 && gameFontScale <= 0) scale = Math.min(scale, (getWidth() - l - r) / GameFont.width(getText().toString()));
+            if (scale > 0) {
+                android.graphics.Bitmap b = GameFont.label(getText().toString(), getCurrentTextColor(), edge);
+                float w = b.getWidth() * scale, h = b.getHeight() * scale;
+                float x = l + (getWidth() - l - r - w) / 2, y = getPaddingTop() + (getHeight() - getPaddingTop() - getPaddingBottom() - h) / 2;
                 canvas.drawBitmap(b, null, new RectF(x, y, x + w, y + h), ART);
                 return;
             }
-            Layout l = getLayout();
-            if (l == null) { super.onDraw(canvas); return; }
+            Layout layout = getLayout();
+            if (layout == null) { super.onDraw(canvas); return; }
             TextPaint p = getPaint();
             canvas.save();
-            canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
+            canvas.translate(l, getExtendedPaddingTop());
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStrokeWidth(getTextSize() * 0.16f);
-            p.setColor(outline);
-            l.draw(canvas);
+            p.setColor(edge);
+            layout.draw(canvas);
             p.setStyle(Paint.Style.FILL);
             p.setColor(getCurrentTextColor());
-            l.draw(canvas);
+            layout.draw(canvas);
             canvas.restore();
         }
     }
