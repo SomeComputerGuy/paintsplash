@@ -37,14 +37,6 @@ final class PerfStats {
 
     PerfStats(Context context) { this.context = context; }
 
-    /** the SoC's model as the system reports it (e.g. "QTI SM8150"), else the board name */
-    static String socName() {
-        String m = android.os.Build.VERSION.SDK_INT >= 31 ? android.os.Build.SOC_MODEL : "";
-        if (m == null || m.isEmpty() || m.equals(android.os.Build.UNKNOWN)) return android.os.Build.BOARD;
-        String maker = android.os.Build.SOC_MANUFACTURER;
-        return maker == null || maker.isEmpty() || maker.equals(android.os.Build.UNKNOWN) ? m : maker + " " + m;
-    }
-
     private static String gpu = "";
     /** the GPU's name without the trademark sign, "" until the renderer has started */
     static String gpuName() {

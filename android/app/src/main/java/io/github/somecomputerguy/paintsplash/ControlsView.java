@@ -814,26 +814,31 @@ final class ControlsView extends View {
     }
 
     private PerfStats perf;
-    private final Paint perfText = new Paint(Paint.ANTI_ALIAS_FLAG), perfBox = new Paint();
+    private final Paint perfText = perfPaint(), perfBox = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Runnable pollPerf = new Runnable() {
         @Override
         public void run() {
             if (perf == null) return;
             perf.update();
-            invalidate();
+            perfRedraw();
             postDelayed(this, 500);
         }
     };
 
-    static final int PERF_FPS = 1, PERF_FRAME = 2, PERF_CPU = 4, PERF_GPU = 8, PERF_TEMP_CPU = 16, PERF_TEMP_GPU = 32,
-            PERF_TEMP_BAT = 64, PERF_SETTINGS = 128, PERF_ALL = 255;
     java.util.function.Supplier<java.util.List<String>> perfSettings;
-    private int perfItems = PERF_ALL;
+    java.util.function.BooleanSupplier perfElsewhere;
+    Runnable perfChanged;
+    private int perfItems = PerfLine.ALL;
     private float perfFx = -1, perfFy = -1;
     private final android.graphics.RectF perfRect = new android.graphics.RectF();
     private boolean perfMoveMode;
     private int perfDragPointer = -1;
     private float perfDragDx, perfDragDy;
+
+    private void perfRedraw() {
+        invalidate();
+        if (perfChanged != null) perfChanged.run();
+    }
 
     void setPerfHud(boolean on) {
         if (on == (perf != null)) return;
@@ -841,7 +846,7 @@ final class ControlsView extends View {
         perf = on ? new PerfStats(getContext()) : null;
         if (on) post(pollPerf);
         if (!on) perfMoveMode = false;
-        invalidate();
+        perfRedraw();
     }
 
     void resetPerfAverage() {
@@ -852,18 +857,18 @@ final class ControlsView extends View {
 
     void setPerfItems(int items) {
         perfItems = items;
-        invalidate();
+        perfRedraw();
     }
 
     void setPerfPosition(float fx, float fy) {
         perfFx = fx;
         perfFy = fy;
-        invalidate();
+        perfRedraw();
     }
 
     void setPerfMoveMode(boolean on) {
         perfMoveMode = on && perf != null;
-        invalidate();
+        perfRedraw();
     }
 
     private boolean perfTouchDown(int id, float x, float y) {
@@ -892,97 +897,82 @@ final class ControlsView extends View {
         invalidate();
     }
 
-    private static String unit(float v, String fmt, String u) {
-        String n = num(v, fmt);
-        return n.equals("–") ? n : n + u;
-    }
-
-    private static String num(float v, String fmt) { return Float.isNaN(v) || v < 0 ? "–" : String.format(java.util.Locale.ROOT, fmt, v); }
-
     private String perfVersion;
 
-    private static String resLine(PerfStats p) {
-        StringBuilder b = new StringBuilder("Res: ").append(num(p.resScale, "%.2f")).append("× ")
-                .append(Math.round(p.resW)).append('×').append(Math.round(p.resH));
-        if (p.dynMin > 0) {
-            b.append("  Dyn ≥").append(num(p.dynMin, "%.2f")).append('×');
-            if (p.dynBusy >= 0) b.append(" GPU ").append(num(p.dynBusy * 100, "%.0f")).append('%');
+    String perfLine() {
+        PerfStats p = perf;
+        if (p == null) return null;
+        java.util.List<String> settings = null;
+        if ((perfItems & PerfLine.SETTINGS) != 0) {
+            settings = new java.util.ArrayList<>();
+            if (perfSettings != null) settings.addAll(perfSettings.get());
+            String driver = Native.gpuDriverInfo();
+            if (!driver.isEmpty()) settings.add(MainActivity.shortDriverName(driver));
+            if (perfVersion == null) perfVersion = "v" + CrashLogs.appVersion(getContext());
+            settings.add(perfVersion);
         }
-        return b.toString();
+        return PerfLine.text(perfItems, p.gameFps, p.avgFps, p.shownFps, p.frameMs, p.frameMaxMs, PerfLine.res(p.resScale, p.resW, p.resH, p.dynMin, p.dynBusy),
+                p.cpuPercent, p.gpuPercent, p.fgGpuMs, p.cpuTemp, p.gpuTemp, p.batteryTemp, settings);
     }
 
+    boolean perfInDefaultPlace() { return perf != null && perfFx < 0 && !perfMoveMode && perfDragPointer < 0; }
+
+    static Paint perfPaint() {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(android.graphics.Typeface.DEFAULT);
+        p.setFontFeatureSettings("tnum");
+        return p;
+    }
+
+    static float perfLineSize(Paint paint, String text, float w, float h) {
+        float size = PerfLine.textSize(w, h);
+        paint.setTextSize(size);
+        size = PerfLine.fitSize(size, paint.measureText(text), w);
+        paint.setTextSize(size);
+        return size;
+    }
+
+    static void drawPerfLine(Canvas c, String text, float[] box, float size, Paint paint, Paint bg) {
+        bg.setColor(0x8C000000);
+        c.drawRoundRect(box[0], box[1], box[2], box[3], size * 0.3f, size * 0.3f, bg);
+        paint.setColor(0xF2FFFFFF);
+        c.drawText(text, box[0] + size / 2, (box[1] + box[3] - paint.ascent() - paint.descent()) / 2, paint);
+    }
+
+    private final float[] perfBox4 = new float[4];
+
     private void drawPerfHud(Canvas canvas) {
-        PerfStats p = perf;
-        if (p == null) return;
-        int it = perfItems;
-        java.util.List<String> list = new java.util.ArrayList<>();
-        if ((it & PERF_FPS) != 0)
-            list.add("FPS: " + num(p.gameFps, "%.1f") + "  Avg: " + num(p.avgFps, "%.1f")
-                    + (Math.abs(p.shownFps - p.gameFps) > 0.5f ? "  Shown: " + num(p.shownFps, "%.0f") : ""));
-        if ((it & PERF_FRAME) != 0)
-            list.add("Frame: " + unit(p.frameMs, "%.1f", " ms") + "  Max: " + unit(p.frameMaxMs, "%.1f", " ms"));
-        if ((it & (PERF_FRAME | PERF_SETTINGS)) != 0) list.add(resLine(p));
-        StringBuilder load = new StringBuilder();
-        if ((it & PERF_CPU) != 0) load.append("CPU: ").append(unit(p.cpuPercent, "%.0f", "%")).append("  ");
-        if ((it & PERF_GPU) != 0) {
-            load.append("GPU: ").append(unit(p.gpuPercent, "%.0f", "%")).append("  ");
-            if (p.fgGpuMs > 0) load.append("FG: ").append(unit(p.fgGpuMs, "%.1f", " ms"));
-        }
-        if (load.length() > 0) list.add(load.toString().trim());
-        StringBuilder temp = new StringBuilder();
-        if ((it & PERF_TEMP_CPU) != 0) temp.append("CPU ").append(unit(p.cpuTemp, "%.0f", " °C")).append("  ");
-        if ((it & PERF_TEMP_GPU) != 0) temp.append("GPU ").append(unit(p.gpuTemp, "%.0f", " °C")).append("  ");
-        if ((it & PERF_TEMP_BAT) != 0) temp.append("Bat ").append(unit(p.batteryTemp, "%.0f", " °C"));
-        if (temp.length() > 0) list.add("Temp: " + temp.toString().trim());
-        boolean settings = (it & PERF_SETTINGS) != 0;
-        if (settings && perfSettings != null) list.addAll(perfSettings.get());
-        java.util.List<String> device = new java.util.ArrayList<>();
-        String chip = (it & PERF_CPU) != 0 ? PerfStats.socName() : "", gpu = (it & PERF_GPU) != 0 ? PerfStats.gpuName() : "";
-        if (!chip.isEmpty() || !gpu.isEmpty())
-            device.add(((chip.isEmpty() ? "" : "SoC: " + chip + "  ") + (gpu.isEmpty() ? "" : "GPU: " + gpu)).trim());
-        String driver = settings ? Native.gpuDriverInfo() : "";
-        if (!driver.isEmpty()) device.add("Driver: " + MainActivity.shortDriverName(driver));
-        if (!list.isEmpty() && !device.isEmpty()) list.add(null);
-        list.addAll(device);
-        if (perfVersion == null) perfVersion = "Paint Splash: v" + CrashLogs.appVersion(getContext());
-        if (!list.isEmpty()) {
-            list.add(null);
-            list.add(perfVersion);
-        }
-        if (perfMoveMode) list.add(getContext().getString(R.string.perf_move_hint));
-        if (list.isEmpty()) {
+        String line = perfLine();
+        if (line == null || (perfInDefaultPlace() && perfElsewhere != null && perfElsewhere.getAsBoolean())
+                || (line.isEmpty() && !perfMoveMode)) {
             perfRect.setEmpty();
             return;
         }
-        String[] lines = list.toArray(new String[0]);
-        float density = getResources().getDisplayMetrics().density;
-        perfText.setTextSize(13 * density);
-        perfText.setTypeface(android.graphics.Typeface.MONOSPACE);
-        perfText.setColor(0xFFFFFFFF);
-        perfBox.setColor(0x99000000);
-        float pad = 6 * density, lineH = perfText.getFontSpacing(), w = 0;
-        for (String l : lines) if (l != null) w = Math.max(w, perfText.measureText(l));
-        float bw = w + 2 * pad, bh = lines.length * lineH + 2 * pad;
+        if (line.isEmpty()) line = getContext().getString(R.string.perf_move_hint);
+        int W = getWidth(), H = getHeight();
+        float size = perfLineSize(perfText, line, W, H), textW = perfText.measureText(line), h = size * 1.5f, gap = size / 4;
         Control menu = controls.get(14);
-        float x = perfFx < 0 ? 12 * density : perfFx * getWidth();
-        float y = perfFy >= 0 ? perfFy * getHeight()
-                : menu.cx - menu.w / 2 < x + bw ? Math.max(40 * density, menu.cy + menu.h / 2 + 8 * density) : 40 * density;
-        x = Math.max(0, Math.min(getWidth() - bw, x));
-        y = Math.max(0, Math.min(getHeight() - bh, y));
-        tmp.set(x, y, x + bw, y + bh);
-        perfRect.set(tmp);
-        canvas.drawRoundRect(tmp, 4 * density, 4 * density, perfBox);
+        float[] avoid = menuShown && !menuElsewhere && !menu.hidden
+                ? new float[] {menu.cx - menu.w / 2, menu.cy - menu.h / 2, menu.cx + menu.w / 2, menu.cy + menu.h / 2} : null;
+        float[] b = perfBox4;
+        if (perfFx >= 0) {
+            float x = Math.max(0, Math.min(W - textW - size, perfFx * W)), y = Math.max(0, Math.min(H - h, perfFy * H));
+            b[0] = x; b[1] = y; b[2] = x + textW + size; b[3] = y + h;
+        } else if (!PerfLine.place(textW, size, 0, 0, W, h + 2 * gap, avoid, b)) {
+            float y = avoid == null ? gap : avoid[3] + gap;
+            b[0] = (W - textW - size) / 2; b[1] = y; b[2] = b[0] + textW + size; b[3] = y + h;
+        }
+        perfRect.set(b[0], b[1], b[2], b[3]);
+        drawPerfLine(canvas, line, b, size, perfText, perfBox);
         if (perfMoveMode || perfDragPointer >= 0) {
             stroke.setColor(0xFFFFCC26);
             stroke.setAlpha(255);
-            canvas.drawRoundRect(tmp, 4 * density, 4 * density, stroke);
-        }
-        for (int i = 0; i < lines.length; i++) {
-            if (lines[i] == null) {
-                float ly = y + pad + (i + 0.5f) * lineH;
-                canvas.drawRect(x + pad, ly - density / 2, x + bw - pad, ly + density / 2, perfText);
-            } else {
-                canvas.drawText(lines[i], x + pad, y + pad + (i + 1) * lineH - perfText.descent(), perfText);
+            canvas.drawRoundRect(perfRect, size * 0.3f, size * 0.3f, stroke);
+            String hint = getContext().getString(R.string.perf_move_hint);
+            if (!hint.equals(line)) {
+                float hw = perfText.measureText(hint), hx = Math.max(0, Math.min(W - hw - size, b[0])), hy = b[3] + gap + h > H ? b[1] - gap - h : b[3] + gap;
+                float[] hb = {hx, hy, hx + hw + size, hy + h};
+                drawPerfLine(canvas, hint, hb, size, perfText, perfBox);
             }
         }
     }

@@ -115,6 +115,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     boolean menuHere() { return menuHere; }
 
+    boolean perfHere() { return screen != null && screen.perfPlaced() != null; }
+
+    void perfChanged() { if (screen != null && screen.menuView != null) screen.menuView.invalidate(); }
+
     void menuChanged() {
         if (screen != null) screen.menuChanged();
         else menuHere(false);
@@ -231,7 +235,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
             menuView = new View(getContext()) {
-                @Override protected void onDraw(Canvas c) { drawMenu(c); }
+                @Override protected void onDraw(Canvas c) { drawMenu(c); drawPerf(c); }
                 @Override protected void onSizeChanged(int w, int h, int ow, int oh) { menuChanged(); }
                 @Override public boolean onTouchEvent(MotionEvent e) { return menuTouch(e); }
             };
@@ -297,6 +301,24 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (on) GameIcons.prepare(activity, menuView::invalidate);
             if (menuView != null) menuView.invalidate();
             menuHere(on);
+        }
+
+        private final android.graphics.Paint perfText = ControlsView.perfPaint(), perfBg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float[] perfPic = new float[4], perfBox = new float[4];
+
+        String perfPlaced() {
+            ControlsView cv = activity.controlsView();
+            String line = cv == null || !cv.perfInDefaultPlace() ? null : cv.perfLine();
+            int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
+            if (line == null || line.isEmpty() || tv || remoteActive.getAsBoolean() || vw == 0 || vh == 0) return null;
+            DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, perfPic);
+            float size = ControlsView.perfLineSize(perfText, line, vw, vh);
+            return PerfLine.place(perfText.measureText(line), size, 0, 0, vw, perfPic[1], menuShown ? menu : null, perfBox) ? line : null;
+        }
+
+        private void drawPerf(Canvas c) {
+            String line = perfPlaced();
+            if (line != null) ControlsView.drawPerfLine(c, line, perfBox, perfText.getTextSize(), perfText, perfBg);
         }
 
         private void drawMenu(Canvas c) {

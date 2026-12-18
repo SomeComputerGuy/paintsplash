@@ -1619,10 +1619,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setDrcRect(drc == null ? null : fit(drc, DRC_ASPECT));
         controls.setTvRect(tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(prefs.getBoolean("perf_hud", false));
-        controls.setPerfItems(prefs.getInt("perf_items", ControlsView.PERF_ALL));
+        controls.setPerfItems(prefs.getInt("perf_items", PerfLine.ALL));
         loadButtonMap();
         controls.perfSettings = this::perfSettingsLines;
-        controls.setPerfPosition(prefs.getFloat("perf_x", -1), prefs.getFloat("perf_y", -1));
+        controls.perfElsewhere = () -> drcDisplay != null && drcDisplay.perfHere();
+        controls.perfChanged = () -> { if (drcDisplay != null) drcDisplay.perfChanged(); };
+        if (prefs.contains("perf_x")) prefs.edit().remove("perf_x").remove("perf_y").apply();
+        controls.setPerfPosition(prefs.getFloat("perf_line_x", -1), prefs.getFloat("perf_line_y", -1));
     }
 
     private boolean plusHeld;
@@ -1846,14 +1849,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void onOverlayMoved(float fx, float fy) {
-        prefs.edit().putFloat("perf_x", fx).putFloat("perf_y", fy).apply();
+        prefs.edit().putFloat("perf_line_x", fx).putFloat("perf_line_y", fy).apply();
     }
 
     // ------------------------------------------------------------------ performance overlay
     // shown or not, which values, and where (dragged; "Move" also lets it move over the controls)
-    static final int[] PERF_BITS = {ControlsView.PERF_FPS, ControlsView.PERF_FRAME, ControlsView.PERF_CPU,
-            ControlsView.PERF_GPU, ControlsView.PERF_TEMP_CPU, ControlsView.PERF_TEMP_GPU, ControlsView.PERF_TEMP_BAT,
-            ControlsView.PERF_SETTINGS};
+    static final int[] PERF_BITS = {PerfLine.FPS, PerfLine.FRAME, PerfLine.CPU,
+            PerfLine.GPU, PerfLine.TEMP_CPU, PerfLine.TEMP_GPU, PerfLine.TEMP_BAT,
+            PerfLine.SETTINGS};
     static final int[] PERF_LABELS = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu,
             R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_settings};
 
@@ -1862,11 +1865,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         java.util.List<String> l = new java.util.ArrayList<>();
         String[] ao = {"Wii U", "centre fix", "centre+noise"};
         int aoMode = Math.max(0, Math.min(2, Native.getOption("ao_mode")));
-        l.add("AO: " + ao[aoMode]);
-        StringBuilder fx = new StringBuilder();
-        if (Native.getOption("aniso") != 0) fx.append("Aniso: 16×  ");
-        if (Native.getOption("ao_hires") != 0) fx.append("AO depth: full size");
-        if (fx.length() > 0) l.add(fx.toString().trim());
+        l.add("AO " + ao[aoMode]);
+        if (Native.getOption("aniso") != 0) l.add("Aniso 16×");
+        if (Native.getOption("ao_hires") != 0) l.add("AO depth full size");
         return l;
     }
 
@@ -1886,7 +1887,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setPerfItem(int bit, boolean on) {
-        int b = prefs.getInt("perf_items", ControlsView.PERF_ALL);
+        int b = prefs.getInt("perf_items", PerfLine.ALL);
         b = on ? b | bit : b & ~bit;
         prefs.edit().putInt("perf_items", b).apply();
         controls.setPerfItems(b);
@@ -1899,7 +1900,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void resetPerfOverlay() {
-        prefs.edit().remove("perf_x").remove("perf_y").apply();
+        prefs.edit().remove("perf_line_x").remove("perf_line_y").apply();
         controls.setPerfPosition(-1, -1);
     }
 
