@@ -2587,13 +2587,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(title).message(message).within(screenRoot != null ? bannerDialogBox : null).button(R.string.opt_ok, null).show();
     }
 
-    static void checkButtons(String where, View root) {
+    static void checkButtons(String where, View root) { checkButtons(where, root, false); }
+
+    static void checkButtons(String where, View root, boolean rows) {
         if (Os.getenv("PAINTSPLASH_BUTTONCHECK") == null) return;
         root.post(() -> {
             List<TextView> all = new ArrayList<>();
-            GameUi.buttons(root, all);
+            if (rows) GameUi.rowControls((android.view.ViewGroup) root, all);
+            else GameUi.buttons(root, all);
             List<String> bad = new ArrayList<>();
-            for (TextView b : all) if (!GameUi.isArtButton(b)) bad.add(String.valueOf(b.getText()));
+            for (TextView b : all) if (!GameUi.isArtButton(b) || !GameUi.hasArtArrows(b)) bad.add(String.valueOf(b.getText()));
             Log.i("ButtonCheck", (bad.isEmpty() && !all.isEmpty() ? "PASS " : "FAIL ") + where + " buttons=" + all.size() + " plain=" + bad);
         });
     }
