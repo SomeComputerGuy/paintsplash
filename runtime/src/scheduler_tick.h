@@ -11,6 +11,7 @@ class SchedulerTick {
     std::mutex mutex;
     std::condition_variable cv;
     std::atomic<unsigned> ready{0}, timed{0};
+    std::atomic<bool> still{false};
     uint64_t generation = 0;
 public:
     bool has_ready_contender() const { return ready.load() != 0; }
@@ -20,16 +21,21 @@ public:
     void timed_delta(int delta) {
         if (timed.fetch_add(delta) == 0 && delta > 0) notify();
     }
+    void set_still(bool on) {
+        still.store(on);
+        notify();
+    }
     void notify() {
         { std::lock_guard<std::mutex> lock(mutex); ++generation; }
         cv.notify_one();
     }
     bool wait_idle() {
-        if (ready.load() || timed.load()) return false;
+        if (ready.load() || (timed.load() && !still.load())) return false;
         std::unique_lock<std::mutex> lock(mutex);
-        if (ready.load() || timed.load()) return false;
+        if (ready.load() || (timed.load() && !still.load())) return false;
         auto before = generation;
-        cv.wait_for(lock, std::chrono::milliseconds(100), [&] { return ready.load() || timed.load() || generation != before; });
+        if (still.load()) cv.wait(lock, [&] { return ready.load() || generation != before; });
+        else cv.wait_for(lock, std::chrono::milliseconds(100), [&] { return ready.load() || timed.load() || generation != before; });
         return true;
     }
     class TimedWait {

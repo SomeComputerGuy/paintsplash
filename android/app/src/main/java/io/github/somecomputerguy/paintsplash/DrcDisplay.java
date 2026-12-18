@@ -105,6 +105,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         update();
     }
 
+    private boolean keepOn = true;
+
+    void setKeepScreenOn(boolean on) {
+        keepOn = on;
+        if (screen != null) screen.getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
     /** show the GamePad picture there whenever possible (false: keep it in the main window) */
     void setWanted(boolean w) {
         if (w != wanted || (w && invalidShows >= 4)) clearFailure();
@@ -236,7 +243,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             // touches only: keys and controllers stay with the game's window (a dialog would also
             // take a controller's B as Back and close itself)
             setCancelable(false);
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            getWindow().addFlags((keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0) | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             SurfaceView v = new SurfaceView(getContext());
             v.setBackgroundColor(Color.TRANSPARENT);
             v.getHolder().addCallback(this);

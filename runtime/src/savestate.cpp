@@ -986,6 +986,7 @@ void request_save(int slot, std::function<void(bool, const std::string&)> done) 
         g_done = std::move(done);
         g_save_quiet = false;
         g_save_req = slot;
+        g_hold_cv.notify_all();
     }
     if (old) try { old(false, "another save came first"); } catch (...) {}
 }
@@ -1068,6 +1069,12 @@ void set_pause(int reason, bool on) {
     g_hold_cv.notify_all();
 }
 bool paused() { return g_paused.load(); }
+bool wait_while_paused() {
+    std::unique_lock<std::mutex> lk(g_mu);
+    if (!g_paused.load()) return false;
+    g_hold_cv.wait(lk, [] { return !g_paused.load(); });
+    return true;
+}
 int writes_pending() { return g_writes.load() + g_leaving.load(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
@@ -1110,6 +1117,7 @@ void save_on_leave() {
                         };
                         g_save_quiet = true;
                         g_save_req = kLastSlot;
+                        g_hold_cv.notify_all();
                         queued = true;
                     }
                 }
@@ -1162,14 +1170,18 @@ static void stand_still() {
     g_paused = true;
     LOG("[pause] the game stands still");
     std::unique_lock<std::mutex> lk(g_mu);
+    bool retry = false;
     while (g_pause.load()) {
-        g_hold_cv.wait_for(lk, std::chrono::milliseconds(20));
+        if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
+        else g_hold_cv.wait(lk, [] { return !g_pause.load() || g_save_req.load() || g_load_ready; });
         lk.unlock();
         take_requests();
         lk.lock();
+        retry = g_save_req.load() || g_load_ready;
     }
-    lk.unlock();
     g_paused = false;
+    g_hold_cv.notify_all();
+    lk.unlock();
     timebase::stand_still(false);
     threads::thaw();
     LOG("[pause] the game goes on");

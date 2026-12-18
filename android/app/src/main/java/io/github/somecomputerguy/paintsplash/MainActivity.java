@@ -137,7 +137,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOrientation(this, prefs);
         if (fgMarker == null) fgMarker = new FrameGenMarker(frameGenMarker(this));
         if (state != null) importSaveOnly = state.getBoolean(STATE_IMPORT_SAVE_ONLY);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
@@ -2052,9 +2051,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         d.setOnDismissListener(x -> {
             pauseScreen = null;
             Native.setPauseScreen(false);
+            keepScreenOn();
         });
         pauseScreen = d;
+        keepScreenOn();
         d.show();
+    }
+
+    private void keepScreenOn() {
+        boolean on = resumed && pauseScreen == null;
+        getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (drcDisplay != null) drcDisplay.setKeepScreenOn(on);
     }
 
     private void menuOrBack() {
@@ -2122,6 +2129,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onPause() {
         super.onPause();
         resumed = false;
+        keepScreenOn();
         // Android may end the app any time once it's in the background, without a word: the moment it
         // leaves is the last chance for a state (taken now while the game still runs, written after)
         if (!leaveSaved || Native.leaveStateOutcome() == 2) saveOnLeave();
@@ -2158,6 +2166,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         resumed = true;
         leaveSaved = false;
         updateDrcDisplay();
+        keepScreenOn();
         if (started) {
             Native.setPaused(false);
             startMotion();

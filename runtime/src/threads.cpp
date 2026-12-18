@@ -34,6 +34,7 @@
 #include "thread_chain.h"
 
 static void wake_timed_events();
+static void set_timed_still(bool on);
 
 // ---------------------------------------------------------------- time
 namespace timebase {
@@ -62,6 +63,7 @@ void stand_still(bool on) {
         g_still.store(running_now() - at);
         g_still_at.store(0);
     }
+    set_timed_still(on);
 }
 uint64_t guest_now() { return simulation_now() + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
 uint64_t to_guest(uint64_t host_ticks) { return host_ticks + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
@@ -1843,6 +1845,10 @@ static void alarm_thread() {
         }
         uint64_t now = timebase::simulation_now();
         if (it->first > now) {
+            if (timebase::g_still_at.load()) {
+                g_alarm_cv.wait(lk);
+                continue;
+            }
             threads::SchedulerTick::TimedWait timed(g_tick);
             g_alarm_cv.wait_for(lk, ticks_to_ns(it->first - now) / game_clock::rate());
             continue;
@@ -1874,6 +1880,12 @@ static void alarm_thread() {
         threads::service_end();
         lk.lock();
     }
+}
+
+static void set_timed_still(bool on) {
+    g_tick.set_still(on);
+    std::lock_guard<std::mutex> lk(g_alarm_mutex);
+    g_alarm_cv.notify_all();
 }
 
 static void arm_alarm(uint32_t alarm, uint64_t when, uint64_t period, uint32_t cb) {
