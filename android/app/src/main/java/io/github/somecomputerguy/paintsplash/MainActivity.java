@@ -1163,7 +1163,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }, false));
         if (Backup.gameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()).stream().anyMatch(File::exists))
             box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
-        View screen = corner(withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed)),
+        View screen = corner(withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed), true),
                 R.drawable.setup_help, R.string.menu_about, this::showLicenses, false);
         setContentView(screen);
         if (notice.error()) {
@@ -1172,7 +1172,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    private View withInfo(View screen, Runnable tap) { return corner(screen, R.drawable.setup_info, R.string.setup_details, tap, true); }
+    private View withInfo(View screen, Runnable tap, boolean left) { return corner(screen, R.drawable.setup_info, R.string.setup_details, tap, left); }
 
     private View corner(View screen, int art, int label, Runnable tap, boolean left) {
         float d = getResources().getDisplayMetrics().density;
@@ -1198,8 +1198,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return screen;
     }
 
-    private void showCompileInfo() {
-        new GameDialog(this).title(R.string.setup_details).message(R.string.compile_info).within(bannerDialogBox).button(R.string.opt_ok, null).show();
+    private void showInfo(int text) {
+        new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
     }
 
     private int infoSize() {
@@ -2533,7 +2533,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, false, true);
         GameUi.redButton(cancel[0]);
         View screen = bannerScreen(box, workFooter(bar, cancel[0]));
-        setContentView(extract ? screen : withInfo(screen, this::showCompileInfo));
+        setContentView(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
@@ -2674,7 +2674,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
         box.addView(cardButton(getText(R.string.opt_quit), v -> quitApp(), false));
         box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()));
-        setContentView(withInfo(bannerScreen(box), this::showCompileInfo));
+        setContentView(withInfo(bannerScreen(box), () -> showInfo(R.string.compile_info), false));
     }
 
     // ------------------------------------------------------------------ frame generation

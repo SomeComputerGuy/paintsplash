@@ -471,6 +471,7 @@
     <string name="extract_failed">Error al extraer: %1$s</string>
     <string name="compile_running">Preparando el código del juego…</string>
     <string name="compile_info">Ocurre una sola vez y tarda un rato según el procesador: unos minutos en dispositivos rápidos, más en los lentos. Mientras tanto puedes salir de la app: sigue en segundo plano (mira la notificación). Si se detiene o se cierra, continúa donde se quedó.</string>
+    <string name="extract_info">Los archivos del juego se copian una sola vez desde tu copia del juego a la app. La copia va a velocidad limitada para que Android no cierre otras apps. Mientras tanto puedes salir de la app: sigue en segundo plano (mira la notificación). Si se detiene o se cierra, la próxima vez empieza de nuevo desde el principio.</string>
     <string name="compile_detail">Parte %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">Dividiendo el código · %1$d:%2$02d</string>
     <string name="compile_failed">Error al preparar el código del juego: %1$s</string>
