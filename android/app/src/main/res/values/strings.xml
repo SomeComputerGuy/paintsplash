@@ -504,11 +504,11 @@
     <string name="backup_import_title">Import (replaces what is there)</string>
     <string name="backup_import_settings">Settings</string>
     <string name="backup_import_states">Save states: slot %1$s</string>
-    <string name="backup_import_go">Import</string>
-    <string name="backup_importing">Importing…</string>
-    <string name="backup_imported_states">Save states imported. States from another build of the app can\'t be loaded.</string>
-    <string name="backup_imported_save">Game save imported. The game restarts now to use it (the previous save is kept in save-before-import).</string>
-    <string name="backup_imported_settings">Settings imported. The app restarts now to use them.</string>
+    <string name="backup_import_go">Restore</string>
+    <string name="backup_importing">Restoring…</string>
+    <string name="backup_imported_states">Save states restored. Save states from another app version can\'t be loaded.</string>
+    <string name="backup_imported_save">Game save imported. The game restarts now to use it. The previous save is kept in the folder save-before-import.</string>
+    <string name="backup_imported_settings">Settings restored. The app restarts now to use them.</string>
     <string name="backup_failed">Failed: %1$s</string>
     <string name="fg_title">Frame generation (Lossless Scaling)</string>
     <string name="fg_no_dll">needs Lossless.dll</string>
@@ -773,7 +773,7 @@
     <string name="delete_save_text">This deletes your game save (your progress), and also the previous save kept by the last restore. This can\'t be undone: back up the save first if you may want it later.\n\nKept: save states, backups, settings and the game files.\n\nThe game restarts without a save.</string>
     <string name="delete_save_go">Delete</string>
     <string name="delete_save_done">The game save is deleted.</string>
-    <string name="restore_save_none">No game save among what was picked.</string>
+    <string name="restore_save_none">No game save among the files picked.</string>
     <string name="restore_save_text">Replace the current game save with the one from %1$s? The game restarts.</string>
 
     <string name="opt_low_latency_audio">Low-latency audio</string>

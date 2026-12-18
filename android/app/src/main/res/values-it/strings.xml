@@ -486,6 +486,7 @@
     <string name="res_restart_later">Più tardi</string>
     <string name="backup_title">Backup e ripristino</string>
     <string name="backup_export_title">Esporta</string>
+    <string name="backup_settings">Impostazioni (i telefoni associati e gli elenchi dei dispositivi restano su questo dispositivo)</string>
     <string name="backup_states">Stati (%1$d MB)</string>
     <string name="backup_save_file">Salva come file…</string>
     <string name="backup_scanning">Ricerca dei salvataggi…</string>
@@ -497,12 +498,13 @@
     <string name="backup_picked_files">i file scelti</string>
     <string name="backup_nothing_files">Nessuno stato (slot1–5.bin) né impostazione tra i file scelti. Il salvataggio si ripristina con Ripristina salvataggio.</string>
     <string name="backup_import_title">Importa (sostituisce ciò che c\'è)</string>
+    <string name="backup_import_settings">Impostazioni</string>
     <string name="backup_import_states">Stati: slot %1$s</string>
-    <string name="backup_import_go">Importa</string>
-    <string name="backup_importing">Importazione…</string>
-    <string name="backup_imported_states">Stati importati. Gli stati di un\'altra build dell\'app non si possono caricare.</string>
-    <string name="backup_imported_save">Salvataggio importato. Il gioco ora si riavvia per usarlo (il salvataggio precedente resta in save-before-import).</string>
-    <string name="backup_imported_settings">Impostazioni importate. L\'app ora si riavvia per usarle.</string>
+    <string name="backup_import_go">Ripristina</string>
+    <string name="backup_importing">Ripristino…</string>
+    <string name="backup_imported_states">Stati ripristinati. Gli stati di un\'altra versione dell\'app non si possono caricare.</string>
+    <string name="backup_imported_save">Salvataggio del gioco importato. Il gioco ora si riavvia per usarlo. Il salvataggio precedente resta nella cartella save-before-import.</string>
+    <string name="backup_imported_settings">Impostazioni ripristinate. L\'app ora si riavvia per usarle.</string>
     <string name="backup_failed">Non riuscito: %1$s</string>
     <string name="fg_title">Generazione di fotogrammi (Lossless Scaling)</string>
     <string name="fg_no_dll">serve Lossless.dll</string>

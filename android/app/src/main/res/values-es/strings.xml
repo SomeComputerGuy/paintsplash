@@ -486,6 +486,7 @@
     <string name="res_restart_later">Más tarde</string>
     <string name="backup_title">Copia y restauración</string>
     <string name="backup_export_title">Exportar</string>
+    <string name="backup_settings">Ajustes (los móviles emparejados y las listas de dispositivos se quedan en este dispositivo)</string>
     <string name="backup_states">Estados (%1$d MB)</string>
     <string name="backup_save_file">Guardar como archivo…</string>
     <string name="backup_scanning">Buscando partidas…</string>
@@ -497,12 +498,13 @@
     <string name="backup_picked_files">los archivos elegidos</string>
     <string name="backup_nothing_files">No hay estados (slot1–5.bin) ni ajustes entre los archivos elegidos. La partida se restaura con Restaurar partida.</string>
     <string name="backup_import_title">Importar (sustituye lo que hay)</string>
+    <string name="backup_import_settings">Ajustes</string>
     <string name="backup_import_states">Estados: ranura %1$s</string>
-    <string name="backup_import_go">Importar</string>
-    <string name="backup_importing">Importando…</string>
-    <string name="backup_imported_states">Estados importados. Los estados de otra compilación de la app no se pueden cargar.</string>
-    <string name="backup_imported_save">Partida importada. El juego se reinicia ahora para usarla (la partida anterior se guarda en save-before-import).</string>
-    <string name="backup_imported_settings">Ajustes importados. La app se reinicia ahora para usarlos.</string>
+    <string name="backup_import_go">Restaurar</string>
+    <string name="backup_importing">Restaurando…</string>
+    <string name="backup_imported_states">Estados restaurados. Los estados de otra versión de la app no se pueden cargar.</string>
+    <string name="backup_imported_save">Partida importada. El juego se reinicia ahora para usarla. La partida anterior se guarda en la carpeta save-before-import.</string>
+    <string name="backup_imported_settings">Ajustes restaurados. La app se reinicia ahora para usarlos.</string>
     <string name="backup_failed">Error: %1$s</string>
     <string name="fg_title">Generación de fotogramas (Lossless Scaling)</string>
     <string name="fg_no_dll">necesita Lossless.dll</string>
@@ -767,7 +769,7 @@
     <string name="delete_save_text">Esto borra tu partida (tu progreso) y también la anterior guardada por la última restauración. No se puede deshacer: haz antes una copia de la partida si quizá la quieras más tarde.\n\nSe quedan: los estados, las copias de seguridad, los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
     <string name="delete_save_go">Borrar</string>
     <string name="delete_save_done">La partida del juego se ha borrado.</string>
-    <string name="restore_save_none">No hay ninguna partida del juego entre lo elegido.</string>
+    <string name="restore_save_none">No hay ninguna partida entre los archivos elegidos.</string>
     <string name="restore_save_text">¿Sustituir la partida actual por la de %1$s? El juego se reinicia.</string>
 
     <string name="opt_low_latency_audio">Audio de baja latencia</string>
