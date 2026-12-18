@@ -16,12 +16,12 @@
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
 #include "../../third_party/paintsplash_vk/bc_reference.h"
 #include "texture_levels.h"
+#include "texture_swizzle.h"
 #include "vk.h"
 #include "resscale_core.h"
 #include "vk_background_classify.h"
 #include "vk_compile_journal.h"
 
-Latte::E_GX2SURFFMT LatteTexture_ReconstructGX2Format(const Latte::LATTE_SQ_TEX_RESOURCE_WORD1_N&, const Latte::LATTE_SQ_TEX_RESOURCE_WORD4_N&);
 
 namespace gfx {
 
