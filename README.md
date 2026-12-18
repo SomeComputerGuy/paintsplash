@@ -2,6 +2,10 @@
 
 ![Paint Splash](docs/banner.jpg)
 
+[<img src="https://img.shields.io/badge/Obtainium-Add%20to%20Obtainium-blueviolet?style=for-the-badge&logo=android" alt="Add to Obtainium" height="32">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/SomeComputerGuy/paintsplash)
+[<img src="https://img.shields.io/github/v/release/SomeComputerGuy/paintsplash?style=for-the-badge&label=Latest%20APK" alt="Latest release" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases/latest)
+[<img src="https://img.shields.io/github/downloads/SomeComputerGuy/paintsplash/total?style=for-the-badge&label=Downloads" alt="Total downloads" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases)
+
 A native Android port of Paper Mario: Color Splash (Wii U) for dual-screen
 handhelds such as the AYN Thor and the AYANEO Pocket DS, made by static recompilation: the game's
 PowerPC code is recompiled to native ARM code, the Wii U system libraries it uses are reimplemented,
