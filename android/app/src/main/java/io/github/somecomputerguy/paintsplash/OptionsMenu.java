@@ -1026,7 +1026,7 @@ final class OptionsMenu extends Dialog {
         boolean auto = Native.getOption("auto_state") != 0;
         for (int slot = 6; slot <= 7; slot++)
             if (auto || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, slotLabel(slot), false);
-        if (a.prefs.getBoolean("leave_state", false) || Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, slotLabel(8), false);
+        if (Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, slotLabel(8), false);
     }
 
     private void backupPage() {

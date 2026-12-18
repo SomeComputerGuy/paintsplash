@@ -716,6 +716,7 @@ JNI_FN(jint, startHoldState)(JNIEnv*, jclass) { return ss::start_hold_state(); }
 // the app goes to the background: the last session's state (returns once it is taken)
 JNI_FN(void, saveStateOnLeave)(JNIEnv*, jclass) { if (g_started) ss::save_on_leave(); }
 JNI_FN(jint, stateWritesPending)(JNIEnv*, jclass) { return ss::writes_pending(); }
+JNI_FN(jint, leaveStateOutcome)(JNIEnv*, jclass) { return ss::leave_outcome(); }
 // the latest save state result ("" when stale)
 JNI_FN(jstring, saveStateMessage)(JNIEnv* env, jclass) { return env->NewStringUTF(ss::last_message().c_str()); }
 

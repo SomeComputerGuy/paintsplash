@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -96,6 +97,15 @@ public final class WorkService extends Service {
         }
     }
 
+    static void keepForLastSession(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        try {
+            app.startForegroundService(new Intent(app, WorkService.class));
+        } catch (RuntimeException e) {
+            Log.w("paintsplash", "last session notification", e);
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -107,10 +117,25 @@ public final class WorkService extends Service {
         return START_NOT_STICKY;
     }
 
+    private static boolean taskRemoved;
+    private static MainActivity removedActivity;
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        taskRemoved = true;
+        removedActivity = MainActivity.instance;
+        handler.removeCallbacks(update);
+        update();
+    }
+
     private void update() {
-        if (Work.running() == 0) {
+        if (Work.running() == 0 && Native.stateWritesPending() == 0) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
+            MainActivity a = MainActivity.instance;
+            if (taskRemoved && Work.finished == 0 && (a == null || a == removedActivity)) Process.killProcess(Process.myPid());
+            taskRemoved = false;
+            removedActivity = null;
             return;
         }
         getSystemService(NotificationManager.class).notify(ID, build());
@@ -118,6 +143,14 @@ public final class WorkService extends Service {
     }
 
     private Notification build() {
+        if (Work.running() == 0)
+            return new Notification.Builder(this, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(getString(R.string.quit_saving))
+                    .setProgress(1000, 0, true)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .build();
         boolean extract = Work.running() == Work.EXTRACT;
         long[] p = extract ? Native.extractProgress() : Native.compileProgress();
         long s = Work.elapsedSeconds();

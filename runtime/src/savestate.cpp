@@ -171,6 +171,8 @@ std::atomic<int> g_hold{0};               // start_hold_state()
 std::atomic<int> g_pause{0};
 std::atomic<bool> g_paused{false};
 std::atomic<int> g_writes{0};             // saves still being compressed / written (writes_pending)
+std::atomic<int> g_leaving{0};
+std::atomic<int> g_leave_outcome{0};
 int g_attempts = 0;
 std::atomic<bool> g_save_quiet{false};    // the pending save is an auto save (no message, no retries)
 std::atomic<int> g_auto_minutes{0};       // auto save interval, 0 off
@@ -1066,7 +1068,7 @@ void set_pause(int reason, bool on) {
     g_hold_cv.notify_all();
 }
 bool paused() { return g_paused.load(); }
-int writes_pending() { return g_writes.load(); }
+int writes_pending() { return g_writes.load() + g_leaving.load(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
 void set_auto_interval(int minutes) {
@@ -1075,17 +1077,67 @@ void set_auto_interval(int minutes) {
 }
 int auto_interval() { return g_auto_minutes.load(); }
 
+int leave_outcome() { return g_leave_outcome.load(); }
+
 void save_on_leave() {
-    if (g_loading || g_save_req.load()) return;
-    auto t0 = std::chrono::steady_clock::now();
-    g_save_quiet = true;
-    g_save_req = kLastSlot;
-    while (g_save_req.load() == kLastSlot && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(1))
+    if (g_hold.load()) {
+        g_leave_outcome = 2;
+        LOG("[savestate] leaving the app: NOT saved (start picker)");
+        return;
+    }
+    g_leave_outcome = 0;
+    g_leaving++;
+    auto taken = std::make_shared<std::atomic<bool>>(false);
+    std::thread([taken] {
+        using clock = std::chrono::steady_clock;
+        const auto t0 = clock::now();
+        auto ms = [t0] { return std::chrono::duration<double, std::milli>(clock::now() - t0).count(); };
+        struct Result { std::atomic<int> state{0}; std::string why; };
+        std::string outcome;
+        for (int attempt = 1; outcome.empty(); attempt++) {
+            auto r = std::make_shared<Result>();
+            std::function<void(bool, const std::string&)> old;
+            bool queued = false;
+            while (!queued && clock::now() - t0 < std::chrono::seconds(20)) {
+                {
+                    std::lock_guard<std::mutex> lk(g_mu);
+                    if (!g_loading && !g_save_req.load()) {
+                        old = std::move(g_done);
+                        g_done_slot = kLastSlot;
+                        g_done = [r](bool ok, const std::string& why) {
+                            r->why = why;
+                            r->state = ok ? 1 : 2;
+                        };
+                        g_save_quiet = true;
+                        g_save_req = kLastSlot;
+                        queued = true;
+                    }
+                }
+                if (!queued) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            if (old) try { old(false, "another save came first"); } catch (...) {}
+            if (!queued) {
+                outcome = std::string("NOT saved (") + (g_loading ? "a state was still being loaded" : "another save was still being taken") + ")";
+                break;
+            }
+            while (!r->state && (clock::now() - t0 < std::chrono::seconds(60) || g_writes.load())) {
+                if (g_writes.load()) *taken = true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            int slot = kLastSlot;
+            if (!r->state && g_save_req.compare_exchange_strong(slot, 0)) outcome = "NOT saved (the game did not take it)";
+            else if (!r->state) outcome = "still being written";
+            else if (r->state == 1) outcome = "saved";
+            else if ((r->why != "game busy" && r->why != "another save came first") || attempt >= 20) outcome = "NOT saved (" + r->why + ")";
+        }
+        *taken = true;
+        g_leave_outcome = outcome == "saved" ? 1 : 2;
+        LOG("[savestate] leaving the app: %s after %.0f ms", outcome.c_str(), ms());
+        g_leaving--;
+    }).detach();
+    const auto t0 = std::chrono::steady_clock::now();
+    while (!*taken && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(1))
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    int slot = kLastSlot;
-    bool cancelled = g_save_req.compare_exchange_strong(slot, 0);
-    LOG("[savestate] leaving the app: %s after %.0f ms", cancelled ? "NOT saved (the game didn't get there)" : "state taken",
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
 
 std::string last_message() {

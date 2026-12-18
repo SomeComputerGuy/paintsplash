@@ -81,6 +81,7 @@ void set_save_path(SavePath path);
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been
 // stopped and its state taken (the rest is written in the background), at most ~1 s
 void save_on_leave();
+int leave_outcome();
 int writes_pending();                   // saves taken but not yet on disk (quitting waits for them)
 void set_auto_interval(int minutes);    // 0: no auto saves
 // the memory Android has above its low-memory line (MainActivity, every 2 s); below min_headroom_mb (savestate.cpp, 96 MB)
