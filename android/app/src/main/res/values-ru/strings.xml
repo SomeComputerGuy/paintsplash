@@ -452,7 +452,6 @@
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_text">Файлы игры не найдены или не подходят к коду игры в этом приложении.\n\nПриложению нужны файлы игры, извлечённые из той же копии игры. Кнопкой «Выбрать .wua игры» или «Выбрать папку игры» на этом экране распакуйте архив .wua на этом устройстве в:\n\n%1$s\n\nПроблема: %2$s</string>
-    <string name="setup_retry">Проверить снова</string>
     <string name="setup_welcome">Добро пожаловать!\n\nВ этом приложении нет файлов игры. Оно играет вашу собственную копию Paper Mario: Color Splash для Wii U (версии США или Европы).\n\nВыберите архив Cemu вашей игры (.wua).\n\nЗатем приложение распакует файлы игры и подготовит код игры для этого устройства. Это происходит один раз и занимает некоторое время, в зависимости от процессора устройства.</string>
     <string name="setup_problem">Найденные файлы игры не работают: %1$s</string>
     <string name="setup_copy">Скопируйте архив .wua в папку приложения и выберите «Использовать файлы в папке приложения».</string>
@@ -463,9 +462,9 @@
     <string name="setup_extract_files">Выбрать .wua игры</string>
     <string name="setup_extract_folder">Выбрать папку игры</string>
     <string name="extract_missing">Выберите архив вашей игры от Cemu (.wua):\n\n%1$s архив (.wua)\n\nЕсли в выборе файл не виден, переместите его в папку Download и откройте «Загрузки» в окне выбора.</string>
-    <string name="extract_running">Извлечение игры из вашего архива .wua…</string>
-    <string name="extract_detail">%1$d из %2$d МБ (%3$.0f МБ/с)</string>
-    <string name="extract_detail_short">%1$d из %2$d МБ</string>
+    <string name="extract_running">Извлечение игры…</string>
+    <string name="extract_detail">%1$d / %2$d МБ · %3$.0f МБ/с</string>
+    <string name="extract_detail_short">%1$d / %2$d МБ</string>
     <string name="work_channel">Установка игры</string>
     <string name="work_extracting">Извлечение файлов игры</string>
     <string name="work_compiling">Подготовка кода игры</string>
@@ -474,8 +473,8 @@
     <string name="extract_failed">Не удалось извлечь: %1$s</string>
     <string name="compile_running">Подготовка кода игры…</string>
     <string name="compile_info">Это происходит один раз и занимает время, зависящее от процессора: несколько минут на быстрых устройствах, дольше на медленных. Можно выйти из приложения: оно продолжит в фоне (см. уведомление). Если остановить или закрыть его, оно продолжит с того места, где остановилось.</string>
-    <string name="compile_detail">Часть %1$d из %2$d (%3$d:%4$02d)</string>
-    <string name="compile_detail_split">Разбиение кода игры на части (%1$d:%2$02d)</string>
+    <string name="compile_detail">Часть %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="compile_detail_split">Разбиение кода · %1$d:%2$02d</string>
     <string name="compile_failed">Не удалось подготовить код игры: %1$s</string>
     <string name="menu_about">О программе и лицензии</string>
     <string name="compile_continue">Продолжить</string>

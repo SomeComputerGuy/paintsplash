@@ -141,7 +141,8 @@ final class GameUi {
         return b;
     }
 
-    static final int[] ART_BUTTONS = {R.drawable.setup_btn_main, R.drawable.setup_btn_normal, R.drawable.setup_btn_pressed, R.drawable.setup_btn_selected};
+    static final int[] ART_BUTTONS = {R.drawable.setup_btn_main, R.drawable.setup_btn_normal, R.drawable.setup_btn_pressed, R.drawable.setup_btn_selected,
+            R.drawable.setup_btn_red, R.drawable.setup_btn_red_pressed};
 
     static TextView artButton(Context c, CharSequence text, View.OnClickListener click, boolean main) {
         TextView b = new TextView(c);
@@ -152,19 +153,28 @@ final class GameUi {
     }
 
     static void artButton(TextView b, boolean main) {
+        artButton(b, main ? R.drawable.setup_btn_main : R.drawable.setup_btn_normal, R.drawable.setup_btn_pressed, main ? 0xFF0B1A0B : 0xFFFFFFFF);
+    }
+
+    static TextView redButton(TextView b) {
+        artButton(b, R.drawable.setup_btn_red, R.drawable.setup_btn_red_pressed, 0xFFFFFFFF);
+        return b;
+    }
+
+    private static void artButton(TextView b, int normal, int pressed, int text) {
         Context c = b.getContext();
         b.setGravity(Gravity.CENTER);
         b.setTextSize(17);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setFocusable(true);
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[] {android.R.attr.state_pressed}, c.getDrawable(R.drawable.setup_btn_pressed));
+        s.addState(new int[] {android.R.attr.state_pressed}, c.getDrawable(pressed));
         s.addState(new int[] {android.R.attr.state_focused}, c.getDrawable(R.drawable.setup_btn_selected));
-        s.addState(new int[0], c.getDrawable(main ? R.drawable.setup_btn_main : R.drawable.setup_btn_normal));
+        s.addState(new int[0], c.getDrawable(normal));
         b.setBackground(s);
         b.setTextColor(new android.content.res.ColorStateList(
                 new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
-                new int[] {0xFFFFFFFF, 0xFF0B1A0B, main ? 0xFF0B1A0B : 0xFFFFFFFF}));
+                new int[] {0xFFFFFFFF, 0xFF0B1A0B, text}));
     }
 
     static void buttons(View v, java.util.List<TextView> out) {

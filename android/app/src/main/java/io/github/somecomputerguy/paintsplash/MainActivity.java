@@ -665,7 +665,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             box.addView(statusLine(t, detail));
             PaintProgressBar bar = new PaintProgressBar(this);
             bar.setMax(1000);
-            setContentView(bannerScreen(box, workFooter(bar, cardButton(getString(android.R.string.cancel), v -> {}, false))));
+            setContentView(bannerScreen(box, workFooter(bar, GameUi.redButton(cardButton(getString(android.R.string.cancel), v -> {}, false)))));
             final long t0 = android.os.SystemClock.elapsedRealtime();
             final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.post(new Runnable() {
@@ -923,7 +923,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     File cache = GpuDrivers.pipelineCache(this, id);
                     GpuDrivers.remove(this, id);  // the running process keeps its mapping
                     restartApp(false, cache);
-                }).show();
+                }).destructive().show();
     }
 
     void pickDriver() {
@@ -973,7 +973,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         java.util.List<View> buttons = new java.util.ArrayList<>();
         for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, content.getChildAt(i));
         for (View b : buttons) content.removeView(b);
-        boolean oneRow = footer == null && !buttons.isEmpty() && buttons.size() <= 3;
+        boolean oneRow = footer == null && !buttons.isEmpty() && buttons.size() <= GameUi.ButtonRows.ONE_ROW;
         if (oneRow)
             for (int i = 0; i < content.getChildCount(); i++)
                 if (content.getChildAt(i) instanceof TextView) ((TextView) content.getChildAt(i)).setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1043,13 +1043,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (int i = 0; i < buttons.size(); i += cols) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 0; c < cols; c++) {
+            row.setWeightSum(cols);
+            row.setGravity(Gravity.CENTER_HORIZONTAL);
+            int n = Math.min(cols, buttons.size() - i);
+            for (int c = 0; c < n; c++) {
                 LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, (int) (52 * d), 1);
                 if (c > 0) blp.leftMargin = gap;
-                if (i + c >= buttons.size()) {
-                    row.addView(new android.widget.Space(this), blp);
-                    continue;
-                }
+                else if (n < cols) blp.leftMargin = blp.rightMargin = gap * (cols - n) / 2;
                 TextView b = (TextView) buttons.get(i + c);
                 b.setMinWidth(0);
                 b.setMaxLines(1);
@@ -1069,10 +1069,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float d = getResources().getDisplayMetrics().density;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(status, new LinearLayout.LayoutParams(-2, -2));
-        detail.setGravity(Gravity.END);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, -2, 1);
+        status.setSingleLine(true);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        detail.setSingleLine(true);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
         dlp.leftMargin = (int) (12 * d);
         row.addView(detail, dlp);
         return row;
@@ -1167,11 +1168,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 PadActivity.open(this, PadLink.ROLE_SCREEN);
                 finish();
             }, false));
-        box.addView(cardButton(getText(R.string.setup_retry), v -> checkAndStart(), false));
         if (Backup.gameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()).stream().anyMatch(File::exists))
-            box.addView(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false));
-        box.addView(cardButton(getText(R.string.menu_about), v -> showLicenses(), false));
-        View screen = withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed));
+            box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
+        View screen = corner(withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed)),
+                R.drawable.setup_help, R.string.menu_about, this::showLicenses, false);
         setContentView(screen);
         if (notice.error()) {
             t.setTextColor(0xFFB3261E);
@@ -1179,24 +1179,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    private View withInfo(View screen, Runnable tap) {
+    private View withInfo(View screen, Runnable tap) { return corner(screen, R.drawable.setup_info, R.string.setup_details, tap, true); }
+
+    private View corner(View screen, int art, int label, Runnable tap, boolean left) {
         float d = getResources().getDisplayMetrics().density;
         android.widget.ImageView info = new android.widget.ImageView(this);
-        info.setImageResource(R.drawable.setup_info);
+        info.setImageResource(art);
         info.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         info.setFocusable(true);
-        info.setContentDescription(getString(R.string.setup_details));
+        info.setContentDescription(getString(label));
         info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
         info.setImageTintList(new android.content.res.ColorStateList(
                 new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
                 new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF}));
         info.setOnClickListener(v -> tap.run());
         android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(infoSize(), infoSize(),
-                Gravity.TOP | Gravity.END);
+                Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
         info.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets safe = in.getInsets(WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
             ilp.topMargin = (int) (12 * d) + safe.top;
-            ilp.rightMargin = (int) (12 * d) + safe.right;
+            if (left) ilp.leftMargin = (int) (12 * d) + safe.left;
+            else ilp.rightMargin = (int) (12 * d) + safe.right;
             v.setLayoutParams(ilp);
             return in;
         });
@@ -2325,7 +2328,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void askClearShaders() {
         new GameDialog(this).title(R.string.opt_shaders).message(R.string.clear_shaders_text)
                 .button(R.string.opt_cancel, null)
-                .button(R.string.clear_shaders_restart, () -> restartApp(true)).show();
+                .button(R.string.clear_shaders_restart, () -> restartApp(true)).destructive().show();
     }
 
     // with "Save state when leaving the app" the last session is saved first (as onPause would, which
@@ -2536,7 +2539,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             cancel[0].setAlpha(0.5f);
             cancel[0].setText(R.string.compile_stopping);
         }, false, true);
-        GameUi.artButton(cancel[0], false);
+        GameUi.redButton(cancel[0]);
         View screen = bannerScreen(box, workFooter(bar, cancel[0]));
         setContentView(extract ? screen : withInfo(screen, this::showCompileInfo));
         final View myRoot = screenRoot;
@@ -2676,7 +2679,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         t.setText(message);
         box.addView(t);
         if (Backup.gameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()).stream().anyMatch(File::exists))
-            box.addView(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false));
+            box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
         box.addView(cardButton(getText(R.string.opt_quit), v -> quitApp(), false));
         box.addView(cardButton(getText(R.string.compile_continue), v -> checkAndStart()));
         setContentView(withInfo(bannerScreen(box), this::showCompileInfo));
@@ -3238,13 +3241,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void askRemoveGame() {
         new GameDialog(this).title(R.string.remove_game_title).message(R.string.remove_game_text)
                 .button(R.string.opt_cancel, null)
-                .button(R.string.remove_game_go, () -> removeData(false)).show();
+                .button(R.string.remove_game_go, () -> removeData(false)).destructive().show();
     }
 
     void askDeleteSave() {
         new GameDialog(this).title(R.string.delete_save_title).message(R.string.delete_save_text)
                 .button(R.string.opt_cancel, null)
-                .button(R.string.delete_save_go, () -> removeData(true)).show();
+                .button(R.string.delete_save_go, () -> removeData(true)).destructive().show();
     }
 
     private void removeData(boolean save) {

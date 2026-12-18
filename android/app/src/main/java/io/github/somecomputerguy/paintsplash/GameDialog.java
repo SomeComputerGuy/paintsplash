@@ -99,6 +99,10 @@ final class GameDialog extends Dialog {
 
     GameDialog primary() { primary = buttons.size() - 1; return this; }
 
+    private final java.util.Set<Integer> red = new java.util.HashSet<>();
+
+    GameDialog destructive() { red.add(buttons.size() - 1); return this; }
+
     private int primaryIndex() { return primary >= 0 ? primary : buttons.size() - 1; }
 
     GameDialog cancelable(boolean c) { cancelable = c; return this; }
@@ -371,6 +375,7 @@ final class GameDialog extends Dialog {
                     dismiss();
                     if (run != null) run.run();
                 }, i == primaryIndex());
+                if (red.contains(i)) GameUi.redButton(v);
                 v.setMinWidth(px(130));
                 int bw = -2;
                 if (b.length > 3) {

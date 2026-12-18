@@ -710,7 +710,7 @@ final class OptionsMenu extends Dialog {
     private void askRemoveDll() {
         new GameDialog(getContext()).title(R.string.opt_fg_remove_dll).message(R.string.opt_fg_remove_confirm)
                 .button(R.string.opt_cancel, null)
-                .button(R.string.opt_fg_remove_dll, () -> { a.removeFrameGenDll(); fill(); }).show();
+                .button(R.string.opt_fg_remove_dll, () -> { a.removeFrameGenDll(); fill(); }).destructive().show();
     }
 
     private void gpuDriverPage() {
@@ -741,7 +741,7 @@ final class OptionsMenu extends Dialog {
             driverRow(d.name, d.version, active, () -> {
                 GameDialog dlg = new GameDialog(getContext()).title(d.name)
                         .message(d.version + (d.description.isEmpty() ? "" : "\n\n" + d.description))
-                        .button(R.string.gpu_driver_remove, () -> askRemoveDriver(d, active));
+                        .button(R.string.gpu_driver_remove, () -> askRemoveDriver(d, active)).destructive();
                 if (active) dlg.primary();
                 else dlg.button(R.string.gpu_driver_use, () -> a.chooseGpuDriver(d.id, d.name)).primary();
                 dlg.button(R.string.opt_cancel, null).show();
@@ -758,7 +758,7 @@ final class OptionsMenu extends Dialog {
         new GameDialog(getContext()).title(a.getString(R.string.gpu_driver_remove_named, d.name))
                 .message(R.string.gpu_driver_remove_confirm)
                 .button(R.string.opt_cancel, null)
-                .button(R.string.gpu_driver_remove, () -> a.removeGpuDriver(d.id, this::fill)).show();
+                .button(R.string.gpu_driver_remove, () -> a.removeGpuDriver(d.id, this::fill)).destructive().show();
     }
 
     private void driverRow(String label, String hint, boolean active, Runnable click, Runnable remove) {
@@ -1464,7 +1464,7 @@ final class OptionsMenu extends Dialog {
                     packsEdit(() -> ModPacks.delete(base, a.prefs, folder), false);
                     page = pageStack.poll();
                     fill();
-                }).show());
+                }).destructive().show());
     }
 
     private void controls() {

@@ -448,7 +448,6 @@
         <item>D-pad para a direita</item>
     </string-array>
     <string name="setup_text">Os ficheiros do jogo não foram encontrados ou não correspondem ao código do jogo nesta aplicação.\n\nA aplicação precisa dos ficheiros do jogo extraídos da mesma cópia do jogo. Usa “Escolher o .wua do jogo” ou “Escolher a pasta do jogo” neste ecrã para extrair o teu arquivo .wua neste dispositivo para:\n\n%1$s\n\nProblema: %2$s</string>
-    <string name="setup_retry">Verificar outra vez</string>
     <string name="setup_welcome">Bem-vindo!\n\nEsta aplicação não contém ficheiros do jogo. Joga a tua própria cópia de Paper Mario: Color Splash para Wii U (versão americana ou europeia).\n\nEscolhe um arquivo Cemu do teu jogo (.wua).\n\nA aplicação extrai então os ficheiros do jogo e prepara o código do jogo para este dispositivo. Isso acontece uma vez e demora, dependendo do processador do dispositivo.</string>
     <string name="setup_problem">Os ficheiros do jogo encontrados não funcionam: %1$s</string>
     <string name="setup_copy">Copia o teu arquivo .wua para a pasta da aplicação e escolhe “Usar os ficheiros na pasta da aplicação”.</string>
@@ -459,9 +458,9 @@
     <string name="setup_extract_files">Escolher o .wua do jogo</string>
     <string name="setup_extract_folder">Escolher a pasta do jogo</string>
     <string name="extract_missing">Escolhe um arquivo Cemu do teu jogo (.wua):\n\n%1$s o arquivo (.wua)\n\nSe o seletor não mostrar o teu ficheiro, move-o para a pasta Download e abre Transferências no seletor.</string>
-    <string name="extract_running">A extrair o jogo do teu arquivo .wua…</string>
-    <string name="extract_detail">%1$d de %2$d MB (%3$.0f MB/s)</string>
-    <string name="extract_detail_short">%1$d de %2$d MB</string>
+    <string name="extract_running">A extrair o jogo…</string>
+    <string name="extract_detail">%1$d / %2$d MB · %3$.0f MB/s</string>
+    <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">Configuração do jogo</string>
     <string name="work_extracting">A extrair os ficheiros do jogo</string>
     <string name="work_compiling">A preparar o código do jogo</string>
@@ -470,8 +469,8 @@
     <string name="extract_failed">A extração falhou: %1$s</string>
     <string name="compile_running">A preparar o código do jogo…</string>
     <string name="compile_info">Isto acontece uma vez e demora, dependendo do processador deste dispositivo: alguns minutos em dispositivos rápidos, mais tempo em mais lentos. Podes sair da aplicação entretanto: continua em segundo plano (vê a notificação). Se for parada ou fechada, continua onde parou.</string>
-    <string name="compile_detail">Parte %1$d de %2$d (%3$d:%4$02d)</string>
-    <string name="compile_detail_split">A dividir o código do jogo em partes (%1$d:%2$02d)</string>
+    <string name="compile_detail">Parte %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="compile_detail_split">A dividir o código · %1$d:%2$02d</string>
     <string name="compile_failed">A preparação do código do jogo falhou: %1$s</string>
     <string name="menu_about">Acerca e licenças</string>
     <string name="compile_continue">Continuar</string>
