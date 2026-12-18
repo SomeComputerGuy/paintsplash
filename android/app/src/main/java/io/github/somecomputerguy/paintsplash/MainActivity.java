@@ -683,7 +683,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             TextView t = cardText();
             t.setText(R.string.compile_running);
             box.addView(t);
-            android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            PaintProgressBar bar = new PaintProgressBar(this);
             bar.setMax(1000);
             TextView detail = cardText();
             setContentView(bannerScreen(box, workFooter(bar, detail, cardButton(getString(android.R.string.cancel), v -> {}, false))));
@@ -992,7 +992,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (View b : buttons) content.removeView(b);
         ScrollView sv = new ScrollView(this);
         sv.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -2));
-        LinearLayout card = new LinearLayout(this);
+        LinearLayout card = new LinearLayout(this) {
+            @Override protected int getSuggestedMinimumHeight() { return 0; }
+        };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.setup_box);
         card.addView(sv, new LinearLayout.LayoutParams(-1, -2, 1));
@@ -1002,12 +1004,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (!buttons.isEmpty()) {
             LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
-            glp.topMargin = (int) (10 * d);
+            glp.topMargin = content.getChildCount() > 0 || footer != null ? (int) (10 * d) : 0;
             card.addView(buttonGrid(buttons, 2), glp);
         }
-        android.widget.FrameLayout slot = new android.widget.FrameLayout(this);
+        android.widget.FrameLayout slot = new android.widget.FrameLayout(this) {
+            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                View c = getChildAt(0);
+                int free = Math.max(0, getHeight() - c.getMeasuredHeight());
+                int top = (int) (footer != null ? BannerFit.progressTop(getHeight(), c.getMeasuredHeight()) : BannerFit.cardTop(getHeight(), c.getMeasuredHeight()));
+                if (free > 0) c.layout(c.getLeft(), top, c.getRight(), top + c.getMeasuredHeight());
+            }
+        };
         root.addView(slot, new android.widget.FrameLayout.LayoutParams(0, 0));
-        slot.addView(card, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        slot.addView(card, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int w = r - l, h = b - t;
             if (w == or - ol && h == ob - ot) return;
@@ -1019,10 +1029,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             banner.setImageMatrix(m);
             float[] box = BannerFit.box(p, w, h, 12 * d);
             android.widget.FrameLayout.LayoutParams slp = (android.widget.FrameLayout.LayoutParams) slot.getLayoutParams();
+            float lower = footer != null ? Math.max(0, h * 0.55f - box[1]) : 0;
             slp.width = (int) Math.min(box[2] - box[0], 560 * d);
-            slp.height = (int) (box[3] - box[1]);
+            slp.height = (int) (box[3] - box[1] - lower);
             slp.leftMargin = (int) ((box[0] + box[2] - slp.width) / 2);
-            slp.topMargin = (int) box[1];
+            slp.topMargin = (int) (box[1] + lower);
             slot.post(slot::requestLayout);
             int[] at = new int[2];
             root.getLocationOnScreen(at);
@@ -1066,11 +1077,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the work screens' footer: the progress bar, below it the progress line and a small grey Cancel beside it
      *  (issue #29: the big green button made the text scroll on 20:9 phones and hid the progress line) */
-    private LinearLayout workFooter(android.widget.ProgressBar bar, TextView detail, TextView cancel) {
+    private LinearLayout workFooter(PaintProgressBar bar, TextView detail, TextView cancel) {
         float d = getResources().getDisplayMetrics().density;
         LinearLayout f = new LinearLayout(this);
         f.setOrientation(LinearLayout.VERTICAL);
-        f.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        blp.gravity = Gravity.CENTER_HORIZONTAL;
+        f.addView(bar, blp);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1112,6 +1125,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 ((Button) v).setTextColor(0xFFFFF6E0);
                 continue;
             }
+            if (v instanceof PaintProgressBar) continue;
             if (v instanceof android.widget.ProgressBar) {  // (the game's value button green on a paper shade)
                 ((android.widget.ProgressBar) v).setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF4FAE1C));
                 ((android.widget.ProgressBar) v).setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFB4B9A2));
@@ -1132,36 +1146,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 BuildConfig.REMOTE_PLAY);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = cardText();
         t.setTextSize(17);
-        t.setText(notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad
-                : notice.line == SetupNotice.Line.FILES_BAD ? R.string.setup_files_bad
-                : notice.line == SetupNotice.Line.COPY ? R.string.setup_copy : R.string.setup_choose);
-        head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView info = new TextView(this);
-        info.setText("i");
-        info.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC));
-        info.setTextSize(20);
-        info.setTextColor(0xFFFFFFFF);
-        info.setGravity(Gravity.CENTER);
+        if (notice.line != SetupNotice.Line.CHOOSE) {
+            t.setText(notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad
+                    : notice.line == SetupNotice.Line.FILES_BAD ? R.string.setup_files_bad : R.string.setup_copy);
+            box.addView(t);
+        }
+        android.widget.ImageView info = new android.widget.ImageView(this);
+        info.setImageResource(R.drawable.setup_info);
+        info.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         info.setFocusable(true);
         info.setContentDescription(getString(R.string.setup_details));
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setColor(GameUi.CYAN_DARK);
-        android.graphics.drawable.GradientDrawable lit = new android.graphics.drawable.GradientDrawable();
-        lit.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        lit.setColor(GameUi.CYAN_DARK);
-        lit.setStroke((int) (3 * d), GameUi.YELLOW);
-        info.setBackground(GameUi.states(ring, lit));
+        info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+        info.setImageTintList(new android.content.res.ColorStateList(
+                new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
+                new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF}));
         info.setOnClickListener(v -> showSetupDetails(notice, problem, extractFailed));
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d));
-        ilp.leftMargin = (int) (12 * d);
-        head.addView(info, ilp);
-        box.addView(head);
         if (tv || !picker) {
             //noinspection ResultOfMethodCallIgnored
             importDir().mkdirs();  // (there for adb push to copy into)
@@ -1187,11 +1188,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (Backup.gameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()).stream().anyMatch(File::exists))
             box.addView(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false));
         box.addView(cardButton(getText(R.string.menu_about), v -> showLicenses(), false));
-        setContentView(bannerScreen(box));
+        View screen = bannerScreen(box);
+        android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(infoSize(), infoSize(),
+                Gravity.TOP | Gravity.END);
+        info.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets safe = in.getInsets(WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
+            ilp.topMargin = (int) (12 * d) + safe.top;
+            ilp.rightMargin = (int) (12 * d) + safe.right;
+            v.setLayoutParams(ilp);
+            return in;
+        });
+        ((android.widget.FrameLayout) screen).addView(info, ilp);
+        setContentView(screen);
         if (notice.error()) {
             t.setTextColor(0xFFB3261E);
             t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
         }
+    }
+
+    private int infoSize() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return Math.round(Math.min(m.widthPixels, m.heightPixels) * 100f / 1080f);
     }
 
     private void showSetupDetails(SetupNotice notice, String problem, boolean extractFailed) {
@@ -1284,9 +1301,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         TextView t = cardText();
         t.setText(R.string.cache_loading);
         box.addView(t);
-        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        PaintProgressBar bar = new PaintProgressBar(this);
         bar.setMax(1000);
-        box.addView(bar);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        blp.gravity = Gravity.CENTER_HORIZONTAL;
+        box.addView(bar, blp);
         TextView detail = cardText();
         box.addView(detail);
         View screen = bannerScreen(box);
@@ -2462,7 +2481,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         TextView t = cardText();
         t.setText(extract ? R.string.extract_running : R.string.compile_running);
         box.addView(t);
-        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        PaintProgressBar bar = new PaintProgressBar(this);
         bar.setMax(1000);
         TextView detail = cardText();
         TextView[] cancel = new TextView[1];
@@ -2569,6 +2588,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(title).message(message).within(screenRoot != null ? bannerDialogBox : null).button(R.string.opt_ok, null).show();
     }
 
+    private static void clippedViews(View v, List<String> out) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof ScrollView) {
+            View c = ((ScrollView) v).getChildAt(0);
+            if (c instanceof android.view.ViewGroup && ((android.view.ViewGroup) c).getChildCount() > 0) {
+                View first = ((android.view.ViewGroup) c).getChildAt(0);
+                if (first.getBottom() > v.getHeight()) out.add("scroll viewport " + v.getHeight() + " < first row " + first.getBottom());
+            }
+            return;
+        } else if (v instanceof TextView) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            if (v.getHeight() > 0 && (!v.getGlobalVisibleRect(r) || r.height() < v.getHeight())) out.add(String.valueOf(((TextView) v).getText()));
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) clippedViews(g.getChildAt(i), out);
+        }
+    }
+
     static void checkButtons(String where, View root) { checkButtons(where, root, false); }
 
     static boolean buttonCheck() { return Os.getenv("PAINTSPLASH_BUTTONCHECK") != null; }
@@ -2581,7 +2619,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else GameUi.buttons(root, all);
             List<String> bad = new ArrayList<>();
             for (TextView b : all) if (!GameUi.isArtButton(b) || !GameUi.hasArtArrows(b)) bad.add(String.valueOf(b.getText()));
-            Log.i("ButtonCheck", (bad.isEmpty() && !all.isEmpty() ? "PASS " : "FAIL ") + where + " buttons=" + all.size() + " plain=" + bad);
+            List<String> clipped = new ArrayList<>();
+            clippedViews(root, clipped);
+            Log.i("ButtonCheck", (bad.isEmpty() && clipped.isEmpty() && !all.isEmpty() ? "PASS " : "FAIL ") + where + " buttons=" + all.size() + " plain=" + bad + " clipped=" + clipped);
         });
     }
 

@@ -433,17 +433,17 @@
         <item>D-pad links</item>
         <item>D-pad rechts</item>
     </string-array>
-    <string name="setup_text">De spelbestanden zijn niet gevonden of passen niet bij de spelcode in deze app.\n\nDe app heeft de spelbestanden nodig, uitgepakt uit hetzelfde exemplaar van het spel. Gebruik de knop hieronder om je .wua-archief op dit apparaat uit te pakken naar:\n\n%1$s\n\nProbleem: %2$s</string>
+    <string name="setup_text">De spelbestanden zijn niet gevonden of passen niet bij de spelcode in deze app.\n\nDe app heeft de spelbestanden nodig, uitgepakt uit hetzelfde exemplaar van het spel. Gebruik “Kies je .wua van het spel” of “Kies je spelmap” op dit scherm om je .wua-archief op dit apparaat uit te pakken naar:\n\n%1$s\n\nProbleem: %2$s</string>
     <string name="setup_retry">Opnieuw controleren</string>
     <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS- of Europese versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nDe app pakt dan de spelbestanden uit en bereidt de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
     <string name="setup_problem">De gevonden spelbestanden werken niet: %1$s</string>
-    <string name="setup_choose">Kies je .wua-archief.</string>
     <string name="setup_copy">Kopieer je .wua-archief naar de map van de app en kies dan “Gebruik de bestanden in de map van de app”.</string>
     <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je .wua-archief opnieuw.</string>
     <string name="setup_extract_bad">Het archief kon niet worden uitgepakt. Kies je .wua-archief opnieuw.</string>
     <string name="setup_details">Details</string>
     <string name="setup_extract">Uit je .wua-archief uitpakken…</string>
-    <string name="setup_extract_files">Kies je spelbestanden…</string>
+    <string name="setup_extract_files">Kies je .wua van het spel</string>
+    <string name="setup_extract_folder">Kies je spelmap</string>
     <string name="extract_missing">Kies een Cemu-archief van je spel (.wua):\n\n%1$s het archief (.wua)\n\nAls de kiezer je bestand niet toont, verplaats het naar de map Download en open Downloads in de kiezer.</string>
     <string name="extract_running">Het spel uit je .wua-archief uitpakken…</string>
     <string name="extract_detail">%1$d van %2$d MB (%3$.0f MB/s)</string>
