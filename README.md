@@ -119,7 +119,7 @@ recompiled. Debugging switches: `PAINTSPLASH_DECOMP=all|none|<unit>,...`.
 
 - [x] Install custom Adreno drivers (Turnip, AdrenoTools packages)
 - [x] Bundled high-performance Turnip driver
-- [ ] Automatic fallback to the system driver
+- [x] Automatic fallback to the system driver
 
 ### Mods and tweaks
 
