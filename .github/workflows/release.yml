@@ -94,5 +94,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          APK=$(ls android/app/build/outputs/apk/release/*.apk)
+          APK="paintsplash-$TAG.apk"; cp "$(ls android/app/build/outputs/apk/release/*.apk)" "$APK"
           PRE=""; case "$TAG" in v0.*|*-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" --title "Paint Splash $TAG" $PRE --notes "Bring your own decrypted copy of Paper Mario: Color Splash (.wua or game folder). Install the APK, pick your game, and the app prepares it on your device." || gh release upload "$TAG" "$APK" --clobber
