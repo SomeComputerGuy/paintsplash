@@ -43,7 +43,7 @@ struct CompileResult {
 inline size_t clamp_per_module(size_t perModule) { return perModule ? perModule : 1500; }
 
 inline constexpr unsigned long long kJobBytes = 2461ull * 1024 * 1024 / 2;
-inline constexpr unsigned long long kReserveBytes = 1536ull << 20;
+inline constexpr unsigned long long kReserveBytes = 3ull << 30;
 
 inline unsigned jobs_by_memory(unsigned long long availableBytes) {
     unsigned long long n = availableBytes > kReserveBytes ? (availableBytes - kReserveBytes) / kJobBytes : 0;
