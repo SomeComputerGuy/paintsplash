@@ -31,6 +31,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "vk_spirv_precision.h"
 #include "../mem_writes.h"
 #include "flat_table.h"
+#include "set_pools.h"
 #include <glslang/Public/ShaderLang.h>
 
 #include <climits>
@@ -2813,7 +2814,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
 static std::unordered_map<uint64_t, VkDescriptorSet> g_set_cache;
 static HotCache<VkDescriptorSet, 1024> g_set_hot;  // the frame's sets first; cleared with g_set_cache
 static uint64_t g_set_cache_epoch = 0;  // bumped when cached sets are dropped (bind_stage's last-set check)
-static std::vector<VkDescriptorPool> g_set_pools;
+static gfx::SetPools<VkDescriptorPool> g_set_pools;
 
 static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout dsl, VkWriteDescriptorSet* writes, uint32_t nw) {
     if (VkDescriptorSet* hs = g_set_hot.find(key)) return *hs;
@@ -2824,9 +2825,9 @@ static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout
     }
     VkDescriptorSet set = VK_NULL_HANDLE;
     for (int attempt = 0; attempt < 2 && !set; attempt++) {
-        if (!g_set_pools.empty()) {
+        if (VkDescriptorPool cur = g_set_pools.current()) {
             VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-            ai.descriptorPool = g_set_pools.back();
+            ai.descriptorPool = cur;
             ai.descriptorSetCount = 1;
             ai.pSetLayouts = &dsl;
             if (vkAllocateDescriptorSets(R.device, &ai, &set) == VK_SUCCESS) break;
@@ -2838,9 +2839,11 @@ static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout
         pi.maxSets = 2048;
         pi.poolSizeCount = 2;
         pi.pPoolSizes = sizes;
-        VkDescriptorPool pool;
-        VK_CHECK(vkCreateDescriptorPool(R.device, &pi, nullptr, &pool));
-        g_set_pools.push_back(pool);
+        g_set_pools.add([&] {
+            VkDescriptorPool pool;
+            VK_CHECK(vkCreateDescriptorPool(R.device, &pi, nullptr, &pool));
+            return pool;
+        });
     }
     if (!set) fatal("cannot allocate a cached descriptor set");
     for (uint32_t i = 0; i < nw; i++) writes[i].dstSet = set;
@@ -2852,8 +2855,6 @@ static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout
 
 // A render target is being replaced by an image of another size (the resolution scale changed):
 // forget everything that refers to the old image and free it once the GPU is done with it.
-// Framebuffers and cached descriptor sets are dropped wholesale (rare); the sets stay allocated
-// in their pool until the next trim.
 void retire_image(const Image& old) { retire_images({old}); }
 
 void retire_images(const std::vector<Image>& olds) {
@@ -2881,8 +2882,11 @@ void retire_images(const std::vector<Image>& olds) {
     g_set_cache.clear();
     g_set_hot.clear();
     g_set_cache_epoch++;
+    std::vector<VkDescriptorPool> pools = g_set_pools.drop();
     std::vector<Image> imgs = olds;
-    on_complete([imgs, views, fbs] {
+    on_complete([imgs, views, fbs, pools] {
+        for (VkDescriptorPool p : pools) vkResetDescriptorPool(R.device, p, 0);
+        g_set_pools.reuse(pools);
         for (VkFramebuffer fb : fbs) vkDestroyFramebuffer(R.device, fb, nullptr);
         for (VkImageView v : views) vkDestroyImageView(R.device, v, nullptr);
         for (const Image& img : imgs) vmaDestroyImage(R.vma, img.image, img.alloc);
@@ -2893,7 +2897,9 @@ void retire_images(const std::vector<Image>& olds) {
 void descriptor_cache_trim() {
     if (g_set_cache.size() < 32768) return;
     wait_idle();
-    for (VkDescriptorPool p : g_set_pools) vkResetDescriptorPool(R.device, p, 0);
+    std::vector<VkDescriptorPool> pools = g_set_pools.drop();
+    for (VkDescriptorPool p : pools) vkResetDescriptorPool(R.device, p, 0);
+    g_set_pools.reuse(pools);
     g_set_cache.clear();
     g_set_hot.clear();
     g_set_cache_epoch++;
