@@ -28,6 +28,7 @@ struct CompileOptions {
     std::atomic<size_t>* modulesDone = nullptr;   // progress (optional)
     std::atomic<size_t>* modulesTotal = nullptr;  // set once the executable is analyzed
     std::atomic<bool>* cancel = nullptr;
+    std::atomic<long>* peakKB = nullptr;
 };
 
 struct CompileResult {
@@ -41,22 +42,30 @@ struct CompileResult {
 
 inline size_t clamp_per_module(size_t perModule) { return perModule ? perModule : 1500; }
 
-inline constexpr unsigned long long kJobBytes = 4509928ull * 1024 / 4;
+inline constexpr unsigned long long kJobBytes = 2461ull * 1024 * 1024 / 2;
+inline constexpr unsigned long long kReserveBytes = 1536ull << 20;
 
 inline unsigned jobs_by_memory(unsigned long long availableBytes) {
-    unsigned long long n = availableBytes / kJobBytes;
+    unsigned long long n = availableBytes > kReserveBytes ? (availableBytes - kReserveBytes) / kJobBytes : 0;
     return n ? (unsigned)std::min<unsigned long long>(n, UINT_MAX) : 1u;
 }
 
-inline unsigned choose_jobs(unsigned cores, unsigned long long availableBytes) {
-    unsigned byCores = cores ? std::min(cores, 4u) : 1u;
-    return std::max(1u, std::min(byCores, std::min((unsigned)((3ull << 30) / kJobBytes), jobs_by_memory(availableBytes))));
+inline unsigned jobs_by_ram_class(unsigned cores, unsigned long long totalBytes) {
+    if (!cores) return 1u;
+    return totalBytes < (7ull << 30) ? std::min(cores, 2u) : totalBytes < (14ull << 30) ? std::min(cores, 4u) : std::max(1u, cores - 1);
+}
+
+inline unsigned choose_jobs(unsigned cores, unsigned long long totalBytes, unsigned long long availableBytes) {
+    return std::max(1u, std::min(jobs_by_ram_class(cores, totalBytes), jobs_by_memory(availableBytes)));
 }
 
 unsigned long long available_memory_bytes();
+unsigned long long total_memory_bytes();
 
 // true and `res` when all object files were written; else false and `err`
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err);
+
+bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err);
 
 // how many modules compile_game will produce (for progress)
 size_t module_count(size_t functions, size_t perModule);
