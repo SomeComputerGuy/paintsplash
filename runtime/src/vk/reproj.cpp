@@ -14,6 +14,25 @@
 namespace gfx::rp {
 namespace {
 
+#define RP_CUBIC R"glsl(
+vec3 cubic(sampler2D tex, vec2 uv, float sharp) {
+ ivec2 sz = textureSize(tex, 0);
+ vec2 size = vec2(sz), tc = floor(uv * size - 0.5) + 0.5, f = uv * size - tc;
+ vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+ vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
+ vec2 t0 = (tc - 1.0) / size, t3 = (tc + 2.0) / size, t12 = (tc + w2 / w12) / size;
+ float a = w12.x * w0.y, b = w0.x * w12.y, m = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
+ vec3 c = (textureLod(tex, vec2(t12.x, t0.y), 0.0).rgb * a + textureLod(tex, vec2(t0.x, t12.y), 0.0).rgb * b +
+           textureLod(tex, t12, 0.0).rgb * m + textureLod(tex, vec2(t3.x, t12.y), 0.0).rgb * d +
+           textureLod(tex, vec2(t12.x, t3.y), 0.0).rgb * e) / (a + b + m + d + e);
+ c += sharp * (c - textureLod(tex, uv, 0.0).rgb);
+ ivec2 i = clamp(ivec2(tc - 0.5), ivec2(0), sz - 2);
+ vec3 p0 = texelFetch(tex, i, 0).rgb, p1 = texelFetch(tex, i + ivec2(1, 0), 0).rgb;
+ vec3 p2 = texelFetch(tex, i + ivec2(0, 1), 0).rgb, p3 = texelFetch(tex, i + ivec2(1, 1), 0).rgb;
+ return clamp(c, min(min(p0, p1), min(p2, p3)), max(max(p0, p1), max(p2, p3)));
+}
+)glsl"
+
 const char* kVertex = R"glsl(#version 450
 layout(location=0) out vec2 uv;
 void main() {
@@ -191,15 +210,17 @@ layout(location=0) out vec4 result;
 vec3 enc(vec3 c) {
  return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
 }
-void main() {
+)glsl" RP_CUBIC R"glsl(void main() {
  vec2 ds = vec2(textureSize(sceneImg, 0));
  vec2 dx = dFdx(src) * ds, dy = dFdy(src) * ds;
  // scene texels per pixel: about 1 where the mesh only moved; far less where a triangle spans a gap
  float area = abs(dx.x * dy.y - dx.y * dy.x);
  // a gap (stretched between something near and what is behind it) shows what is behind
  bool gap = area < 0.15;
+ vec2 sub = fract(src * ds - 0.5);
+ sub = 4.0 * sub * (1.0 - sub);
  gl_FragDepth = gap ? 0.995 : gl_FragCoord.z;
- result = vec4(enc(textureLod(sceneImg, gap ? farSrc.xy / max(farSrc.z, 1e-30) : src, 0.0).rgb), 1.0);
+ result = vec4(enc(gap ? textureLod(sceneImg, farSrc.xy / max(farSrc.z, 1e-30), 0.0).rgb : cubic(sceneImg, src, max(sub.x, sub.y))), 1.0);
  // debug: red sure, green spread, blue undecided; bright where it moves on its own
  if (p.rect.w > 1.5) result.rgb = vec3(gl_FragCoord.z / 0.99);  // debug 2: the depth (log scale)
  else if (p.rect.w > 0.5) result.rgb = mix(result.rgb, dbg.rgb * (0.4 + 0.6 * dbg.w), 0.6);
@@ -219,13 +240,19 @@ layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec
 vec3 enc(vec3 c) {
  return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
 }
+)glsl" RP_CUBIC R"glsl(vec3 pixels(vec2 uv, vec2 d) {
+ vec2 size = vec2(textureSize(warpImg, 0)), pos = uv * size - 0.5;
+ return textureLod(warpImg, (floor(pos) + 0.5 + clamp((fract(pos) - 0.5) / d + 0.5, 0.0, 1.0)) / size, 0.0).rgb;
+}
 void main() {
  vec4 c0 = textureLod(comp, uv, 0.0);
  vec2 tv = (uv - p.rect.xy) / p.rect.zw;
+ vec2 d = max(vec2(abs(dFdx(tv.x)), abs(dFdy(tv.y))) * vec2(textureSize(warpImg, 0)), vec2(1e-4));
+ bool enlarged = max(d.x, d.y) < 0.95;
  if (any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0)))) { result = c0; return; }
  float c = textureLod(covImg, tv, 0.0).r;
  if (c > 0.996) { result = c0; return; }
- vec3 moved = textureLod(warpImg, tv, 0.0).rgb;
+ vec3 moved = enlarged && p.a.w < 0.0 ? pixels(tv, d) : enlarged && p.a.w > 0.0 ? cubic(warpImg, tv, p.a.w) : textureLod(warpImg, tv, 0.0).rgb;
  if (c < 0.004) result = vec4(moved, c0.a);  // no HUD here: the moved scene
  else result = vec4(clamp(c0.rgb + (moved - enc(textureLod(sceneImg, tv, 0.0).rgb)) * (1.0 - c), 0.0, 1.0), c0.a);
  if (p.t.w > 0.5) result.rgb *= vec3(1.0, 0.6, 0.6);
@@ -1297,7 +1324,7 @@ VkImageView view_of(const Image* img) {
     return VK_NULL_HANDLE;
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], bool generate) {
+std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], float upscale, bool generate) {
     std::vector<const Image*> out;
     if (!S.w) return out;
     if ((S.generated + S.skipped) % 600 == 599)
@@ -1531,6 +1558,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             run_grid(cmd, gin, gp);
             Push cp = pc;
             cp.a[2] = gp.a[2];
+            cp.a[3] = upscale;
             Input cin[4] = {{compView, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
                             {S.gridColorView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                             {cov ? covView : S.hudMask.view, R.linearClamp, cov ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL},
