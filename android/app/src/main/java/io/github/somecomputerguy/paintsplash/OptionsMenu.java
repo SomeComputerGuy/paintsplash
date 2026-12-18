@@ -353,7 +353,7 @@ final class OptionsMenu extends Dialog {
                 hint.setTextColor(GameUi.OPTION_HINT);
                 hint.setGravity(Gravity.CENTER);
                 hint.setPadding(px(8), px(4), px(8), 0);
-                panel.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+                if (atStart) panel.addView(hint, new LinearLayout.LayoutParams(-1, -2));
                 bottom.addView(new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
             } else {
                 bottom.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
