@@ -713,4 +713,7 @@
     <string name="delete_save_done">Der Spielstand ist gelöscht.</string>
     <string name="restore_save_none">Unter der Auswahl ist kein Spielstand.</string>
     <string name="restore_save_text">Den aktuellen Spielstand durch den aus %1$s ersetzen? Das Spiel startet neu.</string>
+
+    <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
+    <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt beim nächsten Start</string>
 </resources>

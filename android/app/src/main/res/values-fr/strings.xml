@@ -713,4 +713,7 @@
     <string name="delete_save_done">La sauvegarde du jeu est supprimée.</string>
     <string name="restore_save_none">Aucune sauvegarde du jeu parmi les fichiers choisis.</string>
     <string name="restore_save_text">Remplacer la sauvegarde actuelle par celle de %1$s ? Le jeu redémarre.</string>
+
+    <string name="opt_low_latency_audio">Audio à faible latence</string>
+    <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte au prochain démarrage</string>
 </resources>

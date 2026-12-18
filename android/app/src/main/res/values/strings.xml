@@ -739,4 +739,7 @@
     <string name="delete_save_done">The game save is deleted.</string>
     <string name="restore_save_none">No game save among what was picked.</string>
     <string name="restore_save_text">Replace the current game save with the one from %1$s? The game restarts.</string>
+
+    <string name="opt_low_latency_audio">Low-latency audio</string>
+    <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Takes effect at the next start</string>
 </resources>

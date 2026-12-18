@@ -724,4 +724,6 @@
     <string name="delete_save_done">O jogo guardado foi apagado.</string>
     <string name="restore_save_none">Não há nenhum jogo guardado no que foi escolhido.</string>
     <string name="restore_save_text">Substituir o jogo guardado atual pelo de %1$s? O jogo reinicia.</string>
+    <string name="opt_low_latency_audio">Áudio de baixa latência</string>
+    <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Entra em vigor no arranque seguinte</string>
 </resources>

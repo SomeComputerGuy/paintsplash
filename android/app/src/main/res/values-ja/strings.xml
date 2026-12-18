@@ -712,4 +712,7 @@
     <string name="delete_save_done">セーブデータを削除しました。</string>
     <string name="restore_save_none">選んだものの中にセーブデータがありません。</string>
     <string name="restore_save_text">今のセーブデータを%1$sのものに置きかえますか？ゲームは再起動します。</string>
+
+    <string name="opt_low_latency_audio">低遅延オーディオ</string>
+    <string name="opt_low_latency_audio_hint">音の遅れを減らしますが、機種によってはノイズが入ることがあります。次回の起動から有効になります</string>
 </resources>

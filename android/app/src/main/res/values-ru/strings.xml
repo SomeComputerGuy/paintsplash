@@ -719,4 +719,6 @@
     <string name="delete_save_done">Сохранение игры удалено.</string>
     <string name="restore_save_none">Среди выбранного нет сохранения игры.</string>
     <string name="restore_save_text">Заменить текущее сохранение игры сохранением из %1$s? Игра перезапустится.</string>
+    <string name="opt_low_latency_audio">Звук с малой задержкой</string>
+    <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу при следующем запуске</string>
 </resources>

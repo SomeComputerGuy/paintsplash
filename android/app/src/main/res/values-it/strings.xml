@@ -713,4 +713,7 @@
     <string name="delete_save_done">Il salvataggio del gioco è stato eliminato.</string>
     <string name="restore_save_none">Nessun salvataggio del gioco tra i file scelti.</string>
     <string name="restore_save_text">Sostituire il salvataggio attuale con quello di %1$s? Il gioco si riavvia.</string>
+
+    <string name="opt_low_latency_audio">Audio a bassa latenza</string>
+    <string name="opt_low_latency_audio_hint">Riduce il ritardo del suono, ma su alcuni dispositivi può crepitare. Ha effetto al prossimo avvio</string>
 </resources>
