@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../aspect.h"
+#include "../build_info.h"
 #include "../audio_out.h"
 #include "../disc/wua.h"
 #include "../gameid.h"
@@ -253,6 +254,8 @@ JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {
                     place + "\n" + crash_info::text();
     return env->NewStringUTF(s.c_str());
 }
+
+JNI_FN(jstring, buildCommit)(JNIEnv* env, jclass) { return env->NewStringUTF(build::commit()); }
 
 
 // sound for another device (PadHost): stream 1 the TV sound, 2 the GamePad-only sounds; interleaved stereo frames

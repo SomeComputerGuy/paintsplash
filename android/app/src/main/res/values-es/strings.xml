@@ -550,6 +550,12 @@
     <string name="crash_title">El juego se cerró inesperadamente</string>
     <string name="crash_text">Se guardó un registro del fallo. Si informas del problema (por ejemplo, en una issue de GitHub), adjúntalo. Muestra dónde falló el juego, la versión de la app, la versión del juego, el modelo de tu dispositivo y los ajustes en uso. No contiene datos personales.</string>
     <string name="crash_share">Compartir el registro del fallo</string>
+    <string name="crash_github">Informar en GitHub</string>
+    <string name="crash_github_text">Esto abre en el navegador una nueva issue de Paint Splash en GitHub, con el título y un breve resumen ya rellenados. El informe completo que ves abajo se copia al portapapeles: en GitHub, mantén pulsado el cuadro de texto bajo el resumen y elige Pegar. No se envía nada hasta que publiques la issue allí.\n\nEl informe no contiene datos personales: ni ID del dispositivo, ni nombres o cuentas, ni rutas de carpetas, ni partidas guardadas. Para añadir también el archivo de registro, elige después «Compartir el registro del fallo» y adjunta el archivo a la issue.</string>
+    <string name="crash_github_paste">El informe completo del fallo está en el portapapeles. Mantén pulsado este cuadro de texto bajo esta línea y elige Pegar. Si puedes, adjunta también el archivo de registro del fallo: en la app, «Compartir el registro del fallo».</string>
+    <string name="crash_github_send">Enviar</string>
+    <string name="crash_github_packed">Los registros de arriba están comprimidos para caber en una sola issue. Aquí están como texto:</string>
+    <string name="crash_github_no_browser">No se encontró ningún navegador para abrir GitHub. El informe está en el portapapeles.</string>
     <string name="crash_without_fg">Iniciar sin generación de fotogramas</string>
     <string name="crash_share_all">Compartir los registros de fallos</string>
     <string name="game_log_share">Compartir el registro del juego</string>

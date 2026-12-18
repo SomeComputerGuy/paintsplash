@@ -90,6 +90,11 @@ final class GameDialog extends Dialog {
         return this;
     }
 
+    GameDialog imageButton(int label, int image, Runnable run) {
+        buttons.add(new Object[] {getContext().getString(label), run, true, image});
+        return this;
+    }
+
     GameDialog cancelable(boolean c) { cancelable = c; return this; }
 
     interface Capture { void got(int keyCode); }
@@ -358,13 +363,26 @@ final class GameDialog extends Dialog {
                     if (run != null) run.run();
                 }, i == buttons.size() - 1);
                 v.setMinWidth(px(130));
+                int bw = -2;
+                if (b.length > 3) {
+                    android.graphics.drawable.Drawable art = c.getDrawable((Integer) b[3]);
+                    v.setText("");
+                    v.setContentDescription((String) b[0]);
+                    v.setBackground(art);
+                    v.setBackgroundTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+                    v.setBackgroundTintList(new android.content.res.ColorStateList(
+                            new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
+                            new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF}));
+                    bw = px(52) * art.getIntrinsicWidth() / art.getIntrinsicHeight();
+                    v.setMinWidth(bw);
+                }
                 if (!(Boolean) b[2]) {
                     v.setEnabled(false);
                     v.setFocusable(false);
                     v.setAlpha(0.4f);
                 }
                 buttonViews.add(v);
-                row.addView(v, new android.view.ViewGroup.LayoutParams(-2, px(52)));
+                row.addView(v, new android.view.ViewGroup.LayoutParams(bw, px(52)));
             }
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
             rowLp.topMargin = px(18);
