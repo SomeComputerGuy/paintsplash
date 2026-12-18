@@ -111,6 +111,10 @@ final class GameDialog extends Dialog {
 
     GameDialog centred() { centred = true; return this; }
 
+    private boolean padFocus;
+
+    GameDialog padFocus() { padFocus = true; return this; }
+
     private Runnable info;
 
     GameDialog info(Runnable tap) { info = tap; return this; }
@@ -223,7 +227,7 @@ final class GameDialog extends Dialog {
 
     /** With a controller, the first row of the content / toggles, else the last enabled button (the green one). */
     private void preselect(View body, List<View> rows) {
-        if (capture != null || watch != null || !controllerConnected()) return;
+        if (capture != null || watch != null || !(padFocus || controllerConnected())) return;
         View target = null;
         ArrayList<View> f = body.getFocusables(View.FOCUS_DOWN);
         if (!f.isEmpty()) target = f.get(0);
@@ -406,6 +410,7 @@ final class GameDialog extends Dialog {
                     if (run != null) run.run();
                 }, i == primaryIndex());
                 if (red.contains(i)) GameUi.redButton(v);
+                v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
                 v.setMinWidth(px(130));
                 int bw = -2;
                 if (b.length > 3) {

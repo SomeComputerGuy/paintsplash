@@ -106,6 +106,7 @@
     <string name="cs_done">Done</string>
     <string name="cs_nothing">nothing</string>
     <string name="cs_select_hold">held: this app\'s menu</string>
+    <string name="cs_plus_hold">held: pause</string>
     <string name="cs_taken_off">No button: %1$s</string>
     <string name="opt_cancel">Cancel</string>
     <string name="opt_capture">Capture a frame</string>
@@ -671,6 +672,8 @@
     <string name="pad_leave_search">Stop looking and go back to the start?</string>
     <string name="pad_keep_looking">Keep looking</string>
     <string name="pad_back_to_game">Back to the game</string>
+    <string name="pause_title">Paused</string>
+    <string name="pause_resume">Resume</string>
     <string name="pad_connecting">Connecting to %1$s…</string>
     <string name="pad_failed">No connection: %1$s</string>
     <string name="local_network_denied">To find other devices on this Wi-Fi network, the app needs the Nearby devices permission. Allow it in this app\'s settings under Permissions > Nearby devices, then try again.</string>

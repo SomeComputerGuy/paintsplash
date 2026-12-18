@@ -101,6 +101,7 @@
     <string name="cs_done">Concluído</string>
     <string name="cs_nothing">nada</string>
     <string name="cs_select_hold">mantido: o menu desta aplicação</string>
+    <string name="cs_plus_hold">mantido: pausa</string>
     <string name="cs_taken_off">Sem botão: %1$s</string>
     <string name="opt_cancel">Cancelar</string>
     <string name="opt_capture">Guardar um fotograma</string>
@@ -661,6 +662,8 @@
     <string name="pad_leave_search">Parar de procurar e voltar ao início?</string>
     <string name="pad_keep_looking">Continuar a procurar</string>
     <string name="pad_back_to_game">Voltar ao jogo</string>
+    <string name="pause_title">Em pausa</string>
+    <string name="pause_resume">Retomar</string>
     <string name="pad_connecting">A ligar a %1$s…</string>
     <string name="pad_failed">Sem ligação: %1$s</string>
     <string name="local_network_denied">Para encontrar outros dispositivos nesta rede Wi-Fi, a aplicação precisa da autorização Dispositivos próximos. Permite-a nas definições desta aplicação em Autorizações &gt; Dispositivos próximos e tenta novamente.</string>

@@ -698,7 +698,7 @@ static void watchdog_thread() {
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
         const auto now = std::chrono::steady_clock::now();
         const uint64_t swaps = g_watch_swaps.load(std::memory_order_relaxed);
-        if (swaps != lastSwaps) {
+        if (swaps != lastSwaps || ss::paused()) {
             if (reports) LOG("[watchdog] frames again after %.1f s", std::chrono::duration<double>(now - lastChange).count());
             lastSwaps = swaps;
             lastChange = now;

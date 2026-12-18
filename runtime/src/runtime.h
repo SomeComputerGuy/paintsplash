@@ -135,6 +135,7 @@ uint64_t simulation_now();
 uint64_t to_guest(uint64_t host_ticks);
 uint64_t to_host(uint64_t guest_ticks);
 void set_guest_now(uint64_t guest_ticks);
+void stand_still(bool on);
 }
 
 // ---- HLE registration ----

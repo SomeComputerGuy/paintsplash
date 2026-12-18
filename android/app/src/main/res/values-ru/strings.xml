@@ -105,6 +105,7 @@
     <string name="cs_done">Готово</string>
     <string name="cs_nothing">ничего</string>
     <string name="cs_select_hold">удержание: меню приложения</string>
+    <string name="cs_plus_hold">удержание: пауза</string>
     <string name="cs_taken_off">Нет кнопки: %1$s</string>
     <string name="opt_cancel">Отмена</string>
     <string name="opt_capture">Снять кадр</string>
@@ -669,6 +670,8 @@
     <string name="pad_leave_search">Перестать искать и вернуться в начало?</string>
     <string name="pad_keep_looking">Продолжать поиск</string>
     <string name="pad_back_to_game">Назад в игру</string>
+    <string name="pause_title">Пауза</string>
+    <string name="pause_resume">Продолжить</string>
     <string name="pad_connecting">Подключение к %1$s…</string>
     <string name="pad_failed">Нет соединения: %1$s</string>
     <string name="local_network_denied">Чтобы находить другие устройства в этой сети Wi-Fi, приложению нужно разрешение «Устройства поблизости». Разрешите его в настройках этого приложения в разделе «Разрешения › Устройства поблизости» и повторите попытку.</string>
