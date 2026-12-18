@@ -452,8 +452,6 @@
     <string name="extract_running">Извлечение игры из вашего архива .wua…</string>
     <string name="extract_detail">%1$d из %2$d МБ (%3$.0f МБ/с)</string>
     <string name="extract_detail_short">%1$d из %2$d МБ</string>
-    <string name="extract_checking">Проверка файла игры… %1$d из %2$d МБ (%3$.0f МБ/с)</string>
-    <string name="extract_checking_short">Проверка файла игры… %1$d из %2$d МБ</string>
     <string name="work_channel">Установка игры</string>
     <string name="work_extracting">Извлечение файлов игры</string>
     <string name="work_compiling">Подготовка кода игры</string>

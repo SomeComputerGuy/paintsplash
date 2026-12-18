@@ -1,12 +1,14 @@
 // Cemu .wua archive reader and extractor (see wua.h).
 #include "wua.h"
 
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <future>
 #include <memory>
@@ -24,6 +26,8 @@ namespace {
 constexpr uint64_t kBlock = 0x10000;  // uncompressed bytes per data block
 constexpr uint32_t kBlocksPerRecord = 16, kRecordSize = 8 + 2 * kBlocksPerRecord;
 constexpr uint32_t kFooterSize = 0x90, kMagic = 0x169F52D6, kVersion = 0x61BF3A01;
+constexpr uint64_t kDropStride = 64u << 20;
+constexpr double kReadBytesPerSecond = 40.0 * (1 << 20);
 
 uint64_t be64(const uint8_t* p) {
     uint64_t v = 0;
@@ -33,18 +37,39 @@ uint64_t be64(const uint8_t* p) {
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 
-bool mkdirs(const std::string& path) {
+bool mkdirs(const std::string& path, std::vector<std::string>& made) {
     for (size_t i = 1; i <= path.size(); i++)
         if (i == path.size() || path[i] == '/') {
             std::string d = path.substr(0, i);
-            if (mkdir(d.c_str(), 0755) != 0 && errno != EEXIST) return false;
+            if (mkdir(d.c_str(), 0755) == 0) made.push_back(d);
+            else if (errno != EEXIST) return false;
         }
     return true;
+}
+
+void pace(size_t n) {
+    using clock = std::chrono::steady_clock;
+    static std::mutex mu;
+    static clock::time_point next;
+    clock::time_point start;
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        start = std::max(next, clock::now());
+        next = start + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(n / kReadBytesPerSecond));
+    }
+    std::this_thread::sleep_until(start);
+}
+
+void drop_cache(int fd, uint64_t offset, uint64_t size, bool written) {
+    if (size == 0) return;
+    if (written) syscall(SYS_sync_file_range, fd, (off_t)offset, (off_t)size, SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER);
+    posix_fadvise(fd, (off_t)offset, (off_t)size, POSIX_FADV_DONTNEED);
 }
 
 }  // namespace
 
 bool Archive::read(uint64_t offset, void* out, size_t n) const {
+    pace(n);
     auto* o = (uint8_t*)out;
     while (n > 0) {
         ssize_t r = pread(fd_, o, n, (off_t)offset);
@@ -77,7 +102,7 @@ void Archive::collect(const std::vector<Node>& tree, uint32_t dir, const std::st
     }
 }
 
-bool Archive::open(int fd, const std::function<bool(uint64_t, uint64_t)>& checked, std::string& err) {
+bool Archive::open(int fd, std::string& err) {
     fd_ = fd;
     struct stat st{};
     if (fstat(fd, &st) != 0 || (uint64_t)st.st_size < kFooterSize) return err = "the archive can't be read", false;
@@ -88,7 +113,6 @@ bool Archive::open(int fd, const std::function<bool(uint64_t, uint64_t)>& checke
     if (be64(f + 0x80) != fileSize) return err = "the archive is incomplete", false;
     fileSize_ = fileSize;
     memcpy(hash_, f + 96, 32);
-    if (!verify(checked, err)) return false;
     uint64_t sec[6][2];
     for (int i = 0; i < 6; i++) {
         sec[i][0] = be64(f + i * 16);
@@ -196,6 +220,21 @@ bool Archive::open(int fd, const std::function<bool(uint64_t, uint64_t)>& checke
     std::unordered_set<std::string> seen;
     for (auto& f : bestFiles)
         if (seen.insert(f.path).second) files_.push_back(f);
+    std::stable_sort(files_.begin(), files_.end(), [](const File& a, const File& b) { return a.offset < b.offset; });
+    blocks_.clear();
+    uint64_t storedEnd = 0;
+    for (auto& f : files_) {
+        if (f.size == 0) continue;
+        uint64_t b = f.offset / kBlock;
+        if (!blocks_.empty() && b <= blocks_.back()) b = blocks_.back() + 1;
+        for (; b <= (f.offset + f.size - 1) / kBlock; b++) {
+            uint64_t at;
+            uint32_t stored;
+            if (!block_at(b, at, stored) || at < storedEnd) return files_.clear(), err = "the archive is damaged", false;
+            storedEnd = at + stored;
+            blocks_.push_back(b);
+        }
+    }
     titleId_.clear();
     const std::string& picked = bestTitle->name;
     if (picked.size() >= 16) {
@@ -210,124 +249,136 @@ bool Archive::open(int fd, const std::function<bool(uint64_t, uint64_t)>& checke
     return true;
 }
 
-bool Archive::verify(const std::function<bool(uint64_t, uint64_t)>& checked, std::string& err) {
+bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err) {
+    struct Out {
+        const File* f;
+        FILE* file;
+        uint64_t pos, kept;
+    };
+    std::vector<Out> active;
+    std::vector<std::string> made, parts;
+    std::string ferr;
+    bool damaged = false;
+    size_t nextFile = 0, nextBlock = 0;
+    auto flush = [&](Out& o) {
+        fflush(o.file);
+        drop_cache(fileno(o.file), o.kept - o.f->offset, o.pos - o.kept, true);
+        o.kept = o.pos;
+    };
+    auto close_done = [&] {
+        for (size_t k = 0; k < active.size();) {
+            Out& o = active[k];
+            if (o.pos < o.f->offset + o.f->size) {
+                k++;
+                continue;
+            }
+            flush(o);
+            bool ok = fclose(o.file) == 0;
+            std::string path = o.f->path;
+            active.erase(active.begin() + (ptrdiff_t)k);
+            if (!ok) return ferr = "cannot write " + path + " (storage full?)", false;
+        }
+        return true;
+    };
+    auto start_files = [&](uint64_t before) {
+        for (; nextFile < files_.size() && files_[nextFile].offset < before; nextFile++) {
+            const File& f = files_[nextFile];
+            std::string dst = outDir + "/" + f.path;
+            if (!mkdirs(dst.substr(0, dst.find_last_of('/')), made)) return ferr = "cannot create a folder for " + f.path, false;
+            FILE* file = fopen((dst + ".part").c_str(), "wb");
+            if (!file) return ferr = "cannot write " + f.path, false;
+            parts.push_back(dst);
+            active.push_back({&f, file, f.offset, f.offset});
+        }
+        return close_done();
+    };
+    auto put = [&](uint64_t b, const uint8_t* src, size_t have) {
+        uint64_t lo = b * kBlock, hi = lo + kBlock;
+        if (!start_files(hi)) return false;
+        for (Out& o : active) {
+            uint64_t to = std::min(o.f->offset + o.f->size, hi);
+            if (o.pos >= to) continue;
+            if (o.pos < lo || to - lo > have) return damaged = true, false;
+            size_t n = (size_t)(to - o.pos);
+            if (fwrite(src + (o.pos - lo), 1, n, o.file) != n) return ferr = "cannot write " + o.f->path + " (storage full?)", false;
+            o.pos = to;
+            if (o.pos - o.kept >= kDropStride) flush(o);
+        }
+        return close_done();
+    };
+    auto stored_at = [&](size_t j) {
+        uint64_t at;
+        uint32_t stored;
+        block_at(blocks_[j], at, stored);
+        return std::make_pair(dataOffset_ + at, stored);
+    };
+
+    std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
     shasum::Sha256 sha;
-    std::vector<uint8_t> cur(4u << 20), next(cur.size());
-    uint64_t hashAt = fileSize_ - kFooterSize + 96;
+    std::vector<uint8_t> cur(4u << 20), next(cur.size()), win, block(kBlock);
+    uint64_t hashAt = fileSize_ - kFooterSize + 96, winAt = 0;
     auto chunk = [&](uint64_t pos) { return (size_t)std::min<uint64_t>(cur.size(), fileSize_ - pos); };
     auto read_ahead = [&](uint64_t pos) {
         return std::async(std::launch::async, [this, p = next.data(), pos, n = chunk(pos)] { return read(pos, p, n); });
     };
+    if (progress) progress(0, fileSize_);
     std::future<bool> ahead = read_ahead(0);
-    for (uint64_t pos = 0; pos < fileSize_;) {
+    for (uint64_t pos = 0; pos < fileSize_ && ferr.empty();) {
         size_t n = chunk(pos);
-        if (!ahead.get()) return err = "the archive can't be read", false;
+        if (!ahead.get()) {
+            ferr = "the archive can't be read";
+            break;
+        }
         cur.swap(next);
         if (pos + n < fileSize_) ahead = read_ahead(pos + n);
-        for (uint64_t i = std::max(pos, hashAt); i < std::min(pos + n, hashAt + 32); i++) cur[i - pos] = 0;
-        sha.update(cur.data(), n);
-        pos += n;
-        if (checked && !checked(pos, fileSize_)) return err = "cancelled", false;
-    }
-    uint8_t d[32];
-    sha.final(d);
-    if (memcmp(d, hash_, 32) != 0) return err = "the archive is damaged: its SHA-256 does not match (incomplete download or copy, or a disk error)", false;
-    return true;
-}
-
-bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t, const std::string&)>& progress,
-                      std::string& err) {
-    std::vector<const File*> todo;
-    uint64_t total = 0;
-    for (auto& f : files_) {
-        todo.push_back(&f);
-        total += f.size;
-    }
-    std::sort(todo.begin(), todo.end(), [](const File* a, const File* b) { return a->size > b->size; });
-    if (progress) progress(0, total, "");
-    std::atomic<size_t> next{0};
-    std::atomic<uint64_t> done{0};
-    std::atomic<bool> stop{false};
-    std::mutex mu;
-    std::string firstErr;
-    auto report = [&](const std::string& name) {
-        std::lock_guard<std::mutex> lk(mu);
-        if (progress && !progress(done.load(), total, name)) stop = true;
-    };
-    auto fail = [&](const std::string& why) {
-        std::lock_guard<std::mutex> lk(mu);
-        if (firstErr.empty()) firstErr = why;
-        stop = true;
-    };
-    auto worker = [&] {
-        std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
-        std::vector<uint8_t> packed(kBlock), block(kBlock);
-        for (size_t i; !stop && (i = next++) < todo.size();) {
-            const File& f = *todo[i];
-            std::string dst = outDir + "/" + f.path;
-            if (!mkdirs(dst.substr(0, dst.find_last_of('/')))) return fail("cannot create a folder for " + f.path);
-            std::string tmp = dst + ".part";
-            FILE* out = fopen(tmp.c_str(), "wb");
-            if (!out) return fail("cannot write " + f.path);
-            std::string ferr;
-            uint64_t pos = f.offset, end = f.offset + f.size, sinceReport = 0;
-            while (pos < end && !stop) {
-                uint64_t at;
-                uint32_t stored;
-                if (!block_at(pos / kBlock, at, stored)) {
-                    ferr = "the archive is damaged (" + f.path + ")";
-                    break;
-                }
-                if (!read(dataOffset_ + at, packed.data(), stored)) {
-                    ferr = "the archive can't be read";
-                    break;
-                }
+        if (!damaged) {
+            win.insert(win.end(), cur.begin(), cur.begin() + (ptrdiff_t)n);
+            for (; nextBlock < blocks_.size(); nextBlock++) {
+                auto [at, stored] = stored_at(nextBlock);
+                if (at + stored > pos + n) break;
+                const uint8_t* src = win.data() + (at - winAt);
                 size_t have = kBlock;
-                const uint8_t* src = packed.data();
-                if (stored < kBlock) {  // a full-size block is stored as is
-                    have = ZSTD_decompressDCtx(dctx.get(), block.data(), kBlock, packed.data(), stored);
-                    if (ZSTD_isError(have)) {
-                        ferr = "the archive is damaged (" + f.path + ")";
-                        break;
-                    }
+                if (stored < kBlock) {
+                    have = ZSTD_decompressDCtx(dctx.get(), block.data(), kBlock, src, stored);
                     src = block.data();
                 }
-                size_t within = (size_t)(pos % kBlock), n = (size_t)std::min<uint64_t>(kBlock - within, end - pos);
-                if (within + n > have) {
-                    ferr = "the archive is damaged (" + f.path + ")";
+                if (ZSTD_isError(have)) {
+                    damaged = true;
                     break;
                 }
-                if (fwrite(src + within, 1, n, out) != n) {
-                    ferr = "cannot write " + f.path + " (storage full?)";
-                    break;
-                }
-                pos += n;
-                done += n;
-                if ((sinceReport += n) >= (4u << 20)) {
-                    sinceReport = 0;
-                    report(f.path);
-                }
+                if (!put(blocks_[nextBlock], src, have)) break;
             }
-            bool ok = (fclose(out) == 0) && pos == end && ferr.empty();
-            if (!ok) {
-                remove(tmp.c_str());
-                if (!stop || !ferr.empty()) fail(ferr.empty() ? "cancelled" : ferr);
-                return;
-            }
-            if (rename(tmp.c_str(), dst.c_str()) != 0) return fail("cannot write " + f.path);
-            report(f.path);
+            uint64_t keep = nextBlock < blocks_.size() ? std::min(stored_at(nextBlock).first, pos + n) : pos + n;
+            win.erase(win.begin(), win.begin() + (ptrdiff_t)(keep - winAt));
+            winAt = keep;
         }
-    };
-    unsigned n = std::max(1u, std::min(6u, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (unsigned t = 0; t < n; t++) pool.emplace_back(worker);
-    for (auto& t : pool) t.join();
-    if (stop) {
-        err = firstErr.empty() ? "cancelled" : firstErr;
-        return false;
+        for (uint64_t i = std::max(pos, hashAt); i < std::min(pos + n, hashAt + 32); i++) cur[i - pos] = 0;
+        sha.update(cur.data(), n);
+        drop_cache(fd_, pos, n, false);
+        pos += n;
+        if (progress && !progress(pos, fileSize_)) ferr = "cancelled";
     }
-    if (progress) progress(total, total, "");
-    return true;
+    if (ferr.empty() && !damaged && start_files(UINT64_MAX) && (nextBlock < blocks_.size() || !active.empty()))
+        ferr = "the archive is damaged";
+    if (ferr.empty()) {
+        uint8_t d[32];
+        sha.final(d);
+        if (memcmp(d, hash_, 32) != 0)
+            ferr = "the archive is damaged: its SHA-256 does not match (incomplete download or copy, or a disk error)";
+        else if (damaged)
+            ferr = "the archive is damaged";
+    }
+    size_t renamed = 0;
+    while (ferr.empty() && renamed < parts.size())
+        if (rename((parts[renamed] + ".part").c_str(), parts[renamed].c_str()) == 0) renamed++;
+        else ferr = "cannot write " + parts[renamed];
+    drop_cache(fd_, 0, fileSize_, false);
+    if (ferr.empty()) return true;
+    for (Out& o : active) fclose(o.file);
+    for (size_t k = 0; k < parts.size(); k++) remove((parts[k] + (k < renamed ? "" : ".part")).c_str());
+    for (auto d = made.rbegin(); d != made.rend(); ++d) rmdir(d->c_str());
+    err = ferr;
+    return false;
 }
 
 }  // namespace disc
