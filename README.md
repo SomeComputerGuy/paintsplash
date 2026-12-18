@@ -14,7 +14,7 @@ The recompiled game works now. The decompilation of the game into C++ is a work 
 its own repository, [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp);
 you do not need it to play.
 
-**Beta.** v0.0.1 is the first release. It is playable on the AYN Thor, the only device it has
+**Beta.** v0.0.1 is the first release; v0.1.0-rc1 is a test release of the next one. It is playable on the AYN Thor, the only device it has
 been tested on. Expect bugs.
 
 **No game files are included.** You need your own dump of the game. Nothing here helps you get one.
@@ -58,7 +58,7 @@ Steps:
   keyboard.
 - If you stop the compile, resuming it can fail with an out-of-memory error.
 
-Fixes for all three are planned for 0.1.0.
+v0.1.0-rc1, a test release, fixes all three. It has not been tested on the AYN Thor yet.
 
 ### Recommended settings (AYN Thor)
 
@@ -153,7 +153,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Saves and settings
 
 - [x] Back up, restore and delete the game save
-- [ ] Save states
+- [x] Save states (v0.1.0-rc1, not yet tested on the Thor)
 - [ ] Back up and restore settings (in the app, untested)
 
 ### Controls
