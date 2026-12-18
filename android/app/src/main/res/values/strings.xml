@@ -24,7 +24,6 @@
     <string name="fg_dll_tested_hint">Installed: a tested version</string>
     <string name="fg_dll_untested_hint">Installed: an untested version (frames may look wrong)</string>
     <string name="fg_error">Frame generation isn\'t working: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Performance</string>
     <string name="fg_quality">Quality</string>
     <string name="opt_fg_network_hint">Quality looks smoother and is more demanding</string>
@@ -34,13 +33,16 @@
     <string name="gpu_driver_install">Install driver package…</string>
     <string name="gpu_driver_install_hint">A driver .zip in the AdrenoTools format</string>
     <string name="gpu_driver_remove">Remove</string>
+    <string name="gpu_driver_remove_named">Remove %1$s</string>
+    <string name="gpu_driver_remove_confirm">Remove this driver package from the app?</string>
     <string name="gpu_driver_running">Running now: %1$s</string>
     <string name="gpu_driver_system">System driver</string>
     <string name="gpu_driver_system_hint">The driver that came with the device</string>
     <string name="gpu_driver_use">Use</string>
     <string name="interp_off">30 fps</string>
-    <string name="fps_generated">60 fps</string>
-    <string name="opt_interp_hint">60 fps adds a generated frame between the game\'s own frames</string>
+    <string name="fps_builtin">60 fps built-in</string>
+    <string name="fps_lossless">%1$d fps Lossless</string>
+    <string name="opt_interp_hint">Built-in adds a generated frame between the game\'s own frames; Lossless uses your Lossless.dll</string>
     <string name="opt_about">About</string>
     <string name="opt_aniso">Sharper textures at an angle</string>
     <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
@@ -126,8 +128,6 @@
     <string name="opt_fg_choose_dll">Select Lossless.dll</string>
     <string name="opt_fg_flow">Motion detail</string>
     <string name="opt_fg_flow_hint">Detail of the motion tracking. Lower is faster.</string>
-    <string name="opt_fg_multiplier">Multiplier</string>
-    <string name="opt_fg_multiplier_hint">Frames shown per game frame. More than this screen can show adds no frames.</string>
     <string name="opt_fg_network">Mode</string>
     <string name="opt_fg_remove_confirm">Remove Lossless.dll from the app? Frame generation stays off until you select it again.</string>
     <string name="opt_fg_remove_dll">Remove Lossless.dll</string>
@@ -143,9 +143,7 @@
     <string name="opt_import_hint">Brings back save states or settings from a backup. Restoring settings restarts the game.</string>
     <string name="opt_interp">Frame rate</string>
     <string name="opt_language">Game language</string>
-    <string name="opt_language_hint">The languages of your copy of the game; applies after a restart</string>
-    <string name="opt_menu_language">Menu language</string>
-    <string name="opt_menu_language_hint">The language of the app\'s menus, hints and dialogs; applies after a restart</string>
+    <string name="opt_language_hint">The language of your copy of the game, used for the game and the app; applies after a restart</string>
     <string name="opt_last_slot">Last session</string>
     <string name="opt_layout">Screen layout</string>
     <string name="opt_layout_hint">Inset: the other picture small in a corner. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
@@ -271,6 +269,22 @@
     <string name="opt_onscreen_hint">Hide until touched: hidden while you use a controller, back when you touch the screen. Never: only the menu button stays.</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
+    <string name="opt_menu_place">Menu button position</string>
+    <string name="opt_menu_place_hint">Where the menu button sits. If on-screen controls are in the way, it moves beside them.</string>
+    <string-array name="menu_places">
+        <item>Top left</item>
+        <item>Top center</item>
+        <item>Top right</item>
+        <item>Bottom left</item>
+        <item>Bottom center</item>
+        <item>Bottom right</item>
+    </string-array>
+    <string name="opt_menu_screen">Menu button screen</string>
+    <string name="opt_menu_screen_hint">Top: over the game. Bottom: on the lower screen, beside the GamePad picture. The menu always opens on the top screen.</string>
+    <string-array name="menu_screens">
+        <item>Top</item>
+        <item>Bottom</item>
+    </string-array>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_pad_hint">Controller: hold Select or press Home to open and close · L / R switch tabs · D-pad moves and changes values · right button selects · bottom button goes back</string>
@@ -530,8 +544,7 @@
     <string name="packs_error">Doesn\'t work: %s</string>
     <string name="packs_nothing">Nothing this app can use</string>
     <string name="packs_restart_ask">Mod pack changes apply after a restart. Restart the game now? Progress since your last save will be lost.</string>
-    <string name="language_restart">The game uses the new language after a restart.</string>
-    <string name="menu_language_restart">The menus use the new language after a restart.</string>
+    <string name="language_restart">The game and the app use the new language after a restart.</string>
     <string name="cache_loading">Loading the shader cache…</string>
     <string name="cache_loading_detail">%1$,d shaders loaded</string>
     <string name="headstart_building">Finding the game\'s shaders in your game files… This happens only once.</string>
@@ -552,7 +565,7 @@
     <string name="gpu_lost_system_driver">Back to the system driver</string>
     <string name="gpu_driver_later">Later</string>
     <string name="gpu_driver_switch">Switch to %1$s? The game restarts. The first start with a new driver takes longer.</string>
-    <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the system driver?</string>
+    <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the driver that comes with the app?</string>
     <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again at Graphics > Advanced > GPU driver.</string>
     <string name="crash_title">The game closed unexpectedly</string>
     <string name="crash_text">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data.</string>

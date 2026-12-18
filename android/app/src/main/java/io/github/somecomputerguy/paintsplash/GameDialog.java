@@ -95,6 +95,12 @@ final class GameDialog extends Dialog {
         return this;
     }
 
+    private int primary = -1;
+
+    GameDialog primary() { primary = buttons.size() - 1; return this; }
+
+    private int primaryIndex() { return primary >= 0 ? primary : buttons.size() - 1; }
+
     GameDialog cancelable(boolean c) { cancelable = c; return this; }
 
     interface Capture { void got(int keyCode); }
@@ -210,6 +216,7 @@ final class GameDialog extends Dialog {
         ArrayList<View> f = body.getFocusables(View.FOCUS_DOWN);
         if (!f.isEmpty()) target = f.get(0);
         else if (!rows.isEmpty()) target = rows.get(0);
+        else if (primaryIndex() >= 0 && primaryIndex() < buttonViews.size() && buttonViews.get(primaryIndex()).isEnabled()) target = buttonViews.get(primaryIndex());
         else for (int i = buttonViews.size() - 1; i >= 0 && target == null; i--)
             if (buttonViews.get(i).isEnabled()) target = buttonViews.get(i);
         if (target == null) return;
@@ -265,9 +272,10 @@ final class GameDialog extends Dialog {
 
         Context c = getContext();
         FrameLayout root = new FrameLayout(c);
+        int screenW = c.getResources().getDisplayMetrics().widthPixels, screenH = c.getResources().getDisplayMetrics().heightPixels;
+        int maxW = Math.min(screenW - px(64), px(760));
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        int screenW = c.getResources().getDisplayMetrics().widthPixels, screenH = c.getResources().getDisplayMetrics().heightPixels;
         float unit = Math.min(screenW / 1280f, screenH / 720f);
         card.setBackground(new GameUi.Parchment(c));
         int frame = Math.round(52 * unit);  // (clear of the blue line along it)
@@ -278,7 +286,7 @@ final class GameDialog extends Dialog {
             card.getBackground().getPadding(pad);
             card.setPadding(pad.left + px(6), pad.top + px(2), pad.right + px(6), pad.bottom + px(4));
         }
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Math.min(screenW - px(64), px(760)), -2,
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2,
                 top ? Gravity.CENTER_HORIZONTAL | Gravity.TOP : Gravity.CENTER);
         clp.topMargin = top ? px(28) : px(8);
         clp.bottomMargin = px(8);  // (the card fits the screen: the scrolling part shrinks, the buttons stay in view)
@@ -337,6 +345,7 @@ final class GameDialog extends Dialog {
                 super.onMeasure(wSpec, hSpec);
             }
         };
+        GameUi.themeScroll(scroll);
         scroll.addView(body);
         this.scroll = scroll;
         card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
@@ -361,7 +370,7 @@ final class GameDialog extends Dialog {
                 TextView v = GameUi.artButton(c, (String) b[0], x -> {
                     dismiss();
                     if (run != null) run.run();
-                }, i == buttons.size() - 1);
+                }, i == primaryIndex());
                 v.setMinWidth(px(130));
                 int bw = -2;
                 if (b.length > 3) {
@@ -387,6 +396,22 @@ final class GameDialog extends Dialog {
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
             rowLp.topMargin = px(18);
             card.addView(row, rowLp);
+        }
+        if (within == null) {
+            int inner = 0;
+            if (messageView != null) inner = (int) Math.ceil(android.text.Layout.getDesiredWidth(message, messageView.getPaint()));
+            for (int i = 0; i < card.getChildCount(); i++) {
+                View v = card.getChildAt(i);
+                if (v == scroll) continue;
+                v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+                inner = Math.max(inner, v.getMeasuredWidth());
+            }
+            if (content != null) {
+                content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+                inner = Math.max(inner, content.getMeasuredWidth());
+            }
+            int wanted = inner + card.getPaddingLeft() + card.getPaddingRight() + scroll.getPaddingLeft() + scroll.getPaddingRight();
+            clp.width = Math.max(Math.min(maxW, px(420)), Math.min(maxW, wanted));
         }
         setContentView(root);
         MainActivity.checkButtons("dialog " + title, root);

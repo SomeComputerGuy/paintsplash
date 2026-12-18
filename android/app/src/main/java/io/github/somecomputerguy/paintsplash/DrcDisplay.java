@@ -104,6 +104,28 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         update();
     }
 
+    private boolean menuWanted, menuHere;
+    private int menuPlace;
+
+    void setMenu(boolean bottom, int place) {
+        menuWanted = bottom;
+        menuPlace = place;
+        menuChanged();
+    }
+
+    boolean menuHere() { return menuHere; }
+
+    void menuChanged() {
+        if (screen != null) screen.menuChanged();
+        else menuHere(false);
+    }
+
+    private void menuHere(boolean on) {
+        if (on == menuHere) return;
+        menuHere = on;
+        activity.menuScreenChanged();
+    }
+
     void release() {
         wanted = false;
         clearFailure();
@@ -116,7 +138,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (s.tv) Native.tvOutSurfaceChanged(null); else if (remote == null) Native.drcSurfaceChanged(null);
     }
 
-    private void dismissScreen(Screen s) { if (screen == s) screen = null; ++generation; publishNull(s); s.dismiss(); }
+    private void dismissScreen(Screen s) { if (screen == s) screen = null; ++generation; publishNull(s); s.dismiss(); menuChanged(); }
 
     private void clearFailure() {
         failedDisplay = -1; invalidShows = 0;
@@ -145,6 +167,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                         screen = null;
                         ++generation;
                         publishNull(s);
+                        menuChanged();
                         listener.onDrcDisplayChanged(false);
                         scheduleRecovery(generation, 500);
                     }
@@ -181,7 +204,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private android.view.Surface surface;
         private final java.util.function.BooleanSupplier remoteActive;
         private final long token;
-        private final float[] pic = new float[4], uv = new float[2];
+        private final float[] pic = new float[4], uv = new float[2], menu = new float[4];
+        private View menuView;
+        private final android.graphics.Paint art = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        private boolean menuShown, menuDown;
         private int touchPointer = -1;
         private float lastX, lastY;
         boolean tv;
@@ -204,6 +230,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setOnTouchListener((view, e) -> touch(e));
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            menuView = new View(getContext()) {
+                @Override protected void onDraw(Canvas c) { drawMenu(c); }
+                @Override protected void onSizeChanged(int w, int h, int ow, int oh) { menuChanged(); }
+                @Override public boolean onTouchEvent(MotionEvent e) { return menuTouch(e); }
+            };
+            root.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
             setContentView(root);
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             WindowInsetsController c = getWindow().getInsetsController();
@@ -246,9 +278,54 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         void setTv(boolean now) {
             if (tv == now) return;
             tv = now;
+            menuChanged();
             if (surface != null && now) { Native.drcSurfaceChanged(null); Native.setDrcPhysical(0, 0); Native.setTvPhysical(w, h); Native.tvOutSurfaceChanged(surface); }
             else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); }
             if (now && touchPointer != -1) { touchPointer = -1; sendTouch(false, lastX, lastY); }
+        }
+
+        void menuChanged() {
+            int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
+            boolean on = false;
+            if (menuWanted && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
+                float d = getContext().getResources().getDisplayMetrics().density;
+                DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
+                on = DrcMenu.place(menuPlace, vw, vh, pic, Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d), 28 * d, menu);
+            }
+            menuShown = on;
+            if (!on) menuDown = false;
+            if (on) GameIcons.prepare(activity, menuView::invalidate);
+            if (menuView != null) menuView.invalidate();
+            menuHere(on);
+        }
+
+        private void drawMenu(Canvas c) {
+            if (!menuShown) return;
+            android.graphics.drawable.Drawable plate = new GameUi.GameButton(getContext(),
+                    menuDown ? GameIcons.VALUE_PRESSED : GameIcons.VALUE, menuDown ? R.drawable.setup_btn_pressed : R.drawable.setup_btn_normal);
+            plate.setBounds(Math.round(menu[0]), Math.round(menu[1]), Math.round(menu[2]), Math.round(menu[3]));
+            plate.draw(c);
+            GameUi.drawFit(c, GameUi.bitmap(getContext(), R.drawable.ctl_menu_lines), (menu[0] + menu[2]) / 2,
+                    (menu[1] + menu[3]) / 2, (menu[3] - menu[1]) * 0.6f, art);
+        }
+
+        private boolean menuTouch(MotionEvent e) {
+            if (!menuShown) return false;
+            boolean in = e.getX() >= menu[0] && e.getX() <= menu[2] && e.getY() >= menu[1] && e.getY() <= menu[3];
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) {
+                if (!in) return false;
+                menuDown = true;
+            } else if (a == MotionEvent.ACTION_MOVE) {
+                if (menuDown == in) return true;
+                menuDown = in;
+            } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                boolean open = menuDown && in && a == MotionEvent.ACTION_UP;
+                menuDown = false;
+                if (open) activity.onMenu();
+            } else return true;
+            menuView.invalidate();
+            return true;
         }
 
         private boolean touch(MotionEvent e) {

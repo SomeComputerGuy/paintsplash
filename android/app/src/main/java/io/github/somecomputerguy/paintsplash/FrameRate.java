@@ -1,0 +1,29 @@
+package io.github.somecomputerguy.paintsplash;
+
+final class FrameRate {
+    static final int OFF = 0, BUILTIN = 1;
+
+    private FrameRate() {}
+
+    static int[] values(boolean dll, float displayHz) {
+        int[] out = new int[5];
+        int n = 0;
+        out[n++] = OFF;
+        out[n++] = BUILTIN;
+        if (dll)
+            for (int m = 2; m <= 4; m++)
+                if (30 * m <= displayHz * 1.1f) out[n++] = m;
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    static int current(boolean builtin, boolean lossless, int multiplier, int[] rates) {
+        if (builtin) return BUILTIN;
+        if (!lossless) return OFF;
+        for (int r : rates) if (r == multiplier && r >= 2) return r;
+        return OFF;
+    }
+
+    static boolean builtin(int rate) { return rate == BUILTIN; }
+
+    static boolean lossless(int rate) { return rate >= 2; }
+}

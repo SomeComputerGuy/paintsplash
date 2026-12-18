@@ -20,7 +20,6 @@
     <string name="fg_dll_tested_hint">Geïnstalleerd: een geteste versie</string>
     <string name="fg_dll_untested_hint">Geïnstalleerd: een niet-geteste versie (frames kunnen er verkeerd uitzien)</string>
     <string name="fg_error">Framegeneratie werkt niet: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Prestaties</string>
     <string name="fg_quality">Kwaliteit</string>
     <string name="opt_fg_network_hint">Kwaliteit oogt vloeiender en is zwaarder</string>
@@ -30,13 +29,16 @@
     <string name="gpu_driver_install">Driverpakket installeren…</string>
     <string name="gpu_driver_install_hint">Een driver-.zip in AdrenoTools-formaat</string>
     <string name="gpu_driver_remove">Verwijderen</string>
+    <string name="gpu_driver_remove_named">%1$s verwijderen</string>
+    <string name="gpu_driver_remove_confirm">Dit driverpakket uit de app verwijderen?</string>
     <string name="gpu_driver_running">Nu actief: %1$s</string>
     <string name="gpu_driver_system">Systeemdriver</string>
     <string name="gpu_driver_system_hint">De driver die bij het apparaat werd geleverd</string>
     <string name="gpu_driver_use">Gebruiken</string>
     <string name="interp_off">30 fps</string>
-    <string name="fps_generated">60 fps</string>
-    <string name="opt_interp_hint">60 fps voegt een gegenereerde frame toe tussen de frames van het spel</string>
+    <string name="fps_builtin">60 fps ingebouwd</string>
+    <string name="fps_lossless">%1$d fps Lossless</string>
+    <string name="opt_interp_hint">Ingebouwd voegt een gegenereerde frame toe tussen de frames van het spel; Lossless gebruikt je Lossless.dll</string>
     <string name="opt_about">Over</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
@@ -121,8 +123,6 @@
     <string name="opt_fg_choose_dll">Lossless.dll selecteren</string>
     <string name="opt_fg_flow">Bewegingsdetail</string>
     <string name="opt_fg_flow_hint">Detail van het volgen van beweging. Lager is sneller.</string>
-    <string name="opt_fg_multiplier">Vermenigvuldiger</string>
-    <string name="opt_fg_multiplier_hint">Frames per spelframe getoond. Meer dan dit scherm kan tonen voegt geen frames toe.</string>
     <string name="opt_fg_network">Modus</string>
     <string name="opt_fg_remove_confirm">Lossless.dll uit de app verwijderen? Framegeneratie blijft uit tot je hem opnieuw selecteert.</string>
     <string name="opt_fg_remove_dll">Lossless.dll verwijderen</string>
@@ -138,9 +138,7 @@
     <string name="opt_import_hint">Haalt save states of instellingen terug uit een back-up. Instellingen herstellen herstart het spel.</string>
     <string name="opt_interp">Framerate</string>
     <string name="opt_language">Speltaal</string>
-    <string name="opt_language_hint">De talen van jouw exemplaar van het spel; wordt toegepast na een herstart</string>
-    <string name="opt_menu_language">Menutaal</string>
-    <string name="opt_menu_language_hint">De taal van de menu\'s, tips en dialogen van de app; wordt toegepast na een herstart</string>
+    <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en de app; geldt na een herstart</string>
     <string name="opt_last_slot">Laatste sessie</string>
     <string name="opt_layout">Schermindeling</string>
     <string name="opt_layout_hint">Inzet: het andere beeld klein in een hoek. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
@@ -266,6 +264,22 @@
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop blijft.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
+    <string name="opt_menu_place">Plaats van de menuknop</string>
+    <string name="opt_menu_place_hint">Waar de menuknop staat. Staat daar besturing op het scherm, dan schuift hij ernaast.</string>
+    <string-array name="menu_places">
+        <item>Linksboven</item>
+        <item>Midden boven</item>
+        <item>Rechtsboven</item>
+        <item>Linksonder</item>
+        <item>Midden onder</item>
+        <item>Rechtsonder</item>
+    </string-array>
+    <string name="opt_menu_screen">Scherm van de menuknop</string>
+    <string name="opt_menu_screen_hint">Boven: over het spel. Onder: op het onderste scherm, naast het GamePad-beeld. Het menu opent altijd op het bovenste scherm.</string>
+    <string-array name="menu_screens">
+        <item>Boven</item>
+        <item>Onder</item>
+    </string-array>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_pad_hint">Controller: houd Select ingedrukt of druk op Home om te openen en sluiten · L / R wisselt van tabblad · D-pad beweegt en verandert waarden · rechterknop selecteert · onderste knop gaat terug</string>
@@ -522,8 +536,7 @@
     <string name="packs_error">Werkt niet: %s</string>
     <string name="packs_nothing">Niets dat deze app kan gebruiken</string>
     <string name="packs_restart_ask">Wijzigingen in modpakketten werken na een herstart. Het spel nu herstarten? Voortgang sinds je laatste save gaat verloren.</string>
-    <string name="language_restart">Het spel gebruikt de nieuwe taal na een herstart.</string>
-    <string name="menu_language_restart">De menu\'s gebruiken de nieuwe taal na een herstart.</string>
+    <string name="language_restart">Het spel en de app gebruiken de nieuwe taal na een herstart.</string>
     <string name="cache_loading">Shadercache laden…</string>
     <string name="cache_loading_detail">%1$,d shaders geladen</string>
     <string name="headstart_building">De shaders van het spel in je spelbestanden zoeken… Dit gebeurt maar één keer.</string>
@@ -544,7 +557,7 @@
     <string name="gpu_lost_system_driver">Terug naar de systeemdriver</string>
     <string name="gpu_driver_later">Later</string>
     <string name="gpu_driver_switch">Overschakelen naar %1$s? Het spel herstart. De eerste start met een nieuwe driver duurt langer.</string>
-    <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de systeemdriver?</string>
+    <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de driver van de app?</string>
     <string name="gpu_driver_failed">Het spel startte niet met GPU-driver %1$s, dus draait hij weer op de systeemdriver. Je kunt de driver opnieuw kiezen bij Graphics › Geavanceerd › GPU-driver.</string>
     <string name="crash_title">Het spel sloot onverwacht</string>
     <string name="crash_text">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens.</string>

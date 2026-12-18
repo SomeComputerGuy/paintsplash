@@ -24,6 +24,64 @@ import android.widget.TextView;
 import java.util.Random;
 
 final class GameUi {
+    static final class Slice3 extends Drawable {
+        private final android.graphics.Bitmap art;
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final float cap;
+        private final android.graphics.Rect src = new android.graphics.Rect();
+        private final RectF dst = new RectF();
+
+        Slice3(android.graphics.Bitmap art, float capOfWidth) {
+            this.art = art;
+            cap = capOfWidth;
+        }
+
+        void bright(boolean on) {
+            paint.setColorFilter(on ? new android.graphics.LightingColorFilter(0xFFFFFF, 0x383838) : null);
+            invalidateSelf();
+        }
+
+        @Override public void draw(Canvas c) {
+            android.graphics.Rect r = getBounds();
+            int bw = art.getWidth(), bh = art.getHeight(), sc = Math.round(bw * cap);
+            float dc = Math.min(r.width() * cap, r.height() / 2f);
+            src.set(0, 0, bw, sc);
+            dst.set(r.left, r.top, r.right, r.top + dc);
+            c.drawBitmap(art, src, dst, paint);
+            src.set(0, sc, bw, bh - sc);
+            dst.set(r.left, r.top + dc, r.right, r.bottom - dc);
+            c.drawBitmap(art, src, dst, paint);
+            src.set(0, bh - sc, bw, bh);
+            dst.set(r.left, r.bottom - dc, r.right, r.bottom);
+            c.drawBitmap(art, src, dst, paint);
+        }
+
+        @Override public void setAlpha(int a) { paint.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter f) { paint.setColorFilter(f); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static void themeScroll(android.widget.ScrollView v) {
+        Context c = v.getContext();
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        Slice3 thumb = new Slice3(android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.scroll_thumb), 180f / 364f);
+        v.setVerticalScrollbarThumbDrawable(thumb);
+        v.setVerticalScrollbarTrackDrawable(new Slice3(android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.scroll_track), 180f / 364f));
+        float side = Math.min(m.widthPixels, m.heightPixels) / 1080f;
+        int bar = Math.round(16 * side), gap = Math.round(22 * side);
+        v.setScrollBarSize(bar);
+        v.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight() + bar + gap, v.getPaddingBottom());
+        v.setVerticalScrollBarEnabled(true);
+        v.setScrollbarFadingEnabled(false);
+        v.setOnTouchListener((x, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE) thumb.bright(true);
+            else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) thumb.bright(false);
+            return false;
+        });
+    }
+
     private GameUi() {}
 
     static final int SLATE = 0xEE3D5E7C, PAPER = 0xFFEDEAD7, PAPER_EDGE = 0xFFD8D1B4, FRINGE = 0xFFA9DDF0;
@@ -143,7 +201,7 @@ final class GameUi {
         for (Drawable d : b.getCompoundDrawables()) {
             if (d == null) continue;
             if (!(d instanceof StateListDrawable || d instanceof android.graphics.drawable.BitmapDrawable)) return false;
-            if (lp != null && lp.height > 0 && d.getBounds().height() < lp.height * 0.8f) return false;
+            if (lp != null && lp.height > 0 && d.getBounds().height() < lp.height * 0.55f) return false;
         }
         return true;
     }
@@ -467,6 +525,7 @@ final class GameUi {
         private final Palette pal;
         private final String art;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean flip;
 
         TabPlate(Context c, boolean on) { this(c, on, BLUE); }
 
@@ -481,6 +540,13 @@ final class GameUi {
         @Override
         public void draw(Canvas canvas) {
             RectF b = new RectF(getBounds());
+            canvas.save();
+            if (flip) canvas.scale(1, -1, b.centerX(), b.centerY());
+            drawPlate(canvas, b);
+            canvas.restore();
+        }
+
+        private void drawPlate(Canvas canvas, RectF b) {
             android.graphics.Bitmap tex = art == null ? null : GameIcons.get(art);
             if (tex != null) {
                 drawCapped(canvas, tex, b);
@@ -548,15 +614,53 @@ final class GameUi {
 
     static final class ButtonRows extends android.view.ViewGroup {
         private final int gap;
+        static final int ONE_ROW = 3;
 
         ButtonRows(android.content.Context c, int gap) {
             super(c);
             this.gap = gap;
         }
 
+        private boolean oneRow() { return getChildCount() <= ONE_ROW; }
+
         @Override
         protected void onMeasure(int wSpec, int hSpec) {
             int w = MeasureSpec.getSize(wSpec);
+            if (oneRow()) {
+                int n = getChildCount(), sum = 0, rowH = 0;
+                int[] nat = new int[n];
+                for (int i = 0; i < n; i++) {
+                    View v = getChildAt(i);
+                    LayoutParams lp = v.getLayoutParams();
+                    v.measure(MeasureSpec.UNSPECIFIED, lp.height > 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.UNSPECIFIED);
+                    nat[i] = v.getMeasuredWidth();
+                    sum += nat[i];
+                }
+                int room = w - gap * Math.max(0, n - 1);
+                boolean squeeze = MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED && sum > room;
+                int total = 0;
+                for (int i = 0; i < n; i++) {
+                    View v = getChildAt(i);
+                    LayoutParams lp = v.getLayoutParams();
+                    int cw = squeeze ? (int) ((long) nat[i] * room / sum) : nat[i];
+                    if (squeeze && v instanceof TextView) {
+                        TextView t = (TextView) v;
+                        t.setMinWidth(0);
+                        t.setMaxLines(1);
+                        int top = Math.round(t.getTextSize() / getResources().getDisplayMetrics().scaledDensity);
+                        if (t.getAutoSizeTextType() == TextView.AUTO_SIZE_TEXT_TYPE_NONE && top > 9)
+                            t.setAutoSizeTextTypeUniformWithConfiguration(9, top, 1, TypedValue.COMPLEX_UNIT_SP);
+                    }
+                    v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY),
+                            lp.height > 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.UNSPECIFIED);
+                    total += cw;
+                    rowH = Math.max(rowH, v.getMeasuredHeight());
+                }
+                total += gap * Math.max(0, n - 1);
+                int mode = MeasureSpec.getMode(wSpec);
+                setMeasuredDimension(mode == MeasureSpec.EXACTLY ? w : mode == MeasureSpec.UNSPECIFIED ? total : Math.min(total, w), rowH);
+                return;
+            }
             int x = 0, rowH = 0, h = 0;
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
@@ -582,7 +686,7 @@ final class GameUi {
                 int j = i, rowW = 0, rowH = 0;
                 while (j < getChildCount()) {
                     int cw = getChildAt(j).getMeasuredWidth();
-                    if (j > i && rowW + gap + cw > w) break;
+                    if (j > i && !oneRow() && rowW + gap + cw > w) break;
                     rowW += (j > i ? gap : 0) + cw;
                     rowH = Math.max(rowH, getChildAt(j).getMeasuredHeight());
                     j++;
@@ -601,8 +705,18 @@ final class GameUi {
 
     static final int OPTION_TEXT = 0xFF2E3D47, OPTION_HINT = 0xFF5E6B73;
 
+    private static final java.util.Map<Integer, android.graphics.Bitmap> bitmaps = new java.util.HashMap<>();
+
+    static synchronized android.graphics.Bitmap bitmap(Context c, int id) {
+        return bitmaps.computeIfAbsent(id, k -> android.graphics.BitmapFactory.decodeResource(c.getResources(), k));
+    }
+
+    static void drawFit(Canvas canvas, android.graphics.Bitmap b, float cx, float cy, float size, Paint p) {
+        float k = size / Math.max(b.getWidth(), b.getHeight()), w = b.getWidth() * k / 2, h = b.getHeight() * k / 2;
+        canvas.drawBitmap(b, null, new RectF(cx - w, cy - h, cx + w, cy + h), p);
+    }
+
     static Drawable optionArrow(Context c, boolean left) {
-        if (GameIcons.get(GameIcons.VALUE) == null) return c.getDrawable(left ? R.drawable.opt_arrow_left_fallback : R.drawable.opt_arrow_right_fallback);
         return c.getDrawable(left ? R.drawable.opt_arrow_left : R.drawable.opt_arrow_right);
     }
 

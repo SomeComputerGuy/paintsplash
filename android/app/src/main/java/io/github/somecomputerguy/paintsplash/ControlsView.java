@@ -70,6 +70,7 @@ final class ControlsView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
             text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF tmp = new RectF();
+    private final Paint art = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private final RectF drcRect = new RectF();
     private boolean controlsVisible = true;
@@ -401,6 +402,7 @@ final class ControlsView extends View {
         screenButton = on;
         if (drcShown != drcMode) releaseAll();
         drcMode = drcShown;
+        if (menuPlace != 0) layoutControls(getWidth(), getHeight());
         invalidate();
     }
 
@@ -1005,6 +1007,55 @@ final class ControlsView extends View {
 
 
 
+    private int menuPlace;
+    private boolean menuElsewhere;
+
+    void setMenuElsewhere(boolean on) {
+        if (on == menuElsewhere) return;
+        menuElsewhere = on;
+        invalidate();
+    }
+
+    void setMenuPlace(int place) {
+        menuPlace = place;
+        layoutControls(getWidth(), getHeight());
+        invalidate();
+    }
+
+    static String withoutMenuPlace(String layout) {
+        return layout == null ? null : layout.replaceAll("M\u2261=[^,;]*,[^,;]*,", "M\u2261=NaN,NaN,");
+    }
+
+    private void placeMenu(int W, int H, float u, float m) {
+        Control menu = controls.get(14);
+        if (menuPlace == 0 || !Float.isNaN(menu.px)) return;
+        float r = menu.w / 2, lo = m + u * 0.3f, hi = W - m - u * 0.3f;
+        float x0 = menuPlace % 3 == 0 ? lo : menuPlace % 3 == 1 ? W * 0.5f : hi;
+        float y = menuPlace < 3 ? m + u * 0.4f : H - m - u * 0.4f, step = u * 0.1f;
+        for (int k = 0; k * step <= W; k++)
+            for (int dir : new int[] {1, -1}) {
+                float x = Math.max(lo, Math.min(hi, x0 + dir * k * step));
+                if (menuClear(x, y, r, u * 0.05f)) {
+                    menu.cx = x;
+                    menu.cy = y;
+                    return;
+                }
+            }
+        menu.cx = x0;
+        menu.cy = y;
+    }
+
+    private boolean menuClear(float x, float y, float r, float gap) {
+        for (Control c : controls) {
+            if (c.kind == KIND_MENU || editing || c.hidden || !inMode(c)) continue;
+            if (c.kind == KIND_SCREEN ? !screenButton && !backdropButton() : !controlsVisible || (flexible && c.kind == KIND_STICK)) continue;
+            boolean circle = c.kind == KIND_STICK || c.kind == KIND_DPAD;
+            float hw = circle ? c.w : c.w / 2, hh = circle ? c.w : c.h / 2;
+            if (Math.abs(x - c.cx) < hw + r + gap && Math.abs(y - c.cy) < hh + r + gap) return false;
+        }
+        return true;
+    }
+
     void setStyle(boolean flexible, boolean showSticks) {
         if (flexible != flexiblePref) releaseAll();
         flexiblePref = flexible;
@@ -1087,6 +1138,7 @@ final class ControlsView extends View {
         if (blind) {
             layoutBlind(W, H, u, m);
             applyOwnPlaces(W, H);
+            placeMenu(W, H, u, m);
             faceZone(u);
             text.setTextSize(u * 0.34f);
             stroke.setStrokeWidth(Math.max(2f, u * 0.04f));
@@ -1115,6 +1167,7 @@ final class ControlsView extends View {
         set(14, m + u * 0.3f, m + u * 0.4f, u * 0.6f, u * 0.6f);
         set(15, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
         applyOwnPlaces(W, H);
+        placeMenu(W, H, u, m);
         faceZone(u);
         text.setTextSize(u * 0.34f);
         stroke.setStrokeWidth(Math.max(2f, u * 0.04f));
@@ -1205,6 +1258,7 @@ final class ControlsView extends View {
 
     private boolean usable(Control c) {
         if (!controlsVisible && c.kind != KIND_MENU && !editing) return false;
+        if (c.kind == KIND_MENU && menuElsewhere && !editing) return false;
         if (flexible && c.kind == KIND_STICK) return false;
         if (!inMode(c) && !(editing && c.kind != KIND_SCREEN)) return false;
         return !c.hidden || editing;
@@ -1531,7 +1585,7 @@ final class ControlsView extends View {
             if (!editing) {
                 if (!inMode(c)) continue;
                 if (!controlsVisible && c.kind != KIND_MENU && c.kind != KIND_SCREEN) continue;
-                if (c.kind == KIND_MENU && !menuShown) continue;
+                if (c.kind == KIND_MENU && (!menuShown || menuElsewhere)) continue;
                 if (touchless && (c.kind == KIND_MENU || c.kind == KIND_SCREEN)) continue;
                 if (c.hidden) continue;
                 if (faceSwipe() && c.kind == KIND_BUTTON && (c.bit & (Native.A | Native.B | Native.X | Native.Y)) != 0) continue;
@@ -1622,6 +1676,13 @@ final class ControlsView extends View {
                 if (drcMode) fill.setColor(0xFFFFFFFF);
                 canvas.drawRect(tmp, drcMode ? fill : stroke);
                 fill.setColor(keep);
+                break;
+            }
+            case KIND_MENU: {
+                float r = Math.min(c.w, c.h) / 2;
+                canvas.drawCircle(c.cx, c.cy, r, fill);
+                art.setAlpha(text.getAlpha());
+                GameUi.drawFit(canvas, GameUi.bitmap(getContext(), R.drawable.ctl_menu_overlay), c.cx, c.cy, 2 * r, art);
                 break;
             }
             default: {

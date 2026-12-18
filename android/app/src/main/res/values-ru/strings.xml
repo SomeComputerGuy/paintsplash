@@ -23,7 +23,6 @@
     <string name="fg_dll_tested_hint">Установлена: проверенная версия</string>
     <string name="fg_dll_untested_hint">Установлена: непроверенная версия (кадры могут выглядеть неправильно)</string>
     <string name="fg_error">Генерация кадров не работает: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Производительность</string>
     <string name="fg_quality">Качество</string>
     <string name="opt_fg_network_hint">Качество плавнее, но тяжелее</string>
@@ -33,13 +32,16 @@
     <string name="gpu_driver_install">Установить пакет драйвера…</string>
     <string name="gpu_driver_install_hint">.zip драйвера в формате AdrenoTools</string>
     <string name="gpu_driver_remove">Удалить</string>
+    <string name="gpu_driver_remove_named">Удалить %1$s</string>
+    <string name="gpu_driver_remove_confirm">Удалить этот пакет драйвера из приложения?</string>
     <string name="gpu_driver_running">Сейчас работает: %1$s</string>
     <string name="gpu_driver_system">Системный драйвер</string>
     <string name="gpu_driver_system_hint">Драйвер, который шёл с устройством</string>
     <string name="gpu_driver_use">Использовать</string>
     <string name="interp_off">30 fps</string>
-    <string name="fps_generated">60 fps</string>
-    <string name="opt_interp_hint">60 fps добавляет сгенерированный кадр между кадрами игры</string>
+    <string name="fps_builtin">60 fps встроенный</string>
+    <string name="fps_lossless">%1$d fps Lossless</string>
+    <string name="opt_interp_hint">Встроенный добавляет сгенерированный кадр между кадрами игры; Lossless использует ваш Lossless.dll</string>
     <string name="opt_about">О программе</string>
     <string name="opt_aniso">Чёткие текстуры под углом</string>
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
@@ -125,8 +127,6 @@
     <string name="opt_fg_choose_dll">Выбрать Lossless.dll</string>
     <string name="opt_fg_flow">Детализация движения</string>
     <string name="opt_fg_flow_hint">Точность отслеживания движения. Ниже — быстрее.</string>
-    <string name="opt_fg_multiplier">Множитель</string>
-    <string name="opt_fg_multiplier_hint">Сколько кадров на один кадр игры. Больше, чем может показать этот экран, кадров не добавит.</string>
     <string name="opt_fg_network">Режим</string>
     <string name="opt_fg_remove_confirm">Удалить Lossless.dll из приложения? Генерация кадров будет выключена, пока вы не выберете его снова.</string>
     <string name="opt_fg_remove_dll">Удалить Lossless.dll</string>
@@ -142,9 +142,7 @@
     <string name="opt_import_hint">Возвращает сохранения состояния или настройки из резервной копии. После восстановления настроек игра перезапустится.</string>
     <string name="opt_interp">Частота кадров</string>
     <string name="opt_language">Язык игры</string>
-    <string name="opt_language_hint">Языки вашей копии игры; применяется после перезапуска</string>
-    <string name="opt_menu_language">Язык меню</string>
-    <string name="opt_menu_language_hint">Язык меню, подсказок и диалогов приложения; применяется после перезапуска</string>
+    <string name="opt_language_hint">Язык вашей копии игры, для игры и приложения; применяется после перезапуска</string>
     <string name="opt_last_slot">Последний сеанс</string>
     <string name="opt_layout">Раскладка экрана</string>
     <string name="opt_layout_hint">Внутри: другая картинка маленькой в углу. GamePad на +: нажмите +, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
@@ -270,6 +268,22 @@
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: остаётся только кнопка меню.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
+    <string name="opt_menu_place">Положение кнопки меню</string>
+    <string name="opt_menu_place_hint">Где находится кнопка меню. Если там есть кнопки на экране, она сдвигается рядом.</string>
+    <string-array name="menu_places">
+        <item>Вверху слева</item>
+        <item>Вверху по центру</item>
+        <item>Вверху справа</item>
+        <item>Внизу слева</item>
+        <item>Внизу по центру</item>
+        <item>Внизу справа</item>
+    </string-array>
+    <string name="opt_menu_screen">Экран кнопки меню</string>
+    <string name="opt_menu_screen_hint">Верхний: поверх игры. Нижний: на нижнем экране, рядом с изображением GamePad. Меню всегда открывается на верхнем экране.</string>
+    <string-array name="menu_screens">
+        <item>Верхний</item>
+        <item>Нижний</item>
+    </string-array>
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_pad_hint">Геймпад: держите Select или Home — меню · L / R — вкладки · крестовина — выбор · нижняя кнопка — назад</string>
@@ -526,8 +540,7 @@
     <string name="packs_error">Не работает: %s</string>
     <string name="packs_nothing">Ничего, что это приложение может использовать</string>
     <string name="packs_restart_ask">Изменения пакетов модов вступают в силу после перезапуска. Перезапустить игру сейчас? Прогресс с последнего сохранения будет потерян.</string>
-    <string name="language_restart">Игра использует новый язык после перезапуска.</string>
-    <string name="menu_language_restart">Меню использует новый язык после перезапуска.</string>
+    <string name="language_restart">Игра и приложение перейдут на новый язык после перезапуска.</string>
     <string name="cache_loading">Загрузка кэша шейдеров…</string>
     <string name="cache_loading_detail">Загружено шейдеров: %1$,d</string>
     <string name="headstart_building">Поиск шейдеров игры в файлах игры… Это происходит только один раз.</string>
@@ -548,7 +561,7 @@
     <string name="gpu_lost_system_driver">К системному драйверу</string>
     <string name="gpu_driver_later">Позже</string>
     <string name="gpu_driver_switch">Переключиться на %1$s? Игра перезапустится. Первый запуск с новым драйвером займёт больше времени.</string>
-    <string name="gpu_driver_remove_active">Этот драйвер используется. Удалить его и перезапустить с системным драйвером?</string>
+    <string name="gpu_driver_remove_active">Этот драйвер используется. Удалить его и перезапустить с драйвером из приложения?</string>
     <string name="gpu_driver_failed">Игра не запустилась с драйвером GPU %1$s, поэтому снова работает на системном драйвере. Драйвер можно выбрать заново в «Графика › Дополнительно › Драйвер GPU».</string>
     <string name="crash_title">Игра неожиданно закрылась</string>
     <string name="crash_text">Журнал сбоя сохранён. Если сообщаете о проблеме (например, в issue на GitHub), приложите его: по нему видно, где игра упала, версии приложения и игры, модель устройства и настройки. Личных данных в нём нет.</string>

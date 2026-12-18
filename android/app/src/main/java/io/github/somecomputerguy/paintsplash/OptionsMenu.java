@@ -55,7 +55,7 @@ final class OptionsMenu extends Dialog {
     private final TextView[] tabs = new TextView[TABS];
     private static final int[] TAB_NAMES = {R.string.opt_saves, R.string.opt_graphics, R.string.opt_controls, R.string.opt_game, R.string.opt_mods};
 
-    private String languageAtOpen, menuLanguageAtOpen;
+    private String languageAtOpen;
 
     private final boolean atStart;
     private boolean loadChosen;
@@ -73,7 +73,9 @@ final class OptionsMenu extends Dialog {
         t.setText(label.toUpperCase(java.util.Locale.ROOT));
         t.setTextColor(Color.WHITE);
         t.outline = pal.dark;
-        t.setBackground(new GameUi.TabPlate(getContext(), false, pal));
+        GameUi.TabPlate plate = new GameUi.TabPlate(getContext(), false, pal);
+        plate.flip = true;
+        t.setBackground(plate);
         t.setMaxLines(1);
         t.setFocusable(true);
         t.setOnClickListener(v -> run.run());
@@ -164,7 +166,6 @@ final class OptionsMenu extends Dialog {
         this.atStart = atStart;
         gameStyle = true;
         languageAtOpen = a.gameLanguage();
-        menuLanguageAtOpen = a.menuLanguage();
         MenuSounds.prepare(a);
         GameIcons.prepare(a, this::artDone);
         GameFont.prepare(a, this::artDone);
@@ -290,7 +291,7 @@ final class OptionsMenu extends Dialog {
         }
         if (gameStyle) strip.setGravity(Gravity.TOP);
         if (!atStart && !gameStyle) {
-            TextView back = barButton(a.getString(R.string.opt_back), v -> closeToGame());
+            TextView back = barButton(a.getString(R.string.opt_back), v -> onBackPressed());
             LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(px(130), px(46));
             backLp.leftMargin = px(10);
             top.addView(back, backLp);
@@ -319,7 +320,7 @@ final class OptionsMenu extends Dialog {
         scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
         scroll.setVerticalFadingEdgeEnabled(true);
         scroll.setFadingEdgeLength(px(48));
-        scroll.setScrollbarFadingEnabled(false);
+        GameUi.themeScroll(scroll);
         body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -362,7 +363,7 @@ final class OptionsMenu extends Dialog {
             }
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
             if (gameStyle && !atStart) {
-                GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameUi.AMBER, this::closeToGame);
+                GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameUi.AMBER, this::onBackPressed);
                 footTabs[2] = t;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, tabH);
                 lp.leftMargin = Math.round(tabH * 0.12f);
@@ -519,7 +520,28 @@ final class OptionsMenu extends Dialog {
                 android.util.Log.i("MenuCheck", "value " + path + " | " + s + " | fit="
                         + String.format(java.util.Locale.ROOT, "%.2f", Math.min(1f, avail / Math.max(1f, b.textWidth(s, b.getHeight())))));
         }
+        logArt(path, rows);
         return sub;
+    }
+
+    private static void logArt(String path, View v) {
+        if (v instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) logArt(path, ((ViewGroup) v).getChildAt(i));
+        if (!(v instanceof GameUi.OutlinedText)) return;
+        GameUi.OutlinedText b = (GameUi.OutlinedText) v;
+        RectF[] p = b.parts();
+        Drawable[] d = b.getCompoundDrawables();
+        for (int i = 0; i <= 2; i += 2) {
+            if (p[i] == null || !(d[i].getCurrent() instanceof android.graphics.drawable.BitmapDrawable)) continue;
+            android.graphics.Bitmap bm = ((android.graphics.drawable.BitmapDrawable) d[i].getCurrent()).getBitmap();
+            android.graphics.Rect o = GameUi.opaque(bm);
+            float sx = p[i].width() / bm.getWidth(), sy = p[i].height() / bm.getHeight();
+            boolean icon = b.getText().length() == 0;
+            android.util.Log.i("MenuCheck", String.format(java.util.Locale.ROOT, "art %s | %s | %s %s | pill=%dx%d art=%.1f,%.1f,%.1f,%.1f",
+                    path, icon ? b.getContentDescription() : b.getText(), icon ? "icon" : "value", i == 0 ? "left" : "right",
+                    b.getWidth(), b.getHeight(), p[i].left + o.left * sx, p[i].top + o.top * sy,
+                    p[i].left + o.right * sx, p[i].top + o.bottom * sy));
+        }
     }
 
     private static String firstText(View v) {
@@ -553,7 +575,7 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private void closeToGame() {
+    void closeToGame() {
         if (!atStart && a.askRestartForPacks(this::closeToGame)) return;
         if (!atStart) sound(MenuSounds.CLOSE);
         dismiss();
@@ -612,9 +634,14 @@ final class OptionsMenu extends Dialog {
 
     private void pageTitle(String title) {
         TextView t = new TextView(getContext());
-        t.setText("‹  " + title);
+        t.setText(title);
         t.setTextColor(INK);
         sp(t, 20);
+        Drawable back = getContext().getDrawable(R.drawable.opt_arrow_left);
+        int bh = Math.round(t.getTextSize());
+        back.setBounds(0, 0, bh * back.getIntrinsicWidth() / back.getIntrinsicHeight(), bh);
+        t.setCompoundDrawables(back, null, null, null);
+        t.setCompoundDrawablePadding(px(10));
         t.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         t.setPadding(px(12), px(6), px(12), px(10));
         t.setFocusable(true);
@@ -633,14 +660,6 @@ final class OptionsMenu extends Dialog {
         }
         String err = Native.frameGenError();
         if (a.frameGenSwitchedOn() && !err.isEmpty()) note(a.getString(R.string.fg_error, err));
-        toggle(R.string.opt_framegen, 0, a.frameGenSwitchedOn(), on -> {
-            if (on) a.enableFrameGen(this::fill);
-            else a.setFrameGen("fg_enabled", false);
-        });
-        String[] mult = new String[3];
-        for (int m = 2; m <= 4; m++) mult[m - 2] = a.getString(R.string.fg_multiplier_item, m, 30 * m);
-        choice(R.string.opt_fg_multiplier, R.string.opt_fg_multiplier_hint, mult, a.prefs.getInt("fg_multiplier", 2) - 2,
-                i -> a.setFrameGenMultiplier(i + 2));
         String[] modes = {a.getString(R.string.fg_performance), a.getString(R.string.fg_quality)};
         choice(R.string.opt_fg_network, R.string.opt_fg_network_hint, modes, a.prefs.getBoolean("fg_quality", false) ? 1 : 0, i -> a.setFrameGen("fg_quality", i == 1));
         String[] flows = new String[MainActivity.FG_FLOW_SCALES.length];
@@ -649,18 +668,31 @@ final class OptionsMenu extends Dialog {
                 i -> a.setFrameGenFlow(MainActivity.FG_FLOW_SCALES[i]));
         toggle(R.string.opt_fg_ui, R.string.opt_fg_ui_hint, a.prefs.getBoolean("fg_ui_detection", true), on -> a.setFrameGen("fg_ui_detection", on));
         LinearLayout dll = row(R.string.opt_fg_replace_dll, a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint);
-        if (gameStyle) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(valueH() * 1.3f), valueH());
-            lp.rightMargin = px(10);
-            GameUi.OutlinedText trash = trashButton();
-            dll.addView(trash, lp);
-            dll.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT && trash.requestFocus());
-            trash.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT && dll.requestFocus());
-        }
+        addTrash(dll, a.getString(R.string.opt_fg_remove_dll), this::askRemoveDll);
         submenu(dll, "", a::pickDll);
     }
 
-    private GameUi.OutlinedText trashButton() {
+    private void addTrash(LinearLayout row, String desc, Runnable ask) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(iconW(), valueH());
+        lp.rightMargin = px(10);
+        GameUi.OutlinedText trash = trashButton(desc, ask);
+        row.addView(trash, lp);
+        row.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT && trash.requestFocus());
+        trash.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT && row.requestFocus());
+    }
+
+    private void deleteRow(int label, int hint, Runnable ask) {
+        LinearLayout r = row(label, hint);
+        GameUi.OutlinedText b = trashButton(a.getString(label), ask);
+        b.setFocusable(false);
+        b.setClickable(false);
+        b.setDuplicateParentStateEnabled(true);
+        values.put(b, new String[0]);
+        r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
+        r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); ask.run(); });
+    }
+
+    private GameUi.OutlinedText trashButton(String desc, Runnable ask) {
         int h = valueH();
         GameUi.OutlinedText b = new GameUi.OutlinedText(getContext());
         GameUi.gameValue(b, false);
@@ -668,10 +700,10 @@ final class OptionsMenu extends Dialog {
         int ih = Math.round(h * 0.9f);
         d.setBounds(0, 0, ih * d.getIntrinsicWidth() / d.getIntrinsicHeight(), ih);
         b.setCompoundDrawables(d, null, null, null);
-        b.setPadding((Math.round(h * 1.3f) - d.getBounds().width()) / 2, 0, 0, 0);
-        b.setContentDescription(a.getString(R.string.opt_fg_remove_dll));
+        b.setPadding((iconW() - d.getBounds().width()) / 2, 0, 0, 0);
+        b.setContentDescription(desc);
         b.setFocusable(true);
-        b.setOnClickListener(v -> { sound(MenuSounds.DECIDE); askRemoveDll(); });
+        b.setOnClickListener(v -> { sound(MenuSounds.DECIDE); ask.run(); });
         return b;
     }
 
@@ -689,7 +721,7 @@ final class OptionsMenu extends Dialog {
         if (Native.gpuDriverFellBack()) note(a.getString(R.string.gpu_driver_fell_back, a.gpuDriverLabel()));
         String cur = a.gpuDriverId();
         driverRow(a.getString(R.string.gpu_driver_system), a.getString(R.string.gpu_driver_system_hint), cur.isEmpty(),
-                () -> a.chooseGpuDriver("", a.getString(R.string.gpu_driver_system)));
+                () -> a.chooseGpuDriver("", a.getString(R.string.gpu_driver_system)), null);
         GpuDrivers.Driver bundled = GpuDrivers.bundled(getContext());
         if (bundled != null) {
             boolean active = bundled.id.equals(cur);
@@ -702,29 +734,41 @@ final class OptionsMenu extends Dialog {
                     if (id != null) a.chooseGpuDriver(id, bundled.name);
                 });
                 dlg.show();
-            });
+            }, null);
         }
         for (GpuDrivers.Driver d : GpuDrivers.list(getContext())) {
             boolean active = d.id.equals(cur);
             driverRow(d.name, d.version, active, () -> {
                 GameDialog dlg = new GameDialog(getContext()).title(d.name)
                         .message(d.version + (d.description.isEmpty() ? "" : "\n\n" + d.description))
-                        .button(R.string.opt_cancel, null)
-                        .button(R.string.gpu_driver_remove, () -> a.removeGpuDriver(d.id, this::fill));
-                if (!active) dlg.button(R.string.gpu_driver_use, () -> a.chooseGpuDriver(d.id, d.name));
-                dlg.show();
-            });
+                        .button(R.string.gpu_driver_remove, () -> askRemoveDriver(d, active));
+                if (active) dlg.primary();
+                else dlg.button(R.string.gpu_driver_use, () -> a.chooseGpuDriver(d.id, d.name)).primary();
+                dlg.button(R.string.opt_cancel, null).show();
+            }, () -> askRemoveDriver(d, active));
         }
         submenu(R.string.gpu_driver_install, R.string.gpu_driver_install_hint, "", a::pickDriver);
     }
 
-    private void driverRow(String label, String hint, boolean active, Runnable click) {
+    private void askRemoveDriver(GpuDrivers.Driver d, boolean active) {
+        if (active) {
+            a.removeGpuDriver(d.id, this::fill);
+            return;
+        }
+        new GameDialog(getContext()).title(a.getString(R.string.gpu_driver_remove_named, d.name))
+                .message(R.string.gpu_driver_remove_confirm)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.gpu_driver_remove, () -> a.removeGpuDriver(d.id, this::fill)).show();
+    }
+
+    private void driverRow(String label, String hint, boolean active, Runnable click, Runnable remove) {
         LinearLayout r = rowText(label, hint == null || hint.isEmpty() ? null : hint);
         r.setOnClickListener(x -> click.run());
         if (gameStyle) {
+            if (remove != null) addTrash(r, a.getString(R.string.gpu_driver_remove_named, label), remove);
             GameUi.OutlinedText b = active ? checkButton() : valueButton("", false, true);
             values.put(b, new String[0]);
-            r.addView(b, new LinearLayout.LayoutParams(active ? Math.round(valueH() * 1.3f) : -2, valueH()));
+            r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
             return;
         }
         TextView v = new TextView(getContext());
@@ -743,7 +787,7 @@ final class OptionsMenu extends Dialog {
         int ih = Math.round(h * 0.9f), iw = ih * d.getIntrinsicWidth() / d.getIntrinsicHeight();
         d.setBounds(0, 0, iw, ih);
         b.setCompoundDrawables(d, null, null, null);
-        b.setPadding((Math.round(h * 1.3f) - iw) / 2, 0, 0, 0);
+        b.setPadding((iconW() - iw) / 2, 0, 0, 0);
         b.setContentDescription("✓");
         return b;
     }
@@ -771,7 +815,7 @@ final class OptionsMenu extends Dialog {
         for (ScreenFinder.Screen s : l)
             driverRow(s.name, null, false, () -> a.inviteScreen(s, ok -> {
                 if (ok) dismiss();
-            }));
+            }), null);
     }
 
     private void note(String text) {
@@ -816,11 +860,9 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public void dismiss() {
-        boolean game = !a.gameLanguage().equals(languageAtOpen), menu = !a.menuLanguage().equals(menuLanguageAtOpen);
-        if (game || menu) {
+        if (!a.gameLanguage().equals(languageAtOpen)) {
             languageAtOpen = a.gameLanguage();
-            menuLanguageAtOpen = a.menuLanguage();
-            a.askRestartForLanguage(game);
+            a.askRestartForLanguage(true);
         }
         rows.removeCallbacks(selectHeld);
         if (atStart && !loadChosen) Native.setStartHold(false);
@@ -916,7 +958,7 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_save_path, R.string.opt_save_path_hint, a.getResources().getStringArray(R.array.save_path_modes), Native.getOption("save_path"),
                 i -> { Native.setOption("save_path", i); a.prefs.edit().putInt("save_path", i).apply(); });
         group(R.string.opt_group_delete);
-        submenu(R.string.opt_delete_save, R.string.opt_delete_save_hint, "", a::askDeleteSave);
+        deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, a::askDeleteSave);
     }
 
     private void startPage() {
@@ -1054,9 +1096,22 @@ final class OptionsMenu extends Dialog {
         });
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)]), this::resolutionPage);
-        String[] rateNames = {a.getString(R.string.interp_off), a.getString(R.string.fps_generated)};
-        choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, Native.getOption("fps_generated") != 0 ? 1 : 0,
-                i -> a.setFpsGenerated(i == 1));
+        int[] rates = FrameRate.values(a.hasFrameGenDll(), a.displayHz());
+        int rate = FrameRate.current(a.prefs.getBoolean("fps_generated", false), a.frameGenSwitchedOn() && a.hasFrameGenDll(),
+                a.prefs.getInt("fg_multiplier", 2), rates);
+        String[] rateNames = new String[rates.length];
+        for (int i = 0; i < rates.length; i++)
+            rateNames[i] = rates[i] == FrameRate.OFF ? a.getString(R.string.interp_off)
+                    : rates[i] == FrameRate.BUILTIN ? a.getString(R.string.fps_builtin) : a.getString(R.string.fps_lossless, 30 * rates[i]);
+        choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, indexOf(rates, rate), i -> {
+            a.setFpsGenerated(FrameRate.builtin(rates[i]));
+            if (!FrameRate.lossless(rates[i])) {
+                if (a.frameGenSwitchedOn()) a.setFrameGen("fg_enabled", false);
+                return;
+            }
+            a.setFrameGenMultiplier(rates[i]);
+            if (!a.frameGenSwitchedOn()) a.enableFrameGen(this::fill);
+        });
         pageRow(R.string.opt_framegen, 0, a.frameGenLabel(), this::frameGenPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         pageRow(R.string.opt_page_screen, R.string.opt_page_screen_hint, "", this::screenPage);
@@ -1157,9 +1212,7 @@ final class OptionsMenu extends Dialog {
         if (a.debuggable())
             submenu(R.string.opt_capture, R.string.opt_capture_hint, "", () -> Native.setOption("capture", 1));
         group(R.string.opt_group_delete);
-        submenu(R.string.opt_shaders, R.string.opt_shaders_hint, "", a::askClearShaders);
-        if (a.hasFrameGenDll())
-            submenu(R.string.opt_fg_remove_dll, 0, "", this::askRemoveDll);
+        deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, a::askClearShaders);
     }
 
     private void game() {
@@ -1171,19 +1224,6 @@ final class OptionsMenu extends Dialog {
             if (MainActivity.LANGUAGES[langs[i]].equals(a.gameLanguage())) curLang = i;
         }
         choice(R.string.opt_language, R.string.opt_language_hint, names, curLang, i -> a.setGameLanguage(MainActivity.LANGUAGES[langs[i]]));
-        java.util.List<Integer> menuLangs = new java.util.ArrayList<>();
-        menuLangs.add(0);
-        for (int l : langs) if (l != 0) menuLangs.add(l);
-        int ru = java.util.Arrays.asList(MainActivity.LANGUAGES).indexOf("ru");
-        if (ru >= 0 && !menuLangs.contains(ru)) menuLangs.add(ru);
-        String[] menuNames = new String[menuLangs.size()];
-        int curMenu = 0;
-        for (int i = 0; i < menuNames.length; i++) {
-            menuNames[i] = MainActivity.LANGUAGE_NAMES[menuLangs.get(i)];
-            if (MainActivity.LANGUAGES[menuLangs.get(i)].equals(a.menuLanguage())) curMenu = i;
-        }
-        choice(R.string.opt_menu_language, R.string.opt_menu_language_hint, menuNames, curMenu,
-                i -> a.setMenuLanguage(MainActivity.LANGUAGES[menuLangs.get(i)]));
         if (BuildConfig.REMOTE_PLAY)
             pageRow(R.string.opt_page_devices, R.string.opt_page_devices_hint, a.padHostState(), this::devicesPage);
         pageRow(R.string.opt_page_advanced, 0, "", this::gameAdvancedPage);
@@ -1196,7 +1236,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
         group(R.string.opt_group_delete);
-        submenu(R.string.opt_remove_game, R.string.opt_remove_game_hint, "", a::askRemoveGame);
+        deleteRow(R.string.opt_remove_game, R.string.opt_remove_game_hint, a::askRemoveGame);
     }
 
     private void mods() {
@@ -1311,11 +1351,9 @@ final class OptionsMenu extends Dialog {
                     : over.length() > 0 ? a.getString(R.string.packs_order_over, over.toString()) : null;
             LinearLayout r = rowText((i + 1) + ".  " + name, hint);
             if (held) r.setBackground(states(slot(GLOW, YELLOW), slot(GLOW, YELLOW)));
-            TextView grip = new TextView(getContext());
-            grip.setText("≡");
-            grip.setTextColor(gameStyle ? GameUi.OPTION_TEXT : INK);
-            sp(grip, 28);
-            grip.setGravity(Gravity.CENTER);
+            ImageView grip = new ImageView(getContext());
+            grip.setImageResource(R.drawable.opt_grip);
+            grip.setPadding(0, px(8), 0, px(8));
             r.addView(grip, new LinearLayout.LayoutParams(px(64), px(52)));
             list.add(r);
         }
@@ -1420,7 +1458,7 @@ final class OptionsMenu extends Dialog {
         b.append("\n").append(a.getString(R.string.packs_folder, folder));
         note(b.toString());
         group(R.string.opt_group_delete);
-        addAction(rows, R.string.packs_delete, () -> new GameDialog(getContext()).title(info.name).message(R.string.packs_delete_confirm)
+        deleteRow(R.string.packs_delete, 0, () -> new GameDialog(getContext()).title(info.name).message(R.string.packs_delete_confirm)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.packs_delete, () -> {
                     packsEdit(() -> ModPacks.delete(base, a.prefs, folder), false);
@@ -1499,6 +1537,11 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putFloat("controls_scale", MainActivity.CONTROL_SIZES[i]).apply();
             a.applyControlsAppearance();
         });
+        choice(R.string.opt_menu_place, R.string.opt_menu_place_hint, a.getResources().getStringArray(R.array.menu_places),
+                a.menuPlace(a.menuBottom() && a.hasSecondDisplay()), a::setMenuPlace);
+        if (a.hasSecondDisplay())
+            choice(R.string.opt_menu_screen, R.string.opt_menu_screen_hint, a.getResources().getStringArray(R.array.menu_screens),
+                    a.menuBottom() ? 1 : 0, a::setMenuScreen);
         if (MainActivity.NEW_TOUCH_CONTROLS) {
             toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, a.prefs.getBoolean("stick_follows", true), on -> {
                 a.prefs.edit().putBoolean("stick_follows", on).apply();
@@ -1694,6 +1737,11 @@ final class OptionsMenu extends Dialog {
         submenu(R.string.opt_buttons_reset, 0, "", () -> { a.resetButtons(); fill(); });
     }
 
+    private static int indexOf(int[] arr, int v) {
+        for (int i = 0; i < arr.length; i++) if (arr[i] == v) return i;
+        return 0;
+    }
+
     private static int indexOf(String[] arr, String v, int fallback) {
         for (int i = 0; i < arr.length; i++)
             if (arr[i].equals(v)) return i;
@@ -1803,6 +1851,8 @@ final class OptionsMenu extends Dialog {
 
     private int valueH() { return px(48); }
 
+    private int iconW() { return Math.round(valueH() * 1.3f); }
+
     private void sizeValues() {
         if (!gameStyle) return;
         int h = valueH();
@@ -1832,14 +1882,16 @@ final class OptionsMenu extends Dialog {
         for (int i = 0; i < 2; i++) {
             if (i == 0 ? !left : !right) continue;
             d[i] = GameUi.optionArrow(getContext(), i == 0);
-            int ah = Math.round(h * 0.9f);
+            int ah = Math.round(h * 0.58f);
             d[i].setBounds(0, 0, ah * d[i].getIntrinsicWidth() / d[i].getIntrinsicHeight(), ah);
         }
         v.setCompoundDrawables(d[0], null, d[1], null);
         v.setCompoundDrawablePadding(text.isEmpty() ? 0 : Math.round(h * 0.06f));
         int side = Math.round(h * 0.12f), pad = Math.round(h * 0.45f);
+        Drawable icon = d[0] != null ? d[0] : d[1];
+        if (text.isEmpty() && icon != null) side = pad = (iconW() - icon.getBounds().width()) / 2;
         v.setPadding(left ? side : pad, 0, right ? side : pad, 0);
-        if (text.isEmpty()) v.setMinWidth(Math.round(h * 1.3f));
+        if (text.isEmpty()) v.setMinWidth(iconW());
         return v;
     }
 
@@ -1860,7 +1912,7 @@ final class OptionsMenu extends Dialog {
         if (gameStyle) {
             GameUi.OutlinedText b = valueButton("", false, true);
             values.put(b, new String[0]);
-            r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
+            r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
             r.setOnClickListener(x -> {
                 sound(MenuSounds.DECIDE);
                 b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
