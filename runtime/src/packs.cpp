@@ -700,11 +700,23 @@ bool task_perf() {
     static const bool on = packs::task_perf_on();
     return on;
 }
-void task_mgr_alloc(Cpu* c) {
-    if (task_perf()) c->r[3] += kSemaphoreSize;
+void armed(int bit, uint32_t site) {
+    static std::atomic<uint32_t> seen{0};
+    if (!(seen.fetch_or(1u << bit) & (1u << bit))) LOG("[packs] cs_task_perf site %08X armed", site);
 }
-void task_mgr_semaphore(Cpu* c, uint32_t mgr, void (*fn)(Cpu*)) {
+void task_mgr_alloc(Cpu* c, int bit, uint32_t site) {
     if (!task_perf()) return;
+    armed(bit, site);
+    c->r[3] += kSemaphoreSize;
+}
+void task_mgr_semaphore(Cpu* c, uint32_t mgr, void (*fn)(Cpu*), int bit, uint32_t site) {
+    if (!task_perf()) return;
+    armed(bit, site);
+    if (fn == imp_coreinit_OSWaitSemaphore && (int32_t)ld32(mgr + kTaskMgrSize + 0xC) <= 0) {
+        static std::atomic<uint32_t> blocks{0};
+        const uint32_t n = ++blocks;
+        if ((n & (n - 1)) == 0) LOG("[packs] cs_task_perf wait blocks: %u so far, task manager %08X", n, mgr);
+    }
     const uint32_t r3 = c->r[3], r4 = c->r[4];
     c->r[3] = mgr + kTaskMgrSize;
     c->r[4] = 0;
@@ -714,10 +726,10 @@ void task_mgr_semaphore(Cpu* c, uint32_t mgr, void (*fn)(Cpu*)) {
 }
 }
 
-extern "C" void site_0233CF90(Cpu* c) { task_mgr_alloc(c); }
-extern "C" void site_0233CFC0(Cpu* c) { task_mgr_alloc(c); }
-extern "C" void site_0243C1AC(Cpu* c) { task_mgr_alloc(c); }
-extern "C" void site_025E23C4(Cpu* c) { task_mgr_alloc(c); }
-extern "C" void site_025E24AC(Cpu* c) { task_mgr_semaphore(c, c->r[31], imp_coreinit_OSInitSemaphore); }
-extern "C" void site_025E29CC(Cpu* c) { task_mgr_semaphore(c, c->r[31], imp_coreinit_OSSignalSemaphore); }
-extern "C" void site_025E1E38(Cpu* c) { task_mgr_semaphore(c, c->r[3], imp_coreinit_OSWaitSemaphore); }
+extern "C" void site_0233CF90(Cpu* c) { task_mgr_alloc(c, 0, 0x0233CF90); }
+extern "C" void site_0233CFC0(Cpu* c) { task_mgr_alloc(c, 1, 0x0233CFC0); }
+extern "C" void site_0243C1AC(Cpu* c) { task_mgr_alloc(c, 2, 0x0243C1AC); }
+extern "C" void site_025E23C4(Cpu* c) { task_mgr_alloc(c, 3, 0x025E23C4); }
+extern "C" void site_025E24AC(Cpu* c) { task_mgr_semaphore(c, c->r[31], imp_coreinit_OSInitSemaphore, 4, 0x025E24AC); }
+extern "C" void site_025E29CC(Cpu* c) { task_mgr_semaphore(c, c->r[31], imp_coreinit_OSSignalSemaphore, 5, 0x025E29CC); }
+extern "C" void site_025E1E38(Cpu* c) { task_mgr_semaphore(c, c->r[3], imp_coreinit_OSWaitSemaphore, 6, 0x025E1E38); }
