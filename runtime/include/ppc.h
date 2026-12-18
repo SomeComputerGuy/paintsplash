@@ -251,6 +251,7 @@ static inline double round25(double d) {
     return u64_as_f64(v);
 }
 static inline double to_single(double d) { return (double)(float)d; }
+static inline double ppc_fnm(double r) { volatile double v = r; double x = v; return x != x ? x : -x; }
 
 static inline void cr_set_f(Cpu* c, int f, double a, double b) {
     int un = isnan(a) || isnan(b);

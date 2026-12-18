@@ -393,8 +393,8 @@ OP(fmul) { UNUSED; SET_DOUBLE(ppc_nan2(F0(A), F0(CC), F0(A) * F0(CC))); }
 OP(frsqrte) { UNUSED; SET_DOUBLE(ppc_frsqrte(F0(B))); }
 OP(fmsub) { UNUSED; SET_DOUBLE(ppc_nan3(F0(A), F0(B), F0(CC), fma(F0(A), F0(CC), -F0(B)))); }
 OP(fmadd) { UNUSED; SET_DOUBLE(ppc_nan3(F0(A), F0(B), F0(CC), fma(F0(A), F0(CC), F0(B)))); }
-OP(fnmsub) { UNUSED; SET_DOUBLE(ppc_nan3(F0(A), F0(B), F0(CC), -fma(F0(A), F0(CC), -F0(B)))); }
-OP(fnmadd) { UNUSED; SET_DOUBLE(ppc_nan3(F0(A), F0(B), F0(CC), -fma(F0(A), F0(CC), F0(B)))); }
+OP(fnmsub) { UNUSED; SET_DOUBLE(ppc_nan3(F0(A), F0(B), F0(CC), ppc_fnm(fma(F0(A), F0(CC), -F0(B))))); }
+OP(fnmadd) { UNUSED; SET_DOUBLE(ppc_nan3(F0(A), F0(B), F0(CC), ppc_fnm(fma(F0(A), F0(CC), F0(B))))); }
 OP(fcmp) { UNUSED; cr_set_f(c, D >> 2, F0(A), F0(B)); }
 OP(frsp) { UNUSED; SET_SINGLE(F0(B)); }
 OP(fctiwz) { UNUSED; SET_DOUBLE(u64_as_f64(ppc_fctiwz(F0(B)))); }
