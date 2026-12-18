@@ -24,8 +24,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
-#include <mutex>
 #include <set>
 #include <sstream>
 #include <thread>
@@ -84,6 +84,29 @@ unsigned long long total_memory_bytes() { return meminfo_bytes("MemTotal"); }
 size_t module_count(size_t functions, size_t perModule) {
     perModule = clamp_per_module(perModule);
     return functions ? (functions - 1) / perModule + 1 : 0;
+}
+
+namespace {
+long proc_kb(pid_t pid, const char* field) {
+    std::ifstream f("/proc/" + std::to_string(pid) + "/status");
+    std::string line, want = std::string(field) + ":";
+    while (std::getline(f, line))
+        if (line.rfind(want, 0) == 0) return strtol(line.c_str() + want.size(), nullptr, 10);
+    return 0;
+}
+
+double memory_stall_percent() {
+    std::ifstream f("/proc/pressure/memory");
+    std::string line;
+    double v = 0;
+    return std::getline(f, line) && sscanf(line.c_str(), "some avg10=%lf", &v) == 1 ? v : 0;
+}
+
+struct ModuleSlot {
+    EmitStats st;
+    LocalsStats ls;
+    char err[1024] = {};
+};
 }
 
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
@@ -163,34 +186,125 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (size_t i = 0; i < modules.size(); i++)
         if (!llvm::sys::fs::exists(opt.outDir + "/" + names[i] + ".o")) todo.push_back(i);
     if (opt.modulesTotal) *opt.modulesTotal = todo.size();
-    std::atomic<size_t> next{0}, written{0}, instructions{0}, unhandled{0}, localized{0}, localFallback{0};
-    std::atomic<bool> failed{false};
-    std::mutex errm;
-    auto fail = [&](const std::string& why) {
-        std::lock_guard<std::mutex> lk(errm);
-        if (!failed.exchange(true)) err = why;
-    };
-    auto worker = [&] {
-        for (size_t n; !failed && (n = next++) < todo.size();) {
-            const size_t i = todo[n];
-            EmitStats st;
-            LocalsStats ls;
-            std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
-            if (!compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, st, ls, e)) return fail(e);
-            if (llvm::sys::fs::rename(tmp, path)) return fail(std::string("cannot write ") + path);
-            localized += ls.functions;
-            localFallback += ls.fallback;
-            instructions += st.instructions;
-            unhandled += st.unhandled;
-            ++written;
-            if (opt.modulesDone) ++*opt.modulesDone;
+    std::vector<unsigned long long> est(modules.size(), kJobBytes);
+    size_t allWords = 0;
+    std::vector<size_t> words(modules.size());
+    for (size_t i = 0; i < modules.size(); i++) {
+        for (uint32_t f : modules[i]) words[i] += (prog.funcEnd(f) - f) / 4;
+        allWords += words[i];
+    }
+    for (size_t i = 0; allWords && i < modules.size(); i++) est[i] = (unsigned long long)((long double)kJobBytes * words[i] * modules.size() / allWords);
+    std::stable_sort(todo.begin(), todo.end(), [&](size_t x, size_t y) { return est[x] > est[y]; });
+    ModuleSlot* slots = nullptr;
+    if (!todo.empty()) {
+        void* m = mmap(nullptr, sizeof(ModuleSlot) * modules.size(), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+        if (m == MAP_FAILED) {
+            err = "cannot start the compile processes";
+            return false;
         }
+        slots = (ModuleSlot*)m;
+        for (size_t i = 0; i < modules.size(); i++) new (slots + i) ModuleSlot();
+    }
+    struct Worker {
+        pid_t pid;
+        size_t module;
+        bool stopped;
     };
-    if (todo.empty()) jobs = 0;
-    res.jobs = jobs;
-    std::vector<std::thread> pool;
-    for (unsigned j = 0; j < jobs; j++) pool.emplace_back(worker);
-    for (auto& t : pool) t.join();
+    std::vector<Worker> running;
+    std::deque<size_t> queue(todo.begin(), todo.end());
+    std::set<size_t> alone;
+    size_t written = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0;
+    bool failed = false;
+    unsigned cap = std::max(1u, jobs), most = 0;
+    const pid_t self = getpid();
+    auto start = [&](size_t i) {
+        pid_t pid = fork();
+        if (pid == 0) {
+#if defined(__linux__)
+            prctl(PR_SET_PDEATHSIG, SIGKILL);
+#endif
+            if (getppid() != self) _exit(2);
+            ModuleSlot& s = slots[i];
+            std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
+            bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, e);
+            if (ok && llvm::sys::fs::rename(tmp, path)) ok = false, e = "cannot write " + path;
+            snprintf(s.err, sizeof s.err, "%s", e.c_str());
+            _exit(ok ? 0 : 1);
+        }
+        if (pid < 0) return false;
+        running.push_back({pid, i, false});
+        most = std::max(most, (unsigned)running.size());
+        return true;
+    };
+    auto fits = [&](unsigned long long more) {
+        long long growth = 0, use = 0;
+        for (auto& w : running) {
+            long long rss = (long long)proc_kb(w.pid, "VmRSS") << 10;
+            growth += std::max(0ll, (long long)est[w.module] - rss);
+            use += std::max((long long)est[w.module], rss);
+        }
+        return (long long)available_memory_bytes() - growth - (long long)kReserveBytes >= (long long)more &&
+               use + (long long)more <= (long long)(total_memory_bytes() / 4);
+    };
+    while (!failed && (!queue.empty() || !running.empty())) {
+        for (size_t k = 0; k < running.size();) {
+            int status = 0;
+            pid_t w = waitpid(running[k].pid, &status, WNOHANG);
+            if (w == 0 || (w < 0 && errno == EINTR)) {
+                k++;
+                continue;
+            }
+            const Worker done = running[k];
+            const size_t before = running.size();
+            running.erase(running.begin() + k);
+            const ModuleSlot& s = slots[done.module];
+            if (w == done.pid && WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+                localized += s.ls.functions;
+                localFallback += s.ls.fallback;
+                instructions += s.st.instructions;
+                unhandled += s.st.unhandled;
+                ++written;
+                if (opt.modulesDone) ++*opt.modulesDone;
+            } else if (w == done.pid && WIFEXITED(status)) {
+                failed = true;
+                err = s.err[0] ? s.err : "failed";
+            } else if (w == done.pid && done.stopped) {
+                queue.push_front(done.module);
+            } else if (w == done.pid && before > 1) {
+                alone.insert(done.module);
+                queue.push_front(done.module);
+                cap = std::max(1u, (unsigned)before - 1);
+            } else {
+                failed = true;
+                err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
+            }
+        }
+        const bool stopping = std::any_of(running.begin(), running.end(), [](const Worker& w) { return w.stopped; });
+        if (!failed && !stopping && running.size() > 1 && (available_memory_bytes() < kReserveBytes || memory_stall_percent() > 10)) {
+            kill(running.back().pid, SIGKILL);
+            running.back().stopped = true;
+            cap = std::max(1u, (unsigned)running.size() - 1);
+        }
+        while (!failed && !stopping && !queue.empty() && running.size() < cap) {
+            const size_t i = queue.front();
+            if (!running.empty() && (alone.count(i) || alone.count(running[0].module) || !fits(est[i]))) break;
+            if (!start(i)) {
+                if (running.empty()) failed = true, err = "cannot start the compile processes";
+                break;
+            }
+            queue.pop_front();
+        }
+        if (opt.peakKB) {
+            long sum = proc_kb(self, "VmRSS");
+            for (auto& w : running) sum += proc_kb(w.pid, "VmRSS");
+            *opt.peakKB = std::max(opt.peakKB->load(), sum);
+        }
+        if (!running.empty()) usleep(50000);
+    }
+    for (auto& w : running) kill(w.pid, SIGKILL);
+    for (auto& w : running) waitpid(w.pid, nullptr, 0);
+    if (slots) munmap(slots, sizeof(ModuleSlot) * modules.size());
+    res.jobs = most;
     res.functions = prog.entries.size();
     res.modules = modules.size();
     res.compiled = written;
@@ -206,20 +320,13 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 namespace {
 struct ChildResult {
     std::atomic<size_t> done{0}, total{0};
+    std::atomic<long> peak{0};
     size_t functions = 0, modules = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0, compiled = 0;
     unsigned jobs = 0;
     double seconds = 0;
     char err[2048] = {};
     char objects[65536] = {};
 };
-
-long child_peak_kb(pid_t pid) {
-    std::ifstream f("/proc/" + std::to_string(pid) + "/status");
-    std::string line;
-    while (std::getline(f, line))
-        if (line.rfind("VmHWM:", 0) == 0) return strtol(line.c_str() + 6, nullptr, 10);
-    return 0;
-}
 
 void remove_partial_files(const std::string& dir) {
     if (DIR* d = opendir(dir.c_str())) {
@@ -247,9 +354,11 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
         prctl(PR_SET_PDEATHSIG, SIGKILL);
 #endif
         if (getppid() != parent) _exit(2);
+        setpgid(0, 0);
         CompileOptions o = opt;
         o.modulesDone = &sh->done;
         o.modulesTotal = &sh->total;
+        o.peakKB = &sh->peak;
         CompileResult r;
         std::string e;
         bool ok = compile_game(o, r, e);
@@ -271,13 +380,14 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
         err = "cannot start the compile process";
         return false;
     }
+    setpgid(pid, pid);
     bool killed = false;
     int status = 0;
-    for (int t = 0;; t++) {
+    for (;;) {
         pid_t w = waitpid(pid, &status, WNOHANG);
         if (opt.modulesDone) *opt.modulesDone = sh->done.load();
         if (opt.modulesTotal) *opt.modulesTotal = sh->total.load();
-        if (w == 0 && opt.peakKB && t % 25 == 0) *opt.peakKB = std::max(opt.peakKB->load(), child_peak_kb(pid));
+        if (opt.peakKB) *opt.peakKB = std::max(opt.peakKB->load(), sh->peak.load());
         if (w == pid || (w < 0 && errno != EINTR)) break;
         if (!killed && opt.cancel && *opt.cancel) {
             kill(pid, SIGKILL);
@@ -285,6 +395,8 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
         }
         usleep(20000);
     }
+    kill(-pid, SIGKILL);
+    for (int i = 0; i < 100 && kill(-pid, 0) == 0; i++) usleep(20000);
     remove_partial_files(opt.outDir);
     res.functions = sh->functions, res.modules = sh->modules, res.instructions = sh->instructions, res.unhandled = sh->unhandled;
     res.localized = sh->localized, res.localFallback = sh->localFallback, res.jobs = sh->jobs ? sh->jobs : opt.jobs;
