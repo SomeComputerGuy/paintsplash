@@ -19,6 +19,7 @@
 #include "runtime.h"
 #include "../no_destroy.h"
 #include "../aspect.h"
+#include "../savestate.h"
 #include <unistd.h>
 #include "mem_writes.h"
 #include "register_blocks.h"
@@ -920,6 +921,7 @@ HLE(gx2, GX2DrawDone) {
     ret(c, 1);
 }
 HLE(gx2, GX2SwapScanBuffers) {
+    ss::service(c);
     static int trace = getenv("PAINTSPLASH_TRACE_SWAP") ? atoi(getenv("PAINTSPLASH_TRACE_SWAP")) : 0;
     if (trace > 0) {
         trace--;
@@ -1056,7 +1058,6 @@ HLE(gx2, GX2SampleTopGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::guest_
 HLE(gx2, GX2SampleBottomGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::guest_now()); }
 
 // ---------------------------------------------------------------- save states
-#include "../savestate.h"
 #include "../state_metadata_validation.h"
 namespace gfx { void ss_reset_surfaces(); }
 

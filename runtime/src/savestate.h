@@ -96,7 +96,6 @@ int start_hold_state();
 // how many states have been loaded (game thread; mods that keep host-side copies read theirs again)
 unsigned load_count();
 
-// ---- game thread: call at the frame boundary (top of the per-frame function) ----
 void service(Cpu* c);
 
 // guest memory reader used while validating a snapshot (reads the snapshot's memory, not the live one)

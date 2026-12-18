@@ -91,6 +91,9 @@ bool threads(Reader reader) {
     c.u64();c.u64();
     n=c.u32();if(!c.count(n,8))return false;keys.clear();
     for(uint32_t i=0;i<n;++i) {if(!unique(keys,c.u32()))return false;c.u32();}
+    if(c.end())return true;
+    n=c.u32();if(!c.count(n,12))return false;keys.clear();
+    for(uint32_t i=0;i<n;++i) {if(!unique(keys,c.u32()))return false;c.u32();c.u32();}
     return c.end()||(c.skip(100)&&c.end());
 }
 }

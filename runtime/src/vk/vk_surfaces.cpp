@@ -1438,6 +1438,16 @@ static uint64_t sparse_hash(Surface* s) {
 void upload_surface(Surface* s) {
     if (s->evicted) restore_evicted(s);
     if (!s->img.image || s->gpuWritten) return;
+    if (s->rscale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) {
+        Image scaled = s->img;
+        s->img = Image{};
+        if (!create_surface_image(s, false)) {
+            s->img = scaled;
+            return;
+        }
+        retire_image(scaled);
+        s->contentHash = 0;
+    }
     const FormatInfo& f = s->fmt;
     // cheap change detection on the base level
     LatteAddrLib::AddrSurfaceInfo_OUT info{};

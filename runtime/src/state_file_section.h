@@ -27,6 +27,7 @@ inline bool check_file_section(Reader r,std::string& why) {
     if(!r.ok || count>65536 || uint64_t(count)*12>uint64_t(r.e-r.p))return fail();
     std::unordered_set<uint32_t> clients;
     for(uint32_t i=0;i<count;++i){const uint32_t cl=r.u32(); if(!r.ok || !cl || !clients.insert(cl).second || r.u32()>1 || !string(1u<<20) || !r.ok)return fail();}
+    if(r.ok && !r.at_end() && r.u32()>1)return fail();
     return r.ok && r.at_end()?true:fail();
 }
 }

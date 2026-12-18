@@ -36,8 +36,8 @@ uint32_t host_alloc(uint32_t size, uint32_t align = 16);
 enum FixedSlot : uint32_t { kFixInterpEye = 0, kFixInterpMtx, kFixFxMidPos, kFixLinkScratch, kFixShadowCam, kFixCount };
 inline uint32_t fixed_slot(FixedSlot id) { return kFixedStart + 0x100 * id; }
 uint32_t runtime_top();
-void raise_runtime_top(uint32_t top);
 struct AllocRec { uint32_t addr, size; uint64_t tag; };
+void adopt_runtime_objects(uint32_t top, const std::vector<AllocRec>& recs);
 std::vector<AllocRec> runtime_alloc_log();  // sorted by address
 inline uint8_t* ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }
 inline uint32_t guest(const void* p) { return (uint32_t)((const uint8_t*)p - PPC_MEM_BASE); }

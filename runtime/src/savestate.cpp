@@ -57,6 +57,7 @@ void fs_ss_save(ss::Writer& w);
 void fs_ss_load(ss::Reader& r);
 void ax_ss_save(ss::Writer& w);
 bool ax_ss_check(ss::Reader r, std::string& why);
+bool ax_running();
 void ax_ss_load(ss::Reader& r);
 void gx2_ss_drain();
 void gx2_ss_save(ss::Writer& w);
@@ -130,6 +131,7 @@ struct Snapshot {
     std::unordered_map<uint32_t, ChunkRef> chunks;
     std::vector<Region> regs;
     int slot = 0;
+    std::chrono::steady_clock::time_point audio_wait{};
 
     Snapshot() = default;
     Snapshot(const Snapshot&) = delete;
@@ -795,6 +797,17 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
             return true;
         }
     }
+    if (s->section(kSecAudio).u8() && !ax_running()) {
+        auto now = std::chrono::steady_clock::now();
+        if (s->audio_wait == std::chrono::steady_clock::time_point{}) {
+            s->audio_wait = now;
+            LOG("[savestate] %s: waiting for the game to start its audio", slot_label(s->slot).c_str());
+        }
+        if (now - s->audio_wait < std::chrono::seconds(60)) return false;
+        message("%s: not loaded (the game did not start its audio in 60 s)", slot_label(s->slot, true).c_str());
+        s->load_result.complete(false, "the game did not start its audio");
+        return true;
+    }
     threads_ss_targets(s->section(kSecThreads));
     // the first frames: threads park only where they were saved (the fast way); then anywhere (a
     // thread parked elsewhere gets its saved call chain rebuilt)
@@ -839,7 +852,15 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     restore_memory(*s);
     load_dispatch();
     Reader r = s->section(kSecAllocs);
-    mem::raise_runtime_top(r.u32());
+    {
+        uint32_t top = r.u32(), n = r.u32();
+        std::vector<mem::AllocRec> recs;
+        for (uint32_t i = 0; i < n && r.ok; i++) {
+            mem::AllocRec a = r.pod<mem::AllocRec>();
+            if (r.ok) recs.push_back(a);
+        }
+        mem::adopt_runtime_objects(top, recs);
+    }
     r = s->section(kSecFiles);
     fs_ss_load(r);
     r = s->section(kSecAudio);
@@ -931,11 +952,8 @@ void set_save_path(SavePath path) {
     g_save_path_setting = int(path);
 }
 
-constexpr bool kStatesOff = true;
-
 SlotInfo slot_info(int slot) {
     SlotInfo info;
-    if (kStatesOff) return info;
     if (slot < 1 || slot > kAllSlots) return info;
     info.path = slot_path(slot);
     struct stat st{};
@@ -961,10 +979,6 @@ SlotInfo slot_info(int slot) {
 }
 
 void request_save(int slot, std::function<void(bool, const std::string&)> done) {
-    if (kStatesOff) {
-        if (done) try { done(false, "save states off"); } catch (...) {}
-        return;
-    }
     if (slot < 1 || slot > kSlots) {
         if (done) try { done(false, "invalid slot"); } catch (...) {}
         return;
@@ -983,10 +997,6 @@ void request_save(int slot, std::function<void(bool, const std::string&)> done) 
 
 void request_load(int slot, std::function<void(bool, const std::string&)> done) {
     LoadResult result(std::move(done));
-    if (kStatesOff) {
-        result.complete(false, "save states off");
-        return;
-    }
     if (slot < 1 || slot > kAllSlots) {
         result.complete(false, "invalid slot");
         return;
@@ -1050,7 +1060,6 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
 
 void set_start_hold(bool on) {
     std::lock_guard<std::mutex> lk(g_mu);
-    if (kStatesOff) on = false;
     g_hold = on ? 1 : 0;
     g_hold_cv.notify_all();
 }
@@ -1059,17 +1068,12 @@ int writes_pending() { return g_writes.load(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
 void set_auto_interval(int minutes) {
-    if (kStatesOff) {
-        g_auto_minutes = 0;
-        return;
-    }
     g_auto_minutes = std::max(0, minutes);
     LOG("[savestate] auto save %s", minutes > 0 ? ("every " + std::to_string(minutes) + " min").c_str() : "off");
 }
 int auto_interval() { return g_auto_minutes.load(); }
 
 void save_on_leave() {
-    if (kStatesOff) return;
     if (g_loading || g_save_req.load()) return;
     auto t0 = std::chrono::steady_clock::now();
     g_save_quiet = true;
