@@ -550,6 +550,12 @@
     <string name="crash_title">Il gioco si è chiuso inaspettatamente</string>
     <string name="crash_text">È stato salvato un registro dell\'arresto anomalo. Se segnali il problema (per esempio con una issue su GitHub), allegalo. Mostra dove si è bloccato il gioco, la versione dell\'app, la versione del gioco, il modello del tuo dispositivo e le impostazioni in uso. Non contiene dati personali.</string>
     <string name="crash_share">Condividi il registro</string>
+    <string name="crash_github">Segnala su GitHub</string>
+    <string name="crash_github_text">Apre nel browser una nuova issue di Paint Splash su GitHub, con titolo e un breve riepilogo già compilati. Il rapporto completo mostrato sotto viene copiato negli appunti: su GitHub tieni premuto il campo di testo sotto il riepilogo e scegli Incolla. Non viene inviato nulla finché non pubblichi la issue.\n\nIl rapporto non contiene dati personali: nessun ID del dispositivo, nomi o account, percorsi di cartelle o salvataggi. Per aggiungere anche il file di registro, scegli poi «Condividi il registro» e allega il file alla issue.</string>
+    <string name="crash_github_paste">Il rapporto completo dell’arresto anomalo è negli appunti. Tieni premuto questo campo di testo sotto questa riga e scegli Incolla. Se puoi, allega anche il file di registro: nell’app, «Condividi il registro».</string>
+    <string name="crash_github_send">Invia</string>
+    <string name="crash_github_packed">I registri sopra sono compressi per stare in una sola issue. Eccoli come testo:</string>
+    <string name="crash_github_no_browser">Nessun browser trovato per aprire GitHub. Il rapporto è negli appunti.</string>
     <string name="crash_without_fg">Avvia senza generazione di fotogrammi</string>
     <string name="crash_share_all">Condividi i registri</string>
     <string name="game_log_share">Condividi il registro del gioco</string>

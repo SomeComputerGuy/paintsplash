@@ -550,6 +550,12 @@
     <string name="crash_title">Das Spiel wurde unerwartet beendet</string>
     <string name="crash_text">Ein Absturzprotokoll wurde gespeichert. Wenn du das Problem meldest (zum Beispiel als Issue auf GitHub), hänge es bitte an. Es zeigt, wo das Spiel abstürzte, die App-Version, die Spielversion, dein Gerätemodell und die genutzten Einstellungen. Es enthält keine persönlichen Daten.</string>
     <string name="crash_share">Absturzprotokoll teilen</string>
+    <string name="crash_github">Auf GitHub melden</string>
+    <string name="crash_github_text">Das öffnet im Browser ein neues Issue für Paint Splash auf GitHub, mit ausgefülltem Titel und einer kurzen Zusammenfassung. Der vollständige Bericht unten wird in die Zwischenablage kopiert: Auf GitHub das Textfeld unter der Zusammenfassung lange drücken und Einfügen wählen. Erst wenn du das Issue dort abschickst, wird etwas gesendet.\n\nDer Bericht enthält keine persönlichen Daten: keine Geräte-ID, keine Namen oder Konten, keine Ordnerpfade und keine Spielstände. Um auch die Protokolldatei anzuhängen, später „Absturzprotokoll teilen“ wählen und die Datei an das Issue hängen.</string>
+    <string name="crash_github_paste">Der vollständige Absturzbericht ist in der Zwischenablage. Dieses Textfeld unter dieser Zeile lange drücken und Einfügen wählen. Wenn möglich, auch die Absturzprotokoll-Datei anhängen: in der App „Absturzprotokoll teilen“.</string>
+    <string name="crash_github_send">Senden</string>
+    <string name="crash_github_packed">Die Protokolle oben sind gepackt, damit sie in ein Issue passen. Hier als Text:</string>
+    <string name="crash_github_no_browser">Kein Browser zum Öffnen von GitHub gefunden. Der Bericht ist in der Zwischenablage.</string>
     <string name="crash_without_fg">Ohne Bildgenerierung starten</string>
     <string name="crash_share_all">Absturzprotokolle teilen</string>
     <string name="game_log_share">Spielprotokoll teilen</string>

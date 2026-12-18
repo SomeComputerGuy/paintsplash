@@ -2639,12 +2639,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int PICK_DLL = 1;
     static final String[] FG_FLOW_SCALES = {"0.25", "0.5", "0.75", "1"};
 
-    private File frameGenDll() { return new File(new File(getFilesDir(), "lsfg"), "Lossless.dll"); }
+    static File frameGenDll(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
     // exists while the renderer has shown generated frames in this run (lsfg.cpp): read by the crash dialog
     static File frameGenMarker(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "in_use"); }
 
-    private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll().exists() && frameGenAllowed(); }
+    private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll(this).exists() && frameGenAllowed(); }
 
     // Mali GPUs: frame generation can hang the GPU there; it runs only after the player accepted a
     // warning (asked each time it's switched on; before the library loads, the renderer checks it itself)
@@ -2690,7 +2690,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("PAINTSPLASH_FG_MARKER", frameGenMarker(this).getAbsolutePath());
         setenv("PAINTSPLASH_LSFG_RISK_OK", prefs.getBoolean("fg_risk_ok", false) ? "1" : "0");
         if (!frameGenOn()) return;
-        setenv("PAINTSPLASH_LSFG_DLL", frameGenDll().getAbsolutePath());
+        setenv("PAINTSPLASH_LSFG_DLL", frameGenDll(this).getAbsolutePath());
         setenv("PAINTSPLASH_LSFG_MULTIPLIER", String.valueOf(prefs.getInt("fg_multiplier", 2)));
         setenv("PAINTSPLASH_LSFG_QUALITY", prefs.getBoolean("fg_quality", false) ? "1" : "0");
         setenv("PAINTSPLASH_LSFG_FLOW_SCALE", prefs.getString("fg_flow_scale", "0.5"));
@@ -2699,22 +2699,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the frame generation settings as they are now, applied from the game's next frame on */
     private void applyFrameGenNow() {
-        Native.applyFrameGen(frameGenOn(), frameGenDll().getAbsolutePath(), prefs.getBoolean("fg_quality", false),
+        Native.applyFrameGen(frameGenOn(), frameGenDll(this).getAbsolutePath(), prefs.getBoolean("fg_quality", false),
                 Float.parseFloat(prefs.getString("fg_flow_scale", "0.5")), prefs.getInt("fg_multiplier", 2),
                 prefs.getBoolean("fg_ui_detection", true));
     }
 
     String frameGenLabel() {
-        if (!frameGenDll().exists()) return getString(R.string.fg_no_dll);
+        if (!frameGenDll(this).exists()) return getString(R.string.fg_no_dll);
         if (!frameGenSwitchedOn()) return getString(R.string.off);
         if (!Native.frameGenError().isEmpty()) return getString(R.string.fg_not_working);
         return "×" + prefs.getInt("fg_multiplier", 2);
     }
 
     // ---- used by the frame generation page of OptionsMenu
-    boolean hasFrameGenDll() { return frameGenDll().exists(); }
+    boolean hasFrameGenDll() { return frameGenDll(this).exists(); }
 
-    boolean frameGenDllTested() { return Native.frameGenDllTested(frameGenDll().getAbsolutePath()); }
+    boolean frameGenDllTested() { return Native.frameGenDllTested(frameGenDll(this).getAbsolutePath()); }
 
     void setFrameGenMultiplier(int m) {
         if (m == prefs.getInt("fg_multiplier", 2)) return;
@@ -2729,7 +2729,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void removeFrameGenDll() {
-        Backup.deleteTree(frameGenDll().getParentFile());
+        Backup.deleteTree(frameGenDll(this).getParentFile());
         prefs.edit().putBoolean("fg_enabled", false).commit();
         frameGenChanged();
     }
@@ -3125,7 +3125,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (request != PICK_DLL || result != RESULT_OK || data == null || data.getData() == null) return;
-        File dir = frameGenDll().getParentFile();
+        File dir = frameGenDll(this).getParentFile();
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         File tmp = new File(dir, "Lossless.dll.tmp");
@@ -3150,7 +3150,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         //noinspection ResultOfMethodCallIgnored
-        tmp.renameTo(frameGenDll());
+        tmp.renameTo(frameGenDll(this));
         if (afterDllPick != null) {  // the benchmark's offer: back to it
             Runnable r = afterDllPick;
             afterDllPick = null;
@@ -3161,7 +3161,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         enableFrameGen(() -> {
             if (!frameGenOn()) return;  // (the warning for this GPU declined)
             new GameDialog(this).title(R.string.fg_title)
-                    .message(Native.frameGenDllTested(frameGenDll().getAbsolutePath()) ? R.string.fg_dll_ok : R.string.fg_dll_untested)
+                    .message(Native.frameGenDllTested(frameGenDll(this).getAbsolutePath()) ? R.string.fg_dll_ok : R.string.fg_dll_untested)
                     .button(R.string.opt_ok, null).show();
         });
     }

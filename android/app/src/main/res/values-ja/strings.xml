@@ -549,6 +549,12 @@
     <string name="crash_title">ゲームが予期せず終了しました</string>
     <string name="crash_text">クラッシュログを保存しました。問題を報告するとき（例えばGitHubのissue）、添付してください。ゲームが落ちた場所、アプリのバージョン、ゲームのバージョン、端末の機種、使っている設定がわかります。個人情報は含まれません。</string>
     <string name="crash_share">クラッシュログを共有</string>
+    <string name="crash_github">GitHubで報告</string>
+    <string name="crash_github_text">ブラウザでGitHubにPaint Splashの新しいissueを開きます。タイトルと短い概要は入力済みです。下に表示された完全なレポートはクリップボードにコピーされます。GitHubで概要の下のテキスト欄を長押しし、貼り付けを選んでください。そこでissueを投稿するまで何も送信されません。\n\nレポートに個人情報は含まれません。端末ID、名前やアカウント、フォルダのパス、ゲームのセーブは入りません。ログファイルも添付するには、あとで「クラッシュログを共有」を選び、ファイルをissueに添付してください。</string>
+    <string name="crash_github_paste">完全なクラッシュレポートはクリップボードにあります。この行の下のテキスト欄を長押しし、貼り付けを選んでください。できればクラッシュログのファイルも添付してください。アプリの「クラッシュログを共有」から送れます。</string>
+    <string name="crash_github_send">送信</string>
+    <string name="crash_github_packed">上のログは1つのissueに収まるよう圧縮されています。テキストでは次のとおりです：</string>
+    <string name="crash_github_no_browser">GitHubを開くブラウザが見つかりません。レポートはクリップボードにあります。</string>
     <string name="crash_without_fg">フレーム生成なしで起動</string>
     <string name="crash_share_all">クラッシュログを共有</string>
     <string name="game_log_share">ゲームログを共有</string>

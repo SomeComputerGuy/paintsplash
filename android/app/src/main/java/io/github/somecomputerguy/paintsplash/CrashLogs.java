@@ -15,6 +15,7 @@ import java.util.List;
 
 final class CrashLogs {
     private static final int KEEP = 10;
+    private static final int RUN_LINES = 100_000;
     private static final String ACTION_SHARED = BuildConfig.APPLICATION_ID + ".CRASH_LOGS_SHARED";
 
     private CrashLogs() {}
@@ -29,6 +30,11 @@ final class CrashLogs {
 
     // About > Share game log's zip (only the newest is kept)
     static boolean isGameLogName(String n) { return n.matches("paintsplash_game_[0-9A-Za-z.-]+_\\d{8}-\\d{6}\\.zip"); }
+
+    private static File filesBase(Context c) {
+        File f = c.getExternalFilesDir(null);
+        return f != null ? f : c.getFilesDir();
+    }
 
     static String appVersion(Context c) {
         try {
@@ -69,16 +75,20 @@ final class CrashLogs {
         File newest = logs.get(0);
         if (newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
         prefs.edit().putLong("crash_seen_ms", newest.lastModified()).remove("crash_seen").apply();
+        showOffer(a, prefs, logs, then);
+        return true;
+    }
+
+    private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then) {
         GameDialog d = new GameDialog(a).title(R.string.crash_title).message(R.string.crash_text).cancelable(false)
                 .button(R.string.crash_start_game, then)
                 .button(R.string.crash_share, () -> {
                     share(a, prefs, logs.subList(0, 1));
                     then.run();
-                });
+                })
+                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, logs.get(0), () -> showOffer(a, prefs, logs, then), then));
         // a mod pack may be why the game doesn't start: start without them (their files stay)
-        File base = a.getExternalFilesDir(null);
-        if (base == null) base = a.getFilesDir();
-        final File packsBase = base;
+        final File packsBase = filesBase(a);
         if (ModPacks.countOn(packsBase, prefs) > 0)
             d.button(R.string.crash_without_packs, () -> {
                 ModPacks.turnAllOff(packsBase, prefs);
@@ -94,7 +104,40 @@ final class CrashLogs {
                 then.run();
             });
         d.show();
-        return true;
+    }
+
+    private static void reportOnGitHub(Activity a, File log, Runnable back, Runnable then) {
+        String hint = a.getString(R.string.crash_github_paste);
+        new Thread(() -> {
+            String text;
+            try {
+                text = new String(java.nio.file.Files.readAllBytes(log.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException e) {
+                text = "";
+            }
+            CrashReport r = CrashReport.build(text, logcat("--pid=" + android.os.Process.myPid(), RUN_LINES), hint);
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed()) return;
+                android.widget.TextView t = new android.widget.TextView(a);
+                t.setTextSize(11);
+                t.setTypeface(android.graphics.Typeface.MONOSPACE);
+                t.setTextColor(GameUi.INK);
+                t.setText(r.packed ? r.preview() + "\n\n" + a.getString(R.string.crash_github_packed) + "\n\n" + r.fullText : r.preview());
+                new GameDialog(a).title(R.string.crash_github).message(R.string.crash_github_text).content(t).cancelable(false)
+                        .button(R.string.opt_cancel, back)
+                        .imageButton(R.string.crash_github_send, R.drawable.crash_github, () -> {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(a.getString(R.string.crash_subject), r.paste));
+                            try {
+                                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(r.url)));
+                            } catch (android.content.ActivityNotFoundException e) {
+                                android.widget.Toast.makeText(a, R.string.crash_github_no_browser, android.widget.Toast.LENGTH_LONG).show();
+                            }
+                            then.run();
+                        })
+                        .show();
+            });
+        }, "crash-report").start();
     }
 
     /**
@@ -174,10 +217,26 @@ final class CrashLogs {
             "freezer", "package state change", "package updated"};
 
     private static void appendRunLog(File f, android.app.ApplicationExitInfo e) {
-        String s = "\n  [log of the run]\n" + logcat("--pid=" + e.getPid(), 1500) + "  [crash buffer]\n" + logcat("-b crash", 200);
+        String s = "\n  [log of the run]\n" + logcat("--pid=" + e.getPid(), RUN_LINES) + "  [crash buffer]\n" + logcat("-b crash", RUN_LINES)
+                + tombstone(e);
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(f, true)) {
             out.write(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (java.io.IOException ignored) {
+        }
+    }
+
+    private static String tombstone(android.app.ApplicationExitInfo e) {
+        if (Build.VERSION.SDK_INT < 31 || e.getReason() != android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) return "";
+        try (java.io.InputStream in = e.getTraceInputStream()) {
+            if (in == null) return "";
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            for (int k; b.size() < 16 << 20 && (k = in.read(buf)) > 0; ) b.write(buf, 0, k);
+            StringBuilder s = new StringBuilder("  [tombstone]\n");
+            for (String l : Tombstone.text(b.toByteArray()).split("\n")) s.append(CrashReport.scrub(l)).append('\n');
+            return s.toString();
+        } catch (java.io.IOException ex) {
+            return "";
         }
     }
 
@@ -197,8 +256,9 @@ final class CrashLogs {
             } catch (java.io.IOException ignored) {
             }
         }
-        s.append("  [log of the previous run]\n").append(logcat("--pid=" + e.getPid(), 1500));
-        s.append("  [crash buffer]\n").append(logcat("-b crash", 200));
+        s.append("  [log of the previous run]\n").append(logcat("--pid=" + e.getPid(), RUN_LINES));
+        s.append("  [crash buffer]\n").append(logcat("-b crash", RUN_LINES));
+        s.append(tombstone(e));
         String when = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date(e.getTimestamp()));
         File f = new File(dir(a), "paintsplash_" + appVersion(a) + "_" + when + ".log");
         //noinspection ResultOfMethodCallIgnored
@@ -219,7 +279,7 @@ final class CrashLogs {
             try (java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
                     java.nio.charset.StandardCharsets.UTF_8))) {
                 for (String l; (l = rd.readLine()) != null; ) {
-                    lines.add("    " + scrub(l));
+                    lines.add("    " + CrashReport.scrub(l));
                     if (lines.size() > max) lines.removeFirst();
                 }
             }
@@ -243,23 +303,6 @@ final class CrashLogs {
             out.write(b);
             out.closeEntry();
         }
-    }
-
-    private static final java.util.regex.Pattern[] PERSONAL = {
-            java.util.regex.Pattern.compile("content://[^\\s\"')]+"),
-            java.util.regex.Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"),
-            java.util.regex.Pattern.compile("(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}(?![0-9A-Fa-f:])"),
-            java.util.regex.Pattern.compile("(?<![\\d.])((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.])")};
-    private static final String[] PERSONAL_AS = {"content://...", "<email>", "<mac>", "<ip>"};
-
-    /**
-     * A log line without anything personal: paths cut to their last part (folder names may name
-     * the user), content URIs (a picked folder's name), email, MAC (Bluetooth controllers) and IP
-     * addresses replaced.
-     */
-    static String scrub(String l) {
-        for (int i = 0; i < PERSONAL.length; i++) l = PERSONAL[i].matcher(l).replaceAll(PERSONAL_AS[i]);
-        return l.replaceAll("(/[^\\s/:,;)\"']+)+/([^\\s/:,;)\"']+)", ".../$2");
     }
 
     private static String text(java.io.InputStream in, int max) throws java.io.IOException {
@@ -359,14 +402,14 @@ final class CrashLogs {
         try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
             out.putNextEntry(new java.util.zip.ZipEntry(name + ".log"));
             java.io.Writer w = new java.io.OutputStreamWriter(out, java.nio.charset.StandardCharsets.UTF_8);
-            for (String l : head.split("\n")) w.write(scrub(l) + "\n");
+            for (String l : head.split("\n")) w.write(CrashReport.scrub(l) + "\n");
             w.write("  [log]\n");
             Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "--pid=" + android.os.Process.myPid())
                     .redirectErrorStream(true).start();
             try (java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(),
                     java.nio.charset.StandardCharsets.UTF_8))) {
                 for (String l; (l = rd.readLine()) != null; )
-                    w.write(scrub(l) + "\n");
+                    w.write(CrashReport.scrub(l) + "\n");
             }
             w.flush();
             out.closeEntry();
@@ -381,7 +424,7 @@ final class CrashLogs {
     }
 
     // settings that say nothing about a problem
-    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("perf_x", "perf_y", "crash_seen", "crash_seen_ms", "crash_shared", "exit_seen_ms", "asked_notifications"));
+    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("device_id", "perf_x", "perf_y", "crash_seen", "crash_seen_ms", "crash_shared", "exit_seen_ms", "asked_notifications"));
 
     /**
      * The crash log's "app" section (runtime/src/crash_info.h): app version, Android, device, screen,
@@ -412,6 +455,15 @@ final class CrashLogs {
                 pads.append(String.format(java.util.Locale.ROOT, " %04x:%04x", dev.getVendorId(), dev.getProductId()));
         }
         s.append("controllers (USB vendor:product):").append(pads.length() > 0 ? pads : " none").append('\n');
+        String commit = Native.buildCommit();
+        s.append("app commit ").append(commit.isEmpty() ? "unknown" : commit).append(", game code ")
+                .append(prefs.getBoolean("decomp_chosen", false) && Native.hasDecompUnits() ? "decompiled" : "recompiled").append('\n');
+        StringBuilder packs = new StringBuilder();
+        for (String p : ModPacks.list(filesBase(a)))
+            packs.append(' ').append(p).append(ModPacks.isOn(prefs, p) ? " on;" : " off;");
+        s.append("mod packs:").append(packs.length() > 0 ? packs : " none").append('\n');
+        s.append("Lossless.dll: ").append(dllInfo(MainActivity.frameGenDll(a))).append('\n');
+        s.append("GPU drivers installed:").append(drivers(a)).append('\n');
         java.util.TreeMap<String, ?> all = new java.util.TreeMap<>(prefs.getAll());
         StringBuilder set = new StringBuilder("settings:");
         for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
@@ -422,6 +474,39 @@ final class CrashLogs {
         }
         s.append(set);
         return s.toString();
+    }
+
+    private static String dllKey = "", dllText = "";
+
+    private static long driversKey = -1;
+    private static String driversText = "";
+
+    private static synchronized String drivers(Context c) {
+        long key = GpuDrivers.root(c).lastModified();
+        if (key == driversKey) return driversText;
+        StringBuilder s = new StringBuilder();
+        for (GpuDrivers.Driver d : GpuDrivers.list(c)) s.append(' ').append(d.name).append(' ').append(d.version).append(';');
+        driversText = s.length() > 0 ? s.toString() : " none";
+        driversKey = key;
+        return driversText;
+    }
+
+    private static synchronized String dllInfo(File f) {
+        if (!f.isFile()) return "none";
+        String key = f.length() + "@" + f.lastModified();
+        if (key.equals(dllKey)) return dllText;
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            for (int k; (k = in.read(buf)) > 0; ) md.update(buf, 0, k);
+            StringBuilder hex = new StringBuilder();
+            for (byte x : md.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", x));
+            dllText = f.length() + " bytes, SHA-256 " + hex;
+            dllKey = key;
+            return dllText;
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException e) {
+            return "unreadable";
+        }
     }
 
     // what a bug report needs besides the log (which names the GPU and driver): the app version and
