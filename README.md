@@ -2,7 +2,7 @@
 
 ![Paint Splash](docs/banner.jpg)
 
-Work in progress: a native Android port of Paper Mario: Color Splash (Wii U) for dual-screen
+A native Android port of Paper Mario: Color Splash (Wii U) for dual-screen
 handhelds such as the AYN Thor and the AYANEO Pocket DS, made by static recompilation: the game's
 PowerPC code is recompiled to native ARM code, the Wii U system libraries it uses are reimplemented,
 and its graphics run on Vulkan.
@@ -10,10 +10,16 @@ and its graphics run on Vulkan.
 The decompilation of the game into C++ lives in its own repository,
 [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp).
 
-**Not playable yet.**
+**Playable alpha (v0.0.1, pre-release) on the AYN Thor.**
 
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
 the game. Nothing here helps you obtain one.
+
+## Install
+
+Download the APK from the [GitHub releases](https://github.com/SomeComputerGuy/paintsplash/releases)
+and install it. At first start, pick your own decrypted copy of the game (see "Game files you
+need"); the app then compiles the game code on the device.
 
 ## Legal
 
@@ -51,21 +57,36 @@ byte for byte, so check the executable rather than the archive: setup computes t
 
 ## Project status
 
-Not playable yet. For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): TV picture on the
-top screen, GamePad picture with touch on the bottom screen. Single-screen devices are not
-targeted for now.
+Playable alpha (v0.0.1, pre-release) on the AYN Thor. Not there yet: save states, the Japanese and
+European releases, and several features in the list below.
+
+For dual-screen handhelds (AYN Thor first, AYANEO Pocket DS): TV picture on the top screen, GamePad
+picture with touch on the bottom screen. Single-screen devices are not targeted for now.
 
 ## Testing
 
-- Bundled Turnip driver: loads and renders on the AYN Thor (Adreno 740). The fallback to the system driver is checked with host tests against fake drivers; the fallback on real Adreno hardware is not yet tested.
+Verified on the AYN Thor (Adreno 740) with the USA release:
+
+- The game plays, from the first setup to gameplay.
+- On-device recompilation at first setup: completes, Stop works, and the game file import does not
+  get apps killed for lack of memory.
+- GPU drivers: the Qualcomm system driver, the bundled Turnip driver and a user-installed Turnip driver.
+- LSFG frame generation (about 60 fps presented).
+
+Not yet tested:
+
+- The Japanese and European releases.
+- The AYANEO Pocket DS.
+- The fallback to the system driver on real Adreno hardware (checked only with host tests against fake drivers).
+- Restoring a backup of the game save and settings.
 
 ## Planned features
 
 ### Playthrough, setup and versions
 
-- [ ] Recompiled playthrough (default)
+- [x] Recompiled playthrough (default)
 - [ ] Decompiled playthrough, with decompiled functions replacing recompiled ones as the decompilation progresses
-- [ ] On-device recompilation at first setup and after updates, memory-safe on handhelds
+- [x] On-device recompilation at first setup and after updates, memory-safe on handhelds
 - [ ] USA, Japanese and European versions, with German, Italian, Dutch, Russian and Portuguese from the European release
 - [x] Your own decrypted game dump
 
@@ -82,26 +103,27 @@ recompiled. Debugging switches: `PAINTSPLASH_DECOMP=all|none|<unit>,...`.
 
 ### Graphics
 
-- [ ] Vulkan renderer
-- [x] Internal resolution scaling per screen: Auto (native 1080p-class on both screens), up to 4x for future high-resolution dual screens
-- [x] Adaptive resolution
+- [x] Vulkan renderer
+- [ ] Internal resolution scaling per screen: Auto (native 1080p-class on both screens), up to 4x for future high-resolution dual screens
+- [ ] Adaptive resolution
 - [ ] Bottom-screen menus that fill the bottom screen's shape, with a matching background fill as fallback
 - [ ] FXAA and other post-processing from the base projects
 
 ### Frame rate
 
-- [ ] Generated 60 fps
+- [x] Generated 60 fps
 - [x] LSFG frame generation with the user's own Lossless Scaling DLL
 - [ ] Frame interpolation (later)
 
 ### GPU drivers
 
 - [x] Install custom Adreno drivers (Turnip, AdrenoTools packages)
-- [x] Bundled high-performance Turnip driver with automatic fallback to the system driver
+- [x] Bundled high-performance Turnip driver
+- [ ] Automatic fallback to the system driver
 
 ### Mods and tweaks
 
-- [x] Cemu graphic packs (imported by the user)
+- [ ] Cemu graphic packs (imported by the user)
 - [x] Built-in performance fix, on by default
 - [ ] Native code mods (mod SDK) in both playthroughs
 - [ ] Tweaks and cheats list adapted to Color Splash where equivalents exist
@@ -113,7 +135,7 @@ recompiled. Debugging switches: `PAINTSPLASH_DECOMP=all|none|<unit>,...`.
 
 ### Controls
 
-- [ ] The handhelds' built-in controls
+- [x] The handhelds' built-in controls
 - [ ] Controller remapping with a first-run setup
 - [ ] Touch controls with editor, blind mode and slide between buttons
 - [ ] Gyro input from the device sensor and from controllers
