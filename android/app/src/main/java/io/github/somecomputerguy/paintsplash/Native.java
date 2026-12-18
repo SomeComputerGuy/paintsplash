@@ -71,6 +71,7 @@ final class Native {
     static native void setDrcTouch(boolean down, float u, float v);
     static native void textInputDone(boolean ok, String text);
     static native void setPaused(boolean paused);
+    static native void setPauseScreen(boolean on);
 
     static native void setOption(String name, int value);
 

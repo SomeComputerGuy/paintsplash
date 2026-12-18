@@ -604,9 +604,10 @@ JNI_FN(void, textInputDone)(JNIEnv* env, jclass, jboolean ok, jstring text) {
 }
 
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean paused) {
-    audio::set_paused(paused);
+    ss::set_pause(ss::kPauseBackground, paused);
     if (paused && g_started) gfx::save_caches();
 }
+JNI_FN(void, setPauseScreen)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPauseScreen, on); }
 
 // settings shown in the app's menu
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {

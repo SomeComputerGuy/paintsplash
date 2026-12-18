@@ -105,6 +105,7 @@
     <string name="cs_done">Fatto</string>
     <string name="cs_nothing">niente</string>
     <string name="cs_select_hold">tenuto: il menu dell\'app</string>
+    <string name="cs_plus_hold">tenuto: pausa</string>
     <string name="cs_taken_off">Senza tasto: %1$s</string>
     <string name="opt_cancel">Annulla</string>
     <string name="opt_capture">Cattura un fotogramma</string>
@@ -667,6 +668,8 @@
     <string name="pad_leave_search">Smettere di cercare e tornare all\'inizio?</string>
     <string name="pad_keep_looking">Continua a cercare</string>
     <string name="pad_back_to_game">Torna al gioco</string>
+    <string name="pause_title">Pausa</string>
+    <string name="pause_resume">Riprendi</string>
     <string name="pad_connecting">Connessione a %1$s…</string>
     <string name="pad_failed">Nessuna connessione: %1$s</string>
     <string name="local_network_denied">Per trovare altri dispositivi su questa rete Wi-Fi, l\'app ha bisogno dell\'autorizzazione Dispositivi nelle vicinanze. Consentila nelle impostazioni di questa app in Autorizzazioni &gt; Dispositivi nelle vicinanze, poi riprova.</string>

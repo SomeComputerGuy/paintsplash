@@ -410,7 +410,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             padSelectDown = action == KeyEvent.ACTION_DOWN;
             keyHandler.removeCallbacks(padSelectHeld);
             padSelectFromScreen = fromScreen;
-            if (padSelectDown) keyHandler.postDelayed(padSelectHeld, SELECT_HOLD_MS);
+            if (padSelectDown) keyHandler.postDelayed(padSelectHeld, HOLD_MS);
         }
     }
 
@@ -1931,6 +1931,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             selectButton(e);
             return true;
         }
+        if (controller && (mapper.bitFor(code) & Native.PLUS) != 0) {
+            plusButton(e);
+            return true;
+        }
         if (controller && code == KeyEvent.KEYCODE_BUTTON_MODE) {  // Home / Guide, where the system passes it on
             if (e.getAction() == KeyEvent.ACTION_UP) menuOrBack();
             return true;
@@ -1943,7 +1947,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return super.dispatchKeyEvent(e);
     }
 
-    private static final long SELECT_HOLD_MS = 600;
+    private static final long HOLD_MS = 600;
     private final android.os.Handler keyHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean selectDown, selectOpenedMenu;
     private final Runnable selectHeld = () -> {
@@ -1952,6 +1956,61 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menuOrBack();
     };
 
+
+    private boolean plusDown;
+    private int plusCode;
+    private GameDialog pauseScreen;
+    private final Runnable pauseOnHold = () -> {
+        if (!plusDown) return;
+        plusDown = false;
+        openPause();
+    };
+
+    private void plusButton(KeyEvent e) {
+        controllerUsed(e.getDevice());
+        int code = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() > 0 || plusDown) return;
+            plusDown = true;
+            plusCode = code;
+            keyHandler.postDelayed(pauseOnHold, HOLD_MS);
+        } else if (e.getAction() == KeyEvent.ACTION_UP && plusDown && code == plusCode) {
+            plusDown = false;
+            keyHandler.removeCallbacks(pauseOnHold);
+            tapToGame(mapper.bitFor(code));
+        }
+    }
+
+    private void tapToGame(int bits) {
+        mapper.pulse(bits, true);
+        pushInput();
+        keyHandler.postDelayed(() -> {
+            mapper.pulse(bits, false);
+            pushInput();
+        }, 80);
+    }
+
+    private void openPause() {
+        if (!started || pauseScreen != null || topDialog() != null) return;
+        Native.setPauseScreen(true);
+        GameDialog d = new GameDialog(this).title(R.string.pause_title).button(R.string.pause_resume, null).padFocus();
+        d.setOnKeyListener((x, code, e) -> {
+            if ((code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK)
+                    && (InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code))) {
+                selectButton(e);
+                return true;
+            }
+            if ((mapper.bitFor(code) & Native.PLUS) == 0) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) x.dismiss();
+            return true;
+        });
+        d.setOnDismissListener(x -> {
+            pauseScreen = null;
+            Native.setPauseScreen(false);
+        });
+        pauseScreen = d;
+        d.show();
+    }
 
     private void menuOrBack() {
         if (drcScreen()) onScreenToggle();
@@ -1964,7 +2023,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (e.getRepeatCount() > 0) return;
             selectDown = true;
             selectOpenedMenu = false;
-            keyHandler.postDelayed(selectHeld, SELECT_HOLD_MS);
+            keyHandler.postDelayed(selectHeld, HOLD_MS);
         } else if (e.getAction() == KeyEvent.ACTION_UP) {
             // the press must have been ours: holding Select also closes the menu, and that release
             // arrives here after the menu is gone
@@ -1974,12 +2033,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (!pressedHere || selectOpenedMenu) return;
             int bits = mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT);  // the − unless assigned otherwise
             if (bits == Native.MINUS) return;
-            mapper.pulse(bits, true);
-            pushInput();
-            keyHandler.postDelayed(() -> {
-                mapper.pulse(bits, false);
-                pushInput();
-            }, 80);
+            tapToGame(bits);
         }
     }
 

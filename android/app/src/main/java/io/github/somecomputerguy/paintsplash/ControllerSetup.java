@@ -281,6 +281,7 @@ final class ControllerSetup {
         }
         if (b.length() == 0) b.append(s(R.string.cs_nothing));
         if (code == KeyEvent.KEYCODE_BUTTON_SELECT) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
+        else if ((m.bitFor(code) & Native.PLUS) != 0) b.append(" (").append(s(R.string.cs_plus_hold)).append(')');
         return b.toString();
     }
 

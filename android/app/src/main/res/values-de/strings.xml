@@ -105,6 +105,7 @@
     <string name="cs_done">Fertig</string>
     <string name="cs_nothing">nichts</string>
     <string name="cs_select_hold">gehalten: das Menü dieser App</string>
+    <string name="cs_plus_hold">gehalten: Pause</string>
     <string name="cs_taken_off">Ohne Taste: %1$s</string>
     <string name="opt_cancel">Abbrechen</string>
     <string name="opt_capture">Ein Bild aufzeichnen</string>
@@ -667,6 +668,8 @@
     <string name="pad_leave_search">Suche beenden und zurück zum Start?</string>
     <string name="pad_keep_looking">Weiter suchen</string>
     <string name="pad_back_to_game">Zurück zum Spiel</string>
+    <string name="pause_title">Pause</string>
+    <string name="pause_resume">Weiter</string>
     <string name="pad_connecting">Verbinde mit %1$s…</string>
     <string name="pad_failed">Keine Verbindung: %1$s</string>
     <string name="local_network_denied">Um andere Geräte in diesem WLAN zu finden, braucht die App die Berechtigung „Geräte in der Nähe“. Erlaube sie in den Einstellungen dieser App unter Berechtigungen &gt; Geräte in der Nähe und versuche es dann erneut.</string>

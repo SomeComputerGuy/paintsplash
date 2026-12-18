@@ -31,6 +31,7 @@
 #include <thread>
 #include <unordered_map>
 
+#include "audio_out.h"
 #include "packs.h"
 #include "runtime.h"
 
@@ -167,6 +168,8 @@ std::shared_ptr<Snapshot> g_load_ready;   // decompressed, waiting for the frame
 std::atomic<bool> g_loading{false};       // a slot file is being read
 std::condition_variable g_hold_cv;        // (g_mu) the start hold ends, or a state is ready to load
 std::atomic<int> g_hold{0};               // start_hold_state()
+std::atomic<int> g_pause{0};
+std::atomic<bool> g_paused{false};
 std::atomic<int> g_writes{0};             // saves still being compressed / written (writes_pending)
 int g_attempts = 0;
 std::atomic<bool> g_save_quiet{false};    // the pending save is an auto save (no message, no retries)
@@ -1064,6 +1067,15 @@ void set_start_hold(bool on) {
     g_hold_cv.notify_all();
 }
 int start_hold_state() { return g_hold.load(); }
+
+void set_pause(int reason, bool on) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    const int was = g_pause.load(), now = on ? was | reason : was & ~reason;
+    g_pause = now;
+    if (!was != !now) audio::set_paused(now != 0);
+    g_hold_cv.notify_all();
+}
+bool paused() { return g_paused.load(); }
 int writes_pending() { return g_writes.load(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
@@ -1095,6 +1107,32 @@ std::string last_message() {
 static unsigned g_load_count = 0;
 unsigned load_count() { return g_load_count; }
 
+static void take_requests();
+
+static void stand_still() {
+    std::string busy;
+    if (!threads::quiesce(250, busy, 1, 30)) {
+        threads::thaw();
+        LOG("[pause] not yet (game busy:%s)", busy.c_str());
+        return;
+    }
+    timebase::stand_still(true);
+    g_paused = true;
+    LOG("[pause] the game stands still");
+    std::unique_lock<std::mutex> lk(g_mu);
+    while (g_pause.load()) {
+        g_hold_cv.wait_for(lk, std::chrono::milliseconds(20));
+        lk.unlock();
+        take_requests();
+        lk.lock();
+    }
+    lk.unlock();
+    g_paused = false;
+    timebase::stand_still(false);
+    threads::thaw();
+    LOG("[pause] the game goes on");
+}
+
 void service(Cpu* c) {
     static const std::vector<Timed> save_at = parse_timed("PAINTSPLASH_STATE_SAVE_AT"), load_at = parse_timed("PAINTSPLASH_STATE_LOAD_AT");
     if (!save_at.empty() || !load_at.empty()) {
@@ -1106,7 +1144,6 @@ void service(Cpu* c) {
             if (t.frame > last && t.frame <= f) request_load(t.slot);
         last = f;
     }
-    static const int dump = getenv("PAINTSPLASH_STATE_DUMP") ? atoi(getenv("PAINTSPLASH_STATE_DUMP")) : 0;
     // the app's picker at start: wait here (before the intro) for its choice, once the shader cache
     // replay is done (the game's first draw starts it, so it can't wait before that)
     if (g_hold.load()) {
@@ -1149,6 +1186,12 @@ void service(Cpu* c) {
             }
         }
     }
+    if (g_pause.load()) stand_still();
+    take_requests();
+}
+
+static void take_requests() {
+    static const int dump = getenv("PAINTSPLASH_STATE_DUMP") ? atoi(getenv("PAINTSPLASH_STATE_DUMP")) : 0;
     if (int slot = g_save_req.load()) {
         if (do_save(slot, g_save_quiet)) {
             g_save_req.compare_exchange_strong(slot, 0);

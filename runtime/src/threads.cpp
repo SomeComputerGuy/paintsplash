@@ -43,11 +43,25 @@ uint64_t now() {
     return (uint64_t)((unsigned __int128)ns * kTicksPerSec / 1000000000ull);
 }
 static std::atomic<int64_t> g_guest_offset{0};
-uint64_t simulation_now() {
+static std::atomic<uint64_t> g_still{0};
+static std::atomic<uint64_t> g_still_at{0};
+static uint64_t running_now() {
     if (!game_clock::shifted()) return now();
     const auto s = game_clock::sample();
     const auto boot = std::chrono::duration_cast<std::chrono::nanoseconds>(g_boot.time_since_epoch()).count();
     return uint64_t((unsigned __int128)(s.guest - boot) * kTicksPerSec / 1000000000ull);
+}
+uint64_t simulation_now() {
+    if (const uint64_t at = g_still_at.load(std::memory_order_acquire)) return at;
+    return running_now() - g_still.load(std::memory_order_acquire);
+}
+void stand_still(bool on) {
+    const uint64_t at = g_still_at.load();
+    if (on && !at) g_still_at.store(std::max<uint64_t>(running_now() - g_still.load(), 1));
+    if (!on && at) {
+        g_still.store(running_now() - at);
+        g_still_at.store(0);
+    }
 }
 uint64_t guest_now() { return simulation_now() + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
 uint64_t to_guest(uint64_t host_ticks) { return host_ticks + (uint64_t)g_guest_offset.load(std::memory_order_relaxed); }
@@ -59,6 +73,12 @@ extern "C" uint64_t ppc_timebase(void) { return timebase::guest_now(); }
 
 static std::chrono::nanoseconds ticks_to_ns(uint64_t t) {
     return std::chrono::nanoseconds((int64_t)((unsigned __int128)t * 1000000000ull / timebase::kTicksPerSec));
+}
+
+static void add_still(std::chrono::steady_clock::time_point& tp, uint64_t& still) {
+    const uint64_t s = timebase::g_still.load();
+    tp += ticks_to_ns(s - still);
+    still = s;
 }
 
 // ---------------------------------------------------------------- OSThread
@@ -561,6 +581,12 @@ template <class Pred>
 static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable& cv, Pred pred, uint8_t kind, uint32_t obj,
                       const std::chrono::steady_clock::time_point* deadline = nullptr, const uint64_t* simulation_deadline = nullptr) {
     HostThread* t = t_self;
+    std::chrono::steady_clock::time_point until{};
+    if (deadline) {
+        until = *deadline;
+        deadline = &until;
+    }
+    uint64_t still = timebase::g_still.load();
     while (!pred()) {
         const bool virtual_wait = simulation_deadline && game_clock::shifted();
         if (virtual_wait ? timebase::simulation_now() >= *simulation_deadline :
@@ -594,6 +620,7 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
         if (t && t->retire.load()) throw ThreadRetire{};  // (lk unlocks as the wait's caller unwinds)
         lk.unlock();
         if (t) park_gate(t);
+        if (deadline) add_still(until, still);
         threads::block_end();
         lk.lock();
     }
@@ -683,38 +710,44 @@ void park_sleep_until(std::chrono::steady_clock::time_point tp, bool precise,
         t->wst.store(kParked);
     }
     block_begin();
-    {
-        SchedulerTick::TimedWait timed(g_tick);
-        if (!t) {
-            std::this_thread::sleep_until(tp);
-        } else if (precise) {
-            using us = std::chrono::microseconds;
-            static const long fixedUs = getenv("PAINTSPLASH_VSYNC_SPIN_US") ? atol(getenv("PAINTSPLASH_VSYNC_SPIN_US")) : -1;
-            static thread_local us window{fixedUs >= 0 ? fixedUs : 2000}, peak{0};
-            static thread_local int wakes = 0;
-            const auto sleepDeadline = tp - window;
-            {
-                std::unique_lock<std::mutex> l(t->m);
-                if (std::chrono::steady_clock::now() < sleepDeadline && !t->retire.load())
-                    t->cv.wait_until(l, sleepDeadline, [&] { return t->retire.load(); });
-                if (t->retire.load()) throw ThreadRetire{};
-                const auto woke = std::chrono::steady_clock::now();
-                peak = std::max(peak, std::chrono::duration_cast<us>(woke - sleepDeadline));
-                if (fixedUs < 0 && (woke >= tp || ++wakes == 120)) {
-                    window = woke >= tp ? us{2000} : std::clamp(peak + us{250}, us{500}, us{2000});
-                    peak = us{0};
-                    wakes = 0;
+    for (uint64_t still = timebase::g_still.load();;) {
+        {
+            SchedulerTick::TimedWait timed(g_tick);
+            if (!t) {
+                std::this_thread::sleep_until(tp);
+            } else if (precise) {
+                using us = std::chrono::microseconds;
+                static const long fixedUs = getenv("PAINTSPLASH_VSYNC_SPIN_US") ? atol(getenv("PAINTSPLASH_VSYNC_SPIN_US")) : -1;
+                static thread_local us window{fixedUs >= 0 ? fixedUs : 2000}, peak{0};
+                static thread_local int wakes = 0;
+                const auto sleepDeadline = tp - window;
+                {
+                    std::unique_lock<std::mutex> l(t->m);
+                    if (std::chrono::steady_clock::now() < sleepDeadline && !t->retire.load())
+                        t->cv.wait_until(l, sleepDeadline, [&] { return t->retire.load(); });
+                    if (t->retire.load()) throw ThreadRetire{};
+                    const auto woke = std::chrono::steady_clock::now();
+                    peak = std::max(peak, std::chrono::duration_cast<us>(woke - sleepDeadline));
+                    if (fixedUs < 0 && (woke >= tp || ++wakes == 120)) {
+                        window = woke >= tp ? us{2000} : std::clamp(peak + us{250}, us{500}, us{2000});
+                        peak = us{0};
+                        wakes = 0;
+                    }
                 }
+                while (std::chrono::steady_clock::now() < tp && !t->retire.load()) {}
+                if (t->retire.load()) throw ThreadRetire{};
+            } else {
+                std::unique_lock<std::mutex> l(t->m);
+                t->cv.wait_until(l, tp, [&] { return t->retire.load(); });
+                if (t->retire.load()) throw ThreadRetire{};
             }
-            while (std::chrono::steady_clock::now() < tp && !t->retire.load()) {}
-            if (t->retire.load()) throw ThreadRetire{};
-        } else {
-            std::unique_lock<std::mutex> l(t->m);
-            t->cv.wait_until(l, tp, [&] { return t->retire.load(); });
-            if (t->retire.load()) throw ThreadRetire{};
         }
+        if (t) park_gate(t);
+        const uint64_t began = still;
+        add_still(tp, still);
+        if (still == began || std::chrono::steady_clock::now() >= tp) break;
+        if (t) t->wst.store(kParked);
     }
-    if (t) park_gate(t);
     if (before_resume) before_resume();
     block_end();
 }
@@ -1952,6 +1985,7 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
     {
         std::lock_guard<std::mutex> l(g_frz_m);
         auto& claim = legacy_freeze_attempts.back();
+        if (g_frozen && me && g_frz_owner == me) return true;
         if (g_frozen || !g_freeze_ownership.claim(detail::FreezeKind::Legacy, freeze_owner_tag(), claim)) {
             busy = "another freeze already owns the requester";
             return false;
