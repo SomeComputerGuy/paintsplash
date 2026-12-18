@@ -728,7 +728,10 @@ HLE(snd_core, AXQuit) {
         std::lock_guard<std::mutex> lk(g_ax_mutex);
         g_frame_cb = 0; memset(g_app_frame_cb, 0, sizeof g_app_frame_cb); memset(g_final_mix_cb, 0, sizeof g_final_mix_cb); g_running = false;
     }
-    if (g_frame_thread.t.joinable()) g_frame_thread.t.join();
+    if (g_frame_thread.t.joinable()) {
+        BlockingScope blockingScope;
+        g_frame_thread.t.join();
+    }
 }
 HLE(snd_core, AXUserBegin) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);

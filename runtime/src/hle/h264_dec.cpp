@@ -283,6 +283,7 @@ void noteStream([[maybe_unused]] Cpu* c, Session& s, const uint8_t* data, size_t
 #if defined(__ANDROID__)
 void destroyCodec(Session& s) {
     if (s.codec) {
+        BlockingScope blockingScope;
         if (s.codecStarted) AMediaCodec_stop(s.codec);
         AMediaCodec_delete(s.codec);
         s.codec = nullptr;
@@ -319,6 +320,7 @@ bool startConfiguredCodec(Session& s, size_t length) {
 bool ensureCodec(Session& s, size_t length) {
     if (s.codec && s.codecStarted) return true;
     if (!s.width) return false;
+    BlockingScope blockingScope;
     if (!s.codec) {
         s.codec = AMediaCodec_createDecoderByType("video/avc");
         if (!s.codec) return false;
@@ -455,17 +457,20 @@ bool drainOne(Cpu* c, Session& s, int64_t timeoutUs, bool afterCallback = false)
         s.pending.erase(s.pending.begin() + static_cast<std::ptrdiff_t>(pick));
         syncInFlight(s);
     }
-    size_t outSize = 0;
-    uint8_t* buffer = AMediaCodec_getOutputBuffer(s.codec, static_cast<size_t>(index), &outSize);
     FrameInfo frame;
     frame.timestamp = pending.timestamp;
     frame.imageOutput = pending.imageOutput;
     bool copied = false;
-    if (buffer && outSize > static_cast<size_t>(info.offset)) {
-        size_t available = outSize - static_cast<size_t>(info.offset);
-        copied = copyDecodedFrame(s, buffer + info.offset, available, pending.imageOutput, frame);
+    {
+        BlockingScope blockingScope;
+        size_t outSize = 0;
+        uint8_t* buffer = AMediaCodec_getOutputBuffer(s.codec, static_cast<size_t>(index), &outSize);
+        if (buffer && outSize > static_cast<size_t>(info.offset)) {
+            size_t available = outSize - static_cast<size_t>(info.offset);
+            copied = copyDecodedFrame(s, buffer + info.offset, available, pending.imageOutput, frame);
+        }
+        AMediaCodec_releaseOutputBuffer(s.codec, static_cast<size_t>(index), false);
     }
-    AMediaCodec_releaseOutputBuffer(s.codec, static_cast<size_t>(index), false);
     if (!copied) emitBlackPending(c, s, pending);
     else doCallback(c, s, frame);
     if (afterCallback) {
@@ -672,7 +677,10 @@ HLE(h264, H264DECEnd) {
                     drainOne(c, s, 100000, true);
                 }
             }
-            AMediaCodec_stop(s.codec);
+            {
+                BlockingScope blockingScope;
+                AMediaCodec_stop(s.codec);
+            }
             s.codecStarted = false;
             s.fmtValid = false;
             s.eosSeen = false;
