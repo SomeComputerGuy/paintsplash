@@ -488,6 +488,7 @@
     <string name="res_restart_later">Позже</string>
     <string name="backup_title">Резервная копия и восстановление</string>
     <string name="backup_export_title">Экспорт</string>
+    <string name="backup_settings">Настройки (сопряжённые телефоны и списки устройств остаются на этом устройстве)</string>
     <string name="backup_states">Сохранения (%1$d МБ)</string>
     <string name="backup_save_file">Сохранить как файл…</string>
     <string name="backup_scanning">Поиск сохранений…</string>
@@ -499,12 +500,13 @@
     <string name="backup_picked_files">выбранные файлы</string>
     <string name="backup_nothing_files">Среди выбранных файлов нет сохранённых состояний (slot1–5.bin) или настроек. Сохранение игры восстанавливается через «Восстановить сохранение».</string>
     <string name="backup_import_title">Импорт (заменяет то, что есть)</string>
+    <string name="backup_import_settings">Настройки</string>
     <string name="backup_import_states">Сохранения: слот %1$s</string>
-    <string name="backup_import_go">Импортировать</string>
-    <string name="backup_importing">Импорт…</string>
-    <string name="backup_imported_states">Сохранения импортированы. Состояния из другой сборки приложения загрузить нельзя.</string>
-    <string name="backup_imported_save">Сохранение игры импортировано. Игра сейчас перезапустится, чтобы использовать его (прежнее сохранение осталось в save-before-import).</string>
-    <string name="backup_imported_settings">Настройки импортированы. Приложение сейчас перезапустится, чтобы их использовать.</string>
+    <string name="backup_import_go">Восстановить</string>
+    <string name="backup_importing">Восстановление…</string>
+    <string name="backup_imported_states">Сохранения состояния восстановлены. Сохранения из другой версии приложения загрузить нельзя.</string>
+    <string name="backup_imported_save">Сохранение игры импортировано. Игра сейчас перезапустится, чтобы его использовать. Прежнее сохранение осталось в папке save-before-import.</string>
+    <string name="backup_imported_settings">Настройки восстановлены. Приложение сейчас перезапустится, чтобы их использовать.</string>
     <string name="backup_failed">Не удалось: %1$s</string>
     <string name="fg_title">Генерация кадров (Lossless Scaling)</string>
     <string name="fg_no_dll">нужен Lossless.dll</string>
@@ -771,7 +773,7 @@
     <string name="delete_save_text">Будет удалено сохранение игры (ваш прогресс), а также предыдущее сохранение, оставленное последним восстановлением. Это нельзя отменить: если сохранение может понадобиться позже, сначала сделайте резервную копию.\n\nОстаются: сохранения состояния, резервные копии, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
     <string name="delete_save_go">Удалить</string>
     <string name="delete_save_done">Сохранение игры удалено.</string>
-    <string name="restore_save_none">Среди выбранного нет сохранения игры.</string>
+    <string name="restore_save_none">Среди выбранных файлов нет сохранения игры.</string>
     <string name="restore_save_text">Заменить текущее сохранение игры сохранением из %1$s? Игра перезапустится.</string>
     <string name="opt_low_latency_audio">Звук с малой задержкой</string>
     <string name="opt_low_latency_audio_hint">Уменьшает задержку звука, но на некоторых устройствах может трещать. Вступает в силу после перезапуска.</string>

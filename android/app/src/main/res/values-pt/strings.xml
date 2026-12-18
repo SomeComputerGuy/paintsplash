@@ -484,6 +484,7 @@
     <string name="res_restart_later">Mais tarde</string>
     <string name="backup_title">Cópia de segurança e reposição</string>
     <string name="backup_export_title">Exportar</string>
+    <string name="backup_settings">Definições (os telemóveis emparelhados e as listas de dispositivos ficam neste dispositivo)</string>
     <string name="backup_states">Estados guardados (%1$d MB)</string>
     <string name="backup_save_file">Guardar como ficheiro…</string>
     <string name="backup_scanning">A procurar guardados…</string>
@@ -495,12 +496,13 @@
     <string name="backup_picked_files">os ficheiros escolhidos</string>
     <string name="backup_nothing_files">Nenhum estado guardado (slot1–5.bin) nem definições entre os ficheiros escolhidos. O jogo guardado repõe-se com Repor jogo guardado.</string>
     <string name="backup_import_title">Importar (substitui o que lá está)</string>
+    <string name="backup_import_settings">Definições</string>
     <string name="backup_import_states">Estados guardados: ranhura %1$s</string>
-    <string name="backup_import_go">Importar</string>
-    <string name="backup_importing">A importar…</string>
-    <string name="backup_imported_states">Estados guardados importados. Estados de outra versão da aplicação não podem ser carregados.</string>
-    <string name="backup_imported_save">Jogo guardado importado. O jogo reinicia agora para o usar (o guardado anterior é mantido em save-before-import).</string>
-    <string name="backup_imported_settings">Definições importadas. A aplicação reinicia agora para as usar.</string>
+    <string name="backup_import_go">Repor</string>
+    <string name="backup_importing">A repor…</string>
+    <string name="backup_imported_states">Estados guardados repostos. Estados guardados de outra versão da aplicação não podem ser carregados.</string>
+    <string name="backup_imported_save">Jogo guardado importado. O jogo reinicia agora para o usar. O jogo guardado anterior fica na pasta save-before-import.</string>
+    <string name="backup_imported_settings">Definições repostas. A aplicação reinicia agora para as usar.</string>
     <string name="backup_failed">Falhou: %1$s</string>
     <string name="fg_title">Geração de fotogramas (Lossless Scaling)</string>
     <string name="fg_no_dll">precisa de Lossless.dll</string>
@@ -761,7 +763,7 @@
     <string name="delete_save_text">Isto apaga o teu jogo guardado (o teu progresso), e também o anterior guardado pela última reposição. Não pode ser desfeito: faz antes uma cópia do jogo guardado se talvez o quiseres mais tarde.\n\nFicam: os estados guardados, as cópias de segurança, as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
     <string name="delete_save_go">Apagar</string>
     <string name="delete_save_done">O jogo guardado foi apagado.</string>
-    <string name="restore_save_none">Não há nenhum jogo guardado no que foi escolhido.</string>
+    <string name="restore_save_none">Não há nenhum jogo guardado entre os ficheiros escolhidos.</string>
     <string name="restore_save_text">Substituir o jogo guardado atual pelo de %1$s? O jogo reinicia.</string>
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>

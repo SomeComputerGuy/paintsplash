@@ -486,6 +486,7 @@
     <string name="res_restart_later">Später</string>
     <string name="backup_title">Sichern und wiederherstellen</string>
     <string name="backup_export_title">Exportieren</string>
+    <string name="backup_settings">Einstellungen (gekoppelte Handys und Gerätelisten bleiben auf diesem Gerät)</string>
     <string name="backup_states">Speicherstände (%1$d MB)</string>
     <string name="backup_save_file">Als Datei speichern…</string>
     <string name="backup_scanning">Suche nach Spielständen…</string>
@@ -497,12 +498,13 @@
     <string name="backup_picked_files">die gewählten Dateien</string>
     <string name="backup_nothing_files">Keine Speicherstände (slot1–5.bin) und keine Einstellungen unter den gewählten Dateien. Einen Spielstand stellt „Spielstand wiederherstellen“ wieder her.</string>
     <string name="backup_import_title">Importieren (ersetzt, was da ist)</string>
+    <string name="backup_import_settings">Einstellungen</string>
     <string name="backup_import_states">Speicherstände: Platz %1$s</string>
-    <string name="backup_import_go">Importieren</string>
-    <string name="backup_importing">Wird importiert…</string>
-    <string name="backup_imported_states">Speicherstände importiert. Stände aus einem anderen Build der App können nicht geladen werden.</string>
-    <string name="backup_imported_save">Spielstand importiert. Das Spiel startet jetzt neu, um ihn zu nutzen (der vorige Spielstand bleibt in save-before-import).</string>
-    <string name="backup_imported_settings">Einstellungen importiert. Die App startet jetzt neu, um sie zu nutzen.</string>
+    <string name="backup_import_go">Wiederherstellen</string>
+    <string name="backup_importing">Wird wiederhergestellt…</string>
+    <string name="backup_imported_states">Speicherstände wiederhergestellt. Speicherstände aus einer anderen App-Version können nicht geladen werden.</string>
+    <string name="backup_imported_save">Spielstand importiert. Das Spiel startet jetzt neu, um ihn zu nutzen. Der vorige Spielstand bleibt im Ordner save-before-import.</string>
+    <string name="backup_imported_settings">Einstellungen wiederhergestellt. Die App startet jetzt neu, um sie zu nutzen.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
     <string name="fg_title">Bildgenerierung (Lossless Scaling)</string>
     <string name="fg_no_dll">braucht Lossless.dll</string>
@@ -767,7 +769,7 @@
     <string name="delete_save_text">Das löscht deinen Spielstand (deinen Fortschritt) und auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
     <string name="delete_save_go">Löschen</string>
     <string name="delete_save_done">Der Spielstand ist gelöscht.</string>
-    <string name="restore_save_none">Unter der Auswahl ist kein Spielstand.</string>
+    <string name="restore_save_none">Unter den gewählten Dateien ist kein Spielstand.</string>
     <string name="restore_save_text">Den aktuellen Spielstand durch den aus %1$s ersetzen? Das Spiel startet neu.</string>
 
     <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>

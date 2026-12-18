@@ -486,6 +486,7 @@
     <string name="res_restart_later">Plus tard</string>
     <string name="backup_title">Sauvegarder et restaurer</string>
     <string name="backup_export_title">Exporter</string>
+    <string name="backup_settings">Réglages (les téléphones associés et les listes d\'appareils restent sur cet appareil)</string>
     <string name="backup_states">États (%1$d Mo)</string>
     <string name="backup_save_file">Enregistrer en fichier…</string>
     <string name="backup_scanning">Recherche des sauvegardes…</string>
@@ -497,12 +498,13 @@
     <string name="backup_picked_files">les fichiers choisis</string>
     <string name="backup_nothing_files">Aucun état (slot1–5.bin) ni réglage parmi les fichiers choisis. La sauvegarde du jeu se restaure avec Restaurer la partie.</string>
     <string name="backup_import_title">Importer (remplace ce qui existe)</string>
+    <string name="backup_import_settings">Réglages</string>
     <string name="backup_import_states">États : emplacement %1$s</string>
-    <string name="backup_import_go">Importer</string>
-    <string name="backup_importing">Importation…</string>
-    <string name="backup_imported_states">États importés. Les états d\'une autre version de l\'application ne peuvent pas être chargés.</string>
-    <string name="backup_imported_save">Sauvegarde importée. Le jeu redémarre maintenant pour l\'utiliser (la sauvegarde précédente est gardée dans save-before-import).</string>
-    <string name="backup_imported_settings">Réglages importés. L\'application redémarre maintenant pour les utiliser.</string>
+    <string name="backup_import_go">Restaurer</string>
+    <string name="backup_importing">Restauration…</string>
+    <string name="backup_imported_states">États restaurés. Les états d\'une autre version de l\'application ne peuvent pas être chargés.</string>
+    <string name="backup_imported_save">Sauvegarde du jeu importée. Le jeu redémarre maintenant pour l\'utiliser. La sauvegarde précédente est gardée dans le dossier save-before-import.</string>
+    <string name="backup_imported_settings">Réglages restaurés. L\'application redémarre maintenant pour les utiliser.</string>
     <string name="backup_failed">Échec : %1$s</string>
     <string name="fg_title">Génération d\'images (Lossless Scaling)</string>
     <string name="fg_no_dll">nécessite Lossless.dll</string>

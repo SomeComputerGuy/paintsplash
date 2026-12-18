@@ -484,6 +484,7 @@
     <string name="res_restart_later">Later</string>
     <string name="backup_title">Back-up en herstel</string>
     <string name="backup_export_title">Exporteren</string>
+    <string name="backup_settings">Instellingen (gekoppelde telefoons en apparatenlijsten blijven op dit apparaat)</string>
     <string name="backup_states">Save states (%1$d MB)</string>
     <string name="backup_save_file">Als bestand opslaan…</string>
     <string name="backup_scanning">Naar saves zoeken…</string>
@@ -495,12 +496,13 @@
     <string name="backup_picked_files">de gekozen bestanden</string>
     <string name="backup_nothing_files">Geen save states (slot1–5.bin) of instellingen onder de gekozen bestanden. Een spel-save herstel je met Save herstellen.</string>
     <string name="backup_import_title">Importeren (vervangt wat er is)</string>
+    <string name="backup_import_settings">Instellingen</string>
     <string name="backup_import_states">Save states: sleuf %1$s</string>
-    <string name="backup_import_go">Importeren</string>
-    <string name="backup_importing">Importeren…</string>
-    <string name="backup_imported_states">Save states geïmporteerd. States van een andere build van de app kunnen niet worden geladen.</string>
-    <string name="backup_imported_save">Spel-save geïmporteerd. Het spel herstart nu om hem te gebruiken (de vorige save blijft bewaard in save-before-import).</string>
-    <string name="backup_imported_settings">Instellingen geïmporteerd. De app herstart nu om ze te gebruiken.</string>
+    <string name="backup_import_go">Herstellen</string>
+    <string name="backup_importing">Herstellen…</string>
+    <string name="backup_imported_states">Save states hersteld. Save states van een andere app-versie kunnen niet worden geladen.</string>
+    <string name="backup_imported_save">Spel-save geïmporteerd. Het spel herstart nu om hem te gebruiken. De vorige save blijft bewaard in de map save-before-import.</string>
+    <string name="backup_imported_settings">Instellingen hersteld. De app herstart nu om ze te gebruiken.</string>
     <string name="backup_failed">Mislukt: %1$s</string>
     <string name="fg_title">Framegeneratie (Lossless Scaling)</string>
     <string name="fg_no_dll">Lossless.dll nodig</string>
@@ -761,7 +763,7 @@
     <string name="delete_save_text">Dit verwijdert je spel-save (je voortgang), en ook de vorige save die de laatste herstelling heeft bewaard. Dit kan niet ongedaan worden gemaakt: maak eerst een back-up van de save als je die later misschien nog wilt.\n\nBlijft: save states, back-ups, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
     <string name="delete_save_go">Verwijderen</string>
     <string name="delete_save_done">De spel-save is verwijderd.</string>
-    <string name="restore_save_none">Geen spel-save bij wat je hebt gekozen.</string>
+    <string name="restore_save_none">Geen spel-save bij de gekozen bestanden.</string>
     <string name="restore_save_text">De huidige spel-save vervangen door die uit %1$s? Het spel herstart.</string>
     <string name="opt_low_latency_audio">Audio met lage latentie</string>
     <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>

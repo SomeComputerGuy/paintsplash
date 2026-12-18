@@ -485,6 +485,7 @@
     <string name="res_restart_later">あとで</string>
     <string name="backup_title">バックアップと復元</string>
     <string name="backup_export_title">書き出す</string>
+    <string name="backup_settings">設定（ペアリングしたスマホと端末リストはこの端末に残ります）</string>
     <string name="backup_states">ステート（%1$d MB）</string>
     <string name="backup_save_file">ファイルとして保存…</string>
     <string name="backup_scanning">セーブを探しています…</string>
@@ -496,12 +497,13 @@
     <string name="backup_picked_files">選んだファイル</string>
     <string name="backup_nothing_files">選んだファイルにステート（slot1–5.bin）も設定もありません。セーブデータは「セーブデータを元にもどす」で復元します。</string>
     <string name="backup_import_title">読み込む（今あるものを置き換えます）</string>
+    <string name="backup_import_settings">設定</string>
     <string name="backup_import_states">ステート：枠 %1$s</string>
-    <string name="backup_import_go">読み込む</string>
-    <string name="backup_importing">読み込み中…</string>
-    <string name="backup_imported_states">ステートを読み込みました。アプリの別のビルドのステートは読み込めません。</string>
-    <string name="backup_imported_save">セーブデータを読み込みました。使うためにゲームを再起動します（前のセーブはsave-before-importに残ります）。</string>
-    <string name="backup_imported_settings">設定を読み込みました。使うためにアプリを再起動します。</string>
+    <string name="backup_import_go">元にもどす</string>
+    <string name="backup_importing">元にもどしています…</string>
+    <string name="backup_imported_states">ステートを元にもどしました。別のバージョンのアプリのステートは読み込めません。</string>
+    <string name="backup_imported_save">セーブデータを読み込みました。使うためにゲームを再起動します。前のセーブデータはsave-before-importフォルダーに残ります。</string>
+    <string name="backup_imported_settings">設定を元にもどしました。使うためにアプリを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>
     <string name="fg_title">フレーム生成（Lossless Scaling）</string>
     <string name="fg_no_dll">Lossless.dllが必要</string>
@@ -765,7 +767,7 @@
     <string name="delete_save_text">セーブデータ（進行状況）を削除します。前回元にもどしたときに残した以前のセーブデータも削除します。元にはもどせません。あとで使うかもしれない場合は、先にバックアップしてください。\n\n残るもの：ステート、バックアップ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
     <string name="delete_save_go">削除</string>
     <string name="delete_save_done">セーブデータを削除しました。</string>
-    <string name="restore_save_none">選んだものの中にセーブデータがありません。</string>
+    <string name="restore_save_none">選んだファイルの中にセーブデータがありません。</string>
     <string name="restore_save_text">今のセーブデータを%1$sのものに置きかえますか？ゲームは再起動します。</string>
 
     <string name="opt_low_latency_audio">低遅延オーディオ</string>
