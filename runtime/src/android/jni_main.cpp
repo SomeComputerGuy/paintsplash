@@ -30,6 +30,7 @@
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
 #include "jni_bridge.h"
+#include "menu_bg.h"
 #include "recomp_table.h"
 #include "ui_icons.h"
 
@@ -288,6 +289,10 @@ JNI_FN(jint, extractUiTextures)(JNIEnv* env, jclass, jstring gameDir, jstring ou
         env->DeleteLocalRef(t);
     }
     return ui_icons::extract(jstr(env, gameDir), jstr(env, outDir), req);
+}
+
+JNI_FN(jboolean, buildMenuBackground)(JNIEnv* env, jclass, jstring gameDir, jstring outDir) {
+    return menu_bg::build(jstr(env, gameDir), jstr(env, outDir));
 }
 
 JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {

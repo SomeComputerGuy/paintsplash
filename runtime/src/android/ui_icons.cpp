@@ -4,6 +4,10 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <stdexcept>
+
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
@@ -18,7 +22,9 @@ namespace {
 bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h, uint32_t gx2Format, uint32_t tileMode,
                     uint32_t swizzle, Bytes& out, uint32_t& ch, uint32_t slice = 0) {
     gfx::Convert cv;
+    uint32_t bb = 16;
     switch (gx2Format & 0x3F) {
+        case 0x31: cv = gfx::Convert::BC1; ch = 4; bb = 8; break;
         case 0x33: cv = gfx::Convert::BC3; ch = 4; break;
         case 0x35: cv = gfx::Convert::BC5U; ch = 2; break;
         default: return false;
@@ -31,38 +37,38 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
     uint32_t pipe = (swizzle >> 8) & 1, bank = (swizzle >> 9) & 3;
     uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4;
-    Bytes lin((size_t)bw * bh * 16);
+    Bytes lin((size_t)bw * bh * bb);
     for (uint32_t y = 0; y < bh; y++)
         for (uint32_t x = 0; x < bw; x++) {
             uint32_t off = Latte::TM_IsMacroTiled(tm)
-                               ? LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiled(x, y, slice, 0, 128, info.pitch, info.height, 1, tm, false, pipe, bank)
-                               : LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, slice, 128, info.pitch, info.height, tm, false);
-            if (off <= dataSize && 16 <= dataSize - off) memcpy(&lin[((size_t)y * bw + x) * 16], &b[off], 16);
+                               ? LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiled(x, y, slice, 0, bb * 8, info.pitch, info.height, 1, tm, false, pipe, bank)
+                               : LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, slice, bb * 8, info.pitch, info.height, tm, false);
+            if (off <= dataSize && bb <= dataSize - off) memcpy(&lin[((size_t)y * bw + x) * bb], &b[off], bb);
         }
     uint32_t pw = bw * 4;
     Bytes tex((size_t)pw * bh * 4 * ch);
-    for (uint32_t y = 0; y < bh; y++) gfx::convert_row(cv, &lin[(size_t)y * bw * 16], &tex[(size_t)y * 4 * pw * ch], bw, pw * ch);
+    for (uint32_t y = 0; y < bh; y++) gfx::convert_row(cv, &lin[(size_t)y * bw * bb], &tex[(size_t)y * 4 * pw * ch], bw, pw * ch);
     out.resize((size_t)w * h * ch);
     for (uint32_t y = 0; y < h; y++) memcpy(&out[(size_t)y * w * ch], &tex[(size_t)y * pw * ch], (size_t)w * ch);
     return true;
 }
 }
 
-bool unpack_lz(const Bytes& in, Bytes& out) {
-    if (in.size() < 16 || in[8] != 0x13 || in[12] != 0x11) return false;
-    size_t n = in[13] | in[14] << 8 | in[15] << 16, p = 16;
+namespace {
+bool lz11(const uint8_t* in, size_t size, size_t p, size_t n, Bytes& out) {
     out.clear();
+    if (p > size || n > (256u << 20) || n > (size - p) * 0x4000) return false;
     out.reserve(n);
-    while (out.size() < n && p < in.size()) {
+    while (out.size() < n && p < size) {
         uint8_t flags = in[p++];
         for (int i = 0; i < 8 && out.size() < n; i++) {
             if (!(flags & (0x80 >> i))) {
-                if (p >= in.size()) return false;
+                if (p >= size) return false;
                 out.push_back(in[p++]);
                 continue;
             }
-            uint32_t a = p < in.size() ? in[p] : 0, len, dist;
-            if (p + (a >> 4 == 1 ? 4 : a >> 4 == 0 ? 3 : 2) > in.size()) return false;
+            uint32_t a = p < size ? in[p] : 0, len, dist;
+            if (p + (a >> 4 == 1 ? 4 : a >> 4 == 0 ? 3 : 2) > size) return false;
             if (a >> 4 == 0) {
                 len = ((a & 15) << 4 | in[p + 1] >> 4) + 0x11;
                 dist = ((in[p + 1] & 15) << 8 | in[p + 2]) + 1;
@@ -83,20 +89,57 @@ bool unpack_lz(const Bytes& in, Bytes& out) {
     return out.size() == n;
 }
 
-namespace {
+uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+}
+
+bool unpack_lz(const Bytes& in, Bytes& out) {
+    if (in.size() < 16 || in[8] != 0x13 || in[12] != 0x11) return false;
+    return lz11(in.data(), in.size(), 16, le32(&in[4]), out);
+}
+
 bool read_lz(const std::string& path, Bytes& out) {
     Bytes packed;
     return game_archive::read_file(path, packed) && unpack_lz(packed, out);
+}
+
+bool lzarc_file(const std::string& path, const std::string& name, Bytes& out) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    struct stat st;
+    uint8_t hd[12];
+    Bytes table, data;
+    bool ok = fstat(fileno(f), &st) == 0 && fread(hd, 1, 12, f) == 12;
+    uint64_t fileSize = ok ? (uint64_t)st.st_size : 0;
+    uint32_t count = ok ? be32(&hd[8]) : 0;
+    ok = ok && count < 0x10000 && (uint64_t)count * 0x94 <= fileSize - 12;
+    if (ok) {
+        table.resize((size_t)count * 0x94);
+        ok = fread(table.data(), 1, table.size(), f) == table.size();
+    }
+    const uint8_t* e = nullptr;
+    for (uint32_t i = 0; ok && i < count && !e; i++)
+        if (name == std::string((const char*)&table[i * 0x94], strnlen((const char*)&table[i * 0x94], 0x80))) e = &table[i * 0x94];
+    if (e) {
+        uint64_t at = be32(e + 0x80), size = be32(e + 0x84);
+        ok = size >= 8 && at <= fileSize && size <= fileSize - at;
+        if (ok) {
+            data.resize(size);
+            ok = fseek(f, (long)at, SEEK_SET) == 0 && fread(data.data(), 1, data.size(), f) == data.size();
+        }
+    }
+    fclose(f);
+    return e && ok && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x8C), out);
 }
 
 bool write_rgba(const std::string& path, uint32_t w, uint32_t h, const Bytes& rgba) {
     FILE* o = fopen(path.c_str(), "wb");
     if (!o) return false;
     uint32_t hd[2] = {w, h};
-    bool ok = fwrite(hd, 4, 2, o) == 2 && fwrite(rgba.data(), 1, rgba.size(), o) == rgba.size();
+    bool ok = fwrite(hd, 4, 2, o) == 2 && fwrite(rgba.data(), 1, rgba.size(), o) == rgba.size() && fflush(o) == 0 && fsync(fileno(o)) == 0;
     return fclose(o) == 0 && ok;
 }
 
+namespace {
 void to_rgba(const Bytes& raw, uint32_t ch, Bytes& rgba) {
     if (ch == 4) {
         rgba = raw;
@@ -138,7 +181,11 @@ int64_t find_texture(const Bytes& b, const std::string& name) {
 }
 }
 
-int extract(const std::string& gameDir, const std::string& outDir, const std::vector<Request>& requests) {
+bool texture(const Bytes& bfres, const std::string& name, uint32_t& w, uint32_t& h, Bytes& rgba) {
+    return decode_ftex(bfres, find_texture(bfres, name), w, h, rgba);
+}
+
+int extract(const std::string& gameDir, const std::string& outDir, const std::vector<Request>& requests) try {
     int written = 0;
     std::string last;
     Bytes res;
@@ -147,15 +194,16 @@ int extract(const std::string& gameDir, const std::string& outDir, const std::ve
             if (!read_lz(gameDir + "/content/" + r.file + ".bfres.lz", res)) res.clear();
             last = r.file;
         }
-        int64_t t = find_texture(res, r.texture);
         uint32_t w, h;
         Bytes rgba;
-        if (decode_ftex(res, t, w, h, rgba) && write_rgba(outDir + "/" + r.texture + ".rgba", w, h, rgba)) written++;
+        if (texture(res, r.texture, w, h, rgba) && write_rgba(outDir + "/" + r.texture + ".rgba", w, h, rgba)) written++;
     }
     return written;
+} catch (const std::exception&) {
+    return 0;
 }
 
-bool extract_font(const std::string& gameDir, const std::string& outDir, const std::string& font) {
+bool extract_font(const std::string& gameDir, const std::string& outDir, const std::string& font) try {
     Bytes f;
     if (!read_lz(gameDir + "/content/fonts/" + font + ".bffnt.lz", f) || f.size() < 0x40 || memcmp(f.data(), "FFNT", 4) != 0) return false;
     const uint8_t *finf = nullptr, *tglp = nullptr;
@@ -225,5 +273,7 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
     if (!o) return false;
     bool ok = fwrite(out.data(), 1, out.size(), o) == out.size();
     return fclose(o) == 0 && ok;
+} catch (const std::exception&) {
+    return false;
 }
 }

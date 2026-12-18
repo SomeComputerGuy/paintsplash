@@ -417,7 +417,7 @@ final class Backup {
     static List<File> gameFiles(File base, File files, File noBackup) {
         return java.util.Arrays.asList(new File(base, "game-extracting"), new File(base, "game-before-extract"), new File(base, "game"),
                 new File(base, "shaders"), new File(base, "states"), new File(files, "game_icons"), new File(files, "game_font"), new File(files, "menu_sounds"),
-                new File(noBackup, "codecache"), new File(noBackup, "codecache_test"), new File(noBackup, "codecache-for-other"));
+                new File(files, "menu_bg"), new File(noBackup, "codecache"), new File(noBackup, "codecache_test"), new File(noBackup, "codecache-for-other"));
     }
 
     static boolean hasGameFiles(File base, File files, File noBackup) {
