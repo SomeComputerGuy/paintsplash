@@ -777,4 +777,7 @@
     <string name="restore_save_text">De huidige spel-save vervangen door die uit %1$s? Het spel herstart.</string>
     <string name="opt_low_latency_audio">Audio met lage latentie</string>
     <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>
+    <string name="opt_audio_boost">Volumeversterking</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">Uit</string>
 </resources>

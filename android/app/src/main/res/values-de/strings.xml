@@ -784,4 +784,7 @@
 
     <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
     <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
+    <string name="opt_audio_boost">Lautstärke-Boost</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">Aus</string>
 </resources>

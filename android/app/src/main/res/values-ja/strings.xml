@@ -782,4 +782,7 @@
 
     <string name="opt_low_latency_audio">低遅延オーディオ</string>
     <string name="opt_low_latency_audio_hint">音の遅れを減らしますが、機種によってはノイズが入ることがあります。再起動後に有効になります。</string>
+    <string name="opt_audio_boost">音量ブースト</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">オフ</string>
 </resources>

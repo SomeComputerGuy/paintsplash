@@ -16,6 +16,7 @@ void flush();                                   // drop what is queued (a save s
 void set_muted(bool muted);                     // silence (the graphics benchmark: no game sound)
 float master_volume(); bool master_volume_from_env();
 void set_master_volume(float gain, bool save = true);
+void set_boost_db(int db);
 bool gamepad_sounds();
 float gamepad_sounds_volume();
 bool gamepad_sounds_from_env(); bool gamepad_sounds_volume_from_env();

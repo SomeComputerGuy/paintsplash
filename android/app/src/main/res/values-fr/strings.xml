@@ -784,4 +784,7 @@
 
     <string name="opt_low_latency_audio">Audio à faible latence</string>
     <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte après un redémarrage.</string>
+    <string name="opt_audio_boost">Amplification du volume</string>
+    <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_audio_boost_off">Désactivée</string>
 </resources>
