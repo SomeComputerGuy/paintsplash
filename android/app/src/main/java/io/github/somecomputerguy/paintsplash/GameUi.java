@@ -113,6 +113,11 @@ final class GameUi {
     static final Palette CORAL = new Palette(0xFFFFA796, 0xFFE5604B, 0xFF94291C);
     static final Palette VIOLET = new Palette(0xFFD7BBFF, 0xFFA06AE0, 0xFF5A2D91);
 
+    static android.content.res.ColorStateList pressTint() {
+        return new android.content.res.ColorStateList(new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
+                new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF});
+    }
+
     static int px(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
     static TextView barButton(Context c, String text, View.OnClickListener click) { return barButton(c, text, click, false); }
@@ -625,6 +630,7 @@ final class GameUi {
     static final class ButtonRows extends android.view.ViewGroup {
         private final int gap;
         static final int ONE_ROW = 3;
+        boolean centre;
 
         ButtonRows(android.content.Context c, int gap) {
             super(c);
@@ -637,23 +643,24 @@ final class GameUi {
         protected void onMeasure(int wSpec, int hSpec) {
             int w = MeasureSpec.getSize(wSpec);
             if (oneRow()) {
-                int n = getChildCount(), sum = 0, rowH = 0;
+                int n = getChildCount(), sum = 0, fixed = 0, rowH = 0;
                 int[] nat = new int[n];
                 for (int i = 0; i < n; i++) {
                     View v = getChildAt(i);
                     LayoutParams lp = v.getLayoutParams();
                     v.measure(MeasureSpec.UNSPECIFIED, lp.height > 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.UNSPECIFIED);
                     nat[i] = v.getMeasuredWidth();
-                    sum += nat[i];
+                    if (art(v)) fixed += nat[i];
+                    else sum += nat[i];
                 }
-                int room = w - gap * Math.max(0, n - 1);
+                int room = w - gap * Math.max(0, n - 1) - fixed;
                 boolean squeeze = MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED && sum > room;
                 int total = 0;
                 for (int i = 0; i < n; i++) {
                     View v = getChildAt(i);
                     LayoutParams lp = v.getLayoutParams();
-                    int cw = squeeze ? (int) ((long) nat[i] * room / sum) : nat[i];
-                    if (squeeze && v instanceof TextView) {
+                    int cw = squeeze && !art(v) ? (int) ((long) nat[i] * Math.max(0, room) / sum) : nat[i];
+                    if (squeeze && !art(v) && v instanceof TextView) {
                         TextView t = (TextView) v;
                         t.setMinWidth(0);
                         t.setMaxLines(1);
@@ -671,14 +678,15 @@ final class GameUi {
                 setMeasuredDimension(mode == MeasureSpec.EXACTLY ? w : mode == MeasureSpec.UNSPECIFIED ? total : Math.min(total, w), rowH);
                 return;
             }
+            boolean free = MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED;
             int x = 0, rowH = 0, h = 0;
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 LayoutParams lp = v.getLayoutParams();
-                v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST),
+                v.measure(free ? MeasureSpec.UNSPECIFIED : MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST),
                         lp.height > 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.UNSPECIFIED);
                 int cw = v.getMeasuredWidth();
-                if (x > 0 && x + gap + cw > w) {
+                if (!free && x > 0 && x + gap + cw > w) {
                     h += rowH + gap;
                     x = 0;
                     rowH = 0;
@@ -686,8 +694,10 @@ final class GameUi {
                 x += (x > 0 ? gap : 0) + cw;
                 rowH = Math.max(rowH, v.getMeasuredHeight());
             }
-            setMeasuredDimension(w, h + rowH);
+            setMeasuredDimension(free ? x : w, h + rowH);
         }
+
+        private static boolean art(View v) { return v instanceof TextView && ((TextView) v).getText().length() == 0; }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -701,7 +711,7 @@ final class GameUi {
                     rowH = Math.max(rowH, getChildAt(j).getMeasuredHeight());
                     j++;
                 }
-                int x = w - rowW;
+                int x = centre ? (w - rowW) / 2 : w - rowW;
                 for (int k = i; k < j; k++) {
                     View v = getChildAt(k);
                     v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());

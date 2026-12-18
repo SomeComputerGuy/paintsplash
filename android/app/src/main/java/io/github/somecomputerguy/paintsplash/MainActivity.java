@@ -136,6 +136,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        if (fgMarker == null) fgMarker = new FrameGenMarker(frameGenMarker(this));
         if (state != null) importSaveOnly = state.getBoolean(STATE_IMPORT_SAVE_ONLY);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -749,7 +750,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         File play = baseDir();
         boolean offerStates = startMode() != START_INTRO && !usedStateSlots(play).isEmpty();
         if (offerStates) Native.setStartHold(true);
-        frameGenMarker(this).delete();
         if (!frameGenOn()) {
             try {
                 Os.unsetenv("PAINTSPLASH_LSFG_DLL");
@@ -888,14 +888,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return d != null ? d.name : getString(R.string.gpu_driver_system);
     }
 
-    String gpuDriverId() {
-        String id = prefs.getString("gpu_driver", "");
-        if (id.isEmpty() ? !prefs.contains("gpu_driver") : id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
-            String seeded = GpuDrivers.seedBundled(this);
-            if (seeded != null) return seeded;
-        }
-        return id;
-    }
+    String gpuDriverId() { return GpuDrivers.chosenId(this, prefs); }
 
     /** Uses driver `id` ("" = the system's) from a restart on, after asking. */
     void chooseGpuDriver(String id, String name) {
@@ -1189,9 +1182,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         info.setFocusable(true);
         info.setContentDescription(getString(label));
         info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
-        info.setImageTintList(new android.content.res.ColorStateList(
-                new int[][] {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}},
-                new int[] {0xFF9A9A9A, 0xFFB4B4B4, 0xFFFFFFFF}));
+        info.setImageTintList(GameUi.pressTint());
         info.setOnClickListener(v -> tap.run());
         android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(infoSize(), infoSize(),
                 Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));
@@ -2366,6 +2357,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void exitNow() {
         if (onExit != null) onExit.run();
+        fgMarker.clear();
         finishAndRemoveTask();
         System.exit(0);
     }
@@ -2695,6 +2687,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // exists while the renderer has shown generated frames in this run (lsfg.cpp): read by the crash dialog
     static File frameGenMarker(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "in_use"); }
+
+    private static FrameGenMarker fgMarker;
+
+    static boolean frameGenInPreviousRun() { return fgMarker != null && fgMarker.previousRunUsedIt(); }
 
     private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll(this).exists() && frameGenAllowed(); }
 

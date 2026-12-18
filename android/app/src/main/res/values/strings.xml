@@ -567,13 +567,14 @@
     <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the driver that comes with the app?</string>
     <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again at Graphics > Advanced > GPU driver.</string>
     <string name="crash_title">The game closed unexpectedly</string>
-    <string name="crash_text">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data.</string>
+    <string name="crash_text">A crash log was saved: share it or report it on GitHub.</string>
+    <string name="crash_info">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data.</string>
     <string name="crash_share">Share crash log</string>
     <string name="crash_github">Report on GitHub</string>
-    <string name="crash_github_text">This opens a new issue for Paint Splash on GitHub in your browser, with a title and a short summary filled in. The full report shown below is copied to the clipboard: on GitHub, long-press the text box under the summary and choose Paste. Nothing is sent until you submit the issue there.\n\nThe report contains no personal data: no device ID, names or accounts, folder paths or game saves. To add the log file too, choose “Share crash log” later and attach the file to the issue.</string>
+    <string name="crash_github_text">Opens a new GitHub issue and copies the full report to your clipboard.</string>
+    <string name="crash_github_info">This opens a new issue for Paint Splash on GitHub in your browser, with a title and a short summary filled in. The full report shown below is copied to the clipboard: on GitHub, long-press the text box under the summary and choose Paste. Nothing is sent until you submit the issue there.\n\nThe report contains no personal data: no device ID, names or accounts, folder paths or game saves. To add the log file too, choose “Share crash log” later and attach the file to the issue.</string>
     <string name="crash_github_paste">The full crash report is on the clipboard. Long-press in the text box below this line and choose Paste. If you can, also attach the crash log file: in the app, “Share crash log”.</string>
     <string name="crash_github_send">Send</string>
-    <string name="crash_github_packed">The logs above are packed to fit into one issue. Here they are as text:</string>
     <string name="crash_github_no_browser">No browser was found to open GitHub. The report is on the clipboard.</string>
     <string name="crash_without_fg">Start without frame generation</string>
     <string name="crash_share_all">Share crash logs</string>

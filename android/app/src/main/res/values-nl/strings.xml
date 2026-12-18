@@ -561,13 +561,14 @@
     <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de driver van de app?</string>
     <string name="gpu_driver_failed">Het spel startte niet met GPU-driver %1$s, dus draait hij weer op de systeemdriver. Je kunt de driver opnieuw kiezen bij Graphics › Geavanceerd › GPU-driver.</string>
     <string name="crash_title">Het spel sloot onverwacht</string>
-    <string name="crash_text">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens.</string>
+    <string name="crash_text">Een crashlog is opgeslagen: deel het of meld de crash op GitHub.</string>
+    <string name="crash_info">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens.</string>
     <string name="crash_share">Crashlog delen</string>
     <string name="crash_github">Melden op GitHub</string>
-    <string name="crash_github_text">Dit opent in je browser een nieuwe issue voor Paint Splash op GitHub, met een titel en een korte samenvatting al ingevuld. Het volledige rapport hieronder wordt naar het klembord gekopieerd: houd op GitHub het tekstvak onder de samenvatting ingedrukt en kies Plakken. Er wordt niets verstuurd tot je de issue daar plaatst.\n\nHet rapport bevat geen persoonlijke gegevens: geen apparaat-ID, namen of accounts, mappaden of opgeslagen spellen. Om ook het logbestand toe te voegen, kies je later “Crashlog delen” en voeg je het bestand aan de issue toe.</string>
+    <string name="crash_github_text">Opent een nieuwe issue op GitHub en kopieert het volledige rapport naar het klembord.</string>
+    <string name="crash_github_info">Dit opent in je browser een nieuwe issue voor Paint Splash op GitHub, met een titel en een korte samenvatting al ingevuld. Het volledige rapport hieronder wordt naar het klembord gekopieerd: houd op GitHub het tekstvak onder de samenvatting ingedrukt en kies Plakken. Er wordt niets verstuurd tot je de issue daar plaatst.\n\nHet rapport bevat geen persoonlijke gegevens: geen apparaat-ID, namen of accounts, mappaden of opgeslagen spellen. Om ook het logbestand toe te voegen, kies je later “Crashlog delen” en voeg je het bestand aan de issue toe.</string>
     <string name="crash_github_paste">Het volledige crashrapport staat op het klembord. Houd dit tekstvak onder deze regel ingedrukt en kies Plakken. Voeg als het kan ook het crashlogbestand toe: in de app, “Crashlog delen”.</string>
     <string name="crash_github_send">Versturen</string>
-    <string name="crash_github_packed">De logs hierboven zijn ingepakt zodat ze in één issue passen. Hier als tekst:</string>
     <string name="crash_github_no_browser">Geen browser gevonden om GitHub te openen. Het rapport staat op het klembord.</string>
     <string name="crash_without_fg">Starten zonder framegeneratie</string>
     <string name="crash_share_all">Crashlogs delen</string>
