@@ -108,8 +108,8 @@
     <string name="opt_drc_shape_hint">Ajuster : l\'image du GamePad garde sa forme 16:9 avec des bandes. Étirer : elle remplit tout l\'écran, étirée à sa forme (aussi sur un appareil utilisé comme GamePad)</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
     <string name="opt_dyn_res_hint">Baisse la résolution de rendu tant que le GPU maintient le jeu sous sa fréquence d\'images (le jeu ralentit alors), et la remonte jusqu\'au réglage ci-dessus quand il y a de la marge. La superposition des performances affiche la valeur actuelle</string>
-    <string name="opt_export">Exporter les sauvegardes</string>
-    <string name="opt_export_hint">Enregistrer votre sauvegarde et vos états dans un seul fichier de sauvegarde</string>
+    <string name="opt_export">Sauvegarder états et réglages</string>
+    <string name="opt_export_hint">Enregistrer vos états et réglages dans un fichier de sauvegarde</string>
     <string name="opt_fg_choose_dll">Choisir Lossless.dll</string>
     <string name="opt_fg_flow">Échelle du flux</string>
     <string name="opt_fg_flow_hint">Résolution de l\'estimation du mouvement : plus basse est plus rapide</string>
@@ -126,8 +126,8 @@
     <string name="opt_gpu_driver">Pilote GPU</string>
     <string name="opt_gpu_driver_hint">Celui du système, ou un paquet de pilote installé</string>
     <string name="opt_graphics">Graphismes</string>
-    <string name="opt_import">Importer des sauvegardes</string>
-    <string name="opt_import_hint">Les restaurer depuis leurs fichiers ; une sauvegarde de jeu importée redémarre le jeu</string>
+    <string name="opt_import">Restaurer états et réglages</string>
+    <string name="opt_import_hint">Restaurer des états ou des réglages depuis une sauvegarde ; des réglages restaurés redémarrent le jeu</string>
     <string name="opt_interp">Fréquence d\'images</string>
     <string name="opt_language">Langue du jeu</string>
     <string name="opt_language_hint">Les langues de votre copie du jeu ; s\'applique après un redémarrage</string>
@@ -443,18 +443,16 @@
     <string name="res_restart_later">Plus tard</string>
     <string name="backup_title">Importer / exporter les sauvegardes</string>
     <string name="backup_export_title">Exporter</string>
-    <string name="backup_game_save">Sauvegarde du jeu</string>
     <string name="backup_states">États (%1$d Mo)</string>
     <string name="backup_save_file">Enregistrer en fichier…</string>
     <string name="backup_scanning">Recherche des sauvegardes…</string>
     <string name="backup_exporting">Exportation…</string>
     <string name="backup_exported">Exporté vers « %1$s ».</string>
-    <string name="backup_import_how">Choisissez une sauvegarde créée avec Exporter (Paint Splash backup ….zip), ou les fichiers eux-mêmes ensemble (appui long sur le premier, puis touchez les autres) : les fichiers d\'une sauvegarde du jeu, slot1–5.bin et .png des états sauvegardés. Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
+    <string name="backup_import_how">Choisissez une sauvegarde créée ici (Paint Splash backup ….zip), ou les fichiers eux-mêmes ensemble (appui long sur le premier, puis touchez les autres) : les fichiers d\'une sauvegarde du jeu, slot1–5.bin et .png des états sauvegardés. Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
     <string name="backup_choose_files">Choisir des fichiers…</string>
     <string name="backup_picked_files">les fichiers choisis</string>
     <string name="backup_nothing_files">Aucune sauvegarde ni aucun état (slot1–5.bin) parmi les fichiers choisis.</string>
     <string name="backup_import_title">Importer (remplace ce qui existe)</string>
-    <string name="backup_import_save">Sauvegarde du jeu (de %1$s)</string>
     <string name="backup_import_states">États : emplacement %1$s</string>
     <string name="backup_import_go">Importer</string>
     <string name="backup_importing">Importation…</string>
@@ -695,5 +693,24 @@
     <string name="pad_cast_pick">Ces appareils attendent d\'être l\'écran. Choisis-en un : il rejoint cet appareil.</string>
     <string name="pad_cast_sent">Demande à %1$s d\'être l\'écran…</string>
     <string name="pad_cast_failed">%1$s n\'a pas répondu. Sa page de recherche est-elle encore ouverte ?</string>
-
+    <string name="opt_backup_save">Sauvegarder la partie</string>
+    <string name="opt_backup_save_hint">Enregistrer la sauvegarde du jeu (votre progression) dans un fichier</string>
+    <string name="opt_restore_save">Restaurer la partie</string>
+    <string name="opt_restore_save_hint">Remplacer la sauvegarde du jeu par celle d\'un fichier ; le jeu redémarre</string>
+    <string name="opt_delete_save">Supprimer la partie</string>
+    <string name="opt_delete_save_hint">Supprimer la sauvegarde du jeu (votre progression) ; les états, les réglages et les fichiers du jeu restent</string>
+    <string name="opt_remove_game">Retirer les fichiers du jeu</string>
+    <string name="opt_remove_game_hint">Libérer la place du jeu importé ; votre sauvegarde reste et le jeu peut être importé de nouveau</string>
+    <string name="remove_game_title">Retirer les fichiers du jeu</string>
+    <string name="remove_game_text">Cela supprime les fichiers du jeu importés et tout ce qui en a été tiré : le jeu extrait, le code du jeu compilé et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les états, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU, les packs de mods et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y importer le jeu de nouveau et choisir encore entre code recompilé et décompilé.</string>
+    <string name="remove_game_go">Retirer</string>
+    <string name="remove_game_done">Les fichiers du jeu sont retirés. Importez le jeu de nouveau pour jouer ; votre sauvegarde est toujours là.</string>
+    <string name="remove_progress">%1$d fichiers sur %2$d</string>
+    <string name="remove_failed">%1$d fichiers n\'ont pas pu être retirés :\n%2$s</string>
+    <string name="delete_save_title">Supprimer la partie</string>
+    <string name="delete_save_text">Cela supprime la sauvegarde du jeu (votre progression), y compris la précédente gardée par la dernière restauration. C\'est définitif : sauvegardez la partie avant si vous en aurez peut-être besoin plus tard.\n\nRestent : les états, les sauvegardes exportées, les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
+    <string name="delete_save_go">Supprimer</string>
+    <string name="delete_save_done">La sauvegarde du jeu est supprimée.</string>
+    <string name="restore_save_none">Aucune sauvegarde du jeu parmi les fichiers choisis.</string>
+    <string name="restore_save_text">Remplacer la sauvegarde actuelle par celle de %1$s ? Le jeu redémarre.</string>
 </resources>

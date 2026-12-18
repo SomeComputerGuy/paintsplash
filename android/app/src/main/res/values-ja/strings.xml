@@ -108,8 +108,8 @@
     <string name="opt_drc_shape_hint">フィット：GamePadの映像は16:9のまま、余白に帯が入ります。引き伸ばし：画面全体に合わせて引き伸ばします（GamePadとして使う端末でも）</string>
     <string name="opt_dyn_res">動的解像度</string>
     <string name="opt_dyn_res_hint">GPUがゲームのフレームレートを下回らせている間はレンダリング解像度を下げ（そのときゲームは遅くなります）、余裕があれば上の設定までもどします。パフォーマンス表示に現在の値が出ます</string>
-    <string name="opt_export">セーブを書き出す</string>
-    <string name="opt_export_hint">セーブデータとステートを1つのバックアップファイルに保存</string>
+    <string name="opt_export">ステートと設定のバックアップ</string>
+    <string name="opt_export_hint">ステートと設定をバックアップファイルに保存</string>
     <string name="opt_fg_choose_dll">Lossless.dllを選ぶ</string>
     <string name="opt_fg_flow">フロースケール</string>
     <string name="opt_fg_flow_hint">動きの推定の解像度：低いほど速い</string>
@@ -126,8 +126,8 @@
     <string name="opt_gpu_driver">GPUドライバー</string>
     <string name="opt_gpu_driver_hint">システムのもの、またはインストールしたドライバーパッケージ</string>
     <string name="opt_graphics">グラフィック</string>
-    <string name="opt_import">セーブを読み込む</string>
-    <string name="opt_import_hint">ファイルから元にもどします。読み込んだセーブデータはゲームを再起動します</string>
+    <string name="opt_import">ステートと設定を元にもどす</string>
+    <string name="opt_import_hint">バックアップからステートや設定を元にもどします。設定をもどすとゲームを再起動します</string>
     <string name="opt_interp">フレームレート</string>
     <string name="opt_language">ゲームの言語</string>
     <string name="opt_language_hint">お持ちのゲームの言語。再起動後に適用されます</string>
@@ -442,18 +442,16 @@
     <string name="res_restart_later">あとで</string>
     <string name="backup_title">セーブの読み込み / 書き出し</string>
     <string name="backup_export_title">書き出す</string>
-    <string name="backup_game_save">セーブデータ</string>
     <string name="backup_states">ステート（%1$d MB）</string>
     <string name="backup_save_file">ファイルとして保存…</string>
     <string name="backup_scanning">セーブを探しています…</string>
     <string name="backup_exporting">書き出し中…</string>
     <string name="backup_exported">「%1$s」に書き出しました。</string>
-    <string name="backup_import_how">書き出すで作ったバックアップ（Paint Splash backup ….zip）、またはファイルそのものをまとめて選んでください（最初のものを長押しして、ほかをタップ）：セーブデータのファイル、ステートのslot1–5.binと.png。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
+    <string name="backup_import_how">ここで作ったバックアップ（Paint Splash backup ….zip）、またはファイルそのものをまとめて選んでください（最初のものを長押しして、ほかをタップ）：セーブデータのファイル、ステートのslot1–5.binと.png。選択画面に出ない場合は、ファイルをDownloadに直接置いて、そこでダウンロードを開いてください。</string>
     <string name="backup_choose_files">ファイルを選ぶ…</string>
     <string name="backup_picked_files">選んだファイル</string>
     <string name="backup_nothing_files">選んだファイルにセーブデータもステート（slot1–5.bin）もありません。</string>
     <string name="backup_import_title">読み込む（今あるものを置き換えます）</string>
-    <string name="backup_import_save">セーブデータ（%1$sから）</string>
     <string name="backup_import_states">ステート：枠 %1$s</string>
     <string name="backup_import_go">読み込む</string>
     <string name="backup_importing">読み込み中…</string>
@@ -694,5 +692,24 @@
     <string name="pad_cast_pick">画面になるのを待っている端末です。選ぶとこの端末につながります。</string>
     <string name="pad_cast_sent">%1$sに画面になるよう頼んでいます…</string>
     <string name="pad_cast_failed">%1$sから応答がありません。そちらの検索画面はまだ開いていますか？</string>
-
+    <string name="opt_backup_save">セーブデータのバックアップ</string>
+    <string name="opt_backup_save_hint">セーブデータ（進行状況）をバックアップファイルに保存</string>
+    <string name="opt_restore_save">セーブデータを元にもどす</string>
+    <string name="opt_restore_save_hint">セーブデータをバックアップのものに置きかえます。ゲームは再起動します</string>
+    <string name="opt_delete_save">セーブデータを削除</string>
+    <string name="opt_delete_save_hint">セーブデータ（進行状況）を削除します。ステート、設定、ゲームファイルは残ります</string>
+    <string name="opt_remove_game">ゲームファイルを削除</string>
+    <string name="opt_remove_game_hint">取りこんだゲームの容量を空けます。セーブデータは残り、ゲームはもう一度取りこめます</string>
+    <string name="remove_game_title">ゲームファイルを削除</string>
+    <string name="remove_game_text">取りこんだゲームファイルと、そこから作られたものを削除します：展開したゲーム、コンパイルしたゲームコード、ゲームから取ったメニューの絵・フォント・音。\n\n残るもの：セーブデータ、ステート、バックアップ、設定、クラッシュログ、GPUドライバー、Modパック、シェーダーキャッシュ。\n\nゲームは終了し、セットアップ画面が開きます。そこでゲームをもう一度取りこみ、リコンパイルとデコンパイルのコードを選びなおせます。</string>
+    <string name="remove_game_go">削除</string>
+    <string name="remove_game_done">ゲームファイルを削除しました。遊ぶにはゲームをもう一度取りこんでください。セーブデータは残っています。</string>
+    <string name="remove_progress">%2$d個中%1$d個のファイル</string>
+    <string name="remove_failed">%1$d個のファイルを削除できませんでした：\n%2$s</string>
+    <string name="delete_save_title">セーブデータを削除</string>
+    <string name="delete_save_text">セーブデータ（進行状況）を削除します。前回元にもどしたときに残した以前のセーブデータも削除します。元にはもどせません。あとで使うかもしれない場合は、先にバックアップしてください。\n\n残るもの：ステート、バックアップ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
+    <string name="delete_save_go">削除</string>
+    <string name="delete_save_done">セーブデータを削除しました。</string>
+    <string name="restore_save_none">選んだものの中にセーブデータがありません。</string>
+    <string name="restore_save_text">今のセーブデータを%1$sのものに置きかえますか？ゲームは再起動します。</string>
 </resources>

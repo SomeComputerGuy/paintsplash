@@ -108,8 +108,8 @@
     <string name="opt_drc_shape_hint">Adatta: l\'immagine del GamePad mantiene la forma 16:9 con bande. Allunga: riempie tutto lo schermo, allungata alla sua forma (anche su un dispositivo usato come GamePad)</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
     <string name="opt_dyn_res_hint">Abbassa la risoluzione di rendering finché la GPU tiene il gioco sotto la sua frequenza (il gioco allora rallenta), e la rialza fino all\'impostazione sopra quando c\'è margine. L\'overlay prestazioni mostra il valore attuale</string>
-    <string name="opt_export">Esporta i salvataggi</string>
-    <string name="opt_export_hint">Salva il salvataggio del gioco e gli stati in un unico file di backup</string>
+    <string name="opt_export">Backup di stati e impostazioni</string>
+    <string name="opt_export_hint">Salva gli stati e le impostazioni in un file di backup</string>
     <string name="opt_fg_choose_dll">Scegli Lossless.dll</string>
     <string name="opt_fg_flow">Scala del flusso</string>
     <string name="opt_fg_flow_hint">Risoluzione della stima del movimento: più bassa è più veloce</string>
@@ -126,8 +126,8 @@
     <string name="opt_gpu_driver">Driver GPU</string>
     <string name="opt_gpu_driver_hint">Quello di sistema o un pacchetto driver installato</string>
     <string name="opt_graphics">Grafica</string>
-    <string name="opt_import">Importa i salvataggi</string>
-    <string name="opt_import_hint">Ripristinali dai loro file; un salvataggio del gioco importato riavvia il gioco</string>
+    <string name="opt_import">Ripristina stati e impostazioni</string>
+    <string name="opt_import_hint">Ripristina stati o impostazioni da un backup; le impostazioni ripristinate riavviano il gioco</string>
     <string name="opt_interp">Frequenza dei fotogrammi</string>
     <string name="opt_language">Lingua del gioco</string>
     <string name="opt_language_hint">Le lingue della tua copia del gioco; si applica dopo un riavvio</string>
@@ -443,18 +443,16 @@
     <string name="res_restart_later">Più tardi</string>
     <string name="backup_title">Importa / esporta i salvataggi</string>
     <string name="backup_export_title">Esporta</string>
-    <string name="backup_game_save">Salvataggio del gioco</string>
     <string name="backup_states">Stati (%1$d MB)</string>
     <string name="backup_save_file">Salva come file…</string>
     <string name="backup_scanning">Ricerca dei salvataggi…</string>
     <string name="backup_exporting">Esportazione…</string>
     <string name="backup_exported">Esportato in «%1$s».</string>
-    <string name="backup_import_how">Scegli un backup fatto con Esporta (Paint Splash backup ….zip) o i file stessi insieme (tieni premuto il primo, poi tocca gli altri): i file di un salvataggio, slot1–5.bin e .png degli stati salvati. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash backup ….zip) o i file stessi insieme (tieni premuto il primo, poi tocca gli altri): i file di un salvataggio, slot1–5.bin e .png degli stati salvati. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
     <string name="backup_choose_files">Scegli i file…</string>
     <string name="backup_picked_files">i file scelti</string>
     <string name="backup_nothing_files">Nessun salvataggio né stati (slot1–5.bin) tra i file scelti.</string>
     <string name="backup_import_title">Importa (sostituisce ciò che c\'è)</string>
-    <string name="backup_import_save">Salvataggio del gioco (da %1$s)</string>
     <string name="backup_import_states">Stati: slot %1$s</string>
     <string name="backup_import_go">Importa</string>
     <string name="backup_importing">Importazione…</string>
@@ -695,5 +693,24 @@
     <string name="pad_cast_pick">Questi aspettano di fare da schermo. Scegline uno: si collega a questo dispositivo.</string>
     <string name="pad_cast_sent">Si chiede a %1$s di fare da schermo…</string>
     <string name="pad_cast_failed">%1$s non ha risposto. La sua pagina di ricerca è ancora aperta?</string>
-
+    <string name="opt_backup_save">Backup del salvataggio</string>
+    <string name="opt_backup_save_hint">Salva il salvataggio del gioco (i tuoi progressi) in un file di backup</string>
+    <string name="opt_restore_save">Ripristina salvataggio</string>
+    <string name="opt_restore_save_hint">Sostituisce il salvataggio del gioco con quello di un backup; il gioco si riavvia</string>
+    <string name="opt_delete_save">Elimina salvataggio</string>
+    <string name="opt_delete_save_hint">Elimina il salvataggio del gioco (i tuoi progressi); stati, impostazioni e file del gioco restano</string>
+    <string name="opt_remove_game">Rimuovi i file del gioco</string>
+    <string name="opt_remove_game_hint">Libera lo spazio del gioco importato; il salvataggio resta e il gioco si può importare di nuovo</string>
+    <string name="remove_game_title">Rimuovi i file del gioco</string>
+    <string name="remove_game_text">Questo elimina i file del gioco importati e tutto ciò che ne è stato ricavato: il gioco estratto, il codice del gioco compilato e la grafica, il carattere e i suoni dei menu presi dal gioco.\n\nRestano: il salvataggio, gli stati, i backup, le impostazioni, i registri degli arresti, i driver GPU, i pacchetti mod e la cache degli shader.\n\nIl gioco si ferma e si apre la schermata di configurazione, dove puoi importare di nuovo il gioco e scegliere ancora tra codice ricompilato e decompilato.</string>
+    <string name="remove_game_go">Rimuovi</string>
+    <string name="remove_game_done">I file del gioco sono stati rimossi. Importa di nuovo il gioco per giocare; il salvataggio c\'è ancora.</string>
+    <string name="remove_progress">%1$d di %2$d file</string>
+    <string name="remove_failed">Impossibile rimuovere %1$d file:\n%2$s</string>
+    <string name="delete_save_title">Elimina salvataggio</string>
+    <string name="delete_save_text">Questo elimina il salvataggio del gioco (i tuoi progressi), anche quello precedente tenuto dall\'ultimo ripristino. Non si può annullare: fai prima un backup del salvataggio se potrebbe servirti più avanti.\n\nRestano: gli stati, i backup, le impostazioni e i file del gioco.\n\nIl gioco si riavvia senza salvataggio.</string>
+    <string name="delete_save_go">Elimina</string>
+    <string name="delete_save_done">Il salvataggio del gioco è stato eliminato.</string>
+    <string name="restore_save_none">Nessun salvataggio del gioco tra i file scelti.</string>
+    <string name="restore_save_text">Sostituire il salvataggio attuale con quello di %1$s? Il gioco si riavvia.</string>
 </resources>
