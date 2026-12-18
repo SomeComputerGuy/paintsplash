@@ -112,9 +112,9 @@ static char* _getActiveMaskVarName(LatteDecompilerShaderContext* shaderContext, 
 {
 	char* varName = _getTempString();
 	if (shaderContext->isSubroutine)
-		sprintf(varName, "activeMaskStackSub%04x[%d]", shaderContext->subroutineInfo->cfAddr, index);
+		sprintf(varName, "activeMaskStackSub%04x_%d", shaderContext->subroutineInfo->cfAddr, index);
 	else
-		sprintf(varName, "activeMaskStack[%d]", index);
+		sprintf(varName, "activeMaskStack_%d", index);
 	return varName;
 }
 
@@ -122,9 +122,9 @@ static char* _getActiveMaskCVarName(LatteDecompilerShaderContext* shaderContext,
 {
 	char* varName = _getTempString();
 	if (shaderContext->isSubroutine)
-		sprintf(varName, "activeMaskStackCSub%04x[%d]", shaderContext->subroutineInfo->cfAddr, index);
+		sprintf(varName, "activeMaskStackCSub%04x_%d", shaderContext->subroutineInfo->cfAddr, index);
 	else
-		sprintf(varName, "activeMaskStackC[%d]", index);
+		sprintf(varName, "activeMaskStackC_%d", index);
 	return varName;
 }
 
@@ -1597,8 +1597,9 @@ void _emitALUOP2InstructionCode(LatteDecompilerShaderContext* shaderContext, Lat
 		cemu_assert_debug(aluInstruction->writeMask == 0);
 		bool isIntPred = (aluInstruction->opcode == ALU_OP2_INST_PRED_SETNE_INT) || (aluInstruction->opcode == ALU_OP2_INST_PRED_SETE_INT) || (aluInstruction->opcode == ALU_OP2_INST_PRED_SETGE_INT) || (aluInstruction->opcode == ALU_OP2_INST_PRED_SETGT_INT);
 
-		src->add("predResult");
-		src->add(" = (");
+		shaderContext->predResultCount++;
+		std::string predResultVar = fmt::format("predResult_{}", shaderContext->predResultCount);
+		src->addFmt("{} = (", predResultVar);
 		_emitOperandInputCode(shaderContext, aluInstruction, 0, isIntPred?LATTE_DECOMPILER_DTYPE_SIGNED_INT:LATTE_DECOMPILER_DTYPE_FLOAT);
 
 		if (aluInstruction->opcode == ALU_OP2_INST_PRED_SETE || aluInstruction->opcode == ALU_OP2_INST_PRED_SETE_INT)
@@ -1617,13 +1618,13 @@ void _emitALUOP2InstructionCode(LatteDecompilerShaderContext* shaderContext, Lat
 		// handle result of predicate instruction based on current ALU clause type
 		if( cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE )
 		{
-			src->addFmt("{} = predResult;" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
-			src->addFmt("{} = predResult == true && {} == true;" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
+			src->addFmt("{} = {};" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), predResultVar);
+			src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), predResultVar, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
 		}
 		else if( cfInstruction->type == GPU7_CF_INST_ALU_BREAK )
 		{
 			if (aluInstruction->updateExecuteMask)
-				src->add("aluBreak = aluBreak || (predResult == false);" _CRLF);
+				src->addFmt("aluBreak = aluBreak || ((!{}));" _CRLF, predResultVar);
 		}
 		else
 			cemu_assert_debug(false);
@@ -3536,9 +3537,9 @@ void _emitCFCall(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFI
 		return;
 	}
 	// init CF stack variables
-	src->addFmt("activeMaskStackSub{:04x}[0] = {};" _CRLF, subroutineInfo->cfAddr, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
-	src->addFmt("activeMaskStackCSub{:04x}[0] = activeMaskStackSub{:04x}[0];" _CRLF, subroutineInfo->cfAddr, subroutineInfo->cfAddr);
-	src->addFmt("activeMaskStackCSub{:04x}[1] = activeMaskStackSub{:04x}[0];" _CRLF, subroutineInfo->cfAddr, subroutineInfo->cfAddr);
+	src->addFmt("activeMaskStackSub{:04x}_0 = {};" _CRLF, subroutineInfo->cfAddr, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
+	src->addFmt("activeMaskStackCSub{:04x}_0 = activeMaskStackSub{:04x}_0;" _CRLF, subroutineInfo->cfAddr, subroutineInfo->cfAddr);
+	src->addFmt("activeMaskStackCSub{:04x}_1 = activeMaskStackSub{:04x}_0;" _CRLF, subroutineInfo->cfAddr, subroutineInfo->cfAddr);
 
 	shaderContext->isSubroutine = true;
 	shaderContext->subroutineInfo = subroutineInfo;
@@ -3558,9 +3559,9 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 		if (shaderContext->analyzer.modifiesPixelActiveState)
 		{
 			if(cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE)
-				src->addFmt("if( {} == true ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - 1));
+				src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - 1));
 			else
-				src->addFmt("if( {} == true ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
+				src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
 		}
 		if (cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE)
 		{
@@ -3586,11 +3587,11 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 		// post clause handler
 		if( cfInstruction->type == GPU7_CF_INST_ALU_POP_AFTER )
 		{
-			src->addFmt("{} = {} == true && {} == true;" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - 1), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth - 1), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth - 1));
+			src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - 1), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth - 1), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth - 1));
 		}
 		else if( cfInstruction->type == GPU7_CF_INST_ALU_POP2_AFTER )
 		{
-			src->addFmt("{} = {} == true && {} == true;" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - 2), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth - 2), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth - 2));
+			src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - 2), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth - 2), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth - 2));
 		}
 		else if( cfInstruction->type == GPU7_CF_INST_ALU_ELSE_AFTER )
 		{
@@ -3599,8 +3600,8 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 			if( cfInstruction->popCount != 0 )
 				debugBreakpoint();
 			// else operation
-			src->addFmt("{} = {} == false;" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
-			src->addFmt("{} = {} == true && {} == true;" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
+			src->addFmt("{} = (!{});" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
+			src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
 		}
 	}
 	else if( cfInstruction->type == GPU7_CF_INST_TEX )
@@ -3608,7 +3609,7 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 		// emit TEX code
 		if (shaderContext->analyzer.modifiesPixelActiveState)
 		{
-			src->addFmt("if( {} == true ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth+1));
+			src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth+1));
 		}
 		_emitTEXClauseCode(shaderContext, cfInstruction);
 		if (shaderContext->analyzer.modifiesPixelActiveState)
@@ -3624,12 +3625,12 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 	else if( cfInstruction->type == GPU7_CF_INST_ELSE )
 	{
 		// todo: Condition test, popCount?
-		src->addFmt("{} = {} == false;" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
-		src->addFmt("{} = {} == true && {} == true;" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
+		src->addFmt("{} = (!{});" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
+		src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
 	}
 	else if( cfInstruction->type == GPU7_CF_INST_POP )
 	{
-		src->addFmt("{} = {} == true && {} == true;" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - cfInstruction->popCount), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth - cfInstruction->popCount), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth - cfInstruction->popCount));
+		src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1 - cfInstruction->popCount), _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth - cfInstruction->popCount), _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth - cfInstruction->popCount));
 	}
 	else if( cfInstruction->type == GPU7_CF_INST_LOOP_START_DX10 ||
 			 cfInstruction->type == GPU7_CF_INST_LOOP_START_NO_AL)
@@ -3642,13 +3643,13 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 		{
 			// with iteration limit to prevent infinite loops
 			src->addFmt("int loopCounter{} = 0;" _CRLF, (sint32)cfInstruction->cfAddr);
-			src->addFmt("while( {} == true && loopCounter{} < 500 )" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), (sint32)cfInstruction->cfAddr);
+			src->addFmt("while( {} && loopCounter{} < 500 )" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), (sint32)cfInstruction->cfAddr);
 			src->add("{" _CRLF);
 			src->addFmt("loopCounter{}++;" _CRLF, (sint32)cfInstruction->cfAddr);
 		}
 		else
 		{
-			src->addFmt("while( {} == true )" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
+			src->addFmt("while( {} )" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
 			src->add("{" _CRLF);
 		}
 	}
@@ -3667,7 +3668,7 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 			debugBreakpoint();
 		if (shaderContext->analyzer.modifiesPixelActiveState)
 		{
-			src->addFmt("if( {} == true ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
+			src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
 		}
 		// note: active stack level is set to the same level as the loop begin. popCount is ignored
 		src->add("break;" _CRLF);
@@ -3688,7 +3689,7 @@ void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext,
 	else if( cfInstruction->type == GPU7_CF_INST_EMIT_VERTEX )
 	{
 		if( shaderContext->analyzer.modifiesPixelActiveState )
-			src->addFmt("if( {} == true ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
+			src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1));
 		// write point size
 		if (shaderContext->analyzer.outputPointSize && shaderContext->analyzer.writesPointSize == false)
 			src->add("gl_PointSize = uf_pointSize;" _CRLF);
@@ -3955,27 +3956,36 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 	src->add("int tempResulti;" _CRLF);
 	src->add("ivec4 ARi = ivec4(0);" _CRLF);
 	src->add("bool predResult = true;" _CRLF);
+	uint32 predResultDeclEnd = src->getLen();
+	shaderContext->predResultCount = 0;
 	if(shaderContext->analyzer.modifiesPixelActiveState )
 	{
-		src->addFmt("bool activeMaskStack[{}];" _CRLF, shaderContext->analyzer.activeStackMaxDepth+1);
-		src->addFmt("bool activeMaskStackC[{}];" _CRLF, shaderContext->analyzer.activeStackMaxDepth+2);
+		auto declareMaskStack = [&](const std::string& name, sint32 count)
+		{
+			src->add("bool ");
+			for (sint32 i = 0; i < count; i++)
+				src->addFmt("{}{}_{}", i ? ", " : "", name, i);
+			src->add(";" _CRLF);
+		};
+		declareMaskStack("activeMaskStack", shaderContext->analyzer.activeStackMaxDepth+1);
+		declareMaskStack("activeMaskStackC", shaderContext->analyzer.activeStackMaxDepth+2);
 		for (sint32 i = 0; i < shaderContext->analyzer.activeStackMaxDepth; i++)
 		{
-			src->addFmt("activeMaskStack[{}] = false;" _CRLF, i);
+			src->addFmt("activeMaskStack_{} = false;" _CRLF, i);
 		}
 		for (sint32 i = 0; i < shaderContext->analyzer.activeStackMaxDepth+1; i++)
 		{
-			src->addFmt("activeMaskStackC[{}] = false;" _CRLF, i);
+			src->addFmt("activeMaskStackC_{} = false;" _CRLF, i);
 		}
-		src->addFmt("activeMaskStack[0] = true;" _CRLF);
-		src->addFmt("activeMaskStackC[0] = true;" _CRLF);
-		src->addFmt("activeMaskStackC[1] = true;" _CRLF);	
+		src->addFmt("activeMaskStack_0 = true;" _CRLF);
+		src->addFmt("activeMaskStackC_0 = true;" _CRLF);
+		src->addFmt("activeMaskStackC_1 = true;" _CRLF);	
 		// generate vars for each subroutine
 		for (auto& subroutineInfo : shaderContext->list_subroutines)
 		{
 			sint32 subroutineMaxStackDepth = 0;
-			src->addFmt("bool activeMaskStackSub{:04x}[{}];" _CRLF, subroutineInfo.cfAddr, subroutineMaxStackDepth + 1);
-			src->addFmt("bool activeMaskStackCSub{:04x}[{}];" _CRLF, subroutineInfo.cfAddr, subroutineMaxStackDepth + 2);
+			declareMaskStack(fmt::format("activeMaskStackSub{:04x}", subroutineInfo.cfAddr), subroutineMaxStackDepth + 1);
+			declareMaskStack(fmt::format("activeMaskStackCSub{:04x}", subroutineInfo.cfAddr), subroutineMaxStackDepth + 2);
 		}
 	}
 	// helper variables for cube maps (todo: Only emit when used)
@@ -4128,6 +4138,16 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 	}
 	for(auto& cfInstruction : shaderContext->cfInstructions)
 		LatteDecompiler_emitClauseCode(shaderContext, &cfInstruction, false);
+	if (shaderContext->predResultCount > 0)
+	{
+		std::string head(src->c_str(), predResultDeclEnd);
+		std::string body(src->c_str() + predResultDeclEnd, src->getLen() - predResultDeclEnd);
+		src->reset();
+		src->add(head);
+		for (sint32 i = 1; i <= shaderContext->predResultCount; i++)
+			src->addFmt("bool predResult_{} = true;" _CRLF, i);
+		src->add(body);
+	}
 	if( shader->shaderType == LatteConst::ShaderType::Geometry )
 		src->add("EndPrimitive();" _CRLF);
 	// vertex shader should write renderstate point size at the end if required but not modified by shader
