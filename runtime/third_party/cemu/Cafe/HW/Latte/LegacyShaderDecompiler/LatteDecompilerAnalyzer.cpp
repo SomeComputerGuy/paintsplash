@@ -1193,7 +1193,7 @@ void LatteDecompiler_analyze(LatteDecompilerShaderContext* shaderContext, LatteD
 
 // PAINTSPLASH: which ALU source operands may be infinite or NaN (srcMayBeNonFinite), so that the strict
 // multiply (0*anything=0) is only needed where an operand can be: only then does it differ from a
-// plain multiply (besides the sign of zero). Only literals and the inline constants except -1 (a NaN) are known; a value
+// plain multiply (besides the sign of zero). Only literals and the inline constants are known; a value
 // computed in the same ALU clause from known finite values by an operation that keeps them finite is
 // finite too. Everything else may hold any bits: uniforms (the game's buffers, uninitialised memory),
 // interpolants and attributes, texture and vertex fetches (float formats) and whatever an earlier clause
@@ -1271,7 +1271,7 @@ namespace
 
 	struct ClauseLocal
 	{
-		bool known[128][4]{}; // written in this clause with a finite value
+		uint8 known[128][4]{}; // 0: not written in this clause yet, 1: finite, 2: may be non-finite
 		bool pv[4] = {true, true, true, true}, ps = true; // not set at the clause start
 	};
 
@@ -1280,15 +1280,13 @@ namespace
 		const auto& op = inst.sourceOperand[i];
 		const uint32 sel = op.sel;
 		if (GPU7_ALU_SRC_IS_GPR(sel))
-			return op.rel || !cl.known[sel][op.chan & 3];
+			return op.rel || cl.known[sel][op.chan & 3] != 1;
 		if (GPU7_ALU_SRC_IS_PV(sel))
 			return cl.pv[op.chan & 3];
 		if (GPU7_ALU_SRC_IS_PS(sel))
 			return cl.ps;
 		if (GPU7_ALU_SRC_IS_LITERAL(sel))
 			return ((inst.literalData.w[op.chan & 3] >> 23) & 0xFF) == 0xFF;
-		if (GPU7_ALU_SRC_IS_CONST_M1I(sel))
-			return true;
 		if (GPU7_ALU_SRC_IS_ANY_CONST(sel) || sel == (uint32)GPU7_ALU_SRC_UNUSED)
 			return false;
 		return true; // uniforms
@@ -1353,10 +1351,13 @@ namespace
 				if (w.rel) // any register: what was known is no longer
 				{
 					if (w.nf)
-						memset(cl.known, 0, sizeof cl.known);
+						for (uint32 g = 0; g < 128; g++)
+							for (uint32 e = 0; e < 4; e++)
+								if (cl.known[g][e] == 1)
+									cl.known[g][e] = 2;
 				}
 				else if (w.gpr < 128 && w.elem < 4)
-					cl.known[w.gpr][w.elem] = !w.nf;
+					cl.known[w.gpr][w.elem] = w.nf ? 2 : 1;
 			}
 			memcpy(cl.pv, newPv, sizeof newPv);
 			cl.ps = newPs;
