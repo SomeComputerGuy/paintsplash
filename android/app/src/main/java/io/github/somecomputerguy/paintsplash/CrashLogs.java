@@ -501,7 +501,7 @@ final class CrashLogs {
         for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
             String v = String.valueOf(e.getValue()).replace("\n", "; ");  // (a mod pack's chosen presets: lines)
             // also no per-controller keys (pad_map@<the device's id hash>)
-            if (SKIP.contains(e.getKey()) || e.getKey().contains("@") || v.contains("/") || v.contains(":")) continue;
+            if (SKIP.contains(e.getKey()) || Backup.deviceOnly(e.getKey()) || e.getKey().contains("@") || v.contains("/") || v.contains(":")) continue;
             set.append(' ').append(e.getKey()).append('=').append(v);
         }
         s.append(set);
