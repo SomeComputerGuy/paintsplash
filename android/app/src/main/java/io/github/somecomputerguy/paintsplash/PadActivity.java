@@ -141,9 +141,7 @@ public final class PadActivity extends Activity {
     // the app's own texts in its menu language, as in the game (MainActivity)
     @Override
     protected void attachBaseContext(android.content.Context base) {
-        android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
-        c.setLocale(AppLanguage.locale(base.getSharedPreferences("settings", MODE_PRIVATE)));
-        super.attachBaseContext(base.createConfigurationContext(c));
+        super.attachBaseContext(AppDensity.wrap(base));
     }
 
     @Override
