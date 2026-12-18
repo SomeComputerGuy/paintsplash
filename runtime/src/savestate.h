@@ -97,6 +97,7 @@ int start_hold_state();
 constexpr int kPauseScreen = 1, kPauseBackground = 2;
 void set_pause(int reason, bool on);
 bool paused();
+bool wait_while_paused();
 // how many states have been loaded (game thread; mods that keep host-side copies read theirs again)
 unsigned load_count();
 
