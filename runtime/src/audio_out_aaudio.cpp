@@ -61,7 +61,18 @@ void write_wav_header() {
     fflush(g_dump);
 }
 
-aaudio_data_callback_result_t render(AAudioStream*, void*, void* data, int32_t frames) {
+std::atomic<int32_t> g_burst{0}, g_xruns{0};
+
+void grow_on_xrun(AAudioStream* s) {
+    int32_t x = AAudioStream_getXRunCount(s);
+    if (x <= g_xruns.load(std::memory_order_relaxed)) return;
+    g_xruns.store(x, std::memory_order_relaxed);
+    int32_t size = AAudioStream_getBufferSizeInFrames(s), cap = AAudioStream_getBufferCapacityInFrames(s);
+    if (size < cap) AAudioStream_setBufferSizeInFrames(s, std::min(cap, size + g_burst.load(std::memory_order_relaxed)));
+}
+
+aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, int32_t frames) {
+    grow_on_xrun(stream);
     auto* out = (int16_t*)data;
     uint32_t r = g_read.load(std::memory_order_relaxed), w = g_write.load(std::memory_order_acquire);
     if (g_flush.exchange(false)) r = w;
@@ -124,8 +135,10 @@ void open_stream() {  // g_stream_mutex held
     }
     // the device may run at another rate (AAudio resamples since Android 10); the burst size tells
     // how much it pulls at a time
-    int32_t burst = AAudioStream_getFramesPerBurst(g_stream);
-    AAudioStream_setBufferSizeInFrames(g_stream, burst * 2);
+    int32_t burst = std::max<int32_t>(AAudioStream_getFramesPerBurst(g_stream), 1);
+    g_burst = burst;
+    g_xruns = 0;
+    AAudioStream_setBufferSizeInFrames(g_stream, std::max(burst * 2, (kRate * 20 / 1000 + burst - 1) / burst * burst));
     if ((r = AAudioStream_requestStart(g_stream)) != AAUDIO_OK) {
         LOG("[audio] cannot start output stream: %s", AAudio_convertResultToText(r));
         AAudioStream_close(g_stream);
@@ -133,7 +146,8 @@ void open_stream() {  // g_stream_mutex held
         return;
     }
     g_active = true;
-    LOG("[audio] AAudio output started (%d Hz stereo, burst %d frames)", AAudioStream_getSampleRate(g_stream), burst);
+    LOG("[audio] AAudio output started (%d Hz stereo, burst %d frames, buffer %d)", AAudioStream_getSampleRate(g_stream), burst,
+        AAudioStream_getBufferSizeInFrames(g_stream));
 }
 
 }  // namespace
@@ -156,6 +170,12 @@ void init() {
 }
 
 void push(const int16_t* stereo, int frames) {
+    static int32_t logged_xruns = 0;
+    if (int32_t x = g_xruns.load(std::memory_order_relaxed); x != logged_xruns) {
+        logged_xruns = x;
+        std::lock_guard<std::mutex> lk(g_stream_mutex);
+        if (g_stream) LOG("[audio] device underruns %d, buffer now %d frames", x, AAudioStream_getBufferSizeInFrames(g_stream));
+    }
     if (g_dump) {
         fwrite(stereo, 4, frames, g_dump);
         g_dump_frames += frames;
