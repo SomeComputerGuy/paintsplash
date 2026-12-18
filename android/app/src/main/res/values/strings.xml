@@ -5,7 +5,7 @@
 <resources>
     <!-- options menu -->
     <string name="opt_jump_button">Controller button</string>
-    <string name="opt_jump_button_hint">On touch it has a button of its own. A controller button the game uses while playing hands that over to another one, or an item button is taken off</string>
+    <string name="opt_jump_button_hint">The controller button for this. If the game already uses it, the game\'s action moves to another button.</string>
     <string name="opt_jump_clash">%1$s presses %2$s in the game. With %3$s on it as well, it would do both.</string>
     <string name="opt_jump_clash_move">Move: %1$s goes to %2$s.</string>
     <string name="opt_jump_clash_nofree">No free controller button is left for %1$s.</string>
@@ -14,54 +14,59 @@
     <string name="controls_classic">Classic</string>
     <string name="controls_flexible">Flexible</string>
     <string name="dev_off">Developer options off</string>
-    <string name="dev_on">Developer options on (Mods tab: Warp)</string>
-    <string name="drc_in_layout">In the screen layout</string>
-    <string name="drc_second_display">Second display</string>
-    <string name="drc_shape_fit">Fit (16:9)</string>
-    <string name="drc_shape_stretch">Stretch to fill</string>
-    <string name="dyn_res_down_to">Down to %1$s× (%2$s)</string>
-    <string name="fg_about">Adds interpolated frames between the game\'s 30 fps frames, using the frame generation of Lossless Scaling. It needs your own copy of Lossless.dll from your Lossless Scaling installation (Steam: steamapps/common/Lossless Scaling). Copy it to this device and choose it here. Generated frames show the game about one frame later.</string>
+    <string name="dev_on">Developer options on</string>
+    <string name="drc_in_layout">In layout</string>
+    <string name="drc_second_display">Second screen</string>
+    <string name="drc_shape_fit">Fit</string>
+    <string name="drc_shape_stretch">Stretch</string>
+    <string name="dyn_res_down_to">Down to %1$s</string>
+    <string name="fg_about">Adds extra frames between the game\'s 30 fps frames for smoother motion, using Lossless Scaling. It needs Lossless.dll from your own copy of Lossless Scaling (on Steam: steamapps/common/Lossless Scaling). Copy the file to this device and select it here. Frame generation adds about one frame of delay.</string>
     <string name="fg_dll_tested_hint">Installed: a tested version</string>
     <string name="fg_dll_untested_hint">Installed: an untested version (frames may look wrong)</string>
     <string name="fg_error">Frame generation isn\'t working: %1$s</string>
-    <string name="fg_multiplier_item">×%1$d (%2$d fps)</string>
-    <string name="fg_multiplier_item_over">×%1$d (%2$d fps: more than the display shows, no generated frames)</string>
+    <string name="fg_multiplier_item">×%1$d: %2$d fps</string>
     <string name="fg_performance">Performance</string>
-    <string name="fg_quality">Quality (more GPU load)</string>
-    <string name="gpu_driver_about">On Adreno GPUs the game can run on another Vulkan driver than the system\'s, for example a Mesa Turnip build or a newer Qualcomm driver. A Turnip driver built by Paint Splash is bundled with the app and used by default on Adreno GPUs; you can choose the system driver or your own here instead. Use driver packages in the AdrenoTools format (a .zip with meta.json and the driver), as other emulators use them. A new driver applies after a restart. If the game doesn\'t start with it, the next start goes back to the system driver.</string>
+    <string name="fg_quality">Quality</string>
+    <string name="opt_fg_network_hint">Quality looks smoother and is more demanding</string>
+    <string name="gpu_driver_about">On devices with an Adreno GPU the game can use a different graphics driver than the system\'s. A Turnip driver is bundled with the app and used by default on Adreno GPUs. Here you can switch to the system driver or install your own driver package: a .zip in the AdrenoTools format, as other emulators use. A new driver applies after a restart. If the game doesn\'t start with it, the next start goes back to the system driver.</string>
     <string name="gpu_driver_bundled">bundled with the app</string>
     <string name="gpu_driver_fell_back">%1$s didn\'t work, so the system driver runs. The next start switches back to it.</string>
     <string name="gpu_driver_install">Install driver package…</string>
-    <string name="gpu_driver_install_hint">A .zip with meta.json and the driver</string>
+    <string name="gpu_driver_install_hint">A driver .zip in the AdrenoTools format</string>
     <string name="gpu_driver_remove">Remove</string>
     <string name="gpu_driver_running">Running now: %1$s</string>
     <string name="gpu_driver_system">System driver</string>
     <string name="gpu_driver_system_hint">The driver that came with the device</string>
     <string name="gpu_driver_use">Use</string>
-    <string name="interp_off">30 fps (original)</string>
-    <string name="fps_generated">60 fps (generated)</string>
+    <string name="interp_off">30 fps</string>
+    <string name="fps_generated">60 fps</string>
+    <string name="opt_interp_hint">60 fps adds a generated frame between the game\'s own frames</string>
     <string name="opt_about">About</string>
-    <string name="opt_aniso">16× anisotropic filtering</string>
+    <string name="opt_aniso">Sharper textures at an angle</string>
+    <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
     <string name="opt_ao">Ambient occlusion</string>
-    <string name="opt_ao_hires">Full-size occlusion depth</string>
+    <string name="opt_ao_hint">Original: as on Wii U. Line fix removes stripes on sloped ground in shade. Full fix also evens out the grain.</string>
+    <string name="opt_ao_hires">Sharper ambient occlusion</string>
+    <string name="opt_ao_hires_hint">Finer shading in corners and creases. A little more demanding.</string>
     <string name="opt_area_blur">Smooth blur at high resolution</string>
-    <string name="opt_area_blur_hint">Above 1.5x resolution the game\'s light and bloom blur covers what it covers at 720p: no fine grid around things on the ground</string>
+    <string name="opt_area_blur_hint">Keeps glow and light blur soft above 1.5× resolution, without a fine grid pattern on the ground</string>
     <string name="opt_bloom">Bloom strength</string>
-    <string name="opt_bloom_hint">Glow around bright areas. 100% matches the original game</string>
+    <string name="opt_bloom_hint">Glow around bright areas. 100% matches the original game.</string>
     <string name="opt_distant_shadows">Distant shadows</string>
-    <string name="opt_distant_shadows_hint">The far shadows. Off: less GPU work in forests and open areas, for weaker phones</string>
+    <string name="opt_distant_shadows_hint">Shadows far from the camera. Off: faster in forests and open areas on weaker devices.</string>
     <string name="opt_aspect">Aspect ratio</string>
+    <string name="opt_aspect_hint">16:9 keeps the shape with bars. Stretch fills the screen. Fill cuts off the edges.</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
-    <string name="opt_auto_state_hint">Saves a state as you play, without stopping the game, into two auto slots that take turns</string>
-    <string name="opt_save_path">Save path</string>
-    <string name="opt_save_path_hint">How a save state is written. Auto streams on this device and uses less memory</string>
+    <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
+    <string name="opt_save_path">Save state method</string>
+    <string name="opt_save_path_hint">How save states are written. Automatic picks the best way for this device.</string>
     <string name="opt_back">Back</string>
     <string name="opt_buttons">Controller buttons</string>
     <string name="opt_buttons_custom">Custom</string>
     <string name="opt_buttons_default">Default</string>
     <string name="opt_buttons_hint">Which controller button presses which Wii U button</string>
-    <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. A button that is already in use swaps places, so every Wii U button keeps one. Jump anywhere and the moon jump ask first on a button the game uses while playing. Home / Guide and holding Select always open the menu, and the menu keeps using the buttons by position.</string>
+    <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Slow walk asks before it takes a button the game uses while playing. Home / Guide and holding Select always open the menu. In the menu, buttons always work by position.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
     <string name="opt_buttons_reset">Reset to default</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -70,31 +75,31 @@
     <string name="cs_no_controller">No controller is connected. Connect one (or press one of its buttons) and try again.</string>
     <string name="cs_buttons_for">For: %1$s</string>
     <string name="cs_offer_title">New controller</string>
-    <string name="cs_offer_text">%1$s is connected.\n\nSet it up? A few steps show what its buttons do in the game and suggest a layout, also one for Jump anywhere. All of it can be changed later at Controls › Set up controller.</string>
+    <string name="cs_offer_text">%1$s is connected.\n\nSet it up? A few steps show what its buttons do in the game and suggest a button layout. You can change all of it later at Controls > Controller > Set up controller.</string>
     <string name="cs_offer_never">Don\'t ask</string>
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Set up</string>
-    <string name="cs_intro">%1$s\n\nThe game knows only the Wii U GamePad. Each of its buttons is pressed by one button of your controller. Which one can be changed freely, and each controller keeps its own.\n\nWhile playing, the game uses every button but L and d-pad down. So Jump anywhere and the moon jump either share L (L1 / LB), or take a button from the game: what that button did then moves to L or, for an item button, is taken off.</string>
+    <string name="cs_intro">%1$s\n\nThe game was made for the Wii U GamePad. Each GamePad button is pressed by one button of your controller. You can change which one, and each controller keeps its own layout.</string>
     <string name="cs_next">Next</string>
     <string name="cs_letters_title">Letters on your controller (%1$d/4)</string>
-    <string name="cs_letters_first">Which letters are printed on the four buttons on the right? Brands put them in different places, and on some controllers they can be swapped.\n\nPress the button printed %1$s.\n\nThe game\'s item buttons and the GamePad\'s item slots then show your controller\'s letters, and the game\'s buttons on the TV sit as on your controller.</string>
-    <string name="cs_letters_next">Press the button printed %1$s.</string>
+    <string name="cs_letters_first">Which letters are printed on the four buttons on the right? Brands put them in different places, and on some controllers they can be swapped.\n\nPress the button marked %1$s.\n\nThe game then shows your controller\'s letters on its item buttons and item slots, and its button prompts on the TV match your controller.</string>
+    <string name="cs_letters_next">Press the button marked %1$s.</string>
     <string name="cs_letters_none">No letters</string>
     <string name="cs_letters_keep">Keep</string>
     <string name="cs_letters_not_face">That isn\'t one of the four buttons on the right.</string>
     <string name="cs_letters_taken">That button is already %1$s.</string>
-    <string name="cs_place_text">Where is the button printed %1$s?\n\nThe game\'s buttons on the TV are then drawn as they sit on your controller.</string>
-    <string name="cs_place_south">South (bottom)</string>
-    <string name="cs_place_east">East (right)</string>
-    <string name="cs_place_north">North (top)</string>
-    <string name="cs_place_west">West (left)</string>
+    <string name="cs_place_text">Where is the button marked %1$s?\n\nThe game\'s button prompts on the TV then match your controller.</string>
+    <string name="cs_place_south">Bottom</string>
+    <string name="cs_place_east">Right</string>
+    <string name="cs_place_north">Top</string>
+    <string name="cs_place_west">Left</string>
     <string name="cs_place_marks">Nintendo %1$s · Xbox %2$s · PlayStation %3$s</string>
     <string name="cs_face_title">Face buttons</string>
     <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: as on the Wii U GamePad. The bottom one is the Wii U\'s B, the right one A.\n\nBy letters: your controller\'s A is the game\'s A, B is B, X is X and Y is Y.</string>
     <string name="cs_face_letters">By letters</string>
     <string name="cs_face_position">By position</string>
     <string name="cs_try_title">Try it</string>
-    <string name="cs_try_text">Press the controller\'s buttons: each one lights up with what it does in the game. Hold %1$s to finish (Done), %2$s to change (Change). Single buttons: Controls › Controller buttons.</string>
+    <string name="cs_try_text">Press the controller\'s buttons: each one lights up and shows what it does in the game. Hold %1$s for Done or %2$s for Change. To change single buttons later: Controls > Controller > Controller buttons.</string>
     <string name="cs_change">Change</string>
     <string name="cs_done">Done</string>
     <string name="cs_nothing">nothing</string>
@@ -105,26 +110,26 @@
     <string name="opt_capture_hint">For debugging: written to the app\'s folder</string>
     <string name="opt_controls">Controls</string>
     <string name="opt_controls_edit">Edit on-screen layout</string>
-    <string name="opt_controls_edit_hint">Move, resize and hide each button; opacity and style (outline or filled)</string>
-    <string name="opt_controls_style">Touch controls</string>
-    <string name="opt_controls_style_hint">Flexible: the sticks appear where your thumb touches (left half: movement, right half: camera)</string>
+    <string name="opt_controls_edit_hint">Move, resize and hide buttons; set opacity and style</string>
+    <string name="opt_controls_style">On-screen controls style</string>
+    <string name="opt_controls_style_hint">Flexible: a stick appears where your thumb lands. Left half moves, right half turns the camera.</string>
     <string name="opt_display_res">Display resolution</string>
-    <string name="opt_display_res_hint">Auto: the picture is drawn at the size it needs and the screen enlarges it, which is faster on high-resolution screens; Full: always at the screen\'s own resolution</string>
+    <string name="opt_display_res_hint">Automatic is faster on high-resolution screens. Full always draws at the screen\'s own resolution.</string>
     <string name="opt_drc_display">GamePad screen</string>
-    <string name="opt_drc_display_hint">A second display was found: the lower screen of a dual-screen device, or a TV by screen casting or an HDMI cable. On a TV choose the game picture: this device then shows the GamePad\'s.</string>
+    <string name="opt_drc_display_hint">Where the GamePad picture goes when a second screen is connected. For a TV, put the TV picture there.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
-    <string name="opt_drc_shape_hint">Fit: the GamePad picture keeps its 16:9 shape with bars. Stretch: it fills the whole screen, stretched to its shape (also on a device used as the GamePad)</string>
+    <string name="opt_drc_shape_hint">Fit keeps the GamePad picture at 16:9 with bars. Stretch fills the whole screen.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>
-    <string name="opt_dyn_res_hint">Lowers the rendering resolution while the GPU keeps the game below its frame rate (the game slows down then), and raises it back up to the setting above when there is room. The performance overlay shows the current value</string>
-    <string name="opt_export">Back up states and settings</string>
-    <string name="opt_export_hint">Save your save states and settings into a backup file</string>
+    <string name="opt_dyn_res_hint">Lowers the resolution when the game can\'t keep its frame rate, and raises it again when it can</string>
+    <string name="opt_export">Back up save states and settings</string>
+    <string name="opt_export_hint">Copies your save states and settings into a backup file</string>
     <string name="opt_fg_choose_dll">Select Lossless.dll</string>
-    <string name="opt_fg_flow">Flow scale</string>
-    <string name="opt_fg_flow_hint">Resolution of the motion estimate: lower is faster</string>
+    <string name="opt_fg_flow">Motion detail</string>
+    <string name="opt_fg_flow_hint">Detail of the motion tracking. Lower is faster.</string>
     <string name="opt_fg_multiplier">Multiplier</string>
-    <string name="opt_fg_multiplier_hint">Frames shown per game frame</string>
-    <string name="opt_fg_network">Network</string>
-    <string name="opt_fg_remove_confirm">Remove Lossless.dll from the app? Frame generation is switched off until you choose it again.</string>
+    <string name="opt_fg_multiplier_hint">Frames shown per game frame. More than this screen can show adds no frames.</string>
+    <string name="opt_fg_network">Mode</string>
+    <string name="opt_fg_remove_confirm">Remove Lossless.dll from the app? Frame generation stays off until you select it again.</string>
     <string name="opt_fg_remove_dll">Remove Lossless.dll</string>
     <string name="opt_fg_replace_dll">Select Lossless.dll</string>
     <string name="opt_fg_ui">UI detection</string>
@@ -132,10 +137,10 @@
     <string name="opt_framegen">Frame generation</string>
     <string name="opt_game">Game</string>
     <string name="opt_gpu_driver">GPU driver</string>
-    <string name="opt_gpu_driver_hint">The system\'s, or an installed driver package</string>
+    <string name="opt_gpu_driver_hint">The system driver, the bundled one or one you install</string>
     <string name="opt_graphics">Graphics</string>
-    <string name="opt_import">Restore states and settings</string>
-    <string name="opt_import_hint">Restore save states or settings from a backup; restored settings restart the game</string>
+    <string name="opt_import">Restore save states and settings</string>
+    <string name="opt_import_hint">Brings back save states or settings from a backup. Restoring settings restarts the game.</string>
     <string name="opt_interp">Frame rate</string>
     <string name="opt_language">Game language</string>
     <string name="opt_language_hint">The languages of your copy of the game; applies after a restart</string>
@@ -143,30 +148,31 @@
     <string name="opt_menu_language_hint">The language of the app\'s menus, hints and dialogs; applies after a restart</string>
     <string name="opt_last_slot">Last session</string>
     <string name="opt_layout">Screen layout</string>
+    <string name="opt_layout_hint">Inset: the other picture small in a corner. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
     <string name="opt_leave_state">Save state when leaving the app</string>
-    <string name="opt_leave_state_hint">Keeps where you were if Android closes the game while it\'s in the background</string>
+    <string name="opt_leave_state_hint">Keeps your place if Android closes the game while it\'s in the background</string>
     <string name="opt_slow_walk">Slow walk (hold)</string>
-    <string name="opt_slow_walk_hint">Hold its controller button: you walk slowly</string>
+    <string name="opt_slow_walk_hint">Walk slowly while you hold its controller button</string>
     <string name="opt_slow_walk_share">Walking speed</string>
-    <string name="opt_slow_walk_share_hint">How far the left stick reaches while it is held</string>
-    <string name="opt_cs_task_perf">Color Splash task performance fix</string>
-    <string name="opt_cs_task_perf_hint">Makes the Color Splash task threads wait for work instead of busy-waiting (built in). Takes effect at the next start</string>
+    <string name="opt_slow_walk_share_hint">How fast you walk while the Slow walk button is held</string>
+    <string name="opt_cs_task_perf">CPU wait fix</string>
+    <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
     <string name="opt_l_drc_pages">L turns the GamePad page</string>
-    <string name="opt_l_drc_pages_hint">In play L switches the GamePad screen between Items and Map, as on the Wii U (for a GamePad picture on a second screen); off: not in play</string>
+    <string name="opt_l_drc_pages_hint">While playing, L switches the GamePad picture between Items and Map, as on the Wii U</string>
     <string name="opt_pad_zl_every">ZL locks every enemy</string>
-    <string name="opt_pad_zl_every_hint">While ZL is held, each enemy that comes in reach is locked on by itself, and a nearer enemy takes over the lock (the touch ZL has this as ZL when the target is defeated: Every enemy)</string>
+    <string name="opt_pad_zl_every_hint">While ZL is held, every enemy that comes in reach is locked on by itself. A nearer enemy takes the lock.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Motion controls</string>
     <string name="opt_motion_hint">Aim by tilting the device, or a controller with motion sensors</string>
-    <string name="opt_motion_hint_missing">Aim by tilting this device: %1$s\'s motion sensors don\'t reach apps on it (why: Controller &gt; Controller details)</string>
+    <string name="opt_motion_hint_missing">Tilt this device to aim: it can\'t read %1$s\'s motion sensors. More in Controller &gt; Controller details.</string>
     <string name="opt_off">OFF</string>
     <string name="opt_on">ON</string>
     <string name="opt_page_touch">Touch</string>
-    <string name="opt_page_touch_hint">Size, sticks, item buttons, icons, menu button</string>
+    <string name="opt_page_touch_hint">Layout, size, sticks, face buttons, no-look buttons</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Set up, buttons, controller details</string>
     <string name="cd_title">Controller details</string>
-    <string name="cd_hint">Name, IDs, battery, rumble, motion sensors, lights, buttons, axes</string>
+    <string name="cd_hint">Name, battery, rumble, motion sensors, lights, buttons, sticks</string>
     <string name="cd_sec_general">Controller</string>
     <string name="cd_sec_app">In this app</string>
     <string name="cd_sec_battery">Battery</string>
@@ -174,7 +180,7 @@
     <string name="cd_sec_motion">Motion sensors</string>
     <string name="cd_sec_lights">Lights</string>
     <string name="cd_sec_buttons">Buttons</string>
-    <string name="cd_sec_axes">Sticks and triggers (axes)</string>
+    <string name="cd_sec_axes">Sticks and triggers</string>
     <string name="cd_name">Name</string>
     <string name="cd_vendor">Vendor ID</string>
     <string name="cd_product">Product ID</string>
@@ -196,7 +202,7 @@
     <string name="cd_face_xbox">Xbox letters</string>
     <string name="cd_in_use">In use now</string>
     <string name="cd_set_up">Set up</string>
-    <string name="cd_motion_from">Gyro aiming from</string>
+    <string name="cd_motion_from">Motion controls from</string>
     <string name="cd_rumble_on">Rumble on</string>
     <string name="cd_this_controller">This controller</string>
     <string name="cd_this_device">This device</string>
@@ -204,8 +210,8 @@
     <string name="opt_src_device">This device</string>
     <string name="opt_src_controller">Controller</string>
     <string name="opt_src_both">Both</string>
-    <string name="opt_motion_from_hint">Automatic: the controller while you play with it (if it has motion sensors), this device while you play by touch</string>
-    <string name="opt_rumble_on_hint">Automatic: the controller while you play with it (if it rumbles), this device while you play by touch</string>
+    <string name="opt_motion_from_hint">Automatic: the controller if it has motion sensors, this device when you play by touch</string>
+    <string name="opt_rumble_on_hint">Automatic: the controller if it can rumble, this device when you play by touch</string>
     <string name="cd_both">This controller and this device</string>
     <string name="cd_battery">Battery</string>
     <string name="cd_charge">Charge</string>
@@ -231,7 +237,7 @@
     <string name="cd_light_input">Input light</string>
     <string name="cd_light_player">Player light</string>
     <string name="cd_light_keyboard">Keyboard backlight</string>
-    <string name="cd_light_colour">colour</string>
+    <string name="cd_light_colour">color</string>
     <string name="cd_light_brightness">brightness</string>
     <string name="cd_button_count">%1$d buttons</string>
     <string name="cd_axes">Axes</string>
@@ -245,84 +251,87 @@
     <string name="cd_no">No</string>
     <string name="cd_none">None</string>
     <string name="cd_none_reported">None reported</string>
-    <string name="cd_why_motion">Why none: Android hands a controller\'s motion sensors to apps only when the device\'s Linux kernel drives the controller with its own driver, for this one %1$s. This device\'s kernel (%2$s) has none for it, so the controller runs as a plain HID gamepad: buttons and sticks work, but Android makes no motion sensors of it (no \"Motion Sensors\" input device). An app can\'t get past that: over Bluetooth the system keeps the controller\'s raw data to itself. A system update or a kernel with the driver (on a custom ROM: ask its maker) brings them; until then motion controls use this device\'s sensors.</string>
-    <string name="cd_why_rumble">Why none: Android hands a controller\'s rumble motors to apps only when the device\'s Linux kernel drives the controller with its own driver, for this one %1$s. This device\'s kernel (%2$s) has none for it, so the controller runs as a plain HID gamepad: buttons and sticks work, but Android gets no rumble (force feedback) for it. An app can\'t get past that: over Bluetooth the system keeps the controller to itself. A system update or a kernel with the driver (on a custom ROM: ask its maker) brings it; until then this device rumbles.</string>
-    <string name="cd_why_motion_android">Why none: Android hands a controller\'s motion sensors to apps from Android 12 on; this device has Android %1$s. Motion controls use this device\'s sensors.</string>
+    <string name="cd_why_motion">Why none: Android only passes a controller\'s motion sensors to apps when the device has its own driver for that controller (for this one: %1$s). This device\'s system software (kernel %2$s) doesn\'t have it, so only the buttons and sticks work. An app can\'t work around that. A system update may add the driver; on a custom ROM, ask its maker. Until then, motion controls use this device\'s sensors.</string>
+    <string name="cd_why_rumble">Why none: Android only passes a controller\'s rumble to apps when the device has its own driver for that controller (for this one: %1$s). This device\'s system software (kernel %2$s) doesn\'t have it, so only the buttons and sticks work. An app can\'t work around that. A system update may add the driver; on a custom ROM, ask its maker. Until then, this device rumbles instead.</string>
+    <string name="cd_why_motion_android">Why none: apps can use a controller\'s motion sensors only from Android 12 on. This device has Android %1$s, so motion controls use this device\'s sensors.</string>
     <string name="cd_unknown">Unknown</string>
     <string name="opt_page_res">Resolution &amp; upscaling</string>
-    <string name="opt_page_res_hint">Dynamic resolution, upscaling, display resolution</string>
+    <string name="opt_page_res_hint">Rendering and display resolution, dynamic resolution, upscaling</string>
     <string name="opt_page_quality">Picture quality</string>
-    <string name="opt_page_quality_hint">Ambient occlusion, texture filtering</string>
+    <string name="opt_page_quality_hint">Ambient occlusion, shadows, bloom, texture filtering</string>
     <string name="opt_page_screen">Screens</string>
-    <string name="opt_page_screen_hint">Widescreen, field of view, aspect ratio, TV and GamePad screens</string>
+    <string name="opt_page_screen_hint">Screen layout, GamePad screen, aspect ratio, widescreen</string>
     <string name="opt_page_advanced">Advanced</string>
-    <string name="opt_page_advanced_hint">GPU driver, VSync, recording thread, shader cache</string>
+    <string name="opt_page_states">Save states</string>
+    <string name="opt_page_backup">Backup &amp; restore</string>
+    <string name="opt_group_delete">Delete data</string>
+    <string name="opt_page_blind">Play without looking</string>
+    <string name="opt_page_advanced_hint">Rarely needed settings, and deleting data</string>
     <string name="opt_onscreen">On-screen controls</string>
-    <string name="opt_onscreen_hint">Off: no buttons or sticks on the screen, only the menu button (for playing with a controller only)</string>
-    <string name="opt_osd_builtin_off">Disable OSD</string>
-    <string name="opt_osd_builtin_off_hint">Only on devices with a built-in controller: the on-screen controls start hidden, and a touch does not bring them back. Turning on On-screen controls shows them again</string>
+    <string name="opt_onscreen_hint">Hide until touched: hidden while you use a controller, back when you touch the screen. Never: only the menu button stays.</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
+    <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_pad_hint">Controller: hold Select or press Home to open and close · L / R switch tabs · D-pad moves and changes values · right button selects · bottom button goes back</string>
     <string name="opt_perf">Performance overlay</string>
-    <string name="opt_perf_hint">FPS, load and temperatures</string>
+    <string name="opt_perf_hint">Frame rate, load and temperatures</string>
     <string name="opt_perf_move">Move the overlay</string>
     <string name="opt_perf_move_hint">Closes the menu: drag the overlay with a finger, tap elsewhere when done</string>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Sets rendering resolution, dynamic resolution and frame rate together (with frame generation on: 30 fps doubled, higher resolutions). Changing one of them by hand makes it Custom</string>
+    <string name="opt_preset_hint">Sets resolution, dynamic resolution and frame rate in one step. Changing one of them makes it Custom.</string>
     <string name="opt_quit">Quit</string>
-    <string name="opt_record_thread">Command recording thread</string>
-    <string name="opt_record_thread_hint">A second CPU thread prepares the GPU work: faster on most devices, slower on some (e.g. Snapdragon 855)</string>
+    <string name="opt_record_thread">Multithreaded rendering</string>
+    <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few.</string>
     <string name="opt_vsync">VSync</string>
-    <string name="opt_vsync_hint">Each frame waits for the screen\'s refresh. Turn it on if the picture stutters badly or turns into a slideshow on your device; it may add a little input lag. Off: only with frame generation</string>
+    <string name="opt_vsync_hint">Fixes bad stutter on some devices, with slightly more input lag. Frame generation always uses it.</string>
     <string name="dc_title">Which version to build</string>
-    <string name="dc_text">Recompiled version (recommended): the game code is rebuilt from your copy exactly as it is.\n\nDecompiled version: the functions already rewritten in readable C++ run in place of the recompiled code, the rest stays recompiled. It is available only in a build that has the decompiled functions linked in; without one the game starts recompiled. Randomized games always play the recompiled version.</string>
+    <string name="dc_text">Recompiled version (recommended): the game code is converted from your copy exactly as it is.\n\nDecompiled version: the parts of the game that have been rewritten by hand replace the converted code; the rest stays converted. Only some versions of the app include it; without it the game starts with the recompiled version. Randomized games always use the recompiled version.</string>
     <string name="dc_recomp">Recompiled version</string>
     <string name="dc_decomp">Decompiled version</string>
-    <string name="dc_missing">The decompiled version is not available in this build (it needs a build with the decompiled functions linked in, and randomized games always play recompiled), so the game will start with the recompiled version.</string>
+    <string name="dc_missing">The decompiled version isn\'t available: this version of the app doesn\'t include it, or the game is randomized. The game starts with the recompiled version.</string>
     <string name="st_yes">Yes</string>
     <string name="st_no">No</string>
     <string name="opt_render_aspect">Widescreen</string>
-    <string name="opt_render_aspect_hint">Screen shape: the game renders at your screen\'s aspect ratio and shows more to the sides; the HUD keeps its proportions at the screen edges</string>
+    <string name="opt_render_aspect_hint">Screen shape: fills your screen and shows more at the sides. Menus and icons keep their shape.</string>
     <string name="opt_resolution">Rendering resolution</string>
     <string name="opt_rumble">Rumble</string>
-    <string name="opt_rumble_hint">On the controller, or this device if the controller has no rumble or while playing by touch</string>
-    <string name="opt_rumble_hint_missing">On this device: %1$s\'s rumble doesn\'t reach apps on it (why: Controller &gt; Controller details)</string>
+    <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>
+    <string name="opt_rumble_hint_missing">On this device: it can\'t use %1$s\'s rumble. More in Controller &gt; Controller details.</string>
     <string name="opt_saves">Saves</string>
     <string name="opt_shaders">Delete shader cache</string>
-    <string name="opt_shaders_hint">Restarts the game as on its first start</string>
-    <string name="opt_controls_blind">Eyes-free controller view</string>
-    <string name="opt_controls_blind_hint">With the game on another screen: every button always at its place, big face buttons, floating sticks, a vibration per button. Off: your touch layout</string>
-    <string name="opt_controls_edit_blind">Edit eyes-free layout</string>
-    <string name="opt_controls_edit_blind_hint">The eyes-free controller view\'s own layout: move, resize, reshape and hide each button. Reset gives its first places back</string>
+    <string name="opt_shaders_hint">Restarts the game. Scenes load slower and may stutter until the cache is rebuilt.</string>
+    <string name="opt_controls_blind">Big no-look buttons</string>
+    <string name="opt_controls_blind_hint">For playing without looking at this screen: big fixed buttons that vibrate when pressed</string>
+    <string name="opt_controls_edit_blind">Edit no-look buttons</string>
+    <string name="opt_controls_edit_blind_hint">Move, resize, reshape and hide the no-look buttons</string>
     <string name="opt_blind_face">Face buttons</string>
-    <string name="opt_blind_face_hint">Diamond: A, B, X and Y at their places. Swipe: put the thumb down anywhere in their circle and slide it: up X, right A, down B, left Y (held while the thumb stays). A tap is A</string>
-    <string name="opt_classic_face">Face buttons (Classic)</string>
+    <string name="opt_blind_face_hint">Diamond: four buttons. Swipe: one big pad. Tap for A, or slide up for X, right A, down B, left Y.</string>
+    <string name="opt_classic_face">Classic face buttons</string>
     <string name="blind_face_diamond">Diamond</string>
     <string name="blind_face_swipe">Swipe</string>
     <string name="opt_controls_tv_backdrop">TV picture in the controller view</string>
-    <string name="opt_controls_tv_backdrop_hint">With the game on another screen: the TV picture faded in behind the controls instead of the dimmed GamePad picture, so a look at the phone misses nothing. The screen button still shows the GamePad</string>
+    <string name="opt_controls_tv_backdrop_hint">Shows the TV picture behind the controls instead of the GamePad picture, so you miss nothing</string>
     <string name="opt_show_sticks">Show sticks</string>
-    <string name="opt_show_sticks_hint">Off: the sticks work from a blank screen</string>
+    <string name="opt_show_sticks_hint">Off: the sticks still work but aren\'t drawn</string>
     <string name="opt_stick_follows">Left stick follows the thumb</string>
-    <string name="opt_stick_follows_hint">A thumb sliding past the left stick\'s edge pulls the stick along. Off: the stick keeps its place</string>
+    <string name="opt_stick_follows_hint">The left stick moves along when your thumb slides past its edge. Off: it stays in place.</string>
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Empty</string>
-    <string name="opt_slot_incompatible">%1$s · from another build, can\'t be loaded</string>
+    <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
     <string name="opt_slot_load">Load</string>
     <string name="opt_slot_save">Save</string>
     <string name="opt_start_mode">At start</string>
-    <string name="opt_start_mode_hint">Before the intro: pick a save state, or go straight back to where you left the game</string>
+    <string name="opt_start_mode_hint">What the game opens with: the intro, a list of save states, or right where you left off</string>
     <string name="opt_upscale">Upscaling</string>
-    <string name="opt_upscale_hint">How the picture is enlarged to the screen: Sharp keeps edges crisp at lower rendering resolutions, Pixel perfect shows each rendered pixel as a crisp block</string>
-    <string name="packs_about">Imports mods from .zip, .rar and .7z files: Cemu graphic packs (for example from GameBanana or GitHub) and plain game file mods (a content folder). Code patches (patch_*.asm), game file replacements, pixel shader replacements and texture filtering rules work; vertex shaders and texture resolution rules don\'t yet. A code patch only applies to the game version it was made for. Turning packs on or off, or changing their settings, takes effect after a restart.</string>
+    <string name="opt_upscale_hint">How the picture is enlarged to fit the screen. Sharp keeps edges crisp. Pixel perfect shows square pixels.</string>
+    <string name="packs_about">Imports mods from .zip, .rar and .7z files: Cemu graphic packs (for example from GameBanana or GitHub) and mods that replace game files. Most packs work. Packs that replace vertex shaders or change texture resolution don\'t work yet. A pack that changes game code only works with the game version it was made for. Changes to packs apply after a restart.</string>
     <string name="packs_delete">Delete pack</string>
     <string name="packs_delete_confirm">Delete this pack from the device?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Loading order</string>
-    <string name="packs_order_note">Top loads first. Where packs change the same game file, shader or code, the lower one wins. Drag ≡ to move a pack; with a controller pick it up with A and move it up or down.</string>
+    <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Drag ≡ to move a pack. With a controller, pick it up with A and move it up or down.</string>
     <string name="packs_order_moving">Moving: up / down, press again to put it down</string>
     <string name="packs_order_over">Over %1$s</string>
     <plurals name="packs_order_files">
@@ -337,8 +346,8 @@
     <string name="packs_on_count">%d on</string>
     <string name="packs_preset">Setting</string>
     <string name="packs_restart">Restart now</string>
-    <string name="packs_restart_note">Changes apply after a restart; changed code is then recompiled (a short compile, or none for a combination used before).</string>
-    <string name="packs_title_hint">After turning on a pack that patches code, start from the title screen once and load your quest log there: the pack sets itself up while the game loads. Save states made without the pack don\'t have it set up.</string>
+    <string name="packs_restart_note">Changes apply after a restart. If a pack changes game code, that restart takes a little longer the first time.</string>
+    <string name="packs_title_hint">After turning on a pack that changes game code, start from the title screen once and load your game save there. Save states made before the pack was on don\'t include it.</string>
     <string name="packs_unsupported">Not supported yet: %s</string>
     <string name="packs_versions">Made for: %s (not this game version)</string>
     <string name="perf_show">Show the overlay</string>
@@ -348,16 +357,16 @@
     <string name="start_states_pad_hint">Controller: D-pad moves · right button selects · bottom button starts the game</string>
     <string name="start_states_title">Continue</string>
     <string name="start_states_title_hint">Start the game as usual</string>
-    <string name="state_overwrite">Replace the state in slot %1$d?</string>
+    <string name="state_overwrite">Replace save state %1$d?</string>
     <string-array name="ao_modes">
-        <item>Original (as on Wii U)</item>
-        <item>Centre fix</item>
-        <item>Centre + noise fix</item>
+        <item>Original</item>
+        <item>Line fix</item>
+        <item>Full fix</item>
     </string-array>
     <string-array name="aspect_modes">
-        <item>Original 16:9 (bars)</item>
-        <item>Stretch to screen</item>
-        <item>Fill screen (cut edges)</item>
+        <item>16:9</item>
+        <item>Stretch</item>
+        <item>Fill</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>Off</item>
@@ -366,20 +375,20 @@
         <item>Every 10 min</item>
     </string-array>
     <string-array name="save_path_modes">
-        <item>Auto</item>
-        <item>Streaming (less memory)</item>
+        <item>Automatic</item>
+        <item>Less memory</item>
         <item>Fast</item>
     </string-array>
     <string-array name="display_res_modes">
-        <item>Auto</item>
-        <item>Full (classic)</item>
+        <item>Automatic</item>
+        <item>Full</item>
     </string-array>
     <string-array name="layouts">
-        <item>TV with GamePad inset</item>
-        <item>TV and GamePad side by side</item>
-        <item>TV, GamePad on +</item>
-        <item>GamePad with TV inset</item>
-        <item>TV, GamePad on demand</item>
+        <item>GamePad inset</item>
+        <item>Side by side</item>
+        <item>GamePad on +</item>
+        <item>TV inset</item>
+        <item>On demand</item>
     </string-array>
     <string-array name="preset_steps">
         <item>Lowest</item>
@@ -398,11 +407,16 @@
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
-        <item>Offer save states</item>
-        <item>Load the last session</item>
+        <item>Save states</item>
+        <item>Last session</item>
+    </string-array>
+    <string-array name="onscreen_modes">
+        <item>Always shown</item>
+        <item>Hide until touched</item>
+        <item>Never</item>
     </string-array>
     <string-array name="upscale_modes">
-        <item>Bilinear (classic)</item>
+        <item>Smooth</item>
         <item>Sharp</item>
         <item>Pixel perfect</item>
     </string-array>
@@ -425,19 +439,19 @@
         <item>D-pad right</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">The game files were not found or don\'t match this build.\n\nThis app contains only the recompiled code built from your own copy of the game; it needs the extracted game files from the same dump. Use the button below to extract your decrypted .wua archive on this device into:\n\n%1$s\n\nProblem: %2$s</string>
+    <string name="setup_text">The game files were not found or don\'t match the game code in this app.\n\nThe app needs the game files extracted from the same copy of the game. Use the button below to extract your .wua archive on this device into:\n\n%1$s\n\nProblem: %2$s</string>
     <string name="setup_retry">Check again</string>
     <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of Paper Mario: Color Splash for Wii U (USA or European version).\n\nChoose a Cemu archive of your game (.wua).\n\nThe app then extracts the game files and prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
     <string name="setup_problem">The game files found don\'t work: %1$s</string>
-    <string name="setup_choose">Choose your decrypted .wua game file.</string>
-    <string name="setup_copy">Copy your decrypted .wua game file into the app\'s folder, then choose “Use the files in the app\'s folder”.</string>
-    <string name="setup_files_bad">The game files found don\'t work. Choose your decrypted .wua game file again.</string>
-    <string name="setup_extract_bad">The game file could not be extracted. Choose your decrypted .wua game file again.</string>
+    <string name="setup_choose">Choose your .wua archive.</string>
+    <string name="setup_copy">Copy your .wua archive into the app\'s folder, then choose “Use the files in the app\'s folder”.</string>
+    <string name="setup_files_bad">The game files found don\'t work. Choose your .wua archive again.</string>
+    <string name="setup_extract_bad">The archive could not be extracted. Choose your .wua archive again.</string>
     <string name="setup_details">Details</string>
     <string name="setup_extract">Extract from your .wua archive…</string>
     <string name="setup_extract_files">Choose your game files…</string>
     <string name="setup_extract_folder">Choose your game folder…</string>
-    <string name="extract_missing">Choose a Cemu archive of your game (.wua):\n\n%1$s the archive (.wua)\n\nIf the picker doesn\'t show your file, put it directly into Download and open Downloads there.</string>
+    <string name="extract_missing">Choose a Cemu archive of your game (.wua):\n\n%1$s the archive (.wua)\n\nIf the picker doesn\'t show your file, move it into the Download folder and open Downloads in the picker.</string>
     <string name="extract_running">Extracting the game from your .wua archive…</string>
     <string name="extract_detail">%1$d of %2$d MB (%3$.0f MB/s)</string>
     <string name="extract_detail_short">%1$d of %2$d MB</string>
@@ -457,11 +471,10 @@
     <string name="compile_continue">Continue</string>
     <string name="compile_stopping">Stopping…</string>
     <string name="compile_cancelled">Preparing the game code was cancelled. It continues where it stopped when you start again.</string>
-    <string name="res_original">Original (%1$s)</string>
-    <string name="res_auto">Auto (fits this screen)</string>
+    <string name="res_original">Original %1$s</string>
+    <string name="res_auto">Automatic</string>
+    <string name="opt_resolution_hint">Automatic fits this screen. Higher is sharper and more demanding.</string>
     <string name="opt_drc_resolution">GamePad rendering resolution</string>
-    <string name="res_scaled_up">%1$s× (%2$s, more GPU load)</string>
-    <string name="res_scaled_down">%1$s× (%2$s, less GPU load)</string>
     <string name="res_restart_now">Restart now</string>
     <string name="res_restart_later">Later</string>
     <string name="backup_title">Back up and restore</string>
@@ -488,8 +501,9 @@
     <string name="backup_failed">Failed: %1$s</string>
     <string name="fg_title">Frame generation (Lossless Scaling)</string>
     <string name="fg_no_dll">needs Lossless.dll</string>
+    <string name="fg_not_installed">Not installed</string>
     <string name="fg_bad_dll">This file can\'t be used: %1$s</string>
-    <string name="fg_dll_untested">Lossless.dll is installed and frame generation is on, but this version of its shaders hasn\'t been tested with the app: generated frames may look wrong. If they do, select another Lossless.dll (the README names the tested one).</string>
+    <string name="fg_dll_untested">Lossless.dll is installed and frame generation is on, but this version hasn\'t been tested with the app: generated frames may look wrong. If they do, select another Lossless.dll. The app\'s README names the tested version.</string>
     <string name="fg_not_working">not working</string>
     <string name="fg_risk_title">Frame generation on this GPU</string>
     <string name="fg_risk_text">On this GPU (%1$s), frame generation can make the GPU hang. The game may crash, and in rare cases the whole device may freeze or restart.\n\nIf the game crashes, the dialog at its next start offers to start without frame generation.</string>
@@ -516,32 +530,32 @@
     <string name="packs_applies">Patches the game code of this game version</string>
     <string name="packs_other_version">Made for another game version: does nothing here</string>
     <string name="packs_error">Doesn\'t work: %s</string>
-    <string name="packs_nothing">Nothing this port can use</string>
-    <string name="packs_restart_ask">Your mod pack changes only take effect after a restart. Restart the game now? Progress since your last save is lost.</string>
+    <string name="packs_nothing">Nothing this app can use</string>
+    <string name="packs_restart_ask">Mod pack changes apply after a restart. Restart the game now? Progress since your last save will be lost.</string>
     <string name="language_restart">The game uses the new language after a restart.</string>
     <string name="menu_language_restart">The menus use the new language after a restart.</string>
     <string name="cache_loading">Loading the shader cache…</string>
-    <string name="cache_loading_detail">%1$,d shader variants prepared</string>
-    <string name="headstart_building">Finding the game\'s shaders in your game files… (only this once)</string>
+    <string name="cache_loading_detail">%1$,d shaders loaded</string>
+    <string name="headstart_building">Finding the game\'s shaders in your game files… This happens only once.</string>
     <string name="headstart_building_detail">%1$,d shaders found</string>
     <string name="record_thread_restart">The setting applies after a restart.</string>
     <string name="gpu_driver_installing">Installing the driver package…</string>
     <string name="gpu_driver_install_failed">The driver package couldn\'t be installed: %1$s</string>
-    <string name="gpu_driver_not_package">this is not a driver package (a .zip with meta.json and the driver\'s .so file)</string>
+    <string name="gpu_driver_not_package">this is not a driver package in the AdrenoTools format</string>
     <string name="gpu_driver_installed">%1$s is installed. Use it now? The game restarts.</string>
     <string name="gpu_driver_use_now">Use and restart</string>
     <string name="gpu_lost_title">The GPU driver stopped responding</string>
-    <string name="gpu_lost_system">The game closed last time because the phone\'s GPU driver hung:\n%1$s\n\nThis can happen with buggy system drivers. A Turnip driver usually runs the game. Choose a driver package (a .zip in the AdrenoTools format, e.g. a recent Turnip build for your Adreno) to use it from now on, or start the game as it is.</string>
-    <string name="gpu_lost_custom">The game closed last time because the installed GPU driver hung:\n%1$s\n\nGo back to the system driver, choose another driver package, or start the game with this one again.</string>
+    <string name="gpu_lost_system">The game closed last time because this device\'s GPU driver stopped responding:\n%1$s\n\nThis can happen with faulty system drivers. A Turnip driver usually works. Choose a driver package to use from now on (a .zip in the AdrenoTools format, for example a recent Turnip build for your Adreno GPU), or start the game as it is.</string>
+    <string name="gpu_lost_custom">The game closed last time because the installed GPU driver stopped responding:\n%1$s\n\nGo back to the system driver, choose another driver package, or start the game with this one again.</string>
     <string name="gpu_lost_unknown_driver">(unknown driver)</string>
     <string name="gpu_lost_start">Start the game</string>
-    <string name="gpu_lost_choose">Choose a driver file…</string>
-    <string name="gpu_lost_choose_other">Another driver file…</string>
+    <string name="gpu_lost_choose">Choose a driver package…</string>
+    <string name="gpu_lost_choose_other">Another driver package…</string>
     <string name="gpu_lost_system_driver">Back to the system driver</string>
     <string name="gpu_driver_later">Later</string>
-    <string name="gpu_driver_switch">Switch to %1$s? The game restarts; the first start with another driver compiles its pipelines again and takes longer.</string>
+    <string name="gpu_driver_switch">Switch to %1$s? The game restarts. The first start with a new driver takes longer.</string>
     <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the system driver?</string>
-    <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again under Graphics › GPU driver.</string>
+    <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again at Graphics > Advanced > GPU driver.</string>
     <string name="crash_title">The game closed unexpectedly</string>
     <string name="crash_text">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data.</string>
     <string name="crash_share">Share crash log</string>
@@ -550,13 +564,13 @@
     <string name="game_log_share">Share game log</string>
     <string name="game_log_subject">Paint Splash game log</string>
     <string name="game_log_failed">The game log could not be collected.</string>
-    <string name="game_log_text">Collects this game\'s log of the current run, with what is needed to reproduce a problem: app and game version, device, GPU and driver, and the settings. Only this app\'s own lines are taken, nothing of other apps. Nothing personal is contained: no names or accounts, and folder paths, links, email, network and Bluetooth addresses and device IDs are left out. The zip then goes where you choose in the share menu.\n\nWith the switch on, the save files are added too: your progress as last saved in the game.</string>
+    <string name="game_log_text">Collects the app\'s log of this session, with what is needed to reproduce a problem: app and game version, device, GPU and driver, and the settings. It contains only this app\'s own lines, nothing from other apps, and nothing personal: no names or accounts, and no folder paths, links, email addresses, network or Bluetooth addresses, or device IDs. The .zip file then goes where you choose in the share menu.\n\nWith the switch on, the save files are added too: your progress as last saved in the game.</string>
     <string name="game_log_saves">Include save files</string>
     <string name="game_log_share_button">Share</string>
     <string name="crash_start_game">Start game</string>
     <string name="crash_without_packs">Start without mod packs</string>
     <string name="crash_subject">Paint Splash crash log</string>
-    <string name="clear_shaders_text">The game restarts without its shader cache, as on the first start: shaders are compiled again as scenes appear, so the first visit to each scene loads slower and may stutter. Saves, save states and settings stay. (Unsaved progress is lost.)</string>
+    <string name="clear_shaders_text">The game restarts without its shader cache, as on the first start: the first visit to each scene loads slower and may stutter. Game saves, save states and settings stay. Unsaved progress is lost.</string>
     <string name="clear_shaders_restart">Delete and restart</string>
     <string name="on">on</string>
     <string name="off">off</string>
@@ -583,7 +597,7 @@
     <string name="edit_presets">Presets</string>
     <string name="edit_reset">Reset</string>
     <string name="edit_done">Done</string>
-    <string name="edit_help">Drag to move (locks on the grid while Grid is on), pinch or Size to resize, tap to select.</string>
+    <string name="edit_help">Drag to move (snaps to the grid while Grid is on), pinch or Size to resize, tap to select.</string>
     <string name="edit_opacity_one">Opacity: only the selected control (tap an empty spot for all)</string>
     <string name="edit_opacity_all">Opacity: all controls (tap a control for only that one)</string>
     <string name="lp_title">Layout presets</string>
@@ -610,41 +624,41 @@
     <string name="edit_layout_flexible">Flexible layout: the sticks appear where your thumbs land</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">On a TV: you play with a game controller (Bluetooth or USB); the remote works in the menus. If this TV has no file chooser, copy the files into this folder (with adb push, or a file manager allowed there) and choose “Use the files in the app\'s folder”:\n%1$s</string>
+    <string name="tv_setup_text">On a TV you play with a game controller (Bluetooth or USB); the remote works in the menus. If this TV has no file picker, copy the files into this folder (with adb push, or a file manager that can open it) and choose “Use the files in the app\'s folder”:\n%1$s</string>
     <string name="tv_import_button">Use the files in the app\'s folder</string>
     <string name="tv_import_title">Files in the app\'s folder</string>
     <string name="tv_import_empty">The folder is empty. Copy a Cemu archive (.wua) of your game into:\n%1$s\n\nFor example from a computer: adb push MyGame.wua %1$s/</string>
-    <string name="tv_no_chooser_title">No file chooser</string>
-    <string name="tv_no_chooser">This device has no file chooser for apps (common on TVs). Install a file manager that offers one, or copy the files into this folder with adb push:\n%1$s</string>
+    <string name="tv_no_chooser_title">No file picker</string>
+    <string name="tv_no_chooser">This device has no file picker for apps (common on TVs). Install a file manager that offers one, or copy the files into this folder with adb push:\n%1$s</string>
     <!-- a phone as the TV's GamePad (PadHost, PadActivity) -->
-    <string name="pad_title">Phone as GamePad</string>
+    <string name="pad_title">GamePad for another device</string>
     <string name="opt_page_devices">Other devices</string>
-    <string name="opt_page_devices_hint">Phones, tablets and TVs together in the same Wi-Fi: one runs the game, the others are its GamePad or its screen</string>
-    <string name="devices_note">One device runs the game, the others join it in the same Wi-Fi.\n\nThe game here, the picture on a TV or tablet: switch on “Others can join this device” below. Then on the TV or tablet: Game > Other devices > Be another device\'s screen.\n\nThe game on a TV, this device as the GamePad: Play on another screen.\n\nA device without the game joins straight away: long press the app icon (GamePad or Screen), or the buttons on its setup screen.</string>
-    <string name="devices_note_tv">One device runs the game, the others join it in the same Wi-Fi.\n\nThe game here, a phone or tablet as the GamePad: leave “Others can join this device” on. On the phone: Game > Other devices > Play on another screen, or long press the app icon > GamePad.\n\nThe game on a phone, this TV as its screen: on the phone switch on Game > Other devices > “Others can join this device”, then choose Be another device\'s screen here.</string>
+    <string name="opt_page_devices_hint">Use a second phone, tablet or TV on the same Wi-Fi network as the GamePad or the screen</string>
+    <string name="devices_note">One device runs the game. The others join it on the same Wi-Fi network.\n\nGame here, picture on a TV or tablet: turn on “Others can join this device” below. Then on the TV or tablet choose Game > Other devices > Be another device\'s screen.\n\nGame on a TV, this device as the GamePad: choose “Play on another screen”.\n\nA device without the game can join straight away: long-press the app icon and choose GamePad or Screen, or use the buttons on its setup screen.</string>
+    <string name="devices_note_tv">One device runs the game. The others join it on the same Wi-Fi network.\n\nGame here, a phone or tablet as the GamePad: leave “Others can join this device” on. On the phone or tablet choose Game > Other devices > Play on another screen, or long-press the app icon and choose GamePad.\n\nGame on a phone, this TV as its screen: on the phone turn on Game > Other devices > Others can join this device, then choose “Be another device\'s screen” here.</string>
     <string name="opt_pad_host">Others can join this device</string>
-    <string name="opt_pad_host_hint">This device runs the game: phones, tablets and TVs with the app in the same Wi-Fi find it and become its GamePad or its screen. On by default on a TV.</string>
+    <string name="opt_pad_host_hint">Lets other devices with the app on the same Wi-Fi network join as the GamePad or the screen</string>
     <string name="opt_pad_play">Play on another screen</string>
-    <string name="opt_pad_play_hint">This device becomes the GamePad of a TV, phone or tablet running this app in the same network: that one shows the game, this screen the GamePad\'s. Your saves go along.</string>
-    <string name="pad_become_text">The game here closes (saved as with Quit), and this device looks for TVs, phones and tablets running the app in your network.</string>
+    <string name="opt_pad_play_hint">This device becomes the GamePad for a game running on another device. Your saves go along.</string>
+    <string name="pad_become_text">The game here is saved and closed. This device then looks for devices running the app on the same Wi-Fi network.</string>
     <string name="pad_become">Search</string>
-    <string name="pad_searching">Looking for devices running the app in this network…</string>
-    <string name="pad_none_hint">On the other device: the app open, Game > Other devices > Others can join this device on, and both in the same Wi-Fi.</string>
+    <string name="pad_searching">Looking for devices running the app on this Wi-Fi network…</string>
+    <string name="pad_none_hint">On the other device, open the app and turn on Game > Other devices > Others can join this device. Both devices must be on the same Wi-Fi network.</string>
     <string name="pad_address">Enter address…</string>
-    <string name="pad_address_hint">The TV\'s address in the network (for example 192.168.1.20), if it isn\'t found by itself:</string>
+    <string name="pad_address_hint">The other device\'s address in the network (for example 192.168.1.20), if it isn\'t found by itself:</string>
     <string name="pad_leave_search">Stop looking and go back to the start?</string>
     <string name="pad_keep_looking">Keep looking</string>
     <string name="pad_back_to_game">Back to the game</string>
     <string name="pad_connecting">Connecting to %1$s…</string>
     <string name="pad_failed">No connection: %1$s</string>
-    <string name="local_network_denied">Other devices in this Wi-Fi can be reached only with the Nearby devices permission. Allow it in this app\'s settings (Permissions > Nearby devices), then try again.</string>
+    <string name="local_network_denied">To find other devices on this Wi-Fi network, the app needs the Nearby devices permission. Allow it in this app\'s settings under Permissions > Nearby devices, then try again.</string>
     <string name="local_network_settings">Open settings</string>
-    <string name="pad_lost">The connection to the other device is lost. Trying again…</string>
-    <string name="pad_code_title">Code</string>
+    <string name="pad_lost">The connection to the other device was lost. Trying again…</string>
+    <string name="pad_code_title">Pairing code</string>
     <string name="pad_code_text">Type the code the other device shows:</string>
     <string name="pad_code_wrong">Wrong code. Type the code the other device shows:</string>
-    <string name="pad_old_version">The TV has another version of the app. Install the same version on both.</string>
-    <string name="pad_waiting">Connected to %1$s. The picture comes as soon as the game runs there.</string>
+    <string name="pad_old_version">The other device has another version of the app. Install the same version on both.</string>
+    <string name="pad_waiting">Connected to %1$s. The picture appears as soon as the game runs there.</string>
     <string name="pad_send_game_title">%1$s has no game files</string>
     <string name="pad_send_game_text">Send this device\'s game files (%1$s) to %2$s? It then prepares the game, which takes a while.</string>
     <string name="pad_send">Send</string>
@@ -653,7 +667,7 @@
     <string name="pad_send_failed">Sending failed.</string>
     <string name="pad_space_states">%1$s has only %2$s of free storage: save states (%3$s) stay on this device, the rest goes along now. Free up storage there to bring them too.</string>
     <string name="pad_space_none">%1$s has only %2$s of free storage, about %3$s are needed: nothing was sent. Free up storage there and connect again.</string>
-    <string name="pad_tv_preparing">%1$s prepares the game. The picture comes as soon as it runs.</string>
+    <string name="pad_tv_preparing">%1$s is preparing the game. The picture appears as soon as it runs.</string>
     <string name="pad_saves_restart">Your saves are on %1$s: it restarts with them…</string>
     <string name="pad_end_saving">Bringing the saves back…</string>
     <string name="pad_touch_buttons">Touch buttons</string>
@@ -668,35 +682,35 @@
     <string name="pad_tv_left">%1$s is no longer the GamePad.</string>
     <string name="pad_tv_receiving">Receiving %1$s from %2$s: %3$d %%</string>
     <string name="pad_tv_game_failed">The game files could not be put in place.</string>
-    <string name="pad_tv_restart">The saves from the phone are here: the game restarts.</string>
+    <string name="pad_tv_restart">The saves from the other device are here: the game restarts.</string>
     <string name="pad_picture">GamePad picture</string>
-    <string name="pad_picture_text">The size the other device sends the GamePad picture in (now: %1$s). Larger is sharper but asks more of both devices and the network. None: this device is a controller only; the other device keeps the GamePad picture (+ shows it there) and sends nothing.</string>
+    <string name="pad_picture_text">The size of the GamePad picture the other device sends (now: %1$s). Larger is sharper but needs faster devices and a faster network. None: this device is only a controller. The other device keeps the GamePad picture, and + shows it there.</string>
     <string name="pad_picture_none">None (controller)</string>
     <string name="pad_screen_options">OPTIONS</string>
-    <string name="pad_picture_on_tv">The GamePad picture stays on the TV: + shows it there.</string>
-    <string name="pad_other_release">The other device plays the %1$s release of the game, this one the %2$s release. The game save goes along all the same (made fit for the other release); save states can\'t: they belong to one release\'s game, so they stay where they are.</string>
+    <string name="pad_picture_on_tv">The GamePad picture stays on the other device: + shows it there.</string>
+    <string name="pad_other_release">The other device has the %1$s version of the game, this one the %2$s version. Your game save still goes along. Save states only work with the version they were made on, so they stay where they are.</string>
     <string name="pad_screen_title">Screen for another device</string>
-    <string name="pad_screen_become_text">The game here closes (saved as with Quit), and this device looks for a device running the app in your network to be its screen: it shows the game and plays its sound, the other one plays and shows the GamePad.</string>
-    <string name="pad_screen_picture">Game picture</string>
-    <string name="pad_screen_picture_text">The size the other device sends the game picture in (now: %1$s). Larger is sharper but asks more of the network.</string>
+    <string name="pad_screen_become_text">The game here is saved and closed. This device then looks for a device running the app on the same Wi-Fi network and becomes its screen: it shows the game and plays its sound. The other device runs the game and shows the GamePad picture.</string>
+    <string name="pad_screen_picture">TV picture</string>
+    <string name="pad_screen_picture_text">The size of the TV picture the other device sends (now: %1$s). Larger is sharper but needs a faster network.</string>
     <string name="opt_pad_screen">Be another device\'s screen</string>
-    <string name="opt_pad_screen_hint">This device shows the game of a phone or tablet running this app in the same network (and plays its sound): that one runs the game, shows the GamePad and is the controller. For a weak device with a large screen.</string>
+    <string name="opt_pad_screen_hint">This device shows the game that a phone or tablet runs, and plays its sound. Good for a large, slow device.</string>
     <string name="pad_tv_screen_joined">%1$s is the screen now.</string>
     <string name="pad_sound_screen">Sound here</string>
     <string name="pad_sound_pad">GamePad sounds here</string>
-    <string name="pad_delays">Delay: picture %1$s ms, network round trip %2$s ms, sound %3$s ms</string>
+    <string name="pad_delays">Delay: picture %1$s ms, network %2$s ms, sound %3$s ms</string>
     <string name="shortcut_pad">GamePad</string>
     <string name="shortcut_pad_long">GamePad for another device</string>
     <string name="shortcut_screen">Screen</string>
     <string name="shortcut_screen_long">Screen for another device</string>
     <string name="pad_console_options">Console options</string>
-    <string name="pad_send_game_code_text">Send this device\'s game files (%1$s) to %2$s? This device first prepares the game code for its processor (a few minutes here), so %2$s can start the game right away instead of preparing it itself, which takes much longer there.</string>
+    <string name="pad_send_game_code_text">Send this device\'s game files (%1$s) to %2$s? This device first prepares the game code for %2$s, which takes a few minutes. %2$s can then start the game right away; preparing it there would take much longer.</string>
     <string name="pad_preparing_code">Preparing the game code for %1$s: %2$d of %3$d</string>
     <string name="pad_what_code">the game code</string>
     <string name="tv_setup_screen">Or without any game files here: choose “Be another device\'s screen”. A phone or tablet with the app and your game then runs it and is the GamePad; this TV shows the game and plays its sound.</string>
-    <string name="drc_game_there">Game picture there (TV by cast or cable)</string>
-    <string name="pad_code_title_other">%1$s prepares its game code</string>
-    <string name="pad_code_offer">%1$s is preparing the game code for its processor itself, which can take long there (on a TV box up to an hour). This device can do it in a few minutes and send it; %1$s then starts the game. Prepare it here?</string>
+    <string name="drc_game_there">TV picture</string>
+    <string name="pad_code_title_other">%1$s is preparing its game code</string>
+    <string name="pad_code_offer">%1$s is preparing the game code itself, which can take a long time there: up to an hour on a TV box. This device can do it in a few minutes and send it. Prepare it here?</string>
     <string name="pad_code_prepare">Prepare here</string>
     <string name="choice_text">How do you want to play now?</string>
     <string name="choice_here">Play here</string>
@@ -705,33 +719,33 @@
     <string name="choice_pad_text">Another device runs the game, this one is its GamePad.</string>
     <string name="choice_screen">Wait for a device</string>
     <string name="choice_screen_text">This device shows the game of a phone or tablet that joins it.</string>
-    <string name="choice_later">This page comes at every start: Game > Other devices > Choose at the start.</string>
-    <string name="pad_none_hint_screen">On the phone or tablet with the game: Game > Other devices > Show on a TV, then pick this device. Or this one finds it here once Others can join this device is on there (both in the same Wi-Fi): the first device found is joined.</string>
+    <string name="choice_later">This page shows at every start. To change that: Game > Other devices > Choose at the start.</string>
+    <string name="pad_none_hint_screen">On the phone or tablet with the game, choose Game > Other devices > Show on another screen, then pick this device. Or turn on “Others can join this device” there: this device then joins the first one it finds. Both devices must be on the same Wi-Fi network.</string>
     <string name="receiver_close">Close</string>
     <string name="receiver_leave">Stop looking and close?</string>
     <string name="search_splash">Splash!</string>
     <string name="search_boom">Kaboom!</string>
     <string name="opt_start_choice">Choose at the start</string>
-    <string name="opt_start_choice_hint">Each start of the app asks first: play here, be another device\'s GamePad, or wait for a device and be its screen.</string>
+    <string name="opt_start_choice_hint">Asks at every start: play here, be another device\'s GamePad, or be its screen</string>
     <string name="pad_tv_code_screen">%1$s wants to be this device\'s screen. Type this code on it: %2$s</string>
-    <string name="opt_pad_cast">Show on a TV</string>
-    <string name="opt_pad_cast_hint">Pick a TV or tablet waiting to be the screen (the screen app open there, or Be another device\'s screen): it shows the game and plays its sound, this device stays the GamePad. No code to type.</string>
-    <string name="pad_cast_looking">Looking for screens in this Wi-Fi… On the TV: the screen app open (or Game > Other devices > Be another device\'s screen there).</string>
+    <string name="opt_pad_cast">Show on another screen</string>
+    <string name="opt_pad_cast_hint">Pick a TV or tablet that is waiting to be the screen. This device stays the GamePad.</string>
+    <string name="pad_cast_looking">Looking for screens on this Wi-Fi network… On the TV, open the app and choose “Be another device\'s screen”.</string>
     <string name="pad_cast_pick">These are waiting to be the screen. Pick one: it joins this device.</string>
     <string name="pad_cast_sent">Asking %1$s to be the screen…</string>
     <string name="pad_cast_failed">%1$s didn\'t answer. Is its search page still open?</string>
     <string name="opt_backup_save">Back up save</string>
-    <string name="opt_backup_save_hint">Save the game save (your progress) into a backup file</string>
+    <string name="opt_backup_save_hint">Copies your game save (your progress) into a backup file</string>
     <string name="opt_restore_save">Restore save</string>
-    <string name="opt_restore_save_hint">Replace the game save with the one in a backup; the game restarts</string>
+    <string name="opt_restore_save_hint">Replaces your game save with the one from a backup. The game restarts.</string>
     <string name="opt_delete_save">Delete save</string>
-    <string name="opt_delete_save_hint">Delete the game save (your progress); save states, settings and game files stay</string>
+    <string name="opt_delete_save_hint">Deletes your game save (your progress). Save states, settings and game files stay.</string>
     <string name="opt_remove_game">Remove game files</string>
-    <string name="opt_remove_game_hint">Free the space of the imported game; your save stays and the game can be imported again</string>
+    <string name="opt_remove_game_hint">Frees the storage the game files use. Your game save stays, and you can set up the game again.</string>
     <string name="remove_game_title">Remove game files</string>
-    <string name="remove_game_text">This deletes the imported game files and everything made from them: the extracted game, the compiled game code and the menu art, font and sounds taken from the game.\n\nKept: your game save, save states, backups, settings, crash logs, GPU drivers, mod packs and the shader cache.\n\nThe game stops and the setup screen opens, where you can import the game again and choose recompiled or decompiled code again.</string>
+    <string name="remove_game_text">This deletes the game files and everything made from them: the extracted game, the prepared game code and the menu art, font and sounds taken from the game.\n\nKept: your game save, save states, backups, settings, crash logs, GPU drivers, mod packs and the shader cache.\n\nThe game stops and the setup screen opens, where you can set up the game again and choose the recompiled or decompiled version again.</string>
     <string name="remove_game_go">Remove</string>
-    <string name="remove_game_done">The game files are removed. Import the game again to play; your save is still there.</string>
+    <string name="remove_game_done">The game files are removed. Set up the game again to play. Your game save is still there.</string>
     <string name="remove_progress">%1$d of %2$d files</string>
     <plurals name="remove_failed">
         <item quantity="one">%1$d file could not be removed:\n%2$s</item>
@@ -740,12 +754,12 @@
     <string name="remove_error">The removal stopped: %1$s</string>
     <string name="remove_busy">The game is being imported or its code compiled. Try again when that has finished.</string>
     <string name="delete_save_title">Delete save</string>
-    <string name="delete_save_text">This deletes the game save (your progress), also the previous one kept by the last restore. It cannot be undone: back up the save first if you may want it later.\n\nKept: save states, backups, settings and the game files.\n\nThe game restarts without a save.</string>
+    <string name="delete_save_text">This deletes your game save (your progress), and also the previous save kept by the last restore. This can\'t be undone: back up the save first if you may want it later.\n\nKept: save states, backups, settings and the game files.\n\nThe game restarts without a save.</string>
     <string name="delete_save_go">Delete</string>
     <string name="delete_save_done">The game save is deleted.</string>
     <string name="restore_save_none">No game save among what was picked.</string>
     <string name="restore_save_text">Replace the current game save with the one from %1$s? The game restarts.</string>
 
     <string name="opt_low_latency_audio">Low-latency audio</string>
-    <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Takes effect at the next start</string>
+    <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Applies after a restart.</string>
 </resources>

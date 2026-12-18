@@ -278,9 +278,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean tv;  // isTv, at the start
 
-    /** Controls > On-screen controls: on by default, off on a TV */
-    boolean onscreenControls() { return OnscreenControls.enabled(prefs, tv); }
-
     File importDir() { return new File(baseDir(), "import"); }
 
     // ------------------------------------------------------------------ a phone as the GamePad
@@ -1750,21 +1747,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controllerUsed();
     }
 
-    /** Controls > On-screen controls: off, only the menu button stays (a touch doesn't bring them back) */
-    void setOnscreenControls(boolean on) {
-        prefs.edit().putBoolean("onscreen_controls", on).apply();
-        autoHidden = false;
-        applyControlsAppearance();
-    }
-
-    void setBuiltInOsdOff(boolean on) {
-        OnscreenControls.setBuiltInOff(prefs, on);
+    void setOnscreenMode(int mode) {
+        OnscreenControls.setMode(prefs, mode);
         autoHidden = false;
         applyControlsAppearance();
     }
 
     private void controllerUsed() {
-        if (!autoHidden && prefs.getBoolean("auto_hide", true) && controls != null && controls.controlsVisible()) {
+        if (!autoHidden && OnscreenControls.mode(prefs, tv) == OnscreenControls.UNTIL_TOUCHED && controls != null && controls.controlsVisible()) {
             autoHidden = true;
             applyControlsAppearance();
         }
@@ -2333,8 +2323,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             f = 1;
         }
         String view = Math.round(guestH * f) + "p";
-        if (f == 1) return getString(R.string.res_original, view);
-        return getString(f > 1 ? R.string.res_scaled_up : R.string.res_scaled_down, scale, view);
+        return f == 1 ? getString(R.string.res_original, view) : view;
     }
 
     // ------------------------------------------------------------------ save states
@@ -2589,8 +2578,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static void checkButtons(String where, View root) { checkButtons(where, root, false); }
 
+    static boolean buttonCheck() { return Os.getenv("PAINTSPLASH_BUTTONCHECK") != null; }
+
     static void checkButtons(String where, View root, boolean rows) {
-        if (Os.getenv("PAINTSPLASH_BUTTONCHECK") == null) return;
+        if (!buttonCheck()) return;
         root.post(() -> {
             List<TextView> all = new ArrayList<>();
             if (rows) GameUi.rowControls((android.view.ViewGroup) root, all);
@@ -2653,14 +2644,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }).show();
     }
 
-    // the display's highest refresh rate (at least 60)
-    int maxRefreshHz() {
-        float hz = 60;
-        for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
-            hz = Math.max(hz, m.getRefreshRate());
-        return Math.round(hz);
-    }
-
     void setFpsGenerated(boolean on) {
         prefs.edit().putBoolean("fps_generated", on).apply();
         Native.setOption("fps_generated", on ? 1 : 0);
@@ -2715,8 +2698,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void removeFrameGenDll() {
-        //noinspection ResultOfMethodCallIgnored
-        frameGenDll().delete();
+        Backup.deleteTree(frameGenDll().getParentFile());
         prefs.edit().putBoolean("fg_enabled", false).commit();
         frameGenChanged();
     }

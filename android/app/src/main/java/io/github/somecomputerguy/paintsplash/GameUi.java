@@ -657,46 +657,75 @@ final class GameUi {
             setMeasuredDimension(resolveSize(Math.max(want, getSuggestedMinimumWidth()), wSpec), getMeasuredHeight());
         }
 
-        private void drawSides(Canvas canvas) {
+        float textWidth(String s, int h) {
+            float k = fit > 0 && !s.isEmpty() && GameFont.covers(s) ? h * fit / GameFont.cellHeight() : 0;
+            return k > 0 ? GameFont.width(s) * k : getPaint().measureText(s);
+        }
+
+        private float fontScale() {
+            float scale = gameFontScale > 0 ? gameFontScale : fitScale(getHeight());
+            if (scale > 0 && gameFontScale <= 0)
+                scale = Math.min(scale, (getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight()) / GameFont.width(getText().toString()));
+            return scale;
+        }
+
+        RectF[] parts() {
+            RectF[] p = new RectF[3];
             Drawable[] d = getCompoundDrawables();
             for (int i = 0; i <= 2; i += 2) {
                 if (d[i] == null) continue;
                 android.graphics.Rect r = d[i].getBounds();
-                float x = i == 0 ? getPaddingLeft() : getWidth() - getPaddingRight() - r.width();
-                canvas.save();
-                canvas.translate(x, (getHeight() - r.height()) / 2f);
-                d[i].draw(canvas);
-                canvas.restore();
+                float x = i == 0 ? getPaddingLeft() : getWidth() - getPaddingRight() - r.width(), y = (getHeight() - r.height()) / 2f;
+                p[i] = new RectF(x, y, x + r.width(), y + r.height());
             }
+            if (getText().length() == 0) return p;
+            int l = getCompoundPaddingLeft(), r = getCompoundPaddingRight();
+            float scale = fontScale();
+            if (scale > 0) {
+                float w = GameFont.width(getText().toString()) * scale, h = GameFont.cellHeight() * scale;
+                float x = l + (getWidth() - l - r - w) / 2, y = (getHeight() - h) / 2;
+                p[1] = new RectF(x, y, x + w, y + h);
+            } else if (getLayout() != null) {
+                Layout layout = getLayout();
+                float top = getExtendedPaddingTop();
+                p[1] = new RectF(l + layout.getLineLeft(0), top + layout.getLineTop(0), l + layout.getLineRight(0), top + layout.getLineBottom(0));
+            }
+            return p;
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            canvas.save();
+            canvas.translate(getScrollX(), getScrollY());
             int edge = outlines != null ? outlines.getColorForState(getDrawableState(), outline) : outline;
-            drawSides(canvas);
-            float scale = gameFontScale > 0 ? gameFontScale : fitScale(getHeight());
-            int l = getCompoundPaddingLeft(), r = getCompoundPaddingRight();
-            if (scale > 0 && gameFontScale <= 0) scale = Math.min(scale, (getWidth() - l - r) / GameFont.width(getText().toString()));
+            RectF[] p = parts();
+            Drawable[] d = getCompoundDrawables();
+            for (int i = 0; i <= 2; i += 2) {
+                if (p[i] == null) continue;
+                canvas.save();
+                canvas.translate(p[i].left, p[i].top);
+                d[i].draw(canvas);
+                canvas.restore();
+            }
+            float scale = fontScale();
+            Layout layout = getLayout();
             if (scale > 0) {
                 android.graphics.Bitmap b = GameFont.label(getText().toString(), getCurrentTextColor(), edge);
                 float w = b.getWidth() * scale, h = b.getHeight() * scale;
-                float x = l + (getWidth() - l - r - w) / 2, y = getPaddingTop() + (getHeight() - getPaddingTop() - getPaddingBottom() - h) / 2;
+                float x = p[1].centerX() - w / 2, y = p[1].centerY() - h / 2;
                 canvas.drawBitmap(b, null, new RectF(x, y, x + w, y + h), ART);
-                return;
+            } else if (layout != null) {
+                TextPaint tp = getPaint();
+                canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop());
+                tp.setStyle(Paint.Style.STROKE);
+                tp.setStrokeJoin(Paint.Join.ROUND);
+                tp.setStrokeWidth(getTextSize() * 0.16f);
+                tp.setColor(edge);
+                layout.draw(canvas);
+                tp.setStyle(Paint.Style.FILL);
+                tp.setColor(getCurrentTextColor());
+                layout.draw(canvas);
             }
-            Layout layout = getLayout();
-            if (layout == null) { super.onDraw(canvas); return; }
-            TextPaint p = getPaint();
-            canvas.save();
-            canvas.translate(l, getExtendedPaddingTop());
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStrokeWidth(getTextSize() * 0.16f);
-            p.setColor(edge);
-            layout.draw(canvas);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(getCurrentTextColor());
-            layout.draw(canvas);
             canvas.restore();
         }
     }
