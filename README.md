@@ -21,6 +21,17 @@ Download the APK from the [GitHub releases](https://github.com/SomeComputerGuy/p
 and install it. At first start, pick your own decrypted copy of the game (see "Game files you
 need"); the app then compiles the game code on the device.
 
+## Recommended settings (AYN Thor)
+
+In the menu under Graphics:
+
+- Rendering resolution: top screen 1080p, bottom screen Automatic
+- Upscaling: Sharp
+- Dynamic resolution: Off
+- Display resolution: Full
+- Frame rate: 60 fps, built-in or Lossless
+- With Lossless, under Frame generation: Mode Performance, Motion detail 75%
+
 ## Legal
 
 Paint Splash is an unofficial fan project. It is not affiliated with, endorsed or sponsored by
