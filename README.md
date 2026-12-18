@@ -58,7 +58,9 @@ Steps:
   keyboard.
 - If you stop the compile, resuming it can fail with an out-of-memory error.
 
-v0.1.0-rc1, a test release, fixes all three. It has not been tested on the AYN Thor yet.
+v0.1.0-rc1, a test release, fixes all three. It is only partly tested on the AYN Thor so far.
+In v0.1.0-rc1 with the Japanese release, the decorated menu labels (tabs, setting values and the
+buttons at the bottom of the menu) do not draw Japanese text correctly.
 
 ### Recommended settings (AYN Thor)
 
@@ -83,8 +85,8 @@ Setup accepts one format: a decrypted Cemu archive (`.wua`) of your own dump.
 | Release | Title ID | Version | SHA-256 of `code/main.rpx` | Status |
 | --- | --- | --- | --- | --- |
 | USA | `00050000-1F600A00` | 16 | `0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc` | Tested |
-| Japan | `00050000-1F600900` | 16 | same as USA | Accepted by setup, never run |
-| Europe | `00050000-1F600B00` | 0 | `6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2` | Accepted by setup, never run |
+| Japan | `00050000-1F600900` | 16 | same as USA | Tested (v0.1.0-rc1) |
+| Europe | `00050000-1F600B00` | 0 | `6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2` | Tested (v0.1.0-rc1) |
 
 Archives made by different tools differ byte for byte, so compare the executable, not the archive.
 Setup refuses other versions of the game.
@@ -101,10 +103,10 @@ Checked on the AYN Thor with the USA release:
 - The Thor's own controls, the controller setup and the performance overlay.
 - GamePad-only sounds play through the device speakers.
 - Backing up, restoring and deleting the game save.
+- The European and Japanese releases (v0.1.0-rc1). A save from one release loads in the others.
 
 Not tested yet:
 
-- The Japanese and European releases.
 - Any device other than the AYN Thor, including the AYANEO Pocket DS.
 - The fallback to the system GPU driver on a real device (tested only on a PC with fake drivers).
 - Dynamic resolution, touch controls, gyro, changing single controller buttons, graphic packs,
@@ -120,7 +122,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Plays the recompiled game
 - [x] Compiles the game code on the device at first setup and after updates
 - [x] USA release
-- [ ] Japanese and European releases, with German, Italian, Dutch, Russian and Portuguese from the European release
+- [x] Japanese and European releases, with German, Italian, Dutch, Russian and Portuguese from the European release
 - [ ] Decompiled build: functions from [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp) replace recompiled ones as that project progresses
 
 ### Graphics
