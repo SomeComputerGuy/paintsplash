@@ -9,8 +9,6 @@
     <string name="controller_pro">Wii U Pro-controller</string>
     <string name="controls_classic">Klassiek</string>
     <string name="controls_flexible">Flexibel</string>
-    <string name="dev_off">Ontwikkelaarsopties uit</string>
-    <string name="dev_on">Ontwikkelaarsopties aan</string>
     <string name="drc_in_layout">In indeling</string>
     <string name="drc_second_display">Tweede scherm</string>
     <string name="drc_shape_fit">Passend</string>
@@ -39,7 +37,6 @@
     <string name="fps_builtin">60 fps ingebouwd</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">Ingebouwd voegt een gegenereerde frame toe tussen de frames van het spel; Lossless gebruikt je Lossless.dll</string>
-    <string name="opt_about">Over</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_ao">Omgevingsocclusie</string>
@@ -127,10 +124,9 @@
     <string name="opt_fg_network">Modus</string>
     <string name="opt_fg_remove_confirm">Lossless.dll uit de app verwijderen? Framegeneratie blijft uit tot je hem opnieuw selecteert.</string>
     <string name="opt_fg_remove_dll">Lossless.dll verwijderen</string>
-    <string name="opt_fg_replace_dll">Lossless.dll selecteren</string>
     <string name="opt_fg_ui">UI-detectie</string>
     <string name="opt_fg_ui_hint">Houdt menu\'s en tekst scherp</string>
-    <string name="opt_framegen">Framegeneratie</string>
+    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Spel</string>
     <string name="opt_gpu_driver">GPU-driver</string>
     <string name="opt_gpu_driver_hint">De systeemdriver, de meegeleverde of een die je installeert</string>
@@ -151,10 +147,6 @@
     <string name="opt_slow_walk_share_hint">Hoe snel je loopt terwijl de knop Langzaam lopen ingedrukt is</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
     <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
-    <string name="opt_l_drc_pages">L draait de GamePad-pagina</string>
-    <string name="opt_l_drc_pages_hint">Tijdens het spelen schakelt L het GamePad-beeld tussen Voorwerpen en Kaart, zoals op de Wii U</string>
-    <string name="opt_pad_zl_every">ZL vergrendelt elke vijand</string>
-    <string name="opt_pad_zl_every_hint">Terwijl ZL is ingehouden, wordt elke vijand die binnen bereik komt vanzelf vergrendeld. Een dichtere vijand neemt het over.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Bewegingsbesturing</string>
     <string name="opt_motion_hint">Mik door het apparaat te kantelen, of een controller met bewegingssensoren</string>
@@ -290,7 +282,7 @@
     <string name="opt_perf_move_hint">Sluit het menu: sleep de weergave met een vinger, tik elders als je klaar bent</string>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Stelt resolutie, dynamische resolutie en framerate in één keer in. Een ervan veranderen maakt het Aangepast.</string>
+    <string name="opt_preset_hint">Stelt renderresolutie, dynamische resolutie, scherpere schuine texturen en scherpere omgevingsocclusie in één keer in. Een ervan veranderen maakt het Aangepast.</string>
     <string name="opt_quit">Stoppen</string>
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
@@ -780,4 +772,16 @@
     <string name="opt_audio_boost">Volumeversterking</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Uit</string>
+    <string name="fg_needs_rate">Deze instellingen werken als bij Framerate een Lossless-rate is gekozen.</string>
+    <string name="opt_rumble_test">Trilfunctie testen</string>
+    <string name="quit_confirm">Het spel nu stoppen?</string>
+    <string name="opt_text_size">Tekstgrootte</string>
+    <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere schermen bij de volgende start.</string>
+    <string name="opt_orientation">Schermstand</string>
+    <string name="opt_orientation_hint">Automatisch draait het beeld om als je het apparaat omdraait.</string>
+    <string-array name="orientation_modes">
+        <item>Automatisch</item>
+        <item>Liggend</item>
+        <item>Liggend omgekeerd</item>
+    </string-array>
 </resources>

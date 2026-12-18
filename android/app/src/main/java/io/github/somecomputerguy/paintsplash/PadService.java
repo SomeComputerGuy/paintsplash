@@ -42,7 +42,7 @@ public final class PadService extends Service {
         Intent open = new Intent(this, PadActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(screen ? R.string.pad_screen_title : R.string.pad_title))
                 .setContentText(name != null ? name : "")
                 .setOngoing(true)

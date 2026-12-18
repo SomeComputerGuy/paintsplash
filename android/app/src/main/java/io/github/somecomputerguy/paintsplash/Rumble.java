@@ -23,7 +23,7 @@ final class Rumble {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayDeque<long[]> queue = new ArrayDeque<>();
-    private boolean playing, holding;
+    private boolean playing, holding, testing;
     private InputDevice controller;  // in use, or null (touch)
     private boolean both;            // this device rumbles with the controller
     boolean enabled = true;
@@ -42,6 +42,7 @@ final class Rumble {
     void pattern(byte[] p, int bits) {
         long[] timings = bits > 0 ? timings(p, bits) : null;
         main.post(() -> {
+            if (testing) return;
             if (timings == null) { stop(); return; }
             if (!enabled || queue.size() >= QUEUE_MAX) return;
             queue.add(timings);
@@ -52,7 +53,7 @@ final class Rumble {
     /** From the game (Pro Controller): motor on or off. Any thread. */
     void hold(boolean on) {
         main.post(() -> {
-            if (on == holding) return;
+            if (testing || on == holding) return;
             holding = on;
             for (Vibrator v : vibrators()) {
                 if (on && enabled) v.vibrate(VibrationEffect.createOneShot(HOLD_MS, VibrationEffect.DEFAULT_AMPLITUDE));
@@ -64,8 +65,22 @@ final class Rumble {
     void stop() {
         queue.clear();
         main.removeCallbacksAndMessages(null);
-        playing = holding = false;
+        playing = holding = testing = false;
         for (Vibrator v : vibrators()) v.cancel();
+    }
+
+    boolean canVibrate() { return !vibrators().isEmpty(); }
+
+    void test() { buzz(2000); }
+
+    void confirm() { buzz(150); }
+
+    private void buzz(long ms) {
+        if (!enabled) return;
+        stop();
+        testing = true;
+        for (Vibrator v : vibrators()) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        main.postDelayed(() -> testing = false, ms);
     }
 
     private void playNext() {

@@ -134,6 +134,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        applyOrientation(this, prefs);
         if (fgMarker == null) fgMarker = new FrameGenMarker(frameGenMarker(this));
         if (state != null) importSaveOnly = state.getBoolean(STATE_IMPORT_SAVE_ONLY);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -1520,6 +1521,38 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // alone in the main window; the option "GamePad screen" in Graphics (on by default)
     private DrcDisplay drcDisplay;
 
+    static void applyOrientation(Activity act, android.content.SharedPreferences p) {
+        int o = MenuRules.orientation(p.getInt("screen_orientation", -1), builtInSecondDisplay(act));
+        act.setRequestedOrientation(o == MenuRules.ORIENT_LANDSCAPE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : o == MenuRules.ORIENT_UPSIDE_DOWN ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
+    static boolean builtInSecondDisplay(android.content.Context c) {
+        for (android.view.Display d : c.getSystemService(android.hardware.display.DisplayManager.class).getDisplays()) {
+            if (d.getDisplayId() == android.view.Display.DEFAULT_DISPLAY) continue;
+            try {
+                if ((int) android.view.Display.class.getMethod("getType").invoke(d) == 1) return true;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), builtInSecondDisplay(this)); }
+
+    void setScreenOrientation(int o) {
+        prefs.edit().putInt("screen_orientation", o).apply();
+        applyOrientation(this, prefs);
+    }
+
+    void setTextSize(int step) { prefs.edit().putInt("text_size", step).apply(); }
+
+    void testRumble() { rumbler().test(); }
+
+    boolean canRumble() { return rumbler().canVibrate(); }
+
     boolean hasSecondDisplay() { return drcDisplay != null && drcDisplay.available() != null; }
 
     boolean drcOnSecondDisplay() { return prefs.getBoolean("drc_second_display", true); }
@@ -1737,7 +1770,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setRumble(boolean on) {
         prefs.edit().putBoolean("rumble", on).apply();
         rumbler().enabled = on;
-        if (!on) rumbler().stop();
+        if (on) rumbler().confirm();
+        else rumbler().stop();
     }
 
     Rumble rumbler() {
@@ -1964,7 +1998,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean plusDown;
     private int plusCode;
-    private GameDialog pauseScreen;
+    private PauseScreen pauseScreen;
     private final Runnable pauseOnHold = () -> {
         if (!plusDown) return;
         plusDown = false;
@@ -1998,7 +2032,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void openPause() {
         if (!started || pauseScreen != null || topDialog() != null) return;
         Native.setPauseScreen(true);
-        GameDialog d = new GameDialog(this).title(R.string.pause_title).button(R.string.pause_resume, null).padFocus();
+        PauseScreen d = new PauseScreen(this, drcDisplay);
         d.setOnKeyListener((x, code, e) -> {
             if ((code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK)
                     && (InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code))) {
@@ -2826,7 +2860,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- used by the frame generation page of OptionsMenu
     boolean hasFrameGenDll() { return frameGenDll(this).exists(); }
 
-    boolean frameGenDllTested() { return Native.frameGenDllTested(frameGenDll(this).getAbsolutePath()); }
+    private long dllStamp = -1;
+    private boolean dllTested;
+
+    boolean frameGenDllTested() {
+        File f = frameGenDll(this);
+        long stamp = f.lastModified() * 31 + f.length();
+        if (stamp != dllStamp) {
+            dllTested = Native.frameGenDllTested(f.getAbsolutePath());
+            dllStamp = stamp;
+        }
+        return dllTested;
+    }
 
     void setFrameGenMultiplier(int m) {
         if (m == prefs.getInt("fg_multiplier", 2)) return;
@@ -3272,6 +3317,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             r.run();
             return;
         }
+        setFpsGenerated(false);
+        prefs.edit().putInt("fg_multiplier", FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz()))).commit();
         enableFrameGen(() -> {
             if (!frameGenOn()) return;  // (the warning for this GPU declined)
             new GameDialog(this).title(R.string.fg_title)

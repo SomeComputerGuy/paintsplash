@@ -12,8 +12,6 @@
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Klassisch</string>
     <string name="controls_flexible">Flexibel</string>
-    <string name="dev_off">Entwickleroptionen aus</string>
-    <string name="dev_on">Entwickleroptionen an</string>
     <string name="drc_in_layout">Im Layout</string>
     <string name="drc_second_display">Zweiter Bildschirm</string>
     <string name="drc_shape_fit">Anpassen</string>
@@ -42,7 +40,6 @@
     <string name="fps_builtin">60 fps integriert</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">Integriert fügt zwischen den Bildern des Spiels je ein generiertes Bild ein; Lossless nutzt deine Lossless.dll</string>
-    <string name="opt_about">Info</string>
     <string name="opt_aniso">Schärfere schräge Texturen</string>
     <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
     <string name="opt_ao">Umgebungsverdeckung</string>
@@ -131,10 +128,9 @@
     <string name="opt_fg_network">Modus</string>
     <string name="opt_fg_remove_confirm">Lossless.dll aus der App entfernen? Die Bildgenerierung bleibt aus, bis du sie wieder auswählst.</string>
     <string name="opt_fg_remove_dll">Lossless.dll entfernen</string>
-    <string name="opt_fg_replace_dll">Lossless.dll auswählen</string>
     <string name="opt_fg_ui">UI-Erkennung</string>
     <string name="opt_fg_ui_hint">Hält Menüs und Text scharf</string>
-    <string name="opt_framegen">Bildgenerierung</string>
+    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Spiel</string>
     <string name="opt_gpu_driver">GPU-Treiber</string>
     <string name="opt_gpu_driver_hint">Der Systemtreiber, der mitgelieferte oder einer, den du installierst</string>
@@ -155,10 +151,6 @@
     <string name="opt_slow_walk_share_hint">Wie schnell du gehst, solange die Taste für Langsam gehen gehalten wird</string>
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
     <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
-    <string name="opt_l_drc_pages">L blättert das GamePad um</string>
-    <string name="opt_l_drc_pages_hint">Im Spiel wechselt L das GamePad-Bild zwischen Items und Karte, wie auf der Wii U</string>
-    <string name="opt_pad_zl_every">ZL visiert jeden Gegner an</string>
-    <string name="opt_pad_zl_every_hint">Solange ZL gehalten wird, wird jeder Gegner in Reichweite von selbst anvisiert. Ein näherer Gegner übernimmt das Anvisieren.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_motion">Bewegungssteuerung</string>
     <string name="opt_motion_hint">Zielen durch Neigen des Geräts oder eines Controllers mit Bewegungssensoren</string>
@@ -294,7 +286,7 @@
     <string name="opt_perf_move_hint">Schließt das Menü: Zieh das Overlay mit dem Finger, tippe danach woanders hin</string>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="opt_preset">Voreinstellung</string>
-    <string name="opt_preset_hint">Stellt Auflösung, dynamische Auflösung und Bildrate in einem Schritt ein. Ändert man eins davon, wird es Eigene.</string>
+    <string name="opt_preset_hint">Stellt Renderauflösung, dynamische Auflösung, schärfere schräge Texturen und schärfere Umgebungsverdeckung in einem Schritt ein. Ändert man eins davon, wird es Eigene.</string>
     <string name="opt_quit">Beenden</string>
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
@@ -787,4 +779,16 @@
     <string name="opt_audio_boost">Lautstärke-Boost</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Aus</string>
+    <string name="fg_needs_rate">Diese Einstellungen wirken, wenn bei Bildrate eine Lossless-Rate gewählt ist.</string>
+    <string name="opt_rumble_test">Vibration testen</string>
+    <string name="quit_confirm">Spiel jetzt beenden?</string>
+    <string name="opt_text_size">Textgröße</string>
+    <string name="opt_text_size_hint">Größe der Texte der App, nicht der des Spiels. Das Menü ändert sich sofort, andere Seiten beim nächsten Start.</string>
+    <string name="opt_orientation">Bildschirmausrichtung</string>
+    <string name="opt_orientation_hint">Automatisch dreht das Bild um, wenn du das Gerät umdrehst.</string>
+    <string-array name="orientation_modes">
+        <item>Automatisch</item>
+        <item>Querformat</item>
+        <item>Querformat umgedreht</item>
+    </string-array>
 </resources>

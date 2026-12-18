@@ -12,8 +12,6 @@
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Классика</string>
     <string name="controls_flexible">Гибкие</string>
-    <string name="dev_off">Параметры разработчика выключены</string>
-    <string name="dev_on">Параметры разработчика включены</string>
     <string name="drc_in_layout">В раскладке</string>
     <string name="drc_second_display">Второй экран</string>
     <string name="drc_shape_fit">Вписать</string>
@@ -42,7 +40,6 @@
     <string name="fps_builtin">60 fps встроенный</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">Встроенный добавляет сгенерированный кадр между кадрами игры; Lossless использует ваш Lossless.dll</string>
-    <string name="opt_about">О программе</string>
     <string name="opt_aniso">Чёткие текстуры под углом</string>
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
     <string name="opt_ao">Затенение окружения (AO)</string>
@@ -131,10 +128,9 @@
     <string name="opt_fg_network">Режим</string>
     <string name="opt_fg_remove_confirm">Удалить Lossless.dll из приложения? Генерация кадров будет выключена, пока вы не выберете его снова.</string>
     <string name="opt_fg_remove_dll">Удалить Lossless.dll</string>
-    <string name="opt_fg_replace_dll">Выбрать Lossless.dll</string>
     <string name="opt_fg_ui">Распознавание интерфейса</string>
     <string name="opt_fg_ui_hint">Сохраняет меню и текст чёткими</string>
-    <string name="opt_framegen">Генерация кадров</string>
+    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Игра</string>
     <string name="opt_gpu_driver">Драйвер GPU</string>
     <string name="opt_gpu_driver_hint">Системный драйвер, встроенный или установленный вами</string>
@@ -155,10 +151,6 @@
     <string name="opt_slow_walk_share_hint">Скорость ходьбы, пока удерживается кнопка «Медленный шаг»</string>
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>
     <string name="opt_cs_task_perf_hint">Не даёт игре тратить время CPU впустую, пока она ждёт. Вступает в силу после перезапуска.</string>
-    <string name="opt_l_drc_pages">L листает страницы GamePad</string>
-    <string name="opt_l_drc_pages_hint">Во время игры L переключает картинку GamePad между «Предметами» и «Картой», как на Wii U</string>
-    <string name="opt_pad_zl_every">ZL захватывает каждого врага</string>
-    <string name="opt_pad_zl_every_hint">Пока удерживается ZL, каждый враг в радиусе захватывается сам. Более близкий враг перехватывает захват.</string>
     <string name="opt_mods">Моды</string>
     <string name="opt_motion">Управление наклоном</string>
     <string name="opt_motion_hint">Прицеливание наклоном устройства или геймпада с датчиками движения</string>
@@ -294,7 +286,7 @@
     <string name="opt_perf_move_hint">Закрывает меню: тащите оверлей пальцем; коснитесь в другом месте, когда закончите</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="opt_preset">Пресет</string>
-    <string name="opt_preset_hint">Задаёт разрешение, динамическое разрешение и частоту кадров за один шаг. Если изменить одно из них, станет «Свои».</string>
+    <string name="opt_preset_hint">Задаёт разрешение рендера, динамическое разрешение, чёткие текстуры под углом и чёткое затенение окружения за один шаг. Если изменить одно из них, станет «Свои».</string>
     <string name="opt_quit">Выход</string>
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>
@@ -790,4 +782,16 @@
     <string name="opt_audio_boost">Усиление громкости</string>
     <string name="opt_audio_boost_db">+%1$d дБ</string>
     <string name="opt_audio_boost_off">Выкл.</string>
+    <string name="fg_needs_rate">Эти настройки действуют, когда в «Частота кадров» выбрана частота Lossless.</string>
+    <string name="opt_rumble_test">Проверить вибрацию</string>
+    <string name="quit_confirm">Выйти из игры сейчас?</string>
+    <string name="opt_text_size">Размер текста</string>
+    <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные экраны — при следующем запуске.</string>
+    <string name="opt_orientation">Ориентация экрана</string>
+    <string name="opt_orientation_hint">«Авто» переворачивает изображение, когда вы переворачиваете устройство.</string>
+    <string-array name="orientation_modes">
+        <item>Авто</item>
+        <item>Альбомная</item>
+        <item>Альбомная перевёрнутая</item>
+    </string-array>
 </resources>
