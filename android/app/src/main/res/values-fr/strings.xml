@@ -471,6 +471,7 @@
     <string name="extract_failed">Échec de l\'extraction : %1$s</string>
     <string name="compile_running">Préparation du code du jeu…</string>
     <string name="compile_info">Cela se fait une seule fois et prend un moment selon le processeur : quelques minutes sur les appareils rapides, plus sur les plus lents. Vous pouvez quitter l\'application entre-temps : elle continue en arrière-plan (voir la notification). Si elle est arrêtée ou fermée, elle reprend où elle s\'est arrêtée.</string>
+    <string name="extract_info">Les fichiers du jeu sont copiés une seule fois depuis votre copie du jeu dans l\'application. La copie se fait à vitesse limitée pour qu\'Android ne ferme pas d\'autres applications. Vous pouvez quitter l\'application entre-temps : elle continue en arrière-plan (voir la notification). Si elle est arrêtée ou fermée, elle recommence depuis le début la prochaine fois.</string>
     <string name="compile_detail">Partie %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">Découpage du code · %1$d:%2$02d</string>
     <string name="compile_failed">Échec de la préparation du code du jeu : %1$s</string>

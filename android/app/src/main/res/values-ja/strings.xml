@@ -470,6 +470,7 @@
     <string name="extract_failed">取り出しに失敗しました：%1$s</string>
     <string name="compile_running">ゲームのコードを準備しています…</string>
     <string name="compile_info">最初の一度だけで、プロセッサーにより時間がかかります：速い端末で数分、遅い端末ではもっと長く。その間アプリを離れてもかまいません：バックグラウンドで続きます（通知を参照）。止めたり閉じたりしても、止まったところから続きます。</string>
+    <string name="extract_info">ゲームファイルは、お持ちのゲームのコピーからアプリへ一度だけコピーされます。Androidがほかのアプリを閉じないよう、速度を抑えてコピーします。その間アプリを離れてもかまいません：バックグラウンドで続きます（通知を参照）。止めたり閉じたりした場合は、次回は最初からやり直します。</string>
     <string name="compile_detail">パート %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">コードを分割中 · %1$d:%2$02d</string>
     <string name="compile_failed">ゲームのコードの準備に失敗しました：%1$s</string>

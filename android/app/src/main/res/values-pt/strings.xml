@@ -469,6 +469,7 @@
     <string name="extract_failed">A extração falhou: %1$s</string>
     <string name="compile_running">A preparar o código do jogo…</string>
     <string name="compile_info">Isto acontece uma vez e demora, dependendo do processador deste dispositivo: alguns minutos em dispositivos rápidos, mais tempo em mais lentos. Podes sair da aplicação entretanto: continua em segundo plano (vê a notificação). Se for parada ou fechada, continua onde parou.</string>
+    <string name="extract_info">Os ficheiros do jogo são copiados uma vez da tua cópia do jogo para a aplicação. A cópia corre a velocidade limitada para o Android não fechar outras aplicações. Podes sair da aplicação entretanto: continua em segundo plano (vê a notificação). Se for parada ou fechada, recomeça do início da próxima vez.</string>
     <string name="compile_detail">Parte %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">A dividir o código · %1$d:%2$02d</string>
     <string name="compile_failed">A preparação do código do jogo falhou: %1$s</string>
