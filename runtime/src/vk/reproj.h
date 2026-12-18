@@ -14,7 +14,7 @@ void keep_depth(Surface* s);
 // window-sized pictures, as fg::resize / fg::record / fg::view_of (vk_device.cpp present_frame_fg):
 // record() returns the real picture (a copy of `comp`), then the generated one
 bool resize(uint32_t w, uint32_t h);
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], bool generate);
+std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], float upscale, bool generate);
 VkImageView view_of(const Image* img);
 void destroy();
 }  // namespace gfx::rp

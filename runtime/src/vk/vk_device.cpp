@@ -2389,7 +2389,8 @@ bool present_frame_fg() {
     if (rp::enabled()) {
         float rect[4];
         fit(tvRect, (float)R.tv.img.width / std::max(1u, R.tv.img.height), rect, {w, h}, g_tv_aspect.load(std::memory_order_relaxed));
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, generate && R.tv.img.image && tvRect.w >= 0);
+        const float upscale = g_upscale.load(std::memory_order_relaxed) == 2 ? -1.0f : upscale_sharpness();
+        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, upscale, generate && R.tv.img.image && tvRect.w >= 0);
     } else {
         job.images = fg::record(cmd, generate);
     }
