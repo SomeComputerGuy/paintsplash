@@ -19,23 +19,6 @@ The decompilation of the game into C++ lives in its own repository,
 **This project contains no game files.** You need your own legally dumped and decrypted copy of
 the game. Nothing here helps you obtain one.
 
-## Install
-
-Download the APK from the [GitHub releases](https://github.com/SomeComputerGuy/paintsplash/releases)
-and install it. At first start, pick your own decrypted copy of the game (see "Game files you
-need"); the app then compiles the game code on the device.
-
-## Recommended settings (AYN Thor)
-
-In the menu under Graphics:
-
-- Rendering resolution: top screen 1080p, bottom screen Automatic
-- Upscaling: Sharp
-- Dynamic resolution: Off
-- Display resolution: Full
-- Frame rate: 60 fps, built-in or Lossless
-- With Lossless, under Frame generation: Mode Performance, Motion detail 75%
-
 ## Legal
 
 Paint Splash is an unofficial fan project. It is not affiliated with, endorsed or sponsored by
@@ -52,6 +35,23 @@ own disc or console. We do not condone piracy, and we will not help anyone obtai
 
 All artwork in this repository, including the app icon, is original work made for this project
 and does not use third-party characters or artwork.
+
+## Install
+
+Download the APK from the [GitHub releases](https://github.com/SomeComputerGuy/paintsplash/releases)
+and install it. At first start, pick your own decrypted copy of the game (see "Game files you
+need"); the app then compiles the game code on the device.
+
+## Recommended settings (AYN Thor)
+
+In the menu under Graphics:
+
+- Rendering resolution: top screen 1080p, bottom screen Automatic
+- Upscaling: Sharp
+- Dynamic resolution: Off
+- Display resolution: Full
+- Frame rate: 60 fps, built-in or Lossless
+- With Lossless, under Frame generation: Mode Performance, Motion detail 75%
 
 ## Game files you need
 
