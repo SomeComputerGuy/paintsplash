@@ -494,8 +494,11 @@
     <string name="backup_import_states">Estados guardados: ranhura %1$s</string>
     <string name="backup_import_go">Repor</string>
     <string name="backup_importing">A repor…</string>
-    <string name="backup_imported_states">Estados guardados repostos. Estados guardados de outra versão da aplicação não podem ser carregados.</string>
+    <string name="backup_imported_states">Estados guardados repostos.</string>
     <string name="backup_states_other_edition">Alguns estados guardados são de outra edição ou versão do jogo e não foram importados.</string>
+    <string name="backup_states_older_app">Alguns estados guardados são de uma versão mais antiga da aplicação, não podem ser carregados e não foram importados.</string>
+    <string name="backup_states_newer_app">Alguns estados guardados são de uma versão mais recente da aplicação e não foram importados.</string>
+    <string name="backup_states_damaged">Alguns ficheiros de estados guardados estão danificados e não foram importados.</string>
     <string name="backup_imported_save">Jogo guardado importado. O jogo reinicia agora para o usar. O jogo guardado anterior fica na pasta save-before-import.</string>
     <string name="backup_imported_settings">Definições repostas. A aplicação reinicia agora para as usar.</string>
     <string name="backup_failed">Falhou: %1$s</string>

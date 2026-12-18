@@ -16,9 +16,11 @@ final class MenuRules {
         return !canVibrate ? RUMBLE_ABSENT : rumbleOn ? RUMBLE_ACTIVE : RUMBLE_GREY;
     }
 
-    static int firstFocus(boolean[] focusable, boolean[] destructive) {
-        for (int i = 0; i < focusable.length; i++) if (focusable[i] && !destructive[i]) return i;
-        return -1;
+    static int firstFocus(boolean[] focusable, boolean[] destructive) { return focusFrom(focusable, destructive, 0); }
+
+    static int focusFrom(boolean[] focusable, boolean[] destructive, int from) {
+        for (int i = Math.max(0, from); i < focusable.length; i++) if (focusable[i] && !destructive[i]) return i;
+        return from > 0 ? focusFrom(focusable, destructive, 0) : -1;
     }
 
     static float tabCell(float[] widths, float avail, float margin, float max, float chosenText, float chosenPlate) {
@@ -34,8 +36,8 @@ final class MenuRules {
         return cell;
     }
 
-    static int orientation(int saved, boolean builtInSecondDisplay) {
+    static int orientation(int saved, boolean presentationDisplay) {
         if (saved >= ORIENT_AUTO && saved <= ORIENT_UPSIDE_DOWN) return saved;
-        return builtInSecondDisplay ? ORIENT_LANDSCAPE : ORIENT_AUTO;
+        return presentationDisplay ? ORIENT_LANDSCAPE : ORIENT_AUTO;
     }
 }

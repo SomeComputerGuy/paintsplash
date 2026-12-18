@@ -55,6 +55,7 @@ final class GameIcons {
         File dir = new File(a.getFilesDir(), "game_icons/v" + VERSION);
         String gameDir = a.gameDir();
         new Thread(() -> {
+            Backup.deleteOtherVersions(dir);
             String[] files = new String[WANTED.length], textures = new String[WANTED.length], paths = new String[WANTED.length];
             for (int i = 0; i < WANTED.length; i++) {
                 files[i] = WANTED[i][0];
@@ -69,8 +70,7 @@ final class GameIcons {
                         return;
                     }
                 }
-                File[] old = dir.getParentFile().listFiles();
-                if (old != null) for (File f : old) Backup.deleteTree(f);
+                Backup.deleteTree(dir);
                 if (dir.mkdirs() && Native.extractUiTextures(gameDir, dir.getAbsolutePath(), files, textures) == WANTED.length) mark(dir, key);
             }
             Map<String, Bitmap> got = new HashMap<>();

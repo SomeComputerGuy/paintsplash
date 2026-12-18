@@ -77,13 +77,19 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     /** the game picture is on the second display now */
     boolean tvShown() { return screen != null && screen.tv; }
 
+    private Runnable pauseResume;
+
     boolean showPause(Runnable resume) {
         if (screen == null || screen.tv || screen.root == null) return false;
+        pauseResume = resume;
         screen.pause(resume);
         return true;
     }
 
-    void hidePause() { if (screen != null) screen.pause(null); }
+    void hidePause() {
+        pauseResume = null;
+        if (screen != null) screen.pause(null);
+    }
 
     // a phone as the GamePad (PadHost): the picture goes into its video encoder's surface instead of a display
     private android.view.Surface remote;
@@ -193,6 +199,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 });
                 screen = s;
                 s.show();
+                if (pauseResume != null && !s.tv && s.root != null) s.pause(pauseResume);
                 failedDisplay = -1;
                 invalidShows = 0;
                 listener.onDrcDisplayChanged(true);
@@ -300,6 +307,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             pauseView = null;
             if (resume == null) return;
             FrameLayout p = new FrameLayout(getContext());
+            p.setClickable(true);
             p.addView(PauseScreen.fill(getContext()), new FrameLayout.LayoutParams(-1, -1));
             p.addView(PauseScreen.logoAndResume(getContext(), resume, true), new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
             pauseView = p;

@@ -882,7 +882,7 @@ final class ControlsView extends View {
         }
         if (perfMoveMode && !onOverlay) {
             perfMoveMode = false;
-            invalidate();
+            perfRedraw();
             return true;
         }
         return false;
@@ -894,7 +894,7 @@ final class ControlsView extends View {
         float top = Math.max(0, Math.min(getHeight() - h, y - perfDragDy));
         perfFx = left / Math.max(1, getWidth());
         perfFy = top / Math.max(1, getHeight());
-        invalidate();
+        perfRedraw();
     }
 
     private String perfVersion;
@@ -1520,7 +1520,7 @@ final class ControlsView extends View {
                 if (id == perfDragPointer) {
                     perfDragPointer = -1;
                     listener.onOverlayMoved(perfFx, perfFy);
-                    invalidate();
+                    perfRedraw();
                     break;
                 }
                 if (id == drcPointer) {

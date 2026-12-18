@@ -39,7 +39,7 @@ final class Backup {
     private Backup() {}
 
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
-    static final String KEY_TYPES = "|b:aniso|b:ao_hires|i:ao_mode|b:area_blur|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|b:controls_blind|i:controls_blind_face|i:controls_classic_face|b:controls_filled|b:controls_grid|s:controls_layout|s:controls_layout_blind|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|l:crash_seen_ms|b:developer|i:display_res|i:drc_shape|b:distant_shadows|b:drc_second_display|i:dyn_res_min|l:exit_seen_ms|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_risk_ok|b:fg_ui_detection|b:fps_generated|b:gamepad_sounds|s:gpu_driver|b:l_drc_pages|s:language|i:layout|b:leave_state|s:menu_language|b:motion|i:motion_from|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_letters@|s:pad_map|s:pad_map@|s:pad_name@|s:pad_places@|b:pad_zl_every|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:preset_guess|i:record_thread|i:render_aspect|s:res_scale|b:rumble|i:rumble_on|b:second_display_game|b:slow_walk|i:slow_walk_share|b:start_last_trying|i:start_mode|b:stick_follows|i:tv_aspect|i:upscale|b:vsync|b:start_choice|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|s:preset_state|s:layout_presets|b:touch_hints|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:low_latency_audio|i:save_path|b:decomp_chosen|b:cs_packs_seeded|i:menu_place|i:menu_screen|i:text_size|";
+    static final String KEY_TYPES = "|b:aniso|b:ao_hires|i:ao_mode|b:area_blur|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|b:controls_blind|i:controls_blind_face|i:controls_classic_face|b:controls_filled|b:controls_grid|s:controls_layout|s:controls_layout_blind|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|l:crash_seen_ms|b:developer|i:display_res|i:drc_shape|b:distant_shadows|b:drc_second_display|i:dyn_res_min|l:exit_seen_ms|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_risk_ok|b:fg_ui_detection|b:fps_generated|b:gamepad_sounds|s:gpu_driver|b:l_drc_pages|s:language|i:layout|b:leave_state|s:menu_language|b:motion|i:motion_from|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_letters@|s:pad_map|s:pad_map@|s:pad_name@|s:pad_places@|b:pad_zl_every|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:preset_guess|i:record_thread|i:render_aspect|s:res_scale|b:rumble|i:rumble_on|i:screen_orientation|b:second_display_game|b:slow_walk|i:slow_walk_share|b:start_last_trying|i:start_mode|b:stick_follows|i:tv_aspect|i:upscale|b:vsync|b:start_choice|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|s:preset_state|s:layout_presets|b:touch_hints|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:low_latency_audio|i:save_path|b:decomp_chosen|b:cs_packs_seeded|i:menu_place|i:menu_screen|i:text_size|";
 
     static boolean deviceOnly(String k) {
         return k.startsWith("pad_token") || k.equals("pad_address") || k.equals("pad_last_tv") || k.equals("crash_shared") || k.equals("touch_hints_seen");
@@ -170,7 +170,7 @@ final class Backup {
     }
 
     /** Imports from a backup zip in one pass: the game save (if `save`) and the states found (if `states`). */
-    static int importZip(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
+    static int[] importZip(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
                          SharedPreferences prefs, long gameId) throws IOException {
         File incoming = new File(base, "save-importing"), dir = new File(base, "states");
         deleteTree(incoming);
@@ -220,11 +220,12 @@ final class Backup {
                 }
             }
         }
-        int skipped = 0;
+        int[] skipped = new int[SKIPPED_TEXT.length];
         if (states) {
             for (int slot : f.slots()) {  // a slot is its state and its picture: an old picture goes
-                if (!fitsGame(new File(dir, "slot" + slot + ".bin.importing"), gameId)) {
-                    skipped++;
+                int fit = stateFit(new File(dir, "slot" + slot + ".bin.importing"), gameId);
+                if (fit != STATE_FITS) {
+                    skipped[fit]++;
                     for (String ext : new String[] {"bin", "png"}) {
                         stateFiles.remove("slot" + slot + "." + ext);
                         new File(dir, "slot" + slot + "." + ext + ".importing").delete();
@@ -247,17 +248,23 @@ final class Backup {
         return skipped;
     }
 
-    static boolean fitsGame(File state, long gameId) {
-        if (gameId == 0) return true;
+    static final int STATE_VERSION = 5;
+    static final int STATE_FITS = 0, STATE_OLDER_APP = 1, STATE_NEWER_APP = 2, STATE_OTHER_GAME = 3, STATE_DAMAGED = 4;
+    static final int[] SKIPPED_TEXT = {0, R.string.backup_states_older_app, R.string.backup_states_newer_app,
+            R.string.backup_states_other_edition, R.string.backup_states_damaged};
+
+    static int stateFit(File state, long gameId) {
         byte[] h = new byte[80];
         try (InputStream in = new FileInputStream(state)) {
             for (int n = 0, r; n < h.length; n += r)
-                if ((r = in.read(h, n, h.length - n)) < 0) return false;
+                if ((r = in.read(h, n, h.length - n)) < 0) return STATE_DAMAGED;
         } catch (IOException e) {
-            return false;
+            return STATE_DAMAGED;
         }
-        return new String(h, 0, 8, java.nio.charset.StandardCharsets.ISO_8859_1).equals("PSHDSTAT")
-                && java.nio.ByteBuffer.wrap(h, 72, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() == gameId;
+        if (!new String(h, 0, 8, java.nio.charset.StandardCharsets.ISO_8859_1).equals("PSHDSTAT")) return STATE_DAMAGED;
+        int version = Integer.compareUnsigned(java.nio.ByteBuffer.wrap(h, 8, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(), STATE_VERSION);
+        if (version != 0) return version < 0 ? STATE_OLDER_APP : STATE_NEWER_APP;
+        return gameId == 0 || java.nio.ByteBuffer.wrap(h, 72, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() == gameId ? STATE_FITS : STATE_OTHER_GAME;
     }
 
     private static boolean applySettings(java.util.Properties p, SharedPreferences prefs) {
@@ -308,16 +315,17 @@ final class Backup {
     }
 
     /** Copies the found save states over the slots with the same numbers. */
-    static int importStates(ContentResolver cr, Found f, File base, long gameId) throws IOException {
+    static int[] importStates(ContentResolver cr, Found f, File base, long gameId) throws IOException {
         File dir = new File(base, "states");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
-        int skipped = 0;
+        int[] skipped = new int[SKIPPED_TEXT.length];
         for (int slot : f.slots()) {
             File state = new File(dir, "slot" + slot + ".bin.importing");
             copyIn(cr, f.states.get("slot" + slot + ".bin"), state);
-            if (!fitsGame(state, gameId)) {
-                skipped++;
+            int fit = stateFit(state, gameId);
+            if (fit != STATE_FITS) {
+                skipped[fit]++;
                 state.delete();
                 continue;
             }
@@ -412,6 +420,12 @@ final class Backup {
                 new File(noBackup, "codecache"), new File(noBackup, "codecache_test"), new File(noBackup, "codecache-for-other"));
     }
 
+    static boolean hasGameFiles(File base, File files, File noBackup) {
+        File states = new File(base, "states");
+        String[] saved = states.list((d, n) -> n.endsWith(".bin"));
+        return gameFiles(base, files, noBackup).stream().anyMatch(f -> f.equals(states) ? saved != null && saved.length > 0 : f.exists());
+    }
+
     static List<File> saveFiles(File base) {
         return java.util.Arrays.asList(new File(base, "save-before-import"), new File(base, "save-importing"), new File(base, "save"));
     }
@@ -493,6 +507,12 @@ final class Backup {
                 for (File c : list) listTree(c, out);
         }
         out.add(f);
+    }
+
+    static void deleteOtherVersions(File dir) {
+        File[] list = dir.getParentFile().listFiles();
+        if (list != null)
+            for (File f : list) if (!f.getName().equals(dir.getName())) deleteTree(f);
     }
 
     static void deleteTree(File f) {
