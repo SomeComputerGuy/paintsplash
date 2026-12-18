@@ -456,17 +456,18 @@
     <string name="res_scaled_down">%1$s× (%2$s, menos carga da GPU)</string>
     <string name="res_restart_now">Reiniciar agora</string>
     <string name="res_restart_later">Mais tarde</string>
-    <string name="backup_title">Importar / exportar guardados</string>
+    <string name="backup_title">Cópia de segurança e reposição</string>
     <string name="backup_export_title">Exportar</string>
     <string name="backup_states">Estados guardados (%1$d MB)</string>
     <string name="backup_save_file">Guardar como ficheiro…</string>
     <string name="backup_scanning">A procurar guardados…</string>
     <string name="backup_exporting">A exportar…</string>
     <string name="backup_exported">Exportado para “%1$s”.</string>
-    <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (Paint Splash backup ….zip), ou os ficheiros juntos (mantém premido o primeiro, depois toca nos outros): os ficheiros de um jogo guardado, slot1–5.bin e .png de estados guardados. Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
+    <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (Paint Splash backup ….zip), ou os ficheiros slot1–5.bin e .png de estados guardados juntos (mantém premido o primeiro, depois toca nos outros). Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
+    <string name="restore_save_how">Escolhe uma cópia de segurança feita aqui (Paint Splash backup ….zip), ou os ficheiros de um jogo guardado juntos (mantém premido o primeiro, depois toca nos outros). Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
     <string name="backup_choose_files">Escolher ficheiros…</string>
     <string name="backup_picked_files">os ficheiros escolhidos</string>
-    <string name="backup_nothing_files">Nenhum jogo guardado ou estados guardados (slot1–5.bin) entre os ficheiros escolhidos.</string>
+    <string name="backup_nothing_files">Nenhum estado guardado (slot1–5.bin) nem definições entre os ficheiros escolhidos. O jogo guardado repõe-se com Repor jogo guardado.</string>
     <string name="backup_import_title">Importar (substitui o que lá está)</string>
     <string name="backup_import_states">Estados guardados: ranhura %1$s</string>
     <string name="backup_import_go">Importar</string>
@@ -717,7 +718,12 @@
     <string name="remove_game_go">Remover</string>
     <string name="remove_game_done">Os ficheiros do jogo foram removidos. Importa o jogo de novo para jogar; o teu jogo guardado continua lá.</string>
     <string name="remove_progress">%1$d de %2$d ficheiros</string>
-    <string name="remove_failed">Não foi possível remover %1$d ficheiros:\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="one">Não foi possível remover %1$d ficheiro:\n%2$s</item>
+        <item quantity="other">Não foi possível remover %1$d ficheiros:\n%2$s</item>
+    </plurals>
+    <string name="remove_error">A remoção parou: %1$s</string>
+    <string name="remove_busy">O jogo está a ser importado ou o seu código a ser compilado. Tenta de novo quando terminar.</string>
     <string name="delete_save_title">Apagar jogo guardado</string>
     <string name="delete_save_text">Isto apaga o jogo guardado (o teu progresso), também o anterior guardado pela última reposição. Não pode ser desfeito: faz antes uma cópia do jogo guardado se talvez o quiseres mais tarde.\n\nFicam: os estados, as cópias de segurança, as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
     <string name="delete_save_go">Apagar</string>

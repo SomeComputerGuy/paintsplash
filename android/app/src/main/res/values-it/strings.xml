@@ -441,17 +441,18 @@
     <string name="res_scaled_down">%1$s× (%2$s, meno carico sulla GPU)</string>
     <string name="res_restart_now">Riavvia ora</string>
     <string name="res_restart_later">Più tardi</string>
-    <string name="backup_title">Importa / esporta i salvataggi</string>
+    <string name="backup_title">Backup e ripristino</string>
     <string name="backup_export_title">Esporta</string>
     <string name="backup_states">Stati (%1$d MB)</string>
     <string name="backup_save_file">Salva come file…</string>
     <string name="backup_scanning">Ricerca dei salvataggi…</string>
     <string name="backup_exporting">Esportazione…</string>
     <string name="backup_exported">Esportato in «%1$s».</string>
-    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash backup ….zip) o i file stessi insieme (tieni premuto il primo, poi tocca gli altri): i file di un salvataggio, slot1–5.bin e .png degli stati salvati. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash backup ….zip) o i file slot1–5.bin e .png degli stati salvati insieme (tieni premuto il primo, poi tocca gli altri). Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="restore_save_how">Scegli un backup fatto qui (Paint Splash backup ….zip) o i file di un salvataggio insieme (tieni premuto il primo, poi tocca gli altri). Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
     <string name="backup_choose_files">Scegli i file…</string>
     <string name="backup_picked_files">i file scelti</string>
-    <string name="backup_nothing_files">Nessun salvataggio né stati (slot1–5.bin) tra i file scelti.</string>
+    <string name="backup_nothing_files">Nessuno stato (slot1–5.bin) né impostazione tra i file scelti. Il salvataggio si ripristina con Ripristina salvataggio.</string>
     <string name="backup_import_title">Importa (sostituisce ciò che c\'è)</string>
     <string name="backup_import_states">Stati: slot %1$s</string>
     <string name="backup_import_go">Importa</string>
@@ -706,7 +707,12 @@
     <string name="remove_game_go">Rimuovi</string>
     <string name="remove_game_done">I file del gioco sono stati rimossi. Importa di nuovo il gioco per giocare; il salvataggio c\'è ancora.</string>
     <string name="remove_progress">%1$d di %2$d file</string>
-    <string name="remove_failed">Impossibile rimuovere %1$d file:\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="one">Impossibile rimuovere %1$d file:\n%2$s</item>
+        <item quantity="other">Impossibile rimuovere %1$d file:\n%2$s</item>
+    </plurals>
+    <string name="remove_error">La rimozione si è interrotta: %1$s</string>
+    <string name="remove_busy">Il gioco è in importazione o il suo codice in compilazione. Riprova quando ha finito.</string>
     <string name="delete_save_title">Elimina salvataggio</string>
     <string name="delete_save_text">Questo elimina il salvataggio del gioco (i tuoi progressi), anche quello precedente tenuto dall\'ultimo ripristino. Non si può annullare: fai prima un backup del salvataggio se potrebbe servirti più avanti.\n\nRestano: gli stati, i backup, le impostazioni e i file del gioco.\n\nIl gioco si riavvia senza salvataggio.</string>
     <string name="delete_save_go">Elimina</string>

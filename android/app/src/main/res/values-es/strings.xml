@@ -441,17 +441,18 @@
     <string name="res_scaled_down">%1$s× (%2$s, menos carga de GPU)</string>
     <string name="res_restart_now">Reiniciar ahora</string>
     <string name="res_restart_later">Más tarde</string>
-    <string name="backup_title">Importar / exportar partidas</string>
+    <string name="backup_title">Copia y restauración</string>
     <string name="backup_export_title">Exportar</string>
     <string name="backup_states">Estados (%1$d MB)</string>
     <string name="backup_save_file">Guardar como archivo…</string>
     <string name="backup_scanning">Buscando partidas…</string>
     <string name="backup_exporting">Exportando…</string>
     <string name="backup_exported">Exportado a «%1$s».</string>
-    <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash backup ….zip) o los archivos mismos juntos (mantén pulsado el primero y toca los demás): los archivos de una partida guardada, slot1–5.bin y .png de los estados guardados. Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
+    <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash backup ….zip) o los archivos slot1–5.bin y .png de los estados guardados juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
+    <string name="restore_save_how">Elige una copia hecha aquí (Paint Splash backup ….zip) o los archivos de una partida guardada juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
     <string name="backup_choose_files">Elegir archivos…</string>
     <string name="backup_picked_files">los archivos elegidos</string>
-    <string name="backup_nothing_files">No hay partida ni estados (slot1–5.bin) entre los archivos elegidos.</string>
+    <string name="backup_nothing_files">No hay estados (slot1–5.bin) ni ajustes entre los archivos elegidos. La partida se restaura con Restaurar partida.</string>
     <string name="backup_import_title">Importar (sustituye lo que hay)</string>
     <string name="backup_import_states">Estados: ranura %1$s</string>
     <string name="backup_import_go">Importar</string>
@@ -706,7 +707,12 @@
     <string name="remove_game_go">Quitar</string>
     <string name="remove_game_done">Los archivos del juego se han quitado. Importa el juego otra vez para jugar; tu partida sigue ahí.</string>
     <string name="remove_progress">%1$d de %2$d archivos</string>
-    <string name="remove_failed">No se pudieron quitar %1$d archivos:\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="one">No se pudo quitar %1$d archivo:\n%2$s</item>
+        <item quantity="other">No se pudieron quitar %1$d archivos:\n%2$s</item>
+    </plurals>
+    <string name="remove_error">Se detuvo la eliminación: %1$s</string>
+    <string name="remove_busy">Se está importando el juego o compilando su código. Inténtalo de nuevo cuando termine.</string>
     <string name="delete_save_title">Borrar partida</string>
     <string name="delete_save_text">Esto borra la partida del juego (tu progreso), también la anterior guardada por la última restauración. No se puede deshacer: haz antes una copia de la partida si quizá la quieras más tarde.\n\nSe quedan: los estados, las copias de seguridad, los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
     <string name="delete_save_go">Borrar</string>

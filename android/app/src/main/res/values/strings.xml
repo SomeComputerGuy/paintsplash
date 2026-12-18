@@ -464,7 +464,7 @@
     <string name="res_scaled_down">%1$s× (%2$s, less GPU load)</string>
     <string name="res_restart_now">Restart now</string>
     <string name="res_restart_later">Later</string>
-    <string name="backup_title">Import / export saves</string>
+    <string name="backup_title">Back up and restore</string>
     <string name="backup_export_title">Export</string>
     <string name="backup_settings">Settings (paired phones and device lists stay on this device)</string>
     <string name="backup_states">Save states (%1$d MB)</string>
@@ -472,10 +472,11 @@
     <string name="backup_scanning">Looking for saves…</string>
     <string name="backup_exporting">Exporting…</string>
     <string name="backup_exported">Exported to \"%1$s\".</string>
-    <string name="backup_import_how">Choose a backup made here (Paint Splash backup ….zip), or the files themselves together (long-press the first, then tap the others): the files of a game save, slot1–5.bin and .png of save states. If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
+    <string name="backup_import_how">Choose a backup made here (Paint Splash backup ….zip), or the slot1–5.bin and .png files of save states together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
+    <string name="restore_save_how">Choose a backup made here (Paint Splash backup ….zip), or the files of a game save together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
     <string name="backup_choose_files">Choose files…</string>
     <string name="backup_picked_files">the files picked</string>
-    <string name="backup_nothing_files">No game save or save states (slot1–5.bin) among the files picked.</string>
+    <string name="backup_nothing_files">No save states (slot1–5.bin) or settings among the files picked. A game save is restored with Restore save.</string>
     <string name="backup_import_title">Import (replaces what is there)</string>
     <string name="backup_import_settings">Settings</string>
     <string name="backup_import_states">Save states: slot %1$s</string>
@@ -732,7 +733,12 @@
     <string name="remove_game_go">Remove</string>
     <string name="remove_game_done">The game files are removed. Import the game again to play; your save is still there.</string>
     <string name="remove_progress">%1$d of %2$d files</string>
-    <string name="remove_failed">%1$d files could not be removed:\n%2$s</string>
+    <plurals name="remove_failed">
+        <item quantity="one">%1$d file could not be removed:\n%2$s</item>
+        <item quantity="other">%1$d files could not be removed:\n%2$s</item>
+    </plurals>
+    <string name="remove_error">The removal stopped: %1$s</string>
+    <string name="remove_busy">The game is being imported or its code compiled. Try again when that has finished.</string>
     <string name="delete_save_title">Delete save</string>
     <string name="delete_save_text">This deletes the game save (your progress), also the previous one kept by the last restore. It cannot be undone: back up the save first if you may want it later.\n\nKept: save states, backups, settings and the game files.\n\nThe game restarts without a save.</string>
     <string name="delete_save_go">Delete</string>

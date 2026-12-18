@@ -367,30 +367,78 @@ final class Backup {
         for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
     }
 
+    static final String REMOVE_GAME = "game", REMOVE_SAVE = "save";
+    private static final String PENDING_REMOVE = "pending-remove";
+
     static List<File> gameFiles(File base, File files, File noBackup) {
-        return java.util.Arrays.asList(new File(base, "game"), new File(base, "game-extracting"), new File(base, "game-before-extract"),
+        return java.util.Arrays.asList(new File(base, "game-extracting"), new File(base, "game-before-extract"), new File(base, "game"),
                 new File(base, "shaders"), new File(files, "game_icons"), new File(files, "game_font"), new File(files, "menu_sounds"),
                 new File(noBackup, "codecache"), new File(noBackup, "codecache_test"), new File(noBackup, "codecache-for-other"));
     }
 
     static List<File> saveFiles(File base) {
-        return java.util.Arrays.asList(new File(base, "save"), new File(base, "save-before-import"), new File(base, "save-importing"));
+        return java.util.Arrays.asList(new File(base, "save-before-import"), new File(base, "save-importing"), new File(base, "save"));
     }
 
     interface Counter { void at(int done, int total); }
 
-    static List<String> removeGame(File base, File files, File noBackup, SharedPreferences prefs, Counter progress) {
-        List<String> failed = remove(gameFiles(base, files, noBackup), progress);
-        if (!prefs.edit().remove("decomp_chosen").commit()) failed.add("decomp_chosen");
+    static void requestRemoval(File noBackup, String what) throws IOException {
+        File tmp = new File(noBackup, PENDING_REMOVE + ".new");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(what.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
+        if (!tmp.renameTo(new File(noBackup, PENDING_REMOVE))) throw new IOException("cannot store the removal request");
+        syncDir(noBackup);
+    }
+
+    static String pendingRemoval(File noBackup) {
+        try {
+            String what = new String(Files.readAllBytes(new File(noBackup, PENDING_REMOVE).toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            return what.equals(REMOVE_GAME) || what.equals(REMOVE_SAVE) ? what : null;
+        } catch (IOException none) {
+            return null;
+        }
+    }
+
+    static List<String> runRemoval(File base, File files, File noBackup, SharedPreferences prefs, Counter progress) throws IOException {
+        String what = pendingRemoval(noBackup);
+        List<String> failed = new ArrayList<>();
+        if (REMOVE_SAVE.equals(what)) failed = remove(saveFiles(base), progress);
+        else if (REMOVE_GAME.equals(what)) {
+            failed = remove(gameFiles(base, files, noBackup), progress);
+            if (!prefs.edit().remove("decomp_chosen").commit()) failed.add("decomp_chosen");
+        }
+        File marker = new File(noBackup, PENDING_REMOVE);
+        if (marker.exists() && !marker.delete()) throw new IOException("cannot clear the removal request");
+        syncDir(noBackup);
         return failed;
     }
 
-    static List<String> deleteSave(File base, Counter progress) { return remove(saveFiles(base), progress); }
-
-    static List<String> remove(List<File> what, Counter progress) {
+    static void recoverAtStart(File base, File files, File noBackup, File game) {
         List<File> all = new ArrayList<>();
-        for (File f : what) listTree(f, all);
+        for (File f : gameFiles(base, files, noBackup)) listTree(tombstone(f), all);
+        for (File f : saveFiles(base)) listTree(tombstone(f), all);
+        for (File f : all) f.delete();
+        File keep = new File(base, "game-before-extract");
+        if (game.exists()) deleteTree(keep);
+        else if (keep.exists()) keep.renameTo(game);
+    }
+
+    private static File tombstone(File f) { return new File(f.getParentFile(), f.getName() + "-removing"); }
+
+    private static List<String> remove(List<File> what, Counter progress) throws IOException {
         List<String> failed = new ArrayList<>();
+        for (File f : what) {
+            if (!exists(f)) continue;
+            if (!f.renameTo(tombstone(f))) {
+                failed.add(f.getPath());
+                break;
+            }
+            syncDir(f.getParentFile());
+        }
+        List<File> all = new ArrayList<>();
+        for (File f : what) listTree(tombstone(f), all);
         int done = 0;
         for (File f : all) {
             if (!f.delete() && exists(f)) failed.add(f.getPath());
