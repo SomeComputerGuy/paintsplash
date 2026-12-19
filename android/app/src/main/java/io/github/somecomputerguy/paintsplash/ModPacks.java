@@ -146,8 +146,10 @@ final class ModPacks {
         return out;
     }
 
+    private static final String ENABLED_HEADER = "# written by the app: enabled mod packs (in their loading order: the last wins) and their presets\n";
+
     private static String enabledText(File base, SharedPreferences prefs) {
-        StringBuilder b = new StringBuilder("# written by the app: enabled mod packs (in their loading order: the last wins) and their presets\n");
+        StringBuilder b = new StringBuilder(ENABLED_HEADER);
         for (String folder : order(base, prefs)) {
             b.append("pack\t").append(folder).append('\n');
             for (String line : prefs.getString(selKey(folder), "").split("\n")) {
@@ -158,11 +160,15 @@ final class ModPacks {
         return b.toString();
     }
 
-    static void writeEnabled(File base, SharedPreferences prefs) {
+    static void writeEnabled(File base, SharedPreferences prefs) { write(base, enabledText(base, prefs)); }
+
+    static void writeNone(File base) { write(base, ENABLED_HEADER); }
+
+    private static void write(File base, String text) {
         File d = dir(base);
         d.mkdirs();
         try (OutputStream out = new FileOutputStream(new File(d, "enabled.txt"))) {
-            out.write(enabledText(base, prefs).getBytes(StandardCharsets.UTF_8));
+            out.write(text.getBytes(StandardCharsets.UTF_8));
         } catch (IOException ignored) {
         }
     }
@@ -179,13 +185,6 @@ final class ModPacks {
         int n = 0;
         for (String folder : list(base)) if (isOn(prefs, folder)) n++;
         return n;
-    }
-
-    static void turnAllOff(File base, SharedPreferences prefs) {
-        SharedPreferences.Editor e = prefs.edit();
-        for (String folder : list(base)) e.remove(onKey(folder));
-        e.commit();
-        writeEnabled(base, prefs);
     }
 
     static void delete(File base, SharedPreferences prefs, String folder) {

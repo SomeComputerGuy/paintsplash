@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -210,21 +209,6 @@ std::atomic<float> g_gpu_ms{0};  // the network's GPU time per game frame, smoot
 bool g_loaded = false;
 std::mutex g_error_mutex;
 std::string g_error;  // why the last load failed
-bool g_marked = false;
-
-void mark_in_use(bool on) {
-    const char* path = getenv("PAINTSPLASH_FG_MARKER");
-    if (!path || !*path || on == g_marked) return;
-    g_marked = on;
-    if (!on) {
-        remove(path);
-        return;
-    }
-    FILE* f = fopen(path, "w");
-    if (f) fclose(f);
-    LOG("[fg] in use: %s", f ? "marked for the crash dialog" : strerror(errno));
-}
-
 void set_error(const std::string& e) {
     std::lock_guard<std::mutex> lk(g_error_mutex);
     g_error = e;
@@ -694,7 +678,6 @@ bool load(const Config& cfg) {
         set_error("this GPU can't write the image format frame generation needs");
         return false;
     }
-    mark_in_use(true);  // (on Mali, switching it on in play can lose the device before the network first runs)
     if (!create_pipelines()) {
         LOG("[fg] frame generation pipelines could not be created; frame generation disabled");
         set_error("the frame generation pipelines could not be created");
@@ -894,7 +877,6 @@ void unload() {
     g_loaded = false;
     g_gpu_ms = 0;
     set_error("");
-    mark_in_use(false);
     LOG("[fg] frame generation off");
 }
 

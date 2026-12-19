@@ -19,8 +19,9 @@ final class CrashReport {
     private static final String[] LOG_PARTS = {"--- last log lines ---", "  [log of the run]", "  [log of the previous run]", "  [crash buffer]",
             "  [trace]", "  [tombstone]", SESSION};
 
-    static final String[] NAMES = {"App version", "Android", "Device", "SoC", "GPU and driver", "Game code", "What happened", "Android's description"};
-    static final String GRAPHICS = "graphics: ", DRIVER_CHOSEN = "; driver chosen: ";
+    static final String[] NAMES = {"App version", "Android", "Device", "SoC", "GPU and driver", "Game release", "Game code", "What happened",
+            "Android's description"};
+    static final String GRAPHICS = "graphics: ", DRIVER_CHOSEN = "; driver chosen: ", GAME_LOG = "GAME LOG ";
 
     final String title, header, url, paste, fullText;
     final String[] facts;
@@ -47,7 +48,9 @@ final class CrashReport {
         if (head.length() > HEAD_MAX) head = head.substring(0, head.lastIndexOf('\n', HEAD_MAX) + 1) + "    (the rest of this part was left out to fit)\n";
 
         String[] facts = facts(head, logs, graphicsNow);
-        String title = shorten(facts[0] + ": " + facts[6] + " on " + facts[2], 200);
+        boolean user = head.startsWith(GAME_LOG);
+        String title = shorten((user ? "Report: " + facts[0] : facts[0] + ": " + facts[7]) + " on " + facts[2], 200);
+        String summary = "<details><summary>Paint Splash " + (user ? "game log" : "crash report") + "</summary>\n\n";
         String header = null, url = null;
         for (int cap = 400; cap >= 10; cap /= 2) {
             header = header(facts, cap, pasteHint);
@@ -56,7 +59,7 @@ final class CrashReport {
         }
 
         String fence = fence(head + logs);
-        String plain = "<details><summary>Paint Splash crash report</summary>\n\n" + fence + "text\n" + head + logs + fence + "\n\n</details>\n";
+        String plain = summary + fence + "text\n" + head + logs + fence + "\n\n</details>\n";
         if (plain.length() <= PASTE_MAX) return new CrashReport(facts, title, header, url, plain, head + logs);
 
         List<Part> parts = parts(logs);
@@ -70,7 +73,7 @@ final class CrashReport {
             }
             String packedLogs = s.toString();
             String b64 = java.util.Base64.getMimeEncoder(76, new byte[] {'\n'}).encodeToString(gzip(packedLogs));
-            String paste = "<details><summary>Paint Splash crash report</summary>\n\n" + headFence + "text\n" + head + headFence
+            String paste = summary + headFence + "text\n" + head + headFence
                     + "\n\nThe logs are packed with gzip and base64 to fit into one issue" + (left > 0 ? "; " + left + " early log lines were left out to fit" : "")
                     + ".\n\n```base64\n" + b64 + "\n```\n\n</details>\n";
             Part big = null;
@@ -147,13 +150,14 @@ final class CrashReport {
     private static String shorten(String s, int max) { return s.length() <= max ? s : s.substring(0, max - 3) + "..."; }
 
     private static final Pattern APP = Pattern.compile("(?m)^\\s*App (.+?), Android (\\S+) \\(API (\\d+)\\), (.*)$");
-    private static final Pattern GPU = Pattern.compile("(?m)^\\s*GPU (.+), driver (.+)$");
+    private static final Pattern GPU = Pattern.compile("(?m)^\\s*GPU ([^(].*), driver (.+)$");
     private static final Pattern VK_GPU = Pattern.compile("\\[vk\\] using: (.+), queue family");
     private static final Pattern VK_DRIVER = Pattern.compile("\\[vk\\] driver: (.+)");
     private static final Pattern APP_GPU = Pattern.compile("(?m)^\\s*" + GRAPHICS + "(.+)" + DRIVER_CHOSEN + "(.+)$");
     private static final Pattern COMMIT = Pattern.compile("(?m)^\\s*app commit (\\S+?),? ");
     private static final Pattern BOOT_COMMIT = Pattern.compile("\\[boot\\] \\S+ \\((\\S+)\\)");
     private static final Pattern CODE = Pattern.compile("(?m)game code (\\w+)");
+    private static final Pattern RELEASE = Pattern.compile("(?m)^\\s*(release (\\S+) \\(entry|game files: (CS-\\w+))");
     private static final Pattern WHAT = Pattern.compile("(?m)^(CRASH|EXIT): (.+)$");
     private static final Pattern DESCRIPTION = Pattern.compile("(?m)^\\s*description: (.+)$");
 
@@ -184,10 +188,12 @@ final class CrashReport {
                 : find(APP_GPU, head, 1) != null ? find(APP_GPU, head, 1) + ", " + find(APP_GPU, head, 2)
                 : find(APP_GPU, graphicsNow, 1) != null ? find(APP_GPU, graphicsNow, 1) + ", " + find(APP_GPU, graphicsNow, 2) : "unknown";
         Matcher w = WHAT.matcher(head);
-        String what = w.find() ? w.group(2).trim() : "unknown";
+        String what = w.find() ? w.group(2).trim() : head.startsWith(GAME_LOG) ? "no crash: game log sent by the user" : "unknown";
         String description = find(DESCRIPTION, head, 1);
         if (description == null || description.equals("-")) description = "none";
-        return new String[] {version + (commit.equals("unknown") ? "" : ", commit " + commit), android, device, soc, gpu,
+        Matcher r = RELEASE.matcher(head);
+        String release = r.find() ? or(r.group(2), r.group(3)) : "unknown";
+        return new String[] {version + (commit.equals("unknown") ? "" : ", commit " + commit), android, device, soc, gpu, release,
                 or(find(CODE, head, 1), null), what, description};
     }
 

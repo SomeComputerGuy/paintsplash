@@ -69,41 +69,27 @@ final class CrashLogs {
         return out;
     }
 
-    static boolean offerNew(Activity a, SharedPreferences prefs, Runnable then) {
+    static boolean offerNew(Activity a, SharedPreferences prefs, Runnable then, Runnable safe) {
         List<File> logs = list(a, prefs);
         if (logs.isEmpty()) return false;
         File newest = logs.get(0);
         if (newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
         prefs.edit().putLong("crash_seen_ms", newest.lastModified()).remove("crash_seen").apply();
-        showOffer(a, prefs, logs, then);
+        showOffer(a, prefs, logs, then, safe);
         return true;
     }
 
-    private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then) {
+    private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable safe) {
         GameDialog d = new GameDialog(a).title(R.string.crash_title).message(R.string.crash_text).cancelable(false).centred()
                 .info(() -> details(a, R.string.crash_info))
                 .button(R.string.crash_start_game, then).primary()
+                .button(R.string.crash_safe_mode, safe)
                 .button(R.string.crash_share, () -> {
                     share(a, prefs, logs.subList(0, 1));
                     then.run();
                 })
-                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, logs.get(0), () -> showOffer(a, prefs, logs, then), then));
-        // a mod pack may be why the game doesn't start: start without them (their files stay)
-        final File packsBase = filesBase(a);
-        if (ModPacks.countOn(packsBase, prefs) > 0)
-            d.button(R.string.crash_without_packs, () -> {
-                ModPacks.turnAllOff(packsBase, prefs);
-                then.run();
-            });
-        // frame generation was showing frames when it crashed (Lossless.dll's shaders on this GPU): start
-        // without it (Lossless.dll stays; Graphics > Frame generation turns it on again)
-        android.util.Log.i("paintsplash", "crash dialog: frame generation " + prefs.getBoolean("fg_enabled", false) + ", in the previous run "
-                + MainActivity.frameGenInPreviousRun());
-        if (prefs.getBoolean("fg_enabled", false) && MainActivity.frameGenInPreviousRun())
-            d.button(R.string.crash_without_fg, () -> {
-                prefs.edit().putBoolean("fg_enabled", false).remove("fg_risk_ok").commit();
-                then.run();
-            });
+                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, () -> read(logs.get(0)), false,
+                        () -> showOffer(a, prefs, logs, then, safe), then));
         d.show();
     }
 
@@ -111,18 +97,24 @@ final class CrashLogs {
         new GameDialog(a).title(R.string.setup_details).message(text).button(R.string.opt_ok, null).show();
     }
 
-    private static void reportOnGitHub(Activity a, SharedPreferences prefs, File log, Runnable back, Runnable then) {
-        String hint = a.getString(R.string.crash_github_paste);
+    private static String read(File log) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(log.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    private static void reportOnGitHub(Activity a, SharedPreferences prefs, java.util.function.Supplier<String> log, boolean gameLog, Runnable back,
+            Runnable then) {
+        String hint = a.getString(gameLog ? R.string.game_log_github_paste : R.string.crash_github_paste);
         String graphics = graphics(a, prefs);
+        GameDialog busy = new GameDialog(a).message(R.string.crash_github_collecting).cancelable(false);
+        busy.show();
         new Thread(() -> {
-            String text;
-            try {
-                text = new String(java.nio.file.Files.readAllBytes(log.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-            } catch (java.io.IOException e) {
-                text = "";
-            }
-            CrashReport r = CrashReport.build(text, logcat("--pid=" + android.os.Process.myPid(), RUN_LINES), hint, graphics);
+            CrashReport r = CrashReport.build(log.get(), logcat("--pid=" + android.os.Process.myPid(), RUN_LINES), hint, graphics);
             a.runOnUiThread(() -> {
+                if (!a.isDestroyed()) busy.dismiss();
                 if (a.isFinishing() || a.isDestroyed()) return;
                 android.text.SpannableStringBuilder f = new android.text.SpannableStringBuilder();
                 for (int i = 0; i < CrashReport.NAMES.length; i++) {
@@ -154,11 +146,11 @@ final class CrashLogs {
                 flp.topMargin = GameUi.px(a, 12);
                 preview.addView(full, flp);
                 new GameDialog(a).title(R.string.crash_github).message(R.string.crash_github_text).content(preview).cancelable(false).centred()
-                        .info(() -> details(a, R.string.crash_github_info))
-                        .button(R.string.opt_cancel, back)
+                        .info(() -> details(a, gameLog ? R.string.game_log_github_info : R.string.crash_github_info))
+                        .button(R.string.opt_cancel, back).destructive()
                         .imageButton(R.string.crash_github_send, R.drawable.crash_github, () -> {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(a.getString(R.string.crash_subject), r.paste));
+                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(a.getString(gameLog ? R.string.game_log_subject : R.string.crash_subject), r.paste));
                             try {
                                 a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(r.url)));
                             } catch (android.content.ActivityNotFoundException e) {
@@ -390,16 +382,24 @@ final class CrashLogs {
         boolean[] saves = {false};
         new GameDialog(a).title(R.string.game_log_share).message(R.string.game_log_text)
                 .toggle(a.getString(R.string.game_log_saves), false, on -> saves[0] = on)
-                .button(R.string.opt_cancel, null)
+                .button(R.string.opt_cancel, null).destructive()
+                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> {
+                    String head = gameLogHead(a, prefs, release, false, false);
+                    reportOnGitHub(a, prefs, () -> head, true, () -> askGameLog(a, prefs, release), () -> {});
+                })
                 .button(R.string.game_log_share_button, () -> shareGameLog(a, prefs, release, saves[0]))
                 .show();
     }
 
-    static void shareGameLog(Activity a, SharedPreferences prefs, String release, boolean saves) {
+    private static String gameLogHead(Activity a, SharedPreferences prefs, String release, boolean saves, boolean zone) {
         updateInfo(a, prefs);
-        String head = "GAME LOG " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(new java.util.Date())
+        return CrashReport.GAME_LOG + new java.text.SimpleDateFormat(zone ? "yyyy-MM-dd HH:mm:ss Z" : "yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
                 + "\n  game files: " + (release.isEmpty() ? "none or unknown" : release) + "\n" + Native.reportInfo()
                 + "  save files: " + (saves ? "included" : "not included") + "\n";
+    }
+
+    static void shareGameLog(Activity a, SharedPreferences prefs, String release, boolean saves) {
+        String head = gameLogHead(a, prefs, release, saves, true);
         new Thread(() -> {
             File zip = writeGameLog(a, head, saves);
             a.runOnUiThread(() -> {
@@ -493,6 +493,7 @@ final class CrashLogs {
         for (String p : ModPacks.list(filesBase(a)))
             packs.append(' ').append(p).append(ModPacks.isOn(prefs, p) ? " on;" : " off;");
         s.append("mod packs:").append(packs.length() > 0 ? packs : " none").append('\n');
+        if (MainActivity.safeStart) s.append("safe mode: yes (this start without frame generation and mod packs; the settings below are the saved ones)\n");
         s.append("Lossless.dll: ").append(dllInfo(MainActivity.frameGenDll(a))).append('\n');
         s.append("GPU drivers installed:").append(drivers(a)).append('\n');
         s.append(graphics(a, prefs)).append('\n');
