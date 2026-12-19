@@ -69,6 +69,10 @@ uint32_t containing(uint32_t addr);  // entry of the game function containing ad
 // save states: host functions by name, and one put at a given address (a state's own layout)
 PpcFunc host_by_name(const std::string& name);
 void place_host(uint32_t addr, PpcFunc fn, const std::string& name);
+struct HostName {
+    const char* name;
+    HostName(const char* name, PpcFunc fn);
+};
 bool seal_native_text() noexcept;
 bool native_text_sealed() noexcept;
 }  // namespace dispatch

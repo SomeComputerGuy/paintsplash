@@ -21,10 +21,11 @@ void axfx_free(Cpu* c, uint32_t p) {
 }
 void axfx_default_alloc_fn(Cpu* c) { ret(c, mem_default_alloc(arg(c, 0), 0x40)); }
 void axfx_default_free_fn(Cpu* c) { uint32_t p = arg(c, 0); if (p && p < mem::kRuntimeStart) mem_default_free(p); }
+const dispatch::HostName kAxfxAlloc("AXFXDefaultAlloc", axfx_default_alloc_fn), kAxfxFree("AXFXDefaultFree", axfx_default_free_fn);
 void ensure_default_hooks() {
     if (g_axfx_hooks_set) return;
-    if (!g_axfx_alloc_hook) g_axfx_alloc_hook = dispatch::register_host(axfx_default_alloc_fn, "AXFXDefaultAlloc");
-    if (!g_axfx_free_hook) g_axfx_free_hook = dispatch::register_host(axfx_default_free_fn, "AXFXDefaultFree");
+    if (!g_axfx_alloc_hook) g_axfx_alloc_hook = dispatch::register_host(axfx_default_alloc_fn, kAxfxAlloc.name);
+    if (!g_axfx_free_hook) g_axfx_free_hook = dispatch::register_host(axfx_default_free_fn, kAxfxFree.name);
     g_axfx_hooks_set = true;
 }
 void bus_ptrs(uint32_t ea, uint32_t out[3]) {

@@ -335,8 +335,20 @@ std::vector<std::pair<uint32_t, std::string>> host_functions() {
 }
 
 static std::unordered_map<std::string, PpcFunc> g_host_by_name;
+static std::unordered_map<std::string, PpcFunc>& static_host_names() {
+    static std::unordered_map<std::string, PpcFunc> m;
+    return m;
+}
+HostName::HostName(const char* n, PpcFunc fn) : name(n) { static_host_names()[n] = fn; }
 
 uint32_t register_host(PpcFunc fn, const char* name) {
+    uint32_t placed = 0;
+    {
+        std::shared_lock lk(g_other_mutex);
+        for (auto& [a, n] : g_host_names)
+            if (n == name) placed = a;
+    }
+    if (placed && lookup(placed) == fn) return placed;
     uint32_t a = g_next_host.fetch_add(8);
     set(a, fn);
     std::unique_lock lk(g_other_mutex);
@@ -348,7 +360,9 @@ uint32_t register_host(PpcFunc fn, const char* name) {
 PpcFunc host_by_name(const std::string& name) {
     std::shared_lock lk(g_other_mutex);
     auto it = g_host_by_name.find(name);
-    return it == g_host_by_name.end() ? nullptr : it->second;
+    if (it != g_host_by_name.end()) return it->second;
+    auto st = static_host_names().find(name);
+    return st == static_host_names().end() ? nullptr : st->second;
 }
 
 void place_host(uint32_t addr, PpcFunc fn, const std::string& name) {

@@ -81,8 +81,9 @@ HLE(nn_boss, Finalize__Q2_2nn4bossFv) {
 HLE(nn_boss, IsInitialized__Q2_2nn4bossFv) { std::lock_guard<std::mutex> lk(g_mutex); ret(c, g_init_counter > 0); }
 
 HLE(nn_boss, __dt__Q3_2nn4boss4TaskFv) { if (arg(c, 1) & 1) boss_delete(arg(c, 0)); ret(c, 0); }
+static const dispatch::HostName kTaskDtor("nn_boss.Task dtor", imp_nn_boss___dt__Q3_2nn4boss4TaskFv);
 HLE(nn_boss, __ct__Q3_2nn4boss4TaskFv) {
-    static const uint32_t vtable = make_vtable(16, imp_nn_boss___dt__Q3_2nn4boss4TaskFv, "nn_boss.Task dtor");
+    static const uint32_t vtable = make_vtable(16, imp_nn_boss___dt__Q3_2nn4boss4TaskFv, kTaskDtor.name);
     uint32_t obj = boss_new(arg(c, 0), 0x20);
     st32(obj, 0);
     memset(mem::ptr(obj + 8), 0, 8);
@@ -127,8 +128,9 @@ HLE(nn_boss, GetProcessedLength__Q3_2nn4boss4TaskCFPUi) { task_get(c, 3); }
 HLE(nn_boss, GetResult__Q3_2nn4boss4TaskCFPUi) { task_get(c, 4); }
 
 HLE(nn_boss, __dt__Q3_2nn4boss17PlayReportSettingFv) { if (arg(c, 1) & 1) boss_delete(arg(c, 0)); ret(c, 0); }
+static const dispatch::HostName kPlayReportSettingDtor("nn_boss.PlayReportSetting dtor", imp_nn_boss___dt__Q3_2nn4boss17PlayReportSettingFv);
 HLE(nn_boss, __ct__Q3_2nn4boss17PlayReportSettingFv) {
-    static const uint32_t vtable = make_vtable(40, imp_nn_boss___dt__Q3_2nn4boss17PlayReportSettingFv, "nn_boss.PlayReportSetting dtor");
+    static const uint32_t vtable = make_vtable(40, imp_nn_boss___dt__Q3_2nn4boss17PlayReportSettingFv, kPlayReportSettingDtor.name);
     uint32_t obj = boss_new(arg(c, 0), 0x1220);
     memset(mem::ptr(obj), 0, 0x1000);
     st8(obj + 0x2A, 125);
