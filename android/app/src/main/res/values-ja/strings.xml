@@ -473,6 +473,12 @@
     <string name="compile_continue">つづける</string>
     <string name="compile_stopping">停止中…</string>
     <string name="compile_cancelled">ゲームのコードの準備を止めました。</string>
+    <string name="extract_stop_title">取り出しを止めますか？</string>
+    <string name="extract_stop_text">次回は最初から取り出し直します。</string>
+    <string name="compile_stop_title">ゲームのコードの準備を止めますか？</string>
+    <string name="compile_stop_text">次回は止めたところからつづけます。</string>
+    <string name="work_keep_going">つづける</string>
+    <string name="work_stop">止める</string>
     <string name="res_original">オリジナル %1$s</string>
     <string name="res_auto">自動</string>
     <string name="opt_resolution_hint">自動はこの画面に合わせます。高いほど鮮明で負荷が多めです。</string>

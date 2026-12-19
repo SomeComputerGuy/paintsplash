@@ -474,6 +474,12 @@
     <string name="compile_continue">Continuer</string>
     <string name="compile_stopping">Arrêt…</string>
     <string name="compile_cancelled">La préparation du code du jeu a été arrêtée.</string>
+    <string name="extract_stop_title">Arrêter l\'extraction ?</string>
+    <string name="extract_stop_text">La prochaine fois, l\'extraction reprendra depuis le début.</string>
+    <string name="compile_stop_title">Arrêter la préparation du code du jeu ?</string>
+    <string name="compile_stop_text">La prochaine fois, elle reprendra là où elle s\'est arrêtée.</string>
+    <string name="work_keep_going">Continuer</string>
+    <string name="work_stop">Arrêter</string>
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatique</string>
     <string name="opt_resolution_hint">Automatique s\'adapte à cet écran. Plus haut est plus net et plus exigeant.</string>

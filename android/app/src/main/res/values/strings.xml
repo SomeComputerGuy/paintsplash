@@ -478,6 +478,12 @@
     <string name="compile_continue">Continue</string>
     <string name="compile_stopping">Stopping…</string>
     <string name="compile_cancelled">Preparing the game code was stopped.</string>
+    <string name="extract_stop_title">Stop extracting?</string>
+    <string name="extract_stop_text">Next time, extracting starts again from the beginning.</string>
+    <string name="compile_stop_title">Stop preparing the game code?</string>
+    <string name="compile_stop_text">Next time, it continues where it stopped.</string>
+    <string name="work_keep_going">Keep going</string>
+    <string name="work_stop">Stop</string>
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatic</string>
     <string name="opt_resolution_hint">Automatic fits this screen. Higher is sharper and more demanding.</string>

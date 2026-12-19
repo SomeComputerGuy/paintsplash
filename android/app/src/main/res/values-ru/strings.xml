@@ -476,6 +476,12 @@
     <string name="compile_continue">Продолжить</string>
     <string name="compile_stopping">Остановка…</string>
     <string name="compile_cancelled">Подготовка кода игры остановлена.</string>
+    <string name="extract_stop_title">Остановить извлечение?</string>
+    <string name="extract_stop_text">В следующий раз извлечение начнётся заново.</string>
+    <string name="compile_stop_title">Остановить подготовку кода игры?</string>
+    <string name="compile_stop_text">В следующий раз она продолжится с того места, где остановилась.</string>
+    <string name="work_keep_going">Продолжить</string>
+    <string name="work_stop">Остановить</string>
     <string name="res_original">Исходное %1$s</string>
     <string name="res_auto">Авто</string>
     <string name="opt_resolution_hint">Авто подстраивается под этот экран. Выше — чётче, но тяжелее.</string>

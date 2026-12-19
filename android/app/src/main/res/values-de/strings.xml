@@ -474,6 +474,12 @@
     <string name="compile_continue">Weiter</string>
     <string name="compile_stopping">Wird angehalten…</string>
     <string name="compile_cancelled">Das Vorbereiten des Spielcodes wurde angehalten.</string>
+    <string name="extract_stop_title">Entpacken anhalten?</string>
+    <string name="extract_stop_text">Beim nächsten Mal beginnt das Entpacken wieder von vorn.</string>
+    <string name="compile_stop_title">Vorbereiten des Spielcodes anhalten?</string>
+    <string name="compile_stop_text">Beim nächsten Mal geht es dort weiter, wo es angehalten wurde.</string>
+    <string name="work_keep_going">Weitermachen</string>
+    <string name="work_stop">Anhalten</string>
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatisch</string>
     <string name="opt_resolution_hint">Automatisch passt zu diesem Bildschirm. Höher ist schärfer und anspruchsvoller.</string>

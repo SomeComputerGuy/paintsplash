@@ -474,6 +474,12 @@
     <string name="compile_continue">Continua</string>
     <string name="compile_stopping">Interruzione…</string>
     <string name="compile_cancelled">La preparazione del codice del gioco è stata interrotta.</string>
+    <string name="extract_stop_title">Interrompere l\'estrazione?</string>
+    <string name="extract_stop_text">La prossima volta l\'estrazione ricomincerà dall\'inizio.</string>
+    <string name="compile_stop_title">Interrompere la preparazione del codice del gioco?</string>
+    <string name="compile_stop_text">La prossima volta riprenderà da dove si è interrotta.</string>
+    <string name="work_keep_going">Continua</string>
+    <string name="work_stop">Interrompi</string>
     <string name="res_original">Originale %1$s</string>
     <string name="res_auto">Automatico</string>
     <string name="opt_resolution_hint">Automatico si adatta a questo schermo. Più alto è più nitido e più impegnativo.</string>
