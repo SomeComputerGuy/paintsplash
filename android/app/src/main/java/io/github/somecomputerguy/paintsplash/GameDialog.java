@@ -80,6 +80,7 @@ final class GameDialog extends Dialog {
 
     /** The same, greyed out and without effect when `enabled` is false. */
     GameDialog button(int label, Runnable run, boolean enabled) {
+        if (label == R.string.opt_cancel || label == android.R.string.cancel) cancels.add(buttons.size());
         buttons.add(new Object[] {getContext().getString(label), run, enabled});
         return this;
     }
@@ -100,6 +101,7 @@ final class GameDialog extends Dialog {
     GameDialog primary() { primary = buttons.size() - 1; return this; }
 
     private final java.util.Set<Integer> red = new java.util.HashSet<>();
+    private final java.util.Set<Integer> cancels = new java.util.HashSet<>();
 
     GameDialog destructive() { red.add(buttons.size() - 1); return this; }
 
@@ -324,6 +326,16 @@ final class GameDialog extends Dialog {
             root.addView(slot, slp);
         } else root.addView(card, clp);
 
+        TextView m = null;
+        if (message != null) {
+            m = new TextView(c);
+            messageView = m;
+            m.setText(message);
+            m.setTextColor(GameUi.INK);
+            m.setTextSize(17);
+            m.setLineSpacing(0, 1.1f);
+        }
+        boolean inline = false;
         if (title != null) {
             GameUi.OutlinedText t = new GameUi.OutlinedText(c);
             t.setText(title);
@@ -336,26 +348,43 @@ final class GameDialog extends Dialog {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
             if (bare) lp.gravity = Gravity.CENTER_HORIZONTAL;
-            if (info == null) card.addView(t, lp);
+            t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int room = (within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - t.getMeasuredWidth() - px(20)
+                    - (info == null ? 0 : px(68));
+            int lines = 0;
+            if (m != null && room > 0) {
+                m.measure(View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+                lines = m.getLineCount();
+            }
+            inline = DialogLook.inline(content != null, lines);
+            if (info == null && !inline) card.addView(t, lp);
             else {
                 LinearLayout head = new LinearLayout(c);
                 head.setGravity(Gravity.CENTER_VERTICAL);
                 lp.bottomMargin = 0;
                 head.addView(t, lp);
-                head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
-                android.widget.ImageView i = new android.widget.ImageView(c);
-                i.setImageResource(R.drawable.setup_info);
-                i.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                i.setFocusable(true);
-                i.setContentDescription(c.getString(R.string.setup_details));
-                i.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
-                i.setImageTintList(GameUi.pressTint());
-                i.setOnClickListener(v -> info.run());
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(52), px(52));
-                ilp.leftMargin = px(16);
-                head.addView(i, ilp);
-                LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
-                hlp.bottomMargin = px(14);
+                if (inline) {
+                    LinearLayout.LayoutParams mlp = info == null ? new LinearLayout.LayoutParams(-2, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+                    mlp.leftMargin = px(20);
+                    mlp.bottomMargin = px(6);
+                    head.addView(m, mlp);
+                } else head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+                if (info != null) {
+                    android.widget.ImageView i = new android.widget.ImageView(c);
+                    i.setImageResource(R.drawable.setup_info);
+                    i.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    i.setFocusable(true);
+                    i.setContentDescription(c.getString(R.string.setup_details));
+                    i.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+                    i.setImageTintList(GameUi.pressTint());
+                    i.setOnClickListener(v -> info.run());
+                    LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(52), px(52));
+                    ilp.leftMargin = px(16);
+                    head.addView(i, ilp);
+                }
+                LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(info == null ? -2 : -1, -2);
+                hlp.bottomMargin = inline ? 0 : px(14);
+                if (info == null) hlp.gravity = Gravity.CENTER_HORIZONTAL;
                 card.addView(head, hlp);
             }
         }
@@ -363,15 +392,7 @@ final class GameDialog extends Dialog {
         // message and content scroll together when they don't fit; the toggles and the buttons stay in view below
         LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
-        if (message != null) {
-            TextView m = new TextView(c);
-            messageView = m;
-            m.setText(message);
-            m.setTextColor(GameUi.INK);
-            m.setTextSize(17);
-            m.setLineSpacing(0, 1.1f);
-            body.addView(m, new LinearLayout.LayoutParams(-1, -2));
-        }
+        if (m != null && !inline) body.addView(m, new LinearLayout.LayoutParams(-1, -2));
         if (content != null) body.addView(content, new LinearLayout.LayoutParams(-1, -2));
         ScrollView scroll = new ScrollView(c) {
             @Override
@@ -386,12 +407,13 @@ final class GameDialog extends Dialog {
         };
         GameUi.themeScroll(scroll);
         scroll.addView(body);
-        this.scroll = scroll;
-        if (!bare) card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
         List<View> rows = new ArrayList<>();
         // (more than a few: they scroll with the message, else they and the buttons would not fit a phone held
         // sideways, the GamePad device's menu)
         boolean scrollToggles = toggles.size() > 3;
+        boolean scrolls = !bare && (!inline || scrollToggles);
+        this.scroll = scrolls ? scroll : null;
+        if (scrolls) card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
         for (Object[] t : toggles) {
             View r = toggleRow(t);
             rows.add(r);
@@ -403,6 +425,7 @@ final class GameDialog extends Dialog {
             // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
             GameUi.ButtonRows row = new GameUi.ButtonRows(c, px(12));
             row.centre = centred || bare;
+            java.util.Set<Integer> drawRed = DialogLook.red(cancels, red);
             for (int i = 0; i < buttons.size(); i++) {
                 Object[] b = buttons.get(i);
                 Runnable run = (Runnable) b[1];
@@ -414,8 +437,8 @@ final class GameDialog extends Dialog {
                     if (run != null) run.run();
                 });
                 GameUi.artButton(v, i == primaryIndex());
-                if (red.contains(i)) GameUi.redButton(v);
-                v.outlines = GameUi.valueEdge(i == primaryIndex() && !red.contains(i));
+                if (drawRed.contains(i)) GameUi.redButton(v);
+                v.outlines = GameUi.valueEdge(i == primaryIndex() && !drawRed.contains(i));
                 v.setMaxLines(1);
                 v.fit = 0.5f;
                 v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
