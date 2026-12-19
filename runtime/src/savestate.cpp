@@ -39,7 +39,7 @@
 #include "gx2/gx2_cmd.h"
 #include "input.h"
 #include "mem_writes.h"
-#include "gameid.h"
+#include "state_id.h"
 #include "release.h"
 #include "no_destroy.h"
 

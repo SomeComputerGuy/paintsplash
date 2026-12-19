@@ -24,7 +24,6 @@ std::string sha256_file(const std::string& path);
 bool select(const std::string& sha256, uint32_t entry);
 
 uint64_t title_id(const std::string& gameDir);
-uint64_t state_id(const std::string& gameDir);
 release::Id dump_release(release::Id code, uint64_t title);
 
 std::string game_rpx_path(const std::string& gameDir);
