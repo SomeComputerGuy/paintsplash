@@ -88,8 +88,8 @@ Setup accepts one format: a decrypted Cemu archive (`.wua`) of your own dump.
 | Release | Title ID | Version | SHA-256 of `code/main.rpx` | Status |
 | --- | --- | --- | --- | --- |
 | USA | `00050000-1F600A00` | 16 | `0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc` | Tested |
-| Japan | `00050000-1F600900` | 16 | same as USA | Tested (v0.1.0-rc1) |
-| Europe | `00050000-1F600B00` | 0 | `6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2` | Tested (v0.1.0-rc1) |
+| Japan | `00050000-1F600900` | 16 | same as USA | Tested |
+| Europe | `00050000-1F600B00` | 0 | `6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2` | Tested |
 
 Archives made by different tools differ byte for byte, so compare the executable, not the archive.
 Setup refuses other versions of the game.
@@ -106,7 +106,7 @@ Checked on the AYN Thor with the USA release:
 - The Thor's own controls, the controller setup and the performance overlay.
 - GamePad-only sounds play through the device speakers.
 - Backing up, restoring and deleting the game save.
-- The European and Japanese releases (v0.1.0-rc1). A save from one release loads in the others.
+- All three releases, in all their languages. A save from one release loads in the others.
 
 Not tested yet:
 
