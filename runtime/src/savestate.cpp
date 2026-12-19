@@ -72,6 +72,7 @@ namespace gfx {
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_dump(const std::string& path, int frames_ahead);
+int pictures_pending();
 }
 namespace dispatch { std::vector<std::pair<uint32_t, std::string>> host_functions(); }
 PpcFunc dynload_resolve(const std::string& key);
@@ -648,6 +649,8 @@ bool do_save(int slot, bool quiet) {
         message("%s: not saved (%s)", slot_label(slot, true).c_str(), why.c_str());
         return fail(why);
     }
+    gfx::request_tv_dump(slot_path(slot, "png"), 0);
+    gx2_ss_drain();
     auto payload = std::make_shared<Writer>();
     put_section(*payload, kSecThreads, threads_w);
     Writer w;
@@ -687,7 +690,6 @@ bool do_save(int slot, bool quiet) {
     h.cpu_size = sizeof(Cpu);
     h.controller = input::pro_controller() ? 2 : 1;
     h.reserved = 0;
-    gfx::request_tv_dump(slot_path(slot, "png"), 0);
     if (use_streaming_save(save_path())) {
         g_writes++;
         struct Done { ~Done() { g_writes--; } } guard;
@@ -1078,7 +1080,7 @@ bool wait_while_paused() {
     g_hold_cv.wait(lk, [] { return !g_paused.load(); });
     return true;
 }
-int writes_pending() { return g_writes.load() + g_leaving.load(); }
+int writes_pending() { return g_writes.load() + g_leaving.load() + gfx::pictures_pending(); }
 void set_memory_headroom(int mb) { g_headroom_mb = mb; }
 
 void set_auto_interval(int minutes) {

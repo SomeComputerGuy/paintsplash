@@ -48,4 +48,5 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size);
 void flush();                    // submit queued GPU work
 void wait_idle();                // block until the GPU finished
 void draw_done(bool idle);
+void take_tv_dumps();
 }  // namespace gfx

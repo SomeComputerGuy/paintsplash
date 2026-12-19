@@ -483,7 +483,10 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_INVALIDATE: gfx::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
     case OP_FLUSH: gfx::flush(); break;
-    case OP_DRAW_DONE: gfx::draw_done(n && p[0]); break;
+    case OP_DRAW_DONE:
+        if (n && p[0]) gfx::take_tv_dumps();
+        gfx::draw_done(n && p[0]);
+        break;
     case OP_QUERY: query_exec(p[0], p[1], p[2]); break;
     case OP_SPECIAL_STATE: if (n >= 2 && p[0] <= 9) g_special_state[p[0]] = p[1]; break;
     case OP_STREAMOUT_CTX: {
