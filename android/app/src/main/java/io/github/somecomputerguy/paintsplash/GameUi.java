@@ -639,7 +639,11 @@ final class GameUi {
             this.gap = gap;
         }
 
-        private boolean oneRow() { return getChildCount() <= ONE_ROW && !wrapped; }
+        private boolean oneRow() {
+            int texts = 0;
+            for (int i = 0; i < getChildCount(); i++) if (!art(getChildAt(i))) texts++;
+            return texts <= ONE_ROW && !wrapped;
+        }
 
         @Override
         protected void onMeasure(int wSpec, int hSpec) {

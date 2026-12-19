@@ -135,7 +135,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         applyOrientation(this, prefs);
-        if (fgMarker == null) fgMarker = new FrameGenMarker(frameGenMarker(this));
         if (state != null) importSaveOnly = state.getBoolean(STATE_IMPORT_SAVE_ONLY);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
@@ -161,6 +160,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (GraphicsPresets.ramMb(this) < AREA_HEADSTART_MB) setenv("PAINTSPLASH_AREA_HEADSTART", "1");
             applyEnvironment();
             CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
+            ModPacks.writeEnabled(baseDir(), prefs);
             if (Os.getenv("PAINTSPLASH_DUMP_SHADERS") == null) Backup.deleteTree(new File(baseDir(), "shaders"));
             // the game's release (meta.xml) before the library loads: its address constants are worked out then
             setenv("PAINTSPLASH_RELEASE", PadLink.release(PadLink.gameId(new File(gameDir()).getParentFile())));
@@ -738,7 +738,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!crashOffered) {
             crashOffered = true;
             CrashLogs.recordExit(this, prefs);
-            if (CrashLogs.offerNew(this, prefs, this::checkAndStart)) return;
+            if (CrashLogs.offerNew(this, prefs, this::checkAndStart, this::startSafe)) return;
         }
         // the GPU driver lost the device last time (it hung): offer another driver before the game starts
         if (!gpuLostOffered) {
@@ -754,9 +754,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         File play = baseDir();
         boolean offerStates = startMode() != START_INTRO && !usedStateSlots(play).isEmpty();
         if (offerStates) Native.setStartHold(true);
-        if (!frameGenOn()) {
+        if (!frameGenOn() || safeStart) {
             try {
                 Os.unsetenv("PAINTSPLASH_LSFG_DLL");
+                if (safeStart) Os.unsetenv("PAINTSPLASH_FPS_GENERATED");
             } catch (ErrnoException ignored) {
             }
         }
@@ -781,6 +782,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean crashOffered;  // once per process: the offer before the game starts
+
+    static boolean safeStart;
+
+    private void startSafe() {
+        safeStart = true;
+        CrashLogs.updateInfo(this, prefs);
+        ModPacks.writeNone(baseDir());
+        checkAndStart();
+    }
 
     private boolean gpuLostOffered;
 
@@ -2489,7 +2499,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void exitNow() {
         if (onExit != null) onExit.run();
-        fgMarker.clear();
         finishAndRemoveTask();
         System.exit(0);
     }
@@ -2819,13 +2828,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static File frameGenDll(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
-    // exists while the renderer has shown generated frames in this run (lsfg.cpp): read by the crash dialog
-    static File frameGenMarker(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "in_use"); }
-
-    private static FrameGenMarker fgMarker;
-
-    static boolean frameGenInPreviousRun() { return fgMarker != null && fgMarker.previousRunUsedIt(); }
-
     private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll(this).exists() && frameGenAllowed(); }
 
     // Mali GPUs: frame generation can hang the GPU there; it runs only after the player accepted a
@@ -2867,7 +2869,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float hz = displayHz();
         setenv("PAINTSPLASH_DISPLAY_HZ", String.valueOf(Math.round(hz)));
         preferDisplayMode(frameGenOn() ? Math.round(hz) : 0);
-        setenv("PAINTSPLASH_FG_MARKER", frameGenMarker(this).getAbsolutePath());
         setenv("PAINTSPLASH_LSFG_RISK_OK", prefs.getBoolean("fg_risk_ok", false) ? "1" : "0");
         if (!frameGenOn()) return;
         setenv("PAINTSPLASH_LSFG_DLL", frameGenDll(this).getAbsolutePath());
