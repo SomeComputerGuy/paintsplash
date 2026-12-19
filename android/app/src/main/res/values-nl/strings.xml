@@ -472,6 +472,12 @@
     <string name="compile_continue">Verder</string>
     <string name="compile_stopping">Stoppen…</string>
     <string name="compile_cancelled">Spelcode voorbereiden is gestopt.</string>
+    <string name="extract_stop_title">Uitpakken stoppen?</string>
+    <string name="extract_stop_text">De volgende keer begint het uitpakken opnieuw vanaf het begin.</string>
+    <string name="compile_stop_title">Spelcode voorbereiden stoppen?</string>
+    <string name="compile_stop_text">De volgende keer gaat het verder waar het gestopt is.</string>
+    <string name="work_keep_going">Doorgaan</string>
+    <string name="work_stop">Stoppen</string>
     <string name="res_original">Origineel %1$s</string>
     <string name="res_auto">Automatisch</string>
     <string name="opt_resolution_hint">Automatisch past op dit scherm. Hoger is scherper en zwaarder.</string>

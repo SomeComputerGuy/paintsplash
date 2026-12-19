@@ -472,6 +472,12 @@
     <string name="compile_continue">Continuar</string>
     <string name="compile_stopping">A parar…</string>
     <string name="compile_cancelled">A preparação do código do jogo foi parada.</string>
+    <string name="extract_stop_title">Parar a extração?</string>
+    <string name="extract_stop_text">Da próxima vez, a extração começa de novo desde o início.</string>
+    <string name="compile_stop_title">Parar a preparação do código do jogo?</string>
+    <string name="compile_stop_text">Da próxima vez, continua onde parou.</string>
+    <string name="work_keep_going">Continuar</string>
+    <string name="work_stop">Parar</string>
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automática</string>
     <string name="opt_resolution_hint">Automática cabe neste ecrã. Mais alta é mais nítida e mais exigente.</string>

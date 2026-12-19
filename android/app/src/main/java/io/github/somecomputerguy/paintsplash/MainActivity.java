@@ -661,16 +661,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean preview() {
         String p = Os.getenv("PAINTSPLASH_PREVIEW");
         if (p == null) return false;
-        if (p.equals("compile")) {
+        if (p.equals("compile") || p.equals("extract")) {
+            boolean extract = p.equals("extract");
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
             TextView t = cardText();
-            t.setText(R.string.compile_running);
+            t.setText(extract ? R.string.extract_running : R.string.compile_running);
             TextView detail = cardText();
             box.addView(statusLine(t, detail));
             PaintProgressBar bar = new PaintProgressBar(this);
             bar.setMax(1000);
-            setContentView(bannerScreen(box, workFooter(bar, GameUi.redButton(cardButton(getString(android.R.string.cancel), v -> {}, false)))));
+            workCancel = GameUi.redButton(cardButton(getString(android.R.string.cancel), v -> askStopWork(extract, () -> {}), false));
+            setContentView(bannerScreen(box, workFooter(bar, workCancel)));
             final long t0 = android.os.SystemClock.elapsedRealtime();
             final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.post(new Runnable() {
@@ -679,7 +681,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     long ms = (android.os.SystemClock.elapsedRealtime() - t0) % 60000;
                     int done = (int) (ms * 27 / 60000);
                     bar.setProgress((int) (ms * 1000 / 60000));
-                    detail.setText(getString(R.string.compile_detail, done, 27, ms / 60000, ms / 1000 % 60));
+                    detail.setText(extract ? getString(R.string.extract_detail_short, done * 100, 2700)
+                            : getString(R.string.compile_detail, done, 27, ms / 60000, ms / 1000 % 60));
                     h.postDelayed(this, 250);
                 }
             });
@@ -1977,7 +1980,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (!started) {  // the start page: a controller's A / B as in the menus; its back button does nothing (it left the app)
-            KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, false);
+            boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
+            KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, work);
+            if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                if (k.getAction() == KeyEvent.ACTION_UP) workCancel.performClick();
+                return true;
+            }
             return k == null || super.dispatchKeyEvent(k);
         }
         int code = e.getKeyCode();
@@ -2665,15 +2673,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         PaintProgressBar bar = new PaintProgressBar(this);
         bar.setMax(1000);
         TextView[] cancel = new TextView[1];
-        cancel[0] = GameUi.barButton(this, getString(android.R.string.cancel), v -> {
+        Runnable stop = () -> {
             WorkService.Work.markCancelled();
             if (extract) Native.extractCancel();
             else Native.compileCancel();
             cancel[0].setEnabled(false);
             cancel[0].setAlpha(0.5f);
             cancel[0].setText(R.string.compile_stopping);
-        }, false, true);
+        };
+        cancel[0] = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(extract, stop), false, true);
         GameUi.redButton(cancel[0]);
+        workCancel = cancel[0];
         View screen = bannerScreen(box, workFooter(bar, cancel[0]));
         setContentView(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
         final View myRoot = screenRoot;
@@ -2699,8 +2709,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
+    private TextView workCancel;
+    private GameDialog stopDialog;
+
+    private void askStopWork(boolean extract, Runnable stop) {
+        if (stopDialog != null && stopDialog.isShowing()) return;
+        stopDialog = new GameDialog(this).title(extract ? R.string.extract_stop_title : R.string.compile_stop_title)
+                .message(extract ? R.string.extract_stop_text : R.string.compile_stop_text)
+                .button(R.string.work_keep_going, null)
+                .button(R.string.work_stop, stop).destructive();
+        stopDialog.show();
+    }
+
     /** A job of WorkService.Work finished (called on the main thread, possibly in a later activity). */
     void workFinished(int kind, String err, boolean cancelled) {
+        if (stopDialog != null) {
+            stopDialog.dismiss();
+            stopDialog = null;
+        }
         if (padCodeArrived && kind == WorkService.Work.COMPILE) {  // stopped for the code a phone made: it is ready now
             padCodeArrived = false;
             checkAndStart();
@@ -2708,6 +2734,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (kind == WorkService.Work.EXTRACT) {
             GameWidget.refresh(this);
+            if (cancelled) err = null;
             if (err == null) checkAndStart();  // checks the extracted executable against this build
             else showSetup(getString(R.string.extract_failed, err), true);
         } else if (err == null && !cancelled) {
