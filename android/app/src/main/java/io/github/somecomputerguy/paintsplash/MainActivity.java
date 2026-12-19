@@ -1931,11 +1931,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setPerfItems(b);
     }
 
+    boolean perfBottom() { return prefs.getInt("perf_screen", 0) == 1; }
+
+    void setPerfScreen(int screen) {
+        prefs.edit().putInt("perf_screen", screen).apply();
+        controls.setPerfMoveMode(false);
+    }
+
     // drag mode: the overlay follows the finger until a tap elsewhere
     void movePerfOverlay() {
         if (!prefs.getBoolean("perf_hud", false)) setPerfHud(true);
-        controls.setPerfMoveMode(true);
+        controls.setPerfMoveMode(perfMovable());
     }
+
+    boolean perfMovable() { return !(perfBottom() && drcDisplay != null && drcDisplay.perfHere()); }
 
     void resetPerfOverlay() {
         prefs.edit().remove("perf_line_x").remove("perf_line_y").apply();

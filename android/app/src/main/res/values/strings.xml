@@ -285,6 +285,8 @@
     <string name="opt_perf_hint">Frame rate, load and temperatures</string>
     <string name="opt_perf_move">Move the overlay</string>
     <string name="opt_perf_move_hint">Closes the menu: drag the overlay with a finger, tap elsewhere when done</string>
+    <string name="opt_perf_screen">Overlay screen</string>
+    <string name="opt_perf_screen_hint">Top: one line, can be moved. Bottom: in the empty black bar above or below the GamePad picture on the lower screen, in up to 3 rows.</string>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="opt_preset">Preset</string>
     <string name="opt_preset_hint">Sets rendering resolution, dynamic resolution, sharper textures and sharper ambient occlusion in one step. Changing one of them makes it Custom.</string>

@@ -405,21 +405,49 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         private final android.graphics.Paint perfText = ControlsView.perfPaint(), perfBg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final float[] perfPic = new float[4], perfBox = new float[4];
+        private final float[] perfPic = new float[4], perfGeo = new float[10], perfBlockGeo = new float[10];
+        private String perfBlockLine, perfBlockItems;
+        private java.util.List<String> perfBlockRows;
+        private final float[] perfBlockBox = new float[5];
 
-        String perfPlaced() {
+        java.util.List<String> perfPlaced() {
             ControlsView cv = activity.controlsView();
-            String line = cv == null || !cv.perfInDefaultPlace() ? null : cv.perfLine();
+            String line = cv == null || !activity.perfBottom() ? null : cv.perfLine();
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
             if (line == null || line.isEmpty() || tv || remoteActive.getAsBoolean() || vw == 0 || vh == 0) return null;
             DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, perfPic);
-            float size = ControlsView.perfLineSize(perfText, line, vw, vh);
-            return PerfLine.place(perfText.measureText(line), size, 0, 0, vw, perfPic[1], menuShown ? menu : null, perfBox) ? line : null;
+            return perfBlock(line, vw, vh);
+        }
+
+        private java.util.List<String> perfBlock(String line, int vw, int vh) {
+            float[] g = perfGeo;
+            g[0] = vw; g[1] = vh;
+            System.arraycopy(perfPic, 0, g, 2, 4);
+            for (int i = 0; i < 4; i++) g[6 + i] = menuShown ? menu[i] : -1;
+            boolean geo = java.util.Arrays.equals(g, perfBlockGeo);
+            if (!line.equals(perfBlockLine) || !geo) {
+                String items = line.replaceAll("[0-9]", "");
+                java.util.List<String> kept = null;
+                if (geo && perfBlockRows != null && items.equals(perfBlockItems)) {
+                    perfText.setTextSize(perfBlockBox[4]);
+                    kept = PerfLine.keep(line, perfBlockRows, perfText::measureText, vw, menuShown ? menu : null, perfBlockBox);
+                }
+                if (kept == null) {
+                    float size = PerfLine.textSize(vw, vh);
+                    perfText.setTextSize(size);
+                    kept = PerfLine.block(line, perfText::measureText, size, vw, vh, perfPic, menuShown ? menu : null, perfBlockBox);
+                }
+                perfBlockRows = kept;
+                perfBlockLine = line;
+                perfBlockItems = items;
+                System.arraycopy(g, 0, perfBlockGeo, 0, g.length);
+            }
+            return perfBlockRows;
         }
 
         private void drawPerf(Canvas c) {
-            String line = perfPlaced();
-            if (line != null) ControlsView.drawPerfLine(c, line, perfBox, perfText.getTextSize(), perfText, perfBg);
+            java.util.List<String> rows = perfPlaced();
+            if (rows != null) ControlsView.drawPerfRows(c, rows, perfBlockBox, perfBlockBox[4], perfText, perfBg);
         }
 
         private void drawMenu(Canvas c) {

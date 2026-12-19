@@ -915,8 +915,6 @@ final class ControlsView extends View {
                 p.cpuPercent, p.gpuPercent, p.fgGpuMs, p.cpuTemp, p.gpuTemp, p.batteryTemp, settings);
     }
 
-    boolean perfInDefaultPlace() { return perf != null && perfFx < 0 && !perfMoveMode && perfDragPointer < 0; }
-
     static Paint perfPaint() {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(android.graphics.Typeface.DEFAULT);
@@ -933,17 +931,24 @@ final class ControlsView extends View {
     }
 
     static void drawPerfLine(Canvas c, String text, float[] box, float size, Paint paint, Paint bg) {
+        drawPerfRows(c, java.util.Collections.singletonList(text), box, size, paint, bg);
+    }
+
+    static void drawPerfRows(Canvas c, java.util.List<String> rows, float[] box, float size, Paint paint, Paint bg) {
         bg.setColor(0x8C000000);
         c.drawRoundRect(box[0], box[1], box[2], box[3], size * 0.3f, size * 0.3f, bg);
         paint.setColor(0xF2FFFFFF);
-        c.drawText(text, box[0] + size / 2, (box[1] + box[3] - paint.ascent() - paint.descent()) / 2, paint);
+        paint.setTextSize(size);
+        float cx = (box[0] + box[2]) / 2, mid = (paint.ascent() + paint.descent()) / 2;
+        for (int i = 0; i < rows.size(); i++)
+            c.drawText(rows.get(i), cx - paint.measureText(rows.get(i)) / 2, box[1] + size * (0.75f + 1.25f * i) - mid, paint);
     }
 
     private final float[] perfBox4 = new float[4];
 
     private void drawPerfHud(Canvas canvas) {
         String line = perfLine();
-        if (line == null || (perfInDefaultPlace() && perfElsewhere != null && perfElsewhere.getAsBoolean())
+        if (line == null || (perfElsewhere != null && perfElsewhere.getAsBoolean())
                 || (line.isEmpty() && !perfMoveMode)) {
             perfRect.setEmpty();
             return;

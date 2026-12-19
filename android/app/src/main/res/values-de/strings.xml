@@ -284,6 +284,8 @@
     <string name="opt_perf_hint">Bildrate, Last und Temperaturen</string>
     <string name="opt_perf_move">Overlay verschieben</string>
     <string name="opt_perf_move_hint">Schließt das Menü: Zieh das Overlay mit dem Finger, tippe danach woanders hin</string>
+    <string name="opt_perf_screen">Bildschirm des Overlays</string>
+    <string name="opt_perf_screen_hint">Oben: eine Zeile, verschiebbar. Unten: im freien schwarzen Streifen über oder unter dem GamePad-Bild auf dem unteren Bildschirm, in bis zu 3 Zeilen.</string>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="opt_preset">Voreinstellung</string>
     <string name="opt_preset_hint">Stellt Renderauflösung, dynamische Auflösung, schärfere schräge Texturen und schärfere Umgebungsverdeckung in einem Schritt ein. Ändert man eins davon, wird es Eigene.</string>
