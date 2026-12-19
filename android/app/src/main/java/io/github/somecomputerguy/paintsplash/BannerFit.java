@@ -5,6 +5,7 @@ final class BannerFit {
     static final float TITLE_L = 514, TITLE_T = 56, TITLE_R = 1610, TITLE_B = 287;
     static final float FREE_L = 460, FREE_R = 1440;
     static final float MARGIN = 0.04f;
+    static final float KEEP_L = 500, KEEP_T = 220, KEEP_R = 1510, KEEP_B = 990;
 
     private BannerFit() {}
 
@@ -18,6 +19,16 @@ final class BannerFit {
         }
         float fit = Math.min((fr - fl) / (TITLE_R - TITLE_L), (fb - ft) / (TITLE_B - TITLE_T));
         return at(Math.min(fit, Math.max(r / IMAGE_W, b / IMAGE_H)), fl, ft, fr, fb, r, b);
+    }
+
+    static float[] keep(float w, float h) {
+        float s = Math.min(Math.max(w / IMAGE_W, h / IMAGE_H), Math.min(w / (KEEP_R - KEEP_L), h / (KEEP_B - KEEP_T)));
+        return new float[] {s, keepShift(w, s, IMAGE_W, KEEP_L, KEEP_R), keepShift(h, s, IMAGE_H, KEEP_T, KEEP_B)};
+    }
+
+    private static float keepShift(float w, float s, float image, float l, float r) {
+        float centred = (w - image * s) / 2;
+        return w > image * s ? centred : clamp(centred, -l * s, w - r * s);
     }
 
     static float[] box(float[] p, float w, float h, float m) {
