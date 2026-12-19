@@ -1401,9 +1401,9 @@ final class OptionsMenu extends Dialog {
                 on -> a.prefs.edit().putBoolean("cs_task_perf", on).apply());
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
-        String[] boosts = new String[11];
+        String[] boosts = new String[13];
         for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_audio_boost_off) : a.getString(R.string.opt_audio_boost_db, i);
-        choice(R.string.opt_audio_boost, 0, boosts, Math.max(0, Math.min(10, a.prefs.getInt("audio_boost_db", 0))), i -> {
+        choice(row(R.string.opt_audio_boost, 0), boosts, Math.max(0, Math.min(12, a.prefs.getInt("audio_boost_db", 0))), false, i -> {
             a.prefs.edit().putInt("audio_boost_db", i).apply();
             Native.setOption("audio_boost_db", i);
         });
@@ -1974,13 +1974,25 @@ final class OptionsMenu extends Dialog {
     }
 
     private void choice(int label, int hint, String[] values, int cur, IntSetter set) {
-        choice(row(label, hint), values, cur, set);
+        choice(row(label, hint), values, cur, true, set);
     }
 
     private void choice(LinearLayout r, String[] values, int cur, IntSetter set) {
+        choice(r, values, cur, true, set);
+    }
+
+    private void choice(LinearLayout r, String[] values, int cur, boolean wrap, IntSetter set) {
         int idx = Math.max(0, Math.min(values.length - 1, cur));
-        Runnable dec = () -> { sound(MenuSounds.DECIDE); set.set((idx + values.length - 1) % values.length); fill(); };
-        Runnable inc = () -> { sound(MenuSounds.DECIDE); set.set((idx + 1) % values.length); fill(); };
+        Runnable dec = () -> {
+            int to = MenuRules.step(idx, values.length, -1, wrap);
+            if (!wrap && to == idx) return;
+            sound(MenuSounds.DECIDE); set.set(to); fill();
+        };
+        Runnable inc = () -> {
+            int to = MenuRules.step(idx, values.length, 1, wrap);
+            if (!wrap && to == idx) return;
+            sound(MenuSounds.DECIDE); set.set(to); fill();
+        };
         if (gameStyle) {
             int h = valueH();
             GameUi.OutlinedText value = valueButton(values[idx], true, true);

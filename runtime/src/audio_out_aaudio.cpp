@@ -245,7 +245,7 @@ void set_paused(bool paused) {
 float master_volume() { return g_gain.load(); }
 bool master_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_VOLUME") != nullptr; }
 void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
-void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 10) / 20.0f); }
+void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 12) / 20.0f); }
 bool gamepad_sounds() { return g_gamepad_sounds.load(); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
 bool gamepad_sounds_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
