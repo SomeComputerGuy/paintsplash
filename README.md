@@ -159,7 +159,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 
 - [x] Back up, restore and delete the game save
 - [x] Save states (v0.1.0-rc1; may have issues, see Known problems)
-- [ ] Back up and restore settings (in the app, untested)
+- [x] Back up and restore settings
 
 ### Controls
 
