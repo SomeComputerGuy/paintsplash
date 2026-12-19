@@ -14,7 +14,6 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 
 final class PauseScreen extends Dialog {
     private final DrcDisplay below;
@@ -26,17 +25,14 @@ final class PauseScreen extends Dialog {
         this.below = below;
     }
 
-    static View logoAndResume(Context c, Runnable resume, boolean shown) {
+    static View logoAndResume(Context c, Runnable resume, boolean split) {
         int w = c.getResources().getDisplayMetrics().widthPixels, h = c.getResources().getDisplayMetrics().heightPixels;
         int logoW = Math.round(Math.min(w * 0.8f, h * 0.7f * 4)), logoH = logoW / 4;
-        LinearLayout col = new LinearLayout(c);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
+        FrameLayout col = new FrameLayout(c);
         ImageView logo = new ImageView(c);
         logo.setImageResource(R.drawable.pause_logo);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         logo.setContentDescription(c.getString(R.string.pause_title));
-        col.addView(logo, new LinearLayout.LayoutParams(logoW, logoH));
         GameUi.OutlinedText b = new GameUi.OutlinedText(c);
         b.setText(c.getString(R.string.pause_resume));
         b.setOnClickListener(v -> resume.run());
@@ -44,20 +40,37 @@ final class PauseScreen extends Dialog {
         b.outlines = GameUi.valueEdge(true);
         b.setMaxLines(1);
         b.fit = 0.5f;
-        b.setFocusableInTouchMode(shown);
+        b.setFocusableInTouchMode(true);
         int bh = Math.round(logoH * 0.42f);
         b.setPadding(bh / 2, 0, bh / 2, 0);
         b.setMinWidth(Math.round(logoW * 0.4f));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, bh);
-        blp.topMargin = Math.round(logoH * 0.15f);
+        if (split) logo.setTranslationY(-(Math.round(logoH * 0.15f) + bh) / 2f);
+        col.addView(logo, new FrameLayout.LayoutParams(logoW, logoH, Gravity.CENTER));
+        int edge = h / 18;
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-2, bh, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        blp.bottomMargin = edge;
         col.addView(b, blp);
-        if (shown) b.post(b::requestFocus);
+        b.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                WindowInsets in = v.getRootWindowInsets();
+                if (in == null) return;
+                blp.bottomMargin = Math.max(edge, in.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() | WindowInsets.Type.mandatorySystemGestures()).bottom);
+                v.setLayoutParams(blp);
+                int top = h - blp.bottomMargin - bh;
+                if (!split && (h + logoH) / 2 > top) logo.setTranslationY((top - h) / 2f);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {}
+        });
+        b.post(b::requestFocus);
         return col;
     }
 
     static View fill(Context c) {
         ImageView bg = new ImageView(c);
-        bg.setImageResource(R.drawable.setup_background);
+        bg.setImageResource(R.drawable.pause_background);
         bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
         return bg;
     }
@@ -70,12 +83,16 @@ final class PauseScreen extends Dialog {
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         w.getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         FrameLayout root = new FrameLayout(getContext());
-        ImageView banner = new ImageView(getContext());
-        banner.setImageResource(R.drawable.pause_banner);
-        banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        root.addView(banner, new FrameLayout.LayoutParams(-1, -1));
         split = below != null && below.showPause(this::dismiss);
-        if (!split) root.addView(logoAndResume(getContext(), this::dismiss, true), new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        if (split) {
+            ImageView banner = new ImageView(getContext());
+            banner.setImageResource(R.drawable.pause_banner);
+            banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            root.addView(banner, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            root.addView(fill(getContext()), new FrameLayout.LayoutParams(-1, -1));
+            root.addView(logoAndResume(getContext(), this::dismiss, false), new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        }
         setContentView(root);
         WindowInsetsController ic = w.getInsetsController();
         if (ic != null) {
