@@ -18,6 +18,7 @@
 #include "../audio_out.h"
 #include "../disc/wua.h"
 #include "../gameid.h"
+#include "../state_id.h"
 #include "../crash_info.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
