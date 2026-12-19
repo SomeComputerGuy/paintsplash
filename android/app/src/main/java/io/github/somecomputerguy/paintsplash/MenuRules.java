@@ -6,6 +6,11 @@ final class MenuRules {
 
     private MenuRules() {}
 
+    static int step(int idx, int n, int dir, boolean wrap) {
+        int to = idx + dir;
+        return wrap ? (to + n) % n : Math.max(0, Math.min(n - 1, to));
+    }
+
     static boolean vsyncLive(int rate) { return rate == FrameRate.OFF; }
 
     static boolean layoutLive(boolean secondDisplay, boolean drcThere, boolean gameThere) {
