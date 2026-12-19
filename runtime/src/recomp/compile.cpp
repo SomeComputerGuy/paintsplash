@@ -128,8 +128,6 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 
     // Modules are cut at every perModule-th entry of the unpatched executable, so mod pack patches
     // (CodePatch) change only the modules that hold patched code; code caves get modules of their own.
-    // Each module's object file is named by a hash of everything its code depends on: the cache keeps
-    // the unchanged ones, and switching packs back finds the earlier objects.
     size_t perModule = clamp_per_module(opt.perModule);
     std::vector<uint32_t> cuts;
     {
