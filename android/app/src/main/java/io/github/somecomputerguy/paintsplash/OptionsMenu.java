@@ -975,6 +975,11 @@ final class OptionsMenu extends Dialog {
     private void perfPage() {
         pageTitle(R.string.opt_perf);
         toggle(R.string.perf_show, 0, a.prefs.getBoolean("perf_hud", false), a::setPerfHud);
+        if (a.hasSecondDisplay()) {
+            choice(R.string.opt_perf_screen, R.string.opt_perf_screen_hint, a.getResources().getStringArray(R.array.menu_screens),
+                    a.perfBottom() ? 1 : 0, a::setPerfScreen);
+            if (!a.drcOnSecondDisplay() || a.gameOnSecondDisplay()) dimLast();
+        }
         int bits = a.prefs.getInt("perf_items", PerfLine.ALL);
         for (int i = 0; i < MainActivity.PERF_BITS.length; i++) {
             int bit = MainActivity.PERF_BITS[i];
@@ -982,6 +987,7 @@ final class OptionsMenu extends Dialog {
             toggle(MainActivity.PERF_LABELS[i], 0, (bits & bit) != 0, on -> a.setPerfItem(bit, on));
             if (!a.prefs.getBoolean("perf_hud", false)) dimLast();
         }
+        if (!a.perfMovable()) return;
         submenu(R.string.opt_perf_move, R.string.opt_perf_move_hint, "", () -> {
             a.movePerfOverlay();
             dismiss();

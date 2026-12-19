@@ -280,6 +280,8 @@
     <string name="opt_perf_hint">Taxa de fotogramas, carga e temperaturas</string>
     <string name="opt_perf_move">Mover a sobreposição</string>
     <string name="opt_perf_move_hint">Fecha o menu: arrasta a sobreposição com um dedo, toca noutro ponto quando acabares</string>
+    <string name="opt_perf_screen">Ecrã da sobreposição</string>
+    <string name="opt_perf_screen_hint">Em cima: uma linha, que podes mover. Em baixo: na faixa preta livre por cima ou por baixo da imagem do GamePad no ecrã inferior, em até 3 linhas.</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="opt_preset">Predefinição</string>
     <string name="opt_preset_hint">Define a resolução de renderização, a resolução dinâmica, as texturas inclinadas mais nítidas e a oclusão do ambiente mais nítida de uma vez. Mudar uma delas torna-a Personalizada.</string>

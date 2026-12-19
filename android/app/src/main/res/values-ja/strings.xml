@@ -284,6 +284,8 @@
     <string name="opt_perf_hint">フレームレート、負荷、温度</string>
     <string name="opt_perf_move">表示を動かす</string>
     <string name="opt_perf_move_hint">メニューを閉じます：指で表示をドラッグし、終わったら別の場所をタップ</string>
+    <string name="opt_perf_screen">表示する画面</string>
+    <string name="opt_perf_screen_hint">上：1行で表示。動かせます。下：下の画面のGamePad画像の上か下の空いている黒い帯に、最大3行で表示。</string>
     <string name="opt_perf_reset">位置をもどす</string>
     <string name="opt_preset">プリセット</string>
     <string name="opt_preset_hint">レンダリング解像度、動的解像度、「斜めのテクスチャをくっきり」、「くっきりしたアンビエントオクルージョン」を一度に設定します。どれかを変えるとカスタムになります。</string>

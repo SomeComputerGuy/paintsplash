@@ -284,6 +284,8 @@
     <string name="opt_perf_hint">Частота кадров, нагрузка и температуры</string>
     <string name="opt_perf_move">Двигать оверлей</string>
     <string name="opt_perf_move_hint">Закрывает меню: тащите оверлей пальцем; коснитесь в другом месте, когда закончите</string>
+    <string name="opt_perf_screen">Экран оверлея</string>
+    <string name="opt_perf_screen_hint">Верхний: одна строка, можно двигать. Нижний: в свободной чёрной полосе над или под изображением GamePad на нижнем экране, до 3 строк.</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="opt_preset">Пресет</string>
     <string name="opt_preset_hint">Задаёт разрешение рендера, динамическое разрешение, чёткие текстуры под углом и чёткое затенение окружения за один шаг. Если изменить одно из них, станет «Свои».</string>
