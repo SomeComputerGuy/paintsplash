@@ -51,16 +51,7 @@ Steps:
 3. Wait while the app extracts the game and compiles its code on the device. This happens once,
    and again after an app update that changes the recompiler.
 
-### Known problems in v0.0.1
-
-- Save states do not work.
-- While the game code compiles, Android may close other apps, including the launcher and the
-  keyboard.
-- If you stop the compile, resuming it can fail with an out-of-memory error.
-
-v0.1.0 fixes all three.
-
-### Known problems in v0.1.0
+### Known problems
 
 - Save states may have issues: after loading one, some textures can look wrong (for example, Mario grey).
 - The game cannot be paused while the options menu is open.
