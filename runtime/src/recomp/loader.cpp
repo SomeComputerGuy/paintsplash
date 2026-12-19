@@ -15,7 +15,6 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
-#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -156,7 +155,6 @@ std::string code_cache_key(const std::string& rpxPath, const std::string& featur
 }
 
 namespace {
-constexpr int kKeepSets = 4;  // manifests (code sets) whose objects stay in the cache (mod packs per save file: 3 lists + one)
 std::string manifest_path(const std::string& dir, const std::string& key) {
     uint8_t h[20];
     disc::sha1((const uint8_t*)key.data(), key.size(), h);
@@ -178,6 +176,17 @@ bool manifest_objects(const std::string& dir, const std::string& key, std::vecto
     }
     return !out.empty();
 }
+
+void keep_only(const std::string& dir, const std::string& path, const std::vector<std::string>& objects) {
+    std::set<std::string> keep(objects.begin(), objects.end());
+    if (DIR* d = opendir(dir.c_str())) {
+        while (dirent* e = readdir(d)) {
+            std::string n = e->d_name;
+            if ((n.rfind("set_", 0) == 0 && dir + "/" + n != path) || (n.rfind("m_", 0) == 0 && !keep.count(n))) unlink((dir + "/" + n).c_str());
+        }
+        closedir(d);
+    }
+}
 }  // namespace
 
 bool code_cache_ready(const std::string& dir, const std::string& key) {
@@ -186,6 +195,7 @@ bool code_cache_ready(const std::string& dir, const std::string& key) {
     struct stat st;
     for (auto& o : objs)
         if (stat((dir + "/" + o).c_str(), &st) != 0) return false;
+    keep_only(dir, manifest_path(dir, key), objs);
     return true;
 }
 
@@ -209,38 +219,7 @@ bool finish_code_cache(const std::string& dir, const std::string& key, const std
         err = "cannot write " + path;
         return false;
     }
-    // keep the objects of the newest manifests (this one included), remove the rest
-    std::vector<std::pair<long, std::string>> sets;
-    std::vector<std::string> files;
-    if (DIR* d = opendir(dir.c_str())) {
-        while (dirent* e = readdir(d)) {
-            std::string n = e->d_name;
-            struct stat st;
-            if (n.rfind("set_", 0) == 0 && n.find('.') == std::string::npos && stat((dir + "/" + n).c_str(), &st) == 0)
-                sets.push_back({(long)st.st_mtime, n});
-            else if (n.rfind("m_", 0) == 0)
-                files.push_back(n);
-        }
-        closedir(d);
-    }
-    std::sort(sets.rbegin(), sets.rend());
-    std::set<std::string> keep(objects.begin(), objects.end());
-    for (size_t i = 0; i < sets.size(); i++) {
-        std::string s = read_file(dir + "/" + sets[i].second);
-        size_t sep = s.find("\n---\n");
-        if ((int)i >= kKeepSets && dir + "/" + sets[i].second != path) {
-            unlink((dir + "/" + sets[i].second).c_str());
-            continue;
-        }
-        for (size_t p = 0; sep != std::string::npos && p < sep;) {
-            size_t e = s.find('\n', p);
-            if (e == std::string::npos || e > sep) e = sep;
-            keep.insert(s.substr(p, e - p));
-            p = e + 1;
-        }
-    }
-    for (auto& f : files)
-        if (!keep.count(f)) unlink((dir + "/" + f).c_str());
+    keep_only(dir, path, objects);
     return true;
 }
 
@@ -385,7 +364,6 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
         err = "no compiled code for this game and mod packs in " + dir;
         return false;
     }
-    utimes(manifest_path(dir, key).c_str(), nullptr);  // the newest set: its objects stay (finish_code_cache)
     size_t objects = 0;
     for (auto& name : objectFiles) {
         auto buf = llvm::MemoryBuffer::getFile(dir + "/" + name);
