@@ -1591,6 +1591,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             drcDisplay.setMenu(menuBottom(), menuPlace(true));
         }
         drcDisplay.setTvPicture(gameOnSecondDisplay());
+        drcDisplay.setBanner(!started && resumed);
         drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));
     }
 

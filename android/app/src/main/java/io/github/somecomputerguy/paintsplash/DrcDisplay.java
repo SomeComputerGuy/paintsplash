@@ -151,8 +151,41 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         activity.menuScreenChanged();
     }
 
+    private Presentation banner;
+    private boolean bannerWanted;
+    private int bannerFailed = -1;
+
+    void setBanner(boolean on) {
+        bannerWanted = on;
+        update();
+    }
+
+    private void updateBanner() {
+        Display d = bannerWanted && screen == null ? available() : null;
+        if (banner != null && (d == null || banner.getDisplay().getDisplayId() != d.getDisplayId())) {
+            Presentation old = banner;
+            banner = null;
+            old.dismiss();
+        }
+        if (banner != null || d == null || d.getDisplayId() == bannerFailed) return;
+        Presentation p = new Banner(activity, d);
+        p.setOnDismissListener(x -> {
+            if (banner != p) return;
+            banner = null;
+            handler.post(this::update);
+        });
+        try {
+            banner = p;
+            p.show();
+        } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException e) {
+            banner = null;
+            bannerFailed = d.getDisplayId();
+        }
+    }
+
     void release() {
         wanted = false;
+        bannerWanted = false;
         clearFailure();
         update();
         displays.unregisterDisplayListener(this);
@@ -176,6 +209,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     private void update() {
+        updateBanner();
         Display d = wanted && remote == null ? available() : null;
         if (screen != null && (d == null || screen.getDisplay().getDisplayId() != d.getDisplayId())) {
             dismissScreen(screen);
@@ -212,6 +246,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     private void displayEvent(int id) {
         if (id == failedDisplay) clearFailure();
+        if (id == bannerFailed) bannerFailed = -1;
         update();
     }
 
@@ -223,6 +258,37 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     @Override
     public void onDisplayChanged(int id) { displayEvent(id); }
+
+    private static final class Banner extends Presentation {
+        Banner(Context outer, Display d) { super(outer, d); }
+
+        @Override
+        protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            setCancelable(false);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            android.widget.ImageView art = new android.widget.ImageView(getContext());
+            art.setImageResource(R.drawable.pause_banner);
+            art.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+            art.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                android.graphics.drawable.Drawable img = art.getDrawable();
+                if (img == null || img.getIntrinsicWidth() <= 0) return;
+                float[] p = BannerFit.keep(r - l, b - t);
+                float s = p[0] * BannerFit.IMAGE_W / img.getIntrinsicWidth();
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setScale(s, s);
+                m.postTranslate(p[1], p[2]);
+                art.setImageMatrix(m);
+            });
+            setContentView(art);
+            getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }
+    }
 
     /** the presentation: a black window with the picture surface over the whole display */
     private final class Screen extends Presentation implements SurfaceHolder.Callback {
