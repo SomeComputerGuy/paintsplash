@@ -2462,16 +2462,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final long until = android.os.SystemClock.uptimeMillis() + 60000;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(new Runnable() {
-            long pictureBy;
-
             @Override
             public void run() {
-                // the state, then its picture (written on its own, a moment later; at most 2 s more)
-                File bin = stateFile(baseDir(), 8, "bin"), png = stateFile(baseDir(), 8, "png");
-                long now = android.os.SystemClock.uptimeMillis();
-                if (Native.stateWritesPending() != 0 && now < until) { h.postDelayed(this, 200); return; }
-                if (pictureBy == 0) pictureBy = now + 2000;
-                if (png.lastModified() + 1000 < bin.lastModified() && now < pictureBy) h.postDelayed(this, 100);
+                if (Native.stateWritesPending() != 0 && android.os.SystemClock.uptimeMillis() < until) h.postDelayed(this, 200);
                 else exitNow();
             }
         }, 200);

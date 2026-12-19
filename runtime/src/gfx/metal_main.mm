@@ -521,6 +521,11 @@ static void service_tv_dumps() {
             ++it;
         }
 }
+void take_tv_dumps() {
+    end_encoder();
+    service_tv_dumps();
+}
+int pictures_pending() { return 0; }
 
 static void dump_tv(uint64_t frame) {
     char name[64];

@@ -2745,6 +2745,10 @@ static void png_chunk(FILE* f, const char* type, const uint8_t* data, uint32_t l
     fwrite(c, 1, 4, f);
 }
 
+static std::atomic<int> g_pictures_writing{0};
+static std::atomic<unsigned> g_png_parts{0};
+int pictures_pending() { return g_pictures_writing.load(); }
+
 static bool write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_t h) {
     std::vector<uint8_t> raw((size_t)(w * 4 + 1) * h);
     for (uint32_t y = 0; y < h; y++) {
@@ -2754,7 +2758,8 @@ static bool write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_
     uLongf clen = compressBound(raw.size());
     std::vector<uint8_t> comp(clen);
     if (compress2(comp.data(), &clen, raw.data(), raw.size(), 6) != Z_OK) return false;
-    FILE* f = fopen(path, "wb");
+    std::string part = std::string(path) + ".part" + std::to_string(++g_png_parts);
+    FILE* f = fopen(part.c_str(), "wb");
     if (!f) return false;
     static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     fwrite(sig, 1, 8, f);
@@ -2763,8 +2768,11 @@ static bool write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_
     png_chunk(f, "IHDR", ihdr, 13);
     png_chunk(f, "IDAT", comp.data(), (uint32_t)clen);
     png_chunk(f, "IEND", nullptr, 0);
-    fclose(f);
-    return true;
+    bool ok = !ferror(f);
+    ok = fclose(f) == 0 && ok;
+    if (ok) ok = rename(part.c_str(), path) == 0;
+    if (!ok) remove(part.c_str());
+    return ok;
 }
 
 static float half_to_float(uint16_t h) {
@@ -2879,11 +2887,13 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
                 }
             }
             if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote %s (%ux%u)", file.c_str(), W, h);
+            if (async) g_pictures_writing--;
         };
         if (async) std::thread(encode).detach();
         else encode();
     };
     if (async) {
+        g_pictures_writing++;
         on_complete(write);
     } else {
         wait_idle();
@@ -3003,6 +3013,12 @@ static bool tv_dump_pending() {
     for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end(); ++it)
         if (it->first <= R.frame) return true;
     return false;
+}
+void take_tv_dumps() {
+    if (!tv_dump_pending()) return;
+    end_pass();
+    take_pending_tv(true);
+    service_tv_dumps();
 }
 
 // performance overlay: game frame times over one-second windows, and running totals for the average
