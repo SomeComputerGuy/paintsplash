@@ -445,7 +445,7 @@
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_text">I file del gioco non sono stati trovati o non corrispondono al codice del gioco in questa app.\n\nL\'app ha bisogno dei file del gioco estratti dalla stessa copia del gioco. Usa «Scegli il .wua del gioco» o «Scegli la cartella del gioco» in questa schermata per estrarre il tuo archivio .wua su questo dispositivo in:\n\n%1$s\n\nProblema: %2$s</string>
-    <string name="setup_welcome">Benvenuto!\n\nQuesta app non contiene file del gioco. Avvia la tua copia di Paper Mario: Color Splash per Wii U (versione americana o europea).\n\nScegli un archivio Cemu del tuo gioco (.wua).\n\nL\'app estrae poi i file del gioco e prepara il codice del gioco per questo dispositivo. Succede una sola volta e richiede un po\' di tempo, a seconda del processore del dispositivo.</string>
+    <string name="setup_welcome">Benvenuto!\n\nQuesta app non contiene file del gioco. Avvia la tua copia di Paper Mario: Color Splash per Wii U (versione americana, europea o giapponese).\n\nScegli un archivio Cemu del tuo gioco (.wua).\n\nL\'app estrae poi i file del gioco e prepara il codice del gioco per questo dispositivo. Succede una sola volta e richiede un po\' di tempo, a seconda del processore del dispositivo.</string>
     <string name="setup_problem">I file del gioco trovati non funzionano: %1$s</string>
     <string name="setup_copy">Copia il tuo archivio .wua nella cartella dell\'app, poi scegli “Usa i file nella cartella dell\'app”.</string>
     <string name="setup_files_bad">I file del gioco trovati non funzionano. Scegli di nuovo il tuo archivio .wua.</string>

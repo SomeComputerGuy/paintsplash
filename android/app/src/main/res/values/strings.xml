@@ -449,7 +449,7 @@
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_text">The game files were not found or don\'t match the game code in this app.\n\nThe app needs the game files extracted from the same copy of the game. Use “Choose your game .wua” or “Choose your game folder” on this screen to extract your .wua archive on this device into:\n\n%1$s\n\nProblem: %2$s</string>
-    <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of Paper Mario: Color Splash for Wii U (USA or European version).\n\nChoose a Cemu archive of your game (.wua).\n\nThe app then extracts the game files and prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
+    <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of Paper Mario: Color Splash for Wii U (USA, European or Japanese version).\n\nChoose a Cemu archive of your game (.wua).\n\nThe app then extracts the game files and prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
     <string name="setup_problem">The game files found don\'t work: %1$s</string>
     <string name="setup_copy">Copy your .wua archive into the app\'s folder, then choose “Use the files in the app\'s folder”.</string>
     <string name="setup_files_bad">The game files found don\'t work. Choose your .wua archive again.</string>

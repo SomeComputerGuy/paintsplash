@@ -443,7 +443,7 @@
         <item>D-pad rechts</item>
     </string-array>
     <string name="setup_text">De spelbestanden zijn niet gevonden of passen niet bij de spelcode in deze app.\n\nDe app heeft de spelbestanden nodig, uitgepakt uit hetzelfde exemplaar van het spel. Gebruik “Kies je .wua van het spel” of “Kies je spelmap” op dit scherm om je .wua-archief op dit apparaat uit te pakken naar:\n\n%1$s\n\nProbleem: %2$s</string>
-    <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS- of Europese versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nDe app pakt dan de spelbestanden uit en bereidt de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
+    <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS-, Europese of Japanse versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nDe app pakt dan de spelbestanden uit en bereidt de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
     <string name="setup_problem">De gevonden spelbestanden werken niet: %1$s</string>
     <string name="setup_copy">Kopieer je .wua-archief naar de map van de app en kies dan “Gebruik de bestanden in de map van de app”.</string>
     <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je .wua-archief opnieuw.</string>

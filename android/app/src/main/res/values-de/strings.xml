@@ -445,7 +445,7 @@
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_text">Die Spieldateien wurden nicht gefunden oder passen nicht zum Spielcode in dieser App.\n\nDie App braucht die Spieldateien, entpackt aus derselben Kopie des Spiels. Mit „Spiel-.wua auswählen“ oder „Spielordner auswählen“ auf diesem Bildschirm entpackst du dein .wua-Archiv auf diesem Gerät nach:\n\n%1$s\n\nProblem: %2$s</string>
-    <string name="setup_welcome">Willkommen!\n\nDiese App enthält keine Spieldateien. Sie spielt deine eigene Kopie von Paper Mario: Color Splash für Wii U (US- oder europäische Version).\n\nWähle ein Cemu-Archiv deines Spiels (.wua).\n\nDie App entpackt dann die Spieldateien und bereitet den Spielcode für dieses Gerät vor. Das passiert einmal und dauert je nach Prozessor des Geräts eine Weile.</string>
+    <string name="setup_welcome">Willkommen!\n\nDiese App enthält keine Spieldateien. Sie spielt deine eigene Kopie von Paper Mario: Color Splash für Wii U (US-, europäische oder japanische Version).\n\nWähle ein Cemu-Archiv deines Spiels (.wua).\n\nDie App entpackt dann die Spieldateien und bereitet den Spielcode für dieses Gerät vor. Das passiert einmal und dauert je nach Prozessor des Geräts eine Weile.</string>
     <string name="setup_problem">Die gefundenen Spieldateien funktionieren nicht: %1$s</string>
     <string name="setup_copy">Kopiere dein .wua-Archiv in den App-Ordner und wähle dann „Dateien im App-Ordner verwenden“.</string>
     <string name="setup_files_bad">Die gefundenen Spieldateien funktionieren nicht. Wähle dein .wua-Archiv erneut.</string>
