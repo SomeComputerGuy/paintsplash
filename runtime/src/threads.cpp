@@ -1139,29 +1139,64 @@ HLE(coreinit, OSSetThreadPriority) {
     ret(c, 1);
 }
 HLE(coreinit, OSGetMainCoreId) { ret(c, 1); }
+static uint32_t g_defaults[3];
+static std::mutex g_defaults_m;
+static void park_default(HostThread* ht) {
+    ht->started = true;
+    ht->service = true;
+    ht->wait_kind = W_SERVICE;
+    ht->wst.store(kParked);
+}
+static std::string default_name(uint32_t core) { return "Default Core " + std::to_string(core); }
 HLE(coreinit, OSGetDefaultThread) {
     uint32_t core = arg(c, 0);
     if (core > 2) { ret(c, 0); return; }
-    static uint32_t defaults[3] = {};
-    static std::mutex defaults_m;
-    std::lock_guard<std::mutex> lk(defaults_m);
-    if (!defaults[core]) {
+    std::lock_guard<std::mutex> lk(g_defaults_m);
+    if (!g_defaults[core]) {
         uint32_t stack = mem::runtime_alloc(0x100000, 0x100);
         uint32_t t = mem::runtime_alloc(osthread::kSize, 8);
-        HostThread* ht = create_thread(t, 0, 0, 0, stack + 0x100000, 0x100000, 16, 1u << core);
-        ht->started = true;
-        ht->service = true;
-        ht->wait_kind = W_SERVICE;
-        ht->wst.store(kParked);
+        park_default(create_thread(t, 0, 0, 0, stack + 0x100000, 0x100000, 16, 1u << core));
         st32(t + 0x5BC, 2);
-        char name[24];
-        snprintf(name, sizeof name, "Default Core %u", core);
-        uint32_t nm = mem::runtime_alloc((uint32_t)strlen(name) + 1);
-        mem::write_cstr(nm, name, (uint32_t)strlen(name) + 1);
+        const std::string name = default_name(core);
+        uint32_t nm = mem::runtime_alloc((uint32_t)name.size() + 1);
+        mem::write_cstr(nm, name, (uint32_t)name.size() + 1);
         st32(t + osthread::kName, nm);
-        defaults[core] = t;
+        g_defaults[core] = t;
     }
-    ret(c, defaults[core]);
+    ret(c, g_defaults[core]);
+}
+
+static void default_threads_ss_load() {
+    uint32_t found[3] = {};
+    for (const mem::AllocRec& a : mem::runtime_alloc_log()) {
+        if (a.size != osthread::kSize) continue;
+        const uint32_t nm = ld32(a.addr + osthread::kName);
+        if (nm < mem::kRuntimeStart || nm >= mem::kHostStart) continue;
+        for (uint32_t core = 0; core < 3; core++)
+            if (mem::read_cstr(nm) == default_name(core)) found[core] = a.addr;
+    }
+    std::lock_guard<std::mutex> lk(g_defaults_m);
+    for (uint32_t core = 0; core < 3; core++) {
+        const uint32_t old = g_defaults[core], t = found[core];
+        if (old == t) continue;
+        if (old) {
+            std::lock_guard<std::mutex> tl(g_threads_mutex);
+            auto it = g_threads.find(old);
+            if (it != g_threads.end() && it->second->service) { delete it->second; g_threads.erase(it); }
+        }
+        if (t) {
+            uint8_t saved[osthread::kSize];
+            memcpy(saved, mem::ptr(t), osthread::kSize);
+            const uint32_t top = ld32(t + osthread::kStackBase), bot = ld32(t + osthread::kStackEnd);
+            const uint32_t words[3] = {ld32((top & ~7u) - 8), ld32((top & ~7u) - 4), ld32(bot)};
+            park_default(create_thread(t, 0, 0, 0, top, top - bot, 16, ld8(t + osthread::kAttr)));
+            memcpy(mem::ptr(t), saved, osthread::kSize);
+            st32((top & ~7u) - 8, words[0]);
+            st32((top & ~7u) - 4, words[1]);
+            st32(bot, words[2]);
+        }
+        g_defaults[core] = t;
+    }
 }
 HLE(coreinit, OSRunThread) {
     uint32_t guest = arg(c, 0), fn = arg(c, 1);
@@ -2687,6 +2722,7 @@ void threads_ss_load(ss::Reader& r) {
     uint8_t flocks[100];
     if (r.at_end()) ghs_ss_load(nullptr);
     else { r.bytes(flocks, sizeof flocks); ghs_ss_load(flocks); }
+    default_threads_ss_load();
     // parked threads re-check their conditions against the restored objects
     auto wake = [](auto& table) {
         table.for_each([](uint32_t, auto* o) {
