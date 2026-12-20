@@ -20,7 +20,9 @@ final class GameIcons {
 
     static final String SHEET = "SettingDlg";
     static final String[] CURSOR = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
-    static final String VALUE_ON = "BtnOpe.0", VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
+    static final String VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
+    static final String QUIT = "BtnOrg.0", QUIT_DOWN = "BtnOrg.1", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
+    static final String HEADER = "InfoBar", WINDOW = "System", INFO = "Manual.01", INFO_MARK = "lg_UI_Fld_Tab_ManualQ.00";
     private static final String[][] WANTED = {
             {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.01"},
             {"Graphics/UI/Fld/TabPanel", "Panel.00"}, {"Graphics/UI/Fld/TabPanel", "Panel.01"},
@@ -28,9 +30,13 @@ final class GameIcons {
             {"Graphics/UI/Fld/Setting", SHEET},
             {"Graphics/UI/Cmn/SelectCur", CURSOR[0]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[1]},
             {"Graphics/UI/Cmn/SelectCur", CURSOR[2]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[3]},
-            {"Graphics/UI/Fld/BtnOpeType", VALUE_ON}, {"Graphics/UI/Fld/BtnOpeType", VALUE},
-            {"Graphics/UI/Fld/BtnSort", VALUE_FOCUS}, {"Graphics/UI/Fld/BtnSort", VALUE_PRESSED}};
-    private static final int VERSION = 2;
+            {"Graphics/UI/Fld/BtnOpeType", VALUE},
+            {"Graphics/UI/Fld/BtnSort", VALUE_FOCUS}, {"Graphics/UI/Fld/BtnSort", VALUE_PRESSED},
+            {"Graphics/UI/Fld/BtnOrg", QUIT}, {"Graphics/UI/Fld/BtnOrg", QUIT_DOWN},
+            {"Graphics/UI/Town/BtnShopBack", BACK}, {"Graphics/UI/Town/BtnShopBack", BACK_DOWN},
+            {"Graphics/UI/Cmn/InfoBar", HEADER}, {"Graphics/UI/Cmn/WdwSystem", WINDOW},
+            {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK}};
+    private static final int VERSION = 3;
 
     private static final Map<String, Bitmap> loaded = new HashMap<>();
     private static final List<Runnable> waiting = new ArrayList<>();

@@ -21,7 +21,7 @@ final class MenuLineup {
     private MenuLineup() {}
 
     private static final int VERSION = 1;
-    static final float GAP = 40f, SPACING = 42f, LOGO_WIDE = 0.72f, LOGO_FILL = 0.62f, BOB = 4f, KAMEK = 1.15f, HOLD = 2.5f, FPS = 60f;
+    static final float GAP = 40f, TOP_GAP = 28f, BACK_H = 110f, BACK_ROOM = 0.8f, SPACING = 42f, LOGO_WIDE = 0.72f, LOGO_FILL = 0.62f, BOB = 4f, KAMEK = 1.15f, FPS = 60f;
     static final float LOOP = 30f, STOP = 1.6f, EVERY = 7.5f, FIRST_STOP = 3f, ROW_DELAY = 3.75f;
     static final float PASS = 6f, ACROSS = 4.2f, FLY_LOW = 0.30f, FLY_HIGH = 0.65f, SLOPE = 0.12f, FLY_BOB = 10f;
 
@@ -163,7 +163,7 @@ final class MenuLineup {
     }
 
     static final class Layout {
-        float k, gap, topFeet, bottomFeet, bandTop, bandBottom, logoW, logoH, logoX, logoY, kamek, spacing;
+        float k, gap, backY, backH, topFeet, bottomFeet, bandTop, bandBottom, logoW, logoH, logoX, logoY, kamek, spacing;
     }
 
     static Layout layout(float w, float h, float topTall, float bottomTall, float stand, float logoAspect) {
@@ -171,7 +171,7 @@ final class MenuLineup {
         o.k = Math.min(h, 1.5f * w) / 1080f;
         o.gap = GAP * o.k;
         o.spacing = SPACING * o.k;
-        o.topFeet = o.gap + topTall * o.k;
+        o.topFeet = TOP_GAP * o.k + topTall * o.k;
         o.bottomFeet = h - o.gap;
         o.bandTop = o.topFeet;
         o.bandBottom = o.bottomFeet - bottomTall * o.k;
@@ -181,6 +181,9 @@ final class MenuLineup {
         o.logoX = w / 2;
         o.logoY = (o.bandTop + o.bandBottom) / 2;
         o.kamek = KAMEK * stand * o.k;
+        float below = o.logoY + o.logoH / 2;
+        o.backY = (below + o.bandBottom) / 2;
+        o.backH = Math.min(BACK_H * o.k, BACK_ROOM * (o.bandBottom - below));
         return o;
     }
 
@@ -209,10 +212,24 @@ final class MenuLineup {
         return at;
     }
 
-    static float[] flight(int pass, Layout o) {
+    static float[] flight(int pass, Layout o) { return flight(pass, o.bandTop, o.bandBottom); }
+
+    static float[] flight(int pass, float bandTop, float bandBottom) {
         java.util.Random r = new java.util.Random(0x6B4D4B + pass * 7919L);
-        float band = o.bandBottom - o.bandTop;
-        return new float[] {o.bandTop + band * (FLY_LOW + (FLY_HIGH - FLY_LOW) * r.nextFloat()), SLOPE * (2 * r.nextFloat() - 1), pass % 2 == 0 ? 1 : -1};
+        float band = bandBottom - bandTop;
+        return new float[] {bandTop + band * (FLY_LOW + (FLY_HIGH - FLY_LOW) * r.nextFloat()), SLOPE * (2 * r.nextFloat() - 1), pass % 2 == 0 ? 1 : -1};
+    }
+
+    static void kamek(Canvas c, Figure f, float t, float every, float w, float bandTop, float bandBottom, float size, float k, Paint paint) {
+        int pass = (int) (t / every);
+        float into = t - pass * every;
+        if (f == null || into >= ACROSS) return;
+        float[] p = flight(pass, bandTop, bandBottom);
+        float s = size / f.stand, half = f.wide * s / 2, q = into / ACROSS;
+        float x = p[2] > 0 ? -half + (w + 2 * half) * q : w + half - (w + 2 * half) * q;
+        float y = p[0] + p[1] * (x - w / 2) + FLY_BOB * k * (float) Math.sin(into * 2 * Math.PI / 1.2f);
+        Bitmap b = f.img[f.walk.image(into * FPS)];
+        figure(c, b, x, y + b.getHeight() * s / 2, s, p[2] > 0, paint);
     }
 
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
@@ -295,8 +312,7 @@ final class MenuLineup {
         private Lineup l;
         private MenuArt.SpaceDrawable space;
         private Layout o;
-        private float[] top, bottom, path;
-        private int flown = -1;
+        private float[] top, bottom;
         private long start;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF at = new RectF();
@@ -315,9 +331,8 @@ final class MenuLineup {
             }
             if (lineup != l) {
                 l = lineup;
-                space = new MenuArt.SpaceDrawable(s, HOLD);
+                space = new MenuArt.SpaceDrawable(s);
                 o = null;
-                flown = -1;
                 start = SystemClock.uptimeMillis();
             }
             setVisibility(VISIBLE);
@@ -327,11 +342,31 @@ final class MenuLineup {
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             o = null;
-            flown = -1;
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent e) { return l != null; }
+
+        private boolean laidOut() {
+            int w = getWidth(), h = getHeight();
+            if (l == null || w == 0 || h == 0) return false;
+            if (o == null) {
+                o = MenuLineup.layout(w, h, tallest(l.top), tallest(l.bottom), Math.max(standing(l.top), standing(l.bottom)), (float) l.logo.getWidth() / l.logo.getHeight());
+                top = row(l.top);
+                bottom = row(l.bottom);
+            }
+            return true;
+        }
+
+        boolean back(float wide, float[] out) {
+            if (getVisibility() != VISIBLE || !laidOut() || o.backH <= 0) return false;
+            float x = getWidth() / 2f + getTranslationX(), hw = o.backH * wide / 2;
+            out[0] = x - hw;
+            out[1] = o.backY - o.backH / 2;
+            out[2] = x + hw;
+            out[3] = o.backY + o.backH / 2;
+            return true;
+        }
 
         private float[] row(List<Figure> figs) {
             float[] w = new float[figs.size()];
@@ -341,14 +376,8 @@ final class MenuLineup {
 
         @Override
         protected void onDraw(Canvas c) {
-            if (l == null) return;
+            if (!laidOut()) return;
             int w = getWidth(), h = getHeight();
-            if (w == 0 || h == 0) return;
-            if (o == null) {
-                o = MenuLineup.layout(w, h, tallest(l.top), tallest(l.bottom), Math.max(standing(l.top), standing(l.bottom)), (float) l.logo.getWidth() / l.logo.getHeight());
-                top = row(l.top);
-                bottom = row(l.bottom);
-            }
             float t = (SystemClock.uptimeMillis() - start) / 1000f;
             space.setBounds(0, 0, w, h);
             space.draw(c);
@@ -385,21 +414,7 @@ final class MenuLineup {
         }
 
         private void drawKamek(Canvas c, float t) {
-            Figure f = l.kamek;
-            if (f == null || o.logoW <= 0) return;
-            int pass = (int) (t / PASS);
-            float into = t - pass * PASS;
-            if (into >= ACROSS) return;
-            if (pass != flown) {
-                flown = pass;
-                path = flight(pass, o);
-            }
-            float[] p = path;
-            float s = o.kamek / f.stand, half = f.wide * s / 2, w = getWidth(), q = into / ACROSS;
-            float x = p[2] > 0 ? -half + (w + 2 * half) * q : w + half - (w + 2 * half) * q;
-            float y = p[0] + p[1] * (x - w / 2) + FLY_BOB * o.k * (float) Math.sin(into * 2 * Math.PI / 1.2f);
-            Bitmap b = f.img[f.walk.image(into * FPS)];
-            figure(c, b, x, y + b.getHeight() * s / 2, s, p[2] > 0);
+            if (o.logoW > 0) kamek(c, l.kamek, t, PASS, getWidth(), o.bandTop, o.bandBottom, o.kamek, o.k, paint);
         }
 
         private void figure(Canvas c, Bitmap b, float x, float feet, float s, boolean mirror) { MenuLineup.figure(c, b, x, feet, s, mirror, paint); }

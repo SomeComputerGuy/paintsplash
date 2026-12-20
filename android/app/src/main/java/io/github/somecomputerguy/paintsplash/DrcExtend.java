@@ -29,11 +29,12 @@ final class DrcExtend {
     static final float MOVE = 1.2f, MORPH = 1.5f, FADE = 0.3f, LIGHT_BLUE = 0.3f, LIGHT_RAINBOW = 0.4f, FPS = 60f, TILE = 160f;
     static final float LOOP = 40f, PEEK_EVERY = 14f, PEEK_FIRST = 6f, PEEK_IN = 0.7f, PEEK_LOOK = 1.9f, PEEK_OUT = 0.7f, PEEK_SCALE = 0.9f;
     static final float[] STRAIGHTEN = {3f, 13f, 22f, 33f};
+    static final float LOGO_BOB = 10f, LOGO_SWAY = 1.5f, HUEY_BOB = 12f, HUEY_SWAY = 4f, KAMEK_EVERY = 20f;
     static final int PAPERS = 8, CONFETTI = 24;
 
-    static boolean applies(int shape, boolean tv, boolean remote) { return shape == DrcShape.EXTEND && !tv && !remote; }
+    static final int MENU_PLACE = 1;
 
-    static int menuPlace(int place) { return place == 4 ? 1 : place; }
+    static boolean applies(int shape, boolean tv, boolean remote) { return shape == DrcShape.EXTEND && !tv && !remote; }
 
     static boolean cover(float screen) { return screen >= 0; }
 
@@ -291,6 +292,17 @@ final class DrcExtend {
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) { o = null; }
 
+        boolean covered() { return a != null && motion.shown > 0.5f; }
+
+        boolean openMenuGone(float[] out) {
+            if (!covered() || o == null || motion.button > 0.5f) return false;
+            out[0] = o.button.left;
+            out[1] = o.button.top;
+            out[2] = o.button.right;
+            out[3] = o.button.bottom;
+            return true;
+        }
+
         private boolean buttonLive() { return a != null && motion.shown > 0.5f && motion.button > 0.5f && MenuArt.hasButton(look); }
 
         private void end() {
@@ -395,20 +407,30 @@ final class DrcExtend {
             }
             if (b > 0) drawPeek(c, t, b);
             float lw = o.logoW * (1 + 0.01f * (float) Math.sin(t * 2 * Math.PI / 11)), lh = lw * a.logo.getHeight() / a.logo.getWidth();
-            float ly = o.logoY + 4 * r * (float) Math.sin(t * 2 * Math.PI / 7), pad = a.glowPad * lw / a.logo.getWidth();
+            float ly = o.logoY + LOGO_BOB * r * (float) Math.sin(t * 2 * Math.PI / 3.5f), pad = a.glowPad * lw / a.logo.getWidth();
+            c.save();
+            c.rotate(LOGO_SWAY * (float) Math.sin(t * 2 * Math.PI / 5), w / 2, ly);
             at.set(w / 2 - lw / 2 - pad, ly - lh / 2 - pad, w / 2 + lw / 2 + pad, ly + lh / 2 + pad);
             c.drawBitmap(a.glow, null, at, paint);
             at.set(w / 2 - lw / 2, ly - lh / 2, w / 2 + lw / 2, ly + lh / 2);
             c.drawBitmap(a.logo, null, at, paint);
+            c.restore();
             float gap = 20 * r;
             MenuLineup.Figure huey = a.role[HUEY], mario = a.role[MARIO];
             float hx = Math.max(huey.wide * r / 2 + gap, w / 2 - lw / 2 - gap - huey.wide * r / 2);
-            figure(c, huey, huey.walk.image(t * FPS), hx, o.logoY - 20 * r + huey.tall * r / 2, true);
+            float hy = o.logoY - 20 * r + huey.tall * r / 2 + HUEY_BOB * r * (float) Math.sin(t * 2 * Math.PI / 2.4f);
+            c.save();
+            c.rotate(HUEY_SWAY * (float) Math.sin(t * 2 * Math.PI / 3.1f), hx, hy - huey.tall * r / 2);
+            figure(c, huey, huey.walk.image(t * FPS), hx, hy, true);
+            c.restore();
             float mx = Math.min(w - mario.wide * r / 2 - gap, w / 2 + lw / 2 + gap + mario.wide * r / 2), loop = t % LOOP;
             int img = mario.walk.image(t * FPS);
             for (float s : STRAIGHTEN)
                 if (mario.poses.length > 0 && loop >= s && loop < s + (float) mario.poses[0].frames / FPS) img = mario.poses[0].image((loop - s) * FPS);
             figure(c, mario, img, mx, o.logoY - 20 * r + mario.tall * r / 2, false);
+            MenuLineup.Lineup lineup = MenuLineup.get();
+            if (lineup != null && lineup.kamek != null)
+                MenuLineup.kamek(c, lineup.kamek, t, KAMEK_EVERY, w, 0, o.toadsWith, MenuLineup.KAMEK * mario.tall * r, r, paint);
             float ty = lerp(o.toadsWithout, o.toadsWith, b);
             for (int i = 0; i < a.toads.size(); i++) {
                 MenuLineup.Figure f = a.toads.get(i);

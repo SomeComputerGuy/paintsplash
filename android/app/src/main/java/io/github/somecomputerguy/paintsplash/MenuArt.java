@@ -37,9 +37,11 @@ final class MenuArt {
     static final String[] STARS = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
 
     static int border(SharedPreferences p) {
-        int v = p.getInt("menu_border", OUTLINE);
-        return v >= OUTLINE && v <= PAPER ? v : OUTLINE;
+        int v = p.getInt("menu_border", PAPER);
+        return v >= OUTLINE && v <= PAPER ? v : PAPER;
     }
+
+    static boolean outlined(int border) { return border != PAPER; }
 
     static void setBorder(SharedPreferences p, int v) { p.edit().putInt("menu_border", v).apply(); }
 
@@ -47,7 +49,24 @@ final class MenuArt {
 
     static void setButtonLook(SharedPreferences p, int v) { p.edit().putInt("menu_button_look", v).apply(); }
 
-    static String textFont(int border, boolean title) { return border == OUTLINE ? GameFont.POP_O : title ? GameFont.POP_L : GameFont.POP; }
+    static String textFont(int border, boolean title) { return outlined(border) ? GameFont.POP_O : title ? GameFont.POP_L : GameFont.POP; }
+
+    private static final long LOOP_MS = 450_000;
+
+    static float seconds(long now) { return (now % LOOP_MS) / 1000f; }
+
+    static final float IDLE_FRAMES = 200, HOP_FRAMES = 20, HOP = 4f / 112f, WIGGLE_FRAMES = 26, WIGGLE = 0.021f;
+
+    static float[] idle(float seconds) {
+        float f = (seconds * FPS) % IDLE_FRAMES;
+        float hop = f < HOP_FRAMES ? HOP * (float) Math.sin(Math.PI * f / HOP_FRAMES) : 0;
+        float turn = f < WIGGLE_FRAMES ? WIGGLE * (float) Math.sin(2 * Math.PI * f / (WIGGLE_FRAMES / 2)) : 0;
+        return new float[] {hop, turn};
+    }
+
+    static boolean idleMoving(float seconds) { return (seconds * FPS) % IDLE_FRAMES < WIGGLE_FRAMES; }
+
+    static long idleWait(float seconds) { return Math.max(1, Math.round((IDLE_FRAMES - (seconds * FPS) % IDLE_FRAMES) * 1000 / FPS)); }
 
     static GameFont.Font usable(GameFont.Font f, String text) { return GameFont.covers(f, text.replace("\n", "")) ? f : null; }
 
@@ -234,18 +253,13 @@ final class MenuArt {
 
     static final class SpaceDrawable extends Drawable {
         private final Space s;
-        private final float hold;
         private final android.graphics.RuntimeShader shader = new android.graphics.RuntimeShader(SHADER);
         private final Paint paint = new Paint();
-        private final long start = SystemClock.uptimeMillis();
         private final float[] c = new float[6];
         private final Runnable tick = this::invalidateSelf;
 
-        SpaceDrawable(Space s) { this(s, HOLD); }
-
-        SpaceDrawable(Space s, float hold) {
+        SpaceDrawable(Space s) {
             this.s = s;
-            this.hold = hold;
             shader.setInputShader("tint", tiled(s.tint));
             shader.setInputShader("mask", tiled(s.mask));
             paint.setShader(shader);
@@ -261,8 +275,8 @@ final class MenuArt {
         public void draw(Canvas canvas) {
             Rect b = getBounds();
             if (b.isEmpty()) return;
-            float t = (SystemClock.uptimeMillis() - start) / 1000f;
-            colour(s, t, hold, c);
+            float t = seconds(SystemClock.uptimeMillis());
+            colour(s, t, HOLD, c);
             float[] at = scroll(s, t);
             shader.setFloatUniform("a1", c[0], c[1], c[2]);
             shader.setFloatUniform("a2", c[3], c[4], c[5]);
@@ -277,6 +291,14 @@ final class MenuArt {
         @Override public void setAlpha(int alpha) {}
         @Override public void setColorFilter(ColorFilter cf) {}
         @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    }
+
+    static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label, float[] idle) {
+        canvas.save();
+        canvas.translate(0, -idle[0] * box.height());
+        canvas.rotate((float) Math.toDegrees(-idle[1]), box.centerX(), box.centerY());
+        drawButton(canvas, box, look, down, text, art, label);
+        canvas.restore();
     }
 
     static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label) {
@@ -305,26 +327,38 @@ final class MenuArt {
 
     static final class Strip extends Drawable {
         private final Art a;
+        private final android.view.ViewGroup column;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
-        Strip(Art a) {
+        Strip(Art a, android.view.ViewGroup column) {
             this.a = a;
+            this.column = column;
             paint.setAlpha(158);
+        }
+
+        static float endWidth(Art a, float h) { return a.paperEnd.getWidth() * h / (a.paperEnd.getHeight() / 3f); }
+
+        static float[] span(float left, float right, float textRight, float end) {
+            float r = Math.min(right, textRight + end);
+            return new float[] {left, Math.max(left + 2 * end, r)};
         }
 
         @Override
         public void draw(Canvas canvas) {
             RectF b = new RectF(getBounds());
             if (b.isEmpty()) return;
+            float text = 0;
+            for (int i = 0; i < column.getChildCount(); i++) text = Math.max(text, column.getChildAt(i).getRight());
+            float ew = endWidth(a, b.height());
+            float[] x = span(b.left, b.right, b.left + text, ew);
             int ph = a.paper.getHeight() / 3, eh = a.paperEnd.getHeight() / 3;
-            float ew = Math.min(b.width() / 3, a.paperEnd.getWidth() * b.height() / eh);
-            int sw = Math.max(1, Math.min(a.paper.getWidth(), Math.round((b.width() - 2 * ew) * ph / b.height())));
-            canvas.drawBitmap(a.paper, new Rect(0, 0, sw, ph), new RectF(b.left + ew, b.top, b.right - ew, b.bottom), paint);
+            int sw = Math.max(1, Math.min(a.paper.getWidth(), Math.round((x[1] - x[0] - 2 * ew) * ph / b.height())));
+            canvas.drawBitmap(a.paper, new Rect(0, 0, sw, ph), new RectF(x[0] + ew, b.top, x[1] - ew, b.bottom), paint);
             Rect end = new Rect(0, 0, a.paperEnd.getWidth(), eh);
-            canvas.drawBitmap(a.paperEnd, end, new RectF(b.right - ew, b.top, b.right, b.bottom), paint);
+            canvas.drawBitmap(a.paperEnd, end, new RectF(x[1] - ew, b.top, x[1], b.bottom), paint);
             canvas.save();
-            canvas.scale(-1, 1, b.left + ew / 2, b.centerY());
-            canvas.drawBitmap(a.paperEnd, end, new RectF(b.left, b.top, b.left + ew, b.bottom), paint);
+            canvas.scale(-1, 1, x[0] + ew / 2, b.centerY());
+            canvas.drawBitmap(a.paperEnd, end, new RectF(x[0], b.top, x[0] + ew, b.bottom), paint);
             canvas.restore();
         }
 

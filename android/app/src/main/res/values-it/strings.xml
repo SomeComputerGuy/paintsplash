@@ -118,7 +118,7 @@
     <string name="opt_drc_display">Schermo del GamePad</string>
     <string name="opt_drc_display_hint">Dove va l\'immagine del GamePad quando è collegato un secondo schermo. Per un televisore, mettici l\'immagine TV.</string>
     <string name="opt_drc_shape">Forma dello schermo inferiore</string>
-    <string name="opt_drc_shape_hint">Adatta mantiene l\'immagine del GamePad in 16:9 con bande. Allunga riempie tutto lo schermo. Estendi riempie il resto dello schermo con immagini del gioco.</string>
+    <string name="opt_drc_shape_hint">Adatta: immagine del GamePad in 16:9 con bande. Allunga: riempie lo schermo. Estendi: riempie il resto con grafica del gioco.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
     <string name="opt_dyn_res_hint">Abbassa la risoluzione quando il gioco non tiene il suo frame rate e la rialza quando può</string>
     <string name="opt_export">Backup di stati e impostazioni</string>
@@ -264,6 +264,7 @@
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_menu_place">Posizione del tasto menu</string>
     <string name="opt_menu_place_hint">Dove si trova il tasto menu. Se lì ci sono comandi su schermo, si sposta accanto.</string>
+    <string name="opt_menu_place_extend_hint">Non usata in Estendi: il tasto sta in alto, o al posto del tasto menu del gioco quando il gioco lo nasconde.</string>
     <string-array name="menu_places">
         <item>In alto a sinistra</item>
         <item>In alto al centro</item>
@@ -279,7 +280,7 @@
         <item>Sotto</item>
     </string-array>
     <string name="opt_menu_border">Bordo del menu</string>
-    <string name="opt_menu_border_hint">Come stanno le righe delle opzioni sullo sfondo animato: solo testo con contorno, una striscia di carta sotto ogni riga o una cornice di carta intorno.</string>
+    <string name="opt_menu_border_hint">Come stanno le righe sullo sfondo animato: testo con contorno, una striscia di carta dietro il testo o una cornice di carta.</string>
     <string-array name="menu_borders">
         <item>Contorno</item>
         <item>Strisce</item>
@@ -292,6 +293,7 @@
         <item>Tasto Impostazioni</item>
     </string-array>
     <string name="menu_button_settings">Impostazioni</string>
+    <string name="menu_button_back">Torna al gioco</string>
     <string name="drc_open_menu">Apri menu</string>
     <string name="opt_packs">Pacchetti mod</string>
     <string name="opt_packs_hint">Pacchetti grafici Cemu e mod dei file del gioco, importati da file .zip, .rar e .7z</string>
@@ -301,10 +303,10 @@
     <string name="opt_perf_move">Sposta l\'overlay</string>
     <string name="opt_perf_move_hint">Chiude il menu: trascina l\'overlay con un dito, poi tocca altrove</string>
     <string name="opt_perf_screen">Schermo dell\'overlay</string>
-    <string name="opt_perf_screen_hint">Sopra: una riga, spostabile. Sotto: nella fascia nera libera sopra o sotto l\'immagine del GamePad sullo schermo inferiore, in massimo 3 righe.</string>
+    <string name="opt_perf_screen_hint">In alto: una riga spostabile. In basso: fino a 3 righe nella banda nera sopra o sotto l\'immagine del GamePad.</string>
     <string name="opt_perf_reset">Ripristina la sua posizione</string>
     <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Imposta risoluzione di rendering, risoluzione dinamica, texture inclinate più nitide e occlusione ambientale più nitida in un colpo. Cambiarne una lo rende Personalizzato.</string>
+    <string name="opt_preset_hint">Imposta insieme risoluzione, risoluzione dinamica, texture più nitide e occlusione ambientale. Cambiarne una lo rende Personalizzato.</string>
     <string name="opt_quit">Esci</string>
     <string name="opt_record_thread">Rendering multithread</string>
     <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi.</string>

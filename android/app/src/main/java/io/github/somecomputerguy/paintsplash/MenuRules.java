@@ -56,4 +56,16 @@ final class MenuRules {
     }
 
     static boolean menuFx(boolean atStart, boolean inFront) { return !atStart && inFront; }
+
+    static final float PAGE_HALF = 360, EDGE = 12;
+
+    static float[] pageArea(float w, float h, float unit, float cutTop, float cutBottom) {
+        return new float[] {Math.max(h / 2 - PAGE_HALF * unit, cutTop + EDGE * unit), Math.min(h / 2 + PAGE_HALF * unit, h - cutBottom - EDGE * unit)};
+    }
+
+    static final int BOOST_MAX = 15;
+
+    static int boost(int stored) { return Math.max(0, Math.min(BOOST_MAX, stored)); }
+
+    static int side(java.util.Random r) { return r.nextBoolean() ? 1 : -1; }
 }

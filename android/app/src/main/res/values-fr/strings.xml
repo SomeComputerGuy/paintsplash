@@ -118,7 +118,7 @@
     <string name="opt_drc_display">Écran du GamePad</string>
     <string name="opt_drc_display_hint">Où va l\'image du GamePad quand un second écran est connecté. Pour un téléviseur, mettez-y l\'image TV.</string>
     <string name="opt_drc_shape">Forme de l\'écran du bas</string>
-    <string name="opt_drc_shape_hint">Ajuster garde l\'image du GamePad en 16:9 avec des bandes. Étirer remplit tout l\'écran. Étendre remplit le reste de l\'écran avec des images du jeu.</string>
+    <string name="opt_drc_shape_hint">Ajuster : image du GamePad en 16:9 avec bandes. Étirer : remplit l\'écran. Étendre : remplit le reste avec l\'art du jeu.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
     <string name="opt_dyn_res_hint">Baisse la résolution quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut</string>
     <string name="opt_export">Sauvegarder états et réglages</string>
@@ -259,11 +259,12 @@
     <string name="opt_page_blind">Jouer sans regarder</string>
     <string name="opt_page_advanced_hint">Réglages rarement utiles et suppression de données</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
-    <string name="opt_onscreen_hint">Jusqu\'au toucher : masquées pendant que vous utilisez une manette, de retour quand vous touchez l\'écran. Jamais : seul le bouton du menu reste.</string>
+    <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : seul le bouton de menu reste.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Position du bouton de menu</string>
     <string name="opt_menu_place_hint">Où se trouve le bouton de menu. Si des commandes à l\'écran sont à cet endroit, il se place à côté.</string>
+    <string name="opt_menu_place_extend_hint">Inutilisé en mode Étendre : le bouton est en haut, ou à la place du bouton de menu du jeu quand le jeu le cache.</string>
     <string-array name="menu_places">
         <item>En haut à gauche</item>
         <item>En haut au centre</item>
@@ -279,7 +280,7 @@
         <item>Bas</item>
     </string-array>
     <string name="opt_menu_border">Bordure du menu</string>
-    <string name="opt_menu_border_hint">Comment les lignes d\'options se placent sur le fond animé : texte détouré seul, une bande de papier sous chaque ligne ou un cadre de papier autour.</string>
+    <string name="opt_menu_border_hint">Aspect des lignes sur le fond animé : texte détouré, bande de papier derrière le texte, ou cadre de papier.</string>
     <string-array name="menu_borders">
         <item>Contour</item>
         <item>Bandes</item>
@@ -292,6 +293,7 @@
         <item>Bouton Paramètres</item>
     </string-array>
     <string name="menu_button_settings">Paramètres</string>
+    <string name="menu_button_back">Retour au jeu</string>
     <string name="drc_open_menu">Ouvrir le menu</string>
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
@@ -301,10 +303,10 @@
     <string name="opt_perf_move">Déplacer la superposition</string>
     <string name="opt_perf_move_hint">Ferme le menu : faites glisser la superposition avec un doigt, puis touchez ailleurs</string>
     <string name="opt_perf_screen">Écran de la superposition</string>
-    <string name="opt_perf_screen_hint">Haut : une ligne, déplaçable. Bas : dans la bande noire libre au-dessus ou au-dessous de l\'image du GamePad sur l\'écran du bas, sur 3 lignes au plus.</string>
+    <string name="opt_perf_screen_hint">Haut : une ligne déplaçable. Bas : jusqu\'à 3 lignes dans la bande noire au-dessus ou sous l\'image du GamePad.</string>
     <string name="opt_perf_reset">Réinitialiser sa position</string>
     <string name="opt_preset">Préréglage</string>
-    <string name="opt_preset_hint">Règle la résolution de rendu, la résolution dynamique, les textures inclinées plus nettes et l\'occlusion ambiante plus nette en une fois. En changer une passe en Personnalisé.</string>
+    <string name="opt_preset_hint">Règle d\'un coup la résolution, la résolution dynamique, les textures nettes et l\'occlusion ambiante. En changer une passe en Personnalisé.</string>
     <string name="opt_quit">Quitter</string>
     <string name="opt_record_thread">Rendu multithread</string>
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>

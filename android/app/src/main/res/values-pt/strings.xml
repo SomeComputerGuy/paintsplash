@@ -260,6 +260,7 @@
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Posição do botão de menu</string>
     <string name="opt_menu_place_hint">Onde fica o botão de menu. Se houver controlos no ecrã nesse sítio, passa para o lado.</string>
+    <string name="opt_menu_place_extend_hint">Não usado em Expandir: o botão fica em cima, ou no lugar do botão de menu do jogo quando o jogo o esconde.</string>
     <string-array name="menu_places">
         <item>Em cima à esquerda</item>
         <item>Em cima ao centro</item>
@@ -275,7 +276,7 @@
         <item>Em baixo</item>
     </string-array>
     <string name="opt_menu_border">Moldura do menu</string>
-    <string name="opt_menu_border_hint">Como as linhas de opções ficam sobre o fundo animado: só texto com contorno, uma tira de papel sob cada linha ou uma moldura de papel à volta.</string>
+    <string name="opt_menu_border_hint">Como as linhas ficam no fundo animado: texto contornado, uma tira de papel atrás do texto ou uma moldura de papel.</string>
     <string-array name="menu_borders">
         <item>Contorno</item>
         <item>Tiras</item>
@@ -288,19 +289,20 @@
         <item>Botão Definições</item>
     </string-array>
     <string name="menu_button_settings">Definições</string>
+    <string name="menu_button_back">Voltar ao jogo</string>
     <string name="drc_open_menu">Abrir menu</string>
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
-    <string name="opt_pad_hint">Comando: mantém Select premido ou prime Home para abrir e fechar · L / R comuta separadores · D-pad move e muda valores · botão direito seleciona · botão de baixo volta</string>
+    <string name="opt_pad_hint">Comando: Select ou Home abre e fecha · L / R separadores · D-pad move e muda · direita escolhe · baixo volta</string>
     <string name="opt_perf">Sobreposição de desempenho</string>
     <string name="opt_perf_hint">Taxa de fotogramas, carga e temperaturas</string>
     <string name="opt_perf_move">Mover a sobreposição</string>
     <string name="opt_perf_move_hint">Fecha o menu: arrasta a sobreposição com um dedo, toca noutro ponto quando acabares</string>
     <string name="opt_perf_screen">Ecrã da sobreposição</string>
-    <string name="opt_perf_screen_hint">Em cima: uma linha, que podes mover. Em baixo: na faixa preta livre por cima ou por baixo da imagem do GamePad no ecrã inferior, em até 3 linhas.</string>
+    <string name="opt_perf_screen_hint">Em cima: uma linha que pode mover. Em baixo: até 3 linhas na barra preta acima ou abaixo da imagem do GamePad.</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="opt_preset">Predefinição</string>
-    <string name="opt_preset_hint">Define a resolução de renderização, a resolução dinâmica, as texturas inclinadas mais nítidas e a oclusão do ambiente mais nítida de uma vez. Mudar uma delas torna-a Personalizada.</string>
+    <string name="opt_preset_hint">Define de uma vez resolução, resolução dinâmica, texturas mais nítidas e oclusão ambiente. Mudar uma passa a Personalizado.</string>
     <string name="opt_quit">Sair</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>

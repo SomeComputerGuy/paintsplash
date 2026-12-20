@@ -131,13 +131,34 @@ final class MenuBackground {
         for (int c : n) if (c == 0) return null;
         Bitmap bg = read(new File(dir, "bg.img"), null);
         if (bg == null) return null;
-        Art art = new Art(bg);
+        return cast(dir, new Art(bg), n, r);
+    }
+
+    private static Art cast(File dir, Art art, int[] n, Random r) {
         int[] p = pick(n, r);
         for (int i = 0; i < CAST; i++) {
             art.seen[i] = new int[6];
             if ((art.cast[i] = read(pose(dir, i, p[i]), art.seen[i])) == null || art.seen[i][2] <= art.seen[i][0]) return null;
         }
         return art;
+    }
+
+    static void repose(File filesDir, Runnable whenDone) {
+        Art old = get();
+        if (old == null) return;
+        new Thread(() -> {
+            try {
+                File dir = dir(filesDir);
+                Art b = cast(dir, new Art(old.bg), poses(dir), PICK);
+                synchronized (MenuBackground.class) {
+                    if (b == null || shown != old) return;
+                    shown = b;
+                }
+                new Handler(Looper.getMainLooper()).post(whenDone);
+            } catch (Throwable e) {
+                android.util.Log.w("paintsplash", "menu background: cannot change poses", e);
+            }
+        }, "menu-bg-pose").start();
     }
 
     private static Bitmap read(File f, int[] box) {

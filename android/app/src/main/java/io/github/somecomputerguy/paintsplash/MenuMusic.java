@@ -36,16 +36,7 @@ final class MenuMusic {
             p.setDataSource(f.getAbsolutePath());
             p.setLooping(true);
             p.setOnPreparedListener(x -> {
-                int db = Math.max(0, Math.min(12, a.prefs.getInt("audio_boost_db", 0)));
-                if (db > 0) {
-                    try {
-                        boost = new LoudnessEnhancer(x.getAudioSessionId());
-                        boost.setTargetGain(db * 100);
-                        boost.setEnabled(true);
-                    } catch (RuntimeException e) {
-                        boost = null;
-                    }
-                }
+                boost(MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)));
                 x.createVolumeShaper(new VolumeShaper.Configuration.Builder().setDuration(FADE_MS)
                         .setCurve(new float[] {0f, 1f}, new float[] {0f, 1f})
                         .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_LINEAR).build())
@@ -60,6 +51,20 @@ final class MenuMusic {
             player = p;
         } catch (java.io.IOException | RuntimeException e) {
             p.release();
+        }
+    }
+
+    static void boost(int db) {
+        if (player == null) return;
+        try {
+            if (boost == null && db > 0) boost = new LoudnessEnhancer(player.getAudioSessionId());
+            if (boost == null) return;
+            boost.setTargetGain(db * 100);
+            boost.setEnabled(db > 0);
+        } catch (RuntimeException e) {
+            android.util.Log.w("paintsplash", "menu music: no loudness boost", e);
+            if (boost != null) boost.release();
+            boost = null;
         }
     }
 

@@ -118,7 +118,7 @@
     <string name="opt_drc_display">Экран GamePad</string>
     <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран. Для телевизора выведите туда картинку ТВ.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
-    <string name="opt_drc_shape_hint">«Вписать» оставляет картинку GamePad в 16:9 с полосами. «Растянуть» заполняет весь экран. «Расширить» заполняет остальную часть экрана картинками из игры.</string>
+    <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
     <string name="opt_dyn_res_hint">Снижает разрешение, когда игра не держит частоту кадров, и поднимает снова, когда может</string>
     <string name="opt_export">Резервная копия слотов и настроек</string>
@@ -264,6 +264,7 @@
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_menu_place">Положение кнопки меню</string>
     <string name="opt_menu_place_hint">Где находится кнопка меню. Если там есть кнопки на экране, она сдвигается рядом.</string>
+    <string name="opt_menu_place_extend_hint">Не используется в «Расширить»: кнопка стоит вверху или на месте кнопки меню игры, когда игра её скрывает.</string>
     <string-array name="menu_places">
         <item>Вверху слева</item>
         <item>Вверху по центру</item>
@@ -279,7 +280,7 @@
         <item>Нижний</item>
     </string-array>
     <string name="opt_menu_border">Рамка меню</string>
-    <string name="opt_menu_border_hint">Как строки настроек лежат на движущемся фоне: только текст с обводкой, бумажная полоса под каждой строкой или бумажная рамка вокруг.</string>
+    <string name="opt_menu_border_hint">Как строки лежат на движущемся фоне: текст с обводкой, бумажная полоса за текстом или бумажная рамка.</string>
     <string-array name="menu_borders">
         <item>Обводка</item>
         <item>Полосы</item>
@@ -292,6 +293,7 @@
         <item>Кнопка «Настройки»</item>
     </string-array>
     <string name="menu_button_settings">Настройки</string>
+    <string name="menu_button_back">Вернуться в игру</string>
     <string name="drc_open_menu">Открыть меню</string>
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
@@ -304,7 +306,7 @@
     <string name="opt_perf_screen_hint">Верхний: одна строка, можно двигать. Нижний: в свободной чёрной полосе над или под изображением GamePad на нижнем экране, до 3 строк.</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="opt_preset">Пресет</string>
-    <string name="opt_preset_hint">Задаёт разрешение рендера, динамическое разрешение, чёткие текстуры под углом и чёткое затенение окружения за один шаг. Если изменить одно из них, станет «Свои».</string>
+    <string name="opt_preset_hint">Сразу задаёт разрешение, динамическое разрешение, чёткие текстуры и затенение. Изменение одного делает набор своим.</string>
     <string name="opt_quit">Выход</string>
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>

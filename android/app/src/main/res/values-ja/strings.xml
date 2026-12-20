@@ -264,6 +264,7 @@
     <string name="opt_onscreen_size_hint">この画面のタッチボタンの大きさ</string>
     <string name="opt_menu_place">メニューボタンの位置</string>
     <string name="opt_menu_place_hint">メニューボタンを置く場所。画面上の操作と重なる場合は、その横にずらします。</string>
+    <string name="opt_menu_place_extend_hint">拡張では使われません。ボタンは上に置かれ、ゲームがメニューボタンを隠したときはその場所に置かれます。</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>
@@ -279,7 +280,7 @@
         <item>下</item>
     </string-array>
     <string name="opt_menu_border">メニューの枠</string>
-    <string name="opt_menu_border_hint">動く背景の上でのオプション行の見せ方：ふちどり文字だけ、行ごとの紙の帯、または全体を囲む紙の枠。</string>
+    <string name="opt_menu_border_hint">動く背景の上の項目の見せ方：縁取りの文字、文字の後ろの紙の帯、または紙の枠。</string>
     <string-array name="menu_borders">
         <item>ふちどり</item>
         <item>帯</item>
@@ -292,6 +293,7 @@
         <item>設定ボタン</item>
     </string-array>
     <string name="menu_button_settings">設定</string>
+    <string name="menu_button_back">ゲームにもどる</string>
     <string name="drc_open_menu">メニューを開く</string>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>

@@ -1,7 +1,7 @@
 package io.github.somecomputerguy.paintsplash;
 
 final class DrcMenu {
-    static final float WIDE = 1.6f, GAME_WIDE = 528f / 112f;
+    static final float WIDE = 1.6f, GAME_WIDE = 528f / 112f, GAME_SIZE = 1.3f;
     static final int DEFAULT_SCREEN = 1;
 
     static int defaultPlace(boolean bottomScreen) { return bottomScreen ? 4 : 0; }
@@ -24,8 +24,16 @@ final class DrcMenu {
         float side = left ? pic[0] : w - pic[0] - pic[2];
         float bw = Math.min(size * wide, side - 2 * gap);
         bh = Math.min(bw / wide, h - 2 * gap);
+        if (bh >= min) {
+            float cx = left ? side / 2 : w - side / 2;
+            float cy = top ? gap + bh / 2 : h - gap - bh / 2;
+            return set(out, cx, cy, bw, bh);
+        }
+        bh = Math.min(size, h - 2 * gap);
+        bw = Math.min(bh * wide, w - 2 * gap);
+        bh = Math.min(bh, bw / wide);
         if (bh < min) return false;
-        float cx = left ? side / 2 : w - side / 2;
+        float cx = col == 0 ? gap + bw / 2 : col == 1 ? w / 2 : w - gap - bw / 2;
         float cy = top ? gap + bh / 2 : h - gap - bh / 2;
         return set(out, cx, cy, bw, bh);
     }

@@ -31,7 +31,7 @@ final class MenuSounds {
         started = true;
         File dir = new File(a.getFilesDir(), "menu_sounds/v" + VERSION);
         String archive = a.gameDir() + "/content/sound/gojika_sound.bfsar";
-        int gen = generation;
+        int gen = generation, db = MenuRules.boost(a.prefs.getInt("audio_boost_db", 0));
         new Thread(() -> {
             SoundPool p = null;
             try {
@@ -51,8 +51,18 @@ final class MenuSounds {
                 synchronized (MenuSounds.class) {
                     if (gen != generation) throw new IOException("released while loading");
                     for (int i = 0; i < NAMES.length; i++) {
-                        ids[i] = p.load(new File(dir, NAMES[i] + ".wav").getAbsolutePath(), 1);
-                        volumes[i] = Math.min(1, Integer.parseInt(vol[i]) / 127f);
+                        File wav = new File(dir, NAMES[i] + ".wav");
+                        float g = gain(Integer.parseInt(vol[i]), db);
+                        if (g > 1) {
+                            File louder = new File(a.getCacheDir(), "menu_sounds_" + NAMES[i] + ".wav");
+                            byte[] b = java.nio.file.Files.readAllBytes(wav.toPath());
+                            boost(b, g);
+                            java.nio.file.Files.write(louder.toPath(), b);
+                            wav = louder;
+                            g = 1;
+                        }
+                        ids[i] = p.load(wav.getAbsolutePath(), 1);
+                        volumes[i] = g;
                     }
                     pool = p;
                 }
@@ -70,6 +80,13 @@ final class MenuSounds {
         pool = null;
         started = false;
         generation++;
+    }
+
+    static float gain(int volume, int db) { return volume / 127f * (float) Math.pow(10, db / 20.0); }
+
+    static void boost(byte[] wav, float gain) {
+        ByteBuffer b = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 44; i + 1 < wav.length; i += 2) b.putShort(i, (short) Math.max(-32768, Math.min(32767, Math.round(b.getShort(i) * gain))));
     }
 
     static void play(MainActivity a, int sound) {

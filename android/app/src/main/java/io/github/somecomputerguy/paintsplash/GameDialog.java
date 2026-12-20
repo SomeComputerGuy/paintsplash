@@ -279,6 +279,14 @@ final class GameDialog extends Dialog {
 
     private int px(float v) { return GameUi.px(getContext(), v); }
 
+    private static boolean gameArt() { return GameIcons.get(GameIcons.VALUE) != null; }
+
+    private void sound(int which) {
+        Context c = getContext();
+        while (c instanceof android.content.ContextWrapper && !(c instanceof MainActivity)) c = ((android.content.ContextWrapper) c).getBaseContext();
+        if (c instanceof MainActivity) MenuSounds.play((MainActivity) c, which);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -345,6 +353,11 @@ final class GameDialog extends Dialog {
             t.setPadding(px(24), px(6), px(26), px(12));  // (the plate leaves its shadow's room below)
             t.setBackground(new GameUi.TabPlate(c, false, GameUi.GREEN));
             t.outline = GameUi.GREEN.dark;
+            if (within == null && gameArt()) {
+                t.setBackground(new GameUi.GameBand(c, GameIcons.HEADER));
+                t.outline = MenuArt.INK;
+                t.setPadding(px(40), px(8), px(40), px(10));
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
             if (bare) lp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -432,13 +445,22 @@ final class GameDialog extends Dialog {
                 // the last button confirms: green (a lone OK too)
                 GameUi.OutlinedText v = new GameUi.OutlinedText(c);
                 v.setText((String) b[0]);
+                boolean cancel = cancels.contains(i);
                 v.setOnClickListener(x -> {
+                    sound(cancel ? MenuSounds.CANCEL : MenuSounds.DECIDE);
                     dismiss();
                     if (run != null) run.run();
                 });
-                GameUi.artButton(v, i == primaryIndex());
-                if (drawRed.contains(i)) GameUi.redButton(v);
-                v.outlines = GameUi.valueEdge(i == primaryIndex() && !drawRed.contains(i));
+                if (within == null && gameArt()) {
+                    if (cancel) GameUi.gamePill(v, GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E);
+                    else if (drawRed.contains(i)) GameUi.gamePill(v, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
+                    else GameUi.gameValue(v);
+                    v.setMinHeight(0);
+                } else {
+                    GameUi.artButton(v, i == primaryIndex());
+                    if (drawRed.contains(i)) GameUi.redButton(v);
+                    v.outlines = GameUi.valueEdge(i == primaryIndex() && !drawRed.contains(i));
+                }
                 v.setMaxLines(1);
                 v.fit = 0.5f;
                 v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
@@ -538,7 +560,10 @@ final class GameDialog extends Dialog {
     public boolean onKeyUp(int code, KeyEvent e) {
         if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) && !downHere.remove(code)) return true;
         if (code == InputMapper.menuBack()) {  // the Wii U's B (by position the bottom button): cancel
-            if (cancelable) cancel();
+            if (cancelable) {
+                sound(MenuSounds.CANCEL);
+                cancel();
+            }
             return true;
         }
         if (code == InputMapper.menuSelect()) {  // the Wii U's A (by position the right button): the selected button or row

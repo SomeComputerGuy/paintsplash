@@ -8,6 +8,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -129,7 +130,7 @@ final class GameUi {
         if (game) {
             OutlinedText b = new OutlinedText(c);
             b.setText(text);
-            gameValue(b, false);
+            gameValue(b);
             b.setFocusable(true);
             b.setOnClickListener(click);
             return b;
@@ -259,30 +260,73 @@ final class GameUi {
         return g;
     }
 
-    static final int VALUE_EDGE = 0xFF1B4F4D, VALUE_ON_INK = 0xFF1F5E50, VALUE_FOCUS_INK = 0xFF6E3A00;
+    static final int VALUE_EDGE = 0xFF1B4F4D, VALUE_FOCUS_INK = 0xFF6E3A00;
     private static final int[][] VALUE_STATES = {{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {}};
 
-    static android.content.res.ColorStateList valueInk(boolean on) {
-        return new android.content.res.ColorStateList(VALUE_STATES, new int[] {Color.WHITE, VALUE_FOCUS_INK, on ? VALUE_ON_INK : Color.WHITE});
+    static android.content.res.ColorStateList valueInk() {
+        return new android.content.res.ColorStateList(VALUE_STATES, new int[] {Color.WHITE, VALUE_FOCUS_INK, Color.WHITE});
     }
 
     static android.content.res.ColorStateList valueEdge(boolean on) {
         return new android.content.res.ColorStateList(VALUE_STATES, new int[] {VALUE_FOCUS_INK, Color.WHITE, on ? Color.WHITE : VALUE_EDGE});
     }
 
-    static void gameValue(OutlinedText v, boolean on) {
+    static void gameValue(OutlinedText v) { gamePill(v, GameIcons.VALUE, GameIcons.VALUE_PRESSED, VALUE_EDGE); }
+
+    static void gamePill(OutlinedText v, String art, String down, int edge) {
         Context c = v.getContext();
         StateListDrawable s = new StateListDrawable();
-        s.addState(VALUE_STATES[0], new GameButton(c, GameIcons.VALUE_PRESSED, R.drawable.setup_btn_pressed));
+        s.addState(VALUE_STATES[0], new GameButton(c, down, R.drawable.setup_btn_pressed));
         s.addState(VALUE_STATES[1], new GameButton(c, GameIcons.VALUE_FOCUS, R.drawable.setup_btn_selected));
-        s.addState(VALUE_STATES[2], on ? new GameButton(c, GameIcons.VALUE_ON, R.drawable.setup_btn_main)
-                : new GameButton(c, GameIcons.VALUE, R.drawable.setup_btn_normal));
+        s.addState(VALUE_STATES[2], new GameButton(c, art, R.drawable.setup_btn_normal));
         v.setBackground(s);
-        v.setTextColor(valueInk(on));
-        v.outlines = valueEdge(on);
+        v.setTextColor(valueInk());
+        v.outlines = new android.content.res.ColorStateList(VALUE_STATES, new int[] {VALUE_FOCUS_INK, Color.WHITE, edge});
         v.setGravity(Gravity.CENTER);
         v.setMaxLines(1);
         v.fit = 0.62f;
+    }
+
+    static final class InfoIcon extends Drawable {
+        private final Drawable fallback;
+
+        InfoIcon(Context c) { fallback = c.getDrawable(R.drawable.setup_info); }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Bitmap plate = GameIcons.get(GameIcons.INFO), mark = GameIcons.get(GameIcons.INFO_MARK);
+            Rect b = getBounds();
+            if (plate == null || mark == null) {
+                fallback.setBounds(b);
+                fallback.draw(canvas);
+                return;
+            }
+            float size = Math.min(b.width(), b.height());
+            drawFit(canvas, plate, b.exactCenterX(), b.exactCenterY(), size, ART);
+            drawFit(canvas, mark, b.exactCenterX(), b.exactCenterY(), size * 0.62f, ART);
+        }
+
+        @Override public int getIntrinsicWidth() { return fallback.getIntrinsicWidth(); }
+        @Override public int getIntrinsicHeight() { return fallback.getIntrinsicHeight(); }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final class GameBand extends Drawable {
+        private final String art;
+
+        GameBand(Context c, String art) { this.art = art; }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Bitmap tex = GameIcons.get(art);
+            if (tex != null) drawCapped(canvas, tex, new RectF(getBounds()));
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     static void sizeValue(OutlinedText v, int h) {
@@ -371,7 +415,7 @@ final class GameUi {
         if (game) {
             OutlinedText b = new OutlinedText(c);
             b.setText(on ? R.string.opt_on : R.string.opt_off);
-            gameValue(b, on);
+            gameValue(b);
             b.setTextSize(15);
             b.setDuplicateParentStateEnabled(true);
             return b;
