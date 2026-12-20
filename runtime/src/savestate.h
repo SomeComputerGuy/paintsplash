@@ -94,7 +94,7 @@ std::string last_message();             // short status for the title bar ("" wh
 // (or failed to) or the hold is released; start_hold_state: 0 off, 1 armed, 2 the game is waiting
 void set_start_hold(bool on);
 int start_hold_state();
-constexpr int kPauseScreen = 1, kPauseBackground = 2;
+constexpr int kPauseMenu = 1, kPauseBackground = 2;
 void set_pause(int reason, bool on);
 bool paused();
 bool wait_while_paused();

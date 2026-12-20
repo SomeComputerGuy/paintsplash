@@ -672,8 +672,6 @@
     <string name="pad_leave_search">Arrêter la recherche et revenir au début ?</string>
     <string name="pad_keep_looking">Continuer à chercher</string>
     <string name="pad_back_to_game">Retour au jeu</string>
-    <string name="pause_title">Pause</string>
-    <string name="pause_resume">Reprendre</string>
     <string name="pad_connecting">Connexion à %1$s…</string>
     <string name="pad_failed">Pas de connexion : %1$s</string>
     <string name="local_network_denied">Pour trouver d\'autres appareils sur ce réseau Wi-Fi, l\'app a besoin de l\'autorisation Appareils à proximité. Autorisez-la dans les paramètres de cette app sous Autorisations &gt; Appareils à proximité, puis réessayez.</string>

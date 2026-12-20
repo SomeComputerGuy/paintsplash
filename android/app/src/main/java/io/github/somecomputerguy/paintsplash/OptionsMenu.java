@@ -492,7 +492,10 @@ final class OptionsMenu extends Dialog {
             case KeyEvent.KEYCODE_BUTTON_SELECT:
                 if (e.getRepeatCount() == 0) rows.postDelayed(selectHeld, 600);
                 return true;
-            default: return super.onKeyDown(code, e);
+            default:
+                if (atStart || (a.inputMapper().bitFor(code) & Native.PLUS) == 0) return super.onKeyDown(code, e);
+                if (e.getRepeatCount() == 0) closeToGame();
+                return true;
         }
     }
 
@@ -703,7 +706,8 @@ final class OptionsMenu extends Dialog {
         super.onStart();
         if (onlyOnGamePad) onlyOnGamePad(true);
         MainActivity.dialogShown(this);
-        if (!atStart) sound(MenuSounds.OPEN);
+        a.menuShown(true);
+        if (!atStart && a.inFront()) sound(MenuSounds.OPEN);
         ((android.hardware.input.InputManager) a.getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(devices, null);
     }
 
@@ -711,6 +715,7 @@ final class OptionsMenu extends Dialog {
     protected void onStop() {
         if (screens != null) screens.stop();
         MainActivity.dialogGone(this);
+        a.menuShown(false);
         ((android.hardware.input.InputManager) a.getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(devices);
         super.onStop();
     }

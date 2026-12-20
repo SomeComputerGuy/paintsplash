@@ -2024,11 +2024,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean plusDown;
     private int plusCode;
-    private PauseScreen pauseScreen;
-    private final Runnable pauseOnHold = () -> {
+    private final Runnable menuOnHold = () -> {
         if (!plusDown) return;
         plusDown = false;
-        openPause();
+        if (started && topDialog() == null) onMenu();
     };
 
     private void plusButton(KeyEvent e) {
@@ -2038,10 +2037,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (e.getRepeatCount() > 0 || plusDown) return;
             plusDown = true;
             plusCode = code;
-            keyHandler.postDelayed(pauseOnHold, HOLD_MS);
+            keyHandler.postDelayed(menuOnHold, HOLD_MS);
         } else if (e.getAction() == KeyEvent.ACTION_UP && plusDown && code == plusCode) {
             plusDown = false;
-            keyHandler.removeCallbacks(pauseOnHold);
+            keyHandler.removeCallbacks(menuOnHold);
             tapToGame(mapper.bitFor(code));
         }
     }
@@ -2055,32 +2054,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, 80);
     }
 
-    private void openPause() {
-        if (!started || pauseScreen != null || topDialog() != null) return;
-        Native.setPauseScreen(true);
-        PauseScreen d = new PauseScreen(this, drcDisplay);
-        d.setOnKeyListener((x, code, e) -> {
-            if ((code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK)
-                    && (InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code))) {
-                selectButton(e);
-                return true;
-            }
-            if ((mapper.bitFor(code) & Native.PLUS) == 0) return false;
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) x.dismiss();
-            return true;
-        });
-        d.setOnDismissListener(x -> {
-            pauseScreen = null;
-            Native.setPauseScreen(false);
-            keepScreenOn();
-        });
-        pauseScreen = d;
-        keepScreenOn();
-        d.show();
-    }
-
     private void keepScreenOn() {
-        boolean on = resumed && pauseScreen == null;
+        boolean on = resumed && menusOpen == 0;
         getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (drcDisplay != null) drcDisplay.setKeepScreenOn(on);
     }
@@ -2155,7 +2130,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // leaves is the last chance for a state (taken now while the game still runs, written after)
         if (!leaveSaved || Native.leaveStateOutcome() == 2) saveOnLeave();
         updateDrcDisplay();
+        menuMusic();
         if (started) Native.setPaused(true);
+        if (started && menusOpen == 0 && !isFinishing()) onMenu();
         if (motion != null) motion.stop();
         if (rumble != null) rumble.stop();
     }
@@ -2188,6 +2165,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         leaveSaved = false;
         updateDrcDisplay();
         keepScreenOn();
+        menuMusic();
         if (started) {
             Native.setPaused(false);
             startMotion();
@@ -2200,6 +2178,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         MenuSounds.release();
+        MenuMusic.play(this, false);
         if (instance == this) instance = null;
         super.onDestroy();
     }
@@ -2323,6 +2302,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         showMenu(new OptionsMenu(this));
+    }
+
+    private int menusOpen;
+
+    boolean inFront() { return resumed; }
+
+    void menuShown(boolean open) {
+        menusOpen += open ? 1 : -1;
+        Native.setMenuPause(menusOpen > 0);
+        keepScreenOn();
+        menuMusic();
+    }
+
+    private void menuMusic() {
+        MenuMusic.play(this, menusOpen > 0 && resumed);
     }
 
     private void showMenu(OptionsMenu m) {

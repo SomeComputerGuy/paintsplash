@@ -50,7 +50,6 @@ Steps:
 ### Known problems
 
 - Save states may have issues: after loading one, some textures can look wrong (for example, Mario grey).
-- The game cannot be paused while the options menu is open.
 
 ### Recommended settings (AYN Thor)
 

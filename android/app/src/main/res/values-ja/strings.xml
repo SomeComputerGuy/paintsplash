@@ -671,8 +671,6 @@
     <string name="pad_leave_search">検索をやめて最初の画面に戻りますか？</string>
     <string name="pad_keep_looking">検索を続ける</string>
     <string name="pad_back_to_game">ゲームに戻る</string>
-    <string name="pause_title">ポーズ</string>
-    <string name="pause_resume">つづける</string>
     <string name="pad_connecting">%1$s に接続中…</string>
     <string name="pad_failed">接続できません：%1$s</string>
     <string name="local_network_denied">このWi-Fiネットワークのほかの端末を見つけるには、アプリに「付近のデバイス」の権限が必要です。このアプリの設定の 権限 &gt; 付近のデバイス で許可してから、もう一度お試しください。</string>

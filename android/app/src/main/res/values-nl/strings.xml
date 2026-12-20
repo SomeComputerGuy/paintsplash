@@ -663,8 +663,6 @@
     <string name="pad_leave_search">Stoppen met zoeken en terug naar het begin?</string>
     <string name="pad_keep_looking">Blijf zoeken</string>
     <string name="pad_back_to_game">Terug naar het spel</string>
-    <string name="pause_title">Gepauzeerd</string>
-    <string name="pause_resume">Verder</string>
     <string name="pad_connecting">Met %1$s verbinden…</string>
     <string name="pad_failed">Geen verbinding: %1$s</string>
     <string name="local_network_denied">Om andere apparaten op dit wifi-netwerk te vinden, heeft de app de toestemming Apparaten in de buurt nodig. Sta die toe in de instellingen van deze app onder Rechten &gt; Apparaten in de buurt en probeer het opnieuw.</string>
