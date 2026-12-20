@@ -255,7 +255,7 @@ elseif(ANDROID)
   # directly instead of through the PLT (their names stay exported for backtraces)
   target_link_options(paintsplash PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
   target_link_libraries(paintsplash PRIVATE cemu_latte glslang glslang-default-resource-limits SPIRV
-                                     adrenotools archive_static android nativewindow log aaudio mediandk z dl)
+                                     adrenotools archive_static android jnigraphics nativewindow log aaudio mediandk z dl)
   target_include_directories(paintsplash PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     add_dependencies(paintsplash main_hook hook_impl)

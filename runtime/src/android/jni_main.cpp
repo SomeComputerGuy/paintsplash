@@ -1,3 +1,4 @@
+#include <android/bitmap.h>
 #include <android/native_window_jni.h>
 #include <jni.h>
 #include <dirent.h>
@@ -294,6 +295,19 @@ JNI_FN(jint, extractUiTextures)(JNIEnv* env, jclass, jstring gameDir, jstring ou
 
 JNI_FN(jboolean, buildMenuBackground)(JNIEnv* env, jclass, jstring gameDir, jstring outDir, jint width, jint height) {
     return menu_bg::build(jstr(env, gameDir), jstr(env, outDir), width, height);
+}
+
+JNI_FN(jboolean, readMenuImage)(JNIEnv* env, jclass, jstring file, jobject bitmap, jintArray box) {
+    AndroidBitmapInfo info;
+    void* px;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        AndroidBitmap_lockPixels(env, bitmap, &px) != ANDROID_BITMAP_RESULT_SUCCESS)
+        return false;
+    int seen[4];
+    bool ok = menu_bg::read(jstr(env, file), info.width, info.height, (uint8_t*)px, info.stride, seen);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    if (ok) env->SetIntArrayRegion(box, 0, 4, seen);
+    return ok;
 }
 
 JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {

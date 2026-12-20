@@ -25,7 +25,7 @@ import java.util.Random;
 final class MenuBackground {
     private MenuBackground() {}
 
-    private static final int VERSION = 3, CAST = 5, WIDE = 1920, HIGH = 1080, MAX_SCALE = 2;
+    private static final int VERSION = 4, CAST = 5, WIDE = 1920, HIGH = 1080, MAX_SCALE = 2;
     static final int TEXT = 0xFF1A1A1A, HINT = 0xFF2C2C2C;
     private static final Object MAKE = new Object();
     private static Art shown;
@@ -109,7 +109,7 @@ final class MenuBackground {
         }
     }
 
-    static File pose(File dir, int character, int pose) { return new File(dir, "c" + character + "_" + pose + ".rgba"); }
+    static File pose(File dir, int character, int pose) { return new File(dir, "c" + character + "_" + pose + ".img"); }
 
     static int[] poses(File dir) {
         int[] n = new int[CAST];
@@ -129,7 +129,7 @@ final class MenuBackground {
         if (built(GameIcons.marker(dir), sourceKey(gameDir)) == null) return null;
         int[] n = poses(dir);
         for (int c : n) if (c == 0) return null;
-        Bitmap bg = read(new File(dir, "bg.rgba"), null);
+        Bitmap bg = read(new File(dir, "bg.img"), null);
         if (bg == null) return null;
         Art art = new Art(bg);
         int[] p = pick(n, r);
@@ -145,28 +145,18 @@ final class MenuBackground {
             ByteBuffer h = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
             if (in.read(h, 0) != 8) return null;
             int w = h.getInt(0), ht = h.getInt(4);
-            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096 || in.size() != 8 + (long) w * ht * 4) return null;
-            ByteBuffer px = in.map(FileChannel.MapMode.READ_ONLY, 8, (long) w * ht * 4);
-            if (box != null) System.arraycopy(visible(px, w, ht), 0, box, 0, 6);
+            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096) return null;
             Bitmap b = Bitmap.createBitmap(w, ht, Bitmap.Config.ARGB_8888);
-            b.copyPixelsFromBuffer(px);
+            int[] seen = {0, 0, 0, 0, w, ht};
+            if (!Native.readMenuImage(f.getPath(), b, seen)) {
+                b.recycle();
+                return null;
+            }
+            if (box != null) System.arraycopy(seen, 0, box, 0, 6);
             return b;
         } catch (IOException e) {
             return null;
         }
-    }
-
-    static int[] visible(ByteBuffer rgba, int w, int h) {
-        int l = w, t = h, r = 0, b = 0;
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                if (rgba.get((y * w + x) * 4 + 3) != 0) {
-                    l = Math.min(l, x);
-                    t = Math.min(t, y);
-                    r = Math.max(r, x + 1);
-                    b = Math.max(b, y + 1);
-                }
-        return new int[] {l, t, r, b, w, h};
     }
 
     static void prepare(File filesDir, String gameDir, Runnable whenDone) {

@@ -3,13 +3,18 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
+#include <zlib.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <functional>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 namespace menu_bg {
@@ -205,16 +210,48 @@ const Figure CAST[] = {
           {"Pera_Albedo.0080", 0.55f}, {"Pera_Albedo.0096", 0.55f}, {"Pera_Albedo.0118", 0.55f}, {"Pera_Albedo.0120", 0.55f}}},
 };
 
-bool save(const std::string& file, int w, int h, const std::function<void(int, uint8_t*)>& row) {
+constexpr int STRIP = 64, HEAD = 16;
+
+struct Deflate {
+    z_stream z{};
+    bool ok = deflateInit(&z, 3) == Z_OK;
+    ~Deflate() {
+        if (ok) deflateEnd(&z);
+    }
+};
+
+bool save(const std::string& file, int w, int h, int ch, const std::function<void(int, uint8_t*)>& row) {
     std::string tmp = file + ".tmp";
-    Bytes line((size_t)w * 4);
+    size_t len = (size_t)w * ch;
+    int n = (h + STRIP - 1) / STRIP;
+    std::vector<uint32_t> size(n);
+    Bytes line(len), prev(len), diff(len), packed(1 << 16);
+    Deflate d;
     FILE* o = ui_icons::open_rgba(tmp, w, h);
     if (!o) return false;
-    bool ok = true;
+    uint32_t form[2] = {(uint32_t)ch, (uint32_t)n};
+    bool ok = d.ok && fwrite(form, 4, 2, o) == 2 && fwrite(size.data(), 4, n, o) == (size_t)n;
     for (int y = 0; y < h && ok; y++) {
+        if (y % STRIP == 0) {
+            std::fill(prev.begin(), prev.end(), 0);
+            ok = deflateReset(&d.z) == Z_OK;
+        }
         row(y, line.data());
-        ok = fwrite(line.data(), 1, line.size(), o) == line.size();
+        for (size_t i = 0; i < len; i++) diff[i] = line[i] - prev[i];
+        std::swap(line, prev);
+        int flush = y % STRIP == STRIP - 1 || y == h - 1 ? Z_FINISH : Z_NO_FLUSH, r;
+        d.z.next_in = diff.data();
+        d.z.avail_in = (uInt)len;
+        do {
+            d.z.next_out = packed.data();
+            d.z.avail_out = (uInt)packed.size();
+            r = deflate(&d.z, flush);
+            size_t got = packed.size() - d.z.avail_out;
+            size[y / STRIP] += (uint32_t)got;
+            ok = r != Z_STREAM_ERROR && fwrite(packed.data(), 1, got, o) == got;
+        } while (ok && (flush == Z_FINISH ? r != Z_STREAM_END : d.z.avail_out == 0));
     }
+    ok = ok && fseek(o, HEAD, SEEK_SET) == 0 && fwrite(size.data(), 4, n, o) == (size_t)n;
     return ui_icons::close_rgba(o, ok) && rename(tmp.c_str(), file.c_str()) == 0;
 }
 
@@ -241,16 +278,15 @@ bool background(const std::string& content, const std::string& file, int w, int 
         }
     });
     std::vector<float> c((size_t)w * 4), s((size_t)w * 4), m(w);
-    return save(file, w, h, [&](int y, uint8_t* out) {
+    return save(file, w, h, 3, [&](int y, uint8_t* out) {
         card.row(y, c.data());
         blurred.row(y, s.data());
         mask.row(y, m.data());
         for (int x = 0; x < w; x++) {
             for (int i = 0; i < 3; i++) {
                 float paint = c[x * 4 + i] * m[x];
-                out[x * 4 + i] = byte(paint + s[x * 4 + i] * (1 - m[x]), 255.f);
+                out[x * 3 + i] = byte(paint + s[x * 4 + i] * (1 - m[x]), 255.f);
             }
-            out[x * 4 + 3] = 255;
         }
     });
 }
@@ -260,7 +296,7 @@ bool cutout(const Texture& frame, float scale, const std::string& file) {
     if (w < 1 || h < 1) return false;
     Resized small(frame, 0, 0, frame.w, frame.h, w, h);
     std::vector<float> row((size_t)w * 4);
-    return save(file, w, h, [&](int y, uint8_t* out) {
+    return save(file, w, h, 4, [&](int y, uint8_t* out) {
         small.row(y, row.data());
         for (int x = 0; x < w; x++)
             for (int i = 0; i < 4; i++) out[x * 4 + i] = byte(row[x * 4 + i], i == 3 ? 255.f : row[x * 4 + 3]);
@@ -278,21 +314,111 @@ bool compose(const std::string& gameDir, const std::string& outDir, int w, int h
         for (size_t j = 0; j < f.poses.size(); j++) {
             Texture frame;
             if (!texture(b, f.poses[j].frame, frame) ||
-                !cutout(frame, f.poses[j].scale * k, outDir + "/c" + std::to_string(i) + "_" + std::to_string(j) + ".rgba"))
+                !cutout(frame, f.poses[j].scale * k, outDir + "/c" + std::to_string(i) + "_" + std::to_string(j) + ".img"))
                 return false;
         }
     }
-    if (!background(content, outDir + "/bg.rgba", w, h)) return false;
+    if (!background(content, outDir + "/bg.img", w, h)) return false;
     int dir = open(outDir.c_str(), O_RDONLY | O_DIRECTORY);
     bool synced = dir >= 0 && fsync(dir) == 0;
     if (dir >= 0) close(dir);
     return synced;
+}
+
+struct Mapped {
+    int fd;
+    size_t size = 0;
+    const uint8_t* at = nullptr;
+    explicit Mapped(const std::string& file) : fd(open(file.c_str(), O_RDONLY)) {
+        struct stat st;
+        if (fd < 0 || fstat(fd, &st) != 0 || st.st_size < HEAD) return;
+        void* p = mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+        if (p != MAP_FAILED) at = (const uint8_t*)p, size = st.st_size;
+    }
+    ~Mapped() {
+        if (at) munmap((void*)at, size);
+        if (fd >= 0) close(fd);
+    }
+};
+
+bool strip(const uint8_t* in, size_t size, int w, int rows, int ch, uint8_t* out, size_t stride) {
+    size_t len = (size_t)w * ch;
+    Bytes line(len), prev(len);
+    z_stream z{};
+    if (inflateInit(&z) != Z_OK) return false;
+    z.next_in = (Bytef*)in;
+    z.avail_in = (uInt)size;
+    bool ok = true;
+    for (int y = 0; y < rows && ok; y++) {
+        z.next_out = line.data();
+        z.avail_out = (uInt)len;
+        int r = inflate(&z, Z_NO_FLUSH);
+        ok = z.avail_out == 0 && (y == rows - 1 ? r == Z_STREAM_END && z.avail_in == 0 : r == Z_OK || r == Z_BUF_ERROR);
+        uint8_t* o = out + (size_t)y * stride;
+        for (size_t i = 0; i < len; i++) prev[i] += line[i];
+        if (ch == 4) memcpy(o, prev.data(), len);
+        else
+            for (int x = 0; x < w; x++) {
+                memcpy(o + x * 4, &prev[x * 3], 3);
+                o[x * 4 + 3] = 255;
+            }
+    }
+    inflateEnd(&z);
+    return ok;
+}
+
+bool unpack(const std::string& file, int w, int h, uint8_t* rgba, size_t stride, int box[4]) {
+    Mapped m(file);
+    if (!m.at) return false;
+    uint32_t head[4];
+    memcpy(head, m.at, HEAD);
+    int ch = (int)head[2], n = (h + STRIP - 1) / STRIP;
+    if ((int)head[0] != w || (int)head[1] != h || w < 1 || h < 1 || w > 4096 || h > 4096 || (ch != 3 && ch != 4) ||
+        (int)head[3] != n || stride < (size_t)w * 4 || m.size < HEAD + (size_t)n * 4)
+        return false;
+    std::vector<size_t> at(n + 1, HEAD + (size_t)n * 4);
+    for (int i = 0; i < n; i++) {
+        uint32_t s;
+        memcpy(&s, m.at + HEAD + (size_t)i * 4, 4);
+        at[i + 1] = at[i] + s;
+    }
+    if (at[n] != m.size) return false;
+    std::atomic<int> next{0};
+    std::atomic<bool> ok{true};
+    auto work = [&] {
+        for (int i; ok && (i = next++) < n;)
+            if (!strip(m.at + at[i], at[i + 1] - at[i], w, std::min(STRIP, h - i * STRIP), ch, rgba + (size_t)i * STRIP * stride, stride)) ok = false;
+    };
+    std::vector<std::thread> pool;
+    for (int t = std::min({n, (int)std::thread::hardware_concurrency(), 8}); t > 1; t--) pool.emplace_back(work);
+    work();
+    for (std::thread& t : pool) t.join();
+    if (!ok) return false;
+    int l = ch == 3 ? 0 : w, t = ch == 3 ? 0 : h, r = ch == 3 ? w : 0, b = ch == 3 ? h : 0;
+    for (int y = 0; y < h && ch == 4; y++)
+        for (int x = 0; x < w; x++)
+            if (rgba[(size_t)y * stride + x * 4 + 3]) {
+                l = std::min(l, x);
+                t = std::min(t, y);
+                r = std::max(r, x + 1);
+                b = std::max(b, y + 1);
+            }
+    box[0] = l, box[1] = t, box[2] = r, box[3] = b;
+    return true;
 }
 }
 
 bool build(const std::string& gameDir, const std::string& outDir, int w, int h) {
     try {
         return compose(gameDir, outDir, w, h);
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool read(const std::string& file, int w, int h, uint8_t* rgba, size_t stride, int box[4]) {
+    try {
+        return unpack(file, w, h, rgba, stride, box);
     } catch (const std::exception&) {
         return false;
     }
