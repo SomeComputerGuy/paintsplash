@@ -184,7 +184,7 @@ final class CrashLogs {
                 if (x.getTimestamp() > seen && !isRestarter(x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
             }
             if (newest > seen) prefs.edit().putLong("exit_seen_ms", newest).apply();
-            if (e == null || !unexpected(e) || restarted(e, exits)) return;
+            if (e == null || !unexpected(a, e) || restarted(e, exits)) return;
             // our crash handler wrote a log for this one already: the run's log lines go into it (the
             // handler can't read them; they show e.g. the GPU driver's own messages before an abort)
             File[] own = dir(a).listFiles((d, n) -> isLogName(n));
@@ -215,24 +215,20 @@ final class CrashLogs {
         return false;
     }
 
-    // a real problem in the foreground: not our own quit (exit) or restart (killed in the background),
-    // not the user closing the app, not Android ending it in the background
-    private static boolean unexpected(android.app.ApplicationExitInfo e) {
-        if (e.getImportance() > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE) return false;
-        switch (e.getReason()) {
-            case android.app.ApplicationExitInfo.REASON_CRASH:
-            case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE:
-            case android.app.ApplicationExitInfo.REASON_ANR:
-            case android.app.ApplicationExitInfo.REASON_LOW_MEMORY:
-            case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE:
-            case android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE:
-            case android.app.ApplicationExitInfo.REASON_SIGNALED:
-            case android.app.ApplicationExitInfo.REASON_OTHER:
-            case android.app.ApplicationExitInfo.REASON_UNKNOWN:
-                return true;
-            default:
-                return false;
+    private static boolean unexpected(Activity a, android.app.ApplicationExitInfo e) {
+        long updatedAt = 0;
+        try {
+            updatedAt = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
         }
+        boolean trace = false;
+        if (Build.VERSION.SDK_INT >= 31 && e.getReason() == android.app.ApplicationExitInfo.REASON_SIGNALED) {
+            try (java.io.InputStream in = e.getTraceInputStream()) {
+                trace = in != null;
+            } catch (java.io.IOException ignored) {
+            }
+        }
+        return ExitVerdict.isCrash(e.getReason(), e.getStatus(), e.getImportance(), e.getTimestamp(), updatedAt, trace);
     }
 
     private static final String[] REASONS = {"unknown", "exit (self)", "signaled", "low memory", "crash (Java)", "crash (native)", "not responding (ANR)",
