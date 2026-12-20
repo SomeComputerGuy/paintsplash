@@ -273,6 +273,20 @@
         <item>Boven</item>
         <item>Onder</item>
     </string-array>
+    <string name="opt_menu_border">Menurand</string>
+    <string name="opt_menu_border_hint">Hoe de optieregels op de bewegende achtergrond staan: alleen omlijnde tekst, een papierstrook onder elke regel of een papieren lijst eromheen.</string>
+    <string-array name="menu_borders">
+        <item>Omlijning</item>
+        <item>Stroken</item>
+        <item>Papier</item>
+    </string-array>
+    <string name="opt_menu_button_look">Menuknop onder</string>
+    <string name="opt_menu_button_look_hint">Hoe de menuknop op het onderste scherm eruitziet: doorzichtig zoals de knop boven, of een Instellingen-knop zoals die van het spel.</string>
+    <string-array name="menu_button_looks">
+        <item>Doorzichtig</item>
+        <item>Instellingen-knop</item>
+    </string-array>
+    <string name="menu_button_settings">Instellingen</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_pad_hint">Controller: houd Select ingedrukt of druk op Home om te openen en sluiten · L / R wisselt van tabblad · D-pad beweegt en verandert waarden · rechterknop selecteert · onderste knop gaat terug</string>

@@ -20,18 +20,21 @@ import java.util.Map;
 final class GameFont {
     private GameFont() {}
 
-    static final String FONT = "mario";
-    private static final int VERSION = 2;
+    static final String FONT = "mario", POP = "pop", POP_L = "popL", POP_O = "popO";
+    static final String[] FONTS = {FONT, POP, POP_L, POP_O};
+    static final int SHADOW = 1, BOLD = 2;
+    private static final int VERSION = 3, PAD = 5;
 
-    static final class Glyph { int sheet, x, y, left, w, advance; }
+    static final class Glyph { int sheet, x, y, left, w, advance, ink0 = -1, ink1 = -1; }
 
     static final class Font {
-        int cellW, cellH, sheetW, sheetH;
+        int cellW, cellH, baseline, sheetW, sheetH;
         byte[][] letter, edge;
         final Map<Character, Glyph> glyphs = new HashMap<>();
     }
 
     private static Font font;
+    private static final Map<String, Font> fonts = new HashMap<>();
     private static final List<Runnable> waiting = new ArrayList<>();
     private static boolean started;
     private static final Map<String, Bitmap> labels = new HashMap<>();
@@ -56,7 +59,9 @@ final class GameFont {
         String gameDir = a.gameDir();
         new Thread(() -> {
             Backup.deleteOtherVersions(dir);
-            String key = GameIcons.sourceKey(gameDir + "/content/fonts/" + FONT + ".bffnt.lz");
+            String[] paths = new String[FONTS.length];
+            for (int i = 0; i < FONTS.length; i++) paths[i] = gameDir + "/content/fonts/" + FONTS[i] + ".bffnt.lz";
+            String key = GameIcons.sourceKey(paths);
             if (!key.equals(GameIcons.marker(dir))) {
                 synchronized (GameFont.class) {
                     if (cachedOnly && waiting.isEmpty()) {
@@ -65,13 +70,23 @@ final class GameFont {
                     }
                 }
                 Backup.deleteTree(dir);
-                if (dir.mkdirs() && Native.extractUiFont(gameDir, dir.getAbsolutePath(), FONT)) GameIcons.mark(dir, key);
+                if (dir.mkdirs() && Native.extractUiFont(gameDir, dir.getAbsolutePath(), FONT)) {
+                    for (int i = 1; i < FONTS.length; i++) Native.extractUiFont(gameDir, dir.getAbsolutePath(), FONTS[i]);
+                    GameIcons.mark(dir, key);
+                }
             }
-            Font f = key.equals(GameIcons.marker(dir)) ? load(dir, FONT) : null;
+            Map<String, Font> got = new HashMap<>();
+            if (key.equals(GameIcons.marker(dir)))
+                for (String n : FONTS) {
+                    Font f = load(dir, n);
+                    if (f != null) got.put(n, f);
+                }
             List<Runnable> run;
             synchronized (GameFont.class) {
-                font = f;
-                started = f != null;
+                fonts.clear();
+                fonts.putAll(got);
+                font = got.get(FONT);
+                started = font != null;
                 run = new ArrayList<>(waiting);
                 waiting.clear();
             }
@@ -86,6 +101,7 @@ final class GameFont {
             Font f = new Font();
             f.cellW = Integer.parseInt(cell[1]);
             f.cellH = Integer.parseInt(cell[2]);
+            f.baseline = Integer.parseInt(cell[3]);
             int cols = Integer.parseInt(cell[4]), rows = Integer.parseInt(cell[5]), n = Integer.parseInt(cell[8]);
             f.sheetW = Integer.parseInt(cell[6]);
             f.sheetH = Integer.parseInt(cell[7]);
@@ -106,13 +122,26 @@ final class GameFont {
                 g.left = Integer.parseInt(v[2]);
                 g.w = Integer.parseInt(v[3]);
                 g.advance = Integer.parseInt(v[4]);
-                if (index >= 0 && g.sheet < n && g.w >= 0 && g.w <= f.cellW && g.advance >= 0 && g.advance <= 4 * f.cellW)
+                if (index >= 0 && g.sheet < n && g.w >= 0 && g.w <= f.cellW && g.advance >= 0 && g.advance <= 4 * f.cellW
+                        && g.y + f.cellH <= f.sheetH && g.x + f.cellW <= f.sheetW) {
+                    ink(f, g);
                     f.glyphs.put((char) Integer.parseInt(v[0]), g);
+                }
             }
-            return f;
+            return f.baseline > 0 && f.baseline <= f.cellH ? f : null;
         } catch (IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    private static void ink(Font f, Glyph g) {
+        for (int x = 0; x < f.cellW; x++)
+            for (int y = 0; y < f.cellH; y++)
+                if (f.edge[g.sheet][(g.y + y) * f.sheetW + g.x + x] != 0) {
+                    if (g.ink0 < 0) g.ink0 = x;
+                    g.ink1 = x;
+                    break;
+                }
     }
 
     private static boolean loadSheet(Font f, int i, File file) throws IOException {
@@ -135,12 +164,16 @@ final class GameFont {
         }
     }
 
-    static synchronized boolean covers(String s) {
-        if (font == null) return false;
+    static synchronized boolean covers(String s) { return covers(font, s); }
+
+    static boolean covers(Font f, String s) {
+        if (f == null) return false;
         for (int i = 0; i < s.length(); i++)
-            if (!font.glyphs.containsKey(s.charAt(i))) return false;
+            if (!f.glyphs.containsKey(s.charAt(i))) return false;
         return true;
     }
+
+    static synchronized Font get(String name) { return fonts.get(name); }
 
     static synchronized int cellHeight() { return font.cellH; }
 
@@ -152,42 +185,104 @@ final class GameFont {
         return w;
     }
 
-    static synchronized Bitmap label(String s, int fill, int outline) {
-        String key = s + "|" + fill + "|" + outline;
+    static List<String> wrap(GameFont.Font f, String s, float room) {
+        List<String> out = new ArrayList<>();
+        for (String para : s.split("\n", -1)) {
+            StringBuilder line = new StringBuilder();
+            for (String word : para.split(" ", -1)) {
+                String next = line.length() == 0 ? word : line + " " + word;
+                if (line.length() > 0 && widthOf(f, next) > room) {
+                    out.add(line.toString());
+                    line = new StringBuilder(word);
+                } else line = new StringBuilder(next);
+            }
+            out.add(line.toString());
+        }
+        return out;
+    }
+
+    static synchronized Bitmap label(String s, int fill, int outline) { return label(font, s, fill, outline, 0); }
+
+    static synchronized int labelLeft(String s) { return box(font, s, 0)[2]; }
+
+    static synchronized Bitmap label(Font f, String s, int fill, int outline, int style) {
+        String key = System.identityHashCode(f) + "|" + style + "|" + s + "|" + fill + "|" + outline;
         Bitmap b = labels.get(key);
         if (b != null) return b;
-        int w = widthOf(font, s) + font.cellW;
-        b = Bitmap.createBitmap(labelPixels(font, s, fill, outline), w, font.cellH, Bitmap.Config.ARGB_8888);
-        if (labels.size() > 32) labels.clear();
+        b = render(f, s, fill, outline, style);
+        if (labels.size() > 64) labels.clear();
         labels.put(key, b);
         return b;
     }
 
-    static int[] labelPixels(Font f, String s, int fill, int outline) {
-        int w = widthOf(f, s) + f.cellW, h = f.cellH;
-        int[] lum = new int[w * h], alpha = new int[w * h];
-        int x = f.cellW / 2;
+    static Bitmap render(Font f, String s, int fill, int outline, int style) {
+        int[] box = box(f, s, style);
+        return Bitmap.createBitmap(labelPixels(f, s, fill, outline, style), box[0], box[1], Bitmap.Config.ARGB_8888);
+    }
+
+    static int[] box(Font f, String s, int style) {
+        int pad = (style & SHADOW) != 0 ? PAD : 0, bold = (style & BOLD) != 0 ? 1 : 0, x = 0, lo = 0, hi = 0;
         for (int i = 0; i < s.length(); i++) {
             Glyph g = f.glyphs.get(s.charAt(i));
-            for (int y = 0; y < h; y++)
-                for (int gx = 0; gx < g.w; gx++) {
-                    int dx = x + g.left + gx;
-                    if (dx < 0 || dx >= w) continue;
-                    int src = (g.y + y) * f.sheetW + g.x + gx, dst = y * w + dx;
-                    lum[dst] = Math.max(lum[dst], f.letter[g.sheet][src] & 0xFF);
-                    alpha[dst] = Math.max(alpha[dst], f.edge[g.sheet][src] & 0xFF);
-                }
+            if (g.ink0 >= 0) {
+                lo = Math.min(lo, x + g.left + g.ink0);
+                hi = Math.max(hi, x + g.left + g.ink1 + bold);
+            }
             x += g.advance;
         }
+        int left = Math.max(f.cellW / 3 + 2, 2 - lo) + pad;
+        return new int[] {Math.max(left + x, left + hi + 3) + pad, f.cellH + 2 * pad, left, pad};
+    }
+
+    static int[] labelPixels(Font f, String s, int fill, int outline, int style) {
+        int[] box = box(f, s, style);
+        int w = box[0], h = box[1], bold = (style & BOLD) != 0 ? 1 : 0;
+        int[] lum = new int[w * h], alpha = new int[w * h];
+        int x = box[2];
+        for (int i = 0; i < s.length(); i++) {
+            Glyph g = f.glyphs.get(s.charAt(i));
+            for (int y = 0; y < f.cellH; y++)
+                for (int gx = 0; gx < f.cellW; gx++)
+                    for (int b = 0; b <= bold; b++) {
+                        int dx = x + g.left + gx + b;
+                        if (dx < 0 || dx >= w) continue;
+                        int src = (g.y + y) * f.sheetW + g.x + gx, dst = (box[3] + y) * w + dx;
+                        lum[dst] = Math.max(lum[dst], f.letter[g.sheet][src] & 0xFF);
+                        alpha[dst] = Math.max(alpha[dst], f.edge[g.sheet][src] & 0xFF);
+                    }
+            x += g.advance;
+        }
+        int[] shade = (style & SHADOW) != 0 ? shadow(alpha, w, h) : null;
         int[] argb = new int[w * h];
         for (int i = 0; i < argb.length; i++) {
-            int t = lum[i], c = 0;
+            int t = lum[i], c = 0, a = alpha[i], out = shade == null ? a : a + shade[i] * (255 - a) / 255;
             for (int k = 0; k < 24; k += 8) {
-                int o = (outline >> k) & 0xFF, fl = (fill >> k) & 0xFF;
-                c |= (o + (fl - o) * t / 255) << k;
+                int o = (outline >> k) & 0xFF, fl = (fill >> k) & 0xFF, v = o + (fl - o) * t / 255;
+                c |= (out == 0 ? 0 : v * a / out) << k;
             }
-            argb[i] = alpha[i] << 24 | c;
+            argb[i] = out << 24 | c;
         }
         return argb;
+    }
+
+    private static int[] shadow(int[] alpha, int w, int h) {
+        int[] s = new int[w * h], t = new int[w * h];
+        for (int y = 2; y < h; y++) System.arraycopy(alpha, (y - 2) * w, s, y * w, w);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    int sum = 0;
+                    for (int d = -2; d <= 2; d++) sum += s[y * w + Math.max(0, Math.min(w - 1, x + d))];
+                    t[y * w + x] = sum / 5;
+                }
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    int sum = 0;
+                    for (int d = -2; d <= 2; d++) sum += t[Math.max(0, Math.min(h - 1, y + d)) * w + x];
+                    s[y * w + x] = sum / 5;
+                }
+        }
+        for (int i = 0; i < s.length; i++) s[i] = s[i] * 45 / 100;
+        return s;
     }
 }

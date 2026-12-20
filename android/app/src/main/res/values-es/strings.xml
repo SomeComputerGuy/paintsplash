@@ -277,6 +277,20 @@
         <item>Arriba</item>
         <item>Abajo</item>
     </string-array>
+    <string name="opt_menu_border">Borde del menú</string>
+    <string name="opt_menu_border_hint">Cómo se ven las filas de opciones sobre el fondo animado: solo texto con contorno, una tira de papel bajo cada fila o un marco de papel alrededor.</string>
+    <string-array name="menu_borders">
+        <item>Contorno</item>
+        <item>Tiras</item>
+        <item>Papel</item>
+    </string-array>
+    <string name="opt_menu_button_look">Botón de menú inferior</string>
+    <string name="opt_menu_button_look_hint">Cómo se ve el botón de menú en la pantalla inferior: transparente como el de arriba o un botón de Ajustes como el del juego.</string>
+    <string-array name="menu_button_looks">
+        <item>Transparente</item>
+        <item>Botón de Ajustes</item>
+    </string-array>
+    <string name="menu_button_settings">Ajustes</string>
     <string name="opt_packs">Paquetes de mods</string>
     <string name="opt_packs_hint">Paquetes gráficos de Cemu y mods de archivos del juego, importados de archivos .zip, .rar y .7z</string>
     <string name="opt_pad_hint">Mando: mantén Select / Home: menú · L / R: pestañas · cruceta: mover, cambiar · botón derecho: elegir · inferior: volver</string>

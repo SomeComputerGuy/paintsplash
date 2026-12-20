@@ -277,6 +277,20 @@
         <item>上</item>
         <item>下</item>
     </string-array>
+    <string name="opt_menu_border">メニューの枠</string>
+    <string name="opt_menu_border_hint">動く背景の上でのオプション行の見せ方：ふちどり文字だけ、行ごとの紙の帯、または全体を囲む紙の枠。</string>
+    <string-array name="menu_borders">
+        <item>ふちどり</item>
+        <item>帯</item>
+        <item>紙</item>
+    </string-array>
+    <string name="opt_menu_button_look">下画面のメニューボタン</string>
+    <string name="opt_menu_button_look_hint">下の画面のメニューボタンの見た目：上の画面と同じ透明なボタン、またはゲームと同じ形の設定ボタン。</string>
+    <string-array name="menu_button_looks">
+        <item>透明</item>
+        <item>設定ボタン</item>
+    </string-array>
+    <string name="menu_button_settings">設定</string>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>
     <string name="opt_pad_hint">コントローラー：Selectの長押しかHomeで開閉 · L / Rでタブ切り替え · 十字ボタンで移動と値の変更 · 右のボタンで決定 · 下のボタンでもどる</string>

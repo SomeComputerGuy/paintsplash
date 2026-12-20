@@ -277,6 +277,20 @@
         <item>Oben</item>
         <item>Unten</item>
     </string-array>
+    <string name="opt_menu_border">Menürahmen</string>
+    <string name="opt_menu_border_hint">Wie die Optionszeilen auf dem bewegten Hintergrund stehen: nur umrandete Schrift, ein Papierstreifen unter jeder Zeile oder ein Papierrahmen um alle.</string>
+    <string-array name="menu_borders">
+        <item>Umriss</item>
+        <item>Streifen</item>
+        <item>Papier</item>
+    </string-array>
+    <string name="opt_menu_button_look">Menütaste unten</string>
+    <string name="opt_menu_button_look_hint">Wie die Menütaste auf dem unteren Bildschirm aussieht: durchsichtig wie oben oder als Einstellungen-Taste wie die des Spiels.</string>
+    <string-array name="menu_button_looks">
+        <item>Durchsichtig</item>
+        <item>Einstellungen-Taste</item>
+    </string-array>
+    <string name="menu_button_settings">Einstellungen</string>
     <string name="opt_packs">Mod-Pakete</string>
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
     <string name="opt_pad_hint">Controller: Select halten / Home: Menü · L / R: Tabs · Steuerkreuz: bewegen, ändern · rechte Taste: wählen · untere: zurück</string>

@@ -273,6 +273,20 @@
         <item>Em cima</item>
         <item>Em baixo</item>
     </string-array>
+    <string name="opt_menu_border">Moldura do menu</string>
+    <string name="opt_menu_border_hint">Como as linhas de opções ficam sobre o fundo animado: só texto com contorno, uma tira de papel sob cada linha ou uma moldura de papel à volta.</string>
+    <string-array name="menu_borders">
+        <item>Contorno</item>
+        <item>Tiras</item>
+        <item>Papel</item>
+    </string-array>
+    <string name="opt_menu_button_look">Botão de menu inferior</string>
+    <string name="opt_menu_button_look_hint">Aspeto do botão de menu no ecrã inferior: transparente como o de cima, ou um botão Definições como o do jogo.</string>
+    <string-array name="menu_button_looks">
+        <item>Transparente</item>
+        <item>Botão Definições</item>
+    </string-array>
+    <string name="menu_button_settings">Definições</string>
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
     <string name="opt_pad_hint">Comando: mantém Select premido ou prime Home para abrir e fechar · L / R comuta separadores · D-pad move e muda valores · botão direito seleciona · botão de baixo volta</string>

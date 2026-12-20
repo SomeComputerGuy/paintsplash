@@ -337,6 +337,64 @@ bool compose(const std::string& gameDir, const std::string& outDir, int w, int h
     return synced;
 }
 
+const char* const STARS[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
+constexpr uint32_t STEP = 4;
+
+bool text(const std::string& file, const std::string& s) {
+    std::string tmp = file + ".tmp";
+    FILE* o = fopen(tmp.c_str(), "wb");
+    return o && ui_icons::close_rgba(o, fwrite(s.data(), 1, s.size(), o) == s.size()) && rename(tmp.c_str(), file.c_str()) == 0;
+}
+
+bool space(const std::string& content, const std::string& outDir) {
+    Bytes b;
+    Texture star;
+    if (!ui_icons::read_lz(content + "/Graphics/UI/Bg/BigStarSpace.bfres.lz", b) || !texture(b, "BgBigStar", star)) return false;
+    float from[6] = {0, 1, 1, 0, 0, 0}, to[6] = {0, 1, 1, 0, 0, 0};
+    uint32_t frames = 0;
+    if (!ui_icons::anim_param(b, 5, "Default", "texsrt0", 0, from, 6, &frames) || frames < 1 || frames > 100000 ||
+        !ui_icons::anim_param(b, 5, "Default", "texsrt0", (float)frames, to, 6))
+        return false;
+    char v[64];
+    snprintf(v, sizeof v, "scroll %.7f %.7f\n", (to[4] - from[4]) / frames, (to[5] - from[5]) / frames);
+    std::string out = v;
+    for (const char* name : STARS) {
+        uint32_t n = 0;
+        float a1[4] = {1, 1, 1, 1}, a2[4] = {1, 1, 1, 1};
+        if (!ui_icons::anim_param(b, 3, name, "albedo1", 0, a1, 4, &n) || n < STEP || n > 6000) return false;
+        snprintf(v, sizeof v, "%s %u %u", name, n, STEP);
+        out += v;
+        for (uint32_t f = 0; f < n; f += STEP) {
+            if (!ui_icons::anim_param(b, 3, name, "albedo1", (float)f, a1, 4) || !ui_icons::anim_param(b, 3, name, "albedo2", (float)f, a2, 4))
+                return false;
+            for (float c : {a1[0], a1[1], a1[2], a2[0], a2[1], a2[2]}) {
+                snprintf(v, sizeof v, " %.4f", std::clamp(c, -8.f, 8.f));
+                out += v;
+            }
+        }
+        out += "\n";
+    }
+    auto plane = [&](bool mask) {
+        return [&star, mask](int y, uint8_t* o) {
+            const uint8_t* r = &star.rgba[(size_t)y * star.w * 4];
+            for (int x = 0; x < star.w; x++)
+                for (int c = 0; c < 3; c++) o[x * 3 + c] = r[x * 4 + (mask ? 3 : c)];
+        };
+    };
+    return save(outDir + "/tint.img", star.w, star.h, 3, plane(false)) && save(outDir + "/mask.img", star.w, star.h, 3, plane(true)) &&
+           text(outDir + "/space.txt", out);
+}
+
+bool parts(const std::string& file, const std::vector<std::pair<const char*, std::string>>& want, float scale) {
+    Bytes b;
+    if (!ui_icons::read_lz(file, b)) return false;
+    for (const auto& [name, out] : want) {
+        Texture t;
+        if (!texture(b, name, t) || !cutout(t, scale, out)) return false;
+    }
+    return true;
+}
+
 struct Mapped {
     int fd;
     size_t size = 0;
@@ -434,5 +492,21 @@ bool read(const std::string& file, int w, int h, uint8_t* rgba, size_t stride, i
     } catch (const std::exception&) {
         return false;
     }
+}
+
+bool build_art(const std::string& gameDir, const std::string& outDir) try {
+    std::string content = gameDir + "/content", ui = content + "/Graphics/UI/";
+    bool ok = space(content, outDir);
+    ok = parts(ui + "WorldTran/TN_Bg.bfres.lz", {{"TN_Bg", outDir + "/paper.img"}, {"TN_Bg_End", outDir + "/paper_end.img"}}, 0.5f) && ok;
+    ok = parts(ui + "Cmn/BtnMenuDrc.bfres.lz",
+               {{"BtnMenuDrc.0", outDir + "/button.img"}, {"BtnMenuDrc.1", outDir + "/button_down.img"}, {"BtnMenuDrcSdw.0", outDir + "/button_shadow.img"}},
+               1.f) &&
+         ok;
+    int dir = open(outDir.c_str(), O_RDONLY | O_DIRECTORY);
+    bool synced = dir >= 0 && fsync(dir) == 0;
+    if (dir >= 0) close(dir);
+    return ok && synced;
+} catch (const std::exception&) {
+    return false;
 }
 }

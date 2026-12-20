@@ -755,6 +755,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         started = true;
         GameIcons.preload(this);
         GameFont.preload(this);
+        MenuArt.prepare(this, () -> {});
         menuBackground();
         MenuSounds.prepare(this);
         applyOptions();
@@ -1862,6 +1863,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (String k : new String[] {"controls_layout", "controls_layout_flex", "controls_layout_blind"})
             if (prefs.contains(k)) e.putString(k, ControlsView.withoutMenuPlace(prefs.getString(k, "")));
         e.commit();
+        applyControlsAppearance();
+    }
+
+    void setMenuButtonLook(int look) {
+        MenuArt.setButtonLook(prefs, look);
         applyControlsAppearance();
     }
 

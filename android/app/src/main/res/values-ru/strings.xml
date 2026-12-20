@@ -277,6 +277,20 @@
         <item>Верхний</item>
         <item>Нижний</item>
     </string-array>
+    <string name="opt_menu_border">Рамка меню</string>
+    <string name="opt_menu_border_hint">Как строки настроек лежат на движущемся фоне: только текст с обводкой, бумажная полоса под каждой строкой или бумажная рамка вокруг.</string>
+    <string-array name="menu_borders">
+        <item>Обводка</item>
+        <item>Полосы</item>
+        <item>Бумага</item>
+    </string-array>
+    <string name="opt_menu_button_look">Нижняя кнопка меню</string>
+    <string name="opt_menu_button_look_hint">Вид кнопки меню на нижнем экране: прозрачная, как наверху, или кнопка «Настройки», как в игре.</string>
+    <string-array name="menu_button_looks">
+        <item>Прозрачная</item>
+        <item>Кнопка «Настройки»</item>
+    </string-array>
+    <string name="menu_button_settings">Настройки</string>
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_pad_hint">Геймпад: держите Select или Home — меню · L / R — вкладки · крестовина — выбор · нижняя кнопка — назад</string>

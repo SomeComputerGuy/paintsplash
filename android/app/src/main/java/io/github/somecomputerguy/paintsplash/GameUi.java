@@ -1012,9 +1012,10 @@ final class GameUi {
             float scale = fontScale();
             Layout layout = getLayout();
             if (scale > 0) {
-                android.graphics.Bitmap b = GameFont.label(shown(), getCurrentTextColor(), edge);
+                String text = shown();
+                android.graphics.Bitmap b = GameFont.label(text, getCurrentTextColor(), edge);
                 float w = b.getWidth() * scale, h = b.getHeight() * scale;
-                float x = p[1].centerX() - w / 2, y = p[1].centerY() - h / 2;
+                float x = p[1].left - GameFont.labelLeft(text) * scale, y = p[1].centerY() - h / 2;
                 canvas.drawBitmap(b, null, new RectF(x, y, x + w, y + h), ART);
             } else if (layout != null) {
                 TextPaint tp = getPaint();

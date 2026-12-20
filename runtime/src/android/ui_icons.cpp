@@ -1,7 +1,9 @@
 #include "ui_icons.h"
 #include "game_archive.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -26,6 +28,7 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
     switch (gx2Format & 0x3F) {
         case 0x31: cv = gfx::Convert::BC1; ch = 4; bb = 8; break;
         case 0x33: cv = gfx::Convert::BC3; ch = 4; break;
+        case 0x34: cv = gfx::Convert::BC4U; ch = 1; bb = 8; break;
         case 0x35: cv = gfx::Convert::BC5U; ch = 2; break;
         default: return false;
     }
@@ -157,6 +160,11 @@ void to_rgba(const Bytes& raw, uint32_t ch, Bytes& rgba) {
         rgba = raw;
         return;
     }
+    if (ch == 1) {
+        rgba.assign(raw.size() * 4, 255);
+        for (size_t i = 0; i < raw.size(); i++) rgba[i * 4 + 3] = raw[i];
+        return;
+    }
     rgba.resize(raw.size() * 2);
     for (size_t i = 0; i < raw.size() / 2; i++) rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = raw[i * 2], rgba[i * 4 + 3] = raw[i * 2 + 1];
 }
@@ -179,9 +187,10 @@ bool decode_ftex(const Bytes& b, int64_t t, uint32_t& w, uint32_t& h, Bytes& rgb
     return true;
 }
 
-int64_t find_texture(const Bytes& b, const std::string& name) {
-    if (b.size() < 0x50 || memcmp(b.data(), "FRES", 4) != 0 || !be32(&b[0x24])) return -1;
-    int64_t g = rel(b, 0x24);
+int64_t find_entry(const Bytes& b, int group, const std::string& name) {
+    size_t at = 0x20 + 4 * (size_t)group;
+    if (b.size() < 0x50 || memcmp(b.data(), "FRES", 4) != 0 || group < 0 || group > 11 || !be32(&b[at])) return -1;
+    int64_t g = rel(b, at);
     if (!fits(b, g, 8)) return -1;
     uint64_t n = be32(&b[g + 4]);
     for (uint64_t i = 1; i <= n && fits(b, g + 8 + 16 * (int64_t)i, 16); i++) {
@@ -191,10 +200,78 @@ int64_t find_texture(const Bytes& b, const std::string& name) {
     }
     return -1;
 }
+
+float bef(const Bytes& b, size_t at) {
+    uint32_t v = be32(&b[at]);
+    float f;
+    memcpy(&f, &v, 4);
+    return f;
+}
+
+bool curve_value(const Bytes& b, int64_t c, float frame, float& out) {
+    if (!fits(b, c, 36)) return false;
+    uint32_t flags = be16(&b[c]), n = be16(&b[c + 2]), ft = flags & 3, kt = (flags >> 2) & 3, ct = (flags >> 4) & 7;
+    uint32_t per = ct == 0 ? 4 : ct == 1 ? 2 : ct == 4 || ct == 6 ? 1 : 0;
+    float scale = bef(b, c + 16), offset = bef(b, c + 20);
+    int64_t fr = rel(b, c + 28), ky = rel(b, c + 32);
+    uint32_t fsize = ft == 0 ? 4 : ft == 1 ? 2 : 1, ksize = kt == 0 ? 4 : kt == 1 ? 2 : 1;
+    if (!n || !per || ft == 3 || kt == 3 || !fits(b, fr, (size_t)n * fsize) || !fits(b, ky, (size_t)n * per * ksize)) return false;
+    auto at = [&](uint32_t i) {
+        return ft == 0 ? bef(b, fr + 4 * i) : ft == 1 ? (int16_t)be16(&b[fr + 2 * i]) / 32.f : (float)b[fr + i];
+    };
+    auto key = [&](uint32_t i) {
+        return kt == 0 ? bef(b, ky + 4 * i) : kt == 1 ? (float)(int16_t)be16(&b[ky + 2 * i]) : (float)(int8_t)b[ky + i];
+    };
+    uint32_t i = 0;
+    while (i + 1 < n && frame >= at(i + 1)) i++;
+    float t = 0;
+    if (i + 1 < n && at(i + 1) > at(i)) t = std::clamp((frame - at(i)) / (at(i + 1) - at(i)), 0.f, 1.f);
+    float v = key(i * per);
+    if (per == 4) v += t * (key(i * 4 + 1) + t * (key(i * 4 + 2) + t * key(i * 4 + 3)));
+    else if (per == 2) v += t * key(i * 2 + 1);
+    out = offset + scale * v;
+    return std::isfinite(out);
+}
+}
+
+bool anim_param(const Bytes& bfres, int group, const std::string& anim, const std::string& param, float frame, float* out, int n,
+                uint32_t* frames) {
+    int64_t a = find_entry(bfres, group, anim);
+    if (bfres.size() < 8 || be32(&bfres[4]) < 0x03040000 || !fits(bfres, a, 52) || memcmp(&bfres[a], "FSHU", 4) != 0) return false;
+    if (frames) *frames = be32(&bfres[a + 16]);
+    uint32_t mats = be16(&bfres[a + 20]);
+    int64_t m = rel(bfres, a + 44);
+    for (uint32_t k = 0; k < mats; k++, m += 32) {
+        if (!fits(bfres, m, 32)) return false;
+        uint32_t params = be16(&bfres[m]);
+        int64_t info = rel(bfres, m + 20), curves = rel(bfres, m + 24), consts = rel(bfres, m + 28);
+        for (uint32_t p = 0; p < params; p++) {
+            int64_t q = info + 16 * (int64_t)p;
+            if (!fits(bfres, q, 16)) return false;
+            int64_t s = rel(bfres, q + 12);
+            if (!fits(bfres, s, 1) || param != std::string((const char*)&bfres[s], strnlen((const char*)&bfres[s], bfres.size() - s))) continue;
+            uint32_t c0 = be16(&bfres[q]), nc = be16(&bfres[q + 2]) + be16(&bfres[q + 4]), k0 = be16(&bfres[q + 6]), nk = be16(&bfres[q + 8]);
+            for (uint32_t i = 0; i < nk; i++) {
+                int64_t e = consts + 8 * (int64_t)(k0 + i);
+                if (!fits(bfres, e, 8)) return false;
+                uint32_t slot = be32(&bfres[e]) / 4;
+                if (slot < (uint32_t)n) out[slot] = bef(bfres, e + 4);
+            }
+            for (uint32_t i = 0; i < nc; i++) {
+                int64_t c = curves + 36 * (int64_t)(c0 + i);
+                float v;
+                if (!curve_value(bfres, c, frame, v)) return false;
+                uint32_t slot = be32(&bfres[c + 4]) / 4;
+                if (slot < (uint32_t)n) out[slot] = v;
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 bool texture(const Bytes& bfres, const std::string& name, uint32_t& w, uint32_t& h, Bytes& rgba) {
-    return decode_ftex(bfres, find_texture(bfres, name), w, h, rgba);
+    return decode_ftex(bfres, find_entry(bfres, 1, name), w, h, rgba);
 }
 
 int extract(const std::string& gameDir, const std::string& outDir, const std::vector<Request>& requests) try {
@@ -235,12 +312,12 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
     uint32_t cw = tglp[8], chh = tglp[9], sheets = tglp[10], sheetSize = be32(tglp + 12), baseline = be16(tglp + 16);
     uint32_t format = be16(tglp + 18) & 0x7FFF, cols = be16(tglp + 20), rows = be16(tglp + 22), sw = be16(tglp + 24), sh = be16(tglp + 26);
     uint32_t data = be32(tglp + 28);
-    if (format != 13) return false;
+    if (format != 12 && format != 13) return false;
     for (uint32_t i = 0; i < sheets; i++) {
         if (data > f.size() || (uint64_t)(i + 1) * sheetSize > f.size() - data) return false;
         Bytes raw, rgba;
         uint32_t ch;
-        if (!decode_surface(&f[data], (i + 1) * sheetSize, sw, sh, 0x35, 4, 0, raw, ch, i)) return false;
+        if (!decode_surface(&f[data], (i + 1) * sheetSize, sw, sh, format == 12 ? 0x34 : 0x35, 4, 0, raw, ch, i)) return false;
         to_rgba(raw, ch, rgba);
         if (!write_rgba(outDir + "/" + font + "_" + std::to_string(i) + ".rgba", sw, sh, rgba)) return false;
     }

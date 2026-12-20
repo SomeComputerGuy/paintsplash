@@ -278,6 +278,20 @@
         <item>Top</item>
         <item>Bottom</item>
     </string-array>
+    <string name="opt_menu_border">Menu border</string>
+    <string name="opt_menu_border_hint">How the option rows sit on the moving background: outlined text only, a paper strip under each row, or a paper frame around them.</string>
+    <string-array name="menu_borders">
+        <item>Outline</item>
+        <item>Strips</item>
+        <item>Paper</item>
+    </string-array>
+    <string name="opt_menu_button_look">Bottom menu button</string>
+    <string name="opt_menu_button_look_hint">How the menu button on the bottom screen looks: clear like the one on the top screen, or a Settings button like the game\'s own.</string>
+    <string-array name="menu_button_looks">
+        <item>Clear</item>
+        <item>Settings button</item>
+    </string-array>
+    <string name="menu_button_settings">Settings</string>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_pad_hint">Controller: hold Select or press Home to open and close · L / R switch tabs · D-pad moves and changes values · right button selects · bottom button goes back</string>

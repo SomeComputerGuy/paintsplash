@@ -287,6 +287,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private final float[] pic = new float[4], uv = new float[2], menu = new float[4];
         private View menuView;
         private final android.graphics.Paint art = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        private final android.graphics.Paint clear = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
+                label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private boolean menuShown, menuDown;
         private int touchPointer = -1;
         private float lastX, lastY;
@@ -370,11 +372,15 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (menuWanted && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
-                on = DrcMenu.place(menuPlace, vw, vh, pic, Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d), 28 * d, menu);
+                boolean game = MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
+                on = DrcMenu.place(menuPlace, vw, vh, pic, Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d), 28 * d, game ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, menu);
             }
             menuShown = on;
             if (!on) menuDown = false;
-            if (on) GameIcons.prepare(activity, menuView::invalidate);
+            if (on) {
+                MenuArt.prepare(activity, menuView::invalidate);
+                GameFont.prepare(activity, menuView::invalidate);
+            }
             if (menuView != null) menuView.invalidate();
             menuHere(on);
         }
@@ -427,12 +433,43 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         private void drawMenu(Canvas c) {
             if (!menuShown) return;
-            android.graphics.drawable.Drawable plate = new GameUi.GameButton(getContext(),
-                    menuDown ? GameIcons.VALUE_PRESSED : GameIcons.VALUE, menuDown ? R.drawable.setup_btn_pressed : R.drawable.setup_btn_normal);
-            plate.setBounds(Math.round(menu[0]), Math.round(menu[1]), Math.round(menu[2]), Math.round(menu[3]));
-            plate.draw(c);
-            GameUi.drawFit(c, GameUi.bitmap(getContext(), R.drawable.ctl_menu_lines), (menu[0] + menu[2]) / 2,
-                    (menu[1] + menu[3]) / 2, (menu[3] - menu[1]) * 0.6f, art);
+            android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
+            MenuArt.Art look = MenuArt.get();
+            if (MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME && look != null && look.button != null && look.buttonDown != null
+                    && look.buttonShadow != null) {
+                drawGameButton(c, box, look);
+                return;
+            }
+            art.setAlpha(255);
+            float r = Math.min(box.width(), box.height()) / 2;
+            clear.setColor(menuDown ? 0xA0303030 : 0x73303030);
+            c.drawCircle(box.centerX(), box.centerY(), r, clear);
+            art.setAlpha(153);
+            GameUi.drawFit(c, GameUi.bitmap(getContext(), R.drawable.ctl_menu_overlay), box.centerX(), box.centerY(), 2 * r, art);
+            art.setAlpha(255);
+        }
+
+        private void drawGameButton(Canvas c, android.graphics.RectF box, MenuArt.Art look) {
+            android.graphics.Bitmap b = menuDown ? look.buttonDown : look.button;
+            float k = Math.min(box.width() / b.getWidth(), box.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;
+            android.graphics.RectF at = new android.graphics.RectF(box.centerX() - w / 2, box.centerY() - h / 2, box.centerX() + w / 2, box.centerY() + h / 2);
+            c.drawBitmap(look.buttonShadow, null, at, art);
+            c.drawBitmap(b, null, at, art);
+            String text = getContext().getString(R.string.menu_button_settings);
+            GameFont.Font f = MenuArt.usable(GameFont.get(GameFont.POP), text);
+            float th = h * 0.42f;
+            if (f != null) {
+                android.graphics.Bitmap t = GameFont.label(f, text, MenuArt.LABEL, MenuArt.LABEL, 0);
+                int[] tb = GameFont.box(f, text, 0);
+                float s = th / f.cellH, tw = (tb[0] - tb[2]) * s;
+                float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - t.getHeight() * s / 2;
+                c.drawBitmap(t, null, new android.graphics.RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
+                return;
+            }
+            label.setColor(MenuArt.LABEL);
+            label.setTextSize(th * 0.8f);
+            label.setTextAlign(android.graphics.Paint.Align.CENTER);
+            c.drawText(text, at.centerX(), at.centerY() - (label.descent() + label.ascent()) / 2, label);
         }
 
         private boolean menuTouch(MotionEvent e) {
