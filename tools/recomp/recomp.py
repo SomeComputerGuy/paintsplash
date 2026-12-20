@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Statically recompile a Wii U RPX into C.
 
-usage: recomp.py game/code/main.rpx OUTDIR [--insns-per-file N] [--decomp-hooks FILE] [--build NAME] [--preserve-registers] [--ppc-nan-propagation]
+usage: recomp.py game/code/main.rpx OUTDIR [--insns-per-file N] [--build NAME] [--preserve-registers] [--ppc-nan-propagation]
 
 Output:
   OUTDIR/funcs.h         prototypes of every recompiled function and import
@@ -76,7 +76,7 @@ DATA_IMPORT_STRIDE = 0x1000
 
 
 class Recompiler:
-    def __init__(self, path, build=None, preserve_registers=False, decomp_hooks=None):
+    def __init__(self, path, build=None, preserve_registers=False):
         self.build = build or game_builds.identify(path)
         if self.build is None:
             raise SystemExit(unknown_build_message(path))
@@ -106,10 +106,6 @@ class Recompiler:
             (self.sites if site else self.hooks).add(addr)
         self._fixpoint()
         self._check_hooks(hook_entries)
-        self.decomp_hooks_file = decomp_hooks
-        self.decomp, self.decomp_kept = set(), []
-        if decomp_hooks:
-            self._decomp_hooks(decomp_hooks)
         self._check_names()
 
     def _check_hooks(self, hook_entries):
@@ -131,36 +127,6 @@ class Recompiler:
             if not site and addr not in self.entries:
                 raise SystemExit("%s: %08X (%s build: %08X) is not the start of a function there" % (
                     where, canon, self.build.name, addr))
-
-    def _decomp_hooks(self, path):
-        if not self.build.canonical:
-            raise SystemExit("--decomp-hooks: the decomp build is made from the USA game only (this is the %s "
-                             "build); the decompiled code uses the USA build's addresses" % self.build.name)
-        for raw in open(path, encoding="utf-8"):
-            line = raw.strip()
-            if not line:
-                continue
-            if line.startswith("#"):
-                if "moved-site" in line or "hooked-body" in line:
-                    raise SystemExit("%s: %s is not supported by this recompiler (plain decomp mode only)" % (path, line))
-                continue
-            token = line.split()[0]
-            if token.startswith("@"):
-                raise SystemExit("%s: instruction-level entries are not allowed in a decomp hook list" % path)
-            addr = int(token, 16)
-            if addr in self.hooks:
-                raise SystemExit("%s: %08X is already a runtime hook" % (path, addr))
-            if addr not in self.entries:
-                self.decomp_kept.append((addr, "not a function entry"))
-                continue
-            sites = sorted(s for s in self.sites if addr <= s < self.func_end(addr))
-            if sites:
-                self.decomp_kept.append((addr, "contains instruction hook @%08X" % sites[0]))
-                continue
-            self.decomp.add(addr)
-        if not self.decomp and not self.decomp_kept:
-            raise SystemExit("--decomp-hooks: %s lists no functions" % path)
-        self.hooks |= self.decomp
 
     def _imm_overrides(self):
         """Resolve the immediates of instructions referencing imported symbols."""
@@ -404,9 +370,6 @@ class Recompiler:
             f.write("\n/* hooked functions: hook_X is implemented in the runtime, f_X_orig is the game's code */\n")
             for e in sorted(self.sym(a) for a in self.hooks):
                 f.write("void f_%08X_orig(Cpu* __restrict c);\nvoid hook_%08X(Cpu* c);\n" % (e, e))
-            if self.decomp_kept:
-                for a, _ in self.decomp_kept:
-                    f.write("void f_%08X_orig(Cpu* __restrict c);\n" % a)
             f.write("\n/* instruction-level hooks (\"@ADDR\" in hooks.txt), run before the instruction at ADDR */\n")
             for e in sorted(self.sym(a) for a in self.sites):
                 f.write("void site_%08X(Cpu* c);\n" % e)
@@ -426,7 +389,6 @@ class Recompiler:
                 f.write('    {0x%08Xu, 0x%08Xu, "%s", "%s", %d, %s},\n' % (s, addr, lib, name, kind == "f", fn))
             f.write("};\nconst RecompImport* g_recomp_imports = imports;\nunsigned g_recomp_import_count = %d;\n" % len(self.imports))
             f.write("uint32_t g_recomp_entry_point = 0x%08Xu;\n" % self.p.entry)
-            self.write_decomp(f, outdir)
         with _Output(os.path.join(outdir, "imports.c")) as f:
             f.write('#include "funcs.h"\n\nvoid hle_unimplemented(Cpu* c, const char* lib, const char* name);\n\n')
             for s in func_slots:
@@ -435,23 +397,6 @@ class Recompiler:
                     self.imp_name(s), lib, name))
         with _Output(os.path.join(outdir, "imports.json")) as f:
             json.dump([{"slot": s, "lib": l, "name": n, "kind": k} for s, (l, n, k) in sorted(self.imports.items())], f, indent=1)
-
-    def write_decomp(self, f, outdir):
-        for a, why in sorted(self.decomp_kept):
-            if a in self.entries:
-                f.write("void f_%08X_orig(Cpu* __restrict c) { f_%08X(c); }\n" % (a, a))
-            else:
-                f.write("void f_%08X_orig(Cpu* __restrict c) { ppc_unimplemented(c, 0x%08Xu, 0); }\n" % (a, a))
-        kept = sorted(a for a, _ in self.decomp_kept)
-        f.write("const uint32_t g_recomp_decomp_kept[] = {%s};\n" % (", ".join("0x%08Xu" % a for a in kept) or "0u"))
-        f.write("const unsigned g_recomp_decomp_kept_count = %d;\n" % len(kept))
-        calls = sorted((a, slot) for a, (_, _, slot) in self.p.import_calls.items())
-        f.write("const uint32_t g_recomp_decomp_import_calls[][2] = {%s};\n" % (
-            ", ".join("{0x%08Xu, 0x%08Xu}" % c for c in calls) or "{0u, 0u}"))
-        f.write("const unsigned g_recomp_decomp_import_call_count = %d;\n" % len(calls))
-        if self.decomp_hooks_file:
-            import shutil
-            shutil.copyfile(self.decomp_hooks_file, os.path.join(outdir, "decomp_hooks.txt"))
 
     def write_report(self, outdir, nfiles):
         with _Output(os.path.join(outdir, "report.txt")) as f:
@@ -470,10 +415,6 @@ class Recompiler:
                 f.write("PowerPC NaN propagation: on (verification build, ppc_nan.h)\n")
             if self.preserve_registers:
                 f.write("guest register preservation: on (CR liveness and ABI register-local passes off)\n")
-            if self.decomp_hooks_file:
-                f.write("decomp build: %d functions decompiled, %d kept\n" % (len(self.decomp), len(self.decomp_kept)))
-                for a, why in sorted(self.decomp_kept):
-                    f.write("  kept %08X: %s\n" % (a, why))
             f.write("embedded data words skipped: %d\n" % len(self.p.data_words))
             f.write("unhandled instruction kinds:\n")
             for k, v in self.unhandled.most_common():
@@ -486,7 +427,6 @@ if __name__ == "__main__":
     ap.add_argument("rpx")
     ap.add_argument("outdir")
     ap.add_argument("--insns-per-file", type=int, default=30000)
-    ap.add_argument("--decomp-hooks")
     ap.add_argument("--build", help="which build the rpx is, when it should not be identified by "
                                     "its SHA-256 (%s)" % ", ".join(b.name for b in game_builds.all_builds()))
     ap.add_argument("--preserve-registers", action="store_true",
@@ -500,4 +440,4 @@ if __name__ == "__main__":
         build = game_builds.by_name(a.build)
         if build is None:
             sys.exit("unknown build %r; known: %s" % (a.build, ", ".join(b.name for b in game_builds.all_builds())))
-    Recompiler(a.rpx, build, preserve_registers=a.preserve_registers, decomp_hooks=a.decomp_hooks).run(a.outdir, a.insns_per_file)
+    Recompiler(a.rpx, build, preserve_registers=a.preserve_registers).run(a.outdir, a.insns_per_file)

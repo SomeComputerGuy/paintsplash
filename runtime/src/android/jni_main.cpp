@@ -429,15 +429,6 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
 }
 #endif
 
-JNI_FN(void, setDecompMode)(JNIEnv*, jclass, jboolean on) { setenv("PAINTSPLASH_DECOMP", on ? "all" : "none", 1); }
-JNI_FN(jboolean, hasDecompUnits)(JNIEnv*, jclass) {
-#ifdef PAINTSPLASH_DECOMP_UNITS
-    return true;
-#else
-    return false;
-#endif
-}
-
 
 #ifdef PAINTSPLASH_DEVICE_RECOMP
 // ---- the game code, compiled on the device (runtime/src/recomp): the app checks the cache

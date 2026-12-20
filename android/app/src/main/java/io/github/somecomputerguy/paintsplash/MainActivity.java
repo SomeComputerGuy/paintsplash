@@ -718,20 +718,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showSetup(problem, false);
             return;
         }
-        DecompChoice.Step decompStep = DecompChoice.next(prefs, Native.hasDecompUnits());
-        if (decompStep == DecompChoice.Step.ASK) {
-            new GameDialog(this).title(R.string.dc_title).message(R.string.dc_text).cancelable(false)
-                    .button(R.string.dc_recomp, () -> { prefs.edit().putBoolean("decomp_chosen", false).apply(); checkAndStart(); })
-                    .button(R.string.dc_decomp, () -> { prefs.edit().putBoolean("decomp_chosen", true).apply(); checkAndStart(); })
-                    .show();
-            return;
-        }
-        Native.setDecompMode(prefs.getBoolean("decomp_chosen", false) && Native.hasDecompUnits());
-        if (decompStep == DecompChoice.Step.WARN) {
-            new GameDialog(this).title(R.string.dc_title).message(R.string.dc_missing)
-                    .button(R.string.opt_ok, this::checkAndStart).show();
-            return;
-        }
         if (Native.needsCompile(gameDir(), codeDir().getAbsolutePath())) {
             runCompile();
             return;
@@ -1246,12 +1232,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 case TV_SCREEN: text.append(getString(R.string.tv_setup_screen)); break;
             }
         }
-        GameDialog details = new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox);
-        if (Native.hasDecompUnits()) details.toggle(getText(R.string.dc_decomp), prefs.getBoolean("decomp_chosen", false), on -> {
-            prefs.edit().putBoolean("decomp_chosen", on).commit();
-            Native.setDecompMode(on && Native.hasDecompUnits());
-        });
-        details.button(R.string.opt_ok, null).show();
+        new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
     }
 
     private void showGame() {

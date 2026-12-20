@@ -294,8 +294,6 @@
     <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末では遅くなります。</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末のひどいカクつきを直します。操作がわずかに遅れます。フレーム生成ではいつも使われます。</string>
-    <string name="dc_text">リコンパイル版（おすすめ）：ゲームコードを、あなたのゲームからそのまま変換します。\n\nデコンパイル版：手で書きなおしたゲームの部分が、変換したコードの代わりに動きます。それ以外は変換したままです。一部のバージョンのアプリにだけ入っています。入っていない場合はリコンパイル版で始まります。ランダマイズしたゲームはいつもリコンパイル版を使います。</string>
-    <string name="dc_missing">デコンパイル版は使えません：このバージョンのアプリに入っていないか、ゲームがランダマイズされています。リコンパイル版で始めます。</string>
     <string name="st_yes">はい</string>
     <string name="st_no">いいえ</string>
     <string name="opt_render_aspect">ワイド画面</string>
@@ -769,7 +767,7 @@
     <string name="opt_remove_game">ゲームファイルを削除</string>
     <string name="opt_remove_game_hint">ゲームファイルが使う容量を空けます。セーブデータは残り、ゲームはもう一度セットアップできます。</string>
     <string name="remove_game_title">ゲームファイルを削除</string>
-    <string name="remove_game_text">ゲームファイルと、そこから作られたものを削除します：展開したゲーム、準備したゲームコード、ステート、ゲームから取ったメニューの絵・フォント・音。\n\n残るもの：セーブデータ、バックアップ、設定、クラッシュログ、GPUドライバー、Modパック、シェーダーキャッシュ。\n\nゲームは終了し、セットアップ画面が開きます。そこでゲームをもう一度セットアップし、リコンパイル版とデコンパイル版を選びなおせます。</string>
+    <string name="remove_game_text">ゲームファイルと、そこから作られたものを削除します：展開したゲーム、準備したゲームコード、ステート、ゲームから取ったメニューの絵・フォント・音。\n\n残るもの：セーブデータ、バックアップ、設定、クラッシュログ、GPUドライバー、Modパック、シェーダーキャッシュ。\n\nゲームは終了し、セットアップ画面が開きます。そこでゲームをもう一度セットアップできます。</string>
     <string name="remove_game_go">削除</string>
     <string name="remove_game_done">ゲームファイルを削除しました。遊ぶにはゲームをもう一度セットアップしてください。セーブデータは残っています。</string>
     <string name="remove_progress">%2$d個中%1$d個のファイル</string>

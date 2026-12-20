@@ -290,11 +290,6 @@
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada. A geração de fotogramas usa-o sempre.</string>
-    <string name="dc_title">Que versão construir</string>
-    <string name="dc_text">Versão recompilada (recomendada): o código do jogo é convertido a partir da tua cópia exatamente como está.\n\nVersão descompilada: as partes do jogo reescritas à mão substituem o código convertido; o resto fica convertido. Só algumas versões da aplicação a incluem; sem ela, o jogo arranca com a versão recompilada. Jogos aleatorizados usam sempre a versão recompilada.</string>
-    <string name="dc_recomp">Versão recompilada</string>
-    <string name="dc_decomp">Versão descompilada</string>
-    <string name="dc_missing">A versão descompilada não está disponível: esta versão da aplicação não a inclui, ou o jogo está aleatorizado. O jogo arranca com a versão recompilada.</string>
     <string name="st_yes">Sim</string>
     <string name="st_no">Não</string>
     <string name="opt_render_aspect">Ecrã panorâmico</string>
@@ -764,7 +759,7 @@
     <string name="opt_remove_game">Remover ficheiros do jogo</string>
     <string name="opt_remove_game_hint">Liberta o armazenamento usado pelos ficheiros do jogo. O teu jogo guardado fica e podes configurar o jogo de novo.</string>
     <string name="remove_game_title">Remover ficheiros do jogo</string>
-    <string name="remove_game_text">Isto apaga os ficheiros do jogo e tudo o que foi feito a partir deles: o jogo extraído, o código do jogo preparado, os teus estados e as imagens, a letra e os sons de menu tirados do jogo.\n\nFicam: o teu jogo guardado, as cópias de segurança, as definições, os registos de falhas, os controladores de GPU, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se o ecrã de configuração, onde podes configurar o jogo de novo e voltar a escolher a versão recompilada ou descompilada.</string>
+    <string name="remove_game_text">Isto apaga os ficheiros do jogo e tudo o que foi feito a partir deles: o jogo extraído, o código do jogo preparado, os teus estados e as imagens, a letra e os sons de menu tirados do jogo.\n\nFicam: o teu jogo guardado, as cópias de segurança, as definições, os registos de falhas, os controladores de GPU, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se o ecrã de configuração, onde podes configurar o jogo de novo.</string>
     <string name="remove_game_go">Remover</string>
     <string name="remove_game_done">Os ficheiros do jogo foram removidos. Configura o jogo de novo para jogar. O teu jogo guardado continua lá.</string>
     <string name="remove_progress">%1$d de %2$d ficheiros</string>

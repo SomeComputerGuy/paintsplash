@@ -290,11 +290,6 @@
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
-    <string name="dc_title">Welke versie te bouwen</string>
-    <string name="dc_text">Gehercompileerde versie (aanbevolen): de spelcode wordt precies zoals ze is uit jouw exemplaar omgezet.\n\nGedecompileerde versie: de delen van het spel die met de hand zijn herschreven vervangen de omgezette code; de rest blijft omgezet. Alleen sommige versies van de app bevatten haar; zonder start het spel met de gehercompileerde versie. Gerandomiseerde spellen gebruiken altijd de gehercompileerde versie.</string>
-    <string name="dc_recomp">Gerecompileerde versie</string>
-    <string name="dc_decomp">Gedecompileerde versie</string>
-    <string name="dc_missing">De gedecompileerde versie is niet beschikbaar: deze versie van de app bevat haar niet, of het spel is gerandomiseerd. Het spel start met de gehercompileerde versie.</string>
     <string name="st_yes">Ja</string>
     <string name="st_no">Nee</string>
     <string name="opt_render_aspect">Breedbeeld</string>
@@ -764,7 +759,7 @@
     <string name="opt_remove_game">Spelbestanden verwijderen</string>
     <string name="opt_remove_game_hint">Maakt de opslag van de spelbestanden vrij. Je spel-save blijft en je kunt het spel opnieuw instellen.</string>
     <string name="remove_game_title">Spelbestanden verwijderen</string>
-    <string name="remove_game_text">Dit verwijdert de spelbestanden en alles wat ervan is gemaakt: het uitgepakte spel, de voorbereide spelcode, je save states en de menuplaatjes, het lettertype en de geluiden uit het spel.\n\nBlijft: je spel-save, back-ups, instellingen, crashlogs, GPU-drivers, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen en opnieuw kiezen tussen de gehercompileerde en gedecompileerde versie.</string>
+    <string name="remove_game_text">Dit verwijdert de spelbestanden en alles wat ervan is gemaakt: het uitgepakte spel, de voorbereide spelcode, je save states en de menuplaatjes, het lettertype en de geluiden uit het spel.\n\nBlijft: je spel-save, back-ups, instellingen, crashlogs, GPU-drivers, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen.</string>
     <string name="remove_game_go">Verwijderen</string>
     <string name="remove_game_done">De spelbestanden zijn verwijderd. Stel het spel opnieuw in om te spelen. Je spel-save is er nog.</string>
     <string name="remove_progress">%1$d van %2$d bestanden</string>

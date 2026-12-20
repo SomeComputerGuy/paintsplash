@@ -487,8 +487,7 @@ final class CrashLogs {
         }
         s.append("controllers (USB vendor:product):").append(pads.length() > 0 ? pads : " none").append('\n');
         String commit = Native.buildCommit();
-        s.append("app commit ").append(commit.isEmpty() ? "unknown" : commit).append(", game code ")
-                .append(prefs.getBoolean("decomp_chosen", false) && Native.hasDecompUnits() ? "decompiled" : "recompiled").append('\n');
+        s.append("app commit ").append(commit.isEmpty() ? "unknown" : commit).append(", game code recompiled\n");
         StringBuilder packs = new StringBuilder();
         for (String p : ModPacks.list(filesBase(a)))
             packs.append(' ').append(p).append(ModPacks.isOn(prefs, p) ? " on;" : " off;");

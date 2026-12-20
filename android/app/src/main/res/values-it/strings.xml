@@ -294,8 +294,6 @@
     <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
-    <string name="dc_text">Versione ricompilata (consigliata): il codice del gioco viene convertito dalla tua copia esattamente com\'è.\n\nVersione decompilata: le parti del gioco riscritte a mano sostituiscono il codice convertito; il resto resta convertito. Solo alcune versioni dell\'app la includono; senza, il gioco parte con la versione ricompilata. I giochi randomizzati usano sempre la versione ricompilata.</string>
-    <string name="dc_missing">La versione decompilata non è disponibile: questa versione dell\'app non la include, oppure il gioco è randomizzato. Il gioco parte con la versione ricompilata.</string>
     <string name="st_yes">Sì</string>
     <string name="st_no">No</string>
     <string name="opt_render_aspect">Schermo panoramico</string>
@@ -770,7 +768,7 @@
     <string name="opt_remove_game">Rimuovi i file del gioco</string>
     <string name="opt_remove_game_hint">Libera lo spazio usato dai file del gioco. Il salvataggio resta e puoi configurare di nuovo il gioco.</string>
     <string name="remove_game_title">Rimuovi i file del gioco</string>
-    <string name="remove_game_text">Questo elimina i file del gioco e tutto ciò che ne è stato ricavato: il gioco estratto, il codice del gioco preparato, i tuoi stati e la grafica, il carattere e i suoni dei menu presi dal gioco.\n\nRestano: il salvataggio, i backup, le impostazioni, i registri degli arresti, i driver GPU, i pacchetti mod e la cache degli shader.\n\nIl gioco si ferma e si apre la schermata di configurazione, dove puoi configurare di nuovo il gioco e scegliere ancora la versione ricompilata o decompilata.</string>
+    <string name="remove_game_text">Questo elimina i file del gioco e tutto ciò che ne è stato ricavato: il gioco estratto, il codice del gioco preparato, i tuoi stati e la grafica, il carattere e i suoni dei menu presi dal gioco.\n\nRestano: il salvataggio, i backup, le impostazioni, i registri degli arresti, i driver GPU, i pacchetti mod e la cache degli shader.\n\nIl gioco si ferma e si apre la schermata di configurazione, dove puoi configurare di nuovo il gioco.</string>
     <string name="remove_game_go">Rimuovi</string>
     <string name="remove_game_done">I file del gioco sono stati rimossi. Configura di nuovo il gioco per giocare. Il salvataggio c\'è ancora.</string>
     <string name="remove_progress">%1$d di %2$d file</string>

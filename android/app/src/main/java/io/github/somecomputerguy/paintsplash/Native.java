@@ -18,8 +18,6 @@ final class Native {
     static native long[] extractProgress();
     static native void extractCancel();
     static native boolean buildsGameCode();
-    static native void setDecompMode(boolean on);
-    static native boolean hasDecompUnits();
     static native boolean needsCompile(String gameDir, String codeDir);
     static native String compileGame(String gameDir, String codeDir);
     private static boolean loadedHere;

@@ -294,8 +294,6 @@
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
-    <string name="dc_text">Rekompilierte Version (empfohlen): Der Spielcode wird genau so aus deiner Kopie umgewandelt, wie er ist.\n\nDekompilierte Version: Die Teile des Spiels, die von Hand neu geschrieben wurden, ersetzen den umgewandelten Code; der Rest bleibt umgewandelt. Nur manche Versionen der App enthalten sie; ohne sie startet das Spiel mit der rekompilierten Version. Randomisierte Spiele nutzen immer die rekompilierte Version.</string>
-    <string name="dc_missing">Die dekompilierte Version ist nicht verfügbar: Diese Version der App enthält sie nicht, oder das Spiel ist randomisiert. Das Spiel startet mit der rekompilierten Version.</string>
     <string name="st_yes">Ja</string>
     <string name="st_no">Nein</string>
     <string name="opt_render_aspect">Breitbild</string>
@@ -770,7 +768,7 @@
     <string name="opt_remove_game">Spieldateien entfernen</string>
     <string name="opt_remove_game_hint">Gibt den Speicher der Spieldateien frei. Dein Spielstand bleibt, und du kannst das Spiel wieder einrichten.</string>
     <string name="remove_game_title">Spieldateien entfernen</string>
-    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode, deine Speicherstände und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten und erneut die rekompilierte oder dekompilierte Version wählen.</string>
+    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode, deine Speicherstände und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten.</string>
     <string name="remove_game_go">Entfernen</string>
     <string name="remove_game_done">Die Spieldateien sind entfernt. Richte das Spiel wieder ein, um zu spielen. Dein Spielstand ist noch da.</string>
     <string name="remove_progress">%1$d von %2$d Dateien</string>

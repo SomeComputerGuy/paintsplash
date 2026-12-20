@@ -42,8 +42,6 @@ headstart.bin
 *.tsv
 # Lossless Scaling DLL (user-supplied, proprietary)
 Lossless.dll
-# verified decompiled source (derived from the game): never published
-/paintsplash_src/
 # local coordination board
 /task.md
 # personal notes and to-do lists, not part of the repository

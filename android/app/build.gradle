@@ -70,9 +70,6 @@ android {
                 if (project.hasProperty('paintsplashDeviceRecomp')) arguments '-DPAINTSPLASH_DEVICE_RECOMP=ON'
                 if (bundledTurnip) arguments '-DPAINTSPLASH_BUNDLED_TURNIP=ON'
                 if (project.hasProperty('paintsplashLlvmDir')) arguments "-DPAINTSPLASH_LLVM_DIR=${project.property('paintsplashLlvmDir')}"
-                if (project.hasProperty('paintsplashDecomp')) arguments '-DPAINTSPLASH_DECOMP=ON'
-                if (project.hasProperty('paintsplashDecompRuntimeOnly')) arguments '-DPAINTSPLASH_DECOMP=ON', '-DPAINTSPLASH_DECOMP_RUNTIME_ONLY=ON'
-                if (project.hasProperty('paintsplashDecompDir')) arguments "-DPAINTSPLASH_DECOMP_DIR=${project.property('paintsplashDecompDir')}"
                 // published releases (-PpaintsplashPublicRelease=true): developer exports such as
                 // PAINTSPLASH_TEMPLATE_EXPORT are off; every other build (tests) keeps them
                 if (publicRelease) arguments '-DPAINTSPLASH_PUBLIC_RELEASE=ON'

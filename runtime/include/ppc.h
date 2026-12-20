@@ -27,10 +27,6 @@ typedef struct Cpu {
     uint8_t xer_so, xer_ov, xer_ca;
     uint8_t xer_bc;
     uint8_t main_thread;
-#if defined(PAINTSPLASH_DECOMP) || defined(GABI_GAME_BUILD)
-    uint8_t native_depth;
-    uint16_t decomp_running;
-#endif
     struct { double ps0, ps1; } f[32];
     uint32_t fpscr;
     uint32_t gqr[8];

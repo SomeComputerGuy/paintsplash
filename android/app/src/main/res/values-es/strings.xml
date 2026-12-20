@@ -294,8 +294,6 @@
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
-    <string name="dc_text">Versión recompilada (recomendada): el código del juego se convierte desde tu copia exactamente como es.\n\nVersión descompilada: las partes del juego que se han reescrito a mano sustituyen al código convertido; el resto sigue convertido. Solo algunas versiones de la app la incluyen; sin ella, el juego empieza con la versión recompilada. Los juegos aleatorizados siempre usan la versión recompilada.</string>
-    <string name="dc_missing">La versión descompilada no está disponible: esta versión de la app no la incluye, o el juego está aleatorizado. El juego empieza con la versión recompilada.</string>
     <string name="st_yes">Sí</string>
     <string name="st_no">No</string>
     <string name="opt_render_aspect">Panorámico</string>
@@ -770,7 +768,7 @@
     <string name="opt_remove_game">Quitar archivos del juego</string>
     <string name="opt_remove_game_hint">Libera el almacenamiento que usan los archivos del juego. Tu partida se queda y puedes volver a configurar el juego.</string>
     <string name="remove_game_title">Quitar archivos del juego</string>
-    <string name="remove_game_text">Esto borra los archivos del juego y todo lo hecho a partir de ellos: el juego extraído, el código del juego preparado, tus estados y el arte, la fuente y los sonidos de menú tomados del juego.\n\nSe quedan: tu partida, las copias de seguridad, los ajustes, los registros de fallos, los controladores de GPU, los paquetes de mods y la caché de shaders.\n\nEl juego se detiene y se abre la pantalla de configuración, donde puedes configurar el juego otra vez y volver a elegir la versión recompilada o descompilada.</string>
+    <string name="remove_game_text">Esto borra los archivos del juego y todo lo hecho a partir de ellos: el juego extraído, el código del juego preparado, tus estados y el arte, la fuente y los sonidos de menú tomados del juego.\n\nSe quedan: tu partida, las copias de seguridad, los ajustes, los registros de fallos, los controladores de GPU, los paquetes de mods y la caché de shaders.\n\nEl juego se detiene y se abre la pantalla de configuración, donde puedes configurar el juego otra vez.</string>
     <string name="remove_game_go">Quitar</string>
     <string name="remove_game_done">Los archivos del juego se han quitado. Configura el juego otra vez para jugar. Tu partida sigue ahí.</string>
     <string name="remove_progress">%1$d de %2$d archivos</string>
