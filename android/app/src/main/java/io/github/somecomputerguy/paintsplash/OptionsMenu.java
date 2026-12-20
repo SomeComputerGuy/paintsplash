@@ -245,6 +245,7 @@ final class OptionsMenu extends Dialog {
         sizeGameTabs();
         fill();
         root.setVisibility(View.VISIBLE);
+        if (root.getTranslationX() != 0) slideIn();
         checkMenu();
     }
 
@@ -296,11 +297,13 @@ final class OptionsMenu extends Dialog {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Window w = getWindow();
-        w.setBackgroundDrawable(new ColorDrawable(SLATE));
+        w.setBackgroundDrawable(new ColorDrawable(atStart ? SLATE : Color.TRANSPARENT));
+        if (!atStart) w.setWindowAnimations(0);
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         w.getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 
         root = new FrameLayout(getContext());
+        if (!atStart) root.setBackgroundColor(SLATE);
         if (!gameStyle) root.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets c = in.getInsets(WindowInsets.Type.displayCutout());
             v.setPadding(c.left, c.top, c.right, c.bottom);
@@ -395,7 +398,7 @@ final class OptionsMenu extends Dialog {
             v.setGravity(Gravity.CENTER);
             v.setPadding(px(26), px(6), px(26), px(8));
             v.setFocusable(true);
-            v.setOnClickListener(x -> { if (t != tab) sound(MenuSounds.TAB); selectTab(t); });
+            v.setOnClickListener(x -> changeTab(t, Integer.signum(t - tab)));
             tabs[i] = v;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = px(10);
@@ -521,8 +524,8 @@ final class OptionsMenu extends Dialog {
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         switch (code) {
-            case KeyEvent.KEYCODE_BUTTON_L1: if (!atStart) { sound(MenuSounds.TAB); selectTab((tab + TABS - 1) % TABS); } return true;
-            case KeyEvent.KEYCODE_BUTTON_R1: if (!atStart) { sound(MenuSounds.TAB); selectTab((tab + 1) % TABS); } return true;
+            case KeyEvent.KEYCODE_BUTTON_L1: if (!atStart) changeTab((tab + TABS - 1) % TABS, -1); return true;
+            case KeyEvent.KEYCODE_BUTTON_R1: if (!atStart) changeTab((tab + 1) % TABS, 1); return true;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B: {
                 if (code == InputMapper.menuBack()) { onBackPressed(); return true; }
                 View f = getCurrentFocus();
@@ -542,6 +545,27 @@ final class OptionsMenu extends Dialog {
 
     private void sound(int s) { MenuSounds.play(a, s); }
 
+    private void changeTab(int t, int dir) {
+        boolean move = t != tab;
+        if (move) sound(MenuSounds.TAB);
+        selectTab(t);
+        if (move && tab == t) slide(rows, dir * rows.getWidth(), 0, MenuRules.TAB_FRAMES, null);
+    }
+
+    static void slide(View v, float from, float to, int frames, Runnable end) {
+        v.animate().cancel();
+        v.setTranslationX(from);
+        android.view.ViewPropertyAnimator an = v.animate().translationX(to).setDuration(MenuRules.frames(frames)).setInterpolator(MenuRules::ease);
+        if (end != null) an.withEndAction(end);
+        an.start();
+    }
+
+    private int windowWidth() { return a.getWindowManager().getCurrentWindowMetrics().getBounds().width(); }
+
+    private void slideIn() { slide(root, root.getTranslationX(), 0, MenuRules.OPEN_FRAMES, null); }
+
+    private boolean closing;
+
     private void askQuit() {
         new GameDialog(getContext()).title(R.string.opt_quit).message(R.string.quit_confirm)
                 .button(R.string.opt_cancel, null)
@@ -554,6 +578,7 @@ final class OptionsMenu extends Dialog {
         boolean dpad = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT);
         View before = dpad ? getCurrentFocus() : null;
+        if (closing) return true;
         boolean r = super.dispatchKeyEvent(e);
         if (before != null && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
         return r;
@@ -727,10 +752,20 @@ final class OptionsMenu extends Dialog {
     }
 
     void closeToGame() {
-        if (!atStart && a.askRestartForPacks(this::closeToGame)) return;
-        if (!atStart) sound(MenuSounds.CLOSE);
-        dismiss();
+        if (closing || !atStart && a.askRestartForPacks(this::closeToGame)) return;
+        if (!MenuRules.menuFx(atStart, a.inFront())) {
+            dismiss();
+            return;
+        }
+        closing = true;
+        sound(MenuSounds.CLOSE);
+        MenuMusic.fadeOut(MenuRules.frames(MenuRules.CLOSE_FRAMES));
+        a.menuClosing();
+        slide(root, root.getTranslationX(), windowWidth(), MenuRules.CLOSE_FRAMES, this::dismiss);
     }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) { return closing || super.dispatchTouchEvent(e); }
 
     private boolean onlyOnGamePad;
 
@@ -748,7 +783,11 @@ final class OptionsMenu extends Dialog {
         if (onlyOnGamePad) onlyOnGamePad(true);
         MainActivity.dialogShown(this);
         a.menuShown(true);
-        if (!atStart && a.inFront()) sound(MenuSounds.OPEN);
+        if (MenuRules.menuFx(atStart, a.inFront())) {
+            sound(MenuSounds.OPEN);
+            root.setTranslationX(windowWidth());
+            if (root.getVisibility() == View.VISIBLE) slideIn();
+        }
         ((android.hardware.input.InputManager) a.getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(devices, null);
     }
 

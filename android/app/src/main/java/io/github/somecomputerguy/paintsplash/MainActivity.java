@@ -2325,6 +2325,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menuMusic();
     }
 
+    void menuClosing() {
+        if (drcDisplay != null) drcDisplay.menuClosing();
+    }
+
     private void menuMusic() {
         MenuMusic.play(this, menusOpen > 0 && resumed);
     }

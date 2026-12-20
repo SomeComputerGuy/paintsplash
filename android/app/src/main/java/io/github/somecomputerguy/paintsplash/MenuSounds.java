@@ -15,10 +15,10 @@ import java.nio.charset.StandardCharsets;
 final class MenuSounds {
     private MenuSounds() {}
 
-    static final int CURSOR = 0, DECIDE = 1, CANCEL = 2, TAB = 3, OPEN = 4, CLOSE = 5;
+    static final int CURSOR = 0, DECIDE = 1, CANCEL = 2, TAB = 3, OPEN = 4, CLOSE = 5, BUTTON_TOUCH = 6, BUTTON_RELEASE = 7;
     static final String[] NAMES = {"SE_SYS_Cursor", "SE_SYS_Decision_Small", "SE_SYS_Cancel", "SE_SYS_Menu_Scroll",
-            "SE_SYS_Window_Open", "SE_SYS_Window_Close"};
-    private static final int VERSION = 1, MAX_SECONDS = 10;
+            "SE_SYS_Window_Open", "SE_SYS_Window_Close", "SE_SYS_Button_Touch", "SE_SYS_Button_Release"};
+    private static final int VERSION = 2, MAX_SECONDS = 10;
 
     private static SoundPool pool;
     private static final int[] ids = new int[NAMES.length];
@@ -39,6 +39,7 @@ final class MenuSounds {
                     if (gen != generation) return;
                     String key = GameIcons.sourceKey(archive);
                     if (!key.equals(GameIcons.marker(dir))) {
+                        Backup.deleteOtherVersions(dir);
                         Backup.deleteTree(dir);
                         parse(archive, dir);
                         GameIcons.mark(dir, key);

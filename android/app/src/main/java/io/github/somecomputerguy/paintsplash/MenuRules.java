@@ -45,4 +45,15 @@ final class MenuRules {
         if (saved >= ORIENT_AUTO && saved <= ORIENT_UPSIDE_DOWN) return saved;
         return presentationDisplay ? ORIENT_LANDSCAPE : ORIENT_AUTO;
     }
+
+    static final int UI_FPS = 30, OPEN_FRAMES = 30, CLOSE_FRAMES = 28, TAB_FRAMES = 24;
+
+    static long frames(int n) { return n * 1000L / UI_FPS; }
+
+    static float ease(float t) {
+        t = Math.max(0, Math.min(1, t));
+        return t * t * (3 - 2 * t);
+    }
+
+    static boolean menuFx(boolean atStart, boolean inFront) { return !atStart && inFront; }
 }

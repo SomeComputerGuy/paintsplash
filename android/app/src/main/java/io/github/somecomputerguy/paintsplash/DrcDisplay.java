@@ -126,6 +126,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void perfChanged() { if (screen != null && screen.menuView != null) screen.menuView.invalidate(); }
 
+    void menuClosing() {
+        if (screen != null) screen.lineOut();
+    }
+
     void menuChanged() {
         if (screen != null) screen.menuChanged();
         else {
@@ -407,8 +411,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         private void lineShow() {
             MenuArt.Art look = MenuArt.get();
-            boolean on = lineWanted() && MenuArt.canDraw(look);
+            boolean on = lineWanted() && MenuArt.canDraw(look), in = on && lineView.getVisibility() != View.VISIBLE;
             lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);
+            if (in) OptionsMenu.slide(lineView, activity.inFront() ? menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, null);
+        }
+
+        void lineOut() {
+            if (lineView != null && lineView.getVisibility() == View.VISIBLE)
+                OptionsMenu.slide(lineView, lineView.getTranslationX(), menuView.getWidth(), MenuRules.CLOSE_FRAMES, null);
         }
 
         private final android.graphics.Paint perfText = ControlsView.perfPaint(), perfBg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -505,13 +515,17 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (a == MotionEvent.ACTION_DOWN) {
                 if (!in) return false;
                 menuDown = true;
+                MenuSounds.play(activity, MenuSounds.BUTTON_TOUCH);
             } else if (a == MotionEvent.ACTION_MOVE) {
                 if (menuDown == in) return true;
                 menuDown = in;
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 boolean open = menuDown && in && a == MotionEvent.ACTION_UP;
                 menuDown = false;
-                if (open) activity.onMenu();
+                if (open) {
+                    MenuSounds.play(activity, MenuSounds.BUTTON_RELEASE);
+                    activity.onMenu();
+                }
             } else return true;
             menuView.invalidate();
             return true;

@@ -63,6 +63,14 @@ final class MenuMusic {
         }
     }
 
+    static void fadeOut(long ms) {
+        if (player == null || !player.isPlaying()) return;
+        player.createVolumeShaper(new VolumeShaper.Configuration.Builder().setDuration(ms)
+                .setCurve(new float[] {0f, 1f}, new float[] {1f, 0f})
+                .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_LINEAR).build())
+                .apply(VolumeShaper.Operation.PLAY);
+    }
+
     private static void stop() {
         if (boost != null) boost.release();
         boost = null;
