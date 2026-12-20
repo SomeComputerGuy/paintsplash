@@ -25,7 +25,7 @@ import java.util.Random;
 final class MenuBackground {
     private MenuBackground() {}
 
-    private static final int VERSION = 4, CAST = 5, WIDE = 1920, HIGH = 1080, MAX_SCALE = 2;
+    private static final int VERSION = 5, CAST = 5, WIDE = 1920, HIGH = 1080, MAX_SCALE = 2;
     static final int TEXT = 0xFF1A1A1A, HINT = 0xFF2C2C2C;
     private static final Object MAKE = new Object();
     private static Art shown;
