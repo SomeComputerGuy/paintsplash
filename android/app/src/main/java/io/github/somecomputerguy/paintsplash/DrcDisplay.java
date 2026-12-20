@@ -251,7 +251,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     @Override
-    public void onDisplayAdded(int id) { displayEvent(id); }
+    public void onDisplayAdded(int id) {
+        displayEvent(id);
+        activity.menuBackground();
+    }
 
     @Override
     public void onDisplayRemoved(int id) { displayEvent(id); }

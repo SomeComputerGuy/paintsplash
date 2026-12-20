@@ -292,8 +292,8 @@ JNI_FN(jint, extractUiTextures)(JNIEnv* env, jclass, jstring gameDir, jstring ou
     return ui_icons::extract(jstr(env, gameDir), jstr(env, outDir), req);
 }
 
-JNI_FN(jboolean, buildMenuBackground)(JNIEnv* env, jclass, jstring gameDir, jstring outDir) {
-    return menu_bg::build(jstr(env, gameDir), jstr(env, outDir));
+JNI_FN(jboolean, buildMenuBackground)(JNIEnv* env, jclass, jstring gameDir, jstring outDir, jint width, jint height) {
+    return menu_bg::build(jstr(env, gameDir), jstr(env, outDir), width, height);
 }
 
 JNI_FN(jstring, licenses)(JNIEnv* env, jclass) {

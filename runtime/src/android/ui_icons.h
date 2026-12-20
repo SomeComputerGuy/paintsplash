@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,8 @@ bool unpack_lz(const std::vector<uint8_t>& in, std::vector<uint8_t>& out);
 bool read_lz(const std::string& path, std::vector<uint8_t>& out);
 bool lzarc_file(const std::string& path, const std::string& name, std::vector<uint8_t>& out);
 bool texture(const std::vector<uint8_t>& bfres, const std::string& name, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba);
+FILE* open_rgba(const std::string& path, uint32_t w, uint32_t h);
+bool close_rgba(FILE* o, bool ok);
 bool write_rgba(const std::string& path, uint32_t w, uint32_t h, const std::vector<uint8_t>& rgba);
 struct Request {
     std::string file;

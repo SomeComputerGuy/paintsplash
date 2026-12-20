@@ -11,24 +11,25 @@ import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 
-import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 
 final class MenuBackground {
     private MenuBackground() {}
 
-    private static final int VERSION = 2, CAST = 5;
+    private static final int VERSION = 3, CAST = 5, WIDE = 1920, HIGH = 1080, MAX_SCALE = 2;
     static final int TEXT = 0xFF1A1A1A, HINT = 0xFF2C2C2C;
     private static final Object MAKE = new Object();
-    private static boolean building;
     private static Art shown;
+    private static final Random PICK = new Random();
 
     static final class Art {
         final Bitmap bg;
@@ -52,83 +53,114 @@ final class MenuBackground {
         return GameIcons.sourceKey(paths.toArray(new String[0]));
     }
 
-    static void build(File filesDir, String gameDir) {
-        synchronized (MenuBackground.class) {
-            if (building) return;
-            building = true;
+    static int[] cardSize(int[][] displays) {
+        float k = 0;
+        for (int[] d : displays) k = Math.max(k, Math.max((float) Math.max(d[0], d[1]) / WIDE, (float) Math.min(d[0], d[1]) / HIGH));
+        k = k > 0 ? Math.min(k, MAX_SCALE) : 1;
+        return new int[] {Math.round(WIDE * k), Math.round(HIGH * k)};
+    }
+
+    static String card(int[] size) { return "card " + size[0] + "x" + size[1]; }
+
+    static int[] built(String marker, String key) {
+        if (!marker.startsWith(key)) return null;
+        String[] wh = marker.substring(key.length()).replace("card ", "").split("x");
+        try {
+            return wh.length == 2 ? new int[] {Integer.parseInt(wh[0]), Integer.parseInt(wh[1])} : null;
+        } catch (NumberFormatException e) {
+            return null;
         }
+    }
+
+    private static boolean covers(String marker, String key, int[] size) {
+        int[] b = built(marker, key);
+        return b != null && b[0] >= size[0] && b[1] >= size[1];
+    }
+
+    static void build(File filesDir, String gameDir, int[] size) {
         Thread t = new Thread(() -> {
             try {
-                make(filesDir, gameDir);
+                make(filesDir, gameDir, size);
             } catch (Throwable e) {
                 android.util.Log.w("paintsplash", "menu background: build failed", e);
-            } finally {
-                synchronized (MenuBackground.class) {
-                    building = false;
-                }
             }
         }, "menu-bg");
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
     }
 
-    static void make(File filesDir, String gameDir) {
+    static void make(File filesDir, String gameDir, int[] size) {
         synchronized (MAKE) {
             File dir = dir(filesDir);
             String key = sourceKey(gameDir);
             File failed = new File(dir, "failed");
-            if (key.equals(GameIcons.marker(dir)) || key.equals(GameIcons.marker(failed))) return;
+            if (covers(GameIcons.marker(dir), key, size) || covers(GameIcons.marker(failed), key, size)) return;
             synchronized (MenuBackground.class) {
                 shown = null;
             }
             File[] old = dir.getParentFile().listFiles();
             if (old != null) for (File f : old) Backup.deleteTree(f);
             if (!dir.isDirectory() && !dir.mkdirs()) android.util.Log.w("paintsplash", "menu background: cannot create " + dir);
-            else if (Native.buildMenuBackground(gameDir, dir.getAbsolutePath())) GameIcons.mark(dir, key);
+            else if (Native.buildMenuBackground(gameDir, dir.getAbsolutePath(), size[0], size[1])) GameIcons.mark(dir, key + card(size));
             else {
                 android.util.Log.w("paintsplash", "menu background: cannot build from " + gameDir + "; again when the game files change");
-                if (failed.mkdirs()) GameIcons.mark(failed, key);
+                if (failed.mkdirs()) GameIcons.mark(failed, key + card(size));
             }
         }
     }
 
-    static Art load(File filesDir, String gameDir) {
+    static File pose(File dir, int character, int pose) { return new File(dir, "c" + character + "_" + pose + ".rgba"); }
+
+    static int[] poses(File dir) {
+        int[] n = new int[CAST];
+        for (int i = 0; i < CAST; i++)
+            while (pose(dir, i, n[i]).isFile()) n[i]++;
+        return n;
+    }
+
+    static int[] pick(int[] poses, Random r) {
+        int[] p = new int[poses.length];
+        for (int i = 0; i < poses.length; i++) p[i] = r.nextInt(poses[i]);
+        return p;
+    }
+
+    static Art load(File filesDir, String gameDir, Random r) {
         File dir = dir(filesDir);
-        if (!sourceKey(gameDir).equals(GameIcons.marker(dir))) return null;
-        int[] box = new int[6];
-        Bitmap bg = read(new File(dir, "bg.rgba"), box);
+        if (built(GameIcons.marker(dir), sourceKey(gameDir)) == null) return null;
+        int[] n = poses(dir);
+        for (int c : n) if (c == 0) return null;
+        Bitmap bg = read(new File(dir, "bg.rgba"), null);
         if (bg == null) return null;
         Art art = new Art(bg);
+        int[] p = pick(n, r);
         for (int i = 0; i < CAST; i++) {
             art.seen[i] = new int[6];
-            if ((art.cast[i] = read(new File(dir, "c" + i + ".rgba"), art.seen[i])) == null || art.seen[i][2] <= art.seen[i][0]) return null;
+            if ((art.cast[i] = read(pose(dir, i, p[i]), art.seen[i])) == null || art.seen[i][2] <= art.seen[i][0]) return null;
         }
         return art;
     }
 
     private static Bitmap read(File f, int[] box) {
-        try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
-            byte[] hdr = new byte[8];
-            in.readFully(hdr);
-            ByteBuffer h = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN);
-            int w = h.getInt(), ht = h.getInt();
-            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096) return null;
-            byte[] px = new byte[w * ht * 4];
-            in.readFully(px);
-            System.arraycopy(visible(px, w, ht), 0, box, 0, 6);
+        try (FileChannel in = FileChannel.open(f.toPath(), StandardOpenOption.READ)) {
+            ByteBuffer h = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
+            if (in.read(h, 0) != 8) return null;
+            int w = h.getInt(0), ht = h.getInt(4);
+            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096 || in.size() != 8 + (long) w * ht * 4) return null;
+            ByteBuffer px = in.map(FileChannel.MapMode.READ_ONLY, 8, (long) w * ht * 4);
+            if (box != null) System.arraycopy(visible(px, w, ht), 0, box, 0, 6);
             Bitmap b = Bitmap.createBitmap(w, ht, Bitmap.Config.ARGB_8888);
-            b.copyPixelsFromBuffer(ByteBuffer.wrap(px));
+            b.copyPixelsFromBuffer(px);
             return b;
         } catch (IOException e) {
             return null;
         }
     }
 
-    static int[] visible(byte[] rgba, int w, int h) {
+    static int[] visible(ByteBuffer rgba, int w, int h) {
         int l = w, t = h, r = 0, b = 0;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
-                if (rgba[(y * w + x) * 4 + 3] != 0) {
+                if (rgba.get((y * w + x) * 4 + 3) != 0) {
                     l = Math.min(l, x);
                     t = Math.min(t, y);
                     r = Math.max(r, x + 1);
@@ -144,7 +176,7 @@ final class MenuBackground {
         }
         new Thread(() -> {
             try {
-                Art b = load(filesDir, gameDir);
+                Art b = load(filesDir, gameDir, PICK);
                 synchronized (MenuBackground.class) {
                     if (b != null) shown = b;
                 }

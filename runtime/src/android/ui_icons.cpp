@@ -131,12 +131,24 @@ bool lzarc_file(const std::string& path, const std::string& name, Bytes& out) {
     return e && ok && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x8C), out);
 }
 
-bool write_rgba(const std::string& path, uint32_t w, uint32_t h, const Bytes& rgba) {
+FILE* open_rgba(const std::string& path, uint32_t w, uint32_t h) {
     FILE* o = fopen(path.c_str(), "wb");
-    if (!o) return false;
     uint32_t hd[2] = {w, h};
-    bool ok = fwrite(hd, 4, 2, o) == 2 && fwrite(rgba.data(), 1, rgba.size(), o) == rgba.size() && fflush(o) == 0 && fsync(fileno(o)) == 0;
+    if (o && fwrite(hd, 4, 2, o) != 2) {
+        fclose(o);
+        return nullptr;
+    }
+    return o;
+}
+
+bool close_rgba(FILE* o, bool ok) {
+    ok = ok && fflush(o) == 0 && fsync(fileno(o)) == 0;
     return fclose(o) == 0 && ok;
+}
+
+bool write_rgba(const std::string& path, uint32_t w, uint32_t h, const Bytes& rgba) {
+    FILE* o = open_rgba(path, w, h);
+    return o && close_rgba(o, fwrite(rgba.data(), 1, rgba.size(), o) == rgba.size());
 }
 
 namespace {

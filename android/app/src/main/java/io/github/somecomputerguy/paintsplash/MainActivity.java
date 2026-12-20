@@ -755,7 +755,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         started = true;
         GameIcons.preload(this);
         GameFont.preload(this);
-        MenuBackground.build(getFilesDir(), gameDir());
+        menuBackground();
         MenuSounds.prepare(this);
         applyOptions();
         startMotion();
@@ -1572,6 +1572,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("drc_shape", shape);
         if (drcDisplay != null) drcDisplay.menuChanged();
         if (padHost != null) padHost.drcShapeChanged();
+    }
+
+    private int[] menuCard() {
+        android.view.Display[] all = getSystemService(android.hardware.display.DisplayManager.class).getDisplays();
+        int[][] sizes = new int[all.length][];
+        for (int i = 0; i < all.length; i++) {
+            android.view.Display.Mode m = all[i].getMode();
+            sizes[i] = new int[] {m.getPhysicalWidth(), m.getPhysicalHeight()};
+        }
+        return MenuBackground.cardSize(sizes);
+    }
+
+    void menuBackground() {
+        if (started) MenuBackground.build(getFilesDir(), gameDir(), menuCard());
     }
 
     void setGameOnSecondDisplay() {
@@ -2634,7 +2648,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else {
                 Backup.deleteTree(work);
             }
-            if (err == null) MenuBackground.make(getFilesDir(), game.getPath());
+            if (err == null) MenuBackground.make(getFilesDir(), game.getPath(), menuCard());
             return err;
         });
         if (ok) showWorkScreen(WorkService.Work.EXTRACT);
