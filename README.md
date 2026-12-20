@@ -11,7 +11,7 @@ handhelds. It is a static recompilation: the game's PowerPC code is recompiled t
 Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan.
 
 The recompiled game works now. The decompilation of the game into C++ is a work in progress in
-its own repository, [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp);
+its own repository, Paint Splash Decompilation;
 you do not need it to play.
 
 **Beta.** v0.1.0 is the current release. It is playable on the AYN Thor, the only device it has
@@ -117,7 +117,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Compiles the game code on the device at first setup and after updates
 - [x] USA release
 - [x] Japanese and European releases, with German, Italian, Dutch, Russian and Portuguese from the European release
-- [ ] Decompiled build: functions from [Paint Splash Decompilation](https://github.com/SomeComputerGuy/paintsplash-decomp) replace recompiled ones as that project progresses
+- [ ] Decompiled build: functions from Paint Splash Decompilation replace recompiled ones as that project progresses
 
 ### Graphics
 
@@ -192,7 +192,7 @@ Signing needs a key: set `PAINTSPLASH_KEYSTORE`, `PAINTSPLASH_KEYSTORE_PASSWORD`
 ### Decompiled build
 
 A build can link in the functions already verified in
-[paintsplash-decomp](https://github.com/SomeComputerGuy/paintsplash-decomp); everything else stays
+paintsplash-decomp; everything else stays
 recompiled. This needs the game code recompiled on your computer: run `tools/decomp_build/gen.py`
 and `tools/recomp/recomp.py --decomp-hooks`, then configure with `cmake -DPAINTSPLASH_DECOMP=ON`.
 Setup then asks which version to play. Both share saves and settings.
