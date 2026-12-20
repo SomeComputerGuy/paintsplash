@@ -156,17 +156,29 @@ struct Crop {
     int x, y, w, h;
 };
 
-bool boot_bg(const std::string& content, Texture& out, Crop& crop) {
-    std::string dir = content + "/Graphics/UI/Title";
+std::vector<std::string> titles(const std::string& dir, const std::string& prefix) {
     std::vector<std::string> names;
     if (DIR* d = opendir(dir.c_str())) {
         while (dirent* e = readdir(d)) {
             std::string n = e->d_name;
-            if (n.rfind("BootBg.", 0) == 0 && n.size() > 9 && n.compare(n.size() - 9, 9, ".bfres.lz") == 0) names.push_back(n);
+            if (n.rfind(prefix, 0) == 0 && n.size() > prefix.size() + 9 && n.compare(n.size() - 9, 9, ".bfres.lz") == 0) names.push_back(n);
         }
         closedir(d);
     }
     std::sort(names.begin(), names.end());
+    return names;
+}
+
+bool sync_dir(const std::string& dir) {
+    int fd = open(dir.c_str(), O_RDONLY | O_DIRECTORY);
+    bool synced = fd >= 0 && fsync(fd) == 0;
+    if (fd >= 0) close(fd);
+    return synced;
+}
+
+bool boot_bg(const std::string& content, Texture& out, Crop& crop) {
+    std::string dir = content + "/Graphics/UI/Title";
+    std::vector<std::string> names = titles(dir, "BootBg.");
     Bytes b;
     for (const std::string& n : names)
         if (ui_icons::read_lz(dir + "/" + n, b) && texture(b, "lg_UI_Title_BootBg_color", out)) {
@@ -330,11 +342,7 @@ bool compose(const std::string& gameDir, const std::string& outDir, int w, int h
                 return false;
         }
     }
-    if (!background(content, outDir + "/bg.img", w, h)) return false;
-    int dir = open(outDir.c_str(), O_RDONLY | O_DIRECTORY);
-    bool synced = dir >= 0 && fsync(dir) == 0;
-    if (dir >= 0) close(dir);
-    return synced;
+    return background(content, outDir + "/bg.img", w, h) && sync_dir(outDir);
 }
 
 const char* const STARS[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
@@ -393,6 +401,129 @@ bool parts(const std::string& file, const std::vector<std::pair<const char*, std
         if (!texture(b, name, t) || !cutout(t, scale, out)) return false;
     }
     return true;
+}
+
+struct Walker {
+    const char* kind;
+    const char* code;
+    const char* colour;
+    int row;
+};
+
+const Walker LINEUP[] = {
+        {"Enemy", "KUR", "Default", 0},   {"Enemy", "HEI", "Red", 0},       {"Enemy", "NOK", "Green", 0},     {"Enemy", "BOM", "Default", 0},
+        {"Boss", "MTN", "Default", 0},    {"Npc", "KNP", "Default", 0},     {"Enemy", "HBRS", "Default", 0},  {"Enemy", "MET", "Default", 0},
+        {"Npc", "YOS", "Green", 0},       {"Boss", "LAR", "Default", 0},    {"Enemy", "TGZ", "Default", 0},   {"Enemy", "MUC", "Blue", 0},
+        {"Npc", "PCH", "Default", 0},     {"Enemy", "KRN", "Default", 0},   {"Boss", "IGY", "Default", 0},    {"Enemy", "GBN", "Default", 0},
+        {"Enemy", "CHU", "Default", 0},   {"Enemy", "SBHEI", "Default", 0}, {"Boss", "WDY", "Default", 0},    {"Npc", "RCK", "Yellow", 0},
+        {"Enemy", "HEI", "Yellow", 0},    {"Npc", "CKNP", "Default", 0},    {"Enemy", "HEI", "Green", 1},     {"Enemy", "NOK", "Red", 1},
+        {"Enemy", "BBRS", "Default", 1},  {"Boss", "LMY", "Default", 1},    {"Npc", "RCK", "Blue", 1},        {"Enemy", "FBRS", "Default", 1},
+        {"Enemy", "CBN", "Default", 1},   {"Boss", "ROY", "Default", 1},    {"Npc", "YOS", "Red", 1},         {"Enemy", "DHEI", "Default", 1},
+        {"Npc", "LUG", "Default", 1},     {"Enemy", "SNB", "Default", 1},   {"Boss", "LDW", "Default", 1},    {"Enemy", "HKN", "Default", 1},
+        {"Enemy", "JHBRS", "Default", 1}, {"Enemy", "IBRS", "Default", 1},  {"Enemy", "MZHEI", "Default", 1}, {"Enemy", "TMET", "Default", 1},
+        {"Enemy", "LIT", "Default", 1},   {"Player", "MAR", "Default", 1},  {"Enemy", "STHEI", "Pink", 1},    {"Enemy", "WAN", "Default", 1},
+        {"Enemy", "KMK", "Default", 2},
+};
+
+const char* const POSES[] = {"NML_Talk_1", "NML_Find_1", "GLD_Stand_1", "NML_Stand_2", "NML_Notice_1", "NML_Salute_1", "NML_Think_1", "NML_Confuse_1", "NML_Stand_1"};
+constexpr int MAX_POSES = 4, MAX_KEYS = 512, GLOW_PAD = 64;
+constexpr float ROW_SCALE = 0.67f, ROW_CAP = 175.f, FLY_SCALE = 1.f, GLOW_SCALE = 0.25f;
+
+struct Planned {
+    const Walker* f;
+    int index;
+    float scale;
+    long stand;
+    std::vector<std::string> frames;
+    std::string text;
+};
+
+bool files(const std::string& dir, const Walker& f, Bytes& anims, Bytes& colours) {
+    std::string base = dir + "/" + f.kind + "/" + f.code;
+    return ui_icons::read_lz(base + ".bfres.lz", anims) && ui_icons::read_lz(base + "." + f.colour + ".bfres.lz", colours);
+}
+
+int clip(const Bytes& colours, const std::string& name, const ui_icons::Pattern& p, Planned& pl, uint64_t& budget, const std::string& outDir) {
+    std::vector<std::pair<std::string, Texture>> add;
+    uint64_t px = 0;
+    std::string keys;
+    for (const auto& [at, i] : p.keys) {
+        const std::string& t = p.textures[i];
+        size_t k = std::find(pl.frames.begin(), pl.frames.end(), t) - pl.frames.begin();
+        if (k == pl.frames.size()) {
+            k += std::find_if(add.begin(), add.end(), [&](const auto& a) { return a.first == t; }) - add.begin();
+            if (k == pl.frames.size() + add.size()) {
+                add.emplace_back(t, Texture{});
+                if (!texture(colours, t.c_str(), add.back().second)) return -1;
+                px += (uint64_t)std::lround(add.back().second.w * pl.scale) * std::lround(add.back().second.h * pl.scale);
+            }
+        }
+        keys += " " + std::to_string(std::lround(at)) + " " + std::to_string(k);
+    }
+    if ((int)p.keys.size() > MAX_KEYS || px > budget) return 0;
+    for (auto& [t, tex] : add) {
+        if (!cutout(tex, pl.scale, outDir + "/f" + std::to_string(pl.index) + "_" + std::to_string(pl.frames.size()) + ".img")) return -1;
+        pl.frames.push_back(t);
+    }
+    budget -= px;
+    pl.text += "clip " + name + " " + std::to_string(p.frames) + (p.loop ? " 1 " : " 0 ") + std::to_string(p.keys.size()) + keys + "\n";
+    return 1;
+}
+
+bool walker(const std::string& dir, const Walker& f, uint64_t& budget, const std::string& outDir, Planned& pl) {
+    Bytes anims, colours;
+    ui_icons::Pattern walk, stand;
+    const char* name = f.row == 2 ? "FLY_Stand_1" : "NML_Walk_1";
+    if (!files(dir, f, anims, colours) || !ui_icons::tex_pattern(anims, name, walk)) return false;
+    const ui_icons::Pattern& tall = f.row != 2 && ui_icons::tex_pattern(anims, "NML_Stand_1", stand) ? stand : walk;
+    Texture first;
+    if (!texture(colours, tall.textures[tall.keys[0].second].c_str(), first)) return false;
+    pl.f = &f;
+    pl.scale = f.row == 2 ? FLY_SCALE : std::min(ROW_SCALE, ROW_CAP / first.h);
+    pl.stand = std::lround(first.h * pl.scale);
+    return clip(colours, name, walk, pl, budget, outDir) == 1;
+}
+
+bool poses(const std::string& dir, uint64_t& budget, const std::string& outDir, Planned& pl) {
+    Bytes anims, colours;
+    if (pl.f->row == 2) return true;
+    if (!files(dir, *pl.f, anims, colours)) return false;
+    int added = 0;
+    for (const char* pose : POSES) {
+        ui_icons::Pattern p;
+        if (added == MAX_POSES || !ui_icons::tex_pattern(anims, pose, p)) continue;
+        int r = clip(colours, pose, p, pl, budget, outDir);
+        if (r < 0) return false;
+        added += r;
+    }
+    return true;
+}
+
+bool logo(const std::string& content, const std::string& outDir) {
+    std::string dir = content + "/Graphics/UI/Title";
+    std::vector<std::string> names = titles(dir, "Title.");
+    std::stable_sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+        return (a.find("_en.") != std::string::npos) > (b.find("_en.") != std::string::npos);
+    });
+    Texture t;
+    Bytes b;
+    for (const std::string& n : names)
+        if (ui_icons::read_lz(dir + "/" + n, b) && texture(b, "lg_UI_Title_Logo", t)) break;
+    if (!t.w || !cutout(t, 1.f, outDir + "/logo.img")) return false;
+    int sw = std::max(1, (int)std::lround(t.w * GLOW_SCALE)), sh = std::max(1, (int)std::lround(t.h * GLOW_SCALE));
+    int pad = (int)std::lround(GLOW_PAD * GLOW_SCALE), w = sw + 2 * pad, h = sh + 2 * pad;
+    Resized small(t, 0, 0, t.w, t.h, sw, sh);
+    std::vector<float> row((size_t)sw * 4), m(w);
+    Blurred glow(w, h, 1, 4.f, [&](int y, float* o) {
+        std::fill(o, o + w, 0.f);
+        if (y < pad || y >= pad + sh) return;
+        small.row(y - pad, row.data());
+        for (int x = 0; x < sw; x++) o[pad + x] = row[x * 4 + 3];
+    });
+    return save(outDir + "/glow.img", w, h, 4, [&](int y, uint8_t* o) {
+        glow.row(y, m.data());
+        for (int x = 0; x < w; x++) std::fill(o + x * 4, o + x * 4 + 4, byte(m[x] * 1.6f, 255.f));
+    });
 }
 
 struct Mapped {
@@ -494,6 +625,25 @@ bool read(const std::string& file, int w, int h, uint8_t* rgba, size_t stride, i
     }
 }
 
+bool build_lineup(const std::string& gameDir, const std::string& outDir, uint64_t budget) try {
+    std::string content = gameDir + "/content", dir = content + "/Graphics/Character", out = "glow " + std::to_string(GLOW_PAD) + "\n";
+    if (!logo(content, outDir)) return false;
+    std::vector<Planned> made;
+    int rows[3] = {};
+    for (const Walker& f : LINEUP) {
+        Planned pl{nullptr, (int)made.size()};
+        if (walker(dir, f, budget, outDir, pl)) made.push_back(std::move(pl)), rows[f.row]++;
+    }
+    if (!rows[0] || !rows[1]) return false;
+    for (Planned& pl : made) {
+        if (!poses(dir, budget, outDir, pl)) return false;
+        out += "figure " + std::to_string(pl.f->row) + " " + std::to_string(pl.stand) + " " + std::to_string(pl.frames.size()) + "\n" + pl.text;
+    }
+    return text(outDir + "/lineup.txt", out) && sync_dir(outDir);
+} catch (const std::exception&) {
+    return false;
+}
+
 bool build_art(const std::string& gameDir, const std::string& outDir) try {
     std::string content = gameDir + "/content", ui = content + "/Graphics/UI/";
     bool ok = space(content, outDir);
@@ -502,10 +652,7 @@ bool build_art(const std::string& gameDir, const std::string& outDir) try {
                {{"BtnMenuDrc.0", outDir + "/button.img"}, {"BtnMenuDrc.1", outDir + "/button_down.img"}, {"BtnMenuDrcSdw.0", outDir + "/button_shadow.img"}},
                1.f) &&
          ok;
-    int dir = open(outDir.c_str(), O_RDONLY | O_DIRECTORY);
-    bool synced = dir >= 0 && fsync(dir) == 0;
-    if (dir >= 0) close(dir);
-    return ok && synced;
+    return sync_dir(outDir) && ok;
 } catch (const std::exception&) {
     return false;
 }

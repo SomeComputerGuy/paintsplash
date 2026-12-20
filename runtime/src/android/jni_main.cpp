@@ -301,6 +301,10 @@ JNI_FN(jboolean, buildMenuArt)(JNIEnv* env, jclass, jstring gameDir, jstring out
     return menu_bg::build_art(jstr(env, gameDir), jstr(env, outDir));
 }
 
+JNI_FN(jboolean, buildMenuLineup)(JNIEnv* env, jclass, jstring gameDir, jstring outDir) {
+    return menu_bg::build_lineup(jstr(env, gameDir), jstr(env, outDir));
+}
+
 JNI_FN(jboolean, readMenuImage)(JNIEnv* env, jclass, jstring file, jobject bitmap, jintArray box) {
     AndroidBitmapInfo info;
     void* px;

@@ -756,6 +756,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         GameIcons.preload(this);
         GameFont.preload(this);
         MenuArt.prepare(this, () -> {});
+        MenuLineup.build(this);
         menuBackground();
         MenuSounds.prepare(this);
         applyOptions();
@@ -2314,9 +2315,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean inFront() { return resumed; }
 
+    boolean menuOpen() { return menusOpen > 0; }
+
     void menuShown(boolean open) {
         menusOpen += open ? 1 : -1;
         Native.setMenuPause(menusOpen > 0);
+        if (drcDisplay != null) drcDisplay.menuChanged();
         keepScreenOn();
         menuMusic();
     }

@@ -93,17 +93,7 @@ final class MenuArt {
             Art got = null;
             try {
                 File dir = dir(filesDir);
-                String key = sourceKey(gameDir);
-                if (!key.equals(GameIcons.marker(dir))) {
-                    File[] old = dir.getParentFile().listFiles();
-                    if (old != null) for (File f : old) Backup.deleteTree(f);
-                    if (dir.mkdirs()) {
-                        if (!Native.buildMenuArt(gameDir, dir.getAbsolutePath()))
-                            android.util.Log.w("paintsplash", "menu art: not all of it could be built from " + gameDir);
-                        GameIcons.mark(dir, key);
-                    }
-                }
-                if (key.equals(GameIcons.marker(dir))) got = load(dir);
+                if (fresh(dir, sourceKey(gameDir), "menu art", d -> Native.buildMenuArt(gameDir, d))) got = load(dir);
             } catch (Throwable e) {
                 android.util.Log.w("paintsplash", "menu art: cannot load", e);
             }
@@ -117,6 +107,18 @@ final class MenuArt {
             Handler h = new Handler(Looper.getMainLooper());
             for (Runnable r : run) h.post(r);
         }, "menu-art").start();
+    }
+
+    static boolean fresh(File dir, String key, String what, java.util.function.Predicate<String> build) {
+        if (!key.equals(GameIcons.marker(dir))) {
+            File[] old = dir.getParentFile().listFiles();
+            if (old != null) for (File f : old) Backup.deleteTree(f);
+            if (dir.mkdirs()) {
+                if (!build.test(dir.getAbsolutePath())) android.util.Log.w("paintsplash", what + ": not all of it could be built");
+                GameIcons.mark(dir, key);
+            }
+        }
+        return key.equals(GameIcons.marker(dir));
     }
 
     static Art load(File dir) throws IOException {
@@ -134,7 +136,9 @@ final class MenuArt {
         return a;
     }
 
-    private static Bitmap read(File f) {
+    private static Bitmap read(File f) { return read(f, new int[4]); }
+
+    static Bitmap read(File f, int[] box) {
         if (!f.isFile()) return null;
         try (FileChannel in = FileChannel.open(f.toPath(), StandardOpenOption.READ)) {
             ByteBuffer h = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
@@ -142,7 +146,7 @@ final class MenuArt {
             int w = h.getInt(0), ht = h.getInt(4);
             if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096) return null;
             Bitmap b = Bitmap.createBitmap(w, ht, Bitmap.Config.ARGB_8888);
-            if (Native.readMenuImage(f.getPath(), b, new int[4])) return b;
+            if (Native.readMenuImage(f.getPath(), b, box)) return b;
             b.recycle();
             return null;
         } catch (IOException e) {
@@ -188,11 +192,11 @@ final class MenuArt {
         for (int k = 0; k < 6; k++) out[k] += w * (c[i * 6 + k] + (c[j * 6 + k] - c[i * 6 + k]) * f);
     }
 
-    static void colour(Space s, float seconds, float[] out) {
+    static void colour(Space s, float seconds, float hold, float[] out) {
         java.util.Arrays.fill(out, 0, 6, 0f);
-        long step = (long) Math.floor(seconds / HOLD);
+        long step = (long) Math.floor(seconds / hold);
         int star = (int) (step % STARS.length), next = (star + 1) % STARS.length;
-        float into = seconds - step * HOLD, w = Math.max(0f, Math.min(1f, (into - (HOLD - FADE)) / FADE));
+        float into = seconds - step * hold, w = Math.max(0f, Math.min(1f, (into - (hold - FADE)) / FADE));
         w = w * w * (3 - 2 * w);
         float frame = seconds * FPS;
         sample(s, star, frame, 1 - w, out);
@@ -221,14 +225,18 @@ final class MenuArt {
 
     static final class SpaceDrawable extends Drawable {
         private final Space s;
+        private final float hold;
         private final android.graphics.RuntimeShader shader = new android.graphics.RuntimeShader(SHADER);
         private final Paint paint = new Paint();
         private final long start = SystemClock.uptimeMillis();
         private final float[] c = new float[6];
         private final Runnable tick = this::invalidateSelf;
 
-        SpaceDrawable(Space s) {
+        SpaceDrawable(Space s) { this(s, HOLD); }
+
+        SpaceDrawable(Space s, float hold) {
             this.s = s;
+            this.hold = hold;
             shader.setInputShader("tint", tiled(s.tint));
             shader.setInputShader("mask", tiled(s.mask));
             paint.setShader(shader);
@@ -245,7 +253,7 @@ final class MenuArt {
             Rect b = getBounds();
             if (b.isEmpty()) return;
             float t = (SystemClock.uptimeMillis() - start) / 1000f;
-            colour(s, t, c);
+            colour(s, t, hold, c);
             float[] at = scroll(s, t);
             shader.setFloatUniform("a1", c[0], c[1], c[2]);
             shader.setFloatUniform("a2", c[3], c[4], c[5]);

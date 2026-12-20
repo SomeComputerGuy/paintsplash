@@ -1,0 +1,385 @@
+package io.github.somecomputerguy.paintsplash;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+final class MenuLineup {
+    private MenuLineup() {}
+
+    private static final int VERSION = 1;
+    static final float GAP = 40f, SPACING = 42f, LOGO_WIDE = 0.72f, LOGO_FILL = 0.62f, BOB = 4f, KAMEK = 1.15f, HOLD = 2.5f, FPS = 60f;
+    static final float LOOP = 30f, STOP = 1.6f, EVERY = 7.5f, FIRST_STOP = 3f, ROW_DELAY = 3.75f;
+    static final float PASS = 6f, ACROSS = 4.2f, FLY_LOW = 0.30f, FLY_HIGH = 0.65f, SLOPE = 0.12f, FLY_BOB = 10f;
+
+    static final class Clip {
+        final int frames;
+        final boolean loop;
+        final int[] at, img;
+
+        Clip(int frames, boolean loop, int[] at, int[] img) {
+            this.frames = frames;
+            this.loop = loop;
+            this.at = at;
+            this.img = img;
+        }
+
+        int image(float frame) {
+            float f = loop ? frame % frames : Math.min(frame, frames);
+            int i = 0;
+            while (i + 1 < at.length && f >= at[i + 1]) i++;
+            return img[i];
+        }
+    }
+
+    static final class Figure {
+        final int row, stand;
+        final Bitmap[] img;
+        final Clip walk;
+        final Clip[] poses;
+        float wide, tall;
+
+        Figure(int row, int stand, int frames, Clip walk, Clip[] poses) {
+            this.row = row;
+            this.stand = stand;
+            img = new Bitmap[frames];
+            this.walk = walk;
+            this.poses = poses;
+        }
+    }
+
+    static final class Lineup {
+        Bitmap logo, glow;
+        float glowPad;
+        final List<Figure> top = new ArrayList<>(), bottom = new ArrayList<>();
+        Figure kamek;
+        final List<Figure> all = new ArrayList<>();
+    }
+
+    static Lineup parse(List<String> lines) {
+        try {
+            Lineup l = new Lineup();
+            if (lines.isEmpty()) return null;
+            String[] g = lines.get(0).trim().split(" ");
+            if (g.length != 2 || !g[0].equals("glow")) return null;
+            l.glowPad = Integer.parseInt(g[1]);
+            int at = 1;
+            while (at < lines.size()) {
+                String[] f = lines.get(at++).trim().split(" ");
+                if (f.length != 4 || !f[0].equals("figure")) return null;
+                int row = Integer.parseInt(f[1]), stand = Integer.parseInt(f[2]), frames = Integer.parseInt(f[3]);
+                if (row < 0 || row > 2 || stand < 1 || frames < 1 || frames > 256) return null;
+                List<Clip> clips = new ArrayList<>();
+                while (at < lines.size() && lines.get(at).startsWith("clip ")) {
+                    String[] c = lines.get(at++).trim().split(" ");
+                    if (c.length < 5) return null;
+                    int len = Integer.parseInt(c[2]), keys = Integer.parseInt(c[4]);
+                    if (len < 1 || keys < 1 || c.length != 5 + 2 * keys) return null;
+                    int[] t = new int[keys], img = new int[keys];
+                    for (int k = 0; k < keys; k++) {
+                        t[k] = Integer.parseInt(c[5 + 2 * k]);
+                        img[k] = Integer.parseInt(c[6 + 2 * k]);
+                        if (img[k] < 0 || img[k] >= frames || (k > 0 && t[k] < t[k - 1])) return null;
+                    }
+                    clips.add(new Clip(len, c[3].equals("1"), t, img));
+                }
+                if (clips.isEmpty()) return null;
+                Figure fig = new Figure(row, stand, frames, clips.get(0), clips.subList(1, clips.size()).toArray(new Clip[0]));
+                l.all.add(fig);
+                if (row == 2) l.kamek = fig;
+                else (row == 0 ? l.top : l.bottom).add(fig);
+            }
+            return l.top.isEmpty() || l.bottom.isEmpty() ? null : l;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    static Lineup load(File dir) throws java.io.IOException {
+        File txt = new File(dir, "lineup.txt");
+        if (!txt.isFile()) return null;
+        Lineup l = parse(Files.readAllLines(txt.toPath()));
+        if (l == null) return null;
+        int[] box = new int[4];
+        l.logo = MenuArt.read(new File(dir, "logo.img"), box);
+        l.glow = MenuArt.read(new File(dir, "glow.img"), box);
+        if (l.logo == null || l.glow == null) return null;
+        for (int i = 0; i < l.all.size(); i++) {
+            Figure f = l.all.get(i);
+            for (int j = 0; j < f.img.length; j++) {
+                Bitmap b = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box);
+                if (b == null) return null;
+                f.img[j] = b;
+                f.wide = Math.max(f.wide, b.getWidth());
+                f.tall = Math.max(f.tall, b.getHeight() - box[1]);
+            }
+        }
+        return l;
+    }
+
+    static float tallest(List<Figure> row) {
+        float t = 0;
+        for (Figure f : row) t = Math.max(t, f.tall);
+        return t;
+    }
+
+    static int standing(List<Figure> row) {
+        int t = 0;
+        for (Figure f : row) t = Math.max(t, f.stand);
+        return t;
+    }
+
+    static final class Layout {
+        float k, gap, topFeet, bottomFeet, bandTop, bandBottom, logoW, logoH, logoX, logoY, kamek, spacing;
+    }
+
+    static Layout layout(float w, float h, float topTall, float bottomTall, float stand, float logoAspect) {
+        Layout o = new Layout();
+        o.k = Math.min(h, 1.5f * w) / 1080f;
+        o.gap = GAP * o.k;
+        o.spacing = SPACING * o.k;
+        o.topFeet = o.gap + topTall * o.k;
+        o.bottomFeet = h - o.gap;
+        o.bandTop = o.topFeet;
+        o.bandBottom = o.bottomFeet - bottomTall * o.k;
+        float space = Math.max(0, o.bandBottom - o.bandTop);
+        o.logoW = Math.min(LOGO_WIDE * w, LOGO_FILL * space * logoAspect);
+        o.logoH = o.logoW / logoAspect;
+        o.logoX = w / 2;
+        o.logoY = (o.bandTop + o.bandBottom) / 2;
+        o.kamek = KAMEK * stand * o.k;
+        return o;
+    }
+
+    static float walked(float t, float first) {
+        if (t < first) return t;
+        int n = (int) ((t - first) / EVERY);
+        return first + n * (EVERY - STOP) + Math.max(0, t - first - n * EVERY - STOP);
+    }
+
+    static int stop(float t, float first) {
+        if (t < first) return -1;
+        int n = (int) ((t - first) / EVERY);
+        return t - first - n * EVERY < STOP ? n : -1;
+    }
+
+    static float speed(float length) { return length / (LOOP - LOOP / EVERY * STOP); }
+
+    static float[] slots(float[] widths, float spacing) {
+        float[] at = new float[widths.length + 1];
+        float x = 0;
+        for (int i = 0; i < widths.length; i++) {
+            at[i] = x + widths[i] / 2;
+            x += widths[i] + spacing;
+        }
+        at[widths.length] = x;
+        return at;
+    }
+
+    static float[] flight(int pass, Layout o) {
+        java.util.Random r = new java.util.Random(0x6B4D4B + pass * 7919L);
+        float band = o.bandBottom - o.bandTop;
+        return new float[] {o.bandTop + band * (FLY_LOW + (FLY_HIGH - FLY_LOW) * r.nextFloat()), SLOPE * (2 * r.nextFloat() - 1), pass % 2 == 0 ? 1 : -1};
+    }
+
+    private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "menu-lineup");
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    private static Lineup lineup;
+    private static int generation;
+
+    static File dir(File filesDir) { return new File(filesDir, "menu_lineup/v" + VERSION); }
+
+    static String sourceKey(String gameDir) {
+        String c = gameDir + "/content/Graphics/";
+        return GameIcons.sourceKey(c + "UI/Title", c + "Character/Enemy", c + "Character/Npc", c + "Character/Boss", c + "Character/Player");
+    }
+
+    private static boolean ready(File filesDir, String gameDir) {
+        return MenuArt.fresh(dir(filesDir), sourceKey(gameDir), "menu lineup", d -> Native.buildMenuLineup(gameDir, d));
+    }
+
+    static void build(MainActivity a) {
+        File files = a.getFilesDir();
+        String game = a.gameDir();
+        WORK.execute(() -> {
+            try {
+                ready(files, game);
+            } catch (Throwable e) {
+                android.util.Log.w("paintsplash", "menu lineup: cannot build", e);
+            }
+        });
+    }
+
+    static synchronized Lineup get() { return lineup; }
+
+    static synchronized void release() {
+        generation++;
+        lineup = null;
+    }
+
+    static void prepare(MainActivity a, Runnable whenDone) {
+        File files = a.getFilesDir();
+        String game = a.gameDir();
+        int gen;
+        synchronized (MenuLineup.class) {
+            if (lineup != null) {
+                whenDone.run();
+                return;
+            }
+            gen = generation;
+        }
+        WORK.execute(() -> {
+            Lineup got = null;
+            try {
+                synchronized (MenuLineup.class) {
+                    if (gen != generation) return;
+                    got = lineup;
+                }
+                if (got == null && ready(files, game)) got = load(dir(files));
+            } catch (Throwable e) {
+                android.util.Log.w("paintsplash", "menu lineup: cannot load", e);
+            }
+            synchronized (MenuLineup.class) {
+                if (gen != generation || got == null) return;
+                lineup = got;
+            }
+            new Handler(Looper.getMainLooper()).post(whenDone);
+        });
+    }
+
+    static final class View extends android.view.View {
+        private Lineup l;
+        private MenuArt.SpaceDrawable space;
+        private Layout o;
+        private float[] top, bottom, path;
+        private int flown = -1;
+        private long start;
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final RectF at = new RectF();
+
+        View(Context c) {
+            super(c);
+            setVisibility(GONE);
+        }
+
+        void show(Lineup lineup, MenuArt.Space s) {
+            if (lineup == null || s == null) {
+                l = null;
+                space = null;
+                setVisibility(GONE);
+                return;
+            }
+            if (lineup != l) {
+                l = lineup;
+                space = new MenuArt.SpaceDrawable(s, HOLD);
+                o = null;
+                flown = -1;
+                start = SystemClock.uptimeMillis();
+            }
+            setVisibility(VISIBLE);
+            invalidate();
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            o = null;
+            flown = -1;
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) { return l != null; }
+
+        private float[] row(List<Figure> figs) {
+            float[] w = new float[figs.size()];
+            for (int i = 0; i < w.length; i++) w[i] = figs.get(i).wide * o.k;
+            return slots(w, o.spacing);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            if (l == null) return;
+            int w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0) return;
+            if (o == null) {
+                o = MenuLineup.layout(w, h, tallest(l.top), tallest(l.bottom), Math.max(standing(l.top), standing(l.bottom)), (float) l.logo.getWidth() / l.logo.getHeight());
+                top = row(l.top);
+                bottom = row(l.bottom);
+            }
+            float t = (SystemClock.uptimeMillis() - start) / 1000f;
+            space.setBounds(0, 0, w, h);
+            space.draw(c);
+            if (o.logoW > 0) {
+                float s = 1 + 0.01f * (float) Math.sin(t * 2 * Math.PI / 11), lw = o.logoW * s, lh = o.logoH * s;
+                float y = o.logoY + BOB * o.k * (float) Math.sin(t * 2 * Math.PI / 7), pad = l.glowPad * lw / l.logo.getWidth();
+                at.set(o.logoX - lw / 2 - pad, y - lh / 2 - pad, o.logoX + lw / 2 + pad, y + lh / 2 + pad);
+                c.drawBitmap(l.glow, null, at, paint);
+                at.set(o.logoX - lw / 2, y - lh / 2, o.logoX + lw / 2, y + lh / 2);
+                c.drawBitmap(l.logo, null, at, paint);
+            }
+            drawRow(c, l.top, top, o.topFeet, t, FIRST_STOP, -1);
+            drawRow(c, l.bottom, bottom, o.bottomFeet, t, FIRST_STOP + ROW_DELAY, 1);
+            drawKamek(c, t);
+            postInvalidateDelayed(33);
+        }
+
+        private void drawRow(Canvas c, List<Figure> figs, float[] slot, float feet, float t, float first, int way) {
+            float len = slot[figs.size()], moved = speed(len) * walked(t, first), w = getWidth();
+            int n = stop(t, first);
+            float since = n < 0 ? 0 : t - first - n * EVERY;
+            for (int i = 0; i < figs.size(); i++) {
+                Figure f = figs.get(i);
+                float half = f.wide * o.k / 2, x = slot[i] + way * moved, base = w / 2 - len / 2;
+                x = base + (((x % len) + len) % len);
+                x -= len * (float) Math.ceil((x + half) / len);
+                for (; x - half < w; x += len) {
+                    if (x + half <= 0) continue;
+                    int img = n >= 0 && f.poses.length > 0 ? f.poses[n % f.poses.length].image(since * FPS)
+                            : f.walk.image(walked(t, first) * FPS + i * 13);
+                    figure(c, f.img[img], x, feet, o.k, way > 0);
+                }
+            }
+        }
+
+        private void drawKamek(Canvas c, float t) {
+            Figure f = l.kamek;
+            if (f == null || o.logoW <= 0) return;
+            int pass = (int) (t / PASS);
+            float into = t - pass * PASS;
+            if (into >= ACROSS) return;
+            if (pass != flown) {
+                flown = pass;
+                path = flight(pass, o);
+            }
+            float[] p = path;
+            float s = o.kamek / f.stand, half = f.wide * s / 2, w = getWidth(), q = into / ACROSS;
+            float x = p[2] > 0 ? -half + (w + 2 * half) * q : w + half - (w + 2 * half) * q;
+            float y = p[0] + p[1] * (x - w / 2) + FLY_BOB * o.k * (float) Math.sin(into * 2 * Math.PI / 1.2f);
+            Bitmap b = f.img[f.walk.image(into * FPS)];
+            figure(c, b, x, y + b.getHeight() * s / 2, s, p[2] > 0);
+        }
+
+        private void figure(Canvas c, Bitmap b, float x, float feet, float s, boolean mirror) {
+            c.save();
+            c.translate(x, feet);
+            c.scale(mirror ? -s : s, s);
+            c.drawBitmap(b, -b.getWidth() / 2f, -b.getHeight(), paint);
+            c.restore();
+        }
+    }
+}

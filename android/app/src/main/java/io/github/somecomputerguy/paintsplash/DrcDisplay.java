@@ -128,7 +128,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void menuChanged() {
         if (screen != null) screen.menuChanged();
-        else menuHere(false);
+        else {
+            menuHere(false);
+            MenuLineup.release();
+        }
     }
 
     private void menuHere(boolean on) {
@@ -286,6 +289,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private final long token;
         private final float[] pic = new float[4], uv = new float[2], menu = new float[4];
         private View menuView;
+        private MenuLineup.View lineView;
         private final android.graphics.Paint art = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
         private final android.graphics.Paint clear = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
                 label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -312,6 +316,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setOnTouchListener((view, e) -> touch(e));
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            lineView = new MenuLineup.View(getContext());
+            root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
             menuView = new View(getContext()) {
                 @Override protected void onDraw(Canvas c) { drawMenu(c); drawPerf(c); }
                 @Override protected void onSizeChanged(int w, int h, int ow, int oh) { menuChanged(); }
@@ -383,6 +389,26 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             }
             if (menuView != null) menuView.invalidate();
             menuHere(on);
+            lineChanged();
+        }
+
+        private boolean lineWanted() { return activity.menuOpen() && !tv && !remoteActive.getAsBoolean() && lineView != null; }
+
+        private void lineChanged() {
+            if (!lineWanted()) {
+                if (lineView != null) lineView.show(null, null);
+                MenuLineup.release();
+                return;
+            }
+            MenuArt.prepare(activity, () -> {
+                if (lineWanted() && MenuArt.canDraw(MenuArt.get())) MenuLineup.prepare(activity, this::lineShow);
+            });
+        }
+
+        private void lineShow() {
+            MenuArt.Art look = MenuArt.get();
+            boolean on = lineWanted() && MenuArt.canDraw(look);
+            lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);
         }
 
         private final android.graphics.Paint perfText = ControlsView.perfPaint(), perfBg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);

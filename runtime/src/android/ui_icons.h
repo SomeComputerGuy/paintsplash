@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ui_icons {
@@ -11,6 +12,13 @@ bool lzarc_file(const std::string& path, const std::string& name, std::vector<ui
 bool texture(const std::vector<uint8_t>& bfres, const std::string& name, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba);
 bool anim_param(const std::vector<uint8_t>& bfres, int group, const std::string& anim, const std::string& param, float frame, float* out, int n,
                 uint32_t* frames = nullptr);
+struct Pattern {
+    uint32_t frames = 0;
+    bool loop = false;
+    std::vector<std::string> textures;
+    std::vector<std::pair<float, uint32_t>> keys;
+};
+bool tex_pattern(const std::vector<uint8_t>& bfres, const std::string& anim, Pattern& p);
 FILE* open_rgba(const std::string& path, uint32_t w, uint32_t h);
 bool close_rgba(FILE* o, bool ok);
 bool write_rgba(const std::string& path, uint32_t w, uint32_t h, const std::vector<uint8_t>& rgba);

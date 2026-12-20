@@ -23,9 +23,11 @@ using game_archive::Bytes;
 namespace {
 bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h, uint32_t gx2Format, uint32_t tileMode,
                     uint32_t swizzle, Bytes& out, uint32_t& ch, uint32_t slice = 0) {
-    gfx::Convert cv;
+    gfx::Convert cv{};
     uint32_t bb = 16;
+    bool plain = false;
     switch (gx2Format & 0x3F) {
+        case 0x1A: plain = true; ch = 4; bb = 4; break;
         case 0x31: cv = gfx::Convert::BC1; ch = 4; bb = 8; break;
         case 0x33: cv = gfx::Convert::BC3; ch = 4; break;
         case 0x34: cv = gfx::Convert::BC4U; ch = 1; bb = 8; break;
@@ -39,7 +41,7 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
     if (info.surfSize > dataSize / (slice + 1)) return false;
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
     uint32_t pipe = (swizzle >> 8) & 1, bank = (swizzle >> 9) & 3;
-    uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4;
+    uint32_t bw = plain ? w : (w + 3) / 4, bh = plain ? h : (h + 3) / 4;
     Bytes lin((size_t)bw * bh * bb);
     for (uint32_t y = 0; y < bh; y++)
         for (uint32_t x = 0; x < bw; x++) {
@@ -48,6 +50,10 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
                                : LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, slice, bb * 8, info.pitch, info.height, tm, false);
             if (off <= dataSize && bb <= dataSize - off) memcpy(&lin[((size_t)y * bw + x) * bb], &b[off], bb);
         }
+    if (plain) {
+        out = std::move(lin);
+        return true;
+    }
     uint32_t pw = bw * 4;
     Bytes tex((size_t)pw * bh * 4 * ch);
     for (uint32_t y = 0; y < bh; y++) gfx::convert_row(cv, &lin[(size_t)y * bw * bb], &tex[(size_t)y * 4 * pw * ch], bw, pw * ch);
@@ -187,17 +193,24 @@ bool decode_ftex(const Bytes& b, int64_t t, uint32_t& w, uint32_t& h, Bytes& rgb
     return true;
 }
 
+bool entry_name(const Bytes& b, int64_t g, uint64_t i, std::string& name) {
+    int64_t e = g + 8 + 16 * (int64_t)i;
+    if (!fits(b, e, 16)) return false;
+    int64_t s = rel(b, e + 8);
+    if (!fits(b, s, 1)) return false;
+    name.assign((const char*)&b[s], strnlen((const char*)&b[s], b.size() - s));
+    return true;
+}
+
 int64_t find_entry(const Bytes& b, int group, const std::string& name) {
     size_t at = 0x20 + 4 * (size_t)group;
     if (b.size() < 0x50 || memcmp(b.data(), "FRES", 4) != 0 || group < 0 || group > 11 || !be32(&b[at])) return -1;
     int64_t g = rel(b, at);
     if (!fits(b, g, 8)) return -1;
     uint64_t n = be32(&b[g + 4]);
-    for (uint64_t i = 1; i <= n && fits(b, g + 8 + 16 * (int64_t)i, 16); i++) {
-        size_t e = g + 8 + 16 * i;
-        int64_t s = rel(b, e + 8);
-        if (fits(b, s, 1) && name == std::string((const char*)&b[s], strnlen((const char*)&b[s], b.size() - s))) return rel(b, e + 12);
-    }
+    std::string s;
+    for (uint64_t i = 1; i <= n && entry_name(b, g, i, s); i++)
+        if (s == name) return rel(b, g + 8 + 16 * i + 12);
     return -1;
 }
 
@@ -268,6 +281,51 @@ bool anim_param(const Bytes& bfres, int group, const std::string& anim, const st
         }
     }
     return false;
+}
+
+bool tex_pattern(const Bytes& b, const std::string& anim, Pattern& p) {
+    int64_t a = find_entry(b, 6, anim);
+    if (b.size() < 8 || be32(&b[4]) < 0x03040000 || !fits(b, a, 0x38) || memcmp(&b[a], "FTXP", 4) != 0 || !be16(&b[a + 22]) ||
+        !be32(&b[a + 44]) || !be32(&b[a + 48]))
+        return false;
+    p = Pattern{};
+    p.loop = be16(&b[a + 12]) & 4;
+    p.frames = be32(&b[a + 16]);
+    int64_t d = rel(b, a + 48), m = rel(b, a + 44);
+    if (p.frames < 1 || p.frames > 100000 || !fits(b, d, 8) || !fits(b, m, 28) || !be16(&b[m]) || !be32(&b[m + 16])) return false;
+    uint64_t n = be32(&b[d + 4]);
+    if (n < 1 || n > 4096) return false;
+    p.textures.resize(n);
+    for (uint64_t i = 0; i < n; i++)
+        if (!entry_name(b, d, i + 1, p.textures[i])) return false;
+    int64_t info = rel(b, m + 16);
+    if (!fits(b, info, 8)) return false;
+    int ci = (int8_t)b[info];
+    uint32_t base = 0;
+    if (be32(&b[m + 24])) {
+        int64_t at = rel(b, m + 24);
+        if (!fits(b, at, 2)) return false;
+        base = be16(&b[at]);
+    }
+    if (ci < 0 || ci >= be16(&b[m + 2])) {
+        p.keys = {{0.f, base}};
+        return base < n;
+    }
+    int64_t c = rel(b, m + 20) + 36 * (int64_t)ci;
+    if (!fits(b, c, 36)) return false;
+    uint32_t flags = be16(&b[c]), keys = be16(&b[c + 2]), ft = flags & 3, kt = (flags >> 2) & 3;
+    int64_t fr = rel(b, c + 28), ky = rel(b, c + 32);
+    uint32_t fsize = ft == 0 ? 4 : ft == 1 ? 2 : 1, ksize = kt == 0 ? 4 : kt == 1 ? 2 : 1;
+    if (((flags >> 4) & 7) != 4 || !keys || ft == 3 || kt == 3 || !fits(b, fr, (size_t)keys * fsize) || !fits(b, ky, (size_t)keys * ksize))
+        return false;
+    int32_t offset = (int32_t)be32(&b[c + 20]);
+    for (uint32_t i = 0; i < keys; i++) {
+        float f = ft == 0 ? bef(b, fr + 4 * i) : ft == 1 ? (int16_t)be16(&b[fr + 2 * i]) / 32.f : (float)b[fr + i];
+        int64_t v = (int64_t)offset + (kt == 0 ? (int32_t)be32(&b[ky + 4 * i]) : kt == 1 ? (int16_t)be16(&b[ky + 2 * i]) : (int8_t)b[ky + i]);
+        if (!std::isfinite(f) || v < 0 || (uint64_t)v >= n || (i && f < p.keys.back().first)) return false;
+        p.keys.push_back({f, (uint32_t)v});
+    }
+    return true;
 }
 
 bool texture(const Bytes& bfres, const std::string& name, uint32_t& w, uint32_t& h, Bytes& rgba) {
