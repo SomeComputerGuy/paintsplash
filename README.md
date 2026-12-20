@@ -10,10 +10,6 @@ Paint Splash is a native Android port of Paper Mario: Color Splash (Wii U) for d
 handhelds. It is a static recompilation: the game's PowerPC code is recompiled to ARM code, the
 Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan.
 
-The recompiled game works now. The decompilation of the game into C++ is a work in progress in
-its own repository, Paint Splash Decompilation;
-you do not need it to play.
-
 **Beta.** v0.1.0 is the current release. It is playable on the AYN Thor, the only device it has
 been tested on. Expect bugs.
 
@@ -117,7 +113,6 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Compiles the game code on the device at first setup and after updates
 - [x] USA release
 - [x] Japanese and European releases, with German, Italian, Dutch, Russian and Portuguese from the European release
-- [ ] Decompiled build: functions from Paint Splash Decompilation replace recompiled ones as that project progresses
 
 ### Graphics
 
@@ -188,16 +183,6 @@ Both scripts look for the NDK in `~/Android/Sdk/ndk/`; set `ANDROID_NDK` to poin
 Signing needs a key: set `PAINTSPLASH_KEYSTORE`, `PAINTSPLASH_KEYSTORE_PASSWORD` and
 `PAINTSPLASH_KEY_ALIAS`, or write `android/keystore.properties`. The APK is written to
 `android/app/build/outputs/apk/release/`.
-
-### Decompiled build
-
-A build can link in the functions already verified in
-paintsplash-decomp; everything else stays
-recompiled. This needs the game code recompiled on your computer: run `tools/decomp_build/gen.py`
-and `tools/recomp/recomp.py --decomp-hooks`, then configure with `cmake -DPAINTSPLASH_DECOMP=ON`.
-Setup then asks which version to play. Both share saves and settings.
-`PAINTSPLASH_DECOMP=all|none|<unit>,...` selects units for debugging. Release APKs compile the
-game on the device and always play the recompiled version.
 
 How the recompilation works: [docs/how-it-works.md](docs/how-it-works.md). It describes the
 desktop build first; the Android differences are at the end.
