@@ -4,6 +4,7 @@
 #include <cstring>
 #include <mutex>
 #include "../runtime.h"
+#include "../savestate.h"
 uint32_t mem_default_alloc(uint32_t size, int32_t align);
 void mem_default_free(uint32_t p);
 namespace {
@@ -412,6 +413,13 @@ void reverb_hi_callback(Cpu* c, uint32_t fx) { std::lock_guard<std::recursive_mu
 HLE(snduser2, AXFXSetHooks) {
     std::lock_guard<std::recursive_mutex> lk(g_axfx_mutex);
     g_axfx_hooks_set = true; g_axfx_alloc_hook = arg(c, 0); g_axfx_free_hook = arg(c, 1);
+}
+void axfx_ss_save(ss::Writer& w) {
+    w.u8(g_axfx_hooks_set); w.u32(g_axfx_alloc_hook); w.u32(g_axfx_free_hook);
+}
+void axfx_ss_load(ss::Reader r) {
+    g_axfx_hooks_set = r.u8() != 0; g_axfx_alloc_hook = r.u32(); g_axfx_free_hook = r.u32();
+    if (!r.ok) { g_axfx_hooks_set = false; g_axfx_alloc_hook = g_axfx_free_hook = 0; }
 }
 HLE(snduser2, AXFXGetHooks) {
     std::lock_guard<std::recursive_mutex> lk(g_axfx_mutex);

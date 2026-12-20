@@ -68,6 +68,8 @@ bool gx2_ss_check(ss::Reader r, std::string& why);
 void gx2_ss_load(ss::Reader& r);
 void boss_ss_save(ss::Writer& w);
 void boss_ss_load(ss::Reader& r);
+void axfx_ss_save(ss::Writer& w);
+void axfx_ss_load(ss::Reader r);
 namespace gfx {
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
@@ -95,6 +97,7 @@ enum : uint32_t {
     kSecMemory = 'MEM ',
     kSecOsTime = 'OSTB',  // the calendar clock's bias (hle/os_time.h); absent in older states
     kSecBoss = 'BOSS',
+    kSecAxfx = 'AXFX',
 };
 
 struct Region { uint32_t base, size; };
@@ -677,6 +680,9 @@ bool do_save(int slot, bool quiet) {
     w = Writer();
     w.u64((uint64_t)os_time::bias());
     put_section(*payload, kSecOsTime, w);
+    w = Writer();
+    axfx_ss_save(w);
+    put_section(*payload, kSecAxfx, w);
     double tSections = ms_since(t);
     t = std::chrono::steady_clock::now();
     std::vector<Region> regs = regions();
@@ -869,6 +875,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     gx2_ss_load(r);
     r = s->section(kSecBoss);
     boss_ss_load(r);
+    axfx_ss_load(s->section(kSecAxfx));
     {  // the calendar clock continues from the state's (os_time::restored_bias)
         Reader t = s->section(kSecOsTime);
         const bool has = s->sections.count(kSecOsTime) != 0;
