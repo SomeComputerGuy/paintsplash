@@ -354,10 +354,7 @@ bool text(const std::string& file, const std::string& s) {
     return o && ui_icons::close_rgba(o, fwrite(s.data(), 1, s.size(), o) == s.size()) && rename(tmp.c_str(), file.c_str()) == 0;
 }
 
-bool space(const std::string& content, const std::string& outDir) {
-    Bytes b;
-    Texture star;
-    if (!ui_icons::read_lz(content + "/Graphics/UI/Bg/BigStarSpace.bfres.lz", b) || !texture(b, "BgBigStar", star)) return false;
+bool scroll_line(const Bytes& b, std::string& out) {
     float from[6] = {0, 1, 1, 0, 0, 0}, to[6] = {0, 1, 1, 0, 0, 0};
     uint32_t frames = 0;
     if (!ui_icons::anim_param(b, 5, "Default", "texsrt0", 0, from, 6, &frames) || frames < 1 || frames > 100000 ||
@@ -365,15 +362,20 @@ bool space(const std::string& content, const std::string& outDir) {
         return false;
     char v[64];
     snprintf(v, sizeof v, "scroll %.7f %.7f\n", (to[4] - from[4]) / frames, (to[5] - from[5]) / frames);
-    std::string out = v;
-    for (const char* name : STARS) {
+    out += v;
+    return true;
+}
+
+bool colour_lines(const Bytes& b, const char* const* names, size_t count, uint32_t least, std::string& out) {
+    char v[64];
+    for (size_t i = 0; i < count; i++) {
         uint32_t n = 0;
         float a1[4] = {1, 1, 1, 1}, a2[4] = {1, 1, 1, 1};
-        if (!ui_icons::anim_param(b, 3, name, "albedo1", 0, a1, 4, &n) || n < STEP || n > 6000) return false;
-        snprintf(v, sizeof v, "%s %u %u", name, n, STEP);
+        if (!ui_icons::anim_param(b, 3, names[i], "albedo1", 0, a1, 4, &n) || n < least || n > 6000) return false;
+        snprintf(v, sizeof v, "%s %u %u", names[i], n, STEP);
         out += v;
         for (uint32_t f = 0; f < n; f += STEP) {
-            if (!ui_icons::anim_param(b, 3, name, "albedo1", (float)f, a1, 4) || !ui_icons::anim_param(b, 3, name, "albedo2", (float)f, a2, 4))
+            if (!ui_icons::anim_param(b, 3, names[i], "albedo1", (float)f, a1, 4) || !ui_icons::anim_param(b, 3, names[i], "albedo2", (float)f, a2, 4))
                 return false;
             for (float c : {a1[0], a1[1], a1[2], a2[0], a2[1], a2[2]}) {
                 snprintf(v, sizeof v, " %.4f", std::clamp(c, -8.f, 8.f));
@@ -382,6 +384,10 @@ bool space(const std::string& content, const std::string& outDir) {
         }
         out += "\n";
     }
+    return true;
+}
+
+bool space_files(const Texture& star, const std::string& outDir, const std::string& name, const std::string& colours) {
     auto plane = [&](bool mask) {
         return [&star, mask](int y, uint8_t* o) {
             const uint8_t* r = &star.rgba[(size_t)y * star.w * 4];
@@ -390,7 +396,15 @@ bool space(const std::string& content, const std::string& outDir) {
         };
     };
     return save(outDir + "/tint.img", star.w, star.h, 3, plane(false)) && save(outDir + "/mask.img", star.w, star.h, 3, plane(true)) &&
-           text(outDir + "/space.txt", out);
+           text(outDir + "/" + name, colours);
+}
+
+bool space(const std::string& content, const std::string& outDir) {
+    Bytes b;
+    Texture star;
+    std::string out;
+    return ui_icons::read_lz(content + "/Graphics/UI/Bg/BigStarSpace.bfres.lz", b) && texture(b, "BgBigStar", star) && scroll_line(b, out) &&
+           colour_lines(b, STARS, std::size(STARS), STEP, out) && space_files(star, outDir, "space.txt", out);
 }
 
 bool parts(const std::string& file, const std::vector<std::pair<const char*, std::string>>& want, float scale) {
@@ -526,6 +540,100 @@ bool logo(const std::string& content, const std::string& outDir) {
     });
 }
 
+const char* const TWIST[] = {"ColorBefore", "ColorAfter"};
+
+struct DrcFigure {
+    const char* kind;
+    const char* code;
+    const char* colour;
+    int role;
+    float tall;
+    std::vector<const char*> clips;
+};
+
+constexpr float PEEK_TALL = 160.f;
+const DrcFigure DRC_CAST[] = {
+        {"Npc", "PKY", "Default", 0, 190.f, {"GLD_Stand_1"}},
+        {"Player", "MAR", "Default", 1, 230.f, {"NML_Stand_1", "NML_Straighten_1"}},
+        {"Npc", "KKNP", "Red", 2, 150.f, {"KEY_Stand_1"}},
+        {"Npc", "KKNP", "Blue", 2, 150.f, {"KEY_Stand_1"}},
+        {"Npc", "KKNP", "Yellow", 2, 150.f, {"KEY_Stand_1"}},
+        {"Npc", "LUG", "Default", 3, 240.f, {"NML_Stand_1"}},
+        {"Npc", "PCH", "Default", 4, 230.f, {"NML_Stand_1"}},
+};
+const char* const PEEKERS[] = {"KUR", "HEI.Red", "NOK.Green", "BOM", "HBRS", "MET", "TGZ", "MUC.Blue", "KRN", "GBN", "CHU", "SBHEI",
+                               "BBRS", "FBRS", "CBN", "DHEI", "HKN", "JHBRS", "IBRS", "MZHEI", "TMET", "LIT", "STHEI.Pink", "HEI.Green",
+                               "NOK.Red", "HEI.Yellow", "POO", "PHEI.Red", "TMUC", "CLHEI", "WHEI", "BKHEI", "HGHEI.Red", "JBBRS", "EXHEI"};
+
+bool drc_figure(const std::string& dir, const DrcFigure& f, uint64_t& budget, const std::string& outDir, Planned& pl, std::string& out) {
+    Walker w{f.kind, f.code, f.colour, f.role};
+    Bytes anims, colours;
+    std::vector<ui_icons::Pattern> clips(f.clips.size());
+    if (!files(dir, w, anims, colours)) return false;
+    for (size_t i = 0; i < clips.size(); i++)
+        if (!ui_icons::tex_pattern(anims, f.clips[i], clips[i])) return false;
+    Texture first;
+    if (!texture(colours, clips[0].textures[clips[0].keys[0].second].c_str(), first)) return false;
+    pl.scale = std::min(1.f, f.tall / first.h);
+    pl.stand = std::lround(first.h * pl.scale);
+    for (size_t i = 0; i < clips.size(); i++)
+        if (clip(colours, f.clips[i], clips[i], pl, budget, outDir) != 1) return false;
+    out += "figure " + std::to_string(f.role) + " " + std::to_string(pl.stand) + " " + std::to_string(pl.frames.size()) + "\n" + pl.text;
+    return true;
+}
+
+bool eyecatch_paper(const std::string& content, const std::string& outDir) {
+    std::string dir = content + "/Graphics/UI/Eyecatch";
+    std::vector<std::string> names = titles(dir, "Eyecatch.");
+    std::stable_sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+        return (a.find("_en.") != std::string::npos) > (b.find("_en.") != std::string::npos);
+    });
+    Bytes b;
+    for (const std::string& n : names) {
+        if (!ui_icons::read_lz(dir + "/" + n, b)) continue;
+        static const char* const PAPER[] = {"FlowPaper.0", "FlowPaper.1", "FlowPaper.2", "FlowPaper.3", "FlowPaper.4", "FlowPaper.5", "FlowPaper.6", "FlowPaper.7"};
+        bool all = true;
+        for (size_t i = 0; i < std::size(PAPER) && all; i++) {
+            Texture t;
+            all = texture(b, PAPER[i], t) && cutout(t, 1.f, outDir + "/paper" + std::to_string(i) + ".img");
+        }
+        if (all) return true;
+    }
+    return false;
+}
+
+bool drc_art(const std::string& gameDir, const std::string& outDir, uint64_t budget) {
+    std::string content = gameDir + "/content", ui = content + "/Graphics/UI/", dir = content + "/Graphics/Character", out = "glow " + std::to_string(GLOW_PAD) + "\n";
+    Bytes b;
+    Texture bg;
+    std::string twist;
+    if (!ui_icons::read_lz(ui + "Bg/TwistSpace.bfres.lz", b) || !texture(b, "Bg0", bg) || !scroll_line(b, twist) ||
+        !colour_lines(b, TWIST, std::size(TWIST), 1, twist) || !space_files(bg, outDir, "twist.txt", twist) || !logo(content, outDir))
+        return false;
+    int index = 0;
+    for (const DrcFigure& f : DRC_CAST) {
+        Planned pl{nullptr, index};
+        if (!drc_figure(dir, f, budget, outDir, pl, out)) return false;
+        index++;
+    }
+    int peeks = 0;
+    for (const char* p : PEEKERS) {
+        std::string code = p, colour = "Default";
+        if (size_t dot = code.find('.'); dot != std::string::npos) colour = code.substr(dot + 1), code.resize(dot);
+        DrcFigure f{"Enemy", code.c_str(), colour.c_str(), 5, PEEK_TALL, {"NML_Find_1"}};
+        Planned pl{nullptr, index};
+        std::string one;
+        if (!drc_figure(dir, f, budget, outDir, pl, one)) continue;
+        out += one;
+        index++, peeks++;
+    }
+    const char* const STAR_ICONS[] = {"PaintStar.00", "PaintStar.01", "PaintStar.02", "PaintStar.03", "PaintStar.04", "PaintStar.05"};
+    std::vector<std::pair<const char*, std::string>> stars;
+    for (size_t i = 0; i < std::size(STAR_ICONS); i++) stars.push_back({STAR_ICONS[i], outDir + "/star" + std::to_string(i) + ".img"});
+    return peeks > 0 && parts(ui + "Fld/StatusPaintStar.bfres.lz", stars, 1.f) && eyecatch_paper(content, outDir) && text(outDir + "/drc.txt", out) &&
+           sync_dir(outDir);
+}
+
 struct Mapped {
     int fd;
     size_t size = 0;
@@ -640,6 +748,12 @@ bool build_lineup(const std::string& gameDir, const std::string& outDir, uint64_
         out += "figure " + std::to_string(pl.f->row) + " " + std::to_string(pl.stand) + " " + std::to_string(pl.frames.size()) + "\n" + pl.text;
     }
     return text(outDir + "/lineup.txt", out) && sync_dir(outDir);
+} catch (const std::exception&) {
+    return false;
+}
+
+bool build_drc_art(const std::string& gameDir, const std::string& outDir, uint64_t budget) try {
+    return drc_art(gameDir, outDir, budget);
 } catch (const std::exception&) {
     return false;
 }

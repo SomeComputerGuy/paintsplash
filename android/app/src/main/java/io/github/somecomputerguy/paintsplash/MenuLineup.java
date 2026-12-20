@@ -70,18 +70,37 @@ final class MenuLineup {
     }
 
     static Lineup parse(List<String> lines) {
+        Lineup l = new Lineup();
+        float pad = glow(lines);
+        List<Figure> all = pad < 0 ? null : figures(lines, 1, 2);
+        if (all == null) return null;
+        l.glowPad = pad;
+        for (Figure fig : all) {
+            l.all.add(fig);
+            if (fig.row == 2) l.kamek = fig;
+            else (fig.row == 0 ? l.top : l.bottom).add(fig);
+        }
+        return l.top.isEmpty() || l.bottom.isEmpty() ? null : l;
+    }
+
+    static float glow(List<String> lines) {
+        if (lines.isEmpty()) return -1;
+        String[] g = lines.get(0).trim().split(" ");
         try {
-            Lineup l = new Lineup();
-            if (lines.isEmpty()) return null;
-            String[] g = lines.get(0).trim().split(" ");
-            if (g.length != 2 || !g[0].equals("glow")) return null;
-            l.glowPad = Integer.parseInt(g[1]);
-            int at = 1;
+            return g.length == 2 && g[0].equals("glow") ? Math.max(-1, Integer.parseInt(g[1])) : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    static List<Figure> figures(List<String> lines, int at, int lastRow) {
+        try {
+            List<Figure> all = new ArrayList<>();
             while (at < lines.size()) {
                 String[] f = lines.get(at++).trim().split(" ");
                 if (f.length != 4 || !f[0].equals("figure")) return null;
                 int row = Integer.parseInt(f[1]), stand = Integer.parseInt(f[2]), frames = Integer.parseInt(f[3]);
-                if (row < 0 || row > 2 || stand < 1 || frames < 1 || frames > 256) return null;
+                if (row < 0 || row > lastRow || stand < 1 || frames < 1 || frames > 256) return null;
                 List<Clip> clips = new ArrayList<>();
                 while (at < lines.size() && lines.get(at).startsWith("clip ")) {
                     String[] c = lines.get(at++).trim().split(" ");
@@ -97,12 +116,9 @@ final class MenuLineup {
                     clips.add(new Clip(len, c[3].equals("1"), t, img));
                 }
                 if (clips.isEmpty()) return null;
-                Figure fig = new Figure(row, stand, frames, clips.get(0), clips.subList(1, clips.size()).toArray(new Clip[0]));
-                l.all.add(fig);
-                if (row == 2) l.kamek = fig;
-                else (row == 0 ? l.top : l.bottom).add(fig);
+                all.add(new Figure(row, stand, frames, clips.get(0), clips.subList(1, clips.size()).toArray(new Clip[0])));
             }
-            return l.top.isEmpty() || l.bottom.isEmpty() ? null : l;
+            return all;
         } catch (NumberFormatException e) {
             return null;
         }
@@ -116,18 +132,22 @@ final class MenuLineup {
         int[] box = new int[4];
         l.logo = MenuArt.read(new File(dir, "logo.img"), box);
         l.glow = MenuArt.read(new File(dir, "glow.img"), box);
-        if (l.logo == null || l.glow == null) return null;
-        for (int i = 0; i < l.all.size(); i++) {
-            Figure f = l.all.get(i);
+        return l.logo == null || l.glow == null || !images(dir, l.all) ? null : l;
+    }
+
+    static boolean images(File dir, List<Figure> all) {
+        int[] box = new int[4];
+        for (int i = 0; i < all.size(); i++) {
+            Figure f = all.get(i);
             for (int j = 0; j < f.img.length; j++) {
                 Bitmap b = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box);
-                if (b == null) return null;
+                if (b == null) return false;
                 f.img[j] = b;
                 f.wide = Math.max(f.wide, b.getWidth());
                 f.tall = Math.max(f.tall, b.getHeight() - box[1]);
             }
         }
-        return l;
+        return true;
     }
 
     static float tallest(List<Figure> row) {
@@ -263,6 +283,14 @@ final class MenuLineup {
         });
     }
 
+    static void figure(Canvas c, Bitmap b, float x, float feet, float s, boolean mirror, Paint paint) {
+        c.save();
+        c.translate(x, feet);
+        c.scale(mirror ? -s : s, s);
+        c.drawBitmap(b, -b.getWidth() / 2f, -b.getHeight(), paint);
+        c.restore();
+    }
+
     static final class View extends android.view.View {
         private Lineup l;
         private MenuArt.SpaceDrawable space;
@@ -374,12 +402,6 @@ final class MenuLineup {
             figure(c, b, x, y + b.getHeight() * s / 2, s, p[2] > 0);
         }
 
-        private void figure(Canvas c, Bitmap b, float x, float feet, float s, boolean mirror) {
-            c.save();
-            c.translate(x, feet);
-            c.scale(mirror ? -s : s, s);
-            c.drawBitmap(b, -b.getWidth() / 2f, -b.getHeight(), paint);
-            c.restore();
-        }
+        private void figure(Canvas c, Bitmap b, float x, float feet, float s, boolean mirror) { MenuLineup.figure(c, b, x, feet, s, mirror, paint); }
     }
 }

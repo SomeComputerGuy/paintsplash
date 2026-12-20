@@ -16,6 +16,7 @@
     <string name="drc_second_display">Secondo schermo</string>
     <string name="drc_shape_fit">Adatta</string>
     <string name="drc_shape_stretch">Allunga</string>
+    <string name="drc_shape_extend">Estendi</string>
     <string name="dyn_res_down_to">Fino a %1$s</string>
     <string name="fg_about">Aggiunge fotogrammi extra tra i fotogrammi a 30 fps del gioco per un movimento più fluido, con Lossless Scaling. Serve Lossless.dll dalla tua copia di Lossless Scaling (su Steam: steamapps/common/Lossless Scaling). Copia il file su questo dispositivo e selezionalo qui. La generazione di fotogrammi aggiunge circa un fotogramma di ritardo.</string>
     <string name="fg_dll_tested_hint">Installata: una versione testata</string>
@@ -117,7 +118,7 @@
     <string name="opt_drc_display">Schermo del GamePad</string>
     <string name="opt_drc_display_hint">Dove va l\'immagine del GamePad quando è collegato un secondo schermo. Per un televisore, mettici l\'immagine TV.</string>
     <string name="opt_drc_shape">Forma dello schermo inferiore</string>
-    <string name="opt_drc_shape_hint">Adatta mantiene l\'immagine del GamePad in 16:9 con bande. Allunga riempie tutto lo schermo.</string>
+    <string name="opt_drc_shape_hint">Adatta mantiene l\'immagine del GamePad in 16:9 con bande. Allunga riempie tutto lo schermo. Estendi riempie il resto dello schermo con immagini del gioco.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
     <string name="opt_dyn_res_hint">Abbassa la risoluzione quando il gioco non tiene il suo frame rate e la rialza quando può</string>
     <string name="opt_export">Backup di stati e impostazioni</string>
@@ -291,6 +292,7 @@
         <item>Tasto Impostazioni</item>
     </string-array>
     <string name="menu_button_settings">Impostazioni</string>
+    <string name="drc_open_menu">Apri menu</string>
     <string name="opt_packs">Pacchetti mod</string>
     <string name="opt_packs_hint">Pacchetti grafici Cemu e mod dei file del gioco, importati da file .zip, .rar e .7z</string>
     <string name="opt_pad_hint">Controller: tieni Select / Home: menu · L / R: schede · croce: sposta, cambia · tasto destro: scegli · basso: indietro</string>

@@ -13,6 +13,7 @@
     <string name="drc_second_display">Tweede scherm</string>
     <string name="drc_shape_fit">Passend</string>
     <string name="drc_shape_stretch">Uitrekken</string>
+    <string name="drc_shape_extend">Uitbreiden</string>
     <string name="dyn_res_down_to">Tot %1$s</string>
     <string name="fg_about">Voegt extra frames toe tussen de 30 fps-frames van het spel voor vloeiendere beweging, met Lossless Scaling. Hiervoor is Lossless.dll uit je eigen Lossless Scaling nodig (op Steam: steamapps/common/Lossless Scaling). Kopieer het bestand naar dit apparaat en selecteer het hier. Framegeneratie voegt ongeveer één frame vertraging toe.</string>
     <string name="fg_dll_tested_hint">Geïnstalleerd: een geteste versie</string>
@@ -113,7 +114,7 @@
     <string name="opt_drc_display">GamePad-scherm</string>
     <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten. Zet bij een tv het tv-beeld daar.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
-    <string name="opt_drc_shape_hint">Passend houdt het GamePad-beeld op 16:9 met balken. Uitrekken vult het hele scherm.</string>
+    <string name="opt_drc_shape_hint">Passend houdt het GamePad-beeld op 16:9 met balken. Uitrekken vult het hele scherm. Uitbreiden vult de rest van het scherm met beelden uit het spel.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
     <string name="opt_dyn_res_hint">Verlaagt de resolutie als het spel zijn framerate niet haalt, en verhoogt die weer als het kan</string>
     <string name="opt_export">Back-up van states en instellingen</string>
@@ -287,6 +288,7 @@
         <item>Instellingen-knop</item>
     </string-array>
     <string name="menu_button_settings">Instellingen</string>
+    <string name="drc_open_menu">Menu openen</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_pad_hint">Controller: houd Select ingedrukt of druk op Home om te openen en sluiten · L / R wisselt van tabblad · D-pad beweegt en verandert waarden · rechterknop selecteert · onderste knop gaat terug</string>

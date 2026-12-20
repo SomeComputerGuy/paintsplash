@@ -13,6 +13,7 @@
     <string name="drc_second_display">Segundo ecrã</string>
     <string name="drc_shape_fit">Ajustar</string>
     <string name="drc_shape_stretch">Esticar</string>
+    <string name="drc_shape_extend">Expandir</string>
     <string name="dyn_res_down_to">Até %1$s</string>
     <string name="fg_about">Adiciona fotogramas extra entre os fotogramas de 30 fps do jogo para um movimento mais suave, usando o Lossless Scaling. Precisa do Lossless.dll da tua própria cópia do Lossless Scaling (no Steam: steamapps/common/Lossless Scaling). Copia o ficheiro para este dispositivo e seleciona-o aqui. A geração de fotogramas acrescenta cerca de um fotograma de atraso.</string>
     <string name="fg_dll_tested_hint">Instalada: uma versão testada</string>
@@ -113,7 +114,7 @@
     <string name="opt_drc_display">Ecrã do GamePad</string>
     <string name="opt_drc_display_hint">Para onde vai a imagem do GamePad quando há um segundo ecrã ligado. Numa TV, põe lá a imagem de TV.</string>
     <string name="opt_drc_shape">Forma do ecrã inferior</string>
-    <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo.</string>
+    <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>
     <string name="opt_dyn_res_hint">Baixa a resolução quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue</string>
     <string name="opt_export">Cópia de estados e definições</string>
@@ -287,6 +288,7 @@
         <item>Botão Definições</item>
     </string-array>
     <string name="menu_button_settings">Definições</string>
+    <string name="drc_open_menu">Abrir menu</string>
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
     <string name="opt_pad_hint">Comando: mantém Select premido ou prime Home para abrir e fechar · L / R comuta separadores · D-pad move e muda valores · botão direito seleciona · botão de baixo volta</string>

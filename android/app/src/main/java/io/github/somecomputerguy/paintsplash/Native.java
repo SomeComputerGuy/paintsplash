@@ -46,6 +46,7 @@ final class Native {
     static native boolean buildMenuBackground(String gameDir, String outDir, int width, int height);
     static native boolean buildMenuArt(String gameDir, String outDir);
     static native boolean buildMenuLineup(String gameDir, String outDir);
+    static native boolean buildDrcArt(String gameDir, String outDir);
     static native boolean readMenuImage(String file, android.graphics.Bitmap bitmap, int[] box);
     static native void start(String gameDir, String saveDir, String cacheDir, String workDir);
     static native String checkFrameGenDll(String path);
@@ -71,6 +72,7 @@ final class Native {
     static native void setTvPhysical(int w, int h);
     static native void setDrcPhysical(int w, int h);
     static native float drcPictureAspect();
+    static native float drcScreen();
     static native void setDrcTouch(boolean down, float u, float v);
     static native void textInputDone(boolean ok, String text);
     static native void setPaused(boolean paused);

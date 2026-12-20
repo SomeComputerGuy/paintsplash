@@ -135,6 +135,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         else {
             menuHere(false);
             MenuLineup.release();
+            DrcExtend.release();
         }
     }
 
@@ -294,6 +295,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private final float[] pic = new float[4], uv = new float[2], menu = new float[4];
         private View menuView;
         private MenuLineup.View lineView;
+        private DrcExtend.View extendView;
         private final android.graphics.Paint art = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
         private final android.graphics.Paint clear = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
                 label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -320,6 +322,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setOnTouchListener((view, e) -> touch(e));
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            extendView = new DrcExtend.View(getContext(), this::sendTouch);
+            root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
             lineView = new MenuLineup.View(getContext());
             root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
             menuView = new View(getContext()) {
@@ -378,12 +382,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         void menuChanged() {
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
-            boolean on = false;
+            boolean on = false, extend = DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean());
             if (menuWanted && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
                 boolean game = MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
-                on = DrcMenu.place(menuPlace, vw, vh, pic, Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d), 28 * d, game ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, menu);
+                on = DrcMenu.place(extend ? DrcExtend.menuPlace(menuPlace) : menuPlace, vw, vh, pic, Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d), 28 * d, game ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, menu);
             }
             menuShown = on;
             if (!on) menuDown = false;
@@ -394,6 +398,24 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (menuView != null) menuView.invalidate();
             menuHere(on);
             lineChanged();
+            extendChanged(extend);
+        }
+
+        private void extendChanged(boolean extend) {
+            if (extendView == null) return;
+            if (!extend) {
+                extendView.show(null, null, null);
+                DrcExtend.release();
+                return;
+            }
+            Runnable show = () -> {
+                int vw = menuView.getWidth(), vh = menuView.getHeight();
+                if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) return;
+                float[] fit = new float[4];
+                DrcShape.pictureRect(DrcShape.FIT, Native.drcPictureAspect(), vw, vh, fit);
+                extendView.show(DrcExtend.get(), MenuArt.get(), fit);
+            };
+            MenuArt.prepare(activity, () -> GameFont.prepare(activity, () -> DrcExtend.prepare(activity, show)));
         }
 
         private boolean lineWanted() { return activity.menuOpen() && !tv && !remoteActive.getAsBoolean() && lineView != null; }
@@ -471,9 +493,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (!menuShown) return;
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
             MenuArt.Art look = MenuArt.get();
-            if (MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME && look != null && look.button != null && look.buttonDown != null
-                    && look.buttonShadow != null) {
-                drawGameButton(c, box, look);
+            if (MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME && MenuArt.hasButton(look)) {
+                MenuArt.drawButton(c, box, look, menuDown, getContext().getString(R.string.menu_button_settings), art, label);
                 return;
             }
             art.setAlpha(255);
@@ -483,29 +504,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             art.setAlpha(153);
             GameUi.drawFit(c, GameUi.bitmap(getContext(), R.drawable.ctl_menu_overlay), box.centerX(), box.centerY(), 2 * r, art);
             art.setAlpha(255);
-        }
-
-        private void drawGameButton(Canvas c, android.graphics.RectF box, MenuArt.Art look) {
-            android.graphics.Bitmap b = menuDown ? look.buttonDown : look.button;
-            float k = Math.min(box.width() / b.getWidth(), box.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;
-            android.graphics.RectF at = new android.graphics.RectF(box.centerX() - w / 2, box.centerY() - h / 2, box.centerX() + w / 2, box.centerY() + h / 2);
-            c.drawBitmap(look.buttonShadow, null, at, art);
-            c.drawBitmap(b, null, at, art);
-            String text = getContext().getString(R.string.menu_button_settings);
-            GameFont.Font f = MenuArt.usable(GameFont.get(GameFont.POP), text);
-            float th = h * 0.42f;
-            if (f != null) {
-                android.graphics.Bitmap t = GameFont.label(f, text, MenuArt.LABEL, MenuArt.LABEL, 0);
-                int[] tb = GameFont.box(f, text, 0);
-                float s = th / f.cellH, tw = (tb[0] - tb[2]) * s;
-                float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - t.getHeight() * s / 2;
-                c.drawBitmap(t, null, new android.graphics.RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
-                return;
-            }
-            label.setColor(MenuArt.LABEL);
-            label.setTextSize(th * 0.8f);
-            label.setTextAlign(android.graphics.Paint.Align.CENTER);
-            c.drawText(text, at.centerX(), at.centerY() - (label.descent() + label.ascent()) / 2, label);
         }
 
         private boolean menuTouch(MotionEvent e) {

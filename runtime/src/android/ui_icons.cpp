@@ -290,7 +290,7 @@ bool tex_pattern(const Bytes& b, const std::string& anim, Pattern& p) {
         return false;
     p = Pattern{};
     p.loop = be16(&b[a + 12]) & 4;
-    p.frames = be32(&b[a + 16]);
+    p.frames = std::max<uint32_t>(1, be32(&b[a + 16]));
     int64_t d = rel(b, a + 48), m = rel(b, a + 44);
     if (p.frames < 1 || p.frames > 100000 || !fits(b, d, 8) || !fits(b, m, 28) || !be16(&b[m]) || !be32(&b[m + 16])) return false;
     uint64_t n = be32(&b[d + 4]);

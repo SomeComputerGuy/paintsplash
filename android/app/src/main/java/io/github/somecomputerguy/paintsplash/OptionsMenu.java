@@ -1433,7 +1433,8 @@ final class OptionsMenu extends Dialog {
             });
         }
         if (a.drcShapeApplies()) {
-            String[] shapes = {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
+            String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
+                    : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
             indentNext = a.hasSecondDisplay();
             choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShape(), a::setDrcShape);
         }

@@ -17,6 +17,7 @@
     <string name="drc_second_display">Second screen</string>
     <string name="drc_shape_fit">Fit</string>
     <string name="drc_shape_stretch">Stretch</string>
+    <string name="drc_shape_extend">Extend</string>
     <string name="dyn_res_down_to">Down to %1$s</string>
     <string name="fg_about">Adds extra frames between the game\'s 30 fps frames for smoother motion, using Lossless Scaling. It needs Lossless.dll from your own copy of Lossless Scaling (on Steam: steamapps/common/Lossless Scaling). Copy the file to this device and select it here. Frame generation adds about one frame of delay.</string>
     <string name="fg_dll_tested_hint">Installed: a tested version</string>
@@ -118,7 +119,7 @@
     <string name="opt_drc_display">GamePad screen</string>
     <string name="opt_drc_display_hint">Where the GamePad picture goes when a second screen is connected. For a TV, put the TV picture there.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
-    <string name="opt_drc_shape_hint">Fit keeps the GamePad picture at 16:9 with bars. Stretch fills the whole screen.</string>
+    <string name="opt_drc_shape_hint">Fit keeps the GamePad picture at 16:9 with bars. Stretch fills the whole screen. Extend fills the rest of the screen with art from the game.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>
     <string name="opt_dyn_res_hint">Lowers the resolution when the game can\'t keep its frame rate, and raises it again when it can</string>
     <string name="opt_export">Back up save states and settings</string>
@@ -292,6 +293,7 @@
         <item>Settings button</item>
     </string-array>
     <string name="menu_button_settings">Settings</string>
+    <string name="drc_open_menu">Open Menu</string>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_pad_hint">Controller: hold Select or press Home to open and close · L / R switch tabs · D-pad moves and changes values · right button selects · bottom button goes back</string>

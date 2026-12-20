@@ -757,6 +757,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         GameFont.preload(this);
         MenuArt.prepare(this, () -> {});
         MenuLineup.build(this);
+        DrcExtend.build(this);
         menuBackground();
         MenuSounds.prepare(this);
         applyOptions();
@@ -1565,13 +1566,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (surfaceW > 0) Native.setTvPhysical(surfaceW, surfaceH);
     }
 
-    int drcShape() { return prefs.getInt("drc_shape", DrcShape.DEFAULT); }
+    int drcShape() {
+        int shape = prefs.getInt("drc_shape", DrcShape.DEFAULT);
+        return shape == DrcShape.EXTEND && !drcExtendApplies() ? DrcShape.FIT : shape;
+    }
+
+    boolean drcExtendApplies() { return hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
 
     boolean drcShapeApplies() { return (hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay()) || padHost != null; }
 
     void setDrcShape(int shape) {
         prefs.edit().putInt("drc_shape", shape).apply();
-        Native.setOption("drc_shape", shape);
+        Native.setOption("drc_shape", drcShape());
         if (drcDisplay != null) drcDisplay.menuChanged();
         if (padHost != null) padHost.drcShapeChanged();
     }
@@ -1600,6 +1606,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             drcDisplay = new DrcDisplay(this, active -> updateLayout());
             drcDisplay.setMenu(menuBottom(), menuPlace(true));
         }
+        if (libraryLoaded) Native.setOption("drc_shape", drcShape());
         drcDisplay.setTvPicture(gameOnSecondDisplay());
         drcDisplay.setBanner(!started && resumed);
         drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));

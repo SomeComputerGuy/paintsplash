@@ -21,6 +21,7 @@
 #include "../gameid.h"
 #include "../state_id.h"
 #include "../crash_info.h"
+#include "../drc_screen.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
 #include "../motion.h"
@@ -303,6 +304,10 @@ JNI_FN(jboolean, buildMenuArt)(JNIEnv* env, jclass, jstring gameDir, jstring out
 
 JNI_FN(jboolean, buildMenuLineup)(JNIEnv* env, jclass, jstring gameDir, jstring outDir) {
     return menu_bg::build_lineup(jstr(env, gameDir), jstr(env, outDir));
+}
+
+JNI_FN(jboolean, buildDrcArt)(JNIEnv* env, jclass, jstring gameDir, jstring outDir) {
+    return menu_bg::build_drc_art(jstr(env, gameDir), jstr(env, outDir));
 }
 
 JNI_FN(jboolean, readMenuImage)(JNIEnv* env, jclass, jstring file, jobject bitmap, jintArray box) {
@@ -610,6 +615,7 @@ JNI_FN(void, setTouch)(JNIEnv*, jclass, jboolean down, jfloat x, jfloat y) { inp
 JNI_FN(void, setTvPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_tv_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
+JNI_FN(float, drcScreen)(JNIEnv*, jclass) { return drc_screen::now(); }
 JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
     float x = u, y = v;
     if (!aspect::drc_touch(u, v, gfx::drc_picture_aspect(), x, y)) down = false;  // empty space

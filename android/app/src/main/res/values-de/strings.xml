@@ -16,6 +16,7 @@
     <string name="drc_second_display">Zweiter Bildschirm</string>
     <string name="drc_shape_fit">Anpassen</string>
     <string name="drc_shape_stretch">Strecken</string>
+    <string name="drc_shape_extend">Erweitern</string>
     <string name="dyn_res_down_to">Bis %1$s</string>
     <string name="fg_about">Fügt zwischen den 30-fps-Bildern des Spiels zusätzliche Bilder ein, für flüssigere Bewegung, mit Lossless Scaling. Dafür brauchst du die Lossless.dll aus deinem eigenen Lossless Scaling (bei Steam: steamapps/common/Lossless Scaling). Kopiere die Datei auf dieses Gerät und wähle sie hier aus. Die Bildgenerierung bringt etwa ein Bild Verzögerung.</string>
     <string name="fg_dll_tested_hint">Installiert: eine getestete Version</string>
@@ -117,7 +118,7 @@
     <string name="opt_drc_display">GamePad-Bildschirm</string>
     <string name="opt_drc_display_hint">Wohin das GamePad-Bild kommt, wenn ein zweiter Bildschirm verbunden ist. Bei einem Fernseher das TV-Bild dorthin legen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
-    <string name="opt_drc_shape_hint">Anpassen hält das GamePad-Bild bei 16:9 mit Balken. Strecken füllt den ganzen Bildschirm.</string>
+    <string name="opt_drc_shape_hint">Anpassen hält das GamePad-Bild bei 16:9 mit Balken. Strecken füllt den ganzen Bildschirm. Erweitern füllt den Rest des Bildschirms mit Bildern aus dem Spiel.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
     <string name="opt_dyn_res_hint">Senkt die Auflösung, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht</string>
     <string name="opt_export">Speicherstände und Einstellungen sichern</string>
@@ -291,6 +292,7 @@
         <item>Einstellungen-Taste</item>
     </string-array>
     <string name="menu_button_settings">Einstellungen</string>
+    <string name="drc_open_menu">Menü öffnen</string>
     <string name="opt_packs">Mod-Pakete</string>
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
     <string name="opt_pad_hint">Controller: Select halten / Home: Menü · L / R: Tabs · Steuerkreuz: bewegen, ändern · rechte Taste: wählen · untere: zurück</string>

@@ -55,8 +55,13 @@ final class MenuArt {
         Bitmap tint, mask;
         float dx, dy;
         int step;
-        final int[] frames = new int[STARS.length];
-        final float[][] colours = new float[STARS.length][];
+        final int[] frames;
+        final float[][] colours;
+
+        Space(int n) {
+            frames = new int[n];
+            colours = new float[n][];
+        }
     }
 
     static final class Art {
@@ -154,18 +159,20 @@ final class MenuArt {
         }
     }
 
-    static Space parse(List<String> lines) {
+    static Space parse(List<String> lines) { return parse(lines, STARS); }
+
+    static Space parse(List<String> lines, String[] names) {
         try {
-            if (lines.size() != STARS.length + 1) return null;
+            if (lines.size() != names.length + 1) return null;
             String[] head = lines.get(0).trim().split(" ");
             if (head.length != 3 || !head[0].equals("scroll")) return null;
-            Space s = new Space();
+            Space s = new Space(names.length);
             s.dx = Float.parseFloat(head[1]);
             s.dy = Float.parseFloat(head[2]);
             if (!(Math.abs(s.dx) < 1) || !(Math.abs(s.dy) < 1)) return null;
-            for (int i = 0; i < STARS.length; i++) {
+            for (int i = 0; i < names.length; i++) {
                 String[] v = lines.get(i + 1).trim().split(" ");
-                if (v.length < 3 || !v[0].equals(STARS[i])) return null;
+                if (v.length < 3 || !v[0].equals(names[i])) return null;
                 int frames = Integer.parseInt(v[1]), step = Integer.parseInt(v[2]), n = (frames + step - 1) / Math.max(1, step);
                 if (frames < 1 || step < 1 || (i > 0 && step != s.step) || v.length != 3 + 6 * n) return null;
                 s.step = step;
@@ -183,7 +190,7 @@ final class MenuArt {
         }
     }
 
-    private static void sample(Space s, int star, float frame, float w, float[] out) {
+    static void sample(Space s, int star, float frame, float w, float[] out) {
         float[] c = s.colours[star];
         int n = c.length / 6;
         float at = (frame % s.frames[star]) / s.step;
@@ -210,17 +217,19 @@ final class MenuArt {
 
     static boolean canDraw(Art a) { return a != null && a.space != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU; }
 
-    private static final String SHADER = "uniform shader tint;\n"
+    static final String SHADER = "uniform shader tint;\n"
             + "uniform shader mask;\n"
             + "uniform float2 scroll;\n"
             + "uniform float scale;\n"
             + "uniform half3 a1;\n"
             + "uniform half3 a2;\n"
+            + "uniform half light;\n"
             + "half4 main(float2 p) {\n"
             + "    float2 q = p * scale + scroll;\n"
             + "    half3 t = pow(tint.eval(q).rgb, half3(2.2));\n"
             + "    half3 c = mix(a1, a2, mask.eval(q).r) * t;\n"
-            + "    return half4(pow(clamp(c, 0.0, 1.0), half3(1.0 / 2.2)), 1.0);\n"
+            + "    c = pow(clamp(c, 0.0, 1.0), half3(1.0 / 2.2));\n"
+            + "    return half4(mix(c, half3(1.0), light), 1.0);\n"
             + "}\n";
 
     static final class SpaceDrawable extends Drawable {
@@ -242,7 +251,7 @@ final class MenuArt {
             paint.setShader(shader);
         }
 
-        private static BitmapShader tiled(Bitmap b) {
+        static BitmapShader tiled(Bitmap b) {
             BitmapShader t = new BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
             t.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             return t;
@@ -259,6 +268,7 @@ final class MenuArt {
             shader.setFloatUniform("a2", c[3], c[4], c[5]);
             shader.setFloatUniform("scroll", at[0], at[1]);
             shader.setFloatUniform("scale", 1080f / b.height());
+            shader.setFloatUniform("light", 0f);
             canvas.drawRect(b, paint);
             unscheduleSelf(tick);
             scheduleSelf(tick, SystemClock.uptimeMillis() + 33);
@@ -268,6 +278,30 @@ final class MenuArt {
         @Override public void setColorFilter(ColorFilter cf) {}
         @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
+
+    static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label) {
+        Bitmap b = down ? look.buttonDown : look.button;
+        float k = Math.min(box.width() / b.getWidth(), box.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;
+        RectF at = new RectF(box.centerX() - w / 2, box.centerY() - h / 2, box.centerX() + w / 2, box.centerY() + h / 2);
+        canvas.drawBitmap(look.buttonShadow, null, at, art);
+        canvas.drawBitmap(b, null, at, art);
+        GameFont.Font f = usable(GameFont.get(GameFont.POP), text);
+        float th = h * 0.42f;
+        if (f != null) {
+            Bitmap t = GameFont.label(f, text, LABEL, LABEL, 0);
+            int[] tb = GameFont.box(f, text, 0);
+            float s = th / f.cellH, tw = (tb[0] - tb[2]) * s;
+            float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - t.getHeight() * s / 2;
+            canvas.drawBitmap(t, null, new RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
+            return;
+        }
+        label.setColor(LABEL);
+        label.setTextSize(th * 0.8f);
+        label.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(text, at.centerX(), at.centerY() - (label.descent() + label.ascent()) / 2, label);
+    }
+
+    static boolean hasButton(Art a) { return a != null && a.button != null && a.buttonDown != null && a.buttonShadow != null; }
 
     static final class Strip extends Drawable {
         private final Art a;

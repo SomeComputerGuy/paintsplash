@@ -16,6 +16,7 @@
     <string name="drc_second_display">2つ目の画面</string>
     <string name="drc_shape_fit">フィット</string>
     <string name="drc_shape_stretch">引き伸ばし</string>
+    <string name="drc_shape_extend">拡張</string>
     <string name="dyn_res_down_to">%1$sまで</string>
     <string name="fg_about">Lossless Scalingで、ゲームの30fpsのフレームの間にフレームを足して動きをなめらかにします。お持ちのLossless ScalingのLossless.dllが必要です（Steam：steamapps/common/Lossless Scaling）。この端末にファイルをコピーして、ここで選んでください。フレーム生成で約1フレームの遅れが出ます。</string>
     <string name="fg_dll_tested_hint">インストール済み：テスト済みのバージョン</string>
@@ -117,7 +118,7 @@
     <string name="opt_drc_display">Wii U GamePadの画面</string>
     <string name="opt_drc_display_hint">2つ目の画面をつないだときのGamePadの映像の行き先。テレビならテレビの映像をそちらにします。</string>
     <string name="opt_drc_shape">下画面の形</string>
-    <string name="opt_drc_shape_hint">フィットはGamePadの映像を帯つきの16:9のままにします。引き伸ばしは画面全体をうめます。</string>
+    <string name="opt_drc_shape_hint">フィットはGamePadの映像を帯つきの16:9のままにします。引き伸ばしは画面全体をうめます。 拡張は画面の残りをゲームの絵でうめます。</string>
     <string name="opt_dyn_res">動的解像度</string>
     <string name="opt_dyn_res_hint">ゲームがフレームレートを保てないときは解像度を下げ、保てるようになったらもどします</string>
     <string name="opt_export">ステートと設定のバックアップ</string>
@@ -291,6 +292,7 @@
         <item>設定ボタン</item>
     </string-array>
     <string name="menu_button_settings">設定</string>
+    <string name="drc_open_menu">メニューを開く</string>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>
     <string name="opt_pad_hint">コントローラー：Selectの長押しかHomeで開閉 · L / Rでタブ切り替え · 十字ボタンで移動と値の変更 · 右のボタンで決定 · 下のボタンでもどる</string>

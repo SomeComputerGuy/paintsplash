@@ -16,6 +16,7 @@
     <string name="drc_second_display">Второй экран</string>
     <string name="drc_shape_fit">Вписать</string>
     <string name="drc_shape_stretch">Растянуть</string>
+    <string name="drc_shape_extend">Расширить</string>
     <string name="dyn_res_down_to">До %1$s</string>
     <string name="fg_about">Добавляет кадры между кадрами игры в 30 fps для более плавного движения — с помощью Lossless Scaling. Нужен Lossless.dll из вашей копии Lossless Scaling (в Steam: steamapps/common/Lossless Scaling). Скопируйте файл на это устройство и выберите его здесь. Генерация кадров добавляет задержку примерно в один кадр.</string>
     <string name="fg_dll_tested_hint">Установлена: проверенная версия</string>
@@ -117,7 +118,7 @@
     <string name="opt_drc_display">Экран GamePad</string>
     <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран. Для телевизора выведите туда картинку ТВ.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
-    <string name="opt_drc_shape_hint">«Вписать» оставляет картинку GamePad в 16:9 с полосами. «Растянуть» заполняет весь экран.</string>
+    <string name="opt_drc_shape_hint">«Вписать» оставляет картинку GamePad в 16:9 с полосами. «Растянуть» заполняет весь экран. «Расширить» заполняет остальную часть экрана картинками из игры.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
     <string name="opt_dyn_res_hint">Снижает разрешение, когда игра не держит частоту кадров, и поднимает снова, когда может</string>
     <string name="opt_export">Резервная копия слотов и настроек</string>
@@ -291,6 +292,7 @@
         <item>Кнопка «Настройки»</item>
     </string-array>
     <string name="menu_button_settings">Настройки</string>
+    <string name="drc_open_menu">Открыть меню</string>
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_pad_hint">Геймпад: держите Select или Home — меню · L / R — вкладки · крестовина — выбор · нижняя кнопка — назад</string>

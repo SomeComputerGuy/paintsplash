@@ -9,5 +9,7 @@ bool build(const std::string& gameDir, const std::string& outDir, int w, int h);
 bool build_art(const std::string& gameDir, const std::string& outDir);
 constexpr uint64_t LINEUP_PIXELS = 12u << 20;
 bool build_lineup(const std::string& gameDir, const std::string& outDir, uint64_t budget = LINEUP_PIXELS);
+constexpr uint64_t DRC_PIXELS = 8u << 20;
+bool build_drc_art(const std::string& gameDir, const std::string& outDir, uint64_t budget = DRC_PIXELS);
 bool read(const std::string& file, int w, int h, uint8_t* rgba, size_t stride, int box[4]);
 }
