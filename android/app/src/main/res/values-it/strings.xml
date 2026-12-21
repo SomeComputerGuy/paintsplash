@@ -78,6 +78,10 @@
     <string name="cs_offer_never">Non chiedere</string>
     <string name="cs_offer_later">Più tardi</string>
     <string name="cs_offer_yes">Configura</string>
+    <string name="cs_profile_title">Profilo del dispositivo</string>
+    <string name="cs_profile_text">Questo dispositivo è un AYN Thor. Usare il profilo AYN Thor? Imposta grafica, frequenza dei fotogrammi e schermi pensati per esso (Estendi sullo schermo inferiore, 60 fps integrati). Puoi cambiarlo in seguito in Grafica > Profilo.</string>
+    <string name="cs_profile_use">Usa AYN Thor</string>
+    <string name="cs_profile_keep">Mantieni le mie impostazioni</string>
     <string name="cs_intro">%1$s\n\nIl gioco è stato fatto per il Wii U GamePad. Ogni tasto del GamePad è premuto da un tasto del tuo controller. Puoi cambiare quale, e ogni controller tiene la sua disposizione.</string>
     <string name="cs_next">Avanti</string>
     <string name="cs_letters_title">Lettere del tuo controller (%1$d/4)</string>
@@ -304,8 +308,8 @@
     <string name="opt_perf_screen">Schermo dell\'overlay</string>
     <string name="opt_perf_screen_hint">In alto: una riga spostabile. In basso: fino a 3 righe nella banda nera sopra o sotto l\'immagine del GamePad.</string>
     <string name="opt_perf_reset">Ripristina la sua posizione</string>
-    <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Imposta insieme risoluzione, risoluzione dinamica, texture più nitide e occlusione ambientale. Cambiarne una lo rende Personalizzato.</string>
+    <string name="opt_profile">Profilo</string>
+    <string name="opt_profile_hint">Imposta in una volta le impostazioni di grafica, frequenza dei fotogrammi e schermi pensate per un dispositivo. Modificarne una lo rende Personalizzato.</string>
     <string name="opt_quit">Esci</string>
     <string name="opt_record_thread">Rendering multithread</string>
     <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi.</string>
@@ -372,7 +376,6 @@
     <string name="packs_versions">Fatto per: %s (non questa versione del gioco)</string>
     <string name="perf_show">Mostra l\'overlay</string>
     <string name="preset_custom">Personalizzato</string>
-    <string name="preset_guess_hint">Consigliato per questo dispositivo: %1$s</string>
     <string name="start_states_loading">Caricamento dello stato…</string>
     <string name="start_states_pad_hint">Controller: la croce direzionale sposta · il tasto destro seleziona · il tasto in basso avvia il gioco</string>
     <string name="start_states_title">Continua</string>
@@ -409,12 +412,6 @@
         <item>GamePad su +</item>
         <item>TV riquadro</item>
         <item>A richiesta</item>
-    </string-array>
-    <string-array name="preset_steps">
-        <item>Minimo</item>
-        <item>Basso</item>
-        <item>Medio</item>
-        <item>Alto</item>
     </string-array>
     <string-array name="record_thread_modes">
         <item>Automatico</item>

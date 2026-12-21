@@ -74,6 +74,10 @@
     <string name="cs_offer_never">Niet vragen</string>
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Instellen</string>
+    <string name="cs_profile_title">Apparaatprofiel</string>
+    <string name="cs_profile_text">Dit apparaat is een AYN Thor. Het profiel AYN Thor gebruiken? Het zet de instellingen voor graphics, framerate en schermen die ervoor gemaakt zijn (Uitbreiden op het onderste scherm, 60 fps ingebouwd). Later te wijzigen bij Graphics > Profiel.</string>
+    <string name="cs_profile_use">AYN Thor gebruiken</string>
+    <string name="cs_profile_keep">Mijn instellingen houden</string>
     <string name="cs_intro">%1$s\n\nHet spel is gemaakt voor de Wii U GamePad. Elke GamePad-knop wordt ingedrukt door één knop van jouw controller. Je kunt veranderen welke, en elke controller houdt zijn eigen indeling.</string>
     <string name="cs_next">Volgende</string>
     <string name="cs_letters_title">Letters op je controller (%1$d/4)</string>
@@ -300,8 +304,8 @@
     <string name="opt_perf_screen">Scherm van de weergave</string>
     <string name="opt_perf_screen_hint">Boven: één verplaatsbare regel. Onder: tot 3 regels in de zwarte balk boven of onder het GamePad-beeld.</string>
     <string name="opt_perf_reset">Positie terugzetten</string>
-    <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Stelt resolutie, dynamische resolutie, scherpere texturen en ambient occlusion in één keer in. Eén wijzigen maakt het Aangepast.</string>
+    <string name="opt_profile">Profiel</string>
+    <string name="opt_profile_hint">Zet in één keer de instellingen voor graphics, framerate en schermen die voor een apparaat gemaakt zijn. Verander je er één, dan wordt het Aangepast.</string>
     <string name="opt_quit">Stoppen</string>
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
@@ -368,7 +372,6 @@
     <string name="packs_versions">Gemaakt voor: %s (niet deze spelversie)</string>
     <string name="perf_show">Weergave tonen</string>
     <string name="preset_custom">Aangepast</string>
-    <string name="preset_guess_hint">Voorgesteld voor dit apparaat: %1$s</string>
     <string name="start_states_loading">Save state laden…</string>
     <string name="start_states_pad_hint">Controller: D-pad beweegt · rechterknop selecteert · onderste knop start het spel</string>
     <string name="start_states_title">Verder spelen</string>
@@ -405,12 +408,6 @@
         <item>GamePad op +</item>
         <item>Tv-inzet</item>
         <item>Op aanvraag</item>
-    </string-array>
-    <string-array name="preset_steps">
-        <item>Laagste</item>
-        <item>Laag</item>
-        <item>Middel</item>
-        <item>Hoog</item>
     </string-array>
     <string-array name="record_thread_modes">
         <item>Automatisch</item>

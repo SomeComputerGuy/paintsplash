@@ -243,7 +243,7 @@ final class ControllerSetup {
                 .message(s(R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT)))
                 .content(box)
                 .button(R.string.cs_change, then(() -> printedLetters(0, new int[4], new int[4], null)))
-                .button(R.string.cs_done, null);
+                .button(R.string.cs_done, InputMapper.odinThor(dev) && Profiles.thisDevice() ? then(this::profile) : null);
         // every button is being tried here, so the bar's buttons are pressed by holding one: Start Done, Select Change
         // (shown pressed while held; 0.8 s)
         Runnable[] hold = {null};
@@ -269,6 +269,12 @@ final class ControllerSetup {
             }
         });
         step(d);
+    }
+
+    private void profile() {
+        step(dialog().title(R.string.cs_profile_title).message(R.string.cs_profile_text)
+                .button(R.string.cs_profile_keep, null)
+                .button(R.string.cs_profile_use, () -> Profiles.apply(a, Profiles.AYN_THOR)));
     }
 
     private String gameNames(InputMapper m, int code) {

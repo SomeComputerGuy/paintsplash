@@ -74,6 +74,10 @@
     <string name="cs_offer_never">Não perguntar</string>
     <string name="cs_offer_later">Mais tarde</string>
     <string name="cs_offer_yes">Configurar</string>
+    <string name="cs_profile_title">Perfil do dispositivo</string>
+    <string name="cs_profile_text">Este dispositivo é um AYN Thor. Usar o perfil AYN Thor? Ele aplica as configurações de gráficos, taxa de quadros e telas feitas para ele (Estender na tela de baixo, 60 fps integrado). Você pode mudar depois em Gráficos > Perfil.</string>
+    <string name="cs_profile_use">Usar AYN Thor</string>
+    <string name="cs_profile_keep">Manter minhas configurações</string>
     <string name="cs_intro">%1$s\n\nO jogo foi feito para o GamePad da Wii U. Cada botão do GamePad é premido por um botão do teu comando. Podes mudar qual, e cada comando mantém a sua própria disposição.</string>
     <string name="cs_next">Seguinte</string>
     <string name="cs_letters_title">Letras no teu comando (%1$d/4)</string>
@@ -300,8 +304,8 @@
     <string name="opt_perf_screen">Ecrã da sobreposição</string>
     <string name="opt_perf_screen_hint">Em cima: uma linha que pode mover. Em baixo: até 3 linhas na barra preta acima ou abaixo da imagem do GamePad.</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
-    <string name="opt_preset">Predefinição</string>
-    <string name="opt_preset_hint">Define de uma vez resolução, resolução dinâmica, texturas mais nítidas e oclusão ambiente. Mudar uma passa a Personalizado.</string>
+    <string name="opt_profile">Perfil</string>
+    <string name="opt_profile_hint">Aplica de uma vez as configurações de gráficos, taxa de quadros e telas feitas para um dispositivo. Mudar uma delas passa a Personalizada.</string>
     <string name="opt_quit">Sair</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>
@@ -368,7 +372,6 @@
     <string name="packs_versions">Feito para: %s (não esta versão do jogo)</string>
     <string name="perf_show">Mostrar a sobreposição</string>
     <string name="preset_custom">Personalizada</string>
-    <string name="preset_guess_hint">Sugerido para este dispositivo: %1$s</string>
     <string name="start_states_loading">A carregar o estado guardado…</string>
     <string name="start_states_pad_hint">Comando: D-pad move · botão direito seleciona · botão de baixo arranca o jogo</string>
     <string name="start_states_title">Continuar</string>
@@ -405,12 +408,6 @@
         <item>GamePad no +</item>
         <item>TV inserida</item>
         <item>A pedido</item>
-    </string-array>
-    <string-array name="preset_steps">
-        <item>Mais baixa</item>
-        <item>Baixa</item>
-        <item>Média</item>
-        <item>Alta</item>
     </string-array>
     <string-array name="record_thread_modes">
         <item>Automática</item>

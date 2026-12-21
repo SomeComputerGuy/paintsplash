@@ -38,30 +38,6 @@ final class GraphicsPresets {
 
     private GraphicsPresets() {}
 
-    /** the step the current settings match (with frame generation if it is on), or CUSTOM */
-    static int current(MainActivity a) { return current(a.prefs, a.frameGenSwitchedOn() && a.hasFrameGenDll()); }
-
-    static int current(SharedPreferences p, boolean fg) {
-        String res = p.getString("res_scale", "auto");
-        int dyn = p.getInt("dyn_res_min", 0);
-        boolean aniso = p.getBoolean("aniso", false), aoHires = p.getBoolean("ao_hires", true);
-        for (int t = 0; t < COUNT; t++) {
-            if (!res.equals(fg ? RES_FG[t] : RES[t]) || dyn != 0) continue;
-            if (aniso != ANISO[t] || aoHires != AO_HIRES[t]) continue;
-            return t;
-        }
-        return CUSTOM;
-    }
-
-    /** sets step t while the game runs (through the settings' own setters) */
-    static void apply(MainActivity a, int t) {
-        boolean fg = a.frameGenSwitchedOn() && a.hasFrameGenDll();
-        a.setResolution(indexOf(MainActivity.RES_SCALES, fg ? RES_FG[t] : RES[t]));
-        a.setDynResMin(0);
-        a.setBool("aniso", ANISO[t]);
-        a.setBool("ao_hires", AO_HIRES[t]);
-    }
-
     /** step t has 16x anisotropic filtering */
     static boolean aniso(int t) { return ANISO[t]; }
 
@@ -168,10 +144,5 @@ final class GraphicsPresets {
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         am.getMemoryInfo(mi);
         return mi.totalMem >> 20;
-    }
-
-    private static int indexOf(String[] a, String v) {
-        for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
-        throw new IllegalArgumentException(v);
     }
 }

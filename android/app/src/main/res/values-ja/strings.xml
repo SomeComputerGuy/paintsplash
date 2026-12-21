@@ -78,6 +78,10 @@
     <string name="cs_offer_never">聞かない</string>
     <string name="cs_offer_later">あとで</string>
     <string name="cs_offer_yes">設定する</string>
+    <string name="cs_profile_title">端末プロファイル</string>
+    <string name="cs_profile_text">この端末は AYN Thor です。AYN Thor プロファイルを使いますか？この端末向けのグラフィック、フレームレート、画面の設定を適用します（下画面は拡張、内蔵 60 fps）。あとで グラフィック > プロファイル で変更できます。</string>
+    <string name="cs_profile_use">AYN Thor を使う</string>
+    <string name="cs_profile_keep">今の設定のまま</string>
     <string name="cs_intro">%1$s\n\nこのゲームはWii U GamePad用に作られました。GamePadのボタンひとつひとつを、コントローラーのボタンがひとつずつおします。どのボタンでおすかは変えられ、コントローラーごとに配置が保存されます。</string>
     <string name="cs_next">次へ</string>
     <string name="cs_letters_title">コントローラーの文字（%1$d/4）</string>
@@ -304,8 +308,8 @@
     <string name="opt_perf_screen">表示する画面</string>
     <string name="opt_perf_screen_hint">上：1行で表示。動かせます。下：下の画面のGamePad画像の上か下の空いている黒い帯に、最大3行で表示。</string>
     <string name="opt_perf_reset">位置をもどす</string>
-    <string name="opt_preset">プリセット</string>
-    <string name="opt_preset_hint">レンダリング解像度、動的解像度、「斜めのテクスチャをくっきり」、「くっきりしたアンビエントオクルージョン」を一度に設定します。どれかを変えるとカスタムになります。</string>
+    <string name="opt_profile">プロファイル</string>
+    <string name="opt_profile_hint">端末向けのグラフィック、フレームレート、画面の設定をまとめて適用します。どれかを変えるとカスタムになります。</string>
     <string name="opt_quit">おわる</string>
     <string name="opt_record_thread">マルチスレッド描画</string>
     <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末では遅くなります。</string>
@@ -371,7 +375,6 @@
     <string name="packs_versions">対象：%s（このゲームのバージョンではありません）</string>
     <string name="perf_show">表示する</string>
     <string name="preset_custom">カスタム</string>
-    <string name="preset_guess_hint">この端末へのおすすめ：%1$s</string>
     <string name="start_states_loading">ステートを読み込み中…</string>
     <string name="start_states_pad_hint">コントローラー：十字ボタンで移動 · 右のボタンで決定 · 下のボタンでゲーム開始</string>
     <string name="start_states_title">つづきから</string>
@@ -408,12 +411,6 @@
         <item>+でGamePad</item>
         <item>TV小</item>
         <item>必要なとき</item>
-    </string-array>
-    <string-array name="preset_steps">
-        <item>最低</item>
-        <item>低</item>
-        <item>中</item>
-        <item>高</item>
     </string-array>
     <string-array name="record_thread_modes">
         <item>自動</item>

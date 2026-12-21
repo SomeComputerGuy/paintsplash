@@ -1380,14 +1380,10 @@ final class OptionsMenu extends Dialog {
 
     private void graphics() {
         group(R.string.opt_group_picture);
-        int preset = GraphicsPresets.current(a);
-        String[] steps = a.getResources().getStringArray(R.array.preset_steps);
-        String[] presets = preset == GraphicsPresets.CUSTOM ? java.util.Arrays.copyOf(steps, steps.length + 1) : steps;
-        if (preset == GraphicsPresets.CUSTOM) presets[steps.length] = a.getString(R.string.preset_custom);
-        String guess = a.prefs.contains("preset_guess") ? steps[a.prefs.getInt("preset_guess", 0)] : null;
-        choice(rowText(a.getString(R.string.opt_preset), guess == null ? a.getString(R.string.opt_preset_hint)
-                        : a.getString(R.string.opt_preset_hint) + "\n" + a.getString(R.string.preset_guess_hint, guess)), presets, preset == GraphicsPresets.CUSTOM ? steps.length : preset, i -> {
-            if (i < steps.length) GraphicsPresets.apply(a, i);
+        String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor)};
+        choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> {
+            if (i == Profiles.CUSTOM) a.prefs.edit().putInt(Profiles.KEY, Profiles.CUSTOM).apply();
+            else Profiles.apply(a, i);
         });
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)]), this::resolutionPage);
@@ -1434,11 +1430,7 @@ final class OptionsMenu extends Dialog {
             if (m == a.prefs.getInt("dyn_res_min", 0)) dynCur = i;
         }
         choice(R.string.opt_upscale, R.string.opt_upscale_hint, a.getResources().getStringArray(R.array.upscale_modes),
-               Native.getOption("upscale"), i -> {
-                   a.prefs.edit().putInt("upscale", i).apply();
-                   Native.setOption("upscale", i);
-                   a.updateBufferSize();
-               });
+               Native.getOption("upscale"), a::setUpscale);
         choice(R.string.opt_dyn_res, R.string.opt_dyn_res_hint, dyn, dynCur, a::setDynResMin);
         choice(R.string.opt_display_res, R.string.opt_display_res_hint, a.getResources().getStringArray(R.array.display_res_modes),
                a.prefs.getInt("display_res", MainActivity.DISPLAY_RES_AUTO), a::setDisplayRes);
@@ -1458,10 +1450,7 @@ final class OptionsMenu extends Dialog {
                 labels[i] = pcts[i] == 0 ? a.getString(R.string.opt_off) : pcts[i] + "%";
                 if (pcts[i] == saved) cur = i;
             }
-            choice(R.string.opt_bloom, R.string.opt_bloom_hint, labels, cur, i -> {
-                a.prefs.edit().putInt("bloom_strength", pcts[i]).apply();
-                Native.setOption("bloom_strength", pcts[i]);
-            });
+            choice(R.string.opt_bloom, R.string.opt_bloom_hint, labels, cur, i -> a.setBloom(pcts[i]));
         }
         toggle(R.string.opt_aniso, R.string.opt_aniso_hint, Native.getOption("aniso") != 0, on -> a.setBool("aniso", on));
         toggle(R.string.opt_area_blur, R.string.opt_area_blur_hint, Native.getOption("area_blur") != 0, on -> a.setBool("area_blur", on));

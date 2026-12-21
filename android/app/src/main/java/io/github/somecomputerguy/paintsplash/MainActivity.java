@@ -140,6 +140,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getWindow().setDecorFitsSystemWindows(false);
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
         GraphicsPresets.firstStart(this, prefs, new File(gameDir()));
+        if (Profiles.firstStart(prefs)) applyOrientation(this, prefs);
+        prefs.registerOnSharedPreferenceChangeListener(profileWatch);
         ModPacks.dropSeededWorkarounds(baseDir(), prefs);
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
@@ -2397,6 +2399,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateLayout();  // (the GamePad picture of + follows the TV picture's shape)
     }
 
+    private final SharedPreferences.OnSharedPreferenceChangeListener profileWatch = Profiles::watch;
+
+    void setUpscale(int i) {
+        prefs.edit().putInt("upscale", i).apply();
+        Native.setOption("upscale", i);
+        updateBufferSize();
+    }
+
+    void setBloom(int pct) {
+        prefs.edit().putInt("bloom_strength", pct).apply();
+        Native.setOption("bloom_strength", pct);
+    }
+
     void setLayout(int i) {
         prefs.edit().putInt("layout", MenuRules.pick(i, LAYOUT_ON_DEMAND + 1, LAYOUT_INSET)).apply();
         updateLayout();
@@ -2992,10 +3007,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setFrameGen(String key, boolean v) {
-        // a graphics preset stays the same step, with or without frame generation
-        int preset = key.equals("fg_enabled") ? GraphicsPresets.current(this) : GraphicsPresets.CUSTOM;
         prefs.edit().putBoolean(key, v).commit();
-        if (preset != GraphicsPresets.CUSTOM && preset != GraphicsPresets.current(this)) GraphicsPresets.apply(this, preset);
         if (key.equals("fg_enabled") && !v) {  // the warning comes again next time
             prefs.edit().remove("fg_risk_ok").commit();
             Native.setFrameGenRiskAccepted(false);

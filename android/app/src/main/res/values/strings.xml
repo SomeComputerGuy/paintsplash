@@ -79,6 +79,11 @@
     <string name="cs_offer_never">Don\'t ask</string>
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Set up</string>
+    <string name="cs_profile_title">Device profile</string>
+    <string name="cs_profile_text">This device is an AYN Thor. Use the AYN Thor profile? It sets the graphics, frame rate and display settings made for it (Extend on the bottom display, 60 fps built-in). You can change it later at Graphics > Profile.</string>
+    <string name="cs_profile_use">Use AYN Thor</string>
+    <string name="cs_profile_keep">Keep my settings</string>
+    <string name="profile_ayn_thor" translatable="false">AYN Thor</string>
     <string name="cs_intro">%1$s\n\nThe game was made for the Wii U GamePad. Each GamePad button is pressed by one button of your controller. You can change which one, and each controller keeps its own layout.</string>
     <string name="cs_next">Next</string>
     <string name="cs_letters_title">Letters on your controller (%1$d/4)</string>
@@ -305,8 +310,8 @@
     <string name="opt_perf_screen">Overlay screen</string>
     <string name="opt_perf_screen_hint">Top: one line you can move. Bottom: up to 3 rows in the black bar above or below the GamePad picture.</string>
     <string name="opt_perf_reset">Reset its position</string>
-    <string name="opt_preset">Preset</string>
-    <string name="opt_preset_hint">Sets resolution, dynamic resolution, sharper textures and ambient occlusion at once. Changing one makes it Custom.</string>
+    <string name="opt_profile">Profile</string>
+    <string name="opt_profile_hint">Sets the graphics, frame rate and display settings made for a device at once. Changing one of them makes it Custom.</string>
     <string name="opt_quit">Quit</string>
     <string name="opt_record_thread">Multithreaded rendering</string>
     <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few.</string>
@@ -373,7 +378,6 @@
     <string name="packs_versions">Made for: %s (not this game version)</string>
     <string name="perf_show">Show the overlay</string>
     <string name="preset_custom">Custom</string>
-    <string name="preset_guess_hint">Suggested for this device: %1$s</string>
     <string name="start_states_loading">Loading the save state…</string>
     <string name="start_states_pad_hint">Controller: D-pad moves · right button selects · bottom button starts the game</string>
     <string name="start_states_title">Continue</string>
@@ -410,12 +414,6 @@
         <item>GamePad on +</item>
         <item>TV inset</item>
         <item>On demand</item>
-    </string-array>
-    <string-array name="preset_steps">
-        <item>Lowest</item>
-        <item>Low</item>
-        <item>Medium</item>
-        <item>High</item>
     </string-array>
     <string-array name="record_thread_modes">
         <item>Automatic</item>

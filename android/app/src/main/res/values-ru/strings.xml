@@ -78,6 +78,10 @@
     <string name="cs_offer_never">Не спрашивать</string>
     <string name="cs_offer_later">Позже</string>
     <string name="cs_offer_yes">Настроить</string>
+    <string name="cs_profile_title">Профиль устройства</string>
+    <string name="cs_profile_text">Это устройство — AYN Thor. Включить профиль AYN Thor? Он задаёт сделанные для него настройки графики, частоты кадров и экранов («Расширить» на нижнем экране, встроенные 60 кадр/с). Изменить можно позже в разделе Графика > Профиль.</string>
+    <string name="cs_profile_use">Включить AYN Thor</string>
+    <string name="cs_profile_keep">Оставить мои настройки</string>
     <string name="cs_intro">%1$s\n\nИгра сделана для GamePad от Wii U. Каждую кнопку GamePad нажимает одна кнопка вашего геймпада. Какая именно — можно менять, и у каждого геймпада своя раскладка.</string>
     <string name="cs_next">Далее</string>
     <string name="cs_letters_title">Буквы на вашем геймпаде (%1$d/4)</string>
@@ -304,8 +308,8 @@
     <string name="opt_perf_screen">Экран оверлея</string>
     <string name="opt_perf_screen_hint">Верхний: одна строка, можно двигать. Нижний: в свободной чёрной полосе над или под изображением GamePad на нижнем экране, до 3 строк.</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
-    <string name="opt_preset">Пресет</string>
-    <string name="opt_preset_hint">Сразу задаёт разрешение, динамическое разрешение, чёткие текстуры и затенение. Изменение одного делает набор своим.</string>
+    <string name="opt_profile">Профиль</string>
+    <string name="opt_profile_hint">Сразу задаёт настройки графики, частоты кадров и экранов, сделанные для устройства. Если изменить одну из них, станет «Свои».</string>
     <string name="opt_quit">Выход</string>
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>
@@ -374,7 +378,6 @@
     <string name="packs_versions">Сделано для: %s (не эта версия игры)</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="preset_custom">Свои</string>
-    <string name="preset_guess_hint">Предложено для этого устройства: %1$s</string>
     <string name="start_states_loading">Загрузка сохранения…</string>
     <string name="start_states_pad_hint">Геймпад: крестовина двигает · правая кнопка выбирает · нижняя запускает игру</string>
     <string name="start_states_title">Продолжить</string>
@@ -411,12 +414,6 @@
         <item>GamePad на +</item>
         <item>ТВ внутри</item>
         <item>По требованию</item>
-    </string-array>
-    <string-array name="preset_steps">
-        <item>Самый низкий</item>
-        <item>Низкий</item>
-        <item>Средний</item>
-        <item>Высокий</item>
     </string-array>
     <string-array name="record_thread_modes">
         <item>Автоматически</item>
