@@ -65,10 +65,19 @@ std::string extract(int fd, const std::string& dest) {
             break;
         }
         la_ssize_t n;
-        while ((n = archive_read_data(a, buf, sizeof buf)) > 0) fwrite(buf, 1, (size_t)n, f);
-        fclose(f);
+        bool written = true;
+        while ((n = archive_read_data(a, buf, sizeof buf)) > 0)
+            if (fwrite(buf, 1, (size_t)n, f) != (size_t)n) {
+                written = false;
+                break;
+            }
+        if (fclose(f) != 0) written = false;
         if (n < 0) {
             err = std::string(name) + ": " + archive_error_string(a);
+            break;
+        }
+        if (!written) {
+            err = "cannot write " + name + " (storage full or I/O error)";
             break;
         }
     }
@@ -85,6 +94,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_io_github_somecomputerguy_paintsplash_
     env->ReleaseStringUTFChars(destDir, d);
     mkdir(dest.c_str(), 0755);
     int own = dup(fd);  // libarchive reads it; the caller keeps its own
+    if (own < 0) return env->NewStringUTF("cannot read the archive");
     std::string err = extract(own, dest);
     close(own);
     return err.empty() ? nullptr : env->NewStringUTF(err.c_str());
