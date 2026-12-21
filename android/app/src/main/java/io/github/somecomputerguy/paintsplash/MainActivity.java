@@ -864,8 +864,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (probe.exists()) {  // crashed, hung or couldn't be loaded at its last start
             //noinspection ResultOfMethodCallIgnored
             probe.delete();
-            prefs.edit().putString("gpu_driver", "").commit();
-            return d.name;
+            if (!CrashLogs.lastRunKilledByUpdate(this)) {
+                prefs.edit().putString("gpu_driver", "").commit();
+                return d.name;
+            }
         }
         if (!GpuDrivers.prepareHooks(this)) return null;
         setenv("PAINTSPLASH_GPU_DRIVER_DIR", d.dir.getAbsolutePath() + "/");

@@ -6,6 +6,7 @@ final class ExitVerdict {
     private static final int REASON_CRASH_NATIVE = 5;
     private static final int REASON_ANR = 6;
     private static final int SIGKILL = 9;
+    private static final int REASON_PACKAGE_UPDATED = 16;
     private static final int IMPORTANCE_PERCEPTIBLE = 230;
 
     private ExitVerdict() {}
@@ -22,5 +23,9 @@ final class ExitVerdict {
             default:
                 return false;
         }
+    }
+
+    static boolean killedByUpdate(int reason, long timestamp, long updatedAt) {
+        return reason == REASON_PACKAGE_UPDATED || timestamp <= updatedAt;
     }
 }

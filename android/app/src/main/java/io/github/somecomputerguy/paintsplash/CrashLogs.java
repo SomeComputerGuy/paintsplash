@@ -215,6 +215,21 @@ final class CrashLogs {
         return false;
     }
 
+    static boolean lastRunKilledByUpdate(Activity a) {
+        if (Build.VERSION.SDK_INT < 30) return false;
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) return false;
+            List<android.app.ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 1);
+            if (exits.isEmpty()) return false;
+            android.app.ApplicationExitInfo e = exits.get(0);
+            long updatedAt = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).lastUpdateTime;
+            return ExitVerdict.killedByUpdate(e.getReason(), e.getTimestamp(), updatedAt);
+        } catch (RuntimeException | android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     private static boolean unexpected(Activity a, android.app.ApplicationExitInfo e) {
         long updatedAt = 0;
         try {
