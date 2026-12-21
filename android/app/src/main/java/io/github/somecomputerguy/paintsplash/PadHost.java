@@ -133,7 +133,10 @@ final class PadHost {
     /** the dialog's drawing orders (null: none any more), after the bitmaps they use */
     void sendDraw(List<Object[]> bitmaps, byte[] orders, int w, int h) {
         Session p = uiSession();
-        if (p == null || !p.welcomed) return;
+        if (p == null || !p.welcomed) {
+            for (Object[] b : bitmaps) ((android.graphics.Bitmap) b[1]).recycle();
+            return;
+        }
         long bmpBytes = 0;
         for (Object[] b : bitmaps) {
             byte[] data = UiDraw.encode((android.graphics.Bitmap) b[1]);
@@ -369,6 +372,14 @@ final class PadHost {
             }
         }
 
+        private void trust(String token) {
+            synchronized (PadHost.class) {
+                Set<String> now = new HashSet<>(a.prefs.getStringSet("pad_tokens", new HashSet<>()));
+                now.add(token);
+                a.prefs.edit().putStringSet("pad_tokens", now).apply();
+            }
+        }
+
         /** HELLO, and the code for a phone this TV doesn't know yet */
         private boolean greet() throws IOException {
             Set<String> trusted = new HashSet<>(a.prefs.getStringSet("pad_tokens", new HashSet<>()));
@@ -393,15 +404,13 @@ final class PadHost {
                 }
                 if (!token.isEmpty() && tickets.remove(token)) {  // invited from here: trusted from now on, as with the code
                     String t = java.util.UUID.randomUUID().toString();
-                    trusted.add(t);
-                    a.prefs.edit().putStringSet("pad_tokens", trusted).apply();
+                    trust(t);
                     welcome(t);
                     return true;
                 }
                 if (code != null && code.equals(typed)) {
                     String t = java.util.UUID.randomUUID().toString();
-                    trusted.add(t);
-                    a.prefs.edit().putStringSet("pad_tokens", trusted).apply();
+                    trust(t);
                     welcome(t);
                     return true;
                 }
@@ -850,11 +859,19 @@ final class PadHost {
                 c.release();
                 throw last;
             }
+            android.view.Surface input = null;
+            try {
+                input = c.createInputSurface();
+                c.start();
+            } catch (RuntimeException e) {
+                if (input != null) input.release();
+                c.release();
+                throw e;
+            }
             codec = c;
             width = w;
             height = h;
-            surface = codec.createInputSurface();
-            codec.start();
+            surface = input;
             drain = new Thread(() -> drain(conn), "paintsplash-pad-video");
             drain.start();
             sender = new Thread(() -> send(conn), "paintsplash-pad-video-send");
