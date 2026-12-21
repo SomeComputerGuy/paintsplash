@@ -434,7 +434,8 @@ final class PadLink {
         }
         for (int i = 0; i < offered.size(); i++) {
             String p = offered.get(i).path;
-            if (p.startsWith("save/") ? save : p.startsWith("states/") && slots.contains(p.substring(0, p.lastIndexOf('.'))))
+            int dot = p.lastIndexOf('.');
+            if (p.startsWith("save/") ? save : p.startsWith("states/") && dot > 0 && slots.contains(p.substring(0, dot)))
                 want.add(i);
         }
         return want;
@@ -473,7 +474,10 @@ final class PadLink {
     /** Sends the wanted files from `root` (blocks; the connection's other messages go between the chunks). */
     static void sendFiles(Conn c, int kind, File root, List<Entry> offered, List<Integer> wanted, Progress p) throws IOException {
         long total = 0, done = 0, t0 = android.os.SystemClock.uptimeMillis();
-        for (int i : wanted) total += offered.get(i).size;
+        for (int i : wanted) {
+            if (i < 0 || i >= offered.size()) throw new IOException("bad want index " + i);
+            total += offered.get(i).size;
+        }
         byte[] buf = new byte[CHUNK_SIZE + 4];
         for (int i : wanted) {
             Entry e = offered.get(i);
