@@ -89,14 +89,17 @@ void read_config(uint32_t a) {
     if (S.mode < 0 || S.mode > 3) S.mode = 0;
 }
 
-void start_prompt() {
+void start_prompt(std::unique_lock<std::mutex>& lk) {
     S.decided = S.cancelled = S.pending = false;
     if (const char* t = getenv("PAINTSPLASH_SWKBD_TEXT")) {
         S.pending_text = limited_text(utf8_to_u16(t), S.mode, S.max_len);
         S.pending_ok = S.pending = true;
         return;
     }
-    input::prompt_text(S.text, S.max_len, [](bool ok, std::u16string text) {
+    std::u16string initial = S.text;
+    const int max_len = S.max_len;
+    lk.unlock();
+    input::prompt_text(initial, max_len, [](bool ok, std::u16string text) {
         std::lock_guard<std::mutex> lk(S.mu);
         S.pending_text = limited_text(std::move(text), S.mode, S.max_len);
         S.pending_ok = ok;
@@ -140,16 +143,16 @@ SWKBD(SwkbdCreate__3RplFPUcQ3_2nn5swkbd10RegionTypeUiP8FSClient) {
     g_need_predict = 3;
     ret(c, 1);
 }
-SWKBD(SwkbdDestroy__3RplFv) { S.active = false; }
+SWKBD(SwkbdDestroy__3RplFv) { std::lock_guard<std::mutex> lk(S.mu); S.active = false; }
 
-SWKBD(SwkbdGetStateKeyboard__3RplFv) { ret(c, S.active ? kStateDisplayed : kStateBlank); }
-SWKBD(SwkbdGetStateInputForm__3RplFv) { ret(c, S.active ? kStateDisplayed : kStateBlank); }
+SWKBD(SwkbdGetStateKeyboard__3RplFv) { std::lock_guard<std::mutex> lk(S.mu); ret(c, S.active ? kStateDisplayed : kStateBlank); }
+SWKBD(SwkbdGetStateInputForm__3RplFv) { std::lock_guard<std::mutex> lk(S.mu); ret(c, S.active ? kStateDisplayed : kStateBlank); }
 
-SWKBD(SwkbdSetReceiver__3RplFRCQ3_2nn5swkbd11ReceiverArg) { read_receiver(arg(c, 0)); ret(c, 1); }
+SWKBD(SwkbdSetReceiver__3RplFRCQ3_2nn5swkbd11ReceiverArg) { std::lock_guard<std::mutex> lk(S.mu); read_receiver(arg(c, 0)); ret(c, 1); }
 
 SWKBD(SwkbdAppearInputForm__3RplFRCQ3_2nn5swkbd9AppearArg) {
     uint32_t a = arg(c, 0);
-    std::lock_guard<std::mutex> lk(S.mu);
+    std::unique_lock<std::mutex> lk(S.mu);
     int32_t max = (int32_t)ld32(a + 0xD0);
     S.max_len = max <= 0 ? kMaxForm - 1 : std::min(max, kMaxForm - 1);
     S.text = read_u16(ld32(a + 0xC8), S.max_len);
@@ -158,13 +161,13 @@ SWKBD(SwkbdAppearInputForm__3RplFRCQ3_2nn5swkbd9AppearArg) {
     S.active = true;
     S.keyboard_only = false;
     LOG("[swkbd] input form (max %d, initial \"%s\", hint \"%s\", language %d, mode %d)", S.max_len, narrow(S.text).c_str(), narrow(S.hint).c_str(), S.language, S.mode);
-    start_prompt();
+    start_prompt(lk);
     ret(c, 1);
 }
 
 SWKBD(SwkbdAppearKeyboard__3RplFRCQ3_2nn5swkbd11KeyboardArg) {
     uint32_t a = arg(c, 0);
-    std::lock_guard<std::mutex> lk(S.mu);
+    std::unique_lock<std::mutex> lk(S.mu);
     read_receiver(a + 0xA8);
     uint32_t size = S.receiver[2];
     S.max_len = size > 1 ? std::min<int>(size - 1, kMaxForm - 1) : 0;
@@ -175,12 +178,12 @@ SWKBD(SwkbdAppearKeyboard__3RplFRCQ3_2nn5swkbd11KeyboardArg) {
     S.active = true;
     S.keyboard_only = true;
     LOG("[swkbd] keyboard (max %d, language %d, mode %d)", S.max_len, S.language, S.mode);
-    start_prompt();
+    start_prompt(lk);
     ret(c, 1);
 }
 
-SWKBD(SwkbdDisappearInputForm__3RplFv) { S.active = false; ret(c, 1); }
-SWKBD(SwkbdDisappearKeyboard__3RplFv) { S.active = false; ret(c, 1); }
+SWKBD(SwkbdDisappearInputForm__3RplFv) { std::lock_guard<std::mutex> lk(S.mu); S.active = false; ret(c, 1); }
+SWKBD(SwkbdDisappearKeyboard__3RplFv) { std::lock_guard<std::mutex> lk(S.mu); S.active = false; ret(c, 1); }
 
 // The game polls this every frame: apply a finished prompt here, on a guest thread.
 SWKBD(SwkbdCalc__3RplFRCQ3_2nn5swkbd14ControllerInfo) {
@@ -213,8 +216,8 @@ SWKBD(SwkbdSetInputFormString__3RplFPCw) {
     S.text = read_u16(arg(c, 0), kMaxForm - 1);
 }
 
-SWKBD(SwkbdIsDecideOkButton__3RplFPb) { ret(c, S.decided ? 1 : 0); }
-SWKBD(SwkbdIsDecideCancelButton__3RplFPb) { ret(c, S.cancelled ? 1 : 0); }
+SWKBD(SwkbdIsDecideOkButton__3RplFPb) { std::lock_guard<std::mutex> lk(S.mu); ret(c, S.decided ? 1 : 0); }
+SWKBD(SwkbdIsDecideCancelButton__3RplFPb) { std::lock_guard<std::mutex> lk(S.mu); ret(c, S.cancelled ? 1 : 0); }
 
 SWKBD(SwkbdGetDrawStringInfo__3RplFPQ3_2nn5swkbd14DrawStringInfo) {
     uint32_t p = arg(c, 0);
