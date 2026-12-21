@@ -826,6 +826,7 @@
     <string name="opt_group_controller">Manette et mouvements</string>
     <string name="opt_group_text">Texte et menu</string>
     <string name="opt_group_mods">Modifications du jeu</string>
+    <string name="opt_group_third_party">Tiers</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>

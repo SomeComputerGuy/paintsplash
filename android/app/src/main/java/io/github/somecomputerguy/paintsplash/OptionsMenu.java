@@ -1615,9 +1615,8 @@ final class OptionsMenu extends Dialog {
 
     private void mods() {
         group(R.string.opt_group_mods);
-        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
-        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
-                this::packsPage);
+        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
+                on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         boolean slow = a.prefs.getBoolean("slow_walk", false);
         toggle(R.string.opt_slow_walk, R.string.opt_slow_walk_hint, slow, on -> {
             a.prefs.edit().putBoolean("slow_walk", on).apply();
@@ -1633,8 +1632,10 @@ final class OptionsMenu extends Dialog {
             choice(R.string.opt_slow_walk_share, R.string.opt_slow_walk_share_hint, shares, Math.max(cur, 0),
                     k -> a.prefs.edit().putInt("slow_walk_share", MainActivity.SLOW_WALK_SHARES[k]).apply());
         }
-        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
-                on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
+        group(R.string.opt_group_third_party);
+        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
+        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
+                this::packsPage);
     }
 
     private void packsPage() {

@@ -828,6 +828,7 @@
     <string name="opt_group_controller">Controller and motion</string>
     <string name="opt_group_text">Text and menu</string>
     <string name="opt_group_mods">Game changes</string>
+    <string name="opt_group_third_party">Third-party</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>
     <string name="reset_settings_title">Reset all settings?</string>

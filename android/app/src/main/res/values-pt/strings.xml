@@ -816,6 +816,7 @@
     <string name="opt_group_controller">Comando e movimento</string>
     <string name="opt_group_text">Texto e menu</string>
     <string name="opt_group_mods">Alterações ao jogo</string>
+    <string name="opt_group_third_party">De terceiros</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>
     <string name="reset_settings_title">Repor todas as definições?</string>

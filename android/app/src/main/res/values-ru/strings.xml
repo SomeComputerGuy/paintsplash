@@ -829,6 +829,7 @@
     <string name="opt_group_controller">Геймпад и движение</string>
     <string name="opt_group_text">Текст и меню</string>
     <string name="opt_group_mods">Изменения игры</string>
+    <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>
