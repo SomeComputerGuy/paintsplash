@@ -229,6 +229,55 @@ final class DrcExtend {
 
     static synchronized Art get() { return art; }
 
+    static List<MenuLineup.Figure> peekers(File dir) throws java.io.IOException {
+        File txt = new File(dir, "drc.txt");
+        if (!txt.isFile()) return null;
+        List<String> lines = Files.readAllLines(txt.toPath());
+        List<MenuLineup.Figure> all = MenuLineup.glow(lines) < 0 ? null : MenuLineup.figures(lines, 1, PEEKER);
+        if (all == null) return null;
+        List<MenuLineup.Figure> out = new ArrayList<>();
+        int[] box = new int[4];
+        for (int i = 0; i < all.size(); i++) {
+            MenuLineup.Figure f = all.get(i);
+            if (f.row != PEEKER) continue;
+            for (int j = 0; j < f.img.length; j++) {
+                Bitmap b = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box);
+                if (b == null) return null;
+                f.img[j] = b;
+                f.wide = Math.max(f.wide, b.getWidth());
+                f.tall = Math.max(f.tall, b.getHeight() - box[1]);
+            }
+            out.add(f);
+        }
+        return out.isEmpty() ? null : out;
+    }
+
+    static void peekers(MainActivity a, java.util.function.Consumer<List<MenuLineup.Figure>> got) {
+        Art now = get();
+        if (now != null) {
+            got.accept(now.peekers);
+            return;
+        }
+        File files = a.getFilesDir();
+        String game = a.gameDir();
+        WORK.execute(() -> {
+            List<MenuLineup.Figure> list = null;
+            try {
+                if (ready(files, game)) list = peekers(dir(files));
+            } catch (Throwable e) {
+                android.util.Log.w("paintsplash", "GamePad art: cannot load the peekers", e);
+            }
+            if (list == null) return;
+            List<MenuLineup.Figure> done = list;
+            new Handler(Looper.getMainLooper()).post(() -> got.accept(done));
+        });
+    }
+
+    static float[] menuPeek(float into, float h0, float h1, float pos) {
+        float in = into < 0 ? 0 : into < PEEK_IN ? ease(into / PEEK_IN) : 1;
+        return new float[] {lerp(h0, h1, pos), in};
+    }
+
     static synchronized void release() {
         generation++;
         art = null;

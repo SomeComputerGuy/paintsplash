@@ -209,10 +209,45 @@ final class OptionsMenu extends Dialog {
         hintLine.setShadowLayer(outline() ? px(3) : 0, 0, outline() ? px(1) : 0, MenuArt.INK);
     }
 
+    private static final Random PEEK = new Random();
+    private java.util.List<MenuLineup.Figure> peekers;
+    private final int[] peekWho = new int[2];
+    private final float[] peekPos = new float[2];
+    private long peekAt;
+
+    private void repeek() {
+        if (peekers == null || peekers.isEmpty()) return;
+        int n = peekers.size();
+        peekWho[0] = PEEK.nextInt(n);
+        peekWho[1] = n > 1 ? (peekWho[0] + 1 + PEEK.nextInt(n - 1)) % n : peekWho[0];
+        peekPos[0] = PEEK.nextFloat();
+        peekPos[1] = PEEK.nextFloat();
+        peekAt = android.os.SystemClock.uptimeMillis();
+        if (cast != null) cast.invalidate();
+    }
+
     private final class Cast extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
 
         Cast() { super(OptionsMenu.this.getContext()); }
+
+        private void drawPeekers(android.graphics.Canvas canvas) {
+            if (peekers == null || peekers.isEmpty() || pageArea == null) return;
+            float t = (android.os.SystemClock.uptimeMillis() - peekAt) / 1000f, room = Math.max(pageArea.left, getWidth() - pageArea.right);
+            for (int side = 0; side < 2; side++) {
+                MenuLineup.Figure f = peekers.get(peekWho[side]);
+                float s = Math.min(room / (0.6f * f.wide), 150 * unit / f.tall), fw = f.wide * s, fh = f.tall * s;
+                float[] p = DrcExtend.menuPeek(t, pageArea.top + fh, pageArea.bottom - fh, peekPos[side]);
+                boolean left = side == 0;
+                canvas.save();
+                canvas.translate(left ? -fw / 2 + 0.6f * fw * p[1] : getWidth() + fw / 2 - 0.6f * fw * p[1], p[0]);
+                canvas.rotate(left ? 10 : -10);
+                MenuLineup.figure(canvas, f.img[f.walk.image(t * DrcExtend.FPS)], 0, fh / 2, s, left, paint);
+                canvas.restore();
+            }
+            pacer.next();
+        }
 
         private android.graphics.Rect box(View v) {
             android.graphics.Rect r = new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight());
@@ -222,6 +257,7 @@ final class OptionsMenu extends Dialog {
 
         @Override
         protected void onDraw(android.graphics.Canvas canvas) {
+            drawPeekers(canvas);
             if (!artBg || footTabs[0] == null || footTabs[1] == null) return;
             android.graphics.Rect q = box(footTabs[0]), b = box(footTabs[1]);
             float bottom = Math.min(q.bottom, getHeight());
@@ -265,6 +301,10 @@ final class OptionsMenu extends Dialog {
         GameFont.prepare(a, this::artDone);
         MenuArt.prepare(a, this::artDone);
         MenuBackground.prepare(a.getFilesDir(), a.gameDir(), this::artDone);
+        DrcExtend.peekers(a, list -> {
+            peekers = list;
+            repeek();
+        });
         dp = a.getResources().getDisplayMetrics().density;
         tab = lastTab;
         android.graphics.Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();
@@ -560,6 +600,7 @@ final class OptionsMenu extends Dialog {
         if (move) sound(MenuSounds.TAB);
         selectTab(t);
         if (move && tab == t) slide(rows, dir * rows.getWidth(), 0, MenuRules.TAB_FRAMES, null);
+        if (move && tab == t) repeek();
         if (move && artBg) MenuBackground.repose(a.getFilesDir(), () -> {
             MenuBackground.Art now = MenuBackground.get();
             if (!artBg || now == null) return;
