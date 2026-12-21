@@ -539,7 +539,7 @@ static void report_compile_error(const std::string& src, uint64_t key, const std
     }
 }
 
-static size_t g_spv_disk_hits;
+static std::atomic<size_t> g_spv_disk_hits{0};
 static void journal_open(const std::string& dir) {
     char jkey[160];
     snprintf(jkey, sizeof jkey, "%08X %08X %08X %s ps-runtime1", R.props.vendorID, R.props.deviceID, R.props.driverVersion,
@@ -3726,9 +3726,12 @@ struct Exporter {
 };
 Exporter* g_export = nullptr;
 
+constexpr uint32_t kMaxCacheRecBytes = 32u << 20;
+
 bool read_record(FILE* f, long at, uint32_t& type, std::vector<uint8_t>& raw) {
     uint32_t hdr[3];
     if (fseek(f, at, SEEK_SET) != 0 || fread(hdr, sizeof hdr, 1, f) != 1) return false;
+    if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) return false;
     std::vector<uint8_t> comp(hdr[2]);
     raw.resize(hdr[1]);
     if (fread(comp.data(), 1, hdr[2], f) != hdr[2]) return false;
@@ -4088,6 +4091,7 @@ static void cache_load() {
         if (template_export_request()) g_export = &exporter;
         uint32_t hdr[3];
         for (long recAt = 0; fread(hdr, sizeof hdr, 1, f) == 1; recAt = ftell(f)) {
+            if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) break;
             std::vector<uint8_t> comp(hdr[2]), raw(hdr[1]);
             if (fread(comp.data(), 1, hdr[2], f) != hdr[2]) break;
             uLongf rsize = hdr[1];
@@ -4108,7 +4112,7 @@ static void cache_load() {
             if (hdr[0] != kRecShader && hdr[0] != kRecShaderLinked) continue;
             uint32_t vertex, size, fsSize, n;
             if (!get(p, end, vertex) || !get(p, end, size) || !get(p, end, fsSize) || !get(p, end, n)) break;
-            if (p + size + fsSize + n * 8 + (hdr[0] == kRecShaderLinked ? 4 : 0) > end) break;
+            if ((uint64_t)size + fsSize + (uint64_t)n * 8 + (hdr[0] == kRecShaderLinked ? 4 : 0) > (uint64_t)(end - p)) break;
             const uint8_t* code = p;
             const uint8_t* fsBytes = p + size;
             p += size + fsSize;
@@ -4117,7 +4121,7 @@ static void cache_load() {
                 uint32_t r, val;
                 get(p, end, r);
                 get(p, end, val);
-                regs[r] = val;
+                if (r < regs.size()) regs[r] = val;
             }
             uint32_t mask = 0;
             if (hdr[0] == kRecShaderLinked) get(p, end, mask);
@@ -4428,7 +4432,7 @@ void report_skips() {
             (unsigned long long)g_bg_exact[kBgCopied]);
     LOG("[gfx] %zu shaders (%zu distinct modules, %zu SPIR-V from disk, %zu freed, %zu made again), %zu pipelines; ms decompile "
         "%.0f, spirv %.0f, pipeline %.0f",
-        g_shaders.size(), g_modules.size(), g_spv_disk_hits, g_modules_freed, g_modules_remade, g_pipelines.size(), g_t_decompile,
+        g_shaders.size(), g_modules.size(), g_spv_disk_hits.load(), g_modules_freed, g_modules_remade, g_pipelines.size(), g_t_decompile,
         g_t_spirv_us / 1000.0,
         g_t_pipeline_us / 1000.0);
     {  // where compile stutter comes from: the game's compiles waiting in the queue, or render thread time
