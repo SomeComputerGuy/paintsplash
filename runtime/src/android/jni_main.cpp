@@ -272,6 +272,7 @@ JNI_FN(jstring, buildCommit)(JNIEnv* env, jclass) { return env->NewStringUTF(bui
 JNI_FN(jint, takeRemoteAudio)(JNIEnv* env, jclass, jint stream, jshortArray out) {
     jsize len = env->GetArrayLength(out);
     jshort* p = env->GetShortArrayElements(out, nullptr);
+    if (!p) return 0;
     int n = ax::take_remote_audio(stream, p, len / 2);
     env->ReleaseShortArrayElements(out, p, 0);
     return n;
