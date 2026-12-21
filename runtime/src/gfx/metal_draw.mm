@@ -1169,7 +1169,9 @@ static void cache_load() {
         g_cache_replaying = true;
         g_defer_compiles = true;
         uint32_t hdr[3];
+        constexpr uint32_t kMaxCacheRecBytes = 32u << 20;
         while (fread(hdr, sizeof hdr, 1, f) == 1) {
+            if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) break;
             std::vector<uint8_t> comp(hdr[2]), raw(hdr[1]);
             if (fread(comp.data(), 1, hdr[2], f) != hdr[2]) break;
             uLongf rsize = hdr[1];
@@ -1184,7 +1186,7 @@ static void cache_load() {
             if (hdr[0] != kRecShader) continue;
             uint32_t vertex, size, fsSize, n;
             if (!get(p, end, vertex) || !get(p, end, size) || !get(p, end, fsSize) || !get(p, end, n)) break;
-            if (p + size + fsSize + n * 8 > end) break;
+            if ((uint64_t)size + fsSize + (uint64_t)n * 8 > (uint64_t)(end - p)) break;
             // the microcode goes to guest memory so the normal translation path can read it. One
             // host-only scratch buffer is reused: translation keeps no pointer into it, and a buffer
             // per record would run out of guest memory for a large cache (100k+ variants)
@@ -1212,7 +1214,7 @@ static void cache_load() {
                 uint32_t r, val;
                 get(p, end, r);
                 get(p, end, val);
-                regs[r] = val;
+                if (r < regs.size()) regs[r] = val;
             }
             uint32_t pgm = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
             regs[pgm] = prog >> 8;
