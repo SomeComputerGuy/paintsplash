@@ -74,7 +74,6 @@ final class DrcExtend {
     }
 
     static final float LABEL_FADE = 0.25f;
-    static final int SPACE_KEY = 10;
     static final float[][] CONFETTI_DRAWS = confetti();
 
     static float[][] confetti() {
@@ -85,12 +84,6 @@ final class DrcExtend {
         }
         return d;
     }
-
-    static boolean spaceCached(float[] key, float[] last, int tintW, int tintH, int maskW, int maskH) {
-        return tintW == maskW && tintH == maskH && java.util.Arrays.equals(key, last);
-    }
-
-    static float spaceShift(float scrollTex, float scale, float period) { return (scrollTex / scale) % period; }
 
     static float openTarget(float screen) { return cover(screen) && withButton(screen) ? 1 : 0; }
 
@@ -291,11 +284,7 @@ final class DrcExtend {
         private final RectF top = new RectF(), pressed = new RectF();
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint();
         private final RectF at = new RectF();
-        private android.graphics.RuntimeShader shader, cacheShader;
-        private final Paint cacheFill = new Paint();
-        private final android.graphics.RenderNode space = new android.graphics.RenderNode("extend-space");
-        private final float[] spaceKey = new float[SPACE_KEY], lastKey = new float[SPACE_KEY], recorded = new float[SPACE_KEY];
-        private float scrollX, scrollY;
+        private android.graphics.RuntimeShader shader;
         private Layout o;
         private long start, last;
         private int pointer = -1;
@@ -311,9 +300,7 @@ final class DrcExtend {
         void show(Art art, MenuArt.Art button, float[] picture) {
             if (art == null || picture == null) {
                 a = null;
-                shader = cacheShader = null;
-                space.discardDisplayList();
-                java.util.Arrays.fill(recorded, Float.NaN);
+                shader = null;
                 end();
                 setVisibility(GONE);
                 return;
@@ -324,11 +311,6 @@ final class DrcExtend {
                 shader.setInputShader("tint", MenuArt.SpaceDrawable.tiled(art.space.tint));
                 shader.setInputShader("mask", MenuArt.SpaceDrawable.tiled(art.space.mask));
                 fill.setShader(shader);
-                cacheShader = new android.graphics.RuntimeShader(MenuArt.SHADER);
-                cacheShader.setInputShader("tint", MenuArt.SpaceDrawable.tiled(art.space.tint));
-                cacheShader.setInputShader("mask", MenuArt.SpaceDrawable.tiled(art.space.mask));
-                cacheFill.setShader(cacheShader);
-                java.util.Arrays.fill(recorded, Float.NaN);
                 start = last = SystemClock.uptimeMillis();
             }
             look = button;
@@ -430,18 +412,10 @@ final class DrcExtend {
             if (motion.shown <= 0 && pointer != -1) end();
             colour(a.space, motion.rainbow, t - motion.rainbowFrom, colours);
             float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
-            System.arraycopy(spaceKey, 0, lastKey, 0, SPACE_KEY);
-            System.arraycopy(colours, 0, spaceKey, 0, 6);
-            spaceKey[6] = light;
-            spaceKey[7] = scale;
-            spaceKey[8] = w;
-            spaceKey[9] = h;
             shader.setFloatUniform("a1", colours[0], colours[1], colours[2]);
             shader.setFloatUniform("a2", colours[3], colours[4], colours[5]);
             float frame = t * FPS, u = -a.space.dx * frame, v = -a.space.dy * frame;
-            scrollX = (u - (float) Math.floor(u)) * a.space.tint.getWidth();
-            scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
-            shader.setFloatUniform("scroll", scrollX, scrollY);
+            shader.setFloatUniform("scroll", (u - (float) Math.floor(u)) * a.space.tint.getWidth(), (v - (float) Math.floor(v)) * a.space.tint.getHeight());
             shader.setFloatUniform("scale", scale);
             shader.setFloatUniform("light", light);
             if (motion.shown < 1) {
@@ -460,29 +434,7 @@ final class DrcExtend {
         }
 
         private void drawSpace(Canvas c) {
-            float scale = spaceKey[7], pw = a.space.tint.getWidth() / scale, ph = a.space.tint.getHeight() / scale;
-            if (!c.isHardwareAccelerated() || !spaceCached(spaceKey, lastKey, a.space.tint.getWidth(), a.space.tint.getHeight(), a.space.mask.getWidth(), a.space.mask.getHeight())) {
-                c.drawRect(0, 0, getWidth(), getHeight(), fill);
-                return;
-            }
-            int cw = (int) Math.ceil(getWidth() + pw), ch = (int) Math.ceil(getHeight() + ph);
-            if (!java.util.Arrays.equals(recorded, spaceKey)) {
-                cacheShader.setFloatUniform("a1", spaceKey[0], spaceKey[1], spaceKey[2]);
-                cacheShader.setFloatUniform("a2", spaceKey[3], spaceKey[4], spaceKey[5]);
-                cacheShader.setFloatUniform("scroll", 0, 0);
-                cacheShader.setFloatUniform("scale", scale);
-                cacheShader.setFloatUniform("light", spaceKey[6]);
-                space.setPosition(0, 0, cw, ch);
-                space.setUseCompositingLayer(true, null);
-                android.graphics.RecordingCanvas rc = space.beginRecording();
-                rc.drawRect(0, 0, cw, ch, cacheFill);
-                space.endRecording();
-                System.arraycopy(spaceKey, 0, recorded, 0, SPACE_KEY);
-            }
-            c.save();
-            c.translate(-spaceShift(scrollX, scale, pw), -spaceShift(scrollY, scale, ph));
-            c.drawRenderNode(space);
-            c.restore();
+            c.drawRect(0, 0, getWidth(), getHeight(), fill);
         }
 
         private void drawCover(Canvas c, float t) {
