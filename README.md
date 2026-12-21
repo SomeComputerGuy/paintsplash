@@ -10,7 +10,7 @@ Paint Splash is a native Android port of Paper Mario: Color Splash (Wii U) for d
 handhelds. It is a static recompilation: the game's PowerPC code is recompiled to ARM code, the
 Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan.
 
-**Beta.** v0.1.0 is the current release; v0.2.0-rc1 is the release candidate for v0.2.0. It is playable on the AYN Thor, the only device it has
+**Beta.** v0.1.0 is the current release; v0.2.0-rc2 is the release candidate for v0.2.0. It is playable on the AYN Thor, the only device it has
 been tested on. Expect bugs.
 
 **No game files are included.** You need your own dump of the game. Nothing here helps you get one.
