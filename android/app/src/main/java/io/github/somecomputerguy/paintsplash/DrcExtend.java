@@ -48,7 +48,7 @@ final class DrcExtend {
     }
 
     static final class Layout {
-        float w, h, t, r, logoW, logoY, toadsWith, toadsWithout, spacing;
+        float w, h, t, r, logoW, logoY, toadsWith, spacing;
         final RectF button = new RectF();
     }
 
@@ -61,7 +61,6 @@ final class DrcExtend {
         o.logoW = Math.min(lerp(719f, 575f, o.t) * o.r, 0.8f * w);
         o.logoY = lerp(0.40f, 0.36f, o.t) * h;
         o.toadsWith = lerp(0.700f, 0.60f, o.t) * h;
-        o.toadsWithout = lerp(0.735f, 0.66f, o.t) * h;
         o.spacing = TOAD_SPACING * o.r;
         float u = UNIT * o.r, bw = Math.min(BUTTON_W * u, 0.9f * w), bh = bw * BUTTON_H / BUTTON_W, cy = h - (BUTTON_LIFT + lerp(52f, 40f, o.t)) * u;
         o.button.set(w / 2 - bw / 2, cy - bh / 2, w / 2 + bw / 2, cy + bh / 2);
@@ -87,9 +86,6 @@ final class DrcExtend {
 
     static float openTarget(float screen) { return cover(screen) && withButton(screen) ? 1 : 0; }
 
-    static float pillAlpha(boolean settings, float open) { return settings ? 1 : open; }
-
-    static float topAlpha(boolean settings, float open) { return settings ? open : 0; }
 
     static final class Motion {
         float shown, button = 1, rainbow, open;
@@ -280,8 +276,8 @@ final class DrcExtend {
         private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Touch touch;
         private final Settings settings;
-        private boolean settingsHere, settingsDown, topDown;
-        private final RectF top = new RectF(), pressed = new RectF();
+        private boolean settingsHere, settingsDown;
+        private final RectF top = new RectF();
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint();
         private final RectF at = new RectF();
         private android.graphics.RuntimeShader shader;
@@ -324,8 +320,6 @@ final class DrcExtend {
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
 
-        private float topShown(float open) { return topAlpha(settingsHere, open); }
-
         void settingsHere(boolean on, float[] topSpot) {
             if (topSpot != null) top.set(topSpot[0], topSpot[1], topSpot[2], topSpot[3]);
             if (settingsHere == on) return;
@@ -354,29 +348,25 @@ final class DrcExtend {
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             int act = e.getActionMasked();
-            if (settingsDown || topDown) {
-                boolean in = pressed.contains(e.getX(), e.getY());
+            if (settingsDown) {
+                boolean in = o.button.contains(e.getX(), e.getY());
                 if (act == MotionEvent.ACTION_UP && in) settings.open();
-                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) settingsDown = topDown = false;
+                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) settingsDown = false;
                 invalidate();
                 return true;
             }
             if (act == MotionEvent.ACTION_DOWN) {
-                boolean bottomHit = o != null && !buttonLive() && o.button.contains(e.getX(), e.getY());
-                boolean topHit = o != null && topShown(motion.open * motion.shown) > 0.5f && top.contains(e.getX(), e.getY());
-                if (a != null && settingsHere && MenuArt.hasButton(look) && (bottomHit || topHit)) {
-                    settingsDown = bottomHit;
-                    topDown = !bottomHit;
-                    pressed.set(bottomHit ? o.button : top);
+                if (a != null && o != null && settingsHere && MenuArt.hasButton(look) && o.button.contains(e.getX(), e.getY())) {
+                    settingsDown = true;
                     settings.down();
                     invalidate();
                     return true;
                 }
                 if (a == null || !cover(Native.drcScreen())) return false;
-                if (o != null && buttonLive() && o.button.contains(e.getX(), e.getY())) {
+                if (o != null && buttonLive() && top.contains(e.getX(), e.getY())) {
                     pointer = e.getPointerId(0);
                     down = true;
-                    toGame(o.button, e.getX(), e.getY(), uv);
+                    toGame(top, e.getX(), e.getY(), uv);
                     touch.send(true, uv[0], uv[1]);
                     invalidate();
                 }
@@ -392,8 +382,8 @@ final class DrcExtend {
                 return true;
             }
             if (act == MotionEvent.ACTION_MOVE) {
-                down = o.button.contains(e.getX(i), e.getY(i));
-                toGame(o.button, e.getX(i), e.getY(i), uv);
+                down = top.contains(e.getX(i), e.getY(i));
+                toGame(top, e.getX(i), e.getY(i), uv);
                 touch.send(true, uv[0], uv[1]);
             }
             return true;
@@ -494,7 +484,7 @@ final class DrcExtend {
             MenuLineup.Lineup lineup = MenuLineup.get();
             if (lineup != null && lineup.kamek != null)
                 MenuLineup.kamek(c, lineup.kamek, t, KAMEK_EVERY, w, 0, o.toadsWith, MenuLineup.KAMEK * mario.tall * r, r, paint);
-            float ty = lerp(o.toadsWithout, o.toadsWith, b);
+            float ty = o.toadsWith;
             for (int i = 0; i < a.toads.size(); i++) {
                 MenuLineup.Figure f = a.toads.get(i);
                 float x = w / 2 + (i - (a.toads.size() - 1) / 2f) * o.spacing, bob = 3 * r * (float) Math.sin(t * 2 * Math.PI / 2.4 + i * 1.3);
@@ -506,17 +496,16 @@ final class DrcExtend {
         }
 
         private void drawPill(Canvas c) {
-            float alpha = pillAlpha(settingsHere, motion.open * motion.shown);
-            if (alpha <= 0 || o == null || !MenuArt.hasButton(look)) return;
+            if (o == null || !MenuArt.hasButton(look)) return;
             float open = motion.open * motion.shown;
             float[] idle = MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis()));
-            paint.setAlpha(Math.round(255 * alpha));
-            MenuArt.drawButton(c, o.button, look, open > 0.5f ? down : settingsDown, getContext().getString(R.string.menu_button_settings),
-                    getContext().getString(R.string.drc_open_menu), open, paint, label, idle);
-            float up = topShown(open);
-            if (up > 0 && !top.isEmpty()) {
-                paint.setAlpha(Math.round(255 * up));
-                MenuArt.drawButton(c, top, look, topDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
+            if (settingsHere) {
+                paint.setAlpha(255);
+                MenuArt.drawButton(c, o.button, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
+            }
+            if (open > 0 && !top.isEmpty()) {
+                paint.setAlpha(Math.round(255 * open));
+                MenuArt.drawButton(c, top, look, down, getContext().getString(R.string.drc_open_menu), paint, label, idle);
             }
             paint.setAlpha(255);
         }
