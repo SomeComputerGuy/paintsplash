@@ -824,4 +824,9 @@
     <string name="opt_group_controller">Controller e movimento</string>
     <string name="opt_group_text">Testo e menu</string>
     <string name="opt_group_mods">Modifiche al gioco</string>
+    <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
+    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati salvati, file del gioco e mod restano.</string>
+    <string name="reset_settings_title">Ripristinare tutte le impostazioni?</string>
+    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e schermi, e l\'app si riavvia. Salvataggi, stati salvati, file del gioco, mod e dispositivi associati restano.</string>
+    <string name="reset_settings_go">Ripristina</string>
 </resources>

@@ -824,4 +824,9 @@
     <string name="opt_group_controller">Mando y movimiento</string>
     <string name="opt_group_text">Texto y menú</string>
     <string name="opt_group_mods">Cambios en el juego</string>
+    <string name="opt_reset_settings">Restablecer todos los ajustes</string>
+    <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>
+    <string name="reset_settings_title">¿Restablecer todos los ajustes?</string>
+    <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las pantallas, y la app se reinicia. Se conservan tus partidas, estados guardados, archivos del juego, mods y dispositivos vinculados.</string>
+    <string name="reset_settings_go">Restablecer</string>
 </resources>

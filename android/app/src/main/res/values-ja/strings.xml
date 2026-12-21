@@ -822,4 +822,9 @@
     <string name="opt_group_controller">コントローラーと動き</string>
     <string name="opt_group_text">文字とメニュー</string>
     <string name="opt_group_mods">ゲームの変更</string>
+    <string name="opt_reset_settings">すべての設定をリセット</string>
+    <string name="opt_reset_settings_hint">すべての設定を初期値に戻し、アプリを再起動します。セーブデータ、ステートセーブ、ゲームファイル、Modは残ります。</string>
+    <string name="reset_settings_title">すべての設定をリセットしますか？</string>
+    <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定が初期値に戻り、アプリが再起動します。セーブデータ、ステートセーブ、ゲームファイル、Mod、ペアリングした機器は残ります。</string>
+    <string name="reset_settings_go">リセット</string>
 </resources>

@@ -3468,6 +3468,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.remove_game_go, () -> removeData(false)).destructive().show();
     }
 
+    static final String[] KEPT_ON_RESET = {"save_path", "game_release", "device_id", "asked_notifications", "crash_seen_ms", "exit_seen_ms",
+            "fg_risk_ok", "start_last_trying", "pad_host", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order", "layout_presets"};
+
+    static boolean keptOnReset(String key) {
+        if (key.startsWith("pad_token@")) return true;
+        for (String k : KEPT_ON_RESET) if (k.equals(key)) return true;
+        return false;
+    }
+
+    void askResetSettings() {
+        new GameDialog(this).title(R.string.reset_settings_title).message(R.string.reset_settings_text)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.reset_settings_go, () -> {
+                    SharedPreferences.Editor e = prefs.edit();
+                    for (String k : prefs.getAll().keySet()) if (!keptOnReset(k)) e.remove(k);
+                    e.commit();
+                    restartApp();
+                }).destructive().show();
+    }
+
     void askDeleteSave() {
         new GameDialog(this).title(R.string.delete_save_title).message(R.string.delete_save_text)
                 .button(R.string.opt_cancel, null)

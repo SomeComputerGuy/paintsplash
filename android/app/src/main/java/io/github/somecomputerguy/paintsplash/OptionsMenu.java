@@ -1277,6 +1277,7 @@ final class OptionsMenu extends Dialog {
                 i -> { Native.setOption("save_path", i); a.prefs.edit().putInt("save_path", i).apply(); });
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
+        deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
     }
 
     private void statesPage() {
