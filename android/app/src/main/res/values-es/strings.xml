@@ -293,7 +293,7 @@
     </string-array>
     <string name="menu_button_settings">Ajustes</string>
     <string name="menu_button_back">Volver al juego</string>
-    <string name="drc_open_menu">Abrir menú</string>
+    <string name="drc_open_menu">Menú del juego</string>
     <string name="opt_packs">Paquetes de mods</string>
     <string name="opt_packs_hint">Paquetes gráficos de Cemu y mods de archivos del juego, importados de archivos .zip, .rar y .7z</string>
     <string name="opt_pad_hint">Mando: mantén Select / Home: menú · L / R: pestañas · cruceta: mover, cambiar · botón derecho: elegir · inferior: volver</string>

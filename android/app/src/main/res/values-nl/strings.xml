@@ -289,7 +289,7 @@
     </string-array>
     <string name="menu_button_settings">Instellingen</string>
     <string name="menu_button_back">Terug naar het spel</string>
-    <string name="drc_open_menu">Menu openen</string>
+    <string name="drc_open_menu">Spelmenu</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_pad_hint">Controller: Select of Home opent en sluit · L / R tabbladen · D-pad beweegt en wijzigt · rechts kiest · onder gaat terug</string>

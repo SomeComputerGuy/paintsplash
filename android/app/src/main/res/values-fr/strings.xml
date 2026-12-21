@@ -293,7 +293,7 @@
     </string-array>
     <string name="menu_button_settings">Paramètres</string>
     <string name="menu_button_back">Retour au jeu</string>
-    <string name="drc_open_menu">Ouvrir le menu</string>
+    <string name="drc_open_menu">Menu du jeu</string>
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
     <string name="opt_pad_hint">Manette : Select maintenu / Home : menu · L / R : onglets · croix : déplacer, changer · bouton droit : valider · bas : retour</string>

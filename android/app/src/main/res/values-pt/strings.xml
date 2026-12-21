@@ -289,7 +289,7 @@
     </string-array>
     <string name="menu_button_settings">Definições</string>
     <string name="menu_button_back">Voltar ao jogo</string>
-    <string name="drc_open_menu">Abrir menu</string>
+    <string name="drc_open_menu">Menu do jogo</string>
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
     <string name="opt_pad_hint">Comando: Select ou Home abre e fecha · L / R separadores · D-pad move e muda · direita escolhe · baixo volta</string>

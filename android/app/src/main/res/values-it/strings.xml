@@ -293,7 +293,7 @@
     </string-array>
     <string name="menu_button_settings">Impostazioni</string>
     <string name="menu_button_back">Torna al gioco</string>
-    <string name="drc_open_menu">Apri menu</string>
+    <string name="drc_open_menu">Menu di gioco</string>
     <string name="opt_packs">Pacchetti mod</string>
     <string name="opt_packs_hint">Pacchetti grafici Cemu e mod dei file del gioco, importati da file .zip, .rar e .7z</string>
     <string name="opt_pad_hint">Controller: tieni Select / Home: menu · L / R: schede · croce: sposta, cambia · tasto destro: scegli · basso: indietro</string>

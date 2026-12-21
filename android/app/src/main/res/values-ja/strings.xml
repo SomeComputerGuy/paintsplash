@@ -293,7 +293,7 @@
     </string-array>
     <string name="menu_button_settings">設定</string>
     <string name="menu_button_back">ゲームにもどる</string>
-    <string name="drc_open_menu">メニューを開く</string>
+    <string name="drc_open_menu">ゲームメニュー</string>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>
     <string name="opt_pad_hint">コントローラー：Selectの長押しかHomeで開閉 · L / Rでタブ切り替え · 十字ボタンで移動と値の変更 · 右のボタンで決定 · 下のボタンでもどる</string>

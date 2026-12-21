@@ -294,7 +294,7 @@
     </string-array>
     <string name="menu_button_settings">Settings</string>
     <string name="menu_button_back">Back to Game</string>
-    <string name="drc_open_menu">Open Menu</string>
+    <string name="drc_open_menu">Game Menu</string>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_pad_hint">Controller: Select or Home opens and closes · L / R tabs · D-pad moves and changes · right selects · bottom goes back</string>

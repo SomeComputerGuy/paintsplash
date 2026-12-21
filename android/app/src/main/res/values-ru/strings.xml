@@ -293,7 +293,7 @@
     </string-array>
     <string name="menu_button_settings">Настройки</string>
     <string name="menu_button_back">Вернуться в игру</string>
-    <string name="drc_open_menu">Открыть меню</string>
+    <string name="drc_open_menu">Меню игры</string>
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_pad_hint">Геймпад: держите Select или Home — меню · L / R — вкладки · крестовина — выбор · нижняя кнопка — назад</string>
