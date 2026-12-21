@@ -455,6 +455,8 @@ void print_backtrace(int fd) {
         }
         else
             len = snprintf(buf, sizeof buf, "  #%02d %p\n", i, frames[i]);
+        if (len <= 0) continue;
+        if (len >= (int)sizeof buf) len = (int)sizeof buf - 1;
 #ifdef __ANDROID__
         __android_log_write(ANDROID_LOG_ERROR, "paintsplash", buf);
 #endif
