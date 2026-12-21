@@ -1409,6 +1409,7 @@ final class OptionsMenu extends Dialog {
             if (!a.frameGenSwitchedOn()) a.enableFrameGen(this::fill);
             a.menuPace();
         });
+        indentNext = true;
         pageRow(R.string.opt_framegen, !a.hasFrameGenDll() ? R.string.fg_not_installed
                 : a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint, a.frameGenLabel(), this::frameGenPage);
         pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, "", this::advancedPage);
@@ -1478,6 +1479,14 @@ final class OptionsMenu extends Dialog {
                 fill();
             });
         }
+        String[] layouts = a.getResources().getStringArray(R.array.layouts);
+        if (!MainActivity.NEW_TOUCH_CONTROLS) layouts = java.util.Arrays.copyOf(layouts, MainActivity.LAYOUT_ON_DEMAND);
+        int layout = a.layoutSetting();
+        if (layout >= layouts.length) layout = MainActivity.LAYOUT_INSET;
+        boolean layoutLive = MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
+        indentNext = second;
+        choice(R.string.opt_layout, layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
+        if (!layoutLive) dimLast();
         if (second || a.drcShapeApplies()) {
             boolean live = a.drcShapeApplies();
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
@@ -1489,25 +1498,6 @@ final class OptionsMenu extends Dialog {
             });
             if (!live) dimLast();
         }
-        String[] layouts = a.getResources().getStringArray(R.array.layouts);
-        if (!MainActivity.NEW_TOUCH_CONTROLS) layouts = java.util.Arrays.copyOf(layouts, MainActivity.LAYOUT_ON_DEMAND);
-        int layout = a.layoutSetting();
-        if (layout >= layouts.length) layout = MainActivity.LAYOUT_INSET;
-        boolean layoutLive = MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
-        choice(R.string.opt_layout, layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, i -> {
-            a.prefs.edit().putInt("layout", i).apply();
-            a.updateLayout();
-        });
-        if (!layoutLive) dimLast();
-        choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), i -> {
-            a.prefs.edit().putInt("tv_aspect", i).apply();
-            Native.setOption("tv_aspect", i);
-            a.updateLayout();
-        });
-        choice(R.string.opt_render_aspect, R.string.opt_render_aspect_hint, a.getResources().getStringArray(R.array.render_aspect_modes),
-               a.prefs.getInt("render_aspect", 0), a::setRenderAspect);
-        choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
-                a.screenOrientation(), a::setScreenOrientation);
         if (second) {
             choice(R.string.opt_menu_screen, bottom ? R.string.opt_menu_screen_hint : R.string.opt_second_screen_off_hint,
                     a.getResources().getStringArray(R.array.menu_screens), a.menuBottom() ? 1 : 0, i -> {
@@ -1515,18 +1505,22 @@ final class OptionsMenu extends Dialog {
                         fill();
                     });
             if (!bottom) dimLast();
-        }
-        boolean extendPlace = !MenuRules.placeLive(bottom, a.menuBottom(), a.drcShape());
-        choice(R.string.opt_menu_place, extendPlace ? R.string.opt_menu_place_extend_hint : R.string.opt_menu_place_hint,
-                a.getResources().getStringArray(R.array.menu_places), a.menuPlace(a.menuBottom() && second), a::setMenuPlace);
-        if (extendPlace) dimLast();
-        if (second) {
             boolean look = MenuRules.lookLive(bottom, a.menuBottom(), a.drcShape());
-            int shown = bottom && a.drcShape() == DrcShape.EXTEND ? (a.menuBottom() ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR) : MenuArt.buttonLook(a.prefs);
+            indentNext = true;
             choice(R.string.opt_menu_button_look, look ? R.string.opt_menu_button_look_hint : R.string.opt_menu_button_look_off_hint,
-                    a.getResources().getStringArray(R.array.menu_button_looks), shown, a::setMenuButtonLook);
+                    a.getResources().getStringArray(R.array.menu_button_looks), MenuRules.look(bottom, a.menuBottom(), a.drcShape(), MenuArt.buttonLook(a.prefs)), a::setMenuButtonLook);
             if (!look) dimLast();
         }
+        boolean extendPlace = !MenuRules.placeLive(bottom, a.menuBottom(), a.drcShape());
+        indentNext = second;
+        choice(R.string.opt_menu_place, extendPlace ? R.string.opt_menu_place_extend_hint : R.string.opt_menu_place_hint,
+                a.getResources().getStringArray(R.array.menu_places), MenuRules.place(bottom, a.menuBottom(), a.drcShape(), a.menuPlace(a.menuBottom() && second)), a::setMenuPlace);
+        if (extendPlace) dimLast();
+        choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
+        choice(R.string.opt_render_aspect, R.string.opt_render_aspect_hint, a.getResources().getStringArray(R.array.render_aspect_modes),
+               a.prefs.getInt("render_aspect", 0), a::setRenderAspect);
+        choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
+                a.screenOrientation(), a::setScreenOrientation);
         if (BuildConfig.REMOTE_PLAY)
             pageRow(R.string.opt_page_devices, R.string.opt_page_devices_hint, a.padHostState(), this::devicesPage);
     }

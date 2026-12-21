@@ -34,6 +34,8 @@ final class DrcExtend {
 
     static final int MENU_PLACE = 1;
 
+    static boolean gameAtTop(boolean menuButtonBelow) { return menuButtonBelow; }
+
     static boolean applies(int shape, boolean tv, boolean remote) { return shape == DrcShape.EXTEND && !tv && !remote; }
 
     static boolean cover(float screen) { return screen >= 0; }
@@ -276,7 +278,7 @@ final class DrcExtend {
         private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Touch touch;
         private final Settings settings;
-        private boolean settingsHere, settingsDown;
+        private boolean settingsHere, settingsDown, buttonBelow;
         private final RectF top = new RectF();
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint();
         private final RectF at = new RectF();
@@ -320,15 +322,16 @@ final class DrcExtend {
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
 
-        void settingsHere(boolean on, float[] topSpot) {
+        void settingsHere(boolean on, float[] topSpot, boolean below) {
             if (topSpot != null) top.set(topSpot[0], topSpot[1], topSpot[2], topSpot[3]);
-            if (settingsHere == on) return;
+            if (settingsHere == on && buttonBelow == below) return;
             settingsHere = on;
+            buttonBelow = below;
             settingsDown = false;
             invalidate();
         }
 
-        private RectF gameSpot() { return settingsHere ? top : o.button; }
+        private RectF gameSpot() { return gameAtTop(buttonBelow) ? top : o.button; }
 
         boolean pill(float[] out) {
             if (a == null || o == null || !MenuArt.hasButton(look)) return false;

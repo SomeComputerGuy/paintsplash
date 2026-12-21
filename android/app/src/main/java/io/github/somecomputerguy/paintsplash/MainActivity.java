@@ -1545,7 +1545,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), presentationDisplay(this)); }
 
     void setScreenOrientation(int o) {
-        prefs.edit().putInt("screen_orientation", o).apply();
+        prefs.edit().putInt("screen_orientation", MenuRules.pick(o, MenuRules.ORIENT_UPSIDE_DOWN + 1, MenuRules.ORIENT_AUTO)).apply();
         applyOrientation(this, prefs);
     }
 
@@ -1569,8 +1569,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     int drcShape() {
-        int shape = prefs.getInt("drc_shape", DrcShape.DEFAULT);
-        return shape == DrcShape.EXTEND && !drcExtendApplies() ? DrcShape.FIT : shape;
+        return MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies());
     }
 
     boolean drcExtendApplies() { return hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
@@ -1578,7 +1577,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     boolean drcShapeApplies() { return (hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay()) || padHost != null; }
 
     void setDrcShape(int shape) {
-        prefs.edit().putInt("drc_shape", shape).apply();
+        prefs.edit().putInt("drc_shape", MenuRules.pick(shape, DrcShape.EXTEND + 1, DrcShape.DEFAULT)).apply();
         Native.setOption("drc_shape", drcShape());
         if (drcDisplay != null) drcDisplay.menuChanged();
         if (padHost != null) padHost.drcShapeChanged();
@@ -1618,7 +1617,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // Graphics > Screen layout: TV only by default; with a second display (dual-screen devices) the
     // GamePad inset, used when the GamePad is set to show in the layout instead of on that display
-    int layoutSetting() { return prefs.getInt("layout", hasSecondDisplay() ? LAYOUT_INSET : LAYOUT_TV); }
+    int layoutSetting() { return MenuRules.pick(prefs.getInt("layout", hasSecondDisplay() ? LAYOUT_INSET : LAYOUT_TV), LAYOUT_ON_DEMAND + 1, LAYOUT_INSET); }
 
     void updateLayout() {
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
@@ -1869,7 +1868,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
     void setMenuPlace(int place) {
-        SharedPreferences.Editor e = prefs.edit().putInt("menu_place", place);
+        SharedPreferences.Editor e = prefs.edit().putInt("menu_place", MenuRules.pick(place, MenuRules.PLACES, DrcMenu.defaultPlace(menuBottom())));
         for (String k : new String[] {"controls_layout", "controls_layout_flex", "controls_layout_blind"})
             if (prefs.contains(k)) e.putString(k, ControlsView.withoutMenuPlace(prefs.getString(k, "")));
         e.commit();
@@ -1877,16 +1876,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setMenuButtonLook(int look) {
-        MenuArt.setButtonLook(prefs, look);
+        MenuArt.setButtonLook(prefs, look == MenuArt.BUTTON_GAME ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR);
         applyControlsAppearance();
     }
 
     boolean menuBottom() { return prefs.getInt("menu_screen", DrcMenu.DEFAULT_SCREEN) == 1; }
 
-    int menuPlace(boolean bottomScreen) { return prefs.getInt("menu_place", DrcMenu.defaultPlace(bottomScreen)); }
+    int menuPlace(boolean bottomScreen) { return MenuRules.pick(prefs.getInt("menu_place", DrcMenu.defaultPlace(bottomScreen)), MenuRules.PLACES, DrcMenu.defaultPlace(bottomScreen)); }
 
     void setMenuScreen(int screen) {
-        prefs.edit().putInt("menu_screen", screen).apply();
+        prefs.edit().putInt("menu_screen", MenuRules.pick(screen, 2, DrcMenu.DEFAULT_SCREEN)).apply();
         applyControlsAppearance();
     }
 
@@ -2392,9 +2391,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // 0 = 16:9 (original), 1 = the screen's shape
     void setRenderAspect(int i) {
+        i = MenuRules.pick(i, 2, 0);
         prefs.edit().putInt("render_aspect", i).apply();
         Native.setOption("render_aspect", i);
         updateLayout();  // (the GamePad picture of + follows the TV picture's shape)
+    }
+
+    void setLayout(int i) {
+        prefs.edit().putInt("layout", MenuRules.pick(i, LAYOUT_ON_DEMAND + 1, LAYOUT_INSET)).apply();
+        updateLayout();
+    }
+
+    void setTvAspect(int i) {
+        i = MenuRules.pick(i, 3, 0);
+        prefs.edit().putInt("tv_aspect", i).apply();
+        Native.setOption("tv_aspect", i);
+        updateLayout();
     }
 
     void setDisplayRes(int i) {

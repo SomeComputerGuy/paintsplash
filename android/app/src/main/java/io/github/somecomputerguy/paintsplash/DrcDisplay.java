@@ -525,7 +525,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
             boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
-            if (extendView != null) extendView.settingsHere(extendWanted && up <= 0 && !lineUp, placed);
+            if (extendView != null) extendView.settingsHere(extendWanted && up <= 0 && !lineUp, placed, extendWanted && menuWanted);
             extendPill = false;
             if (!menuShown) return;
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
