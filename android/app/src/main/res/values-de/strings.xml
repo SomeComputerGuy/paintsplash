@@ -154,6 +154,8 @@
     <string name="opt_slow_walk_hint">Langsam gehen, solange du seine Controller-Taste hältst</string>
     <string name="opt_slow_walk_share">Gehtempo</string>
     <string name="opt_slow_walk_share_hint">Wie schnell du gehst, solange die Taste für Langsam gehen gehalten wird</string>
+    <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
+    <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
     <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
     <string name="opt_mods">Mods</string>

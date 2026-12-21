@@ -155,6 +155,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", "1");
             if (!prefs.getBoolean("cs_task_perf", true)) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
+            if (!prefs.getBoolean("skip_fade", true)) setenv("PAINTSPLASH_SKIP_FADE", "0");
             if (prefs.getBoolean("low_latency_audio", false)) setenv("PAINTSPLASH_AUDIO_LOW_LATENCY", "1");
             // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
             if (GraphicsPresets.ramMb(this) < LOW_MEMORY_MB) setenv("PAINTSPLASH_LOW_MEMORY", "1");

@@ -240,6 +240,69 @@ bool task_perf_on() {
     const char* tp = getenv("PAINTSPLASH_CS_TASK_PERF");
     return !(tp && atoi(tp) == 0);
 }
+bool skip_fade_on() {
+    const char* sf = getenv("PAINTSPLASH_SKIP_FADE");
+    return !(sf && atoi(sf) == 0);
+}
+const char* kCsSkipFadeAsm = R"ASM([ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+.origin = codecave
+_SkipFadeFromUS:
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+bl 0x0243F5FC
+cmpwi r3, 0
+bne _SkipFadeFromDoneUS
+bl 0x0243F478
+_SkipFadeFromDoneUS:
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+blr
+_SkipFadeEndUS:
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+bl 0x02358538
+lwz r3, 0x164(r31)
+bl 0x0243F58C
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+blr
+0x024403B4 = bla _SkipFadeFromUS
+0x02440774 = bla _SkipFadeEndUS
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+.origin = codecave
+_SkipFadeFromEU:
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+bl 0x0243F6D8
+cmpwi r3, 0
+bne _SkipFadeFromDoneEU
+bl 0x0243F554
+_SkipFadeFromDoneEU:
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+blr
+_SkipFadeEndEU:
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+bl 0x02358614
+lwz r3, 0x164(r31)
+bl 0x0243F668
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+blr
+0x02440490 = bla _SkipFadeFromEU
+0x02440850 = bla _SkipFadeEndEU
+)ASM";
 const char* kCsTaskPerfAsm = R"ASM([SharedConstants]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
 TASK_MGR_OBJ_SIZE = 0x3878
@@ -338,11 +401,12 @@ void init(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
     const std::string dir = parent(gameDir) + "/packs";
     std::string cfg = read_file(dir + "/enabled.txt");
-    const bool taskPerf = task_perf_on();
-    if (g_done && g_gameDir == gameDir && g_cfg == cfg + (taskPerf ? "\ncs-task-perf" : "")) return;
+    const bool taskPerf = task_perf_on(), skipFade = skip_fade_on();
+    const std::string key = cfg + (taskPerf ? "\ncs-task-perf" : "") + (skipFade ? "\ncs-skip-fade" : "");
+    if (g_done && g_gameDir == gameDir && g_cfg == key) return;
     g_done = true;
     g_gameDir = gameDir;
-    g_cfg = cfg + (taskPerf ? "\ncs-task-perf" : "");
+    g_cfg = key;
     g_patch = {};
     g_status.clear();
     g_caveEnd = kCodeCave;
@@ -363,21 +427,23 @@ void init(const std::string& gameDir) {
     gpack::Module m = gpack::module_info(rpx);
     std::string keyText;
     uint32_t cave = kCodeCave;
-    bool builtinDone = false;
-    if (taskPerf && (m.crc == 0x7467d6cf || m.crc == 0xca6b9a52)) {
-        std::vector<std::pair<std::string, std::string>> patches{{"patch_taskmgr.asm", kCsTaskPerfAsm}};
+    auto builtin = [&](const char* file, const char* text, const char* what) {
+        if (m.crc != 0x7467d6cf && m.crc != 0xca6b9a52) return false;
+        std::vector<std::pair<std::string, std::string>> patches{{file, text}};
         add_pack_imports(m, patches);
         gpack::PatchResult pr;
-        if (gpack::apply_patches(patches, {}, m, cave, pr)) {
-            for (auto& w : pr.writes) g_patch.writes.push_back({w.addr, w.bytes});
-            for (uint32_t a : pr.codePointers) g_patch.entries.push_back(a);
-            cave = pr.caveEnd;
-            builtinDone = true;
-            LOG("[packs] built-in Color Splash task performance patch: %d groups applied, cave to %08X", pr.groups, cave);
-        } else {
-            for (auto& e : pr.errors) LOG("[packs] built-in Color Splash task performance patch: %s", e.c_str());
+        if (!gpack::apply_patches(patches, {}, m, cave, pr)) {
+            for (auto& e : pr.errors) LOG("[packs] built-in Color Splash %s patch: %s", what, e.c_str());
+            return false;
         }
-    }
+        for (auto& w : pr.writes) g_patch.writes.push_back({w.addr, w.bytes});
+        for (uint32_t a : pr.codePointers) g_patch.entries.push_back(a);
+        cave = pr.caveEnd;
+        LOG("[packs] built-in Color Splash %s patch: %d groups applied, cave to %08X", what, pr.groups, cave);
+        return true;
+    };
+    const bool builtinDone = taskPerf && builtin("patch_taskmgr.asm", kCsTaskPerfAsm, "task performance");
+    if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     for (auto& folder : folders) {
         Status st;
         st.folder = folder;

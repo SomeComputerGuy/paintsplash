@@ -154,6 +154,8 @@
     <string name="opt_slow_walk_hint">Marcher lentement tant que vous maintenez son bouton de manette</string>
     <string name="opt_slow_walk_share">Vitesse de marche</string>
     <string name="opt_slow_walk_share_hint">La vitesse de marche tant que le bouton Marcher lentement est maintenu</string>
+    <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>
+    <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
     <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
     <string name="opt_mods">Mods</string>

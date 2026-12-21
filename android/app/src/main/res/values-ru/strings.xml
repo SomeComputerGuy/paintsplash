@@ -154,6 +154,8 @@
     <string name="opt_slow_walk_hint">Медленный шаг, пока удерживается его кнопка геймпада</string>
     <string name="opt_slow_walk_share">Скорость шага</string>
     <string name="opt_slow_walk_share_hint">Скорость ходьбы, пока удерживается кнопка «Медленный шаг»</string>
+    <string name="opt_skip_fade">Пропускать плавное появление заставки</string>
+    <string name="opt_skip_fade_hint">Титульная картинка появляется сразу, а не проявляется медленно. Вступает в силу после перезапуска.</string>
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>
     <string name="opt_cs_task_perf_hint">Не даёт игре тратить время CPU впустую, пока она ждёт. Вступает в силу после перезапуска.</string>
     <string name="opt_mods">Моды</string>

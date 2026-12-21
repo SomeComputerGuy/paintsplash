@@ -1633,6 +1633,8 @@ final class OptionsMenu extends Dialog {
             choice(R.string.opt_slow_walk_share, R.string.opt_slow_walk_share_hint, shares, Math.max(cur, 0),
                     k -> a.prefs.edit().putInt("slow_walk_share", MainActivity.SLOW_WALK_SHARES[k]).apply());
         }
+        toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
+                on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
     }
 
     private void packsPage() {

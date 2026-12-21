@@ -150,6 +150,8 @@
     <string name="opt_slow_walk_hint">Langzaam lopen zolang je de controllerknop ervan ingedrukt houdt</string>
     <string name="opt_slow_walk_share">Loopsnelheid</string>
     <string name="opt_slow_walk_share_hint">Hoe snel je loopt terwijl de knop Langzaam lopen ingedrukt is</string>
+    <string name="opt_skip_fade">Openingsovergang overslaan</string>
+    <string name="opt_skip_fade_hint">Het titelbeeld verschijnt meteen in plaats van langzaam in te faden. Werkt na een herstart.</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
     <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
     <string name="opt_mods">Mods</string>

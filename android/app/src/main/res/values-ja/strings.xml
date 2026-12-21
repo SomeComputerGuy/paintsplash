@@ -154,6 +154,8 @@
     <string name="opt_slow_walk_hint">割り当てたコントローラーのボタンを押している間、ゆっくり歩きます</string>
     <string name="opt_slow_walk_share">歩く速さ</string>
     <string name="opt_slow_walk_share_hint">ゆっくり歩くボタンを押している間の歩く速さ</string>
+    <string name="opt_skip_fade">オープニングのフェードを省略</string>
+    <string name="opt_skip_fade_hint">タイトル画像がゆっくりフェードインせず、すぐに表示されます。再起動後に有効になります。</string>
     <string name="opt_cs_task_perf">CPU待機の修正</string>
     <string name="opt_cs_task_perf_hint">ゲームが待っている間にCPU時間をむだにしないようにします。再起動後に有効になります。</string>
     <string name="opt_mods">Mod</string>

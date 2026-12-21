@@ -154,6 +154,8 @@
     <string name="opt_slow_walk_hint">Camina despacio mientras mantienes su botón del mando</string>
     <string name="opt_slow_walk_share">Velocidad al caminar</string>
     <string name="opt_slow_walk_share_hint">Lo rápido que caminas mientras mantienes el botón de Caminar despacio</string>
+    <string name="opt_skip_fade">Saltar el fundido inicial</string>
+    <string name="opt_skip_fade_hint">La imagen del título aparece al instante en vez de aparecer poco a poco. Se aplica tras reiniciar.</string>
     <string name="opt_cs_task_perf">Corrección de espera de CPU</string>
     <string name="opt_cs_task_perf_hint">Evita que el juego malgaste tiempo de CPU mientras espera. Se aplica tras reiniciar.</string>
     <string name="opt_mods">Mods</string>

@@ -150,6 +150,8 @@
     <string name="opt_slow_walk_hint">Anda devagar enquanto manténs premido o botão do comando</string>
     <string name="opt_slow_walk_share">Velocidade a andar</string>
     <string name="opt_slow_walk_share_hint">A velocidade a que andas enquanto o botão Andar devagar está premido</string>
+    <string name="opt_skip_fade">Saltar o desvanecimento inicial</string>
+    <string name="opt_skip_fade_hint">A imagem do título aparece logo, em vez de surgir devagar. Aplica-se após reiniciar.</string>
     <string name="opt_cs_task_perf">Correção de espera da CPU</string>
     <string name="opt_cs_task_perf_hint">Impede o jogo de desperdiçar tempo de CPU enquanto espera. Aplica-se após reiniciar.</string>
     <string name="opt_mods">Mods</string>

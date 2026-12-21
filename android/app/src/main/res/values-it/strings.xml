@@ -154,6 +154,8 @@
     <string name="opt_slow_walk_hint">Cammina piano finché tieni premuto il suo tasto del controller</string>
     <string name="opt_slow_walk_share">Velocità del passo</string>
     <string name="opt_slow_walk_share_hint">Quanto veloce cammini mentre tieni premuto il tasto Cammina piano</string>
+    <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
+    <string name="opt_skip_fade_hint">L\'immagine del titolo appare subito invece di comparire lentamente in dissolvenza. Ha effetto dopo un riavvio.</string>
     <string name="opt_cs_task_perf">Correzione attesa CPU</string>
     <string name="opt_cs_task_perf_hint">Evita che il gioco sprechi tempo di CPU mentre aspetta. Ha effetto dopo un riavvio.</string>
     <string name="opt_mods">Mod</string>

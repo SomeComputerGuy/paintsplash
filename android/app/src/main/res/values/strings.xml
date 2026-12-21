@@ -156,6 +156,8 @@
     <string name="opt_slow_walk_hint">Walk slowly while you hold its controller button</string>
     <string name="opt_slow_walk_share">Walking speed</string>
     <string name="opt_slow_walk_share_hint">How fast you walk while the Slow walk button is held</string>
+    <string name="opt_skip_fade">Skip the opening fade</string>
+    <string name="opt_skip_fade_hint">The title picture appears at once instead of slowly fading in. Applies after a restart.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
     <string name="opt_mods">Mods</string>
