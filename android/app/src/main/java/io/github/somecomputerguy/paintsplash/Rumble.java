@@ -138,9 +138,11 @@ final class Rumble {
 
     /** this device's motor, or null */
     static Vibrator deviceVibrator(Context c) {
-        Vibrator v = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ? ((VibratorManager) c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator()
-                : (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+        Vibrator v;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager m = (VibratorManager) c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            v = m != null ? m.getDefaultVibrator() : null;
+        } else v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         return v != null && v.hasVibrator() ? v : null;
     }
 }
