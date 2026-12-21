@@ -285,7 +285,7 @@ final class GameUi {
             return;
         }
         v.setBackground(new YellowPill());
-        v.setTextColor(MenuArt.LABEL);
+        v.setTextColor(MenuArt.FILL);
         v.outlines = null;
         v.outline = MenuArt.LABEL;
         v.setGravity(Gravity.CENTER);
