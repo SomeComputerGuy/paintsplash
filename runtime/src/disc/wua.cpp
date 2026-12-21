@@ -73,6 +73,7 @@ bool Archive::read(uint64_t offset, void* out, size_t n) const {
     auto* o = (uint8_t*)out;
     while (n > 0) {
         ssize_t r = pread(fd_, o, n, (off_t)offset);
+        if (r < 0 && errno == EINTR) continue;
         if (r <= 0) return false;
         o += r;
         offset += (uint64_t)r;
