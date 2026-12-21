@@ -40,9 +40,10 @@ std::string extract(int fd, const std::string& dest) {
     archive_read_support_format_rar5(a);
     archive_read_support_format_7zip(a);  // (stored, deflate, LZMA/LZMA2 through liblzma)
     archive_read_support_filter_all(a);
+    auto aerr = [&] { const char* s = archive_error_string(a); return std::string(s ? s : "unknown error"); };
     std::string err;
     if (archive_read_open_fd(a, fd, 1 << 16) != ARCHIVE_OK) {
-        err = std::string("not an archive this app can read (zip, RAR): ") + archive_error_string(a);
+        err = std::string("not an archive this app can read (zip, RAR): ") + aerr();
         archive_read_free(a);
         return err;
     }
@@ -73,7 +74,7 @@ std::string extract(int fd, const std::string& dest) {
             }
         if (fclose(f) != 0) written = false;
         if (n < 0) {
-            err = std::string(name) + ": " + archive_error_string(a);
+            err = std::string(name) + ": " + aerr();
             break;
         }
         if (!written) {
@@ -81,7 +82,7 @@ std::string extract(int fd, const std::string& dest) {
             break;
         }
     }
-    if (err.empty() && r != ARCHIVE_EOF) err = std::string("damaged archive: ") + archive_error_string(a);
+    if (err.empty() && r != ARCHIVE_EOF) err = std::string("damaged archive: ") + aerr();
     archive_read_free(a);
     return err;
 }
