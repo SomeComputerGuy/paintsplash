@@ -63,7 +63,19 @@ std::string guest_format(const std::string& fmt, GuestArgs& a) {
         if (fmt[i] != '%') { out += fmt[i]; continue; }
         size_t j = i + 1;
         std::string spec = "%";
-        while (j < fmt.size() && strchr("-+ #0123456789.*", fmt[j])) spec += fmt[j++];
+        bool afterDot = false;
+        while (j < fmt.size() && strchr("-+ #0123456789.*", fmt[j])) {
+            const char ch = fmt[j++];
+            if (ch != '*') {
+                afterDot |= ch == '.';
+                spec += ch;
+                continue;
+            }
+            const int w = (int)a.next_u32();
+            if (!afterDot) spec += std::to_string(std::clamp(w, -256, 256));
+            else if (w >= 0) spec += std::to_string(std::min(w, 256));
+            else if (spec.back() == '.') spec.pop_back();
+        }
         int lcount = 0;
         while (j < fmt.size() && strchr("hlLqjzt", fmt[j])) { if (fmt[j] == 'l' || fmt[j] == 'q' || fmt[j] == 'L') lcount++; j++; }
         if (j >= fmt.size()) break;
