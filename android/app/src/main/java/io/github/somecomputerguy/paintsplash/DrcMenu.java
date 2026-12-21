@@ -6,6 +6,8 @@ final class DrcMenu {
 
     static int defaultPlace(boolean bottomScreen) { return bottomScreen ? 4 : 0; }
 
+    static boolean shown(boolean menuBottom, boolean extend, boolean menuOpen) { return menuBottom || extend && menuOpen; }
+
     private DrcMenu() {}
 
     static final class Lift {

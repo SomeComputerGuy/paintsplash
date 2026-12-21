@@ -390,7 +390,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         void menuChanged() {
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
             boolean on = false, extend = DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean());
-            if (menuWanted && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
+            if (DrcMenu.shown(menuWanted, extend, activity.menuOpen()) && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
                 boolean game = extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
@@ -406,7 +406,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 GameFont.prepare(activity, menuView::invalidate);
             }
             if (menuView != null) menuView.invalidate();
-            menuHere(on);
+            menuHere(on && menuWanted);
             lineChanged();
             extendChanged(extend);
         }
@@ -525,12 +525,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
             boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
-            if (extendView != null) extendView.settingsHere(extendWanted && up <= 0 && !lineUp, placed, extendWanted && menuWanted);
+            if (extendView != null) extendView.settingsHere(extendWanted && menuWanted && up <= 0 && !lineUp, placed, extendWanted && menuWanted);
             extendPill = false;
             if (!menuShown) return;
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
             boolean moving = up > 0 || lineUp;
-            if (!moving && extendHere) {
+            if (!moving && (extendHere || !menuWanted)) {
                 extendPill = true;
                 return;
             }
@@ -544,7 +544,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean extend = extendView != null && extendView.covered();
             if (moving || (extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME) && MenuArt.hasButton(look)) {
                 float t = MenuArt.seconds(now);
-                MenuArt.drawButton(c, box, look, menuDown, getContext().getString(R.string.menu_button_settings), getContext().getString(R.string.menu_button_back),
+                MenuArt.drawButton(c, box, look, menuDown, getContext().getString(menuWanted ? R.string.menu_button_settings : R.string.drc_open_menu), getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));
                 if (moving || extend || MenuArt.idleMoving(t)) menuPacer.next();
                 else menuView.postInvalidateDelayed(MenuArt.idleWait(t));
