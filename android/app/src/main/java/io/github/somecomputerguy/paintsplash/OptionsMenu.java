@@ -1598,11 +1598,13 @@ final class OptionsMenu extends Dialog {
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
     }
 
-    private final Runnable reloadSounds = () -> {
+    private final Runnable reloadSounds = this::reloadSoundsNow;
+
+    private void reloadSoundsNow() {
         if (a.isDestroyed()) return;
         MenuSounds.release();
         MenuSounds.prepare(a);
-    };
+    }
 
     private void game() {
         group(R.string.opt_group_text);
