@@ -149,6 +149,9 @@ final class MenuMusic {
                 }
                 if (codec != null) try { codec.release(); } catch (RuntimeException ignored) {}
                 try { ex.release(); } catch (RuntimeException ignored) {}
+                synchronized (MenuMusic.class) {
+                    if (player == this) player = null;
+                }
             }
         }
     }
