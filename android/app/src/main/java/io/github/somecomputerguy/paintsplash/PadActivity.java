@@ -132,7 +132,7 @@ public final class PadActivity extends Activity {
         return uiDraw;
     }
     private volatile android.view.Surface pictureSurface;
-    private MediaCodec decoder;
+    private volatile MediaCodec decoder;
     private byte[] videoConfig;
     private int videoW, videoH;
     private boolean needKey = true;
@@ -1602,9 +1602,11 @@ public final class PadActivity extends Activity {
             int i = decoder.dequeueInputBuffer(100_000);
             if (i >= 0) {
                 java.nio.ByteBuffer b = decoder.getInputBuffer(i);
-                b.clear();
-                b.put(videoConfig);
-                decoder.queueInputBuffer(i, 0, videoConfig.length, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
+                if (b != null) {
+                    b.clear();
+                    b.put(videoConfig);
+                    decoder.queueInputBuffer(i, 0, videoConfig.length, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
+                }
             }
             needKey = true;
             requestKey();
@@ -1728,8 +1730,13 @@ public final class PadActivity extends Activity {
                     requestKey();
                     return;
                 }
-                needKey = false;
                 java.nio.ByteBuffer b = decoder.getInputBuffer(i);
+                if (b == null) {
+                    needKey = true;
+                    requestKey();
+                    return;
+                }
+                needKey = false;
                 b.clear();
                 b.put(f.data, 9, n);
                 decoder.queueInputBuffer(i, 0, n, pts, 0);
