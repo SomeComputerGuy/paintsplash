@@ -57,6 +57,7 @@ bool mem_ss_validate(ss::Reader r, std::string& why);
 bool mem_ss_check(ss::Reader r, std::string& why);
 void fs_ss_save(ss::Writer& w);
 void fs_ss_load(ss::Reader& r);
+bool fs_save_write_holds(std::chrono::steady_clock::time_point now);
 void ax_ss_save(ss::Writer& w);
 bool ax_ss_check(ss::Reader r, std::string& why);
 bool ax_running();
@@ -612,6 +613,7 @@ bool do_save(int slot, bool quiet) {
         report_done(slot, false, why);
         return true;
     };
+    if (fs_save_write_holds(std::chrono::steady_clock::now())) return false;
     std::string busy, why;
     const int headroom = g_headroom_mb.load();
     if (headroom >= 0 && headroom < min_headroom_mb()) {
@@ -1178,6 +1180,10 @@ static void stand_still() {
         LOG("[pause] not yet (game busy:%s)", busy.c_str());
         return;
     }
+    if (fs_save_write_holds(std::chrono::steady_clock::now())) {
+        threads::thaw();
+        return;
+    }
     timebase::stand_still(true);
     g_paused = true;
     LOG("[pause] the game stands still");
@@ -1252,7 +1258,7 @@ void service(Cpu* c) {
             }
         }
     }
-    if (g_pause.load()) stand_still();
+    if (g_pause.load() && !fs_save_write_holds(std::chrono::steady_clock::now())) stand_still();
     take_requests();
 }
 

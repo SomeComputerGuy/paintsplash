@@ -50,7 +50,6 @@ Steps:
 ### Known problems
 
 - Save states may have issues: after loading one, some textures can look wrong (for example, Mario grey).
-- The menu can be opened while the game is saving, and quitting the app then may damage the save. Wait for the game to finish saving before you quit.
 
 ### Recommended settings (AYN Thor)
 

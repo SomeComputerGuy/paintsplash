@@ -77,6 +77,8 @@ std::mutex g_fs_mutex;
 std::unordered_map<uint32_t, OpenFile> g_files;
 std::unordered_map<uint32_t, OpenDir> g_dirs;
 uint32_t g_next_handle = 1;
+int g_committing = 0;
+std::chrono::steady_clock::time_point g_last_commit;
 
 struct ClientState {
     bool registered = false;
@@ -504,7 +506,7 @@ HLE(coreinit, FSCloseFile) {
     {
         std::lock_guard<std::mutex> lk(g_fs_mutex);
         auto it = g_files.find(arg(c, 2));
-        if (it != g_files.end()) { of = it->second; g_files.erase(it); status = FS_OK; }
+        if (it != g_files.end()) { of = it->second; g_files.erase(it); status = FS_OK; g_committing += !of.final_host.empty(); }
     }
     if (status == FS_OK) {
         BlockingScope b;
@@ -516,6 +518,11 @@ HLE(coreinit, FSCloseFile) {
             unlink(of.part.c_str());
             LOG("[fs] writing %s failed; the save is unchanged", of.final_host.c_str());
             status = FS_MEDIA_ERROR;
+        }
+        if (!of.final_host.empty()) {
+            std::lock_guard<std::mutex> lk(g_fs_mutex);
+            g_committing--;
+            g_last_commit = std::chrono::steady_clock::now();
         }
     }
     ret_cmd(c, arg(c, 1), (uint32_t)status);
@@ -763,6 +770,35 @@ HLE(nn_save, SAVEOpenDir) {
     ret(c, open_dir(gp, arg(c, 4)));
 }
 
+int fs_save_writes() {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    int n = g_committing;
+    for (auto& [h, f] : g_files) n += !f.final_host.empty();
+    return n;
+}
+
+bool fs_save_busy(std::chrono::steady_clock::time_point now) {
+    if (fs_save_writes() > 0) return true;
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    return g_last_commit.time_since_epoch().count() && now - g_last_commit < std::chrono::milliseconds(500);
+}
+
+bool fs_save_write_holds(std::chrono::steady_clock::time_point now) {
+    static std::chrono::steady_clock::time_point since;
+    static bool open = false;
+    const bool writing = fs_save_writes() > 0;
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    if (!writing) {
+        open = false;
+        return false;
+    }
+    if (!open) {
+        open = true;
+        since = now;
+    }
+    return now - since < std::chrono::seconds(10);
+}
+
 // ---------------------------------------------------------------- save states: open files
 #include <algorithm>
 #include <vector>
@@ -820,12 +856,13 @@ void fs_ss_load(ss::Reader& r) {
         FILE* f = nullptr;
         if (writer && gp.rfind("/vol/save/", 0) == 0) {
             final_host = host;
-            if (!(part = prepare_temp(host, true)).empty() && !(f = fopen(part.c_str(), "r+b"))) f = fopen(part.c_str(), "w+b");
+            if (!(part = prepare_temp(host, false)).empty()) f = fopen(part.c_str(), "w+b");
+            LOG("[savestate] %s was being written when the state was taken: the save on disk stays as it is", gp.c_str());
         } else {
             f = fopen(host.c_str(), writer ? "r+b" : "rb");
         }
         if (!f) { LOG("[savestate] cannot reopen %s", gp.c_str()); continue; }
-        fseeko(f, (off_t)pos, SEEK_SET); g_files[h] = {f, gp, mode, final_host, part};
+        fseeko(f, (off_t)pos, SEEK_SET); g_files[h] = {f, gp, mode, final_host, part, !final_host.empty()};
     }
     n = r.u32();
     for (uint32_t i = 0; i < n && r.ok; i++) {

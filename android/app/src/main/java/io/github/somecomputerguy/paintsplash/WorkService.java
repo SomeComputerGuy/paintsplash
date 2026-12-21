@@ -129,7 +129,7 @@ public final class WorkService extends Service {
     }
 
     private void update() {
-        if (Work.running() == 0 && Native.stateWritesPending() == 0) {
+        if (Work.running() == 0 && Native.stateWritesPending() == 0 && !Native.saveWriting()) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             MainActivity a = MainActivity.instance;

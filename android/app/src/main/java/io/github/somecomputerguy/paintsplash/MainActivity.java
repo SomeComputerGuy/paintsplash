@@ -294,6 +294,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private OptionsMenu padOnlyMenu;
 
     private void padMenu() {
+        if (menuWaiting) return;
+        menuWaiting = true;
+        afterGameSave(() -> {
+            menuWaiting = false;
+            if (!isFinishing() && padOnlyMenu == null) padMenuNow();
+        });
+    }
+
+    private void padMenuNow() {
         OptionsMenu m = new OptionsMenu(this);
         m.onlyOnGamePad(true);
         m.setOnDismissListener(x -> { if (padOnlyMenu == m) padOnlyMenu = null; });
@@ -2150,6 +2159,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         menuMusic();
         if (started) Native.setPaused(true);
+        if (started && Native.saveWriting()) WorkService.keepForLastSession(this);
         if (started && menusOpen == 0 && !isFinishing()) onMenu();
         if (motion != null) motion.stop();
         if (rumble != null) rumble.stop();
@@ -2320,7 +2330,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             openMenu.closeToGame();
             return;
         }
-        showMenu(new OptionsMenu(this));
+        if (menuWaiting) return;
+        menuWaiting = true;
+        afterGameSave(() -> {
+            menuWaiting = false;
+            if (!isFinishing() && (openMenu == null || !openMenu.isShowing())) showMenu(new OptionsMenu(this));
+        });
+    }
+
+    private boolean menuWaiting;
+    private final android.os.Handler saveWait = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    void afterGameSave(Runnable then) {
+        if (!Native.saveWriting()) {
+            then.run();
+            return;
+        }
+        final long until = android.os.SystemClock.uptimeMillis() + 15000;
+        saveWait.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (Native.saveWriting() && android.os.SystemClock.uptimeMillis() < until) saveWait.postDelayed(this, 100);
+                else then.run();
+            }
+        }, 100);
     }
 
     private int menusOpen;
@@ -2523,12 +2556,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // with "Save state when leaving the app" the last session is saved first (as onPause would, which
     // never runs here) and the app waits until the file is written (seconds: it is written gently)
     void quitApp() {
-        if (!started || !prefs.getBoolean("leave_state", false)) {
-            exitNow();
-            return;
-        }
-        Native.saveStateOnLeave();
-        if (Native.stateWritesPending() == 0) {
+        if (started && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
+        if (Native.stateWritesPending() == 0 && !Native.saveWriting()) {
             exitNow();
             return;
         }
@@ -2538,7 +2567,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (Native.stateWritesPending() != 0 && android.os.SystemClock.uptimeMillis() < until) h.postDelayed(this, 200);
+                if ((Native.stateWritesPending() != 0 || Native.saveWriting()) && android.os.SystemClock.uptimeMillis() < until) h.postDelayed(this, 200);
                 else exitNow();
             }
         }, 200);
@@ -3465,6 +3494,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setPaused(true);  // also writes the pipeline cache
         File[] drivers = GpuDrivers.supported() ? GpuDrivers.root(this).listFiles(File::isDirectory) : null;
         if (drivers != null) for (File d : drivers) new File(d, ".probe").delete();
+        afterGameSave(() -> restartNow(clearShaders, deleteAfter));
+    }
+
+    private void restartNow(boolean clearShaders, File deleteAfter) {
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
         i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);
