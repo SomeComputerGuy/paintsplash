@@ -224,8 +224,9 @@ struct Finder {
         if (depth > 6 || n < 4) return;
         if (!memcmp(b, "Yaz0", 4)) {
             if (n < 16) return;
-            Bytes out(be32(b + 4));
-            if (out.size() > (256u << 20)) return;
+            const uint32_t size = be32(b + 4);
+            if (size > (256u << 20)) return;
+            Bytes out(size);
             size_t s = 16, d = 0;
             while (d < out.size() && s < n) {
                 uint8_t code = b[s++];
@@ -345,6 +346,7 @@ bool read_pack(const std::string& path, uint64_t fingerprint, size_t programs, B
     memcpy(&fp, &file[8], 8);
     if (le32(&file[4]) != kPackVersion || fp != fingerprint || le32(&file[16]) != programs) return false;
     uLongf rawSize = le32(&file[20]);
+    if (rawSize > (1u << 30)) return false;
     raw.resize(rawSize);
     if (uncompress(raw.data(), &rawSize, &file[24], file.size() - 24) != Z_OK || rawSize != raw.size()) return false;
     code.clear();
