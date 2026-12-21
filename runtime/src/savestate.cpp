@@ -776,8 +776,14 @@ bool do_save(int slot, bool quiet) {
     LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory captured %.1f)",
         slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory);
     if (!g_save_req.load()) return fail("cancelled");
+    auto done = take_done(slot);
     g_writes++;
-    std::thread(finish_save, slot, quiet, h, payload, take_done(slot)).detach();
+    try {
+        std::thread(finish_save, slot, quiet, h, payload, done).detach();
+    } catch (...) {
+        g_writes--;
+        if (done) try { done(false, "cannot start writing"); } catch (...) {}
+    }
     return true;
 }
 
@@ -931,6 +937,10 @@ int older_auto_slot() {
 uint32_t snap_ld32(uint32_t ea) {
     if (!g_check) return ld32(ea);
     uint32_t base = ea & ~(kChunk - 1);
+    if (ea - base > kChunk - 4) {
+        const uint32_t shift = (ea & 3u) * 8, lo = snap_ld32(ea & ~3u), hi = snap_ld32((ea & ~3u) + 4);
+        return lo << shift | hi >> (32 - shift);
+    }
     auto it = g_check->chunks.find(base);
     if (it == g_check->chunks.end()) {
         for (auto& g : g_check->regs)
@@ -969,7 +979,7 @@ SlotInfo slot_info(int slot) {
     if (stat(info.path.c_str(), &st) == 0) { info.bytes = (uint64_t)st.st_size; info.used = true; }
     FILE* f = fopen(info.path.c_str(), "rb");
     if (!f) return info;
-    FullStateHeader h;
+    FullStateHeader h{};
     std::string why;
     info.used = true;
     info.compatible = read_header(f, h, why);
