@@ -3272,6 +3272,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             final String res = r;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 progress.dismiss();
                 done.accept(res);
             });
@@ -3290,6 +3291,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             final String res = r;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 progress.dismiss();
                 done.accept(res);
             });
