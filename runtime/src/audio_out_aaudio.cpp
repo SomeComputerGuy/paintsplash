@@ -24,6 +24,7 @@ int16_t g_ring[kCapacity * 2];
 std::atomic<uint32_t> g_read{0}, g_write{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_active{false};  // a stream exists and consumes the ring
+std::atomic<bool> g_paused{false};
 std::atomic<bool> g_flush{false};   // consumer skips everything queued (a save state was loaded)
 std::atomic<bool> g_muted{false};   // silence goes in instead of the game's sound
 std::mutex g_stream_mutex;
@@ -121,11 +122,12 @@ void on_error(AAudioStream*, void*, aaudio_result_t err) {
         }
         g_active = false;
         LOG("[audio] output disconnected, reopening");
-        open_stream();
+        if (!g_paused) open_stream();
     }).detach();
 }
 
 void open_stream() {  // g_stream_mutex held
+    if (g_stream) return;
     AAudioStreamBuilder* b = nullptr;
     if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) {
         LOG("[audio] AAudio unavailable");
@@ -230,13 +232,17 @@ void stats(uint64_t& underrun, uint64_t& dropped) {
 
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    if (!g_stream) return;
+    g_paused = paused;
+    if (!g_stream) {
+        if (!paused && g_started && !getenv("PAINTSPLASH_NO_AUDIO")) open_stream();
+        return;
+    }
     if (paused) {
-        AAudioStream_requestPause(g_stream);
         g_active = false;
-        g_read.store(g_write.load());  // drop what was queued; it would play late on resume
+        AAudioStream_requestPause(g_stream);
+        g_flush = true;
     } else {
-        g_read.store(g_write.load());
+        g_flush = true;
         AAudioStream_requestStart(g_stream);
         g_active = true;
     }
