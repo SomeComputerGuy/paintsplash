@@ -410,8 +410,11 @@ final class PadLink {
         });
     }
 
+    private static final int MAX_LIST_ENTRIES = 65536;
+
     static List<Entry> readOffer(DataInputStream in) throws IOException {
         int n = in.readInt();
+        if (n < 0 || n > MAX_LIST_ENTRIES) throw new IOException("bad offer count " + n);
         List<Entry> l = new ArrayList<>(n);
         for (int i = 0; i < n; i++) l.add(new Entry(in.readUTF(), in.readLong(), in.readLong()));
         return l;
@@ -461,6 +464,7 @@ final class PadLink {
 
     static List<Integer> readWant(DataInputStream in) throws IOException {
         int n = in.readInt();
+        if (n < 0 || n > MAX_LIST_ENTRIES) throw new IOException("bad want count " + n);
         List<Integer> l = new ArrayList<>(n);
         for (int i = 0; i < n; i++) l.add(in.readInt());
         return l;
@@ -542,6 +546,7 @@ final class PadLink {
 
         void chunk(byte[] data) throws IOException {
             if (out == null) throw new IOException("data without a file");
+            if (data.length < 4) throw new IOException("short chunk");
             out.write(data, 4, data.length - 4);
             done += data.length - 4;
         }
@@ -565,6 +570,7 @@ final class PadLink {
     }
 
     static int chunkKind(byte[] data) {
+        if (data.length < 4) return -1;
         return (data[0] & 0xFF) << 24 | (data[1] & 0xFF) << 16 | (data[2] & 0xFF) << 8 | data[3] & 0xFF;
     }
 
