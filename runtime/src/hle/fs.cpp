@@ -553,7 +553,8 @@ int32_t do_read_with_pos(uint32_t, uint32_t handle, uint32_t dst, size_t bytes, 
         while (done < bytes) {
             char buf[8192]; void* out = dst ? (void*)(mem::ptr(dst) + done) : (void*)buf;
             size_t want = dst ? bytes - done : bytes - done < sizeof buf ? bytes - done : sizeof buf;
-            ssize_t n = pread(fileno(f), out, want, (off_t)(pos + done));
+            ssize_t n;
+            do n = pread(fileno(f), out, want, (off_t)(pos + done)); while (n < 0 && errno == EINTR);
             if (n <= 0) break; done += (size_t)n;
         }
         if (dst && done) memw::mark(dst, (uint32_t)done); fseeko(f, (off_t)(pos + done), SEEK_SET);
@@ -876,16 +877,29 @@ void fs_ss_load(ss::Reader& r) {
         uint32_t h = r.u32();
         std::string gp = r.str();
         uint32_t read = r.u32();
-        DIR* d = opendir(host_path(gp).c_str());
-        if (!d) continue;
-        OpenDir od{d, host_path(gp), gp, 0};
-        while (od.read < read) {
-            struct dirent* de = readdir(d);
-            if (!de) break;
-            if (hidden(de->d_name)) continue;
+        std::string hp = host_path(gp), rel = content_rel(gp);
+        while (!rel.empty() && rel.back() == '/') rel.pop_back();
+        std::vector<packs::DirEntry> extra = gp == "/vol/content" || gp == "/vol/content/" ? packs::content_entries("")
+                                           : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
+        DIR* d = opendir(hp.c_str());
+        if (!d && extra.empty()) continue;
+        OpenDir od{d, hp, gp, 0, std::move(extra)};
+        auto lower = [](std::string s) {
+            for (char& ch : s) ch = (char)tolower((unsigned char)ch);
+            return s;
+        };
+        struct stat st;
+        for (struct dirent* de; d && od.read < read && (de = readdir(d));) {
+            if (hidden(de->d_name) || stat((hp + "/" + de->d_name).c_str(), &st) != 0) continue;
+            if (!od.extra.empty()) od.seen.push_back(lower(de->d_name));
             od.read++;
         }
-        g_dirs[h] = od;
+        while (od.read < read && od.extraPos < od.extra.size()) {
+            const packs::DirEntry& e = od.extra[od.extraPos++];
+            if (std::find(od.seen.begin(), od.seen.end(), lower(e.name)) != od.seen.end() || stat(e.host.c_str(), &st) != 0) continue;
+            od.read++;
+        }
+        g_dirs[h] = std::move(od);
     }
     g_clients.clear();
     uint32_t nc = r.u32();
