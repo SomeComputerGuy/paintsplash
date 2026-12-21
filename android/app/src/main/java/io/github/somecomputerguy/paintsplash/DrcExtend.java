@@ -64,9 +64,26 @@ final class DrcExtend {
         o.logoY = lerp(0.40f, 0.36f, o.t) * h;
         o.toadsWith = lerp(0.700f, 0.60f, o.t) * h;
         o.spacing = TOAD_SPACING * o.r;
-        float u = UNIT * o.r, bw = Math.min(BUTTON_W * u, 0.9f * w), bh = bw * BUTTON_H / BUTTON_W, cy = h - (BUTTON_LIFT + lerp(52f, 40f, o.t)) * u;
-        o.button.set(w / 2 - bw / 2, cy - bh / 2, w / 2 + bw / 2, cy + bh / 2);
+        float[] p = pills(w, h);
+        o.button.set(p[0], p[3], p[2], p[5]);
         return o;
+    }
+
+    static final float PILL_TALL = 1.1f;
+
+    static float[] pills(float w, float h) {
+        float t = Math.max(0f, Math.min(1f, (w / h - TALL_ASPECT) / (WIDE_ASPECT - TALL_ASPECT))), r = h / lerp(TALL_REF, WIDE_REF, t);
+        float u = UNIT * r, bw = Math.min(BUTTON_W * u * lerp(PILL_TALL, 1f, t), 0.9f * w), bh = bw * BUTTON_H / BUTTON_W;
+        float cy = h - (BUTTON_LIFT + lerp(52f, 40f, t)) * u;
+        return new float[] {w / 2 - bw / 2, h - cy - bh / 2, w / 2 + bw / 2, cy - bh / 2, h - cy + bh / 2, cy + bh / 2};
+    }
+
+    static void topPill(float w, float h, float[] out) {
+        float[] p = pills(w, h);
+        out[0] = p[0];
+        out[1] = p[1];
+        out[2] = p[2];
+        out[3] = p[4];
     }
 
     static void toGame(RectF button, float x, float y, float[] uv) {

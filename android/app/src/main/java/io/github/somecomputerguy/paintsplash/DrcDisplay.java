@@ -396,6 +396,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 boolean game = extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
                 float size = Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d) * (game ? DrcMenu.GAME_SIZE : 1);
                 on = DrcMenu.place(extend ? DrcExtend.MENU_PLACE : menuPlace, vw, vh, pic, size, 28 * d, game ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, placed);
+                if (extend) {
+                    DrcExtend.topPill(vw, vh, placed);
+                    on = true;
+                }
                 System.arraycopy(placed, 0, menu, 0, 4);
             }
             menuShown = on;
@@ -535,6 +539,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 return;
             }
             boolean openLaid = moving && MenuArt.hasButton(look) && lineView != null && lineView.back(DrcMenu.GAME_WIDE, back);
+            if (openLaid && extendHere) DrcMenu.resize(back, closed[2] - closed[0], closed[3] - closed[1]);
             if (openLaid) {
                 back[0] -= lineView.getTranslationX();
                 back[2] -= lineView.getTranslationX();

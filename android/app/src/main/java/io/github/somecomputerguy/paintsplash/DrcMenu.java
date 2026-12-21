@@ -26,6 +26,14 @@ final class DrcMenu {
         boolean moving(long now) { return now - at < ms; }
     }
 
+    static void resize(float[] box, float w, float h) {
+        float cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+        box[0] = cx - w / 2;
+        box[1] = cy - h / 2;
+        box[2] = cx + w / 2;
+        box[3] = cy + h / 2;
+    }
+
     static void between(float[] closed, float[] open, float t, float[] out) {
         for (int i = 0; i < 4; i++) out[i] = closed[i] + (open[i] - closed[i]) * t;
     }
