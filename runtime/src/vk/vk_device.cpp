@@ -2197,8 +2197,12 @@ void fg_present_thread() {
 // wait until the present thread has taken every job (and with `idle`, finished them)
 void fg_wait_present(bool idle) {
     std::unique_lock<std::mutex> lk(g_fgq_mutex);
-    g_fgq_cv.wait_for(lk, std::chrono::milliseconds(idle ? 2000 : 250),
-                      [idle] { return g_fgq.empty() && !(idle && g_fg_busy); });
+    auto ready = [idle] { return g_fgq.empty() && !(idle && g_fg_busy); };
+    if (!idle) {
+        g_fgq_cv.wait_for(lk, std::chrono::milliseconds(250), ready);
+        return;
+    }
+    while (!g_fgq_cv.wait_for(lk, std::chrono::seconds(2), ready)) LOG("[fg] waiting for the present thread to finish");
 }
 
 void destroy_composite() {
