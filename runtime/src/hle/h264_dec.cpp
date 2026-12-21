@@ -489,8 +489,11 @@ bool feedInput(Cpu* c, Session& s, const uint8_t* data, size_t length, int64_t p
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (offset < length) {
         if (s.codec != codec) break;
-        BlockingScope blockingScope;
-        ssize_t index = AMediaCodec_dequeueInputBuffer(s.codec, 100000);
+        ssize_t index;
+        {
+            BlockingScope blockingScope;
+            index = AMediaCodec_dequeueInputBuffer(s.codec, 100000);
+        }
         if (index < 0) {
             if (drainOne(c, s, 0)) continue;
             if (std::chrono::steady_clock::now() > deadline) break;
@@ -520,11 +523,17 @@ bool feedInput(Cpu* c, Session& s, const uint8_t* data, size_t length, int64_t p
 
 bool queueEos(Cpu* c, Session& s) {
     if (!s.codec || !s.codecStarted) return false;
+    AMediaCodec* codec = s.codec;
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
     while (std::chrono::steady_clock::now() < deadline) {
-        BlockingScope blockingScope;
-        ssize_t index = AMediaCodec_dequeueInputBuffer(s.codec, 100000);
+        if (s.codec != codec || !s.codecStarted) return false;
+        ssize_t index;
+        {
+            BlockingScope blockingScope;
+            index = AMediaCodec_dequeueInputBuffer(s.codec, 100000);
+        }
         if (index >= 0) {
+            BlockingScope blockingScope;
             return AMediaCodec_queueInputBuffer(s.codec, static_cast<size_t>(index), 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) == AMEDIA_OK;
         }
         drainOne(c, s, 0, true);
