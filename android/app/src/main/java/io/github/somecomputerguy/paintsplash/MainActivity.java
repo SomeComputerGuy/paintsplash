@@ -3455,6 +3455,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** restarts the game; `deleteAfter`: a file to delete once this process has ended */
     private void restartApp(boolean clearShaders, File deleteAfter) {
         Native.setPaused(true);  // also writes the pipeline cache
+        File[] drivers = GpuDrivers.supported() ? GpuDrivers.root(this).listFiles(File::isDirectory) : null;
+        if (drivers != null) for (File d : drivers) new File(d, ".probe").delete();
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
         i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);
