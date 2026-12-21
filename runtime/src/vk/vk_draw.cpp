@@ -4254,7 +4254,7 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
         auto vi = g_shaders.find(r.vsKey), pi = g_shaders.find(r.psKey);
         auto fi = g_fetch.find(r.fsKey);
         if (vi == g_shaders.end() || pi == g_shaders.end() || fi == g_fetch.end() || !fi->second ||
-            shader_state(vi->second) == CS_FAILED || shader_state(pi->second) == CS_FAILED) {
+            shader_state(vi->second) == CS_FAILED || shader_state(pi->second) == CS_FAILED || r.st.topology == 0x11) {
             g_pending_pipelines[i] = g_pending_pipelines.back();  // unusable recipe
             g_pending_pipelines.pop_back();
             g_recipes_dropped++;
@@ -4264,10 +4264,8 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
         compile_deferred(pi->second);
         if (shader_state(vi->second) != CS_READY || shader_state(pi->second) != CS_READY) { i++; continue; }
         for (int k = 0; k < 16; k++) regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + k * 7 + 2] = r.strides[k];
-        const uint32_t topo = r.st.topology;
         g_ahead_recipe = recipe_hash(r);
-        Pipeline* pl = get_pipeline(regs.data(), vi->second, pi->second, fi->second, r.fsKey, r.st);
-        if (!pl && topo == 0x11 && R.features.geometryShader) { i++; continue; }
+        get_pipeline(regs.data(), vi->second, pi->second, fi->second, r.fsKey, r.st);
         g_pending_pipelines[i] = g_pending_pipelines.back();
         g_pending_pipelines.pop_back();
         g_recipes_built++;
