@@ -25,7 +25,7 @@
     <string name="gpu_driver_about">Op apparaten met een Adreno-GPU kan het spel een andere grafische driver gebruiken dan die van het systeem. Er zit een Turnip-driver bij de app die op Adreno-GPU\'s standaard wordt gebruikt. Hier kun je overschakelen naar de systeemdriver of je eigen driverpakket installeren: een .zip in AdrenoTools-formaat, zoals andere emulators gebruiken. Een nieuwe driver geldt na een herstart. Als het spel er niet mee start, gaat de volgende start terug naar de systeemdriver.</string>
     <string name="gpu_driver_bundled">meegeleverd met de app</string>
     <string name="gpu_driver_fell_back">%1$s kon niet worden geladen, dus draait de systeemdriver. De volgende start schakelt daar weer naar terug.</string>
-    <string name="gpu_driver_install">Driverpakket installeren…</string>
+    <string name="gpu_driver_install">Driverpakket installeren</string>
     <string name="gpu_driver_install_hint">Een driver-.zip in AdrenoTools-formaat</string>
     <string name="gpu_driver_remove">Verwijderen</string>
     <string name="gpu_driver_remove_named">%1$s verwijderen</string>
@@ -461,7 +461,7 @@
     <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je .wua-archief opnieuw.</string>
     <string name="setup_extract_bad">Het archief kon niet worden uitgepakt. Kies je .wua-archief opnieuw.</string>
     <string name="setup_details">Details</string>
-    <string name="setup_extract">Uit je .wua-archief uitpakken…</string>
+    <string name="setup_extract">Uit je .wua-archief uitpakken</string>
     <string name="setup_extract_files">Kies je .wua van het spel</string>
     <string name="setup_extract_folder">Kies je spelmap</string>
     <string name="extract_missing">Kies een Cemu-archief van je spel (.wua):\n\n%1$s het archief (.wua)\n\nAls de kiezer je bestand niet toont, verplaats het naar de map Download en open Downloads in de kiezer.</string>
@@ -500,13 +500,13 @@
     <string name="backup_export_title">Exporteren</string>
     <string name="backup_settings">Instellingen (gekoppelde telefoons en apparatenlijsten blijven op dit apparaat)</string>
     <string name="backup_states">Save states (%1$d MB)</string>
-    <string name="backup_save_file">Als bestand opslaan…</string>
+    <string name="backup_save_file">Als bestand opslaan</string>
     <string name="backup_scanning">Naar saves zoeken…</string>
     <string name="backup_exporting">Exporteren…</string>
     <string name="backup_exported">Geëxporteerd naar “%1$s”.</string>
     <string name="backup_import_how">Kies een hier gemaakte back-up (Paint Splash ….zip), of de bestanden slot1–5.bin en .png van save states samen (houd de eerste lang ingedrukt, tik dan op de andere). Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
     <string name="restore_save_how">Kies een hier gemaakte back-up (Paint Splash ….zip), of de bestanden van een spel-save samen (houd de eerste lang ingedrukt, tik dan op de andere). Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
-    <string name="backup_choose_files">Bestanden kiezen…</string>
+    <string name="backup_choose_files">Bestanden kiezen</string>
     <string name="backup_picked_files">de gekozen bestanden</string>
     <string name="backup_nothing_files">Geen save states (slot1–5.bin) of instellingen onder de gekozen bestanden. Een spel-save herstel je met Save herstellen.</string>
     <string name="backup_import_title">Importeren (vervangt wat er is)</string>
@@ -575,8 +575,8 @@
     <string name="gpu_lost_custom">Het spel sloot de vorige keer omdat de geïnstalleerde GPU-driver niet meer reageerde:\n%1$s\n\nGa terug naar de systeemdriver, kies een ander driverpakket, of start het spel opnieuw met deze.</string>
     <string name="gpu_lost_unknown_driver">(onbekende driver)</string>
     <string name="gpu_lost_start">Spel starten</string>
-    <string name="gpu_lost_choose">Driverpakket kiezen…</string>
-    <string name="gpu_lost_choose_other">Ander driverpakket…</string>
+    <string name="gpu_lost_choose">Driverpakket kiezen</string>
+    <string name="gpu_lost_choose_other">Ander driverpakket</string>
     <string name="gpu_lost_system_driver">Terug naar de systeemdriver</string>
     <string name="gpu_driver_later">Later</string>
     <string name="gpu_driver_switch">Overschakelen naar %1$s? Het spel herstart. De eerste start met een nieuwe driver duurt langer.</string>
@@ -675,7 +675,7 @@
     <string name="pad_become">Zoeken</string>
     <string name="pad_searching">Zoeken naar apparaten met de app op dit wifi-netwerk…</string>
     <string name="pad_none_hint">Open op het andere apparaat de app en zet Graphics &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
-    <string name="pad_address">Adres invoeren…</string>
+    <string name="pad_address">Adres invoeren</string>
     <string name="pad_address_hint">Het adres van het andere apparaat in het netwerk (bijvoorbeeld 192.168.1.20), als het niet vanzelf wordt gevonden:</string>
     <string name="pad_leave_search">Stoppen met zoeken en terug naar het begin?</string>
     <string name="pad_keep_looking">Blijf zoeken</string>

@@ -29,7 +29,7 @@
     <string name="gpu_driver_about">On devices with an Adreno GPU the game can use a different graphics driver than the system\'s. A Turnip driver is bundled with the app and used by default on Adreno GPUs. Here you can switch to the system driver or install your own driver package: a .zip in the AdrenoTools format, as other emulators use. A new driver applies after a restart. If the game doesn\'t start with it, the next start goes back to the system driver.</string>
     <string name="gpu_driver_bundled">bundled with the app</string>
     <string name="gpu_driver_fell_back">%1$s didn\'t work, so the system driver runs. The next start switches back to it.</string>
-    <string name="gpu_driver_install">Install driver package…</string>
+    <string name="gpu_driver_install">Install driver package</string>
     <string name="gpu_driver_install_hint">A driver .zip in the AdrenoTools format</string>
     <string name="gpu_driver_remove">Remove</string>
     <string name="gpu_driver_remove_named">Remove %1$s</string>
@@ -467,7 +467,7 @@
     <string name="setup_files_bad">The game files found don\'t work. Choose your .wua archive again.</string>
     <string name="setup_extract_bad">The archive could not be extracted. Choose your .wua archive again.</string>
     <string name="setup_details">Details</string>
-    <string name="setup_extract">Extract from your .wua archive…</string>
+    <string name="setup_extract">Extract from your .wua archive</string>
     <string name="setup_extract_files">Choose your game .wua</string>
     <string name="setup_extract_folder">Choose your game folder</string>
     <string name="extract_missing">Choose a Cemu archive of your game (.wua):\n\n%1$s the archive (.wua)\n\nIf the picker doesn\'t show your file, move it into the Download folder and open Downloads in the picker.</string>
@@ -506,13 +506,13 @@
     <string name="backup_export_title">Export</string>
     <string name="backup_settings">Settings (paired phones and device lists stay on this device)</string>
     <string name="backup_states">Save states (%1$d MB)</string>
-    <string name="backup_save_file">Save as file…</string>
+    <string name="backup_save_file">Save as file</string>
     <string name="backup_scanning">Looking for saves…</string>
     <string name="backup_exporting">Exporting…</string>
     <string name="backup_exported">Exported to \"%1$s\".</string>
     <string name="backup_import_how">Choose a backup made here (Paint Splash ….zip), or the slot1–5.bin and .png files of save states together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
     <string name="restore_save_how">Choose a backup made here (Paint Splash ….zip), or the files of a game save together (long-press the first, then tap the others). If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
-    <string name="backup_choose_files">Choose files…</string>
+    <string name="backup_choose_files">Choose files</string>
     <string name="backup_picked_files">the files picked</string>
     <string name="backup_nothing_files">No save states (slot1–5.bin) or settings among the files picked. A game save is restored with Restore save.</string>
     <string name="backup_import_title">Import (replaces what is there)</string>
@@ -581,8 +581,8 @@
     <string name="gpu_lost_custom">The game closed last time because the installed GPU driver stopped responding:\n%1$s\n\nGo back to the system driver, choose another driver package, or start the game with this one again.</string>
     <string name="gpu_lost_unknown_driver">(unknown driver)</string>
     <string name="gpu_lost_start">Start the game</string>
-    <string name="gpu_lost_choose">Choose a driver package…</string>
-    <string name="gpu_lost_choose_other">Another driver package…</string>
+    <string name="gpu_lost_choose">Choose a driver package</string>
+    <string name="gpu_lost_choose_other">Another driver package</string>
     <string name="gpu_lost_system_driver">Back to the system driver</string>
     <string name="gpu_driver_later">Later</string>
     <string name="gpu_driver_switch">Switch to %1$s? The game restarts. The first start with a new driver takes longer.</string>
@@ -685,7 +685,7 @@
     <string name="pad_become">Search</string>
     <string name="pad_searching">Looking for devices running the app on this Wi-Fi network…</string>
     <string name="pad_none_hint">On the other device, open the app and turn on Graphics > Other devices > Others can join this device. Both devices must be on the same Wi-Fi network.</string>
-    <string name="pad_address">Enter address…</string>
+    <string name="pad_address">Enter address</string>
     <string name="pad_address_hint">The other device\'s address in the network (for example 192.168.1.20), if it isn\'t found by itself:</string>
     <string name="pad_leave_search">Stop looking and go back to the start?</string>
     <string name="pad_keep_looking">Keep looking</string>

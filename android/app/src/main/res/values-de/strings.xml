@@ -28,7 +28,7 @@
     <string name="gpu_driver_about">Auf Geräten mit Adreno-GPU kann das Spiel einen anderen Grafiktreiber als den des Systems nutzen. Ein Turnip-Treiber liegt der App bei und wird auf Adreno-GPUs standardmäßig genutzt. Hier kannst du zum Systemtreiber wechseln oder ein eigenes Treiberpaket installieren: eine .zip im AdrenoTools-Format, wie andere Emulatoren sie nutzen. Ein neuer Treiber gilt nach einem Neustart. Startet das Spiel damit nicht, kehrt der nächste Start zum Systemtreiber zurück.</string>
     <string name="gpu_driver_bundled">in der App enthalten</string>
     <string name="gpu_driver_fell_back">%1$s hat nicht funktioniert, daher läuft der Systemtreiber. Der nächste Start wechselt wieder zu ihm.</string>
-    <string name="gpu_driver_install">Treiberpaket installieren…</string>
+    <string name="gpu_driver_install">Treiberpaket installieren</string>
     <string name="gpu_driver_install_hint">Eine Treiber-.zip im AdrenoTools-Format</string>
     <string name="gpu_driver_remove">Entfernen</string>
     <string name="gpu_driver_remove_named">%1$s entfernen</string>
@@ -466,7 +466,7 @@
     <string name="setup_files_bad">Die gefundenen Spieldateien funktionieren nicht. Wähle dein .wua-Archiv erneut.</string>
     <string name="setup_extract_bad">Das Archiv konnte nicht entpackt werden. Wähle dein .wua-Archiv erneut.</string>
     <string name="setup_details">Details</string>
-    <string name="setup_extract">Aus deinem .wua-Archiv entpacken…</string>
+    <string name="setup_extract">Aus deinem .wua-Archiv entpacken</string>
     <string name="setup_extract_files">Spiel-.wua auswählen</string>
     <string name="setup_extract_folder">Spielordner auswählen</string>
     <string name="extract_missing">Wähle ein Cemu-Archiv deines Spiels (.wua):\n\n%1$s das Archiv (.wua)\n\nZeigt die Auswahl deine Datei nicht, verschiebe sie in den Ordner Download und öffne in der Auswahl Downloads.</string>
@@ -505,13 +505,13 @@
     <string name="backup_export_title">Exportieren</string>
     <string name="backup_settings">Einstellungen (gekoppelte Handys und Gerätelisten bleiben auf diesem Gerät)</string>
     <string name="backup_states">Speicherstände (%1$d MB)</string>
-    <string name="backup_save_file">Als Datei speichern…</string>
+    <string name="backup_save_file">Als Datei speichern</string>
     <string name="backup_scanning">Suche nach Spielständen…</string>
     <string name="backup_exporting">Wird exportiert…</string>
     <string name="backup_exported">Exportiert nach „%1$s“.</string>
     <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash ….zip) oder die Dateien slot1–5.bin und .png von Speicherständen zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="restore_save_how">Wähle eine hier erstellte Sicherung (Paint Splash ….zip) oder die Dateien eines Spielstands zusammen (die erste lange drücken, dann die anderen antippen). Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
-    <string name="backup_choose_files">Dateien auswählen…</string>
+    <string name="backup_choose_files">Dateien auswählen</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
     <string name="backup_nothing_files">Keine Speicherstände (slot1–5.bin) und keine Einstellungen unter den gewählten Dateien. Einen Spielstand stellt „Spielstand wiederherstellen“ wieder her.</string>
     <string name="backup_import_title">Importieren (ersetzt, was da ist)</string>
@@ -580,8 +580,8 @@
     <string name="gpu_lost_custom">Das Spiel wurde letztes Mal geschlossen, weil der installierte GPU-Treiber nicht mehr reagierte:\n%1$s\n\nKehre zum Systemtreiber zurück, wähle ein anderes Treiberpaket oder starte das Spiel noch einmal mit diesem.</string>
     <string name="gpu_lost_unknown_driver">(unbekannter Treiber)</string>
     <string name="gpu_lost_start">Spiel starten</string>
-    <string name="gpu_lost_choose">Ein Treiberpaket wählen…</string>
-    <string name="gpu_lost_choose_other">Ein anderes Treiberpaket…</string>
+    <string name="gpu_lost_choose">Ein Treiberpaket wählen</string>
+    <string name="gpu_lost_choose_other">Ein anderes Treiberpaket</string>
     <string name="gpu_lost_system_driver">Zurück zum Systemtreiber</string>
     <string name="gpu_driver_later">Später</string>
     <string name="gpu_driver_switch">Zu %1$s wechseln? Das Spiel startet neu. Der erste Start mit einem neuen Treiber dauert länger.</string>
@@ -684,7 +684,7 @@
     <string name="pad_become">Suchen</string>
     <string name="pad_searching">Suche Geräte mit der App in diesem WLAN…</string>
     <string name="pad_none_hint">Öffne auf dem anderen Gerät die App und schalte Grafik &gt; Andere Geräte &gt; Andere können sich anschließen ein. Beide Geräte müssen im selben WLAN sein.</string>
-    <string name="pad_address">Adresse eingeben…</string>
+    <string name="pad_address">Adresse eingeben</string>
     <string name="pad_address_hint">Die Adresse des anderen Geräts im Netz (zum Beispiel 192.168.1.20), falls es nicht von selbst gefunden wird:</string>
     <string name="pad_leave_search">Suche beenden und zurück zum Start?</string>
     <string name="pad_keep_looking">Weiter suchen</string>

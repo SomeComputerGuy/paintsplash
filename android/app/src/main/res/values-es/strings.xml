@@ -28,7 +28,7 @@
     <string name="gpu_driver_about">En dispositivos con GPU Adreno, el juego puede usar un controlador gráfico distinto al del sistema. La app incluye un controlador Turnip que se usa por defecto en las GPU Adreno. Aquí puedes cambiar al controlador del sistema o instalar tu propio paquete de controlador: un .zip en formato AdrenoTools, como usan otros emuladores. Un controlador nuevo se aplica tras reiniciar. Si el juego no arranca con él, el siguiente inicio vuelve al controlador del sistema.</string>
     <string name="gpu_driver_bundled">incluido en la app</string>
     <string name="gpu_driver_fell_back">%1$s no funcionó, así que se usa el controlador del sistema. El próximo inicio volverá a cambiar a él.</string>
-    <string name="gpu_driver_install">Instalar paquete de controlador…</string>
+    <string name="gpu_driver_install">Instalar paquete de controlador</string>
     <string name="gpu_driver_install_hint">Un .zip de controlador en formato AdrenoTools</string>
     <string name="gpu_driver_remove">Quitar</string>
     <string name="gpu_driver_remove_named">Quitar %1$s</string>
@@ -466,7 +466,7 @@
     <string name="setup_files_bad">Los archivos del juego encontrados no funcionan. Elige de nuevo tu archivo .wua.</string>
     <string name="setup_extract_bad">No se pudo extraer el archivo. Elige de nuevo tu archivo .wua.</string>
     <string name="setup_details">Detalles</string>
-    <string name="setup_extract">Extraer de tu archivo .wua…</string>
+    <string name="setup_extract">Extraer de tu archivo .wua</string>
     <string name="setup_extract_files">Elige tu .wua del juego</string>
     <string name="setup_extract_folder">Elige la carpeta del juego</string>
     <string name="extract_missing">Elige un archivo de Cemu de tu juego (.wua):\n\n%1$s el archivo (.wua)\n\nSi el selector no muestra tu archivo, muévelo a la carpeta Download y abre Descargas en el selector.</string>
@@ -505,13 +505,13 @@
     <string name="backup_export_title">Exportar</string>
     <string name="backup_settings">Ajustes (los móviles emparejados y las listas de dispositivos se quedan en este dispositivo)</string>
     <string name="backup_states">Estados (%1$d MB)</string>
-    <string name="backup_save_file">Guardar como archivo…</string>
+    <string name="backup_save_file">Guardar como archivo</string>
     <string name="backup_scanning">Buscando partidas…</string>
     <string name="backup_exporting">Exportando…</string>
     <string name="backup_exported">Exportado a «%1$s».</string>
     <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash ….zip) o los archivos slot1–5.bin y .png de los estados guardados juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
     <string name="restore_save_how">Elige una copia hecha aquí (Paint Splash ….zip) o los archivos de una partida guardada juntos (mantén pulsado el primero y toca los demás). Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
-    <string name="backup_choose_files">Elegir archivos…</string>
+    <string name="backup_choose_files">Elegir archivos</string>
     <string name="backup_picked_files">los archivos elegidos</string>
     <string name="backup_nothing_files">No hay estados (slot1–5.bin) ni ajustes entre los archivos elegidos. La partida se restaura con Restaurar partida.</string>
     <string name="backup_import_title">Importar (sustituye lo que hay)</string>
@@ -580,8 +580,8 @@
     <string name="gpu_lost_custom">El juego se cerró la última vez porque el controlador de GPU instalado dejó de responder:\n%1$s\n\nVuelve al controlador del sistema, elige otro paquete de controlador o inicia el juego de nuevo con este.</string>
     <string name="gpu_lost_unknown_driver">(controlador desconocido)</string>
     <string name="gpu_lost_start">Iniciar el juego</string>
-    <string name="gpu_lost_choose">Elegir un paquete de controlador…</string>
-    <string name="gpu_lost_choose_other">Otro paquete de controlador…</string>
+    <string name="gpu_lost_choose">Elegir un paquete de controlador</string>
+    <string name="gpu_lost_choose_other">Otro paquete de controlador</string>
     <string name="gpu_lost_system_driver">Volver al controlador del sistema</string>
     <string name="gpu_driver_later">Más tarde</string>
     <string name="gpu_driver_switch">¿Cambiar a %1$s? El juego se reinicia. El primer inicio con un controlador nuevo tarda más.</string>
@@ -684,7 +684,7 @@
     <string name="pad_become">Buscar</string>
     <string name="pad_searching">Buscando dispositivos con la app en esta red Wi-Fi…</string>
     <string name="pad_none_hint">En el otro dispositivo, abre la app y activa Gráficos &gt; Otros dispositivos &gt; Otros pueden unirse. Los dos dispositivos deben estar en la misma red Wi-Fi.</string>
-    <string name="pad_address">Introducir dirección…</string>
+    <string name="pad_address">Introducir dirección</string>
     <string name="pad_address_hint">La dirección del otro dispositivo en la red (por ejemplo 192.168.1.20), si no se encuentra solo:</string>
     <string name="pad_leave_search">¿Dejar de buscar y volver al inicio?</string>
     <string name="pad_keep_looking">Seguir buscando</string>

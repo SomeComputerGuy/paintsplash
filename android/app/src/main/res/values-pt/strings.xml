@@ -25,7 +25,7 @@
     <string name="gpu_driver_about">Em dispositivos com GPU Adreno, o jogo pode usar um driver gráfico diferente do do sistema. Um driver Turnip vem incluído na aplicação e é usado por predefinição em GPUs Adreno. Aqui podes mudar para o driver do sistema ou instalar o teu próprio pacote de driver: um .zip no formato AdrenoTools, como usam outros emuladores. Um driver novo aplica-se depois de reiniciar. Se o jogo não arrancar com ele, o arranque seguinte volta ao driver do sistema.</string>
     <string name="gpu_driver_bundled">incluído na app</string>
     <string name="gpu_driver_fell_back">Não foi possível carregar %1$s, por isso corre o driver do sistema. O arranque seguinte volta a ele.</string>
-    <string name="gpu_driver_install">Instalar pacote de driver…</string>
+    <string name="gpu_driver_install">Instalar pacote de driver</string>
     <string name="gpu_driver_install_hint">Um .zip de driver no formato AdrenoTools</string>
     <string name="gpu_driver_remove">Remover</string>
     <string name="gpu_driver_remove_named">Remover %1$s</string>
@@ -461,7 +461,7 @@
     <string name="setup_files_bad">Os ficheiros do jogo encontrados não funcionam. Escolhe de novo o teu arquivo .wua.</string>
     <string name="setup_extract_bad">Não foi possível extrair o arquivo. Escolhe de novo o teu arquivo .wua.</string>
     <string name="setup_details">Detalhes</string>
-    <string name="setup_extract">Extrair do teu arquivo .wua…</string>
+    <string name="setup_extract">Extrair do teu arquivo .wua</string>
     <string name="setup_extract_files">Escolher o .wua do jogo</string>
     <string name="setup_extract_folder">Escolher a pasta do jogo</string>
     <string name="extract_missing">Escolhe um arquivo Cemu do teu jogo (.wua):\n\n%1$s o arquivo (.wua)\n\nSe o seletor não mostrar o teu ficheiro, move-o para a pasta Download e abre Transferências no seletor.</string>
@@ -500,13 +500,13 @@
     <string name="backup_export_title">Exportar</string>
     <string name="backup_settings">Definições (os telemóveis emparelhados e as listas de dispositivos ficam neste dispositivo)</string>
     <string name="backup_states">Estados guardados (%1$d MB)</string>
-    <string name="backup_save_file">Guardar como ficheiro…</string>
+    <string name="backup_save_file">Guardar como ficheiro</string>
     <string name="backup_scanning">A procurar guardados…</string>
     <string name="backup_exporting">A exportar…</string>
     <string name="backup_exported">Exportado para “%1$s”.</string>
     <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (Paint Splash ….zip), ou os ficheiros slot1–5.bin e .png de estados guardados juntos (mantém premido o primeiro, depois toca nos outros). Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
     <string name="restore_save_how">Escolhe uma cópia de segurança feita aqui (Paint Splash ….zip), ou os ficheiros de um jogo guardado juntos (mantém premido o primeiro, depois toca nos outros). Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
-    <string name="backup_choose_files">Escolher ficheiros…</string>
+    <string name="backup_choose_files">Escolher ficheiros</string>
     <string name="backup_picked_files">os ficheiros escolhidos</string>
     <string name="backup_nothing_files">Nenhum estado guardado (slot1–5.bin) nem definições entre os ficheiros escolhidos. O jogo guardado repõe-se com Repor jogo guardado.</string>
     <string name="backup_import_title">Importar (substitui o que lá está)</string>
@@ -575,8 +575,8 @@
     <string name="gpu_lost_custom">O jogo fechou da última vez porque o driver da GPU instalado deixou de responder:\n%1$s\n\nVolta ao driver do sistema, escolhe outro pacote de driver, ou arranca o jogo com este outra vez.</string>
     <string name="gpu_lost_unknown_driver">(driver desconhecido)</string>
     <string name="gpu_lost_start">Arrancar o jogo</string>
-    <string name="gpu_lost_choose">Escolher um pacote de driver…</string>
-    <string name="gpu_lost_choose_other">Outro pacote de driver…</string>
+    <string name="gpu_lost_choose">Escolher um pacote de driver</string>
+    <string name="gpu_lost_choose_other">Outro pacote de driver</string>
     <string name="gpu_lost_system_driver">Voltar ao driver do sistema</string>
     <string name="gpu_driver_later">Mais tarde</string>
     <string name="gpu_driver_switch">Mudar para %1$s? O jogo reinicia. O primeiro arranque com um driver novo demora mais.</string>
@@ -675,7 +675,7 @@
     <string name="pad_become">Procurar</string>
     <string name="pad_searching">A procurar dispositivos com a aplicação nesta rede Wi-Fi…</string>
     <string name="pad_none_hint">No outro dispositivo, abre a aplicação e liga Gráficos &gt; Outros dispositivos &gt; Outros podem juntar-se a este dispositivo. Os dois dispositivos têm de estar na mesma rede Wi-Fi.</string>
-    <string name="pad_address">Introduzir endereço…</string>
+    <string name="pad_address">Introduzir endereço</string>
     <string name="pad_address_hint">O endereço do outro dispositivo na rede (por exemplo 192.168.1.20), se não for encontrado sozinho:</string>
     <string name="pad_leave_search">Parar de procurar e voltar ao início?</string>
     <string name="pad_keep_looking">Continuar a procurar</string>

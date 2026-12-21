@@ -28,7 +28,7 @@
     <string name="gpu_driver_about">На устройствах с GPU Adreno игра может использовать другой графический драйвер, а не системный. С приложением поставляется драйвер Turnip, на GPU Adreno он используется по умолчанию. Здесь можно переключиться на системный драйвер или установить свой пакет драйвера: .zip в формате AdrenoTools, как в других эмуляторах. Новый драйвер применяется после перезапуска. Если игра с ним не запускается, следующий запуск вернётся к системному драйверу.</string>
     <string name="gpu_driver_bundled">входит в приложение</string>
     <string name="gpu_driver_fell_back">%1$s не заработал, поэтому работает системный драйвер. Следующий запуск вернётся к нему.</string>
-    <string name="gpu_driver_install">Установить пакет драйвера…</string>
+    <string name="gpu_driver_install">Установить пакет драйвера</string>
     <string name="gpu_driver_install_hint">.zip драйвера в формате AdrenoTools</string>
     <string name="gpu_driver_remove">Удалить</string>
     <string name="gpu_driver_remove_named">Удалить %1$s</string>
@@ -468,7 +468,7 @@
     <string name="setup_files_bad">Найденные файлы игры не работают. Выберите архив .wua ещё раз.</string>
     <string name="setup_extract_bad">Не удалось распаковать архив. Выберите архив .wua ещё раз.</string>
     <string name="setup_details">Подробности</string>
-    <string name="setup_extract">Извлечь из вашего архива .wua…</string>
+    <string name="setup_extract">Извлечь из вашего архива .wua</string>
     <string name="setup_extract_files">Выбрать .wua игры</string>
     <string name="setup_extract_folder">Выбрать папку игры</string>
     <string name="extract_missing">Выберите архив вашей игры от Cemu (.wua):\n\n%1$s архив (.wua)\n\nЕсли в выборе файл не виден, переместите его в папку Download и откройте «Загрузки» в окне выбора.</string>
@@ -507,13 +507,13 @@
     <string name="backup_export_title">Экспорт</string>
     <string name="backup_settings">Настройки (сопряжённые телефоны и списки устройств остаются на этом устройстве)</string>
     <string name="backup_states">Сохранения (%1$d МБ)</string>
-    <string name="backup_save_file">Сохранить как файл…</string>
+    <string name="backup_save_file">Сохранить как файл</string>
     <string name="backup_scanning">Поиск сохранений…</string>
     <string name="backup_exporting">Экспорт…</string>
     <string name="backup_exported">Экспортировано в «%1$s».</string>
     <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash ….zip), или файлы slot1–5.bin и .png сохранённых состояний вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
     <string name="restore_save_how">Выберите резервную копию, сделанную здесь (Paint Splash ….zip), или файлы сохранения игры вместе (долгое нажатие на первый, затем коснитесь остальных). Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
-    <string name="backup_choose_files">Выбрать файлы…</string>
+    <string name="backup_choose_files">Выбрать файлы</string>
     <string name="backup_picked_files">выбранные файлы</string>
     <string name="backup_nothing_files">Среди выбранных файлов нет сохранённых состояний (slot1–5.bin) или настроек. Сохранение игры восстанавливается через «Восстановить сохранение».</string>
     <string name="backup_import_title">Импорт (заменяет то, что есть)</string>
@@ -582,8 +582,8 @@
     <string name="gpu_lost_custom">Игра закрылась в прошлый раз, потому что установленный драйвер GPU перестал отвечать:\n%1$s\n\nВернитесь к системному драйверу, выберите другой пакет драйвера или запустите игру с этим снова.</string>
     <string name="gpu_lost_unknown_driver">(неизвестный драйвер)</string>
     <string name="gpu_lost_start">Запустить игру</string>
-    <string name="gpu_lost_choose">Выбрать пакет драйвера…</string>
-    <string name="gpu_lost_choose_other">Другой пакет драйвера…</string>
+    <string name="gpu_lost_choose">Выбрать пакет драйвера</string>
+    <string name="gpu_lost_choose_other">Другой пакет драйвера</string>
     <string name="gpu_lost_system_driver">К системному драйверу</string>
     <string name="gpu_driver_later">Позже</string>
     <string name="gpu_driver_switch">Переключиться на %1$s? Игра перезапустится. Первый запуск с новым драйвером займёт больше времени.</string>
@@ -686,7 +686,7 @@
     <string name="pad_become">Найти</string>
     <string name="pad_searching">Поиск устройств с приложением в этой сети Wi-Fi…</string>
     <string name="pad_none_hint">На другом устройстве откройте приложение и включите «Графика › Другие устройства › К этому устройству могут подключаться другие». Оба устройства должны быть в одной сети Wi-Fi.</string>
-    <string name="pad_address">Введите адрес…</string>
+    <string name="pad_address">Введите адрес</string>
     <string name="pad_address_hint">Адрес другого устройства в сети (например, 192.168.1.20), если оно не находится само:</string>
     <string name="pad_leave_search">Перестать искать и вернуться в начало?</string>
     <string name="pad_keep_looking">Продолжать поиск</string>

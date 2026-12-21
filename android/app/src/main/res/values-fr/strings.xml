@@ -28,7 +28,7 @@
     <string name="gpu_driver_about">Sur les appareils avec un GPU Adreno, le jeu peut utiliser un autre pilote graphique que celui du système. Un pilote Turnip est fourni avec l\'application et utilisé par défaut sur les GPU Adreno. Ici, vous pouvez passer au pilote du système ou installer votre propre paquet de pilote : un .zip au format AdrenoTools, comme en utilisent d\'autres émulateurs. Un nouveau pilote s\'applique après un redémarrage. Si le jeu ne démarre pas avec lui, le démarrage suivant revient au pilote du système.</string>
     <string name="gpu_driver_bundled">inclus dans l\'appli</string>
     <string name="gpu_driver_fell_back">%1$s n\'a pas fonctionné, le pilote du système est donc utilisé. Le prochain démarrage repassera à celui-ci.</string>
-    <string name="gpu_driver_install">Installer un paquet de pilote…</string>
+    <string name="gpu_driver_install">Installer un paquet de pilote</string>
     <string name="gpu_driver_install_hint">Un .zip de pilote au format AdrenoTools</string>
     <string name="gpu_driver_remove">Supprimer</string>
     <string name="gpu_driver_remove_named">Supprimer %1$s</string>
@@ -466,7 +466,7 @@
     <string name="setup_files_bad">Les fichiers du jeu trouvés ne fonctionnent pas. Choisissez de nouveau votre archive .wua.</string>
     <string name="setup_extract_bad">L\'archive n\'a pas pu être extraite. Choisissez de nouveau votre archive .wua.</string>
     <string name="setup_details">Détails</string>
-    <string name="setup_extract">Extraire de votre archive .wua…</string>
+    <string name="setup_extract">Extraire de votre archive .wua</string>
     <string name="setup_extract_files">Choisir le .wua du jeu</string>
     <string name="setup_extract_folder">Choisir le dossier du jeu</string>
     <string name="extract_missing">Choisissez une archive Cemu de votre jeu (.wua) :\n\n%1$s l\'archive (.wua)\n\nSi le sélecteur n\'affiche pas votre fichier, déplacez-le dans le dossier Download et ouvrez Téléchargements dans le sélecteur.</string>
@@ -505,13 +505,13 @@
     <string name="backup_export_title">Exporter</string>
     <string name="backup_settings">Réglages (les téléphones associés et les listes d\'appareils restent sur cet appareil)</string>
     <string name="backup_states">États (%1$d Mo)</string>
-    <string name="backup_save_file">Enregistrer en fichier…</string>
+    <string name="backup_save_file">Enregistrer en fichier</string>
     <string name="backup_scanning">Recherche des sauvegardes…</string>
     <string name="backup_exporting">Exportation…</string>
     <string name="backup_exported">Exporté vers « %1$s ».</string>
     <string name="backup_import_how">Choisissez une sauvegarde créée ici (Paint Splash ….zip), ou les fichiers slot1–5.bin et .png des états sauvegardés ensemble (appui long sur le premier, puis touchez les autres). Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
     <string name="restore_save_how">Choisissez une sauvegarde créée ici (Paint Splash ….zip), ou les fichiers d\'une sauvegarde du jeu ensemble (appui long sur le premier, puis touchez les autres). Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
-    <string name="backup_choose_files">Choisir des fichiers…</string>
+    <string name="backup_choose_files">Choisir des fichiers</string>
     <string name="backup_picked_files">les fichiers choisis</string>
     <string name="backup_nothing_files">Aucun état (slot1–5.bin) ni réglage parmi les fichiers choisis. La sauvegarde du jeu se restaure avec Restaurer la partie.</string>
     <string name="backup_import_title">Importer (remplace ce qui existe)</string>
@@ -580,8 +580,8 @@
     <string name="gpu_lost_custom">Le jeu s\'est fermé la dernière fois parce que le pilote GPU installé ne répondait plus :\n%1$s\n\nRevenez au pilote du système, choisissez un autre paquet de pilote, ou relancez le jeu avec celui-ci.</string>
     <string name="gpu_lost_unknown_driver">(pilote inconnu)</string>
     <string name="gpu_lost_start">Lancer le jeu</string>
-    <string name="gpu_lost_choose">Choisir un paquet de pilote…</string>
-    <string name="gpu_lost_choose_other">Un autre paquet de pilote…</string>
+    <string name="gpu_lost_choose">Choisir un paquet de pilote</string>
+    <string name="gpu_lost_choose_other">Un autre paquet de pilote</string>
     <string name="gpu_lost_system_driver">Revenir au pilote du système</string>
     <string name="gpu_driver_later">Plus tard</string>
     <string name="gpu_driver_switch">Passer à %1$s ? Le jeu redémarre. Le premier démarrage avec un nouveau pilote prend plus de temps.</string>
@@ -684,7 +684,7 @@
     <string name="pad_become">Chercher</string>
     <string name="pad_searching">Recherche d\'appareils avec l\'app sur ce réseau Wi-Fi…</string>
     <string name="pad_none_hint">Sur l\'autre appareil, ouvrez l\'app et activez Graphismes &gt; Autres appareils &gt; D\'autres peuvent rejoindre. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
-    <string name="pad_address">Saisir l\'adresse…</string>
+    <string name="pad_address">Saisir l\'adresse</string>
     <string name="pad_address_hint">L\'adresse de l\'autre appareil sur le réseau (par exemple 192.168.1.20), s\'il n\'est pas trouvé tout seul :</string>
     <string name="pad_leave_search">Arrêter la recherche et revenir au début ?</string>
     <string name="pad_keep_looking">Continuer à chercher</string>
