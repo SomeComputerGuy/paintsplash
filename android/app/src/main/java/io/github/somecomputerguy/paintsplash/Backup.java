@@ -280,6 +280,7 @@ final class Backup {
             String wt = want != null ? want : fam; if (wt == null || !wt.equals(v.substring(0, 1))) continue;
             try { if (v.startsWith("s:")) ed.putString(k, v.substring(2)); else if (v.startsWith("b:")) ed.putBoolean(k, Boolean.parseBoolean(v.substring(2))); else if (v.startsWith("i:")) ed.putInt(k, Integer.parseInt(v.substring(2))); else if (v.startsWith("l:")) ed.putLong(k, Long.parseLong(v.substring(2))); else if (v.startsWith("f:") && Float.isFinite(Float.parseFloat(v.substring(2)))) ed.putFloat(k, Float.parseFloat(v.substring(2))); } catch (RuntimeException ignored) {}
         }
+        if (!p.containsKey(Profiles.KEY)) ed.putInt(Profiles.KEY, Profiles.CUSTOM);
         return ed.commit();
     }
 

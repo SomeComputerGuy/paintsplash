@@ -436,7 +436,7 @@ final class GameDialog extends Dialog {
             well.setStroke(Math.max(1, px(1.5f)), 0x33000000);
             well.setCornerRadius(px(10));
             scroll.setBackground(well);
-            scroll.setPadding(px(14), px(10), px(14), px(10));
+            scroll.setPadding(px(14), px(10), px(14) + scroll.getPaddingRight(), px(10));
             scroll.setClipToPadding(true);
         }
         scroll.addView(body);
@@ -495,7 +495,7 @@ final class GameDialog extends Dialog {
                     v.setBackground(art);
                     v.setBackgroundTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
                     v.setBackgroundTintList(GameUi.pressTint());
-                    bw = px(52) * art.getIntrinsicWidth() / art.getIntrinsicHeight();
+                    bw = (game ? buttonH() : px(52)) * art.getIntrinsicWidth() / art.getIntrinsicHeight();
                     v.setMinWidth(bw);
                 }
                 if (!(Boolean) b[2]) {
@@ -541,11 +541,16 @@ final class GameDialog extends Dialog {
     private View gameButtons(int room) {
         Context c = getContext();
         int gap = px(16), h = buttonH();
-        int[] natural = new int[buttonViews.size()];
+        int[] natural = new int[buttonViews.size()], fixed = new int[buttonViews.size()];
         for (int i = 0; i < natural.length; i++) {
             View v = buttonViews.get(i);
-            v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-            natural[i] = v.getMeasuredWidth();
+            if (buttons.get(i).length > 3) {
+                fixed[i] = Math.min(v.getMinimumWidth(), Math.max(1, room));
+                natural[i] = fixed[i];
+            } else {
+                v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                natural[i] = v.getMeasuredWidth();
+            }
         }
         int[] grid = DialogLook.buttonGrid(natural, gap, room);
         LinearLayout column = new LinearLayout(c);
@@ -559,7 +564,7 @@ final class GameDialog extends Dialog {
                 if (i > 0) llp.topMargin = gap / 2;
                 column.addView(line, llp);
             }
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(grid[0], h);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(fixed[i] > 0 ? fixed[i] : grid[0], h);
             if (i % grid[1] > 0) blp.leftMargin = gap;
             line.addView(buttonViews.get(i), blp);
         }

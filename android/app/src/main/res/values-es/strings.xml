@@ -79,7 +79,7 @@
     <string name="cs_offer_later">Más tarde</string>
     <string name="cs_offer_yes">Configurar</string>
     <string name="cs_profile_title">Perfil del dispositivo</string>
-    <string name="cs_profile_text">Este dispositivo es una AYN Thor. ¿Usar el perfil AYN Thor? Aplica los ajustes de gráficos, velocidad de fotogramas y pantallas hechos para ella (Extender en la pantalla inferior, 60 fps integrados). Puedes cambiarlo luego en Gráficos > Perfil.</string>
+    <string name="cs_profile_text">Este dispositivo es una AYN Thor. ¿Usar el perfil AYN Thor? Aplica los ajustes de gráficos, velocidad de fotogramas y pantallas hechos para ella (Ampliar en la pantalla inferior, 60 fps integrados). Puedes cambiarlo luego en Gráficos > Perfil.</string>
     <string name="cs_profile_use">Usar AYN Thor</string>
     <string name="cs_profile_keep">Mantener mis ajustes</string>
     <string name="cs_intro">%1$s\n\nEl juego se hizo para el Wii U GamePad. Cada botón del GamePad lo pulsa un botón de tu mando. Puedes cambiar cuál, y cada mando guarda su propia distribución.</string>

@@ -235,7 +235,7 @@ final class DrcExtend {
     }
 
     private static boolean ready(File filesDir, String gameDir) {
-        return MenuArt.fresh(dir(filesDir), sourceKey(gameDir), "GamePad art", d -> Native.buildDrcArt(gameDir, d));
+        return MenuArt.fresh(dir(filesDir), sourceKey(gameDir), "GamePad art", d -> Native.buildDrcArt(gameDir, d), false);
     }
 
     static void build(MainActivity a) {
@@ -320,7 +320,11 @@ final class DrcExtend {
         WORK.execute(() -> {
             Art got = null;
             try {
-                if (ready(files, game)) got = load(dir(files));
+                synchronized (DrcExtend.class) {
+                    if (gen != generation) return;
+                    got = art;
+                }
+                if (got == null && ready(files, game)) got = load(dir(files));
             } catch (Throwable e) {
                 android.util.Log.w("paintsplash", "GamePad art: cannot load", e);
             }

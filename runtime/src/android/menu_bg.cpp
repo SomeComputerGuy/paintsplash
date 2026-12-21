@@ -378,7 +378,7 @@ bool colour_lines(const Bytes& b, const char* const* names, size_t count, uint32
             if (!ui_icons::anim_param(b, 3, names[i], "albedo1", (float)f, a1, 4) || !ui_icons::anim_param(b, 3, names[i], "albedo2", (float)f, a2, 4))
                 return false;
             for (float c : {a1[0], a1[1], a1[2], a2[0], a2[1], a2[2]}) {
-                snprintf(v, sizeof v, " %.4f", std::clamp(c, -8.f, 8.f));
+                snprintf(v, sizeof v, " %.4f", std::clamp(c, 0.f, 8.f));
                 out += v;
             }
         }

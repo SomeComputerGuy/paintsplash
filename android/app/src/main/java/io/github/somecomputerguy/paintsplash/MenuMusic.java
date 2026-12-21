@@ -55,11 +55,23 @@ final class MenuMusic {
         final Level level = new Level();
         private volatile boolean done;
         private volatile long fadeOutMs = -1;
+        private volatile AudioTrack track;
 
         Player(File file, int db) {
             super("menu-music");
             this.file = file;
             level.gain = gain(db);
+        }
+
+        void halt() {
+            done = true;
+            AudioTrack t = track;
+            if (t != null && t.getState() == AudioTrack.STATE_INITIALIZED) {
+                try {
+                    t.pause();
+                    t.flush();
+                } catch (IllegalStateException ignored) {}
+            }
         }
 
         @Override
@@ -82,8 +94,9 @@ final class MenuMusic {
                         .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(mask).build())
                         .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT), rate * ch / 5))
                         .setTransferMode(AudioTrack.MODE_STREAM).build();
+                track = out;
                 level.fade(1, FADE_MS, rate);
-                out.play();
+                if (!done) out.play();
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
                 short[] pcm = new short[0];
                 while (!done) {
@@ -100,35 +113,47 @@ final class MenuMusic {
                             ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
                             size = ex.readSampleData(b, 0);
                         }
-                        codec.queueInputBuffer(in, 0, Math.max(0, size), Math.max(0, ex.getSampleTime()), 0);
+                        if (size < 0) break;
+                        codec.queueInputBuffer(in, 0, size, Math.max(0, ex.getSampleTime()), 0);
                         ex.advance();
                     }
                     int o = codec.dequeueOutputBuffer(info, 10_000);
                     if (o < 0) continue;
-                    ShortBuffer s = codec.getOutputBuffer(o).order(ByteOrder.nativeOrder()).asShortBuffer();
-                    int n = info.size / 2;
-                    if (pcm.length < n) pcm = new short[n];
-                    s.position(info.offset / 2);
-                    s.get(pcm, 0, n);
+                    ByteBuffer ob = codec.getOutputBuffer(o);
+                    int n = ob != null ? info.size / 2 : 0;
+                    if (n > 0) {
+                        ob.position(info.offset);
+                        ob.limit(info.offset + n * 2);
+                        ShortBuffer s = ob.order(ByteOrder.nativeOrder()).asShortBuffer();
+                        if (pcm.length < n) pcm = new short[n];
+                        s.get(pcm, 0, n);
+                    }
                     codec.releaseOutputBuffer(o, false);
-                    level.process(pcm, n, ch);
-                    out.write(pcm, 0, n);
+                    if (n > 0 && !done) {
+                        level.process(pcm, n, ch);
+                        out.write(pcm, 0, n);
+                    }
                 }
             } catch (java.io.IOException | RuntimeException e) {
                 android.util.Log.w("paintsplash", "menu music stopped", e);
             } finally {
+                track = null;
                 if (out != null) {
-                    out.pause();
-                    out.flush();
-                    out.release();
+                    try {
+                        if (out.getState() == AudioTrack.STATE_INITIALIZED) {
+                            out.pause();
+                            out.flush();
+                        }
+                    } catch (IllegalStateException ignored) {}
+                    try { out.release(); } catch (RuntimeException ignored) {}
                 }
-                if (codec != null) codec.release();
-                ex.release();
+                if (codec != null) try { codec.release(); } catch (RuntimeException ignored) {}
+                try { ex.release(); } catch (RuntimeException ignored) {}
             }
         }
     }
 
-    static void play(MainActivity a, boolean on) {
+    static synchronized void play(MainActivity a, boolean on) {
         if (!on) {
             stop();
             return;
@@ -140,16 +165,16 @@ final class MenuMusic {
         player.start();
     }
 
-    static void boost(int db) {
+    static synchronized void boost(int db) {
         if (player != null) player.level.gain = gain(db);
     }
 
-    static void fadeOut(long ms) {
+    static synchronized void fadeOut(long ms) {
         if (player != null) player.fadeOutMs = ms;
     }
 
-    private static void stop() {
-        if (player != null) player.done = true;
+    private static synchronized void stop() {
+        if (player != null) player.halt();
         player = null;
     }
 }

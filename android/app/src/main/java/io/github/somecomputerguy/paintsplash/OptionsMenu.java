@@ -889,6 +889,7 @@ final class OptionsMenu extends Dialog {
 
     @Override
     protected void onStop() {
+        if (rows != null) rows.removeCallbacks(reloadSounds);
         if (screens != null) screens.stop();
         MainActivity.dialogGone(this);
         a.menuShown(false, pausedGame);
@@ -1597,6 +1598,12 @@ final class OptionsMenu extends Dialog {
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
     }
 
+    private final Runnable reloadSounds = () -> {
+        if (a.isDestroyed()) return;
+        MenuSounds.release();
+        MenuSounds.prepare(a);
+    };
+
     private void game() {
         group(R.string.opt_group_text);
         int[] langs = a.gameLanguages();
@@ -1624,10 +1631,8 @@ final class OptionsMenu extends Dialog {
             a.prefs.edit().putInt("audio_boost_db", i).apply();
             Native.setOption("audio_boost_db", i);
             MenuMusic.boost(i);
-            rows.postDelayed(() -> {
-                MenuSounds.release();
-                MenuSounds.prepare(a);
-            }, 400);
+            rows.removeCallbacks(reloadSounds);
+            rows.postDelayed(reloadSounds, 400);
         });
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());

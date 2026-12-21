@@ -544,6 +544,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
             boolean moving = up > 0 || lineUp;
             if (!moving && (extendHere || !menuWanted)) {
+                if (extendHere) System.arraycopy(closed, 0, menu, 0, 4);
                 extendPill = true;
                 return;
             }

@@ -1060,6 +1060,8 @@ final class GameUi {
     static final float CURSOR_PERIOD = 0.8f, CURSOR_SIZE = 0.42f, CURSOR_SWING = 0.12f;
 
     static final class CursorCorners extends Drawable {
+        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidateSelf);
+
         @Override
         public void draw(Canvas canvas) {
             RectF b = new RectF(getBounds());
@@ -1070,7 +1072,7 @@ final class GameUi {
                 float in = size * CURSOR_SWING - out, x = i % 2 == 0 ? b.left + in : b.right - size - in, y = i < 2 ? b.top + in : b.bottom - size - in;
                 canvas.drawBitmap(tex, null, new RectF(x, y, x + size, y + size), ART);
             }
-            invalidateSelf();
+            pacer.next();
         }
 
         @Override public void setAlpha(int alpha) {}

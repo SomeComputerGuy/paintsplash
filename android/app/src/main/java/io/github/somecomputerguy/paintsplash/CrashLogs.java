@@ -224,7 +224,7 @@ final class CrashLogs {
             android.app.ApplicationExitInfo e = null;
             for (android.app.ApplicationExitInfo x : exits)
                 if (!isRestarter(x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
-            return e == null || ExitVerdict.driverMayHaveFailed(e.getReason());
+            return e == null || ExitVerdict.driverMayHaveFailed(e.getReason(), e.getStatus());
         } catch (RuntimeException e) {
             return true;
         }

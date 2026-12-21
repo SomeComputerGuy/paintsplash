@@ -52,22 +52,27 @@ final class MenuSounds {
                 String[] vol = new String(java.nio.file.Files.readAllBytes(new File(dir, "volumes").toPath())).trim().split(" ");
                 p = new SoundPool.Builder().setMaxStreams(4).setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+                int[] newIds = new int[NAMES.length];
+                float[] newVolumes = new float[NAMES.length];
+                for (int i = 0; i < NAMES.length; i++) {
+                    if (gen != generation) throw new IOException("released while loading");
+                    File wav = new File(dir, NAMES[i] + ".wav");
+                    float g = gain(Integer.parseInt(vol[i]), db);
+                    if (g > 1) {
+                        File louder = new File(a.getCacheDir(), "menu_sounds_" + NAMES[i] + ".wav");
+                        byte[] b = java.nio.file.Files.readAllBytes(wav.toPath());
+                        boost(b, g);
+                        synchronized (PARSE) { java.nio.file.Files.write(louder.toPath(), b); }
+                        wav = louder;
+                        g = 1;
+                    }
+                    newIds[i] = p.load(wav.getAbsolutePath(), 1);
+                    newVolumes[i] = g;
+                }
                 synchronized (MenuSounds.class) {
                     if (gen != generation) throw new IOException("released while loading");
-                    for (int i = 0; i < NAMES.length; i++) {
-                        File wav = new File(dir, NAMES[i] + ".wav");
-                        float g = gain(Integer.parseInt(vol[i]), db);
-                        if (g > 1) {
-                            File louder = new File(a.getCacheDir(), "menu_sounds_" + NAMES[i] + ".wav");
-                            byte[] b = java.nio.file.Files.readAllBytes(wav.toPath());
-                            boost(b, g);
-                            java.nio.file.Files.write(louder.toPath(), b);
-                            wav = louder;
-                            g = 1;
-                        }
-                        ids[i] = p.load(wav.getAbsolutePath(), 1);
-                        volumes[i] = g;
-                    }
+                    System.arraycopy(newIds, 0, ids, 0, NAMES.length);
+                    System.arraycopy(newVolumes, 0, volumes, 0, NAMES.length);
                     pool = p;
                 }
             } catch (Throwable e) {

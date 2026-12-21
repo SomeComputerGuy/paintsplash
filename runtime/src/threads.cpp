@@ -1177,23 +1177,26 @@ static void default_threads_ss_load() {
     }
     std::lock_guard<std::mutex> lk(g_defaults_m);
     for (uint32_t core = 0; core < 3; core++) {
-        const uint32_t old = g_defaults[core], t = found[core];
-        if (old == t) continue;
-        if (old) {
-            std::lock_guard<std::mutex> tl(g_threads_mutex);
-            auto it = g_threads.find(old);
-            if (it != g_threads.end() && it->second->service) { delete it->second; g_threads.erase(it); }
-        }
-        if (t) {
+        const uint32_t old = g_defaults[core];
+        if (!old || old == found[core]) continue;
+        std::lock_guard<std::mutex> tl(g_threads_mutex);
+        auto it = g_threads.find(old);
+        if (it != g_threads.end() && it->second->service) { delete it->second; g_threads.erase(it); }
+    }
+    for (uint32_t core = 0; core < 3; core++) {
+        const uint32_t t = found[core];
+        if (t && t != g_defaults[core] && !host_thread(t)) {
             uint8_t saved[osthread::kSize];
             memcpy(saved, mem::ptr(t), osthread::kSize);
             const uint32_t top = ld32(t + osthread::kStackBase), bot = ld32(t + osthread::kStackEnd);
-            const uint32_t words[3] = {ld32((top & ~7u) - 8), ld32((top & ~7u) - 4), ld32(bot)};
-            park_default(create_thread(t, 0, 0, 0, top, top - bot, 16, ld8(t + osthread::kAttr)));
-            memcpy(mem::ptr(t), saved, osthread::kSize);
-            st32((top & ~7u) - 8, words[0]);
-            st32((top & ~7u) - 4, words[1]);
-            st32(bot, words[2]);
+            if (top >= 8 && top > bot) {
+                const uint32_t words[3] = {ld32((top & ~7u) - 8), ld32((top & ~7u) - 4), ld32(bot)};
+                park_default(create_thread(t, 0, 0, 0, top, top - bot, 16, ld8(t + osthread::kAttr)));
+                memcpy(mem::ptr(t), saved, osthread::kSize);
+                st32((top & ~7u) - 8, words[0]);
+                st32((top & ~7u) - 4, words[1]);
+                st32(bot, words[2]);
+            }
         }
         g_defaults[core] = t;
     }

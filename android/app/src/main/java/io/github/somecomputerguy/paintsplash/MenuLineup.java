@@ -261,7 +261,7 @@ final class MenuLineup {
     }
 
     private static boolean ready(File filesDir, String gameDir) {
-        return MenuArt.fresh(dir(filesDir), sourceKey(gameDir), "menu lineup", d -> Native.buildMenuLineup(gameDir, d));
+        return MenuArt.fresh(dir(filesDir), sourceKey(gameDir), "menu lineup", d -> Native.buildMenuLineup(gameDir, d), false);
     }
 
     static void build(MainActivity a) {
