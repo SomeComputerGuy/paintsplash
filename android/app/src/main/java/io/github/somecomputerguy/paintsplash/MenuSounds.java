@@ -144,7 +144,8 @@ final class MenuSounds {
             int[] items = new int[count(strings, 12)];
             for (int i = 0, n = count(tree + 4, 20); i < n; i++) {
                 int node = tree + 8 + 20 * i;
-                if ((u16(node) & 1) != 0 && s32(node + 12) < items.length) items[s32(node + 12)] = s32(node + 16);
+                int idx = s32(node + 12);
+                if ((u16(node) & 1) != 0 && idx >= 0 && idx < items.length) items[idx] = s32(node + 16);
             }
             int[] sounds = table(info + refOffset(info)), waveArchives = table(info + refOffset(info + 24)),
                     files = table(info + refOffset(info + 48));
@@ -204,7 +205,7 @@ final class MenuSounds {
             int h1 = d.getShort(adpcm + 34), h2 = d.getShort(adpcm + 36);
             if (src < 0 || (n + 13) / 14 > (d.capacity() - src) / 8) throw new IOException("short wave");
             for (int done = 0, i = src; done < n; i += 8) {
-                int ps = u8(i), scale = 1 << (ps & 15), c1 = coef[(ps >> 4) * 2], c2 = coef[(ps >> 4) * 2 + 1];
+                int ps = u8(i), scale = 1 << (ps & 15), pred = (ps >> 4) & 7, c1 = coef[pred * 2], c2 = coef[pred * 2 + 1];
                 for (int k = 0; k < 14 && done < n; k++, done++) {
                     int b = u8(i + 1 + k / 2), nib = k % 2 == 0 ? b >> 4 : b & 15;
                     if (nib >= 8) nib -= 16;
