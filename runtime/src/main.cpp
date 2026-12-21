@@ -45,8 +45,10 @@ static struct sigaction g_prev_action[NSIG];  // handlers before ours (Android: 
 static int g_crash_fd = -1;
 static timespec g_boot_time;     // for the time since start in a crash log
 static char g_crash_name[64] = "captures/paintsplash_%Y%m%d-%H%M%S.log";
+static std::atomic<int> g_crashing{0};
 
 static void crash_write(const char* buf, int n) {
+    if (n <= 0) return;
     write(2, buf, n);
     if (g_crash_fd >= 0) write(g_crash_fd, buf, n);
 #ifdef __ANDROID__
@@ -128,6 +130,14 @@ void crash_log_details() {
 extern "C" void paintsplash_compile_journal_on_crash() __attribute__((weak));
 
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
+    if (g_crashing.exchange(1) != 0) {
+#ifdef __ANDROID__
+        sigaction(sig, &g_prev_action[sig], nullptr);
+        return;
+#else
+        _exit(128 + sig);
+#endif
+    }
     log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (paintsplash_compile_journal_on_crash) paintsplash_compile_journal_on_crash();
