@@ -139,8 +139,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
-        GraphicsPresets.firstStart(this, prefs, new File(gameDir()));
-        if (Profiles.firstStart(prefs)) applyOrientation(this, prefs);
+        File game = new File(gameDir());
+        boolean existing = prefs.contains(GraphicsPresets.STATE) || game.exists();
+        GraphicsPresets.firstStart(this, prefs, game);
+        if (Profiles.firstStart(prefs, existing)) applyOrientation(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(profileWatch);
         ModPacks.dropSeededWorkarounds(baseDir(), prefs);
         if (!libraryLoaded) {
@@ -295,11 +297,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private OptionsMenu padOnlyMenu;
 
     private void padMenu() {
-        if (menuWaiting) return;
-        menuWaiting = true;
-        afterGameSave(() -> {
-            menuWaiting = false;
-            if (!isFinishing() && padOnlyMenu == null) padMenuNow();
+        if (padMenuWaiting) return;
+        padMenuWaiting = true;
+        padMenuWait = afterGameSave(() -> {
+            padMenuWaiting = false;
+            padMenuWait = null;
+            if (!isFinishing() && !isDestroyed() && padOnlyMenu == null) padMenuNow();
         });
     }
 
@@ -2205,6 +2208,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     protected void onDestroy() {
+        if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(profileWatch);
+        saveWait.removeCallbacksAndMessages(null);
+        cancelMenuWaits();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         MenuSounds.release();
@@ -2333,42 +2339,61 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (menuWaiting) return;
         menuWaiting = true;
-        afterGameSave(() -> {
+        menuWait = afterGameSave(() -> {
             menuWaiting = false;
-            if (!isFinishing() && (openMenu == null || !openMenu.isShowing())) showMenu(new OptionsMenu(this));
+            menuWait = null;
+            if (!isFinishing() && !isDestroyed() && (openMenu == null || !openMenu.isShowing())) showMenu(new OptionsMenu(this));
         });
     }
 
-    private boolean menuWaiting;
+    private boolean menuWaiting, padMenuWaiting;
+    private Runnable menuWait, padMenuWait;
     private final android.os.Handler saveWait = new android.os.Handler(android.os.Looper.getMainLooper());
 
-    void afterGameSave(Runnable then) {
+    private void cancelMenuWaits() {
+        if (menuWait != null) saveWait.removeCallbacks(menuWait);
+        if (padMenuWait != null) saveWait.removeCallbacks(padMenuWait);
+        menuWait = padMenuWait = null;
+        menuWaiting = padMenuWaiting = false;
+    }
+
+    Runnable afterGameSave(Runnable then) {
         if (!Native.saveWriting()) {
             then.run();
-            return;
+            return null;
         }
         final long until = android.os.SystemClock.uptimeMillis() + 15000;
-        saveWait.postDelayed(new Runnable() {
+        Runnable poll = new Runnable() {
             @Override
             public void run() {
                 if (Native.saveWriting() && android.os.SystemClock.uptimeMillis() < until) saveWait.postDelayed(this, 100);
                 else then.run();
             }
-        }, 100);
+        };
+        saveWait.postDelayed(poll, 100);
+        return poll;
     }
 
-    private int menusOpen;
+    private int menusOpen, menusPausing;
 
     boolean inFront() { return resumed; }
 
     boolean menuOpen() { return menusOpen > 0; }
 
-    void menuShown(boolean open) {
+    void menuShown(boolean open) { menuShown(open, true); }
+
+    void menuShown(boolean open, boolean pause) {
         menusOpen += open ? 1 : -1;
-        Native.setMenuPause(menusOpen > 0);
+        if (pause) menusPausing += open ? 1 : -1;
+        Native.setMenuPause(menusPausing > 0);
         if (drcDisplay != null) drcDisplay.menuChanged();
         keepScreenOn();
         menuMusic();
+    }
+
+    void releaseMenuPause() {
+        if (menusPausing > 0) menusPausing--;
+        Native.setMenuPause(menusPausing > 0);
     }
 
     void menuClosing() {
@@ -3495,7 +3520,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setPaused(true);  // also writes the pipeline cache
         File[] drivers = GpuDrivers.supported() ? GpuDrivers.root(this).listFiles(File::isDirectory) : null;
         if (drivers != null) for (File d : drivers) new File(d, ".probe").delete();
-        afterGameSave(() -> restartNow(clearShaders, deleteAfter));
+        afterGameSave(() -> { if (!isFinishing() && !isDestroyed()) restartNow(clearShaders, deleteAfter); });
     }
 
     private void restartNow(boolean clearShaders, File deleteAfter) {
@@ -3513,10 +3538,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {"save_path", "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_last_trying", "pad_host", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order", "layout_presets"};
+            "fg_risk_ok", "start_last_trying", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order", "layout_presets"};
 
     static boolean keptOnReset(String key) {
-        if (key.startsWith("pad_token@")) return true;
+        if (key.startsWith("pad_token@") || key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;
         for (String k : KEPT_ON_RESET) if (k.equals(key)) return true;
         return false;
     }
@@ -3525,8 +3550,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.reset_settings_title).message(R.string.reset_settings_text)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.reset_settings_go, () -> {
+                    prefs.unregisterOnSharedPreferenceChangeListener(profileWatch);
                     SharedPreferences.Editor e = prefs.edit();
                     for (String k : prefs.getAll().keySet()) if (!keptOnReset(k)) e.remove(k);
+                    Profiles.write(e, Profiles.byDefault(Profiles.thisDevice()));
                     e.commit();
                     restartApp();
                 }).destructive().show();

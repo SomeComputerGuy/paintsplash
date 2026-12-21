@@ -269,7 +269,7 @@
     <string name="opt_onscreen_size_hint">この画面のタッチボタンの大きさ</string>
     <string name="opt_menu_place">メニューボタンの位置</string>
     <string name="opt_menu_place_hint">メニューボタンを置く場所。画面上の操作と重なる場合は、その横にずらします。</string>
-    <string name="opt_menu_place_extend_hint">拡張では使われません。ボタンは上に置かれ、ゲームがメニューボタンを隠したときはその場所に置かれます。</string>
+    <string name="opt_menu_place_extend_hint">拡張では使われません。設定ボタンは下に置かれ、ゲームのゲームメニューボタンは上に移ります。</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>
@@ -817,6 +817,7 @@
     <string name="opt_layout_off_hint">2つ目の画面にGamePadの映像かテレビの映像が出ている間は使われません。</string>
     <string name="opt_second_screen_off_hint">2つ目の画面にGamePadの映像が出ているときだけ使われます（Wii U GamePadの画面：2つ目の画面）。</string>
     <string name="opt_menu_button_look_off_hint">メニューボタンが下画面にあるときだけ使われます。</string>
+    <string name="opt_menu_button_look_extend_hint">拡張では使われません。下の画面では常に設定ボタンが使われます。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_group_saving">セーブ</string>

@@ -220,8 +220,11 @@ final class CrashLogs {
         try {
             android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
             if (am == null) return true;
-            List<android.app.ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 1);
-            return exits.isEmpty() || ExitVerdict.driverMayHaveFailed(exits.get(0).getReason());
+            List<android.app.ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 5);
+            android.app.ApplicationExitInfo e = null;
+            for (android.app.ApplicationExitInfo x : exits)
+                if (!isRestarter(x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
+            return e == null || ExitVerdict.driverMayHaveFailed(e.getReason());
         } catch (RuntimeException e) {
             return true;
         }

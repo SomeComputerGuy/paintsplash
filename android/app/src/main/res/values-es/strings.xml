@@ -269,7 +269,7 @@
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
     <string name="opt_menu_place">Posición del botón de menú</string>
     <string name="opt_menu_place_hint">Dónde está el botón de menú. Si hay controles en pantalla en ese sitio, se coloca a su lado.</string>
-    <string name="opt_menu_place_extend_hint">No se usa en Ampliar: el botón está arriba, o en el sitio del botón de menú del juego cuando el juego lo oculta.</string>
+    <string name="opt_menu_place_extend_hint">No se usa en Ampliar: el botón de Ajustes está abajo y el botón de Menú del juego pasa arriba.</string>
     <string-array name="menu_places">
         <item>Arriba a la izquierda</item>
         <item>Arriba en el centro</item>
@@ -819,6 +819,7 @@
     <string name="opt_layout_off_hint">No se usa mientras la segunda pantalla muestra la imagen del GamePad o de TV.</string>
     <string name="opt_second_screen_off_hint">Solo se usa cuando la segunda pantalla muestra la imagen del GamePad (Pantalla del GamePad: Segunda pantalla).</string>
     <string name="opt_menu_button_look_off_hint">Solo se usa cuando el botón de menú está en la pantalla inferior.</string>
+    <string name="opt_menu_button_look_extend_hint">No se usa en Ampliar: la pantalla inferior usa siempre el botón de Ajustes.</string>
     <string name="opt_group_touch">Pantalla táctil</string>
     <string name="opt_group_sound">Sonido</string>
     <string name="opt_group_saving">Guardado</string>

@@ -418,8 +418,8 @@ void axfx_ss_save(ss::Writer& w) {
     w.u8(g_axfx_hooks_set); w.u32(g_axfx_alloc_hook); w.u32(g_axfx_free_hook);
 }
 void axfx_ss_load(ss::Reader r) {
-    g_axfx_hooks_set = r.u8() != 0; g_axfx_alloc_hook = r.u32(); g_axfx_free_hook = r.u32();
-    if (!r.ok) { g_axfx_hooks_set = false; g_axfx_alloc_hook = g_axfx_free_hook = 0; }
+    bool set = r.u8() != 0; uint32_t alloc = r.u32(), free_ = r.u32();
+    if (r.ok) { g_axfx_hooks_set = set; g_axfx_alloc_hook = alloc; g_axfx_free_hook = free_; }
 }
 HLE(snduser2, AXFXGetHooks) {
     std::lock_guard<std::recursive_mutex> lk(g_axfx_mutex);

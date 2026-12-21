@@ -193,8 +193,27 @@ final class GameFont {
                 String next = line.length() == 0 ? word : line + " " + word;
                 if (line.length() > 0 && widthOf(f, next) > room) {
                     out.add(line.toString());
-                    line = new StringBuilder(word);
-                } else line = new StringBuilder(next);
+                    line.setLength(0);
+                } else if (line.length() > 0) {
+                    line.append(' ').append(word);
+                    continue;
+                }
+                if (widthOf(f, word) <= room) {
+                    line.append(word);
+                    continue;
+                }
+                int w = 0;
+                for (int i = 0; i < word.length(); i++) {
+                    char c = word.charAt(i);
+                    int adv = f.glyphs.get(c).advance;
+                    if (line.length() > 0 && w + adv > room) {
+                        out.add(line.toString());
+                        line.setLength(0);
+                        w = 0;
+                    }
+                    line.append(c);
+                    w += adv;
+                }
             }
             out.add(line.toString());
         }

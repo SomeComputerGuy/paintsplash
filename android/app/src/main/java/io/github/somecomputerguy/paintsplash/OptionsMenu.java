@@ -150,15 +150,25 @@ final class OptionsMenu extends Dialog {
     private MenuBackground.Art art;
 
     private void showArt() {
-        art = MenuBackground.get();
-        if (art == null || sheet == null || artBg) return;
-        artBg = true;
+        if (sheet == null) return;
         MenuArt.Art look = MenuArt.get();
-        space = MenuArt.canDraw(look);
-        sheet.setBackground(space ? new MenuArt.SpaceDrawable(look.space) : new MenuBackground.Cover(art.bg));
-        sheet.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
-        if (hintLine != null) hintLine.setTextColor(MenuBackground.HINT);
-        cast.invalidate();
+        if (!space && MenuArt.canDraw(look)) {
+            space = true;
+            sheet.setBackground(new MenuArt.SpaceDrawable(look.space));
+            sheet.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        }
+        if (!artBg) {
+            art = MenuBackground.get();
+            if (art != null) {
+                artBg = true;
+                if (!space) {
+                    sheet.setBackground(new MenuBackground.Cover(art.bg));
+                    sheet.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+                    if (hintLine != null) hintLine.setTextColor(MenuBackground.HINT);
+                }
+                cast.invalidate();
+            }
+        }
     }
 
     private boolean outline() { return MenuArt.outlined(MenuArt.border(a.prefs)); }
@@ -258,7 +268,7 @@ final class OptionsMenu extends Dialog {
         @Override
         protected void onDraw(android.graphics.Canvas canvas) {
             drawPeekers(canvas);
-            if (!artBg || footTabs[0] == null || footTabs[1] == null) return;
+            if (!artBg || art == null || footTabs[0] == null || footTabs[1] == null) return;
             android.graphics.Rect q = box(footTabs[0]), b = box(footTabs[1]);
             float bottom = Math.min(q.bottom, getHeight());
             float[][] at = MenuBackground.row(art.seen, q.right, b.left, bottom, bottom - q.top, tabH * 0.12f);
@@ -277,7 +287,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void artDone() {
-        if (--artPending > 0 || loading == null) return;
+        if (--artPending > 0 || loading == null || closing || !isShowing()) return;
         ((ViewGroup) loading.getParent()).removeView(loading);
         loading = null;
         showArt();
@@ -830,7 +840,8 @@ final class OptionsMenu extends Dialog {
 
     void closeToGame() {
         if (closing || !atStart && a.askRestartForPacks(this::closeToGame)) return;
-        if (!MenuRules.menuFx(atStart, a.inFront())) {
+        if (loading != null || !MenuRules.menuFx(atStart, a.inFront())) {
+            closing = true;
             dismiss();
             return;
         }
@@ -839,12 +850,15 @@ final class OptionsMenu extends Dialog {
         MenuMusic.fadeOut(MenuRules.frames(MenuRules.CLOSE_FRAMES));
         slideSide = MenuRules.side(SIDES);
         a.menuClosing();
-        slide(root, root.getTranslationX(), slideSide * windowWidth(), MenuRules.CLOSE_FRAMES, this::dismiss);
+        slide(root, root.getTranslationX(), slideSide * windowWidth(), MenuRules.CLOSE_FRAMES, () -> {
+            if (isShowing() && !a.isDestroyed()) dismiss();
+        });
     }
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) { return closing || super.dispatchTouchEvent(e); }
 
+    private boolean pausedGame;
     private boolean onlyOnGamePad;
 
     void onlyOnGamePad(boolean on) {
@@ -863,7 +877,8 @@ final class OptionsMenu extends Dialog {
         a.menuPace();
         boolean fx = MenuRules.menuFx(atStart, a.inFront());
         if (fx) slideSide = MenuRules.side(SIDES);
-        a.menuShown(true);
+        pausedGame = !atStart;
+        a.menuShown(true, pausedGame);
         if (fx) {
             sound(MenuSounds.OPEN);
             root.setTranslationX(slideSide * windowWidth());
@@ -876,7 +891,8 @@ final class OptionsMenu extends Dialog {
     protected void onStop() {
         if (screens != null) screens.stop();
         MainActivity.dialogGone(this);
-        a.menuShown(false);
+        a.menuShown(false, pausedGame);
+        pausedGame = false;
         ((android.hardware.input.InputManager) a.getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(devices);
         super.onStop();
     }
@@ -1353,6 +1369,10 @@ final class OptionsMenu extends Dialog {
             r.addView(new View(getContext()), blp);
         }
         TextView load = smallButton(a.getString(R.string.opt_slot_load), used && compatible, v -> {
+            if (pausedGame) {
+                pausedGame = false;
+                a.releaseMenuPause();
+            }
             Native.loadState(n);
             if (atStart) {
                 loadChosen = true;
@@ -1538,7 +1558,9 @@ final class OptionsMenu extends Dialog {
             if (!bottom) dimLast();
             boolean look = MenuRules.lookLive(bottom, a.menuBottom(), a.drcShape());
             indentNext = true;
-            choice(R.string.opt_menu_button_look, look ? R.string.opt_menu_button_look_hint : R.string.opt_menu_button_look_off_hint,
+            choice(R.string.opt_menu_button_look, look ? R.string.opt_menu_button_look_hint
+                    : bottom && a.menuBottom() && a.drcShape() == DrcShape.EXTEND ? R.string.opt_menu_button_look_extend_hint
+                    : R.string.opt_menu_button_look_off_hint,
                     a.getResources().getStringArray(R.array.menu_button_looks), MenuRules.look(bottom, a.menuBottom(), a.drcShape(), MenuArt.buttonLook(a.prefs)), a::setMenuButtonLook);
             if (!look) dimLast();
         }

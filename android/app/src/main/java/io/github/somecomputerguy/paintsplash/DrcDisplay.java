@@ -424,6 +424,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 return;
             }
             Runnable show = () -> {
+                if (screen != Screen.this) return;
                 int vw = menuView.getWidth(), vh = menuView.getHeight();
                 if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) return;
                 float[] fit = new float[4];
@@ -431,13 +432,20 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 extendView.show(DrcExtend.get(), MenuArt.get(), fit);
                 menuView.invalidate();
             };
-            MenuArt.prepare(activity, () -> GameFont.prepare(activity, () -> DrcExtend.prepare(activity, () -> {
-                show.run();
-                if (MenuArt.canDraw(MenuArt.get())) MenuLineup.prepare(activity, () -> {});
-            })));
+            MenuArt.prepare(activity, () -> {
+                if (screen != Screen.this) return;
+                GameFont.prepare(activity, () -> {
+                    if (screen != Screen.this) return;
+                    DrcExtend.prepare(activity, () -> {
+                        if (screen != Screen.this) return;
+                        show.run();
+                        if (MenuArt.canDraw(MenuArt.get())) MenuLineup.prepare(activity, () -> {});
+                    });
+                });
+            });
         }
 
-        private boolean lineWanted() { return activity.menuOpen() && !tv && !remoteActive.getAsBoolean() && lineView != null; }
+        private boolean lineWanted() { return screen == Screen.this && activity.menuOpen() && !tv && !remoteActive.getAsBoolean() && lineView != null; }
 
         private void lineChanged() {
             if (!lineWanted()) {
@@ -453,6 +461,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         private void lineShow() {
+            if (screen != Screen.this) return;
             MenuArt.Art look = MenuArt.get();
             boolean on = lineWanted() && MenuArt.canDraw(look), in = on && lineView.getVisibility() != View.VISIBLE;
             lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);

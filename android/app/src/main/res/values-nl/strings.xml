@@ -265,7 +265,7 @@
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_menu_place">Plaats van de menuknop</string>
     <string name="opt_menu_place_hint">Waar de menuknop staat. Staat daar besturing op het scherm, dan schuift hij ernaast.</string>
-    <string name="opt_menu_place_extend_hint">Niet gebruikt in Uitbreiden: de knop staat boven, of op de plek van de menuknop van het spel als die verborgen is.</string>
+    <string name="opt_menu_place_extend_hint">Niet gebruikt in Uitbreiden: de Instellingen-knop staat onderaan en de Spelmenu-knop van het spel verhuist naar boven.</string>
     <string-array name="menu_places">
         <item>Linksboven</item>
         <item>Midden boven</item>
@@ -298,7 +298,7 @@
     <string name="drc_open_menu">Spelmenu</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
-    <string name="opt_pad_hint">Controller: Select of Home opent en sluit · L / R tabbladen · D-pad beweegt en wijzigt · rechts kiest · onder gaat terug</string>
+    <string name="opt_pad_hint">Controller: houd Select ingedrukt of druk op Home om te openen en sluiten · L / R tabbladen · D-pad beweegt en wijzigt · rechts kiest · onder gaat terug</string>
     <string name="opt_perf">Prestatieweergave</string>
     <string name="opt_perf_hint">Framerate, belasting en temperaturen</string>
     <string name="opt_perf_move">Weergave verplaatsen</string>
@@ -809,6 +809,7 @@
     <string name="opt_layout_off_hint">Niet gebruikt zolang het tweede scherm het GamePad-beeld of tv-beeld toont.</string>
     <string name="opt_second_screen_off_hint">Alleen gebruikt als het tweede scherm het GamePad-beeld toont (GamePad-scherm: Tweede scherm).</string>
     <string name="opt_menu_button_look_off_hint">Alleen gebruikt als de menuknop op het onderste scherm staat.</string>
+    <string name="opt_menu_button_look_extend_hint">Niet gebruikt in Uitbreiden: het onderste scherm gebruikt altijd de Instellingen-knop.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_group_saving">Opslaan</string>

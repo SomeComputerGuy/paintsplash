@@ -269,7 +269,7 @@
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Position der Menütaste</string>
     <string name="opt_menu_place_hint">Wo die Menütaste sitzt. Liegen dort Bildschirm-Tasten, rückt sie daneben.</string>
-    <string name="opt_menu_place_extend_hint">In „Erweitern“ ungenutzt: Die Taste sitzt oben oder an der Stelle der Menütaste des Spiels, wenn es sie ausblendet.</string>
+    <string name="opt_menu_place_extend_hint">In „Erweitern“ ungenutzt: Die Einstellungen-Taste sitzt unten, und die Spielmenü-Taste des Spiels wandert nach oben.</string>
     <string-array name="menu_places">
         <item>Oben links</item>
         <item>Oben Mitte</item>
@@ -819,6 +819,7 @@
     <string name="opt_layout_off_hint">Ungenutzt, solange der zweite Bildschirm das GamePad- oder TV-Bild zeigt.</string>
     <string name="opt_second_screen_off_hint">Nur genutzt, wenn der zweite Bildschirm das GamePad-Bild zeigt (GamePad-Bildschirm: Zweiter Bildschirm).</string>
     <string name="opt_menu_button_look_off_hint">Nur genutzt, wenn die Menütaste auf dem unteren Bildschirm ist.</string>
+    <string name="opt_menu_button_look_extend_hint">In „Erweitern“ ungenutzt: Der untere Bildschirm nutzt immer die Einstellungen-Taste.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Ton</string>
     <string name="opt_group_saving">Speichern</string>

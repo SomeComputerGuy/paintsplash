@@ -269,7 +269,7 @@
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_menu_place">Положение кнопки меню</string>
     <string name="opt_menu_place_hint">Где находится кнопка меню. Если там есть кнопки на экране, она сдвигается рядом.</string>
-    <string name="opt_menu_place_extend_hint">Не используется в «Расширить»: кнопка стоит вверху или на месте кнопки меню игры, когда игра её скрывает.</string>
+    <string name="opt_menu_place_extend_hint">Не используется в «Расширить»: кнопка «Настройки» стоит внизу, а игровая кнопка «Меню игры» переносится наверх.</string>
     <string-array name="menu_places">
         <item>Вверху слева</item>
         <item>Вверху по центру</item>
@@ -822,6 +822,7 @@
     <string name="opt_layout_off_hint">Не используется, пока второй экран показывает картинку GamePad или картинку ТВ.</string>
     <string name="opt_second_screen_off_hint">Используется, только когда второй экран показывает картинку GamePad (Экран GamePad: Второй экран).</string>
     <string name="opt_menu_button_look_off_hint">Используется, только когда кнопка меню на нижнем экране.</string>
+    <string name="opt_menu_button_look_extend_hint">Не используется в «Расширить»: на нижнем экране всегда используется кнопка «Настройки».</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_group_sound">Звук</string>
     <string name="opt_group_saving">Сохранение</string>

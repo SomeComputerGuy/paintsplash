@@ -111,6 +111,12 @@ final class DrcExtend {
         boolean wasRainbow;
         float rainbowFrom;
 
+        void reset() {
+            shown = rainbow = open = rainbowFrom = 0;
+            button = 1;
+            wasRainbow = false;
+        }
+
         void step(float screen, float dt, float now) {
             boolean on = cover(screen), with = withButton(screen);
             open = toward(open, openTarget(screen), dt / LABEL_FADE);
@@ -365,12 +371,14 @@ final class DrcExtend {
             if (art == null || picture == null) {
                 a = null;
                 shader = null;
+                motion.reset();
                 end();
                 setVisibility(GONE);
                 return;
             }
             if (art != a) {
                 a = art;
+                motion.reset();
                 shader = new android.graphics.RuntimeShader(MenuArt.SHADER);
                 shader.setInputShader("tint", MenuArt.SpaceDrawable.tiled(art.space.tint));
                 shader.setInputShader("mask", MenuArt.SpaceDrawable.tiled(art.space.mask));
@@ -418,11 +426,12 @@ final class DrcExtend {
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            if (o == null && getWidth() > 0 && getHeight() > 0) o = DrcExtend.layout(getWidth(), getHeight());
             int act = e.getActionMasked();
             if (settingsDown) {
-                boolean in = o.button.contains(e.getX(), e.getY());
+                boolean in = o != null && o.button.contains(e.getX(), e.getY());
                 if (act == MotionEvent.ACTION_UP && in) settings.open();
-                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) settingsDown = false;
+                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || o == null) settingsDown = false;
                 invalidate();
                 return true;
             }
@@ -445,7 +454,7 @@ final class DrcExtend {
             }
             if (pointer == -1) return true;
             int i = e.findPointerIndex(pointer);
-            boolean up = act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || i < 0
+            boolean up = act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || i < 0 || o == null
                     || (act == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.getActionIndex()) == pointer);
             if (up) {
                 end();

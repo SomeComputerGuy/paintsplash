@@ -52,9 +52,9 @@ final class Profiles {
         e.putInt(KEY, profile);
     }
 
-    static boolean firstStart(SharedPreferences p) {
+    static boolean firstStart(SharedPreferences p, boolean existing) {
         if (p.contains(KEY)) return false;
-        int profile = byDefault(thisDevice());
+        int profile = existing ? CUSTOM : byDefault(thisDevice());
         SharedPreferences.Editor e = p.edit();
         write(e, profile);
         e.commit();

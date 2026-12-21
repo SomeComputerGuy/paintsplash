@@ -271,7 +271,7 @@
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button position</string>
     <string name="opt_menu_place_hint">Where the menu button sits. If on-screen controls are in the way, it moves beside them.</string>
-    <string name="opt_menu_place_extend_hint">Not used in Extend: the button sits at the top, or in the game\'s Open Menu spot when the game hides it.</string>
+    <string name="opt_menu_place_extend_hint">Not used in Extend: the Settings button sits at the bottom, and the game\'s Game Menu button moves to the top.</string>
     <string-array name="menu_places">
         <item>Top left</item>
         <item>Top center</item>
@@ -304,7 +304,7 @@
     <string name="drc_open_menu">Game Menu</string>
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
-    <string name="opt_pad_hint">Controller: Select or Home opens and closes · L / R tabs · D-pad moves and changes · right selects · bottom goes back</string>
+    <string name="opt_pad_hint">Controller: hold Select or press Home to open and close · L / R tabs · D-pad moves and changes · right selects · bottom goes back</string>
     <string name="opt_perf">Performance overlay</string>
     <string name="opt_perf_hint">Frame rate, load and temperatures</string>
     <string name="opt_perf_move">Move the overlay</string>
@@ -821,6 +821,7 @@
     <string name="opt_layout_off_hint">Not used while the second screen shows the GamePad or TV picture.</string>
     <string name="opt_second_screen_off_hint">Only used while the second screen shows the GamePad picture (GamePad screen: Second screen).</string>
     <string name="opt_menu_button_look_off_hint">Only used when the menu button is on the bottom screen.</string>
+    <string name="opt_menu_button_look_extend_hint">Not used in Extend: the bottom screen always uses the Settings button.</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_group_sound">Sound</string>
     <string name="opt_group_saving">Saving</string>

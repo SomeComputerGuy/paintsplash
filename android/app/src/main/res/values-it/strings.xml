@@ -269,7 +269,7 @@
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_menu_place">Posizione del tasto menu</string>
     <string name="opt_menu_place_hint">Dove si trova il tasto menu. Se lì ci sono comandi su schermo, si sposta accanto.</string>
-    <string name="opt_menu_place_extend_hint">Non usata in Estendi: il tasto sta in alto, o al posto del tasto menu del gioco quando il gioco lo nasconde.</string>
+    <string name="opt_menu_place_extend_hint">Non usata in Estendi: il tasto Impostazioni sta in basso e il tasto Menu di gioco si sposta in alto.</string>
     <string-array name="menu_places">
         <item>In alto a sinistra</item>
         <item>In alto al centro</item>
@@ -819,6 +819,7 @@
     <string name="opt_layout_off_hint">Non si usa mentre il secondo schermo mostra l\'immagine del GamePad o l\'immagine TV.</string>
     <string name="opt_second_screen_off_hint">Si usa solo quando il secondo schermo mostra l\'immagine del GamePad (Schermo del GamePad: Secondo schermo).</string>
     <string name="opt_menu_button_look_off_hint">Si usa solo quando il tasto menu è sullo schermo in basso.</string>
+    <string name="opt_menu_button_look_extend_hint">Non usata in Estendi: lo schermo inferiore usa sempre il tasto Impostazioni.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Audio</string>
     <string name="opt_group_saving">Salvataggio</string>

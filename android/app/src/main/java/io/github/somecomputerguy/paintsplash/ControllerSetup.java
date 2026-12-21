@@ -243,7 +243,7 @@ final class ControllerSetup {
                 .message(s(R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT)))
                 .content(box)
                 .button(R.string.cs_change, then(() -> printedLetters(0, new int[4], new int[4], null)))
-                .button(R.string.cs_done, InputMapper.odinThor(dev) && Profiles.thisDevice() ? then(this::profile) : null);
+                .button(R.string.cs_done, InputMapper.odinThor(dev) && Profiles.thisDevice() && Profiles.current(a.prefs) != Profiles.AYN_THOR ? then(this::profile) : null);
         // every button is being tried here, so the bar's buttons are pressed by holding one: Start Done, Select Change
         // (shown pressed while held; 0.8 s)
         Runnable[] hold = {null};

@@ -269,7 +269,7 @@
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Position du bouton de menu</string>
     <string name="opt_menu_place_hint">Où se trouve le bouton de menu. Si des commandes à l\'écran sont à cet endroit, il se place à côté.</string>
-    <string name="opt_menu_place_extend_hint">Inutilisé en mode Étendre : le bouton est en haut, ou à la place du bouton de menu du jeu quand le jeu le cache.</string>
+    <string name="opt_menu_place_extend_hint">Inutilisé en mode Étendre : le bouton Paramètres est en bas, et le bouton Menu du jeu passe en haut.</string>
     <string-array name="menu_places">
         <item>En haut à gauche</item>
         <item>En haut au centre</item>
@@ -819,6 +819,7 @@
     <string name="opt_layout_off_hint">Inutilisé tant que le deuxième écran affiche l\'image du GamePad ou l\'image TV.</string>
     <string name="opt_second_screen_off_hint">Utilisé seulement quand le deuxième écran affiche l\'image du GamePad (Écran du GamePad : Deuxième écran).</string>
     <string name="opt_menu_button_look_off_hint">Utilisé seulement quand le bouton de menu est sur l\'écran du bas.</string>
+    <string name="opt_menu_button_look_extend_hint">Inutilisé en mode Étendre : l\'écran du bas utilise toujours le bouton Paramètres.</string>
     <string name="opt_group_touch">Écran tactile</string>
     <string name="opt_group_sound">Son</string>
     <string name="opt_group_saving">Sauvegarde</string>

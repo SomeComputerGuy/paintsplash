@@ -770,25 +770,32 @@ HLE(nn_save, SAVEOpenDir) {
     ret(c, open_dir(gp, arg(c, 4)));
 }
 
-int fs_save_writes() {
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
+static int save_writes_locked() {
     int n = g_committing;
     for (auto& [h, f] : g_files) n += !f.final_host.empty();
     return n;
 }
 
-bool fs_save_busy(std::chrono::steady_clock::time_point now) {
-    if (fs_save_writes() > 0) return true;
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
+static bool save_busy_locked(std::chrono::steady_clock::time_point now) {
+    if (save_writes_locked() > 0) return true;
     return g_last_commit.time_since_epoch().count() && now - g_last_commit < std::chrono::milliseconds(500);
+}
+
+int fs_save_writes() {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    return save_writes_locked();
+}
+
+bool fs_save_busy(std::chrono::steady_clock::time_point now) {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    return save_busy_locked(now);
 }
 
 bool fs_save_write_holds(std::chrono::steady_clock::time_point now) {
     static std::chrono::steady_clock::time_point since;
     static bool open = false;
-    const bool writing = fs_save_writes() > 0;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
-    if (!writing) {
+    if (!save_busy_locked(now)) {
         open = false;
         return false;
     }

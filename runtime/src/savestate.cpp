@@ -877,7 +877,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     gx2_ss_load(r);
     r = s->section(kSecBoss);
     boss_ss_load(r);
-    axfx_ss_load(s->section(kSecAxfx));
+    if (s->sections.count(kSecAxfx)) axfx_ss_load(s->section(kSecAxfx));
     {  // the calendar clock continues from the state's (os_time::restored_bias)
         Reader t = s->section(kSecOsTime);
         const bool has = s->sections.count(kSecOsTime) != 0;
@@ -1195,7 +1195,8 @@ static void stand_still() {
         lk.unlock();
         take_requests();
         lk.lock();
-        retry = g_save_req.load() || g_load_ready;
+        if (g_load_ready) break;
+        retry = g_save_req.load() != 0;
     }
     g_paused = false;
     g_hold_cv.notify_all();
@@ -1258,7 +1259,12 @@ void service(Cpu* c) {
             }
         }
     }
-    if (g_pause.load() && !fs_save_write_holds(std::chrono::steady_clock::now())) stand_still();
+    bool load_waiting;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        load_waiting = g_load_ready != nullptr;
+    }
+    if (g_pause.load() && !load_waiting && !fs_save_write_holds(std::chrono::steady_clock::now())) stand_still();
     take_requests();
 }
 
