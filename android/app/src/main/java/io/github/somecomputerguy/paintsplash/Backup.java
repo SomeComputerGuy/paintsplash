@@ -136,10 +136,16 @@ final class Backup {
         }
     }
 
+    private static boolean safeLeafName(String n) {
+        return n != null && !n.isEmpty() && !n.equals(".") && !n.equals("..")
+                && n.indexOf('/') < 0 && n.indexOf('\\') < 0 && n.indexOf('\0') < 0;
+    }
+
     static Found fromFiles(List<String> names, List<Uri> uris, String from) {
         Found f = new Found();
         for (int i = 0; i < names.size(); i++) {
             String n = names.get(i);
+            if (!safeLeafName(n)) continue;
             if (STATE_FILE.matcher(n).matches()) f.states.put(n, uris.get(i));
             else f.saveUser.put(n, uris.get(i));
         }
@@ -160,8 +166,8 @@ final class Backup {
                 if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many entries in the backup zip");
                 String n = e.getName();
                 if (e.isDirectory()) continue;
-                if (n.startsWith("save/user/") && n.indexOf('/', 10) < 0) f.saveUser.put(n.substring(10), Uri.EMPTY);
-                else if (n.startsWith("save/common/") && n.indexOf('/', 12) < 0) f.saveCommon.put(n.substring(12), Uri.EMPTY);
+                if (n.startsWith("save/user/") && safeLeafName(n.substring(10))) f.saveUser.put(n.substring(10), Uri.EMPTY);
+                else if (n.startsWith("save/common/") && safeLeafName(n.substring(12))) f.saveCommon.put(n.substring(12), Uri.EMPTY);
                 else if (n.startsWith("states/") && STATE_FILE.matcher(n.substring(7)).matches()) f.states.put(n.substring(7), Uri.EMPTY);
                 else if (n.equals("settings.properties")) f.hasSettings = true;
             }
