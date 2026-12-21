@@ -110,7 +110,7 @@ final class DrcExtend {
         java.util.Arrays.fill(out, 0, 6, 0f);
         float w = ease(rainbow);
         MenuArt.sample(s, 0, 0, 1 - w, out);
-        MenuArt.sample(s, 1, since * FPS, w, out);
+        MenuArt.sample(s, 1, Math.max(0, since) * FPS, w, out);
     }
 
     static int[] order(int n) {

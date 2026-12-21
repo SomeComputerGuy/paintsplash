@@ -212,7 +212,7 @@ final class MenuArt {
     static void sample(Space s, int star, float frame, float w, float[] out) {
         float[] c = s.colours[star];
         int n = c.length / 6;
-        float at = (frame % s.frames[star]) / s.step;
+        float at = (((frame % s.frames[star]) + s.frames[star]) % s.frames[star]) / s.step;
         int i = (int) at % n, j = (i + 1) % n;
         float f = at - (int) at;
         for (int k = 0; k < 6; k++) out[k] += w * (c[i * 6 + k] + (c[j * 6 + k] - c[i * 6 + k]) * f);
