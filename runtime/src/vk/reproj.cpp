@@ -1103,6 +1103,7 @@ bool ensure_grid(uint32_t w, uint32_t h, uint32_t cols, uint32_t rows) {
         fi.layers = 1;
         if (vkCreateFramebuffer(R.device, &fi, nullptr, &S.gridFb) != VK_SUCCESS) {
             S.gridFb = VK_NULL_HANDLE;
+            release_grid_targets();
             return false;
         }
     }
@@ -1129,8 +1130,11 @@ bool ensure_grid(uint32_t w, uint32_t h, uint32_t cols, uint32_t rows) {
     ai.usage = VMA_MEMORY_USAGE_AUTO;
     ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
     VmaAllocationInfo info{};
-    if (vmaCreateBuffer(R.vma, &bi, &ai, &S.gridIndex, &S.gridIndexAlloc, &info) != VK_SUCCESS || !info.pMappedData) {
+    const VkResult made = vmaCreateBuffer(R.vma, &bi, &ai, &S.gridIndex, &S.gridIndexAlloc, &info);
+    if (made != VK_SUCCESS || !info.pMappedData) {
+        if (made == VK_SUCCESS) vmaDestroyBuffer(R.vma, S.gridIndex, S.gridIndexAlloc);
         S.gridIndex = VK_NULL_HANDLE;
+        S.gridIndexAlloc = VK_NULL_HANDLE;
         return false;
     }
     std::memcpy(info.pMappedData, idx.data(), idx.size() * 4);
