@@ -145,7 +145,7 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         if (s.name == ".text") text = &s;
     if (!text) return err = "no .text section", false;
     textLo = text->addr;
-    textHi = text->addr + (uint32_t)text->data.size();
+    textHi = text->addr + ((uint32_t)text->data.size() & ~3u);
     std::vector<uint8_t> textBytes = text->data, cave;
     const CodePatch* pt = patch;  // (nullptr for the unpatched layout, compile.cpp)
     if (pt && pt->caveHi > pt->caveLo) {
@@ -292,9 +292,9 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
     for (auto& [t, refs] : codeRefs) {
         bool near = false;
         for (auto& [site, inTextSec] : refs) near |= inTextSec && site >= t - 40 && site < t;
-        if (!near || t - 4 < textLo || word(t - 4) != 0x4E800420u) continue;
+        if (!near || t < textLo || t - textLo < 4 || word(t - 4) != 0x4E800420u) continue;
         int count = -1;
-        for (int k = 2; k < 12; k++) {
+        for (int k = 2; k < 12 && t - textLo >= 4u * k; k++) {
             uint32_t w = word(t - 4 * k);
             if ((w >> 26) == 10) { count = (int)(w & 0xFFFF) + 1; break; }
         }
@@ -305,7 +305,8 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
     for_each_word([&](uint32_t a, uint32_t w) {
         if (prev == 0x48000005u && (w & 0xFC1FFFFFu) == 0x7C0802A6u) held[(w >> 21) & 31] = a;
         prev = w;
-        if (w != 0x4E800420u || jumpTables.count(a) || held.empty() || !inText(a - 48)) return;
+        const uint32_t regionLo = a >= textLo ? textLo : caveLo;
+        if (w != 0x4E800420u || jumpTables.count(a) || held.empty() || a - regionLo < 48) return;
         uint32_t t = 0, size = 0;
         int count = -1;
         for (uint32_t k = 1; k < 12; k++) {
