@@ -2,7 +2,7 @@ package io.github.somecomputerguy.paintsplash;
 
 final class DrcShape {
     static final int FIT = 0, STRETCH = 1, EXTEND = 2;
-    static final int DEFAULT = FIT;
+    static final int DEFAULT = EXTEND;
 
     private DrcShape() {}
 
