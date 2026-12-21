@@ -251,7 +251,6 @@
     <string name="opt_page_quality">Qualité d\'image</string>
     <string name="opt_page_quality_hint">Occlusion ambiante, ombres, bloom, filtrage des textures</string>
     <string name="opt_page_screen">Écrans</string>
-    <string name="opt_page_screen_hint">Disposition de l\'écran, écran du GamePad, format, écran large</string>
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_states">États</string>
     <string name="opt_page_backup">Sauvegarde et restauration</string>
@@ -286,7 +285,7 @@
         <item>Bandes</item>
         <item>Papier</item>
     </string-array>
-    <string name="opt_menu_button_look">Bouton de menu du bas</string>
+    <string name="opt_menu_button_look">Apparence du bouton de menu</string>
     <string name="opt_menu_button_look_hint">Aspect du bouton de menu sur l\'écran du bas : transparent comme celui du haut, ou un bouton Paramètres comme celui du jeu.</string>
     <string-array name="menu_button_looks">
         <item>Transparent</item>
@@ -675,8 +674,8 @@
     <string name="pad_title">GamePad pour un autre appareil</string>
     <string name="opt_page_devices">Autres appareils</string>
     <string name="opt_page_devices_hint">Utiliser un autre téléphone, une tablette ou une TV sur le même réseau Wi-Fi comme GamePad ou comme écran</string>
-    <string name="devices_note">Un appareil fait tourner le jeu. Les autres le rejoignent sur le même réseau Wi-Fi.\n\nLe jeu ici, l\'image sur une TV ou une tablette : activez « D\'autres peuvent rejoindre » ci-dessous. Puis, sur la TV ou la tablette, choisissez Jeu &gt; Autres appareils &gt; Être l\'écran d\'un autre appareil.\n\nLe jeu sur une TV, cet appareil comme GamePad : choisissez « Jouer sur un autre écran ».\n\nUn appareil sans le jeu peut rejoindre tout de suite : appui long sur l\'icône de l\'app, puis GamePad ou Écran, ou les boutons de son écran de configuration.</string>
-    <string name="devices_note_tv">Un appareil fait tourner le jeu. Les autres le rejoignent sur le même réseau Wi-Fi.\n\nLe jeu ici, un téléphone ou une tablette comme GamePad : laissez « D\'autres peuvent rejoindre » activé. Sur le téléphone ou la tablette, choisissez Jeu &gt; Autres appareils &gt; Jouer sur un autre écran, ou faites un appui long sur l\'icône de l\'app et choisissez GamePad.\n\nLe jeu sur un téléphone, cette TV comme écran : sur le téléphone, activez Jeu &gt; Autres appareils &gt; D\'autres peuvent rejoindre, puis choisissez ici « Être l\'écran d\'un autre appareil ».</string>
+    <string name="devices_note">Un appareil fait tourner le jeu. Les autres le rejoignent sur le même réseau Wi-Fi.\n\nLe jeu ici, l\'image sur une TV ou une tablette : activez « D\'autres peuvent rejoindre » ci-dessous. Puis, sur la TV ou la tablette, choisissez Graphismes &gt; Autres appareils &gt; Être l\'écran d\'un autre appareil.\n\nLe jeu sur une TV, cet appareil comme GamePad : choisissez « Jouer sur un autre écran ».\n\nUn appareil sans le jeu peut rejoindre tout de suite : appui long sur l\'icône de l\'app, puis GamePad ou Écran, ou les boutons de son écran de configuration.</string>
+    <string name="devices_note_tv">Un appareil fait tourner le jeu. Les autres le rejoignent sur le même réseau Wi-Fi.\n\nLe jeu ici, un téléphone ou une tablette comme GamePad : laissez « D\'autres peuvent rejoindre » activé. Sur le téléphone ou la tablette, choisissez Graphismes &gt; Autres appareils &gt; Jouer sur un autre écran, ou faites un appui long sur l\'icône de l\'app et choisissez GamePad.\n\nLe jeu sur un téléphone, cette TV comme écran : sur le téléphone, activez Graphismes &gt; Autres appareils &gt; D\'autres peuvent rejoindre, puis choisissez ici « Être l\'écran d\'un autre appareil ».</string>
     <string name="opt_pad_host">D\'autres peuvent rejoindre</string>
     <string name="opt_pad_host_hint">Permet à d\'autres appareils avec l\'app sur le même réseau Wi-Fi de rejoindre comme GamePad ou comme écran</string>
     <string name="opt_pad_play">Jouer sur un autre écran</string>
@@ -684,7 +683,7 @@
     <string name="pad_become_text">Le jeu ici est sauvegardé et fermé. Cet appareil cherche ensuite des appareils avec l\'app sur le même réseau Wi-Fi.</string>
     <string name="pad_become">Chercher</string>
     <string name="pad_searching">Recherche d\'appareils avec l\'app sur ce réseau Wi-Fi…</string>
-    <string name="pad_none_hint">Sur l\'autre appareil, ouvrez l\'app et activez Jeu &gt; Autres appareils &gt; D\'autres peuvent rejoindre. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
+    <string name="pad_none_hint">Sur l\'autre appareil, ouvrez l\'app et activez Graphismes &gt; Autres appareils &gt; D\'autres peuvent rejoindre. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
     <string name="pad_address">Saisir l\'adresse…</string>
     <string name="pad_address_hint">L\'adresse de l\'autre appareil sur le réseau (par exemple 192.168.1.20), s\'il n\'est pas trouvé tout seul :</string>
     <string name="pad_leave_search">Arrêter la recherche et revenir au début ?</string>
@@ -760,8 +759,8 @@
     <string name="choice_pad_text">Un autre appareil fait tourner le jeu, celui-ci est son GamePad.</string>
     <string name="choice_screen">Attendre un appareil</string>
     <string name="choice_screen_text">Cet appareil affiche le jeu d\'un téléphone ou d\'une tablette qui le rejoint.</string>
-    <string name="choice_later">Cette page s\'affiche à chaque démarrage. Pour changer cela : Jeu &gt; Autres appareils &gt; Choisir au démarrage.</string>
-    <string name="pad_none_hint_screen">Sur le téléphone ou la tablette avec le jeu, choisissez Jeu &gt; Autres appareils &gt; Afficher sur un autre écran, puis cet appareil. Ou activez-y « D\'autres peuvent rejoindre » : cet appareil rejoint alors le premier qu\'il trouve. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
+    <string name="choice_later">Cette page s\'affiche à chaque démarrage. Pour changer cela : Graphismes &gt; Autres appareils &gt; Choisir au démarrage.</string>
+    <string name="pad_none_hint_screen">Sur le téléphone ou la tablette avec le jeu, choisissez Graphismes &gt; Autres appareils &gt; Afficher sur un autre écran, puis cet appareil. Ou activez-y « D\'autres peuvent rejoindre » : cet appareil rejoint alors le premier qu\'il trouve. Les deux appareils doivent être sur le même réseau Wi-Fi.</string>
     <string name="receiver_close">Fermer</string>
     <string name="receiver_leave">Arrêter de chercher et fermer ?</string>
     <string name="search_splash">Plouf !</string>
@@ -818,4 +817,9 @@
         <item>Paysage</item>
         <item>Paysage inversé</item>
     </string-array>
+    <string name="opt_layout_off_hint">Inutilisé tant que le deuxième écran affiche l\'image du GamePad ou l\'image TV.</string>
+    <string name="opt_second_screen_off_hint">Utilisé seulement quand le deuxième écran affiche l\'image du GamePad (Écran du GamePad : Deuxième écran).</string>
+    <string name="opt_menu_button_look_off_hint">Utilisé seulement quand le bouton de menu est sur l\'écran du bas.</string>
+    <string name="opt_group_touch">Écran tactile</string>
+    <string name="opt_group_sound">Son</string>
 </resources>

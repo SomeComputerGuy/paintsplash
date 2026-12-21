@@ -256,7 +256,7 @@ final class MenuArt {
         private final android.graphics.RuntimeShader shader = new android.graphics.RuntimeShader(SHADER);
         private final Paint paint = new Paint();
         private final float[] c = new float[6];
-        private final Runnable tick = this::invalidateSelf;
+        private final Pacer pacer = new Pacer(this::invalidateSelf);
 
         SpaceDrawable(Space s) {
             this.s = s;
@@ -284,13 +284,47 @@ final class MenuArt {
             shader.setFloatUniform("scale", 1080f / b.height());
             shader.setFloatUniform("light", 0f);
             canvas.drawRect(b, paint);
-            unscheduleSelf(tick);
-            scheduleSelf(tick, SystemClock.uptimeMillis() + 33);
+            pacer.next();
         }
 
         @Override public void setAlpha(int alpha) {}
         @Override public void setColorFilter(ColorFilter cf) {}
         @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    }
+
+    static volatile int fps = 30;
+
+    static final long PACE_SLACK = 1_000_000;
+
+    static long pace(long next, long now, long period) {
+        if (now < next - PACE_SLACK) return -1;
+        return now - next > period ? now + period : next + period;
+    }
+
+    static final class Pacer implements android.view.Choreographer.FrameCallback {
+        private final Runnable draw;
+        private long next;
+        private boolean posted;
+
+        Pacer(Runnable draw) { this.draw = draw; }
+
+        void next() {
+            if (posted) return;
+            posted = true;
+            android.view.Choreographer.getInstance().postFrameCallback(this);
+        }
+
+        @Override
+        public void doFrame(long now) {
+            posted = false;
+            long at = pace(next, now, 1_000_000_000L / fps);
+            if (at < 0) {
+                next();
+                return;
+            }
+            next = at;
+            draw.run();
+        }
     }
 
     static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label, float[] idle) {

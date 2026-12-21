@@ -251,7 +251,6 @@
     <string name="opt_page_quality">Bildqualität</string>
     <string name="opt_page_quality_hint">Umgebungsverdeckung, Schatten, Bloom, Texturfilterung</string>
     <string name="opt_page_screen">Bildschirme</string>
-    <string name="opt_page_screen_hint">Bildschirm-Layout, GamePad-Bildschirm, Seitenverhältnis, Breitbild</string>
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_states">Speicherstände</string>
     <string name="opt_page_backup">Sichern &amp; wiederherstellen</string>
@@ -286,7 +285,7 @@
         <item>Streifen</item>
         <item>Papier</item>
     </string-array>
-    <string name="opt_menu_button_look">Menütaste unten</string>
+    <string name="opt_menu_button_look">Aussehen der Menütaste</string>
     <string name="opt_menu_button_look_hint">Wie die Menütaste auf dem unteren Bildschirm aussieht: durchsichtig wie oben oder als Einstellungen-Taste wie die des Spiels.</string>
     <string-array name="menu_button_looks">
         <item>Durchsichtig</item>
@@ -675,8 +674,8 @@
     <string name="pad_title">GamePad für ein anderes Gerät</string>
     <string name="opt_page_devices">Andere Geräte</string>
     <string name="opt_page_devices_hint">Ein zweites Handy, Tablet oder einen Fernseher im selben WLAN als GamePad oder Bildschirm nutzen</string>
-    <string name="devices_note">Ein Gerät spielt das Spiel. Die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, das Bild auf einem Fernseher oder Tablet: Schalte unten „Andere können sich anschließen“ ein. Wähle dann auf dem Fernseher oder Tablet Spiel &gt; Andere Geräte &gt; Bildschirm eines anderen Geräts sein.\n\nDas Spiel auf einem Fernseher, dieses Gerät als GamePad: Wähle „Auf anderem Bildschirm spielen“.\n\nEin Gerät ohne das Spiel kann sich sofort anschließen: Drücke lange auf das App-Symbol und wähle GamePad oder Bildschirm, oder nutze die Knöpfe auf seiner Einrichtungsseite.</string>
-    <string name="devices_note_tv">Ein Gerät spielt das Spiel. Die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, ein Handy oder Tablet als GamePad: Lass „Andere können sich anschließen“ an. Wähle auf dem Handy oder Tablet Spiel &gt; Andere Geräte &gt; Auf anderem Bildschirm spielen, oder drücke lange auf das App-Symbol und wähle GamePad.\n\nDas Spiel auf einem Handy, dieser Fernseher als sein Bildschirm: Schalte auf dem Handy Spiel &gt; Andere Geräte &gt; Andere können sich anschließen ein und wähle dann hier „Bildschirm eines anderen Geräts sein“.</string>
+    <string name="devices_note">Ein Gerät spielt das Spiel. Die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, das Bild auf einem Fernseher oder Tablet: Schalte unten „Andere können sich anschließen“ ein. Wähle dann auf dem Fernseher oder Tablet Grafik &gt; Andere Geräte &gt; Bildschirm eines anderen Geräts sein.\n\nDas Spiel auf einem Fernseher, dieses Gerät als GamePad: Wähle „Auf anderem Bildschirm spielen“.\n\nEin Gerät ohne das Spiel kann sich sofort anschließen: Drücke lange auf das App-Symbol und wähle GamePad oder Bildschirm, oder nutze die Knöpfe auf seiner Einrichtungsseite.</string>
+    <string name="devices_note_tv">Ein Gerät spielt das Spiel. Die anderen schließen sich ihm im selben WLAN an.\n\nDas Spiel hier, ein Handy oder Tablet als GamePad: Lass „Andere können sich anschließen“ an. Wähle auf dem Handy oder Tablet Grafik &gt; Andere Geräte &gt; Auf anderem Bildschirm spielen, oder drücke lange auf das App-Symbol und wähle GamePad.\n\nDas Spiel auf einem Handy, dieser Fernseher als sein Bildschirm: Schalte auf dem Handy Grafik &gt; Andere Geräte &gt; Andere können sich anschließen ein und wähle dann hier „Bildschirm eines anderen Geräts sein“.</string>
     <string name="opt_pad_host">Andere können sich anschließen</string>
     <string name="opt_pad_host_hint">Lässt andere Geräte mit der App im selben WLAN als GamePad oder Bildschirm beitreten</string>
     <string name="opt_pad_play">Auf anderem Bildschirm spielen</string>
@@ -684,7 +683,7 @@
     <string name="pad_become_text">Das Spiel hier wird gespeichert und geschlossen. Dann sucht dieses Gerät nach Geräten mit der App im selben WLAN.</string>
     <string name="pad_become">Suchen</string>
     <string name="pad_searching">Suche Geräte mit der App in diesem WLAN…</string>
-    <string name="pad_none_hint">Öffne auf dem anderen Gerät die App und schalte Spiel &gt; Andere Geräte &gt; Andere können sich anschließen ein. Beide Geräte müssen im selben WLAN sein.</string>
+    <string name="pad_none_hint">Öffne auf dem anderen Gerät die App und schalte Grafik &gt; Andere Geräte &gt; Andere können sich anschließen ein. Beide Geräte müssen im selben WLAN sein.</string>
     <string name="pad_address">Adresse eingeben…</string>
     <string name="pad_address_hint">Die Adresse des anderen Geräts im Netz (zum Beispiel 192.168.1.20), falls es nicht von selbst gefunden wird:</string>
     <string name="pad_leave_search">Suche beenden und zurück zum Start?</string>
@@ -760,8 +759,8 @@
     <string name="choice_pad_text">Ein anderes Gerät führt das Spiel aus, dieses ist sein GamePad.</string>
     <string name="choice_screen">Auf ein Gerät warten</string>
     <string name="choice_screen_text">Dieses Gerät zeigt das Spiel eines Handys oder Tablets, das sich verbindet.</string>
-    <string name="choice_later">Diese Seite erscheint bei jedem Start. Ändern unter: Spiel &gt; Andere Geräte &gt; Beim Start wählen.</string>
-    <string name="pad_none_hint_screen">Wähle auf dem Handy oder Tablet mit dem Spiel Spiel &gt; Andere Geräte &gt; Auf anderem Bildschirm zeigen und dann dieses Gerät. Oder schalte dort „Andere können sich anschließen“ ein: Dieses Gerät schließt sich dann dem ersten an, das es findet. Beide Geräte müssen im selben WLAN sein.</string>
+    <string name="choice_later">Diese Seite erscheint bei jedem Start. Ändern unter: Grafik &gt; Andere Geräte &gt; Beim Start wählen.</string>
+    <string name="pad_none_hint_screen">Wähle auf dem Handy oder Tablet mit dem Spiel Grafik &gt; Andere Geräte &gt; Auf anderem Bildschirm zeigen und dann dieses Gerät. Oder schalte dort „Andere können sich anschließen“ ein: Dieses Gerät schließt sich dann dem ersten an, das es findet. Beide Geräte müssen im selben WLAN sein.</string>
     <string name="receiver_close">Schließen</string>
     <string name="receiver_leave">Suche beenden und schließen?</string>
     <string name="search_splash">Platsch!</string>
@@ -818,4 +817,9 @@
         <item>Querformat</item>
         <item>Querformat umgedreht</item>
     </string-array>
+    <string name="opt_layout_off_hint">Ungenutzt, solange der zweite Bildschirm das GamePad- oder TV-Bild zeigt.</string>
+    <string name="opt_second_screen_off_hint">Nur genutzt, wenn der zweite Bildschirm das GamePad-Bild zeigt (GamePad-Bildschirm: Zweiter Bildschirm).</string>
+    <string name="opt_menu_button_look_off_hint">Nur genutzt, wenn die Menütaste auf dem unteren Bildschirm ist.</string>
+    <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_group_sound">Ton</string>
 </resources>

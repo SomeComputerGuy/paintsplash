@@ -252,6 +252,7 @@ final class DrcExtend {
         private MenuArt.Art look;
         private final float[] pic = new float[4], uv = new float[2], colours = new float[6];
         private final Motion motion = new Motion();
+        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Touch touch;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint();
         private final RectF at = new RectF();
@@ -371,7 +372,7 @@ final class DrcExtend {
                 drawCover(c, t);
                 if (layer >= 0) c.restoreToCount(layer);
             }
-            postInvalidateDelayed(33);
+            pacer.next();
         }
 
         private void drawCover(Canvas c, float t) {
@@ -444,7 +445,8 @@ final class DrcExtend {
                 RectF box = new RectF(o.button);
                 box.offset(0, (1 - b) * (h - o.button.top));
                 paint.setAlpha(Math.round(255 * b));
-                MenuArt.drawButton(c, box, look, down, getContext().getString(R.string.drc_open_menu), paint, label);
+                MenuArt.drawButton(c, box, look, down, getContext().getString(R.string.drc_open_menu), paint, label,
+                        MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
                 paint.setAlpha(255);
             }
         }

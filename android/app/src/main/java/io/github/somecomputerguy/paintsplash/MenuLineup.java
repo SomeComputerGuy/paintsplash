@@ -21,7 +21,7 @@ final class MenuLineup {
     private MenuLineup() {}
 
     private static final int VERSION = 1;
-    static final float GAP = 40f, TOP_GAP = 28f, BACK_H = 110f, BACK_ROOM = 0.8f, SPACING = 42f, LOGO_WIDE = 0.72f, LOGO_FILL = 0.62f, BOB = 4f, KAMEK = 1.15f, FPS = 60f;
+    static final float GAP = 40f, TOP_GAP = 28f, BACK_H = 110f, BACK_ROOM = 0.8f, BACK_LIFT = 70f, SPACING = 42f, LOGO_WIDE = 0.72f, LOGO_FILL = 0.62f, BOB = 4f, KAMEK = 1.15f, FPS = 60f;
     static final float LOOP = 30f, STOP = 1.6f, EVERY = 7.5f, FIRST_STOP = 3f, ROW_DELAY = 3.75f;
     static final float PASS = 6f, ACROSS = 4.2f, FLY_LOW = 0.30f, FLY_HIGH = 0.65f, SLOPE = 0.12f, FLY_BOB = 10f;
 
@@ -167,6 +167,10 @@ final class MenuLineup {
     }
 
     static Layout layout(float w, float h, float topTall, float bottomTall, float stand, float logoAspect) {
+        return layout(w, h, topTall, bottomTall, stand, logoAspect, false);
+    }
+
+    static Layout layout(float w, float h, float topTall, float bottomTall, float stand, float logoAspect, boolean back) {
         Layout o = new Layout();
         o.k = Math.min(h, 1.5f * w) / 1080f;
         o.gap = GAP * o.k;
@@ -180,6 +184,7 @@ final class MenuLineup {
         o.logoH = o.logoW / logoAspect;
         o.logoX = w / 2;
         o.logoY = (o.bandTop + o.bandBottom) / 2;
+        if (back) o.logoY = Math.max(o.bandTop + o.logoH / 2, o.logoY - BACK_LIFT * o.k);
         o.kamek = KAMEK * stand * o.k;
         float below = o.logoY + o.logoH / 2;
         o.backY = (below + o.bandBottom) / 2;
@@ -314,12 +319,21 @@ final class MenuLineup {
         private Layout o;
         private float[] top, bottom;
         private long start;
+        private boolean withBack;
+        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF at = new RectF();
 
         View(Context c) {
             super(c);
             setVisibility(GONE);
+        }
+
+        void backShown(boolean on) {
+            if (on == withBack) return;
+            withBack = on;
+            o = null;
+            invalidate();
         }
 
         void show(Lineup lineup, MenuArt.Space s) {
@@ -351,7 +365,7 @@ final class MenuLineup {
             int w = getWidth(), h = getHeight();
             if (l == null || w == 0 || h == 0) return false;
             if (o == null) {
-                o = MenuLineup.layout(w, h, tallest(l.top), tallest(l.bottom), Math.max(standing(l.top), standing(l.bottom)), (float) l.logo.getWidth() / l.logo.getHeight());
+                o = MenuLineup.layout(w, h, tallest(l.top), tallest(l.bottom), Math.max(standing(l.top), standing(l.bottom)), (float) l.logo.getWidth() / l.logo.getHeight(), withBack);
                 top = row(l.top);
                 bottom = row(l.bottom);
             }
@@ -392,7 +406,7 @@ final class MenuLineup {
             drawRow(c, l.top, top, o.topFeet, t, FIRST_STOP, -1);
             drawRow(c, l.bottom, bottom, o.bottomFeet, t, FIRST_STOP + ROW_DELAY, 1);
             drawKamek(c, t);
-            postInvalidateDelayed(33);
+            pacer.next();
         }
 
         private void drawRow(Canvas c, List<Figure> figs, float[] slot, float feet, float t, float first, int way) {

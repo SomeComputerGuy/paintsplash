@@ -334,13 +334,19 @@ final class GameDialog extends Dialog {
             root.addView(slot, slp);
         } else root.addView(card, clp);
 
+        boolean game = within == null && gameArt();
         TextView m = null;
         if (message != null) {
-            m = new TextView(c);
+            if (game) {
+                MenuText g = new MenuText(c);
+                g.font(GameFont.get(GameFont.POP), MenuArt.PAPER_INK, MenuArt.PAPER_INK, 0);
+                if (content == null) g.setGravity(Gravity.CENTER_HORIZONTAL);
+                m = g;
+            } else m = new TextView(c);
             messageView = m;
             m.setText(message);
             m.setTextColor(GameUi.INK);
-            m.setTextSize(17);
+            m.setTextSize(game ? 19 : 17);
             m.setLineSpacing(0, 1.1f);
         }
         boolean inline = false;
@@ -353,14 +359,18 @@ final class GameDialog extends Dialog {
             t.setPadding(px(24), px(6), px(26), px(12));  // (the plate leaves its shadow's room below)
             t.setBackground(new GameUi.TabPlate(c, false, GameUi.GREEN));
             t.outline = GameUi.GREEN.dark;
-            if (within == null && gameArt()) {
+            if (game) {
                 t.setBackground(new GameUi.GameBand(c, GameIcons.HEADER));
                 t.outline = MenuArt.INK;
-                t.setPadding(px(40), px(8), px(40), px(10));
+                t.setPadding(px(44), px(8), px(44), px(10));
+                t.setGravity(Gravity.CENTER);
+                t.setMaxLines(1);
+                t.fit = 0.5f;
+                t.setMinHeight(px(56));
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
-            if (bare) lp.gravity = Gravity.CENTER_HORIZONTAL;
+            if (bare || game) lp.gravity = Gravity.CENTER_HORIZONTAL;
             t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
             int room = (within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - t.getMeasuredWidth() - px(20)
                     - (info == null ? 0 : px(68));
@@ -369,7 +379,7 @@ final class GameDialog extends Dialog {
                 m.measure(View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
                 lines = m.getLineCount();
             }
-            inline = DialogLook.inline(content != null, lines);
+            inline = DialogLook.inline(content != null, lines, game);
             if (info == null && !inline) card.addView(t, lp);
             else {
                 LinearLayout head = new LinearLayout(c);
@@ -397,7 +407,7 @@ final class GameDialog extends Dialog {
                 }
                 LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(info == null ? -2 : -1, -2);
                 hlp.bottomMargin = inline ? 0 : px(14);
-                if (info == null) hlp.gravity = Gravity.CENTER_HORIZONTAL;
+                if (info == null || game) hlp.gravity = Gravity.CENTER_HORIZONTAL;
                 card.addView(head, hlp);
             }
         }
@@ -419,6 +429,15 @@ final class GameDialog extends Dialog {
             }
         };
         GameUi.themeScroll(scroll);
+        if (game && content != null) {
+            android.graphics.drawable.GradientDrawable well = new android.graphics.drawable.GradientDrawable();
+            well.setColor(0x14000000);
+            well.setStroke(Math.max(1, px(1.5f)), 0x33000000);
+            well.setCornerRadius(px(10));
+            scroll.setBackground(well);
+            scroll.setPadding(px(14), px(10), px(14), px(10));
+            scroll.setClipToPadding(true);
+        }
         scroll.addView(body);
         List<View> rows = new ArrayList<>();
         // (more than a few: they scroll with the message, else they and the buttons would not fit a phone held
@@ -436,8 +455,8 @@ final class GameDialog extends Dialog {
 
         if (!buttons.isEmpty()) {
             // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
-            GameUi.ButtonRows row = new GameUi.ButtonRows(c, px(12));
-            row.centre = centred || bare;
+            GameUi.ButtonRows row = game ? null : new GameUi.ButtonRows(c, px(12));
+            if (!game) row.centre = centred || bare;
             java.util.Set<Integer> drawRed = DialogLook.red(cancels, red);
             for (int i = 0; i < buttons.size(); i++) {
                 Object[] b = buttons.get(i);
@@ -464,6 +483,7 @@ final class GameDialog extends Dialog {
                 v.setMaxLines(1);
                 v.fit = 0.5f;
                 v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
+                if (game) v.setPadding(Math.round(buttonH() * 0.6f), 0, Math.round(buttonH() * 0.6f), 0);
                 v.setMinWidth(px(130));
                 int bw = -2;
                 if (b.length > 3) {
@@ -482,11 +502,11 @@ final class GameDialog extends Dialog {
                     v.setAlpha(0.4f);
                 }
                 buttonViews.add(v);
-                row.addView(v, new android.view.ViewGroup.LayoutParams(bw, px(52)));
+                if (!game) row.addView(v, new android.view.ViewGroup.LayoutParams(bw, px(52)));
             }
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
             rowLp.topMargin = px(18);
-            card.addView(row, rowLp);
+            card.addView(game ? gameButtons(maxW - card.getPaddingLeft() - card.getPaddingRight()) : row, rowLp);
         }
         if (within == null) {
             int inner = 0;
@@ -512,6 +532,36 @@ final class GameDialog extends Dialog {
             ic.hide(WindowInsets.Type.systemBars());
             ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         }
+    }
+
+    private int buttonH() { return px(56); }
+
+    private View gameButtons(int room) {
+        Context c = getContext();
+        int gap = px(16), h = buttonH();
+        int[] natural = new int[buttonViews.size()];
+        for (int i = 0; i < natural.length; i++) {
+            View v = buttonViews.get(i);
+            v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            natural[i] = v.getMeasuredWidth();
+        }
+        int[] grid = DialogLook.buttonGrid(natural, gap, room);
+        LinearLayout column = new LinearLayout(c);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout line = null;
+        for (int i = 0; i < natural.length; i++) {
+            if (i % grid[1] == 0) {
+                line = new LinearLayout(c);
+                line.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
+                if (i > 0) llp.topMargin = gap / 2;
+                column.addView(line, llp);
+            }
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(grid[0], h);
+            if (i % grid[1] > 0) blp.leftMargin = gap;
+            line.addView(buttonViews.get(i), blp);
+        }
+        return column;
     }
 
     private View toggleRow(Object[] t) {

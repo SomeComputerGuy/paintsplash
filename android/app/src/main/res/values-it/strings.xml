@@ -251,7 +251,6 @@
     <string name="opt_page_quality">Qualità dell\'immagine</string>
     <string name="opt_page_quality_hint">Occlusione ambientale, ombre, bloom, filtro delle texture</string>
     <string name="opt_page_screen">Schermi</string>
-    <string name="opt_page_screen_hint">Disposizione dello schermo, schermo del GamePad, proporzioni, widescreen</string>
     <string name="opt_page_advanced">Avanzate</string>
     <string name="opt_page_states">Stati</string>
     <string name="opt_page_backup">Backup e ripristino</string>
@@ -286,7 +285,7 @@
         <item>Strisce</item>
         <item>Carta</item>
     </string-array>
-    <string name="opt_menu_button_look">Tasto menu in basso</string>
+    <string name="opt_menu_button_look">Aspetto del tasto menu</string>
     <string name="opt_menu_button_look_hint">Aspetto del tasto menu sullo schermo inferiore: trasparente come quello in alto o un tasto Impostazioni come quello del gioco.</string>
     <string-array name="menu_button_looks">
         <item>Trasparente</item>
@@ -675,8 +674,8 @@
     <string name="pad_title">GamePad per un altro dispositivo</string>
     <string name="opt_page_devices">Altri dispositivi</string>
     <string name="opt_page_devices_hint">Usa un altro telefono, tablet o TV sulla stessa rete Wi-Fi come GamePad o come schermo</string>
-    <string name="devices_note">Un dispositivo fa girare il gioco. Gli altri si uniscono a lui sulla stessa rete Wi-Fi.\n\nIl gioco qui, l\'immagine su una TV o un tablet: attiva «Altri possono unirsi» qui sotto. Poi, sulla TV o sul tablet, scegli Gioco &gt; Altri dispositivi &gt; Fai da schermo a un altro dispositivo.\n\nIl gioco su una TV, questo dispositivo come GamePad: scegli «Gioca su un altro schermo».\n\nUn dispositivo senza il gioco può unirsi subito: tieni premuta l\'icona dell\'app e scegli GamePad o Schermo, oppure usa i pulsanti della sua schermata di configurazione.</string>
-    <string name="devices_note_tv">Un dispositivo fa girare il gioco. Gli altri si uniscono a lui sulla stessa rete Wi-Fi.\n\nIl gioco qui, un telefono o tablet come GamePad: lascia attivo «Altri possono unirsi». Sul telefono o tablet scegli Gioco &gt; Altri dispositivi &gt; Gioca su un altro schermo, oppure tieni premuta l\'icona dell\'app e scegli GamePad.\n\nIl gioco su un telefono, questa TV come suo schermo: sul telefono attiva Gioco &gt; Altri dispositivi &gt; Altri possono unirsi, poi scegli qui «Fai da schermo a un altro dispositivo».</string>
+    <string name="devices_note">Un dispositivo fa girare il gioco. Gli altri si uniscono a lui sulla stessa rete Wi-Fi.\n\nIl gioco qui, l\'immagine su una TV o un tablet: attiva «Altri possono unirsi» qui sotto. Poi, sulla TV o sul tablet, scegli Grafica &gt; Altri dispositivi &gt; Fai da schermo a un altro dispositivo.\n\nIl gioco su una TV, questo dispositivo come GamePad: scegli «Gioca su un altro schermo».\n\nUn dispositivo senza il gioco può unirsi subito: tieni premuta l\'icona dell\'app e scegli GamePad o Schermo, oppure usa i pulsanti della sua schermata di configurazione.</string>
+    <string name="devices_note_tv">Un dispositivo fa girare il gioco. Gli altri si uniscono a lui sulla stessa rete Wi-Fi.\n\nIl gioco qui, un telefono o tablet come GamePad: lascia attivo «Altri possono unirsi». Sul telefono o tablet scegli Grafica &gt; Altri dispositivi &gt; Gioca su un altro schermo, oppure tieni premuta l\'icona dell\'app e scegli GamePad.\n\nIl gioco su un telefono, questa TV come suo schermo: sul telefono attiva Grafica &gt; Altri dispositivi &gt; Altri possono unirsi, poi scegli qui «Fai da schermo a un altro dispositivo».</string>
     <string name="opt_pad_host">Altri possono unirsi</string>
     <string name="opt_pad_host_hint">Permette ad altri dispositivi con l\'app sulla stessa rete Wi-Fi di unirsi come GamePad o come schermo</string>
     <string name="opt_pad_play">Gioca su un altro schermo</string>
@@ -684,7 +683,7 @@
     <string name="pad_become_text">Il gioco qui viene salvato e chiuso. Poi questo dispositivo cerca dispositivi con l\'app sulla stessa rete Wi-Fi.</string>
     <string name="pad_become">Cerca</string>
     <string name="pad_searching">Ricerca di dispositivi con l\'app su questa rete Wi-Fi…</string>
-    <string name="pad_none_hint">Sull\'altro dispositivo apri l\'app e attiva Gioco &gt; Altri dispositivi &gt; Altri possono unirsi. Entrambi i dispositivi devono essere sulla stessa rete Wi-Fi.</string>
+    <string name="pad_none_hint">Sull\'altro dispositivo apri l\'app e attiva Grafica &gt; Altri dispositivi &gt; Altri possono unirsi. Entrambi i dispositivi devono essere sulla stessa rete Wi-Fi.</string>
     <string name="pad_address">Inserisci indirizzo…</string>
     <string name="pad_address_hint">L\'indirizzo dell\'altro dispositivo nella rete (per esempio 192.168.1.20), se non viene trovato da solo:</string>
     <string name="pad_leave_search">Smettere di cercare e tornare all\'inizio?</string>
@@ -760,8 +759,8 @@
     <string name="choice_pad_text">Un altro dispositivo esegue il gioco, questo è il suo GamePad.</string>
     <string name="choice_screen">Aspetta un dispositivo</string>
     <string name="choice_screen_text">Questo dispositivo mostra il gioco di un telefono o tablet che si collega.</string>
-    <string name="choice_later">Questa pagina compare a ogni avvio. Per cambiarlo: Gioco &gt; Altri dispositivi &gt; Scegli all\'avvio.</string>
-    <string name="pad_none_hint_screen">Sul telefono o tablet con il gioco scegli Gioco &gt; Altri dispositivi &gt; Mostra su un altro schermo, poi questo dispositivo. Oppure attiva lì «Altri possono unirsi»: questo dispositivo si unisce al primo che trova. Entrambi i dispositivi devono essere sulla stessa rete Wi-Fi.</string>
+    <string name="choice_later">Questa pagina compare a ogni avvio. Per cambiarlo: Grafica &gt; Altri dispositivi &gt; Scegli all\'avvio.</string>
+    <string name="pad_none_hint_screen">Sul telefono o tablet con il gioco scegli Grafica &gt; Altri dispositivi &gt; Mostra su un altro schermo, poi questo dispositivo. Oppure attiva lì «Altri possono unirsi»: questo dispositivo si unisce al primo che trova. Entrambi i dispositivi devono essere sulla stessa rete Wi-Fi.</string>
     <string name="receiver_close">Chiudi</string>
     <string name="receiver_leave">Smettere di cercare e chiudere?</string>
     <string name="search_splash">Splash!</string>
@@ -818,4 +817,9 @@
         <item>Orizzontale</item>
         <item>Orizzontale capovolto</item>
     </string-array>
+    <string name="opt_layout_off_hint">Non si usa mentre il secondo schermo mostra l\'immagine del GamePad o l\'immagine TV.</string>
+    <string name="opt_second_screen_off_hint">Si usa solo quando il secondo schermo mostra l\'immagine del GamePad (Schermo del GamePad: Secondo schermo).</string>
+    <string name="opt_menu_button_look_off_hint">Si usa solo quando il tasto menu è sullo schermo in basso.</string>
+    <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_group_sound">Audio</string>
 </resources>

@@ -252,7 +252,6 @@
     <string name="opt_page_quality">Picture quality</string>
     <string name="opt_page_quality_hint">Ambient occlusion, shadows, bloom, texture filtering</string>
     <string name="opt_page_screen">Screens</string>
-    <string name="opt_page_screen_hint">Screen layout, GamePad screen, aspect ratio, widescreen</string>
     <string name="opt_page_advanced">Advanced</string>
     <string name="opt_page_states">Save states</string>
     <string name="opt_page_backup">Backup &amp; restore</string>
@@ -287,7 +286,7 @@
         <item>Strips</item>
         <item>Paper</item>
     </string-array>
-    <string name="opt_menu_button_look">Bottom menu button</string>
+    <string name="opt_menu_button_look">Menu button look</string>
     <string name="opt_menu_button_look_hint">How the menu button on the bottom screen looks: clear like the one on the top screen, or a Settings button like the game\'s own.</string>
     <string-array name="menu_button_looks">
         <item>Clear</item>
@@ -676,8 +675,8 @@
     <string name="pad_title">GamePad for another device</string>
     <string name="opt_page_devices">Other devices</string>
     <string name="opt_page_devices_hint">Use a second phone, tablet or TV on the same Wi-Fi network as the GamePad or the screen</string>
-    <string name="devices_note">One device runs the game. The others join it on the same Wi-Fi network.\n\nGame here, picture on a TV or tablet: turn on “Others can join this device” below. Then on the TV or tablet choose Game > Other devices > Be another device\'s screen.\n\nGame on a TV, this device as the GamePad: choose “Play on another screen”.\n\nA device without the game can join straight away: long-press the app icon and choose GamePad or Screen, or use the buttons on its setup screen.</string>
-    <string name="devices_note_tv">One device runs the game. The others join it on the same Wi-Fi network.\n\nGame here, a phone or tablet as the GamePad: leave “Others can join this device” on. On the phone or tablet choose Game > Other devices > Play on another screen, or long-press the app icon and choose GamePad.\n\nGame on a phone, this TV as its screen: on the phone turn on Game > Other devices > Others can join this device, then choose “Be another device\'s screen” here.</string>
+    <string name="devices_note">One device runs the game. The others join it on the same Wi-Fi network.\n\nGame here, picture on a TV or tablet: turn on “Others can join this device” below. Then on the TV or tablet choose Graphics > Other devices > Be another device\'s screen.\n\nGame on a TV, this device as the GamePad: choose “Play on another screen”.\n\nA device without the game can join straight away: long-press the app icon and choose GamePad or Screen, or use the buttons on its setup screen.</string>
+    <string name="devices_note_tv">One device runs the game. The others join it on the same Wi-Fi network.\n\nGame here, a phone or tablet as the GamePad: leave “Others can join this device” on. On the phone or tablet choose Graphics > Other devices > Play on another screen, or long-press the app icon and choose GamePad.\n\nGame on a phone, this TV as its screen: on the phone turn on Graphics > Other devices > Others can join this device, then choose “Be another device\'s screen” here.</string>
     <string name="opt_pad_host">Others can join this device</string>
     <string name="opt_pad_host_hint">Lets other devices with the app on the same Wi-Fi network join as the GamePad or the screen</string>
     <string name="opt_pad_play">Play on another screen</string>
@@ -685,7 +684,7 @@
     <string name="pad_become_text">The game here is saved and closed. This device then looks for devices running the app on the same Wi-Fi network.</string>
     <string name="pad_become">Search</string>
     <string name="pad_searching">Looking for devices running the app on this Wi-Fi network…</string>
-    <string name="pad_none_hint">On the other device, open the app and turn on Game > Other devices > Others can join this device. Both devices must be on the same Wi-Fi network.</string>
+    <string name="pad_none_hint">On the other device, open the app and turn on Graphics > Other devices > Others can join this device. Both devices must be on the same Wi-Fi network.</string>
     <string name="pad_address">Enter address…</string>
     <string name="pad_address_hint">The other device\'s address in the network (for example 192.168.1.20), if it isn\'t found by itself:</string>
     <string name="pad_leave_search">Stop looking and go back to the start?</string>
@@ -761,8 +760,8 @@
     <string name="choice_pad_text">Another device runs the game, this one is its GamePad.</string>
     <string name="choice_screen">Wait for a device</string>
     <string name="choice_screen_text">This device shows the game of a phone or tablet that joins it.</string>
-    <string name="choice_later">This page shows at every start. To change that: Game > Other devices > Choose at the start.</string>
-    <string name="pad_none_hint_screen">On the phone or tablet with the game, choose Game > Other devices > Show on another screen, then pick this device. Or turn on “Others can join this device” there: this device then joins the first one it finds. Both devices must be on the same Wi-Fi network.</string>
+    <string name="choice_later">This page shows at every start. To change that: Graphics > Other devices > Choose at the start.</string>
+    <string name="pad_none_hint_screen">On the phone or tablet with the game, choose Graphics > Other devices > Show on another screen, then pick this device. Or turn on “Others can join this device” there: this device then joins the first one it finds. Both devices must be on the same Wi-Fi network.</string>
     <string name="receiver_close">Close</string>
     <string name="receiver_leave">Stop looking and close?</string>
     <string name="search_splash">Splash!</string>
@@ -819,4 +818,9 @@
         <item>Landscape</item>
         <item>Upside-down landscape</item>
     </string-array>
+    <string name="opt_layout_off_hint">Not used while the second screen shows the GamePad or TV picture.</string>
+    <string name="opt_second_screen_off_hint">Only used while the second screen shows the GamePad picture (GamePad screen: Second screen).</string>
+    <string name="opt_menu_button_look_off_hint">Only used when the menu button is on the bottom screen.</string>
+    <string name="opt_group_touch">Touch screen</string>
+    <string name="opt_group_sound">Sound</string>
 </resources>

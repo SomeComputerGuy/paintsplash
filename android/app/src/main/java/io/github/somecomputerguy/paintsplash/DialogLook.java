@@ -6,8 +6,18 @@ import java.util.Set;
 final class DialogLook {
     private DialogLook() {}
 
-    static boolean inline(boolean content, int lines) {
-        return !content && lines >= 1 && lines <= 2;
+    static boolean inline(boolean content, int lines, boolean game) {
+        return !game && !content && lines >= 1 && lines <= 2;
+    }
+
+    static int[] buttonGrid(int[] natural, int gap, int room) {
+        int w = 0;
+        for (int n : natural) w = Math.max(w, n);
+        w = Math.min(w, Math.max(1, room));
+        int perRow = Math.max(1, Math.min(natural.length, (room + gap) / (w + gap)));
+        int rows = (natural.length + perRow - 1) / perRow;
+        perRow = (natural.length + rows - 1) / rows;
+        return new int[] {w, perRow};
     }
 
     static Set<Integer> red(Set<Integer> cancels, Set<Integer> marked) {

@@ -247,7 +247,6 @@
     <string name="opt_page_quality">Beeldkwaliteit</string>
     <string name="opt_page_quality_hint">Omgevingsocclusie, schaduwen, bloom, textuurfiltering</string>
     <string name="opt_page_screen">Schermen</string>
-    <string name="opt_page_screen_hint">Schermindeling, GamePad-scherm, beeldverhouding, breedbeeld</string>
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_states">Save states</string>
     <string name="opt_page_backup">Back-up en herstel</string>
@@ -282,7 +281,7 @@
         <item>Stroken</item>
         <item>Papier</item>
     </string-array>
-    <string name="opt_menu_button_look">Menuknop onder</string>
+    <string name="opt_menu_button_look">Uiterlijk van de menuknop</string>
     <string name="opt_menu_button_look_hint">Hoe de menuknop op het onderste scherm eruitziet: doorzichtig zoals de knop boven, of een Instellingen-knop zoals die van het spel.</string>
     <string-array name="menu_button_looks">
         <item>Doorzichtig</item>
@@ -666,8 +665,8 @@
     <string name="pad_title">GamePad voor een ander apparaat</string>
     <string name="opt_page_devices">Andere apparaten</string>
     <string name="opt_page_devices_hint">Gebruik een tweede telefoon, tablet of tv op hetzelfde wifi-netwerk als GamePad of als scherm</string>
-    <string name="devices_note">Eén apparaat draait het spel. De andere doen mee op hetzelfde wifi-netwerk.\n\nHet spel hier, het beeld op een tv of tablet: zet hieronder “Anderen kunnen dit apparaat joinen” aan. Kies dan op de tv of tablet Spel &gt; Andere apparaten &gt; Het scherm van een ander apparaat zijn.\n\nHet spel op een tv, dit apparaat als de GamePad: kies “Op een ander scherm spelen”.\n\nEen apparaat zonder het spel kan meteen meedoen: houd het app-pictogram lang ingedrukt en kies GamePad of Scherm, of gebruik de knoppen op zijn instelscherm.</string>
-    <string name="devices_note_tv">Eén apparaat draait het spel. De andere doen mee op hetzelfde wifi-netwerk.\n\nHet spel hier, een telefoon of tablet als de GamePad: laat “Anderen kunnen dit apparaat joinen” aan. Kies op de telefoon of tablet Spel &gt; Andere apparaten &gt; Op een ander scherm spelen, of houd het app-pictogram lang ingedrukt en kies GamePad.\n\nHet spel op een telefoon, deze tv als zijn scherm: zet op de telefoon Spel &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan en kies dan hier “Het scherm van een ander apparaat zijn”.</string>
+    <string name="devices_note">Eén apparaat draait het spel. De andere doen mee op hetzelfde wifi-netwerk.\n\nHet spel hier, het beeld op een tv of tablet: zet hieronder “Anderen kunnen dit apparaat joinen” aan. Kies dan op de tv of tablet Graphics &gt; Andere apparaten &gt; Het scherm van een ander apparaat zijn.\n\nHet spel op een tv, dit apparaat als de GamePad: kies “Op een ander scherm spelen”.\n\nEen apparaat zonder het spel kan meteen meedoen: houd het app-pictogram lang ingedrukt en kies GamePad of Scherm, of gebruik de knoppen op zijn instelscherm.</string>
+    <string name="devices_note_tv">Eén apparaat draait het spel. De andere doen mee op hetzelfde wifi-netwerk.\n\nHet spel hier, een telefoon of tablet als de GamePad: laat “Anderen kunnen dit apparaat joinen” aan. Kies op de telefoon of tablet Graphics &gt; Andere apparaten &gt; Op een ander scherm spelen, of houd het app-pictogram lang ingedrukt en kies GamePad.\n\nHet spel op een telefoon, deze tv als zijn scherm: zet op de telefoon Graphics &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan en kies dan hier “Het scherm van een ander apparaat zijn”.</string>
     <string name="opt_pad_host">Anderen kunnen dit apparaat joinen</string>
     <string name="opt_pad_host_hint">Laat andere apparaten met de app op hetzelfde wifi-netwerk meedoen als GamePad of als scherm</string>
     <string name="opt_pad_play">Op een ander scherm spelen</string>
@@ -675,7 +674,7 @@
     <string name="pad_become_text">Het spel hier wordt opgeslagen en gesloten. Daarna zoekt dit apparaat naar apparaten met de app op hetzelfde wifi-netwerk.</string>
     <string name="pad_become">Zoeken</string>
     <string name="pad_searching">Zoeken naar apparaten met de app op dit wifi-netwerk…</string>
-    <string name="pad_none_hint">Open op het andere apparaat de app en zet Spel &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
+    <string name="pad_none_hint">Open op het andere apparaat de app en zet Graphics &gt; Andere apparaten &gt; Anderen kunnen dit apparaat joinen aan. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
     <string name="pad_address">Adres invoeren…</string>
     <string name="pad_address_hint">Het adres van het andere apparaat in het netwerk (bijvoorbeeld 192.168.1.20), als het niet vanzelf wordt gevonden:</string>
     <string name="pad_leave_search">Stoppen met zoeken en terug naar het begin?</string>
@@ -751,8 +750,8 @@
     <string name="choice_pad_text">Een ander apparaat draait het spel, dit is zijn GamePad.</string>
     <string name="choice_screen">Op een apparaat wachten</string>
     <string name="choice_screen_text">Dit apparaat toont het spel van een telefoon of tablet die ermee joinet.</string>
-    <string name="choice_later">Deze pagina verschijnt bij elke start. Wijzigen: Spel &gt; Andere apparaten &gt; Bij de start kiezen.</string>
-    <string name="pad_none_hint_screen">Kies op de telefoon of tablet met het spel Spel &gt; Andere apparaten &gt; Op een ander scherm tonen en dan dit apparaat. Of zet daar “Anderen kunnen dit apparaat joinen” aan: dit apparaat doet dan mee met het eerste dat het vindt. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
+    <string name="choice_later">Deze pagina verschijnt bij elke start. Wijzigen: Graphics &gt; Andere apparaten &gt; Bij de start kiezen.</string>
+    <string name="pad_none_hint_screen">Kies op de telefoon of tablet met het spel Graphics &gt; Andere apparaten &gt; Op een ander scherm tonen en dan dit apparaat. Of zet daar “Anderen kunnen dit apparaat joinen” aan: dit apparaat doet dan mee met het eerste dat het vindt. Beide apparaten moeten op hetzelfde wifi-netwerk zitten.</string>
     <string name="receiver_close">Sluiten</string>
     <string name="receiver_leave">Stoppen met zoeken en sluiten?</string>
     <string name="search_splash">Plons!</string>
@@ -808,4 +807,9 @@
         <item>Liggend</item>
         <item>Liggend omgekeerd</item>
     </string-array>
+    <string name="opt_layout_off_hint">Niet gebruikt zolang het tweede scherm het GamePad-beeld of tv-beeld toont.</string>
+    <string name="opt_second_screen_off_hint">Alleen gebruikt als het tweede scherm het GamePad-beeld toont (GamePad-scherm: Tweede scherm).</string>
+    <string name="opt_menu_button_look_off_hint">Alleen gebruikt als de menuknop op het onderste scherm staat.</string>
+    <string name="opt_group_touch">Touchscreen</string>
+    <string name="opt_group_sound">Geluid</string>
 </resources>

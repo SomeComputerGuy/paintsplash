@@ -386,7 +386,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (menuWanted && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
-                boolean game = MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
+                boolean game = extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
                 float size = Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d) * (game ? DrcMenu.GAME_SIZE : 1);
                 on = DrcMenu.place(extend ? DrcExtend.MENU_PLACE : menuPlace, vw, vh, pic, size, 28 * d, game ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, placed);
                 System.arraycopy(placed, 0, menu, 0, 4);
@@ -496,13 +496,16 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (rows != null) ControlsView.drawPerfRows(c, rows, perfBlockBox, perfBlockBox[4], perfText, perfBg);
         }
 
+        private final MenuArt.Pacer menuPacer = new MenuArt.Pacer(() -> { if (menuView != null) menuView.invalidate(); });
+
         private void drawMenu(Canvas c) {
-            if (!menuShown) return;
             MenuArt.Art look = MenuArt.get();
+            if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
+            if (!menuShown) return;
             boolean backHere = MenuArt.hasButton(look) && lineView != null && lineView.back(DrcMenu.GAME_WIDE, back);
             if (!backHere && lineView != null && lineView.getVisibility() == View.VISIBLE) {
                 java.util.Arrays.fill(menu, 0);
-                menuView.postInvalidateDelayed(33);
+                menuPacer.next();
                 return;
             }
             boolean extend = extendView != null && extendView.covered();
@@ -510,14 +513,15 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             System.arraycopy(backHere || openHere ? back : placed, 0, menu, 0, 4);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
             boolean fast = backHere || extend;
-            if (backHere || openHere || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME && MenuArt.hasButton(look)) {
+            if (backHere || openHere || (extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME) && MenuArt.hasButton(look)) {
                 float t = MenuArt.seconds(android.os.SystemClock.uptimeMillis());
                 MenuArt.drawButton(c, box, look, menuDown, getContext().getString(backHere ? R.string.menu_button_back : R.string.menu_button_settings), art, label,
                         MenuArt.idle(t));
-                menuView.postInvalidateDelayed(fast || MenuArt.idleMoving(t) ? 33 : MenuArt.idleWait(t));
+                if (fast || MenuArt.idleMoving(t)) menuPacer.next();
+                else menuView.postInvalidateDelayed(MenuArt.idleWait(t));
                 return;
             }
-            if (extend) menuView.postInvalidateDelayed(33);
+            if (extend) menuPacer.next();
             art.setAlpha(255);
             float r = Math.min(box.width(), box.height()) / 2;
             clear.setColor(menuDown ? 0xA0303030 : 0x73303030);

@@ -24,14 +24,18 @@ final class MenuSounds {
     private static final int[] ids = new int[NAMES.length];
     private static final float[] volumes = new float[NAMES.length];
     private static boolean started;
+    private static int builtDb = -1;
     private static volatile int generation;
 
     static synchronized void prepare(MainActivity a) {
+        int db = MenuRules.boost(a.prefs.getInt("audio_boost_db", 0));
+        if (started && builtDb != db) release();
         if (started) return;
         started = true;
+        builtDb = db;
         File dir = new File(a.getFilesDir(), "menu_sounds/v" + VERSION);
         String archive = a.gameDir() + "/content/sound/gojika_sound.bfsar";
-        int gen = generation, db = MenuRules.boost(a.prefs.getInt("audio_boost_db", 0));
+        int gen = generation;
         new Thread(() -> {
             SoundPool p = null;
             try {

@@ -247,7 +247,6 @@
     <string name="opt_page_quality">Qualidade da imagem</string>
     <string name="opt_page_quality_hint">Oclusão do ambiente, sombras, bloom, filtragem de texturas</string>
     <string name="opt_page_screen">Ecrãs</string>
-    <string name="opt_page_screen_hint">Disposição do ecrã, ecrã do GamePad, proporção, ecrã panorâmico</string>
     <string name="opt_page_advanced">Avançado</string>
     <string name="opt_page_states">Estados guardados</string>
     <string name="opt_page_backup">Cópia e reposição</string>
@@ -282,7 +281,7 @@
         <item>Tiras</item>
         <item>Papel</item>
     </string-array>
-    <string name="opt_menu_button_look">Botão de menu inferior</string>
+    <string name="opt_menu_button_look">Aspeto do botão de menu</string>
     <string name="opt_menu_button_look_hint">Aspeto do botão de menu no ecrã inferior: transparente como o de cima, ou um botão Definições como o do jogo.</string>
     <string-array name="menu_button_looks">
         <item>Transparente</item>
@@ -666,8 +665,8 @@
     <string name="pad_title">GamePad para outro dispositivo</string>
     <string name="opt_page_devices">Outros dispositivos</string>
     <string name="opt_page_devices_hint">Usa outro telemóvel, tablet ou TV na mesma rede Wi-Fi como GamePad ou como ecrã</string>
-    <string name="devices_note">Um dispositivo corre o jogo. Os outros juntam-se a ele na mesma rede Wi-Fi.\n\nO jogo aqui, a imagem numa TV ou tablet: liga “Outros podem juntar-se a este dispositivo” abaixo. Depois, na TV ou tablet, escolhe Jogo &gt; Outros dispositivos &gt; Ser o ecrã de outro dispositivo.\n\nO jogo numa TV, este dispositivo como o GamePad: escolhe “Jogar noutro ecrã”.\n\nUm dispositivo sem o jogo pode juntar-se logo: mantém premido o ícone da aplicação e escolhe GamePad ou Ecrã, ou usa os botões do ecrã de configuração dele.</string>
-    <string name="devices_note_tv">Um dispositivo corre o jogo. Os outros juntam-se a ele na mesma rede Wi-Fi.\n\nO jogo aqui, um telemóvel ou tablet como o GamePad: deixa “Outros podem juntar-se a este dispositivo” ligado. No telemóvel ou tablet escolhe Jogo &gt; Outros dispositivos &gt; Jogar noutro ecrã, ou mantém premido o ícone da aplicação e escolhe GamePad.\n\nO jogo num telemóvel, esta TV como ecrã dele: no telemóvel liga Jogo &gt; Outros dispositivos &gt; Outros podem juntar-se a este dispositivo e depois escolhe aqui “Ser o ecrã de outro dispositivo”.</string>
+    <string name="devices_note">Um dispositivo corre o jogo. Os outros juntam-se a ele na mesma rede Wi-Fi.\n\nO jogo aqui, a imagem numa TV ou tablet: liga “Outros podem juntar-se a este dispositivo” abaixo. Depois, na TV ou tablet, escolhe Gráficos &gt; Outros dispositivos &gt; Ser o ecrã de outro dispositivo.\n\nO jogo numa TV, este dispositivo como o GamePad: escolhe “Jogar noutro ecrã”.\n\nUm dispositivo sem o jogo pode juntar-se logo: mantém premido o ícone da aplicação e escolhe GamePad ou Ecrã, ou usa os botões do ecrã de configuração dele.</string>
+    <string name="devices_note_tv">Um dispositivo corre o jogo. Os outros juntam-se a ele na mesma rede Wi-Fi.\n\nO jogo aqui, um telemóvel ou tablet como o GamePad: deixa “Outros podem juntar-se a este dispositivo” ligado. No telemóvel ou tablet escolhe Gráficos &gt; Outros dispositivos &gt; Jogar noutro ecrã, ou mantém premido o ícone da aplicação e escolhe GamePad.\n\nO jogo num telemóvel, esta TV como ecrã dele: no telemóvel liga Gráficos &gt; Outros dispositivos &gt; Outros podem juntar-se a este dispositivo e depois escolhe aqui “Ser o ecrã de outro dispositivo”.</string>
     <string name="opt_pad_host">Outros podem juntar-se a este dispositivo</string>
     <string name="opt_pad_host_hint">Deixa outros dispositivos com a aplicação na mesma rede Wi-Fi juntarem-se como GamePad ou como ecrã</string>
     <string name="opt_pad_play">Jogar noutro ecrã</string>
@@ -675,7 +674,7 @@
     <string name="pad_become_text">O jogo aqui é guardado e fechado. Depois este dispositivo procura dispositivos com a aplicação na mesma rede Wi-Fi.</string>
     <string name="pad_become">Procurar</string>
     <string name="pad_searching">A procurar dispositivos com a aplicação nesta rede Wi-Fi…</string>
-    <string name="pad_none_hint">No outro dispositivo, abre a aplicação e liga Jogo &gt; Outros dispositivos &gt; Outros podem juntar-se a este dispositivo. Os dois dispositivos têm de estar na mesma rede Wi-Fi.</string>
+    <string name="pad_none_hint">No outro dispositivo, abre a aplicação e liga Gráficos &gt; Outros dispositivos &gt; Outros podem juntar-se a este dispositivo. Os dois dispositivos têm de estar na mesma rede Wi-Fi.</string>
     <string name="pad_address">Introduzir endereço…</string>
     <string name="pad_address_hint">O endereço do outro dispositivo na rede (por exemplo 192.168.1.20), se não for encontrado sozinho:</string>
     <string name="pad_leave_search">Parar de procurar e voltar ao início?</string>
@@ -751,8 +750,8 @@
     <string name="choice_pad_text">Outro dispositivo corre o jogo, este é o GamePad dele.</string>
     <string name="choice_screen">Esperar por um dispositivo</string>
     <string name="choice_screen_text">Este dispositivo mostra o jogo de um telemóvel ou tablet que se junta a ele.</string>
-    <string name="choice_later">Esta página aparece em cada arranque. Para mudar: Jogo &gt; Outros dispositivos &gt; Escolher no arranque.</string>
-    <string name="pad_none_hint_screen">No telemóvel ou tablet com o jogo, escolhe Jogo &gt; Outros dispositivos &gt; Mostrar noutro ecrã e depois este dispositivo. Ou liga lá “Outros podem juntar-se a este dispositivo”: este dispositivo junta-se ao primeiro que encontrar. Os dois dispositivos têm de estar na mesma rede Wi-Fi.</string>
+    <string name="choice_later">Esta página aparece em cada arranque. Para mudar: Gráficos &gt; Outros dispositivos &gt; Escolher no arranque.</string>
+    <string name="pad_none_hint_screen">No telemóvel ou tablet com o jogo, escolhe Gráficos &gt; Outros dispositivos &gt; Mostrar noutro ecrã e depois este dispositivo. Ou liga lá “Outros podem juntar-se a este dispositivo”: este dispositivo junta-se ao primeiro que encontrar. Os dois dispositivos têm de estar na mesma rede Wi-Fi.</string>
     <string name="receiver_close">Fechar</string>
     <string name="receiver_leave">Parar de procurar e fechar?</string>
     <string name="search_splash">Splash!</string>
@@ -808,4 +807,9 @@
         <item>Horizontal</item>
         <item>Horizontal invertida</item>
     </string-array>
+    <string name="opt_layout_off_hint">Não é usado enquanto o segundo ecrã mostra a imagem do GamePad ou a imagem de TV.</string>
+    <string name="opt_second_screen_off_hint">Só é usado quando o segundo ecrã mostra a imagem do GamePad (Ecrã do GamePad: Segundo ecrã).</string>
+    <string name="opt_menu_button_look_off_hint">Só é usado quando o botão de menu está no ecrã de baixo.</string>
+    <string name="opt_group_touch">Ecrã tátil</string>
+    <string name="opt_group_sound">Som</string>
 </resources>

@@ -251,7 +251,6 @@
     <string name="opt_page_quality">画質</string>
     <string name="opt_page_quality_hint">アンビエントオクルージョン、かげ、ブルーム、テクスチャフィルタリング</string>
     <string name="opt_page_screen">画面</string>
-    <string name="opt_page_screen_hint">画面レイアウト、GamePadの画面、アスペクト比、ワイド画面</string>
     <string name="opt_page_advanced">詳細</string>
     <string name="opt_page_states">ステート</string>
     <string name="opt_page_backup">バックアップと復元</string>
@@ -286,7 +285,7 @@
         <item>帯</item>
         <item>紙</item>
     </string-array>
-    <string name="opt_menu_button_look">下画面のメニューボタン</string>
+    <string name="opt_menu_button_look">メニューボタンの見た目</string>
     <string name="opt_menu_button_look_hint">下の画面のメニューボタンの見た目：上の画面と同じ透明なボタン、またはゲームと同じ形の設定ボタン。</string>
     <string-array name="menu_button_looks">
         <item>透明</item>
@@ -674,8 +673,8 @@
     <string name="pad_title">ほかの端末のGamePad</string>
     <string name="opt_page_devices">ほかの端末</string>
     <string name="opt_page_devices_hint">同じWi-Fiネットワークの別のスマホ・タブレット・テレビをGamePadや画面として使います</string>
-    <string name="devices_note">1台がゲームを動かします。ほかの端末は同じWi-Fiネットワークでそこに加わります。\n\nゲームはここ、映像はテレビやタブレット：下の「ほかの端末が加われる」をオンにします。それからテレビやタブレットで ゲーム &gt; ほかの端末 &gt; ほかの端末の画面になる を選びます。\n\nゲームはテレビ、この端末がGamePad：「ほかの画面で遊ぶ」を選びます。\n\nゲームのない端末はすぐに加われます：アプリのアイコンを長押ししてGamePadか画面を選ぶか、その設定画面のボタンを使います。</string>
-    <string name="devices_note_tv">1台がゲームを動かします。ほかの端末は同じWi-Fiネットワークでそこに加わります。\n\nゲームはここ、スマホやタブレットがGamePad：「ほかの端末が加われる」はオンのままにします。スマホやタブレットで ゲーム &gt; ほかの端末 &gt; ほかの画面で遊ぶ を選ぶか、アプリのアイコンを長押ししてGamePadを選びます。\n\nゲームはスマホ、このテレビがその画面：スマホで ゲーム &gt; ほかの端末 &gt; ほかの端末が加われる をオンにして、ここで「ほかの端末の画面になる」を選びます。</string>
+    <string name="devices_note">1台がゲームを動かします。ほかの端末は同じWi-Fiネットワークでそこに加わります。\n\nゲームはここ、映像はテレビやタブレット：下の「ほかの端末が加われる」をオンにします。それからテレビやタブレットで グラフィック &gt; ほかの端末 &gt; ほかの端末の画面になる を選びます。\n\nゲームはテレビ、この端末がGamePad：「ほかの画面で遊ぶ」を選びます。\n\nゲームのない端末はすぐに加われます：アプリのアイコンを長押ししてGamePadか画面を選ぶか、その設定画面のボタンを使います。</string>
+    <string name="devices_note_tv">1台がゲームを動かします。ほかの端末は同じWi-Fiネットワークでそこに加わります。\n\nゲームはここ、スマホやタブレットがGamePad：「ほかの端末が加われる」はオンのままにします。スマホやタブレットで グラフィック &gt; ほかの端末 &gt; ほかの画面で遊ぶ を選ぶか、アプリのアイコンを長押ししてGamePadを選びます。\n\nゲームはスマホ、このテレビがその画面：スマホで グラフィック &gt; ほかの端末 &gt; ほかの端末が加われる をオンにして、ここで「ほかの端末の画面になる」を選びます。</string>
     <string name="opt_pad_host">ほかの端末が加われる</string>
     <string name="opt_pad_host_hint">同じWi-Fiネットワークにあるアプリ入りのほかの端末が、GamePadや画面として加われます</string>
     <string name="opt_pad_play">ほかの画面で遊ぶ</string>
@@ -683,7 +682,7 @@
     <string name="pad_become_text">ここのゲームは保存して閉じます。それからこの端末は、同じWi-Fiネットワークでアプリのある端末を探します。</string>
     <string name="pad_become">探す</string>
     <string name="pad_searching">このWi-Fiネットワークでアプリのある端末を探しています…</string>
-    <string name="pad_none_hint">相手の端末でアプリを開き、ゲーム &gt; ほかの端末 &gt; ほかの端末が加われる をオンにします。両方の端末が同じWi-Fiネットワークにある必要があります。</string>
+    <string name="pad_none_hint">相手の端末でアプリを開き、グラフィック &gt; ほかの端末 &gt; ほかの端末が加われる をオンにします。両方の端末が同じWi-Fiネットワークにある必要があります。</string>
     <string name="pad_address">アドレスを入力…</string>
     <string name="pad_address_hint">自動で見つからないときは、ネットワーク上の相手の端末のアドレス（例：192.168.1.20）：</string>
     <string name="pad_leave_search">検索をやめて最初の画面に戻りますか？</string>
@@ -759,8 +758,8 @@
     <string name="choice_pad_text">ほかの端末がゲームを動かし、この端末がそのGamePadになります。</string>
     <string name="choice_screen">端末を待つ</string>
     <string name="choice_screen_text">つないできたスマホやタブレットのゲームをこの端末に映します。</string>
-    <string name="choice_later">このページは起動のたびに出ます。変えるには：ゲーム &gt; ほかの端末 &gt; 起動時に選ぶ。</string>
-    <string name="pad_none_hint_screen">ゲームのあるスマホやタブレットで ゲーム &gt; ほかの端末 &gt; ほかの画面に映す を選び、この端末を選びます。または、そちらで「ほかの端末が加われる」をオンにすると、この端末は最初に見つけた端末に加わります。両方の端末が同じWi-Fiネットワークにある必要があります。</string>
+    <string name="choice_later">このページは起動のたびに出ます。変えるには：グラフィック &gt; ほかの端末 &gt; 起動時に選ぶ。</string>
+    <string name="pad_none_hint_screen">ゲームのあるスマホやタブレットで グラフィック &gt; ほかの端末 &gt; ほかの画面に映す を選び、この端末を選びます。または、そちらで「ほかの端末が加われる」をオンにすると、この端末は最初に見つけた端末に加わります。両方の端末が同じWi-Fiネットワークにある必要があります。</string>
     <string name="receiver_close">閉じる</string>
     <string name="receiver_leave">探すのをやめて閉じますか？</string>
     <string name="search_splash">ドボン！</string>
@@ -816,4 +815,9 @@
         <item>横向き</item>
         <item>逆さの横向き</item>
     </string-array>
+    <string name="opt_layout_off_hint">2つ目の画面にGamePadの映像かテレビの映像が出ている間は使われません。</string>
+    <string name="opt_second_screen_off_hint">2つ目の画面にGamePadの映像が出ているときだけ使われます（Wii U GamePadの画面：2つ目の画面）。</string>
+    <string name="opt_menu_button_look_off_hint">メニューボタンが下画面にあるときだけ使われます。</string>
+    <string name="opt_group_touch">タッチ画面</string>
+    <string name="opt_group_sound">サウンド</string>
 </resources>

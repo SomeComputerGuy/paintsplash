@@ -17,6 +17,12 @@ final class MenuRules {
         return !(secondDisplay && (drcThere || gameThere));
     }
 
+    static boolean bottomLive(boolean secondDisplay, boolean drcThere, boolean gameThere) { return secondDisplay && drcThere && !gameThere; }
+
+    static boolean placeLive(boolean bottomLive, boolean menuBottom, int shape) { return !(bottomLive && menuBottom && shape == DrcShape.EXTEND); }
+
+    static boolean lookLive(boolean bottomLive, boolean menuBottom) { return bottomLive && menuBottom; }
+
     static int rumbleTest(boolean rumbleOn, boolean canVibrate) {
         return !canVibrate ? RUMBLE_ABSENT : rumbleOn ? RUMBLE_ACTIVE : RUMBLE_GREY;
     }
@@ -64,6 +70,19 @@ final class MenuRules {
     }
 
     static final int BOOST_MAX = 15;
+
+    static float tabTop(float h, float unit) { return Math.max(0, h / 2 - PAGE_HALF * unit); }
+
+    static float tabInset(float cutTop, float tabTop) { return Math.max(0, cutTop - tabTop); }
+
+    static final int ROW_SUBMENU = 0, ROW_TITLE = 1, ROW_VALUE = 2;
+    static final int PAD_NONE = 0, PAD_OPEN = 1, PAD_BACK = 2, PAD_DEC = 3, PAD_INC = 4;
+
+    static int padKey(int row, int dx) {
+        if (row == ROW_SUBMENU) return dx > 0 ? PAD_OPEN : PAD_NONE;
+        if (row == ROW_TITLE) return dx < 0 ? PAD_BACK : PAD_NONE;
+        return dx < 0 ? PAD_DEC : dx > 0 ? PAD_INC : PAD_NONE;
+    }
 
     static int boost(int stored) { return Math.max(0, Math.min(BOOST_MAX, stored)); }
 

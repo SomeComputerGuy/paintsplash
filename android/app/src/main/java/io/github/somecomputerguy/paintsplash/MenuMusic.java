@@ -36,12 +36,12 @@ final class MenuMusic {
             p.setDataSource(f.getAbsolutePath());
             p.setLooping(true);
             p.setOnPreparedListener(x -> {
-                boost(MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)));
                 x.createVolumeShaper(new VolumeShaper.Configuration.Builder().setDuration(FADE_MS)
                         .setCurve(new float[] {0f, 1f}, new float[] {0f, 1f})
                         .setInterpolatorType(VolumeShaper.Configuration.INTERPOLATOR_TYPE_LINEAR).build())
                         .apply(VolumeShaper.Operation.PLAY);
                 x.start();
+                boost(MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)));
             });
             p.setOnErrorListener((x, what, extra) -> {
                 if (x == player) stop();
@@ -59,6 +59,7 @@ final class MenuMusic {
         try {
             if (boost == null && db > 0) boost = new LoudnessEnhancer(player.getAudioSessionId());
             if (boost == null) return;
+            boost.setEnabled(false);
             boost.setTargetGain(db * 100);
             boost.setEnabled(db > 0);
         } catch (RuntimeException e) {

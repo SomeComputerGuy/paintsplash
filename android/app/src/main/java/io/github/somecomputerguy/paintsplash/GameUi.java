@@ -287,6 +287,17 @@ final class GameUi {
         v.fit = 0.62f;
     }
 
+    static final int STRIP_EDGE = 0xFF0D1A3A;
+
+    static void stripButton(OutlinedText v) {
+        v.setBackground(new GameBand(v.getContext(), GameIcons.HEADER));
+        v.setTextColor(Color.WHITE);
+        v.outline = STRIP_EDGE;
+        v.setGravity(Gravity.CENTER);
+        v.setMaxLines(1);
+        v.fit = 0.5f;
+    }
+
     static final class InfoIcon extends Drawable {
         private final Drawable fallback;
 
@@ -594,7 +605,7 @@ final class GameUi {
             this.on = on;
             this.pal = on ? pal : pal.muted();
             String set = pal == AMBER ? "Item" : pal == BLUE ? "Panel" : pal == CORAL ? "Status" : null;
-            art = set == null ? null : set + (on ? ".00" : ".01");
+            art = set == null ? null : set + (on ? ".00" : ".03");
         }
 
         @Override

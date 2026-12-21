@@ -2177,6 +2177,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onResume();
         resumed = true;
         leaveSaved = false;
+        menuPace();
         updateDrcDisplay();
         keepScreenOn();
         menuMusic();
@@ -2789,7 +2790,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void showLicenses() {
         TextView t = new TextView(this);
-        t.setTextSize(12);
+        t.setTextSize(13);
         t.setTextColor(GameUi.INK);
         t.setLinkTextColor(0xFF1F5FA8);
         t.setTextIsSelectable(true);
@@ -2914,6 +2915,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("PAINTSPLASH_LSFG_FLOW_SCALE", prefs.getString("fg_flow_scale", "0.5"));
         setenv("PAINTSPLASH_LSFG_UI_DETECTION", prefs.getBoolean("fg_ui_detection", true) ? "1" : "0");
     }
+
+    int frameRate(int[] rates) {
+        return FrameRate.current(prefs.getBoolean("fps_generated", false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
+    }
+
+    void menuPace() { MenuArt.fps = FrameRate.menuFps(frameRate(FrameRate.values(hasFrameGenDll(), displayHz())), displayHz()); }
 
     float displayHz() {
         float hz = 60;

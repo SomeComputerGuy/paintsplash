@@ -21,22 +21,22 @@ final class GameIcons {
     static final String SHEET = "SettingDlg";
     static final String[] CURSOR = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
     static final String VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
-    static final String QUIT = "BtnOrg.0", QUIT_DOWN = "BtnOrg.1", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
+    static final String ORANGE = "BtnOrg.0", ORANGE_DOWN = "BtnOrg.1", QUIT = "BtnOrg.0.red", QUIT_DOWN = "BtnOrg.1.red", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
     static final String HEADER = "InfoBar", WINDOW = "System", INFO = "Manual.01", INFO_MARK = "lg_UI_Fld_Tab_ManualQ.00";
     private static final String[][] WANTED = {
-            {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.01"},
-            {"Graphics/UI/Fld/TabPanel", "Panel.00"}, {"Graphics/UI/Fld/TabPanel", "Panel.01"},
-            {"Graphics/UI/Fld/TabStatus", "Status.00"}, {"Graphics/UI/Fld/TabStatus", "Status.01"},
+            {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.03"},
+            {"Graphics/UI/Fld/TabPanel", "Panel.00"}, {"Graphics/UI/Fld/TabPanel", "Panel.03"},
+            {"Graphics/UI/Fld/TabStatus", "Status.00"}, {"Graphics/UI/Fld/TabStatus", "Status.03"},
             {"Graphics/UI/Fld/Setting", SHEET},
             {"Graphics/UI/Cmn/SelectCur", CURSOR[0]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[1]},
             {"Graphics/UI/Cmn/SelectCur", CURSOR[2]}, {"Graphics/UI/Cmn/SelectCur", CURSOR[3]},
             {"Graphics/UI/Fld/BtnOpeType", VALUE},
             {"Graphics/UI/Fld/BtnSort", VALUE_FOCUS}, {"Graphics/UI/Fld/BtnSort", VALUE_PRESSED},
-            {"Graphics/UI/Fld/BtnOrg", QUIT}, {"Graphics/UI/Fld/BtnOrg", QUIT_DOWN},
+            {"Graphics/UI/Fld/BtnOrg", ORANGE}, {"Graphics/UI/Fld/BtnOrg", ORANGE_DOWN},
             {"Graphics/UI/Town/BtnShopBack", BACK}, {"Graphics/UI/Town/BtnShopBack", BACK_DOWN},
             {"Graphics/UI/Cmn/InfoBar", HEADER}, {"Graphics/UI/Cmn/WdwSystem", WINDOW},
             {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK}};
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     private static final Map<String, Bitmap> loaded = new HashMap<>();
     private static final List<Runnable> waiting = new ArrayList<>();
@@ -84,6 +84,8 @@ final class GameIcons {
                 Bitmap b = loadRgba(new File(dir, w[1] + ".rgba"));
                 if (b != null) got.put(w[1], b);
             }
+            tint(got, ORANGE, QUIT);
+            tint(got, ORANGE_DOWN, QUIT_DOWN);
             finish(got);
         }, "game-icons").start();
     }
@@ -98,6 +100,20 @@ final class GameIcons {
         }
         Handler h = new Handler(Looper.getMainLooper());
         for (Runnable r : run) h.post(r);
+    }
+
+    private static void tint(Map<String, Bitmap> got, String from, String to) {
+        Bitmap b = got.get(from);
+        if (b == null) return;
+        int[] px = new int[b.getWidth() * b.getHeight()];
+        b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        for (int i = 0; i < px.length; i++) px[i] = darkRed(px[i]);
+        got.put(to, Bitmap.createBitmap(px, b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888));
+    }
+
+    static int darkRed(int argb) {
+        float l = 0.3f * (argb >> 16 & 0xFF) + 0.59f * (argb >> 8 & 0xFF) + 0.11f * (argb & 0xFF);
+        return argb & 0xFF000000 | Math.min(255, Math.round(l * 1.05f)) << 16 | Math.round(l * 0.12f) << 8 | Math.round(l * 0.1f);
     }
 
     static String sourceKey(String... paths) {
