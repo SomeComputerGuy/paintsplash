@@ -382,13 +382,14 @@ final class MenuArt {
     static final class Strip extends Drawable {
         private final Art a;
         private final android.view.ViewGroup column;
-        private final float margin;
+        private final float margin, ew;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
-        Strip(Art a, android.view.ViewGroup column, float margin) {
+        Strip(Art a, android.view.ViewGroup column, float margin, float endHeight) {
             this.a = a;
             this.column = column;
             this.margin = margin;
+            this.ew = endWidth(a, endHeight);
             paint.setAlpha(158);
         }
 
@@ -407,7 +408,6 @@ final class MenuArt {
             if (b.isEmpty()) return;
             float text = 0;
             for (int i = 0; i < column.getChildCount(); i++) text = Math.max(text, column.getChildAt(i).getRight());
-            float ew = endWidth(a, b.height());
             float[] x = span(b.left, b.right, b.left + text, ew, margin);
             int ph = a.paper.getHeight() / 3, eh = a.paperEnd.getHeight() / 3;
             int sw = Math.max(1, Math.min(a.paper.getWidth(), Math.round((x[1] - x[0] - 2 * ew) * ph / b.height())));

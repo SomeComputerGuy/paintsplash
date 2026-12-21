@@ -184,18 +184,14 @@ final class OptionsMenu extends Dialog {
         return t;
     }
 
-    static final float STRIP_MARGIN = 10;
+    static final float STRIP_MARGIN = 10, STRIP_END = 64, TEXT_INSET = 5;
 
     private void strip(LinearLayout text) {
         MenuArt.Art look = MenuArt.get();
         if (!space || MenuArt.border(a.prefs) != MenuArt.STRIPS || look.paper == null || look.paperEnd == null) return;
-        text.setBackground(new MenuArt.Strip(look, text, px(STRIP_MARGIN)));
-        int first = MenuArt.Strip.pad(look, px(64), px(STRIP_MARGIN));
-        text.setPadding(first, px(8), first, px(8));
-        text.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int pad = MenuArt.Strip.pad(look, b - t, px(STRIP_MARGIN));
-            if (pad > v.getPaddingLeft()) v.post(() -> v.setPadding(pad, v.getPaddingTop(), pad, v.getPaddingBottom()));
-        });
+        text.setBackground(new MenuArt.Strip(look, text, px(STRIP_MARGIN), px(STRIP_END)));
+        int pad = MenuArt.Strip.pad(look, px(STRIP_END), px(STRIP_MARGIN));
+        text.setPadding(pad, px(8), pad, px(8));
     }
 
     private void frameRows() {
@@ -2138,7 +2134,10 @@ final class OptionsMenu extends Dialog {
             sp(h, ROW_HINT);
             text.addView(h, new LinearLayout.LayoutParams(-2, -2));
         }
-        if (gameStyle) strip(text);
+        if (gameStyle) {
+            text.setPadding(px(TEXT_INSET), 0, 0, 0);
+            strip(text);
+        }
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1);
         tlp.rightMargin = px(12);
         r.addView(text, tlp);
