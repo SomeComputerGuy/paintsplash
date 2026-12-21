@@ -2258,7 +2258,7 @@ final class OptionsMenu extends Dialog {
         }
         v.setCompoundDrawables(d[0], null, d[1], null);
         v.setCompoundDrawablePadding(text.isEmpty() ? 0 : Math.round(h * 0.06f));
-        int side = Math.round(h * 0.12f), pad = Math.round(h * 0.45f);
+        int side = Math.round(h * 0.35f), pad = Math.round(h * 0.45f);
         Drawable icon = d[0] != null ? d[0] : d[1];
         if (text.isEmpty() && icon != null) side = pad = (iconW() - icon.getBounds().width()) / 2;
         v.setPadding(left ? side : pad, 0, right ? side : pad, 0);
