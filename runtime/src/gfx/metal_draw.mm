@@ -128,11 +128,11 @@ static uint32_t g_pool_pos = 0;
 constexpr uint32_t kPoolChunk = 8 << 20;
 
 static Upload upload(const void* data, uint32_t size) {
-    size = (size + 255) & ~255u;
-    if (!g_pool_cur || g_pool_pos + size > g_pool_cur.length) {
+    const uint32_t aligned = (size + 255) & ~255u;
+    if (!g_pool_cur || g_pool_pos + aligned > g_pool_cur.length) {
         std::lock_guard<std::mutex> lk(g_pool_mutex);
         if (g_pool_cur) g_pool_used.push_back(g_pool_cur);
-        uint32_t want = std::max(kPoolChunk, size);
+        uint32_t want = std::max(kPoolChunk, aligned);
         g_pool_cur = nil;
         for (size_t i = 0; i < g_pool_free.size(); i++)
             if (g_pool_free[i].length >= want) {
@@ -145,7 +145,7 @@ static Upload upload(const void* data, uint32_t size) {
     }
     Upload u{g_pool_cur, g_pool_pos};
     memcpy((uint8_t*)g_pool_cur.contents + g_pool_pos, data, size);
-    g_pool_pos += size;
+    g_pool_pos += aligned;
     return u;
 }
 
