@@ -447,7 +447,9 @@ void call_final_mix(Cpu* c, int dev, uint32_t param, uint32_t ptrs, uint32_t dat
     st16(param + 6, samples);
     st16(param + 8, devices);
     st16(param + 0xA, channels);
-    if (g_final_mix_cb[dev]) guest_call(c, g_final_mix_cb[dev], {param});
+    uint32_t cb;
+    { std::lock_guard<std::mutex> lk(g_ax_mutex); cb = g_final_mix_cb[dev]; }
+    if (cb) guest_call(c, cb, {param});
 }
 
 void output_frame(Cpu* c) {
@@ -788,10 +790,12 @@ HLE(snd_core, AXRegisterFrameCallback) {
     ret(c, prev);
 }
 HLE(snd_core, AXRegisterDeviceFinalMixCallback) {
+    std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (arg(c, 0) < 3) g_final_mix_cb[arg(c, 0)] = arg(c, 1);
     ret(c, 0);
 }
 HLE(snd_core, AXGetDeviceFinalMixCallback) {
+    std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (arg(c, 1)) st32(arg(c, 1), arg(c, 0) < 3 ? g_final_mix_cb[arg(c, 0)] : 0);
     ret(c, 0);
 }
