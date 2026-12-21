@@ -215,18 +215,15 @@ final class CrashLogs {
         return false;
     }
 
-    static boolean lastRunKilledByUpdate(Activity a) {
-        if (Build.VERSION.SDK_INT < 30) return false;
+    static boolean lastRunDriverFailed(Activity a) {
+        if (Build.VERSION.SDK_INT < 30) return true;
         try {
             android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am == null) return false;
+            if (am == null) return true;
             List<android.app.ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 1);
-            if (exits.isEmpty()) return false;
-            android.app.ApplicationExitInfo e = exits.get(0);
-            long updatedAt = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).lastUpdateTime;
-            return ExitVerdict.killedByUpdate(e.getReason(), e.getTimestamp(), updatedAt);
-        } catch (RuntimeException | android.content.pm.PackageManager.NameNotFoundException e) {
-            return false;
+            return exits.isEmpty() || ExitVerdict.driverMayHaveFailed(exits.get(0).getReason());
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 

@@ -25,7 +25,10 @@ final class ExitVerdict {
         }
     }
 
-    static boolean killedByUpdate(int reason, long timestamp, long updatedAt) {
-        return reason == REASON_PACKAGE_UPDATED || timestamp <= updatedAt;
+    private static final int REASON_INITIALIZATION_FAILURE = 7;
+
+    static boolean driverMayHaveFailed(int reason) {
+        return reason == REASON_CRASH_NATIVE || reason == REASON_ANR || reason == REASON_INITIALIZATION_FAILURE;
     }
+
 }

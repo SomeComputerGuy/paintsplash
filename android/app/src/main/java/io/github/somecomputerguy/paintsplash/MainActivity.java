@@ -866,7 +866,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (probe.exists()) {  // crashed, hung or couldn't be loaded at its last start
             //noinspection ResultOfMethodCallIgnored
             probe.delete();
-            if (!CrashLogs.lastRunKilledByUpdate(this)) {
+            if (CrashLogs.lastRunDriverFailed(this)) {
                 prefs.edit().putString("gpu_driver", "").commit();
                 return d.name;
             }
