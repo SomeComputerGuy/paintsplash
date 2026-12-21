@@ -150,6 +150,7 @@ final class ScreenFinder {
         private final Handler main = new Handler(Looper.getMainLooper());
         private volatile ServerSocket server;
         private volatile NsdManager.RegistrationListener registration;
+        private volatile boolean stopped;
 
         Waiting(Context c, String name, Invited invited) {
             nsd = c.getSystemService(NsdManager.class);
@@ -165,6 +166,10 @@ final class ScreenFinder {
                 return;
             }
             server = ss;
+            if (stopped) {
+                stop();
+                return;
+            }
             NsdServiceInfo info = new NsdServiceInfo();
             info.setServiceName(name);
             info.setServiceType(PadLink.SCREEN_SERVICE_TYPE);
@@ -176,7 +181,7 @@ final class ScreenFinder {
                 @Override public void onUnregistrationFailed(NsdServiceInfo i, int err) {}
             };
             nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration);
-            if (server != ss) stop();  // (stopped meanwhile)
+            if (stopped || server != ss) stop();
             while (server == ss) {
                 try (Socket s = ss.accept()) {
                     s.setSoTimeout(3000);
@@ -210,6 +215,7 @@ final class ScreenFinder {
         }
 
         void stop() {
+            stopped = true;
             ServerSocket ss = server;
             server = null;
             if (registration != null) {
