@@ -34,12 +34,16 @@ final class MotionInput implements SensorEventListener {
     /** where the samples go: the runtime, or a TV (PadActivity: this device as its GamePad) */
     interface Sink { void sample(float dt, float gx, float gy, float gz, float ax, float ay, float az); }
     private final Sink sink;
+    private final Runnable onStop;
 
-    MotionInput(Activity a) { this(a, Native::motionSample); }
+    MotionInput(Activity a) { this(a, Native::motionSample, Native::motionReset); }
 
-    MotionInput(Activity a, Sink sink) {
+    MotionInput(Activity a, Sink sink) { this(a, sink, null); }
+
+    private MotionInput(Activity a, Sink sink, Runnable onStop) {
         activity = a;
         this.sink = sink;
+        this.onStop = onStop;
     }
 
     /** Starts reading: the controller's sensors if it has them, else the device's. */
@@ -47,17 +51,17 @@ final class MotionInput implements SensorEventListener {
         InputDevice c = usedController != null && hasMotion(usedController) ? usedController : null;
         if (running && c == controller) return;
         stop();
-        if (thread == null) {
-            thread = new HandlerThread("paintsplash-motion");
-            thread.start();
-            handler = new Handler(thread.getLooper());
-        }
         controller = c;
         fromController = c != null;
         sensors = fromController ? controllerSensors(c) : (SensorManager) activity.getSystemService(Activity.SENSOR_SERVICE);
         if (sensors == null) return;
         Sensor g = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE), a = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (g == null || a == null) return;
+        if (thread == null) {
+            thread = new HandlerThread("paintsplash-motion");
+            thread.start();
+            handler = new Handler(thread.getLooper());
+        }
         haveAcc = false;
         lastGyroNs = 0;
         if ((activity.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
@@ -71,10 +75,16 @@ final class MotionInput implements SensorEventListener {
     boolean fromController() { return running && fromController; }
 
     void stop() {
-        if (!running) return;
-        running = false;
-        if (sensors != null) sensors.unregisterListener(this);
-        Native.motionReset();
+        if (running) {
+            running = false;
+            if (sensors != null) sensors.unregisterListener(this);
+            if (onStop != null) onStop.run();
+        }
+        if (thread != null) {
+            thread.quitSafely();
+            thread = null;
+            handler = null;
+        }
     }
 
     static boolean hasMotion(InputDevice d) {
