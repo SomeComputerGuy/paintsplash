@@ -601,7 +601,7 @@
     <string name="crash_github_collecting">Сбор журнала…</string>
     <string name="crash_github_no_browser">Не найден браузер, чтобы открыть GitHub. Отчёт находится в буфере обмена.</string>
     <string name="crash_share_all">Поделиться журналами сбоев</string>
-    <string name="game_log_share">Поделиться журналом игры</string>
+    <string name="game_log_share">Поделиться журналами игры</string>
     <string name="game_log_subject">Журнал игры Paint Splash</string>
     <string name="game_log_failed">Не удалось собрать журнал игры.</string>
     <string name="game_log_text">Собирает журнал приложения за этот сеанс со всем, что нужно для воспроизведения проблемы: версия приложения и игры, устройство, GPU и драйвер, настройки. В нём только строки этого приложения, ничего от других приложений и ничего личного: ни имён, ни учётных записей, ни путей к папкам, ссылок, адресов почты, сетевых или Bluetooth-адресов, ни идентификаторов устройства. Файл .zip отправляется туда, куда вы выберете в меню «Поделиться».\n\nЕсли переключатель включён, добавляются и файлы сохранения: ваш прогресс на момент последнего сохранения в игре.</string>
@@ -825,4 +825,9 @@
     <string name="opt_menu_button_look_off_hint">Используется, только когда кнопка меню на нижнем экране.</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_group_sound">Звук</string>
+    <string name="opt_group_saving">Сохранение</string>
+    <string name="opt_group_picture">Изображение</string>
+    <string name="opt_group_controller">Геймпад и движение</string>
+    <string name="opt_group_text">Текст и меню</string>
+    <string name="opt_group_mods">Изменения игры</string>
 </resources>

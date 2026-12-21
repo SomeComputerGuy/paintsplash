@@ -8,6 +8,26 @@ final class DrcMenu {
 
     private DrcMenu() {}
 
+    static final class Lift {
+        private float from, to;
+        private long at, ms = 1;
+
+        void go(float target, long now, long duration) {
+            from = value(now);
+            to = target;
+            at = now;
+            ms = Math.max(1, duration);
+        }
+
+        float value(long now) { return from + (to - from) * MenuRules.ease((now - at) / (float) ms); }
+
+        boolean moving(long now) { return now - at < ms; }
+    }
+
+    static void between(float[] closed, float[] open, float t, float[] out) {
+        for (int i = 0; i < 4; i++) out[i] = closed[i] + (open[i] - closed[i]) * t;
+    }
+
     static boolean place(int place, float w, float h, float[] pic, float size, float min, float wide, float[] out) {
         boolean top = place < 3;
         int col = place % 3;

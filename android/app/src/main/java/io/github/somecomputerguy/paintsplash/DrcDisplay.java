@@ -322,7 +322,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setOnTouchListener((view, e) -> touch(e));
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
-            extendView = new DrcExtend.View(getContext(), this::sendTouch);
+            extendView = new DrcExtend.View(getContext(), this::sendTouch, new DrcExtend.Settings() {
+                @Override public void down() { MenuSounds.play(activity, MenuSounds.BUTTON_TOUCH); }
+
+                @Override public void open() {
+                    MenuSounds.play(activity, MenuSounds.BUTTON_RELEASE);
+                    activity.onMenu();
+                }
+            });
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
             lineView = new MenuLineup.View(getContext());
             root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
@@ -393,6 +400,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             }
             menuShown = on;
             if (!on) menuDown = false;
+            extendWanted = on && extend;
             if (on) {
                 MenuArt.prepare(activity, menuView::invalidate);
                 GameFont.prepare(activity, menuView::invalidate);
@@ -417,6 +425,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 float[] fit = new float[4];
                 DrcShape.pictureRect(DrcShape.FIT, Native.drcPictureAspect(), vw, vh, fit);
                 extendView.show(DrcExtend.get(), MenuArt.get(), fit);
+                menuView.invalidate();
             };
             MenuArt.prepare(activity, () -> GameFont.prepare(activity, () -> DrcExtend.prepare(activity, () -> {
                 show.run();
@@ -429,6 +438,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private void lineChanged() {
             if (!lineWanted()) {
                 if (lineView != null) lineView.show(null, null);
+                long now = android.os.SystemClock.uptimeMillis();
+                if (!lift.moving(now)) lift.go(0, now, 0);
                 if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) MenuLineup.release();
                 return;
             }
@@ -441,13 +452,19 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             MenuArt.Art look = MenuArt.get();
             boolean on = lineWanted() && MenuArt.canDraw(look), in = on && lineView.getVisibility() != View.VISIBLE;
             lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);
-            if (in) OptionsMenu.slide(lineView, activity.inFront() ? OptionsMenu.slideSide * menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, null);
+            if (in) {
+                OptionsMenu.slide(lineView, activity.inFront() ? OptionsMenu.slideSide * menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, null);
+                lift.go(1, android.os.SystemClock.uptimeMillis(), activity.inFront() ? MenuRules.frames(MenuRules.OPEN_FRAMES) : 0);
+            }
+            if (!on && !lift.moving(android.os.SystemClock.uptimeMillis())) lift.go(0, android.os.SystemClock.uptimeMillis(), 0);
             menuView.invalidate();
         }
 
         void lineOut() {
-            if (lineView != null && lineView.getVisibility() == View.VISIBLE)
-                OptionsMenu.slide(lineView, lineView.getTranslationX(), OptionsMenu.slideSide * menuView.getWidth(), MenuRules.CLOSE_FRAMES, null);
+            if (lineView == null || lineView.getVisibility() != View.VISIBLE) return;
+            OptionsMenu.slide(lineView, lineView.getTranslationX(), OptionsMenu.slideSide * menuView.getWidth(), MenuRules.CLOSE_FRAMES, null);
+            lift.go(0, android.os.SystemClock.uptimeMillis(), MenuRules.frames(MenuRules.CLOSE_FRAMES));
+            menuView.invalidate();
         }
 
         private final android.graphics.Paint perfText = ControlsView.perfPaint(), perfBg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -498,26 +515,38 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         private final MenuArt.Pacer menuPacer = new MenuArt.Pacer(() -> { if (menuView != null) menuView.invalidate(); });
 
+        private final DrcMenu.Lift lift = new DrcMenu.Lift();
+        private final float[] closed = new float[4];
+
         private void drawMenu(Canvas c) {
             MenuArt.Art look = MenuArt.get();
+            long now = android.os.SystemClock.uptimeMillis();
+            float up = lift.value(now);
+            boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
+            boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
+            if (extendView != null) extendView.settingsHere(extendWanted && up <= 0 && !lineUp, placed);
+            extendPill = false;
             if (!menuShown) return;
-            boolean backHere = MenuArt.hasButton(look) && lineView != null && lineView.back(DrcMenu.GAME_WIDE, back);
-            if (!backHere && lineView != null && lineView.getVisibility() == View.VISIBLE) {
-                java.util.Arrays.fill(menu, 0);
-                menuPacer.next();
+            if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
+            boolean moving = up > 0 || lineUp;
+            if (!moving && extendHere) {
+                extendPill = true;
                 return;
             }
-            boolean extend = extendView != null && extendView.covered();
-            boolean openHere = extend && MenuArt.hasButton(look) && extendView.openMenuGone(back);
-            System.arraycopy(backHere || openHere ? back : placed, 0, menu, 0, 4);
+            boolean openLaid = moving && MenuArt.hasButton(look) && lineView != null && lineView.back(DrcMenu.GAME_WIDE, back);
+            if (openLaid) {
+                back[0] -= lineView.getTranslationX();
+                back[2] -= lineView.getTranslationX();
+            }
+            DrcMenu.between(closed, openLaid ? back : closed, openLaid ? up : 0, menu);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
-            boolean fast = backHere || extend;
-            if (backHere || openHere || (extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME) && MenuArt.hasButton(look)) {
-                float t = MenuArt.seconds(android.os.SystemClock.uptimeMillis());
-                MenuArt.drawButton(c, box, look, menuDown, getContext().getString(backHere ? R.string.menu_button_back : R.string.menu_button_settings), art, label,
-                        MenuArt.idle(t));
-                if (fast || MenuArt.idleMoving(t)) menuPacer.next();
+            boolean extend = extendView != null && extendView.covered();
+            if (moving || (extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME) && MenuArt.hasButton(look)) {
+                float t = MenuArt.seconds(now);
+                MenuArt.drawButton(c, box, look, menuDown, getContext().getString(R.string.menu_button_settings), getContext().getString(R.string.menu_button_back),
+                        openLaid ? up : 0, art, label, MenuArt.idle(t));
+                if (moving || extend || MenuArt.idleMoving(t)) menuPacer.next();
                 else menuView.postInvalidateDelayed(MenuArt.idleWait(t));
                 return;
             }
@@ -531,8 +560,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             art.setAlpha(255);
         }
 
+        private boolean extendPill, extendWanted;
+
         private boolean menuTouch(MotionEvent e) {
-            if (!menuShown) return false;
+            if (!menuShown || extendPill) return false;
             boolean in = e.getX() >= menu[0] && e.getX() <= menu[2] && e.getY() >= menu[1] && e.getY() <= menu[3];
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {

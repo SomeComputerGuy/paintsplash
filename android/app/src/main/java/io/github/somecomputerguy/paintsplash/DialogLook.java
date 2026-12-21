@@ -20,6 +20,13 @@ final class DialogLook {
         return new int[] {w, perRow};
     }
 
+    static final int ACTION = 0, DISMISS = 1, DESTRUCTIVE = 2;
+
+    static int kind(boolean cancel, boolean close, boolean red, boolean hasCancel) {
+        if (red) return DESTRUCTIVE;
+        return cancel || close && !hasCancel ? DISMISS : ACTION;
+    }
+
     static Set<Integer> red(Set<Integer> cancels, Set<Integer> marked) {
         Set<Integer> red = new HashSet<>(marked);
         for (int i : marked) if (!cancels.contains(i)) return red;

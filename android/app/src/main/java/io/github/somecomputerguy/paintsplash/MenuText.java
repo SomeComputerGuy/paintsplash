@@ -80,7 +80,9 @@ final class MenuText extends TextView {
             Bitmap b = drawn.get(i);
             if (b == null) continue;
             int[] box = GameFont.box(f, s, style);
-            float x = getCompoundPaddingLeft() - box[2] * k, y = top + i * line - box[3] * k;
+            float room = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight(), ink = (box[0] - box[2] - box[3]) * k;
+            float x = getCompoundPaddingLeft() - box[2] * k + ((getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.CENTER_HORIZONTAL ? Math.max(0, room - ink) / 2 : 0);
+            float y = top + i * line - box[3] * k;
             canvas.drawBitmap(b, null, new RectF(x, y, x + b.getWidth() * k, y + b.getHeight() * k), ART);
         }
     }

@@ -600,7 +600,7 @@
     <string name="crash_github_collecting">Collecting the log…</string>
     <string name="crash_github_no_browser">No browser was found to open GitHub. The report is on the clipboard.</string>
     <string name="crash_share_all">Share crash logs</string>
-    <string name="game_log_share">Share game log</string>
+    <string name="game_log_share">Share game logs</string>
     <string name="game_log_subject">Paint Splash game log</string>
     <string name="game_log_failed">The game log could not be collected.</string>
     <string name="game_log_text">Collects the app\'s log of this session, with what is needed to reproduce a problem: app and game version, device, GPU and driver, and the settings. It contains only this app\'s own lines, nothing from other apps, and nothing personal: no names or accounts, and no folder paths, links, email addresses, network or Bluetooth addresses, or device IDs. The .zip file then goes where you choose in the share menu.\n\nWith the switch on, the save files are added too: your progress as last saved in the game.</string>
@@ -823,4 +823,9 @@
     <string name="opt_menu_button_look_off_hint">Only used when the menu button is on the bottom screen.</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_group_sound">Sound</string>
+    <string name="opt_group_saving">Saving</string>
+    <string name="opt_group_picture">Picture</string>
+    <string name="opt_group_controller">Controller and motion</string>
+    <string name="opt_group_text">Text and menu</string>
+    <string name="opt_group_mods">Game changes</string>
 </resources>

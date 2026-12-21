@@ -73,13 +73,39 @@ final class DrcExtend {
         uv[1] = Math.max(0f, Math.min(1f, GAME_Y + (y - button.centerY()) / button.height() * GAME_H));
     }
 
+    static final float LABEL_FADE = 0.25f;
+    static final int SPACE_KEY = 10;
+    static final float[][] CONFETTI_DRAWS = confetti();
+
+    static float[][] confetti() {
+        float[][] d = new float[CONFETTI][5];
+        for (int i = 0; i < CONFETTI; i++) {
+            java.util.Random q = new java.util.Random(0xC0F + i * 31L);
+            for (int k = 0; k < 5; k++) d[i][k] = q.nextFloat();
+        }
+        return d;
+    }
+
+    static boolean spaceCached(float[] key, float[] last, int tintW, int tintH, int maskW, int maskH) {
+        return tintW == maskW && tintH == maskH && java.util.Arrays.equals(key, last);
+    }
+
+    static float spaceShift(float scrollTex, float scale, float period) { return (scrollTex / scale) % period; }
+
+    static float openTarget(float screen) { return cover(screen) && withButton(screen) ? 1 : 0; }
+
+    static float pillAlpha(boolean settings, float open) { return settings ? 1 : open; }
+
+    static float topAlpha(boolean settings, float open) { return settings ? open : 0; }
+
     static final class Motion {
-        float shown, button = 1, rainbow;
+        float shown, button = 1, rainbow, open;
         boolean wasRainbow;
         float rainbowFrom;
 
         void step(float screen, float dt, float now) {
             boolean on = cover(screen), with = withButton(screen);
+            open = toward(open, openTarget(screen), dt / LABEL_FADE);
             shown = toward(shown, on ? 1 : 0, dt / FADE);
             if (!on) return;
             button = toward(button, with ? 1 : 0, dt / MOVE);
@@ -247,6 +273,12 @@ final class DrcExtend {
         void send(boolean down, float u, float v);
     }
 
+    interface Settings {
+        void down();
+
+        void open();
+    }
+
     static final class View extends android.view.View {
         private Art a;
         private MenuArt.Art look;
@@ -254,24 +286,34 @@ final class DrcExtend {
         private final Motion motion = new Motion();
         private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Touch touch;
+        private final Settings settings;
+        private boolean settingsHere, settingsDown, topDown;
+        private final RectF top = new RectF(), pressed = new RectF();
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint();
         private final RectF at = new RectF();
-        private android.graphics.RuntimeShader shader;
+        private android.graphics.RuntimeShader shader, cacheShader;
+        private final Paint cacheFill = new Paint();
+        private final android.graphics.RenderNode space = new android.graphics.RenderNode("extend-space");
+        private final float[] spaceKey = new float[SPACE_KEY], lastKey = new float[SPACE_KEY], recorded = new float[SPACE_KEY];
+        private float scrollX, scrollY;
         private Layout o;
         private long start, last;
         private int pointer = -1;
         private boolean down;
 
-        View(Context c, Touch touch) {
+        View(Context c, Touch touch, Settings settings) {
             super(c);
             this.touch = touch;
+            this.settings = settings;
             setVisibility(GONE);
         }
 
         void show(Art art, MenuArt.Art button, float[] picture) {
             if (art == null || picture == null) {
                 a = null;
-                shader = null;
+                shader = cacheShader = null;
+                space.discardDisplayList();
+                java.util.Arrays.fill(recorded, Float.NaN);
                 end();
                 setVisibility(GONE);
                 return;
@@ -282,6 +324,11 @@ final class DrcExtend {
                 shader.setInputShader("tint", MenuArt.SpaceDrawable.tiled(art.space.tint));
                 shader.setInputShader("mask", MenuArt.SpaceDrawable.tiled(art.space.mask));
                 fill.setShader(shader);
+                cacheShader = new android.graphics.RuntimeShader(MenuArt.SHADER);
+                cacheShader.setInputShader("tint", MenuArt.SpaceDrawable.tiled(art.space.tint));
+                cacheShader.setInputShader("mask", MenuArt.SpaceDrawable.tiled(art.space.mask));
+                cacheFill.setShader(cacheShader);
+                java.util.Arrays.fill(recorded, Float.NaN);
                 start = last = SystemClock.uptimeMillis();
             }
             look = button;
@@ -295,8 +342,18 @@ final class DrcExtend {
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
 
-        boolean openMenuGone(float[] out) {
-            if (!covered() || o == null || motion.button > 0.5f) return false;
+        private float topShown(float open) { return topAlpha(settingsHere, open); }
+
+        void settingsHere(boolean on, float[] topSpot) {
+            if (topSpot != null) top.set(topSpot[0], topSpot[1], topSpot[2], topSpot[3]);
+            if (settingsHere == on) return;
+            settingsHere = on;
+            settingsDown = false;
+            invalidate();
+        }
+
+        boolean pill(float[] out) {
+            if (a == null || o == null || !MenuArt.hasButton(look)) return false;
             out[0] = o.button.left;
             out[1] = o.button.top;
             out[2] = o.button.right;
@@ -304,7 +361,7 @@ final class DrcExtend {
             return true;
         }
 
-        private boolean buttonLive() { return a != null && motion.shown > 0.5f && motion.button > 0.5f && MenuArt.hasButton(look); }
+        private boolean buttonLive() { return a != null && motion.shown > 0.5f && motion.open > 0.5f && MenuArt.hasButton(look); }
 
         private void end() {
             if (pointer != -1) touch.send(false, uv[0], uv[1]);
@@ -315,7 +372,24 @@ final class DrcExtend {
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             int act = e.getActionMasked();
+            if (settingsDown || topDown) {
+                boolean in = pressed.contains(e.getX(), e.getY());
+                if (act == MotionEvent.ACTION_UP && in) settings.open();
+                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) settingsDown = topDown = false;
+                invalidate();
+                return true;
+            }
             if (act == MotionEvent.ACTION_DOWN) {
+                boolean bottomHit = o != null && !buttonLive() && o.button.contains(e.getX(), e.getY());
+                boolean topHit = o != null && topShown(motion.open * motion.shown) > 0.5f && top.contains(e.getX(), e.getY());
+                if (a != null && settingsHere && MenuArt.hasButton(look) && (bottomHit || topHit)) {
+                    settingsDown = bottomHit;
+                    topDown = !bottomHit;
+                    pressed.set(bottomHit ? o.button : top);
+                    settings.down();
+                    invalidate();
+                    return true;
+                }
                 if (a == null || !cover(Native.drcScreen())) return false;
                 if (o != null && buttonLive() && o.button.contains(e.getX(), e.getY())) {
                     pointer = e.getPointerId(0);
@@ -355,16 +429,25 @@ final class DrcExtend {
             last = now;
             if (motion.shown <= 0 && pointer != -1) end();
             colour(a.space, motion.rainbow, t - motion.rainbowFrom, colours);
+            float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
+            System.arraycopy(spaceKey, 0, lastKey, 0, SPACE_KEY);
+            System.arraycopy(colours, 0, spaceKey, 0, 6);
+            spaceKey[6] = light;
+            spaceKey[7] = scale;
+            spaceKey[8] = w;
+            spaceKey[9] = h;
             shader.setFloatUniform("a1", colours[0], colours[1], colours[2]);
             shader.setFloatUniform("a2", colours[3], colours[4], colours[5]);
             float frame = t * FPS, u = -a.space.dx * frame, v = -a.space.dy * frame;
-            shader.setFloatUniform("scroll", (u - (float) Math.floor(u)) * a.space.tint.getWidth(), (v - (float) Math.floor(v)) * a.space.tint.getHeight());
-            shader.setFloatUniform("scale", a.space.tint.getWidth() / (TILE * o.r));
-            shader.setFloatUniform("light", lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow)));
+            scrollX = (u - (float) Math.floor(u)) * a.space.tint.getWidth();
+            scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
+            shader.setFloatUniform("scroll", scrollX, scrollY);
+            shader.setFloatUniform("scale", scale);
+            shader.setFloatUniform("light", light);
             if (motion.shown < 1) {
                 c.save();
                 c.clipOutRect(pic[0], pic[1], pic[0] + pic[2], pic[1] + pic[3]);
-                c.drawRect(0, 0, w, h, fill);
+                drawSpace(c);
                 c.restore();
             }
             if (motion.shown > 0) {
@@ -372,21 +455,48 @@ final class DrcExtend {
                 drawCover(c, t);
                 if (layer >= 0) c.restoreToCount(layer);
             }
+            drawPill(c);
             pacer.next();
+        }
+
+        private void drawSpace(Canvas c) {
+            float scale = spaceKey[7], pw = a.space.tint.getWidth() / scale, ph = a.space.tint.getHeight() / scale;
+            if (!c.isHardwareAccelerated() || !spaceCached(spaceKey, lastKey, a.space.tint.getWidth(), a.space.tint.getHeight(), a.space.mask.getWidth(), a.space.mask.getHeight())) {
+                c.drawRect(0, 0, getWidth(), getHeight(), fill);
+                return;
+            }
+            int cw = (int) Math.ceil(getWidth() + pw), ch = (int) Math.ceil(getHeight() + ph);
+            if (!java.util.Arrays.equals(recorded, spaceKey)) {
+                cacheShader.setFloatUniform("a1", spaceKey[0], spaceKey[1], spaceKey[2]);
+                cacheShader.setFloatUniform("a2", spaceKey[3], spaceKey[4], spaceKey[5]);
+                cacheShader.setFloatUniform("scroll", 0, 0);
+                cacheShader.setFloatUniform("scale", scale);
+                cacheShader.setFloatUniform("light", spaceKey[6]);
+                space.setPosition(0, 0, cw, ch);
+                space.setUseCompositingLayer(true, null);
+                android.graphics.RecordingCanvas rc = space.beginRecording();
+                rc.drawRect(0, 0, cw, ch, cacheFill);
+                space.endRecording();
+                System.arraycopy(spaceKey, 0, recorded, 0, SPACE_KEY);
+            }
+            c.save();
+            c.translate(-spaceShift(scrollX, scale, pw), -spaceShift(scrollY, scale, ph));
+            c.drawRenderNode(space);
+            c.restore();
         }
 
         private void drawCover(Canvas c, float t) {
             float w = o.w, h = o.h, r = o.r, b = ease(motion.button);
-            c.drawRect(0, 0, w, h, fill);
+            drawSpace(c);
             paint.setAlpha(200);
             for (int i = 0; i < CONFETTI; i++) {
-                java.util.Random q = new java.util.Random(0xC0F + i * 31L);
+                float[] q = CONFETTI_DRAWS[i];
                 Bitmap p = a.papers[i % PAPERS];
-                float speed = (40 + 40 * q.nextFloat()) * r, fall = h + 200 * r, y = (q.nextFloat() * fall + speed * t) % fall - 100 * r;
-                float x = q.nextFloat() * w + 30 * r * (float) Math.sin(t * 0.8f + i), s = 0.16f * r;
+                float speed = (40 + 40 * q[0]) * r, fall = h + 200 * r, y = (q[1] * fall + speed * t) % fall - 100 * r;
+                float x = q[2] * w + 30 * r * (float) Math.sin(t * 0.8f + i), s = 0.16f * r;
                 c.save();
                 c.translate(x, y);
-                c.rotate(q.nextFloat() * 360 + t * (20 + 30 * q.nextFloat()));
+                c.rotate(q[3] * 360 + t * (20 + 30 * q[4]));
                 c.scale(s, s);
                 c.drawBitmap(p, -p.getWidth() / 2f, -p.getHeight() / 2f, paint);
                 c.restore();
@@ -441,14 +551,22 @@ final class DrcExtend {
             MenuLineup.Figure luigi = a.role[LUIGI], peach = a.role[PEACH];
             figure(c, luigi, luigi.walk.image(t * FPS), 30 * r + luigi.wide * r / 2, h - 24 * r, true);
             figure(c, peach, peach.walk.image(t * FPS), w - 30 * r - peach.wide * r / 2, h - 24 * r, false);
-            if (b > 0 && MenuArt.hasButton(look)) {
-                RectF box = new RectF(o.button);
-                box.offset(0, (1 - b) * (h - o.button.top));
-                paint.setAlpha(Math.round(255 * b));
-                MenuArt.drawButton(c, box, look, down, getContext().getString(R.string.drc_open_menu), paint, label,
-                        MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
-                paint.setAlpha(255);
+        }
+
+        private void drawPill(Canvas c) {
+            float alpha = pillAlpha(settingsHere, motion.open * motion.shown);
+            if (alpha <= 0 || o == null || !MenuArt.hasButton(look)) return;
+            float open = motion.open * motion.shown;
+            float[] idle = MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis()));
+            paint.setAlpha(Math.round(255 * alpha));
+            MenuArt.drawButton(c, o.button, look, open > 0.5f ? down : settingsDown, getContext().getString(R.string.menu_button_settings),
+                    getContext().getString(R.string.drc_open_menu), open, paint, label, idle);
+            float up = topShown(open);
+            if (up > 0 && !top.isEmpty()) {
+                paint.setAlpha(Math.round(255 * up));
+                MenuArt.drawButton(c, top, look, topDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
             }
+            paint.setAlpha(255);
         }
 
         private void drawPeek(Canvas c, float t, float alpha) {

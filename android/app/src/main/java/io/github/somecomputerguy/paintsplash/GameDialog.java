@@ -81,6 +81,7 @@ final class GameDialog extends Dialog {
     /** The same, greyed out and without effect when `enabled` is false. */
     GameDialog button(int label, Runnable run, boolean enabled) {
         if (label == R.string.opt_cancel || label == android.R.string.cancel) cancels.add(buttons.size());
+        if (label == R.string.opt_ok || label == android.R.string.ok || label == R.string.receiver_close) closes.add(buttons.size());
         buttons.add(new Object[] {getContext().getString(label), run, enabled});
         return this;
     }
@@ -101,7 +102,7 @@ final class GameDialog extends Dialog {
     GameDialog primary() { primary = buttons.size() - 1; return this; }
 
     private final java.util.Set<Integer> red = new java.util.HashSet<>();
-    private final java.util.Set<Integer> cancels = new java.util.HashSet<>();
+    private final java.util.Set<Integer> cancels = new java.util.HashSet<>(), closes = new java.util.HashSet<>();
 
     GameDialog destructive() { red.add(buttons.size() - 1); return this; }
 
@@ -340,10 +341,10 @@ final class GameDialog extends Dialog {
             if (game) {
                 MenuText g = new MenuText(c);
                 g.font(GameFont.get(GameFont.POP), MenuArt.PAPER_INK, MenuArt.PAPER_INK, 0);
-                if (content == null) g.setGravity(Gravity.CENTER_HORIZONTAL);
                 m = g;
             } else m = new TextView(c);
             messageView = m;
+            if (game) m.setGravity(Gravity.CENTER_HORIZONTAL);
             m.setText(message);
             m.setTextColor(GameUi.INK);
             m.setTextSize(game ? 19 : 17);
@@ -471,8 +472,9 @@ final class GameDialog extends Dialog {
                     if (run != null) run.run();
                 });
                 if (within == null && gameArt()) {
-                    if (cancel) GameUi.gamePill(v, GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E);
-                    else if (drawRed.contains(i)) GameUi.gamePill(v, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
+                    int kind = DialogLook.kind(cancel, closes.contains(i), drawRed.contains(i), !cancels.isEmpty());
+                    if (kind == DialogLook.DISMISS) GameUi.gamePill(v, GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E);
+                    else if (kind == DialogLook.DESTRUCTIVE) GameUi.gamePill(v, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
                     else GameUi.gameValue(v);
                     v.setMinHeight(0);
                 } else {

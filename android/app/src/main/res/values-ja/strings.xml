@@ -820,4 +820,9 @@
     <string name="opt_menu_button_look_off_hint">メニューボタンが下画面にあるときだけ使われます。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
+    <string name="opt_group_saving">セーブ</string>
+    <string name="opt_group_picture">画面</string>
+    <string name="opt_group_controller">コントローラーと動き</string>
+    <string name="opt_group_text">文字とメニュー</string>
+    <string name="opt_group_mods">ゲームの変更</string>
 </resources>

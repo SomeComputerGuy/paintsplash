@@ -599,7 +599,7 @@
     <string name="crash_github_collecting">Protokoll wird gesammelt…</string>
     <string name="crash_github_no_browser">Kein Browser zum Öffnen von GitHub gefunden. Der Bericht ist in der Zwischenablage.</string>
     <string name="crash_share_all">Absturzprotokolle teilen</string>
-    <string name="game_log_share">Spielprotokoll teilen</string>
+    <string name="game_log_share">Spielprotokolle teilen</string>
     <string name="game_log_subject">Paint Splash Spielprotokoll</string>
     <string name="game_log_failed">Das Spielprotokoll konnte nicht gesammelt werden.</string>
     <string name="game_log_text">Sammelt das Protokoll der App aus dieser Sitzung, mit allem, was zum Nachstellen eines Problems nötig ist: App- und Spielversion, Gerät, GPU und Treiber sowie die Einstellungen. Es enthält nur die Zeilen dieser App, nichts von anderen Apps und nichts Persönliches: keine Namen oder Konten und keine Ordnerpfade, Links, E-Mail-Adressen, Netzwerk- oder Bluetooth-Adressen oder Geräte-IDs. Die .zip-Datei geht dann dorthin, wo du sie im Teilen-Menü hinschickst.\n\nMit dem Schalter an kommen auch die Speicherdateien dazu: dein Fortschritt, wie zuletzt im Spiel gespeichert.</string>
@@ -822,4 +822,9 @@
     <string name="opt_menu_button_look_off_hint">Nur genutzt, wenn die Menütaste auf dem unteren Bildschirm ist.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Ton</string>
+    <string name="opt_group_saving">Speichern</string>
+    <string name="opt_group_picture">Bild</string>
+    <string name="opt_group_controller">Controller und Bewegung</string>
+    <string name="opt_group_text">Text und Menü</string>
+    <string name="opt_group_mods">Spieländerungen</string>
 </resources>

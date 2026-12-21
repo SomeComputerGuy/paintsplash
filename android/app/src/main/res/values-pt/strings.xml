@@ -594,7 +594,7 @@
     <string name="crash_github_collecting">A juntar o registo…</string>
     <string name="crash_github_no_browser">Não foi encontrado nenhum navegador para abrir o GitHub. O relatório está na área de transferência.</string>
     <string name="crash_share_all">Partilhar registos de falha</string>
-    <string name="game_log_share">Partilhar registo do jogo</string>
+    <string name="game_log_share">Partilhar registos do jogo</string>
     <string name="game_log_subject">Registo do jogo Paint Splash</string>
     <string name="game_log_failed">O registo do jogo não pôde ser recolhido.</string>
     <string name="game_log_text">Junta o registo da aplicação desta sessão, com o que é preciso para reproduzir um problema: versão da aplicação e do jogo, dispositivo, GPU e driver, e as definições. Só contém as linhas desta aplicação, nada de outras aplicações e nada pessoal: sem nomes nem contas, nem caminhos de pastas, ligações, endereços de email, endereços de rede ou Bluetooth, nem IDs do dispositivo. O ficheiro .zip vai depois para onde escolheres no menu de partilha.\n\nCom o interruptor ligado, os ficheiros de gravação também são adicionados: o teu progresso tal como foi guardado pela última vez no jogo.</string>
@@ -812,4 +812,9 @@
     <string name="opt_menu_button_look_off_hint">Só é usado quando o botão de menu está no ecrã de baixo.</string>
     <string name="opt_group_touch">Ecrã tátil</string>
     <string name="opt_group_sound">Som</string>
+    <string name="opt_group_saving">Gravação</string>
+    <string name="opt_group_picture">Imagem</string>
+    <string name="opt_group_controller">Comando e movimento</string>
+    <string name="opt_group_text">Texto e menu</string>
+    <string name="opt_group_mods">Alterações ao jogo</string>
 </resources>

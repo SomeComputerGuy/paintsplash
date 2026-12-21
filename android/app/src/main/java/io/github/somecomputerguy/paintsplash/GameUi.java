@@ -63,14 +63,22 @@ final class GameUi {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
+    private static float side(Context c) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return Math.min(m.widthPixels, m.heightPixels) / 1080f;
+    }
+
+    static int scrollBar(Context c) { return Math.round(16 * side(c)); }
+
+    static int scrollGutter(Context c) { return Math.round(38 * side(c)); }
+
     static void themeScroll(android.widget.ScrollView v) {
         Context c = v.getContext();
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
         Slice3 thumb = new Slice3(android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.scroll_thumb), 180f / 364f);
         v.setVerticalScrollbarThumbDrawable(thumb);
         v.setVerticalScrollbarTrackDrawable(new Slice3(android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.scroll_track), 180f / 364f));
-        float side = Math.min(m.widthPixels, m.heightPixels) / 1080f;
-        int bar = Math.round(16 * side), gap = Math.round(22 * side);
+        int bar = scrollBar(c), gap = scrollGutter(c) - bar;
         v.setScrollBarSize(bar);
         v.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
         v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight() + bar + gap, v.getPaddingBottom());
@@ -271,7 +279,97 @@ final class GameUi {
         return new android.content.res.ColorStateList(VALUE_STATES, new int[] {VALUE_FOCUS_INK, Color.WHITE, on ? Color.WHITE : VALUE_EDGE});
     }
 
-    static void gameValue(OutlinedText v) { gamePill(v, GameIcons.VALUE, GameIcons.VALUE_PRESSED, VALUE_EDGE); }
+    static void gameValue(OutlinedText v) {
+        if (!MenuArt.hasButton(MenuArt.get())) {
+            gamePill(v, GameIcons.VALUE, GameIcons.VALUE_PRESSED, VALUE_EDGE);
+            return;
+        }
+        v.setBackground(new YellowPill());
+        v.setTextColor(MenuArt.LABEL);
+        v.outlines = null;
+        v.outline = MenuArt.LABEL;
+        v.setGravity(Gravity.CENTER);
+        v.setMaxLines(1);
+        v.fit = 0.62f;
+    }
+
+    static final float PILL_REST = 0.94f;
+
+    static RectF pillBox(RectF b, boolean focused) {
+        float k = focused ? 1f : PILL_REST, w = b.width() * k, h = b.height() * k;
+        return new RectF(b.centerX() - w / 2, b.centerY() - h / 2, b.centerX() + w / 2, b.centerY() + h / 2);
+    }
+
+    static final class YellowPill extends Drawable {
+        private boolean down, focused;
+
+        @Override
+        public void draw(Canvas canvas) {
+            MenuArt.Art a = MenuArt.get();
+            if (!MenuArt.hasButton(a)) return;
+            RectF b = pillBox(new RectF(getBounds()), focused);
+            drawPill(canvas, a.buttonShadow, b);
+            drawPill(canvas, down ? a.buttonDown : a.button, b);
+        }
+
+        @Override public boolean isStateful() { return true; }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            boolean d = false, f = false;
+            for (int st : state) {
+                d |= st == android.R.attr.state_pressed;
+                f |= st == android.R.attr.state_focused;
+            }
+            if (d == down && f == focused) return false;
+            down = d;
+            focused = f;
+            invalidateSelf();
+            return true;
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    static final String BACK_GLYPH = "\u2190", NEXT_GLYPH = "\u2192";
+
+    static final class Glyph extends Drawable {
+        private final String text, font;
+        private final int fill, edge;
+        private final Paint plain = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Glyph(String font, String text, int fill, int edge) {
+            this.font = font;
+            this.text = text;
+            this.fill = fill;
+            this.edge = edge;
+            plain.setColor(fill);
+            plain.setTypeface(Typeface.DEFAULT_BOLD);
+            plain.setTextAlign(Paint.Align.CENTER);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF b = new RectF(getBounds());
+            GameFont.Font f = MenuArt.usable(GameFont.get(font), text);
+            if (f == null) {
+                plain.setTextSize(b.height() * 0.8f);
+                canvas.drawText(text, b.centerX(), b.centerY() - (plain.descent() + plain.ascent()) / 2, plain);
+                return;
+            }
+            android.graphics.Bitmap t = GameFont.label(f, text, fill, edge, 0);
+            float k = Math.min(b.height() / t.getHeight(), b.width() / t.getWidth()), w = t.getWidth() * k, h = t.getHeight() * k;
+            canvas.drawBitmap(t, null, new RectF(b.centerX() - w / 2, b.centerY() - h / 2, b.centerX() + w / 2, b.centerY() + h / 2), ART);
+        }
+
+        @Override public int getIntrinsicWidth() { return 100; }
+        @Override public int getIntrinsicHeight() { return 100; }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
 
     static void gamePill(OutlinedText v, String art, String down, int edge) {
         Context c = v.getContext();
@@ -938,34 +1036,24 @@ final class GameUi {
         canvas.drawBitmap(b, null, new RectF(cx - w, cy - h, cx + w, cy + h), p);
     }
 
-    static Drawable optionArrow(Context c, boolean left) {
-        return c.getDrawable(left ? R.drawable.opt_arrow_left : R.drawable.opt_arrow_right);
-    }
+    static Drawable optionArrow(boolean left) { return new Glyph(GameFont.POP, left ? BACK_GLYPH : NEXT_GLYPH, MenuArt.LABEL, MenuArt.LABEL); }
 
-    static final class OptionCursor extends Drawable {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static float cursorOut(float seconds) { return 0.5f + 0.5f * (float) Math.sin(seconds * 2 * Math.PI / CURSOR_PERIOD); }
 
-        OptionCursor() { p.setColor(0x80FFF4AE); }
+    static final float CURSOR_PERIOD = 0.8f, CURSOR_SIZE = 0.42f, CURSOR_SWING = 0.12f;
 
+    static final class CursorCorners extends Drawable {
         @Override
         public void draw(Canvas canvas) {
-            RectF r = new RectF(getBounds());
-            float tilt = (float) Math.toDegrees(Math.atan2(r.height() * 0.14f, r.width()));
-            r.inset(r.width() * 0.01f, r.height() * 0.08f);
-            for (float t : new float[] {tilt, -tilt}) {
-                canvas.save();
-                canvas.rotate(t, r.centerX(), r.centerY());
-                canvas.drawRoundRect(r, r.height() * 0.3f, r.height() * 0.3f, p);
-                canvas.restore();
-            }
             RectF b = new RectF(getBounds());
-            float size = b.height() * 0.4f;
+            float size = Math.min(b.height(), b.width() / 3) * CURSOR_SIZE, out = size * CURSOR_SWING * cursorOut(android.os.SystemClock.uptimeMillis() / 1000f);
             for (int i = 0; i < 4; i++) {
                 android.graphics.Bitmap tex = GameIcons.get(GameIcons.CURSOR[i]);
                 if (tex == null) continue;
-                float x = i % 2 == 0 ? b.left : b.right - size, y = i < 2 ? b.top : b.bottom - size;
+                float in = size * CURSOR_SWING - out, x = i % 2 == 0 ? b.left + in : b.right - size - in, y = i < 2 ? b.top + in : b.bottom - size - in;
                 canvas.drawBitmap(tex, null, new RectF(x, y, x + size, y + size), ART);
             }
+            invalidateSelf();
         }
 
         @Override public void setAlpha(int alpha) {}

@@ -23,6 +23,7 @@ final class MenuLineup {
     private static final int VERSION = 1;
     static final float GAP = 40f, TOP_GAP = 28f, BACK_H = 110f, BACK_ROOM = 0.8f, BACK_LIFT = 70f, SPACING = 42f, LOGO_WIDE = 0.72f, LOGO_FILL = 0.62f, BOB = 4f, KAMEK = 1.15f, FPS = 60f;
     static final float LOOP = 30f, STOP = 1.6f, EVERY = 7.5f, FIRST_STOP = 3f, ROW_DELAY = 3.75f;
+    static final int TOGETHER = 4;
     static final float PASS = 6f, ACROSS = 4.2f, FLY_LOW = 0.30f, FLY_HIGH = 0.65f, SLOPE = 0.12f, FLY_BOB = 10f;
 
     static final class Clip {
@@ -192,16 +193,23 @@ final class MenuLineup {
         return o;
     }
 
-    static float walked(float t, float first) {
-        if (t < first) return t;
-        int n = (int) ((t - first) / EVERY);
-        return first + n * (EVERY - STOP) + Math.max(0, t - first - n * EVERY - STOP);
+    static float stopAt(int n, float first, float shift) { return first + n * EVERY + (n % TOGETHER == TOGETHER - 1 ? 0 : shift); }
+
+    private static int last(float t, float first, float shift) {
+        int n = (int) Math.floor((t - first - shift) / EVERY);
+        if (stopAt(n + 1, first, shift) <= t) n++;
+        while (n >= 0 && stopAt(n, first, shift) > t) n--;
+        return n;
     }
 
-    static int stop(float t, float first) {
-        if (t < first) return -1;
-        int n = (int) ((t - first) / EVERY);
-        return t - first - n * EVERY < STOP ? n : -1;
+    static float walked(float t, float first, float shift) {
+        int n = last(t, first, shift);
+        return n < 0 ? t : t - n * STOP - Math.min(STOP, t - stopAt(n, first, shift));
+    }
+
+    static int stop(float t, float first, float shift) {
+        int n = last(t, first, shift);
+        return n >= 0 && t - stopAt(n, first, shift) < STOP ? n : -1;
     }
 
     static float speed(float length) { return length / (LOOP - LOOP / EVERY * STOP); }
@@ -403,16 +411,16 @@ final class MenuLineup {
                 at.set(o.logoX - lw / 2, y - lh / 2, o.logoX + lw / 2, y + lh / 2);
                 c.drawBitmap(l.logo, null, at, paint);
             }
-            drawRow(c, l.top, top, o.topFeet, t, FIRST_STOP, -1);
-            drawRow(c, l.bottom, bottom, o.bottomFeet, t, FIRST_STOP + ROW_DELAY, 1);
+            drawRow(c, l.top, top, o.topFeet, t, 0, -1);
+            drawRow(c, l.bottom, bottom, o.bottomFeet, t, ROW_DELAY, 1);
             drawKamek(c, t);
             pacer.next();
         }
 
-        private void drawRow(Canvas c, List<Figure> figs, float[] slot, float feet, float t, float first, int way) {
-            float len = slot[figs.size()], moved = speed(len) * walked(t, first), w = getWidth();
-            int n = stop(t, first);
-            float since = n < 0 ? 0 : t - first - n * EVERY;
+        private void drawRow(Canvas c, List<Figure> figs, float[] slot, float feet, float t, float shift, int way) {
+            float len = slot[figs.size()], moved = speed(len) * walked(t, FIRST_STOP, shift), w = getWidth();
+            int n = stop(t, FIRST_STOP, shift);
+            float since = n < 0 ? 0 : t - stopAt(n, FIRST_STOP, shift);
             for (int i = 0; i < figs.size(); i++) {
                 Figure f = figs.get(i);
                 float half = f.wide * o.k / 2, x = slot[i] + way * moved, base = w / 2 - len / 2;
@@ -421,7 +429,7 @@ final class MenuLineup {
                 for (; x - half < w; x += len) {
                     if (x + half <= 0) continue;
                     int img = n >= 0 && f.poses.length > 0 ? f.poses[n % f.poses.length].image(since * FPS)
-                            : f.walk.image(walked(t, first) * FPS + i * 13);
+                            : f.walk.image(walked(t, FIRST_STOP, shift) * FPS + i * 13);
                     figure(c, f.img[img], x, feet, o.k, way > 0);
                 }
             }

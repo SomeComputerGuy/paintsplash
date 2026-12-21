@@ -328,30 +328,50 @@ final class MenuArt {
     }
 
     static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label, float[] idle) {
+        drawButton(canvas, box, look, down, text, text, 0, art, label, idle);
+    }
+
+    static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, String other, float mix, Paint art, Paint label, float[] idle) {
         canvas.save();
         canvas.translate(0, -idle[0] * box.height());
         canvas.rotate((float) Math.toDegrees(-idle[1]), box.centerX(), box.centerY());
-        drawButton(canvas, box, look, down, text, art, label);
+        RectF at = drawPlate(canvas, box, look, down, art);
+        int alpha = art.getAlpha();
+        if (mix < 1) drawLabel(canvas, at, text, Math.round(alpha * (1 - mix)), art, label);
+        if (mix > 0) drawLabel(canvas, at, other, Math.round(alpha * mix), art, label);
+        art.setAlpha(alpha);
         canvas.restore();
     }
 
     static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label) {
+        drawLabel(canvas, drawPlate(canvas, box, look, down, art), text, art.getAlpha(), art, label);
+    }
+
+    private static RectF drawPlate(Canvas canvas, RectF box, Art look, boolean down, Paint art) {
         Bitmap b = down ? look.buttonDown : look.button;
         float k = Math.min(box.width() / b.getWidth(), box.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;
         RectF at = new RectF(box.centerX() - w / 2, box.centerY() - h / 2, box.centerX() + w / 2, box.centerY() + h / 2);
         canvas.drawBitmap(look.buttonShadow, null, at, art);
         canvas.drawBitmap(b, null, at, art);
+        return at;
+    }
+
+    private static void drawLabel(Canvas canvas, RectF at, String text, int alpha, Paint art, Paint label) {
         GameFont.Font f = usable(GameFont.get(GameFont.POP), text);
-        float th = h * 0.42f;
+        float th = at.height() * 0.42f;
         if (f != null) {
             Bitmap t = GameFont.label(f, text, LABEL, LABEL, 0);
             int[] tb = GameFont.box(f, text, 0);
             float s = th / f.cellH, tw = (tb[0] - tb[2]) * s;
             float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - t.getHeight() * s / 2;
+            int was = art.getAlpha();
+            art.setAlpha(alpha);
             canvas.drawBitmap(t, null, new RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
+            art.setAlpha(was);
             return;
         }
         label.setColor(LABEL);
+        label.setAlpha(alpha);
         label.setTextSize(th * 0.8f);
         label.setTextAlign(Paint.Align.CENTER);
         canvas.drawText(text, at.centerX(), at.centerY() - (label.descent() + label.ascent()) / 2, label);
@@ -362,18 +382,22 @@ final class MenuArt {
     static final class Strip extends Drawable {
         private final Art a;
         private final android.view.ViewGroup column;
+        private final float margin;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
-        Strip(Art a, android.view.ViewGroup column) {
+        Strip(Art a, android.view.ViewGroup column, float margin) {
             this.a = a;
             this.column = column;
+            this.margin = margin;
             paint.setAlpha(158);
         }
 
         static float endWidth(Art a, float h) { return a.paperEnd.getWidth() * h / (a.paperEnd.getHeight() / 3f); }
 
-        static float[] span(float left, float right, float textRight, float end) {
-            float r = Math.min(right, textRight + end);
+        static int pad(Art a, float h, float margin) { return Math.round(endWidth(a, h) + margin); }
+
+        static float[] span(float left, float right, float textRight, float end, float margin) {
+            float r = Math.min(right, textRight + margin + end);
             return new float[] {left, Math.max(left + 2 * end, r)};
         }
 
@@ -384,7 +408,7 @@ final class MenuArt {
             float text = 0;
             for (int i = 0; i < column.getChildCount(); i++) text = Math.max(text, column.getChildAt(i).getRight());
             float ew = endWidth(a, b.height());
-            float[] x = span(b.left, b.right, b.left + text, ew);
+            float[] x = span(b.left, b.right, b.left + text, ew, margin);
             int ph = a.paper.getHeight() / 3, eh = a.paperEnd.getHeight() / 3;
             int sw = Math.max(1, Math.min(a.paper.getWidth(), Math.round((x[1] - x[0] - 2 * ew) * ph / b.height())));
             canvas.drawBitmap(a.paper, new Rect(0, 0, sw, ph), new RectF(x[0] + ew, b.top, x[1] - ew, b.bottom), paint);

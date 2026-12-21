@@ -594,7 +594,7 @@
     <string name="crash_github_collecting">Log verzamelen…</string>
     <string name="crash_github_no_browser">Geen browser gevonden om GitHub te openen. Het rapport staat op het klembord.</string>
     <string name="crash_share_all">Crashlogs delen</string>
-    <string name="game_log_share">Spellog delen</string>
+    <string name="game_log_share">Spellogs delen</string>
     <string name="game_log_subject">Paint Splash-spellog</string>
     <string name="game_log_failed">Het spellog kon niet worden verzameld.</string>
     <string name="game_log_text">Verzamelt het logboek van de app van deze sessie, met wat nodig is om een probleem na te bootsen: app- en spelversie, apparaat, GPU en driver, en de instellingen. Het bevat alleen de eigen regels van deze app, niets van andere apps en niets persoonlijks: geen namen of accounts, en geen mappaden, links, e-mailadressen, netwerk- of Bluetooth-adressen of apparaat-ID\'s. Het .zip-bestand gaat daarna naar waar je kiest in het deelmenu.\n\nMet de schakelaar aan worden ook de savebestanden toegevoegd: je voortgang zoals laatst opgeslagen in het spel.</string>
@@ -812,4 +812,9 @@
     <string name="opt_menu_button_look_off_hint">Alleen gebruikt als de menuknop op het onderste scherm staat.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Geluid</string>
+    <string name="opt_group_saving">Opslaan</string>
+    <string name="opt_group_picture">Beeld</string>
+    <string name="opt_group_controller">Controller en beweging</string>
+    <string name="opt_group_text">Tekst en menu</string>
+    <string name="opt_group_mods">Spelwijzigingen</string>
 </resources>
