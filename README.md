@@ -10,7 +10,7 @@ Paint Splash is a native Android port of Paper Mario: Color Splash (Wii U) for d
 handhelds. It is a static recompilation: the game's PowerPC code is recompiled to ARM code, the
 Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan.
 
-**Beta.** v0.1.0 is the current release. It is playable on the AYN Thor, the only device it has
+**Beta.** v0.1.0 is the current release; v0.2.0-rc1 is the release candidate for v0.2.0. It is playable on the AYN Thor, the only device it has
 been tested on. Expect bugs.
 
 **No game files are included.** You need your own dump of the game. Nothing here helps you get one.
@@ -118,7 +118,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Vulkan renderer
 - [x] Rendering resolution per screen, from 0.5x to 4x
 - [ ] Dynamic resolution (in the app, untested)
-- [ ] Bottom-screen menus that fill the screen's shape
+- [ ] Extend: the bottom screen filled with game art around the GamePad picture (only preliminary progress has been made)
 - [ ] FXAA and other post-processing
 
 ### Frame rate
@@ -139,6 +139,11 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
 - [ ] Cheats
+
+### Menu
+
+- [x] In-app menu that pauses the game, styled with art built from your game files, with the title music and the game's menu sounds (v0.2.0)
+- [x] Controller navigation of the menu (v0.2.0)
 
 ### Saves and settings
 
