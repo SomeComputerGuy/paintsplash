@@ -361,7 +361,22 @@ final class GameUi {
             }
             android.graphics.Bitmap t = GameFont.label(f, text, fill, edge, 0);
             float k = Math.min(b.height() / t.getHeight(), b.width() / t.getWidth()), w = t.getWidth() * k, h = t.getHeight() * k;
-            canvas.drawBitmap(t, null, new RectF(b.centerX() - w / 2, b.centerY() - h / 2, b.centerX() + w / 2, b.centerY() + h / 2), ART);
+            float x = b.centerX() - inkCentre(f, text) * k;
+            canvas.drawBitmap(t, null, new RectF(x, b.centerY() - h / 2, x + w, b.centerY() + h / 2), ART);
+        }
+
+        static float inkCentre(GameFont.Font f, String text) {
+            int[] box = GameFont.box(f, text, 0);
+            int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, x = box[2];
+            for (int i = 0; i < text.length(); i++) {
+                GameFont.Glyph g = f.glyphs.get(text.charAt(i));
+                if (g.ink0 >= 0) {
+                    lo = Math.min(lo, x + g.left + g.ink0);
+                    hi = Math.max(hi, x + g.left + g.ink1 + 1);
+                }
+                x += g.advance;
+            }
+            return lo <= hi ? (lo + hi) / 2f : box[0] / 2f;
         }
 
         @Override public int getIntrinsicWidth() { return 100; }
