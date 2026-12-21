@@ -8,9 +8,12 @@ namespace game_archive {
 bool read_file(const std::string& path, Bytes& out) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return false;
-    fseek(f, 0, SEEK_END);
-    out.resize((size_t)ftell(f));
-    fseek(f, 0, SEEK_SET);
+    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    if (size < 0 || fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
+        return false;
+    }
+    out.resize((size_t)size);
     bool ok = fread(out.data(), 1, out.size(), f) == out.size();
     fclose(f);
     return ok;
@@ -21,7 +24,9 @@ bool yaz0(const Bytes& in, Bytes& out) {
         out = in;
         return true;
     }
-    out.assign(be32(&in[4]), 0);
+    const size_t want = be32(&in[4]);
+    if (want > (in.size() - 16) * 0x111) return false;
+    out.assign(want, 0);
     size_t s = 16, d = 0;
     while (d < out.size() && s < in.size()) {
         uint8_t code = in[s++];
@@ -61,7 +66,7 @@ bool sarc_each(const Bytes& b, const std::function<void(const char*, const uint8
         uint32_t attr = be32(e + 4), start = be32(e + 8), end = be32(e + 12);
         if (!(attr >> 24)) continue;
         size_t o = names + (attr & 0xFFFFFF) * 4;
-        if (o >= b.size() || (size_t)data + end > b.size() || start > end) continue;
+        if (o >= b.size() || !memchr(&b[o], 0, b.size() - o) || end > b.size() || data > b.size() - end || start > end) continue;
         fn((const char*)&b[o], &b[data + start], end - start);
     }
     return true;
