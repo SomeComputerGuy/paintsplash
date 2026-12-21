@@ -21,7 +21,7 @@ final class MenuRules {
 
     static boolean placeLive(boolean bottomLive, boolean menuBottom, int shape) { return !(bottomLive && menuBottom && shape == DrcShape.EXTEND); }
 
-    static boolean lookLive(boolean bottomLive, boolean menuBottom) { return bottomLive && menuBottom; }
+    static boolean lookLive(boolean bottomLive, boolean menuBottom, int shape) { return bottomLive && menuBottom && shape != DrcShape.EXTEND; }
 
     static int rumbleTest(boolean rumbleOn, boolean canVibrate) {
         return !canVibrate ? RUMBLE_ABSENT : rumbleOn ? RUMBLE_ACTIVE : RUMBLE_GREY;

@@ -1521,9 +1521,10 @@ final class OptionsMenu extends Dialog {
                 a.getResources().getStringArray(R.array.menu_places), a.menuPlace(a.menuBottom() && second), a::setMenuPlace);
         if (extendPlace) dimLast();
         if (second) {
-            boolean look = MenuRules.lookLive(bottom, a.menuBottom());
+            boolean look = MenuRules.lookLive(bottom, a.menuBottom(), a.drcShape());
+            int shown = bottom && a.drcShape() == DrcShape.EXTEND ? (a.menuBottom() ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR) : MenuArt.buttonLook(a.prefs);
             choice(R.string.opt_menu_button_look, look ? R.string.opt_menu_button_look_hint : R.string.opt_menu_button_look_off_hint,
-                    a.getResources().getStringArray(R.array.menu_button_looks), MenuArt.buttonLook(a.prefs), a::setMenuButtonLook);
+                    a.getResources().getStringArray(R.array.menu_button_looks), shown, a::setMenuButtonLook);
             if (!look) dimLast();
         }
         if (BuildConfig.REMOTE_PLAY)

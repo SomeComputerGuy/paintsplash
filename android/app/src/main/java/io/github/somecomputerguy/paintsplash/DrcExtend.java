@@ -328,6 +328,8 @@ final class DrcExtend {
             invalidate();
         }
 
+        private RectF gameSpot() { return settingsHere ? top : o.button; }
+
         boolean pill(float[] out) {
             if (a == null || o == null || !MenuArt.hasButton(look)) return false;
             out[0] = o.button.left;
@@ -363,10 +365,10 @@ final class DrcExtend {
                     return true;
                 }
                 if (a == null || !cover(Native.drcScreen())) return false;
-                if (o != null && buttonLive() && top.contains(e.getX(), e.getY())) {
+                if (o != null && buttonLive() && gameSpot().contains(e.getX(), e.getY())) {
                     pointer = e.getPointerId(0);
                     down = true;
-                    toGame(top, e.getX(), e.getY(), uv);
+                    toGame(gameSpot(), e.getX(), e.getY(), uv);
                     touch.send(true, uv[0], uv[1]);
                     invalidate();
                 }
@@ -382,8 +384,8 @@ final class DrcExtend {
                 return true;
             }
             if (act == MotionEvent.ACTION_MOVE) {
-                down = top.contains(e.getX(i), e.getY(i));
-                toGame(top, e.getX(i), e.getY(i), uv);
+                down = gameSpot().contains(e.getX(i), e.getY(i));
+                toGame(gameSpot(), e.getX(i), e.getY(i), uv);
                 touch.send(true, uv[0], uv[1]);
             }
             return true;
@@ -503,9 +505,9 @@ final class DrcExtend {
                 paint.setAlpha(255);
                 MenuArt.drawButton(c, o.button, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
             }
-            if (open > 0 && !top.isEmpty()) {
+            if (open > 0 && !gameSpot().isEmpty()) {
                 paint.setAlpha(Math.round(255 * open));
-                MenuArt.drawButton(c, top, look, down, getContext().getString(R.string.drc_open_menu), paint, label, idle);
+                MenuArt.drawButton(c, gameSpot(), look, down, getContext().getString(R.string.drc_open_menu), paint, label, idle);
             }
             paint.setAlpha(255);
         }
