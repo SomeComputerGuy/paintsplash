@@ -2128,6 +2128,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         windowFocusMoved(hasFocus);
+        if (hasFocus && notificationsPending) askNotifications();
         if (hasFocus) hideSystemBars();
         else if (started) {
             mapper.reset();
@@ -2786,11 +2787,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
 
     // the progress notification needs the permission on Android 13+ (the work runs without it); asked once
+    private boolean notificationsAsked, notificationsPending;
+
     private void askNotifications() {
-        if (android.os.Build.VERSION.SDK_INT < 33 || prefs.getBoolean("asked_notifications", false)) return;
-        prefs.edit().putBoolean("asked_notifications", true).apply();
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+        if (android.os.Build.VERSION.SDK_INT < 33 || notificationsAsked
+                || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        if (!hasWindowFocus()) {
+            notificationsPending = true;
+            return;
+        }
+        notificationsAsked = true;
+        notificationsPending = false;
+        requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
     }
 
     // free space in `dir` is at least `need` bytes; else explains and returns false
@@ -3470,7 +3478,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.remove_game_go, () -> removeData(false)).destructive().show();
     }
 
-    static final String[] KEPT_ON_RESET = {"save_path", "game_release", "device_id", "asked_notifications", "crash_seen_ms", "exit_seen_ms",
+    static final String[] KEPT_ON_RESET = {"save_path", "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
             "fg_risk_ok", "start_last_trying", "pad_host", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order", "layout_presets"};
 
     static boolean keptOnReset(String key) {
