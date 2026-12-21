@@ -180,6 +180,8 @@ final class GameUi {
         Context c = b.getContext();
         b.setGravity(Gravity.CENTER);
         b.setTextSize(17);
+        b.setMaxLines(1);
+        b.setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setFocusable(true);
         StateListDrawable s = new StateListDrawable();
