@@ -206,7 +206,7 @@ final class GpuDrivers {
         return id == null ? null : find(c, id);
     }
 
-    static String seedBundled(Context c) {
+    static synchronized String seedBundled(Context c) {
         if (!supported()) return null;
         if (bundledZip == null) {
             try (InputStream in = c.getAssets().open("gpu_drivers/bundled.zip")) {
@@ -312,8 +312,8 @@ final class GpuDrivers {
             if (!note.exists()) return null;
             File f = new File(new String(Files.readAllBytes(note.toPath()), StandardCharsets.UTF_8).trim());
             // only a file in the shader cache folder
-            File dir = new File(c.getNoBackupFilesDir(), "shadercache");
-            return dir.getCanonicalPath().equals(f.getParentFile().getCanonicalPath()) ? f : null;
+            File dir = new File(c.getNoBackupFilesDir(), "shadercache"), parent = f.getParentFile();
+            return parent != null && dir.getCanonicalPath().equals(parent.getCanonicalPath()) ? f : null;
         } catch (IOException e) {
             return null;
         }

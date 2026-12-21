@@ -316,6 +316,8 @@ final class CrashLogs {
                     lines.add("    " + CrashReport.scrub(l));
                     if (lines.size() > max) lines.removeFirst();
                 }
+            } finally {
+                p.destroy();
             }
         } catch (java.io.IOException ex) {
             lines.add("    logcat failed: " + ex.getMessage());
@@ -367,21 +369,22 @@ final class CrashLogs {
         send.putExtra(Intent.EXTRA_TEXT, about(a));
         // told when the user picked a target (not when the menu is cancelled): then the logs count
         // as shared
-        a.registerReceiver(new android.content.BroadcastReceiver() {
+        Context app = a.getApplicationContext();
+        app.registerReceiver(new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 java.util.Set<String> s = shared(prefs);
                 s.addAll(names);
                 prefs.edit().putStringSet("crash_shared", s).apply();
                 try {
-                    c.unregisterReceiver(this);
+                    app.unregisterReceiver(this);
                 } catch (IllegalArgumentException ignored) {
                 }
             }
         }, new android.content.IntentFilter(ACTION_SHARED), Context.RECEIVER_NOT_EXPORTED);
         android.app.PendingIntent picked = android.app.PendingIntent.getBroadcast(a, 0,
                 new Intent(ACTION_SHARED).setPackage(a.getPackageName()),
-                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_MUTABLE);
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
         a.startActivity(Intent.createChooser(send, a.getString(R.string.crash_share), picked.getIntentSender()));
     }
 
