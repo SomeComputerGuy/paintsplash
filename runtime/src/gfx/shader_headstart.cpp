@@ -49,7 +49,9 @@ bool replay(bool speculative, bool compileNow, Stats& st) {
     static std::vector<uint32_t> regs(0x10000);
     uint32_t hdr[3];
     std::vector<uint8_t> comp, raw;
+    constexpr uint32_t kMaxCacheRecBytes = 32u << 20;
     while (fread(hdr, sizeof hdr, 1, f) == 1) {
+        if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) break;
         bool want = hdr[0] == kRecShader || hdr[0] == kRecPipeline || (speculative && hdr[0] == kRecSpeculative);
         if (!want) {
             fseek(f, hdr[2], SEEK_CUR);
@@ -69,7 +71,7 @@ bool replay(bool speculative, bool compileNow, Stats& st) {
         memcpy(&size, &raw[4], 4);
         memcpy(&fsSize, &raw[8], 4);
         memcpy(&n, &raw[12], 4);
-        if (16 + size + fsSize + (size_t)n * 8 > raw.size()) break;
+        if ((size_t)16 + size + fsSize + (size_t)n * 8 > raw.size()) break;
         const uint8_t* p = raw.data() + 16;
         std::fill(regs.begin(), regs.end(), 0);
         const uint8_t* rp = p + size + fsSize;
