@@ -1379,12 +1379,19 @@ struct ObjTable {
     }
 };
 
+struct WaiterGuard {
+    std::atomic<int>& n;
+    explicit WaiterGuard(std::atomic<int>& n) : n(n) { n++; }
+    ~WaiterGuard() { n--; }
+};
+
 // OSMutex: recursive, owned by a thread
 struct HMutex {
     std::mutex m;
     std::condition_variable cv;
     const void* owner = nullptr;
     int count = 0;
+    std::atomic<int> waiters{0};
 };
 static ObjTable<HMutex> g_mutexes;
 
@@ -1393,7 +1400,10 @@ static void mutex_lock(uint32_t addr) {
     const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
     std::unique_lock<std::mutex> lk(mx->m);
     if (mx->owner == self) { mx->count++; return; }
-    park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+    if (mx->owner != nullptr) {
+        WaiterGuard wg(mx->waiters);
+        park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+    }
     mx->owner = self;
     mx->count = 1;
 }
@@ -1410,14 +1420,16 @@ static bool mutex_trylock(uint32_t addr) {
 static void mutex_unlock(uint32_t addr) {
     HMutex* mx = g_mutexes.get(addr);
     const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
+    bool notify = false;
     {
         std::lock_guard<std::mutex> lk(mx->m);
         if (mx->owner != self) return;
         if (--mx->count > 0) return;
         mx->owner = nullptr;
         mx->count = 0;
+        notify = mx->waiters > 0;
     }
-    mx->cv.notify_one();
+    if (notify) mx->cv.notify_one();
 }
 
 void ghs_os_mutex_init(uint32_t addr) {
@@ -1453,15 +1465,18 @@ static void fastmutex_lock(uint32_t addr) {
         fastmutex_mirror(addr, mx);
         return;
     }
-    bool contended = t_self && mx->owner;
-    if (contended) st32(t_self->guest + 0x66C, addr);
-    try {
-        park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
-    } catch (const ThreadRetire&) {
+    if (mx->owner != nullptr) {
+        bool contended = t_self != nullptr;
+        if (contended) st32(t_self->guest + 0x66C, addr);
+        WaiterGuard wg(mx->waiters);
+        try {
+            park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+        } catch (const ThreadRetire&) {
+            if (contended) st32(t_self->guest + 0x66C, 0);
+            throw;
+        }
         if (contended) st32(t_self->guest + 0x66C, 0);
-        throw;
     }
-    if (contended) st32(t_self->guest + 0x66C, 0);
     mx->owner = self;
     mx->count = 1;
     fastmutex_mirror(addr, mx);
@@ -1484,6 +1499,7 @@ static bool fastmutex_trylock(uint32_t addr) {
 static void fastmutex_unlock(uint32_t addr) {
     HMutex* mx = g_fastmutexes.get(addr);
     const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
+    bool notify = false;
     {
         std::lock_guard<std::mutex> lk(mx->m);
         if (mx->owner != self) return;
@@ -1494,8 +1510,9 @@ static void fastmutex_unlock(uint32_t addr) {
         mx->owner = nullptr;
         mx->count = 0;
         fastmutex_mirror(addr, mx);
+        notify = mx->waiters > 0;
     }
-    mx->cv.notify_one();
+    if (notify) mx->cv.notify_one();
 }
 HLE(coreinit, OSFastMutex_Init) {
     uint32_t m = arg(c, 0);
@@ -1596,6 +1613,7 @@ struct HEvent {
     bool signaled = false;
     bool auto_reset = false;
     std::deque<HostThread*> waiters;
+    std::atomic<int> cv_waiters{0};
 };
 static ObjTable<HEvent> g_events;
 
@@ -1612,6 +1630,7 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
     std::unique_lock<std::mutex> lk(ev->m);
     if (t && t->rejoin) {
         t->rejoin = false;
+        WaiterGuard wg(ev->cv_waiters);
         return park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline);
     }
     if (ev->signaled) {
@@ -1619,13 +1638,17 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
         return true;
     }
     if (!t) {  // not a guest thread
+        WaiterGuard wg(ev->cv_waiters);
         bool ok = park_wait(lk, ev->cv, [&] { return ev->signaled; }, W_EVENT, addr, deadline, simulation_deadline);
         if (ok && ev->auto_reset) ev->signaled = false;
         return ok;
     }
     t->woken = false;
     ev->waiters.push_back(t);
-    if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline)) return true;
+    {
+        WaiterGuard wg(ev->cv_waiters);
+        if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline)) return true;
+    }
     for (auto it = ev->waiters.begin(); it != ev->waiters.end(); ++it)  // timed out
         if (*it == t) { ev->waiters.erase(it); break; }
     return false;
@@ -1646,6 +1669,7 @@ HLE(coreinit, OSInitEvent) {
 HLE(coreinit, OSSignalEvent) {
     if (g_trace_msg) LOG("[evt] signal %08X lr=%08X thread=%08X", arg(c, 0), c->lr, threads::current_thread());
     HEvent* ev = g_events.get(arg(c, 0));
+    bool notify = false;
     {
         std::lock_guard<std::mutex> lk(ev->m);
         if (ev->auto_reset && !ev->waiters.empty()) {
@@ -1656,8 +1680,9 @@ HLE(coreinit, OSSignalEvent) {
             for (HostThread* w : ev->waiters) w->woken = true;
             ev->waiters.clear();
         }
+        notify = ev->cv_waiters > 0;
     }
-    ev->cv.notify_all();
+    if (notify) ev->cv.notify_all();
 }
 HLE(coreinit, OSResetEvent) {
     if (g_trace_msg) LOG("[evt] reset %08X lr=%08X", arg(c, 0), c->lr);
@@ -1684,6 +1709,7 @@ struct HQueue {
     uint32_t receiver = 0;     // guest thread that last received
     uint32_t self_streak = 0;  // consecutive messages sent by that same thread
     uint64_t foreign = 0;      // messages sent by other threads (ends a throttled wait at once)
+    std::atomic<int> waiters{0};
 };
 static const bool g_spin_throttle = getenv("PAINTSPLASH_SPIN_THROTTLE") != nullptr;
 static ObjTable<HQueue> g_queues;
@@ -1709,6 +1735,7 @@ HLE(coreinit, OSSendMessage) {
     if (g_trace_msg)
         LOG("[msg] send q=%08X msg=%08X %08X flags=%X lr=%08X thread=%08X", arg(c, 0), msg[0], msg[1], flags, c->lr,
             threads::current_thread());
+    bool notify = false;
     {
         std::unique_lock<std::mutex> lk(q->m);
         const bool profiled = mainprof::on(c);
@@ -1717,6 +1744,7 @@ HLE(coreinit, OSSendMessage) {
             uint32_t qa = arg(c, 0), n = ld32(qa + 0x30);
             if (ld32(qa + 0x38) >= n) {
                 if (!(flags & 1)) { ret(c, 0); return; }
+                WaiterGuard wg(q->waiters);
                 while (ld32(qa + 0x38) >= n) { auto dl = std::chrono::steady_clock::now() + std::chrono::milliseconds(1); park_wait(lk, q->cv, [&] { return ld32(qa + 0x38) < n; }, W_MSG_SEND, qa, &dl); }
             }
             uint32_t first = ld32(qa + 0x34), at = (first + ld32(qa + 0x38)) % n;
@@ -1727,7 +1755,10 @@ HLE(coreinit, OSSendMessage) {
             if (q->msgs.size() >= q->capacity) {
                 if (!(flags & 1)) { ret(c, 0); return; }
                 const auto full_since = profiled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-                park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
+                {
+                    WaiterGuard wg(q->waiters);
+                    park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
+                }
                 if (profiled) {
                     mainprof::bump(mainprof::g_send_full);
                     mainprof::bump(mainprof::g_send_full_ns, (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -1739,8 +1770,9 @@ HLE(coreinit, OSSendMessage) {
         uint32_t self = threads::current_thread();
         q->self_streak = (self && self == q->receiver) ? q->self_streak + 1 : 0;
         if (!q->self_streak) q->foreign++;
+        notify = q->waiters > 0;
     }
-    q->cv.notify_all();
+    if (notify) q->cv.notify_all();
     ret(c, 1);
 }
 HLE(coreinit, OSReceiveMessage) {
@@ -1748,17 +1780,20 @@ HLE(coreinit, OSReceiveMessage) {
     uint32_t m = arg(c, 1), flags = arg(c, 2);
     std::array<uint32_t, 4> msg;
     if (g_trace_msg) LOG("[msg] recv q=%08X flags=%X lr=%08X thread=%08X", arg(c, 0), flags, c->lr, threads::current_thread());
+    bool notify = false;
     {
         std::unique_lock<std::mutex> lk(q->m);
         if (g_spin_throttle && q->self_streak > 64 && q->receiver == threads::current_thread()) {
             uint64_t foreign = q->foreign;
             auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(16);
+            WaiterGuard wg(q->waiters);
             park_wait(lk, q->cv, [&] { return q->foreign != foreign; }, W_MSG_RECV, arg(c, 0), &deadline);
         }
         if (guest_queue(arg(c, 0))) {
             uint32_t qa = arg(c, 0);
             if (!ld32(qa + 0x38)) {
                 if (!(flags & 1)) { ret(c, 0); return; }
+                WaiterGuard wg(q->waiters);
                 park_wait(lk, q->cv, [&] { return ld32(qa + 0x38) != 0; }, W_MSG_RECV, qa);
             }
             uint32_t first = ld32(qa + 0x34);
@@ -1769,14 +1804,16 @@ HLE(coreinit, OSReceiveMessage) {
         } else {
         if (q->msgs.empty()) {
             if (!(flags & 1)) { ret(c, 0); return; }
+            WaiterGuard wg(q->waiters);
             park_wait(lk, q->cv, [&] { return !q->msgs.empty(); }, W_MSG_RECV, arg(c, 0));
         }
         msg = q->msgs.front();
         q->msgs.pop_front();
         q->receiver = threads::current_thread();
         }
+        notify = q->waiters > 0;
     }
-    q->cv.notify_all();
+    if (notify) q->cv.notify_all();
     for (int i = 0; i < 4; i++) st32(m + 4 * i, msg[i]);
     ret(c, 1);
 }
