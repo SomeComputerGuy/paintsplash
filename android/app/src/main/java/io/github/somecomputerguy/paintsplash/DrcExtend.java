@@ -241,21 +241,40 @@ final class DrcExtend {
         return a.toads.isEmpty() || a.peekers.isEmpty() ? null : a;
     }
 
-    static Art load(File dir) throws java.io.IOException {
-        File txt = new File(dir, "drc.txt"), twist = new File(dir, "twist.txt");
-        if (!txt.isFile() || !twist.isFile()) return null;
-        Art a = parse(Files.readAllLines(txt.toPath()));
-        MenuArt.Space s = MenuArt.parse(Files.readAllLines(twist.toPath()), COLOURS);
-        if (a == null || s == null) return null;
+    private static MenuArt.Space space(File dir) throws java.io.IOException {
+        File twist = new File(dir, "twist.txt");
+        MenuArt.Space s = twist.isFile() ? MenuArt.parse(Files.readAllLines(twist.toPath()), COLOURS) : null;
+        if (s == null) return null;
         int[] box = new int[4];
         s.tint = MenuArt.read(new File(dir, "tint.img"), box);
         s.mask = MenuArt.read(new File(dir, "mask.img"), box);
+        return s.tint == null || s.mask == null ? null : s;
+    }
+
+    static MenuArt.Space space(File filesDir, String gameDir) {
+        Art now = get();
+        if (now != null) return now.space;
+        try {
+            return WORK.submit(() -> ready(filesDir, gameDir) ? space(dir(filesDir)) : null).get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            android.util.Log.w("paintsplash", "GamePad art: cannot load the pattern", e);
+            return null;
+        }
+    }
+
+    static Art load(File dir) throws java.io.IOException {
+        File txt = new File(dir, "drc.txt");
+        if (!txt.isFile()) return null;
+        Art a = parse(Files.readAllLines(txt.toPath()));
+        MenuArt.Space s = space(dir);
+        if (a == null || s == null) return null;
+        int[] box = new int[4];
         a.space = s;
         a.logo = MenuArt.read(new File(dir, "logo.img"), box);
         a.glow = MenuArt.read(new File(dir, "glow.img"), box);
         for (int i = 0; i < a.stars.length; i++) a.stars[i] = MenuArt.read(new File(dir, "star" + i + ".img"), box);
         for (int i = 0; i < a.papers.length; i++) a.papers[i] = MenuArt.read(new File(dir, "paper" + i + ".img"), box);
-        if (s.tint == null || s.mask == null || a.logo == null || a.glow == null || !MenuLineup.images(dir, a.cast)) return null;
+        if (a.logo == null || a.glow == null || !MenuLineup.images(dir, a.cast)) return null;
         for (Bitmap b : a.stars) if (b == null) return null;
         for (Bitmap b : a.papers) if (b == null) return null;
         return a;

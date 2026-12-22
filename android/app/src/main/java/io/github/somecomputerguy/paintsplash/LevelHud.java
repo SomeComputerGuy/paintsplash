@@ -40,7 +40,7 @@ final class LevelHud {
     private static final int GROUPS = 6, PAPER_GREEN = 135;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
     private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, STOREY_AGAIN = 5, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
-    private static final float SOFT = 3;
+    private static final float SOFT = 3, CONTRAST = .5f, LIGHT = .12f;
     private static final int CROWD = 20, MARIO_Y = 56, PEOPLE_AT = 68 + 0xBDC, PERSON = 44;
 
     static final String MAP = "level_map", ALL = "level_map_all";
@@ -740,7 +740,7 @@ final class LevelHud {
             s.art.putAll(like.art);
             s.note = like.note;
             s.book = like.book;
-            s.back = back(s, dir, code, paper, w, h, u);
+            s.back = back(s, dir, code, paper, pattern(DrcExtend.space(new File(files), gameDir), course, u), w, h, u);
             return s;
         }
         List<String[]> want = new ArrayList<>();
@@ -784,7 +784,7 @@ final class LevelHud {
             s.note = new Round(s.art.get(FRAME), s.art.get(NOTE));
             s.book = new Round(s.art.get(FRAME), s.art.get(BOOK));
         }
-        s.back = back(s, dir, code, paper, w, h, u);
+        s.back = back(s, dir, code, paper, pattern(DrcExtend.space(new File(files), gameDir), course, u), w, h, u);
         return s;
     }
 
@@ -848,11 +848,41 @@ final class LevelHud {
         return x1 < 0 ? new Rect(0, 0, w, h) : new Rect(x0, y0, x1 + 1, y1 + 1);
     }
 
-    private static Bitmap back(Scene s, File dir, String code, String paper, int w, int h, float u) {
+    private static Bitmap pattern(MenuArt.Space from, int course, float u) {
+        float[] tones = from == null ? null : LevelColour.of(course, null);
+        if (tones == null) return null;
+        if (course >> 8 == 'K') for (int i = 0; i < 6; i += 3) tones[i] = tones[i + 1] = tones[i + 2] = (tones[i] + tones[i + 1] + tones[i + 2]) / 3;
+        float[] c = new float[6];
+        for (int i = 0; i < 6; i++) c[i] = DrcExtend.lerp(tones[i], tones[(i + 3) % 6], (1 - CONTRAST) / 2);
+        int w = from.tint.getWidth(), h = from.tint.getHeight(), n = Math.max(1, Math.round(DrcExtend.TILE * u));
+        if (from.mask.getWidth() != w || from.mask.getHeight() != h) return null;
+        int[] tint = new int[w * h], mask = new int[w * h];
+        from.tint.getPixels(tint, 0, w, 0, 0, w, h);
+        from.mask.getPixels(mask, 0, w, 0, 0, w, h);
+        for (int i = 0; i < tint.length; i++) {
+            int rgb = 0xFF;
+            for (int k = 0; k < 3; k++) {
+                float own = DrcExtend.lerp(c[k], c[k + 3], (mask[i] >> 16 & 255) / 255f) * (float) Math.pow((tint[i] >> 16 - 8 * k & 255) / 255f, 2.2);
+                rgb = rgb << 8 | Math.round(255 * DrcExtend.lerp((float) Math.pow(Math.min(1, own), 1 / 2.2), 1, LIGHT));
+            }
+            tint[i] = rgb;
+        }
+        Bitmap one = Bitmap.createBitmap(tint, w, h, Bitmap.Config.ARGB_8888), nine = Bitmap.createBitmap(3 * w, 3 * h, Bitmap.Config.ARGB_8888), out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Canvas all = new Canvas(nine);
+        for (int i = 0; i < 9; i++) all.drawBitmap(one, i % 3 * w, i / 3 * h, null);
+        new Canvas(out).drawBitmap(nine, null, new RectF(-n, -n, 2 * n, 2 * n), new Paint(Paint.FILTER_BITMAP_FLAG));
+        return out;
+    }
+
+    private static Bitmap back(Scene s, File dir, String code, String paper, Bitmap pattern, int w, int h, float u) {
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         for (String t : new String[] {paper, code + "_" + LAYERS[0], code + "_" + LAYERS[1], code + "_" + LAYERS[2], code + "_" + LAYERS[3], code + "_" + LAYERS[4], code + "_" + LAYERS[5]}) {
+            if (pattern != null && t.equals(paper)) {
+                for (int y = 0; y < h; y += pattern.getHeight()) for (int x = 0; x < w; x += pattern.getWidth()) c.drawBitmap(pattern, x, y, null);
+                continue;
+            }
             Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
             if (b == null) continue;
             float k = Math.max((float) h / b.getHeight(), t.equals(paper) ? (float) w / b.getWidth() : 0);
