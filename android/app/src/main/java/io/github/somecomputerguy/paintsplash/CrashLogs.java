@@ -409,6 +409,7 @@ final class CrashLogs {
         updateInfo(a, prefs);
         return CrashReport.GAME_LOG + new java.text.SimpleDateFormat(zone ? "yyyy-MM-dd HH:mm:ss Z" : "yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
                 + "\n  game files: " + (release.isEmpty() ? "none or unknown" : release) + "\n" + Native.reportInfo()
+                + ControllerInfo.log()
                 + "  save files: " + (saves ? "included" : "not included") + "\n";
     }
 

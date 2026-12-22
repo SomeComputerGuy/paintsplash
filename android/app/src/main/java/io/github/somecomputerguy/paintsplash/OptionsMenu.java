@@ -1933,26 +1933,6 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_buttons, R.string.opt_buttons_hint,
                 a.getString(a.inputMapper().isDefaultMap() ? R.string.opt_buttons_default : R.string.opt_buttons_custom),
                 this::buttonsPage);
-        if (!ControllerInfo.connected(null).isEmpty())
-            pageRow(R.string.cd_title, R.string.cd_hint, "", detailsPage);
-    }
-
-    private final Runnable detailsPage = this::controllerDetailsPage;
-
-    private void controllerDetailsPage() {
-        pageTitle(R.string.cd_title);
-        InputDevice inUse = a.controllerInUse();
-        java.util.List<InputDevice> pads = ControllerInfo.connected(inUse);
-        for (InputDevice d : pads) {
-            if (pads.size() > 1) heading(d.getName(), true);
-            for (ControllerInfo.Section s : ControllerInfo.describe(a, d, inUse != null && d.getId() == inUse.getId())) {
-                heading(s.title, false);
-                for (String[] r : s.rows) {
-                    if (r[0] == null) note(r[1]);
-                    else rowText(r[0], r[1]);
-                }
-            }
-        }
     }
 
     private static final Object HEADING = new Object();
@@ -1987,8 +1967,7 @@ final class OptionsMenu extends Dialog {
         @Override public void onInputDeviceChanged(int id) { changed(); }
 
         private void changed() {
-            if (page == detailsPage && ControllerInfo.connected(null).isEmpty()) onBackPressed();
-            else if (page != null || tab == 2) fill();
+            if (page != null || tab == 2) fill();
         }
     };
 

@@ -1741,7 +1741,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private static InputDevice firstWithRumble() {
-        for (InputDevice d : ControllerInfo.connected(null))
+        for (InputDevice d : ControllerInfo.connected())
             if (ControllerInfo.hasRumble(d)) return d;
         return null;
     }
@@ -2223,11 +2223,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String k = d.getDescriptor();
         if (prefs.getBoolean("pad_asked@" + k, false) || !setupOffered.add(k)) return;
         new ControllerSetup(this, d, null).offer();
-    }
-
-    /** the controller in use while it is connected, else null (Controller details) */
-    InputDevice controllerInUse() {
-        return lastController != null && InputDevice.getDevice(lastController.getId()) != null ? lastController : null;
     }
 
     /** Controls > Set up controller: the controller in use, else the first connected; false: none */
