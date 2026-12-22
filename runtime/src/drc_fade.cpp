@@ -6,6 +6,7 @@
 #include "drc_start.h"
 #include "release.h"
 #include "runtime.h"
+#include "settings_button.h"
 
 namespace drc_fade {
 namespace {
@@ -17,6 +18,7 @@ bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 
 
 Seen read() {
     Seen s;
+    s.film = settings_button::scene() == 'F';
     const uint32_t mgr = ld32(kFades), fade = ok(mgr) ? ld32(mgr + 4) : 0, part = ok(fade) ? ld32(fade + 0x44) : 0;
     if (!ok(part)) return s;
     s.any = true;
@@ -34,7 +36,10 @@ Seen read() {
 }
 
 uint32_t Fade::step(const Seen& s) {
-    if (!s.any) {
+    if (s.film) {
+        dark_ = 1;
+        rgb_ = 0;
+    } else if (!s.any) {
         dark_ = 0;
     } else if (s.colour) {
         const float done = std::min(1.0f, (float)s.frame / (float)std::max(1u, s.frames));
