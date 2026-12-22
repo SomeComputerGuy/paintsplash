@@ -2774,13 +2774,18 @@ static void prepare_sampled(StageTextures& t, bool vertex) {
 // 640 with Qualcomm's driver v502; found by the validation layer)
 static bool filters_linear(VkFormat f) {
     static std::unordered_map<uint32_t, bool> known;  // render thread
-    auto it = known.find((uint32_t)f);
+    static int8_t core[256];
+    const uint32_t id = (uint32_t)f;
+    if (id < 256 && core[id]) return core[id] > 0;
+    auto it = known.find(id);
     if (it != known.end()) return it->second;
     VkFormatProperties fp;
     vkGetPhysicalDeviceFormatProperties(R.pd, f, &fp);
     bool ok = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
     if (!ok) LOG("[gfx] format %d can't be filtered linearly: its textures are point sampled", (int)f);
-    return known.emplace((uint32_t)f, ok).first->second;
+    if (id < 256) core[id] = ok ? 1 : -1;
+    else known.emplace(id, ok);
+    return ok;
 }
 
 static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surface* const* colors, Surface* depth, uint32_t replaced,
@@ -3199,7 +3204,8 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         L.epoch = g_set_cache_epoch;
     }
     // dynamic offsets go in binding order
-    std::sort(dynOffsets, dynOffsets + nd, [](const Dyn& a, const Dyn& b) { return a.binding < b.binding; });
+    for (uint32_t i = 1; i < nd; i++)
+        for (uint32_t j = i; j > 0 && dynOffsets[j - 1].binding > dynOffsets[j].binding; j--) std::swap(dynOffsets[j - 1], dynOffsets[j]);
     uint32_t offs[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
     for (uint32_t i = 0; i < nd; i++) offs[i] = dynOffsets[i].offset;
     bind_draw_set(cmd, layout, vertex ? 0 : 1, set, nd, offs);
