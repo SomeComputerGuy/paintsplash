@@ -1371,6 +1371,7 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
     std::vector<uint8_t> row(bw * f.bytesPerBlock);
     const uint8_t* src = mem::ptr(at.address);
     const bool norm16 = f.convert == Convert::UNORM16_F16 || f.convert == Convert::SNORM16_F16;
+    const bool snorm8 = f.convert == Convert::SNORM8_F16;
     for (uint32_t z = 0; z < slices; z++) {
         LatteAddrLib::CachedSurfaceAddrInfo ci;
         bool macro = Latte::TM_IsMacroTiled(tm);
@@ -1393,7 +1394,7 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
             } else {
                 uint8_t* dst = &out[((size_t)z * hostRows + y) * hostRowBytes];
                 if (f.convert == Convert::NONE || rawBC) memcpy(dst, row.data(), row.size());
-                else convert_row(f.convert, row.data(), dst, norm16 ? bw * f.bytesPerBlock / 2 : bw);
+                else convert_row(f.convert, row.data(), dst, norm16 ? bw * f.bytesPerBlock / 2 : snorm8 ? bw * f.bytesPerBlock : bw);
             }
         }
     }

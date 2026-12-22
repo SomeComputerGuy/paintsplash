@@ -79,6 +79,12 @@ static FormatInfo norm16(VkFormat unorm, VkFormat snorm, VkFormat uint, VkFormat
     return make(half, bpb, FormatInfo::FLOAT, isSigned ? Convert::SNORM16_F16 : Convert::UNORM16_F16);
 }
 
+static FormatInfo snorm8(VkFormat snorm, VkFormat half, uint32_t bpb) {
+    constexpr VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT;
+    if ((features(snorm) & needed) == needed) return make(snorm, bpb);
+    return make(half, bpb, FormatInfo::FLOAT, Convert::SNORM8_F16, 2 * bpb);
+}
+
 static FormatInfo compute(uint32_t fmt, bool isDepth) {
     const uint32_t hw = fmt & 0x3F;
     bool isInt = fmt & 0x100, isSigned = fmt & 0x200, isSrgb = fmt & 0x400;
@@ -130,14 +136,20 @@ static FormatInfo compute(uint32_t fmt, bool isDepth) {
     }
     FormatInfo f;
     switch (hw) {
-    case 0x01: f = make(pick(VK_FORMAT_R8_UNORM, VK_FORMAT_R8_SNORM, VK_FORMAT_R8_UINT, VK_FORMAT_R8_SINT), 1, kind); break;
+    case 0x01:
+        f = isSigned && !isInt ? snorm8(VK_FORMAT_R8_SNORM, VK_FORMAT_R16_SFLOAT, 1)
+                               : make(pick(VK_FORMAT_R8_UNORM, VK_FORMAT_R8_SNORM, VK_FORMAT_R8_UINT, VK_FORMAT_R8_SINT), 1, kind);
+        break;
     case 0x02: f = make(VK_FORMAT_R8G8_UNORM, 1, kind, Convert::RG4, 2); break;
     case 0x05:
         f = norm16(VK_FORMAT_R16_UNORM, VK_FORMAT_R16_SNORM, VK_FORMAT_R16_UINT, VK_FORMAT_R16_SINT, VK_FORMAT_R16_SFLOAT, 2, isInt,
                    isSigned);
         break;
     case 0x06: f = make(VK_FORMAT_R16_SFLOAT, 2); break;
-    case 0x07: f = make(pick(VK_FORMAT_R8G8_UNORM, VK_FORMAT_R8G8_SNORM, VK_FORMAT_R8G8_UINT, VK_FORMAT_R8G8_SINT), 2, kind); break;
+    case 0x07:
+        f = isSigned && !isInt ? snorm8(VK_FORMAT_R8G8_SNORM, VK_FORMAT_R16G16_SFLOAT, 2)
+                               : make(pick(VK_FORMAT_R8G8_UNORM, VK_FORMAT_R8G8_SNORM, VK_FORMAT_R8G8_UINT, VK_FORMAT_R8G8_SINT), 2, kind);
+        break;
     case 0x08: f = make(VK_FORMAT_R8G8B8A8_UNORM, 2, kind, Convert::RGB565, 4); break;
     case 0x0A: f = make(VK_FORMAT_R8G8B8A8_UNORM, 2, kind, Convert::RGBA5551, 4); break;
     case 0x0B: f = make(VK_FORMAT_R8G8B8A8_UNORM, 2, kind, Convert::RGBA4, 4); break;
@@ -152,9 +164,11 @@ static FormatInfo compute(uint32_t fmt, bool isDepth) {
     case 0x16: case 0x15: f = make(VK_FORMAT_B10G11R11_UFLOAT_PACK32, 4); break;
     case 0x19: f = make(isInt ? VK_FORMAT_A2B10G10R10_UINT_PACK32 : VK_FORMAT_A2B10G10R10_UNORM_PACK32, 4, kind); break;
     case 0x1A:
-        f = make(isSrgb ? VK_FORMAT_R8G8B8A8_SRGB
-                        : pick(VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SNORM, VK_FORMAT_R8G8B8A8_UINT, VK_FORMAT_R8G8B8A8_SINT),
-                 4, kind);
+        if (isSigned && !isInt && !isSrgb) f = snorm8(VK_FORMAT_R8G8B8A8_SNORM, VK_FORMAT_R16G16B16A16_SFLOAT, 4);
+        else
+            f = make(isSrgb ? VK_FORMAT_R8G8B8A8_SRGB
+                            : pick(VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SNORM, VK_FORMAT_R8G8B8A8_UINT, VK_FORMAT_R8G8B8A8_SINT),
+                     4, kind);
         break;
     case 0x1B: f = make(VK_FORMAT_A2B10G10R10_UNORM_PACK32, 4, kind); break;
     case 0x1D: f = make(isSigned ? VK_FORMAT_R32G32_SINT : VK_FORMAT_R32G32_UINT, 8, isSigned ? FormatInfo::SINT : FormatInfo::UINT); break;
@@ -396,6 +410,9 @@ void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32
             uint16_t v = ((const uint16_t*)src)[i];
             ((uint16_t*)dst)[i] = f32_to_f16(v / 65535.0f);
         }
+        break;
+    case Convert::SNORM8_F16:
+        for (uint32_t i = 0; i < n; i++) ((uint16_t*)dst)[i] = f32_to_f16(std::max((int8_t)src[i] / 127.0f, -1.0f));
         break;
     case Convert::SNORM16_F16:
         for (uint32_t i = 0; i < n; i++) {
