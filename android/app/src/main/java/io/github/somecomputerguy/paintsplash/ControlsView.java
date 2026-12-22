@@ -89,7 +89,9 @@ final class ControlsView extends View {
         controls.add(new Control(KIND_SCREEN, 0, "", false));
     }
 
-    private boolean screenButton, drcMode;
+    private boolean screenButton, swapButton, drcMode;
+
+    private boolean screenButton() { return screenButton || swapButton && controlsVisible || backdropButton(); }
 
     private boolean drcBackdrop;
     private boolean backdropTouch, noController = true;
@@ -219,6 +221,8 @@ final class ControlsView extends View {
 
     private boolean backdropButton() { return drcBackdrop && noController && controlsVisible && !touchless; }
 
+    void setSwapButton(boolean on) { swapButton = on; }
+
     void setScreenButton(boolean on, boolean drcShown) {
         screenButton = on;
         if (drcShown != drcMode) releaseAll();
@@ -236,7 +240,7 @@ final class ControlsView extends View {
     }
 
     private boolean inMode(Control c) {
-        if (c.kind == KIND_SCREEN) return screenButton || backdropButton();
+        if (c.kind == KIND_SCREEN) return screenButton();
         if (backdropButton() && backdropTouch) return c.kind == KIND_MENU || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
         return !drcMode || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
     }
@@ -754,7 +758,7 @@ final class ControlsView extends View {
     private boolean menuClear(float x, float y, float r, float gap) {
         for (Control c : controls) {
             if (c.kind == KIND_MENU || editing || c.hidden || !inMode(c)) continue;
-            if (c.kind == KIND_SCREEN ? !screenButton && !backdropButton() : !controlsVisible || (flexible && c.kind == KIND_STICK)) continue;
+            if (c.kind == KIND_SCREEN ? !screenButton() : !controlsVisible || (flexible && c.kind == KIND_STICK)) continue;
             boolean circle = c.kind == KIND_STICK || c.kind == KIND_DPAD;
             float hw = circle ? c.w : c.w / 2, hh = circle ? c.w : c.h / 2;
             if (Math.abs(x - c.cx) < hw + r + gap && Math.abs(y - c.cy) < hh + r + gap) return false;
@@ -1185,7 +1189,7 @@ final class ControlsView extends View {
         drawPerfHud(canvas);
         int a0 = (int) (255 * opacity);
         for (Control c : controls) {
-            if (c.kind == KIND_SCREEN && !screenButton && !backdropButton()) continue;
+            if (c.kind == KIND_SCREEN && !screenButton()) continue;
             if (!editing) {
                 if (!inMode(c)) continue;
                 if (!controlsVisible && c.kind != KIND_MENU && c.kind != KIND_SCREEN) continue;

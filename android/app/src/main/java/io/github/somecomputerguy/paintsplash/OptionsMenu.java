@@ -1135,6 +1135,7 @@ final class OptionsMenu extends Dialog {
     static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
 
     private void saves() {
+        if (a.canGoToWorldMap()) submenu(R.string.opt_world_map, R.string.opt_world_map_hint, "", a::goToWorldMap);
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);
         int minutes = Native.getOption("auto_state");
@@ -1375,9 +1376,11 @@ final class OptionsMenu extends Dialog {
         if (!MainActivity.NEW_TOUCH_CONTROLS) layouts = java.util.Arrays.copyOf(layouts, MainActivity.LAYOUT_ON_DEMAND);
         int layout = a.layoutSetting();
         if (layout >= layouts.length) layout = MainActivity.LAYOUT_INSET;
+        boolean one = a.oneDisplay();
+        if (one) layouts[MainActivity.LAYOUT_TV] = a.getString(R.string.layout_on_select);
         boolean layoutLive = MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay()) && !a.tvShows();
         indentNext = second;
-        choice(R.string.opt_layout, layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
+        choice(R.string.opt_layout, one ? R.string.opt_layout_select_hint : layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
         if (!layoutLive) dimLast();
         if (second || a.drcShapeApplies()) {
             boolean live = a.drcShapeApplies();
@@ -1785,7 +1788,7 @@ final class OptionsMenu extends Dialog {
         String pad = a.padName();
         note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
         InputMapper m = a.inputMapper();
-        String[] names = a.getResources().getStringArray(R.array.wiiu_buttons);
+        String[] names = PadRules.names(a);
         for (int i = 0; i < InputMapper.WIIU.length; i++) {
             final int n = i;
             LinearLayout r = rowText(names[i], null);

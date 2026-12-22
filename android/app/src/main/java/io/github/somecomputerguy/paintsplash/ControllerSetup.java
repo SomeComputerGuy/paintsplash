@@ -111,7 +111,7 @@ final class ControllerSetup {
         }
         // the Wii U buttons no controller button presses
         StringBuilder off = new StringBuilder();
-        String[] wiiu = a.getResources().getStringArray(R.array.wiiu_buttons);
+        String[] wiiu = PadRules.names(a);
         for (int j = 0; j < InputMapper.WIIU.length; j++)
             if (m.map[j] == 0) off.append(off.length() == 0 ? "" : ", ").append(wiiu[j]);
         if (off.length() > 0) {
@@ -163,7 +163,7 @@ final class ControllerSetup {
     }
 
     private String gameNames(InputMapper m, int code) {
-        String[] wiiu = a.getResources().getStringArray(R.array.wiiu_buttons);
+        String[] wiiu = PadRules.names(a);
         StringBuilder b = new StringBuilder();
         for (int j = 0; j < InputMapper.WIIU.length; j++) {
             if (m.map[j] != code) continue;
@@ -171,7 +171,7 @@ final class ControllerSetup {
             b.append(wiiu[j]);
         }
         if (b.length() == 0) b.append(s(R.string.cs_nothing));
-        if (code == KeyEvent.KEYCODE_BUTTON_SELECT || (m.bitFor(code) & Native.PLUS) != 0) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT || !a.oneDisplay() && (m.bitFor(code) & Native.PLUS) != 0) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
         return b.toString();
     }
 

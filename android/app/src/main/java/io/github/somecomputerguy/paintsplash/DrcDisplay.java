@@ -243,6 +243,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (id == failedDisplay) clearFailure();
         if (id == bannerFailed) bannerFailed = -1;
         update();
+        activity.displaysChanged();
     }
 
     @Override

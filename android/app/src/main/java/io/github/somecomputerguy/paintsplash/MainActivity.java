@@ -1761,6 +1761,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));
     }
 
+    private boolean oneDisplay;
+
+    boolean oneDisplay() { return oneDisplay; }
+
+    private boolean checkOneDisplay() {
+        return drcDisplay != null && !hasSecondDisplay() && !drcOnOwnDisplay() && !screenRemote();
+    }
+
+    void displaysChanged() { if (checkOneDisplay() != oneDisplay) updateLayout(); }
+
     private boolean drcOnOwnDisplay() { return drcDisplay != null && drcDisplay.active(); }
 
     // Graphics > Screen layout: TV only by default; with a second display (dual-screen devices) the
@@ -1769,6 +1779,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void updateLayout() {
         preferDisplayMode();
+        oneDisplay = checkOneDisplay();
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
         boolean down = tvShows() && putDown();
         float W = down ? tvOutput.width() : surfaceW, H = down ? tvOutput.height() : surfaceH;
@@ -1783,6 +1794,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean dark = tvShows() && drcOnOwnDisplay(), screenRemote = screenRemote() && !dark;
         surface.setVisibility(dark ? View.INVISIBLE : View.VISIBLE);
         if (screenRemote) drcShown = false;  // (another device shows the TV picture: the GamePad's here, controls over it)
+        controls.setSwapButton(oneDisplay);
         controls.setScreenButton(layout == LAYOUT_ON_DEMAND, drcShown);
         controls.setDrcBackdrop(screenRemote);
         // the inset sits between the shoulder buttons, sized to leave them free
@@ -1835,15 +1847,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setPerfPosition(prefs.getFloat("perf_line_x", -1), prefs.getFloat("perf_line_y", -1));
     }
 
-    private boolean plusHeld;
+    private boolean plusHeld, swapHeld;
 
     private void pushInput() {
         if (controls == null) return;
+        int b = controls.buttons() | mapper.keyButtons | padButtons();
+        if (oneDisplay) {
+            boolean plus = (b & Native.PLUS) != 0, swap = ((b | mapper.padButtons) & Native.MINUS) != 0;
+            if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
+            if (swap && !swapHeld) controls.post(this::onScreenToggle);
+            plusHeld = plus;
+            swapHeld = swap;
+            b &= ~Native.PLUS;
+        }
         // − only swapped the TV and GamePad pictures (the GamePad is the only controller now): never sent
-        int b = (controls.buttons() | mapper.padButtons | mapper.keyButtons | padButtons()) & ~Native.MINUS;
+        b = (b | mapper.padButtons) & ~Native.MINUS;
         // + (touch or controller) shows or hides the full GamePad picture, unless the GamePad has a
         // display of its own: there + goes to the game
-        if (!drcOnOwnDisplay() && !screenRemote()) {
+        if (!oneDisplay && !drcOnOwnDisplay() && !screenRemote()) {
             boolean plus = (b & Native.PLUS) != 0, press = plus && !plusHeld;
             plusHeld = plus;
             if (press) controls.post(this::onScreenToggle);
@@ -2106,25 +2127,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
 
     private boolean plusDown;
-    private int plusCode;
+    private int plusCode, plusBits;
     private final Runnable menuOnHold = () -> {
         if (!plusDown) return;
         plusDown = false;
-        if (started && topDialog() == null) onMenu();
+        startAction(true);
     };
+
+    private void startAction(boolean held) {
+        if (PadRules.start(oneDisplay, held) == PadRules.GAME) tapToGame(plusBits);
+        else if (started && topDialog() == null) onMenu();
+    }
 
     private void plusButton(KeyEvent e) {
         controllerUsed(e.getDevice());
         int code = e.getKeyCode();
-        if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            if (e.getRepeatCount() > 0 || plusDown) return;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) startButton(true, code, mapper.bitFor(code));
+        else if (e.getAction() == KeyEvent.ACTION_UP) startButton(false, code, 0);
+    }
+
+    private void startButton(boolean down, int code, int bits) {
+        if (down && !plusDown) {
             plusDown = true;
             plusCode = code;
+            plusBits = bits;
             keyHandler.postDelayed(menuOnHold, HOLD_MS);
-        } else if (e.getAction() == KeyEvent.ACTION_UP && plusDown && code == plusCode) {
+        } else if (!down && plusDown && code == plusCode) {
             plusDown = false;
             keyHandler.removeCallbacks(menuOnHold);
-            tapToGame(mapper.bitFor(code));
+            startAction(false);
         }
     }
 
@@ -2164,8 +2195,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             keyHandler.removeCallbacks(selectHeld);
             if (!pressedHere || selectOpenedMenu) return;
             int bits = mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT);  // the − unless assigned otherwise
-            if (bits == Native.MINUS) return;
-            tapToGame(bits);
+            if (PadRules.select(oneDisplay, bits == Native.MINUS) != PadRules.NOTHING) tapToGame(bits);
         }
     }
 
@@ -2433,8 +2463,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         MenuMusic.play(this, menusOpen > 0 && resumed);
     }
 
+    boolean canGoToWorldMap() { return oneDisplay && started && Native.canLeaveLevel(); }
+
+    void goToWorldMap() {
+        if (openMenu == null) return;
+        worldMapWanted = true;
+        openMenu.closeToGame();
+    }
+
+    private boolean worldMapWanted;
+
     private void showMenu(OptionsMenu m) {
-        m.setOnDismissListener(x -> { if (openMenu == m) openMenu = null; });
+        m.setOnDismissListener(x -> {
+            if (openMenu != m) return;
+            openMenu = null;
+            if (worldMapWanted) keyHandler.postDelayed(() -> tapToGame(Native.PLUS), 100);
+            worldMapWanted = false;
+        });
         openMenu = m;
         m.show();
     }

@@ -27,6 +27,7 @@
 #include "../drc_screen.h"
 #include "../level.h"
 #include "../title_view.h"
+#include "../game_state.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
 #include "../packs.h"
@@ -682,6 +683,7 @@ JNI_FN(float, drcScreen)(JNIEnv*, jclass) { return drc_screen::now(); }
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
+JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
 JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
     float x = u, y = v;
     if (!aspect::drc_touch(u, v, gfx::drc_picture_aspect(), x, y)) down = false;  // empty space

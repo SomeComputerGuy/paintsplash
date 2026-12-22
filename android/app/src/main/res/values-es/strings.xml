@@ -138,6 +138,12 @@
     <string name="opt_last_slot">Última sesión</string>
     <string name="opt_layout">Disposición de pantalla</string>
     <string name="opt_layout_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
+    <string name="layout_on_select">GamePad en Select</string>
+    <string name="opt_layout_select_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en Select: pulsa Select para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
+    <string name="opt_world_map">Ir al mapa del mundo</string>
+    <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. Mantener Start hace lo mismo.</string>
+    <string name="btn_swap_pictures">Cambiar imagen TV / GamePad</string>
+    <string name="btn_start_settings">Ajustes (mantenido: +)</string>
     <string name="opt_leave_state">Continuar donde lo dejé</string>
     <string name="opt_leave_state_hint">Guarda dónde estás al salir de la app y empieza ahí la próxima vez. Si el juego guardó después, empieza como siempre.</string>
     <string name="opt_skip_fade">Saltar el fundido inicial</string>

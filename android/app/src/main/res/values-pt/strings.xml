@@ -134,6 +134,12 @@
     <string name="opt_last_slot">Última sessão</string>
     <string name="opt_layout">Disposição do ecrã</string>
     <string name="opt_layout_hint">Inserido: a outra imagem pequena em cima ao centro. GamePad no +: carrega em + para o ver. A pedido: um botão no ecrã mostra-o.</string>
+    <string name="layout_on_select">GamePad no Select</string>
+    <string name="opt_layout_select_hint">Inserido: a outra imagem pequena em cima ao centro. GamePad no Select: carrega em Select para o ver. A pedido: um botão no ecrã mostra-o.</string>
+    <string name="opt_world_map">Voltar ao mapa do mundo</string>
+    <string name="opt_world_map_hint">Sai deste nível; o jogo pergunta antes. Manter Start premido faz o mesmo.</string>
+    <string name="btn_swap_pictures">Trocar imagem TV / GamePad</string>
+    <string name="btn_start_settings">Definições (mantido: +)</string>
     <string name="opt_leave_state">Continuar de onde parei</string>
     <string name="opt_leave_state_hint">Guarda onde estás quando sais da aplicação e começa aí da próxima vez. Se o jogo gravou depois disso, começa como sempre.</string>
     <string name="opt_skip_fade">Saltar o desvanecimento inicial</string>
