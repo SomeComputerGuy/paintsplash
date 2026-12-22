@@ -1544,15 +1544,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void routePictures() {
         if (!libraryLoaded) return;
-        boolean away = tvShows(), pad = away && ownSurface != null && ownShows() == Pictures.PAD, unseen = started && resumed && !away && ownSurface == null;
+        boolean joined = drcDisplay != null && drcDisplay.joined();
+        boolean away = tvShows(), pad = away && ownSurface != null && !joined && ownShows() == Pictures.PAD, unseen = started && resumed && !away && ownSurface == null;
         if (unseen != heldUnseen) {
             heldUnseen = unseen;
             if (unseen) holdMenuPause();
             else releaseMenuPause();
         }
         if (ownGamePad && !pad) {
-            Native.setOption("drc_window_tv", 0);
-            Native.drcSurfaceChanged(null);
+            if (!joined) {
+                Native.setOption("drc_window_tv", 0);
+                Native.drcSurfaceChanged(null);
+            }
             Native.setDrcPhysical(0, 0);
         }
         ownGamePad = pad;
