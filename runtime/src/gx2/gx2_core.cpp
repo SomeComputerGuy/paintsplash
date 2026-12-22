@@ -21,6 +21,7 @@
 #include "../drc_screen.h"
 #include "../level.h"
 #include "../title_view.h"
+#include "../game_state.h"
 #include "../savestate.h"
 #include <unistd.h>
 #include "mem_writes.h"
@@ -953,6 +954,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     drc_screen::on_swap();
     level::on_swap();
     title_view::on_swap();
+    game_state::on_swap();
     emit_host(OP_SWAP, {});
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);

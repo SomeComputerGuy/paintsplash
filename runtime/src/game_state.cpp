@@ -1,0 +1,66 @@
+#include "game_state.h"
+
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
+
+#include "release.h"
+#include "runtime.h"
+
+namespace game_state {
+namespace {
+std::atomic<uint32_t> g_now{0};
+
+const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
+    kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C};
+constexpr uint32_t kFieldPlaying = 0x0B;
+
+bool ok(uint32_t p, uint32_t size = 0x400) { return p >= mem::kMem2Start && p <= mem::kMem2End - size && !(p & 3); }
+
+uint32_t follow(uint32_t p) { return ok(p) ? ld32(p) : 0; }
+
+bool player_ready() {
+    uint32_t mgr = ld32(kPlayers), p = ok(mgr) ? follow(ld32(mgr + 0x0C)) : 0;
+    p = ok(p) ? ld32(p + 4) : 0;
+    return ok(p, 0xD00) && !(ld32(p + 0xC58) & 4) && !ld8(p + 0xCD4) && !ld8(p + 0xCD5) && !ld8(p + 0xCC4) && !ld8(p + 0xCC5);
+}
+
+const char* map_id() {
+    uint32_t b = ld32(kBattles), m = ok(b) ? ld32(b + 0x90) : 0, id = ok(m) ? ld32(m + 0x33C) : 0;
+    return id >= mem::kMem2Start && id < mem::kMem2End - 0x40 ? (const char*)ppc_ptr(id) : "";
+}
+}
+
+uint32_t read() {
+    uint32_t s = 0, field = ld32(kField), menu = ld32(kFieldMenu), battle = ld32(kBattles), ui = ld32(kBattleUi), scenes = ld32(kScenes);
+    if (ok(field)) {
+        if (ld32(field + 0x68)) s |= kTitle;
+        if (ld32(field + 0x38) == kFieldPlaying && ld32(field + 0x3C) == kFieldPlaying) s |= kPlaying;
+        if ((s & kPlaying) && ld8(field + 0x60) && player_ready()) s |= kCanLeave;
+    }
+    if (ok(menu) && ld32(menu)) s |= ld32(menu) == 2 ? kMenu | kMenuOpen : kMenu;
+    if (ok(battle) && ld8(battle + 0x15)) {
+        s |= kBattle;
+        if (ok(ui, 0x2000) && !ld8(ui + 0x1F44) && !ld8(ui + 0x1F45)) s |= kChoosing;
+    }
+    if (ld32(kCutoutOn) & ~ld32(kCutoutOff) & 0x100) s |= kCutout;
+    uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;
+    if (ok(drawing) && !memcmp(ppc_ptr(drawing + 0x10), "drc", 4)) s |= kOffTv;
+    return s;
+}
+
+void on_swap() {
+    uint32_t s = read(), before = g_now.exchange(s, std::memory_order_relaxed);
+    static const bool log = getenv("PAINTSPLASH_TRACE_GAME_STATE") != nullptr;
+    if (!log) return;
+    static uint32_t step = 0;
+    uint32_t field = ld32(kField), at = ok(field) ? ld32(field + 0x38) : 0;
+    if (s == before && at == step) return;
+    step = at;
+    LOG("[state]%s%s%s%s%s%s%s%s step %02X map %.40s", s & kTitle ? " title" : "", s & kPlaying ? " playing" : "", s & kMenuOpen ? " menu" : s & kMenu ? " menu-moving" : "",
+        s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
+        s & kCanLeave ? " can-leave" : "", at, map_id());
+}
+
+uint32_t now() { return g_now.load(std::memory_order_relaxed); }
+}

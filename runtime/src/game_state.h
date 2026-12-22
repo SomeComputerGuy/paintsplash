@@ -1,0 +1,10 @@
+#pragma once
+#include <cstdint>
+namespace game_state {
+enum : uint32_t {
+    kTitle = 1, kPlaying = 2, kMenu = 4, kMenuOpen = 8, kBattle = 16, kChoosing = 32, kCutout = 64, kOffTv = 128, kCanLeave = 256,
+};
+uint32_t read();
+void on_swap();
+uint32_t now();
+}
