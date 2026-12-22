@@ -616,6 +616,7 @@ struct State {
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;  // the warp
+    bool pipelineFailed = false;
     std::vector<std::pair<const char*, VkPipeline>> pipelines, pipelines16;  // the other passes, by shader
     VkSampler nearest = VK_NULL_HANDLE;
     // objects' movement: the scene at quarter size (this frame's and the one before), per-block movement
@@ -681,6 +682,7 @@ VkPipeline create_pipeline(const char* src, VkRenderPass pass = VK_NULL_HANDLE);
 VkPipeline pipeline_for(const char* src);
 bool make_pipeline() {
     if (S.pipeline) return true;
+    if (S.pipelineFailed) return false;
     VkAttachmentDescription a{};
     a.format = VK_FORMAT_R8G8B8A8_UNORM;
     a.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -737,7 +739,8 @@ bool make_pipeline() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &S.nearest));
 
     S.pipeline = create_pipeline(kWarp);
-    return S.pipeline != VK_NULL_HANDLE;
+    S.pipelineFailed = S.pipeline == VK_NULL_HANDLE;
+    return !S.pipelineFailed;
 }
 
 // a full-screen pass's pipeline (the shared render pass and layout) for fragment shader `src`
@@ -1192,7 +1195,8 @@ void keep_depth_impl(Surface* s) {
     }
     if (!S.depthKeep.image &&
         !create_image(S.depthKeep, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, src.format, src.width, src.height, 1, 1, 1,
-                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, true, false)) {
+                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, true,
+                      (src.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
         S.depthKeep = Image{};
         return;
     }
