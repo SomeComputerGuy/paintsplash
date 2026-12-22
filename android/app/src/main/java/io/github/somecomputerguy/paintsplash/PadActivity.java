@@ -744,6 +744,7 @@ public final class PadActivity extends Activity {
                 tvRunning = f.in.readBoolean();
                 tvGame = f.in.available() > 0 ? f.in.readUTF() : "";
                 tvFeatures = f.in.available() > 0 ? f.in.readUTF() : "";
+                if (tvFeatures.contains("avx") != Native.installedFor(this).equals("x86_64")) tvFeatures = "";
                 tvModel = f.in.available() > 0 ? f.in.readUTF() : "";
                 tvNeedsCode = f.in.available() > 0 && f.in.readBoolean();
                 prefs.edit().putString("pad_token@" + t.name, token).putBoolean("pad_auto", true).apply();
