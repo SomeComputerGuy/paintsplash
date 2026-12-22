@@ -221,7 +221,7 @@ bool delay_init_params(uint32_t fx) {
     float max_delay = (float)ldf32(fx + kDlMaxDelay), delay = (float)ldf32(fx + kDlDelay);
     float feedback = (float)ldf32(fx + kDlFeedback), lpf = (float)ldf32(fx + kDlLpf);
     float out_gain = (float)ldf32(fx + kDlOutGain), send_gain = (float)ldf32(fx + kDlSendGain);
-    if (delay < 0.0f || delay > max_delay) return false;
+    if (delay > max_delay) return false;
     if (!in_range(feedback, 0.0f, 1.0f) || feedback >= 1.0f || !in_range(lpf, 0.0f, 1.0f) || !in_range(out_gain, 0.0f, 1.0f) || !in_range(send_gain, 0.0f, 1.0f)) return false;
     uint32_t max_len = ld32(fx + kDlMaxLength);
     for (int ch = 0; ch < 3; ch++) { uint32_t line = ld32(fx + kDlLineL + 4 * ch); if (!line) return false; memset(mem::ptr(line), 0, max_len * 4); }
