@@ -302,7 +302,6 @@
     <string name="drc_open_menu">Menú del juego</string>
     <string name="opt_packs">Paquetes de mods</string>
     <string name="opt_packs_hint">Paquetes gráficos de Cemu y mods de archivos del juego, importados de archivos .zip, .rar y .7z</string>
-    <string name="opt_pad_hint">Mando: mantén Select / Home: menú · L / R: pestañas · cruceta: mover, cambiar · botón derecho: elegir · inferior: volver</string>
     <string name="opt_perf">Superposición de rendimiento</string>
     <string name="opt_perf_hint">Tasa de fotogramas, carga y temperaturas</string>
     <string name="opt_perf_move">Mover la superposición</string>
@@ -317,8 +316,6 @@
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
-    <string name="st_yes">Sí</string>
-    <string name="st_no">No</string>
     <string name="opt_render_aspect">Panorámico</string>
     <string name="opt_render_aspect_hint">Forma de pantalla: llena tu pantalla y muestra más a los lados. Los menús y los iconos mantienen su forma.</string>
     <string name="opt_resolution">Resolución de renderizado</string>
@@ -725,7 +722,6 @@
     <string name="pad_picture">Imagen del GamePad</string>
     <string name="pad_picture_text">El tamaño de la imagen del GamePad que envía el otro dispositivo (ahora: %1$s). Más grande es más nítida, pero necesita dispositivos y una red más rápidos. Ninguna: este dispositivo es solo un mando. El otro dispositivo conserva la imagen del GamePad y + la muestra allí.</string>
     <string name="pad_picture_none">Ninguna (mando)</string>
-    <string name="pad_screen_options">OPCIONES</string>
     <string name="pad_picture_on_tv">La imagen del GamePad se queda en el otro dispositivo: + la muestra allí.</string>
     <string name="pad_other_release">El otro dispositivo tiene la versión %1$s del juego y este la versión %2$s. Tu partida va contigo igualmente. Los estados solo funcionan con la versión en la que se hicieron, así que se quedan donde están.</string>
     <string name="pad_screen_title">Pantalla para otro dispositivo</string>

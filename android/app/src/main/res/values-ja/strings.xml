@@ -302,7 +302,6 @@
     <string name="drc_open_menu">ゲームメニュー</string>
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">Cemuのグラフィックパックとゲームファイルのmod。.zip・.rar・.7zファイルから読み込みます</string>
-    <string name="opt_pad_hint">コントローラー：Selectの長押しかHomeで開閉 · L / Rでタブ切り替え · 十字ボタンで移動と値の変更 · 右のボタンで決定 · 下のボタンでもどる</string>
     <string name="opt_perf">パフォーマンス表示</string>
     <string name="opt_perf_hint">フレームレート、負荷、温度</string>
     <string name="opt_perf_move">表示を動かす</string>
@@ -317,8 +316,6 @@
     <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末では遅くなります。</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末のひどいカクつきを直します。操作がわずかに遅れます。フレーム生成ではいつも使われます。</string>
-    <string name="st_yes">はい</string>
-    <string name="st_no">いいえ</string>
     <string name="opt_render_aspect">ワイド画面</string>
     <string name="opt_render_aspect_hint">画面の形：画面いっぱいに表示し、左右がより広く見えます。メニューとアイコンは形を保ちます。</string>
     <string name="opt_resolution">レンダリング解像度</string>
@@ -724,7 +721,6 @@
     <string name="pad_picture">GamePadの画面</string>
     <string name="pad_picture_text">相手の端末が送るGamePadの映像のサイズ（いま：%1$s）。大きいほどくっきりしますが、速い端末と速いネットワークが必要です。なし：この端末はコントローラーだけになります。GamePadの映像は相手の端末に残り、そこで + で表示します。</string>
     <string name="pad_picture_none">なし（コントローラー）</string>
-    <string name="pad_screen_options">オプション</string>
     <string name="pad_picture_on_tv">GamePadの映像は相手の端末に残ります：そこで + で表示します。</string>
     <string name="pad_other_release">相手の端末のゲームは %1$s 版、この端末は %2$s 版です。セーブデータはそれでも移ります。ステートは作った版でしか使えないので、そのまま残ります。</string>
     <string name="pad_screen_title">ほかの端末の画面になる</string>

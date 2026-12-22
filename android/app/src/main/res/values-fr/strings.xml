@@ -302,7 +302,6 @@
     <string name="drc_open_menu">Menu du jeu</string>
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
-    <string name="opt_pad_hint">Manette : Select maintenu / Home : menu · L / R : onglets · croix : déplacer, changer · bouton droit : valider · bas : retour</string>
     <string name="opt_perf">Superposition des performances</string>
     <string name="opt_perf_hint">Fréquence d\'images, charge et températures</string>
     <string name="opt_perf_move">Déplacer la superposition</string>
@@ -317,8 +316,6 @@
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
-    <string name="st_yes">Oui</string>
-    <string name="st_no">Non</string>
     <string name="opt_render_aspect">Écran large</string>
     <string name="opt_render_aspect_hint">Forme de l\'écran : remplit votre écran et montre plus sur les côtés. Les menus et les icônes gardent leur forme.</string>
     <string name="opt_resolution">Résolution de rendu</string>
@@ -725,7 +722,6 @@
     <string name="pad_picture">Image du GamePad</string>
     <string name="pad_picture_text">La taille de l\'image du GamePad que l\'autre appareil envoie (actuellement : %1$s). Plus grand est plus net, mais demande des appareils et un réseau plus rapides. Aucune : cet appareil n\'est qu\'une manette. L\'autre appareil garde l\'image du GamePad, et + l\'y affiche.</string>
     <string name="pad_picture_none">Aucune (manette)</string>
-    <string name="pad_screen_options">OPTIONS</string>
     <string name="pad_picture_on_tv">L\'image du GamePad reste sur l\'autre appareil : + l\'y affiche.</string>
     <string name="pad_other_release">L\'autre appareil a la version %1$s du jeu, celui-ci la version %2$s. Votre sauvegarde suit quand même. Les états ne marchent qu\'avec la version sur laquelle ils ont été faits, donc ils restent où ils sont.</string>
     <string name="pad_screen_title">Écran pour un autre appareil</string>

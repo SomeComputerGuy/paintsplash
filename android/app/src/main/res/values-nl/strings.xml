@@ -298,7 +298,6 @@
     <string name="drc_open_menu">Spelmenu</string>
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
-    <string name="opt_pad_hint">Controller: houd Select ingedrukt of druk op Home om te openen en sluiten · L / R tabbladen · D-pad beweegt en wijzigt · rechts kiest · onder gaat terug</string>
     <string name="opt_perf">Prestatieweergave</string>
     <string name="opt_perf_hint">Framerate, belasting en temperaturen</string>
     <string name="opt_perf_move">Weergave verplaatsen</string>
@@ -313,8 +312,6 @@
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
-    <string name="st_yes">Ja</string>
-    <string name="st_no">Nee</string>
     <string name="opt_render_aspect">Breedbeeld</string>
     <string name="opt_render_aspect_hint">Schermvorm: vult je scherm en toont meer aan de zijkanten. Menu\'s en pictogrammen houden hun vorm.</string>
     <string name="opt_resolution">Renderresolutie</string>
@@ -716,7 +713,6 @@
     <string name="pad_picture">GamePad-afbeelding</string>
     <string name="pad_picture_text">De grootte van het GamePad-beeld dat het andere apparaat stuurt (nu: %1$s). Groter is scherper maar vraagt snellere apparaten en een sneller netwerk. Geen: dit apparaat is alleen een controller. Het andere apparaat houdt het GamePad-beeld, en + toont het daar.</string>
     <string name="pad_picture_none">Geen (controller)</string>
-    <string name="pad_screen_options">OPTIES</string>
     <string name="pad_picture_on_tv">Het GamePad-beeld blijft op het andere apparaat: + toont het daar.</string>
     <string name="pad_other_release">Het andere apparaat heeft de %1$s-versie van het spel, dit apparaat de %2$s-versie. Je spel-save gaat toch mee. Save states werken alleen met de versie waarop ze zijn gemaakt, dus die blijven waar ze zijn.</string>
     <string name="pad_screen_title">Scherm voor een ander apparaat</string>

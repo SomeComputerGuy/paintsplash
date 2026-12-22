@@ -302,7 +302,6 @@
     <string name="drc_open_menu">Spielmenü</string>
     <string name="opt_packs">Mod-Pakete</string>
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
-    <string name="opt_pad_hint">Controller: Select halten / Home: Menü · L / R: Tabs · Steuerkreuz: bewegen, ändern · rechte Taste: wählen · untere: zurück</string>
     <string name="opt_perf">Leistungs-Overlay</string>
     <string name="opt_perf_hint">Bildrate, Last und Temperaturen</string>
     <string name="opt_perf_move">Overlay verschieben</string>
@@ -317,8 +316,6 @@
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
-    <string name="st_yes">Ja</string>
-    <string name="st_no">Nein</string>
     <string name="opt_render_aspect">Breitbild</string>
     <string name="opt_render_aspect_hint">Bildschirmform: füllt deinen Bildschirm und zeigt mehr an den Seiten. Menüs und Symbole behalten ihre Form.</string>
     <string name="opt_resolution">Renderauflösung</string>
@@ -725,7 +722,6 @@
     <string name="pad_picture">GamePad-Bild</string>
     <string name="pad_picture_text">Die Größe des GamePad-Bilds, das das andere Gerät sendet (jetzt: %1$s). Größer ist schärfer, braucht aber schnellere Geräte und ein schnelleres Netz. Keins: Dieses Gerät ist nur ein Controller. Das andere Gerät behält das GamePad-Bild, und + zeigt es dort.</string>
     <string name="pad_picture_none">Keins (Controller)</string>
-    <string name="pad_screen_options">OPTIONEN</string>
     <string name="pad_picture_on_tv">Das GamePad-Bild bleibt auf dem anderen Gerät: + zeigt es dort.</string>
     <string name="pad_other_release">Das andere Gerät hat die %1$s-Version des Spiels, dieses die %2$s-Version. Dein Spielstand kommt trotzdem mit. Speicherstände funktionieren nur mit der Version, auf der sie gemacht wurden, daher bleiben sie, wo sie sind.</string>
     <string name="pad_screen_title">Bildschirm für ein anderes Gerät</string>

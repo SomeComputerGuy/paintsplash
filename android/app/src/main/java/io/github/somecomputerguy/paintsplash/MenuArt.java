@@ -350,10 +350,6 @@ final class MenuArt {
         canvas.restore();
     }
 
-    static void drawButton(Canvas canvas, RectF box, Art look, boolean down, String text, Paint art, Paint label) {
-        drawLabel(canvas, drawPlate(canvas, box, look, down, art), text, art.getAlpha(), art, label);
-    }
-
     private static RectF drawPlate(Canvas canvas, RectF box, Art look, boolean down, Paint art) {
         Bitmap b = down ? look.buttonDown : look.button;
         float k = Math.min(box.width() / b.getWidth(), box.height() / b.getHeight()), w = b.getWidth() * k, h = b.getHeight() * k;

@@ -499,7 +499,7 @@ final class OptionsMenu extends Dialog {
         panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
         TextView hint = new TextView(getContext());
-        hint.setText(atStart ? R.string.start_states_pad_hint : R.string.opt_pad_hint);
+        if (atStart) hint.setText(R.string.start_states_pad_hint);
         hint.setTextColor(HINT);
         hintLine = hint;
         sp(hint, hintSp = 13);

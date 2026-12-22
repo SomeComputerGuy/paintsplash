@@ -298,7 +298,6 @@
     <string name="drc_open_menu">Menu do jogo</string>
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
-    <string name="opt_pad_hint">Comando: mantém Select premido ou prime Home para abrir e fechar · L / R separadores · D-pad move e muda · direita escolhe · baixo volta</string>
     <string name="opt_perf">Sobreposição de desempenho</string>
     <string name="opt_perf_hint">Taxa de fotogramas, carga e temperaturas</string>
     <string name="opt_perf_move">Mover a sobreposição</string>
@@ -313,8 +312,6 @@
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada. A geração de fotogramas usa-o sempre.</string>
-    <string name="st_yes">Sim</string>
-    <string name="st_no">Não</string>
     <string name="opt_render_aspect">Ecrã panorâmico</string>
     <string name="opt_render_aspect_hint">Forma do ecrã: preenche o teu ecrã e mostra mais dos lados. Os menus e os ícones mantêm a forma.</string>
     <string name="opt_resolution">Resolução de renderização</string>
@@ -716,7 +713,6 @@
     <string name="pad_picture">Imagem do GamePad</string>
     <string name="pad_picture_text">O tamanho da imagem do GamePad que o outro dispositivo envia (agora: %1$s). Maior é mais nítido, mas precisa de dispositivos e rede mais rápidos. Nenhum: este dispositivo é só um comando. O outro dispositivo fica com a imagem do GamePad, e o + mostra-a lá.</string>
     <string name="pad_picture_none">Nenhuma (comando)</string>
-    <string name="pad_screen_options">OPÇÕES</string>
     <string name="pad_picture_on_tv">A imagem do GamePad fica no outro dispositivo: o + mostra-a lá.</string>
     <string name="pad_other_release">O outro dispositivo tem a versão %1$s do jogo, este a versão %2$s. O teu jogo guardado vai junto na mesma. Os estados guardados só funcionam com a versão em que foram feitos, por isso ficam onde estão.</string>
     <string name="pad_screen_title">Ecrã para outro dispositivo</string>
