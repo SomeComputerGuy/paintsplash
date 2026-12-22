@@ -44,5 +44,6 @@ moduleMatches = 0xca6b9a52
 )ASM";
 
 float on_swap(bool on, float width, float height);
+bool whole();
 
 }

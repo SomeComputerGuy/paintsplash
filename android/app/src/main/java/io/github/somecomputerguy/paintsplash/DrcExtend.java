@@ -490,7 +490,10 @@ final class DrcExtend {
         }
 
         @Override
-        protected void onSizeChanged(int w, int h, int ow, int oh) { o = null; }
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            o = null;
+            lastAspect = 0;
+        }
 
         private boolean behind;
 
@@ -678,7 +681,7 @@ final class DrcExtend {
             uniforms(shader, scrollX, scrollY);
             if (motion.shown < 1 && motion.bands > 0) {
                 float aspect = Native.drcPictureAspect(), wide = 16f / 9f;
-                DrcShape.pictureRect(DrcShape.FIT, Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
+                DrcShape.pictureRect(DrcShape.FIT, lastAspect == 0 || Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
                 lastAspect = aspect;
                 float top = pic[1] - Native.drcTitleLift() * pic[3];
                 int layer = motion.bands < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.bands)) : c.save();

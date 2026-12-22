@@ -24,6 +24,7 @@
 #include <thread>
 #include <utility>
 
+#include "card_layout.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
 #include "fg_pace.h"
@@ -1660,6 +1661,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 std::atomic<int> g_tv_aspect{0};
 std::atomic<int> g_drc_shape{0};
 std::atomic<float> g_drc_spread_aspect{0};
+std::atomic<bool> g_drc_spread_whole{false};
+float spread_aspect(uint32_t w, uint32_t h) {
+    return card_layout::shown_aspect(g_drc_spread_aspect.load(std::memory_order_relaxed), g_drc_spread_whole.load(std::memory_order_relaxed), (float)w, (float)h);
+}
 std::atomic<bool> g_drc_hidden{false};
 int drc_fit_mode(int shape) { return shape == 1 ? 1 : 0; }
 
@@ -1966,7 +1971,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
     } else if (tvInDrc || !g_drc_hidden.load(std::memory_order_relaxed)) {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
-                    tvInDrc ? 0 : g_drc_spread_aspect.load(std::memory_order_relaxed));
+                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height));
     }
     }
     vkCmdEndRenderPass(cmd);
@@ -2819,10 +2824,15 @@ void copy_surface(uint32_t src, uint32_t srcMip, uint32_t srcSlice, uint32_t dst
 
 static std::atomic<float> g_drc_picture_aspect{16.0f / 9.0f};
 float drc_picture_aspect() {
-    float spread = g_drc_spread_aspect.load(std::memory_order_relaxed);
+    uint32_t w = 0, h = 0;
+    drc_physical(w, h);
+    float spread = spread_aspect(w, h);
     return spread > 0 ? spread : g_drc_picture_aspect.load(std::memory_order_relaxed);
 }
-void set_drc_spread(float aspect) { g_drc_spread_aspect.store(aspect, std::memory_order_relaxed); }
+void set_drc_spread(float aspect, bool whole) {
+    g_drc_spread_aspect.store(aspect, std::memory_order_relaxed);
+    g_drc_spread_whole.store(whole, std::memory_order_relaxed);
+}
 void set_drc_hidden(bool hidden) { g_drc_hidden.store(hidden, std::memory_order_relaxed); }
 bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 

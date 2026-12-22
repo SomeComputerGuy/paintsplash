@@ -122,4 +122,8 @@ float picture_aspect(float opened, float width, float height) {
     return kGameAspect * std::pow(width / height / kGameAspect, t);
 }
 
+float shown_aspect(float made, bool whole, float width, float height) {
+    return made > 0 && whole && width > 0 && height > 0 ? width / height : made;
+}
+
 }

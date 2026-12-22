@@ -21,7 +21,7 @@ constexpr uint32_t kMenuOpen = 2;
 
 float g_opened = 0, g_width = 0, g_height = 0;
 View g_view = View::Menu;
-bool g_active = false;
+bool g_active = false, g_whole = false;
 Scale g_part, g_card, g_backdrop;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
@@ -77,6 +77,7 @@ void scale_rows(uint32_t matrix, Scale s) {
 
 float on_swap(bool on, float width, float height) {
     const float shown = g_opened > 0 ? card_layout::picture_aspect(g_opened, g_width, g_height) : 0;
+    g_whole = g_opened >= 1;
     bool sized = on && width > 0 && height > 0;
     if (sized) g_width = width, g_height = height;
     else g_opened = 0;
@@ -86,6 +87,8 @@ float on_swap(bool on, float width, float height) {
     set_scales();
     return shown;
 }
+
+bool whole() { return g_whole; }
 
 HLE(drc_cards, Layout) {
     Kind kind = kind_of(c->r[29]);
