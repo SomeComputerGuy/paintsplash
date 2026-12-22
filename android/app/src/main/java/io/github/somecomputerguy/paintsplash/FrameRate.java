@@ -32,8 +32,12 @@ final class FrameRate {
         return best;
     }
 
+    static int fps(int rate) { return rate == BUILTIN ? 60 : lossless(rate) ? 30 * rate : 30; }
+
+    static int displayMode(int rate, boolean shownHere) { return shownHere && fps(rate) > 60 ? fps(rate) : 0; }
+
     static int menuFps(int rate, float displayHz) {
-        int fps = rate == BUILTIN ? 60 : lossless(rate) ? 30 * rate : 30;
+        int fps = fps(rate);
         return displayHz > 0 ? Math.max(1, Math.min(fps, Math.round(displayHz))) : fps;
     }
 

@@ -1643,6 +1643,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     int layoutSetting() { return MenuRules.pick(prefs.getInt("layout", hasSecondDisplay() ? LAYOUT_INSET : LAYOUT_TV), LAYOUT_ON_DEMAND + 1, LAYOUT_INSET); }
 
     void updateLayout() {
+        preferDisplayMode();
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
         float W = surfaceW, H = surfaceH;
         RectF full = new RectF(0, 0, W, H);
@@ -2527,10 +2528,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (best == null) return;
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.preferredDisplayModeId = best.getModeId();
+        ownMode = best;
         getWindow().setAttributes(lp);
         Log.i(TAG, "little memory: display mode " + best.getPhysicalWidth() + "x" + best.getPhysicalHeight() + " " + best.getRefreshRate()
                 + " Hz instead of " + cur.getPhysicalWidth() + "x" + cur.getPhysicalHeight());
     }
+
+    private android.view.Display.Mode ownMode;
+
+    void preferDisplayMode() { preferDisplayMode(FrameRate.displayMode(frameRate(FrameRate.values(hasFrameGenDll(), displayHz())), started && !screenRemote())); }
 
     void preferDisplayMode(int hz) {
         android.view.Display d = getDisplay();
@@ -2543,12 +2549,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             m[i][2] = modes[i].getPhysicalHeight();
             m[i][3] = Math.round(modes[i].getRefreshRate());
         }
-        android.view.Display.Mode cur = d.getMode();
+        android.view.Display.Mode cur = ownMode != null ? ownMode : d.getMode();
         int id = DisplayModeChoice.pick(m, cur.getPhysicalWidth(), cur.getPhysicalHeight(), hz);
+        if (id == 0 && ownMode != null) id = ownMode.getModeId();
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (lp.preferredDisplayModeId == id) return;
         lp.preferredDisplayModeId = id;
         getWindow().setAttributes(lp);
+        Log.i(TAG, "display mode asked for: " + (id == 0 ? "the display's own" : id + " (" + hz + " fps)"));
     }
 
     /** the surface buffer's size for the Display resolution setting (see bufScale) */
@@ -3003,13 +3011,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setFpsGenerated(boolean on) {
         prefs.edit().putBoolean("fps_generated", on).apply();
         Native.setOption("fps_generated", on ? 1 : 0);
+        preferDisplayMode();
     }
 
     private void applyFrameGenSettings() {
         // the renderer generates frames only if the display can show them (also when switched on later)
         float hz = displayHz();
         setenv("PAINTSPLASH_DISPLAY_HZ", String.valueOf(Math.round(hz)));
-        preferDisplayMode(frameGenOn() ? Math.round(hz) : 0);
         setenv("PAINTSPLASH_LSFG_RISK_OK", prefs.getBoolean("fg_risk_ok", false) ? "1" : "0");
         if (!frameGenOn()) return;
         setenv("PAINTSPLASH_LSFG_DLL", frameGenDll(this).getAbsolutePath());
@@ -3092,6 +3100,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // applied while the game runs (the renderer rebuilds the network at its next frame)
     private void frameGenChanged() {
         applyFrameGenNow();
+        preferDisplayMode();
     }
 
     void pickDll() {
