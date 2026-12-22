@@ -282,6 +282,7 @@ final class Backup {
             if (type(k) != v.charAt(0)) continue;
             try { if (v.startsWith("s:")) ed.putString(k, v.substring(2)); else if (v.startsWith("b:")) ed.putBoolean(k, Boolean.parseBoolean(v.substring(2))); else if (v.startsWith("i:")) ed.putInt(k, Integer.parseInt(v.substring(2))); else if (v.startsWith("l:")) ed.putLong(k, Long.parseLong(v.substring(2))); else if (v.startsWith("f:") && Float.isFinite(Float.parseFloat(v.substring(2)))) ed.putFloat(k, Float.parseFloat(v.substring(2))); } catch (RuntimeException ignored) {}
         }
+        if (("i:" + MainActivity.START_LAST).equals(p.getProperty("start_mode"))) ed.putBoolean("leave_state", true);
         if (!p.containsKey(Profiles.KEY)) ed.putInt(Profiles.KEY, Profiles.CUSTOM);
         if (!p.containsKey(Profiles.OWN)) ed.remove(Profiles.OWN);
         return ed.commit();

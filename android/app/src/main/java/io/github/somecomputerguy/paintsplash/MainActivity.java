@@ -756,6 +756,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String failedDriver = applyGpuDriver();
         try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
         File play = baseDir();
+        dropOldSettings(prefs);
         boolean goOn = prefs.getBoolean("leave_state", false) && hasStates(play);
         long progress = goOn ? progressTime(new File(play, "save")) : 0;
         if (goOn) Native.setStartHold(true);
@@ -1454,19 +1455,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
         Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        dropOldSettings(prefs);
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("drc_shape", drcShape());
         Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();
     }
 
+    static final int START_LAST = 2;
     static final String[] OLD_SETTINGS = {"start_mode", "start_last_trying", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
             "controls_grid", "controls_show_sticks", "rumble_on", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
             "l_drc_pages", "pad_zl_every", "touch_hints"};
 
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
+        if (prefs.getInt("start_mode", 0) == START_LAST) e.putBoolean("leave_state", true);
         for (String k : OLD_SETTINGS) e.remove(k);
         for (String k : prefs.getAll().keySet()) if (k.startsWith("pad_letters@") || k.startsWith("pad_places@")) e.remove(k);
         e.apply();
