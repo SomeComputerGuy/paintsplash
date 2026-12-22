@@ -404,18 +404,18 @@
     <string name="packs_error">Não funciona: %s</string>
     <string name="packs_nothing">Nada que esta aplicação possa usar</string>
     <string name="packs_restart_ask">As mudanças nos pacotes de mods aplicam-se após reiniciar. Reiniciar o jogo agora? O progresso desde a última gravação perde-se.</string>
-    <string name="language_restart">O jogo e a app usam o novo idioma após reiniciar.</string>
+    <string name="language_restart">O jogo e a app usam o novo idioma após reiniciar. O progresso não guardado perde-se.</string>
     <string name="cache_loading">A carregar a cache de shaders…</string>
     <string name="cache_loading_detail">%1$,d shaders carregados</string>
     <string name="headstart_building">A procurar os shaders do jogo nos teus ficheiros do jogo… Isto só acontece uma vez.</string>
     <string name="headstart_building_detail">%1$,d shaders encontrados</string>
-    <string name="record_thread_restart">A definição aplica-se depois de reiniciar.</string>
+    <string name="record_thread_restart">A definição aplica-se depois de reiniciar. O progresso não guardado perde-se.</string>
     <string name="gpu_driver_installing">A instalar o pacote de driver…</string>
     <string name="gpu_driver_install_failed">O pacote de driver não pôde ser instalado: %1$s</string>
     <string name="gpu_driver_not_package">isto não é um pacote de driver no formato AdrenoTools</string>
     <string name="gpu_driver_newer_android">precisa de uma versão mais recente do Android</string>
     <string name="files_not_written">não foi possível guardar os ficheiros. Há espaço livre suficiente?</string>
-    <string name="gpu_driver_installed">%1$s está instalado. Usá-lo agora? O jogo reinicia.</string>
+    <string name="gpu_driver_installed">%1$s está instalado. Usá-lo agora? O jogo reinicia. O progresso não guardado perde-se.</string>
     <string name="gpu_driver_use_now">Usar e reiniciar</string>
     <string name="gpu_lost_title">O driver da GPU parou de responder</string>
     <string name="gpu_lost_system">O jogo fechou da última vez porque o driver da GPU deste dispositivo deixou de responder:\n%1$s\n\nIsto pode acontecer com drivers de sistema com defeito. Um driver Turnip normalmente funciona. Escolhe um pacote de driver para usar a partir de agora (um .zip no formato AdrenoTools, por exemplo uma versão Turnip recente para a tua GPU Adreno), ou arranca o jogo como está.</string>
@@ -426,8 +426,8 @@
     <string name="gpu_lost_choose_other">Outro pacote de driver</string>
     <string name="gpu_lost_system_driver">Voltar ao driver do sistema</string>
     <string name="gpu_driver_later">Mais tarde</string>
-    <string name="gpu_driver_switch">Mudar para %1$s? O jogo reinicia. O primeiro arranque com um driver novo demora mais.</string>
-    <string name="gpu_driver_remove_active">Este driver está em uso. Removê-lo e reiniciar com o driver incluído na aplicação?</string>
+    <string name="gpu_driver_switch">Mudar para %1$s? O jogo reinicia. O primeiro arranque com um driver novo demora mais. O progresso não guardado perde-se.</string>
+    <string name="gpu_driver_remove_active">Este driver está em uso. Removê-lo e reiniciar com o driver incluído na aplicação? O progresso não guardado perde-se.</string>
     <string name="gpu_driver_failed">O jogo não arrancou com o driver da GPU %1$s, por isso corre outra vez no driver do sistema. Podes escolher o driver outra vez em Gráficos › Avançado › Driver da GPU.</string>
     <string name="crash_title">O jogo fechou inesperadamente</string>
     <string name="crash_text">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub.</string>
@@ -634,6 +634,6 @@
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>
     <string name="reset_settings_title">Repor todas as definições?</string>
-    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a app reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo, mods e dispositivos emparelhados ficam.</string>
+    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a app reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo, mods e dispositivos emparelhados ficam. O progresso não guardado perde-se.</string>
     <string name="reset_settings_go">Repor</string>
 </resources>

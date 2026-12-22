@@ -408,18 +408,18 @@
     <string name="packs_error">動作しません：%s</string>
     <string name="packs_nothing">このアプリで使えるものがありません。</string>
     <string name="packs_restart_ask">Modパックの設定は再起動後に反映されます。今すぐ再起動しますか？セーブしていない進行状況は失われます。</string>
-    <string name="language_restart">言語は再起動後に切り替わります。</string>
+    <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
     <string name="cache_loading">シェーダーキャッシュを読み込み中…</string>
     <string name="cache_loading_detail">シェーダーを%1$,d個読み込みました</string>
     <string name="headstart_building">ゲームファイルからシェーダーを探しています…（最初の一度だけです）</string>
     <string name="headstart_building_detail">シェーダーが%1$,d個見つかりました</string>
-    <string name="record_thread_restart">この設定は再起動後に有効になります。</string>
+    <string name="record_thread_restart">この設定は再起動後に有効になります。セーブしていない進行状況は失われます。</string>
     <string name="gpu_driver_installing">ドライバーを追加しています…</string>
     <string name="gpu_driver_install_failed">ドライバーを追加できませんでした：%1$s</string>
     <string name="gpu_driver_not_package">AdrenoTools形式のドライバーではありません</string>
     <string name="gpu_driver_newer_android">新しいバージョンのAndroidが必要です</string>
     <string name="files_not_written">ファイルを保存できませんでした。空き容量を確認してください</string>
-    <string name="gpu_driver_installed">%1$sを追加しました。今すぐ使いますか？（ゲームが再起動します）</string>
+    <string name="gpu_driver_installed">%1$sを追加しました。今すぐ使いますか？（ゲームが再起動します）セーブしていない進行状況は失われます。</string>
     <string name="gpu_driver_use_now">使って再起動</string>
     <string name="gpu_lost_title">GPUドライバーが反応しません</string>
     <string name="gpu_lost_system">前回、この端末のGPUドライバーが反応しなくなりゲームが終了しました。\n%1$s\n\nシステムドライバーの不具合で起きることがあります。多くの場合Turnipドライバーで解決します。使用するドライバー（AdrenoTools形式の.zip）を選ぶか、このまま起動してください。</string>
@@ -430,8 +430,8 @@
     <string name="gpu_lost_choose_other">別のドライバーを選ぶ</string>
     <string name="gpu_lost_system_driver">システムドライバーに戻す</string>
     <string name="gpu_driver_later">あとで</string>
-    <string name="gpu_driver_switch">%1$sに切り替えますか？ゲームが再起動し、初回は起動に時間がかかります。</string>
-    <string name="gpu_driver_remove_active">このドライバーは使用中です。削除して付属ドライバーで再起動しますか？</string>
+    <string name="gpu_driver_switch">%1$sに切り替えますか？ゲームが再起動し、初回は起動に時間がかかります。セーブしていない進行状況は失われます。</string>
+    <string name="gpu_driver_remove_active">このドライバーは使用中です。削除して付属ドライバーで再起動しますか？セーブしていない進行状況は失われます。</string>
     <string name="gpu_driver_failed">GPUドライバー「%1$s」で起動できなかったため、システムドライバーに戻しました。「グラフィック › 詳細 › GPUドライバー」からもう一度選べます。</string>
     <string name="crash_title">ゲームが予期せず終了しました</string>
     <string name="crash_text">クラッシュログを保存しました。ログを送るか、GitHubで報告できます。</string>
@@ -642,6 +642,6 @@
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>
-    <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Mod、ペアリング済み端末は残ります。</string>
+    <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Mod、ペアリング済み端末は残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
 </resources>

@@ -409,18 +409,18 @@
     <string name="packs_error">Ne fonctionne pas : %s</string>
     <string name="packs_nothing">Rien que cette app puisse utiliser</string>
     <string name="packs_restart_ask">Les changements de packs de mods s\'appliquent après un redémarrage. Redémarrer le jeu maintenant ? La progression depuis la dernière sauvegarde sera perdue.</string>
-    <string name="language_restart">Le jeu et l\'application utilisent la nouvelle langue après un redémarrage.</string>
+    <string name="language_restart">Le jeu et l\'application utilisent la nouvelle langue après un redémarrage. La progression non sauvegardée est perdue.</string>
     <string name="cache_loading">Chargement du cache des shaders…</string>
     <string name="cache_loading_detail">%1$,d shaders chargés</string>
     <string name="headstart_building">Recherche des shaders du jeu dans vos fichiers… Cela n\'arrive qu\'une fois.</string>
     <string name="headstart_building_detail">%1$,d shaders trouvés</string>
-    <string name="record_thread_restart">Le réglage s\'applique après un redémarrage.</string>
+    <string name="record_thread_restart">Le réglage s\'applique après un redémarrage. La progression non sauvegardée est perdue.</string>
     <string name="gpu_driver_installing">Installation du paquet de pilote…</string>
     <string name="gpu_driver_install_failed">Le paquet de pilote n\'a pas pu être installé : %1$s</string>
     <string name="gpu_driver_not_package">ce n\'est pas un paquet de pilote au format AdrenoTools</string>
     <string name="gpu_driver_newer_android">il lui faut une version d\'Android plus récente</string>
     <string name="files_not_written">les fichiers n\'ont pas pu être enregistrés. Reste-t-il assez d\'espace libre ?</string>
-    <string name="gpu_driver_installed">%1$s est installé. L\'utiliser maintenant ? Le jeu redémarre.</string>
+    <string name="gpu_driver_installed">%1$s est installé. L\'utiliser maintenant ? Le jeu redémarre. La progression non sauvegardée est perdue.</string>
     <string name="gpu_driver_use_now">Utiliser et redémarrer</string>
     <string name="gpu_lost_title">Le pilote GPU a cessé de répondre</string>
     <string name="gpu_lost_system">Le jeu s\'est fermé la dernière fois parce que le pilote GPU de cet appareil ne répondait plus :\n%1$s\n\nCela peut arriver avec des pilotes système défectueux. Un pilote Turnip fonctionne en général. Choisissez un paquet de pilote à utiliser désormais (un .zip au format AdrenoTools, par exemple une version récente de Turnip pour votre GPU Adreno), ou lancez le jeu tel quel.</string>
@@ -431,8 +431,8 @@
     <string name="gpu_lost_choose_other">Un autre paquet de pilote</string>
     <string name="gpu_lost_system_driver">Revenir au pilote du système</string>
     <string name="gpu_driver_later">Plus tard</string>
-    <string name="gpu_driver_switch">Passer à %1$s ? Le jeu redémarre. Le premier démarrage avec un nouveau pilote prend plus de temps.</string>
-    <string name="gpu_driver_remove_active">Ce pilote est en cours d\'utilisation. Le supprimer et redémarrer avec le pilote fourni avec l\'application ?</string>
+    <string name="gpu_driver_switch">Passer à %1$s ? Le jeu redémarre. Le premier démarrage avec un nouveau pilote prend plus de temps. La progression non sauvegardée est perdue.</string>
+    <string name="gpu_driver_remove_active">Ce pilote est en cours d\'utilisation. Le supprimer et redémarrer avec le pilote fourni avec l\'application ? La progression non sauvegardée est perdue.</string>
     <string name="gpu_driver_failed">Le jeu n\'a pas démarré avec le pilote GPU %1$s, il tourne donc à nouveau avec le pilote du système. Vous pouvez choisir à nouveau le pilote dans Graphismes › Avancé › Pilote GPU.</string>
     <string name="crash_title">Le jeu s\'est fermé de manière inattendue</string>
     <string name="crash_text">Un journal de plantage a été enregistré : partagez-le ou signalez le plantage sur GitHub.</string>
@@ -644,6 +644,6 @@
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>
-    <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les écrans, et l\'appli redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu, mods et appareils associés sont conservés.</string>
+    <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les écrans, et l\'appli redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu, mods et appareils associés sont conservés. La progression non sauvegardée est perdue.</string>
     <string name="reset_settings_go">Réinitialiser</string>
 </resources>

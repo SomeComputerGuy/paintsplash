@@ -411,18 +411,18 @@
     <string name="packs_error">Doesn\'t work: %s</string>
     <string name="packs_nothing">Nothing this app can use</string>
     <string name="packs_restart_ask">Mod pack changes apply after a restart. Restart the game now? Progress since your last save will be lost.</string>
-    <string name="language_restart">The game and the app use the new language after a restart.</string>
+    <string name="language_restart">The game and the app use the new language after a restart. Unsaved progress is lost.</string>
     <string name="cache_loading">Loading the shader cache…</string>
     <string name="cache_loading_detail">%1$,d shaders loaded</string>
     <string name="headstart_building">Finding the game\'s shaders in your game files… This happens only once.</string>
     <string name="headstart_building_detail">%1$,d shaders found</string>
-    <string name="record_thread_restart">The setting applies after a restart.</string>
+    <string name="record_thread_restart">The setting applies after a restart. Unsaved progress is lost.</string>
     <string name="gpu_driver_installing">Installing the driver package…</string>
     <string name="gpu_driver_install_failed">The driver package couldn\'t be installed: %1$s</string>
     <string name="gpu_driver_not_package">this is not a driver package in the AdrenoTools format</string>
     <string name="gpu_driver_newer_android">it needs a newer Android version</string>
     <string name="files_not_written">the files could not be saved. Is there enough free space?</string>
-    <string name="gpu_driver_installed">%1$s is installed. Use it now? The game restarts.</string>
+    <string name="gpu_driver_installed">%1$s is installed. Use it now? The game restarts. Unsaved progress is lost.</string>
     <string name="gpu_driver_use_now">Use and restart</string>
     <string name="gpu_lost_title">The GPU driver stopped responding</string>
     <string name="gpu_lost_system">The game closed last time because this device\'s GPU driver stopped responding:\n%1$s\n\nThis can happen with faulty system drivers. A Turnip driver usually works. Choose a driver package to use from now on (a .zip in the AdrenoTools format, for example a recent Turnip build for your Adreno GPU), or start the game as it is.</string>
@@ -433,8 +433,8 @@
     <string name="gpu_lost_choose_other">Another driver package</string>
     <string name="gpu_lost_system_driver">Back to the system driver</string>
     <string name="gpu_driver_later">Later</string>
-    <string name="gpu_driver_switch">Switch to %1$s? The game restarts. The first start with a new driver takes longer.</string>
-    <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the driver that comes with the app?</string>
+    <string name="gpu_driver_switch">Switch to %1$s? The game restarts. The first start with a new driver takes longer. Unsaved progress is lost.</string>
+    <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the driver that comes with the app? Unsaved progress is lost.</string>
     <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again at Graphics > Advanced > GPU driver.</string>
     <string name="crash_title">The game closed unexpectedly</string>
     <string name="crash_text">A crash log was saved: share it or report it on GitHub.</string>
@@ -646,6 +646,6 @@
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>
     <string name="reset_settings_title">Reset all settings?</string>
-    <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and displays, and the app restarts. Your saves, save states, game files, mods and paired devices stay.</string>
+    <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and displays, and the app restarts. Your saves, save states, game files, mods and paired devices stay. Unsaved progress is lost.</string>
     <string name="reset_settings_go">Reset</string>
 </resources>

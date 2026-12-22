@@ -409,18 +409,18 @@
     <string name="packs_error">Non funziona: %s</string>
     <string name="packs_nothing">Niente che questa app possa usare</string>
     <string name="packs_restart_ask">Le modifiche ai pacchetti mod hanno effetto dopo un riavvio. Riavviare ora il gioco? I progressi dall\'ultimo salvataggio andranno persi.</string>
-    <string name="language_restart">Il gioco e l\'app usano la nuova lingua dopo un riavvio.</string>
+    <string name="language_restart">Il gioco e l\'app usano la nuova lingua dopo un riavvio. I progressi non salvati vanno persi.</string>
     <string name="cache_loading">Caricamento della cache degli shader…</string>
     <string name="cache_loading_detail">%1$,d shader caricati</string>
     <string name="headstart_building">Ricerca degli shader del gioco nei tuoi file… Succede solo una volta.</string>
     <string name="headstart_building_detail">%1$,d shader trovati</string>
-    <string name="record_thread_restart">L\'impostazione si applica dopo un riavvio.</string>
+    <string name="record_thread_restart">L\'impostazione si applica dopo un riavvio. I progressi non salvati vanno persi.</string>
     <string name="gpu_driver_installing">Installazione del pacchetto driver…</string>
     <string name="gpu_driver_install_failed">Impossibile installare il pacchetto driver: %1$s</string>
     <string name="gpu_driver_not_package">non è un pacchetto driver nel formato AdrenoTools</string>
     <string name="gpu_driver_newer_android">richiede una versione di Android più recente</string>
     <string name="files_not_written">impossibile salvare i file. C\'è abbastanza spazio libero?</string>
-    <string name="gpu_driver_installed">%1$s è installato. Usarlo ora? Il gioco si riavvia.</string>
+    <string name="gpu_driver_installed">%1$s è installato. Usarlo ora? Il gioco si riavvia. I progressi non salvati vanno persi.</string>
     <string name="gpu_driver_use_now">Usa e riavvia</string>
     <string name="gpu_lost_title">Il driver GPU ha smesso di rispondere</string>
     <string name="gpu_lost_system">L\'ultima volta il gioco si è chiuso perché il driver GPU di questo dispositivo ha smesso di rispondere:\n%1$s\n\nPuò succedere con driver di sistema difettosi. Di solito un driver Turnip funziona. Scegli un pacchetto driver da usare d\'ora in poi (uno .zip nel formato AdrenoTools, per esempio una build Turnip recente per la tua GPU Adreno), oppure avvia il gioco così com\'è.</string>
@@ -431,8 +431,8 @@
     <string name="gpu_lost_choose_other">Un altro pacchetto driver</string>
     <string name="gpu_lost_system_driver">Torna al driver di sistema</string>
     <string name="gpu_driver_later">Più tardi</string>
-    <string name="gpu_driver_switch">Passare a %1$s? Il gioco si riavvia. Il primo avvio con un nuovo driver richiede più tempo.</string>
-    <string name="gpu_driver_remove_active">Questo driver è in uso. Rimuoverlo e riavviare con il driver incluso nell\'app?</string>
+    <string name="gpu_driver_switch">Passare a %1$s? Il gioco si riavvia. Il primo avvio con un nuovo driver richiede più tempo. I progressi non salvati vanno persi.</string>
+    <string name="gpu_driver_remove_active">Questo driver è in uso. Rimuoverlo e riavviare con il driver incluso nell\'app? I progressi non salvati vanno persi.</string>
     <string name="gpu_driver_failed">Il gioco non si è avviato con il driver GPU %1$s, quindi funziona di nuovo con il driver di sistema. Puoi scegliere di nuovo il driver in Grafica › Avanzate › Driver GPU.</string>
     <string name="crash_title">Il gioco si è chiuso inaspettatamente</string>
     <string name="crash_text">È stato salvato un registro dell\'arresto anomalo: condividilo o segnala il problema su GitHub.</string>
@@ -644,6 +644,6 @@
     <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati salvati, file del gioco e mod restano.</string>
     <string name="reset_settings_title">Ripristinare tutte le impostazioni?</string>
-    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e schermi, e l\'app si riavvia. Salvataggi, stati salvati, file del gioco, mod e dispositivi associati restano.</string>
+    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e schermi, e l\'app si riavvia. Salvataggi, stati salvati, file del gioco, mod e dispositivi associati restano. I progressi non salvati vanno persi.</string>
     <string name="reset_settings_go">Ripristina</string>
 </resources>

@@ -409,18 +409,18 @@
     <string name="packs_error">Funktioniert nicht: %s</string>
     <string name="packs_nothing">Nichts, was diese App nutzen kann</string>
     <string name="packs_restart_ask">Änderungen an Mod-Paketen wirken nach einem Neustart. Spiel jetzt neu starten? Fortschritt seit dem letzten Speichern geht verloren.</string>
-    <string name="language_restart">Das Spiel und die App verwenden die neue Sprache nach einem Neustart.</string>
+    <string name="language_restart">Das Spiel und die App verwenden die neue Sprache nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="cache_loading">Shader-Cache wird geladen…</string>
     <string name="cache_loading_detail">%1$,d Shader geladen</string>
     <string name="headstart_building">Die Shader des Spiels werden in deinen Spieldateien gesucht… Das passiert nur einmal.</string>
     <string name="headstart_building_detail">%1$,d Shader gefunden</string>
-    <string name="record_thread_restart">Die Einstellung gilt nach einem Neustart.</string>
+    <string name="record_thread_restart">Die Einstellung gilt nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="gpu_driver_installing">Das Treiberpaket wird installiert…</string>
     <string name="gpu_driver_install_failed">Das Treiberpaket konnte nicht installiert werden: %1$s</string>
     <string name="gpu_driver_not_package">dies ist kein Treiberpaket im AdrenoTools-Format</string>
     <string name="gpu_driver_newer_android">es braucht eine neuere Android-Version</string>
     <string name="files_not_written">die Dateien konnten nicht gespeichert werden. Ist genug Speicherplatz frei?</string>
-    <string name="gpu_driver_installed">%1$s ist installiert. Jetzt verwenden? Das Spiel startet neu.</string>
+    <string name="gpu_driver_installed">%1$s ist installiert. Jetzt verwenden? Das Spiel startet neu. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="gpu_driver_use_now">Verwenden und neu starten</string>
     <string name="gpu_lost_title">Der GPU-Treiber reagierte nicht mehr</string>
     <string name="gpu_lost_system">Das Spiel wurde letztes Mal geschlossen, weil der GPU-Treiber dieses Geräts nicht mehr reagierte:\n%1$s\n\nDas kann bei fehlerhaften Systemtreibern passieren. Ein Turnip-Treiber funktioniert meist. Wähle ein Treiberpaket, das ab jetzt genutzt wird (eine .zip im AdrenoTools-Format, zum Beispiel ein aktueller Turnip-Build für deine Adreno-GPU), oder starte das Spiel so, wie es ist.</string>
@@ -431,8 +431,8 @@
     <string name="gpu_lost_choose_other">Ein anderes Treiberpaket</string>
     <string name="gpu_lost_system_driver">Zurück zum Systemtreiber</string>
     <string name="gpu_driver_later">Später</string>
-    <string name="gpu_driver_switch">Zu %1$s wechseln? Das Spiel startet neu. Der erste Start mit einem neuen Treiber dauert länger.</string>
-    <string name="gpu_driver_remove_active">Dieser Treiber ist in Gebrauch. Entfernen und mit dem Treiber der App neu starten?</string>
+    <string name="gpu_driver_switch">Zu %1$s wechseln? Das Spiel startet neu. Der erste Start mit einem neuen Treiber dauert länger. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="gpu_driver_remove_active">Dieser Treiber ist in Gebrauch. Entfernen und mit dem Treiber der App neu starten? Ungespeicherter Fortschritt geht verloren.</string>
     <string name="gpu_driver_failed">Das Spiel startete nicht mit dem GPU-Treiber %1$s, daher läuft es wieder mit dem Systemtreiber. Du kannst den Treiber unter Grafik › Erweitert › GPU-Treiber erneut wählen.</string>
     <string name="crash_title">Das Spiel wurde unerwartet beendet</string>
     <string name="crash_text">Ein Absturzprotokoll wurde gespeichert: Teile es oder melde es auf GitHub.</string>
@@ -644,6 +644,6 @@
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
-    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Bildschirme, und die App startet neu. Spielstände, Speicherzustände, Spieldateien, Mods und gekoppelte Geräte bleiben.</string>
+    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Bildschirme, und die App startet neu. Spielstände, Speicherzustände, Spieldateien, Mods und gekoppelte Geräte bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="reset_settings_go">Zurücksetzen</string>
 </resources>

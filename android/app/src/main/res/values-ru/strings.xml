@@ -411,18 +411,18 @@
     <string name="packs_error">Не работает: %s</string>
     <string name="packs_nothing">Ничего, что это приложение может использовать</string>
     <string name="packs_restart_ask">Изменения пакетов модов вступают в силу после перезапуска. Перезапустить игру сейчас? Прогресс с последнего сохранения будет потерян.</string>
-    <string name="language_restart">Игра и приложение перейдут на новый язык после перезапуска.</string>
+    <string name="language_restart">Игра и приложение перейдут на новый язык после перезапуска. Несохранённый прогресс теряется.</string>
     <string name="cache_loading">Загрузка кэша шейдеров…</string>
     <string name="cache_loading_detail">Загружено шейдеров: %1$,d</string>
     <string name="headstart_building">Поиск шейдеров игры в файлах игры… Это происходит только один раз.</string>
     <string name="headstart_building_detail">Найдено шейдеров: %1$,d</string>
-    <string name="record_thread_restart">Настройка действует после перезапуска.</string>
+    <string name="record_thread_restart">Настройка действует после перезапуска. Несохранённый прогресс теряется.</string>
     <string name="gpu_driver_installing">Установка пакета драйвера…</string>
     <string name="gpu_driver_install_failed">Не удалось установить пакет драйвера: %1$s</string>
     <string name="gpu_driver_not_package">это не пакет драйвера в формате AdrenoTools</string>
     <string name="gpu_driver_newer_android">нужна более новая версия Android</string>
     <string name="files_not_written">не удалось сохранить файлы. Достаточно ли свободного места?</string>
-    <string name="gpu_driver_installed">%1$s установлен. Использовать сейчас? Игра перезапустится.</string>
+    <string name="gpu_driver_installed">%1$s установлен. Использовать сейчас? Игра перезапустится. Несохранённый прогресс теряется.</string>
     <string name="gpu_driver_use_now">Использовать и перезапустить</string>
     <string name="gpu_lost_title">Драйвер GPU перестал отвечать</string>
     <string name="gpu_lost_system">Игра закрылась в прошлый раз, потому что драйвер GPU этого устройства перестал отвечать:\n%1$s\n\nТак бывает с неисправными системными драйверами. Драйвер Turnip обычно работает. Выберите пакет драйвера, чтобы использовать его дальше (.zip в формате AdrenoTools, например свежую сборку Turnip для вашего GPU Adreno), или запустите игру как есть.</string>
@@ -433,8 +433,8 @@
     <string name="gpu_lost_choose_other">Другой пакет драйвера</string>
     <string name="gpu_lost_system_driver">К системному драйверу</string>
     <string name="gpu_driver_later">Позже</string>
-    <string name="gpu_driver_switch">Переключиться на %1$s? Игра перезапустится. Первый запуск с новым драйвером займёт больше времени.</string>
-    <string name="gpu_driver_remove_active">Этот драйвер используется. Удалить его и перезапустить с драйвером из приложения?</string>
+    <string name="gpu_driver_switch">Переключиться на %1$s? Игра перезапустится. Первый запуск с новым драйвером займёт больше времени. Несохранённый прогресс теряется.</string>
+    <string name="gpu_driver_remove_active">Этот драйвер используется. Удалить его и перезапустить с драйвером из приложения? Несохранённый прогресс теряется.</string>
     <string name="gpu_driver_failed">Игра не запустилась с драйвером GPU %1$s, поэтому снова работает на системном драйвере. Драйвер можно выбрать заново в «Графика › Дополнительно › Драйвер GPU».</string>
     <string name="crash_title">Игра неожиданно закрылась</string>
     <string name="crash_text">Журнал сбоя сохранён: поделитесь им или сообщите о сбое на GitHub.</string>
@@ -647,6 +647,6 @@
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>
-    <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения, состояния, файлы игры, моды и связанные устройства останутся.</string>
+    <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения, состояния, файлы игры, моды и связанные устройства останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>
 </resources>

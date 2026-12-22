@@ -404,18 +404,18 @@
     <string name="packs_error">Werkt niet: %s</string>
     <string name="packs_nothing">Niets dat deze app kan gebruiken</string>
     <string name="packs_restart_ask">Wijzigingen in modpakketten werken na een herstart. Het spel nu herstarten? Voortgang sinds je laatste save gaat verloren.</string>
-    <string name="language_restart">Het spel en de app gebruiken de nieuwe taal na een herstart.</string>
+    <string name="language_restart">Het spel en de app gebruiken de nieuwe taal na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="cache_loading">Shadercache laden…</string>
     <string name="cache_loading_detail">%1$,d shaders geladen</string>
     <string name="headstart_building">De shaders van het spel in je spelbestanden zoeken… Dit gebeurt maar één keer.</string>
     <string name="headstart_building_detail">%1$,d shaders gevonden</string>
-    <string name="record_thread_restart">De instelling wordt toegepast na een herstart.</string>
+    <string name="record_thread_restart">De instelling wordt toegepast na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="gpu_driver_installing">Driverpakket installeren…</string>
     <string name="gpu_driver_install_failed">Het driverpakket kon niet worden geïnstalleerd: %1$s</string>
     <string name="gpu_driver_not_package">dit is geen driverpakket in AdrenoTools-formaat</string>
     <string name="gpu_driver_newer_android">het heeft een nieuwere Android-versie nodig</string>
     <string name="files_not_written">de bestanden konden niet worden opgeslagen. Is er genoeg vrije ruimte?</string>
-    <string name="gpu_driver_installed">%1$s is geïnstalleerd. Nu gebruiken? Het spel herstart.</string>
+    <string name="gpu_driver_installed">%1$s is geïnstalleerd. Nu gebruiken? Het spel herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="gpu_driver_use_now">Gebruiken en herstarten</string>
     <string name="gpu_lost_title">De GPU-driver reageerde niet meer</string>
     <string name="gpu_lost_system">Het spel sloot de vorige keer omdat de GPU-driver van dit apparaat niet meer reageerde:\n%1$s\n\nDit kan gebeuren met foutieve systeemdrivers. Een Turnip-driver werkt meestal. Kies een driverpakket om vanaf nu te gebruiken (een .zip in AdrenoTools-formaat, bijvoorbeeld een recente Turnip-build voor je Adreno-GPU), of start het spel zoals het is.</string>
@@ -426,8 +426,8 @@
     <string name="gpu_lost_choose_other">Ander driverpakket</string>
     <string name="gpu_lost_system_driver">Terug naar de systeemdriver</string>
     <string name="gpu_driver_later">Later</string>
-    <string name="gpu_driver_switch">Overschakelen naar %1$s? Het spel herstart. De eerste start met een nieuwe driver duurt langer.</string>
-    <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de driver van de app?</string>
+    <string name="gpu_driver_switch">Overschakelen naar %1$s? Het spel herstart. De eerste start met een nieuwe driver duurt langer. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de driver van de app? Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="gpu_driver_failed">Het spel startte niet met GPU-driver %1$s, dus draait hij weer op de systeemdriver. Je kunt de driver opnieuw kiezen bij Graphics › Geavanceerd › GPU-driver.</string>
     <string name="crash_title">Het spel sloot onverwacht</string>
     <string name="crash_text">Een crashlog is opgeslagen: deel het of meld de crash op GitHub.</string>
@@ -634,6 +634,6 @@
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
     <string name="reset_settings_title">Alle instellingen herstellen?</string>
-    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en schermen, en de app start opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden, mods en gekoppelde apparaten blijven.</string>
+    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en schermen, en de app start opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden, mods en gekoppelde apparaten blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="reset_settings_go">Herstellen</string>
 </resources>
