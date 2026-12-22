@@ -79,7 +79,7 @@ void on_swap() {
         if (on && now) g_turn_on = false;
         return;
     }
-    if (!can_switch(state) || (!(state & game_state::kTitle) && std::chrono::steady_clock::now() - g_changed.load() < kSettle)) return;
+    if (!can_switch(state) || std::chrono::steady_clock::now() - g_changed.load() < kSettle) return;
     const uint8_t next = on ? kOurs : players_choice();
     const uint32_t to = drawing(scenes, next ? "drc" : "simple");
     if (!to) return;
