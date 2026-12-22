@@ -182,7 +182,7 @@ void init() {
     if (const char* e = getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
     if (getenv("PAINTSPLASH_NO_AUDIO")) return;
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    open_stream();
+    if (!g_paused) open_stream();
 }
 
 void push(const int16_t* stereo, int frames) {
@@ -242,8 +242,14 @@ void set_paused(bool paused) {
         g_flush = true;
     } else {
         g_flush = true;
-        AAudioStream_requestStart(g_stream);
-        g_active = true;
+        if (g_active) return;
+        if (AAudioStream_requestStart(g_stream) == AAUDIO_OK) {
+            g_active = true;
+            return;
+        }
+        AAudioStream_close(g_stream);
+        g_stream = nullptr;
+        open_stream();
     }
 }
 
