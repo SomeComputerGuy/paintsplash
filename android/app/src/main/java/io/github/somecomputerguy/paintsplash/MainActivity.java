@@ -225,7 +225,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void askRestartForLanguage() {
         new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
                 .button(R.string.gpu_driver_later, null)
-                .button(R.string.res_restart_now, this::restartApp).show();
+                .button(R.string.res_restart_now, this::restartFresh).show();
     }
 
     File baseDir() {
@@ -759,6 +759,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean goOn = prefs.getBoolean("leave_state", false) && hasStates(play);
         long progress = goOn ? progressTime(new File(play, "save")) : 0;
         if (goOn) Native.setStartHold(true);
+        else if (prefs.contains("start_fresh")) prefs.edit().remove("start_fresh").apply();
         if (!frameGenOn() || safeStart) {
             try {
                 Os.unsetenv("PAINTSPLASH_LSFG_DLL");
@@ -1388,7 +1389,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return t;
     }
 
-    static int continueSlot(String[][] slots, long progress) {
+    static int continueSlot(String[][] slots, long progress, String skip) {
         int newest = 0;
         long at = 0;
         for (int i = 0; i < slots.length; i++) {
@@ -1398,7 +1399,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 at = t;
             }
         }
-        return newest == 0 || progress == 0 || at < progress ? 0 : slots[newest - 1][1].equals("1") ? newest : -1;
+        return newest == 0 || progress == 0 || at < progress || slots[newest - 1][5].equals(skip) ? 0 : slots[newest - 1][1].equals("1") ? newest : -1;
+    }
+
+    static int startSlot(SharedPreferences prefs, String[][] slots, long progress) {
+        int slot = continueSlot(slots, progress, prefs.getString("start_skip", ""));
+        if (!prefs.getBoolean("start_fresh", false)) return slot;
+        SharedPreferences.Editor e = prefs.edit().remove("start_fresh");
+        if (slot > 0) e.putString("start_skip", slots[slot - 1][5]);
+        e.commit();
+        return 0;
     }
 
     private void continueWhereLeft(long progress) {
@@ -1411,7 +1421,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (st == 1) { h.postDelayed(this, 100); return; }
                 String[][] slots = new String[8][];
                 for (int i = 0; i < slots.length; i++) slots[i] = Native.saveSlotInfo(i + 1);
-                int slot = continueSlot(slots, progress);
+                int slot = startSlot(prefs, slots, progress);
                 boolean crashed = prefs.getBoolean("start_last_trying", false);
                 prefs.edit().putBoolean("start_last_trying", slot > 0 && !crashed).commit();
                 if (slot > 0 && !crashed) {
@@ -3130,7 +3140,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    void restartForPacks() { restartApp(); }
+    void restartForPacks() { restartFresh(); }
 
     void restore() {
         new GameDialog(this).title(R.string.opt_import).message(R.string.backup_import_how)
@@ -3298,7 +3308,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             if (save || settings) {
                 new GameDialog(this).title(R.string.backup_title).message(msg + "\n" + getString(R.string.backup_restarts)).cancelable(false)
-                        .button(R.string.res_restart_now, this::restartApp).show();
+                        .button(R.string.res_restart_now, this::restartFresh).show();
             } else {
                 info(msg);
             }
@@ -3390,6 +3400,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // the resolution applies to render targets as the game creates them: start a fresh process
     private void restartApp() { restartApp(false); }
 
+    private void restartFresh() {
+        prefs.edit().putBoolean("start_fresh", true).commit();
+        restartApp();
+    }
+
     private void restartApp(boolean clearShaders) { restartApp(clearShaders, null); }
 
     /** restarts the game; `deleteAfter`: a file to delete once this process has ended */
@@ -3416,7 +3431,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {"game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_last_trying", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
+            "fg_risk_ok", "start_last_trying", "start_skip", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
 
     static boolean keptOnReset(String key) {
         if (key.startsWith("pad_token@") || key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;

@@ -254,7 +254,7 @@
     <string name="packs_on_count">%d aan</string>
     <string name="packs_preset">Instelling</string>
     <string name="packs_restart">Nu herstarten</string>
-    <string name="packs_restart_note">Wijzigingen werken na een herstart. Als een pakket spelcode verandert, duurt die herstart de eerste keer iets langer.</string>
+    <string name="packs_restart_note">Wijzigingen werken na een herstart. Als een pakket spelcode verandert, duurt die herstart de eerste keer iets langer. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="packs_states_note">Je save states zijn gemaakt met andere codepakketten en laden niet meer na die herstart. Je spel-save werkt zoals altijd.</string>
     <string name="packs_unsupported">Nog niet ondersteund: %s</string>
     <string name="packs_no_dlc">DLC-bestanden</string>

@@ -258,7 +258,7 @@
     <string name="packs_on_count">%d activés</string>
     <string name="packs_preset">Réglage</string>
     <string name="packs_restart">Redémarrer maintenant</string>
-    <string name="packs_restart_note">Les changements s\'appliquent après un redémarrage. Si un pack change le code du jeu, ce redémarrage prend un peu plus de temps la première fois.</string>
+    <string name="packs_restart_note">Les changements s\'appliquent après un redémarrage. Si un pack change le code du jeu, ce redémarrage prend un peu plus de temps la première fois. La progression non sauvegardée est perdue.</string>
     <string name="packs_states_note">Vos états ont été faits avec d\'autres packs de code et ne pourront plus être chargés après ce redémarrage. Votre sauvegarde fonctionne comme avant.</string>
     <string name="packs_unsupported">Pas encore pris en charge : %s</string>
     <string name="packs_no_dlc">fichiers de DLC</string>

@@ -258,7 +258,7 @@
     <string name="packs_on_count">%d attivi</string>
     <string name="packs_preset">Impostazione</string>
     <string name="packs_restart">Riavvia ora</string>
-    <string name="packs_restart_note">Le modifiche hanno effetto dopo un riavvio. Se un pacchetto cambia il codice del gioco, quel riavvio richiede un po\' di più la prima volta.</string>
+    <string name="packs_restart_note">Le modifiche hanno effetto dopo un riavvio. Se un pacchetto cambia il codice del gioco, quel riavvio richiede un po\' di più la prima volta. I progressi non salvati vanno persi.</string>
     <string name="packs_states_note">I tuoi stati sono stati fatti con altri pacchetti di codice e dopo il riavvio non si potranno caricare. Il tuo salvataggio funziona come prima.</string>
     <string name="packs_unsupported">Non ancora supportato: %s</string>
     <string name="packs_no_dlc">file di DLC</string>

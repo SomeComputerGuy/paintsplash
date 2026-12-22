@@ -254,7 +254,7 @@
     <string name="packs_on_count">%d ligados</string>
     <string name="packs_preset">Definição</string>
     <string name="packs_restart">Reiniciar agora</string>
-    <string name="packs_restart_note">As mudanças aplicam-se após reiniciar. Se um pacote mudar o código do jogo, esse reinício demora um pouco mais da primeira vez.</string>
+    <string name="packs_restart_note">As mudanças aplicam-se após reiniciar. Se um pacote mudar o código do jogo, esse reinício demora um pouco mais da primeira vez. O progresso não guardado perde-se.</string>
     <string name="packs_states_note">Os teus estados guardados foram feitos com outros pacotes de código e não carregam depois desse reinício. O teu jogo guardado funciona como antes.</string>
     <string name="packs_unsupported">Ainda não suportado: %s</string>
     <string name="packs_no_dlc">ficheiros de DLC</string>

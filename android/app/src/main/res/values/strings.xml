@@ -244,7 +244,7 @@
     <string name="packs_on_count">%d on</string>
     <string name="packs_preset">Setting</string>
     <string name="packs_restart">Restart now</string>
-    <string name="packs_restart_note">Changes apply after a restart. If a pack changes game code, that restart takes a little longer the first time.</string>
+    <string name="packs_restart_note">Changes apply after a restart. If a pack changes game code, that restart takes a little longer the first time. Unsaved progress is lost.</string>
     <string name="packs_states_note">The save states you have were made with other code packs and won\'t load after that restart. Your game save works as before.</string>
     <string name="packs_unsupported">Not supported yet: %s</string>
     <string name="packs_no_dlc">DLC files</string>

@@ -258,7 +258,7 @@
     <string name="packs_on_count">%d activos</string>
     <string name="packs_preset">Ajuste</string>
     <string name="packs_restart">Reiniciar ahora</string>
-    <string name="packs_restart_note">Los cambios se aplican tras reiniciar. Si un paquete cambia el código del juego, ese reinicio tarda un poco más la primera vez.</string>
+    <string name="packs_restart_note">Los cambios se aplican tras reiniciar. Si un paquete cambia el código del juego, ese reinicio tarda un poco más la primera vez. Se pierde el progreso no guardado.</string>
     <string name="packs_states_note">Tus estados guardados se hicieron con otros paquetes de código y no se podrán cargar tras ese reinicio. Tu partida funciona como antes.</string>
     <string name="packs_unsupported">Aún no compatible: %s</string>
     <string name="packs_no_dlc">archivos de DLC</string>

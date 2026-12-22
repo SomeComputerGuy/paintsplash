@@ -258,7 +258,7 @@
     <string name="packs_on_count">%d an</string>
     <string name="packs_preset">Einstellung</string>
     <string name="packs_restart">Jetzt neu starten</string>
-    <string name="packs_restart_note">Änderungen wirken nach einem Neustart. Ändert ein Paket Spielcode, dauert dieser Neustart beim ersten Mal etwas länger.</string>
+    <string name="packs_restart_note">Änderungen wirken nach einem Neustart. Ändert ein Paket Spielcode, dauert dieser Neustart beim ersten Mal etwas länger. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="packs_states_note">Deine Speicherstände wurden mit anderen Code-Paketen gemacht und lassen sich nach diesem Neustart nicht laden. Dein Spielstand funktioniert wie bisher.</string>
     <string name="packs_unsupported">Noch nicht unterstützt: %s</string>
     <string name="packs_no_dlc">DLC-Dateien</string>

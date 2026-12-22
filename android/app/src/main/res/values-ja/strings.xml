@@ -253,7 +253,7 @@
     <string name="packs_on_count">%d個オン</string>
     <string name="packs_preset">設定</string>
     <string name="packs_restart">今すぐ再起動</string>
-    <string name="packs_restart_note">変えた内容は再起動後に反映されます。ゲームコードを変えるパックがある場合、初回は再起動が少し長くなります。</string>
+    <string name="packs_restart_note">変えた内容は再起動後に反映されます。ゲームコードを変えるパックがある場合、初回は再起動が少し長くなります。セーブしていない進行状況は失われます。</string>
     <string name="packs_states_note">今ある途中セーブは、ゲームコードを変えるパックの組み合わせが違うため、再起動後は読み込めません。ゲーム内のセーブデータはそのまま使えます。</string>
     <string name="packs_unsupported">未対応：%s</string>
     <string name="packs_no_dlc">DLCのファイル</string>

@@ -244,7 +244,7 @@
     <string name="packs_on_count">%d вкл.</string>
     <string name="packs_preset">Настройка</string>
     <string name="packs_restart">Перезапустить</string>
-    <string name="packs_restart_note">Изменения вступают в силу после перезапуска. Если пакет меняет код игры, первый такой перезапуск займёт немного больше времени.</string>
+    <string name="packs_restart_note">Изменения вступают в силу после перезапуска. Если пакет меняет код игры, первый такой перезапуск займёт немного больше времени. Несохранённый прогресс теряется.</string>
     <string name="packs_states_note">Ваши слоты сохранений сделаны с другими пакетами кода и после перезапуска не загрузятся. Сохранение игры работает как раньше.</string>
     <string name="packs_unsupported">Пока не поддерживается: %s</string>
     <string name="packs_no_dlc">файлы DLC</string>
