@@ -701,6 +701,7 @@ constexpr Fence kFences[] = {
     {"Fld_B4_BaseGate", 77, -64.3f, 88, -64.3f, "!#8801"}, {"Fld_Y3_KinopioHouse", 60, -63, 65, -63, "!#11610"},
     {"Fld_V3_KinopioHouse", 80, -48.5f, 84.5f, -48.5f, "!gf_v3_kinopiohouseshortcutlinkpile_flg"},
     {"Fld_V1_Theater", -5, -79.6f, 45, -79.6f, "!gf_v1_theaterbackgroundhammer_flg"},
+    {"Fld_V4_Waterfall", 30, -22.5f, 45, -22.5f, "!gf_v4_wf_rock_flg | !gf_v4_wf_fallin_flg"},
 };
 constexpr Fence kBlocks[] = {
     {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
@@ -783,6 +784,8 @@ constexpr Changes kChanges[] = {
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=0-2", "-Carries_Lifter"},
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=3-255", "-Tomei03"},
     {"Fld_R2_KinopioTunic", "!gf_r2_kinopiotunicwhitewater_flg", "+Evt_Ground14 +Evt_Ground15 +Evt_Ground16 +Evt_Ground17 +Evt_Bridge"},
+    {"Fld_V3_UzuPort", "gf_v3_uzuportpierlinkblock01_flg gf_v3_uzuportpierlinkblock02_flg gf_v3_uzuportpierlinkblock03_flg gf_v3_uzuportpierlinkblock04_flg", "-BridgeWall", -62.5f, -20, -49, -15, 4.5f},
+    {"Fld_V4_Waterfall", "gf_v4_wfr_rided_flg", "-MoveWall_"},
     {"Fld_R2_KinopioTunic", "gf_r2_kinopiotunicwhitewater_flg", "~Evt_Ground14 +Evt_Ground18 +Evt_Ground19 +Evt_BrigdeWater01"},
 };
 
@@ -872,7 +875,7 @@ struct Carrier {
 constexpr Carrier kCarriers[] = {
     {"B_Bridge", kWood}, {"B_CrystalRock", 0}, {"B_Pitfall_BaseHall", 0}, {"KP_Conveyor_Long", 0, true}, {"KP_Fall_Board", kWood}, {"KP_Floor", 0}, {"KP_Hallway", 0},
     {"O_Broken_Bridge", kWood}, {"O_Lift", kWood}, {"O_Move_Foothold", kWood}, {"R_BellowsBridge", kWood}, {"R_Conveyor", 0, true}, {"R_LavaRock_UpDown", 0, false, 5.5f}, {"R_LavaRock_Thick_UpDown", 0, false, 4}, {"R_LavaRock_", 0},
-    {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
+    {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Barrel", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_PirateShip", kWood}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
     {"Y_BreakSlope", kWood}, {"Y_Dokan_RollA", 0}, {"Y_SandSurface_ParasolKinopio", 14}, {"Y_Elevator", kWood}, {"Y_Log_Tenkai", kWood},
 };
 
@@ -1428,14 +1431,20 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         constexpr uint32_t kSand = 3, kSandDeep = 14, kNotForMario = 0x111010d;
         for (Node& n : c.nodes)
             if (n.material == kSandDeep && id == "Fld_Y4_DesertPrison") n.material = kSand, n.flags &= ~kNotForMario;
+        for (const Placed& p : solids[id])
+            if (starts(p.id, "V_SeaSurface_") && p.at.y < 0)
+                std::erase_if(c.faces, [&](const Face& f) { return f.normal.y > .5f && std::max({f.p[0].y, f.p[1].y, f.p[2].y}) < p.at.y; });
         std::vector<Point> carried;
         for (const Placed& p : solids[id])
             for (const Carrier& k : kCarriers) {
-                if (!starts(p.id, k.id) || p.at.y < -500) continue;
+                const bool afloat = starts(p.id, "V_Barrel_") || (starts(p.id, "V_PirateShip") && !p.at.x && !p.at.z);
+                if (!starts(p.id, k.id) || afloat || p.at.y < -500) continue;
                 const size_t before = c.nodes.size();
-                const std::string objects = content + "/arc/" + id + "_mobj.lzarc";
                 Bytes shape;
-                if (ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id + ".csb", shape) || ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape)) add_object(c, shape, "Carries_" + p.name, k.material, k.belt, {p.at.x, p.at.y + k.rise, p.at.z}, p.turn);
+                bool found = false;
+                for (const std::string& objects : {content + "/arc/" + id + "_mobj.lzarc", content + "/arc/" + id.substr(0, id.find('_', 4)) + ".lzarc"})
+                    found = found || ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id + ".csb", shape) || ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape);
+                if (found) add_object(c, shape, "Carries_" + p.name, k.material, k.belt, {p.at.x, p.at.y + k.rise, p.at.z}, p.turn);
                 carried.push_back({p.at.x, p.at.y + k.rise + 1, p.at.z});
                 if (p.id.find("Bridge") != std::string::npos) ends(c, (uint32_t)before, carried);
                 break;
