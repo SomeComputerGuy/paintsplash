@@ -30,6 +30,12 @@ final class MenuText extends TextView {
         invalidate();
     }
 
+    @Override
+    protected void onTextChanged(CharSequence text, int start, int before, int after) {
+        super.onTextChanged(text, start, before, after);
+        requestLayout();
+    }
+
     private GameFont.Font shown() { return font == null ? null : MenuArt.usable(font, getText().toString()); }
 
     private float scale(GameFont.Font f) { return getTextSize() * 0.95f / f.baseline; }
