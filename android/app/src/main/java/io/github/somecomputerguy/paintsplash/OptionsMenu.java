@@ -1481,14 +1481,9 @@ final class OptionsMenu extends Dialog {
         }
         choice(R.string.opt_resolution, R.string.opt_resolution_hint, res, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0), a::setResolution);
         choice(R.string.opt_drc_resolution, R.string.opt_resolution_hint, resDrc, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale_drc", "auto"), 0), a::setDrcResolution);
-        String[] dyn = new String[MainActivity.DYN_RES_MINS.length];
-        int dynCur = 0;
-        for (int i = 0; i < dyn.length; i++) {
-            int m = MainActivity.DYN_RES_MINS[i];
-            dyn[i] = m == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.dyn_res_down_to, Math.round(7.2f * m) + "p");
-            if (m == a.prefs.getInt("dyn_res_min", 0)) dynCur = i;
-        }
-        choice(R.string.opt_dyn_res, R.string.opt_dyn_res_hint, dyn, dynCur, a::setDynResMin);
+        boolean canDyn = Native.getOption("gpu_timestamps") != 0;
+        toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
+        if (!canDyn) dimLast();
     }
 
     private void qualityPage() {

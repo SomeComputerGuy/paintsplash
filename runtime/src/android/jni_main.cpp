@@ -690,6 +690,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "drc_shape") return gfx::drc_shape();
     if (n == "work_done") return gfx::work_done();
     if (n == "pipelines_pending") return gfx::pipelines_pending();
+    if (n == "gpu_timestamps") return gfx::dynamic_resolution_possible();
     if (n == "dyn_res_min") return (int)lroundf(gfx::dynamic_resolution_min() * 100);
     if (n == "fps_generated") return gfx::builtin_frame_generation() ? 1 : 0;
     if (n == "gamepad_sounds") return audio::gamepad_sounds();

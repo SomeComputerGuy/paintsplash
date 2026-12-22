@@ -12,7 +12,6 @@
     <string name="drc_shape_fit">Fit</string>
     <string name="drc_shape_stretch">Stretch</string>
     <string name="drc_shape_extend">Extend</string>
-    <string name="dyn_res_down_to">Down to %1$s</string>
     <string name="fg_about">Adds extra frames between the game\'s 30 fps frames for smoother motion, using Lossless Scaling. It needs Lossless.dll from your own copy of Lossless Scaling (on Steam: steamapps/common/Lossless Scaling). Copy the file to this device and select it here. Frame generation adds about one frame of delay.</string>
     <string name="fg_dll_tested_hint">Installed: a tested version</string>
     <string name="fg_dll_untested_hint">Installed: an untested version (frames may look wrong)</string>
@@ -113,7 +112,8 @@
     <string name="opt_drc_shape">Bottom screen shape</string>
     <string name="opt_drc_shape_hint">Fit: 16:9 GamePad picture with bars. Stretch: fills the screen. Extend: fills the rest with game art.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>
-    <string name="opt_dyn_res_hint">Lowers the resolution when the game can\'t keep its frame rate, and raises it again when it can</string>
+    <string name="opt_dyn_res_hint">Lowers the resolution, down to 540p, when the game can\'t keep its frame rate, and raises it again when it can</string>
+    <string name="opt_dyn_res_none">Does not work with this graphics driver</string>
     <string name="opt_export">Back up save states and settings</string>
     <string name="opt_export_hint">Copies your save states and settings into a backup file</string>
     <string name="opt_fg_choose_dll">Select Lossless.dll</string>

@@ -11,7 +11,6 @@
     <string name="drc_shape_fit">Ajuster</string>
     <string name="drc_shape_stretch">Étirer</string>
     <string name="drc_shape_extend">Étendre</string>
-    <string name="dyn_res_down_to">Jusqu\'à %1$s</string>
     <string name="fg_about">Ajoute des images entre les images à 30 fps du jeu pour un mouvement plus fluide, avec Lossless Scaling. Il faut Lossless.dll de votre propre copie de Lossless Scaling (sur Steam : steamapps/common/Lossless Scaling). Copiez le fichier sur cet appareil et sélectionnez-le ici. La génération d\'images ajoute environ une image de retard.</string>
     <string name="fg_dll_tested_hint">Installée : une version testée</string>
     <string name="fg_dll_untested_hint">Installée : une version non testée (les images peuvent être incorrectes)</string>
@@ -111,7 +110,8 @@
     <string name="opt_drc_shape">Forme de l\'écran du bas</string>
     <string name="opt_drc_shape_hint">Ajuster : image du GamePad en 16:9 avec bandes. Étirer : remplit l\'écran. Étendre : remplit le reste avec l\'art du jeu.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
-    <string name="opt_dyn_res_hint">Baisse la résolution quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut</string>
+    <string name="opt_dyn_res_hint">Baisse la résolution, jusqu\'à 540p, quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut</string>
+    <string name="opt_dyn_res_none">Ne fonctionne pas avec ce pilote graphique</string>
     <string name="opt_export">Sauvegarder états et réglages</string>
     <string name="opt_export_hint">Copie vos états et réglages dans un fichier de sauvegarde</string>
     <string name="opt_fg_choose_dll">Choisir Lossless.dll</string>

@@ -51,6 +51,7 @@ void set_drc_physical(uint32_t w, uint32_t h);
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
+bool dynamic_resolution_possible();
 int work_done();         // shaders compiled and pipelines built since the start (the benchmark's boot wait)
 void trim_memory();      // Android runs low on memory: pipelines unused lately are freed (any thread; vk_draw.cpp)
 int pipelines_pending();  // recipes still to be built ahead, -1 before the cache loaded (shader tour; vk_draw.cpp)

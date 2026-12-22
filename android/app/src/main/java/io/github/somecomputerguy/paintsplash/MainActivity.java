@@ -1442,7 +1442,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         dropOldSettings(prefs);
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("drc_shape", drcShape());
-        Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0));
+        Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();
     }
 
@@ -2347,12 +2347,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return "auto".equals(scale) ? 0 : Math.round(Float.parseFloat(scale) * 100);
     }
 
-    // dynamic resolution's lowest scale in percent (0 = off): the Rendering resolution is its upper limit
-    static final int[] DYN_RES_MINS = {0, 100, 75, 60, 50, 40};
+    // dynamic resolution's lowest scale in percent (540 lines; 0 = off): the Rendering resolution is its upper limit
+    static final int DYN_RES_MIN = 75;
 
-    void setDynResMin(int i) {
-        prefs.edit().putInt("dyn_res_min", DYN_RES_MINS[i]).apply();
-        Native.setOption("dyn_res_min", DYN_RES_MINS[i]);
+    void setDynRes(boolean on) {
+        prefs.edit().putInt("dyn_res_min", on ? DYN_RES_MIN : 0).apply();
+        Native.setOption("dyn_res_min", on ? DYN_RES_MIN : 0);
         controls.resetPerfAverage();
     }
 

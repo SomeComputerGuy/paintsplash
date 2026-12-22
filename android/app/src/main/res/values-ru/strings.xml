@@ -11,7 +11,6 @@
     <string name="drc_shape_fit">Вписать</string>
     <string name="drc_shape_stretch">Растянуть</string>
     <string name="drc_shape_extend">Расширить</string>
-    <string name="dyn_res_down_to">До %1$s</string>
     <string name="fg_about">Добавляет кадры между кадрами игры в 30 fps для более плавного движения — с помощью Lossless Scaling. Нужен Lossless.dll из вашей копии Lossless Scaling (в Steam: steamapps/common/Lossless Scaling). Скопируйте файл на это устройство и выберите его здесь. Генерация кадров добавляет задержку примерно в один кадр.</string>
     <string name="fg_dll_tested_hint">Установлена: проверенная версия</string>
     <string name="fg_dll_untested_hint">Установлена: непроверенная версия (кадры могут выглядеть неправильно)</string>
@@ -111,7 +110,8 @@
     <string name="opt_drc_shape">Форма нижнего экрана</string>
     <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
-    <string name="opt_dyn_res_hint">Снижает разрешение, когда игра не держит частоту кадров, и поднимает снова, когда может</string>
+    <string name="opt_dyn_res_hint">Снижает разрешение, до 540p, когда игра не держит частоту кадров, и поднимает снова, когда может</string>
+    <string name="opt_dyn_res_none">Не работает с этим графическим драйвером</string>
     <string name="opt_export">Резервная копия слотов и настроек</string>
     <string name="opt_export_hint">Копирует сохранения состояния и настройки в файл резервной копии</string>
     <string name="opt_fg_choose_dll">Выбрать Lossless.dll</string>

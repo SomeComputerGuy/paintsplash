@@ -108,11 +108,6 @@ final class Profiles {
         if (next != now) p.edit().putInt(KEY, next).apply();
     }
 
-    private static int dynRes(int min) {
-        for (int i = 0; i < MainActivity.DYN_RES_MINS.length; i++) if (MainActivity.DYN_RES_MINS[i] == min) return i;
-        return 0;
-    }
-
     static void apply(MainActivity a, int profile) {
         SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile);
         if (profile != CUSTOM && current(a.prefs) == CUSTOM)
@@ -125,7 +120,7 @@ final class Profiles {
             switch ((String) kv[0]) {
                 case "res_scale": a.setResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "res_scale_drc": a.setDrcResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
-                case "dyn_res_min": a.setDynResMin(dynRes((Integer) v)); break;
+                case "dyn_res_min": a.setDynRes((Integer) v > 0); break;
                 case "bloom_strength": a.setBloom((Integer) v); break;
                 case "fps_generated": a.setFpsGenerated((Boolean) v); break;
                 case "fg_enabled":

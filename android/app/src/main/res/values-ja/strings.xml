@@ -11,7 +11,6 @@
     <string name="drc_shape_fit">フィット</string>
     <string name="drc_shape_stretch">引き伸ばし</string>
     <string name="drc_shape_extend">広げる</string>
-    <string name="dyn_res_down_to">最小 %1$s</string>
     <string name="fg_about">Lossless Scalingを使い、本来の30 fpsの間に映像を補って動きをなめらかにします。お持ちのLossless ScalingのLossless.dll（Steamのsteamapps/common/Lossless Scaling内）を端末にコピーして選んでください。1フレームほどおくれが出ます。</string>
     <string name="fg_dll_tested_hint">インストール済み（動作確認済み）</string>
     <string name="fg_dll_untested_hint">インストール済み（未確認・映像が乱れることがあります）</string>
@@ -111,7 +110,8 @@
     <string name="opt_drc_shape">下画面の表示</string>
     <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。</string>
     <string name="opt_dyn_res">動的解像度</string>
-    <string name="opt_dyn_res_hint">フレームレートが下がりそうなときに自動で解像度を落とし、余裕ができたら元に戻します。</string>
+    <string name="opt_dyn_res_hint">フレームレートが下がりそうなときに自動で解像度を540pまで落とし、余裕ができたら元に戻します。</string>
+    <string name="opt_dyn_res_none">このグラフィックドライバーでは使えません。</string>
     <string name="opt_export">途中セーブと設定を書き出す</string>
     <string name="opt_export_hint">途中セーブと設定をバックアップファイルに保存します。</string>
     <string name="opt_fg_choose_dll">Lossless.dllを選ぶ</string>

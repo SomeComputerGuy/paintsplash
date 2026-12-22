@@ -11,7 +11,6 @@
     <string name="drc_shape_fit">Anpassen</string>
     <string name="drc_shape_stretch">Strecken</string>
     <string name="drc_shape_extend">Erweitern</string>
-    <string name="dyn_res_down_to">Bis %1$s</string>
     <string name="fg_about">Fügt zwischen den 30-fps-Bildern des Spiels zusätzliche Bilder ein, für flüssigere Bewegung, mit Lossless Scaling. Dafür brauchst du die Lossless.dll aus deinem eigenen Lossless Scaling (bei Steam: steamapps/common/Lossless Scaling). Kopiere die Datei auf dieses Gerät und wähle sie hier aus. Die Bildgenerierung bringt etwa ein Bild Verzögerung.</string>
     <string name="fg_dll_tested_hint">Installiert: eine getestete Version</string>
     <string name="fg_dll_untested_hint">Installiert: eine ungetestete Version (Bilder können falsch aussehen)</string>
@@ -111,7 +110,8 @@
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
     <string name="opt_drc_shape_hint">Anpassen: GamePad-Bild in 16:9 mit Balken. Strecken: füllt den Bildschirm. Erweitern: füllt den Rest mit Spielgrafik.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
-    <string name="opt_dyn_res_hint">Senkt die Auflösung, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht</string>
+    <string name="opt_dyn_res_hint">Senkt die Auflösung bis auf 540p, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht</string>
+    <string name="opt_dyn_res_none">Funktioniert mit diesem Grafiktreiber nicht</string>
     <string name="opt_export">Speicherstände und Einstellungen sichern</string>
     <string name="opt_export_hint">Kopiert deine Speicherstände und Einstellungen in eine Sicherungsdatei</string>
     <string name="opt_fg_choose_dll">Lossless.dll auswählen</string>

@@ -8,7 +8,6 @@
     <string name="drc_shape_fit">Passend</string>
     <string name="drc_shape_stretch">Uitrekken</string>
     <string name="drc_shape_extend">Uitbreiden</string>
-    <string name="dyn_res_down_to">Tot %1$s</string>
     <string name="fg_about">Voegt extra frames toe tussen de 30 fps-frames van het spel voor vloeiendere beweging, met Lossless Scaling. Hiervoor is Lossless.dll uit je eigen Lossless Scaling nodig (op Steam: steamapps/common/Lossless Scaling). Kopieer het bestand naar dit apparaat en selecteer het hier. Framegeneratie voegt ongeveer één frame vertraging toe.</string>
     <string name="fg_dll_tested_hint">Geïnstalleerd: een geteste versie</string>
     <string name="fg_dll_untested_hint">Geïnstalleerd: een niet-geteste versie (frames kunnen er verkeerd uitzien)</string>
@@ -107,7 +106,8 @@
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
     <string name="opt_drc_shape_hint">Passend: GamePad-beeld in 16:9 met balken. Uitrekken: vult het scherm. Uitbreiden: vult de rest met spelafbeeldingen.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
-    <string name="opt_dyn_res_hint">Verlaagt de resolutie als het spel zijn framerate niet haalt, en verhoogt die weer als het kan</string>
+    <string name="opt_dyn_res_hint">Verlaagt de resolutie, tot 540p, als het spel zijn framerate niet haalt, en verhoogt die weer als het kan</string>
+    <string name="opt_dyn_res_none">Werkt niet met dit grafische stuurprogramma</string>
     <string name="opt_export">Back-up van states en instellingen</string>
     <string name="opt_export_hint">Kopieert je save states en instellingen naar een back-upbestand</string>
     <string name="opt_fg_choose_dll">Lossless.dll selecteren</string>

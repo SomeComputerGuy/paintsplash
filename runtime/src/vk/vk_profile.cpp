@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <map>
@@ -34,7 +35,8 @@ struct Stat {
     bool op = false;
 };
 
-bool g_on = false, g_checked = false, g_timestamps = false;
+bool g_on = false;
+std::atomic<bool> g_checked{false}, g_timestamps{false};
 double g_period = 1;  // ns per tick
 uint64_t g_mask = ~0ull;
 std::vector<VkQueryPool> g_free;
@@ -54,7 +56,6 @@ std::chrono::steady_clock::time_point g_window_start;
 
 bool on() {
     if (!g_checked) {
-        g_checked = true;
         g_on = getenv("PAINTSPLASH_GPU_PROFILE") != nullptr && R.props.limits.timestampPeriod > 0;
         uint32_t n = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &n, nullptr);
@@ -68,6 +69,7 @@ bool on() {
         if (getenv("PAINTSPLASH_GPU_PROFILE"))
             LOG("[gpuprof] %s (timestamp bits %u, period %.2f ns)", g_on ? "on" : "unavailable", bits, g_period);
         g_window_start = std::chrono::steady_clock::now();
+        g_checked = true;
     }
     return g_on;
 }
@@ -230,6 +232,7 @@ bool gpu_timestamps() {
     on();
     return g_timestamps;
 }
+bool dynamic_resolution_possible() { return !g_checked || g_timestamps; }
 
 // once per game frame: the report every 150 frames
 void prof_frame() {
