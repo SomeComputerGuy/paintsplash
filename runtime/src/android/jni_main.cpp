@@ -424,6 +424,11 @@ static bool first_files(JNIEnv* env, const disc::Archive& wua, const std::string
 
 static void compile_early(const std::string& gameDir, const std::string& codeDir);
 
+JNI_FN(jlong, archiveSpace)(JNIEnv*, jclass, jint fd) {
+    disc::Archive wua;
+    std::string err;
+    return wua.open(fd, err) ? (jlong)wua.space() : 0;
+}
 JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir, jstring artDir, jobjectArray artFiles, jobject artReady, jstring codeDir) {
     g_extract_done = 0;
     g_extract_total = 0;

@@ -27,6 +27,7 @@ constexpr uint64_t kBlock = 0x10000;  // uncompressed bytes per data block
 constexpr uint32_t kBlocksPerRecord = 16, kRecordSize = 8 + 2 * kBlocksPerRecord;
 constexpr uint32_t kFooterSize = 0x90, kMagic = 0x169F52D6, kVersion = 0x61BF3A01;
 constexpr uint64_t kDropStride = 64u << 20;
+constexpr uint64_t kPage = 4096;
 constexpr uint64_t kSomeBytes = 128u << 20;
 constexpr double kReadBytesPerSecond = 40.0 * (1 << 20);
 
@@ -249,6 +250,12 @@ bool Archive::open(int fd, std::string& err) {
         if (hex && !zero) titleId_ = id;
     }
     return true;
+}
+
+uint64_t Archive::space() const {
+    uint64_t n = 0;
+    for (const File& f : files_) n += (f.size + kPage - 1) / kPage * kPage + kPage;
+    return n;
 }
 
 bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err) {

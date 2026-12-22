@@ -2863,18 +2863,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         int fd;
-        long size;
         try {
             android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(archive, "r");
             if (pfd == null) throw new IOException("cannot open the archive");
-            size = pfd.getStatSize();
             fd = pfd.detachFd();
         } catch (IOException | SecurityException e) {
             showProblem(R.string.setup_extract, e.getMessage());
             return;
         }
         extractFiles = files;
-        extractSpace = Math.max(2000L << 20, size + size / 6);
+        extractSpace = Native.archiveSpace(fd) + SETUP_SPACE;
         if (extractSpaceShort()) {
             try {
                 android.os.ParcelFileDescriptor.adoptFd(fd).close();
@@ -3058,7 +3056,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
     }
 
-    private static final long COMPILE_SPACE = 300L << 20;
+    private static final long COMPILE_SPACE = 150L << 20, SETUP_SPACE = 300L << 20;
 
     private String spaceText(long need, long free) {
         Log.w(TAG, "[space] " + need / 1048576 + " MB needed, " + free / 1048576 + " MB free");

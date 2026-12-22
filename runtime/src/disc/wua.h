@@ -16,6 +16,7 @@ public:
         uint64_t offset, size;
     };
     const std::vector<File>& files() const { return files_; }
+    uint64_t space() const;
 
     bool extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err);
     bool extract_some(const std::string& outDir, const std::function<bool(const std::string&)>& want, const std::function<bool()>& stop) const;
