@@ -149,7 +149,7 @@ final class DrcExtend {
 
     static final class Motion {
         float shown, button = 1, bands = 1, rainbow, open;
-        boolean wasRainbow;
+        boolean wasRainbow, plain;
         float rainbowFrom;
 
         void reset() {
@@ -164,7 +164,7 @@ final class DrcExtend {
             shown = toward(shown, on ? 1 : 0, dt / TURN);
             if (!on) return;
             button = toward(button, with ? 1 : 0, dt / MOVE);
-            rainbow = toward(rainbow, with ? 0 : 1, dt / MORPH);
+            rainbow = toward(rainbow, with || plain ? 0 : 1, dt / MORPH);
             if (!with && !wasRainbow) rainbowFrom = now;
             wasRainbow = !with;
         }
@@ -644,13 +644,14 @@ final class DrcExtend {
             if (!held(read) && !leaving) {
                 screen = read;
                 if (!cover(read)) behindCover = read;
+                motion.plain = (Native.gameState & Native.STATE_WORLD_MAP) != 0;
                 motion.step(read, black ? AT_ONCE : dt, t);
             }
             int title = Native.drcTitle();
             motion.title(title == 2, black ? AT_ONCE : dt);
             last = now;
             if (!over() && pointer != -1) end();
-            level.step(title == 0 ? Native.levelCourse() : 0, dt, a.space.colours[0]);
+            level.step(title == 0 ? Native.levelCourse() : 0, black ? AT_ONCE : dt, a.space.colours[0]);
             colour(a.space, level.now, motion.rainbow, t - motion.rainbowFrom, colours);
             float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
             System.arraycopy(spaceKey, 0, lastKey, 0, SPACE_KEY);
