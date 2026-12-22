@@ -1502,7 +1502,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, Native.getOption("distant_shadows") != 0,
                on -> a.setBool("distant_shadows", on));
         {
-            int[] pcts = {0, 25, 50, 75, 100, 125, 150, 200};
+            int[] pcts = {0, 25, 50, 75, 100};
             String[] labels = new String[pcts.length];
             int cur = 4, saved = a.prefs.getInt("bloom_strength", 100);
             for (int i = 0; i < pcts.length; i++) {

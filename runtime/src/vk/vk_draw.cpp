@@ -9,6 +9,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
 #include "../packs.h"
 #include "area_sample.h"
+#include "game_effects.h"
 #include "texture_swizzle.h"
 #include "hud_coverage.h"
 #include "../../third_party/paintsplash_vk/sampler_filtering.h"
@@ -491,6 +492,7 @@ struct Shader {
     bool used = false;                            // a draw asked for it this session (mark_used)
     uint32_t varsRange = 0;                       // size of the uniform-variable block
     uint32_t gatherUnits = 0;
+    game_effects::Effect effect = game_effects::NONE;
     uint32_t blockRange[LATTE_NUM_MAX_UNIFORM_BUFFERS] = {};  // size bound for each uniform block
     std::atomic<int> state{CS_PENDING};       // translation: CS_FAILED, CS_DEFERRED, else see mod
     // depth clamp emulated (devices without the feature, compile_shader): translated for a draw that
@@ -1526,6 +1528,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->clampMod = twin->clampMod;
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
+            a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
             g_shaders[key] = a;
             hot = {key, a};
@@ -1578,7 +1581,10 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         s->state = CS_FAILED;
         return s;
     }
-    if (!vertex) s->gatherUnits = vk_area_sample::gathered_units(out.shader->strBuf_shaderSource->c_str());
+    if (!vertex) {
+        s->gatherUnits = vk_area_sample::gathered_units(out.shader->strBuf_shaderSource->c_str());
+        s->effect = game_effects::of_pixel_program(cemu_program_hash(addr, size));
+    }
     s->discards = strstr(out.shader->strBuf_shaderSource->c_str(), "discard") != nullptr;
     s->dec = FinishDecompiledShader(out);
     {
@@ -2550,14 +2556,13 @@ static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t
     return v;
 }
 
-// Graphics > Picture quality > bloom strength (percent; 100 is the original game): the extract
-// shader's intensity uniform is scaled, see the uniform pack below
+// Graphics > Picture quality > bloom strength (percent; 100 is the original game)
 static std::atomic<int> g_bloom_pct{[] {
     const char* e = getenv("PAINTSPLASH_BLOOM_STRENGTH");
-    return e ? std::clamp((int)(atof(e) * 100.0f), 0, 200) : 100;
+    return e ? std::clamp((int)(atof(e) * 100.0f), 0, 100) : 100;
 }()};
 int bloom_strength() { return g_bloom_pct.load(std::memory_order_relaxed); }
-void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 200); LOG("[gfx] bloom strength %d%%", g_bloom_pct.load()); }
+void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 100); LOG("[gfx] bloom strength %d%%", g_bloom_pct.load()); }
 // Graphics > Picture quality > distant shadows: the far shadow cascade (slice 2 of the game's
 // 3-slice shadow depth array) is not drawn at all (off, for weaker GPUs)
 static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("PAINTSPLASH_DISTANT_SHADOWS"); return !e || atoi(e) != 0; }()};
@@ -3026,12 +3031,8 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
                 if (!addr) continue;
                 for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, mem::ptr(addr + e.indexOffset), 16);
             }
-            // bloom strength: the extract shader's intensity (remapped[2].z), scaled once before the
-            // blur/downsampling like the original game's own value
-            const int bloom = g_bloom_pct.load(std::memory_order_relaxed);
-            if (!vertex && bloom != 100 && (regs[mmSQ_PGM_START_PS] << 8) == 0x44F91200 &&
-                (uint32_t)dec->uniform.loc_remapped + 2 * 16 + 3 * 4 <= size)
-                ((float*)dst)[2 * 4 + 2] *= bloom / 100.0f;
+            if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
+                game_effects::scale_bloom((float*)dst, bloom_strength());
             // the half-size light buffer's grid on an upscaled buffer (area_sample.h scale_gather_grid)
             for (uint32_t units = sh->gatherUnits; units; units &= units - 1) {
                 const int unit = std::countr_zero(units);
