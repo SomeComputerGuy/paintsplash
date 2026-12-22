@@ -1,5 +1,6 @@
 #include <atomic>
 #include <cmath>
+#include <set>
 #include <tuple>
 #include <unistd.h>
 #include <unordered_set>
@@ -13,6 +14,7 @@
 #include "surface_key.h"
 #include "mem_writes.h"
 #include "runtime.h"
+#include "savestate.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
 #include "../../third_party/paintsplash_vk/bc_reference.h"
 #include "texture_levels.h"
@@ -637,6 +639,7 @@ static Surface* game_level(const SurfaceDesc& d, uint32_t level) {
             continue;
         if (!best || l->writeSeq > best->writeSeq) best = l;
     }
+    if (best) best->sampledSinceWrite = true;
     return best;
 }
 
@@ -1071,7 +1074,10 @@ void evict_unused_textures() {
 static const bool g_track_texture_writes = [] { const char* e = getenv("PAINTSPLASH_TRACK_WRITES"); return !e || atoi(e) != 0; }();
 uint64_t g_stat_texture_stale;
 static Surface* check_texture(Surface* s) {
-    if (s) s->lastSampledFrame = R.frame;
+    if (s) {
+        s->lastSampledFrame = R.frame;
+        s->sampledSinceWrite = true;
+    }
     if (s && s->evicted) restore_evicted(s);
     if (s && s->gpuWritten) take_cpu_writes(s);
     if (s && !s->gpuWritten && s->lastCheckedFrame != R.frame) {
@@ -1506,10 +1512,16 @@ struct LinearCopy {
 };
 static std::vector<LinearCopy> g_linear_copies;  // GPU copies into linear destinations since the last GX2DrawDone
 
+static bool plain_texels(const FormatInfo& f) {
+    return f.format != VK_FORMAT_UNDEFINED && !f.compressed && !f.depth && f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock;
+}
+
+static bool texels_readable(const Surface* s) {
+    return plain_texels(s->fmt) && s->img.type == VK_IMAGE_TYPE_2D && s->img.image;
+}
+
 static bool can_write_back(const Surface* s) {
-    const FormatInfo& f = s->fmt;
-    bool ok = !f.compressed && !f.depth && f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock &&
-              s->img.type == VK_IMAGE_TYPE_2D && s->img.image;
+    bool ok = texels_readable(s);
     if (!ok) {
         static int logged = 0;
         if (logged++ < 4) LOG("[gfx] linear surface %08X (format %X) is not written back to guest memory", s->addr, s->format);
@@ -1537,49 +1549,73 @@ static bool guest_size_image(const Surface* s, uint32_t w, uint32_t h, Image& te
                         VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false);
 }
 
+struct Readback {
+    Surface* s = nullptr;
+    Image temp;
+    VkBuffer buf = VK_NULL_HANDLE;
+    VmaAllocation alloc = nullptr;
+    VmaAllocationInfo info{};
+    size_t size = 0;
+};
+
+static const uint8_t* readback_texels(Readback& rb) {
+    vmaInvalidateAllocation(R.vma, rb.alloc, 0, VK_WHOLE_SIZE);
+    return (const uint8_t*)rb.info.pMappedData;
+}
+
+static void end_readback(Readback& rb) {
+    vmaDestroyBuffer(R.vma, rb.buf, rb.alloc);
+    rb.buf = VK_NULL_HANDLE;
+    if (rb.temp.image) retire_image(rb.temp);
+}
+
+static bool start_readback(Surface* s, uint32_t layer, uint32_t w, uint32_t h, Readback& rb);
+
 // one layer of s at the guest size w x h, read from the GPU (waits for it)
 static bool read_guest_texels(Surface* s, uint32_t layer, uint32_t w, uint32_t h, std::vector<uint8_t>& out) {
-    const uint32_t bytes = s->fmt.bytesPerBlock;
-    Image temp;
+    Readback rb;
+    if (!start_readback(s, layer, w, h, rb)) return false;
+    wait_idle();
+    const uint8_t* raw = readback_texels(rb);
+    out.assign(raw, raw + rb.size);
+    end_readback(rb);
+    return true;
+}
+
+static bool start_readback(Surface* s, uint32_t layer, uint32_t w, uint32_t h, Readback& rb) {
     Image* src = &s->img;
     uint32_t srcLayer = layer;
     if (s->img.width != w || s->img.height != h) {  // drawn at the internal resolution: filter it down first
-        if (!guest_size_image(s, w, h, temp)) return false;
-        blit_layer(s->img, layer, temp, 0);
-        src = &temp;
+        if (!guest_size_image(s, w, h, rb.temp)) return false;
+        blit_layer(s->img, layer, rb.temp, 0);
+        src = &rb.temp;
         srcLayer = 0;
     }
+    rb.size = (size_t)w * h * s->fmt.bytesPerBlock;
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = (VkDeviceSize)w * h * bytes;
+    bi.size = rb.size;
     bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
     ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-    VkBuffer buf;
-    VmaAllocation alloc;
-    VmaAllocationInfo info{};
-    if (vmaCreateBuffer(R.vma, &bi, &ai, &buf, &alloc, &info) != VK_SUCCESS) {
-        if (src == &temp) retire_image(temp);
+    if (vmaCreateBuffer(R.vma, &bi, &ai, &rb.buf, &rb.alloc, &rb.info) != VK_SUCCESS) {
+        rb.buf = VK_NULL_HANDLE;
+        if (src == &rb.temp) retire_image(rb.temp);
         return false;
     }
     prepare(*src, Use::COPY_SRC);
     VkBufferImageCopy c{};
     c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, srcLayer, 1};
     c.imageExtent = {w, h, 1};
-    vkCmdCopyImageToBuffer(command_buffer(), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, 1, &c);
+    vkCmdCopyImageToBuffer(command_buffer(), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, rb.buf, 1, &c);
     VkBufferMemoryBarrier mb{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
     mb.srcQueueFamilyIndex = mb.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    mb.buffer = buf;
+    mb.buffer = rb.buf;
     mb.size = VK_WHOLE_SIZE;
     vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1, &mb, 0, nullptr);
-    wait_idle();
-    vmaInvalidateAllocation(R.vma, alloc, 0, VK_WHOLE_SIZE);
-    const uint8_t* raw = (const uint8_t*)info.pMappedData;
-    out.assign(raw, raw + (size_t)w * h * bytes);
-    vmaDestroyBuffer(R.vma, buf, alloc);
-    if (src == &temp) retire_image(temp);
+    rb.s = s;
     return true;
 }
 
@@ -1725,6 +1761,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         if (!dst || dst->img.format != src->img.format) return;
         if (srcSlice >= src->img.layers || dstSlice >= dst->img.layers) return;
         if (dst == src) return;  // same image: only a slice-to-itself copy reaches here in practice
+        src->sampledSinceWrite = true;
         prepare(src->img, Use::COPY_SRC);
         prepare(dst->img, Use::COPY_DST);
         if (src->img.width == dst->img.width && src->img.height == dst->img.height) {
@@ -1809,6 +1846,188 @@ void ss_reset_surfaces() {
         s->dirty = true;
         s->lastCheckedFrame = ~0ull;
     }
+}
+
+static constexpr uint64_t kStatePicturesCap = 32ull << 20;
+static constexpr uint64_t kUnsampledPicturesBudget = 256ull << 10;
+static constexpr uint64_t kSmallPicture = 64ull << 10;
+static constexpr uint32_t kRedrawnStreak = 8;
+static constexpr uint64_t kNewPictureFrames = 60;
+
+static uint64_t picture_bytes(const Surface* s) { return (uint64_t)s->width * s->height * s->fmt.bytesPerBlock; }
+
+static bool state_picture_shape(const Surface* s) {
+    return s->gpuWritten && !s->evicted && !s->isDepth && s->mips == 1 && s->slices == 1 && s->img.layers == 1 && texels_readable(s);
+}
+
+static bool replaced_by_cpu(const Surface* s) {
+    auto r = R.surfaces.equal_range(s->addr);
+    for (auto it = r.first; it != r.second; ++it)
+        if (!it->second->gpuWritten && it->second->writeSeq > s->writeSeq) return true;
+    return false;
+}
+
+static bool newer_view_exists(const Surface* s) {
+    auto r = R.surfaces.equal_range(s->addr);
+    for (auto it = r.first; it != r.second; ++it) {
+        const Surface* o = it->second.get();
+        if (o != s && state_picture_shape(o) && o->writeSeq > s->writeSeq && o->width == s->width && o->height == s->height &&
+            (o->format & 0x3F) == (s->format & 0x3F))
+            return true;
+    }
+    return false;
+}
+
+static bool written_lately(const Surface* s, uint64_t frames) {
+    return s->lastWriteFrame != ~0ull && s->lastWriteFrame + frames > R.frame;
+}
+
+static bool redrawn_every_frame(const Surface* s) {
+    return s->writeStreak >= kRedrawnStreak && written_lately(s, 2) && picture_bytes(s) > kSmallPicture;
+}
+
+using PictureKey = std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>;
+static PictureKey picture_key(const Surface* s) { return {s->addr, s->width, s->height, s->format}; }
+
+static void log_left_out(const std::vector<Surface*>& v, size_t from, const char* why) {
+    if (from >= v.size()) return;
+    uint64_t bytes = 0;
+    for (size_t i = from; i < v.size(); i++) bytes += picture_bytes(v[i]);
+    LOG("[gfx] save state: %zu rendered pictures (%llu KB) left out, %s", v.size() - from, (unsigned long long)(bytes >> 10), why);
+}
+
+void ss_save_surfaces(ss::Writer& w) {
+    std::vector<Surface*> all, keep, unsampled;
+    for (auto& [a, s] : R.surfaces)
+        if (state_picture_shape(s.get()) && !replaced_by_cpu(s.get())) {
+            take_cpu_writes(s.get());
+            all.push_back(s.get());
+            if (redrawn_every_frame(s.get()) || newer_view_exists(s.get())) continue;
+            (s->sampledSinceWrite || written_lately(s.get(), kNewPictureFrames) ? keep : unsampled).push_back(s.get());
+        }
+    std::sort(unsampled.begin(), unsampled.end(), [](const Surface* a, const Surface* b) { return picture_bytes(a) < picture_bytes(b); });
+    uint64_t total = 0;
+    size_t fit = 0;
+    while (fit < unsampled.size() && total + picture_bytes(unsampled[fit]) <= kUnsampledPicturesBudget) total += picture_bytes(unsampled[fit++]);
+    log_left_out(unsampled, fit, "not sampled since drawn");
+    keep.insert(keep.end(), unsampled.begin(), unsampled.begin() + fit);
+    std::sort(keep.begin(), keep.end(), [](const Surface* a, const Surface* b) {
+        if (a->lastSampledFrame != b->lastSampledFrame) return a->lastSampledFrame > b->lastSampledFrame;
+        return picture_bytes(a) < picture_bytes(b);
+    });
+    std::vector<Surface*> over;
+    total = 0;
+    std::erase_if(keep, [&](Surface* s) {
+        const bool fits = total + picture_bytes(s) <= kStatePicturesCap;
+        if (fits) total += picture_bytes(s);
+        else over.push_back(s);
+        return !fits;
+    });
+    log_left_out(over, 0, "over the 32 MB limit");
+    std::sort(keep.begin(), keep.end(), [](const Surface* a, const Surface* b) { return a->writeSeq < b->writeSeq; });
+    std::vector<Readback> rbs(keep.size());
+    uint32_t n = 0;
+    for (size_t i = 0; i < keep.size(); i++)
+        if (start_readback(keep[i], 0, keep[i]->width, keep[i]->height, rbs[i])) n++;
+    if (n) wait_idle();
+    w.u32(n);
+    size_t start = w.b.size();
+    w.b.reserve(start + total + (keep.size() * 10 + all.size() * 4 + 1) * 4);
+    std::unordered_set<Surface*> saved;
+    for (Readback& rb : rbs) {
+        if (!rb.buf) continue;
+        Surface* s = rb.s;
+        for (uint32_t v : {s->addr, s->width, s->height, std::max(s->pitch, s->width), s->format, s->dim, s->tileMode, s->swizzle}) w.u32(v);
+        w.u32(s->sampledSinceWrite);
+        w.u32((uint32_t)rb.size);
+        w.bytes(readback_texels(rb), rb.size);
+        end_readback(rb);
+        saved.insert(s);
+    }
+    LOG("[gfx] save state: %u rendered pictures (%zu KB)", n, (w.b.size() - start) >> 10);
+    std::erase_if(all, [&](Surface* s) { return saved.count(s) != 0; });
+    w.u32((uint32_t)all.size());
+    for (Surface* s : all)
+        for (uint32_t v : {s->addr, s->width, s->height, s->format}) w.u32(v);
+}
+
+static bool in_guest_memory(uint32_t addr, uint64_t size) {
+    static const struct { uint32_t base, size; } regions[] = {
+        {mem::kMem2Start, mem::kMem2End - mem::kMem2Start},
+        {mem::kRuntimeStart, mem::kHostStart - mem::kRuntimeStart},
+        {mem::kFgBucket, mem::kFgBucketSize},
+        {mem::kMem1, mem::kMem1Size},
+    };
+    for (const auto& g : regions)
+        if (addr >= g.base && (uint64_t)addr - g.base + size <= g.size) return true;
+    return false;
+}
+
+static bool read_picture_header(ss::Reader& r, SurfaceDesc& d, bool& sampled, uint32_t& size) {
+    d.addr = r.u32();
+    d.width = r.u32();
+    d.height = r.u32();
+    d.pitch = r.u32();
+    d.format = r.u32();
+    d.dim = r.u32();
+    d.tileMode = r.u32();
+    d.swizzle = r.u32();
+    sampled = r.u32() != 0;
+    size = r.u32();
+    const FormatInfo f = format_info(d.format, false);
+    return r.ok && d.width != 0 && d.width <= 8192 && d.height != 0 && d.height <= 8192 && d.pitch >= d.width && d.pitch <= 8192 &&
+           d.dim != (uint32_t)Latte::E_DIM::DIM_CUBEMAP && d.tileMode < 16 && plain_texels(f) && size == (uint64_t)d.width * d.height * f.bytesPerBlock &&
+           size <= (size_t)(r.e - r.p) && in_guest_memory(d.addr, (uint64_t)d.pitch * d.height * f.bytesPerBlock);
+}
+
+void ss_load_surfaces(ss::Reader& r) {
+    uint32_t n = r.u32();
+    if (!r.ok) return;
+    std::set<PictureKey> leftOut;
+    {
+        ss::Reader q = r;
+        SurfaceDesc d;
+        bool sampled = false;
+        uint32_t size = 0, i = 0;
+        for (; i < n && read_picture_header(q, d, sampled, size); i++) q.bytes(nullptr, size);
+        const uint32_t m = i == n ? q.u32() : 0;
+        for (uint32_t j = 0; j < m && q.ok; j++) {
+            uint32_t a = q.u32(), w = q.u32(), h = q.u32(), f = q.u32();
+            if (q.ok) leftOut.insert({a, w, h, f});
+        }
+    }
+    for (auto& [a, s] : R.surfaces)
+        if (state_picture_shape(s.get()) && !leftOut.count(picture_key(s.get()))) {
+            s->gpuWritten = false;
+            s->contentHash = 0;
+        }
+    next_write_seq();
+    for (TexLookup& t : g_tex_lookups) t.used = false;
+    std::vector<uint8_t> texels;
+    uint32_t restored = 0, i = 0;
+    for (; i < n; i++) {
+        SurfaceDesc d;
+        bool sampled = false;
+        uint32_t size = 0;
+        if (!read_picture_header(r, d, sampled, size)) break;
+        texels.resize(size);
+        r.bytes(texels.data(), size);
+        Surface* s = find_or_create_surface(d, true);
+        if (!s || s->slices != 1 || s->img.layers != 1 || !texels_readable(s)) continue;
+        write_guest_texels(s, texels);
+        mark_gpu_written(s);
+        s->writeStreak = 1;
+        s->lastSampledFrame = R.frame;
+        s->sampledSinceWrite = sampled;
+        if (s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED) {
+            const uint32_t bytes = s->fmt.bytesPerBlock, pitch = std::max(s->pitch, s->width);
+            s->writtenBackSeq = s->writeSeq;
+            s->guest.written(s->writeSeq, mem::ptr(s->addr), s->width * bytes, pitch * bytes, s->height);
+        }
+        restored++;
+    }
+    if (i < n) LOG("[gfx] save state: rendered picture %u of %u is damaged, the rest are left out", i + 1, n);
+    LOG("[gfx] save state: %u of %u rendered pictures restored", restored, n);
 }
 
 }  // namespace gfx

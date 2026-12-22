@@ -104,6 +104,9 @@ struct Surface {
     uint64_t lastDrawFrame = ~0ull;   // render targets: the last frame drawn into,
     uint32_t drawStreak = 0;          // and in how many consecutive frames up to it
     bool firstDrawFrame = false;      // lastDrawFrame is the first frame it was drawn into
+    uint64_t lastWriteFrame = ~0ull;
+    uint32_t writeStreak = 0;
+    bool sampledSinceWrite = false;
     struct DynresSpare {
         Image img;
         float rscale = 1.0f;
@@ -120,7 +123,6 @@ struct Screen {
 
 uint64_t next_write_seq();
 uint64_t write_seq();  // the latest; changes whenever a surface is written, uploaded or invalidated
-inline void mark_gpu_written(Surface* s) { s->gpuWritten = true; s->writeSeq = next_write_seq(); }
 
 // Transient GPU-visible memory for one draw's data (vertices, indices, uniforms, uploads).
 struct Upload {
@@ -171,6 +173,15 @@ struct Renderer {
     uint64_t drawCount = 0;
 };
 extern Renderer R;
+inline void mark_gpu_written(Surface* s) {
+    s->gpuWritten = true;
+    s->writeSeq = next_write_seq();
+    s->sampledSinceWrite = false;
+    if (s->lastWriteFrame != R.frame) {
+        s->writeStreak = s->lastWriteFrame + 1 == R.frame ? s->writeStreak + 1 : 1;
+        s->lastWriteFrame = R.frame;
+    }
+}
 
 // ---- command recording (render thread)
 VkCommandBuffer command_buffer();  // begins one if needed

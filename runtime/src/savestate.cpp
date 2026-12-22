@@ -67,6 +67,8 @@ void gx2_ss_save(ss::Writer& w);
 bool gx2_ss_validate(ss::Reader r, std::string& why);
 bool gx2_ss_check(ss::Reader r, std::string& why);
 void gx2_ss_load(ss::Reader& r);
+void gx2_ss_save_surfaces(ss::Writer& w);
+void gx2_ss_load_surfaces(ss::Reader& r);
 void boss_ss_save(ss::Writer& w);
 void boss_ss_load(ss::Reader& r);
 void axfx_ss_save(ss::Writer& w);
@@ -100,6 +102,7 @@ enum : uint32_t {
     kSecBoss = 'BOSS',
     kSecAxfx = 'AXFX',
     kSecPacks = 'PACK',
+    kSecSurfaces = 'SURF',
 };
 
 struct Region { uint32_t base, size; };
@@ -701,6 +704,9 @@ bool do_save(int slot, bool quiet) {
     gx2_ss_save(w);
     put_section(*payload, kSecGx2, w);
     w = Writer();
+    gx2_ss_save_surfaces(w);
+    put_section(*payload, kSecSurfaces, w);
+    w = Writer();
     boss_ss_save(w);
     put_section(*payload, kSecBoss, w);
     w = Writer();
@@ -915,6 +921,8 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     ax_ss_load(r);
     r = s->section(kSecGx2);
     gx2_ss_load(r);
+    r = s->section(kSecSurfaces);
+    gx2_ss_load_surfaces(r);
     r = s->section(kSecBoss);
     boss_ss_load(r);
     if (s->sections.count(kSecAxfx)) axfx_ss_load(s->section(kSecAxfx));

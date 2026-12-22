@@ -1070,7 +1070,11 @@ HLE(gx2, GX2SampleBottomGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::gue
 
 // ---------------------------------------------------------------- save states
 #include "../state_metadata_validation.h"
-namespace gfx { void ss_reset_surfaces(); }
+namespace gfx {
+void ss_reset_surfaces();
+void ss_save_surfaces(ss::Writer& w);
+void ss_load_surfaces(ss::Reader& r);
+}
 
 // the game is frozen between frames: finish all queued GPU work and let pending flips execute, so no
 // command reads guest memory while it is replaced and the swap/flip counts agree
@@ -1112,6 +1116,16 @@ void gx2_ss_save(ss::Writer& w) {
     gx2::pm4_ss_save_copies(pm4words);
     w.u32((uint32)pm4words.size());
     if (!pm4words.empty()) w.bytes(pm4words.data(), pm4words.size() * 4);
+}
+
+void gx2_ss_save_surfaces(ss::Writer& w) {
+    std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
+    gfx::ss_save_surfaces(w);
+}
+
+void gx2_ss_load_surfaces(ss::Reader& r) {
+    std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
+    gfx::ss_load_surfaces(r);
 }
 
 bool gx2_ss_validate(ss::Reader r, std::string& why) {

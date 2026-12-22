@@ -11,6 +11,7 @@
 #include "gx2_texture_regs.h"
 #include "metal.h"
 #include "runtime.h"
+#include "savestate.h"
 
 Latte::E_GX2SURFFMT LatteTexture_ReconstructGX2Format(const Latte::LATTE_SQ_TEX_RESOURCE_WORD1_N&, const Latte::LATTE_SQ_TEX_RESOURCE_WORD4_N&);
 
@@ -652,4 +653,6 @@ void ss_reset_surfaces() {
         s->lastCheckedFrame = ~0ull;
     }
 }
+void ss_save_surfaces(ss::Writer& w) { w.u32(0); }
+void ss_load_surfaces(ss::Reader&) {}
 }  // namespace gfx
