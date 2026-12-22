@@ -1360,7 +1360,12 @@ final class OptionsMenu extends Dialog {
 
     private void screens() {
         group(R.string.opt_page_screen);
-        boolean second = a.hasSecondDisplay();
+        boolean whole = a.singleMode();
+        choice(R.string.opt_single, R.string.opt_single_hint, a.getResources().getStringArray(R.array.single_modes), a.singleSetting(), i -> {
+            a.setSingle(i);
+            fill();
+        });
+        boolean second = !whole && a.hasSecondDisplay();
         boolean bottom = MenuRules.bottomLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), i -> {
@@ -1381,11 +1386,11 @@ final class OptionsMenu extends Dialog {
         if (layout >= layouts.length) layout = MainActivity.LAYOUT_INSET;
         boolean one = a.oneDisplay();
         if (one) layouts[MainActivity.LAYOUT_TV] = a.getString(R.string.layout_on_select);
-        boolean layoutLive = MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay()) && !a.tvShows();
+        boolean layoutLive = !whole && MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay()) && !a.tvShows();
         indentNext = second;
-        choice(R.string.opt_layout, one ? R.string.opt_layout_select_hint : layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
+        choice(R.string.opt_layout, whole ? R.string.opt_layout_single_hint : one ? R.string.opt_layout_select_hint : layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
         if (!layoutLive) dimLast();
-        if (second || a.drcShapeApplies()) {
+        if (second || !whole && a.drcShapeApplies()) {
             boolean live = a.drcShapeApplies();
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};

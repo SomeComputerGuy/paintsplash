@@ -137,6 +137,14 @@
     <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e l\'app; vale dopo un riavvio</string>
     <string name="opt_last_slot">Ultima sessione</string>
     <string name="opt_layout">Disposizione dello schermo</string>
+    <string name="opt_single">Modalità schermo unico</string>
+    <string name="opt_single_hint">Tutto il gioco in una sola immagine, come la modalità senza TV del gioco. Automatico: quando c\'è un solo schermo. Durante il gioco, cambia quando Mario può camminare.</string>
+    <string-array name="single_modes">
+        <item>Automatico</item>
+        <item>SÌ</item>
+        <item>NO</item>
+    </string-array>
+    <string name="opt_layout_single_hint">Non usato in modalità schermo unico: c\'è una sola immagine.</string>
     <string name="opt_layout_hint">Riquadro: l\'altra immagine piccola in alto al centro. GamePad su +: premi + per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
     <string name="layout_on_select">GamePad su Select</string>
     <string name="opt_layout_select_hint">Riquadro: l\'altra immagine piccola in alto al centro. GamePad su Select: premi Select per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>

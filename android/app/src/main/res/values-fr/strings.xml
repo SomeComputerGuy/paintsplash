@@ -137,6 +137,14 @@
     <string name="opt_language_hint">La langue de votre copie du jeu, pour le jeu et l\'application ; s\'applique après un redémarrage</string>
     <string name="opt_last_slot">Dernière session</string>
     <string name="opt_layout">Disposition de l\'écran</string>
+    <string name="opt_single">Mode un seul écran</string>
+    <string name="opt_single_hint">Tout le jeu dans une seule image, comme le mode sans téléviseur du jeu. Automatique : s\'il n\'y a qu\'un écran. En cours de partie, le changement attend que Mario puisse marcher.</string>
+    <string-array name="single_modes">
+        <item>Automatique</item>
+        <item>OUI</item>
+        <item>NON</item>
+    </string-array>
+    <string name="opt_layout_single_hint">Sans effet en mode un seul écran : il n\'y a qu\'une image.</string>
     <string name="opt_layout_hint">Incrusté : l\'autre image en petit en haut au centre. GamePad sur + : appuyez sur + pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>
     <string name="layout_on_select">GamePad sur Select</string>
     <string name="opt_layout_select_hint">Incrusté : l\'autre image en petit en haut au centre. GamePad sur Select : appuyez sur Select pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>

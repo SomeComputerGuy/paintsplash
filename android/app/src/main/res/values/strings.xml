@@ -139,6 +139,14 @@
     <string name="opt_language_hint">The language of your copy of the game, used for the game and the app; applies after a restart</string>
     <string name="opt_last_slot">Last session</string>
     <string name="opt_layout">Screen layout</string>
+    <string name="opt_single">Single-screen mode</string>
+    <string name="opt_single_hint">The whole game in one picture, like the game\'s Off-TV Play. Automatic: when there is only one display. While playing, it changes once Mario can walk.</string>
+    <string-array name="single_modes">
+        <item>Automatic</item>
+        <item>ON</item>
+        <item>OFF</item>
+    </string-array>
+    <string name="opt_layout_single_hint">Not used in single-screen mode: there is one picture.</string>
     <string name="opt_layout_hint">Inset: the other picture small at the top. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
     <string name="layout_on_select">GamePad on Select</string>
     <string name="opt_layout_select_hint">Inset: the other picture small at the top. GamePad on Select: press Select to see it. On demand: a screen button shows it.</string>

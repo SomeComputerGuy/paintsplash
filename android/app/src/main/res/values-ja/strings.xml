@@ -137,6 +137,14 @@
     <string name="opt_language_hint">ゲームとアプリで使う言語です。再起動後に有効になります。</string>
     <string name="opt_last_slot">前回の続き</string>
     <string name="opt_layout">画面レイアウト</string>
+    <string name="opt_single">1画面モード</string>
+    <string name="opt_single_hint">ゲームの「GamePadのみであそぶ」と同じく、ゲーム全体を1つの画面に表示します。自動：画面が1つのとき。ゲーム中は、マリオが歩けるときに切り替わります。</string>
+    <string-array name="single_modes">
+        <item>自動</item>
+        <item>オン</item>
+        <item>オフ</item>
+    </string-array>
+    <string name="opt_layout_single_hint">1画面モードでは使いません。</string>
     <string name="opt_layout_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「＋でGamePad」は＋ボタンで表示、「必要なとき」は画面のボタンで表示します。</string>
     <string name="layout_on_select">SelectでGamePad</string>
     <string name="opt_layout_select_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「SelectでGamePad」はSelectで表示、「必要なとき」は画面のボタンで表示します。</string>

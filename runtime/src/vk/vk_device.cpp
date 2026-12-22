@@ -24,6 +24,7 @@
 #include <thread>
 #include <utility>
 
+#include "game_state.h"
 #include "gx2/gx2.h"
 #include "fg_pace.h"
 #include "lsfg.h"
@@ -3177,8 +3178,8 @@ void request_tv_dump(const std::string& path, int frames_ahead) {
 static void service_tv_dumps() {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
     for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end();)
-        if (it->first <= R.frame && R.tv.img.image) {
-            dump_texture(R.tv.img, it->second.c_str(), true, R.tv.srgb);
+        if (Screen& shown = (game_state::now() & game_state::kOffTv) && R.drc.img.image ? R.drc : R.tv; it->first <= R.frame && shown.img.image) {
+            dump_texture(shown.img, it->second.c_str(), true, shown.srgb);
             it = g_tv_dumps.erase(it);
         } else {
             ++it;

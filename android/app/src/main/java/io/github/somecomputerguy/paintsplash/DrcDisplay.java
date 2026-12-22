@@ -146,7 +146,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     private Banner banner;
-    private boolean bannerWanted;
+    private boolean bannerWanted, black, bannerBlack;
     private int bannerFailed = -1;
 
     void setupArt() { if (banner != null) banner.setupArt(true); }
@@ -156,15 +156,22 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         update();
     }
 
+    void setBlack(boolean on) {
+        if (on == black) return;
+        black = on;
+        update();
+    }
+
     private void updateBanner() {
-        Display d = bannerWanted && screen == null ? available() : null;
-        if (banner != null && (d == null || banner.getDisplay().getDisplayId() != d.getDisplayId())) {
+        Display d = (bannerWanted || black) && screen == null ? available() : null;
+        if (banner != null && (d == null || black != bannerBlack || banner.getDisplay().getDisplayId() != d.getDisplayId())) {
             Presentation old = banner;
             banner = null;
             old.dismiss();
         }
         if (banner != null || d == null || d.getDisplayId() == bannerFailed) return;
-        Banner p = new Banner(activity, d);
+        bannerBlack = black;
+        Banner p = new Banner(activity, d, black);
         p.setOnDismissListener(x -> {
             if (banner != p) return;
             banner = null;
@@ -181,7 +188,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void release() {
         wanted = false;
-        bannerWanted = false;
+        bannerWanted = black = false;
         clearFailure();
         update();
         displays.unregisterDisplayListener(this);
@@ -259,9 +266,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     public void onDisplayChanged(int id) { displayEvent(id); }
 
     private static final class Banner extends Presentation {
+        private final boolean black;
         private MenuLineup.View lineup;
 
-        Banner(Context outer, Display d) { super(outer, d); }
+        Banner(Context outer, Display d, boolean black) {
+            super(outer, d);
+            this.black = black;
+        }
 
         void setupArt(boolean fade) {
             SetupArt.Look look = SetupArt.look();
@@ -276,7 +287,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             android.widget.ImageView art = new android.widget.ImageView(getContext());
-            art.setImageResource(R.drawable.pause_banner);
+            if (!black) art.setImageResource(R.drawable.pause_banner);
             art.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
             art.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
                 android.graphics.drawable.Drawable img = art.getDrawable();

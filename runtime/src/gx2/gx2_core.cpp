@@ -23,6 +23,7 @@
 #include "../level.h"
 #include "../title_view.h"
 #include "../game_state.h"
+#include "../one_picture.h"
 #include "../savestate.h"
 #include <unistd.h>
 #include "mem_writes.h"
@@ -960,6 +961,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     level::on_swap();
     title_view::on_swap();
     game_state::on_swap();
+    one_picture::on_swap();
 #ifdef __ANDROID__
     const uint32_t size = gfx::drc_physical();
     emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF)))});

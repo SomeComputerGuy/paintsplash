@@ -125,7 +125,7 @@ final class Native {
     static void gameStateChanged(int state) {
         gameState = state;
         MainActivity a = MainActivity.instance;
-        if (a != null) a.runOnUiThread(a::updateLayout);
+        if (a != null) a.runOnUiThread(a::gameStateChanged);
     }
 
     @SuppressWarnings("unused")

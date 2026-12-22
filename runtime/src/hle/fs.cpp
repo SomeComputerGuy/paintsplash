@@ -21,6 +21,7 @@
 #include <unordered_map>
 
 #include "../mem_writes.h"
+#include "../one_picture.h"
 #include "../packs.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -278,6 +279,12 @@ FILE* file(uint32_t h) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(h);
     return it == g_files.end() ? nullptr : it->second.f;
+}
+
+std::string guest_path(uint32_t h) {
+    std::lock_guard<std::mutex> lk(g_fs_mutex);
+    auto it = g_files.find(h);
+    return it == g_files.end() ? "" : it->second.path;
 }
 
 int32_t stat_path(const std::string& gpath, uint32_t out) {
@@ -547,6 +554,7 @@ uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
     {
         BlockingScope b;  // the calling thread waits for the disc; others on its core run
         n = fread(mem::ptr(dst), 1, bytes, f);
+        one_picture::after_read(guest_path(handle), mem::ptr(dst), n);
         memw::mark(dst, (uint32_t)n);  // DMA on the console: no flush follows
     }
     return (uint32_t)n;
@@ -563,6 +571,7 @@ int32_t do_read_with_pos(uint32_t, uint32_t handle, uint32_t dst, size_t bytes, 
             do n = pread(fileno(f), out, want, (off_t)(pos + done)); while (n < 0 && errno == EINTR);
             if (n <= 0) break; done += (size_t)n;
         }
+        if (dst && done && !pos) one_picture::after_read(guest_path(handle), mem::ptr(dst), done);
         if (dst && done) memw::mark(dst, (uint32_t)done); fseeko(f, (off_t)(pos + done), SEEK_SET);
     }
     return (int32_t)(done / size);
@@ -606,7 +615,8 @@ HLE(coreinit, FSWriteFile) {
     {
         BlockingScope b;
         if (src) {
-            n = fwrite(mem::ptr(src), 1, total, f);
+            std::vector<uint8_t> own = one_picture::for_file(guest_path(arg(c, 5)), mem::ptr(src), total);
+            n = fwrite(own.empty() ? mem::ptr(src) : own.data(), 1, total, f);
         } else {
             static const char zeros[8192] = {};
             n = 0;

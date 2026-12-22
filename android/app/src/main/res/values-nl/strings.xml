@@ -133,6 +133,14 @@
     <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en de app; geldt na een herstart</string>
     <string name="opt_last_slot">Laatste sessie</string>
     <string name="opt_layout">Schermindeling</string>
+    <string name="opt_single">Eén-schermmodus</string>
+    <string name="opt_single_hint">Het hele spel in één beeld, zoals „Speel op de GamePad” in het spel. Automatisch: als er maar één scherm is. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
+    <string-array name="single_modes">
+        <item>Automatisch</item>
+        <item>AAN</item>
+        <item>UIT</item>
+    </string-array>
+    <string name="opt_layout_single_hint">Niet gebruikt in de één-schermmodus: er is maar één beeld.</string>
     <string name="opt_layout_hint">Inzet: het andere beeld klein midden boven. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
     <string name="layout_on_select">GamePad op Select</string>
     <string name="opt_layout_select_hint">Inzet: het andere beeld klein midden boven. GamePad op Select: druk op Select om het te zien. Op aanvraag: een schermknop toont het.</string>

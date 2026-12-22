@@ -27,6 +27,7 @@
 #include "../level.h"
 #include "../title_view.h"
 #include "../game_state.h"
+#include "../one_picture.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
 #include "../packs.h"
@@ -724,6 +725,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
     else if (n == "distant_shadows") gfx::set_distant_shadows(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
+    else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "drc_window_fps") gfx::set_drc_window_fps(value);
     else if (n == "tvout_window_fps") gfx::set_tvout_window_fps(value);

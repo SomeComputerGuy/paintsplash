@@ -137,6 +137,14 @@
     <string name="opt_language_hint">El idioma de tu copia del juego, para el juego y la app; se aplica tras reiniciar</string>
     <string name="opt_last_slot">Última sesión</string>
     <string name="opt_layout">Disposición de pantalla</string>
+    <string name="opt_single">Modo de una pantalla</string>
+    <string name="opt_single_hint">Todo el juego en una sola imagen, como el modo sin televisor del juego. Automático: cuando solo hay una pantalla. Durante la partida, cambia cuando Mario puede andar.</string>
+    <string-array name="single_modes">
+        <item>Automático</item>
+        <item>SÍ</item>
+        <item>NO</item>
+    </string-array>
+    <string name="opt_layout_single_hint">No se usa en el modo de una pantalla: hay una sola imagen.</string>
     <string name="opt_layout_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
     <string name="layout_on_select">GamePad en Select</string>
     <string name="opt_layout_select_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en Select: pulsa Select para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>

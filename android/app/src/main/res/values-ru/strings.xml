@@ -137,6 +137,14 @@
     <string name="opt_language_hint">Язык вашей копии игры, для игры и приложения; применяется после перезапуска</string>
     <string name="opt_last_slot">Последний сеанс</string>
     <string name="opt_layout">Раскладка экрана</string>
+    <string name="opt_single">Режим одного экрана</string>
+    <string name="opt_single_hint">Вся игра на одной картинке, как «Только GamePad» в игре. Автоматически: если экран один. Во время игры меняется, когда Марио может ходить.</string>
+    <string-array name="single_modes">
+        <item>Автоматически</item>
+        <item>ВКЛ</item>
+        <item>ВЫКЛ</item>
+    </string-array>
+    <string name="opt_layout_single_hint">Не используется в режиме одного экрана: картинка одна.</string>
     <string name="opt_layout_hint">Внутри: другая картинка маленькая сверху по центру. GamePad на +: нажмите +, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
     <string name="layout_on_select">GamePad на Select</string>
     <string name="opt_layout_select_hint">Внутри: другая картинка маленькая сверху по центру. GamePad на Select: нажмите Select, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>

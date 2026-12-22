@@ -38,7 +38,7 @@ uint32_t read() {
     if (ok(field)) {
         if (ld32(field + 0x68)) s |= kTitle;
         if (ld32(field + 0x38) == kFieldPlaying && ld32(field + 0x3C) == kFieldPlaying) s |= kPlaying;
-        if ((s & kPlaying) && ld8(field + 0x60) && player_ready()) s |= kCanLeave;
+        if ((s & kPlaying) && player_ready()) s |= ld8(field + 0x60) ? kReady | kCanLeave : kReady;
     }
     if (ok(menu) && ld32(menu)) s |= ld32(menu) == 2 ? kMenu | kMenuOpen : kMenu;
     if (ok(battle) && ld8(battle + 0x15)) {
