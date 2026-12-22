@@ -13,10 +13,16 @@ jobs:
 
   android:
     needs: compiler
+    name: android (${{ matrix.abi }})
+    strategy:
+      matrix:
+        include:
+          - abi: arm64-v8a
+            file: paintsplash
+          - abi: x86_64
+            file: paintsplash-x86_64
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    permissions:
-      contents: write
     steps:
       - name: Release certificate pin
         env:
@@ -45,8 +51,11 @@ jobs:
         uses: ./.github/actions/android-sdk
 
       - uses: ./.github/actions/android-compiler
+        with:
+          abi: ${{ matrix.abi }}
 
-      - uses: ./.github/actions/android-turnip
+      - if: matrix.abi == 'arm64-v8a'
+        uses: ./.github/actions/android-turnip
 
       - name: Release keystore
         env:
@@ -65,14 +74,14 @@ jobs:
           PAINTSPLASH_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           PAINTSPLASH_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           PAINTSPLASH_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 25))" "-PpaintsplashVersionName=${VERSION_NAME#v}" :app:assembleRelease
+        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true -PpaintsplashAbi=${{ matrix.abi }} "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 25))" "-PpaintsplashVersionName=${VERSION_NAME#v}" :app:assembleRelease
 
       - name: Legal check and certificate
         env:
           CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
         run: |
           ls -la android/app/build/outputs/apk/release/
-          python3 tools/release/guard.py android/app/build/outputs/apk/release/*.apk
+          python3 tools/release/guard.py --abi ${{ matrix.abi }} android/app/build/outputs/apk/release/*.apk
           APK=$(ls android/app/build/outputs/apk/release/*.apk)
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner.txt
           PIN=$(printf '%s' "$CERT_SHA256" | tr A-F a-f | tr -cd 0-9a-f)
@@ -82,17 +91,38 @@ jobs:
           [ -n "$CERTS" ] && ! printf '%s\n' "$CERTS" | grep -qvx '[0-9a-f]\{64\}' || { echo "apksigner printed no valid certificate digest"; exit 1; }
           [ "$CERTS" = "$PIN" ] || { echo "release certificate mismatch: $CERTS"; exit 1; }
 
+      - name: File name
+        env:
+          APK: ${{ matrix.file }}-${{ github.ref_name }}.apk
+        run: cp "$(ls android/app/build/outputs/apk/release/*.apk)" "$APK"
+
       - uses: actions/upload-artifact@v5
         with:
-          name: paintsplash-android-${{ github.ref_name }}
-          path: android/app/build/outputs/apk/release/*.apk
+          name: ${{ matrix.file }}-android-${{ github.ref_name }}
+          path: ${{ matrix.file }}-${{ github.ref_name }}.apk
           if-no-files-found: error
           compression-level: 0
+
+  publish:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: paintsplash-*
+          merge-multiple: true
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          APK="paintsplash-$TAG.apk"; cp "$(ls android/app/build/outputs/apk/release/*.apk)" "$APK"
-          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" --title "Paint Splash $TAG" $PRE --notes "Bring your own decrypted copy of Paper Mario: Color Splash as a .wua archive. Install the APK, pick your game, and the app prepares it on your device." || gh release upload "$TAG" "$APK" --clobber
+          APK="paintsplash-$TAG.apk"; X64="paintsplash-x86_64-$TAG.apk"; ls -la "$APK" "$X64"
+          NOTES="Bring your own decrypted copy of Paper Mario: Color Splash as a .wua archive. Install the APK, pick your game, and the app prepares it on your device.
+
+          Almost every device needs $APK. $X64 is only for devices with an Intel or AMD processor."
+          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" "$X64" --title "Paint Splash $TAG" $PRE --notes "$NOTES" || gh release upload "$TAG" "$APK" "$X64" --clobber

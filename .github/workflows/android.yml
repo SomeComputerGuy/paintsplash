@@ -15,6 +15,15 @@ jobs:
 
   apk:
     needs: compiler
+    name: apk (${{ matrix.abi }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            file: paintsplash
+          - abi: x86_64
+            file: paintsplash-x86_64
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -40,8 +49,11 @@ jobs:
         uses: ./.github/actions/android-sdk
 
       - uses: ./.github/actions/android-compiler
+        with:
+          abi: ${{ matrix.abi }}
 
-      - uses: ./.github/actions/android-turnip
+      - if: matrix.abi == 'arm64-v8a'
+        uses: ./.github/actions/android-turnip
 
       - name: Throwaway signing key (this APK is not a release)
         run: keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/ci.jks" -storepass ci-only-key -alias ci -keyalg RSA -keysize 2048 -validity 7 -dname CN=paintsplash-ci
@@ -52,17 +64,17 @@ jobs:
           PAINTSPLASH_KEYSTORE: ${{ runner.temp }}/ci.jks
           PAINTSPLASH_KEYSTORE_PASSWORD: ci-only-key
           PAINTSPLASH_KEY_ALIAS: ci
-        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true :app:assembleRelease
+        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true -PpaintsplashAbi=${{ matrix.abi }} :app:assembleRelease
 
       - name: Legal check of the APK
         run: |
           ls -la android/app/build/outputs/apk/release/
-          python3 tools/release/guard.py android/app/build/outputs/apk/release/*.apk
+          python3 tools/release/guard.py --abi ${{ matrix.abi }} android/app/build/outputs/apk/release/*.apk
 
       - name: Keep the APK for a few days (no game code, not a release)
         uses: actions/upload-artifact@v5
         with:
-          name: paintsplash-android-${{ github.sha }}
+          name: ${{ matrix.file }}-android-${{ github.sha }}
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 3
           if-no-files-found: error
