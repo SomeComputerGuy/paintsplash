@@ -19,15 +19,18 @@ import java.util.List;
 
 final class SetupPage extends FrameLayout {
     static final float GAP = 24, LEAST = 60, LOGO_TALL = 0.3f, LOGO_WIDE = 0.6f, ROW_SHARE = 0.4f;
+    static final float UPRIGHT = 1.15f, UPRIGHT_LOGO = 0.95f, LOGO_LEAST = 0.92f, UPRIGHT_ROW = 0.26f, STARS_TALL = 200, PEEK_TALL = 180, PEEK_SHARE = 0.6f, ROW_MORE = 0.3f, OVER_LOGO = 0.3f, UNDER_LOGO = 0.35f;
     private static final int CARD_WIDE = 560, BUTTON_TEXT = 17;
 
     static final class Place {
-        float k, cardTop, logoMid, logoTall, rowScale;
+        float k, cardTop, logoMid, logoTall, logoMost, rowScale;
+        boolean upright;
     }
 
     static Place place(float w, float h, float card, float rowTall) {
         Place p = new Place();
         p.k = Math.min(h, 1.5f * w) / 1080;
+        p.logoMost = LOGO_WIDE * w;
         float gap = GAP * p.k, least = LEAST * p.k, free = Math.max(0, h - card - 4 * gap);
         float row = Math.min(rowTall * p.k, ROW_SHARE * free);
         if (row < least) row = 0;
@@ -40,11 +43,38 @@ final class SetupPage extends FrameLayout {
         return p;
     }
 
+    static Place upright(float w, float h, float card, float rowTall, float logoMost, float logoShape, float logoHalf, List<RectF> taken) {
+        Place p = new Place();
+        p.upright = true;
+        p.k = Math.min(h, 1.5f * w) / 1080;
+        p.logoMost = logoMost;
+        float gap = GAP * p.k, least = LEAST * p.k, top = gap;
+        float row = Math.min(rowTall * p.k, UPRIGHT_ROW * Math.max(0, h - card - 4 * gap));
+        if (row < least) row = 0;
+        for (RectF r : taken) if (r.left < w / 2 && r.right > w / 2 && r.top < h / 2) top = Math.max(top, r.bottom + gap);
+        float room = h - card - row - top - (row > 0 ? 3 : 2) * gap;
+        for (int i = 0; i <= taken.size(); i++) {
+            float full = p.logoMost / logoShape;
+            p.logoTall = Math.min(room, Math.max(LOGO_LEAST * full, Math.min(full, room - STARS_TALL * p.k)));
+            if (p.logoTall < least) p.logoTall = 0;
+            float slack = Math.max(0, room - p.logoTall), stars = Math.min(slack, STARS_TALL * p.k), peek = Math.min(PEEK_SHARE * (slack - stars), PEEK_TALL * p.k);
+            float more = ROW_MORE * Math.min(row, slack - stars - peek), rest = slack - stars - peek - more, half = p.logoTall * logoShape * logoHalf + gap;
+            p.rowScale = (row + more) / rowTall;
+            p.logoMid = top + stars + OVER_LOGO * rest + p.logoTall / 2;
+            p.cardTop = Math.max(0, Math.min(h - card, p.logoMid + p.logoTall / 2 + gap + UNDER_LOGO * rest));
+            for (RectF r : taken)
+                if (r.top < p.logoMid + p.logoTall / 2 + gap && r.bottom > p.logoMid - p.logoTall / 2 - gap && r.left < w / 2 + half && r.right > w / 2 - half)
+                    p.logoMost = Math.min(p.logoMost, Math.max(0, Math.max(w / 2 - r.right, r.left - w / 2) - gap) / logoHalf);
+        }
+        return p;
+    }
+
     private final SetupArt.Look look;
     private final MenuArt.SpaceDrawable space;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::frame);
     private final LinearLayout card;
+    private final float logoHalf;
     private Place at;
     private float[] slots;
     private PaintProgressBar bar;
@@ -54,7 +84,8 @@ final class SetupPage extends FrameLayout {
         super(c);
         this.look = look;
         space = new MenuArt.SpaceDrawable(look.space);
-        corners = SetupCorners.create(look.lineup);
+        logoHalf = SetupCorners.logoHalf(look.lineup.logo);
+        corners = SetupCorners.create(look.lineup, logoHalf);
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -131,16 +162,20 @@ final class SetupPage extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        at = place(r - l, b - t, card.getMeasuredHeight(), MenuLineup.tallest(look.lineup.bottom));
+        float rowTall = MenuLineup.tallest(look.lineup.bottom);
+        at = b - t > UPRIGHT * (r - l) ? upright(r - l, b - t, card.getMeasuredHeight(), rowTall, UPRIGHT_LOGO * card.getMeasuredWidth() / (2 * logoHalf), logoShape(), logoHalf, taken())
+                : place(r - l, b - t, card.getMeasuredHeight(), rowTall);
         slots = MenuLineup.slots(look.lineup.bottom, at.rowScale);
         card.layout(card.getLeft(), Math.round(at.cardTop), card.getRight(), Math.round(at.cardTop) + card.getMeasuredHeight());
         if (corners != null) {
-            float rowTop = at.rowScale > 0 ? b - t - GAP * at.k - MenuLineup.tallest(look.lineup.bottom) * at.rowScale : b - t;
-            corners.layout(r - l, at, new RectF(card.getLeft(), card.getTop(), card.getRight(), card.getBottom()), rowTop, logoWide(r - l), taken());
+            float rowTop = at.rowScale > 0 ? b - t - GAP * at.k - rowTall * at.rowScale : b - t;
+            corners.layout(r - l, at, new RectF(card.getLeft(), card.getTop(), card.getRight(), card.getBottom()), rowTop, logoWide(), taken());
         }
     }
 
-    private float logoWide(int w) { return Math.min(LOGO_WIDE * w, at.logoTall * look.lineup.logo.getWidth() / look.lineup.logo.getHeight()); }
+    private float logoShape() { return (float) look.lineup.logo.getWidth() / look.lineup.logo.getHeight(); }
+
+    private float logoWide() { return Math.min(at.logoMost, at.logoTall * logoShape()); }
 
     private List<RectF> taken() {
         List<RectF> all = new ArrayList<>();
@@ -166,7 +201,7 @@ final class SetupPage extends FrameLayout {
         space.setBounds(0, 0, w, h);
         space.draw(c);
         MenuLineup.Lineup l = look.lineup;
-        float wide = logoWide(w);
+        float wide = logoWide();
         if (corners != null) corners.draw(c, t, getContext() instanceof MainActivity a ? a.setupLineup() : null);
         if (wide > 0) MenuLineup.logo(c, l, w / 2f, at.logoMid, wide, at.k, t, paint);
         if (at.rowScale > 0) MenuLineup.drawRow(c, l.bottom, slots, h - GAP * at.k, at.rowScale, w, t, 0, 1, paint);
