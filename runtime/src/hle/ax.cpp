@@ -284,10 +284,14 @@ void mix_into(const float* in, float* out, ChMix& m) {
     }
 }
 
+bool voice_stats_on() {
+    static const bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
+    return on;
+}
+
 void log_stats() {
-    static bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
     static int frame = 0;
-    if (!on || ++frame % 333) return;
+    if (!voice_stats_on() || ++frame % 333) return;
     int n = 0, fmt[3] = {}, filt[3] = {}, loops = 0, streams = 0;
     for (Voice& v : g_voices) {
         if (!v.acquired || v.state != 1) continue;
@@ -310,6 +314,7 @@ void log_stats() {
 
 void process_voices() {
     log_stats();
+    const bool stats = voice_stats_on();
     memset(g_tv_bus, 0, sizeof g_tv_bus);
     memset(g_gamepad_only, 0, sizeof g_gamepad_only);
     float buf[kSamples];
@@ -319,7 +324,7 @@ void process_voices() {
         apply_envelope(v, buf);
         apply_biquad(v, buf);
         apply_lpf(v, buf);
-        if (v.type == 0) {
+        if (stats && v.type == 0) {
             float tv = 0;
             for (int ch = 0; ch < 2; ch++) tv += v.tv[ch][0].vol / 32768.0f;
             for (int i = 0; i < kSamples; i++) g_sfx_energy += std::fabs(buf[i] / 256.0f) * tv;
