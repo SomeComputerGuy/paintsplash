@@ -225,7 +225,18 @@ final class LevelHud {
 
     private void remember() { activity.prefs.edit().putStringSet(seenKey(), new HashSet<>(seen)).apply(); }
 
-    private boolean open(LevelMap.Room r) { return spoilers || seen.contains(r.id); }
+    private boolean open(LevelMap.Room r) {
+        if (spoilers || seen.contains(r.id)) return true;
+        for (int f : r.signs) if (state.flag(f)) return true;
+        return finished();
+    }
+
+    private boolean finished() {
+        LevelMap m = scene.map;
+        for (LevelMap.Room r : m.rooms)
+            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.STAR && !state.flag(k.flag)) return false;
+        return m.bigStar < 0 ? stars() > 0 : state.flag(m.bigStar);
+    }
 
     private float right() { return scene.w / unit - MARGIN; }
 
@@ -288,11 +299,14 @@ final class LevelHud {
             });
         }
         StringBuilder k = new StringBuilder(r == null ? "" : r.id);
-        for (LevelMap.Room o : s.map.rooms) k.append(open(o) ? '1' : '0');
+        Set<String> known = new HashSet<>();
+        for (LevelMap.Room o : s.map.rooms) {
+            k.append(open(o) ? '1' : '0');
+            if (open(o)) known.add(o.id);
+        }
         if (!levelKey.contentEquals(k)) {
             levelKey = k.toString();
             String key = levelKey;
-            Set<String> known = new HashSet<>(seen);
             float w = (right() - MARGIN - side() - 58) * unit, h = (bottom() - LEVEL_Y - 64) * unit, u = unit;
             run(() -> {
                 Plan p = overview(s, r, known, w, h, u);
@@ -1204,6 +1218,7 @@ final class LevelHud {
         c.drawBitmap(s.back, 0, 0, null);
         climb(s, dt);
         long now = now();
+        if (now != stamped) plans();
         if (now != stamped || room != stampedRoom || level != stampedLevel) {
             stamped = now;
             stampedRoom = room;
@@ -1586,7 +1601,7 @@ final class LevelHud {
         for (LevelMap.Room r : s.map.rooms) {
             for (LevelMap.Mark m : r.marks) {
                 int[] n = m.kind == LevelMap.SPOT ? spots : m.kind == LevelMap.THING ? things : null;
-                if (n == null) continue;
+                if (n == null || n == things && !spoilers) continue;
                 n[1]++;
                 if (state.flag(m.flag)) n[0]++;
             }
@@ -1595,7 +1610,7 @@ final class LevelHud {
         }
         for (int f : s.map.toads) if (state.flag(f) || state.flag(s.map.toadsDone)) toads[0]++;
         boolean card = false;
-        for (int f : s.map.cards) card |= !state.flag(f);
+        for (int f : s.map.cards) card |= spoilers && !state.flag(f);
         String[] icon = {SPOT, squad, UNKNOWN};
         int[][] all = {spots, toads, things};
         int rows = 0;

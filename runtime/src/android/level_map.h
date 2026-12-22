@@ -23,6 +23,7 @@ struct Room {
     float lo[3] = {}, hi[3] = {};
     std::vector<Mark> marks;
     std::vector<Person> people;
+    std::vector<int32_t> signs;
     std::vector<float> floor;
     std::vector<AreaKind> kinds;
 };

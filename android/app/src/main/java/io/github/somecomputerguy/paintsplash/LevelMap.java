@@ -25,6 +25,7 @@ final class LevelMap {
         final float[] lo = new float[3], hi = new float[3];
         Mark[] marks;
         final Map<String, Character> people = new HashMap<>();
+        int[] signs;
         float[] floor;
         byte[] kinds;
 
@@ -111,6 +112,7 @@ final class LevelMap {
             m.angle = b.getFloat();
         }
         for (int n = b.getInt(); n > 0; n--) r.people.put(text(b), (char) b.getInt());
+        r.signs = ints(b);
         r.floor = new float[b.getInt()];
         for (int i = 0; i < r.floor.length; i++) r.floor[i] = b.getFloat();
         r.kinds = new byte[r.floor.length / 9];

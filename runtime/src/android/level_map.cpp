@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <fstream>
 #include <map>
 #include <random>
 #include <set>
@@ -384,6 +385,22 @@ bool staged(const std::string& name) {
     return false;
 }
 
+constexpr int32_t kKeptFlags = 20000;
+constexpr std::pair<const char*, const char*> kBeenThere[] = {
+    {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
+    {"Fld_R1_KinopioRoom", "gf_r1_knpdrawer_flg"},
+    {"Fld_O1_GoalMap", "gf_o1_goalmap_visitfirst_flg"},
+    {"Fld_O4_Hall", "gf_o4_init_hall_flg"},
+    {"Fld_B4_QuizStage", "gf_b4_lookquizstage_flg"},
+    {"Fld_G2_MiniPipeOut", "gf_g2_visit_minipipeout"},
+    {"Fld_G3_LabOutside", "gf_ext_visit_g3"},
+    {"Fld_G3_BasementPipe", "gf_g3_2dworldredpipe_flg"},
+    {"Fld_YB_ReceptionDesk", "gf_ext_visit_yb"},
+    {"Fld_YB_WaitingRoom1", "gf_yb_room1_flg"},
+    {"Fld_YB_WaitingRoom2", "gf_yb_room2_flg"},
+    {"Fld_YB_WaitingRoom3", "gf_yb_room3_flg"},
+};
+
 std::vector<std::string> card_names(const std::string& id) {
     static const std::pair<const char*, const char*> kOther[] = {{"thei", "toge_hei"}, {"tmuc", "toge_muc"}};
     std::string name = lower(id);
@@ -441,13 +458,31 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         return room;
     };
 
+    std::set<std::string> counted, colourless;
+    {
+        std::ifstream f(data + "fld/WhiteCheckPoints.txt");
+        std::string room, name;
+        for (int points; f >> name >> points;)
+            if (starts(name, "Fld_")) room = name;
+            else if (points > 0) counted.insert(room + ' ' + name);
+    }
+    std::map<std::string, std::vector<int32_t>> signs;
+    auto sign = [&](const std::string& room, int32_t flag) {
+        if (flag >= 0 && flag < kKeptFlags) signs[room].push_back(flag);
+    };
+    for (auto [room, name] : kBeenThere) sign(room, flag(name));
     std::map<std::string, std::map<std::string, int32_t>> spots, things, objects;
     {
         Elf e(unpacked(data + "fld/data_dispos.elf.lz"));
         const char* table = "all_commonDataTbl__Q2_4data10DisposData";
-        each_room(e, table, level, 4, 0x18, [&](const std::string& r, Elf::At a) { objects[r][e.string(a)] = (int32_t)e.word(a + 4); });
-        each_room(e, table, level, 0xC, 8, [&](const std::string& r, Elf::At a) { things[r][e.string(a)] = (int32_t)e.word(a + 4); });
-        each_room(e, table, level, 0x14, 0x34, [&](const std::string& r, Elf::At a) { spots[r][e.string(a)] = (int32_t)e.word(a + 0x30); });
+        each_room(e, table, level, 4, 0x18, [&](const std::string& r, Elf::At a) { sign(r, objects[r][e.string(a)] = (int32_t)e.word(a + 4)); });
+        each_room(e, table, level, 0xC, 8, [&](const std::string& r, Elf::At a) { sign(r, things[r][e.string(a)] = (int32_t)e.word(a + 4)); });
+        each_room(e, table, level, 0x14, 0x34, [&](const std::string& r, Elf::At a) {
+            const std::string name = e.string(a);
+            sign(r, (int32_t)e.word(a + 0x30));
+            colourless.insert(r);
+            if (int32_t share = (int32_t)e.word(a + 0x1c); share > 0 || (share < 0 && (counted.empty() || counted.count(r + ' ' + name)))) spots[r][name] = (int32_t)e.word(a + 0x30);
+        });
     }
     struct Placed {
         std::string name, id;
@@ -486,14 +521,17 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (p.name.find("Flower") == std::string::npos && p.name.find("Weed") == std::string::npos && p.name.find("Tree") == std::string::npos) c.placed.push_back(p.at);
         Room room;
         room.id = id;
+        for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
+            if (auto f = signs.find(id + end); f != signs.end()) room.signs.insert(room.signs.end(), f->second.begin(), f->second.end());
         auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0) {
             if (p.y > -500 || kind == Spot) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle});
         };
-        if (!spots[id].empty() && ui_icons::lzarc_file(arc, file + ".wht", b)) {
+        for (const std::string& side : {id, id + 'R'}) {
+            if (spots[side].empty() || !ui_icons::lzarc_file(content + "/arc/" + side + "_map.lzarc", "Graphics/Map/Fld/" + side + ".wht", b)) continue;
             Elf e(std::move(b));
             Elf::Symbol s = e.symbol("dataList__Q3_4data3fld5white");
             for (uint32_t i = 0; i + 48 <= s.size; i += 48)
-                if (auto f = spots[id].find(e.string(s.at + i)); f != spots[id].end())
+                if (auto f = spots[side].find(e.string(s.at + i)); f != spots[side].end())
                     if (Point p = point(e, s.at + i + 4); p.y > -500) mark(Spot, p.x || p.y || p.z ? p : Point{0, kNowhere, 0}, f->second);
         }
         auto star = [&](const std::string& name, Point p, float angle) {
@@ -531,9 +569,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos) mark(Thing, p.at, things[id].count(p.name) ? things[id][p.name] : -1);
         for (const Placed& p : people[id])
             if (char kind = person(p.id); kind && !staged(p.name)) room.people.push_back({p.name, kind});
-        if (room.marks.empty() && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
+        if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
         plan(room, c, doors);
-        if (room.marks.empty() && room.floor.empty()) continue;
+        if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         index[id] = (int)out.rooms.size();
         out.rooms.push_back(std::move(room));
     }
@@ -609,6 +647,7 @@ std::vector<uint8_t> pack(const Map& map) {
         }
         number((uint32_t)r.people.size());
         for (const Person& p : r.people) string(p.name), number((uint32_t)(uint8_t)p.kind);
+        list(r.signs);
         number((uint32_t)r.floor.size());
         for (float f : r.floor) real(f);
         for (AreaKind k : r.kinds) number(k);
