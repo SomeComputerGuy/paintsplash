@@ -21,9 +21,9 @@
 
 namespace title_view {
 namespace {
-std::atomic<float> g_lift{0};
+std::atomic<float> g_lift{0}, g_icon{0};
 std::atomic<int> g_state{0};
-float g_next_lift = 0;
+float g_next_lift = 0, g_next_icon = 0;
 int g_next_state = 0;
 constexpr uint32_t kPictureUp = 7;
 bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false, g_tall = false;
@@ -64,7 +64,7 @@ struct Saved {
 struct Part {
     uint32_t at;
     uint8_t was;
-    bool backdrop, logo;
+    bool backdrop, logo, icon;
 };
 
 std::vector<Part> parts() {
@@ -74,10 +74,10 @@ std::vector<Part> parts() {
     for (uint32_t m = ok(list) ? ld32(list + 0x3C) : 0, n = 0; ok(m) && n < 16; m = ld32(m + 4), n++) {
         const uint32_t name = ld32(m + 0xC), count = ld16(m + 0x44), shapes = ld32(m + 0x4C), seen = ld32(m + 0x80);
         if (!ok(name) || !ok(shapes) || !ok(seen)) continue;
-        const bool backdrop = !strncmp((const char*)ppc_ptr(name), "BootBg", 6);
+        const bool backdrop = !strncmp((const char*)ppc_ptr(name), "BootBg", 6), button = !strncmp((const char*)ppc_ptr(name), "IconTvDrc", 9);
         for (uint32_t i = 0; i < count; i++) {
             const uint32_t shape = ld32(shapes + i * 0x34), at = ok(shape) ? shape + 4 + ld32(shape + 4) : 0;
-            out.push_back({seen + i, ld8(seen + i), backdrop, ok(at) && !strncmp((const char*)ppc_ptr(at), "Logo", 4)});
+            out.push_back({seen + i, ld8(seen + i), backdrop, ok(at) && !strncmp((const char*)ppc_ptr(at), "Logo", 4), button || (ok(at) && !strncmp((const char*)ppc_ptr(at), "IconTvDrc", 9))});
         }
     }
     return out;
@@ -130,8 +130,9 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         guest_call(c, ld32(table + 0x1C), {cam});
         guest_call(c, ld32(table + 0x24), {cam});
     };
-    auto only = [&](bool logo, bool others) {
-        for (const Part& p : title) st8(p.at, !p.backdrop && (p.logo ? logo : others) ? p.was : 0);
+    auto only = [&](bool logo, bool others, bool icon) {
+        for (const Part& p : title)
+            if (p.was) st8(p.at, !p.backdrop && (p.logo ? logo : p.icon ? icon : others) ? p.was : 0);
     };
     const float seen[3] = {v.wide, v.up, v.down};
     for (uint32_t cam : cams) {
@@ -152,15 +153,23 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         }
         const bool first = kind == title_picture::kFirst;
         if (first) {
-            only(true, false);
+            only(true, false, false);
             pass(cam);
         }
         gx2::title_picture(ld32(target + 0xC) + 0x3C, kind, seen);
-        only(!first, true);
+        only(!first, true, v.up == 1);
+        pass(cam);
+        if (v.up == 1) continue;
+        const float down = ldf32(p + 0x14) * (1 - 1 / v.up);
+        stf32(p + 0x10, ldf32(p + 0x10) - down);
+        stf32(p + 0x14, ldf32(p + 0x14) - down);
+        project(c, p);
+        only(false, false, true);
         pass(cam);
     }
+    for (const Part& p : title)
+        if (p.was) st8(p.at, p.was);
     gx2::sync_render();
-    for (const Part& p : title) st8(p.at, p.was);
     for (const Saved& s : projections) {
         s.restore();
         project(c, s.at);
@@ -235,6 +244,7 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_skipped = gfx::drc_asleep();
     if (!w || !h || g_skipped) {
         g_next_lift = g_lift;
+        g_next_icon = g_icon;
         g_next_state = g_state;
         return;
     }
@@ -246,6 +256,7 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_tall = whole;
     gx2::emit(gx2::OP_TITLE_SHOW, {});
     g_next_lift = v.lift();
+    g_next_icon = (v.up - 1) / 2;
     g_next_state = 2;
 }
 }
@@ -254,6 +265,7 @@ void on_swap() {
     static const bool ready = (gfx::title_picture_load(), true);
     (void)ready;
     g_lift = g_next_lift;
+    g_icon = g_next_icon;
     g_state = g_next_state;
     if (!g_title) g_opening = false, g_live = 0;
     static unsigned loads = 0;
@@ -267,6 +279,7 @@ void on_swap() {
     g_drawn = {};
     if (std::exchange(g_tall, false)) shape({});
     g_next_lift = 0;
+    g_next_icon = 0;
     g_next_state = 0;
     g_title = false;
     g_unseen = std::exchange(g_skipped, false);
@@ -288,6 +301,7 @@ bool drawn(char scene) {
 bool once() { return g_forced < 0 ? g_once.load() : g_forced != 0; }
 void set_once(bool on) { g_once = on; }
 float lift() { return g_lift; }
+float icon_up() { return g_icon; }
 int state() { return g_state; }
 bool unseen() { return g_unseen; }
 }

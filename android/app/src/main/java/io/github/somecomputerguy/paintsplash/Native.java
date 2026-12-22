@@ -90,6 +90,7 @@ final class Native {
 
     static native int levelCourse();
     static native float drcTitleLift();
+    static native float drcTitleIcon();
     static native int drcTitle();
     static native boolean canLeaveLevel();
     static native float[] cutStart();

@@ -786,6 +786,7 @@ JNI_FN(void, setDrcBack)(JNIEnv*, jclass, jint rgb) { gfx::set_drc_back((uint32_
 JNI_FN(void, drcCover)(JNIEnv*, jclass, jint state) { drc_turn::cover(state); }
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
+JNI_FN(float, drcTitleIcon)(JNIEnv*, jclass) { return title_view::icon_up(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
 JNI_FN(jboolean, gameMenu)(JNIEnv*, jclass) { return game_menu::toggle(); }
 JNI_FN(jfloatArray, cutStart)(JNIEnv* env, jclass) {

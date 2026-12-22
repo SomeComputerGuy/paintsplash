@@ -337,6 +337,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private boolean menuShown, menuDown;
         private int touchPointer = -1;
+        private float touchDown;
         private float lastX, lastY;
 
         Screen(Context outer, Display d, java.util.function.BooleanSupplier remoteActive, long token) {
@@ -733,7 +734,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 if (touchPointer != -1) return true;
-                if (!DrcShape.toPicture(pic, e.getX(0), e.getY(0), uv)) return false;
+                float down = DrcShape.touch(pic, Native.drcTitleIcon(), e.getX(0), e.getY(0), uv);
+                if (down < 0) return false;
+                touchDown = down;
                 touchPointer = e.getPointerId(0);
                 sendTouch(true, uv[0], uv[1]);
                 return true;
@@ -749,7 +752,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 return true;
             }
             if (a == MotionEvent.ACTION_MOVE) {
-                DrcShape.toPicture(pic, e.getX(i), e.getY(i), uv);
+                DrcShape.toPicture(pic, e.getX(i), e.getY(i) + touchDown, uv);
                 sendTouch(true, Math.max(0, Math.min(1, uv[0])), Math.max(0, Math.min(1, uv[1])));
             }
             return true;
