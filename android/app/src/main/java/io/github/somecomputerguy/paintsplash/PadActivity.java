@@ -665,8 +665,8 @@ public final class PadActivity extends Activity {
         }
         conn = c;
         try {
-            hello(c, code);
-            for (;;) handle(c, c.read());
+            hello(c, t, code);
+            for (;;) handle(c, t, c.read());
         } catch (IOException e) {
             if (conn == c) main.post(() -> lost(t, e.getMessage()));
         } finally {
@@ -674,8 +674,8 @@ public final class PadActivity extends Activity {
         }
     }
 
-    private void hello(PadLink.Conn c, String code) throws IOException {
-        String token = prefs.getString("pad_token@" + tv.name, "");
+    private void hello(PadLink.Conn c, Tv t, String code) throws IOException {
+        String token = prefs.getString("pad_token@" + t.name, "");
         c.send(PadLink.HELLO, o -> {
             o.writeInt(PadLink.VERSION);
             o.writeUTF(PadHost.deviceName(this));
@@ -715,7 +715,7 @@ public final class PadActivity extends Activity {
         message(getString(R.string.pad_failed, why), this::showSearch);
     }
 
-    private void handle(PadLink.Conn c, PadLink.Frame f) throws IOException {
+    private void handle(PadLink.Conn c, Tv t, PadLink.Frame f) throws IOException {
         switch (f.type) {
             case PadLink.NEED_CODE:
                 main.post(() -> askCode(c, false));
@@ -741,7 +741,7 @@ public final class PadActivity extends Activity {
                 tvFeatures = f.in.available() > 0 ? f.in.readUTF() : "";
                 tvModel = f.in.available() > 0 ? f.in.readUTF() : "";
                 tvNeedsCode = f.in.available() > 0 && f.in.readBoolean();
-                prefs.edit().putString("pad_token@" + tv.name, token).putBoolean("pad_auto", true).apply();
+                prefs.edit().putString("pad_token@" + t.name, token).putBoolean("pad_auto", true).apply();
                 reconnects = 0;
                 main.post(() -> welcomed(c, name));
                 c.post(PadLink.CAPS, PadLink.body(o -> o.writeInt(PadLink.CAP_UI_DRAW)));
@@ -769,7 +769,9 @@ public final class PadActivity extends Activity {
                 videoW = f.in.readInt();
                 videoH = f.in.readInt();
                 main.post(this::placePicture);
-                byte[] cfg = new byte[f.in.readInt()];
+                int len = f.in.readInt();
+                if (len < 0 || len > f.in.available()) throw new IOException("bad video config");
+                byte[] cfg = new byte[len];
                 f.in.readFully(cfg);
                 synchronized (decoderLock) {
                     videoConfig = cfg;
@@ -1732,6 +1734,12 @@ public final class PadActivity extends Activity {
                 }
                 java.nio.ByteBuffer b = decoder.getInputBuffer(i);
                 if (b == null) {
+                    needKey = true;
+                    requestKey();
+                    return;
+                }
+                if (n > b.capacity()) {
+                    decoder.queueInputBuffer(i, 0, 0, pts, 0);
                     needKey = true;
                     requestKey();
                     return;
