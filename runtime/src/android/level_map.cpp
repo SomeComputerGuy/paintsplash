@@ -656,7 +656,6 @@ constexpr Heals kHeals[] = {
 };
 constexpr const char* kLater[][3] = {
     {"Fld_Y4_DesertPrison", "BonusInSand_01", "sandhole_03"},
-    {"Fld_OB_Train", "TrainHaert", nullptr},
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
     {"Fld_GB_CircusStage", "BLS_01", "gs_gb_circusstage_battle=2"},
     {"Fld_KP_RecoveryHall", "SaveBlock", "gs_kp_stage_flg=0-11"},
@@ -1705,7 +1704,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                     }
                 }
                 for (auto [room, item, shown] : kLater)
-                    if (id == room && p.name == item) when = rules(shown ? shown : "?", here, score);
+                    if (id == room && p.name == item) when = rules(shown, here, score);
                 for (auto& w : when)
                     if (p.flag >= 0) w.push_back({p.flag, 0, 0});
                 room.healing.push_back({"", {0, kNowhere, 0}, when});
