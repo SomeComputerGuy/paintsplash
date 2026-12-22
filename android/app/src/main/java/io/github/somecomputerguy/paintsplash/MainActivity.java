@@ -1452,6 +1452,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
         for (String k : OLD_SETTINGS) e.remove(k);
+        for (String k : prefs.getAll().keySet()) if (k.startsWith("pad_letters@") || k.startsWith("pad_places@")) e.remove(k);
         e.apply();
     }
 
@@ -2167,8 +2168,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void loadButtonMap() {
         mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
-        mapper.loadPrinted(padKey == null ? "" : prefs.getString("pad_letters@" + padKey, ""));
-        mapper.loadPlaces(padKey == null ? "" : prefs.getString("pad_places@" + padKey, ""));
     }
 
     /** the assignment of controller d (null: none connected) in use */
@@ -2176,10 +2175,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String key = d != null ? d.getDescriptor() : null;
         if (java.util.Objects.equals(key, padKey)) return;
         padKey = key;
-        mapper.thorLetters = InputMapper.odinThor(d) && prefs.getString("pad_letters@" + key, "").isEmpty();
-        mapper.loadMap(key == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + key, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
-        mapper.loadPrinted(key == null ? "" : prefs.getString("pad_letters@" + key, ""));
-        mapper.loadPlaces(key == null ? "" : prefs.getString("pad_places@" + key, ""));
+        mapper.thorLetters = InputMapper.odinThor(d);
+        loadButtonMap();
         if (key != null) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
         pushInput();
     }
@@ -2196,18 +2193,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         savePadMap();
     }
 
-    /** ControllerSetup's answer: the controller in use's printed letters (codes of A, B, X, Y; null: none / not known)
-     *  and where they sit (InputMapper.SOUTH...; null: not known) */
-    void setPrintedLetters(int[] p, int[] places) {
-        mapper.printed = p;
-        mapper.places = p != null ? places : null;
-        if (padKey != null)
-            prefs.edit().putString("pad_letters@" + padKey, InputMapper.printedString(p))
-                    .putString("pad_places@" + padKey, InputMapper.printedString(mapper.places)).apply();
-    }
-
-    /** ControllerSetup's choice: the face buttons by letters or position, a preset with Jump anywhere's button; a
-     *  face-button preset switches Jump anywhere on */
     void applyPadPreset(boolean letters) {
         mapper.preset(letters);
         savePadMap();
