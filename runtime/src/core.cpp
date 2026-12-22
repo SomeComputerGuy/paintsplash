@@ -21,6 +21,7 @@
 #include "runtime.h"
 #include "log_queue.h"
 #include "native_text_startup_seal.h"
+#include "packs.h"
 #ifdef __ANDROID__
 #include <android/log.h>
 #endif
@@ -318,6 +319,13 @@ PpcFunc lookup(uint32_t addr) {
 }
 
 uint32_t containing(uint32_t addr) {
+    if (addr >= packs::kCodeCave && addr < packs::cave_end()) {
+        std::shared_lock lk(g_other_mutex);
+        uint32_t fn = 0;
+        for (auto& [a, f] : g_other)
+            if (a >= packs::kCodeCave && a <= addr && a > fn) fn = a;
+        return fn;
+    }
     if (addr - kTextBase >= kTextSize) return 0;
     uint32_t i = (addr - kTextBase) >> 2;
     for (uint32_t n = 0; n < 0x10000; n++, i--) {  // functions are far shorter than 256 KiB

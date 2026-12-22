@@ -2382,16 +2382,45 @@ static bool rebuild_allowed() {
 
 static int32_t sext_bits(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
 
+static bool in_cave(uint32_t a) { return a >= packs::kCodeCave && a < packs::cave_end(); }
+
+static uint32_t direct_target(uint32_t site) {
+    if (!dispatch::containing(site)) return 0;
+    const uint32_t w = ld32(site), op = w >> 26, base = w & 2 ? 0 : site;
+    if (op == 18) return base + sext_bits(w & 0x03FFFFFC, 26);
+    if (op == 16) return base + sext_bits(w & 0xFFFC, 16);
+    return 0;
+}
+
+static uint32_t unsaved_link(uint32_t ra) {
+    uint32_t link = 32;
+    for (uint32_t a = dispatch::containing(ra); a && a < ra - 4; a += 4) {
+        const uint32_t w = ld32(a), reg = (w >> 21) & 31, base = (w >> 16) & 31;
+        if ((w & 0xFC1FFFFF) == 0x7C0802A6) link = reg;
+        else if (w >> 26 == 36 && reg == link && (base == 1 || base == 11)) return 32;
+    }
+    return link;
+}
+
 // the saved call chain of a thread parked in the save, from the snapshot's memory
 static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     char buf[160];
     if (s.wst != kParked || s.wait_kind == W_NONE || s.wait_kind == W_SERVICE) { why = "not at a wait in the save"; return false; }
     std::vector<uint32_t> ras{s.cpu.lr};
+    uint32_t callerLink = 32;
+    bool frameless = false;
+    if (in_cave(s.cpu.lr)) {
+        if (const uint32_t link = unsaved_link(s.cpu.lr); link < 32) {
+            frameless = true;
+            ras.push_back(s.cpu.r[link]);
+            callerLink = unsaved_link(ras[1]);
+        }
+    }
     uint32_t a = s.cpu.r[1];
     for (int i = 0;; i++) {
         uint32_t prev = ss::snap_ld32(a);
         if (i > 4096 || !prev || prev <= a || prev - a > 0x100000) { why = "its stack can't be followed"; return false; }
-        uint32_t ra = ss::snap_ld32(prev + 4);
+        uint32_t ra = i == 0 && callerLink < 32 ? s.cpu.r[callerLink] : ss::snap_ld32(prev + 4);
         if (!ra) {  // guest_call's frame: the thread's start, or a call from host code (a callback)
             uint32_t top = ss::snap_ld32(s.guest + osthread::kStackBase), up = ss::snap_ld32(prev);
             if (up > top || top - up > 0x100) { why = "it runs in a callback from host code"; return false; }
@@ -2402,11 +2431,21 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     }
     for (size_t i = 0; i < ras.size(); i++) {
         uint32_t ra = ras[i];
-        uint32_t w = ld32(ra - 4), op = w >> 26, xo = (w >> 1) & 0x3FF;
+        const bool code = dispatch::containing(ra) && dispatch::containing(ra - 4);
+        uint32_t w = code ? ld32(ra - 4) : 0, op = w >> 26, xo = (w >> 1) & 0x3FF;
         bool call = (w & 1) && (op == 18 || op == 16 || (op == 19 && (xo == 16 || xo == 528)));
-        bool inCave = i == 0 && ra >= packs::kCodeCave + 4 && ra < packs::cave_end();
-        if (!call || (!inCave && !dispatch::containing(ra))) {
+        if (!call) {
             snprintf(buf, sizeof buf, "return address %08X is not after a call", ra);
+            why = buf;
+            return false;
+        }
+        if (!in_cave(ra)) continue;
+        const bool inner = i == 0 && frameless;
+        bool known = i + 1 < ras.size() && direct_target(ras[i + 1] - 4) == dispatch::containing(ra) &&
+                     (inner || (unsaved_link(ra) == 32 && unsaved_link(ras[i + 1]) == 32));
+        if (inner && callerLink < 32 && ras.size() > 2) known = known && direct_target(ras[2] - 4) == dispatch::containing(ras[1]);
+        if (!known) {
+            snprintf(buf, sizeof buf, "the caller of the mod pack code at %08X is not known", ra);
             why = buf;
             return false;
         }
@@ -2420,8 +2459,7 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     // game code again
     uint32_t site = s.cpu.lr - 4, w = ld32(site), op = w >> 26;
     if (op == 18 || op == 16) {
-        uint32_t t = op == 18 ? (uint32_t)(sext_bits(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)site))
-                              : (uint32_t)(sext_bits(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)site));
+        uint32_t t = direct_target(site);
         bool game_fn = t != site && dispatch::containing(t) == t;
         if (s.wait_kind == W_ENTRY) {
             if (t != p.final) p.forward = p.final;  // reached through a branch of the function at t
