@@ -786,7 +786,7 @@ final class DrcExtend {
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
-                boolean ready = hud != null && (leaving ? map > 0 : hud.ready(w, h));
+                boolean ready = hud != null && (leaving ? map > 0 && hud.drawable() : hud.ready(w, h));
                 map = ready ? Math.min(1, map + (black ? AT_ONCE : dt) / MAP_FADE) : 0;
                 if (map < 1 && !hidden) {
                     drawCover(c, t);

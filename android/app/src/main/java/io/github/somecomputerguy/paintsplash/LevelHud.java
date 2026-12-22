@@ -201,6 +201,8 @@ final class LevelHud {
         return !ready(w, h) && !closed && !away && !missing && Native.levelCourse() != 0 && (scene == null || map.isEmpty() || known && room == null);
     }
 
+    boolean drawable() { return still != null || scene != null && room != null; }
+
     boolean ready(int w, int h) {
         if (closed) return false;
         int course = Native.levelCourse();
