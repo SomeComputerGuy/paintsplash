@@ -1487,7 +1487,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // Controls > On-screen controls (back for #63; its own pref: the old switch's controls_visible stays ignored)
         // (not while another device is the GamePad: it is the controller then)
         boolean off = tvShows() && drcOnOwnDisplay() && controllerConnected();
-        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected());
+        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected()) && !controls.inGameMenu;
         controls.setTouchless(onTv() || off);
         darkCover.cover(putDown() && tvShows());
         final boolean nw = NEW_TOUCH_CONTROLS;
@@ -1723,6 +1723,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void gameStateChanged() {
         updateDrcDisplay();
         updateLayout();
+        if (controls != null && controls.inGameMenu(offTv && (Native.gameState & Native.STATE_GAME_MENU) != 0)) applyControlsAppearance();
     }
 
     boolean drcOnSecondDisplay() { return prefs.getBoolean("drc_second_display", true); }
@@ -1795,6 +1796,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean oneDisplay, offTv;
 
     boolean oneDisplay() { return oneDisplay; }
+
+    boolean wholeGame() { return offTv; }
 
     private boolean checkOneDisplay() {
         return drcDisplay != null && !hasSecondDisplay() && !drcOnOwnDisplay() && !screenRemote();
@@ -1984,7 +1987,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void onScreenToggle() {
-        if (offTv) return;
+        if (offTv) {
+            if (started && Native.gameMenu()) tapToGame(Native.B);
+            return;
+        }
         drcShown = !drcShown;
         updateLayout();
         pushInput();  // the switch let go of the touch +: else it still counts as held and the next + is lost

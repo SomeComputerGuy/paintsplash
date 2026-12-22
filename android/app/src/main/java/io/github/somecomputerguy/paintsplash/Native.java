@@ -80,6 +80,7 @@ final class Native {
     static native float drcTitleLift();
     static native int drcTitle();
     static native boolean canLeaveLevel();
+    static native boolean gameMenu();
     static native void setDrcTouch(boolean down, float u, float v);
     static native void textInputDone(boolean ok, String text);
     static native void setPaused(boolean paused);
@@ -118,7 +119,7 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
-    static final int STATE_OFF_TV = 128;
+    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4;
     static volatile int gameState;
 
     @SuppressWarnings("unused")

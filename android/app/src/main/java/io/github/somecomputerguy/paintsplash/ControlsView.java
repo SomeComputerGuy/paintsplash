@@ -719,6 +719,13 @@ final class ControlsView extends View {
 
     private int menuPlace;
     private boolean menuElsewhere;
+    boolean inGameMenu;
+
+    boolean inGameMenu(boolean on) {
+        boolean changed = on != inGameMenu;
+        inGameMenu = on;
+        return changed;
+    }
 
     void setMenuElsewhere(boolean on) {
         if (on == menuElsewhere) return;
@@ -738,6 +745,11 @@ final class ControlsView extends View {
 
     private void placeMenu(int W, int H, float u, float m) {
         Control menu = controls.get(14);
+        if (inGameMenu) {
+            menu.cx = m + u * 0.3f;
+            menu.cy = H * 0.28f;
+            return;
+        }
         if (menuPlace == 0 || !Float.isNaN(menu.px)) return;
         float r = menu.w / 2, lo = m + u * 0.3f, hi = W - m - u * 0.3f;
         float x0 = menuPlace % 3 == 0 ? lo : menuPlace % 3 == 1 ? W * 0.5f : hi;

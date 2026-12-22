@@ -8,4 +8,5 @@ uint32_t read();
 void on_swap();
 void set_listener(void (*changed)(uint32_t state));
 uint32_t now();
+uint64_t frames();
 }

@@ -14,7 +14,7 @@ final class PadRules {
     static String[] names(MainActivity a) {
         String[] n = a.getResources().getStringArray(R.array.wiiu_buttons);
         if (a.oneDisplay()) {
-            n[8] = a.getString(R.string.btn_swap_pictures);
+            n[8] = a.getString(a.wholeGame() ? R.string.drc_open_menu : R.string.btn_swap_pictures);
             n[9] = a.getString(R.string.btn_start_settings);
         }
         return n;

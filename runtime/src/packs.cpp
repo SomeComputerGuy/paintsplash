@@ -21,6 +21,7 @@
 
 #include "disc/crypto.h"
 #include "drc_cards.h"
+#include "game_menu.h"
 #include "gameid.h"
 #include "recomp/program.h"
 #include "runtime.h"
@@ -527,6 +528,7 @@ void init(const std::string& gameDir) {
     builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
+    builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;
