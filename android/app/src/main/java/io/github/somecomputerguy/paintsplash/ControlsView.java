@@ -62,7 +62,7 @@ final class ControlsView extends View {
     private final RectF drcRect = new RectF();
     private boolean controlsVisible = true;
     private float scale = 1f, opacity = 0.45f;
-    private boolean flexible, showSticks = true;
+    private boolean flexible;
 
     ControlsView(Context c, Listener l) {
         super(c);
@@ -762,11 +762,10 @@ final class ControlsView extends View {
         return true;
     }
 
-    void setStyle(boolean flexible, boolean showSticks) {
+    void setStyle(boolean flexible) {
         if (flexible != this.flexible) releaseAll();
         this.flexible = flexible;
         if (!flexible) touched();
-        this.showSticks = showSticks;
         layoutControls(getWidth(), getHeight());
         invalidate();
     }
@@ -1193,7 +1192,7 @@ final class ControlsView extends View {
                 if (c.kind == KIND_MENU && (!menuShown || menuElsewhere)) continue;
                 if (touchless && (c.kind == KIND_MENU || c.kind == KIND_SCREEN)) continue;
                 if (c.hidden) continue;
-                if (flexible && c.kind == KIND_STICK && (!showSticks || pointers.indexOfValue(c) < 0)) continue;
+                if (flexible && c.kind == KIND_STICK && pointers.indexOfValue(c) < 0) continue;
             } else if (flexible && c.kind == KIND_STICK) continue;
             drawControl(canvas, c, a0);
         }

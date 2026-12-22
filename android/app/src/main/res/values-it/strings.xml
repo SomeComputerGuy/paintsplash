@@ -141,12 +141,6 @@
     <string name="opt_page_touch_hint">Layout, dimensione, levette</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Configurazione, tasti</string>
-    <string name="cd_rumble_on">Vibrazione su</string>
-    <string name="opt_src_auto">Automatico</string>
-    <string name="opt_src_device">Questo dispositivo</string>
-    <string name="opt_src_controller">Controller</string>
-    <string name="opt_src_both">Entrambi</string>
-    <string name="opt_rumble_on_hint">Automatico: il controller se può vibrare, questo dispositivo quando giochi con il touch</string>
     <string name="opt_page_res">Risoluzione</string>
     <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
@@ -212,8 +206,6 @@
     <string name="opt_saves">Salvataggi</string>
     <string name="opt_shaders">Elimina la cache degli shader</string>
     <string name="opt_shaders_hint">Riavvia il gioco. Le scene caricano più lentamente e possono scattare finché la cache non è ricostruita.</string>
-    <string name="opt_show_sticks">Mostra gli stick</string>
-    <string name="opt_show_sticks_hint">No: gli stick funzionano ancora ma non vengono disegnati</string>
     <string name="opt_stick_follows">Lo stick sinistro segue il pollice</string>
     <string name="opt_stick_follows_hint">Lo stick sinistro si sposta quando il pollice scivola oltre il bordo. No: resta al suo posto.</string>
     <string name="opt_slot">Stato %1$d</string>

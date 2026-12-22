@@ -141,12 +141,6 @@
     <string name="opt_page_touch_hint">配置、大きさ、スティック</string>
     <string name="opt_page_controller">コントローラー</string>
     <string name="opt_page_controller_hint">設定、ボタン割り当て</string>
-    <string name="cd_rumble_on">振動する機器</string>
-    <string name="opt_src_auto">自動</string>
-    <string name="opt_src_device">この端末</string>
-    <string name="opt_src_controller">コントローラー</string>
-    <string name="opt_src_both">両方</string>
-    <string name="opt_rumble_on_hint">「自動」は振動できればコントローラー、タッチ操作中は端末が振動します。</string>
     <string name="opt_page_res">解像度</string>
     <string name="opt_page_res_hint">描画解像度、動的解像度</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>
@@ -212,8 +206,6 @@
     <string name="opt_saves">セーブ</string>
     <string name="opt_shaders">シェーダーキャッシュ削除</string>
     <string name="opt_shaders_hint">ゲームを再起動します。キャッシュを作り直すまで、場面の読み込みがおそくなったりカクついたりします。</string>
-    <string name="opt_show_sticks">スティックを表示</string>
-    <string name="opt_show_sticks_hint">オフにすると見えなくなりますが、操作できます。</string>
     <string name="opt_stick_follows">Lスティックが指についてくる</string>
     <string name="opt_stick_follows_hint">親指がふちを越えるとLスティックも動きます。オフにすると元の位置に固定されます。</string>
     <string name="opt_slot">途中セーブ %1$d</string>

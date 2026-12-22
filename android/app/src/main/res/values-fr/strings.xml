@@ -141,12 +141,6 @@
     <string name="opt_page_touch_hint">Disposition, taille, sticks</string>
     <string name="opt_page_controller">Manette</string>
     <string name="opt_page_controller_hint">Configuration, boutons</string>
-    <string name="cd_rumble_on">Vibrations sur</string>
-    <string name="opt_src_auto">Automatique</string>
-    <string name="opt_src_device">Cet appareil</string>
-    <string name="opt_src_controller">Manette</string>
-    <string name="opt_src_both">Les deux</string>
-    <string name="opt_rumble_on_hint">Automatique : la manette si elle peut vibrer, cet appareil quand vous jouez au toucher</string>
     <string name="opt_page_res">Résolution</string>
     <string name="opt_page_res_hint">Résolution de rendu, résolution dynamique</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
@@ -212,8 +206,6 @@
     <string name="opt_saves">Sauvegardes</string>
     <string name="opt_shaders">Supprimer le cache des shaders</string>
     <string name="opt_shaders_hint">Redémarre le jeu. Les scènes chargent plus lentement et peuvent saccader jusqu\'à ce que le cache soit reconstruit.</string>
-    <string name="opt_show_sticks">Afficher les sticks</string>
-    <string name="opt_show_sticks_hint">Désactivé : les sticks fonctionnent toujours mais ne sont pas dessinés</string>
     <string name="opt_stick_follows">Le stick gauche suit le pouce</string>
     <string name="opt_stick_follows_hint">Le stick gauche suit quand votre pouce glisse au-delà de son bord. Désactivé : il reste en place.</string>
     <string name="opt_slot">État %1$d</string>

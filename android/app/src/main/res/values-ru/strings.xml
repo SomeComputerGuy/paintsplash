@@ -141,12 +141,6 @@
     <string name="opt_page_touch_hint">Раскладка, размер, стики</string>
     <string name="opt_page_controller">Геймпад</string>
     <string name="opt_page_controller_hint">Настройка, кнопки</string>
-    <string name="cd_rumble_on">Вибрация на</string>
-    <string name="opt_src_auto">Автоматически</string>
-    <string name="opt_src_device">Это устройство</string>
-    <string name="opt_src_controller">Геймпад</string>
-    <string name="opt_src_both">Оба</string>
-    <string name="opt_rumble_on_hint">Автоматически: геймпад, если он умеет вибрировать, это устройство — когда играете касанием</string>
     <string name="opt_page_res">Разрешение</string>
     <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
@@ -212,8 +206,6 @@
     <string name="opt_saves">Сохранения</string>
     <string name="opt_shaders">Удалить кэш шейдеров</string>
     <string name="opt_shaders_hint">Перезапускает игру. Пока кэш не соберётся заново, сцены грузятся дольше и могут подтормаживать.</string>
-    <string name="opt_show_sticks">Показывать стики</string>
-    <string name="opt_show_sticks_hint">Выкл.: стики работают, но не рисуются</string>
     <string name="opt_stick_follows">Левый стик следует за пальцем</string>
     <string name="opt_stick_follows_hint">Левый стик сдвигается, когда палец уходит за его край. Выкл.: стик остаётся на месте.</string>
     <string name="opt_slot">Сохранение %1$d</string>

@@ -1461,7 +1461,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] OLD_SETTINGS = {"start_mode", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
-            "controls_grid", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
+            "controls_grid", "controls_show_sticks", "rumble_on", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
             "l_drc_pages", "pad_zl_every", "touch_hints"};
 
     static void dropOldSettings(SharedPreferences prefs) {
@@ -1486,7 +1486,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final boolean nw = NEW_TOUCH_CONTROLS;
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
-        controls.setStyle(flexible, prefs.getBoolean("controls_show_sticks", true));
+        controls.setStyle(flexible);
         controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (another device shows the TV picture: the TV picture behind the controls here)
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
         controls.setMenuPlace(menuPlace(false));
@@ -1746,28 +1746,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Rumble rumble;
     private InputDevice lastController;
 
-    static final int SRC_AUTO = 0, SRC_DEVICE = 1, SRC_CONTROLLER = 2, SRC_BOTH = 3;
-
-    private InputDevice rumbleController() {
-        int src = prefs.getInt("rumble_on", SRC_AUTO);
-        if (src == SRC_DEVICE) return null;
-        if (src == SRC_AUTO) return lastController;
-        return lastController != null && ControllerInfo.hasRumble(lastController) ? lastController : firstWithRumble();
-    }
-
-    private static InputDevice firstWithRumble() {
-        for (InputDevice d : ControllerInfo.connected())
-            if (ControllerInfo.hasRumble(d)) return d;
-        return null;
-    }
-
-    boolean rumbleChoice() { return firstWithRumble() != null && Rumble.deviceVibrator(this) != null; }
-
-    void setRumbleOn(int src) {
-        prefs.edit().putInt("rumble_on", src).apply();
-        rumbler().setController(rumbleController(), src == SRC_BOTH);
-    }
-
     void setRumble(boolean on) {
         prefs.edit().putBoolean("rumble", on).apply();
         rumbler().enabled = on;
@@ -1779,7 +1757,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (rumble == null) {
             rumble = new Rumble(this);
             rumble.enabled = prefs.getBoolean("rumble", true);
-            rumble.setController(rumbleController(), prefs.getInt("rumble_on", SRC_AUTO) == SRC_BOTH);
+            rumble.setController(lastController);
         }
         return rumble;
     }
@@ -1790,7 +1768,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (debuggable()) Log.d(TAG, "input source: " + (d == null ? "touch" : d.getName()));
         lastController = d;
         if (d != null) usePadMap(d);
-        rumbler().setController(rumbleController(), prefs.getInt("rumble_on", SRC_AUTO) == SRC_BOTH);
+        rumbler().setController(lastController);
     }
 
     private void controllerUsed(InputDevice d) {

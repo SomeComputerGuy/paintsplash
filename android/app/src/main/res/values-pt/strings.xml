@@ -137,12 +137,6 @@
     <string name="opt_page_touch_hint">Disposição, tamanho, sticks</string>
     <string name="opt_page_controller">Comando</string>
     <string name="opt_page_controller_hint">Configurar, botões</string>
-    <string name="cd_rumble_on">Vibração ligada</string>
-    <string name="opt_src_auto">Automático</string>
-    <string name="opt_src_device">Este dispositivo</string>
-    <string name="opt_src_controller">Comando</string>
-    <string name="opt_src_both">Ambos</string>
-    <string name="opt_rumble_on_hint">Automático: o comando se conseguir vibrar, este dispositivo quando jogas ao toque</string>
     <string name="opt_page_res">Resolução</string>
     <string name="opt_page_res_hint">Resolução de renderização, resolução dinâmica</string>
     <string name="opt_edge_smoothing">Suavização de contornos</string>
@@ -208,8 +202,6 @@
     <string name="opt_saves">Guardados</string>
     <string name="opt_shaders">Apagar cache de shaders</string>
     <string name="opt_shaders_hint">Reinicia o jogo. As cenas carregam mais devagar e podem engasgar até a cache ser refeita.</string>
-    <string name="opt_show_sticks">Mostrar sticks</string>
-    <string name="opt_show_sticks_hint">Desligado: os sticks continuam a funcionar mas não são desenhados</string>
     <string name="opt_stick_follows">Stick esquerdo segue o polegar</string>
     <string name="opt_stick_follows_hint">O stick esquerdo acompanha quando o polegar passa da borda. Desligado: fica no lugar.</string>
     <string name="opt_slot">Estado guardado %1$d</string>

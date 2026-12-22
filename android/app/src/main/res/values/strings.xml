@@ -143,12 +143,6 @@
     <string name="opt_page_touch_hint">Layout, size, sticks</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Set up, buttons</string>
-    <string name="cd_rumble_on">Rumble on</string>
-    <string name="opt_src_auto">Automatic</string>
-    <string name="opt_src_device">This device</string>
-    <string name="opt_src_controller">Controller</string>
-    <string name="opt_src_both">Both</string>
-    <string name="opt_rumble_on_hint">Automatic: the controller if it can rumble, this device when you play by touch</string>
     <string name="opt_page_res">Resolution</string>
     <string name="opt_page_res_hint">Rendering resolution, dynamic resolution</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>
@@ -214,8 +208,6 @@
     <string name="opt_saves">Saves</string>
     <string name="opt_shaders">Delete shader cache</string>
     <string name="opt_shaders_hint">Restarts the game. Scenes load slower and may stutter until the cache is rebuilt.</string>
-    <string name="opt_show_sticks">Show sticks</string>
-    <string name="opt_show_sticks_hint">Off: the sticks still work but aren\'t drawn</string>
     <string name="opt_stick_follows">Left stick follows the thumb</string>
     <string name="opt_stick_follows_hint">The left stick moves along when your thumb slides past its edge. Off: it stays in place.</string>
     <string name="opt_slot">Save state %1$d</string>

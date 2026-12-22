@@ -1660,14 +1660,11 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
-        if (a.rumbleChoice()) pageRow(R.string.opt_rumble, R.string.opt_rumble_hint, rumbleValue(), this::rumblePage);
-        else {
-            InputDevice d = ControllerInfo.firstNotPassedOn();
-            LinearLayout r = rowText(a.getString(R.string.opt_rumble),
-                    d == null ? a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
-            rumbleButton(r);
-            toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
-        }
+        InputDevice d = ControllerInfo.firstNotPassedOn();
+        LinearLayout r = rowText(a.getString(R.string.opt_rumble),
+                d == null ? a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
+        rumbleButton(r);
+        toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
         group(R.string.opt_group_touch);
         choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
@@ -1680,27 +1677,6 @@ final class OptionsMenu extends Dialog {
             if (!touchLive()) dimLast();
         }
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
-    }
-
-    private String[] rumbleTargets() {
-        return new String[] {a.getString(R.string.opt_src_auto), a.getString(R.string.opt_src_device), a.getString(R.string.opt_src_controller),
-                a.getString(R.string.opt_src_both)};
-    }
-
-    private String rumbleValue() {
-        if (!a.prefs.getBoolean("rumble", true)) return a.getString(R.string.opt_off);
-        String[] l = rumbleTargets();
-        return l[Math.max(0, Math.min(l.length - 1, a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO)))];
-    }
-
-    private void rumblePage() {
-        pageTitle(R.string.opt_rumble);
-        boolean on = a.prefs.getBoolean("rumble", true);
-        LinearLayout r = row(R.string.opt_rumble, R.string.opt_rumble_hint);
-        rumbleButton(r);
-        toggle(r, on, a::setRumble);
-        if (on) choice(R.string.cd_rumble_on, R.string.opt_rumble_on_hint, rumbleTargets(),
-                a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO), a::setRumbleOn);
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }
@@ -1732,13 +1708,6 @@ final class OptionsMenu extends Dialog {
                 a.applyControlsAppearance();
             });
             if (!live) dimLast();
-            if (a.prefs.getInt("controls_style", 0) == 1) {
-                toggle(R.string.opt_show_sticks, R.string.opt_show_sticks_hint, a.prefs.getBoolean("controls_show_sticks", true), on -> {
-                    a.prefs.edit().putBoolean("controls_show_sticks", on).apply();
-                    a.applyControlsAppearance();
-                });
-                if (!live) dimLast();
-            }
         }
     }
 
