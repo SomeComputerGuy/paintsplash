@@ -1,6 +1,8 @@
 #include "codegen.h"
 
+#include <llvm/Analysis/ValueTracking.h>
 #include <llvm/IR/Constants.h>
+#include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/LegacyPassManager.h>
@@ -54,7 +56,53 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         if (auto* sv = dyn_cast<ShuffleVectorInst>(v))
             return single(sv->getOperand(0), seen, depth + 1) && single(sv->getOperand(1), seen, depth + 1);
         if (isa<PoisonValue>(v) || isa<UndefValue>(v)) return true;
+        if (auto* b = dyn_cast<BitCastInst>(v); b && b->getSrcTy()->isIntegerTy(64))
+            return MaskedValueIsZero(b->getOperand(0), APInt(64, 0x1FFFFFFF), SimplifyQuery(b->getModule()->getDataLayout()));
         return false;
+    }
+    static bool is_float(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen) {
+        using namespace llvm;
+        if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->isFloatTy();
+        if (auto* c = dyn_cast<ConstantFP>(v)) return !c->isNaN() && single(v, seen, 0);
+        auto* p = dyn_cast<PHINode>(v);
+        if (!p || seen.size() > 32) return false;
+        if (!seen.insert(v).second) return true;
+        return all_of(p->incoming_values(), [&](Value* in) { return is_float(in, seen); });
+    }
+    static llvm::Value* as_float(llvm::Value* v, llvm::Instruction* use, llvm::DenseMap<llvm::Value*, llvm::Value*>& done) {
+        using namespace llvm;
+        Type* ty = Type::getFloatTy(v->getContext());
+        if (auto* e = dyn_cast<FPExtInst>(v)) return e->getOperand(0);
+        if (auto it = done.find(v); it != done.end()) return it->second;
+        if (auto* p = dyn_cast<PHINode>(v)) {
+            auto* n = PHINode::Create(ty, p->getNumIncomingValues(), "", p->getIterator());
+            done[v] = n;
+            for (unsigned k = 0; k < p->getNumIncomingValues(); k++)
+                n->addIncoming(as_float(p->getIncomingValue(k), p->getIncomingBlock(k)->getTerminator(), done), p->getIncomingBlock(k));
+            return n;
+        }
+        if (isa<Constant>(v)) return IRBuilder<>(use).CreateFPTrunc(v, ty);
+        auto* i = dyn_cast<Instruction>(v);
+        IRBuilder<> b(use);
+        if (i && !i->isTerminator()) b.SetInsertPoint(i->getParent(), std::next(i->getIterator()));
+        return done[v] = b.CreateFPTrunc(v, ty);
+    }
+    static bool narrow_phis(llvm::Function& f) {
+        using namespace llvm;
+        SmallVector<FPTruncInst*, 32> cuts;
+        for (BasicBlock& b : f)
+            for (Instruction& i : b)
+                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->isFloatTy() && isa<PHINode>(t->getOperand(0))) cuts.push_back(t);
+        DenseMap<Value*, Value*> done;
+        bool changed = false;
+        for (FPTruncInst* t : cuts) {
+            SmallPtrSet<Value*, 16> seen;
+            if (!single(t->getOperand(0), seen, 0)) continue;
+            t->replaceAllUsesWith(as_float(t->getOperand(0), t, done));
+            t->eraseFromParent();
+            changed = true;
+        }
+        return changed;
     }
     llvm::PreservedAnalyses run(llvm::Function& f, llvm::FunctionAnalysisManager&) {
         using namespace llvm;
@@ -62,6 +110,14 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         bool changed = false;
         for (BasicBlock& b : f)
             for (Instruction& i : make_early_inc_range(b)) {
+                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && (q->getCalledFunction()->getName() == "ppc_is_single" || q->getCalledFunction()->getName() == "ppc_is_float")) {
+                    SmallPtrSet<Value*, 16> seen;
+                    Value* v = q->getArgOperand(0);
+                    q->replaceAllUsesWith(ConstantInt::get(q->getType(), q->getCalledFunction()->getName() == "ppc_is_float" ? is_float(v, seen) : single(v, seen, 0)));
+                    q->eraseFromParent();
+                    changed = true;
+                    continue;
+                }
                 auto* bc = dyn_cast<BitCastInst>(&i);
                 if (!bc || !bc->getSrcTy()->isDoubleTy() || !bc->getDestTy()->isIntegerTy(64)) continue;
                 SmallPtrSet<Value*, 16> seen;
@@ -77,6 +133,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
                     changed = true;
                 }
             }
+        changed |= narrow_phis(f);
         return changed ? PreservedAnalyses::none() : PreservedAnalyses::all();
     }
 };

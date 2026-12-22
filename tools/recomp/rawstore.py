@@ -11,7 +11,7 @@ compiler fold such a copy into a plain 32-bit copy. This pass gives that copy ba
   stfs fN ->  st32(ea, fwN);   (only while fN still holds that lfs value)
 
 The same holds for a register whose ps0 was last set by a single-precision result (fadds & co., frsp,
-the paired-single arithmetic: ppc2c's to_single(...)): that value is exactly a single and never a
+the paired-single arithmetic: ppc2c's to_single(...), ppc_adds(...) & co.): that value is exactly a single and never a
 signalling NaN, so the host conversion gives the stfs bits and the exactness check is not needed:
 
   stfs fN ->  st32(ea, f32_as_u32((float)fN));
@@ -25,7 +25,7 @@ import re
 
 _LFS = re.compile(r"\{ double v = ldf32\(ea\); c->f\[(\d+)\]\.ps0 = v; c->f\[\1\]\.ps1 = v; \}")
 
-_SINGLE = re.compile(r"^\{ double (v0?) = to_single\(")
+_SINGLE = re.compile(r"^\{ double (v0?) = (?:to_single|ppc_(?:adds|subs|divs|muls|madds))\(")
 _STFS = re.compile(r"\bstf32\(ea, c->f\[(\d+)\]\.ps0\);")
 
 _WRITE = re.compile(r"c->f\[(\d+)\](?:\.ps0)?\s*(?:[-+*/|&^]|<<|>>)?=(?!=)")

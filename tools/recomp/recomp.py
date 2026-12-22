@@ -362,9 +362,8 @@ class Recompiler:
         with _Output(os.path.join(outdir, "funcs.h")) as f:
             gqr = ("#define PPC_GQR_STATIC_FLOAT 0x%02X\n" % self.static_float_gqrs()
                    if GQR_STATIC else "")
-            f.write('#pragma once\n%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr))
-            if ppc2c.NAN_PROPAGATION:
-                f.write('#include "ppc_nan.h"\n\n')
+            nan = "#define PPC_NAN_PROPAGATION 1\n" if ppc2c.NAN_PROPAGATION else ""
+            f.write('#pragma once\n%s%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr, nan))
             for e in self.sorted_entries:
                 f.write("void f_%08X(Cpu* __restrict c);\n" % self.sym(e))
             f.write("\n/* hooked functions: hook_X is implemented in the runtime, f_X_orig is the game's code */\n")

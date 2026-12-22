@@ -46,14 +46,6 @@ F1 = lambda n: "c->f[%d].ps1" % n
 NAN_PROPAGATION = False
 
 
-def nan2(x, y, e):
-    return "ppc_nan2(%s, %s, %s)" % (x, y, e) if NAN_PROPAGATION else e
-
-
-def nan3(a, b, c, e):
-    return "ppc_nan3(%s, %s, %s, %s)" % (a, b, c, e) if NAN_PROPAGATION else e
-
-
 def ra0(a):
     """(rA|0) operand."""
     return "0u" if a == 0 else R(a)
@@ -468,19 +460,19 @@ def translate59(w, d, a, b, cc):
     xo = (w >> 1) & 31
     fa, fb, fc = F0(a), F0(b), F0(cc)
     ex = {
-        18: nan2(fa, fb, "%s / %s" % (fa, fb)),
-        20: nan2(fa, fb, "%s - %s" % (fa, fb)),
-        21: nan2(fa, fb, "%s + %s" % (fa, fb)),
-        25: nan2(fa, fc, "%s * round25(%s)" % (fa, fc)),
-        28: nan3(fa, fb, fc, "%s * round25(%s) - %s" % (fa, fc, fb)),
-        29: nan3(fa, fb, fc, "%s * round25(%s) + %s" % (fa, fc, fb)),
-        30: nan3(fa, fb, fc, "-(%s * round25(%s) - %s)" % (fa, fc, fb)),
-        31: nan3(fa, fb, fc, "-(%s * round25(%s) + %s)" % (fa, fc, fb)),
-        24: "ppc_fres(%s)" % fb,
+        18: "ppc_divs(%s, %s)" % (fa, fb),
+        20: "ppc_subs(%s, %s)" % (fa, fb),
+        21: "ppc_adds(%s, %s)" % (fa, fb),
+        25: "ppc_muls(%s, %s)" % (fa, fc),
+        28: "ppc_madds(%s, %s, %s, 1, 0)" % (fa, fc, fb),
+        29: "ppc_madds(%s, %s, %s, 0, 0)" % (fa, fc, fb),
+        30: "ppc_madds(%s, %s, %s, 1, 1)" % (fa, fc, fb),
+        31: "ppc_madds(%s, %s, %s, 0, 1)" % (fa, fc, fb),
+        24: "to_single(ppc_fres(%s))" % fb,
     }
     if xo not in ex:
         raise Unhandled("op59 xo=%d" % xo)
-    return "{ double v = to_single(%s); %s = v; %s = v; }%s" % (ex[xo], F0(d), F1(d), fp_rc(w))
+    return "{ double v = %s; %s = v; %s = v; }%s" % (ex[xo], F0(d), F1(d), fp_rc(w))
 
 
 def translate63(w, d, a, b, cc):
@@ -488,17 +480,17 @@ def translate63(w, d, a, b, cc):
     fa, fb, fc = F0(a), F0(b), F0(cc)
     if xo5 in (18, 20, 21, 22, 23, 25, 26, 28, 29, 30, 31):
         ex = {
-            18: nan2(fa, fb, "%s / %s" % (fa, fb)),
-            20: nan2(fa, fb, "%s - %s" % (fa, fb)),
-            21: nan2(fa, fb, "%s + %s" % (fa, fb)),
+            18: "ppc_div(%s, %s)" % (fa, fb),
+            20: "ppc_double(%s - %s, %s, %s, %s)" % (fa, fb, fa, fb, fb),
+            21: "ppc_double(%s + %s, %s, %s, %s)" % (fa, fb, fa, fb, fb),
             22: "sqrt(%s)" % fb,
             23: "ppc_fsel(%s, %s, %s)" % (fa, fb, fc),
-            25: nan2(fa, fc, "%s * %s" % (fa, fc)),
+            25: "ppc_mul(%s, %s)" % (fa, fc),
             26: "ppc_frsqrte(%s)" % fb,
-            28: nan3(fa, fb, fc, "fma(%s, %s, -%s)" % (fa, fc, fb)),
-            29: nan3(fa, fb, fc, "fma(%s, %s, %s)" % (fa, fc, fb)),
-            30: nan3(fa, fb, fc, "ppc_fnm(fma(%s, %s, -%s))" % (fa, fc, fb)),
-            31: nan3(fa, fb, fc, "ppc_fnm(fma(%s, %s, %s))" % (fa, fc, fb)),
+            28: "ppc_madd(%s, %s, %s, 1, 0)" % (fa, fc, fb),
+            29: "ppc_madd(%s, %s, %s, 0, 0)" % (fa, fc, fb),
+            30: "ppc_madd(%s, %s, %s, 1, 1)" % (fa, fc, fb),
+            31: "ppc_madd(%s, %s, %s, 0, 1)" % (fa, fc, fb),
         }[xo5]
         return "%s = %s;%s" % (F0(d), ex, fp_rc(w))
     xo = (w >> 1) & 0x3FF
@@ -560,36 +552,26 @@ def translate4(w, d, a, b, cc):
     A0, A1, B0, B1, C0, C1 = F0(a), F1(a), F0(b), F1(b), F0(cc), F1(cc)
 
     def pair(e0, e1):
-        return "{ double v0 = to_single(%s), v1 = to_single(%s); %s = v0; %s = v1; }%s" % (e0, e1, F0(d), F1(d), fp_rc(w))
+        return "{ double v0 = %s, v1 = %s; %s = v0; %s = v1; }%s" % (e0, e1, F0(d), F1(d), fp_rc(w))
 
     if xo5 in (10, 11, 12, 13, 14, 15, 18, 20, 21, 23, 24, 25, 26, 28, 29, 30, 31):
-        if xo5 == 10: return "{ double v0 = to_single(%s), v1 = %s; %s = v0; %s = v1; }" % (
-            nan2(A0, B1, "%s + %s" % (A0, B1)), C1, F0(d), F1(d))
-        if xo5 == 11: return "{ double v0 = %s, v1 = to_single(%s); %s = v0; %s = v1; }" % (
-            C0, nan2(A0, B1, "%s + %s" % (A0, B1)), F0(d), F1(d))
-        if xo5 == 12: return pair(nan2(A0, C0, "%s * round25(%s)" % (A0, C0)), nan2(A1, C0, "%s * round25(%s)" % (A1, C0)))
-        if xo5 == 13: return pair(nan2(A0, C1, "%s * round25(%s)" % (A0, C1)), nan2(A1, C1, "%s * round25(%s)" % (A1, C1)))
-        if xo5 == 14: return pair(nan3(A0, B0, C0, "%s * round25(%s) + %s" % (A0, C0, B0)),
-                                  nan3(A1, B1, C0, "%s * round25(%s) + %s" % (A1, C0, B1)))
-        if xo5 == 15: return pair(nan3(A0, B0, C1, "%s * round25(%s) + %s" % (A0, C1, B0)),
-                                  nan3(A1, B1, C1, "%s * round25(%s) + %s" % (A1, C1, B1)))
-        if xo5 == 18: return pair(nan2(A0, B0, "%s / %s" % (A0, B0)), nan2(A1, B1, "%s / %s" % (A1, B1)))
-        if xo5 == 20: return pair(nan2(A0, B0, "%s - %s" % (A0, B0)), nan2(A1, B1, "%s - %s" % (A1, B1)))
-        if xo5 == 21: return pair(nan2(A0, B0, "%s + %s" % (A0, B0)), nan2(A1, B1, "%s + %s" % (A1, B1)))
+        if xo5 == 10: return pair("ppc_adds(%s, %s)" % (A0, B1), "to_single(%s)" % C1)
+        if xo5 == 11: return pair("to_single(%s)" % C0, "ppc_adds(%s, %s)" % (A0, B1))
+        if xo5 in (12, 13, 25):
+            x0, x1 = {12: (C0, C0), 13: (C1, C1), 25: (C0, C1)}[xo5]
+            return pair("ppc_muls(%s, %s)" % (A0, x0), "ppc_muls(%s, %s)" % (A1, x1))
+        if xo5 in (18, 20, 21):
+            fn = {18: "ppc_divs", 20: "ppc_subs", 21: "ppc_adds"}[xo5]
+            return pair("%s(%s, %s)" % (fn, A0, B0), "%s(%s, %s)" % (fn, A1, B1))
+        if xo5 in (14, 15, 28, 29, 30, 31):
+            x0, x1 = {14: (C0, C0), 15: (C1, C1)}.get(xo5, (C0, C1))
+            kind = "%d, %d" % (xo5 in (28, 30), xo5 in (30, 31))
+            return pair("ppc_madds(%s, %s, %s, %s)" % (A0, x0, B0, kind), "ppc_madds(%s, %s, %s, %s)" % (A1, x1, B1, kind))
         if xo5 == 23:
             return "{ double v0 = ppc_fsel(%s, %s, %s), v1 = ppc_fsel(%s, %s, %s); %s = v0; %s = v1; }" % (
                 A0, B0, C0, A1, B1, C1, F0(d), F1(d))
-        if xo5 == 24: return pair("ppc_fres(%s)" % B0, "ppc_fres(%s)" % B1)
-        if xo5 == 25: return pair(nan2(A0, C0, "%s * round25(%s)" % (A0, C0)), nan2(A1, C1, "%s * round25(%s)" % (A1, C1)))
-        if xo5 == 26: return pair("ppc_frsqrte(%s)" % B0, "ppc_frsqrte(%s)" % B1)
-        if xo5 == 28: return pair(nan3(A0, B0, C0, "%s * round25(%s) - %s" % (A0, C0, B0)),
-                                  nan3(A1, B1, C1, "%s * round25(%s) - %s" % (A1, C1, B1)))
-        if xo5 == 29: return pair(nan3(A0, B0, C0, "%s * round25(%s) + %s" % (A0, C0, B0)),
-                                  nan3(A1, B1, C1, "%s * round25(%s) + %s" % (A1, C1, B1)))
-        if xo5 == 30: return pair(nan3(A0, B0, C0, "-(%s * round25(%s) - %s)" % (A0, C0, B0)),
-                                  nan3(A1, B1, C1, "-(%s * round25(%s) - %s)" % (A1, C1, B1)))
-        if xo5 == 31: return pair(nan3(A0, B0, C0, "-(%s * round25(%s) + %s)" % (A0, C0, B0)),
-                                  nan3(A1, B1, C1, "-(%s * round25(%s) + %s)" % (A1, C1, B1)))
+        if xo5 == 24: return pair("to_single(ppc_fres(%s))" % B0, "to_single(ppc_fres(%s))" % B1)
+        if xo5 == 26: return pair("to_single(ppc_frsqrte(%s))" % B0, "to_single(ppc_frsqrte(%s))" % B1)
     if xo5 in (6, 7):  # psq_lx psq_stx psq_lux psq_stux
         xo6 = (w >> 1) & 0x3F
         upd = xo6 in (38, 39)

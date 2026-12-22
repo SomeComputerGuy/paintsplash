@@ -3,6 +3,7 @@
  * Lookup tables and algorithm from Cemu (src/Cafe/HW/Espresso/Interpreter/PPCInterpreterFPU.cpp),
  * Copyright (c) Cemu contributors, licensed under the Mozilla Public License 2.0.
  */
+#include <float.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -41,10 +42,15 @@ double ppc_frsqrte(double input) {
         return input;
     }
     if ((int64_t)x < 0) return u64_as_f64(0x7FF8000000000000ull);
-    uint32_t idx = (uint32_t)(x >> 48) & 0x1F;
+    if (e == 0) {
+        int up = __builtin_clzll(x) - 11;
+        x <<= up;
+        e = (uint32_t)(1 - up);
+    }
+    uint32_t idx = (e & 1) << 4 | ((uint32_t)(x >> 48) & 0xF);
     uint32_t step_mul = (uint32_t)(x >> 37) & 0x7FF;
     int32_t sum = (int32_t)(frsqrte_table[idx].offset - frsqrte_table[idx].step * step_mul);
-    e = 1023 - ((e - 1021) >> 1);
+    e = 1023 - (uint32_t)((int32_t)(e - 1021) >> 1);
     x &= ~(0x7FFull << 52);
     x |= (uint64_t)e << 52;
     x &= ~0xFFFFFFFFFFFFFull;
@@ -58,11 +64,13 @@ double ppc_fres(double input) {
     uint32_t step_mul = (uint32_t)(x >> 37) & 0x3FF;
     uint32_t sum = fres_table[idx].offset - (fres_table[idx].step * step_mul + 1) / 2;
     uint32_t e = (uint32_t)(x >> 52) & 0x7FF;
-    if (e == 0) return u64_as_f64(x | 0x7FF0000000000000ull);
+    if ((x << 1) == 0) return u64_as_f64(x | 0x7FF0000000000000ull);
     if (e == 0x7FF) {
         if ((x & 0xFFFFFFFFFFFFFull) == 0) return (int64_t)x < 0 ? u64_as_f64(0x8000000000000000ull) : 0.0;
         return input;
     }
+    if (e < 895) return copysign(FLT_MAX, input);
+    if (e >= 1149) return copysign(0.0, input);
     e = 2045 - e;
     x &= ~(0x7FFull << 52);
     x |= (uint64_t)e << 52;

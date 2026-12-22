@@ -21,17 +21,6 @@ static inline double ppc_nan_default(void) {
     return d;
 }
 
-static inline double ppc_nan2(double x, double y, double r) {
-    if (__builtin_expect(x != x, 0)) return ppc_nan_quiet(x);
-    if (__builtin_expect(y != y, 0)) return ppc_nan_quiet(y);
-    if (__builtin_expect(r != r, 0)) return ppc_nan_default();
-    return r;
-}
-
-static inline double ppc_nan3(double a, double b, double c, double r) {
-    if (__builtin_expect(a != a, 0)) return ppc_nan_quiet(a);
-    if (__builtin_expect(b != b, 0)) return ppc_nan_quiet(b);
-    if (__builtin_expect(c != c, 0)) return ppc_nan_quiet(c);
-    if (__builtin_expect(r != r, 0)) return ppc_nan_default();
-    return r;
+static inline double ppc_nan(double a, double b, double c) {
+    return a != a ? ppc_nan_quiet(a) : b != b ? ppc_nan_quiet(b) : c != c ? ppc_nan_quiet(c) : ppc_nan_default();
 }

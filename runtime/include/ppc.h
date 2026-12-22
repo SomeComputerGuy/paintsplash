@@ -10,6 +10,13 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifdef PPC_NAN_PROPAGATION
+#include "ppc_nan.h"
+#define PPC_NAN(r, a, b, c) ppc_nan(a, b, c)
+#else
+#define PPC_NAN(r, a, b, c) (r)
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -102,10 +109,9 @@ static inline uint32_t f32_as_u32(float f) { uint32_t u; memcpy(&u, &f, 4); retu
 
 static __attribute__((noinline, cold)) uint32_t ppc_stfs_bits_slow(uint64_t b) {
     uint32_t e = (uint32_t)(b >> 52) & 0x7FF;
-    if (e > 896 || (b & 0x7FFFFFFFFFFFFFFFull) == 0)
+    if (e > 896 || e < 874)
         return (uint32_t)((b >> 32) & 0xC0000000u) | (uint32_t)((b >> 29) & 0x3FFFFFFFu);
     uint32_t sign = (uint32_t)(b >> 32) & 0x80000000u;
-    if (e < 874) return sign;
     uint64_t frac = 0x0010000000000000ull | (b & 0x000FFFFFFFFFFFFFull);
     return sign | (uint32_t)(frac >> (897 - e + 29));
 }
@@ -114,11 +120,16 @@ static inline uint32_t ppc_stfs_bits(double d) {
     if (__builtin_expect((double)f == d, 1)) return f32_as_u32(f);
     return ppc_stfs_bits_slow(f64_as_u64(d));
 }
+static inline uint32_t ppc_psq_bits(double d) {
+    uint32_t w = ppc_stfs_bits(d);
+    return __builtin_expect(((f64_as_u64(d) >> 52) & 0x7FF) > 896, 1) ? w : w & 0x80000000u;
+}
 static inline double ppc_lfs_value(uint32_t w) {
-    if (__builtin_expect((w & 0x7FFFFFFFu) > 0x7F800000u, 0))
+    float f = u32_as_f32(w);
+    if (__builtin_expect(f != f, 0))
         return u64_as_f64(((uint64_t)(w & 0xC0000000u) << 32) | 0x3800000000000000ull |
                           ((uint64_t)(w & 0x3FFFFFFFu) << 29));
-    return (double)u32_as_f32(w);
+    return f;
 }
 static inline double ldf32(uint32_t ea) { return ppc_lfs_value(ld32(ea)); }
 static inline double ldf64(uint32_t ea) { return u64_as_f64(ld64(ea)); }
@@ -247,8 +258,75 @@ static inline double round25(double d) {
     v = (v & 0xFFFFFFFFF8000000ull) + (v & 0x8000000ull);
     return u64_as_f64(v);
 }
-static inline double to_single(double d) { return (double)(float)d; }
-static inline double ppc_fnm(double r) { volatile double v = r; double x = v; return x != x ? x : -x; }
+#define PPC_MIN_SINGLE 0x1p-126
+#define PPC_MIN_DOUBLE 0x1p-1022
+#define PPC_RARE(x) __builtin_expect(!!(x), 0)
+
+static inline double ppc_single(double r, double a, double b, double c) {
+    float f = (float)r;
+    if (PPC_RARE(!(fabsf(f) > (float)PPC_MIN_SINGLE))) {
+        if (r != r) f = (float)PPC_NAN(r, a, b, c);
+        else if (fabs(r) < PPC_MIN_SINGLE) f = copysignf(0.0f, f);
+    }
+    return f;
+}
+static inline double to_single(double d) { return ppc_single(d, d, d, d); }
+
+static inline double ppc_adds(double a, double b) { return ppc_single(a + b, a, b, b); }
+static inline double ppc_subs(double a, double b) { return ppc_single(a - b, a, b, b); }
+static inline double ppc_divs(double a, double b) { return ppc_single(a / b, a, b, b); }
+static inline double ppc_muls(double a, double c) { return ppc_single(a * round25(c), a, c, c); }
+
+static inline double ppc_towards_exact(double r, double a, double c, double b) {
+    double p = b - r, q = r + p, e = fma(a, c, p) + (b - q);
+    if (e == 0) return r;
+    return u64_as_f64(f64_as_u64(r) + ((e > 0) == (r > 0) ? 1 : -1));
+}
+static inline double ppc_madds(double a, double c, double b, int sub, int neg) {
+    const double sb = sub ? -b : b, c25 = round25(c);
+    double r = a * c25 + sb;
+    if (r != r) return (float)PPC_NAN(r, a, b, c);
+    r = to_single(r);
+    return neg ? -r : r;
+}
+
+static inline double ppc_double(double r, double a, double b, double c) {
+    if (PPC_RARE(!(fabs(r) >= PPC_MIN_DOUBLE))) return r != r ? PPC_NAN(r, a, b, c) : copysign(0.0, r);
+    return r;
+}
+static __attribute__((noinline, cold)) int ppc_madd_below(double a, double c, double b) {
+    const double s = 0x1p200;
+    if (fabs(b) == PPC_MIN_DOUBLE && fabs(a * c) < PPC_MIN_DOUBLE / 4) return a != 0 && c != 0 && copysign(1, a) * copysign(1, c) * copysign(1, b) < 0;
+    if (fabs(a) < fabs(c)) a *= s;
+    else c *= s;
+    b *= s;
+    double r = fma(a, c, b);
+    if (fabs(r) == PPC_MIN_DOUBLE * s) r = ppc_towards_exact(r, a, c, b);
+    return fabs(r) < PPC_MIN_DOUBLE * s;
+}
+static __attribute__((noinline, cold)) int ppc_div_below(double a, double b) {
+    const double s = 0x1p200;
+    return fma(fabs(b), PPC_MIN_DOUBLE * s, -fabs(a) * s) > 0;
+}
+static inline double ppc_mul(double a, double c) {
+    double r = a * c;
+    if (PPC_RARE(fabs(r) == PPC_MIN_DOUBLE) && ppc_madd_below(a, c, 0)) return copysign(0.0, r);
+    return ppc_double(r, a, c, c);
+}
+static inline double ppc_div(double a, double b) {
+    double r = a / b;
+    if (PPC_RARE(fabs(r) == PPC_MIN_DOUBLE) && ppc_div_below(a, b)) return copysign(0.0, r);
+    return ppc_double(r, a, b, b);
+}
+static inline double ppc_madd(double a, double c, double b, int sub, int neg) {
+    const double sb = sub ? -b : b;
+    double r = fma(a, c, sb);
+    if (PPC_RARE(!(fabs(r) > PPC_MIN_DOUBLE))) {
+        if (r != r) return PPC_NAN(r, a, b, c);
+        if (fabs(r) < PPC_MIN_DOUBLE || ppc_madd_below(a, c, sb)) r = copysign(0.0, r);
+    }
+    return neg ? -r : r;
+}
 
 static inline void cr_set_f(Cpu* c, int f, double a, double b) {
     int un = isnan(a) || isnan(b);
@@ -300,7 +378,7 @@ static inline double psq_dequant(uint32_t data, uint32_t type, uint32_t scale) {
     }
 }
 static inline uint32_t psq_quant(double d, uint32_t type, uint32_t scale) {
-    if (type < 4) return ppc_stfs_bits(d);
+    if (type < 4) return ppc_psq_bits(d);
     float v = (float)d;
     if (__builtin_expect(v != v, 0)) v = (f64_as_u64(d) >> 63) ? -INFINITY : INFINITY;
     float s = psq_pow2((int)((int32_t)(scale << 26) >> 26));
@@ -309,7 +387,7 @@ static inline uint32_t psq_quant(double d, uint32_t type, uint32_t scale) {
     case 5: v *= s; v = v < 0 ? 0 : v > 65535 ? 65535 : v; return (uint16_t)(uint32_t)v;
     case 6: v *= s; v = v < -128 ? -128 : v > 127 ? 127 : v; return (uint8_t)(int32_t)v;
     case 7: v *= s; v = v < -32768 ? -32768 : v > 32767 ? 32767 : v; return (uint16_t)(int32_t)v;
-    default: return ppc_stfs_bits(d);
+    default: return ppc_psq_bits(d);
     }
 }
 #ifndef PPC_GQR_STATIC_FLOAT
@@ -336,8 +414,8 @@ static inline __attribute__((always_inline)) void psq_load(Cpu* c, int fd, uint3
 }
 static inline __attribute__((always_inline)) void psq_store_l(Cpu* c, double v0, double v1, uint32_t ea, int w, int i) {
     if (((PPC_GQR_STATIC_FLOAT >> i) & 1) || __builtin_expect((c->gqr[i] & 7) < 4, 1)) {
-        st32(ea, ppc_stfs_bits(v0));
-        if (!w) st32(ea + 4, ppc_stfs_bits(v1));
+        st32(ea, ppc_psq_bits(v0));
+        if (!w) st32(ea + 4, ppc_psq_bits(v1));
         return;
     }
     uint32_t g = c->gqr[i], type = g & 7, scale = (g >> 8) & 0x3F;
