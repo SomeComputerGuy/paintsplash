@@ -2163,7 +2163,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         menuMusic();
         if (started) Native.setPaused(true);
-        if (started && Native.saveWriting()) WorkService.keepForLastSession(this);
+        if (started && (Native.saveWriting() || Native.stateWritesPending() != 0)) WorkService.keepForLastSession(this);
         if (started && menusOpen == 0 && topDialog() == null && (controls == null || !controls.editing()) && !isFinishing()) onMenu();
         if (motion != null) motion.stop();
         if (rumble != null) rumble.stop();
