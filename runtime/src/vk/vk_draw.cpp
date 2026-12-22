@@ -4149,7 +4149,8 @@ static void cache_load() {
         static Exporter exporter;
         if (template_export_request()) g_export = &exporter;
         uint32_t hdr[3];
-        for (long recAt = 0; fread(hdr, sizeof hdr, 1, f) == 1; recAt = ftell(f)) {
+        long good = 0;
+        for (long recAt = 0; good = recAt, fread(hdr, sizeof hdr, 1, f) == 1; recAt = ftell(f)) {
             if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) break;
             std::vector<uint8_t> comp(hdr[2]), raw(hdr[1]);
             if (fread(comp.data(), 1, hdr[2], f) != hdr[2]) break;
@@ -4210,6 +4211,10 @@ static void cache_load() {
                 long at = ftell(f);
                 if (at > 0) g_cache_done = (uint64_t)at;
             }
+        }
+        if (good >= 0 && (uint64_t)good < g_cache_total && !ferror(f)) {
+            LOG("[gfx] shader cache: %llu damaged bytes at the end removed", (unsigned long long)(g_cache_total - good));
+            truncate(path.c_str(), good);
         }
         if (compact) {
             // pipelines: once each, and only with both shaders kept (or used lately: head-start states)
