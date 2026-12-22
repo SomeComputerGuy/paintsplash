@@ -1486,6 +1486,14 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (id == o.room && exit == o.exit) return rules(o.when, here, score);
             return When(1);
         };
+        auto among = [&](When when, const std::string& exit) {
+            int32_t last = 4;
+            for (int v = 4; v > 0; v--)
+                if (auto o = ways.find(id + kVersions[v]); o != ways.end() && std::none_of(o->second.begin(), o->second.end(), [&](const Way& w) { return w.name == exit; })) last = v - 1;
+            if (last < 4)
+                for (auto& all : when) all.push_back({kVersion, 0, last});
+            return when;
+        };
         auto passage = [&](const Way& w, Point a) {
             const std::string other = w.to.substr(w.to.find(':') + 1);
             auto b = at.find(other);
@@ -1518,13 +1526,28 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                         auto q = at.find(o.name);
                         return base(o.to) == to && q != at.end() && std::hypot(q->second.x - a.x, q->second.y - a.y) < 1 && q->second.z - a.z > 50;
                     })) continue;
-                const When when = opens(w.name);
+                const When when = among(opens(w.name), w.name);
                 if (when.empty()) continue;
                 left.push_back({to, a, outward(w)});
                 mark(Exit, a, -1, outward(w), 0, when);
             }
         }
         for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
+        if (auto back = ways.find(id + 'R'); back != ways.end())
+            for (const Way& w : back->second) {
+                if (event(w.name) || goal(w.name) || base(w.to) == id || !ways.count(base(w.to)) || std::any_of(exits.begin(), exits.end(), [&](const Way& o) { return o.name == w.name; })) continue;
+                Bytes shape;
+                Point p;
+                if (!ui_icons::lzarc_file(content + "/arc/" + id + "R_map.lzarc", "*.csb", shape)) break;
+                const Mesh other = collision(shape);
+                float angle = w.angle;
+                auto box = other.boxes.find(w.name);
+                auto door = std::find_if(solids[id + 'R'].begin(), solids[id + 'R'].end(), [&](const Placed& o) { return o.name == w.name; });
+                if (door != solids[id + 'R'].end()) p = door->at, angle = door->turn.y + 180;
+                else if (box != other.boxes.end()) p = box->second;
+                else if (!doorway(other, w.name, p)) continue;
+                mark(Exit, p, -1, angle, 0, {{{kVersion, 4, 4}}});
+            }
         for (const char* end : kVersions)
             for (const Placed& p : solids[id + end])
                 if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);

@@ -281,7 +281,7 @@ final class LevelMap {
     }
 
     static final class State {
-        static final int NAME = 48, POSITION = 52, COUNT = 64, FLAGS = 68, PEOPLE = FLAGS + 0xBDC, PERSON = 44, SCORES = PEOPLE + 96 * PERSON, SCORE_BYTES = 0x500, SIZE = SCORES + SCORE_BYTES, SCORE = 60000, RESCUE = 70000, TEAMS = 792;
+        static final int NAME = 48, POSITION = 52, COUNT = 64, FLAGS = 68, PEOPLE = FLAGS + 0xBDC, PERSON = 44, SCORES = PEOPLE + 96 * PERSON, SCORE_BYTES = 0x500, SIZE = SCORES + SCORE_BYTES, SCORE = 60000, RESCUE = 70000, VERSION = 80000, TEAMS = 792;
         final byte[] raw = new byte[SIZE];
         private final ByteBuffer b = ByteBuffer.wrap(raw);
 
@@ -310,9 +310,15 @@ final class LevelMap {
         }
 
         int value(int n) {
+            if (n == VERSION) return version();
             if (n >= RESCUE) return b.getInt(SCORES + TEAMS + 16 * ((n - RESCUE) / 64) + 4 * ((n - RESCUE) % 64 / 16)) >> 2 * ((n - RESCUE) % 16) & 3;
             if (n >= SCORE) return n - SCORE < SCORE_BYTES ? raw[SCORES + n - SCORE] & 255 : -1;
             return flag(n) ? 1 : 0;
+        }
+
+        private int version() {
+            String m = map();
+            return m.endsWith("_A_PM") ? 3 : m.endsWith("_PM") ? 2 : m.endsWith("_A") ? 1 : m.endsWith("R") ? 4 : 0;
         }
 
         int people() { return b.getInt(COUNT); }

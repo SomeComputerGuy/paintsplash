@@ -33,7 +33,7 @@ struct Toad {
     int32_t many;
     When when;
 };
-constexpr int32_t kScore = 60000, kRescue = 70000;
+constexpr int32_t kScore = 60000, kRescue = 70000, kVersion = 80000;
 struct Ground {
     float lo[3] = {}, hi[3] = {};
     std::vector<float> floor;
