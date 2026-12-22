@@ -2323,7 +2323,7 @@ void fg_wait_present(bool idle) {
 
 void fg_wait_images() {
     std::unique_lock<std::mutex> lk(g_fgq_mutex);
-    g_fgq_cv.wait_for(lk, std::chrono::milliseconds(250), [] { return g_fgq.empty() || !g_fg_busy; });
+    while (!g_fgq_cv.wait_for(lk, std::chrono::seconds(2), [] { return g_fgq.size() + g_fg_busy <= 1; })) LOG("[fg] waiting for the present thread");
 }
 
 void destroy_composite() {
