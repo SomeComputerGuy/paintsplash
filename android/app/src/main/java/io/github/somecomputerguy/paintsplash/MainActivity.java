@@ -2833,6 +2833,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int PICK_DLL = 1;
     static final String[] FG_FLOW_SCALES = {"0.25", "0.5", "0.75", "1"};
 
+    String flowScale() {
+        Object v = prefs.getAll().get("fg_flow_scale");
+        return java.util.Arrays.asList(FG_FLOW_SCALES).contains(v) ? (String) v : "0.5";
+    }
+
     static File frameGenDll(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
     private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll(this).exists() && frameGenAllowed(); }
@@ -2890,7 +2895,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("PAINTSPLASH_LSFG_DLL", frameGenDll(this).getAbsolutePath());
         setenv("PAINTSPLASH_LSFG_MULTIPLIER", String.valueOf(prefs.getInt("fg_multiplier", 2)));
         setenv("PAINTSPLASH_LSFG_QUALITY", prefs.getBoolean("fg_quality", false) ? "1" : "0");
-        setenv("PAINTSPLASH_LSFG_FLOW_SCALE", prefs.getString("fg_flow_scale", "0.5"));
+        setenv("PAINTSPLASH_LSFG_FLOW_SCALE", flowScale());
         setenv("PAINTSPLASH_LSFG_UI_DETECTION", prefs.getBoolean("fg_ui_detection", true) ? "1" : "0");
     }
 
@@ -2910,7 +2915,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the frame generation settings as they are now, applied from the game's next frame on */
     private void applyFrameGenNow() {
         Native.applyFrameGen(frameGenOn(), frameGenDll(this).getAbsolutePath(), prefs.getBoolean("fg_quality", false),
-                Float.parseFloat(prefs.getString("fg_flow_scale", "0.5")), prefs.getInt("fg_multiplier", 2),
+                Float.parseFloat(flowScale()), prefs.getInt("fg_multiplier", 2),
                 prefs.getBoolean("fg_ui_detection", true));
     }
 
@@ -2944,7 +2949,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setFrameGenFlow(String scale) {
-        if (scale.equals(prefs.getString("fg_flow_scale", "0.5"))) return;
+        if (scale.equals(flowScale())) return;
         prefs.edit().putString("fg_flow_scale", scale).commit();
         frameGenChanged();
     }

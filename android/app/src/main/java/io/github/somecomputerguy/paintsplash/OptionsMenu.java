@@ -902,7 +902,7 @@ final class OptionsMenu extends Dialog {
         if (!live) dimLast();
         String[] flows = new String[MainActivity.FG_FLOW_SCALES.length];
         for (int i = 0; i < flows.length; i++) flows[i] = Math.round(Float.parseFloat(MainActivity.FG_FLOW_SCALES[i]) * 100) + "%";
-        choice(R.string.opt_fg_flow, R.string.opt_fg_flow_hint, flows, indexOf(MainActivity.FG_FLOW_SCALES, a.prefs.getString("fg_flow_scale", "0.5"), 1),
+        choice(R.string.opt_fg_flow, R.string.opt_fg_flow_hint, flows, indexOf(MainActivity.FG_FLOW_SCALES, a.flowScale(), 1),
                 i -> a.setFrameGenFlow(MainActivity.FG_FLOW_SCALES[i]));
         if (!live) dimLast();
         toggle(R.string.opt_fg_ui, R.string.opt_fg_ui_hint, a.prefs.getBoolean("fg_ui_detection", true), on -> a.setFrameGen("fg_ui_detection", on));
