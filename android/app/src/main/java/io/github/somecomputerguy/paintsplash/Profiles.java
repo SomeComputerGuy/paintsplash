@@ -7,7 +7,7 @@ import java.util.Map;
 final class Profiles {
     private Profiles() {}
 
-    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120";
+    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", CHANGED = "profile_changed";
     static final int CUSTOM = 0, AYN_THOR = 1, COUNT = 2;
 
     static final Object[][] THOR = {
@@ -105,12 +105,12 @@ final class Profiles {
         if (key == null || key.equals(KEY)) return;
         int now = current(p);
         int next = afterChange(now, key, p.getAll().get(key));
-        if (next != now) p.edit().putInt(KEY, next).apply();
+        if (next != now) p.edit().putInt(KEY, next).putBoolean(CHANGED, true).apply();
     }
 
     static void apply(MainActivity a, int profile) {
-        SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile);
-        if (profile != CUSTOM && current(a.prefs) == CUSTOM)
+        SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile).remove(CHANGED);
+        if (profile != CUSTOM && current(a.prefs) == CUSTOM && !(a.prefs.getBoolean(CHANGED, false) && a.prefs.contains(OWN)))
             e.putString(OWN, pack(a.prefs.getAll(), Native::getOption)).putBoolean(OWN_120, a.prefs.getBoolean(FrameRate.KEY_120, false));
         if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, false);
         else if (a.prefs.contains(OWN)) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false));
