@@ -680,6 +680,7 @@ void ax_ss_save(ss::Writer& w) {
     w.u32(g_frame_cb);
     w.pod(g_aux_drc_cb); w.pod(g_aux_drc_user); w.pod(g_aux_rmt_cb); w.pod(g_aux_rmt_user);
     w.u32(g_default_mixer); w.u32(g_drc_vs_mode);
+    w.pod(g_drc_main);
 }
 bool ax_running() { return g_running; }
 bool ax_ss_check(ss::Reader r, std::string& why) {
@@ -716,7 +717,7 @@ void ax_ss_load(ss::Reader& r) {
     g_user_prot_n = 0;
     for (auto& e : g_voice_prot) e = ProtEntry{};
     memset(g_up_hist, 0, sizeof g_up_hist);
-    memset(g_drc_main, 0, sizeof g_drc_main);
+    r.bytes(g_drc_main, sizeof g_drc_main);
     memset(g_gamepad_only_hist, 0, sizeof g_gamepad_only_hist);
     audio::flush();
 }
