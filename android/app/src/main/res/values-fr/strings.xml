@@ -671,4 +671,5 @@
     <string name="reset_settings_go">Réinitialiser</string>
     <string name="manual_missing">Impossible d\'ouvrir le mode d\'emploi : il manque dans votre copie du jeu, ou cet appareil n\'a pas de WebView.</string>
     <string name="mic_hold">Maintenez A pour crier !</string>
+    <string name="away_touch">Touchez cet écran pour continuer.</string>
 </resources>

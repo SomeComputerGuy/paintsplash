@@ -671,4 +671,5 @@
     <string name="reset_settings_go">Restablecer</string>
     <string name="manual_missing">No se puede abrir el manual: falta en tu copia del juego o este dispositivo no tiene WebView.</string>
     <string name="mic_hold">¡Mantén A para gritar!</string>
+    <string name="away_touch">Toca esta pantalla para continuar.</string>
 </resources>

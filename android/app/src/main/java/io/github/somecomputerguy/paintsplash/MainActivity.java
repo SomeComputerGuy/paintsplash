@@ -2070,6 +2070,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            awayTouch = awayHint.shown();
+            setAway(false);
+        }
+        if (awayTouch) return true;
         if (putDown()) return super.dispatchTouchEvent(e);
         // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
         // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
@@ -2244,6 +2249,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onPause() {
         super.onPause();
         resumed = false;
+        keyHandler.removeCallbacks(awayCheck);
+        setAway(false);
         if (started && Native.startHoldState() == 0) continued();
         keepScreenOn();
         // Android may end the app any time once it's in the background, without a word: the moment it
@@ -2284,6 +2291,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onResume();
         resumed = true;
         leaveSaved = false;
+        keyHandler.postDelayed(awayCheck, AWAY_RESUME_MS);
         menuPace();
         updateDrcDisplay();
         keepScreenOn();
@@ -3800,6 +3808,42 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putBoolean("plus_hint", true).apply();
         plusHint.show((FrameLayout) surface.getParent(), getString(R.string.plus_hint));
         keyHandler.postDelayed(() -> plusHint.show(null, null), 8000);
+    }
+
+    private final MicHint awayHint = new MicHint();
+    private boolean topResumed = true, awayTouch;
+    private FrameLayout awayCover;
+    private final Runnable awayCheck = () -> setAway(started && resumed && !topResumed && !isFinishing());
+
+    @Override
+    public void onTopResumedActivityChanged(boolean top) {
+        super.onTopResumedActivityChanged(top);
+        topResumed = top;
+        keyHandler.removeCallbacks(awayCheck);
+        keyHandler.postDelayed(awayCheck, AWAY_MS);
+    }
+
+    private static final long AWAY_MS = 300, AWAY_RESUME_MS = 1000;
+
+    private void setAway(boolean on) {
+        android.app.Dialog top = topDialog();
+        View over = top != null && top.getWindow() != null ? top.getWindow().getDecorView() : surface == null ? null : (View) surface.getParent();
+        boolean frame = over instanceof FrameLayout;
+        if (on == awayHint.shown() || on && !frame) return;
+        if (on) holdMenuPause();
+        else releaseMenuPause();
+        if (awayCover != null) ((android.view.ViewGroup) awayCover.getParent()).removeView(awayCover);
+        awayCover = null;
+        if (on && top != null) {
+            awayCover = new FrameLayout(this);
+            awayCover.setOnTouchListener((v, e) -> {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) setAway(false);
+                return true;
+            });
+            ((FrameLayout) over).addView(awayCover, -1, -1);
+            over = awayCover;
+        }
+        awayHint.show(frame ? (FrameLayout) over : null, on ? getString(R.string.away_touch) : null);
     }
 
     /** the game listens to the GamePad's microphone, or stopped */

@@ -658,4 +658,5 @@
     <string name="reset_settings_go">Сбросить</string>
     <string name="manual_missing">Не удалось открыть руководство: его нет в вашей копии игры или на устройстве нет WebView.</string>
     <string name="mic_hold">Удерживайте A, чтобы крикнуть!</string>
+    <string name="away_touch">Коснитесь этого экрана, чтобы продолжить.</string>
 </resources>
