@@ -206,6 +206,7 @@ struct RecordJob {
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
     uint32_t imageIndex = 0;
     std::atomic<bool>* presentOutdated = nullptr;
+    VkFence frameEnd = VK_NULL_HANDLE;
     std::vector<Chunk*> chunks;
     std::vector<VkDescriptorPool> pools;
     std::vector<std::function<void()>> done;
@@ -234,6 +235,8 @@ uint64_t thread_cpu_ns() {
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
     return uint64_t(ts.tv_sec) * 1000000000ull + ts.tv_nsec;
 }
+
+void submit_frame_end(VkFence f);
 
 void record_thread_main() {
     platform::set_thread_name("GX2 record");
@@ -270,6 +273,13 @@ void record_thread_main() {
             if (r == VK_ERROR_OUT_OF_DATE_KHR && job.presentOutdated)
                 job.presentOutdated->store(true, std::memory_order_release);
             if (job.countPresent) count_present();
+            {
+                std::lock_guard<std::mutex> lk(g_record_mutex);
+                g_record_present_done = job.presentId;
+            }
+            g_record_cv.notify_all();
+        } else if (job.frameEnd) {
+            submit_frame_end(job.frameEnd);
             {
                 std::lock_guard<std::mutex> lk(g_record_mutex);
                 g_record_present_done = job.presentId;
@@ -399,6 +409,18 @@ void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t
     job.swapchain = swapchain;
     job.imageIndex = imageIndex;
     job.presentOutdated = outdated;
+    {
+        std::lock_guard<std::mutex> lk(g_record_mutex);
+        job.presentId = ++g_record_present_next;
+        g_record_jobs.push_back(std::move(job));
+    }
+    g_record_cv.notify_all();
+}
+
+void enqueue_record_frame_end(VkFence f) {
+    start_record_thread();
+    RecordJob job;
+    job.frameEnd = f;
     {
         std::lock_guard<std::mutex> lk(g_record_mutex);
         job.presentId = ++g_record_present_next;
@@ -3102,6 +3124,16 @@ void frame_waiter_thread() {
     }
 }
 
+void submit_frame_end(VkFence f) {
+    {
+        std::lock_guard<std::mutex> lk(R.queueMutex);
+        VK_CHECK(vkQueueSubmit(R.queue, 0, nullptr, f));
+    }
+    std::lock_guard<std::mutex> lk(g_fw_mutex);
+    g_fw_pending.push_back(f);
+    g_fw_cv.notify_one();
+}
+
 // after the frame's work has been submitted: queue order makes this fence signal once it is done
 void signal_frame_end() {
     static std::once_flag once;
@@ -3118,13 +3150,8 @@ void signal_frame_end() {
         VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         VK_CHECK(vkCreateFence(R.device, &fi, nullptr, &f));
     }
-    {
-        std::lock_guard<std::mutex> lk(R.queueMutex);
-        VK_CHECK(vkQueueSubmit(R.queue, 0, nullptr, f));
-    }
-    std::lock_guard<std::mutex> lk(g_fw_mutex);
-    g_fw_pending.push_back(f);
-    g_fw_cv.notify_one();
+    if (rec::enabled()) enqueue_record_frame_end(f);
+    else submit_frame_end(f);
 }
 }  // namespace
 
