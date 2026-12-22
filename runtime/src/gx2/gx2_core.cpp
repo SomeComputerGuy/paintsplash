@@ -24,6 +24,7 @@
 #include "../title_view.h"
 #include "../game_state.h"
 #include "../one_picture.h"
+#include "../scene_camera.h"
 #include "../savestate.h"
 #include <unistd.h>
 #include "mem_writes.h"
@@ -36,8 +37,8 @@ using namespace Latte;
 #ifdef __ANDROID__
 #include "../vk/vk_window.h"
 namespace gfx::rp {  // 60 fps (generated), vk/reproj.cpp
-void layout_root(const uint32_t* regs, bool tv);
-void note_camera(const float eye[3], const float center[3], const float up[3], float fovy, float znear, float zfar);
+bool enabled();
+void note_camera(const scene_camera::View& v);
 }  // namespace gfx::rp
 #endif
 
@@ -278,6 +279,7 @@ static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
     case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_DRC_FILL:
+    case OP_FRAMEGEN_CAMERA:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
     default:
@@ -359,26 +361,15 @@ void emit(Op op, const uint32* payload, uint32 n) { emit2(op, false, 0, payload,
 void emit_now(Op op, const uint32_t* payload, uint32_t n) { emit2_unrecorded(op, false, 0, payload, n); }
 
 // host-only commands never go into display lists
-static void emit_host(Op op, std::initializer_list<uint32> payload) {
+static void emit_host(Op op, const void* payload, uint32 n) {
     if (g_render_thread) {
-        enqueue(op, payload.begin(), (uint32)payload.size());
+        enqueue(op, (const uint32*)payload, n);
         return;
     }
     std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
-    execute_one(op, payload.begin(), (uint32)payload.size());
+    execute_one(op, (const uint32*)payload, n);
 }
-
-// 60 fps (generated, vk/reproj.cpp): the 3D camera of the frame being drawn, in order with its drawing
-void framegen_camera(const float v[12]) {
-    uint32 w[12];
-    memcpy(w, v, sizeof w);
-    if (g_render_thread) {
-        enqueue(OP_FRAMEGEN_CAMERA, w, 12);
-        return;
-    }
-    std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
-    execute_one(OP_FRAMEGEN_CAMERA, w, 12);
-}
+static void emit_host(Op op, std::initializer_list<uint32> payload) { emit_host(op, payload.begin(), (uint32)payload.size()); }
 
 void warm_while_held() { emit_host(OP_WARM, {}); }
 void sync_render() { BlockingScope b; render_sync(); }
@@ -513,19 +504,12 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         }
         break;
     }
-    case OP_LAYOUT_ROOT: {
-        uint32 w = g_regs[mmCB_COLOR0_TILE] & 0xFFFF, h = g_regs[mmCB_COLOR0_FRAG];
-#ifdef __ANDROID__
-        gfx::rp::layout_root(g_regs, gfx::target_is_tv(w, h));  // the scene is complete: copied aside (reproj.cpp)
-#endif
-        break;
-    }
 #ifdef __ANDROID__
     case OP_FRAMEGEN_CAMERA:
-        if (n >= 12) {
-            float v[12];
-            memcpy(v, p, sizeof v);
-            gfx::rp::note_camera(v, v + 3, v + 6, v[9], v[10], v[11]);
+        if (n * 4 == sizeof(scene_camera::View)) {
+            scene_camera::View v;
+            memcpy(&v, p, sizeof v);
+            gfx::rp::note_camera(v);
         }
         break;
 #endif
@@ -963,6 +947,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     game_state::on_swap();
     one_picture::on_swap();
 #ifdef __ANDROID__
+    if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
     emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF)))});
 #else

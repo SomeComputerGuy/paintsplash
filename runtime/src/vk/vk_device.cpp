@@ -2312,7 +2312,8 @@ void fg_present_thread() {
             size_t n = job.images.size();
             for (size_t k = 0; k < n; k++) {
                 if (k) std::this_thread::sleep_until(job.arrival + std::chrono::duration<double>(interval * k / n));
-                if (fg_present(job.images[k]) == FgShow::SHOWN) fg_count_present(k + 1 < n);
+                if (k && job.images[k] == job.images[k - 1]) continue;
+                if (fg_present(job.images[k]) == FgShow::SHOWN) fg_count_present((int)k != job.real);
             }
         }
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
@@ -2534,14 +2535,20 @@ bool present_frame_fg() {
     if (rp::enabled()) {
         float rect[4];
         fit(tvRect, (float)R.tv.img.width / std::max(1u, R.tv.img.height), rect, {w, h}, g_tv_aspect.load(std::memory_order_relaxed));
+        VkRect2D window{};
+        if (secondDrawn) {
+            const TrimRect r = quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, 0, true);
+            window = {{r.x0, r.y0}, {(uint32_t)(r.x1 - r.x0), (uint32_t)(r.y1 - r.y0)}};
+        }
         int steps = gen_multiplier();
         if (refresh_clock::Clock v; job.paced && refresh_clock::read(v)) {
             steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
             generate = steps > 1;
         }
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, kUpscaleSharpness, generate && R.tv.img.image && tvRect.w >= 0, steps);
+        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, window, kUpscaleSharpness, generate && R.tv.img.image && tvRect.w >= 0 && !hideTv, steps);
+        job.real = rp::real_slot((int)job.images.size());
         if (job.paced && !job.images.empty()) {
-            const Image* real = job.images[job.images.size() > 1 ? rp::real_slot((int)job.images.size()) : 0];
+            const Image* real = job.images[job.images.size() > 1 ? job.real : 0];
             job.real = rp::real_slot(steps);
             job.images.resize(steps, nullptr);
             for (int k = 0; k < steps; k++)
@@ -2795,7 +2802,7 @@ void clear_depth_stencil(const uint32_t* regs, uint32_t db, float depth, uint32_
     if ((flags & 1) && s && s->addr == R.mainDepthAddr && rp::enabled()) {
         static uint64_t lastFrame = ~0ull;
         static uint32_t lastAddr = 0;
-        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::keep_depth(s);
+        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(regs, s);
         lastFrame = R.frame;
         lastAddr = s->addr;
     }
@@ -2868,6 +2875,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     Surface* s = surface_from_color_buffer(cb);
     if (log_this_frame()) LOG("[scan] copy %08X (%ux%u) to %s", cb, s ? s->img.width : 0, s ? s->img.height : 0, (target & 1) ? "TV" : "DRC");
     if (!s || !s->img.image) return;
+    if (target & 1) rp::tv_picture(s->addr);
     if ((target & 1) && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed)) {
         g_pending_tv_s = s;
         g_pending_tv_addr = s->addr;

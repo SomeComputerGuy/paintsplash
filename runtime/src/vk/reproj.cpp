@@ -1,6 +1,7 @@
 #include "reproj.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -42,111 +43,11 @@ void main() {
 }
 )glsl";
 
-// window picture uv -> the generated window picture. p.rect: where the TV picture lies in the window
-// (uv); t: tanX, tanY, HUD difference threshold, unused; z: near, far, depth usable, unused;
-// r0..r2: rows of H (the generated camera's axes in the real camera's space), .w: its eye there
-const char* kWarp = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D comp;      // the window picture (display encoded)
-layout(set=0,binding=1) uniform sampler2D depthImg;  // the scene's depth (TV picture space)
-layout(set=0,binding=2) uniform sampler2D hudMask;   // where the HUD is, a quarter of the TV picture's size (kHudMask)
-layout(set=0,binding=3) uniform sampler2D unused3;
-layout(set=0,binding=4) uniform sampler2D flowImg;   // objects' own movement per 16x16 block (kFlow)
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
-// the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
-// the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
-// stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
-vec4 gatherDepth(vec2 q) {
- ivec2 sz = textureSize(depthImg, 0), b = ivec2(floor(q * vec2(sz) - 0.5));
- ivec2 lo = ivec2(0), hi = sz - 1;
- return vec4(texelFetch(depthImg, clamp(b + ivec2(0, 1), lo, hi), 0).r, texelFetch(depthImg, clamp(b + ivec2(1, 1), lo, hi), 0).r,
-             texelFetch(depthImg, clamp(b + ivec2(1, 0), lo, hi), 0).r, texelFetch(depthImg, clamp(b, lo, hi), 0).r);
-}
-// the nearest depth of the 2x2 pixels around q: the game's outlines around characters lie on the
-// background's depth and would otherwise move with the background (depth range [-1,1] as GX2)
-float viewDepth(vec2 q) {
- vec4 m = gatherDepth(q);
- float d = min(min(m.x, m.y), min(m.z, m.w)), n = p.z.x, f = p.z.y;
- return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
-}
-float follows(float z, vec2 q) {
- if (p.a.y < 0.5 || p.a.x <= 0.0) return 0.0;
- float r = abs(log(max(z, 1e-3) / p.a.x));
- vec2 d = (q - 0.5) * vec2(p.t.x / p.t.y, 1.0);
- return (1.0 - smoothstep(0.35, 0.75, r)) * (1.0 - smoothstep(0.12, 0.24, length(d)));
-}
-// where the real picture's pixel q (TV uv), at view depth z, is in the generated picture
-vec2 toGenCam(vec2 q, float z);
-vec2 toGen(vec2 q, float z, float fw) { return mix(toGenCam(q, z), q, fw); }
-vec2 toGenCam(vec2 q, float z) {
- vec3 P = vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) * z - vec3(p.r0.w, p.r1.w, p.r2.w);
- vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + p.r2.xyz * P.z;
- if (g.z > -1e-4) return q;
- return vec2(g.x / (-g.z) / p.t.x * 0.5 + 0.5, 0.5 - g.y / (-g.z) / p.t.y * 0.5);
-}
-// the share of the movement (z.w: the generated picture's time) of the object at q beyond the camera's (TV uv), where q's depth is its block's
-// (characters and enemies: with the camera's movement alone they stood still in the in-between frame,
-// then jumped: 30 fps motion)
-vec2 objectMove(vec2 q, float z, float fw) {
- if (p.z.w == 0.0) return vec2(0.0);
- vec4 f = textureLod(flowImg, q, 0.0);
- if (f.w < 0.5) return vec2(0.0);
- float bz = p.z.x * exp(f.z * log(p.z.y / p.z.x));
- if (abs(z - bz) > 0.15 * bz) return vec2(0.0);
- return f.xy * p.z.w * (1.0 - fw);  // (what follows the camera already keeps its place)
-}
-// the HUD and a few pixels around it (glows, outlines and their soft edges): the mask's texels cover
-// 4x4 TV pixels, its bilinear tap anything within one texel of them
-bool hud(vec2 q) { return textureLod(hudMask, q, 0.0).r > 0.01; }
-// the window picture's pixel nearest to q, unfiltered: bilinear resampling softened fine detail (water,
-// grass, distant edges) in every other frame, which shimmered; the movement is rounded to whole pixels
-vec4 window(vec2 q) {
- ivec2 sz = textureSize(comp, 0);
- return texelFetch(comp, clamp(ivec2((p.rect.xy + q * p.rect.zw) * vec2(sz)), ivec2(0), sz - 1), 0);
-}
-void main() {
- vec2 tv = (uv - p.rect.xy) / p.rect.zw;
- if (p.z.z < 0.5 || any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0))) || hud(tv)) {
-  result = textureLod(comp, uv, 0.0);  // outside the TV picture, without a depth buffer, or the HUD: unmoved
-  return;
- }
- vec2 q = tv;  // the source pixel that lands here: a few fixed-point steps of the motion
- vec2 raw = tv;
- for (int i = 0; i < 3; i++) {
-  float z = viewDepth(q), fw = follows(z, q);
-  raw = tv - (toGen(q, z, fw) - q) - objectMove(q, z, fw);
-  q = clamp(raw, vec2(0.0), vec2(1.0));
- }
- // it would come from outside the real picture (the edge while the camera turns): the edge of the
- // picture along the movement (q is clamped to it). The real picture's own pixel there, as before,
- // showed what lies next to the edge twice (a boat, a sign) in a band as wide as half the camera's
- // step: up to a tenth of the screen in a fast turn
- if (hud(q)) {  // the scene there is hidden under the HUD: the nearest visible scene along the motion
-  vec2 px = 1.0 / vec2(textureSize(depthImg, 0));
-  vec2 d = q - tv;
-  float l = length(d / px);
-  d = l > 0.5 ? d / l : vec2(px.x, 0.0);
-  for (int k = 1; k <= 8; k++) {
-   vec2 a = clamp(q + d * float(k * 12), vec2(0.0), vec2(1.0));
-   if (!hud(a)) { q = a; break; }
-   a = clamp(q - d * float(k * 12), vec2(0.0), vec2(1.0));
-   if (!hud(a)) { q = a; break; }
-  }
- }
- result = window(q);
- if (p.t.w > 0.5) result.rgb *= vec3(1.0, 0.6, 0.6);
-}
-)glsl";
-
-
 const char* kGridVertex = R"glsl(#version 450
-layout(set=0,binding=1) uniform sampler2D depthImg;
-layout(set=0,binding=4) uniform sampler2D flowImg;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
+layout(set=0,binding=0) uniform sampler2D depthImg;
+layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; vec4 who; } p;
 layout(location=0) out vec2 src;
-layout(location=1) out vec3 farSrc;  // src weighted by depth^4: a gap's triangle takes the far side
-layout(location=2) out vec4 dbg;
+layout(location=1) out float away;
 // the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
 // the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
 // stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
@@ -161,25 +62,19 @@ float viewDepth(vec2 q) {
  float d = min(min(m.x, m.y), min(m.z, m.w)), n = p.z.x, f = p.z.y;
  return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
 }
-float follows(float z, vec2 q) {
- if (p.a.y < 0.5 || p.a.x <= 0.0) return 0.0;
- float r = abs(log(max(z, 1e-3) / p.a.x));
- vec2 d = (q - 0.5) * vec2(p.t.x / p.t.y, 1.0);
- return (1.0 - smoothstep(0.35, 0.75, r)) * (1.0 - smoothstep(0.12, 0.24, length(d)));
-}
-vec2 toGenCam(vec2 q, float z) {
- vec3 P = vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) * z - vec3(p.r0.w, p.r1.w, p.r2.w);
+vec3 view(vec2 q, float z) { return vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) * z; }
+vec2 toGen(vec2 q, vec3 at) {
+ vec3 P = at - vec3(p.r0.w, p.r1.w, p.r2.w);
  vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + p.r2.xyz * P.z;
  if (g.z > -1e-4) return q;
  return vec2(g.x / (-g.z) / p.t.x * 0.5 + 0.5, 0.5 - g.y / (-g.z) / p.t.y * 0.5);
 }
-vec2 objectMove(vec2 q, float z, float fw) {
- if (p.z.w == 0.0) return vec2(0.0);
- vec4 f = textureLod(flowImg, q, 0.0);
- if (f.w < 0.5) return vec2(0.0);
- float bz = p.z.x * exp(f.z * log(p.z.y / p.z.x));
- if (abs(z - bz) > 0.15 * bz) return vec2(0.0);
- return f.xy * p.z.w * (1.0 - fw);
+bool isMario(vec3 at) {
+ if (p.who.w < 0.5) return false;
+ vec3 up = vec3(p.t.zw, p.a.y), d = at - p.who.xyz;
+ float h = dot(d, up);
+ vec3 ahead = normalize(vec3(0.0, 0.0, -1.0) + up.z * up);
+ return h > 0.035 && h < 4.4 && abs(d.x) < 1.6 && abs(dot(d, ahead)) < 0.35;
 }
 void main() {
  // (unsigned: a signed division by a variable is what some mobile shader compilers get wrong)
@@ -188,24 +83,20 @@ void main() {
  float m = p.rect.z;
  vec2 q = g * (1.0 + 2.0 * m) - m;
  vec2 qc = clamp(q, vec2(0.0), vec2(1.0));
- float z = viewDepth(qc), fw = follows(z, qc);
- vec2 d = mix(toGenCam(q, z), q, fw) + objectMove(qc, z, fw);
+ float z = viewDepth(qc);
+ vec2 d = toGen(q, view(q, z) + (isMario(view(qc, z)) ? vec3(p.z.zw, p.a.x) : vec3(0.0)));
  src = qc;
- vec4 fm = textureLod(flowImg, qc, 0.0);
- dbg = vec4(fm.w > 0.75 ? 1.0 : 0.0, fm.w > 0.25 && fm.w < 0.75 ? 1.0 : 0.0, fm.w < 0.25 ? 1.0 : 0.0, length(fm.xy) > 0.002 ? 1.0 : 0.0);
- float w = pow(clamp(z, 1.0, 1e5) / 100.0, 4.0);
- farSrc = vec3(qc * w, w);
+ away = log(max(z, p.z.x));
  gl_Position = vec4(d * 2.0 - 1.0, clamp(log(max(z, p.z.x) / p.z.x) / log(p.z.y / p.z.x), 0.0, 1.0) * 0.99, 1.0);
 }
 )glsl";
 
 // the scene's pixel the mesh brings here (display encoded, as the window picture); a.z: sRGB scan buffer
 const char* kGridFragment = R"glsl(#version 450
-layout(set=0,binding=3) uniform sampler2D sceneImg;
+layout(set=0,binding=1) uniform sampler2D sceneImg;
 layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
 layout(location=0) in vec2 src;
-layout(location=1) in vec3 farSrc;
-layout(location=2) in vec4 dbg;
+layout(location=1) in float away;
 layout(location=0) out vec4 result;
 vec3 enc(vec3 c) {
  return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
@@ -213,17 +104,14 @@ vec3 enc(vec3 c) {
 )glsl" RP_CUBIC R"glsl(void main() {
  vec2 ds = vec2(textureSize(sceneImg, 0));
  vec2 dx = dFdx(src) * ds, dy = dFdy(src) * ds;
- // scene texels per pixel: about 1 where the mesh only moved; far less where a triangle spans a gap
- float area = abs(dx.x * dy.y - dx.y * dy.x);
- // a gap (stretched between something near and what is behind it) shows what is behind
- bool gap = area < 0.15;
+ float det = dx.x * dy.y - dx.y * dy.x;
+ vec2 g = vec2(dFdx(away) * dy.y - dFdy(away) * dx.y, dFdy(away) * dx.x - dFdx(away) * dy.x);
+ bool gap = length(dx - vec2(1.0, 0.0)) + length(dy - vec2(0.0, 1.0)) > 0.3 && length(g) > 0.004 * abs(det);
+ vec2 behind = src + (gap ? normalize(g) * sign(det) * 4.0 / ds : vec2(0.0));
  vec2 sub = fract(src * ds - 0.5);
  sub = 4.0 * sub * (1.0 - sub);
  gl_FragDepth = gap ? 0.995 : gl_FragCoord.z;
- result = vec4(enc(gap ? textureLod(sceneImg, farSrc.xy / max(farSrc.z, 1e-30), 0.0).rgb : cubic(sceneImg, src, max(sub.x, sub.y))), 1.0);
- // debug: red sure, green spread, blue undecided; bright where it moves on its own
- if (p.rect.w > 1.5) result.rgb = vec3(gl_FragCoord.z / 0.99);  // debug 2: the depth (log scale)
- else if (p.rect.w > 0.5) result.rgb = mix(result.rgb, dbg.rgb * (0.4 + 0.6 * dbg.w), 0.6);
+ result = vec4(enc(gap ? textureLod(sceneImg, behind, 0.0).rgb : cubic(sceneImg, src, max(sub.x, sub.y))), 1.0);
 }
 )glsl";
 
@@ -255,188 +143,6 @@ vec3 enc(vec3 c) {
 }
 )glsl";
 
-// The in-between picture with the HUD's coverage (vk_draw.cpp, hud coverage): covImg holds how much
-// of the scene the HUD covers at each TV pixel, sceneImg the scene before the HUD. Where nothing
-// covers it the scene is reprojected as in kWarp; where the HUD covers it fully the pixel stays;
-// in between (translucent HUD parts, soft edges) the scene's change shows through by the share the
-// HUD leaves of it: picture + (scene moved - scene) * (1 - coverage). The scene under an opaque
-// HUD part is known (sceneImg): no search for a visible pixel. a.z: the scan buffer is sRGB (the
-// window picture is encoded, the scene not).
-const char* kWarpCov = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D comp;
-layout(set=0,binding=1) uniform sampler2D depthImg;
-layout(set=0,binding=2) uniform sampler2D covImg;
-layout(set=0,binding=3) uniform sampler2D sceneImg;
-layout(set=0,binding=4) uniform sampler2D flowImg;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
-// the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
-// the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
-// stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
-vec4 gatherDepth(vec2 q) {
- ivec2 sz = textureSize(depthImg, 0), b = ivec2(floor(q * vec2(sz) - 0.5));
- ivec2 lo = ivec2(0), hi = sz - 1;
- return vec4(texelFetch(depthImg, clamp(b + ivec2(0, 1), lo, hi), 0).r, texelFetch(depthImg, clamp(b + ivec2(1, 1), lo, hi), 0).r,
-             texelFetch(depthImg, clamp(b + ivec2(1, 0), lo, hi), 0).r, texelFetch(depthImg, clamp(b, lo, hi), 0).r);
-}
-float viewDepth(vec2 q) {
- vec4 m = gatherDepth(q);
- float d = min(min(m.x, m.y), min(m.z, m.w)), n = p.z.x, f = p.z.y;
- return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
-}
-float follows(float z, vec2 q) {
- if (p.a.y < 0.5 || p.a.x <= 0.0) return 0.0;
- float r = abs(log(max(z, 1e-3) / p.a.x));
- vec2 d = (q - 0.5) * vec2(p.t.x / p.t.y, 1.0);
- return (1.0 - smoothstep(0.35, 0.75, r)) * (1.0 - smoothstep(0.12, 0.24, length(d)));
-}
-vec2 toGenCam(vec2 q, float z) {
- vec3 P = vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) * z - vec3(p.r0.w, p.r1.w, p.r2.w);
- vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + p.r2.xyz * P.z;
- if (g.z > -1e-4) return q;
- return vec2(g.x / (-g.z) / p.t.x * 0.5 + 0.5, 0.5 - g.y / (-g.z) / p.t.y * 0.5);
-}
-vec2 toGen(vec2 q, float z, float fw) { return mix(toGenCam(q, z), q, fw); }
-vec2 objectMove(vec2 q, float z, float fw) {
- if (p.z.w == 0.0) return vec2(0.0);
- vec4 f = textureLod(flowImg, q, 0.0);
- if (f.w < 0.5) return vec2(0.0);
- float bz = p.z.x * exp(f.z * log(p.z.y / p.z.x));
- if (abs(z - bz) > 0.15 * bz) return vec2(0.0);
- return f.xy * p.z.w * (1.0 - fw);
-}
-vec4 window(vec2 q) {
- ivec2 sz = textureSize(comp, 0);
- return texelFetch(comp, clamp(ivec2((p.rect.xy + q * p.rect.zw) * vec2(sz)), ivec2(0), sz - 1), 0);
-}
-vec3 enc(vec3 c) {
- return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
-}
-vec3 scene(vec2 q) {
- ivec2 sz = textureSize(sceneImg, 0);
- return enc(texelFetch(sceneImg, clamp(ivec2(q * vec2(sz)), ivec2(0), sz - 1), 0).rgb);
-}
-float cover(vec2 q) { return textureLod(covImg, q, 0.0).r; }
-void main() {
- vec4 c0 = textureLod(comp, uv, 0.0);
- vec2 tv = (uv - p.rect.xy) / p.rect.zw;
- if (p.z.z < 0.5 || any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0)))) { result = c0; return; }
- float c = cover(tv);
- if (c > 0.996) { result = c0; return; }  // under opaque HUD: as drawn
- vec2 q = tv, raw = tv;
- for (int i = 0; i < 3; i++) {
-  float z = viewDepth(q), fw = follows(z, q);
-  raw = tv - (toGen(q, z, fw) - q) - objectMove(q, z, fw);
-  q = clamp(raw, vec2(0.0), vec2(1.0));
- }
- if (c < 0.004)  // no HUD here: the picture moved (the scene itself where the HUD covers the source)
-  result = cover(q) < 0.004 ? window(q) : vec4(scene(q), 1.0);
- else
-  result = vec4(clamp(c0.rgb + (scene(q) - scene(tv)) * (1.0 - c), 0.0, 1.0), c0.a);
- if (p.t.w > 0.5) result.rgb *= vec3(1.0, 0.6, 0.6);
-}
-)glsl";
-
-// Objects' own movement, one value per 16x16 block of the TV picture: the block of this frame's scene
-// (quarter size, no HUD) is looked for in the previous one around where the camera's movement alone
-// puts it (depth), and around the same place on the screen (what the camera follows). Output
-// (RGBA16F): the movement beyond the camera's, previous -> this frame (TV uv), the block's nearest
-// depth (log scale), valid. Blocks with little detail or no clearly better match: 0.
-// r0..r2: rows of D (this camera's axes in the previous camera's space), .w: this eye there
-const char* kFlow = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D curImg;
-layout(set=0,binding=1) uniform sampler2D prevImg;
-layout(set=0,binding=2) uniform sampler2D depthImg;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; } p;
-// the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
-// the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
-// stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
-vec4 gatherDepth(vec2 q) {
- ivec2 sz = textureSize(depthImg, 0), b = ivec2(floor(q * vec2(sz) - 0.5));
- ivec2 lo = ivec2(0), hi = sz - 1;
- return vec4(texelFetch(depthImg, clamp(b + ivec2(0, 1), lo, hi), 0).r, texelFetch(depthImg, clamp(b + ivec2(1, 1), lo, hi), 0).r,
-             texelFetch(depthImg, clamp(b + ivec2(1, 0), lo, hi), 0).r, texelFetch(depthImg, clamp(b, lo, hi), 0).r);
-}
-float lin(float d) {
- float n = p.z.x, f = p.z.y;
- return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
-}
-// 4x4 quarter-size pixels as four gathers of the green channel (brightness is enough to match blocks)
-void block(sampler2D img, vec2 at, vec2 ts, out vec4 b[4]) {
- b[0] = textureGather(img, at + vec2(-1.0, -1.0) * ts, 1); b[1] = textureGather(img, at + vec2(1.0, -1.0) * ts, 1);
- b[2] = textureGather(img, at + vec2(-1.0, 1.0) * ts, 1);  b[3] = textureGather(img, at + vec2(1.0, 1.0) * ts, 1);
-}
-float sad(vec4 a[4], vec4 b[4]) {
- vec4 d = abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]) + abs(a[3] - b[3]);
- return d.x + d.y + d.z + d.w;
-}
-void main() {
- result = vec4(0.0);
- vec2 ts = 1.0 / vec2(textureSize(curImg, 0));
- vec4 cur[4]; block(curImg, uv, ts, cur);
- vec4 m4 = (cur[0] + cur[1] + cur[2] + cur[3]) * 0.25; float mean = (m4.x + m4.y + m4.z + m4.w) * 0.25;
- vec4 dv = abs(cur[0] - mean) + abs(cur[1] - mean) + abs(cur[2] - mean) + abs(cur[3] - mean);
- vec2 dt = 1.0 / vec2(textureSize(depthImg, 0));
- vec4 g = min(min(gatherDepth(uv + vec2(-4.0, -4.0) * dt), gatherDepth(uv + vec2(4.0, -4.0) * dt)),
-              min(gatherDepth(uv + vec2(-4.0, 4.0) * dt), gatherDepth(uv + vec2(4.0, 4.0) * dt)));
- float z = lin(min(min(g.x, g.y), min(g.z, g.w)));
- float zl = clamp(log(z / p.z.x) / log(p.z.y / p.z.x), 0.0, 1.0);
- result.z = zl;
- if (dv.x + dv.y + dv.z + dv.w < 0.12) return;  // little detail: no reliable match
- // where the camera's movement alone puts this block in the previous picture (the world held still)
- vec3 P = vec3((uv.x * 2.0 - 1.0) * p.t.x, (1.0 - uv.y * 2.0) * p.t.y, -1.0) * z;
- vec3 q = vec3(dot(p.r0.xyz, P), dot(p.r1.xyz, P), dot(p.r2.xyz, P)) + vec3(p.r0.w, p.r1.w, p.r2.w);
- bool camOk = q.z < -1e-4;
- vec2 pp = camOk ? vec2(q.x / (-q.z) / p.t.x * 0.5 + 0.5, 0.5 - q.y / (-q.z) / p.t.y * 0.5) : uv;
- camOk = camOk && all(greaterThan(pp, vec2(0.01))) && all(lessThan(pp, vec2(0.99)));
- float best = 1e9, atCam = 1e9; vec2 bp = uv; vec4 b[4];
- for (int h = 0; h < 2; h++) {
-  vec2 c = h == 0 ? pp : uv;
-  if (h == 0 && !camOk) continue;
-  for (int oy = -6; oy <= 6; oy += 2) for (int ox = -6; ox <= 6; ox += 2) {
-   vec2 at = c + vec2(ox, oy) * ts;
-   if (any(lessThan(at, vec2(0.01))) || any(greaterThan(at, vec2(0.99)))) continue;
-   block(prevImg, at, ts, b); float sd = sad(cur, b);
-   if (h == 0 && ox == 0 && oy == 0) atCam = sd;
-   if (sd < best) { best = sd; bp = at; }
-  }
- }
- vec2 c0 = bp;
- for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) {
-  if (ox == 0 && oy == 0) continue;
-  vec2 at = c0 + vec2(ox, oy) * ts;
-  block(prevImg, at, ts, b); float sd = sad(cur, b);
-  if (sd < best) { best = sd; bp = at; }
- }
- if (best > 1.2 || atCam <= best * 1.5 + 0.05) return;  // no clear match, or the camera's movement explains it
- // the movement beyond the camera's, previous -> this frame (uv)
- result = vec4(pp - bp, zl, 1.0);
-}
-)glsl";
-// a block keeps its movement only when at least 2 of its 8 neighbours moved the same way, and takes
-// their average; lone blocks (water, flicker) are dropped. t.x: the agreement distance in the encoding
-const char* kFilter = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D flowIn;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; } p;
-void main() {
- vec4 c = textureLod(flowIn, uv, 0.0);
- result = vec4(0.0, 0.0, c.z, 0.0);
- if (c.w < 0.5) return;
- vec2 ts = 1.0 / vec2(textureSize(flowIn, 0));
- vec2 sum = c.xy; float n = 0.0;
- for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-  if (i == 0 && j == 0) continue;
-  vec4 o = textureLod(flowIn, uv + vec2(i, j) * ts, 0.0);
-  if (o.w > 0.5 && all(lessThan(abs(o.xy - c.xy), vec2(p.t.x)))) { sum += o.xy; n += 1.0; }
- }
- if (n >= 2.0) result = vec4(sum / (n + 1.0), c.z, 1.0);
-}
-)glsl";
 const char* kHudMask = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D scanImg;
 layout(set=0,binding=1) uniform sampler2D sceneImg;
@@ -456,137 +162,23 @@ void main() {
 )glsl";
 
 
-const char* kSelect = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D curImg;
-layout(set=0,binding=1) uniform sampler2D prevImg;
-layout(set=0,binding=2) uniform sampler2D depthImg;
-layout(set=0,binding=3) uniform sampler2D flowImg;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
-// the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
-// the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
-// stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
-vec4 gatherDepth(vec2 q) {
- ivec2 sz = textureSize(depthImg, 0), b = ivec2(floor(q * vec2(sz) - 0.5));
- ivec2 lo = ivec2(0), hi = sz - 1;
- return vec4(texelFetch(depthImg, clamp(b + ivec2(0, 1), lo, hi), 0).r, texelFetch(depthImg, clamp(b + ivec2(1, 1), lo, hi), 0).r,
-             texelFetch(depthImg, clamp(b + ivec2(1, 0), lo, hi), 0).r, texelFetch(depthImg, clamp(b, lo, hi), 0).r);
-}
-float lin(float d) {
- float n = p.z.x, f = p.z.y;
- return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
-}
-float err(vec2 at, vec2 from, vec2 ts) {
- float e = 0.0;
- for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-  vec2 o = vec2(i, j) * ts;
-  vec3 d = abs(textureLod(curImg, at + o, 0.0).rgb - textureLod(prevImg, from + o, 0.0).rgb);
-  e += d.r + d.g + d.b;
- }
- return e;
-}
-void main() {
- vec2 ts = 1.0 / vec2(textureSize(curImg, 0));
- vec4 g = gatherDepth(uv);
- float z = lin(min(min(g.x, g.y), min(g.z, g.w)));
- float zl = clamp(log(z / p.z.x) / log(p.z.y / p.z.x), 0.0, 1.0);
- result = vec4(0.0, 0.0, zl, 0.0);
- vec3 P = vec3((uv.x * 2.0 - 1.0) * p.t.x, (1.0 - uv.y * 2.0) * p.t.y, -1.0) * z;
- vec3 q = vec3(dot(p.r0.xyz, P), dot(p.r1.xyz, P), dot(p.r2.xyz, P)) + vec3(p.r0.w, p.r1.w, p.r2.w);
- if (q.z > -1e-4) return;
- vec2 pp = vec2(q.x / (-q.z) / p.t.x * 0.5 + 0.5, 0.5 - q.y / (-q.z) / p.t.y * 0.5);
- bool inside = all(greaterThan(pp, ts)) && all(lessThan(pp, 1.0 - ts));
- // detail: flat colour can't tell the explanations apart
- vec3 m = vec3(0.0);
- for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) m += textureLod(curImg, uv + vec2(i, j) * ts, 0.0).rgb;
- m /= 9.0;
- float detail = 0.0;
- for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-  vec3 d = abs(textureLod(curImg, uv + vec2(i, j) * ts, 0.0).rgb - m);
-  detail += d.r + d.g + d.b;
- }
- float eCam = inside ? err(uv, pp, ts) : 1e9;
- float eHold = err(uv, uv, ts);
- vec4 f = textureLod(flowImg, uv, 0.0);
- vec2 fromFlow = pp - f.xy;
- float eFlow = f.w > 0.5 && all(greaterThan(fromFlow, ts)) && all(lessThan(fromFlow, 1.0 - ts)) ? err(uv, fromFlow, ts) : 1e9;
- // the camera's explanation is the default: the others must fit clearly better
- float best = eCam; vec2 res = vec2(0.0); float second = 1e9;
- if (eHold < best * 0.8 - 0.02) { second = best; best = eHold; res = pp - uv; } else second = min(second, eHold);
- if (eFlow < best * 0.8 - 0.02) { second = min(second, best); best = eFlow; res = f.xy; } else second = min(second, eFlow);
- bool sure = detail > 0.15 && (second > best * 1.25 + 0.03);
- result = vec4(sure ? res : vec2(0.0), zl, sure ? 1.0 : 0.0);
-}
-)glsl";
-
-// pixels without a sure movement take the one of sure neighbours at the same depth (5x5, every
-// t.x texels; t.y: the depth tolerance in the log encoding); found: 0.5
-const char* kSpread = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D selIn;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
-void main() {
- vec4 c = textureLod(selIn, uv, 0.0);
- result = c;
- if (c.w > 0.25) return;
- vec2 ts = p.t.x / vec2(textureSize(selIn, 0));
- vec2 sum = vec2(0.0); float n = 0.0;
- for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-  vec4 o = textureLod(selIn, uv + vec2(i, j) * ts, 0.0);
-  if (o.w > 0.25 && abs(o.z - c.z) < p.t.y) { sum += o.xy; n += 1.0; }
- }
- if (n > 0.0) result = vec4(sum / n, c.z, 0.5);
-}
-)glsl";
-
-// the depth of the frame's two 3D passes as one (the nearer of both)
-const char* kDepthMerge = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D curDepth;
-layout(set=0,binding=1) uniform sampler2D keptDepth;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-void main() {
- ivec2 c = ivec2(gl_FragCoord.xy);
- result = vec4(min(texelFetch(curDepth, c, 0).r, texelFetch(keptDepth, c, 0).r), 0.0, 0.0, 1.0);
-}
-)glsl";
-
-// the scene at quarter size (a 4x4 average from 4 bilinear taps)
-const char* kQuarter = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D src;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-void main() {
- vec2 t = 1.0 / vec2(textureSize(src, 0));
- result = 0.25 * (textureLod(src, uv + vec2(-t.x, -t.y), 0.0) + textureLod(src, uv + vec2(t.x, -t.y), 0.0) +
-                  textureLod(src, uv + vec2(-t.x, t.y), 0.0) + textureLod(src, uv + vec2(t.x, t.y), 0.0));
-}
-)glsl";
-
 // a small render target of the generation passes (RGBA8, GENERAL once drawn)
 struct Target {
     Image img;
-    bool f16 = false;  // RGBA16F (S.pass16): the objects' movement
-    bool r32 = false;  // R32F (S.pass32): the merged depth
     VkImageView view = VK_NULL_HANDLE;
     VkFramebuffer fb = VK_NULL_HANDLE;
 };
 
-struct Push { float r0[4], r1[4], r2[4], t[4], z[4], rect[4], a[4]; };
+struct Push { float r0[4], r1[4], r2[4], t[4], z[4], rect[4], a[4], who[4]; };
 
 struct Cam {
-    float m[9];  // camera-to-world: columns right, up, back (the camera looks along -z)
-    float eye[3];
-    float target = 0;
-    float fovy = 40, znear = 1, zfar = 100000;
+    scene_camera::View view{};
     uint64_t frame = 0;
     bool valid = false;
 };
 
 struct State {
-    bool enabled = false;
+    std::atomic<bool> enabled{false};
     std::mutex mu;
     Cam cur, prev;
     // the window-sized pictures handed to the present thread: real copies and generated ones (3 sets:
@@ -596,29 +188,15 @@ struct State {
     VkFramebuffer genFb[3][3]{};
     int next = 0, sets = 3, multiplier = 2;
     uint32_t w = 0, h = 0;
-    // the TV picture before the HUD, and the scene's depth buffer, of this frame
-    Image scene;
+    Image scene, depth;
     uint64_t sceneFrame = ~0ull;
-    uint32_t depthAddr = 0, depthW = 0, depthH = 0;
-    uint64_t depthFrame = ~0ull;
-    // the depth of an earlier 3D pass of the frame (keep_depth), and both merged (R32F, kDepthMerge)
-    Image depthKeep;
-    uint64_t keepFrame = ~0ull;
-    uint32_t keepAddr = 0;
-    Target depthMerged;
-    VkRenderPass pass32 = VK_NULL_HANDLE;
-    std::vector<std::pair<const char*, VkPipeline>> pipelines32;
-    VkRenderPass pass = VK_NULL_HANDLE, pass16 = VK_NULL_HANDLE;  // RGBA8 and RGBA16F targets
+    uint32_t sceneAddr = 0, tvAddr = 0;
+    VkRenderPass pass = VK_NULL_HANDLE;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkPipeline pipeline = VK_NULL_HANDLE;  // the warp
-    bool pipelineFailed = false;
-    std::vector<std::pair<const char*, VkPipeline>> pipelines, pipelines16;  // the other passes, by shader
+    std::vector<std::pair<const char*, VkPipeline>> pipelines;
     VkSampler nearest = VK_NULL_HANDLE;
-    // objects' movement: the scene at quarter size (this frame's and the one before), per-block movement
-    Target small[2], flowRaw, flow, hudMask, sel[2];  // sel: the movement per quarter-size pixel (kSelect)
-    uint64_t smallFrame[2] = {~0ull, ~0ull};
-    int smallCur = 0;
+    Target hudMask;
     uint64_t generated = 0, skipped = 0, withCoverage = 0;
     // the warped mesh: its pass (colour + depth), layout, pipeline, index buffer and targets
     VkRenderPass gridPass = VK_NULL_HANDLE;
@@ -633,23 +211,6 @@ struct State {
     VkImageView gridColorView = VK_NULL_HANDLE, gridDepthView = VK_NULL_HANDLE;
     VkFramebuffer gridFb = VK_NULL_HANDLE;
 } S;
-
-void basis(const float eye[3], const float center[3], const float upv[3], float m[9]) {
-    float f[3] = {center[0] - eye[0], center[1] - eye[1], center[2] - eye[2]};
-    float fl = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
-    if (fl < 1e-6f) fl = 1;
-    for (float& v : f) v /= fl;
-    float r[3] = {f[1] * upv[2] - f[2] * upv[1], f[2] * upv[0] - f[0] * upv[2], f[0] * upv[1] - f[1] * upv[0]};
-    float rl = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-    if (rl < 1e-6f) rl = 1;
-    for (float& v : r) v /= rl;
-    float u[3] = {r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]};
-    for (int i = 0; i < 3; i++) {
-        m[i * 3 + 0] = r[i];
-        m[i * 3 + 1] = u[i];
-        m[i * 3 + 2] = -f[i];
-    }
-}
 
 VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
     std::vector<uint32_t> spirv;
@@ -674,11 +235,8 @@ VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
     return m;
 }
 
-VkPipeline create_pipeline(const char* src, VkRenderPass pass = VK_NULL_HANDLE);
-VkPipeline pipeline_for(const char* src);
-bool make_pipeline() {
-    if (S.pipeline) return true;
-    if (S.pipelineFailed) return false;
+void make_pass() {
+    if (S.pass) return;
     VkAttachmentDescription a{};
     a.format = VK_FORMAT_R8G8B8A8_UNORM;
     a.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -709,15 +267,11 @@ bool make_pipeline() {
     rp.dependencyCount = 2;
     rp.pDependencies = deps;
     VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &S.pass));
-    a.format = VK_FORMAT_R16G16B16A16_SFLOAT;
-    VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &S.pass16));
-    a.format = VK_FORMAT_R32_SFLOAT;
-    VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &S.pass32));
 
-    VkDescriptorSetLayoutBinding b[5];
-    for (uint32_t i = 0; i < 5; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    VkDescriptorSetLayoutBinding b[4];
+    for (uint32_t i = 0; i < 4; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    dci.bindingCount = 5;
+    dci.bindingCount = 4;
     dci.pBindings = b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &S.dsl));
     VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
@@ -733,14 +287,10 @@ bool make_pipeline() {
     si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     si.maxLod = 0;
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &S.nearest));
-
-    S.pipeline = create_pipeline(kWarp);
-    S.pipelineFailed = S.pipeline == VK_NULL_HANDLE;
-    return !S.pipelineFailed;
 }
 
 // a full-screen pass's pipeline (the shared render pass and layout) for fragment shader `src`
-VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
+VkPipeline create_pipeline(const char* src) {
     uint64_t vsId, fsId;
     VkShaderModule vs = module(kVertex, true, &vsId), fs = module(src, false, &fsId);
     if (!vs || !fs) {
@@ -786,7 +336,7 @@ VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
     ci.pColorBlendState = &bs;
     ci.pDynamicState = &ds;
     ci.layout = S.layout;
-    ci.renderPass = pass ? pass : S.pass;
+    ci.renderPass = S.pass;
     const uint64_t stageIds[2]{vsId, fsId};
     const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
     VkPipeline pipe = VK_NULL_HANDLE;
@@ -808,24 +358,6 @@ VkPipeline pipeline_for(const char* src) {
         if (k == src) return v;
     VkPipeline pl = create_pipeline(src);
     if (pl) S.pipelines.push_back({src, pl});
-    return pl;
-}
-
-// the same for a pass drawn into an R32F target
-VkPipeline pipeline32_for(const char* src) {
-    for (auto& [k, v] : S.pipelines32)
-        if (k == src) return v;
-    VkPipeline pl = create_pipeline(src, S.pass32);
-    if (pl) S.pipelines32.push_back({src, pl});
-    return pl;
-}
-
-// the same for a pass drawn into an RGBA16F target
-VkPipeline pipeline16_for(const char* src) {
-    for (auto& [k, v] : S.pipelines16)
-        if (k == src) return v;
-    VkPipeline pl = create_pipeline(src, S.pass16);
-    if (pl) S.pipelines16.push_back({src, pl});
     return pl;
 }
 
@@ -869,22 +401,20 @@ void release_target(Target& t) {
 
 // a small RGBA8 target of w x h (recreated when the size changes; the GPU may still read the old one:
 // it is released once the frame is done)
-bool ensure_target(Target& t, uint32_t w, uint32_t h, bool f16 = false, bool r32 = false) {
-    if (t.img.image && t.img.width == w && t.img.height == h && t.f16 == f16 && t.r32 == r32) return true;
+bool ensure_target(Target& t, uint32_t w, uint32_t h) {
+    if (t.img.image && t.img.width == w && t.img.height == h) return true;
     if (t.img.image) {
         Target old = t;
         on_complete([old]() mutable { release_target(old); });
         t = Target{};
     }
     if (!create_image(t.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D,
-                      r32 ? VK_FORMAT_R32_SFLOAT : f16 ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM,
+                      VK_FORMAT_R8G8B8A8_UNORM,
                       w, h, 1, 1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
         return false;
-    t.f16 = f16;
-    t.r32 = r32;
     t.view = make_view(t.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-    fi.renderPass = r32 ? S.pass32 : f16 ? S.pass16 : S.pass;
+    fi.renderPass = S.pass;
     fi.attachmentCount = 1;
     fi.pAttachments = &t.view;
     fi.width = w;
@@ -899,13 +429,12 @@ struct Input {
     VkSampler sampler;
     VkImageLayout layout;
 };
-// one full-screen pass of `pipe` into framebuffer `fb` (w x h); up to 5 sampled inputs
-void run_pass(VkCommandBuffer cmd, VkPipeline pipe, VkFramebuffer fb, uint32_t w, uint32_t h, const Input* in, int n, const Push& pc,
-              VkRenderPass pass = VK_NULL_HANDLE) {
+// one full-screen pass of `pipe` into framebuffer `fb` (w x h); up to 4 sampled inputs
+void run_pass(VkCommandBuffer cmd, VkPipeline pipe, VkFramebuffer fb, uint32_t w, uint32_t h, const Input* in, int n, const Push& pc) {
     VkDescriptorSet set = alloc_descriptor_set(S.dsl);
-    VkDescriptorImageInfo ii[5];
-    VkWriteDescriptorSet wr[5]{};
-    for (int k = 0; k < 5; k++) {
+    VkDescriptorImageInfo ii[4];
+    VkWriteDescriptorSet wr[4]{};
+    for (int k = 0; k < 4; k++) {
         const Input& x = in[k < n ? k : 0];  // unused bindings get the first input
         ii[k] = {x.sampler, x.view, x.layout};
         wr[k].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -915,9 +444,9 @@ void run_pass(VkCommandBuffer cmd, VkPipeline pipe, VkFramebuffer fb, uint32_t w
         wr[k].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         wr[k].pImageInfo = &ii[k];
     }
-    vkUpdateDescriptorSets(R.device, 5, wr, 0, nullptr);
+    vkUpdateDescriptorSets(R.device, 4, wr, 0, nullptr);
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = pass ? pass : S.pass;
+    bi.renderPass = S.pass;
     bi.framebuffer = fb;
     bi.renderArea = {{0, 0}, {w, h}};
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
@@ -973,11 +502,11 @@ bool make_grid_pipeline() {
     rp.dependencyCount = 2;
     rp.pDependencies = deps;
     if (vkCreateRenderPass(R.device, &rp, nullptr, &S.gridPass) != VK_SUCCESS) return false;
-    VkDescriptorSetLayoutBinding b[5];
-    for (uint32_t i = 0; i < 5; i++)
+    VkDescriptorSetLayoutBinding b[2];
+    for (uint32_t i = 0; i < 2; i++)
         b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    dci.bindingCount = 5;
+    dci.bindingCount = 2;
     dci.pBindings = b;
     if (vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &S.gridDsl) != VK_SUCCESS) return false;
     VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
@@ -1050,7 +579,7 @@ bool make_grid_pipeline() {
     vkDestroyShaderModule(R.device, fs, nullptr);
     if (r != VK_SUCCESS) {
         S.gridPipe = VK_NULL_HANDLE;
-        LOG("[framegen] warped mesh pipeline failed (%d): the in-between frames are made per pixel", (int)r);
+        LOG("[framegen] warped mesh pipeline failed (%d): no in-between frames", (int)r);
         return false;
     }
     S.gridFailed = false;
@@ -1151,9 +680,9 @@ bool ensure_grid(uint32_t w, uint32_t h, uint32_t cols, uint32_t rows) {
 // draws the warped mesh into the grid targets
 void run_grid(VkCommandBuffer cmd, const Input* in, const Push& pc) {
     VkDescriptorSet set = alloc_descriptor_set(S.gridDsl);
-    VkDescriptorImageInfo ii[5];
-    VkWriteDescriptorSet wr[5]{};
-    for (int k = 0; k < 5; k++) {
+    VkDescriptorImageInfo ii[2];
+    VkWriteDescriptorSet wr[2]{};
+    for (int k = 0; k < 2; k++) {
         ii[k] = {in[k].sampler, in[k].view, in[k].layout};
         wr[k].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         wr[k].dstSet = set;
@@ -1162,7 +691,7 @@ void run_grid(VkCommandBuffer cmd, const Input* in, const Push& pc) {
         wr[k].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         wr[k].pImageInfo = &ii[k];
     }
-    vkUpdateDescriptorSets(R.device, 5, wr, 0, nullptr);
+    vkUpdateDescriptorSets(R.device, 2, wr, 0, nullptr);
     const uint32_t w = S.gridColor.width, h = S.gridColor.height;
     VkClearValue clears[2];
     clears[0].color = {{0, 0, 0, 0}};
@@ -1186,47 +715,27 @@ void run_grid(VkCommandBuffer cmd, const Input* in, const Push& pc) {
     vkCmdEndRenderPass(cmd);
 }
 
-void keep_depth_impl(Surface* s) {
-    if (!S.enabled || !s || !s->isDepth || !s->img.image || S.sceneFrame == R.frame) return;
-    Image& src = s->img;
-    if (S.depthKeep.image && (S.depthKeep.width != src.width || S.depthKeep.height != src.height || S.depthKeep.format != src.format)) {
-        retire_image(S.depthKeep);
-        S.depthKeep = Image{};
+bool keep(Image& kept, Image& from, VkImageAspectFlags aspect) {
+    const bool depth = aspect == VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format)) {
+        retire_image(kept);
+        kept = Image{};
     }
-    if (!S.depthKeep.image &&
-        !create_image(S.depthKeep, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, src.format, src.width, src.height, 1, 1, 1,
-                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, true,
-                      (src.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
-        S.depthKeep = Image{};
-        return;
+    if (!kept.image && !create_image(kept, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, from.format, from.width, from.height, 1, 1, 1,
+                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, depth,
+                                     (from.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
+        kept = Image{};
+        return false;
     }
-    prepare(src, Use::COPY_SRC);
-    prepare(S.depthKeep, Use::COPY_DST);
+    prepare(from, Use::COPY_SRC);
+    prepare(kept, Use::COPY_DST);
     VkImageCopy r{};
-    r.srcSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
-    r.dstSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
-    r.extent = {src.width, src.height, 1};
-    vkCmdCopyImage(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, S.depthKeep.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                   1, &r);
-    S.keepFrame = R.frame;
-    S.keepAddr = s->addr;
-    static int logged = 0;
-    if (logged++ < 3) LOG("[framegen] a second 3D pass in the frame: the first one's depth kept (%08X %ux%u)", s->addr, src.width, src.height);
-}
-
-// the scene's depth buffer of this frame (the TV picture's size), or null
-Surface* scene_depth() {
-    if (S.depthFrame != S.sceneFrame || !S.depthAddr) return nullptr;
-    auto range = R.surfaces.equal_range(S.depthAddr);
-    for (auto it = range.first; it != range.second; ++it) {
-        Surface* s = it->second.get();
-        if (s->isDepth && s->img.image && s->img.width == S.depthW && s->img.height == S.depthH) return s;
-    }
-    return nullptr;
+    r.srcSubresource = r.dstSubresource = {aspect, 0, 0, 1};
+    r.extent = {from.width, from.height, 1};
+    vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, kept.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+    return true;
 }
 }  // namespace
-
-void keep_depth(Surface* s) { keep_depth_impl(s); }
 
 bool enabled() { return S.enabled; }
 int multiplier() { return S.multiplier; }
@@ -1237,78 +746,24 @@ void set_enabled(bool on, int multiplier) {
     LOG("[framegen] built-in %d fps generation %s", 30 * S.multiplier, on ? "on" : "off");
 }
 
-// render thread (OP_FRAMEGEN_CAMERA): the 3D camera of the frame being drawn
-void note_camera(const float eye[3], const float center[3], const float up[3], float fovy, float znear, float zfar) {
-    if (!S.enabled) return;
+void note_camera(const scene_camera::View& v) {
     std::lock_guard<std::mutex> lk(S.mu);
-    if (getenv("PAINTSPLASH_CAM_LOG"))
-        LOG("[framegen] cam frame %llu eye %.1f %.1f %.1f center %.1f %.1f %.1f fovy %.2f near %.2f far %.0f", (unsigned long long)R.frame,
-            eye[0], eye[1], eye[2], center[0], center[1], center[2], fovy, znear, zfar);
-    if (S.cur.frame != R.frame) S.prev = S.cur;  // the frame's last camera counts (others: 2D, menus)
-    basis(eye, center, up, S.cur.m);
-    std::memcpy(S.cur.eye, eye, sizeof S.cur.eye);
-    S.cur.target = std::sqrt((center[0] - eye[0]) * (center[0] - eye[0]) + (center[1] - eye[1]) * (center[1] - eye[1]) +
-                             (center[2] - eye[2]) * (center[2] - eye[2]));
-    S.cur.fovy = fovy;
-    S.cur.znear = znear;
-    S.cur.zfar = zfar;
-    S.cur.frame = R.frame;
-    S.cur.valid = true;
-    static int logged = 0;
-    if (logged < 2) {
-        logged++;
-        LOG("[framegen] camera: fovy %.1f near %.2f far %.1f", fovy, znear, zfar);
-    }
+    if (S.cur.frame != R.frame) S.prev = S.cur;
+    S.cur = {v, R.frame, true};
 }
 
-// render thread (OP_LAYOUT_ROOT): a layout is about to be drawn into the target bound now. At the first
-// one on the TV picture this frame, the scene is complete: copy it aside, and note its depth buffer.
-void layout_root(const uint32_t* regs, bool) {
+void tv_picture(uint32_t addr) { S.tvAddr = addr; }
+
+void scene_done(const uint32_t* regs, Surface* depth) {
     if (!S.enabled || S.sceneFrame == R.frame) return;
     Surface* color = color_target(regs, 0);
-    if (!color || !color->img.image || color->img.type != VK_IMAGE_TYPE_2D) return;
-    // the TV picture: 16:9 at the console's size (the GamePad's 854x480 family is not it)
-    if (color->height < 360 || color->height == 480 || std::abs((float)color->width * 9.0f / ((float)color->height * 16.0f) - 1.0f) > 0.03f)
+    if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
+        color->img.height != depth->img.height)
         return;
+    if (!keep(S.scene, color->img, VK_IMAGE_ASPECT_COLOR_BIT) || !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
     S.sceneFrame = R.frame;
-    Image& src = color->img;
-    if (S.scene.image && (S.scene.width != src.width || S.scene.height != src.height || S.scene.format != src.format)) {
-        retire_image(S.scene);
-        S.scene = Image{};
-    }
-    if (!S.scene.image &&
-        !create_image(S.scene, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, src.format, src.width, src.height, 1, 1, 1,
-                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
-        return;
-    prepare(src, Use::COPY_SRC);
-    prepare(S.scene, Use::COPY_DST);
-    VkImageCopy r{};
-    r.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    r.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    r.extent = {src.width, src.height, 1};
-    vkCmdCopyImage(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, S.scene.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                   1, &r);
-    hud_coverage_begin(color);  // the HUD draws from here on also write how much they cover
-    // the scene's depth: the TV-sized depth buffer of its last pass (the HUD draws none)
-    S.depthFrame = ~0ull;
-    if (Surface* d = depth_target(regs))
-        if (d->isDepth && d->img.image && d->img.width == src.width && d->img.height == src.height) {
-            S.depthAddr = d->addr;
-            S.depthW = d->img.width;
-            S.depthH = d->img.height;
-            S.depthFrame = R.frame;
-        }
-    if (S.depthFrame != R.frame && R.mainDepthAddr) {
-        S.depthAddr = R.mainDepthAddr;
-        S.depthW = src.width;
-        S.depthH = src.height;
-        S.depthFrame = R.frame;
-    }
-    static int logged = 0;
-    if (logged < 2) {
-        logged++;
-        LOG("[framegen] scene %08X %ux%u format %d, depth %08X", color->addr, src.width, src.height, (int)src.format, S.depthAddr);
-    }
+    S.sceneAddr = color->addr;
+    hud_coverage_begin(color);
 }
 
 bool resize(uint32_t w, uint32_t h) {
@@ -1322,7 +777,7 @@ bool resize(uint32_t w, uint32_t h) {
         S.realView[i] = make_view(S.real[i], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
         for (int k = 0; k < S.multiplier - 1; k++) {
             if (!create_image(S.gen[i][k], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
+                              VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
                 return false;
             S.genView[i][k] = make_view(S.gen[i][k], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
         }
@@ -1341,12 +796,28 @@ VkImageView view_of(const Image* img) {
     return VK_NULL_HANDLE;
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], float upscale, bool generate, int steps) {
+bool same_lens(const scene_camera::View& a, const scene_camera::View& b) {
+    return a.znear == b.znear && a.zfar == b.zfar && std::abs(a.tanX - b.tanX) < 1e-3f * b.tanX && std::abs(a.tanY - b.tanY) < 1e-3f * b.tanY;
+}
+
+void hold(VkCommandBuffer cmd, const Image& from, const Image& to, const VkRect2D& area) {
+    image_barrier(cmd, to.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                  VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+    VkImageCopy c{};
+    c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    c.srcOffset = c.dstOffset = {area.offset.x, area.offset.y, 0};
+    c.extent = {area.extent.width, area.extent.height, 1};
+    vkCmdCopyImage(cmd, from.image, VK_IMAGE_LAYOUT_GENERAL, to.image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+    image_barrier(cmd, to.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                  VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+}
+
+std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
     std::vector<const Image*> out;
     if (!S.w) return out;
     static uint64_t recorded = 0;
     if (++recorded % 600 == 599)
-        LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage), %llu shown as the real one (no 3D scene or camera)",
+        LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage), %llu shown as the real one (no 3D scene, a cut, nothing moves)",
             (unsigned long long)S.generated, (unsigned long long)S.withCoverage, (unsigned long long)S.skipped);
     const int i = S.next;
     S.next = (S.next + 1) % S.sets;
@@ -1360,92 +831,84 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     image_barrier(cmd, S.real[i].image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
     out.push_back(&S.real[i]);
-    if (!generate || !make_pipeline()) return out;
+    if (!generate || !make_grid_pipeline()) return out;
+    make_pass();
     const int made = std::clamp(steps, 2, S.multiplier) - 1, realAt = real_slot(made + 1);
     out.assign(made + 1, &S.real[i]);
 
     // the generated cameras: a share of the last rotation (D = Cprev^T Ccur, D^share) and of the last
     // movement, in the real camera's space; none across a cut or without a camera of the last two frames
     float axis[3] = {0, 0, 0}, angle = 0, move[3] = {0, 0, 0};
-    float full[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, fullMove[3] = {0, 0, 0};
-    bool fullValid = false;
-    float fovy, znear, zfar, target;
-    static const bool followOn = !getenv("PAINTSPLASH_FRAMEGEN_FOLLOW") || atoi(getenv("PAINTSPLASH_FRAMEGEN_FOLLOW")) != 0;
+    float mario[3] = {0, 0, 0}, marioStep[3] = {0, 0, 0}, up[3];
+    bool moved = false, marioMoves = false;
+    float tanX, tanY, znear, zfar;
     {
         std::lock_guard<std::mutex> lk(S.mu);
-        target = S.cur.target;
-        fovy = S.cur.fovy;
-        znear = S.cur.znear;
-        zfar = S.cur.zfar;
+        tanX = S.cur.view.tanX;
+        tanY = S.cur.view.tanY;
+        znear = S.cur.view.znear;
+        zfar = S.cur.view.zfar;
         // the camera the scene was drawn with and the one of the frame before (R.frame has moved on by
         // the time the frame is presented)
-        const bool both = S.cur.valid && S.prev.valid && S.cur.frame == S.sceneFrame && S.prev.frame + 1 == S.cur.frame;
+        const bool both = S.cur.valid && S.prev.valid && S.cur.frame == S.sceneFrame && S.prev.frame + 1 == S.cur.frame && S.sceneFrame + 1 == R.frame &&
+                          same_lens(S.cur.view, S.prev.view);
         float step[3] = {0, 0, 0}, dist = 0;
         if (both)
             for (int k = 0; k < 3; k++) {
-                step[k] = S.cur.eye[k] - S.prev.eye[k];
+                step[k] = S.cur.view.eye[k] - S.prev.view.eye[k];
                 dist += step[k] * step[k];
             }
-        if (both && std::sqrt(dist) < 400.0f) {
+        if (both && std::sqrt(dist) < 0.25f * S.cur.view.distance) {
             for (int j = 0; j < 3; j++) {
                 float v = 0;
-                for (int k = 0; k < 3; k++) v += S.cur.m[k * 3 + j] * step[k];
+                for (int k = 0; k < 3; k++) v += S.cur.view.axes[k * 3 + j] * step[k];
                 move[j] = v;
             }
             float d[9];
             for (int a = 0; a < 3; a++)
                 for (int b = 0; b < 3; b++) {
                     float s = 0;
-                    for (int k = 0; k < 3; k++) s += S.prev.m[k * 3 + a] * S.cur.m[k * 3 + b];
+                    for (int k = 0; k < 3; k++) s += S.prev.view.axes[k * 3 + a] * S.cur.view.axes[k * 3 + b];
                     d[a * 3 + b] = s;
                 }
-            // the flow pass: a point in this camera's space, in the previous camera's = D p + Cprev^T step
-            std::memcpy(full, d, sizeof full);
+            moved = true;
+            float far = 0;
             for (int j = 0; j < 3; j++) {
-                float v = 0;
-                for (int k = 0; k < 3; k++) v += S.prev.m[k * 3 + j] * step[k];
-                fullMove[j] = v;
-            }
-            fullValid = true;
-            const float tr = d[0] + d[4] + d[8];
-            const float ang = std::acos(std::clamp((tr - 1) * 0.5f, -1.0f, 1.0f));
-            if (ang > 1e-5f && ang < 0.5f) {
-                float ax[3] = {d[7] - d[5], d[2] - d[6], d[3] - d[1]};
-                const float l = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
-                if (l > 1e-8f) {
-                    for (float& v : ax) v /= l;
-                    std::memcpy(axis, ax, sizeof axis);
-                    angle = ang;
+                up[j] = S.cur.view.axes[3 + j];
+                for (int k = 0; k < 3; k++) {
+                    mario[j] += S.cur.view.axes[k * 3 + j] * (S.cur.view.mario[k] - S.cur.view.eye[k]);
+                    marioStep[j] += S.cur.view.axes[k * 3 + j] * (S.cur.view.mario[k] - S.prev.view.mario[k]);
                 }
-            } else if (ang >= 0.5f) {
-                move[0] = move[1] = move[2] = 0;  // a cut
-                fullValid = false;
+                far += marioStep[j] * marioStep[j];
+            }
+            marioMoves = S.cur.view.marioHere && S.prev.view.marioHere && far < 4;
+            const bool still = std::sqrt(dist) < 1e-4f * S.cur.view.distance && !(marioMoves && far > 1e-6f);
+            const float tr = d[0] + d[4] + d[8];
+            const float ax[3] = {d[7] - d[5], d[2] - d[6], d[3] - d[1]};
+            const float l = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+            const float ang = std::atan2(l * 0.5f, (tr - 1) * 0.5f);
+            if (ang > 1e-5f && ang < 0.5f) {
+                for (int j = 0; j < 3; j++) axis[j] = ax[j] / l;
+                angle = ang;
+            } else if (ang >= 0.5f || still) {
+                moved = false;
             }
         }
     }
-    Surface* depth = scene_depth();
-    const bool sceneOk = S.sceneFrame != ~0ull && S.sceneFrame + 2 >= R.frame && S.scene.image && R.tv.img.image;
-    const bool depthOk = depth && sceneOk && znear > 0 && zfar > znear;
-    if (!depthOk) {  // no 3D scene this frame (menus, title, loading): the generated picture is the real one
+    if (!moved || S.sceneFrame + 1 != R.frame || S.sceneAddr != S.tvAddr || !S.scene.image || !S.depth.image || !R.tv.img.image) {
         S.skipped++;
-        if (S.skipped % 600 == 1)
-            LOG("[framegen] not generated: scene frame %lld (now %llu), scene image %d, depth %p (frame %lld addr %08X), camera frame %llu, near %.2f far %.1f",
-                (long long)S.sceneFrame, (unsigned long long)R.frame, S.scene.image != VK_NULL_HANDLE, (void*)depth, (long long)S.depthFrame,
-                S.depthAddr, (unsigned long long)S.cur.frame, znear, zfar);
         return out;
     }
-    // the TV picture's size relative to its own height: its projection's aspect (the game widens it)
-    const float tanY = std::tan(fovy * 0.5f * 3.14159265f / 180.0f), tanX = tanY * (float)R.tv.img.width / (float)R.tv.img.height;
     static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
     Push pc{{}, {}, {}, {tanX, tanY, hudThreshold, getenv("PAINTSPLASH_FRAMEGEN_TINT") ? 1.0f : 0.0f}, {znear, zfar, 1, 0}, {tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
-            {target, followOn ? 1.0f : 0.0f, 0, 0}};
+            {}};
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
-    prepare(depth->img, Use::SAMPLED);
+    prepare(S.depth, Use::SAMPLED);
     prepare(R.tv.img, Use::SAMPLED);
     prepare(S.scene, Use::SAMPLED);
     // views made per frame (the depth surface may be recreated); released once the frame is done
-    VkImageView depthView = make_view(depth->img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
+    VkImageView depthView = make_view(S.depth, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
     VkImageView scanView = make_view(R.tv.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkImageView sceneView = make_view(S.scene, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     on_complete([depthView, scanView, sceneView] {
@@ -1453,74 +916,6 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         vkDestroyImageView(R.device, scanView, nullptr);
         vkDestroyImageView(R.device, sceneView, nullptr);
     });
-    VkImageLayout depthLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    if (S.keepFrame == S.sceneFrame && S.keepAddr == depth->addr && S.depthKeep.image && S.depthKeep.width == depth->img.width &&
-        S.depthKeep.height == depth->img.height) {
-        VkPipeline mergePipe = pipeline32_for(kDepthMerge);
-        if (mergePipe && ensure_target(S.depthMerged, depth->img.width, depth->img.height, false, true)) {
-            prepare(S.depthKeep, Use::SAMPLED);
-            VkImageView keepView = make_view(S.depthKeep, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
-            on_complete([keepView] { vkDestroyImageView(R.device, keepView, nullptr); });
-            Push none{};
-            Input min_[2] = {{depthView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                             {keepView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            run_pass(cmd, mergePipe, S.depthMerged.fb, depth->img.width, depth->img.height, min_, 2, none, S.pass32);
-            depthView = S.depthMerged.view;
-            depthLayout = VK_IMAGE_LAYOUT_GENERAL;
-        }
-    }
-    static const bool objects = !getenv("PAINTSPLASH_FRAMEGEN_OBJECTS") || atoi(getenv("PAINTSPLASH_FRAMEGEN_OBJECTS")) != 0;
-    bool flow = false;
-    VkImageView motionView = VK_NULL_HANDLE;  // the movement the generation passes read (binding 4)
-    VkPipeline quarterPipe = objects ? pipeline_for(kQuarter) : VK_NULL_HANDLE;
-    VkPipeline flowPipe = objects ? pipeline16_for(kFlow) : VK_NULL_HANDLE;
-    VkPipeline filterPipe = objects ? pipeline16_for(kFilter) : VK_NULL_HANDLE;
-    if (quarterPipe && flowPipe && filterPipe) {
-        const uint32_t tw = S.scene.width, th = S.scene.height;
-        const uint32_t sw = std::max(1u, tw / 4), sh = std::max(1u, th / 4);
-        S.smallCur ^= 1;
-        Target& cur = S.small[S.smallCur];
-        Target& prev = S.small[S.smallCur ^ 1];
-        if (ensure_target(cur, sw, sh) && ensure_target(S.flowRaw, (tw + 15) / 16, (th + 15) / 16, true) &&
-            ensure_target(S.flow, (tw + 15) / 16, (th + 15) / 16, true)) {
-            Push none{};
-            Input qin[1] = {{sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            run_pass(cmd, quarterPipe, cur.fb, sw, sh, qin, 1, none);
-            S.smallFrame[S.smallCur] = S.sceneFrame;
-            if (fullValid && prev.img.image && prev.img.width == sw && prev.img.height == sh &&
-                S.smallFrame[S.smallCur ^ 1] + 1 == S.sceneFrame) {
-                Push fp{{full[0], full[1], full[2], fullMove[0]}, {full[3], full[4], full[5], fullMove[1]}, {full[6], full[7], full[8], fullMove[2]},
-                        {tanX, tanY, 0, 0}, {znear, zfar, 1, 0}, {}};
-                Input fin[3] = {{cur.view, S.nearest, VK_IMAGE_LAYOUT_GENERAL},
-                                {prev.view, S.nearest, VK_IMAGE_LAYOUT_GENERAL},
-                                {depthView, S.nearest, depthLayout}};
-                run_pass(cmd, flowPipe, S.flowRaw.fb, S.flowRaw.img.width, S.flowRaw.img.height, fin, 3, fp, S.pass16);
-                Push ff{{}, {}, {}, {1.2f / (float)sw, 0, 0, 0}, {}, {}};  // ~1 quarter-size pixel
-                Input gin[1] = {{S.flowRaw.view, S.nearest, VK_IMAGE_LAYOUT_GENERAL}};
-                run_pass(cmd, filterPipe, S.flow.fb, S.flow.img.width, S.flow.img.height, gin, 1, ff, S.pass16);
-                flow = true;
-                static const bool selectOn = !getenv("PAINTSPLASH_FRAMEGEN_SELECT") || atoi(getenv("PAINTSPLASH_FRAMEGEN_SELECT")) != 0;
-                VkPipeline selPipe = selectOn ? pipeline16_for(kSelect) : VK_NULL_HANDLE;
-                VkPipeline spreadPipe = selectOn ? pipeline16_for(kSpread) : VK_NULL_HANDLE;
-                if (selPipe && spreadPipe && ensure_target(S.sel[0], sw, sh, true) && ensure_target(S.sel[1], sw, sh, true)) {
-                    Input sin_[4] = {{cur.view, S.nearest, VK_IMAGE_LAYOUT_GENERAL},
-                                     {prev.view, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
-                                     {depthView, S.nearest, depthLayout},
-                                     {S.flow.view, S.nearest, VK_IMAGE_LAYOUT_GENERAL}};
-                    run_pass(cmd, selPipe, S.sel[0].fb, sw, sh, sin_, 4, fp, S.pass16);
-                    // spread twice (every 2, then every 4 quarter-size pixels); depth within ~8%
-                    const float tol = (float)(0.08 / std::log(zfar / znear));
-                    for (int k = 0; k < 2; k++) {
-                        Push sp{{}, {}, {}, {k ? 4.0f : 2.0f, tol, 0, 0}, {}, {}, {}};
-                        Input spin[1] = {{S.sel[k].view, S.nearest, VK_IMAGE_LAYOUT_GENERAL}};
-                        run_pass(cmd, spreadPipe, S.sel[k ^ 1].fb, sw, sh, spin, 1, sp, S.pass16);
-                    }
-                    motionView = S.sel[0].view;
-                }
-            }
-        }
-    }
-    if (flow && !motionView) motionView = S.flow.view;
     auto time_of = [&](int k) {
         const int slot = k < realAt ? k : k + 1;
         return (float)(slot - realAt) / (float)(made + 1);
@@ -1535,7 +930,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             for (int c = 0; c < 3; c++) rows[j][c] = m[j * 3 + c];
             rows[j][3] = move[j] * time;
         }
-        p.z[3] = flow ? time : 0.0f;
+        p.z[2] = marioStep[0] * time;
+        p.z[3] = marioStep[1] * time;
+        p.a[0] = marioStep[2] * time;
     };
     for (int k = 0; k < made; k++) {
         if (S.genFb[i][k]) continue;
@@ -1550,105 +947,58 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     }
     auto finish = [&](bool withCov) {
         for (int k = 0; k < made; k++) out[k < realAt ? k : k + 1] = &S.gen[i][k];
+        if (window.extent.width && window.extent.height)
+            for (int k = 0; k < made; k++) hold(cmd, comp, S.gen[i][k], window);
         S.generated += made;
         if (withCov) S.withCoverage += made;
     };
-    static const bool gridOn = !getenv("PAINTSPLASH_FRAMEGEN_GRID") || atoi(getenv("PAINTSPLASH_FRAMEGEN_GRID")) != 0;
-    if (gridOn && make_grid_pipeline()) {
-        VkPipeline composePipe = pipeline_for(kCompose);
-        Image* cov = hud_coverage(S.sceneFrame);
-        VkPipeline maskPipe2 = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask);
-        const uint32_t tw = S.scene.width, th = S.scene.height;
-        // a vertex every 2 TV pixels at 720 lines, every 3 at 1080 (about the same on the screen)
-        const uint32_t cell = std::max(2u, (th + 359) / 360);
-        const float margin = 0.08f;
-        const uint32_t cols = (uint32_t)((tw * (1 + 2 * margin)) / cell) + 2, rows = (uint32_t)((th * (1 + 2 * margin)) / cell) + 2;
-        const uint32_t mw = std::max(1u, (R.tv.img.width + 3) / 4), mh = std::max(1u, (R.tv.img.height + 3) / 4);
-        if (composePipe && ensure_grid(tw, th, cols, rows) && (cov || (maskPipe2 && ensure_target(S.hudMask, mw, mh)))) {
-            VkImageView covView = VK_NULL_HANDLE;
-            if (cov) {
-                prepare(*cov, Use::SAMPLED);
-                covView = make_view(*cov, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-                on_complete([covView] { vkDestroyImageView(R.device, covView, nullptr); });
-            } else {
-                Input min_[2] = {{scanView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                                 {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-                run_pass(cmd, maskPipe2, S.hudMask.fb, mw, mh, min_, 2, pc);
-            }
-            Push gp = pc;
-            gp.rect[0] = (float)cols;
-            gp.rect[1] = (float)rows;
-            gp.rect[2] = margin;
-            static const bool dbgOn = getenv("PAINTSPLASH_FRAMEGEN_DEBUG") != nullptr;
-            gp.rect[3] = dbgOn ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_DEBUG")) : 0.0f;
-            gp.a[2] = R.tv.srgb ? 1.0f : 0.0f;
-            Input gin[5] = {{sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                            {depthView, S.nearest, depthLayout},
-                            {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                            {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                            {flow ? motionView : sceneView, S.nearest,
-                             flow ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            Push cp = pc;
-            cp.a[2] = gp.a[2];
-            cp.a[3] = upscale;
-            Input cin[4] = {{compView, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
-                            {S.gridColorView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                            {cov ? covView : S.hudMask.view, R.linearClamp, cov ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL},
-                            {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            for (int k = 0; k < made; k++) {
-                camera_at(gp, time_of(k));
-                camera_at(cp, time_of(k));
-                run_grid(cmd, gin, gp);
-                run_pass(cmd, composePipe, S.genFb[i][k], S.w, S.h, cin, 4, cp);
-            }
-            finish(cov != nullptr);
-            return out;
-        }
-    }
-    // the HUD's coverage of this frame (every HUD draw wrote it): the scene moves behind translucent
-    // HUD parts too, and no mask pass is needed
-    if (Image* cov = hud_coverage(S.sceneFrame)) {
-        VkPipeline covPipe = pipeline_for(kWarpCov);
-        if (covPipe) {
-            prepare(*cov, Use::SAMPLED);
-            VkImageView covView = make_view(*cov, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-            on_complete([covView] { vkDestroyImageView(R.device, covView, nullptr); });
-            pc.a[2] = R.tv.srgb ? 1.0f : 0.0f;
-            Input cin[5] = {{compView, S.nearest, VK_IMAGE_LAYOUT_GENERAL},
-                            {depthView, S.nearest, depthLayout},
-                            {covView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                            {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                            {flow ? motionView : sceneView, S.nearest,
-                             flow ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            for (int k = 0; k < made; k++) {
-                camera_at(pc, time_of(k));
-                run_pass(cmd, covPipe, S.genFb[i][k], S.w, S.h, cin, 5, pc);
-            }
-            finish(true);
-            return out;
-        }
-    }
-    // the HUD mask (one pass at a quarter of the TV picture's size; the warp used to compare the two
-    // pictures at five places twice for every window pixel: about 7 ms a frame at 1.5x on an Adreno 650)
-    VkPipeline maskPipe = pipeline_for(kHudMask);
+    VkPipeline composePipe = pipeline_for(kCompose);
+    Image* cov = hud_coverage(S.sceneFrame);
+    VkPipeline maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask);
+    const uint32_t tw = S.scene.width, th = S.scene.height;
+    // a vertex every 2 TV pixels at 720 lines, every 3 at 1080 (about the same on the screen)
+    const uint32_t cell = std::max(2u, (th + 359) / 360);
+    const float margin = 0.08f;
+    const uint32_t cols = (uint32_t)((tw * (1 + 2 * margin)) / cell) + 2, rows = (uint32_t)((th * (1 + 2 * margin)) / cell) + 2;
     const uint32_t mw = std::max(1u, (R.tv.img.width + 3) / 4), mh = std::max(1u, (R.tv.img.height + 3) / 4);
-    if (!maskPipe || !ensure_target(S.hudMask, mw, mh)) return out;
-    {
-        Input min_[2] = {{scanView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
-                         {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-        run_pass(cmd, maskPipe, S.hudMask.fb, mw, mh, min_, 2, pc);
+    if (composePipe && ensure_grid(tw, th, cols, rows) && (cov || (maskPipe && ensure_target(S.hudMask, mw, mh)))) {
+        VkImageView covView = VK_NULL_HANDLE;
+        if (cov) {
+            prepare(*cov, Use::SAMPLED);
+            covView = make_view(*cov, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+            on_complete([covView] { vkDestroyImageView(R.device, covView, nullptr); });
+        } else {
+            Input min_[2] = {{scanView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                             {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+            run_pass(cmd, maskPipe, S.hudMask.fb, mw, mh, min_, 2, pc);
+        }
+        Push gp = pc;
+        gp.rect[0] = (float)cols;
+        gp.rect[1] = (float)rows;
+        gp.rect[2] = margin;
+        gp.a[2] = R.tv.srgb ? 1.0f : 0.0f;
+        gp.a[1] = up[2];
+        gp.t[2] = up[0];
+        gp.t[3] = up[1];
+        for (int k = 0; k < 3; k++) gp.who[k] = mario[k];
+        gp.who[3] = marioMoves ? 1.0f : 0.0f;
+        Input gin[2] = {{depthView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                        {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+        Push cp = pc;
+        cp.a[2] = gp.a[2];
+        cp.a[3] = upscale;
+        Input cin[4] = {{compView, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
+                        {S.gridColorView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                        {cov ? covView : S.hudMask.view, R.linearClamp, cov ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL},
+                        {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+        for (int k = 0; k < made; k++) {
+            camera_at(gp, time_of(k));
+            run_grid(cmd, gin, gp);
+            run_pass(cmd, composePipe, S.genFb[i][k], S.w, S.h, cin, 4, cp);
+        }
+        finish(cov != nullptr);
+        return out;
     }
-    Input win[5] = {{compView, S.nearest, VK_IMAGE_LAYOUT_GENERAL},
-                    {depthView, S.nearest, depthLayout},
-                    {S.hudMask.view, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
-                    {S.hudMask.view, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
-                    {flow ? motionView : sceneView, S.nearest,
-                     flow ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-    for (int k = 0; k < made; k++) {
-        camera_at(pc, time_of(k));
-        run_pass(cmd, S.pipeline, S.genFb[i][k], S.w, S.h, win, 5, pc);
-    }
-    finish(false);
     return out;
 }
 
@@ -1658,15 +1008,10 @@ void destroy() {
     if (S.gridIndex) vmaDestroyBuffer(R.vma, S.gridIndex, S.gridIndexAlloc);
     S.gridIndex = VK_NULL_HANDLE;
     S.gridCols = S.gridRows = 0;
-    for (Target* t : {&S.small[0], &S.small[1], &S.flowRaw, &S.flow, &S.hudMask, &S.sel[0], &S.sel[1], &S.depthMerged}) release_target(*t);
-    if (S.depthKeep.image) {
-        retire_image(S.depthKeep);
-        S.depthKeep = Image{};
-    }
-    S.smallFrame[0] = S.smallFrame[1] = ~0ull;
-    if (S.scene.image) {
-        retire_image(S.scene);
-        S.scene = Image{};
+    release_target(S.hudMask);
+    for (Image* kept : {&S.scene, &S.depth}) {
+        if (kept->image) retire_image(*kept);
+        *kept = Image{};
     }
 }
 
