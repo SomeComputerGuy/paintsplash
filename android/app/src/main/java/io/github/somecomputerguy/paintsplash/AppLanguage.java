@@ -29,4 +29,10 @@ final class AppLanguage {
         String[] l = pick(p.getString("language", ""), p.getString("game_release", ""), java.util.Locale.getDefault().getLanguage());
         return new java.util.Locale(l[0], l[1]);
     }
+
+    static android.content.Context context(android.content.Context display) {
+        android.content.res.Configuration c = new android.content.res.Configuration();
+        c.setLocale(locale(display.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)));
+        return display.createConfigurationContext(c);
+    }
 }

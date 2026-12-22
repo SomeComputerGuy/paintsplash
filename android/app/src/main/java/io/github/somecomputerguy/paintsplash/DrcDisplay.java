@@ -350,7 +350,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setOnTouchListener((view, e) -> touch(e));
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
-            extendView = new DrcExtend.View(getContext(), this::sendTouch, new DrcExtend.Settings() {
+            Context inGameLanguage = AppLanguage.context(getContext());
+            extendView = new DrcExtend.View(inGameLanguage, this::sendTouch, new DrcExtend.Settings() {
                 @Override public void down() { MenuSounds.play(activity, MenuSounds.BUTTON_TOUCH); }
 
                 @Override public void open() {
@@ -361,7 +362,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
             lineView = new MenuLineup.View(getContext());
             root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
-            menuView = new View(getContext()) {
+            menuView = new View(inGameLanguage) {
                 @Override protected void onDraw(Canvas c) { drawMenu(c); drawPerf(c); }
                 @Override protected void onSizeChanged(int w, int h, int ow, int oh) { menuChanged(); }
                 @Override public boolean onTouchEvent(MotionEvent e) { return menuTouch(e); }
@@ -597,7 +598,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean extend = extendView != null && extendView.covered();
             if (MenuArt.hasButton(look) && (moving || extend)) {
                 float t = MenuArt.seconds(now);
-                MenuArt.drawButton(c, box, look, menuDown, getContext().getString(menuWanted ? R.string.menu_button_settings : R.string.drc_open_menu), getContext().getString(R.string.menu_button_back),
+                MenuArt.drawButton(c, box, look, menuDown, menuView.getContext().getString(menuWanted ? R.string.menu_button_settings : R.string.drc_open_menu), menuView.getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));
                 if (moving || extend || MenuArt.idleMoving(t)) menuPacer.next();
                 else menuView.postInvalidateDelayed(MenuArt.idleWait(t));
