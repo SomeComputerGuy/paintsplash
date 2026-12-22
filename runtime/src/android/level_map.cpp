@@ -3,6 +3,7 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -232,11 +233,70 @@ bool doorway(const Mesh& mesh, const std::string& way, Point& at) {
     return lo.x <= hi.x;
 }
 
+struct Box {
+    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    void add(const Point& p) {
+        const float at[3] = {p.x, p.y, p.z};
+        for (int k = 0; k < 3; k++) lo[k] = std::min(lo[k], at[k]), hi[k] = std::max(hi[k], at[k]);
+    }
+    bool meets(const Box& o) const {
+        constexpr float kReach[3] = {.4f, 1.5f, .4f};
+        for (int k = 0; k < 3; k++)
+            if (lo[k] > o.hi[k] + kReach[k] || o.lo[k] > hi[k] + kReach[k]) return false;
+        return true;
+    }
+};
+
+void drop_loose_strips(std::vector<Area>& areas) {
+    constexpr float kStrip = .6f, kSpeck = 1.6f, kSpeckLong = 2.5f;
+    std::vector<int> part(areas.size());
+    std::map<std::array<int, 3>, int> corners;
+    auto root = [&](int a) {
+        while (part[a] != a) a = part[a] = part[part[a]];
+        return a;
+    };
+    for (int i = 0; i < (int)areas.size(); i++) {
+        part[i] = i;
+        for (const Point& p : areas[i].p) {
+            auto [c, fresh] = corners.try_emplace({(int)std::lround(p.x * 10), (int)std::lround(p.y * 10), (int)std::lround(p.z * 10)}, i);
+            if (!fresh) part[root(i)] = root(c->second);
+        }
+    }
+    std::vector<Box> box(areas.size()), whole(areas.size());
+    std::vector<uint8_t> firm(areas.size());
+    for (int i = 0; i < (int)areas.size(); i++) {
+        for (const Point& p : areas[i].p) box[i].add(p), whole[root(i)].add(p);
+        firm[root(i)] |= areas[i].kind != Floor;
+    }
+    std::vector<int> loose, next;
+    for (int i = 0; i < (int)areas.size(); i++) {
+        if (root(i) != i) continue;
+        const Box& b = whole[i];
+        const auto [wide, far] = std::minmax({b.hi[0] - b.lo[0], b.hi[2] - b.lo[2]});
+        firm[i] |= wide > kStrip && (wide > kSpeck || far > kSpeckLong);
+        if (!firm[i]) loose.push_back(i);
+    }
+    for (bool again = true; again; loose.swap(next)) {
+        again = false;
+        next.clear();
+        for (int l : loose) {
+            for (int i = 0; i < (int)areas.size() && !firm[l]; i++)
+                if (firm[root(i)] && box[i].meets(whole[l])) firm[l] = again = true;
+            if (!firm[l]) next.push_back(l);
+        }
+    }
+    size_t n = 0;
+    for (int i = 0; i < (int)areas.size(); i++)
+        if (firm[root(i)]) areas[n++] = areas[i];
+    areas.resize(n);
+}
+
 void plan(Room& room, const Mesh& mesh, std::vector<Point> marks) {
     for (const Mark& m : room.marks)
         if (m.at[1] > kNowhere) marks.push_back({m.at[0], m.at[1], m.at[2]});
     std::vector<Area> areas = walkable(mesh, marks);
     ground(mesh, areas);
+    drop_loose_strips(areas);
     for (int k = 0; k < 3; k++) room.lo[k] = 1e9f, room.hi[k] = -1e9f;
     auto grow = [&](const float* p, float by) {
         for (int k = 0; k < 3; k++) room.lo[k] = std::min(room.lo[k], p[k] - by), room.hi[k] = std::max(room.hi[k], p[k] + by);
