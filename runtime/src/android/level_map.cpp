@@ -209,7 +209,7 @@ bool goal(const std::string& name) { return starts(name, "GoalStar") && name.fin
 
 bool event(const std::string& way) {
     if (way == "Elevator") return false;
-    for (const char* s : {"Elev", "Time", "Clean", "Ev", "B3Clear", "V4Paper"})
+    for (const char* s : {"Elev", "Time", "Clean", "Ev", "B3Clear", "PerfectQuiz", "V4Paper"})
         if (starts(way, s)) return true;
     return way.find("PenkiStar") != std::string::npos;
 }
@@ -658,6 +658,9 @@ constexpr const char* kLater[][3] = {
     {"Fld_Y4_DesertPrison", "BonusInSand_01", "sandhole_03"},
     {"Fld_OB_Train", "TrainHaert", nullptr},
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
+    {"Fld_GB_CircusStage", "BLS_01", "gs_gb_circusstage_battle=2"},
+    {"Fld_KP_RecoveryHall", "SaveBlock", "gs_kp_stage_flg=0-11"},
+    {"Fld_VB_TorchSwitch", "SaveBlock", "gf_vb_opencandlegate_flg"},
 };
 struct Place {
     const char *room, *exit, *object;
@@ -717,6 +720,7 @@ constexpr Car kCars[] = {
 constexpr const char* kGates[][3] = {
     {"Fld_B2_SeaFestival", "Gate_01", "!#20361"},
     {"Fld_R2_LakeGate", "GATE_LG", "!gf_r2_gate_open_flg !#10400"},
+    {"Fld_RB_TowerGate", "TowerGate", "!gf_ext_rb_kknp_fitting"},
     {"Fld_TN_YellowArea", "KoopaTape", "!gf_tn_repairstairs_flg"},
     {"Fld_V1_GardenEntrance", "FallDownBarrier", "!gf_v1_downfence1_flg"},
     {"Fld_V1_GardenMaze", "FallDownBarrier", "!gf_v1_downfence2_flg"},
@@ -734,6 +738,8 @@ struct Fence {
     float y = 0;
 };
 constexpr Fence kFences[] = {
+    {"Fld_R1_RollGround", 250, -10, 250, 15, "gf_r1_rollstart_flg !gf_r1_tape_flg"},
+    {"Fld_YB_WaitingRoom4", -2.5f, 5.8f, 2.5f, 5.8f, "!gf_yb_room4box_flg"},
     {"Fld_Y3_KinopioHouse", 57.5f, -63, 60, -63}, {"Fld_Y3_KinopioHouse", 65, -63, 67, -63}, {"Fld_Y3_KinopioHouse", 67, -63, 67, -90},
     {"Fld_Y3_KinopioHouse", 37.6f, -75, 37.6f, -55.2f}, {"Fld_Y3_KinopioHouse", 37.6f, -55.2f, 57.4f, -55.2f}, {"Fld_Y3_KinopioHouse", 57.4f, -55.2f, 57.4f, -75},
     {"Fld_Y3_KinopioHouse", 37.6f, -75, 41, -75}, {"Fld_Y3_KinopioHouse", 54, -75, 57.4f, -75},
@@ -750,6 +756,7 @@ constexpr Fence kBlocks[] = {
     {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
     {"Fld_O3_TruckArea", -66, -26, -20, -11.6f, "!gf_ext_o3_locomotivedeparture"},
     {"Fld_GB_CircusTent", -10.1f, -125.1f, 11.7f, -105.8f, "", 5},
+    {"Fld_B3_Room302", -5.6f, -5.4f, 4.7f, .4f, "cf_b3_movebed302_flg | gf_b3_ghostcollected_flg"},
     {"Fld_B1_RollingLemon", 175, -12.5f, 184, -5, "!gf_b1_rollinglemon_flg"},
     {"Fld_V2_VioletPort", 43, -21.5f, 61, -11.5f, "gs_v2_violetportwhite_flg=0"},
     {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4"},
@@ -784,6 +791,7 @@ struct Changes {
 constexpr Changes kChanges[] = {
     {"Fld_V1_", "gf_v1_purifiywater_flg", "~"},
     {"Fld_YB_BattleStage", "", "=Tomei101 =Tomei102 =Tomei103 =Tomei104"},
+    {"Fld_B3_Room202", "", "-Bero_S02_Footing"},
     {"Fld_TN_PortArea", "", ".", 24, 12, 36, 24, -10},
     {"Fld_TN_BlueArea", "gf_ext_rb_bridgekinopio_movetown", "", -38, -2.5f, -27, 2.5f, .8f},
     {"Fld_RB_BridgeBreak", "!gf_rb_mtn_bridgebreak_flg", "+Collision_Bridge"},
@@ -837,6 +845,11 @@ constexpr Changes kChanges[] = {
     {"Fld_KP_ConveyorRoom", "", ".", -52.5f, -30, 15, -25, 2.5f},
     {"Fld_KP_ConveyorRoom", "", ".", -69, -30, -52.5f, -25, 4.4f},
     {"Fld_Y4_SilentZone", "!#11801", "", -28.5f, -15.3f, -16.5f, -15.3f, -1},
+    {"Fld_Y4_SilentZone", "!#11801", "^Dokan_HammerInk"},
+    {"Fld_Y4_SilentZone", "", "^Dokan_HammerInk"},
+    {"Fld_Y2_FallTree", "!#11401", "-Carries_"},
+    {"Fld_Y2_WoodSlope", "!#11402", "-Carries_"},
+    {"Fld_Y2_LogFactory", "!#11403", "-Carries_"},
     {"Fld_Y4_PipeMaze", "", "^Dokan_HammerInk01 ^Dokan_HammerInk02 ^Dokan_HammerInk03 ^Dokan_HammerInk04 ^Dokan_HammerInk07 ^Dokan_HammerInk08 ^Dokan_HammerInk10 ^Dokan_HammerInk11 ^Dokan_HammerInk12 ^Dokan_HammerInk13 ^Dokan_HammerInk14"},
     {"Fld_Y4_ParasolKinopio", "", "^Dokan_HammerInk01 ^Dokan_HammerInk02 ^Dokan_HammerInk03"},
     {"Fld_Y4_DesertPrison", "", "^Ground03_Floor ^Ground04_Floor ^Ground05_Floor ^Ground06_Floor"},
@@ -1020,8 +1033,10 @@ constexpr const char* kHills[][2] = {{"Fld_G2_AntsLine", "Ground02"}, {"Fld_V1_B
 constexpr const char* kStands[][3] = {
     {"Fld_G1_GiantCoin", "Coin_Giant", "gs_g1_giantcoin_flg=0-4"},
     {"Fld_G2_BigTurnip", "Dokan_Big", "gs_g2_bigturnip_flg=0-2"},
+    {"Fld_B3_Room302", "Bed_01", "!cf_b3_movebed302_flg !gf_b3_ghostcollected_flg"},
     {"Fld_V2_VioletPort", "BarrierBlock0", "gs_v2_violetportwhite_flg=0"},
     {"Fld_V2_VioletPort", "BarrierBlock1", "gs_v2_violetportwhite_flg=0"},
+    {"Fld_OB_PassingTrain", "Dossun", "gs_ob_forceevent_flg=0-3"},
 };
 constexpr const char* kGone[] = {"BLOCK", "Box", "Break", "Cage", "Fence", "Gate", "HideRoom", "Wall"};
 
@@ -1294,7 +1309,7 @@ constexpr Opens kOpens[] = {
     {"Fld_BB_TrainingRoom", "Dokan01", "#9004"},
     {"Fld_GB_CircusTent", "Bero_N01", "gf_gb_circustent_isopened"},
     {"Fld_KP_EntranceHall", "Bero_S02", "gs_kp_stage_flg=4 | gs_kp_stage_flg=0-6 cf_kp_runpitfall_flg"},
-    {"Fld_KP_EntranceHall", "Bero_S04", "gs_kp_stage_flg=6 !gf_kp_entrancehalltopaintwave_flg"},
+    {"Fld_KP_EntranceHall", "Bero_S04", "gs_kp_stage_flg=6"},
     {"Fld_O2_TogeEntrance", "Bero_N01", "gf_o2_togezogate_flg"},
     {"Fld_O3_CraneArea", "Bero_W01", "gf_ext_o2_locomotivedeparture"},
     {"Fld_O4_VipRoom", "Bero_W01", "gf_o4_clear_viproom_flg"},
@@ -1306,6 +1321,7 @@ constexpr Opens kOpens[] = {
     {"Fld_Y2_GiantGate", "Bero_N01", "gs_y2_giantgate_flg=6-255"},
     {"Fld_YB_ElevatorHall", "Door_05", "gf_yb_room4box_flg"},
     {"Fld_YB_ReceptionDesk", "Bero_E01", "gf_yb_battleroyalentry_flg | gf_yb_bossbattlewin_flg | gf_yb_rece1_flg"},
+    {"Fld_YB_WaitingRoom4", "Bero_N04", "?"},
     {"Fld_YB_WaitingRoom4", "Bero_S04", "gf_yb_room4box_flg"},
     {"Fld_B1_CaveEntrance", "Dokan01", "gs_b1_dokanevent_flg=4-99"},
     {"Fld_B3_Front", "Bero_E02", "?"},
@@ -1333,6 +1349,7 @@ constexpr Opens kOpens[] = {
     {"Fld_Y1_DepthPipe", "Dokan05A", "depthpipe"},
     {"Fld_Y1_ExtendPipe", "Dokan03A", "extendpipe"},
     {"Fld_Y4_DesertCafe", "Bero_PainkyLost", "gf_y4_desertcafe_isrepairedvastwhite_flg"},
+    {"Fld_Y4_DesertPrison", "Dokan_02A", "gf_y4_isclearedcloggedpipe_flg"},
     {"Fld_Y4_DesertCafe", "Dokan_02A", "gf_y4_isclearedcloggedpipe_flg"},
     {"Fld_Y4_PainkyLost", "Dokan_01A", "white06"},
     {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
@@ -1784,6 +1801,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const Fence& t : kBlocks)
             if (const float y = t.y + kTall; id == t.room) room.solids.push_back({{t.x0, y, t.z0, t.x0, y, t.z1, t.x1, y, t.z1, t.x0, y, t.z0, t.x1, y, t.z1, t.x1, y, t.z0}, rules(t.when, flag, score)});
         for (const Placed& p : solids[id]) {
+            if (p.at.x == 0 && p.at.y == 0 && p.at.z == 0) continue;
             auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
             const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && starts(p.name, s[1]); });
             if (p.at.y < -500 || (any(kLoose) && !brick && !stands) || std::any_of(std::begin(kCarriers), std::end(kCarriers), [&](const Carrier& k) { return carries(k, p.id); }) || std::any_of(std::begin(kGates), std::end(kGates), [&](const auto& g) { return id == g[0] && p.name == g[1]; })) continue;
@@ -1816,8 +1834,12 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             block(solid.floor);
         }
         for (const Placed& p : solids[id])
-            if (p.id.find("BLOCK_SAVE") != std::string::npos) mark(Save, p.at, -1);
-            else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
+            if (p.id.find("BLOCK_SAVE") != std::string::npos) {
+                When when(1);
+                for (auto [room, item, shown] : kLater)
+                    if (id == room && p.name == item) when = rules(shown, flag, score);
+                mark(Save, p.at, -1, 0, 0, when);
+            } else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
         if (id == "Fld_B2_SeaFestival")
             for (const Hider& k : kHiders) mark(Hiding, k.at, -1, 0, k.colour, rules(k.when, flag, score));
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
