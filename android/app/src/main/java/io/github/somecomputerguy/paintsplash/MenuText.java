@@ -15,6 +15,7 @@ final class MenuText extends TextView {
     private static final Paint ART = new Paint(Paint.FILTER_BITMAP_FLAG);
     private GameFont.Font font;
     private int fill, edge, style;
+    private float shrink = 1;
     private List<String> lines = new ArrayList<>();
     private final List<Bitmap> drawn = new ArrayList<>();
 
@@ -38,16 +39,23 @@ final class MenuText extends TextView {
 
     private GameFont.Font shown() { return font == null ? null : MenuArt.usable(font, getText().toString()); }
 
-    private float scale(GameFont.Font f) { return getTextSize() * 0.95f / f.baseline; }
+    private float scale(GameFont.Font f) { return shrink * getTextSize() * 0.95f / f.baseline; }
+
+    float widestWord() {
+        GameFont.Font f = shown();
+        return f == null ? 0 : GameFont.widestWord(f, getText().toString()) * scale(f) / shrink;
+    }
 
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         super.onMeasure(wSpec, hSpec);
         GameFont.Font f = shown();
         if (f == null) return;
-        float k = scale(f);
+        shrink = 1;
         int pads = getCompoundPaddingLeft() + getCompoundPaddingRight();
-        float room = MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED ? Float.MAX_VALUE : (MeasureSpec.getSize(wSpec) - pads) / k;
+        float free = MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED ? Float.MAX_VALUE : MeasureSpec.getSize(wSpec) - pads;
+        shrink = Math.max(0.5f, Math.min(1, free / Math.max(1, widestWord())));
+        float k = scale(f), room = free / k + 0.01f;
         List<String> now = GameFont.wrap(f, getText().toString(), Math.max(1, room));
         if (!now.equals(lines)) drawn.clear();
         lines = now;

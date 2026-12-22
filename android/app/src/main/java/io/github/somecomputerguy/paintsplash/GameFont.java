@@ -305,12 +305,19 @@ final class GameFont {
         int from = 0;
         for (int i = 1; i < para.length(); i++) {
             char a = para.charAt(i - 1), b = para.charAt(i);
-            if (b != ' ' && (a == ' ' || a < 0x3000 && b < 0x3000 || NOT_FIRST.indexOf(b) >= 0 || NOT_LAST.indexOf(a) >= 0)) continue;
+            boolean hyphen = a == '-' && i > 1 && Character.isLetter(para.charAt(i - 2)) && Character.isLetter(b);
+            if (!hyphen && b != ' ' && (a == ' ' || a < 0x3000 && b < 0x3000 || NOT_FIRST.indexOf(b) >= 0 || NOT_LAST.indexOf(a) >= 0)) continue;
             out.add(para.substring(from, i));
             from = i;
         }
         out.add(para.substring(from));
         return out;
+    }
+
+    static int widestWord(Font f, String s) {
+        int w = 0;
+        for (String para : s.split("\n", -1)) for (String piece : pieces(para)) w = Math.max(w, widthOf(f, piece.trim()));
+        return w;
     }
 
     static List<String> wrap(GameFont.Font f, String s, float room) {
