@@ -14,6 +14,7 @@
 namespace one_picture {
 namespace {
 constexpr size_t kFileSize = 12, kByte = 4, kButtonsByte = 5, kControls = 8;
+constexpr uint32_t kTvOnGamePad = 0x60;
 constexpr uint8_t kGiven = 1, kChosen = 2;
 const char* const kFile = "/vol/save/user/cf.bin";
 
@@ -109,6 +110,7 @@ void on_swap() {
     if (!to) return;
     st8(live + kByte, next);
     st8(settings + 4 + kByte, next);
+    if (!next && (state & game_state::kTitle)) st8(to + kTvOnGamePad, 1);
     st32(scenes + 0x108, to);
     seen = next;
     LOG("[one picture] %s", on ? "on" : next ? "off, the game's own setting stays on" : "off");
