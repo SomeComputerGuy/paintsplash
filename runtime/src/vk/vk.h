@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "guest_picture.h"
+#include "pass_stores.h"
 #include "vk_formats.h"
 #include "vk_mem_alloc.h"
 #include "vk_record.h"
@@ -65,6 +66,7 @@ struct Image {
         VkClearValue value{};
     } pendingClear;
     VkImageUsageFlags usage = 0;
+    ImagePass lastPass;
 };
 
 // A host image backing a guest surface (render target, depth buffer or sampled texture).
@@ -186,6 +188,7 @@ void prepare(Image& img, Use use);
 void prepare_read(Image& img, VkPipelineStageFlags stages);
 // a clear waiting for the render pass that draws into all of layer `layer` (w x h): taken over as its load op
 bool take_pending_clear(Image& img, uint32_t layer, uint32_t w, uint32_t h, VkImageAspectFlags& aspects, VkClearValue& value);
+void drop_last_store(Image& img, uint32_t layer);
 
 // a surface was added or its data size changed (invalidate's address index)
 void surfaces_changed();

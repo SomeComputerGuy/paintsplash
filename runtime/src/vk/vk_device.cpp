@@ -653,6 +653,7 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
         return;
     }
     end_pass();
+    img.lastPass = {};
     VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
     VkPipelineStageFlags srcStage = broad ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
                                     : img.use == Use::SAMPLED && img.readStages ? img.readStages
@@ -2567,6 +2568,7 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
         c.on = true;
         c.layer = firstSlice;
         c.aspects |= aspects;
+        if (c.aspects == s->img.aspect) drop_last_store(s->img, firstSlice);
         if (s->isDepth) {
             if (aspects & VK_IMAGE_ASPECT_DEPTH_BIT) c.value.depthStencil.depth = depth;
             if (aspects & VK_IMAGE_ASPECT_STENCIL_BIT) c.value.depthStencil.stencil = stencil;

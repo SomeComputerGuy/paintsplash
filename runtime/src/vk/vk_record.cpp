@@ -8,6 +8,7 @@
 #include <chrono>
 #include <thread>
 #include <cstdarg>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -160,6 +161,11 @@ void CmdBeginRenderPass(VkCommandBuffer cmd, const VkRenderPassBeginInfo* info, 
     copy.pNext = nullptr; copy.pClearValues = nullptr;
     Writer w(Op::BeginRenderPass, sizeof(copy) + sizeof(contents) + sizeof(VkClearValue) * info->clearValueCount);
     w.put(copy); w.put(contents); w.array(info->pClearValues, info->clearValueCount);
+}
+size_t next_command() { return g_stream.data.size(); }
+void replace_render_pass(size_t begin, VkRenderPass pass) {
+    const size_t info = align_up(begin + sizeof(Header), alignof(VkRenderPassBeginInfo));
+    memcpy(g_stream.data.data() + info + offsetof(VkRenderPassBeginInfo, renderPass), &pass, sizeof pass);
 }
 void CmdEndRenderPass(VkCommandBuffer cmd) {
     if (!deferred(cmd)) return vkCmdEndRenderPass(cmd);

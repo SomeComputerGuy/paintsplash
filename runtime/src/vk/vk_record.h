@@ -14,6 +14,8 @@ struct Stream {
 
 bool enabled();
 VkCommandBuffer virtual_command_buffer();
+size_t next_command();
+void replace_render_pass(size_t begin, VkRenderPass pass);
 void begin();
 Stream finish();
 void recycle(Stream&& stream);

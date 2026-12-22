@@ -1692,6 +1692,7 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears: bit i = color attachment i, kClearDepth / kClearStencil = depth buffer (the load op
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
+constexpr uint32_t kUnstored = 1u << 10;
 static const int g_discard_loads = getenv("PAINTSPLASH_DISCARD_LOADS") ? atoi(getenv("PAINTSPLASH_DISCARD_LOADS")) : 0;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
@@ -1709,7 +1710,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         a.format = (VkFormat)pf.color[i];
         a.samples = VK_SAMPLE_COUNT_1_BIT;
         a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : (g_discard_loads & 1) ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        a.storeOp = clears & (kUnstored << i) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         a.initialLayout = a.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -1722,10 +1723,10 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         a.format = (VkFormat)pf.depth;
         a.samples = VK_SAMPLE_COUNT_1_BIT;
         a.loadOp = clears & kClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : (g_discard_loads & 2) ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        a.storeOp = clears & (kUnstored << kPassDepth) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = !pf.stencil ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
                           : clears & kClearStencil ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.stencilStoreOp = pf.stencil ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        a.stencilStoreOp = pf.stencil ? a.storeOp : VK_ATTACHMENT_STORE_OP_DONT_CARE;
         a.initialLayout = a.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
         depthRef = {(uint32_t)atts.size(), VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
         atts.push_back(a);
@@ -1758,6 +1759,17 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
     VK_CHECK(vkCreateRenderPass(R.device, &ci, nullptr, &rp));
     cache[h] = rp;
     return rp;
+}
+
+static PassStores<PassFormats> g_pass_stores;
+
+static void rewrite_pass(const PassStores<PassFormats>::Pass* p) {
+    if (p) rec::replace_render_pass(p->at, get_render_pass(p->formats, p->loads | p->unstored * kUnstored));
+}
+
+void drop_last_store(Image& img, uint32_t layer) {
+    if (R.cmd) rewrite_pass(g_pass_stores.cleared_later(img.lastPass, R.cmdSerial, layer));
+    img.lastPass = {};
 }
 
 static std::unordered_map<uint64_t, VkFramebuffer> g_framebuffers;
@@ -3194,6 +3206,12 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
         for (int i = 0; i < 8; i++)
             if (pf.color[i]) cf[nc++] = (VkFormat)pf.color[i];
         prof_pass_begin(w, h, cf, nc, (VkFormat)pf.depth);
+    }
+    if (rec::enabled()) {
+        const uint32_t pass = g_pass_stores.begin(R.cmdSerial, rec::next_command(), pf, clears);
+        for (uint32_t i = 0; i < 8; i++)
+            if (colors[i]) colors[i]->img.lastPass = {R.cmdSerial, pass, i, colorSlices[i]};
+        if (depth) depth->img.lastPass = {R.cmdSerial, pass, kPassDepth, depthSlice};
     }
     vkCmdBeginRenderPass(cb, &bi, VK_SUBPASS_CONTENTS_INLINE);
     // Dynamic state and bindings recorded from here on are tracked again. Not valid until the first
