@@ -2033,7 +2033,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean there = tvShows() && putDown();
         controls.setPointer(pointer.visible && !there, pointer.down, pointer.x, pointer.y);
         tvOutput.setPointer(pointer.visible && there, pointer.down, pointer.x, pointer.y);
-        pointerRuns = pointer.runs();
+        pointerRuns = resumed && pointer.runs();
         if (pointer.visible != shown || pointer.down != was) pushInput();
         if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
     }
@@ -2453,6 +2453,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (pointer.runs()) runPointer();
         leaveSaved = false;
         keyHandler.postDelayed(awayCheck, AWAY_RESUME_MS);
         menuPace();
