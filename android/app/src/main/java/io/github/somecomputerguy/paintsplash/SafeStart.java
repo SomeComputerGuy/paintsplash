@@ -1,0 +1,22 @@
+package io.github.somecomputerguy.paintsplash;
+
+import java.util.Map;
+
+final class SafeStart {
+    private SafeStart() {}
+
+    static final Map<String, Object> STOCK = Map.ofEntries(
+            Map.entry("res_scale", 100), Map.entry("res_scale_drc", 100), Map.entry("dyn_res_min", 0),
+            Map.entry("tv_aspect", 0), Map.entry("drc_shape", DrcShape.FIT),
+            Map.entry("bloom_strength", 100), Map.entry("edge_smoothing", 1), Map.entry("depth_of_field", 1),
+            Map.entry("distant_shadows", 1), Map.entry("aniso", 0),
+            Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),
+            Map.entry("auto_state", 0), Map.entry("leave_state", false), Map.entry("perf_hud", false));
+
+    static final Map<String, String> ENV = Map.of("PAINTSPLASH_FPS_GENERATED", "0", "PAINTSPLASH_RECORD_THREAD", "0", "PAINTSPLASH_AUDIO_LOW_LATENCY", "0");
+
+    @SuppressWarnings("unchecked")
+    static <T> T used(String key, T own) { return MainActivity.safeStart && STOCK.containsKey(key) ? (T) STOCK.get(key) : own; }
+
+    static void option(String key, int own) { Native.setOption(key, used(key, own)); }
+}

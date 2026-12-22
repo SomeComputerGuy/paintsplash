@@ -509,7 +509,7 @@ final class CrashLogs {
         for (String p : ModPacks.list(filesBase(a)))
             packs.append(' ').append(p).append(ModPacks.isOn(prefs, p) ? " on;" : " off;");
         s.append("mod packs:").append(packs.length() > 0 ? packs : " none").append('\n');
-        if (MainActivity.safeStart) s.append("safe mode: yes (this start without frame generation and mod packs; the settings below are the saved ones)\n");
+        if (MainActivity.safeStart) s.append("safe mode: yes (this start ran as the plain game: no frame generation, mod packs, Extend, level map, performance display, save states by themselves, record thread, GPU driver tuning or low-latency audio; resolution 1x, picture settings and aspect as in the game; the settings below are the saved ones)\n");
         s.append("Lossless.dll: ").append(dllInfo(MainActivity.frameGenDll(a))).append('\n');
         s.append("GPU drivers installed:").append(drivers(a)).append('\n');
         s.append(graphics(a, prefs)).append('\n');

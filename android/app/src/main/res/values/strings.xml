@@ -435,8 +435,8 @@
     <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the driver that comes with the app? Unsaved progress is lost.</string>
     <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again at Graphics > Advanced > GPU driver.</string>
     <string name="crash_title">The game closed unexpectedly</string>
-    <string name="crash_text">A crash log was saved: share it or report it on GitHub.</string>
-    <string name="crash_info">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data. “Safe mode” starts the game this once without frame generation and mod packs, and leaves your settings as they are. If a mod pack changes game code, a start in “Safe mode” and the next normal start each take a little longer.</string>
+    <string name="crash_text">A crash log was saved: share it or report it on GitHub. “Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
+    <string name="crash_info">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data. “Safe mode” starts the plain game this once, without our additions such as frame generation, a higher resolution, the level map and mod packs. Your own settings come back at the next start. If a mod pack changes game code, a start in “Safe mode” and the next normal start each take a little longer.</string>
     <string name="crash_share">Share crash log</string>
     <string name="crash_github">Report on GitHub</string>
     <string name="crash_github_text">Opens a new GitHub issue and copies the full report to your clipboard.</string>

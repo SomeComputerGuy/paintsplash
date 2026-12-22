@@ -1138,7 +1138,7 @@ final class OptionsMenu extends Dialog {
         }
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);
-        int minutes = Native.getOption("auto_state");
+        int minutes = a.prefs.getInt("auto_state", 0);
         int cur = 0;
         for (int i = 0; i < AUTO_STATE_MINUTES.length; i++) if (AUTO_STATE_MINUTES[i] == minutes) cur = i;
         choice(R.string.opt_auto_state, R.string.opt_auto_state_hint, a.getResources().getStringArray(R.array.auto_state_modes), cur,
@@ -1170,7 +1170,7 @@ final class OptionsMenu extends Dialog {
     private void statesPage() {
         pageTitle(R.string.opt_page_states);
         for (int slot = 1; slot <= 5; slot++) slotRow(slot, a.slotLabel(slot), true);
-        boolean auto = Native.getOption("auto_state") != 0;
+        boolean auto = a.prefs.getInt("auto_state", 0) != 0;
         for (int slot = 6; slot <= 7; slot++)
             if (auto || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, a.slotLabel(slot), false);
         if (Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, a.slotLabel(8), false);
@@ -1336,9 +1336,9 @@ final class OptionsMenu extends Dialog {
 
     private void qualityPage() {
         pageTitle(R.string.opt_page_quality);
-        toggle(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, Native.getOption("edge_smoothing") != 0,
+        toggle(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, a.prefs.getBoolean("edge_smoothing", true),
                on -> a.setBool("edge_smoothing", on));
-        toggle(R.string.opt_depth_of_field, R.string.opt_depth_of_field_hint, Native.getOption("depth_of_field") != 0,
+        toggle(R.string.opt_depth_of_field, R.string.opt_depth_of_field_hint, a.prefs.getBoolean("depth_of_field", true),
                on -> a.setBool("depth_of_field", on));
         {
             int[] pcts = {0, 25, 50, 75, 100};
@@ -1350,9 +1350,9 @@ final class OptionsMenu extends Dialog {
             }
             choice(R.string.opt_bloom, R.string.opt_bloom_hint, labels, cur, i -> a.setBloom(pcts[i]));
         }
-        toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, Native.getOption("distant_shadows") != 0,
+        toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, a.prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0),
                on -> a.setBool("distant_shadows", on));
-        toggle(R.string.opt_aniso, R.string.opt_aniso_hint, Native.getOption("aniso") != 0, on -> a.setBool("aniso", on));
+        toggle(R.string.opt_aniso, R.string.opt_aniso_hint, a.prefs.getBoolean("aniso", Native.getOption("aniso") != 0), on -> a.setBool("aniso", on));
     }
 
     private void screens() {

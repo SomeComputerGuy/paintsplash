@@ -783,15 +783,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
         File play = baseDir();
         dropOldSettings(prefs);
-        boolean goOn = prefs.getBoolean("leave_state", false) && hasStates(play);
+        boolean goOn = leaveState() && hasStates(play);
         long progress = goOn ? progressTime(new File(play, "save")) : 0;
         String saveKey = goOn ? Native.saveKey(new File(play, "save").getAbsolutePath()) : "0";
         if (goOn) Native.setStartHold(true);
-        else if (prefs.contains("start_fresh")) prefs.edit().remove("start_fresh").apply();
-        if (!frameGenOn() || safeStart) {
+        else if (!safeStart && prefs.contains("start_fresh")) prefs.edit().remove("start_fresh").apply();
+        if (!frameGenOn()) {
             try {
                 Os.unsetenv("PAINTSPLASH_LSFG_DLL");
-                if (safeStart) Os.unsetenv("PAINTSPLASH_FPS_GENERATED");
             } catch (ErrnoException ignored) {
             }
         }
@@ -805,7 +804,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         GameFont.preload(this);
         MenuArt.prepare(this, () -> {});
         MenuLineup.build(this);
-        DrcExtend.build(this);
+        if (!safeStart) DrcExtend.build(this);
         menuBackground();
         MenuSounds.prepare(this);
         applyOptions();
@@ -823,8 +822,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static boolean safeStart;
 
+    private boolean leaveState() { return SafeStart.used("leave_state", prefs.getBoolean("leave_state", false)); }
+
     private void startSafe() {
         safeStart = true;
+        SafeStart.ENV.forEach(MainActivity::setenv);
+        SafeStart.option("res_scale", 0);
+        SafeStart.option("res_scale_drc", 0);
         CrashLogs.updateInfo(this, prefs);
         ModPacks.writeNone(baseDir());
         checkAndStart();
@@ -921,10 +925,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (d.turnip() && Os.getenv("TU_DEBUG") == null) {
             java.util.List<String> dbg = new java.util.ArrayList<>();
             String gpu = GpuDrivers.gpuModel();
-            boolean a6xx = gpu.startsWith("Adreno6");
-            if (!a6xx && d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
+            boolean a6xx = gpu.startsWith("Adreno6"), tuned = !a6xx && !safeStart;
+            if (tuned && d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
                 if (Os.getenv("TU_AUTOTUNE_ALGO") == null) setenv("TU_AUTOTUNE_ALGO", "bandwidth");
-            } else if (d.library.contains("freedreno") && !a6xx) dbg.add("gmem");
+            } else if (tuned && d.library.contains("freedreno")) dbg.add("gmem");
             if (a6xx) dbg.add("noubwc");
             Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown GPU" : gpu) + ": TU_DEBUG=" + String.join(",", dbg) + " TU_AUTOTUNE_ALGO=" + Os.getenv("TU_AUTOTUNE_ALGO"));
             if (!dbg.isEmpty()) setenv("TU_DEBUG", String.join(",", dbg));
@@ -1509,16 +1513,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void applyOptions() {
-        Native.setOption("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
-        Native.setOption("edge_smoothing", prefs.getBoolean("edge_smoothing", true) ? 1 : 0);
-        Native.setOption("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
-        Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
-        Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
+        SafeStart.option("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
+        SafeStart.option("edge_smoothing", prefs.getBoolean("edge_smoothing", true) ? 1 : 0);
+        SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
+        SafeStart.option("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
+        SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
+        SafeStart.option("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
-        Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
+        SafeStart.option("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();
     }
 
@@ -1536,7 +1540,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void applyGameOptions() {
-        Native.setOption("auto_state", prefs.getInt("auto_state", 0));
+        SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("save_path", prefs.getInt("save_path", 0));
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
     }
@@ -1688,12 +1692,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean putDown() { return pictures != null && pictures.tv == Pictures.ONE; }
 
-    int tvLines(int displayLines) { return Displays.lines(displayLines, scalePercent(prefs.getString("res_scale", "auto"))); }
+    int tvLines(int displayLines) { return Displays.lines(displayLines, SafeStart.used("res_scale", scalePercent(prefs.getString("res_scale", "auto")))); }
 
     int tvMode(android.view.Display d) {
         android.view.Display.Mode cur = d.getMode();
         return DisplayModeChoice.pick(modes(d), cur.getPhysicalWidth(), cur.getPhysicalHeight(),
-                FrameRate.displayMode(frameRate(FrameRate.values(hasFrameGenDll(), hz(d))), true));
+                FrameRate.displayMode(runRate(hz(d)), true));
     }
 
     private GameDialog padLost;
@@ -1803,7 +1807,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls != null && controls.touchPage(touchPage())) applyControlsAppearance();
     }
 
-    int drcShape() { return ownShows() == Pictures.PAD && !tvOut ? DrcShape.FIT : drcShapeSetting(); }
+    int drcShape() { return shapeHere(SafeStart.used("drc_shape", drcShapeSetting())); }
+
+    private int shapeHere(int shape) { return ownShows() == Pictures.PAD && !tvOut ? DrcShape.FIT : shape; }
 
     int drcShapeSetting() { return MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies()); }
 
@@ -1826,7 +1832,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (padHost != null) padHost.drcShapeChanged();
     }
 
-    boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && drcDisplay.extended(); }
+    boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false, drcDisplay.remote()); }
 
     void setLevelMap(String key, boolean on) {
         prefs.edit().putBoolean(key, on).apply();
@@ -1916,7 +1922,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (down && drc != null) drc = new RectF(drc.left * surfaceW / W, drc.top * surfaceH / H, drc.right * surfaceW / W, drc.bottom * surfaceH / H);
         controls.setDrcRect(drc == null ? null : fit(drc, DRC_ASPECT));
         controls.setTvRect(dark || tv.right < 0 ? null : fit(tv, TV_ASPECT));
-        controls.setPerfHud(prefs.getBoolean("perf_hud", false));
+        controls.setPerfHud(SafeStart.used("perf_hud", prefs.getBoolean("perf_hud", false)));
         controls.setPerfItems(prefs.getInt("perf_items", PerfLine.ALL));
         loadButtonMap();
         controls.perfSettings = this::perfSettingsLines;
@@ -2136,7 +2142,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ---- used by the performance overlay page of OptionsMenu
     void setPerfHud(boolean on) {
         prefs.edit().putBoolean("perf_hud", on).apply();
-        controls.setPerfHud(on);
+        controls.setPerfHud(SafeStart.used("perf_hud", on));
     }
 
     void setPerfItem(int bit, boolean on) {
@@ -2399,7 +2405,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void saveOnLeave() {
-        if (!started || sessionOver || !prefs.getBoolean("leave_state", false)) return;
+        if (!started || sessionOver || !leaveState()) return;
         leaveSaved = true;
         WorkService.keepForLastSession(this);
         Native.saveStateOnLeave();
@@ -2445,7 +2451,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ menu
     /** Auto save states: every `minutes` of play into the two auto slots, 0 off. */
     void setAutoState(int minutes) {
-        Native.setOption("auto_state", minutes);
+        SafeStart.option("auto_state", minutes);
         prefs.edit().putInt("auto_state", minutes).apply();
     }
 
@@ -2516,7 +2522,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setBool(String key, boolean v) {
-        Native.setOption(key, v ? 1 : 0);
+        SafeStart.option(key, v ? 1 : 0);
         prefs.edit().putBoolean(key, v).apply();
     }
 
@@ -2628,14 +2634,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setResolution(int i) {
         if (RES_SCALES[i].equals(prefs.getString("res_scale", "auto"))) return;
         prefs.edit().putString("res_scale", RES_SCALES[i]).commit();
-        Native.setOption("res_scale", scalePercent(RES_SCALES[i]));
+        SafeStart.option("res_scale", scalePercent(RES_SCALES[i]));
         controls.resetPerfAverage();
     }
 
     void setDrcResolution(int i) {
         if (RES_SCALES[i].equals(prefs.getString("res_scale_drc", "auto"))) return;
         prefs.edit().putString("res_scale_drc", RES_SCALES[i]).commit();
-        Native.setOption("res_scale_drc", scalePercent(RES_SCALES[i]));
+        SafeStart.option("res_scale_drc", scalePercent(RES_SCALES[i]));
         controls.resetPerfAverage();
     }
 
@@ -2648,7 +2654,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void setDynRes(boolean on) {
         prefs.edit().putInt("dyn_res_min", on ? DYN_RES_MIN : 0).apply();
-        Native.setOption("dyn_res_min", on ? DYN_RES_MIN : 0);
+        SafeStart.option("dyn_res_min", on ? DYN_RES_MIN : 0);
         controls.resetPerfAverage();
     }
 
@@ -2657,13 +2663,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void setBloom(int pct) {
         prefs.edit().putInt("bloom_strength", pct).apply();
-        Native.setOption("bloom_strength", pct);
+        SafeStart.option("bloom_strength", pct);
     }
 
     void setTvAspect(int i) {
         i = MenuRules.pick(i, 3, 0);
         prefs.edit().putInt("tv_aspect", i).apply();
-        Native.setOption("tv_aspect", i);
+        SafeStart.option("tv_aspect", i);
         updateLayout();
     }
 
@@ -2714,7 +2720,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private android.view.Display.Mode ownMode;
 
-    void preferDisplayMode() { preferDisplayMode(FrameRate.displayMode(frameRate(FrameRate.values(hasFrameGenDll(), displayHz())), started && (!screenRemote() || tvShows()))); }
+    void preferDisplayMode() { preferDisplayMode(FrameRate.displayMode(runRate(displayHz()), started && (!screenRemote() || tvShows()))); }
 
     void preferDisplayMode(int hz) {
         android.view.Display d = getDisplay();
@@ -2767,7 +2773,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // never runs here) and the app waits until the file is written (seconds: it is written gently)
     void quitApp() {
         continued();
-        if (started && !sessionOver && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
+        if (started && !sessionOver && leaveState()) Native.saveStateOnLeave();
         if (Native.stateWritesPending() == 0 && !Native.saveWriting()) {
             exitNow();
             return;
@@ -3247,7 +3253,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static File frameGenDll(android.content.Context c) { return new File(new File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
-    private boolean frameGenOn() { return prefs.getBoolean("fg_enabled", false) && frameGenDll(this).exists() && frameGenAllowed(); }
+    private boolean frameGenOn() { return SafeStart.used("fg_enabled", prefs.getBoolean("fg_enabled", false)) && frameGenDll(this).exists() && frameGenAllowed(); }
 
     // Mali GPUs: frame generation can hang the GPU there; it runs only after the player accepted a
     // warning (asked each time it's switched on; before the library loads, the renderer checks it itself)
@@ -3289,7 +3295,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private int builtinMultiplier() {
-        if (!prefs.getBoolean("fps_generated", false) || displayHz() < 45) return 0;
+        if (!SafeStart.used("fps_generated", prefs.getBoolean("fps_generated", false)) || displayHz() < 45) return 0;
         return prefs.getBoolean(FrameRate.KEY_120, false) && FrameRate.offers(120, displayHz()) ? 4 : 1;
     }
 
@@ -3310,7 +3316,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return FrameRate.current(prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
     }
 
-    void menuPace() { MenuArt.fps = FrameRate.menuFps(frameRate(FrameRate.values(hasFrameGenDll(), displayHz())), displayHz()); }
+    private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }
+
+    void menuPace() { MenuArt.fps = FrameRate.menuFps(runRate(displayHz()), displayHz()); }
 
     private static float hz(android.view.Display d) {
         android.view.Display.Mode cur = d.getMode();
@@ -3772,7 +3780,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         //noinspection ResultOfMethodCallIgnored
         tmp.renameTo(frameGenDll(this));
         enableFrameGen(() -> {
-            if (!frameGenOn()) return;  // (the warning for this GPU declined)
+            if (!frameGenSwitchedOn()) return;  // (the warning for this GPU declined)
             setFpsGenerated(false);
             setFrameGenMultiplier(FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz())));
             new GameDialog(this).title(R.string.fg_title)

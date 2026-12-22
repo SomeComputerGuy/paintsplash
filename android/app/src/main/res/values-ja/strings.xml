@@ -444,8 +444,8 @@
     <string name="gpu_driver_remove_active">このドライバーは使用中です。削除して付属ドライバーで再起動しますか？セーブしていない進行状況は失われます。</string>
     <string name="gpu_driver_failed">GPUドライバー「%1$s」で起動できなかったため、システムドライバーに戻しました。「グラフィック › 詳細 › GPUドライバー」からもう一度選べます。</string>
     <string name="crash_title">ゲームが予期せず終了しました</string>
-    <string name="crash_text">クラッシュログを保存しました。ログを送るか、GitHubで報告できます。</string>
-    <string name="crash_info">クラッシュログを保存しました。GitHubのissueなどで報告する際は、このログもつけてください。終了した場所、アプリとゲームのバージョン、機種、使用中の設定が記録されます（個人情報は含まれません）。「セーフモード」では今回だけフレーム生成とModパックをオフにして起動し、設定はそのまま保ちます。ゲームコードを変えるModパックがある場合、セーフモードとその次の通常起動は少し長くなります。</string>
+    <string name="crash_text">クラッシュログを保存しました。ログを送るか、GitHubで報告できます。「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
+    <string name="crash_info">クラッシュログを保存しました。GitHubのissueなどで報告する際は、このログもつけてください。終了した場所、アプリとゲームのバージョン、機種、使用中の設定が記録されます（個人情報は含まれません）。「セーフモード」では今回だけ、フレーム生成、高い解像度、コースマップ、Modパックなどの追加機能なしで、元のゲームのまま起動します。次の起動からは、また自分の設定で遊べます。ゲームコードを変えるModパックがある場合、セーフモードとその次の通常起動は少し長くなります。</string>
     <string name="crash_share">クラッシュログを送る</string>
     <string name="crash_github">GitHubで報告</string>
     <string name="crash_github_text">GitHubで新しいissueを開き、レポート全文をクリップボードにコピーします。</string>

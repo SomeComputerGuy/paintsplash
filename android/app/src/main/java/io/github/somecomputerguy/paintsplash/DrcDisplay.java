@@ -74,6 +74,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         update();
     }
 
+    boolean remote() { return remote != null; }
+
     /** the second display's window while the GamePad picture is on it, else null */
     FrameLayout pictureWindow() { return screen != null ? screen.findViewById(android.R.id.content) : null; }
 
