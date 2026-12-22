@@ -2808,7 +2808,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (pfd == null) throw new IOException("cannot open the archive");
             fd = pfd.detachFd();
         } catch (IOException | SecurityException e) {
-            showProblem(R.string.setup_extract, e.getMessage());
+            Log.w(TAG, "archive", e);
+            showProblem(R.string.setup_extract, getString(R.string.setup_extract_bad));
             return;
         }
         extractFiles = files;
