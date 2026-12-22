@@ -118,6 +118,7 @@ struct HostThread {
     uint32_t entry = 0, argc = 0, argv = 0;
     uint32_t core = 1;  // emulated core this thread is bound to (for OSGetCoreId)
     pthread_t pt{};
+    bool pt_joinable = false;
     // scheduling
     int prio = 16;            // lower runs first; service threads (alarms, audio) use -1
     bool holds_core = false;
@@ -933,7 +934,8 @@ static void start_host_thread(HostThread* ht) {
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 64 << 20);  // deep guest call chains recurse on the host stack
-    pthread_create(&ht->pt, &attr, thread_main, ht);
+    ht->pt_joinable = true;
+    if (pthread_create(&ht->pt, &attr, thread_main, ht) != 0) ht->pt_joinable = false;
     pthread_attr_destroy(&attr);
 }
 
@@ -1217,10 +1219,16 @@ HLE(coreinit, OSRunThread) {
         st32(guest + osthread::kStackBase, top);
         st32(guest + osthread::kStackEnd, bot);
     }
-    pthread_t old_pt = 0;
+    pthread_t old_pt{};
+    bool join_old = false;
     {
         std::lock_guard<std::mutex> lk(ht->m);
-        if (ht->exited) old_pt = ht->pt;
+        if (ht->exited && ht->pt_joinable) {
+            old_pt = ht->pt;
+            join_old = true;
+            ht->pt_joinable = false;
+        }
+        ht->service = false;
         ht->entry = fn;
         ht->argc = arg(c, 2);
         ht->argv = arg(c, 3);
@@ -1239,7 +1247,7 @@ HLE(coreinit, OSRunThread) {
         st32(guest + 0x14, ht->argc);
         st32(guest + 0x18, ht->argv);
     }
-    if (old_pt) pthread_join(old_pt, nullptr);
+    if (join_old) pthread_join(old_pt, nullptr);
     init_cpu(ht->cpu, ld32(ht->guest + osthread::kStackBase));
     ht->cpu.thread = ht;
     ht->cpu.core = ht->core;
@@ -2759,6 +2767,7 @@ void threads_ss_rebuild() {
         if (!t) continue;
         if (p.act == ADrop) {
             std::lock_guard<std::mutex> l(t->m);
+            t->pt_joinable = false;
             t->fate = FateDrop;
             t->cv.notify_all();
             continue;
