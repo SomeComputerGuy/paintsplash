@@ -137,7 +137,7 @@ bool lzarc_file(const std::string& path, const std::string& name, Bytes& out) {
         }
     }
     fclose(f);
-    return e && ok && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x8C), out);
+    return e && ok && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x90), out);
 }
 
 FILE* open_rgba(const std::string& path, uint32_t w, uint32_t h) {
