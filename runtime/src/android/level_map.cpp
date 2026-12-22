@@ -475,6 +475,9 @@ constexpr Key kKeyPeople[] = {
     {"Fld_Y3_KinopioHouse", "PFKNP_00", "gf_ext_pfknp_back !gf_y3_digpermit_flg | gf_y3_digpermit_flg gf_twist_real_bone gs_y3_ochibi_flg=0"},
     {"Fld_Y3_KinopioRoom", "PFKNP_100", "gf_ext_pfknp_meet_ochibi !gf_y3_togezokey_flg"},
     {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=5"},
+    {"Fld_Y4_DesertPrison", "CafeKinopio", "gs_y4_cafekinopiostate=3"},
+    {"Fld_Y4_ParasolKinopio", "CafeKinopio", "gs_y4_cafekinopiostate=1"},
+    {"Fld_Y4_SilentZone", "CafeKinopio", "gs_y4_cafekinopiopartystate=2"},
     {"Fld_B3_DiningRoom", "KNP_manager", "!gf_b3_attainghost_flg !gf_b3_teapotnothing_flg !gf_b3_askteapot_flg"},
     {"Fld_B3_SecondFloor", "GKNP_201", "!gf_b3_ghostcollected_flg"},
     {"Fld_B3_Room202", "GKNP_202", "!gf_b3_ghostcollected_flg"},
@@ -548,7 +551,7 @@ constexpr Heals kHeals[] = {
     {"Fld_V1_TrainingSpaceA", "", "gf_v1_purifiywater_flg", {20, -2.5f, 0}},
 };
 constexpr const char* kLater[][3] = {
-    {"Fld_Y4_DesertPrison", "BonusInSand_01", nullptr},
+    {"Fld_Y4_DesertPrison", "BonusInSand_01", "sandhole_03"},
     {"Fld_OB_Train", "TrainHaert", nullptr},
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
 };
@@ -563,6 +566,8 @@ constexpr Carried kCarried[] = {
     {"Fld_TN_YellowArea", "WhiteKNP", {28, 0, 0}, "gs_tn_openingseq_flg=6-7"},
     {"Fld_O3_CraneArea", "WhiteKNPWhole", {-67.4f, 29.5f, -24.5f}, "gs_o3_craneknp_flg=0"},
     {"Fld_B3_Room302", "White51", {-2.95f, 1.25f, -10.5f}, "!gf_b3_ghostcollected_flg"},
+    {"Fld_RB_WhiteBackGround", "White01", {0, kNowhere, 0}, ""},
+    {"Fld_RB_WhiteBackGround", "White03", {0, kNowhere, 0}, ""},
 };
 
 struct Changes {
@@ -931,7 +936,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                     }
                 }
                 for (auto [room, item, shown] : kLater)
-                    if (id == room && p.name == item) when = rules(shown ? shown : "?", flag, score);
+                    if (id == room && p.name == item) when = rules(shown ? shown : "?", here, score);
                 for (auto& w : when)
                     if (p.flag >= 0) w.push_back({p.flag, 0, 0});
                 room.healing.push_back({"", {0, kNowhere, 0}, when});
