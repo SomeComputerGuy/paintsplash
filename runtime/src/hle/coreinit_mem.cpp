@@ -177,6 +177,7 @@ void exp_free_locked(uint32_t heap, uint32_t p) {
 
 uint32_t exp_resize(uint32_t heap, uint32_t p, uint32_t size) {
     uint32_t b = p - 0x14, ds = ld32(b + 4);
+    size = (size + 3) & ~3u;
     if (size == ds) return ds;
     if (size < ds) {
         st32(b + 4, size);
