@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 final class LevelHud {
     private static final int VERSION = 1, STEPS = 9;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
-    private static final long LOOK = 250_000_000, SURE = 2_000_000_000;
+    private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30";
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
@@ -105,10 +105,14 @@ final class LevelHud {
     private float gather = 1;
     private long looked, turned;
     private String map = "", roomKey = "", levelKey = "";
-    private int asked, pressed = -1, crowd, storey, building = -1;
+    private volatile int asked;
+    private int pressed = -1, crowd, storey, building = -1;
     private long stamped;
     private float unit, mx = LOST, mz, peopleIn, fade = 1, waited;
     private volatile boolean closed;
+    private Bitmap still;
+    private final RectF stillAt = new RectF(), stillGame = new RectF(), stillSettings = new RectF();
+    private long stillSince;
     private Set<String> seen = new HashSet<>();
 
     LevelHud(MainActivity a, Runnable changed) {
@@ -125,6 +129,7 @@ final class LevelHud {
         closed = true;
         work.shutdown();
         scene = null;
+        still = null;
         forget();
     }
 
@@ -166,21 +171,27 @@ final class LevelHud {
         boolean named = state.poll();
         if (state.elsewhere()) away = true;
         else if (state.placed()) away = false;
-        if (away) return false;
-        if (course == 0 || !named) return scene != null && scene.w == w && scene.h == h && shows();
+        if (away) {
+            still = null;
+            return false;
+        }
+        if (course == 0 || !named) return scene != null && scene.w == w && scene.h == h && shows() || rest(w, h);
         if (scene == null || scene.course != course || scene.w != w || scene.h != h) {
             int key = course * 31 + w * 17 + h;
             if (key != asked) {
                 asked = key;
+                if (scene != null && scene.course == course) keep();
+                else if (scene != null) still = null;
                 scene = null;
                 forget();
                 String files = activity.getFilesDir().getPath(), game = activity.gameDir(), language = activity.gameLanguage();
                 run(() -> {
+                    if (asked != key) return;
                     Scene s = build(files, game, language, course, w, h);
                     if (s != null) done(() -> { if (asked == key) enter(s); });
                 });
             }
-            return false;
+            return rest(w, h);
         }
         String m = state.map();
         if (!m.equals(map) && !m.isEmpty()) {
@@ -198,7 +209,34 @@ final class LevelHud {
                 plans();
             }
         }
-        return shows();
+        if (still != null && shows() && level != null) release();
+        return shows() && still == null || rest(w, h);
+    }
+
+    private void keep() {
+        if (!shows()) return;
+        Bitmap b = Bitmap.createBitmap(scene.w, scene.h, Bitmap.Config.ARGB_8888);
+        draw(new Canvas(b), 0);
+        still = b;
+        stillGame.set(game);
+        stillSettings.set(settings);
+        stillSince = System.nanoTime();
+    }
+
+    private void release() {
+        still = null;
+        if (scene != null) layout();
+    }
+
+    private boolean rest(int w, int h) {
+        if (still != null && System.nanoTime() - stillSince > REST) release();
+        if (still == null) return scene != null && scene.w == w && scene.h == h && shows();
+        float k = Math.min((float) w / still.getWidth(), (float) h / still.getHeight()), x = (w - k * still.getWidth()) / 2, y = (h - k * still.getHeight()) / 2;
+        stillAt.set(x, y, w - x, h - y);
+        for (RectF r : filters) r.setEmpty();
+        game.set(x + k * stillGame.left, y + k * stillGame.top, x + k * stillGame.right, y + k * stillGame.bottom);
+        settings.set(x + k * stillSettings.left, y + k * stillSettings.top, x + k * stillSettings.right, y + k * stillSettings.bottom);
+        return true;
     }
 
     private boolean shows() { return known && room != null && !astray(); }
@@ -214,6 +252,7 @@ final class LevelHud {
     }
 
     private void enter(Scene s) {
+        forget();
         scene = s;
         unit = Math.min(s.h / 1080f, s.w / 1240f);
         Set<String> kept = activity.prefs.getStringSet(seenKey(), null);
@@ -1213,6 +1252,11 @@ final class LevelHud {
     }
 
     void draw(Canvas c, float dt) {
+        if (still != null) {
+            c.drawColor(still.getPixel(1, still.getHeight() / 2));
+            c.drawBitmap(still, null, stillAt, paint);
+            return;
+        }
         Scene s = scene;
         float u = unit;
         c.drawBitmap(s.back, 0, 0, null);
