@@ -186,6 +186,9 @@ Signing needs a key: set `PAINTSPLASH_KEYSTORE`, `PAINTSPLASH_KEYSTORE_PASSWORD`
 `PAINTSPLASH_KEY_ALIAS`, or write `android/keystore.properties`. The APK is written to
 `android/app/build/outputs/apk/release/`.
 
+For a device with an x86_64 processor, run `ANDROID_ABI=x86_64 bash tools/android/build-llvm.sh`
+and add `-PpaintsplashAbi=x86_64` to the Gradle command. That APK has no Turnip driver.
+
 How the recompilation works: [docs/how-it-works.md](docs/how-it-works.md). It describes the
 desktop build first; the Android differences are at the end.
 

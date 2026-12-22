@@ -4,6 +4,9 @@ plugins {
     id 'com.android.application'
 }
 
+def appAbi = project.findProperty('paintsplashAbi') ?: 'arm64-v8a'
+if (!(appAbi in ['arm64-v8a', 'x86_64'])) throw new GradleException("paintsplashAbi must be arm64-v8a or x86_64, not ${appAbi}")
+def arm64 = appAbi == 'arm64-v8a'
 def shaderTemplate = file((project.findProperty('paintsplashShaderTemplate') ?: rootProject.file('../../private/shader-template/template.bin').path) as String)
 def templateAssets = layout.buildDirectory.dir('generated/shader-template').get().asFile
 def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.property('paintsplashPublicRelease').toString().toBoolean() : false
@@ -12,15 +15,15 @@ def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.pr
 def remotePlay = project.hasProperty('paintsplashRemotePlay') ? project.property('paintsplashRemotePlay').toString().toBoolean() : !publicRelease
 def turnipAssets = layout.buildDirectory.dir('generated/turnip').get().asFile
 def turnipExplicit = project.findProperty('paintsplashTurnip')?.toString()
-def turnipZip = turnipExplicit == 'none' ? null
+def turnipZip = !arm64 || turnipExplicit == 'none' ? null
         : turnipExplicit ? file(turnipExplicit)
         : new File((project.findProperty('paintsplashTurnipDir') ?: System.getenv('TURNIP_OUT') ?: "${System.getProperty('user.home')}/.cache/paintsplash-turnip/out") as String, 'turnip_paintsplash.zip')
 def bundledTurnip = turnipZip != null && turnipZip.isFile()
-if (turnipExplicit != null && turnipExplicit != 'none' && !turnipZip.isFile())
+if (arm64 && turnipExplicit != null && turnipExplicit != 'none' && !turnipZip.isFile())
     throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
-if (turnipExplicit == null && project.hasProperty('paintsplashTurnipDir') && !bundledTurnip)
+if (arm64 && turnipExplicit == null && project.hasProperty('paintsplashTurnipDir') && !bundledTurnip)
     throw new GradleException("no Turnip package at ${turnipZip} (build it with tools/android/build-turnip.sh)")
-if (publicRelease && !bundledTurnip)
+if (arm64 && publicRelease && !bundledTurnip)
     throw new GradleException("a public release needs the bundled Turnip driver: build it with tools/android/build-turnip.sh (none at ${turnipZip ?: 'none'})")
 
 tasks.register('checkJniNames', Exec) {
@@ -50,7 +53,7 @@ android {
         versionCode((project.findProperty('paintsplashVersionCode') ?: '25') as int)
         versionName project.findProperty('paintsplashVersionName') ?: '0.0.1'
         ndk {
-            abiFilters 'arm64-v8a'
+            abiFilters appAbi
         }
         buildConfigField 'boolean', 'PUBLIC_RELEASE', publicRelease.toString()
         // the screen-only app (module receiver) shares this code: false here
@@ -60,7 +63,8 @@ android {
         manifestPlaceholders = [appShortcuts: remotePlay ? '@xml/shortcuts' : '@xml/shortcuts_none']
         externalNativeBuild {
             cmake {
-                targets 'paintsplash', 'main_hook', 'hook_impl'  // + libadrenotools' hooks (custom GPU drivers)
+                targets 'paintsplash'
+                if (arm64) targets 'main_hook', 'hook_impl'  // libadrenotools' hooks (custom GPU drivers)
                 arguments '-DANDROID_STL=c++_static'
                 // -PpaintsplashGenDir=<dir>: recompiled code somewhere other than build/gen
                 if (project.hasProperty('paintsplashGenDir')) arguments "-DGEN_DIR=${project.property('paintsplashGenDir')}"

@@ -27,7 +27,7 @@ TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".
 KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\bf_[0-9A-F]{8}\b")
-REQUIRED = ("lib/arm64-v8a/libpaintsplash.so",)
+LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")
 CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
 
 
@@ -52,6 +52,12 @@ def check(name, data, problems):
         problems.append(name + ": key-like string")
 
 
+def check_library(path, names, problems):
+    found = [lib for lib in LIBRARIES if lib in names]
+    if len(found) != 1:
+        problems.append(path + ": needs exactly one of " + ", ".join(LIBRARIES) + ", has " + (", ".join(found) or "none"))
+
+
 def main(paths):
     if not paths:
         print("usage: guard.py ARTIFACT...")
@@ -61,9 +67,7 @@ def main(paths):
         if zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as z:
                 names = z.namelist()
-                for req in REQUIRED:
-                    if req not in names:
-                        problems.append(path + ": missing " + req)
+                check_library(path, names, problems)
                 for name in names:
                     check(name, z.read(name), problems)
         elif os.path.isdir(path):
@@ -75,9 +79,7 @@ def main(paths):
                     rels.append(rel)
                     with open(full, "rb") as fh:
                         check(rel, fh.read(), problems)
-            for req in REQUIRED:
-                if req not in rels:
-                    problems.append(path + ": missing " + req)
+            check_library(path, rels, problems)
         else:
             problems.append(path + ": not a zip or directory")
     for p in problems:
