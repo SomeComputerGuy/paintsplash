@@ -2572,6 +2572,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         extractFrom(files);
     }
 
+    private static List<String[]> extractFiles;
+    private static long extractSpace;
+
+    private boolean extractSpaceShort() {
+        long free = new android.os.StatFs(baseDir().getAbsolutePath()).getAvailableBytes();
+        if (extractFiles == null || free >= extractSpace) return false;
+        List<String[]> files = extractFiles;
+        new GameDialog(this).title(R.string.space_title).message(spaceText(extractSpace, free)).cancelable(false)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.compile_continue, () -> extractFrom(files)).show();
+        return true;
+    }
+
     private void extractFrom(List<String[]> files) {
         android.content.ContentResolver cr = getContentResolver();
         android.net.Uri archive = null;
@@ -2590,11 +2603,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (pfd == null) throw new IOException("cannot open the archive");
             size = pfd.getStatSize();
             fd = pfd.detachFd();
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             showProblem(R.string.setup_extract, e.getMessage());
             return;
         }
-        if (!enoughSpace(baseDir(), Math.max(2000L << 20, size + size / 6))) {
+        extractFiles = files;
+        extractSpace = Math.max(2000L << 20, size + size / 6);
+        if (extractSpaceShort()) {
             try {
                 android.os.ParcelFileDescriptor.adoptFd(fd).close();
             } catch (IOException ignored) {
@@ -2707,6 +2722,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             GameWidget.refresh(this);
             if (cancelled) err = null;
             if (err == null) checkAndStart();  // checks the extracted executable against this build
+            else if (err.startsWith("cannot ") && extractSpaceShort()) showSetup("", false);
             else showSetup(getString(R.string.extract_failed, err), true);
         } else if (err == null && !cancelled) {
             checkAndStart();
@@ -2742,14 +2758,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private String compileSpaceText() {
         long free = new android.os.StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
         return free < COMPILE_SPACE ? getString(R.string.space_title) + "\n\n" + spaceText(COMPILE_SPACE, free) : null;
-    }
-
-    // free space in `dir` is at least `need` bytes; else explains and returns false
-    private boolean enoughSpace(File dir, long need) {
-        long free = new android.os.StatFs(dir.getAbsolutePath()).getAvailableBytes();
-        if (free >= need) return true;
-        showProblem(R.string.space_title, spaceText(need, free));
-        return false;
     }
 
     // ------------------------------------------------------------------ game code
