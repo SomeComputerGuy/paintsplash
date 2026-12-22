@@ -20,17 +20,23 @@ import java.util.Map;
 final class GameFont {
     private GameFont() {}
 
-    static final String FONT = "mario", POP = "pop", POP_L = "popL", POP_O = "popO";
-    static final String[] FONTS = {FONT, POP, POP_L, POP_O};
+    static final String FONT = "mario", POP = "pop", POP_L = "popL", POP_O = "popO", JP = "jp";
+    static final String[] FONTS = {FONT, POP, POP_L, POP_O, JP};
     static final int SHADOW = 1, BOLD = 2;
-    private static final int VERSION = 3, PAD = 5;
+    private static final int VERSION = 4, PAD = 5;
 
-    static final class Glyph { int sheet, x, y, left, w, advance, ink0 = -1, ink1 = -1; }
+    static final class Glyph {
+        int sheet, x, y, left, w, advance, ink0 = -1, ink1 = -1;
+        Glyph jp;
+    }
 
     static final class Font {
         int cellW, cellH, baseline, sheetW, sheetH;
         byte[][] letter, edge;
         final Map<Character, Glyph> glyphs = new HashMap<>();
+        Font japanese, jp;
+        float zoom;
+        int rim, shift;
     }
 
     private static Font font;
@@ -81,6 +87,8 @@ final class GameFont {
                     Font f = load(dir, n);
                     if (f != null) got.put(n, f);
                 }
+            Font jp = got.remove(JP), pop = got.get(POP);
+            for (Font f : got.values()) f.japanese = japanese(f, jp, pop);
             List<Runnable> run;
             synchronized (GameFont.class) {
                 fonts.clear();
@@ -144,6 +152,93 @@ final class GameFont {
                 }
     }
 
+    static Font japanese(Font f, Font jp, Font pop) {
+        if (jp == null || pop == null || !covers(f, "H") || !covers(jp, "H") || !covers(pop, "H")) return null;
+        int[] h = rows(f), own = rows(jp), base = rows(pop);
+        Font j = new Font();
+        j.cellW = f.cellW;
+        j.cellH = f.cellH;
+        j.baseline = f.baseline;
+        j.sheetW = f.sheetW;
+        j.sheetH = f.sheetH;
+        j.letter = f.letter;
+        j.edge = f.edge;
+        j.jp = jp;
+        j.zoom = (h[1] - h[0]) / (float) (base[1] - base[0]);
+        j.rim = h[0] - h[2];
+        j.shift = h[1] - Math.round(own[1] * j.zoom);
+        j.glyphs.putAll(f.glyphs);
+        for (Map.Entry<Character, Glyph> e : jp.glyphs.entrySet()) {
+            Glyph from = e.getValue(), g = new Glyph();
+            g.jp = from;
+            g.advance = Math.round(from.advance * j.zoom);
+            if (from.ink0 >= 0) {
+                g.left = Math.round((from.left + from.ink0) * j.zoom) - j.rim;
+                g.w = (int) Math.ceil((from.ink1 + 1 - from.ink0) * j.zoom) + 2 * j.rim;
+                g.ink0 = 0;
+                g.ink1 = g.w - 1;
+            }
+            j.glyphs.put(e.getKey(), g);
+        }
+        return j;
+    }
+
+    private static int[] rows(Font f) {
+        Glyph g = f.glyphs.get('H');
+        int top = -1, end = 0, edge = -1;
+        for (int y = 0; y < f.cellH; y++)
+            for (int x = 0; x < f.cellW; x++) {
+                int i = (g.y + y) * f.sheetW + g.x + x, e = f.edge[g.sheet][i] & 0xFF;
+                if (e > 127 && edge < 0) edge = y;
+                if (Math.min(e, f.letter[g.sheet][i] & 0xFF) <= 127) continue;
+                if (top < 0) top = y;
+                end = y + 1;
+            }
+        return new int[] {top, end, edge};
+    }
+
+    private static byte[][] zoomed(Font f, Glyph g) {
+        int w = g.w, h = f.cellH, r = f.rim;
+        byte[] ink = new byte[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                ink[y * w + x] = (byte) crisp(f.zoom, sample(f.jp, g.jp, g.jp.ink0 + (x - r + 0.5f) / f.zoom - 0.5f, (y - f.shift + 0.5f) / f.zoom - 0.5f));
+        byte[] edge = ink.clone();
+        if (r == 0) {
+            java.util.Arrays.fill(ink, (byte) 255);
+            return new byte[][] {ink, edge};
+        }
+        int[] near = new int[(2 * r + 1) * (2 * r + 1)];
+        for (int i = 0; i < near.length; i++)
+            near[i] = Math.round(256 * Math.max(0, Math.min(1, r + 0.5f - (float) Math.hypot(i % (2 * r + 1) - r, i / (2 * r + 1) - r))));
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int v = ink[y * w + x] & 0xFF;
+                if (v == 0 || x > 0 && x < w - 1 && y > 0 && y < h - 1 && (ink[y * w + x - 1] & 0xFF) >= v && (ink[y * w + x + 1] & 0xFF) >= v
+                        && (ink[(y - 1) * w + x] & 0xFF) >= v && (ink[(y + 1) * w + x] & 0xFF) >= v) continue;
+                for (int dy = Math.max(-r, -y); dy <= Math.min(r, h - 1 - y); dy++)
+                    for (int dx = Math.max(-r, -x); dx <= Math.min(r, w - 1 - x); dx++) {
+                        int i = (y + dy) * w + x + dx, a = v * near[(dy + r) * (2 * r + 1) + dx + r] >> 8;
+                        if (a > (edge[i] & 0xFF)) edge[i] = (byte) a;
+                    }
+            }
+        return new byte[][] {ink, edge};
+    }
+
+    private static int crisp(float k, float v) { return Math.round(Math.max(0, Math.min(255, (v - 110) * k + 110))); }
+
+    private static float sample(Font f, Glyph g, float x, float y) {
+        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
+        float v = 0;
+        for (int j = 0; j < 2; j++)
+            for (int i = 0; i < 2; i++) {
+                int px = x0 + i, py = y0 + j;
+                if (px < 0 || px >= f.cellW || py < 0 || py >= f.cellH) continue;
+                v += (i == 0 ? x0 + 1 - x : x - x0) * (j == 0 ? y0 + 1 - y : y - y0) * (f.edge[g.sheet][(g.y + py) * f.sheetW + g.x + px] & 0xFF);
+            }
+        return v;
+    }
+
     private static boolean loadSheet(Font f, int i, File file) throws IOException {
         try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
             byte[] hdr = new byte[8];
@@ -164,7 +259,9 @@ final class GameFont {
         }
     }
 
-    static synchronized boolean covers(String s) { return covers(font, s); }
+    static synchronized boolean covers(String s) { return pick(font, s) != null; }
+
+    static Font pick(Font f, String s) { return covers(f, s) ? f : f != null && covers(f.japanese, s) ? f.japanese : null; }
 
     static boolean covers(Font f, String s) {
         if (f == null) return false;
@@ -177,7 +274,7 @@ final class GameFont {
 
     static synchronized int cellHeight() { return font.cellH; }
 
-    static synchronized float width(String s) { return widthOf(font, s); }
+    static synchronized float width(String s) { return widthOf(pick(font, s), s); }
 
     static int widthOf(Font f, String s) {
         int w = 0;
@@ -185,17 +282,33 @@ final class GameFont {
         return w;
     }
 
+    private static final String NOT_FIRST = "、。，．,・：；:;？！?!）)」』】〕〉》］｝”’ー～…％%々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ";
+    private static final String NOT_LAST = "（(「『【〔〈《［｛“‘";
+
+    private static List<String> pieces(String para) {
+        List<String> out = new ArrayList<>();
+        int from = 0;
+        for (int i = 1; i < para.length(); i++) {
+            char a = para.charAt(i - 1), b = para.charAt(i);
+            if (b != ' ' && (a == ' ' || a < 0x3000 && b < 0x3000 || NOT_FIRST.indexOf(b) >= 0 || NOT_LAST.indexOf(a) >= 0)) continue;
+            out.add(para.substring(from, i));
+            from = i;
+        }
+        out.add(para.substring(from));
+        return out;
+    }
+
     static List<String> wrap(GameFont.Font f, String s, float room) {
         List<String> out = new ArrayList<>();
         for (String para : s.split("\n", -1)) {
             StringBuilder line = new StringBuilder();
-            for (String word : para.split(" ", -1)) {
-                String next = line.length() == 0 ? word : line + " " + word;
+            for (String piece : pieces(para)) {
+                String word = piece.startsWith(" ") ? piece.substring(1) : piece, next = line.length() == 0 ? word : line + piece;
                 if (line.length() > 0 && widthOf(f, next) > room) {
                     out.add(line.toString());
                     line.setLength(0);
                 } else if (line.length() > 0) {
-                    line.append(' ').append(word);
+                    line.append(piece);
                     continue;
                 }
                 if (widthOf(f, word) <= room) {
@@ -220,9 +333,9 @@ final class GameFont {
         return out;
     }
 
-    static synchronized Bitmap label(String s, int fill, int outline) { return label(font, s, fill, outline, 0); }
+    static synchronized Bitmap label(String s, int fill, int outline) { return label(pick(font, s), s, fill, outline, 0); }
 
-    static synchronized int labelLeft(String s) { return box(font, s, 0)[2]; }
+    static synchronized int labelLeft(String s) { return box(pick(font, s), s, 0)[2]; }
 
     static synchronized Bitmap label(Font f, String s, int fill, int outline, int style) {
         String key = System.identityHashCode(f) + "|" + style + "|" + s + "|" + fill + "|" + outline;
@@ -260,14 +373,17 @@ final class GameFont {
         int x = box[2];
         for (int i = 0; i < s.length(); i++) {
             Glyph g = f.glyphs.get(s.charAt(i));
+            byte[][] own = g.jp == null ? null : zoomed(f, g);
+            byte[] letter = own == null ? f.letter[g.sheet] : own[0], edge = own == null ? f.edge[g.sheet] : own[1];
+            int cols = own == null ? f.cellW : g.w, row = own == null ? f.sheetW : cols, at = own == null ? g.y * row + g.x : 0;
             for (int y = 0; y < f.cellH; y++)
-                for (int gx = 0; gx < f.cellW; gx++)
+                for (int gx = 0; gx < cols; gx++)
                     for (int b = 0; b <= bold; b++) {
                         int dx = x + g.left + gx + b;
                         if (dx < 0 || dx >= w) continue;
-                        int src = (g.y + y) * f.sheetW + g.x + gx, dst = (box[3] + y) * w + dx;
-                        lum[dst] = Math.max(lum[dst], f.letter[g.sheet][src] & 0xFF);
-                        alpha[dst] = Math.max(alpha[dst], f.edge[g.sheet][src] & 0xFF);
+                        int src = at + y * row + gx, dst = (box[3] + y) * w + dx;
+                        lum[dst] = Math.max(lum[dst], letter[src] & 0xFF);
+                        alpha[dst] = Math.max(alpha[dst], edge[src] & 0xFF);
                     }
             x += g.advance;
         }

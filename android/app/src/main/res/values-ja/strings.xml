@@ -16,17 +16,17 @@
     <string name="drc_second_display">2つ目の画面</string>
     <string name="drc_shape_fit">フィット</string>
     <string name="drc_shape_stretch">引き伸ばし</string>
-    <string name="drc_shape_extend">拡張</string>
+    <string name="drc_shape_extend">ひろげる</string>
     <string name="dyn_res_down_to">%1$sまで</string>
-    <string name="fg_about">Lossless Scalingで、ゲームの30fpsのフレームの間にフレームを足して動きをなめらかにします。お持ちのLossless ScalingのLossless.dllが必要です（Steam：steamapps/common/Lossless Scaling）。この端末にファイルをコピーして、ここで選んでください。フレーム生成で約1フレームの遅れが出ます。</string>
+    <string name="fg_about">Lossless Scalingで、ゲームの30fpsのフレームの間にフレームを足して動きをなめらかにします。お持ちのLossless ScalingのLossless.dllが必要です（Steam：steamapps/common/Lossless Scaling）。この端末にファイルをコピーして、ここで選んでください。フレーム生成で約1フレームのおくれが出ます。</string>
     <string name="fg_dll_tested_hint">インストール済み：テスト済みのバージョン</string>
     <string name="fg_dll_untested_hint">インストール済み：未テストのバージョン（フレームが正しく見えないことがあります）</string>
     <string name="fg_error">フレーム生成が動いていません：%1$s</string>
     <string name="fg_performance">パフォーマンス</string>
     <string name="fg_quality">品質</string>
     <string name="opt_fg_network_hint">品質はなめらかですが負荷が多めです</string>
-    <string name="gpu_driver_about">Adreno GPUの端末では、システムとは別のグラフィックドライバーでゲームを動かせます。アプリにはTurnipドライバーが付属し、Adreno GPUでは標準で使われます。ここでシステムのドライバーに切り替えたり、自分のドライバーパッケージを入れたりできます：ほかのエミュレーターと同じAdrenoTools形式の.zipです。新しいドライバーは再起動後に適用されます。それでゲームが起動しない場合、次の起動でシステムのドライバーにもどります。</string>
-    <string name="gpu_driver_bundled">アプリに同梱</string>
+    <string name="gpu_driver_about">Adreno GPUの端末では、システムとは別のグラフィックドライバーでゲームを動かせます。アプリにはTurnipドライバーが付属し、Adreno GPUでは標準で使われます。ここでシステムのドライバーに切り替えたり、自分のドライバーパッケージを入れたりできます：ほかのエミュレーターと同じAdrenoTools形式の.zipです。新しいドライバーは再起動後に有効になります。それでゲームが起動しない場合、次の起動でシステムのドライバーにもどります。</string>
+    <string name="gpu_driver_bundled">アプリに付属</string>
     <string name="gpu_driver_fell_back">%1$sが動作しなかったため、システムのドライバーで動いています。次の起動でまたそれに切り替えます。</string>
     <string name="gpu_driver_install">ドライバーパッケージをインストール</string>
     <string name="gpu_driver_install_hint">AdrenoTools形式のドライバーの.zip</string>
@@ -42,8 +42,8 @@
     <string name="fps_builtin_120">120 fps 内蔵</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">内蔵はゲームのフレームの間に生成フレームを加えます。LosslessはあなたのLossless.dllを使います</string>
-    <string name="opt_aniso">斜めのテクスチャをくっきり</string>
-    <string name="opt_aniso_hint">斜めから見た床や壁もくっきり表示します</string>
+    <string name="opt_aniso">ななめのテクスチャをくっきり</string>
+    <string name="opt_aniso_hint">ななめから見た床や壁もくっきり表示します</string>
     <string name="opt_bloom">ブルームの強さ</string>
     <string name="opt_bloom_hint">明るい部分のまわりの光。100%で元のゲームと同じです。</string>
     <string name="opt_depth_of_field">背景のぼかし</string>
@@ -54,7 +54,7 @@
     <string name="opt_aspect_hint">16:9は帯ありで形を保ちます。引き伸ばしは画面いっぱいに。全画面は端を切ります。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>
     <string name="opt_auto_state">自動ステートセーブ</string>
-    <string name="opt_auto_state_hint">プレイ中に一定の間隔でステートを保存します。2つのオート枠を交互に使います。</string>
+    <string name="opt_auto_state_hint">プレイ中、一定の時間ごとにステートを保存します。2つのオート枠を交互に使います。</string>
     <string name="opt_save_path">ステートの保存方法</string>
     <string name="opt_save_path_hint">ステートの書き込み方。自動はこの端末にいちばん合う方法を選びます。</string>
     <string name="opt_back">もどる</string>
@@ -62,27 +62,27 @@
     <string name="opt_buttons_custom">カスタム</string>
     <string name="opt_buttons_default">デフォルト</string>
     <string name="opt_buttons_hint">どのコントローラーのボタンがどのWii Uのボタンを押すか</string>
-    <string name="opt_buttons_note">Wii Uのボタンを選んでから、それに使うコントローラーのボタンを押してください。そのボタンがすでに使われているときは2つが入れ替わるので、どのWii Uのボタンにもボタンが残ります。ゆっくり歩くは、プレイ中にゲームが使うボタンを取る前に確認します。Home / GuideとSelectの長押しはいつでもメニューを開きます。メニューでは、ボタンはいつも位置で働きます。</string>
+    <string name="opt_buttons_note">Wii Uのボタンを選んでから、それに使うコントローラーのボタンを押してください。そのボタンがすでに使われているときは2つが入れ替わるので、どのWii Uのボタンにもボタンが残ります。ゆっくり歩くは、プレイ中にゲームが使うボタンを取る前に確認します。Home / GuideとSelectの長押しはいつでもメニューを開きます。メニューでは、ボタンのはたらきはいつも位置で決まります。</string>
     <string name="opt_buttons_press">%1$sに使うコントローラーのボタンを押してください（現在：%2$s）。\n\nHome / Guideかキャンセルでそのままにします。</string>
     <string name="opt_buttons_reset">デフォルトにもどす</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">コントローラーの設定</string>
-    <string name="cs_menu_hint">ボタンの働き、おすすめの配置、ためしにおす、を順番に</string>
+    <string name="cs_menu_hint">ボタンのはたらき、おすすめの配置、ためしにおす、を順番に</string>
     <string name="cs_no_controller">コントローラーがつながっていません。つないで（またはボタンをおして）もう一度ためしてください。</string>
     <string name="cs_buttons_for">対象：%1$s</string>
     <string name="cs_offer_title">新しいコントローラー</string>
-    <string name="cs_offer_text">%1$s がつながりました。\n\n設定しますか？ ボタンがゲームで何をするかを見せ、ボタンの配置を提案します。あとから「そうさ › コントローラー › コントローラーの設定」でいつでも変えられます。</string>
+    <string name="cs_offer_text">%1$s がつながりました。\n\n設定しますか？ ボタンがゲームで何をするかを見せ、おすすめの配置を出します。あとから「そうさ › コントローラー › コントローラーの設定」でいつでも変えられます。</string>
     <string name="cs_offer_never">聞かない</string>
     <string name="cs_offer_later">あとで</string>
     <string name="cs_offer_yes">設定する</string>
     <string name="cs_profile_title">端末プロファイル</string>
-    <string name="cs_profile_text">この端末は AYN Thor です。AYN Thor プロファイルを使いますか？この端末向けのグラフィック、フレームレート、画面の設定を適用します（下画面は拡張、内蔵 60 fps）。あとで グラフィック > プロファイル で変更できます。</string>
+    <string name="cs_profile_text">この端末は AYN Thor です。AYN Thor プロファイルを使いますか？この端末向けのグラフィック、フレームレート、画面の設定にします（下画面は「ひろげる」、内蔵 60 fps）。あとで グラフィック > プロファイル で変えられます。</string>
     <string name="cs_profile_use">AYN Thor を使う</string>
     <string name="cs_profile_keep">今の設定のまま</string>
     <string name="cs_intro">%1$s\n\nこのゲームはWii U GamePad用に作られました。GamePadのボタンひとつひとつを、コントローラーのボタンがひとつずつおします。どのボタンでおすかは変えられ、コントローラーごとに配置が保存されます。</string>
     <string name="cs_next">次へ</string>
     <string name="cs_letters_title">コントローラーの文字（%1$d/4）</string>
-    <string name="cs_letters_first">右側の4つのボタンにはどの文字が書いてありますか？メーカーによって位置がちがい、入れ替えられるコントローラーもあります。\n\n%1$sと書かれたボタンを押してください。\n\nゲームのアイテムボタンとアイテム欄にコントローラーの文字が表示され、テレビのボタン表示もコントローラーと同じになります。</string>
+    <string name="cs_letters_first">右側の4つのボタンにはどの文字が書いてありますか？メーカーによって位置がちがい、入れ替えられるコントローラーもあります。\n\n%1$sと書かれたボタンを押してください。\n\nゲームのアイテムボタンとアイテムスロットにコントローラーの文字が表示され、テレビのボタン表示もコントローラーと同じになります。</string>
     <string name="cs_letters_next">%1$sと書かれたボタンを押してください。</string>
     <string name="cs_letters_none">文字なし</string>
     <string name="cs_letters_keep">そのまま</string>
@@ -99,7 +99,7 @@
     <string name="cs_face_letters">文字で</string>
     <string name="cs_face_position">位置で</string>
     <string name="cs_try_title">ためしにおす</string>
-    <string name="cs_try_text">コントローラーのボタンをおすと、光ってゲームでの働きを見せます。%1$sの長おしで完了、%2$sで変える。あとでボタンをひとつずつ変えるには「そうさ › コントローラー › コントローラーのボタン」で。</string>
+    <string name="cs_try_text">コントローラーのボタンをおすと、光ってゲームでのはたらきを見せます。%1$sの長おしで完了、%2$sで変える。あとでボタンをひとつずつ変えるには「そうさ › コントローラー › コントローラーのボタン」で。</string>
     <string name="cs_change">変える</string>
     <string name="cs_done">完了</string>
     <string name="cs_nothing">なし</string>
@@ -110,8 +110,8 @@
     <string name="opt_capture">フレームをキャプチャ</string>
     <string name="opt_capture_hint">デバッグ用：アプリのフォルダーに書き出します</string>
     <string name="opt_controls">そうさ</string>
-    <string name="opt_controls_edit">画面上の配置を編集</string>
-    <string name="opt_controls_edit_hint">ボタンの移動、サイズ変更、非表示。不透明度とスタイル</string>
+    <string name="opt_controls_edit">画面上の配置を変える</string>
+    <string name="opt_controls_edit_hint">ボタンの移動、サイズ、非表示。不透明度とスタイル</string>
     <string name="opt_controls_style">画面上の操作のスタイル</string>
     <string name="opt_controls_style_hint">フレキシブル：親指を置いた場所にスティックが出ます。左半分で移動、右半分でカメラを回します。</string>
     <string name="opt_display_res">表示解像度</string>
@@ -119,7 +119,7 @@
     <string name="opt_drc_display">Wii U GamePadの画面</string>
     <string name="opt_drc_display_hint">2つ目の画面をつないだときのGamePadの映像の行き先。テレビならテレビの映像をそちらにします。</string>
     <string name="opt_drc_shape">下画面の形</string>
-    <string name="opt_drc_shape_hint">フィットはGamePadの映像を帯つきの16:9のままにします。引き伸ばしは画面全体をうめます。 拡張は画面の残りをゲームの絵でうめます。</string>
+    <string name="opt_drc_shape_hint">フィットはGamePadの映像を帯つきの16:9のままにします。引き伸ばしは画面全体をうめます。「ひろげる」は画面の残りをゲームの絵でうめます。</string>
     <string name="opt_dyn_res">動的解像度</string>
     <string name="opt_dyn_res_hint">ゲームがフレームレートを保てないときは解像度を下げ、保てるようになったらもどします</string>
     <string name="opt_export">ステートと設定のバックアップ</string>
@@ -141,7 +141,7 @@
     <string name="opt_import_hint">バックアップからステートや設定を元にもどします。設定をもどすとゲームを再起動します。</string>
     <string name="opt_interp">フレームレート</string>
     <string name="opt_language">ゲームの言語</string>
-    <string name="opt_language_hint">お持ちのゲームの言語。ゲームとアプリで使います。再起動後に適用されます</string>
+    <string name="opt_language_hint">お持ちのゲームの言語。ゲームとアプリで使います。再起動後に有効になります</string>
     <string name="opt_last_slot">前回のセッション</string>
     <string name="opt_layout">画面レイアウト</string>
     <string name="opt_layout_hint">小さく：もう一方の映像を隅に小さく表示。+でGamePad：+を押すと表示。必要なとき：画面のボタンで表示。</string>
@@ -218,12 +218,12 @@
     <string name="cd_motor">モーター %1$d</string>
     <string name="cd_amplitude">強さを調整できる</string>
     <string name="cd_on_off_only">オン / オフのみ</string>
-    <string name="cd_resonance">共振 %1$s Hz</string>
+    <string name="cd_resonance">固有振動数 %1$s Hz</string>
     <string name="cd_effects">効果: %1$s</string>
     <string name="cd_sensors">センサー</string>
     <string name="cd_gyro">ジャイロスコープ</string>
     <string name="cd_accel">加速度センサー</string>
-    <string name="cd_range">範囲 ±%1$s、分解能 %2$s</string>
+    <string name="cd_range">最大 ±%1$s、分解能 %2$s</string>
     <string name="cd_rate">最大 %1$s Hz</string>
     <string name="cd_lights">ライト</string>
     <string name="cd_light">ライト</string>
@@ -234,7 +234,7 @@
     <string name="cd_light_colour">色</string>
     <string name="cd_light_brightness">明るさ</string>
     <string name="cd_button_count">%1$d個のボタン</string>
-    <string name="cd_axes">軸</string>
+    <string name="cd_axes">アナログ入力</string>
     <string name="cd_axis_left">左スティック</string>
     <string name="cd_axis_right">右スティック</string>
     <string name="cd_axis_dpad">十字ボタン</string>
@@ -245,8 +245,8 @@
     <string name="cd_no">いいえ</string>
     <string name="cd_none">なし</string>
     <string name="cd_none_reported">報告なし</string>
-    <string name="cd_why_motion">ない理由：Android がコントローラーのモーションセンサーをアプリに渡すのは、端末にそのコントローラー専用のドライバーがあるときだけです（このコントローラーなら %1$s）。この端末のシステムソフトウェア（カーネル %2$s）にはそれがないため、使えるのはボタンとスティックだけです。アプリからは回避できません。システムアップデートでドライバーが入ることがあります。カスタム ROM なら作者に相談してください。それまではこの端末のセンサーを使います。</string>
-    <string name="cd_why_rumble">ない理由：Android がコントローラーの振動をアプリに渡すのは、端末にそのコントローラー専用のドライバーがあるときだけです（このコントローラーなら %1$s）。この端末のシステムソフトウェア（カーネル %2$s）にはそれがないため、使えるのはボタンとスティックだけです。アプリからは回避できません。システムアップデートでドライバーが入ることがあります。カスタム ROM なら作者に相談してください。それまではこの端末が振動します。</string>
+    <string name="cd_why_motion">ない理由：Android がコントローラーのモーションセンサーをアプリに渡すのは、端末にそのコントローラー専用のドライバーがあるときだけです（このコントローラーなら %1$s）。この端末のシステムソフトウェア（カーネル %2$s）にはそれがないため、使えるのはボタンとスティックだけです。アプリからは解決できません。システムアップデートでドライバーが入ることがあります。カスタム ROM なら作者に相談してください。それまではこの端末のセンサーを使います。</string>
+    <string name="cd_why_rumble">ない理由：Android がコントローラーの振動をアプリに渡すのは、端末にそのコントローラー専用のドライバーがあるときだけです（このコントローラーなら %1$s）。この端末のシステムソフトウェア（カーネル %2$s）にはそれがないため、使えるのはボタンとスティックだけです。アプリからは解決できません。システムアップデートでドライバーが入ることがあります。カスタム ROM なら作者に相談してください。それまではこの端末が振動します。</string>
     <string name="cd_why_motion_android">ない理由：アプリがコントローラーのモーションセンサーを使えるのは Android 12 からです。この端末は Android %1$s なので、この端末のセンサーを使います。</string>
     <string name="cd_unknown">不明</string>
     <string name="opt_page_res">解像度とアップスケール</string>
@@ -263,12 +263,12 @@
     <string name="opt_page_blind">見ないで遊ぶ</string>
     <string name="opt_page_advanced_hint">あまり使わない設定とデータの削除</string>
     <string name="opt_onscreen">画面上の操作</string>
-    <string name="opt_onscreen_hint">タッチで表示：コントローラーを使っている間は隠れ、画面に触れると戻ります。表示しない：メニューボタンだけが残ります。</string>
+    <string name="opt_onscreen_hint">タッチで表示：コントローラーを使っている間は隠れ、画面をタッチすると戻ります。表示しない：メニューボタンだけが残ります。</string>
     <string name="opt_onscreen_size">画面上の操作の大きさ</string>
     <string name="opt_onscreen_size_hint">この画面のタッチボタンの大きさ</string>
     <string name="opt_menu_place">メニューボタンの位置</string>
     <string name="opt_menu_place_hint">メニューボタンを置く場所。画面上の操作と重なる場合は、その横にずらします。</string>
-    <string name="opt_menu_place_extend_hint">拡張では使われません。設定ボタンは下に置かれ、ゲームのゲームメニューボタンは上に移ります。</string>
+    <string name="opt_menu_place_extend_hint">「ひろげる」では使われません。設定ボタンは下に置かれ、ゲームのゲームメニューボタンは上に移ります。</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>
@@ -284,7 +284,7 @@
         <item>下</item>
     </string-array>
     <string name="opt_menu_border">メニューの枠</string>
-    <string name="opt_menu_border_hint">動く背景の上の項目の見せ方：縁取りの文字、文字の後ろの紙の帯、または紙の枠。</string>
+    <string name="opt_menu_border_hint">動く背景の上の各行の見せ方：ふちどりの文字、文字の後ろの紙の帯、または紙の枠。</string>
     <string-array name="menu_borders">
         <item>ふちどり</item>
         <item>帯</item>
@@ -309,12 +309,12 @@
     <string name="opt_perf_screen_hint">上：1行で表示。動かせます。下：下の画面のGamePad画像の上か下の空いている黒い帯に、最大3行で表示。</string>
     <string name="opt_perf_reset">位置をもどす</string>
     <string name="opt_profile">プロファイル</string>
-    <string name="opt_profile_hint">端末向けのグラフィック、フレームレート、画面の設定をまとめて適用します。どれかを変えるとカスタムになります。カスタムに戻すと、自分の設定に戻ります。</string>
+    <string name="opt_profile_hint">端末向けのグラフィック、フレームレート、画面をまとめて設定します。どれかを変えるとカスタムになります。カスタムに戻すと、自分の設定に戻ります。</string>
     <string name="opt_quit">おわる</string>
     <string name="opt_record_thread">マルチスレッド描画</string>
-    <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末では遅くなります。</string>
+    <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末ではおそくなります。</string>
     <string name="opt_vsync">VSync</string>
-    <string name="opt_vsync_hint">一部の端末のひどいカクつきを直します。操作がわずかに遅れます。フレーム生成ではいつも使われます。</string>
+    <string name="opt_vsync_hint">一部の端末のひどいカクつきを直します。操作がわずかにおくれます。フレーム生成ではいつも使われます。</string>
     <string name="opt_render_aspect">ワイド画面</string>
     <string name="opt_render_aspect_hint">画面の形：画面いっぱいに表示し、左右がより広く見えます。メニューとアイコンは形を保ちます。</string>
     <string name="opt_resolution">レンダリング解像度</string>
@@ -323,10 +323,10 @@
     <string name="opt_rumble_hint_missing">この端末で振動：%1$s の振動を使えません。くわしくはコントローラー &gt; コントローラーの詳細で。</string>
     <string name="opt_saves">セーブ</string>
     <string name="opt_shaders">シェーダーキャッシュを削除</string>
-    <string name="opt_shaders_hint">ゲームを再起動します。キャッシュが作り直されるまで、場面の読み込みが遅く、カクつくことがあります。</string>
+    <string name="opt_shaders_hint">ゲームを再起動します。キャッシュが作り直されるまで、場面の読み込みがおそく、カクつくことがあります。</string>
     <string name="opt_controls_blind">大きな見ないでボタン</string>
     <string name="opt_controls_blind_hint">この画面を見ないで遊ぶとき用：押すと振動する、大きな固定ボタン</string>
-    <string name="opt_controls_edit_blind">見ないでボタンを編集</string>
+    <string name="opt_controls_edit_blind">見ないでボタンの配置を変える</string>
     <string name="opt_controls_edit_blind_hint">見ないでボタンの移動、サイズ、形、非表示</string>
     <string name="opt_blind_face">メインボタン</string>
     <string name="opt_blind_face_hint">ひし形：4つのボタン。スワイプ：大きな1つの面。タップでA、またはずらして上X、右A、下B、左Y。</string>
@@ -347,13 +347,13 @@
     <string name="opt_start_mode">起動時</string>
     <string name="opt_start_mode_hint">ゲームの始まり方：オープニング、ステートの一覧、または前回やめたところから</string>
     <string name="opt_upscale">アップスケール</string>
-    <string name="opt_upscale_hint">画面に合わせて映像を拡大する方法。シャープはふちをくっきり保ちます。ピクセルパーフェクトは四角いピクセルで表示します。</string>
-    <string name="packs_about">.zip、.rar、.7z ファイルからModを取りこみます：Cemuのグラフィックパック（GameBananaやGitHubなど）と、ゲームファイルを置きかえるMod。ほとんどのパックは動きます。頂点シェーダーを置きかえるパックや、テクスチャの解像度を変えるパックはまだ動きません。ゲームコードを変えるパックは、作られたゲームのバージョンでしか動きません。パックの変更は再起動後に有効になります。</string>
+    <string name="opt_upscale_hint">画面に合わせて映像を大きくする方法。シャープはふちをくっきり保ちます。ピクセルパーフェクトは四角いピクセルで表示します。</string>
+    <string name="packs_about">.zip、.rar、.7z ファイルからModを取りこみます：Cemuのグラフィックパック（GameBananaやGitHubなど）と、ゲームファイルを置きかえるMod。ほとんどのパックは動きます。頂点シェーダーを置きかえるパックや、テクスチャの解像度を変えるパックはまだ動きません。ゲームコードを変えるパックは、作られたゲームのバージョンでしか動きません。パックの設定は再起動後に有効になります。</string>
     <string name="packs_delete">パックを削除</string>
     <string name="packs_delete_confirm">このパックを端末から削除しますか？</string>
     <string name="packs_details">詳細</string>
     <string name="packs_order">読み込み順</string>
-    <string name="packs_order_note">パックは上から順に読みこまれます。2つのパックが同じものを変えるときは、下のパックが優先されます。≡ をドラッグしてパックを動かします。コントローラーではAで持ち上げ、上下に動かします。</string>
+    <string name="packs_order_note">パックは上から順に読みこまれます。2つのパックが同じものを変えるときは、下のパックが優先されます。右はしのペンキのマークをドラッグしてパックを動かします。コントローラーではAで持ち上げ、上下に動かします。</string>
     <string name="packs_order_moving">移動中：上 / 下、もう一度押して置く</string>
     <string name="packs_order_over">%1$s より優先</string>
     <plurals name="packs_order_files">
@@ -367,7 +367,7 @@
     <string name="packs_on_count">%d個オン</string>
     <string name="packs_preset">設定</string>
     <string name="packs_restart">今すぐ再起動</string>
-    <string name="packs_restart_note">変更は再起動後に有効になります。ゲームコードを変えるパックがあると、初回の再起動は少し長くかかります。</string>
+    <string name="packs_restart_note">変えた内容は再起動後に有効になります。ゲームコードを変えるパックがあると、初回の再起動は少し長くかかります。</string>
     <string name="packs_title_hint">ゲームコードを変えるパックをオンにしたら、一度タイトル画面から始めて、そこでセーブデータを読みこんでください。パックをオンにする前のステートには反映されません。</string>
     <string name="packs_unsupported">まだ対応していません：%s</string>
     <string name="packs_versions">対象：%s（このゲームのバージョンではありません）</string>
@@ -438,7 +438,7 @@
         <item>R</item>
         <item>ZL</item>
         <item>ZR</item>
-        <item>−（マイナス）</item>
+        <item>－（マイナス）</item>
         <item>+（プラス）</item>
         <item>左スティック押しこみ</item>
         <item>右スティック押しこみ</item>
@@ -449,7 +449,7 @@
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_text">ゲームファイルが見つからないか、このアプリのゲームコードと合いません。\n\nアプリには、同じゲームから展開したゲームファイルが必要です。この画面の「ゲームの .wua を選ぶ」か「ゲームのフォルダを選ぶ」で .wua アーカイブをこの端末の次の場所に展開してください：\n\n%1$s\n\n問題：%2$s</string>
-    <string name="setup_welcome">ようこそ！\n\nこのアプリにはゲームファイルは入っていません。お持ちのWii U版「ペーパーマリオ カラースプラッシュ」（北米版、欧州版、日本版）を遊びます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nアプリはゲームファイルを取り出し、この端末用にゲームのコードを準備します。最初の一度だけで、端末のプロセッサーにより時間がかかります。</string>
+    <string name="setup_welcome">ようこそ！\n\nこのアプリにはゲームファイルは入っていません。お持ちのWii U用ソフト「ペーパーマリオ カラースプラッシュ」（アメリカ、ヨーロッパ、日本のいずれかのバージョン）を遊びます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nアプリはゲームファイルを取り出し、この端末用にゲームのコードを準備します。最初の一度だけで、端末のプロセッサーにより時間がかかります。</string>
     <string name="setup_problem">見つかったゲームファイルが動きません：%1$s</string>
     <string name="setup_copy">.wua アーカイブをアプリのフォルダにコピーしてから「アプリのフォルダのファイルを使う」を選んでください。</string>
     <string name="setup_files_bad">見つかったゲームファイルは使えません。.wua アーカイブをもう一度選んでください。</string>
@@ -469,8 +469,8 @@
     <string name="space_text">この作業には約%1$d MBの空き容量が必要です。空きは%2$d MBです。容量を空けてもう一度お試しください。</string>
     <string name="extract_failed">取り出しに失敗しました：%1$s</string>
     <string name="compile_running">ゲームのコードを準備しています…</string>
-    <string name="compile_info">最初の一度だけで、プロセッサーにより時間がかかります：速い端末で数分、遅い端末ではもっと長く。その間アプリを離れてもかまいません：バックグラウンドで続きます（通知を参照）。止めたり閉じたりしても、止まったところから続きます。</string>
-    <string name="extract_info">ゲームファイルは、お持ちのゲームのコピーからアプリへ一度だけコピーされます。Androidがほかのアプリを閉じないよう、速度を抑えてコピーします。その間アプリを離れてもかまいません：バックグラウンドで続きます（通知を参照）。止めたり閉じたりした場合は、次回は最初からやり直します。</string>
+    <string name="compile_info">最初の一度だけで、プロセッサーにより時間がかかります：速い端末で数分、おそい端末ではもっと長く。その間アプリを離れてもかまいません：バックグラウンドで続きます（通知を参照）。止めたり閉じたりしても、止まったところから続きます。</string>
+    <string name="extract_info">ゲームファイルは、お持ちのゲームのコピーからアプリへ一度だけコピーされます。Androidがほかのアプリを閉じないよう、速度をおさえてコピーします。その間アプリを離れてもかまいません：バックグラウンドで続きます（通知を参照）。止めたり閉じたりした場合は、次回は最初からやり直します。</string>
     <string name="compile_detail">パート %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">コードを分割中 · %1$d:%2$02d</string>
     <string name="compile_failed">ゲームのコードの準備に失敗しました：%1$s</string>
@@ -486,7 +486,7 @@
     <string name="work_stop">止める</string>
     <string name="res_original">オリジナル %1$s</string>
     <string name="res_auto">自動</string>
-    <string name="opt_resolution_hint">自動はこの画面に合わせます。高いほど鮮明で負荷が多めです。</string>
+    <string name="opt_resolution_hint">自動はこの画面に合わせます。高いほどくっきりしますが、負荷も増えます。</string>
     <string name="opt_drc_resolution">GamePadの描画解像度</string>
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>
@@ -509,7 +509,7 @@
     <string name="backup_import_go">元にもどす</string>
     <string name="backup_importing">元にもどしています…</string>
     <string name="backup_imported_states">ステートを元にもどしました。</string>
-    <string name="backup_states_other_edition">一部のステートは別の版またはバージョンのゲームのものなので、取りこみませんでした。</string>
+    <string name="backup_states_other_edition">一部のステートは別の国向け、または別のバージョンのゲームのものなので、取りこみませんでした。</string>
     <string name="backup_states_older_app">一部のステートは古いバージョンのアプリで作られたもので読み込めないため、取りこみませんでした。</string>
     <string name="backup_states_newer_app">一部のステートは新しいバージョンのアプリで作られたものなので、取りこみませんでした。</string>
     <string name="backup_states_damaged">一部のステートのファイルがこわれているので、取りこみませんでした。</string>
@@ -552,21 +552,21 @@
     <string name="packs_other_version">別のゲームのバージョン用：ここでは何もしません</string>
     <string name="packs_error">動きません：%s</string>
     <string name="packs_nothing">このアプリで使えるものがありません</string>
-    <string name="packs_restart_ask">Modパックの変更は再起動後に有効になります。今すぐゲームを再起動しますか？ 最後にセーブしてからの進み具合は失われます。</string>
+    <string name="packs_restart_ask">Modパックの設定は再起動後に有効になります。今すぐゲームを再起動しますか？ 最後にセーブしてからの進み具合は失われます。</string>
     <string name="language_restart">ゲームとアプリは再起動後に新しい言語になります。</string>
     <string name="cache_loading">シェーダーキャッシュを読み込み中…</string>
     <string name="cache_loading_detail">%1$,d個のシェーダーを読み込みました</string>
     <string name="headstart_building">ゲームファイルからゲームのシェーダーを探しています…これは一度だけです。</string>
     <string name="headstart_building_detail">%1$,d個のシェーダーが見つかりました</string>
-    <string name="record_thread_restart">この設定は再起動後に適用されます。</string>
+    <string name="record_thread_restart">この設定は再起動後に有効になります。</string>
     <string name="gpu_driver_installing">ドライバーパッケージをインストール中…</string>
     <string name="gpu_driver_install_failed">ドライバーパッケージをインストールできませんでした：%1$s</string>
     <string name="gpu_driver_not_package">AdrenoTools形式のドライバーパッケージではありません</string>
     <string name="gpu_driver_installed">%1$sをインストールしました。今使いますか？ゲームが再起動します。</string>
     <string name="gpu_driver_use_now">使って再起動</string>
-    <string name="gpu_lost_title">GPUドライバーが応答しなくなりました</string>
-    <string name="gpu_lost_system">前回、この端末のGPUドライバーが応答しなくなったためゲームが閉じました：\n%1$s\n\n不具合のあるシステムドライバーで起こることがあります。Turnipドライバーなら多くの場合動きます。これから使うドライバーパッケージ（AdrenoTools形式の.zip、例えばお使いのAdreno GPU用の最近のTurnipビルド）を選ぶか、このままゲームを起動してください。</string>
-    <string name="gpu_lost_custom">前回、インストールしたGPUドライバーが応答しなくなったためゲームが閉じました：\n%1$s\n\nシステムのドライバーにもどすか、別のドライバーパッケージを選ぶか、このドライバーでもう一度ゲームを起動してください。</string>
+    <string name="gpu_lost_title">GPUドライバーが反応しなくなりました</string>
+    <string name="gpu_lost_system">前回、この端末のGPUドライバーが反応しなくなったためゲームが閉じました：\n%1$s\n\n不具合のあるシステムドライバーで起こることがあります。Turnipドライバーなら多くの場合動きます。これから使うドライバーパッケージ（AdrenoTools形式の.zip、例えばお使いのAdreno GPU用の最近のTurnipビルド）を選ぶか、このままゲームを起動してください。</string>
+    <string name="gpu_lost_custom">前回、インストールしたGPUドライバーが反応しなくなったためゲームが閉じました：\n%1$s\n\nシステムのドライバーにもどすか、別のドライバーパッケージを選ぶか、このドライバーでもう一度ゲームを起動してください。</string>
     <string name="gpu_lost_unknown_driver">（不明なドライバー）</string>
     <string name="gpu_lost_start">ゲームを起動</string>
     <string name="gpu_lost_choose">ドライバーパッケージを選ぶ</string>
@@ -577,60 +577,60 @@
     <string name="gpu_driver_remove_active">このドライバーは使用中です。削除してアプリ付属のドライバーで再起動しますか？</string>
     <string name="gpu_driver_failed">GPUドライバー%1$sでゲームが起動しなかったため、システムのドライバーにもどしました。グラフィック › 詳細 › GPUドライバーでもう一度選べます。</string>
     <string name="crash_title">ゲームが予期せず終了しました</string>
-    <string name="crash_text">クラッシュログを保存しました。共有するか、GitHubで報告してください。</string>
-    <string name="crash_info">クラッシュログを保存しました。問題を報告するとき（例えばGitHubのissue）、添付してください。ゲームが落ちた場所、アプリのバージョン、ゲームのバージョン、端末の機種、使っている設定がわかります。個人情報は含まれません。「セーフモード」は今回だけフレーム生成とModパックなしでゲームを起動します。設定は変わりません。ゲームコードを変えるModパックがあると、「セーフモード」での起動とその次の通常の起動は、どちらも少し長くかかります。</string>
-    <string name="crash_share">クラッシュログを共有</string>
+    <string name="crash_text">クラッシュログを保存しました。「クラッシュログを送る」を選ぶか、GitHubで報告してください。</string>
+    <string name="crash_info">クラッシュログを保存しました。問題を報告するとき（例えばGitHubのissue）は、このログもつけてください。ゲームが落ちた場所、アプリのバージョン、ゲームのバージョン、端末の機種、使っている設定がわかります。個人情報は含まれません。「セーフモード」は今回だけフレーム生成とModパックなしでゲームを起動します。設定は変わりません。ゲームコードを変えるModパックがあると、「セーフモード」での起動とその次の通常の起動は、どちらも少し長くかかります。</string>
+    <string name="crash_share">クラッシュログを送る</string>
     <string name="crash_github">GitHubで報告</string>
     <string name="crash_github_text">GitHubで新しいissueを開き、完全なレポートをクリップボードにコピーします。</string>
-    <string name="crash_github_info">ブラウザでGitHubにPaint Splashの新しいissueを開きます。タイトルと短い概要は入力済みです。下に表示された完全なレポートはクリップボードにコピーされます。GitHubで概要の下のテキスト欄を長押しし、貼り付けを選んでください。そこでissueを投稿するまで何も送信されません。\n\nレポートに個人情報は含まれません。端末ID、名前やアカウント、フォルダのパス、ゲームのセーブは入りません。ログファイルも添付するには、あとで「クラッシュログを共有」を選び、ファイルをissueに添付してください。</string>
-    <string name="crash_github_paste">完全なクラッシュレポートはクリップボードにあります。この行の下のテキスト欄を長押しし、貼り付けを選んでください。できればクラッシュログのファイルも添付してください。アプリの「クラッシュログを共有」から送れます。</string>
+    <string name="crash_github_info">ブラウザでGitHubにPaint Splashの新しいissueを開きます。タイトルと短い要約は入力済みです。下に表示された完全なレポートはクリップボードにコピーされます。GitHubで要約の下のテキストボックスを長押しし、貼り付けを選んでください。そこでissueを送信するまで何も送られません。\n\nレポートに個人情報は含まれません。端末ID、名前やアカウント、フォルダのパス、ゲームのセーブは入りません。ログファイルもつけるには、あとで「クラッシュログを送る」を選び、ファイルをissueにつけてください。</string>
+    <string name="crash_github_paste">完全なクラッシュレポートはクリップボードにあります。この行の下のテキストボックスを長押しし、貼り付けを選んでください。できればクラッシュログのファイルもつけてください。アプリの「クラッシュログを送る」から送れます。</string>
     <string name="crash_github_send">送信</string>
     <string name="crash_github_collecting">ログを集めています…</string>
     <string name="crash_github_no_browser">GitHubを開くブラウザが見つかりません。レポートはクリップボードにあります。</string>
-    <string name="crash_share_all">クラッシュログを共有</string>
-    <string name="game_log_share">ゲームログを共有</string>
+    <string name="crash_share_all">クラッシュログを送る</string>
+    <string name="game_log_share">ゲームログを送る</string>
     <string name="game_log_subject">Paint Splash ゲームログ</string>
     <string name="game_log_failed">ゲームログを収集できませんでした。</string>
-    <string name="game_log_text">このセッションのアプリのログを集めます。問題を再現するのに必要なもの（アプリとゲームのバージョン、端末、GPUとドライバー、設定）も入ります。このアプリ自身の行だけで、ほかのアプリのものや個人的なものは入りません：名前やアカウント、フォルダのパス、リンク、メールアドレス、ネットワークやBluetoothのアドレス、端末IDは入りません。.zip ファイルは共有メニューで選んだ先に送られます。\n\nスイッチをオンにすると、セーブファイルも加わります：ゲームで最後にセーブした進み具合です。</string>
+    <string name="game_log_text">このセッションのアプリのログを集めます。問題を再現するのに必要なもの（アプリとゲームのバージョン、端末、GPUとドライバー、設定）も入ります。このアプリ自身の行だけで、ほかのアプリのものや個人的なものは入りません：名前やアカウント、フォルダのパス、リンク、メールアドレス、ネットワークやBluetoothのアドレス、端末IDは入りません。.zip ファイルは次の画面で選んだ先に送られます。\n\nスイッチをオンにすると、セーブファイルも加わります：ゲームで最後にセーブした進み具合です。</string>
     <string name="game_log_saves">セーブデータを含める</string>
-    <string name="game_log_share_button">共有</string>
-    <string name="game_log_github_info">ブラウザでGitHubにPaint Splashの新しいissueを開きます。クラッシュではない問題のためのもので、タイトルと短い概要は入力済みです。下に表示されたこのセッションのゲームログはクリップボードにコピーされます。GitHubで概要の下のテキスト欄を長押しして貼り付けを選び、何が起きたかを書いてください。そこでissueを投稿するまで何も送信されません。\n\nログに個人情報は含まれません。端末ID、名前やアカウント、フォルダのパス、ゲームのセーブは入りません。</string>
-    <string name="game_log_github_paste">ゲームログはクリップボードにあります。この行の下のテキスト欄を長押しし、貼り付けを選んでください。何が起きたか、どうなるはずだったかも書いてください。</string>
+    <string name="game_log_share_button">送る</string>
+    <string name="game_log_github_info">ブラウザでGitHubにPaint Splashの新しいissueを開きます。クラッシュではない問題のためのもので、タイトルと短い要約は入力済みです。下に表示されたこのセッションのゲームログはクリップボードにコピーされます。GitHubで要約の下のテキストボックスを長押しして貼り付けを選び、何が起きたかを書いてください。そこでissueを送信するまで何も送られません。\n\nログに個人情報は含まれません。端末ID、名前やアカウント、フォルダのパス、ゲームのセーブは入りません。</string>
+    <string name="game_log_github_paste">ゲームログはクリップボードにあります。この行の下のテキストボックスを長押しし、貼り付けを選んでください。何が起きたか、どうなるはずだったかも書いてください。</string>
     <string name="crash_start_game">ゲームを起動</string>
     <string name="crash_safe_mode">セーフモード</string>
     <string name="crash_subject">Paint Splash クラッシュログ</string>
-    <string name="clear_shaders_text">最初の起動と同じく、シェーダーキャッシュなしでゲームを再起動します：各場面の最初は読み込みが遅く、カクつくことがあります。セーブデータ、ステート、設定は残ります。セーブしていない進み具合は失われます。</string>
+    <string name="clear_shaders_text">最初の起動と同じく、シェーダーキャッシュなしでゲームを再起動します：各場面の最初は読み込みがおそく、カクつくことがあります。セーブデータ、ステート、設定は残ります。セーブしていない進み具合は失われます。</string>
     <string name="clear_shaders_restart">削除して再起動</string>
     <string name="on">オン</string>
     <string name="off">オフ</string>
     <string name="text_title">文字を入力</string>
     <string name="text_message">%1$d文字まで。</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
-    <string name="edit_size_minus">サイズ −</string>
+    <string name="edit_size_minus">サイズ －</string>
     <string name="edit_size_plus">サイズ ＋</string>
     <string name="edit_hide">隠す</string>
     <string name="edit_show">表示</string>
     <string name="edit_shape">形：%1$s</string>
     <string name="edit_shape_default">標準</string>
     <string name="edit_shape_round">丸</string>
-    <string name="edit_shape_oval">楕円</string>
+    <string name="edit_shape_oval">だえん</string>
     <string name="edit_shape_square">正方形</string>
     <string name="edit_shape_rect">長方形</string>
-    <string name="edit_shape_hex">六角形</string>
+    <string name="edit_shape_hex">6角形</string>
     <string name="edit_shape_diamond">ひし形</string>
     <string name="edit_opacity">不透明度 %1$d%%</string>
     <string name="edit_style_filled">スタイル：塗りつぶし</string>
-    <string name="edit_style_outline">スタイル：輪郭</string>
+    <string name="edit_style_outline">スタイル：ふちどり</string>
     <string name="edit_grid_on">グリッド：オン</string>
     <string name="edit_grid_off">グリッド：オフ</string>
     <string name="edit_presets">プリセット</string>
     <string name="edit_reset">リセット</string>
     <string name="edit_done">完了</string>
-    <string name="edit_help">ドラッグで移動（グリッドがオンの間は吸着）、ピンチまたはサイズで大きさを変更、タップで選択。</string>
+    <string name="edit_help">ドラッグで移動（グリッドがオンの間は吸着）、ピンチまたはサイズで大きさ調整、タップで選択。</string>
     <string name="edit_opacity_one">不透明度：選択中の操作だけ（空いた所をタップで全部）</string>
     <string name="edit_opacity_all">不透明度：すべての操作（操作をタップでそれだけ）</string>
     <string name="lp_title">配置プリセット</string>
-    <string name="lp_none">保存した配置はまだありません。「現在の配置を保存」で編集中の配置に名前を付けて保存します。</string>
+    <string name="lp_none">保存した配置はまだありません。「現在の配置を保存」でいま作っている配置に名前を付けて保存します。</string>
     <string name="lp_import">読み込む</string>
     <string name="lp_export_all">すべて書き出す</string>
     <string name="lp_save">現在の配置を保存</string>
@@ -675,8 +675,8 @@
     <string name="pad_none_hint">相手の端末でアプリを開き、グラフィック &gt; ほかの端末 &gt; ほかの端末が加われる をオンにします。両方の端末が同じWi-Fiネットワークにある必要があります。</string>
     <string name="pad_address">アドレスを入力</string>
     <string name="pad_address_hint">自動で見つからないときは、ネットワーク上の相手の端末のアドレス（例：192.168.1.20）：</string>
-    <string name="pad_leave_search">検索をやめて最初の画面に戻りますか？</string>
-    <string name="pad_keep_looking">検索を続ける</string>
+    <string name="pad_leave_search">探すのをやめて最初の画面に戻りますか？</string>
+    <string name="pad_keep_looking">続けて探す</string>
     <string name="pad_back_to_game">ゲームに戻る</string>
     <string name="pad_connecting">%1$s に接続中…</string>
     <string name="pad_failed">接続できません：%1$s</string>
@@ -716,7 +716,7 @@
     <string name="pad_picture_text">相手の端末が送るGamePadの映像のサイズ（いま：%1$s）。大きいほどくっきりしますが、速い端末と速いネットワークが必要です。なし：この端末はコントローラーだけになります。GamePadの映像は相手の端末に残り、そこで + で表示します。</string>
     <string name="pad_picture_none">なし（コントローラー）</string>
     <string name="pad_picture_on_tv">GamePadの映像は相手の端末に残ります：そこで + で表示します。</string>
-    <string name="pad_other_release">相手の端末のゲームは %1$s 版、この端末は %2$s 版です。セーブデータはそれでも移ります。ステートは作った版でしか使えないので、そのまま残ります。</string>
+    <string name="pad_other_release">相手の端末のゲームは %1$s、この端末は %2$s です。セーブデータはそれでも移ります。ステートは作ったときと同じバージョンでしか使えないので、そのまま残ります。</string>
     <string name="pad_screen_title">ほかの端末の画面になる</string>
     <string name="pad_screen_become_text">ここのゲームは保存して閉じます。それからこの端末は同じWi-Fiネットワークでアプリのある端末を探し、その画面になります：ゲームを映し、音を鳴らします。相手の端末がゲームを動かし、GamePadの映像を表示します。</string>
     <string name="pad_screen_picture">テレビの映像</string>
@@ -726,7 +726,7 @@
     <string name="pad_tv_screen_joined">%1$s が画面になりました。</string>
     <string name="pad_sound_screen">音をこの端末で</string>
     <string name="pad_sound_pad">GamePadの音をこの端末で</string>
-    <string name="pad_delays">遅れ：映像 %1$s ms、ネットワーク %2$s ms、音 %3$s ms</string>
+    <string name="pad_delays">おくれ：映像 %1$s ms、ネットワーク %2$s ms、音 %3$s ms</string>
     <string name="shortcut_pad">GamePad</string>
     <string name="shortcut_pad_long">ほかの端末のGamePad</string>
     <string name="shortcut_screen">画面</string>
@@ -761,7 +761,7 @@
     <string name="pad_cast_looking">このWi-Fiネットワークで画面を探しています…テレビでアプリを開き、「ほかの端末の画面になる」を選んでください。</string>
     <string name="pad_cast_pick">画面になるのを待っている端末です。選ぶとこの端末につながります。</string>
     <string name="pad_cast_sent">%1$sに画面になるよう頼んでいます…</string>
-    <string name="pad_cast_failed">%1$sから応答がありません。そちらの検索画面はまだ開いていますか？</string>
+    <string name="pad_cast_failed">%1$sから返事がありません。そちらで、端末を探す画面はまだ開いていますか？</string>
     <string name="opt_backup_save">セーブデータのバックアップ</string>
     <string name="opt_backup_save_hint">セーブデータ（進行状況）をバックアップファイルにコピーします</string>
     <string name="opt_restore_save">セーブデータを元にもどす</string>
@@ -787,8 +787,8 @@
     <string name="restore_save_none">選んだファイルの中にセーブデータがありません。</string>
     <string name="restore_save_text">今のセーブデータを%1$sのものに置きかえますか？ゲームは再起動します。</string>
 
-    <string name="opt_low_latency_audio">低遅延オーディオ</string>
-    <string name="opt_low_latency_audio_hint">音の遅れを減らしますが、機種によってはノイズが入ることがあります。再起動後に有効になります。</string>
+    <string name="opt_low_latency_audio">音のおくれを減らす</string>
+    <string name="opt_low_latency_audio_hint">音のおくれを減らしますが、機種によってはノイズが入ることがあります。再起動後に有効になります。</string>
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">オフ</string>
@@ -807,14 +807,14 @@
     <string name="opt_layout_off_hint">2つ目の画面にGamePadの映像かテレビの映像が出ている間は使われません。</string>
     <string name="opt_second_screen_off_hint">2つ目の画面にGamePadの映像が出ているときだけ使われます（Wii U GamePadの画面：2つ目の画面）。</string>
     <string name="opt_menu_button_look_off_hint">メニューボタンが下画面にあるときだけ使われます。</string>
-    <string name="opt_menu_button_look_extend_hint">拡張では使われません。下の画面では常に設定ボタンが使われます。</string>
+    <string name="opt_menu_button_look_extend_hint">「ひろげる」では使われません。下の画面では常に設定ボタンが使われます。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_group_saving">セーブ</string>
     <string name="opt_group_picture">画面</string>
     <string name="opt_group_controller">コントローラーと動き</string>
     <string name="opt_group_text">文字とメニュー</string>
-    <string name="opt_group_mods">ゲームの変更</string>
+    <string name="opt_group_mods">ゲームを変える</string>
     <string name="opt_group_third_party">サードパーティ</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻し、アプリを再起動します。セーブデータ、ステートセーブ、ゲームファイル、Modは残ります。</string>

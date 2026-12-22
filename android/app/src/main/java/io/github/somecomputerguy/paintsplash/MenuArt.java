@@ -68,7 +68,7 @@ final class MenuArt {
 
     static long idleWait(float seconds) { return Math.max(1, Math.round((IDLE_FRAMES - (seconds * FPS) % IDLE_FRAMES) * 1000 / FPS)); }
 
-    static GameFont.Font usable(GameFont.Font f, String text) { return GameFont.covers(f, text.replace("\n", "")) ? f : null; }
+    static GameFont.Font usable(GameFont.Font f, String text) { return GameFont.pick(f, text.replace("\n", "")); }
 
     static final class Space {
         Bitmap tint, mask;
