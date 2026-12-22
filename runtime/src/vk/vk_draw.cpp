@@ -2563,11 +2563,23 @@ static std::atomic<int> g_bloom_pct{[] {
 }()};
 int bloom_strength() { return g_bloom_pct.load(std::memory_order_relaxed); }
 void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 100); LOG("[gfx] bloom strength %d%%", g_bloom_pct.load()); }
-// Graphics > Picture quality > distant shadows: the far shadow cascade (slice 2 of the game's
-// 3-slice shadow depth array) is not drawn at all (off, for weaker GPUs)
+// Graphics > Picture quality > distant shadows: the far of the game's two sun shadow maps is not
+// drawn at all (off, for weaker GPUs)
 static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("PAINTSPLASH_DISTANT_SHADOWS"); return !e || atoi(e) != 0; }()};
 bool distant_shadows() { return g_distant_shadows.load(std::memory_order_relaxed); }
 void set_distant_shadows(bool v) { g_distant_shadows = v; LOG("[gfx] distant shadows %s", v ? "on" : "off"); }
+
+static bool skip_far_shadow(const uint32_t* regs, const Shader* ps, const Surface* target) {
+    using Maps = game_effects::ShadowMaps;
+    static Maps maps;
+    uint32_t units = 0;
+    for (uint8_t i = 0; i < ps->dec->textureUnitListCount; i++) units |= 1u << ps->dec->textureUnitList[i];
+    if ((units >> Maps::kNearUnit & 1) && (units >> Maps::kFarUnit & 1)) {
+        const uint32_t* textures = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS];
+        maps.learn(&textures[Maps::kNearUnit * 7], &textures[Maps::kFarUnit * 7]);
+    }
+    return target && target->width == Maps::kSize && target->height == Maps::kSize && maps.skip_target(target->addr, R.frame);
+}
 
 static std::vector<Surface*> g_feedback_swaps;
 
@@ -5099,10 +5111,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (int i = 0; i < 8; i++)
         if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i]);
     Surface* depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
-    if (depth && depth->slices > 1 && !colors[0] && !colors[1]) {
-        const int skip = (!distant_shadows() && depth->slices == 3) ? 4 : 0;  // the game's 3 cascades
-        if (skip && depthSlice < 31 && ((skip >> depthSlice) & 1)) { g_skip[SK_FAR_SHADOW]++; return; }
-    }
+    if (!distant_shadows() && skip_far_shadow(regs, ps, colors[0])) { g_skip[SK_FAR_SHADOW]++; return; }
     // attachments that can't be rendered to on this device (or images that aren't 2D) are dropped
     auto renderable = [](Surface* s) { return s->fmt.renderable && s->img.image && s->img.type == VK_IMAGE_TYPE_2D; };
     for (auto& c : colors)

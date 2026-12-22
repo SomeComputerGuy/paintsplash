@@ -47,7 +47,7 @@
     <string name="opt_bloom">Сила блуминга</string>
     <string name="opt_bloom_hint">Свечение вокруг ярких участков. 100% — как в оригинальной игре.</string>
     <string name="opt_distant_shadows">Дальние тени</string>
-    <string name="opt_distant_shadows_hint">Тени вдали от камеры. Выкл.: быстрее в лесах и на открытой местности на слабых устройствах.</string>
+    <string name="opt_distant_shadows_hint">Тени вдали от камеры. Выкл.: меньше нагрузки на слабых устройствах.</string>
     <string name="opt_aspect">Соотношение сторон</string>
     <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. Растянуть заполняет экран. Заполнить обрезает края.</string>
     <string name="opt_auto_slot">Автосохранение %1$d</string>

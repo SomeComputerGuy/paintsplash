@@ -47,7 +47,7 @@
     <string name="opt_bloom">Bloom-Stärke</string>
     <string name="opt_bloom_hint">Leuchten um helle Bereiche. 100% entspricht dem Originalspiel.</string>
     <string name="opt_distant_shadows">Ferne Schatten</string>
-    <string name="opt_distant_shadows_hint">Schatten weit weg von der Kamera. Aus: schneller in Wäldern und offenen Gebieten auf schwächeren Geräten.</string>
+    <string name="opt_distant_shadows_hint">Schatten weit weg von der Kamera. Aus: weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>

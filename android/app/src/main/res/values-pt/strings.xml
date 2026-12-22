@@ -44,7 +44,7 @@
     <string name="opt_bloom">Força do bloom</string>
     <string name="opt_bloom_hint">Brilho à volta das áreas claras. 100% corresponde ao jogo original.</string>
     <string name="opt_distant_shadows">Sombras distantes</string>
-    <string name="opt_distant_shadows_hint">Sombras longe da câmara. Desligado: mais rápido em florestas e áreas abertas em dispositivos mais fracos.</string>
+    <string name="opt_distant_shadows_hint">Sombras longe da câmara. Desligado: menos trabalho para dispositivos mais fracos.</string>
     <string name="opt_aspect">Proporção</string>
     <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar enche o ecrã. Encher corta as bordas.</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>

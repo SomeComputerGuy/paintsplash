@@ -47,7 +47,7 @@
     <string name="opt_bloom">Intensidad del bloom</string>
     <string name="opt_bloom_hint">Resplandor alrededor de las zonas brillantes. 100% coincide con el juego original.</string>
     <string name="opt_distant_shadows">Sombras lejanas</string>
-    <string name="opt_distant_shadows_hint">Sombras lejos de la cámara. Desactivado: más rápido en bosques y zonas abiertas en dispositivos menos potentes.</string>
+    <string name="opt_distant_shadows_hint">Sombras lejos de la cámara. Desactivado: menos trabajo para dispositivos menos potentes.</string>
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_hint">16:9 mantiene la forma con bandas. Estirar llena la pantalla. Llenar corta los bordes.</string>
     <string name="opt_auto_slot">Guardado automático %1$d</string>

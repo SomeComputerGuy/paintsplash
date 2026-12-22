@@ -47,7 +47,7 @@
     <string name="opt_bloom">Intensità del bloom</string>
     <string name="opt_bloom_hint">Bagliore attorno alle zone luminose. 100% corrisponde al gioco originale.</string>
     <string name="opt_distant_shadows">Ombre lontane</string>
-    <string name="opt_distant_shadows_hint">Ombre lontane dalla telecamera. Disattivato: più veloce in foreste e aree aperte sui dispositivi meno potenti.</string>
+    <string name="opt_distant_shadows_hint">Ombre lontane dalla telecamera. Disattivato: meno lavoro per i dispositivi meno potenti.</string>
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_hint">16:9 mantiene la forma con bande. Allunga riempie lo schermo. Riempi taglia i bordi.</string>
     <string name="opt_auto_slot">Salvataggio auto %1$d</string>

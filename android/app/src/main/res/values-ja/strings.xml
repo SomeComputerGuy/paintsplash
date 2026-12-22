@@ -47,7 +47,7 @@
     <string name="opt_bloom">ブルームの強さ</string>
     <string name="opt_bloom_hint">明るい部分のまわりの光。100%で元のゲームと同じです。</string>
     <string name="opt_distant_shadows">遠くの影</string>
-    <string name="opt_distant_shadows_hint">カメラから遠いかげ。オフ：力の弱い端末で、森や広い場所が速くなります。</string>
+    <string name="opt_distant_shadows_hint">カメラから遠いかげ。オフ：力の弱い端末の負荷が減ります。</string>
     <string name="opt_aspect">アスペクト比</string>
     <string name="opt_aspect_hint">16:9は帯ありで形を保ちます。引き伸ばしは画面いっぱいに。全画面は端を切ります。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>

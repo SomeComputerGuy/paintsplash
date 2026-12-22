@@ -47,7 +47,7 @@
     <string name="opt_bloom">Intensité du bloom</string>
     <string name="opt_bloom_hint">Lueur autour des zones claires. 100% correspond au jeu original.</string>
     <string name="opt_distant_shadows">Ombres lointaines</string>
-    <string name="opt_distant_shadows_hint">Ombres loin de la caméra. Désactivé : plus rapide dans les forêts et les zones ouvertes sur les appareils modestes.</string>
+    <string name="opt_distant_shadows_hint">Ombres loin de la caméra. Désactivé : moins de travail pour les appareils modestes.</string>
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
