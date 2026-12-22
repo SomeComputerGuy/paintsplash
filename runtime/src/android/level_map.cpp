@@ -728,7 +728,8 @@ constexpr Fence kBlocks[] = {
     {"Fld_GB_CircusTent", -10.1f, -125.1f, 11.7f, -105.8f, "", 5},
     {"Fld_B1_RollingLemon", 175, -12.5f, 184, -5, "!gf_b1_rollinglemon_flg"},
     {"Fld_V2_VioletPort", 43, -21.5f, 61, -11.5f, "gs_v2_violetportwhite_flg=0"},
-    {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4 | gs_ob_forceevent_flg=15-99"},
+    {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4"},
+    {"Fld_OB_StartingStation", -51, -48.6f, 267.5f, -35.4f, "gs_ob_forceevent_flg=15-99"},
     {"Fld_OB_TerminalStation", -104, -6.6f, 53, 6.6f},
     {"Fld_OB_StartingStation", -101, -21, -65.6f, -8, "gs_ob_forceevent_flg=0-4"},
     {"Fld_OB_Train", 94.4f, -5.4f, 94.9f, 1.8f, "", 6.4f}, {"Fld_OB_Train", 102.1f, -5.4f, 102.4f, 1.4f, "", 6.4f},
@@ -1621,13 +1622,14 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const Way& w : exits)
             if (at.count(w.name)) placed.insert(id + ':' + w.name);
         constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM"};
-        bool together = id == "Fld_OB_StartingStation";
+        bool together = false;
         for (const char* end : kGroups)
             for (const Placed& p : people[id + end])
                 if (int n = rescued(p.name); n >= 0 && (n - kRescue) % 64 == 0) together = true;
         for (const char* end : kGroups)
             for (const Placed& p : people[id + end]) {
                 if (std::any_of(room.people.begin(), room.people.end(), [&](const Person& o) { return o.name == p.name; })) continue;
+                if (id == "Fld_OB_StartingStation" && rescued(p.name) >= 0) continue;
                 Person who{p.name, person(p.id), {}};
                 if (int n = rescued(p.name); n >= 0 && (!together || (n - kRescue) % 64 == 0)) who.when = {{Rule{n, 0, 0}}};
                 for (const Key& k : kKeyPeople)
