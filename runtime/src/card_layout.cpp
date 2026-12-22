@@ -20,12 +20,13 @@ float keep_to_edge(float part, float half, float p) { return p == 0 ? 0 : std::c
 
 constexpr float kFrameWidth = 1128, kFrameHeight = 608, kPicture = 255;
 constexpr float kFrameLeft = kHalfWidth - kFrameWidth / 2, kFrameTop = kHalfHeight - kFrameHeight / 2;
-constexpr int kMostDashes = 48;
+constexpr int kMostDashes = 47;
 constexpr uint8_t kUpperGaps[] = {12, 27, 42, 58, 74, 89, 105, 121, 137, 153, 168, 183, 198, 212, 227, 241};
 constexpr uint8_t kLowerGaps[] = {14, 29, 44, 60, 77, 93, 109, 126, 143, 159, 176, 192, 208, 223, 239};
 constexpr uint8_t kLeftGaps[] = {25, 50, 76, 102, 128, 155, 182, 209, 235};
 constexpr uint8_t kRightGaps[] = {20, 42, 65, 88, 111, 136, 160, 185, 210, 234};
 constexpr uint8_t kUpperDepth = 14, kLowerDepth = 13, kLeftDepth = 7, kRightDepth = 7;
+static_assert(4 + 2 * kMostDashes + (int)std::max(std::size(kUpperGaps) + std::size(kLowerGaps), std::size(kLeftGaps) + std::size(kRightGaps)) - 2 <= kMostPieces);
 
 struct Span {
     float at;

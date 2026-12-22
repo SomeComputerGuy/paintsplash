@@ -93,7 +93,7 @@ void redraw(Shape shape, Block block, uint32_t picture, Scale part, Make make) {
     if (!ours && (ld16(positions + 0xC) != kVertex || ld16(normals + 0xC) != kNormal || ld32(mesh + 4) != 4 || !ok(ld32(normals)))) return;
     if (ours && ldf32(block.at) == part.x && ldf32(block.at + 4) == part.y && ld32(block.at + 8) == picture) return;
     const std::vector<card_layout::Piece> pieces = make(part);
-    if (pieces.empty()) return;
+    if (pieces.empty() || pieces.size() * 4 > block.vertices) return;
     const uint32_t normal = ld32(ld32(normals));
     uint32_t vertex = block.positions(), index = block.indices(), count = 0;
     for (const auto& piece : pieces) {
