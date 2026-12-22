@@ -757,6 +757,7 @@
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
     <string name="opt_audio_boost">Reforço de volume</string>
+    <string name="opt_audio_boost_hint">Aumenta o volume do jogo. Os momentos mais altos são limitados para não estalarem.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Desligado</string>
     <string name="fg_needs_rate">Estas definições aplicam-se quando a taxa de fotogramas está num valor Lossless.</string>

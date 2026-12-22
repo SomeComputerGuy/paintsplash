@@ -765,6 +765,7 @@
     <string name="opt_low_latency_audio">音のおくれを減らす</string>
     <string name="opt_low_latency_audio_hint">音のズレを減らしますが、機種によってはノイズが出ることがあります。再起動後に有効になります。</string>
     <string name="opt_audio_boost">音量ブースト</string>
+    <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">オフ</string>
     <string name="fg_needs_rate">フレームレートで「Lossless」を選んでいるときに有効になります。</string>

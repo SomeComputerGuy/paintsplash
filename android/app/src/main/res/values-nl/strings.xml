@@ -757,6 +757,7 @@
     <string name="opt_low_latency_audio">Audio met lage latentie</string>
     <string name="opt_low_latency_audio_hint">Verkort de geluidsvertraging, maar kan op sommige apparaten kraken. Werkt na een herstart.</string>
     <string name="opt_audio_boost">Volumeversterking</string>
+    <string name="opt_audio_boost_hint">Maakt het spel luider. Harde momenten worden begrensd, zodat het niet kraakt.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Uit</string>
     <string name="fg_needs_rate">Deze instellingen werken als bij Framerate een Lossless-rate is gekozen.</string>

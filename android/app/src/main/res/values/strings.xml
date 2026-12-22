@@ -769,6 +769,7 @@
     <string name="opt_low_latency_audio">Low-latency audio</string>
     <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Applies after a restart.</string>
     <string name="opt_audio_boost">Volume boost</string>
+    <string name="opt_audio_boost_hint">Makes the game louder. Loud moments are held back so they don\'t crackle.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Off</string>
     <string name="fg_needs_rate">These settings apply when Frame rate is set to a Lossless rate.</string>

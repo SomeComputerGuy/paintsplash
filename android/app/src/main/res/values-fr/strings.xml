@@ -767,6 +767,7 @@
     <string name="opt_low_latency_audio">Audio à faible latence</string>
     <string name="opt_low_latency_audio_hint">Réduit le délai du son, mais peut grésiller sur certains appareils. Pris en compte après un redémarrage.</string>
     <string name="opt_audio_boost">Amplification du volume</string>
+    <string name="opt_audio_boost_hint">Augmente le volume du jeu. Les passages forts sont limités pour éviter les grésillements.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">Désactivée</string>
     <string name="fg_needs_rate">Ces réglages s\'appliquent quand la fréquence d\'images est sur une valeur Lossless.</string>

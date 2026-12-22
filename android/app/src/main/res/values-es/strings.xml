@@ -767,6 +767,7 @@
     <string name="opt_low_latency_audio">Audio de baja latencia</string>
     <string name="opt_low_latency_audio_hint">Reduce el retardo del sonido, pero puede crepitar en algunos dispositivos. Se aplica tras reiniciar.</string>
     <string name="opt_audio_boost">Refuerzo de volumen</string>
+    <string name="opt_audio_boost_hint">Sube el volumen del juego. Los momentos fuertes se contienen para que no crepiten.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_audio_boost_off">No</string>
     <string name="fg_needs_rate">Estos ajustes se aplican cuando la tasa de fotogramas está en una tasa Lossless.</string>

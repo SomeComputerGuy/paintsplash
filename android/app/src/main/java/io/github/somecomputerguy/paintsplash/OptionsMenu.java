@@ -1625,7 +1625,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_sound);
         String[] boosts = new String[MenuRules.BOOST_MAX + 1];
         for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_audio_boost_off) : a.getString(R.string.opt_audio_boost_db, i);
-        choice(row(R.string.opt_audio_boost, 0), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
+        choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
             a.prefs.edit().putInt("audio_boost_db", i).apply();
             Native.setOption("audio_boost_db", i);
             MenuMusic.boost(i);
