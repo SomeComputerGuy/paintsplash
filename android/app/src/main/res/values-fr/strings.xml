@@ -251,8 +251,10 @@
     <string name="cd_unknown">Inconnu</string>
     <string name="opt_page_res">Résolution et mise à l\'échelle</string>
     <string name="opt_page_res_hint">Résolution de rendu et d\'affichage, résolution dynamique, mise à l\'échelle</string>
+    <string name="opt_edge_smoothing">Lissage des contours</string>
+    <string name="opt_edge_smoothing_hint">Le jeu original adoucit un peu l\'image pour cacher les bords crénelés. Désactivé : plus net ; idéal en haute résolution.</string>
     <string name="opt_page_quality">Qualité d\'image</string>
-    <string name="opt_page_quality_hint">Profondeur de champ, bloom, ombres, filtrage des textures</string>
+    <string name="opt_page_quality_hint">Lissage des contours, profondeur de champ, bloom, ombres, filtrage des textures</string>
     <string name="opt_page_screen">Écrans</string>
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_states">États</string>

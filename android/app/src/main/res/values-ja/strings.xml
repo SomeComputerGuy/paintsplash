@@ -251,8 +251,10 @@
     <string name="cd_unknown">不明</string>
     <string name="opt_page_res">解像度とアップスケール</string>
     <string name="opt_page_res_hint">レンダリング解像度と表示解像度、動的解像度、アップスケール</string>
+    <string name="opt_edge_smoothing">ふちのなめらかさ</string>
+    <string name="opt_edge_smoothing_hint">元のゲームは、ふちのギザギザをかくすために画面を少しやわらかくします。オフ：よりくっきり。高い解像度におすすめです。</string>
     <string name="opt_page_quality">画質</string>
-    <string name="opt_page_quality_hint">背景のぼかし、ブルーム、かげ、テクスチャフィルタリング</string>
+    <string name="opt_page_quality_hint">ふちのなめらかさ、背景のぼかし、ブルーム、かげ、テクスチャフィルタリング</string>
     <string name="opt_page_screen">画面</string>
     <string name="opt_page_advanced">詳細</string>
     <string name="opt_page_states">ステート</string>

@@ -253,8 +253,10 @@
     <string name="cd_unknown">Unknown</string>
     <string name="opt_page_res">Resolution &amp; upscaling</string>
     <string name="opt_page_res_hint">Rendering and display resolution, dynamic resolution, upscaling</string>
+    <string name="opt_edge_smoothing">Edge smoothing</string>
+    <string name="opt_edge_smoothing_hint">The original game softens the picture a little to hide jagged edges. Off: crisper; best at a high resolution.</string>
     <string name="opt_page_quality">Picture quality</string>
-    <string name="opt_page_quality_hint">Depth of field, bloom, shadows, texture filtering</string>
+    <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, texture filtering</string>
     <string name="opt_page_screen">Screens</string>
     <string name="opt_page_advanced">Advanced</string>
     <string name="opt_page_states">Save states</string>

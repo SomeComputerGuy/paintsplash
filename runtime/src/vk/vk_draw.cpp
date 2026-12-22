@@ -2573,8 +2573,17 @@ static std::atomic<bool> g_depth_of_field{true};
 bool depth_of_field() { return g_depth_of_field.load(std::memory_order_relaxed); }
 void set_depth_of_field(bool v) { g_depth_of_field = v; LOG("[gfx] depth of field %s", v ? "on" : "off"); }
 
-static bool effect_off(game_effects::Effect effect) {
-    return effect == game_effects::DEPTH_OF_FIELD && !depth_of_field();
+static std::atomic<bool> g_edge_smoothing{true};
+bool edge_smoothing() { return g_edge_smoothing.load(std::memory_order_relaxed); }
+void set_edge_smoothing(bool v) { g_edge_smoothing = v; LOG("[gfx] edge smoothing %s", v ? "on" : "off"); }
+
+static bool effect_off(const uint32_t* regs, game_effects::Effect effect) {
+    switch (effect) {
+    case game_effects::DEPTH_OF_FIELD: return !depth_of_field();
+    case game_effects::EDGE_SMOOTHING:
+        return !edge_smoothing() && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS]);
+    default: return false;
+    }
 }
 
 static bool skip_far_shadow(const uint32_t* regs, const Shader* ps, const Surface* target) {
@@ -5109,7 +5118,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
-    if (effect_off(ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
+    if (effect_off(regs, ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
     compile_deferred(vs);
     compile_deferred(ps);
 

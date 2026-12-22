@@ -251,8 +251,10 @@
     <string name="cd_unknown">Desconocido</string>
     <string name="opt_page_res">Resolución y escalado</string>
     <string name="opt_page_res_hint">Resolución de renderizado y de pantalla, resolución dinámica, escalado</string>
+    <string name="opt_edge_smoothing">Suavizado de bordes</string>
+    <string name="opt_edge_smoothing_hint">El juego original suaviza un poco la imagen para ocultar los dientes de sierra. Desactivado: más nítido; mejor en alta resolución.</string>
     <string name="opt_page_quality">Calidad de imagen</string>
-    <string name="opt_page_quality_hint">Profundidad de campo, bloom, sombras, filtrado de texturas</string>
+    <string name="opt_page_quality_hint">Suavizado de bordes, profundidad de campo, bloom, sombras, filtrado de texturas</string>
     <string name="opt_page_screen">Pantallas</string>
     <string name="opt_page_advanced">Avanzado</string>
     <string name="opt_page_states">Estados</string>

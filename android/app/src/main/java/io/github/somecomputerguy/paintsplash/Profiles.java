@@ -12,7 +12,7 @@ final class Profiles {
 
     static final Object[][] THOR = {
             {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"upscale", 1}, {"dyn_res_min", 0}, {"display_res", MainActivity.DISPLAY_RES_FULL},
-            {"depth_of_field", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", true}, {"depth_of_field", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
             {"drc_second_display", true}, {"second_display_game", false}, {"drc_shape", DrcShape.EXTEND}, {"tv_aspect", 0},
             {"render_aspect", 0}, {"screen_orientation", MenuRules.ORIENT_LANDSCAPE}, {"menu_screen", 1},
@@ -22,7 +22,7 @@ final class Profiles {
         switch (key) {
             case "res_scale": case "res_scale_drc": return "auto";
             case "upscale": case "bloom_strength": return live.applyAsInt(key);
-            case "depth_of_field": case "distant_shadows": case "aniso": return live.applyAsInt(key) != 0;
+            case "edge_smoothing": case "depth_of_field": case "distant_shadows": case "aniso": return live.applyAsInt(key) != 0;
             case "display_res": return MainActivity.DISPLAY_RES_AUTO;
             case "drc_second_display": return true;
             case "fps_generated": case "fg_enabled": case "second_display_game": return false;

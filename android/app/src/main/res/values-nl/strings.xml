@@ -247,8 +247,10 @@
     <string name="cd_unknown">Onbekend</string>
     <string name="opt_page_res">Resolutie &amp; opschaling</string>
     <string name="opt_page_res_hint">Render- en schermresolutie, dynamische resolutie, opschaling</string>
+    <string name="opt_edge_smoothing">Randen gladmaken</string>
+    <string name="opt_edge_smoothing_hint">Het originele spel maakt het beeld iets zachter om kartelranden te verbergen. Uit: scherper; het best bij hoge resolutie.</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
-    <string name="opt_page_quality_hint">Scherptediepte, bloom, schaduwen, textuurfiltering</string>
+    <string name="opt_page_quality_hint">Randen gladmaken, scherptediepte, bloom, schaduwen, textuurfiltering</string>
     <string name="opt_page_screen">Schermen</string>
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_states">Save states</string>

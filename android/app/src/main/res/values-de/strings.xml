@@ -251,8 +251,10 @@
     <string name="cd_unknown">Unbekannt</string>
     <string name="opt_page_res">Auflösung &amp; Hochskalierung</string>
     <string name="opt_page_res_hint">Render- und Anzeigeauflösung, dynamische Auflösung, Hochskalierung</string>
+    <string name="opt_edge_smoothing">Kantenglättung</string>
+    <string name="opt_edge_smoothing_hint">Das Originalspiel macht das Bild etwas weicher, um Treppchen an Kanten zu verbergen. Aus: schärfer; am besten bei hoher Auflösung.</string>
     <string name="opt_page_quality">Bildqualität</string>
-    <string name="opt_page_quality_hint">Tiefenunschärfe, Bloom, Schatten, Texturfilterung</string>
+    <string name="opt_page_quality_hint">Kantenglättung, Tiefenunschärfe, Bloom, Schatten, Texturfilterung</string>
     <string name="opt_page_screen">Bildschirme</string>
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_states">Speicherstände</string>

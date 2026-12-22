@@ -247,8 +247,10 @@
     <string name="cd_unknown">Desconhecido</string>
     <string name="opt_page_res">Resolução &amp; ampliação</string>
     <string name="opt_page_res_hint">Resolução de renderização e do ecrã, resolução dinâmica, ampliação</string>
+    <string name="opt_edge_smoothing">Suavização de contornos</string>
+    <string name="opt_edge_smoothing_hint">O jogo original suaviza um pouco a imagem para esconder o serrilhado. Desligado: mais nítido; melhor em alta resolução.</string>
     <string name="opt_page_quality">Qualidade da imagem</string>
-    <string name="opt_page_quality_hint">Profundidade de campo, bloom, sombras, filtragem de texturas</string>
+    <string name="opt_page_quality_hint">Suavização de contornos, profundidade de campo, bloom, sombras, filtragem de texturas</string>
     <string name="opt_page_screen">Ecrãs</string>
     <string name="opt_page_advanced">Avançado</string>
     <string name="opt_page_states">Estados guardados</string>

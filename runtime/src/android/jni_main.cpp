@@ -51,6 +51,8 @@ int bloom_strength();
 void set_bloom_strength(int pct);
 bool distant_shadows();
 void set_distant_shadows(bool v);
+bool edge_smoothing();
+void set_edge_smoothing(bool v);
 bool depth_of_field();
 void set_depth_of_field(bool v);
 void request_capture();
@@ -641,6 +643,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     std::string n = jstr(env, name);
     if (n != "capture" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
     if (n == "bloom_strength") gfx::set_bloom_strength(value);
+    else if (n == "edge_smoothing") gfx::set_edge_smoothing(value != 0);
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
     else if (n == "distant_shadows") gfx::set_distant_shadows(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
@@ -692,6 +695,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "auto_state") return ss::auto_interval();
     if (n == "save_path") return (int)ss::save_path();
     if (n == "bloom_strength") return gfx::bloom_strength();
+    if (n == "edge_smoothing") return gfx::edge_smoothing();
     if (n == "depth_of_field") return gfx::depth_of_field();
     if (n == "distant_shadows") return gfx::distant_shadows();
     if (n == "aniso") return gfx::aniso_enabled();

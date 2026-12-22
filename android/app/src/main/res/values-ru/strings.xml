@@ -251,8 +251,10 @@
     <string name="cd_unknown">Неизвестно</string>
     <string name="opt_page_res">Разрешение и масштабирование</string>
     <string name="opt_page_res_hint">Разрешение рендера и вывода, динамическое разрешение, масштабирование</string>
+    <string name="opt_edge_smoothing">Сглаживание краёв</string>
+    <string name="opt_edge_smoothing_hint">Оригинальная игра слегка смягчает картинку, чтобы скрыть «лесенку» на краях. Выкл.: чётче; лучше при высоком разрешении.</string>
     <string name="opt_page_quality">Качество картинки</string>
-    <string name="opt_page_quality_hint">Глубина резкости, свечение, тени, фильтрация текстур</string>
+    <string name="opt_page_quality_hint">Сглаживание краёв, глубина резкости, свечение, тени, фильтрация текстур</string>
     <string name="opt_page_screen">Экраны</string>
     <string name="opt_page_advanced">Дополнительно</string>
     <string name="opt_page_states">Слоты сохранений</string>

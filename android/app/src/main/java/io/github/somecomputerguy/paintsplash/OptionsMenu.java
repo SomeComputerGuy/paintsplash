@@ -1499,6 +1499,8 @@ final class OptionsMenu extends Dialog {
 
     private void qualityPage() {
         pageTitle(R.string.opt_page_quality);
+        toggle(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, Native.getOption("edge_smoothing") != 0,
+               on -> a.setBool("edge_smoothing", on));
         toggle(R.string.opt_depth_of_field, R.string.opt_depth_of_field_hint, Native.getOption("depth_of_field") != 0,
                on -> a.setBool("depth_of_field", on));
         {

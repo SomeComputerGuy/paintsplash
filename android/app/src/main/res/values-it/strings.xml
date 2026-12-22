@@ -251,8 +251,10 @@
     <string name="cd_unknown">Sconosciuto</string>
     <string name="opt_page_res">Risoluzione e upscaling</string>
     <string name="opt_page_res_hint">Risoluzione di rendering e dello schermo, risoluzione dinamica, upscaling</string>
+    <string name="opt_edge_smoothing">Bordi più morbidi</string>
+    <string name="opt_edge_smoothing_hint">Il gioco originale ammorbidisce un po\' l\'immagine per nascondere i bordi seghettati. Disattivato: più nitido; ideale ad alta risoluzione.</string>
     <string name="opt_page_quality">Qualità dell\'immagine</string>
-    <string name="opt_page_quality_hint">Profondità di campo, bloom, ombre, filtro delle texture</string>
+    <string name="opt_page_quality_hint">Bordi, profondità di campo, bloom, ombre, filtro delle texture</string>
     <string name="opt_page_screen">Schermi</string>
     <string name="opt_page_advanced">Avanzate</string>
     <string name="opt_page_states">Stati</string>
