@@ -605,7 +605,7 @@ final class DrcExtend {
                     veil = darker(edgeVeil, veil);
                 }
             } else {
-                c.clipRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
+                if (motion.bands > 0) c.clipRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
                 drawSpace(c);
             }
             c.drawColor(veil);
@@ -811,6 +811,7 @@ final class DrcExtend {
             scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
             uniforms(shader, scrollX, scrollY);
             float curtained = curtain.step(curtain.down() && settings.drawn(), now);
+            if (motion.shown < 1 && motion.bands == 0 && curtained > 0) drawCurtain(c, curtained, 0, veil);
             if (motion.shown < 1 && motion.bands > 0) {
                 float aspect = Native.drcPictureAspect(), wide = 16f / 9f;
                 DrcShape.pictureRect(DrcShape.FIT, lastAspect == 0 || Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
