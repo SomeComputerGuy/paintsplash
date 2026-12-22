@@ -74,9 +74,13 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         using namespace llvm;
         if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->isFloatTy();
         if (auto* c = dyn_cast<ConstantFP>(v)) return !c->isNaN() && single(v, seen, 0);
-        auto* p = dyn_cast<PHINode>(v);
-        if (!p || seen.size() > 32) return false;
+        if (seen.size() > 32) return false;
         if (!seen.insert(v).second) return true;
+        if (auto* s = dyn_cast<SelectInst>(v)) return is_float(s->getTrueValue(), seen) && is_float(s->getFalseValue(), seen);
+        if (auto* u = dyn_cast<UnaryOperator>(v)) return u->getOpcode() == Instruction::FNeg && is_float(u->getOperand(0), seen);
+        if (auto* c = dyn_cast<CallInst>(v); c && c->getIntrinsicID() == Intrinsic::fabs) return is_float(c->getArgOperand(0), seen);
+        auto* p = dyn_cast<PHINode>(v);
+        if (!p) return false;
         return all_of(p->incoming_values(), [&](Value* in) { return is_float(in, seen); });
     }
     static llvm::Value* as_float(llvm::Value* v, llvm::Instruction* use, llvm::DenseMap<llvm::Value*, llvm::Value*>& done) {
