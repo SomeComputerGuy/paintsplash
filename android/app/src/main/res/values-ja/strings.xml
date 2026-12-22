@@ -253,6 +253,12 @@
     <string name="perf_show">表示する</string>
     <string name="preset_custom">カスタム</string>
     <string name="state_overwrite">途中セーブ %1$dを上書きしますか？</string>
+    <string name="state_saved">%1$s：保存しました</string>
+    <string name="state_loaded">%1$s：読み込みました</string>
+    <string name="state_no_memory">%1$s：メモリ不足で保存できませんでした。ほかのアプリを閉じてやり直してください。</string>
+    <string name="state_not_saved">%1$s：ゲームの処理中のため保存できませんでした。少し待ってやり直してください。</string>
+    <string name="state_not_written">%1$s：保存できませんでした。空き容量を確認してください。</string>
+    <string name="state_not_loaded">%1$s：読み込めませんでした</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>引き伸ばし</item>

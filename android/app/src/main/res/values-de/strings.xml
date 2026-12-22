@@ -254,6 +254,12 @@
     <string name="perf_show">Overlay anzeigen</string>
     <string name="preset_custom">Eigene</string>
     <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
+    <string name="state_saved">%1$s: gespeichert</string>
+    <string name="state_loaded">%1$s: geladen</string>
+    <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Apps und versuch es noch einmal.</string>
+    <string name="state_not_saved">%1$s: nicht gespeichert, das Spiel war beschäftigt. Versuch es gleich noch einmal.</string>
+    <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
+    <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Strecken</item>

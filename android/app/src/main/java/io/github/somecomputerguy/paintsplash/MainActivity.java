@@ -2511,17 +2511,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showStateResult();
     }
 
+    private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
+            R.string.state_not_written, R.string.state_not_loaded};
+
+    String stateResult(int slot, int result) { return getString(STATE_RESULTS[result - 1], slotLabel(slot)); }
+
+    String slotLabel(int slot) {
+        return slot == 8 ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
+    }
+
     // the save or load happens at the next frame boundary: show its result when it's there
     void showStateResult() {
-        final String before = Native.saveStateMessage();
+        final int before = Native.saveStateResult()[0];
         final long until = android.os.SystemClock.uptimeMillis() + 15000;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
-                String m = Native.saveStateMessage();
-                if (!m.isEmpty() && !m.equals(before)) {
-                    android.widget.Toast.makeText(MainActivity.this, m, android.widget.Toast.LENGTH_SHORT).show();
+                int[] r = Native.saveStateResult();
+                if (r[0] != before) {
+                    android.widget.Toast.makeText(MainActivity.this, stateResult(r[1], r[2]), android.widget.Toast.LENGTH_SHORT).show();
                 } else if (android.os.SystemClock.uptimeMillis() < until) {
                     h.postDelayed(this, 200);
                 }

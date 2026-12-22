@@ -172,6 +172,7 @@ NoDestroy<std::mutex> g_mu_store;
 std::mutex& g_mu = g_mu_store.value;
 std::mutex g_io;  // one slot file operation at a time
 std::string g_message;
+LastResult g_result;
 std::chrono::steady_clock::time_point g_message_time;
 std::atomic<int> g_save_req{0};
 int g_done_slot = 0;
@@ -195,8 +196,8 @@ double g_auto_retry = -1;
 const Snapshot* g_check = nullptr;        // snapshot whose memory snap_ld32 reads
 uint64_t g_check_serial = 0;              // bumped with each g_check (snap_ld32's unpacked chunk)
 
-void message(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
-void message(const char* fmt, ...) {
+void message(Result r, int slot, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
+void message(Result r, int slot, const char* fmt, ...) {
     char buf[512];
     va_list ap;
     va_start(ap, fmt);
@@ -205,6 +206,7 @@ void message(const char* fmt, ...) {
     LOG("[savestate] %s", buf);
     std::lock_guard<std::mutex> lk(g_mu);
     g_message = buf;
+    g_result = {r, slot, g_result.serial + 1};
     g_message_time = std::chrono::steady_clock::now();
 }
 
@@ -623,6 +625,7 @@ void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer
     if (quiet && ok) return;
     std::lock_guard<std::mutex> lk(g_mu);
     g_message = ok ? "Saved to " + slot_label(slot) : slot_label(slot, true) + ": write failed";
+    g_result = {ok ? Result::Saved : Result::NotWritten, slot, g_result.serial + 1};
     g_message_time = std::chrono::steady_clock::now();
 }
 
@@ -645,7 +648,7 @@ bool do_save(int slot, bool quiet) {
     if (headroom >= 0 && headroom < min_headroom_mb()) {
         LOG("[savestate] %s: not saved: %d MB above the low-memory line (needs %d)", slot_label(slot).c_str(), headroom,
             min_headroom_mb());
-        if (!quiet) message("%s: not saved (too little free memory, close other apps)", slot_label(slot, true).c_str());
+        if (!quiet) message(Result::NoMemory, slot, "%s: not saved (too little free memory, close other apps)", slot_label(slot, true).c_str());
         return fail("too little free memory");
     }
     auto t0 = std::chrono::steady_clock::now();
@@ -660,7 +663,7 @@ bool do_save(int slot, bool quiet) {
             return fail("game busy");
         }
         if (++g_attempts < 30) return false;
-        message("%s: not saved (game busy:%s)", slot_label(slot, true).c_str(), busy.c_str());
+        message(Result::NotSaved, slot, "%s: not saved (game busy:%s)", slot_label(slot, true).c_str(), busy.c_str());
         return fail("game busy");
     }
     struct ThawGuard { bool active = true; ~ThawGuard() { if (active) threads::thaw(); } } thaw;
@@ -678,7 +681,7 @@ bool do_save(int slot, bool quiet) {
             return fail(why);
         }
         if (++g_attempts < 30) return false;
-        message("%s: not saved (%s)", slot_label(slot, true).c_str(), why.c_str());
+        message(Result::NotSaved, slot, "%s: not saved (%s)", slot_label(slot, true).c_str(), why.c_str());
         return fail(why);
     }
     gfx::request_tv_dump(slot_path(slot, "png"), 0);
@@ -773,10 +776,10 @@ bool do_save(int slot, bool quiet) {
         LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f); %s",
             slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, ok ? "streamed" : "WRITE FAILED");
         if (!ok) {
-            if (!quiet) message("%s: write failed", slot_label(slot, true).c_str());
+            if (!quiet) message(Result::NotWritten, slot, "%s: write failed", slot_label(slot, true).c_str());
             return fail("write failed");
         }
-        if (!quiet) message("Saved to %s", slot_label(slot).c_str());
+        if (!quiet) message(Result::Saved, slot, "Saved to %s", slot_label(slot).c_str());
         report_done(slot, true, "");
         return true;
     }
@@ -824,7 +827,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     auto t0 = std::chrono::steady_clock::now();
     for (uint32_t tag : {kSecThreads, kSecHeaps, kSecFiles, kSecAudio, kSecGx2, kSecAllocs, kSecDispatch})
         if (!s->sections.count(tag)) {
-            message("%s: incomplete state", slot_label(s->slot, true).c_str());
+            message(Result::NotLoaded, s->slot, "%s: incomplete state", slot_label(s->slot, true).c_str());
             s->load_result.complete(false, "incomplete state");
             return true;
         }
@@ -837,7 +840,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
             valid = false;
         }
         if (!valid) {
-            message("%s: invalid state metadata", slot_label(s->slot, true).c_str());
+            message(Result::NotLoaded, s->slot, "%s: invalid state metadata", slot_label(s->slot, true).c_str());
             s->load_result.complete(false, "invalid state metadata");
             return true;
         }
@@ -849,7 +852,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
             LOG("[savestate] %s: waiting for the game to start its audio", slot_label(s->slot).c_str());
         }
         if (now - s->audio_wait < std::chrono::seconds(60)) return false;
-        message("%s: not loaded (the game did not start its audio in 60 s)", slot_label(s->slot, true).c_str());
+        message(Result::NotLoaded, s->slot, "%s: not loaded (the game did not start its audio in 60 s)", slot_label(s->slot, true).c_str());
         s->load_result.complete(false, "the game did not start its audio");
         return true;
     }
@@ -859,7 +862,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     if (!threads::quiesce(250, busy, g_attempts < 3 ? 2 : 1, 0)) {
         threads::thaw();
         if (++g_attempts < 30) return false;
-        message("%s: not loaded (game busy:%s)", slot_label(s->slot, true).c_str(), busy.c_str());
+        message(Result::NotLoaded, s->slot, "%s: not loaded (game busy:%s)", slot_label(s->slot, true).c_str(), busy.c_str());
         s->load_result.complete(false, "game busy: " + busy);
         return true;
     }
@@ -886,7 +889,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
             if (g_attempts == 1) LOG("[savestate] %s: waiting for the game threads (%s)", slot_label(s->slot).c_str(), why.c_str());
             return false;
         }
-        message("%s: cannot load here (%s)", slot_label(s->slot, true).c_str(), why.c_str());
+        message(Result::NotLoaded, s->slot, "%s: cannot load here (%s)", slot_label(s->slot, true).c_str(), why.c_str());
         s->load_result.complete(false, why);
         return true;
     }
@@ -926,7 +929,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     threads_ss_rebuild();
     threads::thaw(); thaw.active = false;
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    message("Loaded %s", slot_label(s->slot).c_str());
+    message(Result::Loaded, s->slot, "Loaded %s", slot_label(s->slot).c_str());
     memw::mark_all();  // guest memory replaced: the renderer copies everything again
     LOG("[savestate] %s: restored in %.1f ms", slot_label(s->slot).c_str(), ms);
     ok_out = true;
@@ -1078,7 +1081,7 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
             s = read_slot(slot, why);
         }
         if (!s) {
-            message("%s: %s", slot_label(slot, true).c_str(), why.c_str());
+            message(Result::NotLoaded, slot, "%s: %s", slot_label(slot, true).c_str(), why.c_str());
             g_loading = false;
             result.complete(false, why);
             set_start_hold(false);
@@ -1196,6 +1199,11 @@ void save_on_leave() {
     const auto t0 = std::chrono::steady_clock::now();
     while (!*taken && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(1))
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
+}
+
+LastResult last_result() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_result;
 }
 
 std::string last_message() {

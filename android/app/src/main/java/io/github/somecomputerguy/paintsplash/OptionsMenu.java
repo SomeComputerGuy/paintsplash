@@ -1243,11 +1243,11 @@ final class OptionsMenu extends Dialog {
 
     private void statesPage() {
         pageTitle(R.string.opt_page_states);
-        for (int slot = 1; slot <= 5; slot++) slotRow(slot, slotLabel(slot), true);
+        for (int slot = 1; slot <= 5; slot++) slotRow(slot, a.slotLabel(slot), true);
         boolean auto = Native.getOption("auto_state") != 0;
         for (int slot = 6; slot <= 7; slot++)
-            if (auto || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, slotLabel(slot), false);
-        if (Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, slotLabel(8), false);
+            if (auto || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, a.slotLabel(slot), false);
+        if (Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, a.slotLabel(8), false);
     }
 
     private void backupPage() {
@@ -1256,11 +1256,6 @@ final class OptionsMenu extends Dialog {
         submenu(R.string.opt_restore_save, R.string.opt_restore_save_hint, "", a::restoreSave);
         submenu(R.string.opt_export, R.string.opt_export_hint, "", a::chooseExport);
         submenu(R.string.opt_import, R.string.opt_import_hint, "", a::chooseImport);
-    }
-
-    private String slotLabel(int slot) {
-        return slot == 8 ? a.getString(R.string.opt_last_slot)
-                : slot > 5 ? a.getString(R.string.opt_auto_slot, slot - 5) : a.getString(R.string.opt_slot, slot);
     }
 
     private void slotRow(int slot, String label, boolean canSave) {

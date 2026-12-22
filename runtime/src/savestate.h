@@ -89,6 +89,12 @@ void set_auto_interval(int minutes);    // 0: no auto saves
 // a save isn't started: the capture's copies could get the game killed
 void set_memory_headroom(int mb);
 int auto_interval();
+enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded };
+struct LastResult {
+    Result result = Result::None;
+    int slot = 0, serial = 0;
+};
+LastResult last_result();
 std::string last_message();             // short status for the title bar ("" when stale)
 // the app's save state picker at start: armed before the game starts, the game thread then waits at
 // the first frame boundary after the shader cache replay (before the intro) until a state loaded

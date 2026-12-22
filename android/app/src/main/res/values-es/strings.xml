@@ -254,6 +254,12 @@
     <string name="perf_show">Mostrar la superposición</string>
     <string name="preset_custom">Personalizado</string>
     <string name="state_overwrite">¿Sustituir el estado %1$d?</string>
+    <string name="state_saved">%1$s: guardado</string>
+    <string name="state_loaded">%1$s: cargado</string>
+    <string name="state_no_memory">%1$s: no guardado, falta memoria libre. Cierra otras apps e inténtalo de nuevo.</string>
+    <string name="state_not_saved">%1$s: no guardado, el juego estaba ocupado. Inténtalo de nuevo en un momento.</string>
+    <string name="state_not_written">%1$s: no guardado. ¿Hay espacio libre suficiente?</string>
+    <string name="state_not_loaded">%1$s: no se pudo cargar</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Estirar</item>

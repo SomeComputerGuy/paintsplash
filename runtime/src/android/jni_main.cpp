@@ -725,8 +725,14 @@ JNI_FN(void, saveStateOnLeave)(JNIEnv*, jclass) { if (g_started) ss::save_on_lea
 JNI_FN(jint, stateWritesPending)(JNIEnv*, jclass) { return ss::writes_pending(); }
 JNI_FN(jboolean, saveWriting)(JNIEnv*, jclass) { return fs_save_busy(std::chrono::steady_clock::now()); }
 JNI_FN(jint, leaveStateOutcome)(JNIEnv*, jclass) { return ss::leave_outcome(); }
-// the latest save state result ("" when stale)
-JNI_FN(jstring, saveStateMessage)(JNIEnv* env, jclass) { return env->NewStringUTF(ss::last_message().c_str()); }
+// the latest save state result: {serial, slot, result (savestate.h)}
+JNI_FN(jintArray, saveStateResult)(JNIEnv* env, jclass) {
+    const ss::LastResult r = ss::last_result();
+    const jint v[] = {r.serial, r.slot, jint(r.result)};
+    jintArray a = env->NewIntArray(3);
+    env->SetIntArrayRegion(a, 0, 3, v);
+    return a;
+}
 
 // frame generation settings changed in the menu: applied from the next frame on
 JNI_FN(void, applyFrameGen)(JNIEnv* env, jclass, jboolean on, jstring dll, jboolean quality, jfloat flowScale, jint multiplier,
