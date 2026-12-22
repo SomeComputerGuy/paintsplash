@@ -1444,7 +1444,7 @@ final class OptionsMenu extends Dialog {
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
-                a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)]), this::resolutionPage);
+                a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         int[] rates = frameRates();
         int rate = frameRate(rates);
@@ -1473,17 +1473,23 @@ final class OptionsMenu extends Dialog {
 
     private void resolutionPage() {
         pageTitle(R.string.opt_page_res);
-        String[] res = new String[MainActivity.RES_SCALES.length];
-        String[] resDrc = new String[MainActivity.RES_SCALES.length];
-        for (int i = 0; i < res.length; i++) {
-            res[i] = a.resolutionLabel(MainActivity.RES_SCALES[i]);
-            resDrc[i] = a.resolutionLabel(MainActivity.RES_SCALES[i], 480);
-        }
-        choice(R.string.opt_resolution, R.string.opt_resolution_hint, res, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0), a::setResolution);
-        choice(R.string.opt_drc_resolution, R.string.opt_resolution_hint, resDrc, indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale_drc", "auto"), 0), a::setDrcResolution);
+        resolutionRow(R.string.opt_resolution, "res_scale", 720, a.pictureLines(false), a::setResolution);
+        resolutionRow(R.string.opt_drc_resolution, "res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
         boolean canDyn = Native.getOption("gpu_timestamps") != 0;
         toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
         if (!canDyn) dimLast();
+    }
+
+    private void resolutionRow(int label, String key, int guestLines, int pictureLines, IntSetter set) {
+        String saved = a.prefs.getString(key, "auto");
+        int[] shown = MenuRules.resolutions(MainActivity.RES_SCALES, guestLines, pictureLines, saved);
+        String[] names = new String[shown.length];
+        int cur = 0;
+        for (int i = 0; i < shown.length; i++) {
+            names[i] = a.resolutionLabel(MainActivity.RES_SCALES[shown[i]], guestLines);
+            if (MainActivity.RES_SCALES[shown[i]].equals(saved)) cur = i;
+        }
+        choice(label, R.string.opt_resolution_hint, names, cur, i -> set.set(shown[i]));
     }
 
     private void qualityPage() {

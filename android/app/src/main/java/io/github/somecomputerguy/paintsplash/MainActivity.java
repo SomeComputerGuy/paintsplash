@@ -2500,8 +2500,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ resolution
     static final String[] RES_SCALES = {"auto", "0.5", "0.75", "1", "1.5", "2", "3", "4"};
 
-    String resolutionLabel(String scale) {
-        return resolutionLabel(scale, 720);
+    int pictureLines(boolean gamePad) {
+        android.view.Display second = drcDisplay == null ? null : drcDisplay.available();
+        boolean there = second != null && (gamePad ? drcOnSecondDisplay() && !gameOnSecondDisplay() : gameOnSecondDisplay());
+        android.view.Display.Mode m = (there ? second : getWindowManager().getDefaultDisplay()).getMode();
+        int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
+        boolean whole = gamePad ? there && drcShape() == DrcShape.STRETCH : prefs.getInt("tv_aspect", 0) != 0;
+        return whole ? h : Math.min(h, w * 9 / 16);
     }
 
     String resolutionLabel(String scale, int guestH) {

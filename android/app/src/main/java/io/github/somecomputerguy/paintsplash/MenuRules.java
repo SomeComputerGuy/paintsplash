@@ -41,6 +41,18 @@ final class MenuRules {
         return saved == MenuArt.BUTTON_GAME ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR;
     }
 
+    static int[] resolutions(String[] scales, int guestLines, int pictureLines, String saved) {
+        int[] out = new int[scales.length];
+        int n = 0, above = 0;
+        for (int i = 0; i < scales.length; i++) {
+            boolean auto = "auto".equals(scales[i]);
+            if (!auto && above == 2 && !scales[i].equals(saved)) continue;
+            out[n++] = i;
+            if (!auto && above < 2 && Float.parseFloat(scales[i]) * guestLines >= pictureLines) above++;
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
     static int rumbleTest(boolean rumbleOn, boolean canVibrate) {
         return !canVibrate ? RUMBLE_ABSENT : rumbleOn ? RUMBLE_ACTIVE : RUMBLE_GREY;
     }
