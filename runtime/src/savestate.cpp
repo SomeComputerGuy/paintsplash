@@ -586,6 +586,7 @@ bool check_dispatch(Reader r, std::string& why) {
     for (uint32_t i = 0; i < n && r.ok; i++) {
         uint32_t a = r.u32();
         std::string name = r.str();
+        if (a >= packs::kImports && a < packs::kCodeCave) continue;
         auto it = cur.find(a);
         if (it != cur.end() && it->second == name) continue;
         if (!dispatch::host_by_name(name) && !dynload_resolve(name)) {

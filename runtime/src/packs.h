@@ -20,6 +20,7 @@
 
 namespace packs {
 
+constexpr uint32_t kImports = 0x01400000;
 constexpr uint32_t kCodeCave = 0x01800000, kCodeCaveEnd = 0x01C00000;  // Cemu's code cave area (4 MiB)
 
 // reads enabled.txt and builds the patch for the game in game_dir (once; later calls with the same

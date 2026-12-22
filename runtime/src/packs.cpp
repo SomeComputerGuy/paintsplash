@@ -391,7 +391,7 @@ void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string,
             if (dot == std::string::npos) continue;
             PpcFunc f = hle_find(lower(name.substr(0, dot)).c_str(), name.substr(dot + 1).c_str());
             if (!f) continue;
-            addr = 0x01400000 + 8 * (uint32_t)g_packImportAddrs.size();
+            addr = kImports + 8 * (uint32_t)g_packImportAddrs.size();
             if (addr >= kCodeCave) continue;
             g_packImportAddrs[name] = addr;
             dispatch::place_host(addr, f, name);
