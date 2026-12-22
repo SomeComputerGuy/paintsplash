@@ -36,6 +36,8 @@ final class Native {
         return loadedHere;
     }
 
+    static String installedFor(android.content.Context c) { return new java.io.File(c.getApplicationInfo().nativeLibraryDir).getName(); }
+
     static native String cpuFeatures();
     static native String cpuModel();
     static native String compileGameFor(String gameDir, String codeDir, String features, String model);

@@ -482,7 +482,8 @@ final class CrashLogs {
 
     static String appInfo(Activity a, SharedPreferences prefs) {
         StringBuilder s = new StringBuilder();
-        s.append(about(a)).append(", ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "?").append('\n');
+        s.append(about(a)).append(", ").append(Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "?")
+                .append(", app for ").append(Native.installedFor(a)).append('\n');
         android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
         android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
         if (am != null) am.getMemoryInfo(mi);
