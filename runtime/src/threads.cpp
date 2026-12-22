@@ -1954,13 +1954,15 @@ static void alarm_thread() {
             a.when += a.period;
             if (a.when < now) a.when = now + a.period;
             g_alarm_queue.emplace(a.when, a);
-        } else {
-            g_alarm_serial[a.guest] = 0;
         }
         lk.unlock();
         threads::set_service_core(a.core);
         bool took = threads::ensure_core();
-        guest_call(c, a.callback, {a.guest, 0});
+        lk.lock();
+        const bool armed = g_alarm_serial[a.guest] == a.serial;
+        if (armed && !a.period) g_alarm_serial[a.guest] = 0;
+        lk.unlock();
+        if (armed) guest_call(c, a.callback, {a.guest, 0});
         if (took) threads::release_core();
         threads::service_end();
         lk.lock();
