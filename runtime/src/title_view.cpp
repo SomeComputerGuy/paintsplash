@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "game_state.h"
 #include "gx2/gx2.h"
 #include "gx2/gx2_cmd.h"
 #include "release.h"
@@ -187,6 +188,7 @@ void on_swap() {
 
 bool blank(char scene) {
     if (scene != 'B') g_begun = false;
+    if (game_state::now() & game_state::kOffTv) return false;
     return !scene || scene == 'A' || (scene == 'B' && !g_begun);
 }
 
