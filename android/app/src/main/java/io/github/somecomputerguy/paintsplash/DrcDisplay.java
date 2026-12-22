@@ -128,6 +128,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void settingsWanted() { if (screen != null) screen.settingsWanted(); }
 
+    void mapChanged() {
+        if (screen != null) screen.mapChanged();
+    }
+
+    boolean extended() { return DrcExtend.applies(activity.drcShape(), tvPicture, remote != null); }
+
     void menuChanged() {
         if (screen != null) screen.menuChanged();
         else {
@@ -363,7 +369,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
                 @Override public float seen() { return settingsSeen(); }
             });
-            if (LevelHud.on()) extendView.hud(new LevelHud(activity, extendView::invalidate));
+            mapChanged();
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
             lineView = new MenuLineup.View(getContext());
             root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
@@ -419,6 +425,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (surface != null && now) { Native.drcSurfaceChanged(null); Native.setDrcPhysical(0, 0); Native.setTvPhysical(w, h); Native.tvOutSurfaceChanged(surface); }
             else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); }
             if (now) letGo();
+        }
+
+        void mapChanged() {
+            if (extendView != null) extendView.hud(LevelHud.on(activity.prefs) ? new LevelHud(activity, extendView::invalidate) : null);
         }
 
         void letGo() {

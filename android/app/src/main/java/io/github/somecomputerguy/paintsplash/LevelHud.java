@@ -40,7 +40,17 @@ final class LevelHud {
     private static final float SOFT = 3;
     private static final int CROWD = 20, MARIO_Y = 56, PEOPLE_AT = 68 + 0xBDC, PERSON = 44;
 
-    static boolean on() { return !"0".equals(System.getenv("PAINTSPLASH_LEVEL_MAP")); }
+    static final String MAP = "level_map", ALL = "level_map_all";
+
+    static boolean on(android.content.SharedPreferences p) {
+        String test = System.getenv("PAINTSPLASH_LEVEL_MAP");
+        return test == null ? p.getBoolean(MAP, true) : !"0".equals(test);
+    }
+
+    static boolean all(android.content.SharedPreferences p) {
+        String test = System.getenv("PAINTSPLASH_LEVEL_MAP");
+        return test == null ? p.getBoolean(ALL, false) : "all".equals(test);
+    }
 
     private static final class Plan {
         LevelMap.Room of;
@@ -84,7 +94,7 @@ final class LevelHud {
 
     private final MainActivity activity;
     private final Runnable changed;
-    private final boolean spoilers = "all".equals(System.getenv("PAINTSPLASH_LEVEL_MAP"));
+    private final boolean spoilers;
     private final ExecutorService work = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "level-map");
         t.setPriority(Thread.MIN_PRIORITY);
@@ -119,6 +129,7 @@ final class LevelHud {
 
     LevelHud(MainActivity a, Runnable changed) {
         activity = a;
+        spoilers = all(a.prefs);
         this.changed = changed;
         ColorMatrix m = new ColorMatrix();
         m.setSaturation(0);

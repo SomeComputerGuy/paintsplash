@@ -107,6 +107,10 @@
     <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
     <string name="opt_drc_shape">Forma do ecrã inferior</string>
     <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo.</string>
+    <string name="opt_level_map">Mapa do nível</string>
+    <string name="opt_level_map_hint">Mostra um mapa do nível no ecrã inferior enquanto jogas. Desligado: o logótipo do jogo.</string>
+    <string name="opt_level_map_all">Mostrar tudo no mapa</string>
+    <string name="opt_level_map_all_hint">Mostra também zonas e objetos que ainda não encontraste. Desligado: ficam escondidos.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>
     <string name="opt_dyn_res_hint">Baixa a resolução, até 540p, quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue</string>
     <string name="opt_dyn_res_none">Não funciona com este controlador gráfico</string>

@@ -107,6 +107,10 @@
     <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
     <string name="opt_drc_shape_hint">Passend: GamePad-beeld in 16:9 met balken. Uitrekken: vult het scherm. Uitbreiden: vult de rest met spelafbeeldingen.</string>
+    <string name="opt_level_map">Levelkaart</string>
+    <string name="opt_level_map_hint">Toont tijdens het spelen een kaart van het level op het onderste scherm. Uit: het logo van het spel.</string>
+    <string name="opt_level_map_all">Alles op de kaart tonen</string>
+    <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
     <string name="opt_dyn_res_hint">Verlaagt de resolutie, tot 540p, als het spel zijn framerate niet haalt, en verhoogt die weer als het kan</string>
     <string name="opt_dyn_res_none">Werkt niet met dit grafische stuurprogramma</string>

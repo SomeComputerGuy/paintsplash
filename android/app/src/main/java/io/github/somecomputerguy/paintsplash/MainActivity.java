@@ -1761,6 +1761,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (padHost != null) padHost.drcShapeChanged();
     }
 
+    boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && drcDisplay.extended(); }
+
+    void setLevelMap(String key, boolean on) {
+        prefs.edit().putBoolean(key, on).apply();
+        if (drcDisplay != null) drcDisplay.mapChanged();
+    }
+
     private int[] menuCard() {
         android.view.Display[] all = getSystemService(android.hardware.display.DisplayManager.class).getDisplays();
         int[][] sizes = new int[all.length][];

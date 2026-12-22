@@ -111,6 +111,10 @@
     <string name="pad_lost_text">Riaccendilo per continuare a giocare.</string>
     <string name="opt_drc_shape">Forma dello schermo inferiore</string>
     <string name="opt_drc_shape_hint">Adatta: immagine del GamePad in 16:9 con bande. Allunga: riempie lo schermo. Estendi: riempie il resto con grafica del gioco.</string>
+    <string name="opt_level_map">Mappa del livello</string>
+    <string name="opt_level_map_hint">Mostra una mappa del livello sullo schermo inferiore mentre giochi. Disattivato: il logo del gioco.</string>
+    <string name="opt_level_map_all">Mostra tutto sulla mappa</string>
+    <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. Disattivato: restano nascosti.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
     <string name="opt_dyn_res_hint">Abbassa la risoluzione, fino a 540p, quando il gioco non tiene il suo frame rate e la rialza quando può</string>
     <string name="opt_dyn_res_none">Non funziona con questo driver grafico</string>

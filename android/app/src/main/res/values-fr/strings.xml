@@ -111,6 +111,10 @@
     <string name="pad_lost_text">Rallumez-la pour continuer à jouer.</string>
     <string name="opt_drc_shape">Forme de l\'écran du bas</string>
     <string name="opt_drc_shape_hint">Ajuster : image du GamePad en 16:9 avec bandes. Étirer : remplit l\'écran. Étendre : remplit le reste avec l\'art du jeu.</string>
+    <string name="opt_level_map">Carte du niveau</string>
+    <string name="opt_level_map_hint">Affiche une carte du niveau sur l\'écran du bas pendant que vous jouez. Désactivé : le logo du jeu.</string>
+    <string name="opt_level_map_all">Tout afficher sur la carte</string>
+    <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Désactivé : ils restent cachés.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
     <string name="opt_dyn_res_hint">Baisse la résolution, jusqu\'à 540p, quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut</string>
     <string name="opt_dyn_res_none">Ne fonctionne pas avec ce pilote graphique</string>

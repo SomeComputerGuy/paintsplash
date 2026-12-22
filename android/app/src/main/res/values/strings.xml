@@ -113,6 +113,10 @@
     <string name="pad_lost_text">Switch it on again to go on playing.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
     <string name="opt_drc_shape_hint">Fit: 16:9 GamePad picture with bars. Stretch: fills the screen. Extend: fills the rest with game art.</string>
+    <string name="opt_level_map">Level map</string>
+    <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
+    <string name="opt_level_map_all">Show everything on the map</string>
+    <string name="opt_level_map_all_hint">Also shows areas and items you have not found yet. Off: they stay hidden.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>
     <string name="opt_dyn_res_hint">Lowers the resolution, down to 540p, when the game can\'t keep its frame rate, and raises it again when it can</string>
     <string name="opt_dyn_res_none">Does not work with this graphics driver</string>

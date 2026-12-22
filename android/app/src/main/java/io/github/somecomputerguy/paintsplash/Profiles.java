@@ -15,6 +15,7 @@ final class Profiles {
             {"edge_smoothing", true}, {"depth_of_field", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
             {"drc_second_display", true}, {"second_display_game", false}, {"drc_shape", DrcShape.EXTEND}, {"tv_aspect", 0},
+            {LevelHud.MAP, true}, {LevelHud.ALL, false},
             {"screen_orientation", MenuRules.ORIENT_LANDSCAPE},
     };
 
@@ -23,8 +24,8 @@ final class Profiles {
             case "res_scale": case "res_scale_drc": return "auto";
             case "bloom_strength": return live.applyAsInt(key);
             case "edge_smoothing": case "depth_of_field": case "distant_shadows": case "aniso": return live.applyAsInt(key) != 0;
-            case "drc_second_display": return true;
-            case "fps_generated": case "fg_enabled": case "second_display_game": return false;
+            case "drc_second_display": case LevelHud.MAP: return true;
+            case "fps_generated": case "fg_enabled": case "second_display_game": case LevelHud.ALL: return false;
             case "drc_shape": return DrcShape.DEFAULT;
             case "screen_orientation": return -1;
             default: return 0;
@@ -129,6 +130,7 @@ final class Profiles {
                 case "drc_second_display": a.setDrcOnSecondDisplay((Boolean) v); break;
                 case "second_display_game": if ((Boolean) v) a.setGameOnSecondDisplay(); break;
                 case "drc_shape": a.setDrcShape((Integer) v); break;
+                case LevelHud.MAP: case LevelHud.ALL: a.setLevelMap((String) kv[0], (Boolean) v); break;
                 case "tv_aspect": a.setTvAspect((Integer) v); break;
                 case "screen_orientation":
                     if ((Integer) v >= 0) a.setScreenOrientation((Integer) v);

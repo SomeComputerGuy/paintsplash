@@ -111,6 +111,10 @@
     <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
     <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
+    <string name="opt_level_map">Карта уровня</string>
+    <string name="opt_level_map_hint">Показывает карту уровня на нижнем экране во время игры. Выкл.: логотип игры.</string>
+    <string name="opt_level_map_all">Показывать на карте всё</string>
+    <string name="opt_level_map_all_hint">Показывает также места и предметы, которые вы ещё не нашли. Выкл.: они остаются скрытыми.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
     <string name="opt_dyn_res_hint">Снижает разрешение, до 540p, когда игра не держит частоту кадров, и поднимает снова, когда может</string>
     <string name="opt_dyn_res_none">Не работает с этим графическим драйвером</string>

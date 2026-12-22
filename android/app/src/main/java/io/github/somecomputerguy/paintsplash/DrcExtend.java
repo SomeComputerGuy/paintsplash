@@ -425,7 +425,12 @@ final class DrcExtend {
             setVisibility(GONE);
         }
 
-        void hud(LevelHud h) { hud = h; }
+        void hud(LevelHud h) {
+            if (hud != null) hud.close();
+            hud = h;
+            map = 0;
+            invalidate();
+        }
 
         @Override
         protected void onDetachedFromWindow() {
