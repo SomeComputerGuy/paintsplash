@@ -118,8 +118,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (screen != null) screen.mapChanged();
     }
 
-    void memoryLow() {
-        if (screen != null && screen.extendView != null) screen.extendView.spare();
+    private boolean memoryLow;
+
+    void memory(boolean low) {
+        memoryLow = low;
+        if (!low || screen == null) return;
+        if (screen.extendView != null) screen.extendView.spare();
+        if (!extended() && !screen.lineWanted()) MenuLineup.release();
     }
 
     boolean extended() { return DrcExtend.applies(activity.drcShape(), false, remote != null); }
@@ -464,7 +469,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (!extend) {
                 extendView.show(null, null, null);
                 DrcExtend.release();
-                if (!lineWanted()) MenuLineup.release();
+                if (!lineWanted()) lineKept();
                 return;
             }
             Runnable show = () -> {
@@ -501,11 +506,21 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                     extendView.behind(false);
                 }
                 lift.drop(android.os.SystemClock.uptimeMillis());
-                if (!DrcExtend.applies(activity.drcShape(), false, remoteActive.getAsBoolean())) MenuLineup.release();
                 return;
             }
             MenuArt.prepare(activity, () -> {
                 if (lineWanted() && MenuArt.canDraw(MenuArt.get())) MenuLineup.prepare(activity, this::lineShow);
+            });
+        }
+
+        private void lineKept() {
+            if (memoryLow || !menuShown) MenuLineup.release();
+            else if (MenuLineup.get() != null) MenuLineup.trim();
+            else MenuArt.prepare(activity, () -> {
+                if (screen != Screen.this || !MenuArt.canDraw(MenuArt.get())) return;
+                MenuLineup.prepare(activity, () -> {
+                    if (screen == Screen.this && !lineWanted() && !extended()) MenuLineup.trim();
+                });
             });
         }
 

@@ -68,6 +68,7 @@ final class MenuLineup {
         final List<Figure> top = new ArrayList<>(), bottom = new ArrayList<>();
         Figure kamek;
         final List<Figure> all = new ArrayList<>();
+        boolean trimmed;
     }
 
     static Lineup parse(List<String> lines) {
@@ -251,7 +252,7 @@ final class MenuLineup {
         return t;
     });
     private static Lineup lineup;
-    private static int generation;
+    private static int generation, reading = -1;
 
     static File dir(File filesDir) { return new File(filesDir, "menu_lineup/v" + VERSION); }
 
@@ -283,12 +284,55 @@ final class MenuLineup {
         lineup = null;
     }
 
+    static synchronized void trim() {
+        generation++;
+        if (lineup == null || lineup.trimmed) return;
+        lineup.trimmed = true;
+        for (Figure f : lineup.all) {
+            Bitmap[] walk = new Bitmap[f.img.length];
+            for (int j : f.walk.img) walk[j] = f.img[j];
+            System.arraycopy(walk, 0, f.img, 0, walk.length);
+        }
+    }
+
+    private static synchronized void poses(File dir, Lineup l, int gen) {
+        if (reading == gen) return;
+        reading = gen;
+        WORK.execute(() -> {
+            List<Bitmap[]> got = new ArrayList<>();
+            try {
+                int[] box = new int[4];
+                for (int i = 0; i < l.all.size(); i++) {
+                    Bitmap[] img = l.all.get(i).img.clone();
+                    for (int j = 0; j < img.length; j++) {
+                        synchronized (MenuLineup.class) {
+                            if (gen != generation) return;
+                        }
+                        if (img[j] == null && (img[j] = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box)) == null) return;
+                    }
+                    got.add(img);
+                }
+            } catch (RuntimeException | OutOfMemoryError e) {
+                android.util.Log.w("paintsplash", "menu lineup: cannot load", e);
+                return;
+            }
+            new Handler(Looper.getMainLooper()).post(() -> {
+                synchronized (MenuLineup.class) {
+                    if (gen != generation) return;
+                    for (int i = 0; i < got.size(); i++) System.arraycopy(got.get(i), 0, l.all.get(i).img, 0, got.get(i).length);
+                    l.trimmed = false;
+                }
+            });
+        });
+    }
+
     static void prepare(MainActivity a, Runnable whenDone) {
         File files = a.getFilesDir();
         String game = a.gameDir();
         int gen;
         synchronized (MenuLineup.class) {
             if (lineup != null) {
+                if (lineup.trimmed) poses(dir(files), lineup, generation);
                 whenDone.run();
                 return;
             }
@@ -345,9 +389,9 @@ final class MenuLineup {
             x -= len * (float) Math.ceil((x + half) / len);
             for (; x - half < w; x += len) {
                 if (x + half <= 0) continue;
-                int img = n >= 0 && f.poses.length > 0 ? f.poses[n % f.poses.length].image(since * FPS)
-                        : f.walk.image(walked(t, FIRST_STOP, shift) * FPS + i * 13);
-                figure(c, f.img[img], x, feet, k, way > 0, paint);
+                Bitmap b = n >= 0 && f.poses.length > 0 ? f.img[f.poses[n % f.poses.length].image(since * FPS)] : null;
+                if (b == null) b = f.img[f.walk.image(walked(t, FIRST_STOP, shift) * FPS + i * 13)];
+                figure(c, b, x, feet, k, way > 0, paint);
             }
         }
     }

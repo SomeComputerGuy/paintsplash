@@ -73,7 +73,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("memory_threshold", (int) (mi.threshold >> 20));
         boolean low = mi.lowMemory || mi.availMem < mi.threshold + (256L << 20);
         LevelHud.memoryToSpare = !low && mi.totalMem >> 20 >= LOW_MEMORY_MB && (LevelHud.memoryToSpare || mi.availMem > mi.threshold + (512L << 20));
-        if (low && drcDisplay != null) drcDisplay.memoryLow();
+        if (drcDisplay != null) drcDisplay.memory(low);
         if (low && now - memoryTrimmedAt > 30000) {
             memoryTrimmedAt = now;
             Log.i(TAG, "memory low: " + (mi.availMem >> 20) + " MB available (threshold " + (mi.threshold >> 20) + " MB)");
