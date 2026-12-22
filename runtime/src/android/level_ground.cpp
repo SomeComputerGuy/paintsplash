@@ -139,7 +139,7 @@ struct Places {
 };
 
 bool liquid(const Node& n) {
-    return is(n.material, {Material::Water, Material::Poison, Material::Lava, Material::WaterDeep, Material::PoisonDeep}) ||
+    return is(n.material, {Material::Water, Material::Poison, Material::Lava, Material::WaterDeep, Material::PoisonDeep, Material::SandDeep}) ||
            has(n.name, {"LavaSurface", "SeaSurface"});
 }
 
@@ -148,6 +148,7 @@ bool spikes(const Node& n) { return has(n.name, {"TogeBase", "Togebase"}); }
 AreaKind surface_of(const Node& n) {
     if (spikes(n)) return Spikes;
     if (is(n.material, {Material::Lava}) || has(n.name, {"LavaSurface"})) return Lava;
+    if (is(n.material, {Material::SandDeep})) return DeepSand;
     return is(n.material, {Material::Poison, Material::PoisonDeep}) ? Poison : Water;
 }
 

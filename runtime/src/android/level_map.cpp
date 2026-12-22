@@ -736,7 +736,7 @@ constexpr Carrier kCarriers[] = {
     {"B_Bridge", kWood}, {"B_CrystalRock", 0}, {"KP_Conveyor_Long", 0, true}, {"KP_Fall_Board", kWood}, {"KP_Floor", 0}, {"KP_Hallway", 0},
     {"O_Broken_Bridge", kWood}, {"O_Lift", kWood}, {"O_Move_Foothold", kWood}, {"R_BellowsBridge", kWood}, {"R_Conveyor", 0, true}, {"R_LavaRock_UpDown", 0, false, 5.5f}, {"R_LavaRock_Thick_UpDown", 0, false, 4}, {"R_LavaRock_", 0},
     {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
-    {"Y_BreakSlope", kWood}, {"Y_Elevator", kWood}, {"Y_Log_Tenkai", kWood},
+    {"Y_BreakSlope", kWood}, {"Y_Dokan_RollA", 0}, {"Y_SandSurface_ParasolKinopio", 14}, {"Y_Elevator", kWood}, {"Y_Log_Tenkai", kWood},
 };
 
 void change(Mesh& mesh, const Changes& to) {
@@ -1001,6 +1001,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const auto* list : {&people[id], &solids[id], &items[id]})
             for (const Placed& p : *list)
                 if (p.name.find("Flower") == std::string::npos && p.name.find("Weed") == std::string::npos && p.name.find("Tree") == std::string::npos) c.placed.push_back(p.at);
+        constexpr uint32_t kSand = 3, kSandDeep = 14, kNotForMario = 0x111010d;
+        for (Node& n : c.nodes)
+            if (n.material == kSandDeep && id == "Fld_Y4_DesertPrison") n.material = kSand, n.flags &= ~kNotForMario;
         std::vector<Point> carried;
         for (const Placed& p : solids[id])
             for (const Carrier& k : kCarriers) {

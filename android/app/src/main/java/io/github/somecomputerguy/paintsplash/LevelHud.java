@@ -523,7 +523,7 @@ final class LevelHud {
         LevelMap.State now = new LevelMap.State();
         if (now.poll()) for (LevelMap.Room r : s.map.rooms) r.stand(r.ground(now));
         s.counts = counts(s.map, now, spoilers);
-        double[] size = new double[LevelMap.DROP + 1];
+        double[] size = new double[LevelMap.DEEP_SAND + 1];
         for (LevelMap.Room r : s.map.rooms) {
             Storeys g = new Storeys(r);
             g.top(size);
@@ -714,7 +714,7 @@ final class LevelHud {
         c.drawBitmap(b, null, new RectF(x - wide * ax, y - tall * ay, x + wide * (1 - ax), y + tall * (1 - ay)), p);
     }
 
-    private static boolean liquid(int kind) { return kind == LevelMap.WATER || kind == LevelMap.LAVA || kind == LevelMap.POISON || kind == LevelMap.SPIKES || kind == LevelMap.DROP; }
+    private static boolean liquid(int kind) { return kind == LevelMap.WATER || kind == LevelMap.LAVA || kind == LevelMap.POISON || kind == LevelMap.SPIKES || kind == LevelMap.DROP || kind == LevelMap.DEEP_SAND; }
 
     private static RectF extent(LevelMap.Room r) {
         RectF e = new RectF(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE);
@@ -775,6 +775,7 @@ final class LevelHud {
             case LevelMap.LAVA: return 0xF07020;
             case LevelMap.POISON: return 0xA848A0;
             case LevelMap.SPIKES: return 0x8C857C;
+            case LevelMap.DEEP_SAND: return 0xB98A56;
             case LevelMap.DROP: return mix(mix(tones[0], tones[2], .5f), PAPER, .68f);
             case LevelMap.GRASS: return mix(floor, tones[2], usual == LevelMap.PATH ? .2f : .1f);
             case LevelMap.STAIRS: return mix(floor, 0xFFFFFF, .3f);

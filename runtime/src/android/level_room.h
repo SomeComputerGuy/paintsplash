@@ -22,7 +22,7 @@ struct Mesh {
     std::map<std::string, Point> boxes;
     std::vector<Point> placed;
 };
-enum AreaKind : uint8_t { Floor, Obstacle, Path, Water, Grass, Stairs, Bridge, Lava, Poison, Spikes, Drop };
+enum AreaKind : uint8_t { Floor, Obstacle, Path, Water, Grass, Stairs, Bridge, Lava, Poison, Spikes, Drop, DeepSand };
 struct Area {
     Point p[3];
     AreaKind kind;

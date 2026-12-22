@@ -12,9 +12,9 @@ constexpr float kFloor = .55f, kDrop = 40, kNone = -1e9f;
 constexpr float kClutter = 60, kSpeck = 8, kMargin = 60, kSmallest = 25, kIsland = 450, kApart = 45, kNarrow = 2.4f, kDeep = 8, kSmallThing = 5, kBig = 25, kTop = 400, kLong = 10, kAround = 25;
 constexpr float kFurniture = 60, kGap = 4, kBump = 4.2f, kEdge = 1.5f;
 
-constexpr uint32_t kWater = 5, kPoison = 7, kLava = 11, kWaterDeep = 15, kPoisonDeep = 16;
+constexpr uint32_t kWater = 5, kPoison = 7, kLava = 11, kDeepSand = 14, kWaterDeep = 15, kPoisonDeep = 16;
 
-bool wet(const Node& n) { return n.material == kWater || n.material == kPoison || n.material == kLava || n.material == kWaterDeep || n.material == kPoisonDeep; }
+bool wet(const Node& n) { return n.material == kWater || n.material == kPoison || n.material == kLava || n.material == kDeepSand || n.material == kWaterDeep || n.material == kPoisonDeep; }
 
 struct Kept {
     bool wall = false, floor = false, seen = false, deadly = false;
@@ -24,9 +24,9 @@ bool starts(const std::string& s, const char* with) { return s.rfind(with, 0) ==
 bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
 
 Kept use(const Node& n) {
-    constexpr uint32_t kNotForMario = 0x111010d, kDeepSand = 0xC0000000, kInvisible = 0x2 | 0x40, kGuard = 0x8000, kSlide = 0x2000, kSteep = 0x800000;
+    constexpr uint32_t kNotForMario = 0x111010d, kSinking = 0xC0000000, kInvisible = 0x2 | 0x40, kGuard = 0x8000, kSlide = 0x2000, kSteep = 0x800000;
     Kept k;
-    if (n.flags & (kNotForMario | kGuard) && !(n.flags & kDeepSand)) return k;
+    if (n.flags & (kNotForMario | kGuard) && !(n.flags & kSinking)) return k;
     if ((starts(n.name, "Evt") && !wet(n)) || starts(n.name, "Event") || starts(n.name, "Item") || starts(n.name, "BB") || starts(n.name, "Btl_") || starts(n.name, "Collision_Bridge")) return k;
     bool deadly = n.flags & kInvisible && (starts(n.name, "Lava") || starts(n.name, "Magma") || starts(n.name, "Toge"));
     if (deadly) {
