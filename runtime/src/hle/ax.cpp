@@ -254,13 +254,13 @@ void apply_biquad(Voice& v, float* s) {
 
 void apply_lpf(Voice& v, float* s) {
     if (!v.lpf_on) return;
-    float a0 = v.lpf_a0 / 32767.0f, b0 = v.lpf_b0 / 32767.0f;
-    float prev = v.lpf_yn1 * 256.0f / 32767.0f;
+    float a0 = v.lpf_a0 / 32768.0f, b0 = v.lpf_b0 / 32768.0f;
+    float prev = v.lpf_yn1 * 256.0f;
     for (int i = 0; i < kSamples; i++) {
-        s[i] = a0 * s[i] - b0 * prev;
+        s[i] = a0 * s[i] + b0 * prev;
         prev = s[i];
     }
-    v.lpf_yn1 = (int16_t)std::clamp(prev / 256.0f * 32767.0f, -32768.0f, 32767.0f);
+    v.lpf_yn1 = (int16_t)std::clamp(prev / 256.0f, -32768.0f, 32767.0f);
 }
 
 // ------------------------------------------------------------------ mixing
