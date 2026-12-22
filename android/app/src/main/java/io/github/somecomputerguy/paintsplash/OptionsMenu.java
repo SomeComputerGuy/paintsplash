@@ -2119,6 +2119,7 @@ final class OptionsMenu extends Dialog {
         InputMapper m = a.inputMapper();
         String[] names = buttonNames();
         for (int i = 0; i < InputMapper.WIIU.length; i++) {
+            if (i == InputMapper.OWN_SLOW && !a.prefs.getBoolean("slow_walk", false)) continue;
             final int n = i;
             LinearLayout r = rowText(names[i], null);
             buttonValue(r, m.map[i]);
