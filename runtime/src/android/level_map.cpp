@@ -770,6 +770,209 @@ void change(Mesh& mesh, const Changes& to) {
     mesh.faces.push_back({{a, d, c}, {0, 1, 0}, node});
 }
 
+constexpr const char* kLoose[] = {
+    "Artwork", "ArtWork", "BLOCK_", "BOM", "Baby", "Barrel_Small", "Bedspread", "Blind", "Board", "Book", "Bowl", "Bridge", "Bush", "Candle", "Crane", "CrystalRock", "Curtain", "Decoration", "Display", "Dokan", "Door", "Dossun",
+    "Elevator", "Elevetor", "Fall", "Flag", "Flower", "Foothold", "Grass", "HTA", "HTB", "Handcar", "Lava", "Leaves", "Lift", "Lotus", "Magnum", "PaintStar", "Picture", "PirateShip", "Pizza", "Poster", "RockBreak", "RollGate", "SandHill",
+    "Sapling", "Seed", "Sign", "SlidDoor", "SlideWall", "Sound", "Tenkai", "Water", "Wave", "Weed", "Wheel", "Window", "_Dot", "_SL",
+};
+constexpr const char* kFixtures[] = {
+    "Barrel", "BigFirePot", "BigStatue", "Box", "Bucket", "Chair", "Container", "Desk", "Mast", "MiniChair", "Pillar", "Piller", "Planter", "Sandbag", "SandBag", "Shelf", "Sofa", "Statue",
+    "StationPillar", "Stove", "Table", "Throne", "TrainingMachine", "pole",
+};
+constexpr const char* kHills[][2] = {{"Fld_G2_AntsLine", "Ground02"}};
+constexpr const char* kStands[][3] = {
+    {"Fld_G1_GiantCoin", "Coin_Giant", "gs_g1_giantcoin_flg=0-4"},
+    {"Fld_G2_BigTurnip", "Dokan_Big", "gs_g2_bigturnip_flg=0-2"},
+};
+constexpr const char* kGone[] = {"BLOCK", "Box", "Break", "Cage", "Fence", "Gate", "HideRoom", "Wall"};
+
+std::vector<Point> hull(std::vector<Point> p) {
+    std::sort(p.begin(), p.end(), [](Point a, Point b) { return a.x != b.x ? a.x < b.x : a.z < b.z; });
+    std::vector<Point> out;
+    for (int side = 0; side < 2; side++) {
+        const size_t first = out.size();
+        for (const Point& q : p) {
+            while (out.size() > first + 1) {
+                const Point a = out[out.size() - 2], b = out.back();
+                if ((b.x - a.x) * (q.z - a.z) - (b.z - a.z) * (q.x - a.x) > 1e-4f) break;
+                out.pop_back();
+            }
+            out.push_back(q);
+        }
+        out.pop_back();
+        std::reverse(p.begin(), p.end());
+    }
+    return out;
+}
+
+float beside(Point p, Point a, Point b) {
+    const float x = b.x - a.x, z = b.z - a.z, all = x * x + z * z, t = all > 0 ? std::clamp(((p.x - a.x) * x + (p.z - a.z) * z) / all, 0.f, 1.f) : 0;
+    return std::hypot(a.x + t * x - p.x, a.z + t * z - p.z);
+}
+
+float ground_at(const Ground& room, Point p, float low, float high) {
+    float best = kNowhere;
+    for (size_t i = 0; i < room.kinds.size(); i++) {
+        const float* f = &room.floor[9 * i];
+        if (room.kinds[i] == Obstacle || room.kinds[i] == Drop) continue;
+        float s[3], all = 0;
+        for (int k = 0; k < 3; k++) {
+            const float *a = f + 3 * k, *b = f + 3 * ((k + 1) % 3);
+            all += s[k] = (b[0] - a[0]) * (p.z - a[2]) - (b[2] - a[2]) * (p.x - a[0]);
+        }
+        if (std::fabs(all) < 1e-6f || std::min({s[0] / all, s[1] / all, s[2] / all}) < 0) continue;
+        const float y = (s[0] * f[7] + s[1] * f[1] + s[2] * f[4]) / all;
+        if (y >= low && y <= high) best = std::max(best, y);
+    }
+    return best;
+}
+
+bool has(const std::string& name, const char* word) { return name.find(word) != std::string::npos; }
+
+bool is_fence(const std::string& name) { return has(name, "Fence") || has(name, "Fance"); }
+
+bool is_fixture(const std::string& name) {
+    if (has(name, "Tomei") || starts(name, "Evt_")) return false;
+    return is_fence(name) || std::any_of(std::begin(kFixtures), std::end(kFixtures), [&](const char* k) { return starts(name, k); });
+}
+
+Ground around(const Ground& room, const std::vector<Point>& points) {
+    constexpr float kReach = 4;
+    const auto [west, east] = std::minmax_element(points.begin(), points.end(), [](Point a, Point b) { return a.x < b.x; });
+    const auto [north, south] = std::minmax_element(points.begin(), points.end(), [](Point a, Point b) { return a.z < b.z; });
+    Ground near;
+    for (size_t i = 0; i < room.kinds.size(); i++) {
+        const float* f = &room.floor[9 * i];
+        if (std::max({f[0], f[3], f[6]}) < west->x - kReach || std::min({f[0], f[3], f[6]}) > east->x + kReach || std::max({f[2], f[5], f[8]}) < north->z - kReach || std::min({f[2], f[5], f[8]}) > south->z + kReach) continue;
+        near.floor.insert(near.floor.end(), f, f + 9);
+        near.kinds.push_back(room.kinds[i]);
+    }
+    return near;
+}
+
+std::vector<float> footprint(const Ground& room, const Mesh& object, const std::vector<Mark>* marks) {
+    constexpr uint32_t kNotForMario = 0x111010d | 0x8000;
+    constexpr float kStep = 1.2f, kBody = 3.4f, kLeast = 3, kMost = 14;
+    std::vector<float> out;
+    float foot = 1e9f;
+    for (const Face& f : object.faces)
+        for (const Point& p : f.p) foot = marks ? foot : std::min(foot, p.y);
+    for (uint32_t node = 0; node < object.nodes.size(); node++) {
+        if (object.nodes[node].flags & kNotForMario) continue;
+        const bool fence = marks && is_fence(object.nodes[node].name);
+        float low = 1e9f, high = -1e9f;
+        std::vector<Point> walls;
+        for (const Face& f : object.faces)
+            if (f.node == node && f.normal.y < .7f)
+                for (const Point& p : f.p) walls.push_back(p), low = std::min(low, p.y), high = std::max(high, p.y);
+        if (walls.empty()) continue;
+        low = std::min(low, foot) - (fence ? kBody : 1);
+        Point middle{};
+        for (const Point& p : walls) middle.x += p.x / walls.size(), middle.z += p.z / walls.size();
+        const Ground near = around(room, walls);
+        float level = ground_at(near, middle, low, marks ? high - kStep : high);
+        for (size_t i = 0; i < walls.size() && level <= kNowhere; i++) level = ground_at(near, walls[i], low, high - kStep);
+        if (level <= kNowhere) continue;
+        size_t over = 0;
+        for (const Point& p : walls) over += ground_at(near, {.9f * p.x + .1f * middle.x, 0, .9f * p.z + .1f * middle.z}, low, high - kStep) > kNowhere;
+        if (marks && 2 * over < walls.size()) continue;
+        std::vector<Point> at;
+        std::vector<std::pair<Point, Point>> sides;
+        for (size_t i = 0; i < walls.size(); i += 3) {
+            const size_t first = at.size();
+            for (int k = 0; k < 3; k++) {
+                const Point a = walls[i + k], b = walls[i + (k + 1) % 3];
+                float from = 0, to = 1;
+                for (float edge : {level + .3f, level + kBody}) {
+                    const bool under = edge < level + 1;
+                    const float da = under ? a.y - edge : edge - a.y, db = under ? b.y - edge : edge - b.y;
+                    if (da < 0 && db < 0) from = 2;
+                    else if (da < 0) from = std::max(from, da / (da - db));
+                    else if (db < 0) to = std::min(to, da / (da - db));
+                }
+                if (from > to) continue;
+                for (float t : {from, to}) at.push_back({a.x + t * (b.x - a.x), level, a.z + t * (b.z - a.z)});
+            }
+            if (first == at.size()) continue;
+            for (size_t k = first; k < at.size(); k++)
+                for (size_t n = k + 1; n < at.size() && at.size() == first + 6; n++) sides.push_back({at[k], at[n]});
+            auto [from, to] = std::minmax_element(at.begin() + first, at.end(), [](Point a, Point b) { return a.x + .37f * a.z < b.x + .37f * b.z; });
+            sides.push_back({*from, *to});
+        }
+        if (at.size() < 3) continue;
+        at = hull(at);
+        float wide = 0;
+        for (const Point& a : at)
+            for (const Point& b : at) wide = std::max(wide, std::hypot(a.x - b.x, a.z - b.z));
+        if (!fence && (at.size() < 3 || wide < kLeast)) continue;
+        auto holds = [&](const Mark& m) {
+            if (m.kind != Exit) return false;
+            const Point p{m.at[0], 0, m.at[2]};
+            bool in = true;
+            for (size_t i = 0; i < at.size(); i++) {
+                const Point a = at[i], b = at[(i + 1) % at.size()];
+                if (beside(p, a, b) < 1) return true;
+                in = in && (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x) > 0;
+            }
+            return in;
+        };
+        if (marks && !fence && (wide > kMost || std::any_of(marks->begin(), marks->end(), holds))) continue;
+        float rim = 0, open = 0;
+        for (size_t i = 0; i < at.size(); i++) {
+            const Point a = at[i], b = at[(i + 1) % at.size()];
+            const float length = std::hypot(b.x - a.x, b.z - a.z);
+            rim += length;
+            for (float t = .05f; t < 1; t += .1f) {
+                const Point p{a.x + t * (b.x - a.x), level, a.z + t * (b.z - a.z)};
+                open += std::none_of(sides.begin(), sides.end(), [&](const auto& s) { return beside(p, s.first, s.second) < 1; }) ? length / 10 : 0;
+            }
+        }
+        if (fence || open > .4f * rim) {
+            for (const auto& [a, b] : sides) {
+                const float length = std::hypot(b.x - a.x, b.z - a.z), x = .4f * (b.z - a.z) / length, z = .4f * (a.x - b.x) / length;
+                if (length < .1f) continue;
+                const Point m{(a.x + b.x) / 2, 0, (a.z + b.z) / 2};
+                if (marks && ground_at(near, {m.x - 4 * x, 0, m.z - 4 * z}, low, high) <= kNowhere && ground_at(near, {m.x + 4 * x, 0, m.z + 4 * z}, low, high) <= kNowhere) continue;
+                const Point q[] = {{a.x - x, 0, a.z - z}, {a.x + x, 0, a.z + z}, {b.x + x, 0, b.z + z}, {b.x - x, 0, b.z - z}};
+                for (int k : {0, 1, 2, 0, 2, 3}) out.insert(out.end(), {q[k].x, level + kBody, q[k].z});
+            }
+            continue;
+        }
+        for (size_t i = 1; i + 1 < at.size(); i++)
+            for (const Point& p : {at[0], at[i], at[i + 1]}) out.insert(out.end(), {p.x, level + kBody, p.z});
+    }
+    return out;
+}
+
+template <class Wanted>
+Mesh parts(const Mesh& all, Wanted wanted) {
+    Mesh out;
+    std::map<std::tuple<uint32_t, int, int, int>, int> seen;
+    std::vector<int> to;
+    auto root = [&](int i) {
+        while (to[i] != i) i = to[i] = to[to[i]];
+        return i;
+    };
+    for (const Face& f : all.faces) {
+        const Node& n = all.nodes[f.node];
+        if (!wanted(n.name)) continue;
+        const int me = (int)to.size();
+        to.push_back(me);
+        for (const Point& p : f.p) {
+            auto [at, fresh] = seen.try_emplace({f.node, (int)std::lround(p.x * 10), (int)std::lround(p.y * 10), (int)std::lround(p.z * 10)}, me);
+            if (!fresh) to[root(me)] = root(at->second);
+        }
+        out.faces.push_back(f);
+    }
+    std::map<int, uint32_t> nodes;
+    for (size_t i = 0; i < out.faces.size(); i++) {
+        auto [at, fresh] = nodes.try_emplace(root((int)i), (uint32_t)out.nodes.size());
+        if (fresh) out.nodes.push_back(all.nodes[out.faces[i].node]);
+        out.faces[i].node = at->second;
+    }
+    return out;
+}
+
 struct Team {
     const char *name, *spelled;
     int size;
@@ -1187,12 +1390,48 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             room.changes.push_back(rules(k->when, flag, score));
             plan(room.changed.emplace_back(), room.marks, m, doors);
         }
+        std::vector<Ground*> grounds{&room};
+        for (Ground& g : room.changed) grounds.push_back(&g);
+        auto block = [&](const std::vector<float>& floor) {
+            for (Ground* g : grounds) g->floor.insert(g->floor.end(), floor.begin(), floor.end()), g->kinds.insert(g->kinds.end(), floor.size() / 9, Obstacle);
+        };
+        block(footprint(room, parts(c, is_fixture), &room.marks));
+        for (const auto& [where, hill] : kHills)
+            if (id == where) block(footprint(room, parts(c, [&](const std::string& n) { return n == hill; }), nullptr));
+        for (const Placed& p : solids[id]) {
+            auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
+            const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && p.name == s[1]; });
+            if (p.at.y < -500 || (any(kLoose) && !brick && !stands) || std::any_of(std::begin(kCarriers), std::end(kCarriers), [&](const Carrier& k) { return starts(p.id, k.id); }) || std::any_of(std::begin(kGates), std::end(kGates), [&](const auto& g) { return id == g[0] && p.name == g[1]; })) continue;
+            const std::string objectsFile = content + "/arc/" + id + "_mobj.lzarc";
+            Bytes shape;
+            if (!brick && !ui_icons::lzarc_file(objectsFile, "*/MOBJ_" + p.id + ".csb", shape) && !ui_icons::lzarc_file(objectsFile, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape)) continue;
+            Mesh object;
+            if (brick) {
+                constexpr float kHalf = 2.5f;
+                object.nodes.push_back({"", 0, 0});
+                for (auto [x, z] : {std::pair{kHalf, 0.f}, {-kHalf, 0.f}, {0.f, kHalf}, {0.f, -kHalf}})
+                    object.faces.push_back({{{p.at.x + x - z, p.at.y, p.at.z + z - x}, {p.at.x + x + z, p.at.y, p.at.z + z + x}, {p.at.x + x + z, p.at.y + 2 * kHalf, p.at.z + z + x}}, {x, 0, z}, 0});
+            } else {
+                add_object(object, shape, "", 0, false, p.at, p.turn);
+            }
+            Solid solid{footprint(room, object, nullptr), {}};
+            if (solid.floor.empty()) continue;
+            if (auto f = objects[id].find(p.name); f != objects[id].end() && any(kGone)) solid.when = {{Rule{f->second, 0, 0}}};
+            for (const auto& [where, name, when] : kStands)
+                if (id == where && p.name == name) solid.when = rules(when, flag, score);
+            if (!solid.when.empty() && room.solids.size() < 24) {
+                room.solids.push_back(std::move(solid));
+                continue;
+            }
+            block(solid.floor);
+        }
         for (const Placed& p : solids[id])
             if (p.id.find("BLOCK_SAVE") != std::string::npos) mark(Save, p.at, -1);
             else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         if (flat(room)) {
             room.side = true;
+            room.solids.clear();
             upright(room);
             for (Ground& g : room.changed) upright(g);
             auto turn = [](float* p) { p[2] = -p[1], p[1] = 0; };
@@ -1307,6 +1546,12 @@ std::vector<uint8_t> pack(const Map& map) {
         }
         number(r.side);
         list(r.signs);
+        number((uint32_t)r.solids.size());
+        for (const Solid& s : r.solids) {
+            rules(s.when);
+            number((uint32_t)s.floor.size());
+            for (float f : s.floor) real(f);
+        }
         ground(r);
         number((uint32_t)r.changes.size());
         for (const auto& when : r.changes) rules(when);

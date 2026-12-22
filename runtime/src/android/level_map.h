@@ -43,6 +43,10 @@ struct Pipe {
     float from[3], to[3];
     When when;
 };
+struct Solid {
+    std::vector<float> floor;
+    When when;
+};
 struct Room : Ground {
     std::string id;
     int column = 0, row = 0;
@@ -52,6 +56,7 @@ struct Room : Ground {
     std::vector<Healing> healing;
     std::vector<Pipe> pipes, bars;
     std::vector<int32_t> signs;
+    std::vector<Solid> solids;
     std::vector<When> changes;
     std::vector<Ground> changed;
 };

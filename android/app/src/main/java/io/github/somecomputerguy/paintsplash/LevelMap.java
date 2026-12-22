@@ -3,6 +3,7 @@ package io.github.somecomputerguy.paintsplash;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -69,21 +70,33 @@ final class LevelMap {
         float[] floor;
         byte[] kinds;
         Ground[] grounds;
-        Rules[] changes;
+        Rules[] changes, solids;
+        float[][] blocks;
         int standing;
         boolean side;
 
         int ground(State s) {
-            for (int i = 0; i < changes.length; i++) if (changes[i].matters(s)) return i;
-            return changes.length;
+            int n = 0, all = 0;
+            while (n < changes.length && !changes[n].matters(s)) n++;
+            for (int i = 0; i < solids.length; i++) if (solids[i].matters(s)) all |= 1 << i;
+            return n + grounds.length * all;
         }
 
         void stand(int n) {
             standing = n;
-            lo = grounds[n].lo;
-            hi = grounds[n].hi;
-            floor = grounds[n].floor;
-            kinds = grounds[n].kinds;
+            Ground g = grounds[n % grounds.length];
+            lo = g.lo;
+            hi = g.hi;
+            floor = g.floor;
+            kinds = g.kinds;
+            for (int i = 0; i < solids.length; i++) {
+                if ((n / grounds.length >> i & 1) == 0) continue;
+                int at = floor.length;
+                floor = Arrays.copyOf(floor, at + blocks[i].length);
+                System.arraycopy(blocks[i], 0, floor, at, blocks[i].length);
+                kinds = Arrays.copyOf(kinds, floor.length / 9);
+                Arrays.fill(kinds, at / 9, kinds.length, (byte) OBSTACLE);
+            }
         }
 
         boolean known() {
@@ -192,6 +205,12 @@ final class LevelMap {
         r.bars = pipes(b);
         r.side = b.getInt() != 0;
         r.signs = ints(b);
+        r.solids = new Rules[b.getInt()];
+        r.blocks = new float[r.solids.length][];
+        for (int i = 0; i < r.solids.length; i++) {
+            (r.solids[i] = new Rules()).when = rules(b);
+            r.blocks[i] = floats(b);
+        }
         Ground plain = ground(b);
         r.changes = new Rules[b.getInt()];
         for (int i = 0; i < r.changes.length; i++) (r.changes[i] = new Rules()).when = rules(b);
@@ -217,8 +236,7 @@ final class LevelMap {
         Ground g = new Ground();
         for (int k = 0; k < 3; k++) g.lo[k] = b.getFloat();
         for (int k = 0; k < 3; k++) g.hi[k] = b.getFloat();
-        g.floor = new float[b.getInt()];
-        for (int i = 0; i < g.floor.length; i++) g.floor[i] = b.getFloat();
+        g.floor = floats(b);
         g.kinds = new byte[g.floor.length / 9];
         for (int i = 0; i < g.kinds.length; i++) g.kinds[i] = (byte) b.getInt();
         return g;
@@ -237,6 +255,12 @@ final class LevelMap {
         byte[] s = new byte[b.getInt()];
         b.get(s);
         return new String(s, StandardCharsets.UTF_8);
+    }
+
+    private static float[] floats(ByteBuffer b) {
+        float[] v = new float[b.getInt()];
+        for (int i = 0; i < v.length; i++) v[i] = b.getFloat();
+        return v;
     }
 
     private static int[] ints(ByteBuffer b) {
