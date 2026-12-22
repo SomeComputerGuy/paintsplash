@@ -523,8 +523,12 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     }
     fclose(f);
     if (!ok) return nullptr;
+    auto in_cave = [](uint32_t a) { return a >= packs::kCodeCave && a < packs::kCodeCaveEnd; };
+    const bool skip_cave = !s->sections.count(kSecPacks);
+    if (skip_cave) std::erase_if(s->regs, [&](const Region& g) { return in_cave(g.base); });
     s->chunks.reserve(refs.size());
     for (auto& r : refs) {
+        if (skip_cave && in_cave(r.addr)) continue;
         if (!s->chunks.emplace(r.addr, ChunkRef{s->blob.data() + r.off, r.comp}).second) { why = "file is corrupt"; return nullptr; }
     }
     why.clear();
