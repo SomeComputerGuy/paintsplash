@@ -2,7 +2,6 @@
 // Online services (Miiverse, SpotPass, accounts) report "unavailable".
 #include "../runtime.h"
 #include "../input.h"
-#include "../motion.h"
 
 // nn::Result: bit 31 set = failure
 static constexpr uint32_t kResultOk = 0;
@@ -80,27 +79,9 @@ HLE(vpad, VPADRead) {
     last_hold = hold;
     stf32(st + 0x0C, p.lx); stf32(st + 0x10, p.ly);
     stf32(st + 0x14, p.rx); stf32(st + 0x18, p.ry);
-    // motion from the host's sensors (motion.cpp), also in Pro Controller mode (the game may still
-    // read the GamePad's gyro); without sensors, lying flat at rest
-    motion::Vpad m;
-    if (motion::vpad(m)) {
-        for (int i = 0; i < 3; i++) stf32(st + 0x1C + i * 4, m.acc[i]);
-        stf32(st + 0x28, m.accMagnitude);
-        stf32(st + 0x2C, m.accAcceleration);
-        stf32(st + 0x30, m.accXY[0]);
-        stf32(st + 0x34, m.accXY[1]);
-        for (int i = 0; i < 3; i++) stf32(st + 0x38 + i * 4, m.gyro[i]);
-        for (int i = 0; i < 3; i++) stf32(st + 0x44 + i * 4, m.angle[i]);
-        for (int i = 0; i < 9; i++) stf32(st + 0x6C + i * 4, m.dir[i]);
-        static const bool logMotion = getenv("PAINTSPLASH_MOTION_LOG") != nullptr;
-        static int n = 0;
-        if (logMotion && ++n % 30 == 0)
-            LOG("[motion] acc %.2f %.2f %.2f  gyro %.3f %.3f %.3f  angle %.3f %.3f %.3f  dir.x %.2f %.2f %.2f", m.acc[0], m.acc[1],
-                m.acc[2], m.gyro[0], m.gyro[1], m.gyro[2], m.angle[0], m.angle[1], m.angle[2], m.dir[0], m.dir[1], m.dir[2]);
-    } else {
-        stf32(st + 0x30, 1.0f);                                         // accXY
-        for (int i = 0; i < 3; i++) stf32(st + 0x6C + i * 0x10, 1.0f);  // dir = identity
-    }
+    // motion: lying flat at rest
+    stf32(st + 0x30, 1.0f);                                         // accXY
+    for (int i = 0; i < 3; i++) stf32(st + 0x6C + i * 0x10, 1.0f);  // dir = identity
     // touch panel, raw coordinates as the hardware reports them (mapping from Cemu)
     static uint16_t last_tx = 0, last_ty = 0;
     static const bool logTouch = getenv("PAINTSPLASH_TOUCH_LOG") != nullptr;

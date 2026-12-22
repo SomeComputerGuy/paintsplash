@@ -154,9 +154,6 @@
     <string name="opt_cs_task_perf">Corrección de espera de CPU</string>
     <string name="opt_cs_task_perf_hint">Evita que el juego malgaste tiempo de CPU mientras espera. Se aplica tras reiniciar.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_motion">Control por movimiento</string>
-    <string name="opt_motion_hint">Apunta inclinando el dispositivo, o un mando con sensores de movimiento</string>
-    <string name="opt_motion_hint_missing">Inclina este dispositivo para apuntar: no puede leer los sensores de movimiento de %1$s. Más en Mando &gt; Detalles del mando.</string>
     <string name="opt_off">NO</string>
     <string name="opt_on">SÍ</string>
     <string name="opt_page_touch">Táctil</string>
@@ -194,7 +191,6 @@
     <string name="cd_face_xbox">Letras de Xbox</string>
     <string name="cd_in_use">En uso ahora</string>
     <string name="cd_set_up">Configurado</string>
-    <string name="cd_motion_from">Controles de movimiento desde</string>
     <string name="cd_rumble_on">Vibración en</string>
     <string name="cd_this_controller">Este mando</string>
     <string name="cd_this_device">Este dispositivo</string>
@@ -202,7 +198,6 @@
     <string name="opt_src_device">Este dispositivo</string>
     <string name="opt_src_controller">Mando</string>
     <string name="opt_src_both">Ambos</string>
-    <string name="opt_motion_from_hint">Automático: el mando si tiene sensores de movimiento, este dispositivo cuando juegas en táctil</string>
     <string name="opt_rumble_on_hint">Automático: el mando si puede vibrar, este dispositivo cuando juegas en táctil</string>
     <string name="cd_both">Este mando y este dispositivo</string>
     <string name="cd_battery">Batería</string>
@@ -243,9 +238,7 @@
     <string name="cd_no">No</string>
     <string name="cd_none">Ninguno</string>
     <string name="cd_none_reported">Ninguno informado</string>
-    <string name="cd_why_motion">Por qué ninguno: Android solo pasa los sensores de movimiento de un mando a las apps si el dispositivo tiene un controlador propio para ese mando (para este: %1$s). El software del sistema de este dispositivo (kernel %2$s) no lo tiene, así que solo funcionan los botones y los sticks. Una app no puede evitarlo. Una actualización del sistema puede añadir el controlador; en una ROM personalizada, pregunta a su autor. Hasta entonces, los controles de movimiento usan los sensores de este dispositivo.</string>
     <string name="cd_why_rumble">Por qué ninguno: Android solo pasa la vibración de un mando a las apps si el dispositivo tiene un controlador propio para ese mando (para este: %1$s). El software del sistema de este dispositivo (kernel %2$s) no lo tiene, así que solo funcionan los botones y los sticks. Una app no puede evitarlo. Una actualización del sistema puede añadir el controlador; en una ROM personalizada, pregunta a su autor. Hasta entonces vibra este dispositivo.</string>
-    <string name="cd_why_motion_android">Por qué ninguno: las apps solo pueden usar los sensores de movimiento de un mando desde Android 12. Este dispositivo tiene Android %1$s, así que los controles de movimiento usan los sensores de este dispositivo.</string>
     <string name="cd_unknown">Desconocido</string>
     <string name="opt_page_res">Resolución y escalado</string>
     <string name="opt_page_res_hint">Resolución de renderizado y de pantalla, resolución dinámica, escalado</string>
@@ -801,7 +794,7 @@
     <string name="opt_group_sound">Sonido</string>
     <string name="opt_group_saving">Guardado</string>
     <string name="opt_group_picture">Imagen</string>
-    <string name="opt_group_controller">Mando y movimiento</string>
+    <string name="opt_group_controller">Mando</string>
     <string name="opt_group_text">Texto y menú</string>
     <string name="opt_group_mods">Cambios en el juego</string>
     <string name="opt_group_third_party">De terceros</string>

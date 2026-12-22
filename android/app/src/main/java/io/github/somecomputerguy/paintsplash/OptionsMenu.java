@@ -1860,12 +1860,11 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
-        if (a.sourceChoice(true)) pageRow(R.string.opt_motion, R.string.opt_motion_hint, sourceValue("motion", "motion_from"), this::motionPage);
-        else toggle(sourceRow(R.string.opt_motion, R.string.opt_motion_hint, R.string.opt_motion_hint_missing, true),
-                a.prefs.getBoolean("motion", true), a::setMotion);
-        if (a.sourceChoice(false)) pageRow(R.string.opt_rumble, R.string.opt_rumble_hint, sourceValue("rumble", "rumble_on"), this::rumblePage);
+        if (a.rumbleChoice()) pageRow(R.string.opt_rumble, R.string.opt_rumble_hint, rumbleValue(), this::rumblePage);
         else {
-            LinearLayout r = sourceRow(R.string.opt_rumble, R.string.opt_rumble_hint, R.string.opt_rumble_hint_missing, false);
+            InputDevice d = ControllerInfo.firstNotPassedOn();
+            LinearLayout r = rowText(a.getString(R.string.opt_rumble),
+                    d == null ? a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
             rumbleButton(r);
             toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
         }
@@ -1883,29 +1882,15 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
     }
 
-    private LinearLayout sourceRow(int label, int hint, int missing, boolean motion) {
-        InputDevice d = ControllerInfo.firstNotPassedOn(motion);
-        return rowText(a.getString(label), d == null ? a.getString(hint) : a.getString(missing, d.getName()));
-    }
-
-    private String[] sources(boolean both) {
-        String[] l = {a.getString(R.string.opt_src_auto), a.getString(R.string.opt_src_device), a.getString(R.string.opt_src_controller),
+    private String[] rumbleTargets() {
+        return new String[] {a.getString(R.string.opt_src_auto), a.getString(R.string.opt_src_device), a.getString(R.string.opt_src_controller),
                 a.getString(R.string.opt_src_both)};
-        return both ? l : java.util.Arrays.copyOf(l, 3);
     }
 
-    private String sourceValue(String on, String from) {
-        if (!a.prefs.getBoolean(on, true)) return a.getString(R.string.opt_off);
-        String[] l = sources(true);
-        return l[Math.max(0, Math.min(l.length - 1, a.prefs.getInt(from, MainActivity.SRC_AUTO)))];
-    }
-
-    private void motionPage() {
-        pageTitle(R.string.opt_motion);
-        boolean on = a.prefs.getBoolean("motion", true);
-        toggle(R.string.opt_motion, R.string.opt_motion_hint, on, a::setMotion);
-        if (on) choice(R.string.cd_motion_from, R.string.opt_motion_from_hint, sources(false),
-                a.prefs.getInt("motion_from", MainActivity.SRC_AUTO), a::setMotionFrom);
+    private String rumbleValue() {
+        if (!a.prefs.getBoolean("rumble", true)) return a.getString(R.string.opt_off);
+        String[] l = rumbleTargets();
+        return l[Math.max(0, Math.min(l.length - 1, a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO)))];
     }
 
     private void rumblePage() {
@@ -1914,7 +1899,7 @@ final class OptionsMenu extends Dialog {
         LinearLayout r = row(R.string.opt_rumble, R.string.opt_rumble_hint);
         rumbleButton(r);
         toggle(r, on, a::setRumble);
-        if (on) choice(R.string.cd_rumble_on, R.string.opt_rumble_on_hint, sources(true),
+        if (on) choice(R.string.cd_rumble_on, R.string.opt_rumble_on_hint, rumbleTargets(),
                 a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO), a::setRumbleOn);
     }
 

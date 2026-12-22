@@ -154,9 +154,6 @@
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
     <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_motion">Bewegungssteuerung</string>
-    <string name="opt_motion_hint">Zielen durch Neigen des Geräts oder eines Controllers mit Bewegungssensoren</string>
-    <string name="opt_motion_hint_missing">Neige dieses Gerät zum Zielen: Es kann die Bewegungssensoren von %1$s nicht lesen. Mehr unter Controller &gt; Controller-Details.</string>
     <string name="opt_off">AUS</string>
     <string name="opt_on">AN</string>
     <string name="opt_page_touch">Touch</string>
@@ -194,7 +191,6 @@
     <string name="cd_face_xbox">Xbox-Buchstaben</string>
     <string name="cd_in_use">Gerade in Benutzung</string>
     <string name="cd_set_up">Eingerichtet</string>
-    <string name="cd_motion_from">Bewegungssteuerung von</string>
     <string name="cd_rumble_on">Vibration an</string>
     <string name="cd_this_controller">Diesem Controller</string>
     <string name="cd_this_device">Diesem Gerät</string>
@@ -202,7 +198,6 @@
     <string name="opt_src_device">Dieses Gerät</string>
     <string name="opt_src_controller">Controller</string>
     <string name="opt_src_both">Beide</string>
-    <string name="opt_motion_from_hint">Automatisch: der Controller, wenn er Bewegungssensoren hat, dieses Gerät, wenn du per Touch spielst</string>
     <string name="opt_rumble_on_hint">Automatisch: der Controller, wenn er vibrieren kann, dieses Gerät, wenn du per Touch spielst</string>
     <string name="cd_both">Diesem Controller und diesem Gerät</string>
     <string name="cd_battery">Akku</string>
@@ -243,9 +238,7 @@
     <string name="cd_no">Nein</string>
     <string name="cd_none">Keine</string>
     <string name="cd_none_reported">Keine gemeldet</string>
-    <string name="cd_why_motion">Warum keine: Android gibt die Bewegungssensoren eines Controllers nur an Apps weiter, wenn das Gerät einen eigenen Treiber für diesen Controller hat (für diesen: %1$s). Die Systemsoftware dieses Geräts (Kernel %2$s) hat ihn nicht, daher gehen nur Tasten und Sticks. Eine App kann das nicht umgehen. Ein System-Update kann den Treiber bringen; bei einem Custom-ROM frag dessen Macher. Bis dahin nutzt die Bewegungssteuerung die Sensoren dieses Geräts.</string>
     <string name="cd_why_rumble">Warum keine: Android gibt die Vibration eines Controllers nur an Apps weiter, wenn das Gerät einen eigenen Treiber für diesen Controller hat (für diesen: %1$s). Die Systemsoftware dieses Geräts (Kernel %2$s) hat ihn nicht, daher gehen nur Tasten und Sticks. Eine App kann das nicht umgehen. Ein System-Update kann den Treiber bringen; bei einem Custom-ROM frag dessen Macher. Bis dahin vibriert stattdessen dieses Gerät.</string>
-    <string name="cd_why_motion_android">Warum keine: Apps können die Bewegungssensoren eines Controllers erst ab Android 12 nutzen. Dieses Gerät hat Android %1$s, daher nutzt die Bewegungssteuerung die Sensoren dieses Geräts.</string>
     <string name="cd_unknown">Unbekannt</string>
     <string name="opt_page_res">Auflösung &amp; Hochskalierung</string>
     <string name="opt_page_res_hint">Render- und Anzeigeauflösung, dynamische Auflösung, Hochskalierung</string>
@@ -801,7 +794,7 @@
     <string name="opt_group_sound">Ton</string>
     <string name="opt_group_saving">Speichern</string>
     <string name="opt_group_picture">Bild</string>
-    <string name="opt_group_controller">Controller und Bewegung</string>
+    <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text und Menü</string>
     <string name="opt_group_mods">Spieländerungen</string>
     <string name="opt_group_third_party">Drittanbieter</string>

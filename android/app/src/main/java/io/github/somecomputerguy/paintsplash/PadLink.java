@@ -20,7 +20,7 @@ import java.util.List;
  * A phone or tablet as the TV's Wii U GamePad, over the local network: PadHost on the TV, PadActivity on
  * the phone. The TV announces itself by DNS-SD (SERVICE_TYPE); the phone connects over TCP. One
  * connection carries framed messages both ways, [type: byte][length: int][payload]: the phone's buttons,
- * sticks, touches and motion to the TV, the GamePad picture (H.264) to the phone, and files either way
+ * sticks and touches to the TV, the GamePad picture (H.264) to the phone, and files either way
  * (the game files from the phone, the saves to the TV and back).
  */
 final class PadLink {
@@ -40,7 +40,6 @@ final class PadLink {
     static final int ROLE_PAD = 1, ROLE_SCREEN = 2;
     static final byte INPUT = 2;     // buttons, lx, ly, rx, ry
     static final byte TOUCH = 3;     // down, u, v (0..1 on the GamePad picture)
-    static final byte MOTION = 4;    // dt, gyro x y z, accelerometer x y z (SDL's controller axes, MotionInput)
     static final byte KEYFRAME = 5;  // the picture needs a full frame (decoder started or lost data)
     static final byte SAVES_BACK = 6;  // the TV offers its saves (the phone takes the newer ones)
     static final byte BYE = 7;

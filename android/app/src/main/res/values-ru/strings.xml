@@ -154,9 +154,6 @@
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>
     <string name="opt_cs_task_perf_hint">Не даёт игре тратить время CPU впустую, пока она ждёт. Вступает в силу после перезапуска.</string>
     <string name="opt_mods">Моды</string>
-    <string name="opt_motion">Управление наклоном</string>
-    <string name="opt_motion_hint">Прицеливание наклоном устройства или геймпада с датчиками движения</string>
-    <string name="opt_motion_hint_missing">Наклоняйте это устройство, чтобы целиться: оно не может читать датчики движения %1$s. Подробнее: «Управление › Геймпад › Сведения о геймпаде».</string>
     <string name="opt_off">ВЫКЛ</string>
     <string name="opt_on">ВКЛ</string>
     <string name="opt_page_touch">Сенсор</string>
@@ -194,7 +191,6 @@
     <string name="cd_face_xbox">Буквы Xbox</string>
     <string name="cd_in_use">Сейчас используется</string>
     <string name="cd_set_up">Настроен</string>
-    <string name="cd_motion_from">Управление наклоном от</string>
     <string name="cd_rumble_on">Вибрация на</string>
     <string name="cd_this_controller">Этот геймпад</string>
     <string name="cd_this_device">Это устройство</string>
@@ -202,7 +198,6 @@
     <string name="opt_src_device">Это устройство</string>
     <string name="opt_src_controller">Геймпад</string>
     <string name="opt_src_both">Оба</string>
-    <string name="opt_motion_from_hint">Автоматически: геймпад, если у него есть датчики движения, это устройство — когда играете касанием</string>
     <string name="opt_rumble_on_hint">Автоматически: геймпад, если он умеет вибрировать, это устройство — когда играете касанием</string>
     <string name="cd_both">Этот геймпад и это устройство</string>
     <string name="cd_battery">Батарея</string>
@@ -243,9 +238,7 @@
     <string name="cd_no">Нет</string>
     <string name="cd_none">Нет</string>
     <string name="cd_none_reported">Не сообщается</string>
-    <string name="cd_why_motion">Почему нет: Android отдаёт приложениям датчики движения геймпада, только если у устройства есть свой драйвер для этого геймпада (для этого: %1$s). В системе этого устройства (ядро %2$s) его нет, поэтому работают только кнопки и стики. Приложение этого не обойдёт. Драйвер может прийти с обновлением системы; на кастомной прошивке спросите её автора. До тех пор управление наклоном берёт датчики этого устройства.</string>
     <string name="cd_why_rumble">Почему нет: Android отдаёт приложениям вибрацию геймпада, только если у устройства есть свой драйвер для этого геймпада (для этого: %1$s). В системе этого устройства (ядро %2$s) его нет, поэтому работают только кнопки и стики. Приложение этого не обойдёт. Драйвер может прийти с обновлением системы; на кастомной прошивке спросите её автора. До тех пор вибрирует это устройство.</string>
-    <string name="cd_why_motion_android">Почему нет: приложения могут использовать датчики движения геймпада только с Android 12. На этом устройстве Android %1$s, поэтому управление наклоном берёт датчики этого устройства.</string>
     <string name="cd_unknown">Неизвестно</string>
     <string name="opt_page_res">Разрешение и масштабирование</string>
     <string name="opt_page_res_hint">Разрешение рендера и вывода, динамическое разрешение, масштабирование</string>
@@ -804,7 +797,7 @@
     <string name="opt_group_sound">Звук</string>
     <string name="opt_group_saving">Сохранение</string>
     <string name="opt_group_picture">Изображение</string>
-    <string name="opt_group_controller">Геймпад и движение</string>
+    <string name="opt_group_controller">Геймпад</string>
     <string name="opt_group_text">Текст и меню</string>
     <string name="opt_group_mods">Изменения игры</string>
     <string name="opt_group_third_party">Сторонние</string>

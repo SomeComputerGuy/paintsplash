@@ -150,9 +150,6 @@
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
     <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_motion">Bewegingsbesturing</string>
-    <string name="opt_motion_hint">Mik door het apparaat te kantelen, of een controller met bewegingssensoren</string>
-    <string name="opt_motion_hint_missing">Kantel dit apparaat om te mikken: het kan de bewegingssensoren van %1$s niet lezen. Meer bij Controller &gt; Controllerdetails.</string>
     <string name="opt_off">UIT</string>
     <string name="opt_on">AAN</string>
     <string name="opt_page_touch">Aanraking</string>
@@ -190,7 +187,6 @@
     <string name="cd_face_xbox">Xbox-letters</string>
     <string name="cd_in_use">Nu in gebruik</string>
     <string name="cd_set_up">Instellen</string>
-    <string name="cd_motion_from">Bewegingsbesturing van</string>
     <string name="cd_rumble_on">Trilfunctie aan</string>
     <string name="cd_this_controller">Deze controller</string>
     <string name="cd_this_device">Dit apparaat</string>
@@ -198,7 +194,6 @@
     <string name="opt_src_device">Dit apparaat</string>
     <string name="opt_src_controller">Controller</string>
     <string name="opt_src_both">Beide</string>
-    <string name="opt_motion_from_hint">Automatisch: de controller als hij bewegingssensoren heeft, dit apparaat als je met aanraking speelt</string>
     <string name="opt_rumble_on_hint">Automatisch: de controller als hij kan trillen, dit apparaat als je met aanraking speelt</string>
     <string name="cd_both">Deze controller en dit apparaat</string>
     <string name="cd_battery">Batterij</string>
@@ -239,9 +234,7 @@
     <string name="cd_no">Nee</string>
     <string name="cd_none">Geen</string>
     <string name="cd_none_reported">Geen gemeld</string>
-    <string name="cd_why_motion">Waarom geen: Android geeft de bewegingssensoren van een controller alleen aan apps door als het apparaat een eigen driver voor die controller heeft (voor deze: %1$s). De systeemsoftware van dit apparaat (kernel %2$s) heeft die niet, dus alleen de knoppen en sticks werken. Een app kan daar niet omheen. Een systeemupdate kan de driver toevoegen; bij een aangepaste ROM: vraag de maker. Tot dan gebruiken bewegingsbesturingen de sensoren van dit apparaat.</string>
     <string name="cd_why_rumble">Waarom geen: Android geeft de trilfunctie van een controller alleen aan apps door als het apparaat een eigen driver voor die controller heeft (voor deze: %1$s). De systeemsoftware van dit apparaat (kernel %2$s) heeft die niet, dus alleen de knoppen en sticks werken. Een app kan daar niet omheen. Een systeemupdate kan de driver toevoegen; bij een aangepaste ROM: vraag de maker. Tot dan trilt dit apparaat in plaats daarvan.</string>
-    <string name="cd_why_motion_android">Waarom geen: apps kunnen de bewegingssensoren van een controller pas vanaf Android 12 gebruiken. Dit apparaat heeft Android %1$s, dus bewegingsbesturingen gebruiken de sensoren van dit apparaat.</string>
     <string name="cd_unknown">Onbekend</string>
     <string name="opt_page_res">Resolutie &amp; opschaling</string>
     <string name="opt_page_res_hint">Render- en schermresolutie, dynamische resolutie, opschaling</string>
@@ -791,7 +784,7 @@
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_group_saving">Opslaan</string>
     <string name="opt_group_picture">Beeld</string>
-    <string name="opt_group_controller">Controller en beweging</string>
+    <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Tekst en menu</string>
     <string name="opt_group_mods">Spelwijzigingen</string>
     <string name="opt_group_third_party">Van derden</string>

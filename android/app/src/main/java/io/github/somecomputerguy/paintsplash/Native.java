@@ -101,8 +101,6 @@ final class Native {
     static native void applyFrameGen(boolean on, String dll, boolean quality, float flowScale, int multiplier, boolean uiDetection);
     static native float[] perfStats();
 
-    static native void motionSample(float dt, float gx, float gy, float gz, float ax, float ay, float az);
-    static native void motionReset();
     static native int takeRemoteAudio(int stream, short[] out);
 
     @SuppressWarnings("unused")

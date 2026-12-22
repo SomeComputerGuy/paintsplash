@@ -156,9 +156,6 @@
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_motion">Motion controls</string>
-    <string name="opt_motion_hint">Aim by tilting the device, or a controller with motion sensors</string>
-    <string name="opt_motion_hint_missing">Tilt this device to aim: it can\'t read %1$s\'s motion sensors. More in Controller &gt; Controller details.</string>
     <string name="opt_off">OFF</string>
     <string name="opt_on">ON</string>
     <string name="opt_page_touch">Touch</string>
@@ -196,7 +193,6 @@
     <string name="cd_face_xbox">Xbox letters</string>
     <string name="cd_in_use">In use now</string>
     <string name="cd_set_up">Set up</string>
-    <string name="cd_motion_from">Motion controls from</string>
     <string name="cd_rumble_on">Rumble on</string>
     <string name="cd_this_controller">This controller</string>
     <string name="cd_this_device">This device</string>
@@ -204,7 +200,6 @@
     <string name="opt_src_device">This device</string>
     <string name="opt_src_controller">Controller</string>
     <string name="opt_src_both">Both</string>
-    <string name="opt_motion_from_hint">Automatic: the controller if it has motion sensors, this device when you play by touch</string>
     <string name="opt_rumble_on_hint">Automatic: the controller if it can rumble, this device when you play by touch</string>
     <string name="cd_both">This controller and this device</string>
     <string name="cd_battery">Battery</string>
@@ -245,9 +240,7 @@
     <string name="cd_no">No</string>
     <string name="cd_none">None</string>
     <string name="cd_none_reported">None reported</string>
-    <string name="cd_why_motion">Why none: Android only passes a controller\'s motion sensors to apps when the device has its own driver for that controller (for this one: %1$s). This device\'s system software (kernel %2$s) doesn\'t have it, so only the buttons and sticks work. An app can\'t work around that. A system update may add the driver; on a custom ROM, ask its maker. Until then, motion controls use this device\'s sensors.</string>
     <string name="cd_why_rumble">Why none: Android only passes a controller\'s rumble to apps when the device has its own driver for that controller (for this one: %1$s). This device\'s system software (kernel %2$s) doesn\'t have it, so only the buttons and sticks work. An app can\'t work around that. A system update may add the driver; on a custom ROM, ask its maker. Until then, this device rumbles instead.</string>
-    <string name="cd_why_motion_android">Why none: apps can use a controller\'s motion sensors only from Android 12 on. This device has Android %1$s, so motion controls use this device\'s sensors.</string>
     <string name="cd_unknown">Unknown</string>
     <string name="opt_page_res">Resolution &amp; upscaling</string>
     <string name="opt_page_res_hint">Rendering and display resolution, dynamic resolution, upscaling</string>
@@ -803,7 +796,7 @@
     <string name="opt_group_sound">Sound</string>
     <string name="opt_group_saving">Saving</string>
     <string name="opt_group_picture">Picture</string>
-    <string name="opt_group_controller">Controller and motion</string>
+    <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text and menu</string>
     <string name="opt_group_mods">Game changes</string>
     <string name="opt_group_third_party">Third-party</string>

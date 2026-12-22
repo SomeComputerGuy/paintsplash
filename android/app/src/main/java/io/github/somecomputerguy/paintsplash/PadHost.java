@@ -25,8 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The TV's side of a phone as the GamePad (PadLink): announces this TV on the local network, takes one
- * phone at a time (a phone it doesn't know types the code the TV shows), plays its buttons, sticks,
- * touches and motion into the game, sends it the GamePad picture (rendered into a video encoder's surface:
+ * phone at a time (a phone it doesn't know types the code the TV shows), plays its buttons, sticks
+ * and touches into the game, sends it the GamePad picture (rendered into a video encoder's surface:
  * DrcDisplay.setRemote) and takes the game files and saves it sends.
  */
 final class PadHost {
@@ -489,11 +489,6 @@ final class PadHost {
                     main.post(() -> a.padTouch(down, u, v));
                     break;
                 }
-                case PadLink.MOTION:
-                    if (a.gameStarted() && role == PadLink.ROLE_PAD)
-                        Native.motionSample(f.in.readFloat(), f.in.readFloat(), f.in.readFloat(), f.in.readFloat(),
-                                f.in.readFloat(), f.in.readFloat(), f.in.readFloat());
-                    break;
                 case PadLink.PING: {  // answered at once: the phone measures the round trip and the clocks' offset
                     long t = f.in.readLong();
                     conn.send(PadLink.PONG, o -> {

@@ -24,7 +24,6 @@
 #include "../drc_screen.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
-#include "../motion.h"
 #include "../packs.h"
 #include "../platform.h"
 #include "../release.h"
@@ -343,12 +342,6 @@ JNI_FN(jboolean, frameGenDllTested)(JNIEnv* env, jclass, jstring path) {
 JNI_FN(jboolean, frameGenRiskyGpu)(JNIEnv*, jclass) { return gfx::fg::risky_gpu(); }
 JNI_FN(void, setFrameGenRiskAccepted)(JNIEnv*, jclass, jboolean on) { gfx::fg::set_risk_accepted(on); }
 JNI_FN(jstring, frameGenError)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::fg::last_error().c_str()); }
-
-// GamePad motion: one sensor sample (SDL controller axes, rad/s and m/s²), or forget the state
-JNI_FN(void, motionSample)(JNIEnv*, jclass, jfloat dt, jfloat gx, jfloat gy, jfloat gz, jfloat ax, jfloat ay, jfloat az) {
-    motion::sample(dt, gx, gy, gz, ax, ay, az);
-}
-JNI_FN(void, motionReset)(JNIEnv*, jclass) { motion::reset(); }
 
 // the running GPU driver ("" until the renderer has started)
 JNI_FN(jstring, gpuDriverInfo)(JNIEnv* env, jclass) { return env->NewStringUTF(gfx::driver_info()); }

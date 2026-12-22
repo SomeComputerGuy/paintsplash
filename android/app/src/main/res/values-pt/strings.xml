@@ -150,9 +150,6 @@
     <string name="opt_cs_task_perf">Correção de espera da CPU</string>
     <string name="opt_cs_task_perf_hint">Impede o jogo de desperdiçar tempo de CPU enquanto espera. Aplica-se após reiniciar.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_motion">Controlos de movimento</string>
-    <string name="opt_motion_hint">Mira inclinando o dispositivo, ou um comando com sensores de movimento</string>
-    <string name="opt_motion_hint_missing">Inclina este dispositivo para apontar: não consegue ler os sensores de movimento de %1$s. Mais em Comando &gt; Detalhes do comando.</string>
     <string name="opt_off">DESLIGADO</string>
     <string name="opt_on">LIGADO</string>
     <string name="opt_page_touch">Toque</string>
@@ -190,7 +187,6 @@
     <string name="cd_face_xbox">Letras Xbox</string>
     <string name="cd_in_use">Em uso agora</string>
     <string name="cd_set_up">Configurar</string>
-    <string name="cd_motion_from">Controlos de movimento a partir de</string>
     <string name="cd_rumble_on">Vibração ligada</string>
     <string name="cd_this_controller">Este comando</string>
     <string name="cd_this_device">Este dispositivo</string>
@@ -198,7 +194,6 @@
     <string name="opt_src_device">Este dispositivo</string>
     <string name="opt_src_controller">Comando</string>
     <string name="opt_src_both">Ambos</string>
-    <string name="opt_motion_from_hint">Automático: o comando se tiver sensores de movimento, este dispositivo quando jogas ao toque</string>
     <string name="opt_rumble_on_hint">Automático: o comando se conseguir vibrar, este dispositivo quando jogas ao toque</string>
     <string name="cd_both">Este comando e este dispositivo</string>
     <string name="cd_battery">Bateria</string>
@@ -239,9 +234,7 @@
     <string name="cd_no">Não</string>
     <string name="cd_none">Nenhum</string>
     <string name="cd_none_reported">Nenhum indicado</string>
-    <string name="cd_why_motion">Porque nenhum: o Android só entrega os sensores de movimento de um comando às aplicações quando o dispositivo tem um driver próprio para esse comando (para este: %1$s). O software de sistema deste dispositivo (kernel %2$s) não o tem, por isso só funcionam os botões e os sticks. Uma aplicação não pode contornar isso. Uma atualização do sistema pode trazer o driver; numa ROM personalizada, pergunta ao autor. Até lá, os controlos de movimento usam os sensores deste dispositivo.</string>
     <string name="cd_why_rumble">Porque nenhum: o Android só entrega a vibração de um comando às aplicações quando o dispositivo tem um driver próprio para esse comando (para este: %1$s). O software de sistema deste dispositivo (kernel %2$s) não o tem, por isso só funcionam os botões e os sticks. Uma aplicação não pode contornar isso. Uma atualização do sistema pode trazer o driver; numa ROM personalizada, pergunta ao autor. Até lá, vibra este dispositivo.</string>
-    <string name="cd_why_motion_android">Porque nenhum: as aplicações só podem usar os sensores de movimento de um comando a partir do Android 12. Este dispositivo tem Android %1$s, por isso os controlos de movimento usam os sensores deste dispositivo.</string>
     <string name="cd_unknown">Desconhecido</string>
     <string name="opt_page_res">Resolução &amp; ampliação</string>
     <string name="opt_page_res_hint">Resolução de renderização e do ecrã, resolução dinâmica, ampliação</string>
@@ -791,7 +784,7 @@
     <string name="opt_group_sound">Som</string>
     <string name="opt_group_saving">Gravação</string>
     <string name="opt_group_picture">Imagem</string>
-    <string name="opt_group_controller">Comando e movimento</string>
+    <string name="opt_group_controller">Comando</string>
     <string name="opt_group_text">Texto e menu</string>
     <string name="opt_group_mods">Alterações ao jogo</string>
     <string name="opt_group_third_party">De terceiros</string>

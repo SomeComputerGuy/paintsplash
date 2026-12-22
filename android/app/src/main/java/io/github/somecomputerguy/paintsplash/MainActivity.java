@@ -782,7 +782,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menuBackground();
         MenuSounds.prepare(this);
         applyOptions();
-        startMotion();
         showGame();
         if (padHost != null) padHost.gameStarted();
         frontHandler.post(frontPoll);
@@ -1756,59 +1755,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static float pick(float a, float b, float c, float d) { return pick(pick(a, b, c), d, 0); }
 
-    private MotionInput motion;
     private Rumble rumble;
     private InputDevice lastController;
 
     static final int SRC_AUTO = 0, SRC_DEVICE = 1, SRC_CONTROLLER = 2, SRC_BOTH = 3;
 
-    private void startMotion() {
-        if (motion == null) motion = new MotionInput(this);
-        if (prefs.getBoolean("motion", true)) motion.start(motionController());
-        else motion.stop();
-    }
-
-    private InputDevice motionController() {
-        switch (prefs.getInt("motion_from", SRC_AUTO)) {
-            case SRC_DEVICE: return null;
-            case SRC_CONTROLLER: return lastController != null && MotionInput.hasMotion(lastController) ? lastController : firstWith(true);
-            default: return lastController;
-        }
-    }
-
     private InputDevice rumbleController() {
         int src = prefs.getInt("rumble_on", SRC_AUTO);
         if (src == SRC_DEVICE) return null;
         if (src == SRC_AUTO) return lastController;
-        return lastController != null && ControllerInfo.hasRumble(lastController) ? lastController : firstWith(false);
+        return lastController != null && ControllerInfo.hasRumble(lastController) ? lastController : firstWithRumble();
     }
 
-    private static InputDevice firstWith(boolean motion) {
+    private static InputDevice firstWithRumble() {
         for (InputDevice d : ControllerInfo.connected(null))
-            if (motion ? MotionInput.hasMotion(d) : ControllerInfo.hasRumble(d)) return d;
+            if (ControllerInfo.hasRumble(d)) return d;
         return null;
     }
 
-    boolean sourceChoice(boolean motion) {
-        if (firstWith(motion) == null) return false;
-        if (!motion) return Rumble.deviceVibrator(this) != null;
-        android.hardware.SensorManager m = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
-        return m.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null && m.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null;
-    }
-
-    void setMotionFrom(int src) {
-        prefs.edit().putInt("motion_from", src).apply();
-        if (started) startMotion();
-    }
+    boolean rumbleChoice() { return firstWithRumble() != null && Rumble.deviceVibrator(this) != null; }
 
     void setRumbleOn(int src) {
         prefs.edit().putInt("rumble_on", src).apply();
         rumbler().setController(rumbleController(), src == SRC_BOTH);
-    }
-
-    void setMotion(boolean on) {
-        prefs.edit().putBoolean("motion", on).apply();
-        if (started) startMotion();
     }
 
     void setRumble(boolean on) {
@@ -1830,26 +1799,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // the input source changed: a controller (or touch, null)
     private void inputSource(InputDevice d) {
         if (d == lastController || (d != null && lastController != null && d.getId() == lastController.getId())) return;
-        if (debuggable()) Log.d(TAG, "input source: " + (d == null ? "touch" : d.getName() + " (motion " + MotionInput.hasMotion(d) + ")"));
+        if (debuggable()) Log.d(TAG, "input source: " + (d == null ? "touch" : d.getName()));
         lastController = d;
         if (d != null) usePadMap(d);
         rumbler().setController(rumbleController(), prefs.getInt("rumble_on", SRC_AUTO) == SRC_BOTH);
-        if (started) startMotion();
     }
-
-    private long lastMotionRecheck;
 
     private void controllerUsed(InputDevice d) {
         if (d != null && InputMapper.isController(d)) {
             inputSource(d);
             maybeOfferSetup(d);
-            // a controller's sensors can come up after its first input (just connected): check
-            // again now and then while the device's sensors stand in for them
-            long now = android.os.SystemClock.uptimeMillis();
-            if (started && motion != null && !motion.fromController() && now - lastMotionRecheck > 1000) {
-                lastMotionRecheck = now;
-                if (MotionInput.hasMotion(d)) startMotion();
-            }
         }
         controllerUsed();
     }
@@ -2165,7 +2124,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (started) Native.setPaused(true);
         if (started && (Native.saveWriting() || Native.stateWritesPending() != 0)) WorkService.keepForLastSession(this);
         if (started && menusOpen == 0 && topDialog() == null && (controls == null || !controls.editing()) && !isFinishing()) onMenu();
-        if (motion != null) motion.stop();
         if (rumble != null) rumble.stop();
     }
 
@@ -2199,10 +2157,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         keepScreenOn();
         menuMusic();
-        if (started) {
-            Native.setPaused(false);
-            startMotion();
-        }
+        if (started) Native.setPaused(false);
         hideSystemBars();
     }
 

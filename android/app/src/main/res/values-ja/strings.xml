@@ -154,9 +154,6 @@
     <string name="opt_cs_task_perf">CPU待機の修正</string>
     <string name="opt_cs_task_perf_hint">待機中のむだなCPU負荷を減らします。再起動後に有効になります。</string>
     <string name="opt_mods">Mod</string>
-    <string name="opt_motion">ジャイロ操作</string>
-    <string name="opt_motion_hint">端末やモーションセンサー付きコントローラーをかたむけてねらいます。</string>
-    <string name="opt_motion_hint_missing">この端末をかたむけてねらいます（%1$sのモーションセンサーを使えません）。くわしくは「コントローラー › コントローラーの詳細」をご覧ください。</string>
     <string name="opt_off">オフ</string>
     <string name="opt_on">オン</string>
     <string name="opt_page_touch">タッチ</string>
@@ -194,7 +191,6 @@
     <string name="cd_face_xbox">Xboxの文字</string>
     <string name="cd_in_use">現在使用中</string>
     <string name="cd_set_up">設定済み</string>
-    <string name="cd_motion_from">ジャイロ操作に使う機器</string>
     <string name="cd_rumble_on">振動する機器</string>
     <string name="cd_this_controller">このコントローラー</string>
     <string name="cd_this_device">この端末</string>
@@ -202,7 +198,6 @@
     <string name="opt_src_device">この端末</string>
     <string name="opt_src_controller">コントローラー</string>
     <string name="opt_src_both">両方</string>
-    <string name="opt_motion_from_hint">「自動」はモーションセンサーがあればコントローラー、タッチ操作中は端末を使います。</string>
     <string name="opt_rumble_on_hint">「自動」は振動できればコントローラー、タッチ操作中は端末が振動します。</string>
     <string name="cd_both">コントローラーと端末</string>
     <string name="cd_battery">バッテリー</string>
@@ -243,9 +238,7 @@
     <string name="cd_no">いいえ</string>
     <string name="cd_none">なし</string>
     <string name="cd_none_reported">情報なし</string>
-    <string name="cd_why_motion">使えない理由：Androidは、端末側にそのコントローラー専用ドライバー（この機種では%1$s）がある場合のみ、モーションセンサーをアプリに渡します。この端末のシステム（カーネル %2$s）には入っていないため、ボタンとスティックだけが使えます。アプリ側では対処できず、システムアップデートで対応することがあります（カスタムROMの場合は制作元へご相談ください）。それまでは端末のセンサーを使います。</string>
     <string name="cd_why_rumble">使えない理由：Androidは、端末側にそのコントローラー専用ドライバー（この機種では%1$s）がある場合のみ、振動機能をアプリに渡します。この端末のシステム（カーネル %2$s）には入っていないため、ボタンとスティックだけが使えます。アプリ側では対処できず、システムアップデートで対応することがあります（カスタムROMの場合は制作元へご相談ください）。それまでは端末が振動します。</string>
-    <string name="cd_why_motion_android">使えない理由：コントローラーのモーションセンサーはAndroid 12以降で対応しています。この端末はAndroid %1$sのため、端末のセンサーを使います。</string>
     <string name="cd_unknown">不明</string>
     <string name="opt_page_res">解像度とアップスケール</string>
     <string name="opt_page_res_hint">描画解像度、表示解像度、動的解像度、アップスケール</string>
@@ -799,7 +792,7 @@
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_group_saving">セーブ</string>
     <string name="opt_group_picture">画面</string>
-    <string name="opt_group_controller">コントローラーと動き</string>
+    <string name="opt_group_controller">コントローラー</string>
     <string name="opt_group_text">文字とメニュー</string>
     <string name="opt_group_mods">ゲームの調整</string>
     <string name="opt_group_third_party">外部ツール</string>

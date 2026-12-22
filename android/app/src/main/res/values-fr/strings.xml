@@ -154,9 +154,6 @@
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
     <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
     <string name="opt_mods">Mods</string>
-    <string name="opt_motion">Détection de mouvements</string>
-    <string name="opt_motion_hint">Visez en inclinant l\'appareil, ou une manette dotée de capteurs de mouvement</string>
-    <string name="opt_motion_hint_missing">Inclinez cet appareil pour viser : il ne peut pas lire les capteurs de mouvement de %1$s. Plus dans Manette &gt; Détails de la manette.</string>
     <string name="opt_off">NON</string>
     <string name="opt_on">OUI</string>
     <string name="opt_page_touch">Tactile</string>
@@ -194,7 +191,6 @@
     <string name="cd_face_xbox">Lettres Xbox</string>
     <string name="cd_in_use">Utilisée maintenant</string>
     <string name="cd_set_up">Configurée</string>
-    <string name="cd_motion_from">Commandes par mouvement de</string>
     <string name="cd_rumble_on">Vibrations sur</string>
     <string name="cd_this_controller">Cette manette</string>
     <string name="cd_this_device">Cet appareil</string>
@@ -202,7 +198,6 @@
     <string name="opt_src_device">Cet appareil</string>
     <string name="opt_src_controller">Manette</string>
     <string name="opt_src_both">Les deux</string>
-    <string name="opt_motion_from_hint">Automatique : la manette si elle a des capteurs de mouvement, cet appareil quand vous jouez au toucher</string>
     <string name="opt_rumble_on_hint">Automatique : la manette si elle peut vibrer, cet appareil quand vous jouez au toucher</string>
     <string name="cd_both">Cette manette et cet appareil</string>
     <string name="cd_battery">Batterie</string>
@@ -243,9 +238,7 @@
     <string name="cd_no">Non</string>
     <string name="cd_none">Aucun</string>
     <string name="cd_none_reported">Aucun signalé</string>
-    <string name="cd_why_motion">Pourquoi aucun : Android ne transmet les capteurs de mouvement d\'une manette aux applis que si l\'appareil a un pilote propre à cette manette (pour celle-ci : %1$s). Le logiciel système de cet appareil (noyau %2$s) ne l\'a pas, donc seuls les boutons et les sticks fonctionnent. Une appli ne peut pas contourner cela. Une mise à jour du système peut ajouter le pilote ; sur une ROM personnalisée, demandez à son auteur. D\'ici là, les commandes par mouvement utilisent les capteurs de cet appareil.</string>
     <string name="cd_why_rumble">Pourquoi aucun : Android ne transmet la vibration d\'une manette aux applis que si l\'appareil a un pilote propre à cette manette (pour celle-ci : %1$s). Le logiciel système de cet appareil (noyau %2$s) ne l\'a pas, donc seuls les boutons et les sticks fonctionnent. Une appli ne peut pas contourner cela. Une mise à jour du système peut ajouter le pilote ; sur une ROM personnalisée, demandez à son auteur. D\'ici là, c\'est cet appareil qui vibre.</string>
-    <string name="cd_why_motion_android">Pourquoi aucun : les applis ne peuvent utiliser les capteurs de mouvement d\'une manette qu\'à partir d\'Android 12. Cet appareil a Android %1$s, donc les commandes par mouvement utilisent les capteurs de cet appareil.</string>
     <string name="cd_unknown">Inconnu</string>
     <string name="opt_page_res">Résolution et mise à l\'échelle</string>
     <string name="opt_page_res_hint">Résolution de rendu et d\'affichage, résolution dynamique, mise à l\'échelle</string>
@@ -801,7 +794,7 @@
     <string name="opt_group_sound">Son</string>
     <string name="opt_group_saving">Sauvegarde</string>
     <string name="opt_group_picture">Image</string>
-    <string name="opt_group_controller">Manette et mouvements</string>
+    <string name="opt_group_controller">Manette</string>
     <string name="opt_group_text">Texte et menu</string>
     <string name="opt_group_mods">Modifications du jeu</string>
     <string name="opt_group_third_party">Tiers</string>

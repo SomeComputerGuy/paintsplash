@@ -99,11 +99,9 @@ final class ControllerInfo {
         m.loadMap(a.prefs.getString("pad_map@" + d.getDescriptor(), m.thorLetters ? "" : a.prefs.getString("pad_map", "")));
         s.add(str(R.string.opt_buttons), str(m.isDefaultMap() ? R.string.opt_buttons_default : R.string.opt_buttons_custom));
         s.add(str(R.string.cd_set_up), yesNo(a.prefs.getBoolean("pad_asked@" + d.getDescriptor(), false)));
-        boolean motion = a.prefs.getBoolean("motion", true), rumble = a.prefs.getBoolean("rumble", true);
-        // (while it is in use; Controls > Motion controls / Rumble may send them to this device or another controller)
-        int mFrom = a.prefs.getInt("motion_from", MainActivity.SRC_AUTO), rOn = a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO);
-        s.add(str(R.string.cd_motion_from), !motion ? str(R.string.opt_off)
-                : str(MotionInput.hasMotion(d) && mFrom != MainActivity.SRC_DEVICE ? R.string.cd_this_controller : R.string.cd_this_device));
+        boolean rumble = a.prefs.getBoolean("rumble", true);
+        // (while it is in use; Controls > Rumble may send it to this device or another controller)
+        int rOn = a.prefs.getInt("rumble_on", MainActivity.SRC_AUTO);
         s.add(str(R.string.cd_rumble_on), !rumble ? str(R.string.opt_off)
                 : str(!hasRumble(d) || rOn == MainActivity.SRC_DEVICE ? R.string.cd_this_device
                 : rOn == MainActivity.SRC_BOTH ? R.string.cd_both : R.string.cd_this_controller));
@@ -127,37 +125,33 @@ final class ControllerInfo {
         return s;
     }
 
-    /** the Linux kernel driver that hands this controller's motion sensors / rumble to Android, or null: none known
+    /** the Linux kernel driver that hands this controller's rumble to Android, or null: none known
      *  (a controller this app doesn't know to have them) */
-    static String driver(InputDevice d, boolean motion) {
+    static String driver(InputDevice d) {
         if (InputMapper.isSony(d))  // DualSense / DualSense Edge: hid-playstation; DualShock 4 (and 3): hid-sony
             return d.getProductId() == 0x0CE6 || d.getProductId() == 0x0DF2 ? "hid-playstation (Linux 5.12+)" : "hid-sony";
         if (InputMapper.isNintendo(d)) return "hid-nintendo (Linux 5.16+)";
-        if (!motion && d.getVendorId() == 0x045E) return "xpad / hid-microsoft";  // Xbox: rumble, no motion sensors
+        if (d.getVendorId() == 0x045E) return "xpad / hid-microsoft";  // Xbox
         return null;
     }
 
-    /** a controller known to have motion sensors / rumble, whose Android doesn't hand them to apps on this device */
-    static boolean notPassedOn(InputDevice d, boolean motion) {
-        return d != null && driver(d, motion) != null && (motion ? !MotionInput.hasMotion(d) : !hasRumble(d));
+    /** a controller known to have rumble, whose Android doesn't hand it to apps on this device */
+    static boolean notPassedOn(InputDevice d) {
+        return d != null && driver(d) != null && !hasRumble(d);
     }
 
-    /** the first connected controller whose motion sensors / rumble don't reach apps here (Controls tab hint), or null */
-    static InputDevice firstNotPassedOn(boolean motion) {
+    /** the first connected controller whose rumble doesn't reach apps here (Controls tab hint), or null */
+    static InputDevice firstNotPassedOn() {
         for (InputDevice d : connected(null))
-            if (notPassedOn(d, motion)) return d;
+            if (notPassedOn(d)) return d;
         return null;
     }
 
-    // why a controller known to have them shows none: Android before 12 (motion sensors) or the kernel's driver
-    private void whyNone(Section s, boolean motion) {
-        if (!notPassedOn(d, motion)) return;
-        if (motion && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            s.add(null, str(R.string.cd_why_motion_android, Build.VERSION.RELEASE));
-            return;
-        }
+    // why a controller known to have rumble shows none: the kernel's driver
+    private void whyNone(Section s) {
+        if (!notPassedOn(d)) return;
         String kernel = System.getProperty("os.version", "?");
-        s.add(null, str(motion ? R.string.cd_why_motion : R.string.cd_why_rumble, driver(d, motion), kernel));
+        s.add(null, str(R.string.cd_why_rumble, driver(d), kernel));
     }
 
     static boolean hasRumble(InputDevice d) {
@@ -184,7 +178,7 @@ final class ControllerInfo {
             motors.add(d.getVibrator());
         }
         s.add(str(R.string.cd_motors), motors.isEmpty() ? str(R.string.cd_none_reported) : String.valueOf(motors.size()));
-        if (motors.isEmpty()) whyNone(s, false);
+        if (motors.isEmpty()) whyNone(s);
         for (int i = 0; i < motors.size(); i++) {
             Vibrator v = motors.get(i);
             StringBuilder b = new StringBuilder(str(v.hasAmplitudeControl() ? R.string.cd_amplitude : R.string.cd_on_off_only));
@@ -209,7 +203,6 @@ final class ControllerInfo {
         List<Sensor> list = m != null ? m.getSensorList(Sensor.TYPE_ALL) : new ArrayList<>();
         if (list.isEmpty()) {
             s.add(str(R.string.cd_sensors), str(R.string.cd_none_reported));
-            whyNone(s, true);
             return s;
         }
         for (Sensor x : list) {

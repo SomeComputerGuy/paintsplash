@@ -44,7 +44,7 @@ import java.util.List;
  * This phone or tablet as the GamePad of a TV running the app (PadLink, PadHost on the TV). Runs in a
  * process of its own (":pad"): the game itself doesn't run here. Finds the TVs in the local network,
  * pairs with a code the TV shows, then shows the GamePad picture the TV sends and sends back the touch
- * buttons around it, touches on the picture, a controller's buttons and sticks and this device's motion.
+ * buttons around it, touches on the picture, a controller's buttons and sticks.
  * Brings the game files to a TV without them, this device's saves to the TV when it joins and the TV's
  * back when it leaves (both switchable).
  */
@@ -72,7 +72,6 @@ public final class PadActivity extends Activity {
     private HandlerThread sendThread;
     private Handler send;
     private final InputMapper mapper = new InputMapper();
-    private MotionInput motion;
     private PadLink.WifiAwake wifi;
 
     // ---- finding TVs
@@ -376,7 +375,6 @@ public final class PadActivity extends Activity {
         PadLink.Conn c = conn;
         conn = null;
         if (c != null) c.close();
-        if (motion != null) motion.stop();
         releaseDecoder();
         stopSound();
         wifi.set(false);
@@ -454,8 +452,6 @@ public final class PadActivity extends Activity {
         releaseDecoder();
         stopSound();
         wifi.set(false);
-        if (motion != null) motion.stop();
-        motion = null;
         controls = null;
         showSearch();
     }
@@ -715,8 +711,6 @@ public final class PadActivity extends Activity {
         }
         tv = null;
         PadService.stop(this);
-        if (motion != null) motion.stop();
-        motion = null;
         controls = null;
         if (autoJoin) {  // waiting for a device (the screen app): back to looking, no message to answer; joined again once it is back
             Log.i(TAG, "GamePad: " + t.name + " gone (" + why + "), looking again");
@@ -927,7 +921,6 @@ public final class PadActivity extends Activity {
         sendPicture();
         sendSound();
         if (screenRole()) return;  // the screen: no input, no files
-        startMotion();
         if (!tvHasGame) {
             List<PadLink.Entry> game = PadLink.gameFiles(baseDir());
             long size = 0;
@@ -1813,23 +1806,6 @@ public final class PadActivity extends Activity {
             o.writeFloat(v);
         });
         c.post(PadLink.TOUCH, m);
-    }
-
-    private void startMotion() {
-        if (motion != null) return;
-        motion = new MotionInput(this, (dt, gx, gy, gz, ax, ay, az) -> {
-            PadLink.Conn c = conn;
-            if (c != null) c.post(PadLink.MOTION, PadLink.body(o -> {
-                o.writeFloat(dt);
-                o.writeFloat(gx);
-                o.writeFloat(gy);
-                o.writeFloat(gz);
-                o.writeFloat(ax);
-                o.writeFloat(ay);
-                o.writeFloat(az);
-            }));
-        });
-        motion.start(null);
     }
 
     @Override
