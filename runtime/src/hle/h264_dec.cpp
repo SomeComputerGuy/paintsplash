@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
    License, v. 2.0. If a copy of the MPL was not distributed with this
    file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+#include "../release.h"
 #include "../runtime.h"
 #include "h264_sps.h"
 
@@ -28,6 +29,11 @@ namespace {
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kExecOk = 0x80u | 100u;
 constexpr uint32_t kMaxBitstreamCopy = 64u << 20;
+#if defined(__ANDROID__)
+constexpr const char* kDecoders[] = {nullptr, "c2.android.avc.decoder"};
+constexpr int64_t kWaitUs = 100000;
+constexpr int kMaxWaits = 50;
+#endif
 
 struct FrameInfo {
     uint32_t width = 0;
@@ -47,6 +53,12 @@ struct Pending {
     uint32_t width = 0, height = 0, cropLeft = 0, cropRight = 0, cropTop = 0, cropBottom = 0; bool cropEnable = false;
 };
 
+struct Unit {
+    int64_t ptsUs = 0;
+    bool key = false;
+    std::vector<uint8_t> data;
+};
+
 struct Session {
     std::recursive_mutex mutex;
     uint32_t work = 0;
@@ -60,6 +72,7 @@ struct Session {
     uint32_t scratchBlock = 0;
     uint32_t cbDepth = 0;
     bool opened = false;
+    bool stopped = false;
     uint32_t width = 0;
     uint32_t height = 0;
     bool cropEnable = false;
@@ -68,6 +81,7 @@ struct Session {
     std::vector<uint8_t> cachedSps;
     std::vector<uint8_t> cachedPps;
     std::deque<Pending> pending;
+    std::vector<Unit> units;  // from the key frame before the oldest pending picture on, for another decoder
 #if defined(__ANDROID__)
     AMediaCodec* codec = nullptr;
     bool codecStarted = false;
@@ -80,6 +94,9 @@ struct Session {
     uint32_t cropL = 0, cropT = 0, cropR = 0, cropB = 0;
     bool haveCrop = false;
     bool eosSeen = false;
+    size_t decoder = 0;
+    bool broken = false;
+    int waits = 0;  // of kWaitUs, since the decoder last gave a picture
 #endif
 };
 
@@ -202,17 +219,6 @@ void emitBlackFrame(Cpu* c, Session& s, uint32_t imageOutput, double timestamp) 
 }
 
 #if defined(__ANDROID__)
-bool removePending(Session& s, uint64_t seq) {
-    for (auto it = s.pending.begin(); it != s.pending.end(); ++it) {
-        if (it->seq == seq) {
-            s.pending.erase(it);
-            syncInFlight(s);
-            return true;
-        }
-    }
-    return false;
-}
-
 int64_t ptsFromTimestamp(double ts) {
     if (std::isfinite(ts) && ts > 0.0 && ts < 100000.0) return static_cast<int64_t>(std::llround(ts * 1000000.0));
     if (std::isfinite(ts) && ts >= 100000.0 && ts < 1.0e15) return static_cast<int64_t>(std::llround(ts));
@@ -268,6 +274,7 @@ void noteStream([[maybe_unused]] Cpu* c, Session& s, const uint8_t* data, size_t
 #if defined(__ANDROID__)
                     while (emitBlackFront(c, s)) {}
                     if (s.codec) destroyCodec(s);
+                    s.units.clear();
 #endif
                 }
             }
@@ -289,7 +296,8 @@ void destroyCodec(Session& s) {
         s.codec = nullptr;
         s.codecStarted = false;
     }
-    s.eosSeen = s.fmtValid = false;
+    s.eosSeen = s.fmtValid = s.broken = false;
+    s.waits = 0;
     s.outW = s.outH = s.outStride = s.outSliceH = 0;
     s.outColor = 21;
     s.cropL = s.cropT = s.cropR = s.cropB = 0;
@@ -312,24 +320,18 @@ bool startConfiguredCodec(Session& s, size_t length) {
     if (status != AMEDIA_OK) return false;
     if (AMediaCodec_start(s.codec) != AMEDIA_OK) return false;
     s.codecStarted = true;
-    s.fmtValid = false;
-    s.eosSeen = false;
+    s.fmtValid = s.eosSeen = s.broken = false;
+    s.waits = 0;
     return true;
 }
 
-bool ensureCodec(Session& s, size_t length) {
-    if (s.codec && s.codecStarted) return true;
-    if (!s.width) return false;
+bool openCodec(Session& s) {
+    size_t length = 0;
+    for (const Unit& u : s.units) length = std::max(length, u.data.size());
     BlockingScope blockingScope;
-    if (!s.codec) {
-        s.codec = AMediaCodec_createDecoderByType("video/avc");
-        if (!s.codec) return false;
-    }
-    if (!startConfiguredCodec(s, length)) {
-        destroyCodec(s);
-        return false;
-    }
-    return true;
+    const char* name = kDecoders[s.decoder];
+    if (!s.codec) s.codec = name ? AMediaCodec_createCodecByName(name) : AMediaCodec_createDecoderByType("video/avc");
+    return s.codec && startConfiguredCodec(s, length);
 }
 
 void readOutputFormat(Session& s) {
@@ -434,7 +436,11 @@ bool drainOne(Cpu* c, Session& s, int64_t timeoutUs, bool afterCallback = false)
         readOutputFormat(s);
         return false;
     }
-    if (index < 0) return false;
+    if (index < 0) {
+        s.broken = index != AMEDIACODEC_INFO_TRY_AGAIN_LATER && index != AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED;
+        return false;
+    }
+    s.waits = 0;
     if (!s.fmtValid) readOutputFormat(s);
     if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) {
         s.eosSeen = true;
@@ -453,10 +459,6 @@ bool drainOne(Cpu* c, Session& s, int64_t timeoutUs, bool afterCallback = false)
         return false;
     }
     Pending pending = s.pending[pick];
-    if (!afterCallback) {
-        s.pending.erase(s.pending.begin() + static_cast<std::ptrdiff_t>(pick));
-        syncInFlight(s);
-    }
     FrameInfo frame;
     frame.timestamp = pending.timestamp;
     frame.imageOutput = pending.imageOutput;
@@ -471,8 +473,15 @@ bool drainOne(Cpu* c, Session& s, int64_t timeoutUs, bool afterCallback = false)
         }
         AMediaCodec_releaseOutputBuffer(s.codec, static_cast<size_t>(index), false);
     }
-    if (!copied) emitBlackPending(c, s, pending);
-    else doCallback(c, s, frame);
+    if (!copied) {
+        s.broken = true;
+        return false;
+    }
+    if (!afterCallback) {
+        s.pending.erase(s.pending.begin() + static_cast<std::ptrdiff_t>(pick));
+        syncInFlight(s);
+    }
+    doCallback(c, s, frame);
     if (afterCallback) {
         for (auto it = s.pending.begin(); it != s.pending.end(); ++it) {
             if (it->seq == pending.seq) { s.pending.erase(it); break; }
@@ -482,43 +491,75 @@ bool drainOne(Cpu* c, Session& s, int64_t timeoutUs, bool afterCallback = false)
     return true;
 }
 
-bool feedInput(Cpu* c, Session& s, const uint8_t* data, size_t length, int64_t ptsUs) {
-    AMediaCodec* codec = s.codec;
+bool feedInput(Cpu* c, Session& s, const Unit& unit) {
+    const size_t length = unit.data.size();
     size_t offset = 0;
-    bool queued = false;
-    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (offset < length) {
-        if (s.codec != codec) break;
         ssize_t index;
         {
             BlockingScope blockingScope;
-            index = AMediaCodec_dequeueInputBuffer(s.codec, 100000);
+            index = AMediaCodec_dequeueInputBuffer(s.codec, kWaitUs);
         }
-        if (index < 0) {
-            if (drainOne(c, s, 0)) continue;
-            if (std::chrono::steady_clock::now() > deadline) break;
+        if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
+            s.waits++;
+            if (!drainOne(c, s, 0) && (s.broken || s.waits >= kMaxWaits)) return false;
             continue;
         }
+        s.broken = true;
+        if (index < 0) return false;
         size_t bufferSize = 0;
         uint8_t* buffer = AMediaCodec_getInputBuffer(s.codec, static_cast<size_t>(index), &bufferSize);
-        if (!buffer || !bufferSize) break;
+        if (!buffer || !bufferSize) return false;
         size_t chunk = std::min(bufferSize, length - offset);
-        std::memcpy(buffer, data + offset, chunk);
+        std::memcpy(buffer, unit.data.data() + offset, chunk);
         uint32_t flags = (offset + chunk < length) ? AMEDIACODEC_BUFFER_FLAG_PARTIAL_FRAME : 0;
-        if (AMediaCodec_queueInputBuffer(s.codec, static_cast<size_t>(index), 0, chunk, static_cast<uint64_t>(ptsUs), flags) != AMEDIA_OK) break;
-        queued = true;
+        if (AMediaCodec_queueInputBuffer(s.codec, static_cast<size_t>(index), 0, chunk, static_cast<uint64_t>(unit.ptsUs), flags) != AMEDIA_OK) return false;
+        s.broken = false;
         offset += chunk;
     }
-    if (offset < length) {
-        if (queued && s.codec == codec) {
-            while (emitBlackFront(c, s)) {}
-            if (s.codec == codec) destroyCodec(s);
-            s.pending.clear();
-            syncInFlight(s);
-        }
-        return false;
+    return true;
+}
+
+bool decode(Cpu* c, Session& s, size_t framesToBuffer) {
+    size_t next = s.units.size() - 1;
+    if (!s.codec || !s.codecStarted) {
+        s.broken = true;
+        if (!openCodec(s)) return false;
+        next = 0;
+    }
+    for (; next < s.units.size(); next++)
+        if (!feedInput(c, s, s.units[next])) return false;
+    while (s.pending.size() > framesToBuffer) {
+        s.waits++;
+        if (drainOne(c, s, kWaitUs)) break;
+        if (s.broken || s.waits >= kMaxWaits) return false;
     }
     return true;
+}
+
+void keepUnit(Session& s, int64_t ptsUs, std::vector<uint8_t>&& data) {
+    bool key = false;
+    size_t pos = 0, segStart = 0, segEnd = 0;
+    while (!key && h264sps::nextSegment(data.data(), data.size(), pos, segStart, segEnd, false))
+        key = segStart < segEnd && (data[segStart] & 0x1Fu) == 5;
+    s.units.push_back({ptsUs, key, std::move(data)});
+    size_t first = 0;
+    for (size_t i = 0; i < s.units.size(); i++) {
+        if (s.units[i].key) first = i;
+        if (s.units[i].ptsUs == s.pending.front().ptsUs) break;
+    }
+    s.units.erase(s.units.begin(), s.units.begin() + static_cast<std::ptrdiff_t>(first));
+}
+
+// the game's own way to end a movie early, as when it leaves the movie
+void stopMovie(Cpu* c, Session& s) {
+    static const release::Code kStopPlayer{0x02432B54};
+    LOG("[h264] no video decoder works, the movie ends here");
+    s.stopped = true;
+    s.pending.clear();
+    s.units.clear();
+    syncInFlight(s);
+    guest_call(c, kStopPlayer, {ld32(s.userParam + 0xAC)});
 }
 
 bool queueEos(Cpu* c, Session& s) {
@@ -526,7 +567,7 @@ bool queueEos(Cpu* c, Session& s) {
     AMediaCodec* codec = s.codec;
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
     while (std::chrono::steady_clock::now() < deadline) {
-        if (s.codec != codec || !s.codecStarted) return false;
+        if (s.codec != codec || !s.codecStarted || s.broken) return false;
         ssize_t index;
         {
             BlockingScope blockingScope;
@@ -536,6 +577,7 @@ bool queueEos(Cpu* c, Session& s) {
             BlockingScope blockingScope;
             return AMediaCodec_queueInputBuffer(s.codec, static_cast<size_t>(index), 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) == AMEDIA_OK;
         }
+        if (index != AMEDIACODEC_INFO_TRY_AGAIN_LATER) return false;
         drainOne(c, s, 0, true);
     }
     return false;
@@ -643,10 +685,13 @@ HLE(h264, H264DECOpen) {
     refreshFromGuest(s);
 #if defined(__ANDROID__)
     destroyCodec(s);
+    s.decoder = 0;
 #endif
     s.id = g_nextId.fetch_add(1);
     s.opened = true;
+    s.stopped = false;
     s.pending.clear();
+    s.units.clear();
     st32(work + 28, s.id);
     ret(c, 0);
 }
@@ -682,7 +727,7 @@ HLE(h264, H264DECEnd) {
         if (s.codec && s.codecStarted) {
             if (queueEos(c, s)) {
                 auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-                while (!s.pending.empty() && !s.eosSeen && s.codec && s.codecStarted && std::chrono::steady_clock::now() < deadline) {
+                while (!s.pending.empty() && !s.eosSeen && !s.broken && s.codec && s.codecStarted && std::chrono::steady_clock::now() < deadline) {
                     drainOne(c, s, 100000, true);
                 }
             }
@@ -697,6 +742,7 @@ HLE(h264, H264DECEnd) {
 #endif
         while (emitBlackFront(c, s, true)) {}
         s.pending.clear();
+        s.units.clear();
     }
     ret(c, kOk);
 }
@@ -760,7 +806,7 @@ HLE(h264, H264DECExecute) {
         return;
     }
     Session& s = *guard.session;
-    if (!s.opened) {
+    if (!s.opened || s.stopped) {
         ret(c, 0);
         return;
     }
@@ -796,17 +842,16 @@ HLE(h264, H264DECExecute) {
     s.pending.push_back(Pending{seq, imageOutput, s.timestamp, ptsUs, s.width, s.height, s.cropLeft, s.cropRight, s.cropTop, s.cropBottom, s.cropEnable});
     syncInFlight(s);
     if (!oversize) {
-        if (!ensureCodec(s, streamLen) || !feedInput(c, s, streamData, streamLen, ptsUs)) {
-            if (removePending(s, seq)) emitBlackFrame(c, s, imageOutput, s.timestamp);
-            ret(c, kExecOk);
-            return;
-        }
-        if (s.pending.size() > framesToBuffer) {
-            auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-            while (!s.pending.empty() && s.codec && s.codecStarted && std::chrono::steady_clock::now() < deadline) {
-                if (drainOne(c, s, 100000)) break;
+        keepUnit(s, ptsUs, std::move(input));
+        while (!decode(c, s, framesToBuffer)) {
+            const char* name = kDecoders[s.decoder];
+            LOG("[h264] the video decoder (%s) %s", name ? name : "default", s.broken ? "failed" : "gives no picture");
+            destroyCodec(s);
+            if (++s.decoder == std::size(kDecoders)) {
+                stopMovie(c, s);
+                ret(c, kOk);
+                return;
             }
-            if (s.pending.size() > framesToBuffer) emitBlackFront(c, s);
         }
     } else if (s.pending.size() > framesToBuffer) {
         bool emitted = false;
