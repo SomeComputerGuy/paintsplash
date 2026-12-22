@@ -330,6 +330,28 @@ void plan(Ground& room, const std::vector<Mark>& shown, const Mesh& mesh, std::v
     }
 }
 
+bool flat(const Ground& g) { return !g.floor.empty() && g.hi[2] - g.lo[2] < 17 && g.hi[1] - g.lo[1] > 1.5f * (g.hi[2] - g.lo[2]); }
+
+void upright(Ground& g) {
+    constexpr float kThick = 2.5f;
+    Ground side;
+    for (int k = 0; k < 3; k++) side.lo[k] = 1e9f, side.hi[k] = -1e9f;
+    for (size_t i = 0; i < g.kinds.size(); i++) {
+        if (g.kinds[i] == Obstacle) continue;
+        const float* f = &g.floor[9 * i];
+        const float *a = f, *b = f;
+        for (int k = 3; k < 9; k += 3) {
+            if (f[k] < a[0]) a = f + k;
+            if (f[k] > b[0]) b = f + k;
+        }
+        const float quad[] = {a[0], 0, -a[1], b[0], 0, -b[1], b[0], 0, kThick - b[1], a[0], 0, -a[1], b[0], 0, kThick - b[1], a[0], 0, kThick - a[1]};
+        side.floor.insert(side.floor.end(), quad, quad + 18);
+        side.kinds.insert(side.kinds.end(), 2, g.kinds[i]);
+        for (int k = 0; k < 18; k++) side.lo[k % 3] = std::min(side.lo[k % 3], quad[k]), side.hi[k % 3] = std::max(side.hi[k % 3], quad[k]);
+    }
+    g = std::move(side);
+}
+
 struct Link {
     int a, b;
     float x, y;
@@ -1141,6 +1163,18 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (p.id.find("BLOCK_SAVE") != std::string::npos) mark(Save, p.at, -1);
             else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
+        if (flat(room)) {
+            room.side = true;
+            upright(room);
+            for (Ground& g : room.changed) upright(g);
+            auto turn = [](float* p) { p[2] = -p[1], p[1] = 0; };
+            for (Mark& m : room.marks)
+                if (m.at[1] > kNowhere) turn(m.at);
+            for (Healing& h : room.healing)
+                if (h.at[1] > kNowhere) turn(h.at);
+            for (auto* all : {&room.pipes, &room.bars})
+                for (Pipe& p : *all) turn(p.from), turn(p.to);
+        }
         index[id] = (int)out.rooms.size();
         out.rooms.push_back(std::move(room));
     }
@@ -1243,6 +1277,7 @@ std::vector<uint8_t> pack(const Map& map) {
                 rules(p.when);
             }
         }
+        number(r.side);
         list(r.signs);
         ground(r);
         number((uint32_t)r.changes.size());

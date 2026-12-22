@@ -71,6 +71,7 @@ final class LevelMap {
         Ground[] grounds;
         Rules[] changes;
         int standing;
+        boolean side;
 
         int ground(State s) {
             for (int i = 0; i < changes.length; i++) if (changes[i].matters(s)) return i;
@@ -189,6 +190,7 @@ final class LevelMap {
         }
         r.pipes = pipes(b);
         r.bars = pipes(b);
+        r.side = b.getInt() != 0;
         r.signs = ints(b);
         Ground plain = ground(b);
         r.changes = new Rules[b.getInt()];

@@ -46,6 +46,7 @@ struct Pipe {
 struct Room : Ground {
     std::string id;
     int column = 0, row = 0;
+    bool side = false;
     std::vector<Mark> marks;
     std::vector<Person> people;
     std::vector<Healing> healing;

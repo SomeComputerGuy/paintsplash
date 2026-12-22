@@ -288,7 +288,7 @@ final class LevelHud {
         long now = System.nanoTime();
         if (now - looked < LOOK) return astray;
         looked = now;
-        boolean off = state.placed() && !here.near(state.x(), state.z());
+        boolean off = state.placed() && !here.near(state.x(), marioZ(here));
         if (off == astray) turned = now;
         else if (now - turned > SURE) astray = off;
         return astray;
@@ -413,7 +413,7 @@ final class LevelHud {
         if (r != null && !roomKey.equals(r.id)) {
             roomKey = r.id;
             building = -1;
-            storey = s.storeys.get(r).storey(state.x(), marioY(), state.z(), 0, 0);
+            storey = s.storeys.get(r).storey(state.x(), marioY(r), marioZ(r), 0, 0);
             picture(s, r, storey, p -> {
                 room = p;
                 before = other = null;
@@ -471,6 +471,10 @@ final class LevelHud {
 
     private float marioY() { return raw.getFloat(MARIO_Y); }
 
+    private float marioY(LevelMap.Room r) { return r.side ? 0 : marioY(); }
+
+    private float marioZ(LevelMap.Room r) { return r.side ? -marioY() : state.z(); }
+
     private float personY(int i) { return raw.getFloat(PEOPLE_AT + (i + 1) * PERSON - 8); }
 
     private void climb(Scene s, float dt) {
@@ -484,7 +488,7 @@ final class LevelHud {
         }
         Storeys g = s.storeys.get(here);
         if (g.cuts.length == 0 || !state.placed()) return;
-        int now = g.storey(state.x(), marioY(), state.z(), storey, Storeys.SLACK);
+        int now = g.storey(state.x(), marioY(here), marioZ(here), storey, Storeys.SLACK);
         waited = now == storey ? 0 : waited + dt;
         if (waited >= STOREY_WAIT) {
             storey = now;
@@ -1456,7 +1460,7 @@ final class LevelHud {
         open(c, MARGIN, ROOM_Y, right() - MARGIN, ROOM_H);
         float w = panel.width(), h = panel.height();
         if (state.placed() && p.of == here) {
-            float x = Math.max(20 * u, Math.min(p.image.getWidth() - 20 * u, p.px(state.x()))), y = Math.max(60 * u, Math.min(p.image.getHeight() - 10 * u, p.py(state.z()))), k = mx == LOST ? 1 : Math.min(1, dt * 12);
+            float x = Math.max(20 * u, Math.min(p.image.getWidth() - 20 * u, p.px(state.x()))), y = Math.max(60 * u, Math.min(p.image.getHeight() - 10 * u, p.py(marioZ(p.of)))), k = mx == LOST ? 1 : Math.min(1, dt * 12);
             mx = mx == LOST ? x : DrcExtend.lerp(mx, x, k);
             mz = k == 1 ? y : DrcExtend.lerp(mz, y, k);
         }
@@ -1666,6 +1670,10 @@ final class LevelHud {
         Storeys g = s.storeys.get(here);
         for (int i = 0; i < state.people(); i++) {
             float x = state.personX(i), y = personY(i), z = state.personZ(i);
+            if (here.side && y > LOST) {
+                z = -y;
+                y = 0;
+            }
             LevelMap.Person who = here.people.get(state.person(i));
             String icon = !shown[0] || who == null || !who.matters(state) ? null : toad(who.kind);
             if (icon != null && y > LOST) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
