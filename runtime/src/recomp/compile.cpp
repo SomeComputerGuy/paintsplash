@@ -366,6 +366,8 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
     ChildResult* sh = new (mem) ChildResult();
     auto t0 = std::chrono::steady_clock::now();
     pid_t parent = getpid();
+    static thread_local volatile bool t_tls_allocated;
+    t_tls_allocated = true;
     pid_t pid = fork();
     if (pid == 0) {
 #if defined(__linux__)
