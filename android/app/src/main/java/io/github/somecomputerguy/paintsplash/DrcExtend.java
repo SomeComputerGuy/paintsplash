@@ -517,7 +517,12 @@ final class DrcExtend {
 
         private boolean settingsLive() { return a != null && o != null && settingsHere && settings.seen() > 0.5f && (over() || !cards(behindCover)) && MenuArt.hasButton(look); }
 
-        private static final int SETTINGS_NODE = 1;
+        private static final int SETTINGS_NODE = 1, GAME_NODE = 2;
+
+        private boolean gameNode() { return onMap() && buttonLive(); }
+
+        private boolean live(int id) { return id == SETTINGS_NODE ? settingsLive() : id == GAME_NODE && gameNode(); }
+
         private final AccessibilityNodeProvider nodes = new AccessibilityNodeProvider() {
             @Override
             public AccessibilityNodeInfo createAccessibilityNodeInfo(int id) {
@@ -525,12 +530,13 @@ final class DrcExtend {
                     AccessibilityNodeInfo all = new AccessibilityNodeInfo(View.this);
                     onInitializeAccessibilityNodeInfo(all);
                     if (settingsLive()) all.addChild(View.this, SETTINGS_NODE);
+                    if (gameNode()) all.addChild(View.this, GAME_NODE);
                     return all;
                 }
-                if (id != SETTINGS_NODE || !settingsLive()) return null;
-                AccessibilityNodeInfo n = new AccessibilityNodeInfo(View.this, SETTINGS_NODE);
+                if (!live(id)) return null;
+                AccessibilityNodeInfo n = new AccessibilityNodeInfo(View.this, id);
                 Rect r = new Rect();
-                settingsSpot().roundOut(r);
+                (id == GAME_NODE ? hud.game : settingsSpot()).roundOut(r);
                 int[] on = new int[2];
                 getLocationOnScreen(on);
                 r.offset(on[0], on[1]);
@@ -538,7 +544,7 @@ final class DrcExtend {
                 n.setParent(View.this);
                 n.setPackageName(getContext().getPackageName());
                 n.setClassName(android.widget.Button.class.getName());
-                n.setContentDescription(getContext().getString(R.string.menu_button_settings));
+                n.setContentDescription(getContext().getString(id == GAME_NODE ? R.string.drc_open_menu : R.string.menu_button_settings));
                 n.setEnabled(true);
                 n.setVisibleToUser(true);
                 n.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
@@ -547,9 +553,10 @@ final class DrcExtend {
 
             @Override
             public boolean performAction(int id, int action, android.os.Bundle with) {
-                if (id != SETTINGS_NODE) return performAccessibilityAction(action, with);
-                if (action != AccessibilityNodeInfo.ACTION_CLICK || !settingsLive()) return false;
-                settings.open();
+                if (id == HOST_VIEW_ID) return performAccessibilityAction(action, with);
+                if (action != AccessibilityNodeInfo.ACTION_CLICK || !live(id)) return false;
+                if (id == GAME_NODE) Native.gameMenu();
+                else settings.open();
                 return true;
             }
         };
@@ -807,7 +814,7 @@ final class DrcExtend {
             float seen = settings.seen() * light;
             if (!settingsHere || seen <= 0 || !MenuArt.hasButton(look)) return;
             paint.setAlpha(Math.round(255 * seen));
-            if (hud == null || spot != hud.settings || !hud.drawSettings(c, settingsDown, paint))
+            if (hud == null || !hud.drawButton(c, spot, settingsDown, paint))
                 MenuArt.drawButton(c, spot, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
             paint.setAlpha(255);
         }
@@ -815,7 +822,8 @@ final class DrcExtend {
         private void drawGame(Canvas c, RectF spot) {
             if (motion.open <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
             paint.setAlpha(Math.round(255 * motion.open));
-            MenuArt.drawButton(c, spot, look, down, getContext().getString(R.string.drc_open_menu), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
+            if (hud == null || !hud.drawButton(c, spot, down, paint))
+                MenuArt.drawButton(c, spot, look, down, getContext().getString(R.string.drc_open_menu), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
             paint.setAlpha(255);
         }
 

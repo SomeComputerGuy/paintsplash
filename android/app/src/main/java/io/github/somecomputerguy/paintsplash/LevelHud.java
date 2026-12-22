@@ -26,7 +26,7 @@ final class LevelHud {
     private static final int VERSION = 1, STEPS = 9;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
-    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25";
+    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03";
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -71,7 +71,7 @@ final class LevelHud {
         LevelMap map;
         Bitmap back;
         final Map<String, Bitmap> art = new HashMap<>();
-        Rect note;
+        Round note, book;
         final Map<LevelMap.Room, RectF> extent = new HashMap<>();
         final Map<LevelMap.Room, Storeys> storeys = new HashMap<>();
     }
@@ -106,6 +106,7 @@ final class LevelHud {
     private final RectF at = new RectF(), panel = new RectF();
     final RectF game = new RectF(), settings = new RectF();
     private final RectF spot = new RectF();
+    private Round note, book;
     private final RectF[] filters = {new RectF(), new RectF(), new RectF()};
     private final boolean[] shown = {true, true, true}, offered = new boolean[3];
     private final List<Stamp> stamps = new ArrayList<>();
@@ -127,6 +128,17 @@ final class LevelHud {
     private long stillSince;
     private Set<String> seen = new HashSet<>();
 
+    private static final class Round {
+        final Bitmap ring, picture;
+        final Rect solid;
+
+        Round(Bitmap ring, Bitmap picture) {
+            this.ring = ring;
+            this.picture = picture;
+            solid = solid(picture, 200);
+        }
+    }
+
     LevelHud(MainActivity a, Runnable changed) {
         activity = a;
         spoilers = all(a.prefs);
@@ -143,6 +155,7 @@ final class LevelHud {
         work.shutdown();
         scene = null;
         still = null;
+        note = book = null;
         forget();
     }
 
@@ -276,6 +289,8 @@ final class LevelHud {
     private void enter(Scene s) {
         forget();
         scene = s;
+        note = s.note;
+        book = s.book;
         unit = Math.min(s.h / 1080f, s.w / 1240f);
         Set<String> kept = activity.prefs.getStringSet(seenKey(), null);
         seen = kept == null || !state.flag(s.map.visited) ? new HashSet<>() : new HashSet<>(kept);
@@ -337,27 +352,32 @@ final class LevelHud {
             set(filters[i], x, MARGIN + 66 - size / 2, size, size);
             x += step;
         }
-        if (roundSettings()) set(settings, right() - size, MARGIN + 66 - size / 2, size, size);
-        else {
-            float end = right() - 40 - (m.bigStar >= 0 ? 104 : 0) - 72 * stars() + 24;
-            set(settings, Math.max(x + 4, end - 250), MARGIN + 27, Math.min(250, end - x - 4), 78);
+        if (note != null) {
+            float tall = round(scene.w / unit, scene.h / unit), half = side() / 2, y = bottom() - tall;
+            set(game, right() - 1.5f * half - tall / 2, y, tall, tall);
+            set(settings, right() - .5f * half - tall / 2, y, tall, tall);
+            return;
         }
+        float end = right() - 40 - (m.bigStar >= 0 ? 104 : 0) - 72 * stars() + 24;
+        set(settings, Math.max(x + 4, end - 250), MARGIN + 27, Math.min(250, end - x - 4), 78);
         set(game, right() - side() + 4, bottom() - 81, side() - 8, 78);
     }
 
-    private boolean roundSettings() { return scene.art.containsKey(NOTE); }
+    private static float round(float wide, float high) { return Math.min(side(wide) / 2 - 24, .42f * (high - MARGIN - LEVEL_Y)); }
 
-    boolean drawSettings(Canvas c, boolean down, Paint p) {
-        if (!roundSettings()) return false;
-        Bitmap ring = scene.art.get(FRAME), note = scene.art.get(NOTE);
-        float x = settings.centerX(), y = settings.centerY(), tall = settings.height() * (down ? .92f : 1), wide = tall * ring.getWidth() / ring.getHeight();
+    private static float foot(Scene s, float u) { return s.note == null ? 92 : round(s.w / u, s.h / u); }
+
+    boolean drawButton(Canvas c, RectF at, boolean down, Paint p) {
+        Round b = at == game ? note : at == settings ? book : null;
+        if (b == null) return false;
+        float x = at.centerX(), y = at.centerY(), tall = at.height() * (down ? .92f : 1), wide = tall * b.ring.getWidth() / b.ring.getHeight();
         spot.set(x - wide / 2, y - tall / 2, x + wide / 2, y + tall / 2);
-        c.drawBitmap(ring, null, spot, p);
-        float k = Math.min(.52f * tall / scene.note.height(), .54f * tall / scene.note.width());
-        x -= scene.note.exactCenterX() * k;
-        y -= scene.note.exactCenterY() * k + unit;
-        spot.set(x, y, x + note.getWidth() * k, y + note.getHeight() * k);
-        c.drawBitmap(note, null, spot, p);
+        c.drawBitmap(b.ring, null, spot, p);
+        float k = Math.min(.52f * tall / b.solid.height(), .54f * tall / b.solid.width());
+        x -= b.solid.exactCenterX() * k;
+        y -= b.solid.exactCenterY() * k + tall / 90;
+        spot.set(x, y, x + b.picture.getWidth() * k, y + b.picture.getHeight() * k);
+        c.drawBitmap(b.picture, null, spot, p);
         return true;
     }
 
@@ -490,7 +510,7 @@ final class LevelHud {
         want.add(new String[] {"Fld/StatusBg", MARIO});
         want.add(new String[] {"Cmn/SelectCur", EXIT});
         want.add(new String[] {"Cmn/IconInfo", FRAME});
-        want.add(new String[] {"ItemIcon/ItemIcon", NOTE});
+        for (String t : new String[] {NOTE, BOOK}) want.add(new String[] {"ItemIcon/ItemIcon", t});
         want.add(new String[] {"Pnl/PNL_Fld", CARD});
         want.add(new String[] {"Fld/" + newIcon(gameDir, language), NEW});
         for (String l : LAYERS) want.add(new String[] {"WorldTran/" + code + "_" + l, code + "_" + l});
@@ -512,11 +532,14 @@ final class LevelHud {
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
-                if (b == null && t.equals(NOTE)) continue;
+                if (b == null && (t.equals(NOTE) || t.equals(BOOK))) continue;
                 if (b == null) return null;
                 s.art.put(t, trim(b));
             }
-        if (s.art.containsKey(NOTE)) s.note = solid(s.art.get(NOTE), 200);
+        if (s.art.containsKey(NOTE) && s.art.containsKey(BOOK)) {
+            s.note = new Round(s.art.get(FRAME), s.art.get(NOTE));
+            s.book = new Round(s.art.get(FRAME), s.art.get(BOOK));
+        }
         s.back = back(s, dir, code, paper, w, h, u);
         return s;
     }
@@ -567,7 +590,7 @@ final class LevelHud {
         nine(c, frame, MARGIN * u, MARGIN * u, title * u, TITLE_H * u, .5f * u, p);
         nine(c, frame, MARGIN * u, ROOM_Y * u, (right - MARGIN) * u, ROOM_H * u, .6f * u, p);
         nine(c, frame, MARGIN * u, LEVEL_Y * u, level * u, (bottom - LEVEL_Y) * u, .6f * u, p);
-        nine(c, frame, (right - side) * u, LEVEL_Y * u, side * u, (bottom - LEVEL_Y - 92) * u, .45f * u, p);
+        nine(c, frame, (right - side) * u, LEVEL_Y * u, side * u, (bottom - LEVEL_Y - foot(s, u)) * u, .45f * u, p);
         GameFont.Font f = GameFont.pick(GameFont.get(GameFont.POP_L), s.map.name);
         if (f != null) name(c, f, s.map.name, (MARGIN + title / 2) * u, (MARGIN + TITLE_H / 2 - 9) * u, (title - 74) * u, u, p);
         return out;
@@ -1679,7 +1702,7 @@ final class LevelHud {
             stamp(s.art.get(FRAME), filters[i].centerX(), filters[i].centerY(), size, .5f, p);
             stamp(s.art.get(icon[i]), filters[i].centerX(), filters[i].centerY() - u, size * (i == 1 ? .36f : .56f), .5f, p);
         }
-        float x = right() - (roundSettings() ? settings.width() / u + 64 : 40), y = MARGIN + 66;
+        float x = right() - 40, y = MARGIN + 66;
         if (s.map.bigStar >= 0) {
             stamp(s.art.get(state.flag(s.map.bigStar) ? "PaintStar.0" + s.area : "PaintStar.07"), (x - 10) * u, y * u, 88 * u, .5f, paint);
             x -= 94;
@@ -1712,18 +1735,18 @@ final class LevelHud {
         int[][] all = {spots, toads, things};
         int rows = 0;
         for (int[] n : all) if (n[1] > 0) rows++;
-        float left = right() - side(), room = bottom() - LEVEL_Y - 144, gap = COUNTERS / 3, middle = LEVEL_Y + 14 + room / 2, y = middle - gap * (rows - 1) / 2, wide = (card ? side() - 140 : side() - 24) - 82;
+        float left = right() - side(), room = bottom() - LEVEL_Y - foot(s, u) - 52, small = Math.min(1, room / COUNTERS), gap = Math.min(COUNTERS / 3, room / Math.max(rows, 1)), middle = LEVEL_Y + 14 + room / 2, y = middle - gap * (rows - 1) / 2, wide = (card ? side() - 140 : side() - 24) - 82;
         for (int i = 0; i < 3; i++) {
             if (all[i][1] == 0) continue;
             if (i == 0) stampSpot(s, (left + 48) * u, y * u, gap * .62f * u);
             else stamp(s.art.get(icon[i]), (left + 48) * u, y * u, gap * .95f * u, .5f, paint);
             Bitmap b = text(all[i][0] + "/" + all[i][1], 0xFFFFFF, 0);
-            if (b != null) stamp(b, (left + 82) * u, y * u, tall(50 * u, wide * u, b), 0, paint);
+            if (b != null) stamp(b, (left + 82) * u, y * u, tall(Math.min(50, .95f * gap) * u, wide * u, b), 0, paint);
             y += gap;
         }
         if (!card) return;
-        stamp(s.art.get(CARD), (right() - 76) * u, (middle - 9) * u, 112 * u, .5f, paint).turn = -6;
-        stamp(s.art.get(NEW), (right() - 80) * u, (middle + 43) * u, tall(40 * u, 100 * u, s.art.get(NEW)), .5f, paint);
+        stamp(s.art.get(CARD), (right() - 76) * u, (middle - 9 * small) * u, 112 * small * u, .5f, paint).turn = -6;
+        stamp(s.art.get(NEW), (right() - 80) * u, (middle + 43 * small) * u, tall(40 * small * u, 100 * small * u, s.art.get(NEW)), .5f, paint);
     }
 
     boolean down(float x, float y) {
