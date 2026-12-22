@@ -353,7 +353,7 @@
     <string name="packs_delete_confirm">Supprimer ce pack de l\'appareil ?</string>
     <string name="packs_details">Détails</string>
     <string name="packs_order">Ordre de chargement</string>
-    <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser ≡ pour déplacer un pack. À la manette, prenez-le avec A et déplacez-le vers le haut ou le bas.</string>
+    <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser les taches de peinture au bout de la ligne, à droite, pour déplacer un pack. À la manette, prenez-le avec A et déplacez-le vers le haut ou le bas.</string>
     <string name="packs_order_moving">Déplacement : haut / bas, appuie à nouveau pour le poser</string>
     <string name="packs_order_over">Par-dessus %1$s</string>
     <plurals name="packs_order_files">

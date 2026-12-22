@@ -349,7 +349,7 @@
     <string name="packs_delete_confirm">Dit pack van het apparaat verwijderen?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Laadvolgorde</string>
-    <string name="packs_order_note">Pakketten laden van boven naar beneden. Als twee pakketten hetzelfde veranderen, wint de onderste. Sleep ≡ om een pakket te verplaatsen. Met een controller: pak het op met A en beweeg het omhoog of omlaag.</string>
+    <string name="packs_order_note">Pakketten laden van boven naar beneden. Als twee pakketten hetzelfde veranderen, wint de onderste. Sleep de verfvlekken rechts in de rij om een pakket te verplaatsen. Met een controller: pak het op met A en beweeg het omhoog of omlaag.</string>
     <string name="packs_order_moving">Verplaatsen: omhoog / omlaag, druk nog eens om hem neer te zetten</string>
     <string name="packs_order_over">Boven %1$s</string>
     <plurals name="packs_order_files">

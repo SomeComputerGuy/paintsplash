@@ -355,7 +355,7 @@
     <string name="packs_delete_confirm">Delete this pack from the device?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Loading order</string>
-    <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Drag ≡ to move a pack. With a controller, pick it up with A and move it up or down.</string>
+    <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Drag the paint blobs at the right end of a row to move that pack. With a controller, pick it up with A and move it up or down.</string>
     <string name="packs_order_moving">Moving: up / down, press again to put it down</string>
     <string name="packs_order_over">Over %1$s</string>
     <plurals name="packs_order_files">

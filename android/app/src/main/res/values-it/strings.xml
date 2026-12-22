@@ -353,7 +353,7 @@
     <string name="packs_delete_confirm">Eliminare questo pacchetto dal dispositivo?</string>
     <string name="packs_details">Dettagli</string>
     <string name="packs_order">Ordine di caricamento</string>
-    <string name="packs_order_note">I pacchetti si caricano dall\'alto in basso. Se due pacchetti cambiano la stessa cosa, vince quello più in basso. Trascina ≡ per spostare un pacchetto. Con un controller, prendilo con A e spostalo su o giù.</string>
+    <string name="packs_order_note">I pacchetti si caricano dall\'alto in basso. Se due pacchetti cambiano la stessa cosa, vince quello più in basso. Trascina le macchie di vernice all\'estremità destra della riga per spostare un pacchetto. Con un controller, prendilo con A e spostalo su o giù.</string>
     <string name="packs_order_moving">Spostamento: su / giù, premi di nuovo per posarlo</string>
     <string name="packs_order_over">Sopra %1$s</string>
     <plurals name="packs_order_files">

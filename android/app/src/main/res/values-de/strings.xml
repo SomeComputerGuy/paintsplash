@@ -353,7 +353,7 @@
     <string name="packs_delete_confirm">Dieses Paket vom Gerät löschen?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Ladereihenfolge</string>
-    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ziehe ≡, um ein Paket zu verschieben. Mit einem Controller: mit A aufnehmen und nach oben oder unten bewegen.</string>
+    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ziehe die Farbkleckse am rechten Ende der Zeile, um ein Paket zu verschieben. Mit einem Controller: mit A aufnehmen und nach oben oder unten bewegen.</string>
     <string name="packs_order_moving">Verschieben: hoch / runter, nochmal drücken zum Ablegen</string>
     <string name="packs_order_over">Über %1$s</string>
     <plurals name="packs_order_files">

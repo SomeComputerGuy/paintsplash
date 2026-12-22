@@ -349,7 +349,7 @@
     <string name="packs_delete_confirm">Apagar este pacote do dispositivo?</string>
     <string name="packs_details">Detalhes</string>
     <string name="packs_order">Ordem de carregamento</string>
-    <string name="packs_order_note">Os pacotes carregam de cima para baixo. Quando dois pacotes mudam a mesma coisa, ganha o de baixo. Arrasta ≡ para mover um pacote. Com um comando, pega nele com A e move-o para cima ou para baixo.</string>
+    <string name="packs_order_note">Os pacotes carregam de cima para baixo. Quando dois pacotes mudam a mesma coisa, ganha o de baixo. Arrasta as manchas de tinta na ponta direita da linha para mover um pacote. Com um comando, pega nele com A e move-o para cima ou para baixo.</string>
     <string name="packs_order_moving">A mover: cima / baixo, prime outra vez para o largares</string>
     <string name="packs_order_over">Acima de %1$s</string>
     <plurals name="packs_order_files">

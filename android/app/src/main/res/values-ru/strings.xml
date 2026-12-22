@@ -353,7 +353,7 @@
     <string name="packs_delete_confirm">Удалить этот пак с устройства?</string>
     <string name="packs_details">Подробности</string>
     <string name="packs_order">Порядок загрузки</string>
-    <string name="packs_order_note">Пакеты загружаются сверху вниз. Если два пакета меняют одно и то же, побеждает нижний. Перетащите ≡, чтобы переместить пакет. С геймпадом: возьмите его кнопкой A и двигайте вверх или вниз.</string>
+    <string name="packs_order_note">Пакеты загружаются сверху вниз. Если два пакета меняют одно и то же, побеждает нижний. Чтобы переместить пакет, перетащите пятна краски в правом конце строки. С геймпадом: возьмите его кнопкой A и двигайте вверх или вниз.</string>
     <string name="packs_order_moving">Перемещение: вверх / вниз, нажмите снова, чтобы поставить</string>
     <string name="packs_order_over">Над %1$s</string>
     <plurals name="packs_order_files">

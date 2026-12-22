@@ -353,7 +353,7 @@
     <string name="packs_delete_confirm">¿Borrar este paquete del dispositivo?</string>
     <string name="packs_details">Detalles</string>
     <string name="packs_order">Orden de carga</string>
-    <string name="packs_order_note">Los paquetes se cargan de arriba abajo. Si dos paquetes cambian lo mismo, gana el de abajo. Arrastra ≡ para mover un paquete. Con un mando, cógelo con A y muévelo arriba o abajo.</string>
+    <string name="packs_order_note">Los paquetes se cargan de arriba abajo. Si dos paquetes cambian lo mismo, gana el de abajo. Arrastra las manchas de pintura del extremo derecho de la fila para mover un paquete. Con un mando, cógelo con A y muévelo arriba o abajo.</string>
     <string name="packs_order_moving">Moviendo: arriba / abajo, pulsa otra vez para soltarlo</string>
     <string name="packs_order_over">Encima de %1$s</string>
     <plurals name="packs_order_files">
