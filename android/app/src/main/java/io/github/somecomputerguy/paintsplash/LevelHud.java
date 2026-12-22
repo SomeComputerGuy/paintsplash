@@ -313,6 +313,7 @@ final class LevelHud {
         for (LevelMap.Room r : m.rooms) {
             for (LevelMap.Person p : r.people.values()) offered[0] |= toad(p.kind) != null && (spoilers || p.matters(state));
             for (LevelMap.Mark k : r.marks) {
+                if (state.flag(k.flag)) continue;
                 offered[1] |= k.kind == LevelMap.SPOT;
                 offered[2] |= k.kind == LevelMap.THING && spoilers;
             }
