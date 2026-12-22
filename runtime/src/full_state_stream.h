@@ -8,6 +8,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <unistd.h>
 #include <vector>
 #include <zstd.h>
 namespace ss {
@@ -52,7 +53,7 @@ public:
         return true;
     }
     bool finish() {
-        return flush() && good && fseek(file,0,SEEK_SET)==0 && fwrite(&header,sizeof header,1,file)==1 && fflush(file)==0;
+        return flush() && good && fseek(file,0,SEEK_SET)==0 && fwrite(&header,sizeof header,1,file)==1 && fflush(file)==0 && fsync(fileno(file))==0;
     }
 };
 class FullStateBlockReader {
