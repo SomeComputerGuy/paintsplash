@@ -355,9 +355,10 @@ final class LevelHud {
         LevelMap m = scene.map;
         java.util.Arrays.fill(offered, false);
         for (LevelMap.Room r : m.rooms) {
-            for (LevelMap.Person p : r.people.values()) offered[0] |= toad(p.kind) != null && p.matters(state);
+            offered[0] |= sought(r);
             for (LevelMap.Mark k : r.marks) {
                 if (state.flag(k.flag)) continue;
+                offered[0] |= k.kind == LevelMap.HIDING && spoilers && k.matters(state);
                 offered[1] |= k.kind == LevelMap.SPOT;
                 offered[2] |= k.kind == LevelMap.THING && spoilers;
             }
@@ -1436,7 +1437,7 @@ final class LevelHud {
             for (LevelMap.Mark o : r.marks) k = 31 * k + (state.flag(o.flag) ? 1 : 0) + (o.matters(state) ? 2 : 0);
             for (LevelMap.Pipe o : r.pipes) k = 31 * k + (o.matters(state) ? 1 : 0);
             for (LevelMap.Pipe o : r.bars) k = 31 * k + (o.matters(state) ? 1 : 0);
-            for (LevelMap.Person p : r.people.values()) k = 31 * k + (p.matters(state) ? 1 : 0);
+            k = 31 * k + (sought(r) ? 1 : 0);
             k = 31 * k + (heals(r) ? 1 : 0);
         }
         for (LevelMap.Toad t : m.toads) k = 31 * k + (t.matters(state) ? 1 : 0);
@@ -1564,6 +1565,7 @@ final class LevelHud {
                 markers.add(k);
             }
             if (m.kind == LevelMap.BONUS && !got && s.art.containsKey(BONUS)) markers.add(marker(s.art.get(BONUS), x, y, 54 * u, .6f, .95f));
+            if (m.kind == LevelMap.HIDING && shown[0] && spoilers) markers.add(marker(s.art.get(toad(m.colour)), x, y, 60 * u, .6f, .95f));
             if (markers.size() > n) markers.get(n).faint = g.hides(p, m.x, m.y, m.z);
         }
         int gates = 0;
@@ -1663,6 +1665,17 @@ final class LevelHud {
         return null;
     }
 
+    private String sign(LevelMap.Person who) { return who == null || !who.matters(state) ? null : toad(who.kind); }
+
+    private boolean sought(LevelMap.Room r) {
+        if (r != here) {
+            for (LevelMap.Person p : r.people.values()) if (sign(p) != null) return true;
+            return false;
+        }
+        for (int i = 0; i < state.people(); i++) if (personY(i) > LOST && sign(r.people.get(state.person(i))) != null) return true;
+        return false;
+    }
+
     private void crowd(Scene s, Plan p, float u) {
         int was = crowd;
         crowd = 0;
@@ -1675,8 +1688,7 @@ final class LevelHud {
                 z = -y;
                 y = 0;
             }
-            LevelMap.Person who = here.people.get(state.person(i));
-            String icon = !shown[0] || who == null || !who.matters(state) ? null : toad(who.kind);
+            String icon = shown[0] ? sign(here.people.get(state.person(i))) : null;
             if (icon != null && y > LOST) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
             if (healer(i)) heal(s, p, g, x, y, z, was, u);
         }

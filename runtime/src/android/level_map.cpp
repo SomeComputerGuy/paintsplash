@@ -494,6 +494,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_R2_KinopioTunic", "KNP_RED_Special_KT", "gf_r2_goalstarmove_flg gf_ext_kknp_gate !gf_ext_kknp_rd_inrbmap"},
     {"Fld_Y1_MountainGate", "KNP01", "!gf_y1_rightgate_flg | gf_y1_rightgate_flg !gf_y1_maingate_flg gs_y1_repairevent_flg=4 | gf_y1_rightgate_flg gf_y1_maingate_flg gf_y1_yellowgatekeeper_flg !gf_y1_knpleavepost_flg | gf_y1_knpleavepost_flg !gf_y1_kknp_remember_flg | gf_y1_kknp_remember_flg gf_ext_kknp_gate !gf_ext_kknp_yl_inrbmap"},
     {"Fld_Y1_KinopioRoom", "KNP03", "gf_y1_rightgate_flg !gf_y1_maingate_flg gs_y1_repairevent_flg=0-3"},
+    {"Fld_O1_DigSite", "KNP_Permit", "gf_y3_digpermit_flg gs_o1_eventstep_flg=0"},
     {"Fld_O1_DigSite", "KNP_Bury", "gs_o1_eventstep_flg=2-8"},
     {"Fld_O1_LateralLift", "KNP_Hidden", "!gf_o1_knphidden_flg"},
     {"Fld_G1_SadKinopio", "PFKNP", "!gf_ext_pfknp_back"},
@@ -503,20 +504,43 @@ constexpr Key kKeyPeople[] = {
     {"Fld_Y4_DesertPrison", "CafeKinopio", "gs_y4_cafekinopiostate=3"},
     {"Fld_Y4_ParasolKinopio", "CafeKinopio", "gs_y4_cafekinopiostate=1"},
     {"Fld_Y4_SilentZone", "CafeKinopio", "gs_y4_cafekinopiopartystate=2"},
-    {"Fld_B3_DiningRoom", "KNP_manager", "!gf_b3_attainghost_flg !gf_b3_teapotnothing_flg !gf_b3_askteapot_flg"},
+    {"Fld_B2_SeaFestival", "KNP_MC", "gs_b2_knp_searchout_game_flg=0-1 | gs_b2_knp_searchout_game_flg=2 gs_b2_knp01_searchout_state_flg=3 gs_b2_knp02_searchout_state_flg=3 gs_b2_knp03_searchout_state_flg=3 gs_b2_knp04_searchout_state_flg=3 gs_b2_knp05_searchout_state_flg=3 | gs_b2_knp_searchout_game_flg=3 gs_b2_knp_shuffle_game_flg=0-4"},
+    {"Fld_B2_BigWave", "KNP_B", "gs_b2_kknp_stranding_flg=2 gf_ext_kknp_gate !gf_ext_kknp_bl_inrbmap"},
+    {"Fld_B3_DiningRoom", "KNP_manager", "gf_b3_ghostcollected_flg !gf_b3_attainghost_flg !gf_b3_teapotnothing_flg !gf_b3_askteapot_flg"},
+    {"Fld_B3_Front", "KNP_front", "gf_b3_ghostcollected_flg gf_b3_askteapot_flg !gf_b3_teapotnothing_flg !gf_b3_attainghost_flg"},
+    {"Fld_B3_OutSide", "KNP_303", "cf_b3_getbirdcage_flg !cf_b3_getbird_flg !gf_b3_ghostcollected_flg"},
     {"Fld_B3_SecondFloor", "GKNP_201", "!gf_b3_ghostcollected_flg"},
     {"Fld_B3_Room202", "GKNP_202", "!gf_b3_ghostcollected_flg"},
     {"Fld_B3_Room203", "GKNP_203", "!gf_b3_ghostcollected_flg"},
     {"Fld_B3_Room301", "GKNP_301", "!gf_b3_ghostcollected_flg"},
     {"Fld_B3_Library", "GKNP_302", "!gf_b3_ghostcollected_flg"},
     {"Fld_B3_Room303", "GKNP_303", "!gf_b3_ghostcollected_flg"},
+    {"Fld_O3_CraneArea", "EKNP_MGR", "!gf_ext_o2_locomotivedeparture gs_o3_eknp_manager_flg=0 | gf_ext_o2_locomotivedeparture gs_o3_eknp_manager_flg=0-1 | gs_o3_repairstate_flg=1 !gf_ext_o3_locomotivedeparture"},
+    {"Fld_O3_CraneArea", "EKNP_CRN", "gf_ext_o2_locomotivedeparture gs_o3_craneknp_flg=1 gs_o3_trainboilerback_flg=5"},
+    {"Fld_O4_Hall", "Garcon_KNP", "gf_ext_o3_locomotivedeparture !gf_o4_garcon_move_door_flg | gf_o4_clear_hall_flg !gf_o4_first_enter_viproom_flg"},
+    {"Fld_O4_Kitchen", "KNP_01", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=0 | gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=2 | gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=6"},
+    {"Fld_O4_Kitchen", "KNP_02", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=0-1"},
+    {"Fld_O4_Kitchen", "KNP_03", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=2-3"},
     {"Fld_O4_Kitchen", "Chef_KNP", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg"},
-    {"Fld_V2_VioletPort", "CaptainKinopio", "gs_v2_violetport_flg=2-3"},
+    {"Fld_V2_VioletPort", "CaptainKinopio", "gs_v2_violetport_flg=3"},
+    {"Fld_V2_VioletPort", "CrewKinopio3", "gs_v2_violetport_flg=5 !gf_wm_v2_to_v3"},
+    {"Fld_V2_VioletPort", "RescueRCKYellow06", "@yellow6 !gf_v2_violetportrescuekinopio06_flg"},
+    {"Fld_V2_VioletPort", "RescueRCKYellow07", "@yellow7 !gf_v2_violetportrescuekinopio07_flg"},
+    {"Fld_V2_VioletPort", "RescueRCKYellow08", "@yellow8 !gf_v2_violetportrescuekinopio08_flg"},
+    {"Fld_V2_VioletPort", "RescueRCKYellow09", "@yellow9 !gf_v2_violetportrescuekinopio09_flg"},
+    {"Fld_V2_VioletPort", "RescueRCKYellow10", "@yellow10 !gf_v2_violetportrescuekinopio10_flg"},
     {"Fld_V2_SmileKinoko", "CaptainKinopio", "gs_v2_tutorialstate_flg=5 !gf_v2_painkyevent_flg"},
+    {"Fld_V2_Cabin", "RCKBlue01", nullptr},
+    {"Fld_V2_Cabin", "BailingKinopio", "gs_v2_tutorialstate_flg=4 | gs_v2_pirateshipstate_flg=2"},
+    {"Fld_V3_KinopioRoom", "KNP_w01", "gs_v3_whirlingwave_flg=0-1", 'V'},
+    {"Fld_V3_UzuPort", "KNP_CAP_E", "gs_v3_whirlingwave_flg=4"},
+    {"Fld_V3_UzuPort", "KNP_CREW", "gs_v3_whirlingwave_flg=6-7"},
+    {"Fld_V4_ToudaiInside", "RescueRCKBlue22", "@blue17 gf_v4_ti_breakrsqbox_flg"},
+    {"Fld_V4_ToudaiPort", "KNP00", "gs_v4_eventphase=11-13 !gf_wm_v4_to_vb"},
     {"Fld_V4_ToudaiPort", "PKNP00", "gs_v4_eventphase=0-2"},
-    {"Fld_V4_ToudaiTop", "TT_KNP00", "gs_v4_eventphase=0-7 !gf_v4_ttopknptalked_flg"},
+    {"Fld_V4_ToudaiTop", "TT_KNP00", "gs_v4_eventphase=3 !gf_v4_ttopknptalked_flg"},
     {"Fld_V4_Waterfall", "Mori_KNP", "gs_v4_eventphase=4"},
-    {"Fld_VB_OtakaraPort", "PKNP_01", "gs_vb_otakaraport_flg=2-3 !gf_ext_getv_penkistar"},
+    {"Fld_VB_OtakaraPort", "PKNP_01", "gs_vb_otakaraport_flg=2"},
     {"Fld_B1_CatchBallHeiho", "KNP_BALL", "!gf_b1_rescue01", 'G'},
     {"Fld_B1_CatchBallHeiho", "KNP_SLIT", "!gf_b1_rescue02", 'G'},
     {"Fld_B1_RollingLemon", "KNP_ROCK_PASTE", "!gf_b1_rescue03", 'G'},
@@ -526,6 +550,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_B1_RollingLemon", "RescueRCKGreenCaptain", "gf_b1_rescue01 gf_b1_rescue02 gf_b1_rescue03 gf_b1_rescue04 gf_b1_rescue05 gf_b1_rescue06 !gf_b1_bridgecomplete_flg", 'G'},
     {"Fld_B1_CaveEntrance", "KNP_LEADER", "gs_b1_dokanevent_flg=1-3", 'G'},
     {"Fld_B2_PrivateBeach", "RCK_01", "@pink3"},
+    {"Fld_BB_CafeSpace", "Cafe_KNP", "gf_ext_getb_penkistar !gf_bb_getmagburger_flg"},
     {"Fld_BB_CafeSpace", "RCK_Locker", "@blue4"},
     {"Fld_BB_CafeSpace", "RCK_Floor", "@blue15"},
     {"Fld_BB_CafeSpace", "RCK_Masq", "@blue3"},
@@ -546,18 +571,30 @@ constexpr Key kKeyPeople[] = {
     {"Fld_BB_TrainingRoom", "RCK_02", "@blue6"},
     {"Fld_BB_TrainingRoom", "RCK_03", "@blue7"},
     {"Fld_BB_ShuffleFence", "RCK_01", "@blue13"},
-    {"Fld_O4_Hall", "RCK_B01", "@blue18"},
+    {"Fld_O4_Hall", "RCK_B01", "@blue18 !gf_ext_o3_locomotivedeparture"},
     {"Fld_R3_MagmaEntrance", "RCK_Y11", "@yellow11"},
     {"Fld_R3_MagmaPond", "RCK_R40", "@red14"},
     {"Fld_V1_Theater", "RCK", "@yellow1"},
     {"Fld_G2_BigTurnip", "RescueRCKYellowCaptain", "@yellow0 | @yellow* gs_g2_bigturnip_flg=0-1"},
     {"Fld_O2_TogeEntrance", "RescueRCKBlueCaptain", "gf_o2_trainstopheard_flg gs_o2_railrepair_flg=0-1", 'B'},
     {"Fld_GB_CircusTent", "RCKRedCaptainBall", "@red0"},
-    {"Fld_G3_BasementKiller", "Dot_RCK", "@red17"},
-    {"Fld_G3_KinopioGoal", "Dot_RCK", "@red17"},
-    {"Fld_G3_LabRoom", "Dot_RCK", "@red17"},
+    {"Fld_G3_BasementKiller", "Dot_RCK", "gs_g3_rescueprogress_flg=0", 'R'},
+    {"Fld_G3_KinopioGoal", "Dot_RCK", "gs_g3_rescueprogress_flg=1", 'R'},
     {"Fld_G4_WideDepth", "RCK_R_01", "gs_g4_fufu_redrescuekinopio_flg=0-3"},
     {"Fld_G4_NarrowDepth", "RCK_R_02", "gs_g4_trapezeredrescuekinopio_flg=0"},
+};
+
+struct Hider {
+    char colour;
+    Point at;
+    const char* when;
+};
+constexpr Hider kHiders[] = {
+    {'G', {14.8f, 15.9f, -15.9f}, "gs_b2_knp01_searchout_state_flg=1-2"},
+    {'N', {19.5f, 0, -26}, "gs_b2_knp02_searchout_state_flg=1-2"},
+    {'N', {18, 0, 63.6f}, "gs_b2_knp03_searchout_state_flg=1-2"},
+    {'G', {75.5f, 3, -43.5f}, "gs_b2_knp04_searchout_state_flg=1-2"},
+    {'N', {-11, -1.1f, 71.5f}, "gs_b2_knp05_searchout_state_flg=1-2"},
 };
 
 struct Heals {
@@ -617,7 +654,7 @@ struct Carried {
 };
 constexpr Carried kCarried[] = {
     {"Fld_TN_YellowArea", "WhiteKNP", {28, 0, 0}, "gs_tn_openingseq_flg=6-7"},
-    {"Fld_O3_CraneArea", "WhiteKNPWhole", {-67.4f, 29.5f, -24.5f}, "gs_o3_craneknp_flg=0"},
+    {"Fld_O3_CraneArea", "WhiteKNPWhole", {-67.4f, 29.5f, -24.5f}, "gf_ext_o2_locomotivedeparture gs_o3_craneknp_flg=0"},
     {"Fld_B3_Room302", "White51", {-2.95f, 1.25f, -10.5f}, "!gf_b3_ghostcollected_flg"},
     {"Fld_RB_WhiteBackGround", "White01", {0, kNowhere, 0}, ""},
     {"Fld_RB_WhiteBackGround", "White03", {0, kNowhere, 0}, ""},
@@ -1149,7 +1186,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     std::map<std::string, int32_t> flags, scores;
     {
         Elf e(unpacked(data + "data_switch_data.elf.lz"));
-        for (auto [table, to] : {std::pair{"gfSwitchTable__4data", &flags}, {"gsSwitchTable__4data", &scores}}) {
+        for (auto [table, to] : {std::pair{"gfSwitchTable__4data", &flags}, {"cfSwitchTable__4data", &flags}, {"gsSwitchTable__4data", &scores}}) {
             Elf::Symbol s = e.symbol(table);
             for (uint32_t i = 0; i + 8 <= s.size; i += 8) to->emplace(lower(e.string(s.at + i)), (int32_t)e.word(s.at + i + 4));
         }
@@ -1302,7 +1339,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             int32_t taken = -1;
             for (const char* end : kVersions)
                 if (auto f = objects[id + end].find(name); taken < 0 && f != objects[id + end].end()) taken = f->second;
-            mark(Star, p, taken, angle, c != std::string::npos && strchr("RBYGOV", name[c]) ? name[c] : course[0]);
+            mark(Star, p, taken, angle, c != std::string::npos && strchr("RBYGOV", name[c]) ? name[c] : course[0], rules(id == "Fld_G3_LabRoom" ? "gf_g3_goalstar_state_flg" : "", flag, score));
         };
         std::map<std::string, Point> at;
         std::set<std::string> rides;
@@ -1378,7 +1415,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 Person who{p.name, person(p.id), {}};
                 if (int n = rescued(p.name); n >= 0 && (!together || (n - kRescue) % 64 == 0)) who.when = {{Rule{n, 0, 0}}};
                 for (const Key& k : kKeyPeople)
-                    if (id == k.room && p.name == k.name) who.when = rules(k.when, flag, score), who.kind = k.kind ? k.kind : who.kind;
+                    if (id == k.room && p.name == k.name) who.when = k.when ? rules(k.when, flag, score) : When{}, who.kind = k.kind ? k.kind : who.kind;
                 if (who.when.empty()) continue;
                 if (int team = who.when[0][0].what - kRescue; team >= 0) who.kind = kTeamKind[team / 64];
                 if (!who.kind) who.kind = 'N';
@@ -1484,6 +1521,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const Placed& p : solids[id])
             if (p.id.find("BLOCK_SAVE") != std::string::npos) mark(Save, p.at, -1);
             else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
+        if (id == "Fld_B2_SeaFestival")
+            for (const Hider& k : kHiders) mark(Hiding, k.at, -1, 0, k.colour, rules(k.when, flag, score));
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         if (flat(room)) {
             room.side = true;
