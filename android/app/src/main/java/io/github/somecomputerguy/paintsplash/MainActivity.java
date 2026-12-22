@@ -1801,7 +1801,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.view.Display second = secondDisplay(), tv = tvDisplay();
         Pictures was = pictures, wanted = wantedPictures();
         pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null, drcDisplay.joined(), tvOut),
-                (Native.gameState & Native.STATE_OFF_TV) != 0);
+                (Native.gameState & (wanted.one() ? Native.STATE_OFF_TV : Native.STATE_OFF_TV_OURS)) != 0);
         if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
         tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
         if (libraryLoaded) sendDrcShape();
