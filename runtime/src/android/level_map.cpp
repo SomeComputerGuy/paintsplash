@@ -996,9 +996,10 @@ Mesh parts(const Mesh& all, Wanted wanted) {
         while (to[i] != i) i = to[i] = to[to[i]];
         return i;
     };
+    std::vector<uint8_t> takes;
+    for (const Node& n : all.nodes) takes.push_back(wanted(n.name));
     for (const Face& f : all.faces) {
-        const Node& n = all.nodes[f.node];
-        if (!wanted(n.name)) continue;
+        if (!takes[f.node]) continue;
         const int me = (int)to.size();
         to.push_back(me);
         for (const Point& p : f.p) {
