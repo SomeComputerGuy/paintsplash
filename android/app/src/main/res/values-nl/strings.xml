@@ -2,8 +2,6 @@
 <resources>
     <string name="controls_classic">Klassiek</string>
     <string name="controls_flexible">Flexibel</string>
-    <string name="drc_in_layout">In indeling</string>
-    <string name="drc_second_display">Tweede scherm</string>
     <string name="drc_shape_fit">Passend</string>
     <string name="drc_shape_stretch">Uitrekken</string>
     <string name="drc_shape_extend">Uitbreiden</string>
@@ -92,8 +90,6 @@
     <string name="opt_controls_edit_hint">Knoppen verplaatsen, vergroten en verbergen; dekking instellen</string>
     <string name="opt_controls_style">Stijl van besturing op scherm</string>
     <string name="opt_controls_style_hint">Flexibel: er verschijnt een stick waar je duim neerkomt. De linkerhelft beweegt, de rechterhelft draait de camera.</string>
-    <string name="opt_drc_display">GamePad-scherm</string>
-    <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten.</string>
     <string name="opt_tv_role">Dit apparaat met een tv</string>
     <string name="opt_tv_role_hint">GamePad: het spel op de tv, het GamePad-beeld hier. Hier spelen: het GamePad-beeld op de tv. Weggelegd: alles op de tv, dit scherm donker.</string>
     <string-array name="tv_roles">
@@ -136,18 +132,8 @@
     <string name="opt_language">Speltaal</string>
     <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en de app; geldt na een herstart</string>
     <string name="opt_last_slot">Laatste sessie</string>
-    <string name="opt_layout">Schermindeling</string>
     <string name="opt_single">Eén-schermmodus</string>
-    <string name="opt_single_hint">Het hele spel in één beeld, zoals „Speel op de GamePad” in het spel. Automatisch: als er maar één scherm is. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
-    <string-array name="single_modes">
-        <item>Automatisch</item>
-        <item>AAN</item>
-        <item>UIT</item>
-    </string-array>
-    <string name="opt_layout_single_hint">Niet gebruikt in de één-schermmodus: er is maar één beeld.</string>
-    <string name="opt_layout_hint">Inzet: het andere beeld klein midden boven. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
-    <string name="layout_on_select">GamePad op Select</string>
-    <string name="opt_layout_select_hint">Inzet: het andere beeld klein midden boven. GamePad op Select: druk op Select om het te zien. Op aanvraag: een schermknop toont het.</string>
+    <string name="opt_single_hint">Het hele spel in één beeld, zoals „Speel op de GamePad” in het spel. Het andere scherm wordt niet gebruikt. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op Start drukken doet hetzelfde.</string>
@@ -300,13 +286,6 @@
         <item>Elke 2 min</item>
         <item>Elke 5 min</item>
         <item>Elke 10 min</item>
-    </string-array>
-    <string-array name="layouts">
-        <item>GamePad-inzet</item>
-        <item>Naast elkaar</item>
-        <item>GamePad op +</item>
-        <item>Tv-inzet</item>
-        <item>Op aanvraag</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Altijd</item>
@@ -588,7 +567,6 @@
     <string name="pad_preparing_code">Spelcode voor %1$s voorbereiden: %2$d%%</string>
     <string name="pad_what_code">de spelcode</string>
     <string name="tv_setup_screen">Of zonder spelbestanden hier: kies “Het scherm van een ander apparaat zijn”. Een telefoon of tablet met de app en je spel draait het dan en is de GamePad; deze tv toont het spel en speelt zijn geluid.</string>
-    <string name="drc_game_there">Tv-beeld</string>
     <string name="pad_code_title_other">%1$s bereidt zijn spelcode voor</string>
     <string name="pad_code_offer">%1$s bereidt de spelcode zelf voor, wat daar lang kan duren: tot een uur op een tv-box. Dit apparaat kan het in een paar minuten en het opsturen. Hier voorbereiden?</string>
     <string name="pad_code_prepare">Hier voorbereiden</string>
@@ -668,8 +646,6 @@
         <item>Liggend</item>
         <item>Liggend omgekeerd</item>
     </string-array>
-    <string name="opt_layout_off_hint">Niet gebruikt zolang het tweede scherm het GamePad-beeld of tv-beeld toont.</string>
-    <string name="opt_second_screen_off_hint">Alleen gebruikt als het tweede scherm het GamePad-beeld toont (GamePad-scherm: Tweede scherm).</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_group_saving">Opslaan</string>

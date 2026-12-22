@@ -5,8 +5,6 @@
     <!-- options menu -->
     <string name="controls_classic">Классика</string>
     <string name="controls_flexible">Гибкие</string>
-    <string name="drc_in_layout">В раскладке</string>
-    <string name="drc_second_display">Второй экран</string>
     <string name="drc_shape_fit">Вписать</string>
     <string name="drc_shape_stretch">Растянуть</string>
     <string name="drc_shape_extend">Расширить</string>
@@ -96,8 +94,6 @@
     <string name="opt_controls_edit_hint">Двигать, масштабировать и скрывать кнопки; менять прозрачность</string>
     <string name="opt_controls_style">Стиль кнопок на экране</string>
     <string name="opt_controls_style_hint">Гибкий: стик появляется там, где коснулся палец. Левая половина — движение, правая поворачивает камеру.</string>
-    <string name="opt_drc_display">Экран GamePad</string>
-    <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран.</string>
     <string name="opt_tv_role">Это устройство с телевизором</string>
     <string name="opt_tv_role_hint">GamePad: игра на телевизоре, картинка GamePad здесь. Играть здесь: картинка GamePad на телевизоре. Отложено: всё на телевизоре, этот экран тёмный.</string>
     <string-array name="tv_roles">
@@ -140,18 +136,8 @@
     <string name="opt_language">Язык игры</string>
     <string name="opt_language_hint">Язык вашей копии игры, для игры и приложения; применяется после перезапуска</string>
     <string name="opt_last_slot">Последний сеанс</string>
-    <string name="opt_layout">Раскладка экрана</string>
     <string name="opt_single">Режим одного экрана</string>
-    <string name="opt_single_hint">Вся игра на одной картинке, как «Только GamePad» в игре. Автоматически: если экран один. Во время игры меняется, когда Марио может ходить.</string>
-    <string-array name="single_modes">
-        <item>Автоматически</item>
-        <item>ВКЛ</item>
-        <item>ВЫКЛ</item>
-    </string-array>
-    <string name="opt_layout_single_hint">Не используется в режиме одного экрана: картинка одна.</string>
-    <string name="opt_layout_hint">Внутри: другая картинка маленькая сверху по центру. GamePad на +: нажмите +, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
-    <string name="layout_on_select">GamePad на Select</string>
-    <string name="opt_layout_select_hint">Внутри: другая картинка маленькая сверху по центру. GamePad на Select: нажмите Select, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
+    <string name="opt_single_hint">Вся игра на одной картинке, как «Только GamePad» в игре. Второй экран не используется. Во время игры меняется, когда Марио может ходить.</string>
     <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
     <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка Start делает то же самое.</string>
@@ -290,13 +276,6 @@
         <item>Каждые 2 мин</item>
         <item>Каждые 5 мин</item>
         <item>Каждые 10 мин</item>
-    </string-array>
-    <string-array name="layouts">
-        <item>GamePad внутри</item>
-        <item>Рядом</item>
-        <item>GamePad на +</item>
-        <item>ТВ внутри</item>
-        <item>По требованию</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Всегда</item>
@@ -583,7 +562,6 @@
     <string name="pad_preparing_code">Подготовка кода игры для %1$s: %2$d&#160;%%</string>
     <string name="pad_what_code">код игры</string>
     <string name="tv_setup_screen">Или совсем без файлов игры здесь: выберите «Быть экраном другого устройства». Телефон или планшет с приложением и вашей игрой запустит её и станет GamePad; этот телевизор покажет игру и сыграет её звук.</string>
-    <string name="drc_game_there">Картинка ТВ</string>
     <string name="pad_code_title_other">%1$s готовит свой код игры</string>
     <string name="pad_code_offer">%1$s сам готовит код игры, а там это может занять много времени: до часа на ТВ-приставке. Это устройство справится за несколько минут и отправит его. Подготовить здесь?</string>
     <string name="pad_code_prepare">Подготовить здесь</string>
@@ -665,8 +643,6 @@
         <item>Альбомная</item>
         <item>Альбомная перевёрнутая</item>
     </string-array>
-    <string name="opt_layout_off_hint">Не используется, пока второй экран показывает картинку GamePad или картинку ТВ.</string>
-    <string name="opt_second_screen_off_hint">Используется, только когда второй экран показывает картинку GamePad (Экран GamePad: Второй экран).</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_group_sound">Звук</string>
     <string name="opt_group_saving">Сохранение</string>

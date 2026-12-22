@@ -5,8 +5,6 @@
     <!-- options menu -->
     <string name="controls_classic">クラシック</string>
     <string name="controls_flexible">フレキシブル</string>
-    <string name="drc_in_layout">画面内に表示</string>
-    <string name="drc_second_display">2つ目の画面</string>
     <string name="drc_shape_fit">フィット</string>
     <string name="drc_shape_stretch">引き伸ばし</string>
     <string name="drc_shape_extend">広げる</string>
@@ -96,8 +94,6 @@
     <string name="opt_controls_edit_hint">ボタンの位置や大きさ、表示、不透明度を調整</string>
     <string name="opt_controls_style">タッチ操作のタイプ</string>
     <string name="opt_controls_style_hint">「フレキシブル」は親指を置いた位置にスティックが出ます。左半分で移動、右半分でカメラを動かします。</string>
-    <string name="opt_drc_display">GamePad画面の表示先</string>
-    <string name="opt_drc_display_hint">2つ目の画面をつないだときのGamePad画面の表示先です。</string>
     <string name="opt_tv_role">テレビ接続時のこの端末</string>
     <string name="opt_tv_role_hint">GamePad：ゲームはテレビ、GamePad画面はここに表示。ここで遊ぶ：GamePad画面をテレビに表示。置いておく：すべてテレビに表示し、この画面は暗くします。</string>
     <string-array name="tv_roles">
@@ -140,18 +136,8 @@
     <string name="opt_language">ゲームの言語</string>
     <string name="opt_language_hint">ゲームとアプリで使う言語です。再起動後に有効になります。</string>
     <string name="opt_last_slot">前回の続き</string>
-    <string name="opt_layout">画面レイアウト</string>
     <string name="opt_single">1画面モード</string>
-    <string name="opt_single_hint">ゲームの「GamePadのみであそぶ」と同じく、ゲーム全体を1つの画面に表示します。自動：画面が1つのとき。ゲーム中は、マリオが歩けるときに切り替わります。</string>
-    <string-array name="single_modes">
-        <item>自動</item>
-        <item>オン</item>
-        <item>オフ</item>
-    </string-array>
-    <string name="opt_layout_single_hint">1画面モードでは使いません。</string>
-    <string name="opt_layout_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「＋でGamePad」は＋ボタンで表示、「必要なとき」は画面のボタンで表示します。</string>
-    <string name="layout_on_select">SelectでGamePad</string>
-    <string name="opt_layout_select_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「SelectでGamePad」はSelectで表示、「必要なとき」は画面のボタンで表示します。</string>
+    <string name="opt_single_hint">ゲームの「GamePadのみであそぶ」と同じく、ゲーム全体を1つの画面に表示します。もう1つの画面は使いません。ゲーム中は、マリオが歩けるときに切り替わります。</string>
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
     <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。Startを押しても同じです。</string>
@@ -299,13 +285,6 @@
         <item>2分ごと</item>
         <item>5分ごと</item>
         <item>10分ごと</item>
-    </string-array>
-    <string-array name="layouts">
-        <item>GamePad小</item>
-        <item>並べる</item>
-        <item>＋でGamePad</item>
-        <item>テレビ小</item>
-        <item>必要なとき</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>常に表示</item>
@@ -592,7 +571,6 @@
     <string name="pad_preparing_code">%1$s用のゲームコードを準備中：%2$d%%</string>
     <string name="pad_what_code">ゲームコード</string>
     <string name="tv_setup_screen">ゲームファイルを入れずに遊ぶこともできます。「ほかの端末の画面になる」を選ぶと、アプリとゲームが入ったスマホやタブレットが本体とGamePadになり、このテレビに映像と音が出ます。</string>
-    <string name="drc_game_there">テレビ画面</string>
     <string name="pad_code_title_other">%1$sがゲームコードを準備中</string>
     <string name="pad_code_offer">%1$s側でゲームコードを準備していますが、TVボックスなどでは最大1時間ほどかかることがあります。この端末なら数分で準備して送れます。こちらで準備しますか？</string>
     <string name="pad_code_prepare">ここで準備</string>
@@ -672,8 +650,6 @@
         <item>横向き</item>
         <item>逆さの横向き</item>
     </string-array>
-    <string name="opt_layout_off_hint">2つ目の画面にGamePad画面かテレビ画面を出している間は使いません。</string>
-    <string name="opt_second_screen_off_hint">2つ目の画面にGamePad画面を出しているときだけ使えます（「GamePad画面の表示先」が「2つ目の画面」のとき）。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_group_saving">セーブ</string>

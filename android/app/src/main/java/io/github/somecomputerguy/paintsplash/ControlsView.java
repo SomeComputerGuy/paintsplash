@@ -15,7 +15,6 @@ final class ControlsView extends View {
     interface Listener {
         void onControlsChanged();
         void onOverlayMoved(float fx, float fy);
-        void onScreenToggle();
         void onLayoutEdited(String layout, float opacity);
     }
 
@@ -85,10 +84,6 @@ final class ControlsView extends View {
         controls.add(new Control(KIND_BUTTON, Native.STICK_R, "R3", true));
         controls.add(new Control(KIND_SCREEN, 0, "", false));
     }
-
-    private boolean screenButton, swapButton, drcMode;
-
-    private boolean screenButton() { return screenButton || swapButton && controlsVisible || backdropButton(); }
 
     private boolean drcBackdrop;
     private boolean backdropTouch, noController = true;
@@ -217,15 +212,6 @@ final class ControlsView extends View {
 
     private boolean backdropButton() { return drcBackdrop && noController && controlsVisible && !touchless; }
 
-    void setSwapButton(boolean on) { swapButton = on; }
-
-    void setScreenButton(boolean on, boolean drcShown) {
-        screenButton = on;
-        if (drcShown != drcMode) releaseAll();
-        drcMode = drcShown;
-        invalidate();
-    }
-
     private boolean touchless;
 
     void setTouchless(boolean on) {
@@ -235,8 +221,8 @@ final class ControlsView extends View {
     }
 
     private boolean inMode(Control c) {
-        if (c.kind == KIND_SCREEN) return screenButton();
-        return !(drcMode || backdropButton() && backdropTouch) || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
+        if (c.kind == KIND_SCREEN) return backdropButton();
+        return !(backdropButton() && backdropTouch) || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
     }
 
     private boolean editing;
@@ -974,7 +960,7 @@ final class ControlsView extends View {
 
 
     private void drawFocus(Canvas canvas) {
-        if (!focusOn || !drcMode || drcRect.isEmpty()) return;
+        if (!focusOn || drcRect.isEmpty()) return;
         pictureRect(pic);
         focusRect.set(pic.left + pictureU(focusGame.left) * pic.width(), pic.top + pictureV(focusGame.top) * pic.height(),
                 pic.left + pictureU(focusGame.right) * pic.width(), pic.top + pictureV(focusGame.bottom) * pic.height());
@@ -1013,11 +999,9 @@ final class ControlsView extends View {
                 Control c = controlAt(x, y);
                 if (c != null) {
                     if (c.kind == KIND_SCREEN) {
-                        if (backdropButton()) {
-                            backdropTouch = !backdropTouch;
-                            releaseAll();
-                            invalidate();
-                        } else listener.onScreenToggle();
+                        backdropTouch = !backdropTouch;
+                        releaseAll();
+                        invalidate();
                         return true;
                     }
                 }
@@ -1038,7 +1022,7 @@ final class ControlsView extends View {
                 } else if (drcPointer < 0 && !controllerView() && inDrc(x, y)) {
                     drcPointer = id;
                     touchDrc(true, x, y);
-                } else if (flexible && controlsVisible && !drcMode) {
+                } else if (flexible && controlsVisible) {
                     Control s = controls.get(x < getWidth() / 2f ? 5 : 6);
                     if (pointers.indexOfValue(s) < 0) {
                         s.cx = x;
@@ -1141,7 +1125,7 @@ final class ControlsView extends View {
         drawPerfHud(canvas);
         int a0 = (int) (255 * opacity);
         for (Control c : controls) {
-            if (c.kind == KIND_SCREEN && !screenButton()) continue;
+            if (c.kind == KIND_SCREEN && !backdropButton()) continue;
             if (!editing) {
                 if (!inMode(c)) continue;
                 if (!controlsVisible && c.kind != KIND_SCREEN) continue;
@@ -1195,17 +1179,8 @@ final class ControlsView extends View {
                 tmp.set(c.cx - c.w / 2, c.cy - c.h / 2, c.cx + c.w / 2, c.cy + c.h / 2);
                 canvas.drawRoundRect(tmp, c.h / 3, c.h / 3, fill);
                 canvas.drawRoundRect(tmp, c.h / 3, c.h / 3, stroke);
-                if (backdropButton()) {
-                    if (backdropTouch) drawControllerIcon(canvas, c);
-                    else drawTouchScreenIcon(canvas, c);
-                    break;
-                }
-                float iw = c.w * 0.5f, ih = c.h * 0.42f;
-                tmp.set(c.cx - iw / 2, c.cy - ih / 2, c.cx + iw / 2, c.cy + ih / 2);
-                int keep = fill.getColor();
-                if (drcMode) fill.setColor(0xFFFFFFFF);
-                canvas.drawRect(tmp, drcMode ? fill : stroke);
-                fill.setColor(keep);
+                if (backdropTouch) drawControllerIcon(canvas, c);
+                else drawTouchScreenIcon(canvas, c);
                 break;
             }
             default: {

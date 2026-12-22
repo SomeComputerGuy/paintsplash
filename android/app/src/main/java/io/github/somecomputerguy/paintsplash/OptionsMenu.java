@@ -1029,12 +1029,8 @@ final class OptionsMenu extends Dialog {
     private void perfPage() {
         pageTitle(R.string.opt_perf);
         toggle(R.string.perf_show, 0, a.prefs.getBoolean("perf_hud", false), a::setPerfHud);
-        if (a.hasSecondDisplay()) {
-            boolean bottom = MenuRules.bottomLive(true, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
-            choice(R.string.opt_perf_screen, bottom ? R.string.opt_perf_screen_hint : R.string.opt_second_screen_off_hint,
-                    a.getResources().getStringArray(R.array.menu_screens), a.perfBottom() ? 1 : 0, a::setPerfScreen);
-            if (!bottom) dimLast();
-        }
+        if (a.padWindowWanted())
+            choice(R.string.opt_perf_screen, R.string.opt_perf_screen_hint, a.getResources().getStringArray(R.array.menu_screens), a.perfBottom() ? 1 : 0, a::setPerfScreen);
         int bits = a.prefs.getInt("perf_items", PerfLine.ALL);
         for (int i = 0; i < MainActivity.PERF_BITS.length; i++) {
             int bit = MainActivity.PERF_BITS[i];
@@ -1361,46 +1357,24 @@ final class OptionsMenu extends Dialog {
 
     private void screens() {
         group(R.string.opt_page_screen);
-        boolean whole = a.singleMode();
-        choice(R.string.opt_single, R.string.opt_single_hint, a.getResources().getStringArray(R.array.single_modes), a.singleSetting(), i -> {
-            a.setSingle(i);
-            fill();
-        });
-        boolean second = !whole && a.hasSecondDisplay();
-        boolean bottom = MenuRules.bottomLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
+        if (a.singleOffered())
+            toggle(R.string.opt_single, R.string.opt_single_hint, a.singleSetting(), on -> {
+                a.setSingle(on);
+                fill();
+            });
+        boolean bottom = a.padWindowWanted();
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), i -> {
                 a.setTvRole(i);
                 fill();
             });
-        if (second) {
-            String[] where = {a.getString(R.string.drc_second_display), a.getString(R.string.drc_in_layout), a.getString(R.string.drc_game_there)};
-            choice(R.string.opt_drc_display, R.string.opt_drc_display_hint, where, a.gameOnSecondDisplay() ? 2 : a.drcOnSecondDisplay() ? 0 : 1, i -> {
-                if (i == 2) a.setGameOnSecondDisplay();
-                else a.setDrcOnSecondDisplay(i == 0);
-                fill();
-            });
-        }
-        String[] layouts = a.getResources().getStringArray(R.array.layouts);
-        if (!MainActivity.NEW_TOUCH_CONTROLS) layouts = java.util.Arrays.copyOf(layouts, MainActivity.LAYOUT_ON_DEMAND);
-        int layout = a.layoutSetting();
-        if (layout >= layouts.length) layout = MainActivity.LAYOUT_INSET;
-        boolean one = a.oneDisplay();
-        if (one) layouts[MainActivity.LAYOUT_TV] = a.getString(R.string.layout_on_select);
-        boolean layoutLive = !whole && MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay()) && !a.tvShows();
-        indentNext = second;
-        choice(R.string.opt_layout, whole ? R.string.opt_layout_single_hint : one ? R.string.opt_layout_select_hint : layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
-        if (!layoutLive) dimLast();
-        if (second || !whole && a.drcShapeApplies()) {
-            boolean live = a.drcShapeApplies();
+        if (a.drcShapeApplies()) {
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
-            indentNext = second;
-            choice(R.string.opt_drc_shape, live ? R.string.opt_drc_shape_hint : R.string.opt_second_screen_off_hint, shapes, a.drcShape(), i -> {
+            choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShape(), i -> {
                 a.setDrcShape(i);
                 fill();
             });
-            if (!live) dimLast();
         }
         if (a.levelMapApplies()) {
             boolean map = LevelHud.on(a.prefs);

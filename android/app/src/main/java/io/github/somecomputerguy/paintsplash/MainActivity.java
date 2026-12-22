@@ -49,9 +49,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final boolean NEW_TOUCH_CONTROLS = true;
 
     // screen layouts
-    static final int LAYOUT_INSET = 0, LAYOUT_SIDE = 1, LAYOUT_TV = 2, LAYOUT_DRC_LARGE = 3, LAYOUT_ON_DEMAND = 4;
     // "TV, GamePad on demand": the GamePad picture is shown instead of the TV picture (screen button)
-    private boolean drcShown;
 
     static final long LOW_MEMORY_MB = 4608;
     static final long VERY_LOW_MEMORY_MB = 3584;
@@ -439,8 +437,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0)
             Log.i(TAG, "GamePad host: − " + (action == KeyEvent.ACTION_DOWN ? "down" : "up") + " on " + (fromScreen ? "the screen device" : "the GamePad device"));
         if (code == KeyEvent.KEYCODE_BUTTON_MODE && action == KeyEvent.ACTION_UP) {
-            if (drcScreen()) menuOrBack();
-            else padMenu();  // (opened there: shown there only)
+            padMenu();  // (opened there: shown there only)
         }
         if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0) {
             padSelectDown = action == KeyEvent.ACTION_DOWN;
@@ -467,6 +464,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay == null && s == null) return;
         updateDrcDisplay();
         drcDisplay.setRemote(s);
+        updateDrcDisplay();
     }
 
     private boolean tvOut;  // the TV picture goes to another device (its screen)
@@ -476,12 +474,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.tvOutSurfaceChanged(s);
         boolean was = tvOut;
         tvOut = s != null;
+        updateDrcDisplay();
         updateLayout();
         if (was != tvOut && controls != null) applyControlsAppearance();  // (the game's buttons on the TV: hudContext)
     }
 
     /** another device shows the TV picture: this one shows the GamePad picture with the touch controls over it */
-    boolean screenRemote() { return tvOut || tvShows() && !wholeThere() || (drcDisplay != null && drcDisplay.tvShown()); }
+    boolean screenRemote() { return ownShows() == Pictures.PAD; }
 
     void padGameReceived(boolean ok) {
         if (!ok) {
@@ -1462,7 +1461,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
-        Native.setOption("one_picture", singleMode() ? 1 : 0);
+        Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
         Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();
@@ -1471,7 +1470,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final int START_LAST = 2;
     static final String[] OLD_SETTINGS = {"start_mode", "start_last_trying", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
             "controls_grid", "controls_show_sticks", "rumble_on", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
-            "l_drc_pages", "pad_zl_every", "touch_hints", "menu_screen"};
+            "l_drc_pages", "pad_zl_every", "touch_hints", "menu_screen", "drc_second_display", "second_display_game", "layout"};
 
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
@@ -1544,7 +1543,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void routePictures() {
         if (!libraryLoaded) return;
-        boolean away = tvShows(), pad = away && ownSurface != null && !drcOnOwnDisplay() && !wholeThere();
+        boolean away = tvShows(), pad = away && ownSurface != null && ownShows() == Pictures.PAD;
         if (ownGamePad && !pad) {
             Native.setOption("drc_window_tv", 0);
             Native.drcSurfaceChanged(null);
@@ -1555,13 +1554,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Native.setTvPhysical(tvOutput.width(), tvOutput.height());
             Native.surfaceChanged(tvOutput.surface());
         } else if (ownSurface != null) {
-            if (!gameOnSecondDisplay()) Native.setTvPhysical(surfaceW, surfaceH);
-            else Native.setDrcPhysical(surfaceW, surfaceH);
+            Native.setTvPhysical(surfaceW, surfaceH);
             Native.surfaceChanged(ownSurface);
         } else {
-            if (!gameOnSecondDisplay()) Native.setTvPhysical(0, 0);
-            else Native.setDrcPhysical(0, 0);
-            if (!gameOnSecondDisplay() && !drcOnSecondDisplay()) Native.setDrcPhysical(0, 0);
+            Native.setTvPhysical(0, 0);
+            if (!hasSecondDisplay()) Native.setDrcPhysical(0, 0);
             Native.surfaceDestroyed();
         }
         if (!pad) return;
@@ -1601,12 +1598,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setTvRole(int role) {
         prefs.edit().putInt("tv_role", role).apply();
         updateDrcDisplay();
-        tvShown();
     }
 
     boolean tvConnected() { return tvOutput != null && tvOutput.display() != null; }
 
-    private boolean gameOnTv() { return tvConnected() && (tvOutput.elsewhere() || tvRole() != Displays.PAD_THERE); }
+    private boolean gameOnTv() { return tvConnected() && (tvOutput.elsewhere() || pictures != null && pictures.tv != Pictures.NOTHING); }
 
     boolean tvShows() { return tvOutput != null && tvOutput.showing(); }
 
@@ -1624,11 +1620,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private DarkCover darkCover;
 
-    private boolean twoDisplays() { return drcDisplay.available() != null || tvConnected() && !tvOutput.elsewhere() && tvRole() == Displays.IN_HAND; }
-
-    private boolean wholeThere() { return putDown() || singleMode(); }
-
-    private boolean putDown() { return tvConnected() && !tvOutput.elsewhere() && tvRole() == Displays.PUT_DOWN; }
+    private boolean putDown() { return pictures != null && pictures.tv == Pictures.ONE; }
 
     int tvLines(int displayLines) { return Displays.lines(displayLines, scalePercent(prefs.getString("res_scale", "auto"))); }
 
@@ -1684,17 +1676,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private DrcDisplay drcDisplay;
 
     static void applyOrientation(Activity act, android.content.SharedPreferences p) {
-        int o = MenuRules.orientation(p.getInt("screen_orientation", -1), secondDisplay(act));
+        int o = MenuRules.orientation(p.getInt("screen_orientation", -1), secondDisplay(act, p));
         act.setRequestedOrientation(o == MenuRules.ORIENT_LANDSCAPE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : o == MenuRules.ORIENT_UPSIDE_DOWN ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
-    static boolean secondDisplay(android.content.Context c) {
-        return Displays.gamePad(c, android.view.Display.DEFAULT_DISPLAY, false, Displays.IN_HAND) != null;
+    static boolean secondDisplay(android.content.Context c, SharedPreferences p) {
+        return Pictures.second(Displays.second(c, android.view.Display.DEFAULT_DISPLAY) != null, p.getInt("single_screen", 0) == Pictures.SINGLE_ON, false);
     }
 
-    int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), secondDisplay(this)); }
+    int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), secondDisplay(this, prefs)); }
 
     void setScreenOrientation(int o) {
         prefs.edit().putInt("screen_orientation", MenuRules.pick(o, MenuRules.ORIENT_UPSIDE_DOWN + 1, MenuRules.ORIENT_AUTO)).apply();
@@ -1709,24 +1701,33 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     MenuLineup.View setupLineup() { return drcDisplay == null ? null : drcDisplay.setupLineup(); }
 
-    boolean hasSecondDisplay() { return drcDisplay != null && !onePicture && drcDisplay.available() != null; }
+    boolean hasSecondDisplay() { return pictures != null && pictures.padOn != Pictures.NO_DISPLAY; }
 
-    static final int SINGLE_AUTO = 0, SINGLE_ON = 1, SINGLE_OFF = 2;
+    private Pictures pictures;
 
-    private boolean onePicture;
+    boolean singleSetting() { return prefs.getInt("single_screen", 0) == Pictures.SINGLE_ON; }
 
-    int singleSetting() { return MenuRules.pick(prefs.getInt("single_screen", SINGLE_AUTO), SINGLE_OFF + 1, SINGLE_AUTO); }
+    boolean singleOffered() { return secondDisplay() != null && !tvOutput.elsewhere(); }
 
-    void setSingle(int i) {
-        prefs.edit().putInt("single_screen", i).apply();
+    void setSingle(boolean on) {
+        prefs.edit().putInt("single_screen", on ? Pictures.SINGLE_ON : 0).apply();
+        applyOrientation(this, prefs);
         updateDrcDisplay();
-        tvShown();
     }
 
-    boolean singleMode() {
-        int s = singleSetting();
-        return s != SINGLE_OFF && padHost == null && !tvOut && drcDisplay != null && (s == SINGLE_ON || !twoDisplays());
+    private int hereId() { return getDisplay() == null ? android.view.Display.DEFAULT_DISPLAY : getDisplay().getDisplayId(); }
+
+    private android.view.Display secondDisplay() { return Displays.second(this, hereId()); }
+
+    private android.view.Display tvDisplay() { return Displays.tv(this, hereId()); }
+
+    private Pictures wantedPictures() {
+        return Pictures.wanted(secondDisplay() != null, tvDisplay() != null, tvOutput.elsewhere(), drcDisplay.joined(), tvOut, singleSetting(), tvRole());
     }
+
+    boolean singleMode() { return drcDisplay != null && wantedPictures().one(); }
+
+    private int ownShows() { return pictures == null ? Pictures.NOTHING : pictures.ownNow(tvShows(), drcOnOwnDisplay()); }
 
     void gameStateChanged() {
         if (drcDisplay != null) drcDisplay.settingsWanted();
@@ -1735,24 +1736,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls != null && controls.inGameMenu(offTv && (Native.gameState & Native.STATE_GAME_MENU) != 0)) applyControlsAppearance();
     }
 
-    boolean drcOnSecondDisplay() { return prefs.getBoolean("drc_second_display", true); }
-
-    /** the second display shows the game picture (a TV by casting or an HDMI cable), this device the GamePad's */
-    boolean gameOnSecondDisplay() { return hasSecondDisplay() && prefs.getBoolean("second_display_game", false); }
-
-    void setDrcOnSecondDisplay(boolean on) {
-        prefs.edit().putBoolean("drc_second_display", on).putBoolean("second_display_game", false).apply();
-        updateDrcDisplay();
-        if (surfaceW > 0) Native.setTvPhysical(surfaceW, surfaceH);
-    }
-
     int drcShape() {
-        return tvShows() && !wholeThere() && !drcOnOwnDisplay() ? DrcShape.FIT : MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies());
+        return ownShows() == Pictures.PAD && !tvOut ? DrcShape.FIT : MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies());
     }
 
-    boolean drcExtendApplies() { return hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
+    boolean drcExtendApplies() { return hasSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
 
-    boolean drcShapeApplies() { return (hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay()) || padHost != null; }
+    boolean padWindowWanted() { return drcDisplay != null && wantedPictures().padOn != Pictures.NO_DISPLAY; }
+
+    boolean drcShapeApplies() { return padWindowWanted() || padHost != null; }
 
     void setDrcShape(int shape) {
         prefs.edit().putInt("drc_shape", MenuRules.pick(shape, DrcShape.EXTEND + 1, DrcShape.DEFAULT)).apply();
@@ -1782,11 +1774,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (started) MenuBackground.build(getFilesDir(), gameDir(), menuCard());
     }
 
-    void setGameOnSecondDisplay() {
-        prefs.edit().putBoolean("second_display_game", true).apply();
-        updateDrcDisplay();
-    }
-
     private void updateDrcDisplay() {
         if (drcDisplay == null) {
             tvOutput = new TvOutput(this);
@@ -1798,23 +1785,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             drcDisplay.setMenuPlace(menuPlace());
             if (tvOutput.elsewhere()) applyControlsAppearance();
         }
-        tvOutput.update(started && resumed, menusOpen > 0 || topDialog() != null);
-        boolean single = singleMode();
-        onePicture = single && (Native.gameState & Native.STATE_OFF_TV) != 0;
-        if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", single ? 1 : 0);
+        android.view.Display second = secondDisplay(), tv = tvDisplay();
+        Pictures was = pictures, wanted = wantedPictures();
+        pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null, drcDisplay.joined(), tvOut),
+                (Native.gameState & Native.STATE_OFF_TV) != 0);
+        if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
+        tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
         if (libraryLoaded) Native.setOption("drc_shape", drcShape());
-        drcDisplay.setTvPicture(gameOnSecondDisplay());
-        drcDisplay.setBanner(!started && resumed);
-        drcDisplay.setWanted(started && resumed && !onePicture && (drcOnSecondDisplay() || gameOnSecondDisplay()));
-        drcDisplay.setBlack(started && resumed && onePicture);
+        int pad = pictures.padWindow(started, resumed), art = pictures.artWindow(started, resumed);
+        drcDisplay.show(pad == Pictures.SECOND ? second : pad == Pictures.TV ? tv : null, art == Pictures.SECOND ? second : art == Pictures.TV ? tv : null);
+        if (!pictures.equals(was)) tvShown();
     }
 
-    private boolean oneDisplay, offTv;
+    private boolean oneDisplay, offTv, padShown;
 
     boolean oneDisplay() { return oneDisplay; }
 
     private boolean checkOneDisplay() {
-        return drcDisplay != null && !hasSecondDisplay() && !drcOnOwnDisplay() && !screenRemote();
+        return pictures != null && !hasSecondDisplay() && !drcOnOwnDisplay() && !screenRemote();
     }
 
     void displaysChanged() {
@@ -1824,63 +1812,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean drcOnOwnDisplay() { return drcDisplay != null && drcDisplay.active(); }
 
-    // Graphics > Screen layout: TV only by default; with a second display (dual-screen devices) the
-    // GamePad inset, used when the GamePad is set to show in the layout instead of on that display
-    int layoutSetting() { return MenuRules.pick(prefs.getInt("layout", hasSecondDisplay() ? LAYOUT_INSET : LAYOUT_TV), LAYOUT_ON_DEMAND + 1, LAYOUT_INSET); }
-
     void updateLayout() {
         preferDisplayMode();
         oneDisplay = checkOneDisplay();
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
-        boolean down = tvShows() && wholeThere();
+        boolean down = tvShows() && putDown();
+        int shown = down ? Pictures.ONE : ownShows();
         float W = down ? tvOutput.width() : surfaceW, H = down ? tvOutput.height() : surfaceH;
         RectF full = new RectF(0, 0, W, H);
-        RectF tv, drc;
-        int layout = layoutSetting();
-        if (layout == LAYOUT_ON_DEMAND && !NEW_TOUCH_CONTROLS) layout = LAYOUT_INSET;
-        if (drcOnOwnDisplay()) {  // the GamePad has its own display
-            layout = LAYOUT_TV;
-            drcShown = false;
-        }
-        boolean dark = tvShows() && (drcOnOwnDisplay() || wholeThere()), screenRemote = screenRemote() && !dark;
+        boolean dark = ownShows() == Pictures.DARK;
+        padShown = Pictures.padPicture(shown, Native.gameState, Native.STATE_OFF_TV);
         surface.setVisibility(dark ? View.INVISIBLE : View.VISIBLE);
         offTv = oneDisplay && (Native.gameState & Native.STATE_OFF_TV) != 0;
-        if (offTv || screenRemote) drcShown = false;  // (another device shows the TV picture: the GamePad's here, controls over it)
-        controls.setSwapButton(oneDisplay && !offTv);
-        controls.setScreenButton(layout == LAYOUT_ON_DEMAND && !offTv, drcShown);
-        controls.setDrcBackdrop(screenRemote);
-        // the inset sits between the shoulder buttons, sized to leave them free
-        float insetW = MenuRules.insetWidth(W, H);
-        RectF inset = new RectF((W - insetW) / 2, 0, (W + insetW) / 2, insetW / DRC_ASPECT);
-        if (drcShown) layout = -1;  // + (or the screen button): only the GamePad picture
-        if (screenRemote || offTv) layout = -2;
-        switch (layout) {
-            case -2:  // the GamePad picture, the touch controls over it (a touch on the picture is the GamePad's)
-                tv = new RectF(0, 0, -1, -1);
-                drc = full;
-                break;
-            case -1:  // width -1: the TV picture is not drawn
-                tv = new RectF(0, 0, -1, -1);
-                drc = full;
-                break;
-            case LAYOUT_SIDE:
-                tv = new RectF(0, 0, W * 0.7f, H);
-                drc = new RectF(W * 0.7f, 0, W, H);
-                break;
-            case LAYOUT_TV:
-            case LAYOUT_ON_DEMAND:
-                tv = full;
-                drc = null;
-                break;
-            case LAYOUT_DRC_LARGE:
-                drc = full;
-                tv = inset;
-                break;
-            default:
-                tv = full;
-                drc = inset;
-                break;
-        }
+        controls.setDrcBackdrop(screenRemote());
+        RectF tv = padShown ? new RectF(0, 0, -1, -1) : full, drc = padShown ? full : null;
         float k = down ? 1 : bufScale;  // buffer pixels
         RectF shownTv = tv, shownDrc = drc;
         if (tvShows() && !down) Native.setLayout(new float[4], null, false);
@@ -1938,14 +1883,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private float pointerX, pointerY;
     private boolean pointerDown, pointerWalk, pointerRuns;
 
-    private boolean pointerAllowed() { return started && resumed && (offTv || drcShown) && !micHint.shown() && topDialog() == null; }
+    private boolean pointerAllowed() { return started && resumed && padShown && !screenRemote() && !micHint.shown() && topDialog() == null; }
 
     private void pointerFrame(long nanos) {
         boolean shown = pointer.visible, was = pointer.down;
         if (pointerAllowed()) pointer.step(nanos / 1000000, pointerX, pointerY, pointerDown, pointerWalk);
         else pointer.hide();
         if (pointer.down || was) Native.setDrcTouch(pointer.down, pointer.x, pointer.y);
-        boolean there = tvShows() && wholeThere();
+        boolean there = tvShows() && putDown();
         controls.setPointer(pointer.visible && !there, pointer.down, pointer.x, pointer.y);
         tvOutput.setPointer(pointer.visible && there, pointer.down, pointer.x, pointer.y);
         pointerRuns = pointer.visible;
@@ -1956,13 +1901,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void showMenuChoice() {
         if (controls == null || tvOutput == null) return;
         float[] box = pointer.visible ? null : Native.menuChoice;
-        boolean there = tvShows() && wholeThere();
+        boolean there = tvShows() && putDown();
         controls.setChoice(there ? null : box);
         tvOutput.setChoice(there ? box : null);
-    }
-
-    private boolean drcScreen() {
-        return drcShown && !drcOnOwnDisplay();
     }
 
     ControlsView controlsView() { return controls; }
@@ -2037,17 +1978,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void gameMenu() { if (started && Native.gameMenu()) tapToGame(Native.B); }
-
-    @Override
-    public void onScreenToggle() {
-        if (offTv) {
-            gameMenu();
-            return;
-        }
-        drcShown = !drcShown;
-        updateLayout();
-        pushInput();  // the switch let go of the touch +: else it still counts as held and the next + is lost
-    }
 
     /** the on-screen controls' layout editor (ControlsView); the menu closes for it */
     void editControls() {
@@ -2253,8 +2183,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void menuOrBack() {
-        if (drcScreen()) onScreenToggle();
-        else onMenu();
+        onMenu();
     }
 
     private void selectButton(KeyEvent e) {
@@ -2605,11 +2534,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("bloom_strength", pct);
     }
 
-    void setLayout(int i) {
-        prefs.edit().putInt("layout", MenuRules.pick(i, LAYOUT_ON_DEMAND + 1, LAYOUT_INSET)).apply();
-        updateLayout();
-    }
-
     void setTvAspect(int i) {
         i = MenuRules.pick(i, 3, 0);
         prefs.edit().putInt("tv_aspect", i).apply();
@@ -2748,8 +2672,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final String[] RES_SCALES = {"auto", "0.5", "0.75", "1", "1.5", "2", "3", "4"};
 
     int pictureLines(boolean gamePad) {
-        android.view.Display second = drcDisplay == null ? null : drcDisplay.available();
-        boolean there = second != null && (gamePad ? drcOnSecondDisplay() && !gameOnSecondDisplay() : gameOnSecondDisplay());
+        android.view.Display second = !gamePad || pictures == null ? null : pictures.padOn == Pictures.SECOND ? secondDisplay() : pictures.padOn == Pictures.TV ? tvDisplay() : null;
+        boolean there = second != null;
         android.view.Display.Mode m = (there ? second : !gamePad && gameOnTv() ? tvOutput.display() : getWindowManager().getDefaultDisplay()).getMode();
         int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
         boolean whole = gamePad ? there && drcShape() == DrcShape.STRETCH : prefs.getInt("tv_aspect", 0) != 0;
@@ -3884,7 +3808,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private FrameLayout pictureFrame() {
-        FrameLayout tv = tvShows() && wholeThere() ? tvOutput.frame() : null;
+        FrameLayout tv = tvShows() && putDown() ? tvOutput.frame() : null;
         return tv != null ? tv : (FrameLayout) surface.getParent();
     }
 

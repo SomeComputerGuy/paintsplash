@@ -5,8 +5,6 @@
     <!-- options menu -->
     <string name="controls_classic">Klassisch</string>
     <string name="controls_flexible">Flexibel</string>
-    <string name="drc_in_layout">Im Layout</string>
-    <string name="drc_second_display">Zweiter Bildschirm</string>
     <string name="drc_shape_fit">Anpassen</string>
     <string name="drc_shape_stretch">Strecken</string>
     <string name="drc_shape_extend">Erweitern</string>
@@ -96,8 +94,6 @@
     <string name="opt_controls_edit_hint">Tasten verschieben, in der Größe ändern und ausblenden; Deckkraft einstellen</string>
     <string name="opt_controls_style">Stil der Bildschirm-Steuerung</string>
     <string name="opt_controls_style_hint">Flexibel: Ein Stick erscheint, wo dein Daumen aufsetzt. Die linke Hälfte bewegt, die rechte dreht die Kamera.</string>
-    <string name="opt_drc_display">GamePad-Bildschirm</string>
-    <string name="opt_drc_display_hint">Wohin das GamePad-Bild kommt, wenn ein zweiter Bildschirm verbunden ist.</string>
     <string name="opt_tv_role">Dieses Gerät am Fernseher</string>
     <string name="opt_tv_role_hint">GamePad: Spiel auf dem Fernseher, GamePad-Bild hier. Hier spielen: GamePad-Bild auf dem Fernseher. Weggelegt: alles auf dem Fernseher, dieser Bildschirm dunkel.</string>
     <string-array name="tv_roles">
@@ -140,18 +136,8 @@
     <string name="opt_language">Spielsprache</string>
     <string name="opt_language_hint">Die Sprache deiner Spielkopie, für das Spiel und die App; gilt nach einem Neustart</string>
     <string name="opt_last_slot">Letzte Sitzung</string>
-    <string name="opt_layout">Bildschirm-Layout</string>
     <string name="opt_single">Ein-Bildschirm-Modus</string>
-    <string name="opt_single_hint">Das ganze Spiel in einem Bild, wie der Ohne-TV-Modus des Spiels. Automatisch: wenn es nur ein Display gibt. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
-    <string-array name="single_modes">
-        <item>Automatisch</item>
-        <item>AN</item>
-        <item>AUS</item>
-    </string-array>
-    <string name="opt_layout_single_hint">Im Ein-Bildschirm-Modus ohne Wirkung: Es gibt nur ein Bild.</string>
-    <string name="opt_layout_hint">Klein: das andere Bild klein oben in der Mitte. GamePad auf +: + drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
-    <string name="layout_on_select">GamePad auf Select</string>
-    <string name="opt_layout_select_hint">Klein: das andere Bild klein oben in der Mitte. GamePad auf Select: Select drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
+    <string name="opt_single_hint">Das ganze Spiel in einem Bild, wie der Ohne-TV-Modus des Spiels. Der andere Bildschirm wird nicht benutzt. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
     <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit Start geht es auch.</string>
@@ -304,13 +290,6 @@
         <item>Alle 2 Min.</item>
         <item>Alle 5 Min.</item>
         <item>Alle 10 Min.</item>
-    </string-array>
-    <string-array name="layouts">
-        <item>GamePad klein</item>
-        <item>Nebeneinander</item>
-        <item>GamePad auf +</item>
-        <item>TV klein</item>
-        <item>Bei Bedarf</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Immer sichtbar</item>
@@ -597,7 +576,6 @@
     <string name="pad_preparing_code">Bereite den Spielcode für %1$s vor: %2$d&#160;%%</string>
     <string name="pad_what_code">den Spielcode</string>
     <string name="tv_setup_screen">Oder ganz ohne Spieldateien hier: Wähle „Bildschirm eines anderen Geräts sein“. Ein Handy oder Tablet mit der App und deinem Spiel führt es dann aus und ist das GamePad; dieser Fernseher zeigt das Spiel und spielt den Ton.</string>
-    <string name="drc_game_there">TV-Bild</string>
     <string name="pad_code_title_other">%1$s bereitet seinen Spielcode vor</string>
     <string name="pad_code_offer">%1$s bereitet den Spielcode selbst vor, was dort lange dauern kann: auf einer TV-Box bis zu einer Stunde. Dieses Gerät schafft es in ein paar Minuten und kann ihn senden. Hier vorbereiten?</string>
     <string name="pad_code_prepare">Hier vorbereiten</string>
@@ -678,8 +656,6 @@
         <item>Querformat</item>
         <item>Querformat umgedreht</item>
     </string-array>
-    <string name="opt_layout_off_hint">Ungenutzt, solange der zweite Bildschirm das GamePad- oder TV-Bild zeigt.</string>
-    <string name="opt_second_screen_off_hint">Nur genutzt, wenn der zweite Bildschirm das GamePad-Bild zeigt (GamePad-Bildschirm: Zweiter Bildschirm).</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Ton</string>
     <string name="opt_group_saving">Speichern</string>

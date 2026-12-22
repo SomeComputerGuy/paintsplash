@@ -13,12 +13,6 @@ final class MenuRules {
 
     static boolean vsyncLive(int rate) { return rate == FrameRate.OFF; }
 
-    static boolean layoutLive(boolean secondDisplay, boolean drcThere, boolean gameThere) {
-        return !(secondDisplay && (drcThere || gameThere));
-    }
-
-    static boolean bottomLive(boolean secondDisplay, boolean drcThere, boolean gameThere) { return secondDisplay && drcThere && !gameThere; }
-
     static final int PLACES = 6;
 
     static int pick(int v, int n, int fallback) { return v >= 0 && v < n ? v : fallback; }
@@ -83,8 +77,6 @@ final class MenuRules {
     static float[] pageArea(float w, float h, float unit, float cutTop, float cutBottom) {
         return new float[] {Math.max(h / 2 - PAGE_HALF * unit, cutTop + EDGE * unit), Math.min(h / 2 + PAGE_HALF * unit, h - cutBottom - EDGE * unit)};
     }
-
-    static float insetWidth(float w, float h) { return Math.max(w * 0.2f, Math.min(w * 0.3f, w - 2 * (Math.min(w, h) / 7f * 3.6f))); }
 
     static final int BOOST_MAX = 15;
 

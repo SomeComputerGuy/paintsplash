@@ -49,30 +49,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         displays.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
     }
 
-    /** a second display the GamePad picture can use, or null */
-    Display available() {
-        int mainId = activity.getDisplay() != null ? activity.getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
-        return Displays.gamePad(activity, mainId, mainId != Display.DEFAULT_DISPLAY, activity.tvRole());
-    }
+    boolean active() { return screen != null || remote != null; }
 
-    boolean active() { return (screen != null && !screen.tv) || remote != null; }
-
-    // the second display shows the game picture instead (a TV by casting or a cable): this device shows the GamePad's
-    private boolean tvPicture;
-
-    /** the game picture on the second display (true) or the GamePad picture (false) */
-    void setTvPicture(boolean tv) {
-        if (tv == tvPicture) return;
-        tvPicture = tv;
-        if (screen != null) {
-            screen.setTv(tv);
-            listener.onDrcDisplayChanged(!tv);
-        }
-        update();
-    }
-
-    /** the game picture is on the second display now */
-    boolean tvShown() { return screen != null && screen.tv; }
+    boolean joined() { return remote != null; }
 
     // a phone as the GamePad (PadHost): the picture goes into its video encoder's surface instead of a display
     private android.view.Surface remote;
@@ -95,7 +74,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     /** the second display's window while the GamePad picture is on it, else null */
-    FrameLayout pictureWindow() { return screen != null && !screen.tv ? screen.findViewById(android.R.id.content) : null; }
+    FrameLayout pictureWindow() { return screen != null ? screen.findViewById(android.R.id.content) : null; }
 
     private boolean keepOn = true;
 
@@ -104,10 +83,16 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (screen != null) screen.getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    /** show the GamePad picture there whenever possible (false: keep it in the main window) */
-    void setWanted(boolean w) {
-        if (w != wanted || (w && invalidShows >= 4)) clearFailure();
+    private Display padDisplay, artDisplay;
+
+    private static int id(Display d) { return d == null ? -1 : d.getDisplayId(); }
+
+    void show(Display pad, Display art) {
+        boolean w = pad != null;
+        if (w != wanted || id(pad) != id(padDisplay) || (w && invalidShows >= 4)) clearFailure();
         wanted = w;
+        padDisplay = pad;
+        artDisplay = art;
         update();
     }
 
@@ -132,7 +117,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (screen != null) screen.mapChanged();
     }
 
-    boolean extended() { return DrcExtend.applies(activity.drcShape(), tvPicture, remote != null); }
+    boolean extended() { return DrcExtend.applies(activity.drcShape(), false, remote != null); }
 
     void menuChanged() {
         if (screen != null) screen.menuChanged();
@@ -143,34 +128,22 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     private Banner banner;
-    private boolean bannerWanted, black, bannerBlack;
     private int bannerFailed = -1;
 
     void setupArt() { if (banner != null) banner.setupArt(true); }
 
     MenuLineup.View setupLineup() { return banner == null ? null : banner.lineup; }
 
-    void setBanner(boolean on) {
-        bannerWanted = on;
-        update();
-    }
-
-    void setBlack(boolean on) {
-        if (on == black) return;
-        black = on;
-        update();
-    }
-
     private void updateBanner() {
-        Display d = (bannerWanted || black) && screen == null ? available() : null;
-        if (banner != null && (d == null || black != bannerBlack || banner.getDisplay().getDisplayId() != d.getDisplayId())) {
+        Display d = screen == null ? artDisplay : null;
+        if (banner != null && (d == null || banner.getDisplay().getDisplayId() != d.getDisplayId())) {
             Presentation old = banner;
             banner = null;
+            leaving = old;
             handler.post(() -> leave(old));
         }
         if (banner != null || d == null || d.getDisplayId() == bannerFailed) return;
-        bannerBlack = black;
-        Banner p = new Banner(activity, d, black);
+        Banner p = new Banner(activity, d);
         p.setOnDismissListener(x -> {
             if (banner != p) return;
             banner = null;
@@ -185,6 +158,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
     }
 
+    private Presentation leaving;
+
     private void leave(Presentation old) {
         if (screen == null || screen.getDisplay().getDisplayId() != old.getDisplay().getDisplayId()) {
             old.dismiss();
@@ -196,18 +171,19 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void release() {
         wanted = false;
-        bannerWanted = black = false;
+        padDisplay = artDisplay = null;
         clearFailure();
         update();
         displays.unregisterDisplayListener(this);
     }
 
     private void publishNull(Screen s) {
-        if (s.tv) Native.setTvPhysical(0, 0); else if (remote == null) Native.setDrcPhysical(0, 0);
-        if (s.tv) Native.tvOutSurfaceChanged(null); else if (remote == null) Native.drcSurfaceChanged(null);
+        if (remote != null) return;
+        Native.setDrcPhysical(0, 0);
+        Native.drcSurfaceChanged(null);
     }
 
-    private void dismissScreen(Screen s) { if (screen == s) screen = null; s.letGo(); ++generation; publishNull(s); s.dismiss(); menuChanged(); }
+    private void dismissScreen(Screen s) { if (screen == s) screen = null; s.letGo(); ++generation; publishNull(s); s.dismiss(); if (leaving != null) leaving.dismiss(); leaving = null; menuChanged(); }
 
     private void clearFailure() {
         failedDisplay = -1; invalidShows = 0;
@@ -221,7 +197,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     private void update() {
         updateBanner();
-        Display d = wanted && remote == null ? available() : null;
+        Display d = remote == null ? padDisplay : null;
         if (screen != null && (d == null || screen.getDisplay().getDisplayId() != d.getDisplayId())) {
             dismissScreen(screen);
             listener.onDrcDisplayChanged(false);
@@ -231,7 +207,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (failedDisplay != d.getDisplayId()) invalidShows = 0;
             final long token = generation;
             try {
-                Screen s = new Screen(activity, d, () -> remote != null, tvPicture, token);
+                Screen s = new Screen(activity, d, () -> remote != null, token);
                 s.setOnDismissListener(x -> {
                     if (screen == s) {
                         screen = null;
@@ -274,13 +250,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     public void onDisplayChanged(int id) { displayEvent(id); }
 
     private static final class Banner extends Presentation {
-        private final boolean black;
         private MenuLineup.View lineup;
 
-        Banner(Context outer, Display d, boolean black) {
-            super(outer, d);
-            this.black = black;
-        }
+        Banner(Context outer, Display d) { super(outer, d); }
 
         void setupArt(boolean fade) {
             SetupArt.Look look = SetupArt.look();
@@ -295,7 +267,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             setCancelable(false);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             android.widget.ImageView art = new android.widget.ImageView(getContext());
-            if (!black) art.setImageResource(R.drawable.pause_banner);
+            art.setImageResource(R.drawable.pause_banner);
             art.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
             art.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
                 android.graphics.drawable.Drawable img = art.getDrawable();
@@ -338,11 +310,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private boolean menuShown, menuDown;
         private int touchPointer = -1;
         private float lastX, lastY;
-        boolean tv;
 
-        Screen(Context outer, Display d, java.util.function.BooleanSupplier remoteActive, boolean tv, long token) {
+        Screen(Context outer, Display d, java.util.function.BooleanSupplier remoteActive, long token) {
             super(outer, d);
-            this.remoteActive = remoteActive; this.tv = tv; this.token = token;
+            this.remoteActive = remoteActive; this.token = token;
         }
 
         @Override
@@ -394,11 +365,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         @Override
         public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
             if (generation != token) return; surface = holder.getSurface(); w = width; h = height;
-            if (tv) {  // the game picture: it takes this display's shape (renderer)
-                Native.setTvPhysical(width, height);
-                Native.tvOutSurfaceChanged(holder.getSurface());
-                return;
-            }
             if (remoteActive.getAsBoolean()) return;
             Native.setDrcPhysical(width, height);
             Native.drcSurfaceChanged(holder.getSurface());
@@ -407,24 +373,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
             if (generation != token) return; surface = null;
-            if (tv) {
-                Native.setTvPhysical(0, 0);
-                Native.tvOutSurfaceChanged(null);
-                return;
-            }
             if (!remoteActive.getAsBoolean()) {
                 Native.drcSurfaceChanged(null);
                 Native.setDrcPhysical(0, 0);
             }
-        }
-
-        void setTv(boolean now) {
-            if (tv == now) return;
-            tv = now;
-            menuChanged();
-            if (surface != null && now) { Native.drcSurfaceChanged(null); Native.setDrcPhysical(0, 0); Native.setTvPhysical(w, h); Native.tvOutSurfaceChanged(surface); }
-            else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); }
-            if (now) letGo();
         }
 
         void mapChanged() {
@@ -437,8 +389,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         void menuChanged() {
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
-            boolean on = false, extend = DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean());
-            if (!tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
+            boolean on = false, extend = DrcExtend.applies(activity.drcShape(), false, remoteActive.getAsBoolean());
+            if (!remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
                 float size = Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d) * (extend ? DrcMenu.GAME_SIZE : 1);
@@ -473,7 +425,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             Runnable show = () -> {
                 if (screen != Screen.this) return;
                 int vw = menuView.getWidth(), vh = menuView.getHeight();
-                if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) return;
+                if (!DrcExtend.applies(activity.drcShape(), false, remoteActive.getAsBoolean())) return;
                 float[] fit = new float[4];
                 DrcShape.pictureRect(DrcShape.FIT, Native.drcPictureAspect(), vw, vh, fit);
                 extendView.show(DrcExtend.get(), MenuArt.get(), fit);
@@ -492,7 +444,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             });
         }
 
-        private boolean lineWanted() { return screen == Screen.this && activity.menuOpen() && !tv && !remoteActive.getAsBoolean() && lineView != null; }
+        private boolean lineWanted() { return screen == Screen.this && activity.menuOpen() && !remoteActive.getAsBoolean() && lineView != null; }
 
         private void lineChanged() {
             if (!lineWanted()) {
@@ -501,7 +453,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                     extendView.behind(false);
                 }
                 lift.drop(android.os.SystemClock.uptimeMillis());
-                if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) MenuLineup.release();
+                if (!DrcExtend.applies(activity.drcShape(), false, remoteActive.getAsBoolean())) MenuLineup.release();
                 return;
             }
             MenuArt.prepare(activity, () -> {
@@ -543,7 +495,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             ControlsView cv = activity.controlsView();
             String line = cv == null || !activity.perfBottom() ? null : cv.perfLine();
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
-            if (line == null || line.isEmpty() || tv || remoteActive.getAsBoolean() || vw == 0 || vh == 0) return null;
+            if (line == null || line.isEmpty() || remoteActive.getAsBoolean() || vw == 0 || vh == 0) return null;
             DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, perfPic);
             return perfBlock(line, vw, vh);
         }
@@ -675,7 +627,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         private boolean touch(MotionEvent e) {
-            if (tv || generation != token || w == 0 || h == 0) return false;
+            if (generation != token || w == 0 || h == 0) return false;
             DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), w, h, pic);
             pic[1] -= Native.drcTitleLift() * pic[3];
             int a = e.getActionMasked();

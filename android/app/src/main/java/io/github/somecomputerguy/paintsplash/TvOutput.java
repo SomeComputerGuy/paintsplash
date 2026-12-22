@@ -44,9 +44,8 @@ final class TvOutput implements DisplayManager.DisplayListener {
 
     int height() { return window.h; }
 
-    void update(boolean playing, boolean menuOpen) {
-        Display tv = Displays.tv(activity, here());
-        boolean there = Displays.gameThere(tv != null, elsewhere(), activity.tvRole(), playing, menuOpen);
+    void update(Display tv) {
+        boolean there = tv != null;
         if (window != null && (!there || window.getDisplay().getDisplayId() != tv.getDisplayId())) close();
         if (window == null && there) open(tv);
     }

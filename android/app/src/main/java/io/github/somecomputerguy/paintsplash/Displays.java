@@ -36,17 +36,9 @@ final class Displays {
 
     static Display tv(Context c, int except) { return first(c, except, true); }
 
-    static Display gamePad(Context c, int except, boolean elsewhere, int role) {
-        if (elsewhere || role == PUT_DOWN && tv(c, except) != null) return null;
-        Display d = first(c, except, false);
-        return d == null && role == PAD_THERE ? tv(c, except) : d;
-    }
+    static Display second(Context c, int except) { return first(c, except, false); }
 
     static int role(int saved) { return saved == PUT_DOWN || saved == PAD_THERE ? saved : IN_HAND; }
-
-    static boolean gameThere(boolean tvThere, boolean elsewhere, int role, boolean playing, boolean menuOpen) {
-        return tvThere && !elsewhere && playing && role != PAD_THERE && !(role == PUT_DOWN && menuOpen);
-    }
 
     static int lines(int displayLines, int scalePercent) { return Math.min(displayLines, Math.max(1440, 720 * scalePercent / 100)); }
 }
