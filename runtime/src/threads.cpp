@@ -375,6 +375,7 @@ static uint32_t resume_step(HostThread* t, Cpu* c, uint32_t fn, uint32_t size) {
 // the thread's copy of the flags after the slow path: still set while its core's flag is (another
 // thread's turn, as before with the shared flag), it rebuilds a call chain, traces or may park
 static void refresh_cpu_preempt(Cpu* c, HostThread* t) {
+    std::lock_guard<std::mutex> lk(g_sched[c->core % 3].m);
     set_cpu_preempt(*c, g_core_preempt[c->core % 3] || g_ppc_trace || (t && t->resuming) ||
                             g_entry_parks.load(std::memory_order_relaxed) != 0);
 }
