@@ -401,6 +401,7 @@ float tangle(const std::vector<Link>& links, const std::vector<std::pair<int, in
 
 void arrange(std::vector<Room>& rooms, const std::vector<Link>& links, float aspect) {
     int n = (int)rooms.size();
+    aspect = aspect > .05f ? aspect : .05f;
     float best = std::numeric_limits<float>::max();
     std::vector<std::pair<int, int>> chosen;
     std::mt19937 random(7);
