@@ -137,7 +137,7 @@ final class GpuDrivers {
     /** Unpacks a driver package; returns its id. Throws with a message for the user if it isn't one. */
     static String install(Context c, Uri uri) throws IOException {
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("no data");
+            if (in == null) throw new IOException(c.getString(R.string.gpu_driver_not_package));
             return installZip(c, in, null);
         }
     }
@@ -145,7 +145,7 @@ final class GpuDrivers {
     private static String installZip(Context c, InputStream in, String fixedId) throws IOException {
         File tmp = new File(root(c), ".install");
         Backup.deleteTree(tmp);
-        if (!tmp.mkdirs()) throw new IOException("cannot create " + tmp);
+        if (!tmp.mkdirs()) throw new IOException(c.getString(R.string.files_not_written));
         long total = 0, before = 0; int entries = 0; java.util.HashSet<String> seen = new java.util.HashSet<>();
         try {
             ZipInputStream zip = new ZipInputStream(in);
@@ -156,7 +156,7 @@ final class GpuDrivers {
                 try (OutputStream out = new FileOutputStream(new File(tmp, n))) {
                     for (int k; (k = zip.read(buf)) > 0; ) {
                         total += k;
-                        if (total - before > (128L << 20) || total > (512L << 20)) throw new IOException("too large");
+                        if (total - before > (128L << 20) || total > (512L << 20)) throw new IOException(c.getString(R.string.gpu_driver_not_package));
                         out.write(buf, 0, k);
                     }
                 }
@@ -170,7 +170,7 @@ final class GpuDrivers {
             Backup.deleteTree(tmp);
             throw new IOException(c.getString(R.string.gpu_driver_not_package));
         }
-        if (d.minApi > android.os.Build.VERSION.SDK_INT) { Backup.deleteTree(tmp); throw new IOException("this driver package needs a newer Android version"); }
+        if (d.minApi > android.os.Build.VERSION.SDK_INT) { Backup.deleteTree(tmp); throw new IOException(c.getString(R.string.gpu_driver_newer_android)); }
         String id = fixedId;
         if (id == null) {
             id = (d.name + "-" + d.version).replaceAll("[^A-Za-z0-9._-]+", "_");
@@ -181,7 +181,7 @@ final class GpuDrivers {
         Backup.deleteTree(dest);
         if (!tmp.renameTo(dest)) {
             Backup.deleteTree(tmp);
-            throw new IOException("cannot move " + tmp);
+            throw new IOException(c.getString(R.string.files_not_written));
         }
         return id;
     }

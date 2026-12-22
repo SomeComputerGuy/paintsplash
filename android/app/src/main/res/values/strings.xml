@@ -56,6 +56,14 @@
     <string name="opt_buttons_hint">Which controller button presses which Wii U button</string>
     <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Home / Guide and holding Select always open the menu. In the menu, the button set as the Wii U\'s A selects.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
+    <string name="btn_bottom">Bottom face button (%1$s)</string>
+    <string name="btn_right">Right face button (%1$s)</string>
+    <string name="btn_left">Left face button (%1$s)</string>
+    <string name="btn_top">Top face button (%1$s)</string>
+    <string name="btn_cross">Cross</string>
+    <string name="btn_circle">Circle</string>
+    <string name="btn_square">Square</string>
+    <string name="btn_triangle">Triangle</string>
     <string name="opt_buttons_reset">Reset to default</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Set up controller</string>
@@ -246,6 +254,10 @@
     <string name="packs_restart_note">Changes apply after a restart. If a pack changes game code, that restart takes a little longer the first time.</string>
     <string name="packs_title_hint">After turning on a pack that changes game code, start from the title screen once and load your game save there. Save states made before the pack was on don\'t include it.</string>
     <string name="packs_unsupported">Not supported yet: %s</string>
+    <string name="packs_no_dlc">DLC files</string>
+    <string name="packs_no_geometry">geometry shaders</string>
+    <string name="packs_no_opengl">shaders for Cemu\'s OpenGL renderer</string>
+    <string name="packs_no_texture_sizes">texture sizes and formats</string>
     <string name="packs_versions">Made for: %s (not this game version)</string>
     <string name="perf_show">Show the overlay</string>
     <string name="preset_custom">Custom</string>
@@ -401,6 +413,8 @@
     <string name="packs_importing">Importing…</string>
     <string name="packs_imported">Imported:</string>
     <string name="packs_import_failed">Not imported:</string>
+    <string name="packs_unreadable">the file could not be read</string>
+    <string name="packs_no_mod">no mod for this game in it</string>
     <string name="packs_applies">Patches the game code of this game version</string>
     <string name="packs_other_version">Made for another game version: does nothing here</string>
     <string name="packs_error">Doesn\'t work: %s</string>
@@ -415,6 +429,8 @@
     <string name="gpu_driver_installing">Installing the driver package…</string>
     <string name="gpu_driver_install_failed">The driver package couldn\'t be installed: %1$s</string>
     <string name="gpu_driver_not_package">this is not a driver package in the AdrenoTools format</string>
+    <string name="gpu_driver_newer_android">it needs a newer Android version</string>
+    <string name="files_not_written">the files could not be saved. Is there enough free space?</string>
     <string name="gpu_driver_installed">%1$s is installed. Use it now? The game restarts.</string>
     <string name="gpu_driver_use_now">Use and restart</string>
     <string name="gpu_lost_title">The GPU driver stopped responding</string>

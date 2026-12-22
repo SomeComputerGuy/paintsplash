@@ -55,6 +55,14 @@
     <string name="opt_buttons_hint">コントローラーのボタンとWii Uボタンの対応</string>
     <string name="opt_buttons_note">Wii Uボタンを選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / GuideボタンとSelectの長押しは常にメニューを開きます。メニューでは、Wii UのAに割り当てたボタンで決定します。</string>
     <string name="opt_buttons_press">%1$sに割り当てるボタンを押してください（現在：%2$s）。\n\nHome / Guideボタンかキャンセルでそのままにします。</string>
+    <string name="btn_bottom">下のボタン（%1$s）</string>
+    <string name="btn_right">右のボタン（%1$s）</string>
+    <string name="btn_left">左のボタン（%1$s）</string>
+    <string name="btn_top">上のボタン（%1$s）</string>
+    <string name="btn_cross">バツ</string>
+    <string name="btn_circle">マル</string>
+    <string name="btn_square">シカク</string>
+    <string name="btn_triangle">サンカク</string>
     <string name="opt_buttons_reset">標準に戻す</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">コントローラーの設定</string>
@@ -243,6 +251,10 @@
     <string name="packs_restart_note">変えた内容は再起動後に反映されます。ゲームコードを変えるパックがある場合、初回は再起動が少し長くなります。</string>
     <string name="packs_title_hint">ゲームコードを変えるパックをオンにしたら、一度タイトル画面からセーブデータを読み込んでください。オンにする前の途中セーブには反映されません。</string>
     <string name="packs_unsupported">未対応：%s</string>
+    <string name="packs_no_dlc">DLCのファイル</string>
+    <string name="packs_no_geometry">ジオメトリシェーダー</string>
+    <string name="packs_no_opengl">CemuのOpenGL用シェーダー</string>
+    <string name="packs_no_texture_sizes">テクスチャのサイズと形式</string>
     <string name="packs_versions">対象バージョン：%s（このゲームとは異なります）</string>
     <string name="perf_show">表示する</string>
     <string name="preset_custom">カスタム</string>
@@ -398,6 +410,8 @@
     <string name="packs_importing">読み込み中…</string>
     <string name="packs_imported">読み込み完了：</string>
     <string name="packs_import_failed">読み込み失敗：</string>
+    <string name="packs_unreadable">ファイルを読み込めませんでした</string>
+    <string name="packs_no_mod">このゲーム用のModが見つかりません</string>
     <string name="packs_applies">このバージョンのゲームコードにパッチを当てます。</string>
     <string name="packs_other_version">別バージョン用のためここでは使われません。</string>
     <string name="packs_error">動作しません：%s</string>
@@ -412,6 +426,8 @@
     <string name="gpu_driver_installing">ドライバーを追加しています…</string>
     <string name="gpu_driver_install_failed">ドライバーを追加できませんでした：%1$s</string>
     <string name="gpu_driver_not_package">AdrenoTools形式のドライバーではありません</string>
+    <string name="gpu_driver_newer_android">新しいバージョンのAndroidが必要です</string>
+    <string name="files_not_written">ファイルを保存できませんでした。空き容量を確認してください</string>
     <string name="gpu_driver_installed">%1$sを追加しました。今すぐ使いますか？（ゲームが再起動します）</string>
     <string name="gpu_driver_use_now">使って再起動</string>
     <string name="gpu_lost_title">GPUドライバーが反応しません</string>

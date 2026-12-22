@@ -59,7 +59,7 @@ final class ModPacks {
         }
     }
 
-    static Info describe(File base, String gameDir, SharedPreferences prefs, String folder) {
+    static Info describe(android.content.Context c, File base, String gameDir, SharedPreferences prefs, String folder) {
         Info info = new Info();
         String d = Native.packDescribe(new File(dir(base), folder).getAbsolutePath(), prefs.getString(selKey(folder), ""), gameDir);
         for (String line : d.split("\n")) {
@@ -84,12 +84,22 @@ final class ModPacks {
                 case "texrules": info.textureRules = Integer.parseInt(f[1]); break;
                 case "versions": info.versions = f[1]; break;
                 case "note": info.notes.add(f[1]); break;
-                case "unsupported": info.unsupported.add(f[1]); break;
+                case "unsupported": info.unsupported.add(unsupported(c, f[1])); break;
                 default: break;
             }
         }
         if (info.name.isEmpty()) info.name = folder;
         return info;
+    }
+
+    private static String unsupported(android.content.Context c, String what) {
+        switch (what) {
+            case "aoc": return c.getString(R.string.packs_no_dlc);
+            case "geometry shaders": return c.getString(R.string.packs_no_geometry);
+            case "OpenGL shaders": return c.getString(R.string.packs_no_opengl);
+            case "texture sizes": return c.getString(R.string.packs_no_texture_sizes);
+            default: return what;
+        }
     }
 
     static void select(SharedPreferences prefs, String folder, String category, String preset) {
@@ -217,9 +227,12 @@ final class ModPacks {
         deleteTree(stage);
         stage.mkdirs();
         try (android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(uri, "r")) {
-            if (pfd == null) throw new IOException("cannot open " + name);
+            if (pfd == null) throw new IOException(ctx.getString(R.string.packs_unreadable));
             String err = Native.extractModArchive(pfd.getFd(), stage.getAbsolutePath());
-            if (err != null) throw new IOException(err);
+            if (err != null) {
+                android.util.Log.w("paintsplash", "mod archive: " + err);
+                throw new IOException(ctx.getString(R.string.packs_unreadable));
+            }
         }
         String base0 = clean(name.replaceAll("(?i)\\.(zip|rar|7z)$", ""));
         List<String> out = new ArrayList<>();
@@ -228,18 +241,18 @@ final class ModPacks {
             find(stage, rules, contents);
             if (!rules.isEmpty()) {
                 rules.sort((x, y) -> y.getAbsolutePath().length() - x.getAbsolutePath().length());
-                for (File r : rules) out.add(install(packs, r, r == stage ? base0 : clean(r.getName()), null));
+                for (File r : rules) out.add(install(ctx, packs, r, r == stage ? base0 : clean(r.getName()), null));
             } else if (!contents.isEmpty()) {
                 for (File c : contents) {
                     File root = c.getParentFile();
                     String n = root.equals(stage) ? base0 : clean(root.getName());
-                    out.add(install(packs, root, n, rulesText(n, name)));
+                    out.add(install(ctx, packs, root, n, rulesText(n, name)));
                 }
             } else {
                 File root = new File(stage, ".matched");
                 int placed = placeByGameFiles(stage, new File(gameDir, "content"), new File(root, "content"));
-                if (placed == 0) throw new IOException("no rules.txt, no content folder and no file of the game in " + name);
-                out.add(install(packs, root, base0, rulesText(base0, name)));
+                if (placed == 0) throw new IOException(ctx.getString(R.string.packs_no_mod));
+                out.add(install(ctx, packs, root, base0, rulesText(base0, name)));
             }
         } finally {
             deleteTree(stage);
@@ -271,10 +284,10 @@ final class ModPacks {
         }
     }
 
-    static String install(File packs, File root, String name, String rules) throws IOException {
+    static String install(android.content.Context ctx, File packs, File root, String name, String rules) throws IOException {
         File dest = new File(packs, name);
         deleteTree(dest);
-        if (!root.renameTo(dest)) throw new IOException("cannot move " + root + " to " + dest);
+        if (!root.renameTo(dest)) throw new IOException(ctx.getString(R.string.files_not_written));
         if (rules != null)
             try (OutputStream o = new FileOutputStream(new File(dest, "rules.txt"))) {
                 o.write(rules.getBytes(StandardCharsets.UTF_8));

@@ -52,6 +52,14 @@
     <string name="opt_buttons_hint">Que botão do comando prime que botão da Wii U</string>
     <string name="opt_buttons_note">Escolhe um botão da Wii U e depois prime o botão do comando para ele. Se esse botão do comando já estiver em uso, os dois trocam, para cada botão da Wii U manter um botão. Home / Guide e manter Select premido abrem sempre o menu. No menu, seleciona o botão definido como A da Wii U.</string>
     <string name="opt_buttons_press">Prime o botão do comando para %1$s (agora: %2$s).\n\nHome / Guide ou Cancelar mantém-no como está.</string>
+    <string name="btn_bottom">Botão de baixo (%1$s)</string>
+    <string name="btn_right">Botão da direita (%1$s)</string>
+    <string name="btn_left">Botão da esquerda (%1$s)</string>
+    <string name="btn_top">Botão de cima (%1$s)</string>
+    <string name="btn_cross">Cruz</string>
+    <string name="btn_circle">Círculo</string>
+    <string name="btn_square">Quadrado</string>
+    <string name="btn_triangle">Triângulo</string>
     <string name="opt_buttons_reset">Repor predefinição</string>
     <string name="cs_title">Configurar comando</string>
     <string name="cs_menu_hint">Vê o que cada botão faz no jogo e experimenta-os</string>
@@ -240,6 +248,10 @@
     <string name="packs_restart_note">As mudanças aplicam-se após reiniciar. Se um pacote mudar o código do jogo, esse reinício demora um pouco mais da primeira vez.</string>
     <string name="packs_title_hint">Depois de ligar um pacote que muda o código do jogo, começa uma vez no ecrã de título e carrega lá o teu jogo guardado. Os estados guardados feitos antes de ligar o pacote não o incluem.</string>
     <string name="packs_unsupported">Ainda não suportado: %s</string>
+    <string name="packs_no_dlc">ficheiros de DLC</string>
+    <string name="packs_no_geometry">shaders de geometria</string>
+    <string name="packs_no_opengl">shaders para o renderizador OpenGL do Cemu</string>
+    <string name="packs_no_texture_sizes">tamanhos e formatos de texturas</string>
     <string name="packs_versions">Feito para: %s (não esta versão do jogo)</string>
     <string name="perf_show">Mostrar a sobreposição</string>
     <string name="preset_custom">Personalizada</string>
@@ -394,6 +406,8 @@
     <string name="packs_importing">A importar…</string>
     <string name="packs_imported">Importado:</string>
     <string name="packs_import_failed">Não importado:</string>
+    <string name="packs_unreadable">não foi possível ler o ficheiro</string>
+    <string name="packs_no_mod">não contém nenhum mod para este jogo</string>
     <string name="packs_applies">Aplica patches ao código do jogo desta versão</string>
     <string name="packs_other_version">Feito para outra versão do jogo: aqui não faz nada</string>
     <string name="packs_error">Não funciona: %s</string>
@@ -408,6 +422,8 @@
     <string name="gpu_driver_installing">A instalar o pacote de driver…</string>
     <string name="gpu_driver_install_failed">O pacote de driver não pôde ser instalado: %1$s</string>
     <string name="gpu_driver_not_package">isto não é um pacote de driver no formato AdrenoTools</string>
+    <string name="gpu_driver_newer_android">precisa de uma versão mais recente do Android</string>
+    <string name="files_not_written">não foi possível guardar os ficheiros. Há espaço livre suficiente?</string>
     <string name="gpu_driver_installed">%1$s está instalado. Usá-lo agora? O jogo reinicia.</string>
     <string name="gpu_driver_use_now">Usar e reiniciar</string>
     <string name="gpu_lost_title">O driver da GPU parou de responder</string>

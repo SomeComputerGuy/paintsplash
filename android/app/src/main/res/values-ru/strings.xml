@@ -55,6 +55,14 @@
     <string name="opt_buttons_hint">Какая кнопка геймпада нажимает какую кнопку Wii U</string>
     <string name="opt_buttons_note">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide и удержание Select всегда открывают меню. В меню выбирает кнопка, назначенная как A на Wii U.</string>
     <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
+    <string name="btn_bottom">Нижняя кнопка (%1$s)</string>
+    <string name="btn_right">Правая кнопка (%1$s)</string>
+    <string name="btn_left">Левая кнопка (%1$s)</string>
+    <string name="btn_top">Верхняя кнопка (%1$s)</string>
+    <string name="btn_cross">Крест</string>
+    <string name="btn_circle">Круг</string>
+    <string name="btn_square">Квадрат</string>
+    <string name="btn_triangle">Треугольник</string>
     <string name="opt_buttons_reset">Сбросить на умолчания</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Настройка геймпада</string>
@@ -246,6 +254,10 @@
     <string name="packs_restart_note">Изменения вступают в силу после перезапуска. Если пакет меняет код игры, первый такой перезапуск займёт немного больше времени.</string>
     <string name="packs_title_hint">Включив пакет, который меняет код игры, один раз начните с титульного экрана и загрузите там сохранение. Слоты сохранений, сделанные до включения пакета, его не содержат.</string>
     <string name="packs_unsupported">Пока не поддерживается: %s</string>
+    <string name="packs_no_dlc">файлы DLC</string>
+    <string name="packs_no_geometry">геометрические шейдеры</string>
+    <string name="packs_no_opengl">шейдеры для OpenGL-рендера Cemu</string>
+    <string name="packs_no_texture_sizes">размеры и форматы текстур</string>
     <string name="packs_versions">Сделано для: %s (не эта версия игры)</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="preset_custom">Свои</string>
@@ -401,6 +413,8 @@
     <string name="packs_importing">Импорт…</string>
     <string name="packs_imported">Импортировано:</string>
     <string name="packs_import_failed">Не импортировано:</string>
+    <string name="packs_unreadable">не удалось прочитать файл</string>
+    <string name="packs_no_mod">в нём нет мода для этой игры</string>
     <string name="packs_applies">Патчит код игры этой версии</string>
     <string name="packs_other_version">Сделано для другой версии игры: здесь ничего не делает</string>
     <string name="packs_error">Не работает: %s</string>
@@ -415,6 +429,8 @@
     <string name="gpu_driver_installing">Установка пакета драйвера…</string>
     <string name="gpu_driver_install_failed">Не удалось установить пакет драйвера: %1$s</string>
     <string name="gpu_driver_not_package">это не пакет драйвера в формате AdrenoTools</string>
+    <string name="gpu_driver_newer_android">нужна более новая версия Android</string>
+    <string name="files_not_written">не удалось сохранить файлы. Достаточно ли свободного места?</string>
     <string name="gpu_driver_installed">%1$s установлен. Использовать сейчас? Игра перезапустится.</string>
     <string name="gpu_driver_use_now">Использовать и перезапустить</string>
     <string name="gpu_lost_title">Драйвер GPU перестал отвечать</string>

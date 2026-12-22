@@ -1655,7 +1655,7 @@ final class OptionsMenu extends Dialog {
         if (folders.isEmpty()) note(a.getString(R.string.packs_none));
         java.util.Map<String, String> names = new java.util.HashMap<>();
         for (String f : folders) {
-            ModPacks.Info info = ModPacks.describe(base, a.gameDir(), a.prefs, f);
+            ModPacks.Info info = ModPacks.describe(a, base, a.gameDir(), a.prefs, f);
             boolean on = ModPacks.isOn(a.prefs, f);
             names.put(f, info.name);
             toggle(rowText(info.name, info.summary(a)), on, v -> packsEdit(() -> ModPacks.setOn(base, a.prefs, f, v), false));
@@ -1816,7 +1816,7 @@ final class OptionsMenu extends Dialog {
 
     private void packDetailPage(String folder) {
         java.io.File base = a.baseDir();
-        ModPacks.Info info = ModPacks.describe(base, a.gameDir(), a.prefs, folder);
+        ModPacks.Info info = ModPacks.describe(a, base, a.gameDir(), a.prefs, folder);
         pageTitle(info.name);
         if (!info.description.isEmpty()) note(info.description);
         StringBuilder b = new StringBuilder(info.summary(a));
@@ -1973,13 +1973,13 @@ final class OptionsMenu extends Dialog {
 
     private void buttonValue(LinearLayout r, int code) {
         if (gameStyle) {
-            GameUi.OutlinedText b = valueButton(InputMapper.shortName(code), false, true);
-            values.put(b, new String[] {InputMapper.shortName(code)});
+            GameUi.OutlinedText b = valueButton(InputMapper.shortName(a, code), false, true);
+            values.put(b, new String[] {InputMapper.shortName(a, code)});
             r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
             return;
         }
         TextView v = new TextView(getContext());
-        v.setText(InputMapper.buttonName(code) + "  ›");
+        v.setText(InputMapper.buttonName(a, code) + "  ›");
         v.setTextColor(INK);
         sp(v, 16);
         v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -1989,7 +1989,7 @@ final class OptionsMenu extends Dialog {
     private void pickButton(int i, String name) {
         InputMapper m = a.inputMapper();
         new GameDialog(getContext()).title(name)
-                .message(a.getString(R.string.opt_buttons_press, name, InputMapper.buttonName(m.map[i])))
+                .message(a.getString(R.string.opt_buttons_press, name, InputMapper.buttonName(a, m.map[i])))
                 .button(R.string.opt_cancel, null)
                 .captureButton(code -> {
                     a.assignButton(i, code);

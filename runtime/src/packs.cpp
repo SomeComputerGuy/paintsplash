@@ -184,7 +184,7 @@ PackFiles pack_files(const std::string& dir, const gpack::Rules& rules) {
     for (auto& e : list_dir(dir)) {
         if (e.dir) {
             if (!strcasecmp(e.name.c_str(), "content")) pf.contentFiles += count_files(dir + "/" + e.name);
-            else if (!strcasecmp(e.name.c_str(), "aoc")) pf.unsupported.push_back("DLC file replacements (aoc/)");
+            else if (!strcasecmp(e.name.c_str(), "aoc")) pf.unsupported.push_back("aoc");
             continue;
         }
         if (starts_with_i(e.name, "patch_") && ends_with_i(e.name, ".asm")) pf.patches.push_back({e.name, read_file(dir + "/" + e.name)});
@@ -193,18 +193,18 @@ PackFiles pack_files(const std::string& dir, const gpack::Rules& rules) {
         else if (ends_with_i(e.name, "_ps.txt") || ends_with_i(e.name, "_vs.txt")) pf.pixelShaders++;
     }
     if (cemuhook && pf.patches.empty()) pf.patches.push_back({"patches.txt", read_file(dir + "/patches.txt")});  // Cemu: only without patch_*.asm
-    if (shaders) pf.unsupported.push_back(std::to_string(shaders) + " geometry shader replacements");
-    if (pf.pixelShaders && rules.version <= 3) pf.unsupported.push_back("shaders for Cemu's OpenGL renderer (pack version 3 or older)");
+    if (shaders) pf.unsupported.push_back("geometry shaders");
+    if (pf.pixelShaders && rules.version <= 3) pf.unsupported.push_back("OpenGL shaders");
     std::map<std::string, int> secs;
     for (auto& s : rules.sections) secs[s]++;
     for (const char* s : {"Output", "Control", "RAM"})
         for (auto& [n, c] : secs)
-            if (!strcasecmp(n.c_str(), s)) pf.unsupported.push_back(std::string("[") + s + "] rules");
+            if (!strcasecmp(n.c_str(), s)) pf.unsupported.push_back(std::string("[") + s + "]");
     // texture rules: sampling (anisotropy, LOD bias) works; resolution and format changes don't yet
     // (evaluated with the default settings: their expressions use the preset variables)
     for (auto& r : gpack::texture_rules(read_file(dir + "/rules.txt"), gpack::resolve(rules, {}).vars)) {
         if (r.overwriteWidth != -1 || r.overwriteHeight != -1 || r.overwriteDepth != -1 || r.overwriteFormat != -1) {
-            pf.unsupported.push_back("texture resolution/format rules");
+            pf.unsupported.push_back("texture sizes");
             break;
         }
     }

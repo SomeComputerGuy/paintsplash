@@ -55,6 +55,14 @@
     <string name="opt_buttons_hint">Welche Controller-Taste welche Wii-U-Taste drückt</string>
     <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide und Select gedrückt halten öffnen immer das Menü. Im Menü wählt die Taste aus, die als A der Wii U eingestellt ist.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
+    <string name="btn_bottom">Untere Taste (%1$s)</string>
+    <string name="btn_right">Rechte Taste (%1$s)</string>
+    <string name="btn_left">Linke Taste (%1$s)</string>
+    <string name="btn_top">Obere Taste (%1$s)</string>
+    <string name="btn_cross">Kreuz</string>
+    <string name="btn_circle">Kreis</string>
+    <string name="btn_square">Quadrat</string>
+    <string name="btn_triangle">Dreieck</string>
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Controller einrichten</string>
@@ -244,6 +252,10 @@
     <string name="packs_restart_note">Änderungen wirken nach einem Neustart. Ändert ein Paket Spielcode, dauert dieser Neustart beim ersten Mal etwas länger.</string>
     <string name="packs_title_hint">Hast du ein Paket eingeschaltet, das Spielcode ändert, starte einmal vom Titelbildschirm und lade dort deinen Spielstand. Speicherstände von vor dem Einschalten enthalten es nicht.</string>
     <string name="packs_unsupported">Noch nicht unterstützt: %s</string>
+    <string name="packs_no_dlc">DLC-Dateien</string>
+    <string name="packs_no_geometry">Geometry-Shader</string>
+    <string name="packs_no_opengl">Shader für Cemus OpenGL-Renderer</string>
+    <string name="packs_no_texture_sizes">Texturgrößen und -formate</string>
     <string name="packs_versions">Gemacht für: %s (nicht diese Spielversion)</string>
     <string name="perf_show">Overlay anzeigen</string>
     <string name="preset_custom">Eigene</string>
@@ -399,6 +411,8 @@
     <string name="packs_importing">Wird importiert…</string>
     <string name="packs_imported">Importiert:</string>
     <string name="packs_import_failed">Nicht importiert:</string>
+    <string name="packs_unreadable">die Datei konnte nicht gelesen werden</string>
+    <string name="packs_no_mod">enthält keinen Mod für dieses Spiel</string>
     <string name="packs_applies">Patcht den Spielcode dieser Spielversion</string>
     <string name="packs_other_version">Für eine andere Spielversion gemacht: bewirkt hier nichts</string>
     <string name="packs_error">Funktioniert nicht: %s</string>
@@ -413,6 +427,8 @@
     <string name="gpu_driver_installing">Das Treiberpaket wird installiert…</string>
     <string name="gpu_driver_install_failed">Das Treiberpaket konnte nicht installiert werden: %1$s</string>
     <string name="gpu_driver_not_package">dies ist kein Treiberpaket im AdrenoTools-Format</string>
+    <string name="gpu_driver_newer_android">es braucht eine neuere Android-Version</string>
+    <string name="files_not_written">die Dateien konnten nicht gespeichert werden. Ist genug Speicherplatz frei?</string>
     <string name="gpu_driver_installed">%1$s ist installiert. Jetzt verwenden? Das Spiel startet neu.</string>
     <string name="gpu_driver_use_now">Verwenden und neu starten</string>
     <string name="gpu_lost_title">Der GPU-Treiber reagierte nicht mehr</string>

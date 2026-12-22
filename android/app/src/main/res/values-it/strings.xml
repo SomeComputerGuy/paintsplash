@@ -55,6 +55,14 @@
     <string name="opt_buttons_hint">Quale tasto del controller preme quale tasto Wii U</string>
     <string name="opt_buttons_note">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide e tenere premuto Select aprono sempre il menu. Nel menu seleziona il tasto impostato come A della Wii U.</string>
     <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
+    <string name="btn_bottom">Tasto in basso (%1$s)</string>
+    <string name="btn_right">Tasto a destra (%1$s)</string>
+    <string name="btn_left">Tasto a sinistra (%1$s)</string>
+    <string name="btn_top">Tasto in alto (%1$s)</string>
+    <string name="btn_cross">Croce</string>
+    <string name="btn_circle">Cerchio</string>
+    <string name="btn_square">Quadrato</string>
+    <string name="btn_triangle">Triangolo</string>
     <string name="opt_buttons_reset">Ripristina predefiniti</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Configura controller</string>
@@ -244,6 +252,10 @@
     <string name="packs_restart_note">Le modifiche hanno effetto dopo un riavvio. Se un pacchetto cambia il codice del gioco, quel riavvio richiede un po\' di più la prima volta.</string>
     <string name="packs_title_hint">Dopo aver attivato un pacchetto che cambia il codice del gioco, parti una volta dalla schermata del titolo e carica lì il tuo salvataggio. Gli stati fatti prima di attivare il pacchetto non lo includono.</string>
     <string name="packs_unsupported">Non ancora supportato: %s</string>
+    <string name="packs_no_dlc">file di DLC</string>
+    <string name="packs_no_geometry">geometry shader</string>
+    <string name="packs_no_opengl">shader per il renderer OpenGL di Cemu</string>
+    <string name="packs_no_texture_sizes">dimensioni e formati delle texture</string>
     <string name="packs_versions">Fatto per: %s (non questa versione del gioco)</string>
     <string name="perf_show">Mostra l\'overlay</string>
     <string name="preset_custom">Personalizzato</string>
@@ -399,6 +411,8 @@
     <string name="packs_importing">Importazione…</string>
     <string name="packs_imported">Importati:</string>
     <string name="packs_import_failed">Non importati:</string>
+    <string name="packs_unreadable">impossibile leggere il file</string>
+    <string name="packs_no_mod">non contiene mod per questo gioco</string>
     <string name="packs_applies">Modifica il codice di questa versione del gioco</string>
     <string name="packs_other_version">Fatto per un\'altra versione del gioco: qui non fa nulla</string>
     <string name="packs_error">Non funziona: %s</string>
@@ -413,6 +427,8 @@
     <string name="gpu_driver_installing">Installazione del pacchetto driver…</string>
     <string name="gpu_driver_install_failed">Impossibile installare il pacchetto driver: %1$s</string>
     <string name="gpu_driver_not_package">non è un pacchetto driver nel formato AdrenoTools</string>
+    <string name="gpu_driver_newer_android">richiede una versione di Android più recente</string>
+    <string name="files_not_written">impossibile salvare i file. C\'è abbastanza spazio libero?</string>
     <string name="gpu_driver_installed">%1$s è installato. Usarlo ora? Il gioco si riavvia.</string>
     <string name="gpu_driver_use_now">Usa e riavvia</string>
     <string name="gpu_lost_title">Il driver GPU ha smesso di rispondere</string>

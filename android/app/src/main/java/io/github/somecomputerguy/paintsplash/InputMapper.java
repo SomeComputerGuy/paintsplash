@@ -1,5 +1,6 @@
 package io.github.somecomputerguy.paintsplash;
 
+import android.content.Context;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -170,39 +171,39 @@ final class InputMapper {
     }
 
     /** a controller button's name, by position for the face buttons (their letters differ by brand) */
-    static String buttonName(int code) {
+    static String buttonName(Context c, int code) {
         switch (code) {
             case 0: return "—";
-            case KeyEvent.KEYCODE_BUTTON_A: return "Bottom face button (A / Cross)";
-            case KeyEvent.KEYCODE_BUTTON_B: return "Right face button (B / Circle)";
-            case KeyEvent.KEYCODE_BUTTON_X: return "Left face button (X / Square)";
-            case KeyEvent.KEYCODE_BUTTON_Y: return "Top face button (Y / Triangle)";
+            case KeyEvent.KEYCODE_BUTTON_A: return c.getString(R.string.btn_bottom, shortName(c, code));
+            case KeyEvent.KEYCODE_BUTTON_B: return c.getString(R.string.btn_right, shortName(c, code));
+            case KeyEvent.KEYCODE_BUTTON_X: return c.getString(R.string.btn_left, shortName(c, code));
+            case KeyEvent.KEYCODE_BUTTON_Y: return c.getString(R.string.btn_top, shortName(c, code));
             case KeyEvent.KEYCODE_BUTTON_L1: return "L1 / LB";
             case KeyEvent.KEYCODE_BUTTON_R1: return "R1 / RB";
             case KeyEvent.KEYCODE_BUTTON_L2: return "L2 / LT";
             case KeyEvent.KEYCODE_BUTTON_R2: return "R2 / RT";
             case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BACK: return "Select / View / Share";
             case KeyEvent.KEYCODE_BUTTON_START: return "Start / Menu / Options";
-            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "Left stick click";
-            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "Right stick click";
-            case KeyEvent.KEYCODE_DPAD_UP: return "D-pad up";
-            case KeyEvent.KEYCODE_DPAD_DOWN: return "D-pad down";
-            case KeyEvent.KEYCODE_DPAD_LEFT: return "D-pad left";
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return "D-pad right";
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return c.getResources().getStringArray(R.array.wiiu_buttons)[10];
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return c.getResources().getStringArray(R.array.wiiu_buttons)[11];
+            case KeyEvent.KEYCODE_DPAD_UP: return c.getResources().getStringArray(R.array.wiiu_buttons)[12];
+            case KeyEvent.KEYCODE_DPAD_DOWN: return c.getResources().getStringArray(R.array.wiiu_buttons)[13];
+            case KeyEvent.KEYCODE_DPAD_LEFT: return c.getResources().getStringArray(R.array.wiiu_buttons)[14];
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return c.getResources().getStringArray(R.array.wiiu_buttons)[15];
             default: return KeyEvent.keyCodeToString(code).replace("KEYCODE_", "").replace('_', ' ');
         }
     }
-    static String shortName(int code) {
+    static String shortName(Context c, int code) {
         switch (code) {
-            case KeyEvent.KEYCODE_BUTTON_A: return "A / Cross";
-            case KeyEvent.KEYCODE_BUTTON_B: return "B / Circle";
-            case KeyEvent.KEYCODE_BUTTON_X: return "X / Square";
-            case KeyEvent.KEYCODE_BUTTON_Y: return "Y / Triangle";
+            case KeyEvent.KEYCODE_BUTTON_A: return "A / " + c.getString(R.string.btn_cross);
+            case KeyEvent.KEYCODE_BUTTON_B: return "B / " + c.getString(R.string.btn_circle);
+            case KeyEvent.KEYCODE_BUTTON_X: return "X / " + c.getString(R.string.btn_square);
+            case KeyEvent.KEYCODE_BUTTON_Y: return "Y / " + c.getString(R.string.btn_triangle);
             case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BACK: return "Select";
             case KeyEvent.KEYCODE_BUTTON_START: return "Start";
             case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
             case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
-            default: return buttonName(code);
+            default: return buttonName(c, code);
         }
     }
     float lx, ly, rx, ry;          // controller sticks

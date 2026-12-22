@@ -202,7 +202,7 @@ final class ControllerSetup {
             case KeyEvent.KEYCODE_DPAD_DOWN: return "↓";
             case KeyEvent.KEYCODE_DPAD_LEFT: return "←";
             case KeyEvent.KEYCODE_DPAD_RIGHT: return "→";
-            default: return InputMapper.buttonName(code);
+            default: return InputMapper.buttonName(a, code);
         }
     }
 
