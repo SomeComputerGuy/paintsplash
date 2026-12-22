@@ -897,9 +897,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             java.util.List<String> dbg = new java.util.ArrayList<>();
             String gpu = GpuDrivers.gpuModel();
             boolean a6xx = gpu.startsWith("Adreno6");
-            if (d.library.contains("freedreno") && !a6xx) dbg.add("gmem");
+            if (!a6xx && d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
+                if (Os.getenv("TU_AUTOTUNE_ALGO") == null) setenv("TU_AUTOTUNE_ALGO", "prefer_gmem");
+            } else if (d.library.contains("freedreno") && !a6xx) dbg.add("gmem");
             if (a6xx) dbg.add("noubwc");
-            Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown GPU" : gpu) + ": TU_DEBUG=" + String.join(",", dbg));
+            Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown GPU" : gpu) + ": TU_DEBUG=" + String.join(",", dbg) + " TU_AUTOTUNE_ALGO=" + Os.getenv("TU_AUTOTUNE_ALGO"));
             if (!dbg.isEmpty()) setenv("TU_DEBUG", String.join(",", dbg));
         }
         setenv("PAINTSPLASH_GPU_HOOK_DIR", GpuDrivers.hookDir(this).getAbsolutePath() + "/");
