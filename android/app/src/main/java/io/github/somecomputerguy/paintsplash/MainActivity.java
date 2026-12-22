@@ -203,7 +203,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String remove = Backup.pendingRemoval(getNoBackupFilesDir());
         if (started) {
             showGame();
-            if (gameShown) gameShows();
+            if (gameShown) showsAgain();
             else showCacheLoading(SetupArt.kept(this));
         } else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
         else checkAndStart();
@@ -1355,9 +1355,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private static boolean gameShown;
+    private boolean picture;
+
+    private void showsAgain() {
+        if (isDestroyed()) return;
+        getWindow().setBackgroundDrawableResource(android.R.color.black);
+        if ((ownSurface != null || tvShows()) && Native.gameShown()) gameShows();
+        else controls.postDelayed(this::showsAgain, resumed ? 30 : 150);
+    }
 
     private void gameShows() {
-        gameShown = true;
+        gameShown = picture = true;
         getWindow().setBackgroundDrawableResource(android.R.color.black);
         applyControlsAppearance();
     }
@@ -1541,7 +1549,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected()) && !controls.touchPage;
         controls.setTouchless(onTv() || off);
         darkCover.cover(putDown() && tvShows());
-        controls.setVisibility(gameShown || controls.editing() ? View.VISIBLE : View.INVISIBLE);
+        controls.setVisibility(picture || controls.editing() ? View.VISIBLE : View.INVISIBLE);
         final boolean nw = NEW_TOUCH_CONTROLS;
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;

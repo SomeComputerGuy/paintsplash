@@ -2649,6 +2649,7 @@ void set_vsync(bool v) {
 }
 
 
+static first_picture::First g_first_picture;
 void set_window(ANativeWindow* w) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (w == g_sc.window) {
@@ -2663,6 +2664,7 @@ void set_window(ANativeWindow* w) {
     }
     if (g_sc.window) ANativeWindow_release(g_sc.window);
     g_sc.window = w;
+    g_first_picture.again();
     if (w) ANativeWindow_acquire(w);
 }
 
@@ -2895,7 +2897,6 @@ int drc_ready() {
     if (!wl) return drc_arrival::kBusy;
     return g_sc_drc.stale ? drc_arrival::kWaiting : look_for_drc_picture();
 }
-static first_picture::First g_first_picture;
 static bool g_game_drawn = false;
 void set_game_drawn(bool drawn) { g_game_drawn = drawn; }
 bool game_shown() { return g_first_picture.shown(frames_finished()); }
@@ -3421,8 +3422,12 @@ void swap() {
     static uint64_t leftOut = 0;
     const bool whole = g_draws_left_out == leftOut;
     leftOut = g_draws_left_out;
+    const unsigned window = g_first_picture.window();
     if (!(gen_on() ? present_frame_fg() : present_frame())) submit();
-    else g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole);
+    else {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);
+    }
     if (!extraFirst) present_drc_window();
     signal_frame_end();
     g_pending_tv_s = nullptr;
