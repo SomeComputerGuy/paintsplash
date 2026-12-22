@@ -1631,7 +1631,9 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
     if (t && t->rejoin) {
         t->rejoin = false;
         WaiterGuard wg(ev->cv_waiters);
-        return park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline);
+        if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline)) return true;
+        std::erase(ev->waiters, t);
+        return false;
     }
     if (ev->signaled) {
         if (ev->auto_reset) ev->signaled = false;
