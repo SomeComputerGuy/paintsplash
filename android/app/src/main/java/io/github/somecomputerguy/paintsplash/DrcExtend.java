@@ -46,6 +46,8 @@ final class DrcExtend {
 
     static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
+    private static final float MAP_FADE = 0.4f;
+
     static float ease(float t) {
         t = Math.max(0f, Math.min(1f, t));
         return t * t * (3 - 2 * t);
@@ -374,6 +376,8 @@ final class DrcExtend {
         private long start, last;
         private int pointer = -1;
         private boolean down;
+        private LevelHud hud;
+        private float map;
 
         View(Context c, Touch touch, Settings settings) {
             super(c);
@@ -381,6 +385,18 @@ final class DrcExtend {
             this.settings = settings;
             setVisibility(GONE);
         }
+
+        void hud(LevelHud h) { hud = h; }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (hud != null) hud.close();
+            hud = null;
+            map = 0;
+        }
+
+        private boolean onMap() { return map > 0.5f && motion.shown > 0.5f; }
 
         void show(Art art, MenuArt.Art button, float[] picture) {
             if (art == null || picture == null) {
@@ -437,7 +453,9 @@ final class DrcExtend {
             invalidate();
         }
 
-        private RectF gameSpot() { return gameAtTop(buttonBelow) ? top : o.button; }
+        private RectF gameSpot() { return onMap() ? hud.game : gameAtTop(buttonBelow) ? top : o.button; }
+
+        private RectF settingsSpot() { return onMap() ? hud.settings : o.button; }
 
         private boolean laidOut() {
             if (o == null && getWidth() > 0 && getHeight() > 0) o = DrcExtend.layout(getWidth(), getHeight());
@@ -465,15 +483,24 @@ final class DrcExtend {
         public boolean onTouchEvent(MotionEvent e) {
             laidOut();
             int act = e.getActionMasked();
+            if (hud != null && hud.held()) {
+                if (act == MotionEvent.ACTION_UP) hud.up(e.getX(), e.getY());
+                else if (act == MotionEvent.ACTION_CANCEL) hud.drop();
+                return true;
+            }
             if (settingsDown) {
-                boolean in = o != null && o.button.contains(e.getX(), e.getY());
+                boolean in = o != null && settingsSpot().contains(e.getX(), e.getY());
                 if (act == MotionEvent.ACTION_UP && in) settings.open();
                 if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || o == null) settingsDown = false;
                 invalidate();
                 return true;
             }
             if (act == MotionEvent.ACTION_DOWN) {
-                if (a != null && o != null && settingsHere && !cards(Native.drcScreen()) && MenuArt.hasButton(look) && o.button.contains(e.getX(), e.getY())) {
+                if (a != null && onMap() && hud.down(e.getX(), e.getY())) {
+                    settings.down();
+                    return true;
+                }
+                if (a != null && o != null && settingsHere && !cards(Native.drcScreen()) && MenuArt.hasButton(look) && settingsSpot().contains(e.getX(), e.getY())) {
                     settingsDown = true;
                     settings.down();
                     invalidate();
@@ -544,7 +571,14 @@ final class DrcExtend {
             }
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
-                drawCover(c, t);
+                boolean ready = hud != null && hud.ready(w, h);
+                map = ready ? Math.min(1, map + dt / MAP_FADE) : 0;
+                if (map < 1) drawCover(c, t);
+                if (map > 0) {
+                    int over = map < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * map)) : -1;
+                    hud.draw(c, dt);
+                    if (over >= 0) c.restoreToCount(over);
+                }
                 if (layer >= 0) c.restoreToCount(layer);
             }
             if (!cards(screen)) drawPill(c);
@@ -656,7 +690,7 @@ final class DrcExtend {
             float[] idle = MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis()));
             if (settingsHere) {
                 paint.setAlpha(255);
-                MenuArt.drawButton(c, o.button, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
+                MenuArt.drawButton(c, settingsSpot(), look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
             }
             if (open > 0 && !gameSpot().isEmpty()) {
                 paint.setAlpha(Math.round(255 * open));

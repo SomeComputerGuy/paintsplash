@@ -359,6 +359,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                     activity.onMenu();
                 }
             });
+            if (LevelHud.on()) extendView.hud(new LevelHud(activity, extendView::invalidate));
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
             lineView = new MenuLineup.View(getContext());
             root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
