@@ -65,6 +65,7 @@ struct Part {
     uint32_t at;
     uint8_t was;
     bool backdrop, logo, icon;
+    uint8_t now;
 };
 
 std::vector<Part> parts() {
@@ -77,10 +78,60 @@ std::vector<Part> parts() {
         const bool backdrop = !strncmp((const char*)ppc_ptr(name), "BootBg", 6), button = !strncmp((const char*)ppc_ptr(name), "IconTvDrc", 9);
         for (uint32_t i = 0; i < count; i++) {
             const uint32_t shape = ld32(shapes + i * 0x34), at = ok(shape) ? shape + 4 + ld32(shape + 4) : 0;
-            out.push_back({seen + i, ld8(seen + i), backdrop, ok(at) && !strncmp((const char*)ppc_ptr(at), "Logo", 4), button || (ok(at) && !strncmp((const char*)ppc_ptr(at), "IconTvDrc", 9))});
+            out.push_back({seen + i, ld8(seen + i), backdrop, ok(at) && !strncmp((const char*)ppc_ptr(at), "Logo", 4), button || (ok(at) && !strncmp((const char*)ppc_ptr(at), "IconTvDrc", 9)), ld8(seen + i)});
         }
     }
     return out;
+}
+
+uint32_t g_moved = 0, g_moved_at = 0;
+
+void note_moved(const std::vector<Saved>& before) {
+    for (const Saved& s : before)
+        for (uint32_t i = 0; i < s.bytes.size(); i++)
+            if (ld8(s.at + i) != (uint8_t)s.bytes[i] && !g_moved++) g_moved_at = s.at + i;
+}
+
+void log_texts(const std::vector<Part>& title, bool once) {
+    static const release::Data kScenes{0x100B5ED0}, kPausedOn{0x100B5F98}, kPausedOff{0x100B5F9C};
+    constexpr const char* kNames[3] = {"MtLogo", "MtPush", "MypTxtCopyright"};
+    constexpr uint32_t kAlpha[3] = {0x50, 0x50, 0x10};
+    static float alpha[3];
+    static uint32_t changed, flags;
+    static int pictures = 0;
+    static std::string last;
+    if (g_live < kSettled) {
+        pictures = 0;
+        last.clear();
+    }
+    if (!pictures++) alpha[0] = alpha[1] = alpha[2] = -1, changed = flags = g_moved = g_moved_at = 0;
+    std::string was, found;
+    for (const Part& p : title) {
+        changed += ld8(p.at) != p.now;
+        was += p.was ? '1' : '0';
+        found += ld8(p.at) ? '1' : '0';
+    }
+    const uint32_t scenes = ld32(kScenes), scene = ok(scenes) ? ld32(scenes + 0x4C) : 0, list = ok(scene) ? ld32(scene + 0x150) : 0;
+    for (uint32_t m = ok(list) ? ld32(list + 0x3C) : 0, n = 0; ok(m) && n < 16; m = ld32(m + 4), n++) {
+        const uint32_t name = ld32(m + 0xC), materials = ld32(m + 0x50), count = ld16(m + 0x46);
+        if (!ok(name) || !ok(materials) || strcmp((const char*)ppc_ptr(name), "Title")) continue;
+        flags |= ld8(m + 0x84);
+        for (uint32_t i = 0; i < count && i < 16; i++) {
+            const uint32_t at = materials + i * 0x3C, resource = ld32(at), block = ld32(at + 0x14);
+            if (!ok(resource) || !ok(block)) continue;
+            const char* material = (const char*)ppc_ptr(resource + 4 + ld32(resource + 4));
+            for (int k = 0; k < 3; k++)
+                if (!strcmp(material, kNames[k])) alpha[k] = std::max(alpha[k], u32_as_f32(__builtin_bswap32(ld32(block + kAlpha[k]))));
+        }
+    }
+    if (pictures < kSettled) return;
+    pictures = 0;
+    char line[320];
+    snprintf(line, sizeof line, "drawn once %d, alpha logo %.1f press %.1f copyright %.1f, parts %s then %s, changed meanwhile %u, camera bytes changed in the wait %u at %08X, flags %02X, paused %X",
+             once, alpha[0], alpha[1], alpha[2], was.c_str(), found.c_str(), changed, g_moved, g_moved_at, flags, ld32(kPausedOn) & ~ld32(kPausedOff));
+    if (last == line) return;
+    last = line;
+    LOG("[title] %s", line);
 }
 
 void project(Cpu* c, uint32_t p) {
@@ -124,15 +175,15 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         guest_call(c, kClear, {target});
         clear.restore();
     }
-    const std::vector<Part> title = parts();
+    std::vector<Part> title = parts();
     auto pass = [&](uint32_t cam) {
         const uint32_t table = ld32(cam + 0x168);
         guest_call(c, ld32(table + 0x1C), {cam});
         guest_call(c, ld32(table + 0x24), {cam});
     };
     auto only = [&](bool logo, bool others, bool icon) {
-        for (const Part& p : title)
-            if (p.was) st8(p.at, !p.backdrop && (p.logo ? logo : p.icon ? icon : others) ? p.was : 0);
+        for (Part& p : title)
+            if (p.was) st8(p.at, p.now = !p.backdrop && (p.logo ? logo : p.icon ? icon : others) ? p.was : 0);
     };
     const float seen[3] = {v.wide, v.up, v.down};
     for (uint32_t cam : cams) {
@@ -167,9 +218,14 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         only(false, false, true);
         pass(cam);
     }
+    log_texts(title, drawn);
     for (const Part& p : title)
         if (p.was) st8(p.at, p.was);
+    std::vector<Saved> before;
+    for (const auto* saved : {&projections, &rest})
+        for (const Saved& s : *saved) before.emplace_back(s.at, (uint32_t)s.bytes.size());
     gx2::sync_render();
+    note_moved(before);
     for (const Saved& s : projections) {
         s.restore();
         project(c, s.at);
