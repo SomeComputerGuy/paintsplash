@@ -34,7 +34,7 @@ final class LevelHud {
             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
     private static final int PAPER = 0xE6D9B4, BROWN = 0x46301C, PATH = 0xFF826446, NIGHT = 0x323C5A;
     private static final float MARGIN = 26, TITLE_H = 150, ROOM_Y = 184, ROOM_H = 560, LEVEL_Y = 752, COUNTERS = 158;
-    private static final float NEAREST = 3, SCROLLS = 1.6f, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54;
+    private static final float NEAREST = 3, SCROLLS = 1.6f, NARROW = 17, BAND = 110, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54;
     private static final int GROUPS = 6, PAPER_GREEN = 135;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
     private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
@@ -754,6 +754,7 @@ final class LevelHud {
         float dx = Math.max(1, e.width()), dz = Math.max(1, e.height());
         float fit = Math.min(Math.min((w - 2 * pad) / dx, (h - pad - top) / dz), most);
         float limit = Math.min(Math.min((LARGEST - 2 * pad) / dx, (LARGEST - pad - top) / dz), (float) Math.sqrt(PIXELS / dx / dz));
+        if (least > 0 && Math.min(dx, dz) < NARROW) least = Math.max(least, Math.min(most, BAND * u / Math.min(dx, dz)));
         p.scale = least > fit * SCROLLS ? Math.max(fit, Math.min(least, limit)) : fit;
         float bw = Math.max(w, dx * p.scale + 2 * pad), bh = Math.max(h, dz * p.scale + pad + top);
         p.x = e.left - (bw / p.scale - dx) / 2;
