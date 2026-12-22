@@ -1371,7 +1371,7 @@ final class OptionsMenu extends Dialog {
         if (a.drcShapeApplies()) {
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
-            choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShape(), i -> {
+            choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
                 a.setDrcShape(i);
                 fill();
             });
@@ -1388,7 +1388,7 @@ final class OptionsMenu extends Dialog {
                 toggle(R.string.opt_level_map_all, R.string.opt_level_map_all_hint, LevelHud.all(a.prefs), on -> a.setLevelMap(LevelHud.ALL, on));
             }
         }
-        if (bottom && a.drcShape() != DrcShape.EXTEND)
+        if (bottom && a.drcShapeSetting() != DrcShape.EXTEND)
             choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
         choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),

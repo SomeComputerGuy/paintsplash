@@ -1747,9 +1747,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls != null && controls.touchPage(touchPage())) applyControlsAppearance();
     }
 
-    int drcShape() {
-        return ownShows() == Pictures.PAD && !tvOut ? DrcShape.FIT : MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies());
-    }
+    int drcShape() { return ownShows() == Pictures.PAD && !tvOut ? DrcShape.FIT : drcShapeSetting(); }
+
+    int drcShapeSetting() { return MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies()); }
 
     boolean drcExtendApplies() { return hasSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
 
