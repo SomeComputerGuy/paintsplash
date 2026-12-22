@@ -173,14 +173,12 @@
     <string name="opt_group_delete">Gegevens wissen</string>
     <string name="opt_page_advanced_hint">Zelden nodige instellingen en gegevens wissen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
-    <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop verschijnt, even na een aanraking.</string>
+    <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of door Start ingedrukt te houden.</string>
+    <string name="plus_hint">Houd + ingedrukt voor de instellingen.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_menu_place">Menuknop</string>
-    <string name="opt_menu_place_hint">Waar de menuknop staat. Staat daar besturing op het scherm, dan schuift hij ernaast.</string>
-    <string name="menu_button_top">Op het bovenste scherm.</string>
     <string name="menu_button_bottom">Op het onderste scherm.</string>
-    <string name="menu_button_extend">Onderste scherm</string>
     <string-array name="menu_places">
         <item>Linksboven</item>
         <item>Midden boven</item>

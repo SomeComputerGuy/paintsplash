@@ -177,14 +177,12 @@
     <string name="opt_group_delete">Borrar datos</string>
     <string name="opt_page_advanced_hint">Ajustes poco usados y borrado de datos</string>
     <string name="opt_onscreen">Controles en pantalla</string>
-    <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: solo aparece el botón del menú, un momento tras tocar la pantalla.</string>
+    <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o manteniendo pulsado Start.</string>
+    <string name="plus_hint">Mantén pulsado + para abrir los ajustes.</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
     <string name="opt_menu_place">Botón de menú</string>
-    <string name="opt_menu_place_hint">Dónde está el botón de menú. Si hay controles en pantalla en ese sitio, se coloca a su lado.</string>
-    <string name="menu_button_top">En la pantalla superior.</string>
     <string name="menu_button_bottom">En la pantalla inferior.</string>
-    <string name="menu_button_extend">Pantalla inferior</string>
     <string-array name="menu_places">
         <item>Arriba a la izquierda</item>
         <item>Arriba en el centro</item>

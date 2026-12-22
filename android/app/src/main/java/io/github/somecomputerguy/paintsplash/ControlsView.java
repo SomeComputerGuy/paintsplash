@@ -14,13 +14,12 @@ import java.util.List;
 final class ControlsView extends View {
     interface Listener {
         void onControlsChanged();
-        void onMenu();
         void onOverlayMoved(float fx, float fy);
         void onScreenToggle();
         void onLayoutEdited(String layout, float opacity);
     }
 
-    private static final int KIND_BUTTON = 0, KIND_STICK = 1, KIND_DPAD = 2, KIND_MENU = 3, KIND_SCREEN = 4;
+    private static final int KIND_BUTTON = 0, KIND_STICK = 1, KIND_DPAD = 2, KIND_SCREEN = 4;
 
     private static final class Control {
         int kind, bit;
@@ -57,7 +56,6 @@ final class ControlsView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
             text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF tmp = new RectF();
-    private final Paint art = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private final RectF drcRect = new RectF();
     private boolean controlsVisible = true;
@@ -85,7 +83,6 @@ final class ControlsView extends View {
         controls.add(new Control(KIND_BUTTON, Native.PLUS, "+", true));
         controls.add(new Control(KIND_BUTTON, Native.STICK_L, "L3", true));
         controls.add(new Control(KIND_BUTTON, Native.STICK_R, "R3", true));
-        controls.add(new Control(KIND_MENU, 0, "≡", true));
         controls.add(new Control(KIND_SCREEN, 0, "", false));
     }
 
@@ -101,7 +98,6 @@ final class ControlsView extends View {
         drcBackdrop = on;
         backdropTouch = false;
         noController = MainActivity.firstController() == null;
-        if (menuPlace != 0) layoutControls(getWidth(), getHeight());
         invalidate();
     }
 
@@ -141,7 +137,7 @@ final class ControlsView extends View {
 
     private boolean placeBgButton() {
         if (!controllerView() || editing) return false;
-        Control sc = controls.get(15);
+        Control sc = controls.get(14);
         if (sc.w <= 0 || sc.h <= 0) return false;
         float dy = sc.h * 1.35f * (sc.cy > getHeight() / 2f ? -1 : 1);
         bgButtonRect.set(sc.cx - sc.w / 2, sc.cy + dy - sc.h / 2, sc.cx + sc.w / 2, sc.cy + dy + sc.h / 2);
@@ -227,7 +223,6 @@ final class ControlsView extends View {
         screenButton = on;
         if (drcShown != drcMode) releaseAll();
         drcMode = drcShown;
-        if (menuPlace != 0) layoutControls(getWidth(), getHeight());
         invalidate();
     }
 
@@ -241,8 +236,7 @@ final class ControlsView extends View {
 
     private boolean inMode(Control c) {
         if (c.kind == KIND_SCREEN) return screenButton();
-        if (backdropButton() && backdropTouch) return c.kind == KIND_MENU || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
-        return !drcMode || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
+        return !(drcMode || backdropButton() && backdropTouch) || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
     }
 
     private boolean editing;
@@ -288,7 +282,7 @@ final class ControlsView extends View {
                             c.px = Float.parseFloat(v[0]);
                             c.py = Float.parseFloat(v[1]);
                             c.size = Math.max(0.4f, Math.min(3f, Float.parseFloat(v[2])));
-                            c.hidden = v[3].equals("1") && c.kind != KIND_MENU && c.kind != KIND_SCREEN;
+                            c.hidden = v[3].equals("1") && c.kind != KIND_SCREEN;
                             if (v.length > 5) {
                                 float al = Float.parseFloat(v[5]);
                                 c.alpha = Float.isNaN(al) ? al : Math.max(0.05f, Math.min(1f, al));
@@ -328,7 +322,7 @@ final class ControlsView extends View {
                 }
                 break;
             case 2:
-                if (sel != null && sel.kind != KIND_MENU && sel.kind != KIND_SCREEN) {
+                if (sel != null && sel.kind != KIND_SCREEN) {
                     sel.hidden = !sel.hidden;
                     invalidate();
                 }
@@ -485,7 +479,7 @@ final class ControlsView extends View {
         float x = (getWidth() - total + gap) / 2, y = 10 * d;
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < TOOLS.length; i++) {
-            boolean off = (i <= 2 && sel == null) || (i == 2 && (sel.kind == KIND_MENU || sel.kind == KIND_SCREEN));
+            boolean off = (i <= 2 && sel == null) || (i == 2 && sel.kind == KIND_SCREEN);
             if (toolRects[i] == null) toolRects[i] = new RectF();
             toolRects[i].set(x, y, x + w[i], y + h);
             bg.setColor(i == TOOLS.length - 1 ? 0xE02E7D32 : 0xE0202020);
@@ -671,16 +665,12 @@ final class ControlsView extends View {
         if (line.isEmpty()) line = getContext().getString(R.string.perf_move_hint);
         int W = getWidth(), H = getHeight();
         float size = perfLineSize(perfText, line, W, H), textW = perfText.measureText(line), h = size * 1.5f, gap = size / 4;
-        Control menu = controls.get(14);
-        float[] avoid = menuShown && !menuElsewhere && !menu.hidden
-                ? new float[] {menu.cx - menu.w / 2, menu.cy - menu.h / 2, menu.cx + menu.w / 2, menu.cy + menu.h / 2} : null;
         float[] b = perfBox4;
         if (perfFx >= 0) {
             float x = Math.max(0, Math.min(W - textW - size, perfFx * W)), y = Math.max(0, Math.min(H - h, perfFy * H));
             b[0] = x; b[1] = y; b[2] = x + textW + size; b[3] = y + h;
-        } else if (!PerfLine.place(textW, size, 0, 0, W, h + 2 * gap, avoid, b)) {
-            float y = avoid == null ? gap : avoid[3] + gap;
-            b[0] = (W - textW - size) / 2; b[1] = y; b[2] = b[0] + textW + size; b[3] = y + h;
+        } else if (!PerfLine.place(textW, size, 0, 0, W, h + 2 * gap, null, b)) {
+            b[0] = (W - textW - size) / 2; b[1] = gap; b[2] = b[0] + textW + size; b[3] = gap + h;
         }
         perfRect.set(b[0], b[1], b[2], b[3]);
         drawPerfLine(canvas, line, b, size, perfText, perfBox);
@@ -707,7 +697,6 @@ final class ControlsView extends View {
     void setAppearance(boolean visible, float scale, float opacity) {
         if (!visible && controlsVisible) releaseControls();
         controlsVisible = visible;
-        if (visible) menuShown = true;
         this.scale = scale;
         this.opacity = opacity;
         layoutControls(getWidth(), getHeight());
@@ -718,8 +707,8 @@ final class ControlsView extends View {
 
 
 
-    private int menuPlace;
-    private boolean menuElsewhere;
+    boolean plusShown() { return controlsVisible && usable(controls.get(11)); }
+
     boolean inGameMenu;
 
     boolean inGameMenu(boolean on) {
@@ -728,98 +717,11 @@ final class ControlsView extends View {
         return changed;
     }
 
-    void setMenuElsewhere(boolean on) {
-        if (on == menuElsewhere) return;
-        menuElsewhere = on;
-        invalidate();
-    }
-
-    void setMenuPlace(int place) {
-        menuPlace = place;
-        layoutControls(getWidth(), getHeight());
-        invalidate();
-    }
-
-    static String withoutMenuPlace(String layout) {
-        return layout == null ? null : layout.replaceAll("M\u2261=[^,;]*,[^,;]*,", "M\u2261=NaN,NaN,");
-    }
-
-    private void placeMenu(int W, int H, float u, float m) {
-        Control menu = controls.get(14);
-        if (inGameMenu) {
-            menu.cx = m + u * 0.3f;
-            menu.cy = H * 0.28f;
-            return;
-        }
-        if (menuPlace == 0 || !Float.isNaN(menu.px)) return;
-        float r = menu.w / 2, lo = m + u * 0.3f, hi = W - m - u * 0.3f;
-        float x0 = menuPlace % 3 == 0 ? lo : menuPlace % 3 == 1 ? W * 0.5f : hi;
-        float y = menuPlace < 3 ? m + u * 0.4f : H - m - u * 0.4f, step = u * 0.1f;
-        for (int k = 0; k * step <= W; k++)
-            for (int dir : new int[] {1, -1}) {
-                float x = Math.max(lo, Math.min(hi, x0 + dir * k * step));
-                if (menuClear(x, y, r, u * 0.05f)) {
-                    menu.cx = x;
-                    menu.cy = y;
-                    return;
-                }
-            }
-        menu.cx = x0;
-        menu.cy = y;
-    }
-
-    private boolean menuClear(float x, float y, float r, float gap) {
-        for (Control c : controls) {
-            if (c.kind == KIND_MENU || editing || c.hidden || !inMode(c)) continue;
-            if (c.kind == KIND_SCREEN ? !screenButton() : !controlsVisible || (flexible && c.kind == KIND_STICK)) continue;
-            boolean circle = c.kind == KIND_STICK || c.kind == KIND_DPAD;
-            float hw = circle ? c.w : c.w / 2, hh = circle ? c.w : c.h / 2;
-            if (Math.abs(x - c.cx) < hw + r + gap && Math.abs(y - c.cy) < hh + r + gap) return false;
-        }
-        return true;
-    }
-
     void setStyle(boolean flexible) {
         if (flexible != this.flexible) releaseAll();
         this.flexible = flexible;
-        if (!flexible) touched();
         layoutControls(getWidth(), getHeight());
         invalidate();
-    }
-
-    private static final long MENU_HIDE_MS = 5000;
-    private boolean menuShown = true;
-    private final Runnable hideMenu = () -> {
-        if (!flexible && controlsVisible) return;
-        menuShown = false;
-        invalidate();
-    };
-
-    void controllerUsed() {
-        if (!menuShown || controlsVisible || editing) return;
-        removeCallbacks(hideMenu);
-        hideMenu.run();
-    }
-
-    private boolean touched() {
-        boolean wasHidden = !menuShown;
-        menuShown = true;
-        removeCallbacks(hideMenu);
-        postDelayed(hideMenu, MENU_HIDE_MS);
-        if (wasHidden) invalidate();
-        return wasHidden;
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        touched();
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        removeCallbacks(hideMenu);
-        super.onDetachedFromWindow();
     }
 
     int buttons() {
@@ -863,10 +765,8 @@ final class ControlsView extends View {
         set(11, W * 0.5f, H - m - u * (W < u * 8 ? 1.2f : 0.35f), u * 0.6f, u * 0.6f);
         set(12, Math.min(colL + u * 1.55f, W * 0.5f - u * 0.35f), H - m - u * 0.35f, u * 0.55f, u * 0.55f);
         set(13, Math.max(colR - u * 1.55f, W * 0.5f + u * 0.35f), H - m - u * 0.35f, u * 0.55f, u * 0.55f);
-        set(14, m + u * 0.3f, m + u * 0.4f, u * 0.6f, u * 0.6f);
-        set(15, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
+        set(14, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
         applyOwnPlaces(W, H);
-        placeMenu(W, H, u, m);
         text.setTextSize(u * 0.34f);
         stroke.setStrokeWidth(Math.max(2f, u * 0.04f));
     }
@@ -902,8 +802,7 @@ final class ControlsView extends View {
     }
 
     private boolean usable(Control c) {
-        if (!controlsVisible && c.kind != KIND_MENU && !editing) return false;
-        if (c.kind == KIND_MENU && menuElsewhere && !editing) return false;
+        if (!controlsVisible && !editing) return false;
         if (flexible && c.kind == KIND_STICK) return false;
         if (!inMode(c) && !(editing && c.kind != KIND_SCREEN)) return false;
         return !c.hidden || editing;
@@ -1105,7 +1004,6 @@ final class ControlsView extends View {
             invalidate();
         }
         boolean changed = false;
-        boolean menuWasHidden = touched();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -1114,10 +1012,6 @@ final class ControlsView extends View {
                 if (perfTouchDown(id, x, y)) break;
                 Control c = controlAt(x, y);
                 if (c != null) {
-                    if (c.kind == KIND_MENU) {
-                        if (!menuWasHidden) listener.onMenu();
-                        return true;
-                    }
                     if (c.kind == KIND_SCREEN) {
                         if (backdropButton()) {
                             backdropTouch = !backdropTouch;
@@ -1250,9 +1144,8 @@ final class ControlsView extends View {
             if (c.kind == KIND_SCREEN && !screenButton()) continue;
             if (!editing) {
                 if (!inMode(c)) continue;
-                if (!controlsVisible && c.kind != KIND_MENU && c.kind != KIND_SCREEN) continue;
-                if (c.kind == KIND_MENU && (!menuShown || menuElsewhere)) continue;
-                if (touchless && (c.kind == KIND_MENU || c.kind == KIND_SCREEN)) continue;
+                if (!controlsVisible && c.kind != KIND_SCREEN) continue;
+                if (touchless && c.kind == KIND_SCREEN) continue;
                 if (c.hidden) continue;
                 if (flexible && c.kind == KIND_STICK && pointers.indexOfValue(c) < 0) continue;
             } else if (flexible && c.kind == KIND_STICK) continue;
@@ -1313,13 +1206,6 @@ final class ControlsView extends View {
                 if (drcMode) fill.setColor(0xFFFFFFFF);
                 canvas.drawRect(tmp, drcMode ? fill : stroke);
                 fill.setColor(keep);
-                break;
-            }
-            case KIND_MENU: {
-                float r = Math.min(c.w, c.h) / 2;
-                canvas.drawCircle(c.cx, c.cy, r, fill);
-                art.setAlpha(text.getAlpha());
-                GameUi.drawFit(canvas, GameUi.bitmap(getContext(), R.drawable.ctl_menu_overlay), c.cx, c.cy, 2 * r, art);
                 break;
             }
             default: {

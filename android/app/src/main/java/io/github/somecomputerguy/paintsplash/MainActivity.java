@@ -96,6 +96,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             checkMemory();
             showSaveFailure();
             if (lastController == null) usePadMap(firstController());  // (the one the menu's buttons page edits)
+            showPlusHint();
             frontHandler.postDelayed(this, 250);
         }
     };
@@ -1472,7 +1473,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final int START_LAST = 2;
     static final String[] OLD_SETTINGS = {"start_mode", "start_last_trying", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
             "controls_grid", "controls_show_sticks", "rumble_on", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
-            "l_drc_pages", "pad_zl_every", "touch_hints"};
+            "l_drc_pages", "pad_zl_every", "touch_hints", "menu_screen"};
 
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
@@ -1502,9 +1503,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setStyle(flexible);
         controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (another device shows the TV picture: the TV picture behind the controls here)
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
-        controls.setMenuPlace(menuPlace(false));
-        if (drcDisplay != null) drcDisplay.setMenu(menuBottom(), menuPlace(true));
-        menuScreenChanged();
+        if (drcDisplay != null) drcDisplay.setMenuPlace(menuPlace());
         if (!controls.editing()) controls.setLayoutString(nw ? controlsLayout() : "");
         updateLayout();
     }
@@ -1788,7 +1787,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 routePictures();
                 applyControlsAppearance();
             });
-            drcDisplay.setMenu(menuBottom(), menuPlace(true));
+            drcDisplay.setMenuPlace(menuPlace());
             if (tvOutput.elsewhere()) applyControlsAppearance();
         }
         tvOutput.update(started && resumed, menusOpen > 0 || topDialog() != null);
@@ -2016,7 +2015,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             autoHidden = true;
             applyControlsAppearance();
         }
-        if (controls != null) controls.controllerUsed();
     }
 
     @Override
@@ -2048,33 +2046,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls != null) controls.setEditing(true);
     }
 
-    // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
     void setMenuPlace(int place) {
-        SharedPreferences.Editor e = prefs.edit().putInt("menu_place", MenuRules.pick(place, MenuRules.PLACES, DrcMenu.defaultPlace(menuBottom())));
-        for (String k : new String[] {"controls_layout", "controls_layout_flex"})
-            if (prefs.contains(k)) e.putString(k, ControlsView.withoutMenuPlace(prefs.getString(k, "")));
-        e.commit();
+        prefs.edit().putInt("menu_place", MenuRules.pick(place, MenuRules.PLACES, DrcMenu.DEFAULT_PLACE)).apply();
         applyControlsAppearance();
     }
 
-    void setMenuButton(int i) {
-        if (MenuRules.bottomLive(hasSecondDisplay(), drcOnSecondDisplay(), gameOnSecondDisplay())) setMenuScreen(i / MenuRules.PLACES);
-        if (i < MenuRules.PLACES || drcShape() != DrcShape.EXTEND) setMenuPlace(i % MenuRules.PLACES);
-    }
+    int menuPlace() { return MenuRules.pick(prefs.getInt("menu_place", DrcMenu.DEFAULT_PLACE), MenuRules.PLACES, DrcMenu.DEFAULT_PLACE); }
 
-    boolean menuBottom() { return prefs.getInt("menu_screen", DrcMenu.DEFAULT_SCREEN) == 1; }
-
-    int menuPlace(boolean bottomScreen) { return MenuRules.pick(prefs.getInt("menu_place", DrcMenu.defaultPlace(bottomScreen)), MenuRules.PLACES, DrcMenu.defaultPlace(bottomScreen)); }
-
-    void setMenuScreen(int screen) {
-        prefs.edit().putInt("menu_screen", MenuRules.pick(screen, 2, DrcMenu.DEFAULT_SCREEN)).apply();
-        applyControlsAppearance();
-    }
-
-    void menuScreenChanged() {
-        if (controls != null) controls.setMenuElsewhere(drcDisplay != null && drcDisplay.menuHere());
-    }
-
+    // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
     private String controlsLayoutKey() {
         return NEW_TOUCH_CONTROLS && prefs.getInt("controls_style", 0) == 1 ? "controls_layout_flex" : "controls_layout";
     }
@@ -2479,8 +2458,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private OptionsMenu openMenu;
 
-    @Override
-    public void onMenu() {
+    void onMenu() {
         if (openMenu != null && openMenu.isShowing()) {
             openMenu.getWindow().setWindowAnimations(0);
             openMenu.closeToGame();
@@ -3886,7 +3864,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         d.show();
     }
 
-    private final MicHint micHint = new MicHint();
+    private final MicHint micHint = new MicHint(), plusHint = new MicHint();
+
+    private void showPlusHint() {
+        if (prefs.getBoolean("plus_hint", false) || !resumed || micHint.shown() || topDialog() != null || Native.cacheProgress()[0] != 2
+                || controls == null || !controls.plusShown() || !(surface.getParent() instanceof FrameLayout)) return;
+        prefs.edit().putBoolean("plus_hint", true).apply();
+        plusHint.show((FrameLayout) surface.getParent(), getString(R.string.plus_hint));
+        keyHandler.postDelayed(() -> plusHint.show(null, null), 8000);
+    }
 
     /** the game listens to the GamePad's microphone, or stopped */
     void micListening(boolean on) {

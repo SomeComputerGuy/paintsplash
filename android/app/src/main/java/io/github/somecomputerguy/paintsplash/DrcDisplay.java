@@ -111,16 +111,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         update();
     }
 
-    private boolean menuWanted, menuHere;
     private int menuPlace;
 
-    void setMenu(boolean bottom, int place) {
-        menuWanted = bottom;
+    void setMenuPlace(int place) {
         menuPlace = place;
         menuChanged();
     }
-
-    boolean menuHere() { return menuHere; }
 
     boolean perfHere() { return screen != null && screen.perfPlaced() != null; }
 
@@ -133,16 +129,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     void menuChanged() {
         if (screen != null) screen.menuChanged();
         else {
-            menuHere(false);
             MenuLineup.release();
             DrcExtend.release();
         }
-    }
-
-    private void menuHere(boolean on) {
-        if (on == menuHere) return;
-        menuHere = on;
-        activity.menuScreenChanged();
     }
 
     private Banner banner;
@@ -424,7 +413,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         void menuChanged() {
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
             boolean on = false, extend = DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean());
-            if (DrcMenu.shown(menuWanted, extend, activity.menuOpen()) && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
+            if (!tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
                 float size = Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d) * (extend ? DrcMenu.GAME_SIZE : 1);
@@ -443,7 +432,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 GameFont.prepare(activity, menuView::invalidate);
             }
             if (menuView != null) menuView.invalidate();
-            menuHere(on && menuWanted);
             lineChanged();
             extendChanged(extend);
         }
@@ -578,13 +566,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
             boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
-            if (extendView != null) extendView.settingsHere(extendWanted && menuWanted && up <= 0 && !lineUp, placed, extendWanted && menuWanted);
+            if (extendView != null) extendView.settingsHere(extendWanted && up <= 0 && !lineUp, placed, extendWanted);
             extendPill = false;
             if (!menuShown) return;
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
             boolean moving = up > 0 || lineUp;
-            if (!moving && (extendHere || !menuWanted)) {
-                if (extendHere) System.arraycopy(closed, 0, menu, 0, 4);
+            if (!moving && extendHere) {
+                System.arraycopy(closed, 0, menu, 0, 4);
                 extendPill = true;
                 return;
             }
@@ -599,7 +587,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean extend = extendView != null && extendView.covered();
             if (MenuArt.hasButton(look) && (moving || extend)) {
                 float t = MenuArt.seconds(now);
-                MenuArt.drawButton(c, box, look, menuDown, menuView.getContext().getString(menuWanted ? R.string.menu_button_settings : R.string.drc_open_menu), menuView.getContext().getString(R.string.menu_button_back),
+                MenuArt.drawButton(c, box, look, menuDown, menuView.getContext().getString(R.string.menu_button_settings), menuView.getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));
                 if (moving || extend || MenuArt.idleMoving(t)) menuPacer.next();
                 else menuView.postInvalidateDelayed(MenuArt.idleWait(t));

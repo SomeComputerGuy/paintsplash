@@ -173,14 +173,12 @@
     <string name="opt_group_delete">Apagar dados</string>
     <string name="opt_page_advanced_hint">Definições raramente precisas e apagar dados</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
-    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: só aparece o botão do menu, por um momento após um toque.</string>
+    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou mantendo Start premido.</string>
+    <string name="plus_hint">Mantém + premido para abrir as definições.</string>
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Botão de menu</string>
-    <string name="opt_menu_place_hint">Onde fica o botão de menu. Se houver controlos no ecrã nesse sítio, passa para o lado.</string>
-    <string name="menu_button_top">No ecrã superior.</string>
     <string name="menu_button_bottom">No ecrã inferior.</string>
-    <string name="menu_button_extend">Ecrã inferior</string>
     <string-array name="menu_places">
         <item>Em cima à esquerda</item>
         <item>Em cima ao centro</item>

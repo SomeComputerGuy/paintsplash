@@ -177,14 +177,12 @@
     <string name="opt_group_delete">Supprimer des données</string>
     <string name="opt_page_advanced_hint">Réglages rarement utiles et suppression de données</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
-    <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : seul le bouton de menu apparaît, un moment après un toucher.</string>
+    <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou en maintenant Start.</string>
+    <string name="plus_hint">Maintenez + pour ouvrir les paramètres.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Bouton de menu</string>
-    <string name="opt_menu_place_hint">Où se trouve le bouton de menu. Si des commandes à l\'écran sont à cet endroit, il se place à côté.</string>
-    <string name="menu_button_top">Sur l\'écran du haut.</string>
     <string name="menu_button_bottom">Sur l\'écran du bas.</string>
-    <string name="menu_button_extend">Écran du bas</string>
     <string-array name="menu_places">
         <item>En haut à gauche</item>
         <item>En haut au centre</item>

@@ -2,11 +2,7 @@ package io.github.somecomputerguy.paintsplash;
 
 final class DrcMenu {
     static final float WIDE = 1.6f, GAME_WIDE = 528f / 112f, GAME_SIZE = 1.3f;
-    static final int DEFAULT_SCREEN = 1;
-
-    static int defaultPlace(boolean bottomScreen) { return bottomScreen ? 4 : 0; }
-
-    static boolean shown(boolean menuBottom, boolean extend, boolean menuOpen) { return menuBottom || extend && menuOpen; }
+    static final int DEFAULT_PLACE = 4;
 
     private DrcMenu() {}
 

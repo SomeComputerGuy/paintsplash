@@ -21,12 +21,6 @@ final class MenuRules {
 
     static final int PLACES = 6;
 
-    static int menuPlaces(boolean bottomLive, int shape) { return !bottomLive ? PLACES : shape == DrcShape.EXTEND ? PLACES + 1 : 2 * PLACES; }
-
-    static int menuPlace(boolean bottomLive, boolean menuBottom, int shape, int saved) {
-        return !bottomLive || !menuBottom ? saved : shape == DrcShape.EXTEND ? PLACES : PLACES + saved;
-    }
-
     static int pick(int v, int n, int fallback) { return v >= 0 && v < n ? v : fallback; }
 
     static int shape(int saved, boolean extendApplies) {

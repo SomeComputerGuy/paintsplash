@@ -177,14 +177,12 @@
     <string name="opt_group_delete">Elimina dati</string>
     <string name="opt_page_advanced_hint">Impostazioni usate di rado ed eliminazione dei dati</string>
     <string name="opt_onscreen">Comandi su schermo</string>
-    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: compare solo il tasto del menu, per un attimo dopo un tocco.</string>
+    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto Start.</string>
+    <string name="plus_hint">Tieni premuto + per aprire le impostazioni.</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_menu_place">Tasto menu</string>
-    <string name="opt_menu_place_hint">Dove si trova il tasto menu. Se lì ci sono comandi su schermo, si sposta accanto.</string>
-    <string name="menu_button_top">Sullo schermo superiore.</string>
     <string name="menu_button_bottom">Sullo schermo inferiore.</string>
-    <string name="menu_button_extend">Schermo inferiore</string>
     <string-array name="menu_places">
         <item>In alto a sinistra</item>
         <item>In alto al centro</item>

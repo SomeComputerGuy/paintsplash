@@ -1402,13 +1402,8 @@ final class OptionsMenu extends Dialog {
             });
             if (!live) dimLast();
         }
-        String[] places = a.getResources().getStringArray(R.array.menu_places), rows = java.util.Arrays.copyOf(places, MenuRules.menuPlaces(bottom, a.drcShape()));
-        for (int i = places.length; i < rows.length; i++)
-            rows[i] = a.drcShape() == DrcShape.EXTEND ? a.getString(R.string.menu_button_extend) : places[i % places.length];
-        int place = MenuRules.menuPlace(bottom, a.menuBottom(), a.drcShape(), a.menuPlace(a.menuBottom() && bottom));
-        String hint = a.getString(R.string.opt_menu_place_hint);
-        if (bottom) hint = a.getString(place < places.length ? R.string.menu_button_top : R.string.menu_button_bottom) + " " + hint;
-        choice(rowText(a.getString(R.string.opt_menu_place), hint), rows, place, true, a::setMenuButton);
+        if (bottom && a.drcShape() != DrcShape.EXTEND)
+            choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
         choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
                 a.screenOrientation(), a::setScreenOrientation);

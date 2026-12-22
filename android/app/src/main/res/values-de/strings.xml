@@ -177,14 +177,12 @@
     <string name="opt_group_delete">Daten löschen</string>
     <string name="opt_page_advanced_hint">Selten gebrauchte Einstellungen und Daten löschen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
-    <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: nur die Menütaste erscheint, kurz nach einer Berührung.</string>
+    <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
+    <string name="plus_hint">Halte + für die Einstellungen.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Menütaste</string>
-    <string name="opt_menu_place_hint">Wo die Menütaste sitzt. Liegen dort Bildschirm-Tasten, rückt sie daneben.</string>
-    <string name="menu_button_top">Auf dem oberen Bildschirm.</string>
     <string name="menu_button_bottom">Auf dem unteren Bildschirm.</string>
-    <string name="menu_button_extend">Bildschirm unten</string>
     <string-array name="menu_places">
         <item>Oben links</item>
         <item>Oben Mitte</item>
