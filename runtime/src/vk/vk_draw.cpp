@@ -3030,8 +3030,6 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
 
     if (rm.uniformVarsBufferBindingPoint >= 0) {
         uint32_t size = sh->varsRange;
-        Upload u = upload_alloc(size, uboAlign);
-        g_bytes_vars += size;
         // assembled in cached memory, then copied in one go: clearing the upload memory (uncached on
         // some GPUs, e.g. Adreno) and writing it in scattered 16-byte pieces cost ~4% of the render thread
         static std::vector<uint8_t> vars;  // (draws run one at a time, under gx2's execution lock: no TLS lookup)
@@ -3107,7 +3105,23 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
             at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
             at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
         }
-        memcpy(u.ptr, vars.data(), size);
+        struct LastVars {
+            uint64_t serial = ~0ull;
+            uint32_t size = 0;
+            Upload u{};
+            std::vector<uint8_t> data;
+        };
+        static LastVars lastVars[2];
+        LastVars& last = lastVars[vertex ? 0 : 1];
+        if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
+            last.u = upload_alloc(size, uboAlign);
+            memcpy(last.u.ptr, vars.data(), size);
+            g_bytes_vars += size;
+            last.serial = R.cmdSerial;
+            last.size = size;
+            last.data.swap(vars);
+        }
+        const Upload u = last.u;
         buffers[nb] = {u.buf, dyn ? 0 : u.offset, size};
         if (dyn) dynOffsets[nd++] = {(uint32_t)rm.uniformVarsBufferBindingPoint, (uint32_t)u.offset};
         write((uint32_t)rm.uniformVarsBufferBindingPoint, uboType, nullptr, &buffers[nb++]);
