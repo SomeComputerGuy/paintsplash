@@ -619,8 +619,11 @@ constexpr const char* kLater[][3] = {
 };
 constexpr const char* kRides[][3] = {{"Fld_O2_RingRideHard", "Evt0001", "Other03"}};
 constexpr const char* kGates[][3] = {
+    {"Fld_B2_SeaFestival", "Gate_01", "!#20361"},
     {"Fld_R2_LakeGate", "GATE_LG", "!gf_r2_gate_open_flg !#10400"},
     {"Fld_TN_YellowArea", "KoopaTape", "!gf_tn_repairstairs_flg"},
+    {"Fld_V1_GardenEntrance", "FallDownBarrier", "!gf_v1_downfence1_flg"},
+    {"Fld_V1_GardenMaze", "FallDownBarrier", "!gf_v1_downfence2_flg"},
     {"Fld_Y1_MountainGate", "MainGate", "!gf_y1_maingate_flg"},
     {"Fld_Y1_MountainGate", "RightGate", "!gf_y1_rightgate_flg"},
     {"Fld_Y2_GiantGate", "Gate_Door", "!#11400"},
