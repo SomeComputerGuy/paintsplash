@@ -680,7 +680,9 @@ constexpr const char* kGates[][3] = {
     {"Fld_Y1_MountainGate", "MainGate", "!gf_y1_maingate_flg"},
     {"Fld_Y1_MountainGate", "RightGate", "!gf_y1_rightgate_flg"},
     {"Fld_Y2_GiantGate", "Gate_Door", "!#11400"},
+    {"Fld_Y2_Pitfall", "Door_00", "!#11408"},
     {"Fld_Y3_KinopioHouse", "Door_White", "!#11600"},
+    {"Fld_Y4_DesertCafe", "Cafe_Gate01", "gs_y4_cafekinopiostate=0-5"},
 };
 struct Fence {
     const char* room;
@@ -697,6 +699,7 @@ constexpr Fence kFences[] = {
     {"Fld_O4_VipRoom", -44.5f, -10.4f, -10.5f, -10.4f, "!gf_o4_clear_viproom_flg"},
     {"Fld_B4_BaseGate", 77, -64.3f, 88, -64.3f, "!#8801"}, {"Fld_Y3_KinopioHouse", 60, -63, 65, -63, "!#11610"},
     {"Fld_V3_KinopioHouse", 80, -48.5f, 84.5f, -48.5f, "!gf_v3_kinopiohouseshortcutlinkpile_flg"},
+    {"Fld_V1_Theater", -5, -79.6f, 45, -79.6f, "!gf_v1_theaterbackgroundhammer_flg"},
 };
 constexpr Fence kBlocks[] = {
     {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
@@ -766,6 +769,7 @@ constexpr Changes kChanges[] = {
     {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 65, -13, 164, 87, -2.5f},
     {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 79, -23, 150, 97, -2.5f},
     {"Fld_V2_VioletPort", "gs_v2_violetport_flg=2-99", "-BridgeWall01"},
+    {"Fld_Y4_SilentZone", "!#11801", "", -28.5f, -15.3f, -16.5f, -15.3f, -1},
     {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
     {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
@@ -890,6 +894,14 @@ void change(Mesh& mesh, const Changes& to) {
             for (Face& f : mesh.faces)
                 if (f.normal.y > .7f && mesh.nodes[f.node].name == w.substr(1)) f.node = node;
     if (to.x0 == to.x1) return;
+    if (to.z0 == to.z1) {
+        constexpr float kTall = 40, kDeep = 12;
+        const Point a{to.x0, to.y, to.z0}, b{to.x1, to.y, to.z0}, c{to.x1, to.y + kTall, to.z0}, d{to.x0, to.y + kTall, to.z0};
+        mesh.faces.push_back({{a, b, c}, {0, 0, 1}, node});
+        mesh.faces.push_back({{a, c, d}, {0, 0, 1}, node});
+        std::erase_if(mesh.placed, [&](const Point& p) { return p.x > to.x0 && p.x < to.x1 && p.z < to.z0 && p.z > to.z0 - kDeep; });
+        return;
+    }
     Point a{to.x0, to.y, to.z0}, b{to.x1, to.y, to.z0}, c{to.x1, to.y, to.z1}, d{to.x0, to.y, to.z1};
     mesh.faces.push_back({{a, c, b}, {0, 1, 0}, node});
     mesh.faces.push_back({{a, d, c}, {0, 1, 0}, node});
@@ -1245,6 +1257,7 @@ constexpr Opens kOpens[] = {
     {"Fld_TN_YellowArea", "Door_N01", "gf_tn_firstguesthouse_flg"},
     {"Fld_Y1_DepthPipe", "Dokan05A", "depthpipe"},
     {"Fld_Y1_ExtendPipe", "Dokan03A", "extendpipe"},
+    {"Fld_Y4_DesertCafe", "Bero_PainkyLost", "gf_y4_desertcafe_isrepairedvastwhite_flg"},
     {"Fld_Y4_DesertCafe", "Dokan_02A", "gf_y4_isclearedcloggedpipe_flg"},
     {"Fld_Y4_PainkyLost", "Dokan_01A", "white06"},
     {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
