@@ -97,7 +97,7 @@ public final class PadActivity extends Activity {
 
     // ---- the connection
     private volatile PadLink.Conn conn;
-    private Tv tv;
+    private volatile Tv tv;
     private boolean ending;    // leaving: the saves come back, then the game here starts again
     private int reconnects;
     private boolean tvHasGame, tvRunning;
@@ -442,10 +442,10 @@ public final class PadActivity extends Activity {
 
     /** back to looking (the screen-only app after a session ends: it never plays itself) */
     private void toSearch() {
-        PadLink.Conn c = conn;
-        conn = null;
         if (tv != null) noAutoJoin.add(tv.name);  // (left on purpose or lost: listed, joined again only by choice)
         tv = null;
+        PadLink.Conn c = conn;
+        conn = null;
         ending = false;
         reconnects = 0;
         if (c != null) send.post(c::close);
@@ -666,6 +666,11 @@ public final class PadActivity extends Activity {
             return;
         }
         conn = c;
+        if (tv != t) {
+            if (conn == c) conn = null;
+            c.close();
+            return;
+        }
         try {
             hello(c, t, code);
             for (;;) handle(c, t, c.read());
@@ -1329,7 +1334,7 @@ public final class PadActivity extends Activity {
         long[] r = rtts.get(), p = pictureDelays.get(), s = soundDelays.get();
         if (r[0] >= 0) d.message(getString(R.string.pad_delays, p[0] < 0 ? "–" : String.valueOf(p[0]), String.valueOf(r[0]),
                 s[0] < 0 ? "–" : String.valueOf(s[0] + r[0] / 2)));
-        if (!screenRole()) d.toggle(getString(R.string.pad_touch_buttons), controls.touchButtons, on -> {
+        if (!screenRole() && controls != null) d.toggle(getString(R.string.pad_touch_buttons), controls.touchButtons, on -> {
                     controls.touchButtons = on;
                     prefs.edit().putBoolean(PREF_TOUCH, on).apply();
                     controls.invalidate();
