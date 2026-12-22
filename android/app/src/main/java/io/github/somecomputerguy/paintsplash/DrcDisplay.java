@@ -557,7 +557,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             DrcMenu.between(closed, openLaid ? back : closed, openLaid ? up : 0, menu);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
             boolean extend = extendView != null && extendView.covered();
-            if (moving || (extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME) && MenuArt.hasButton(look)) {
+            if (MenuArt.hasButton(look) && (moving || extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME)) {
                 float t = MenuArt.seconds(now);
                 MenuArt.drawButton(c, box, look, menuDown, getContext().getString(menuWanted ? R.string.menu_button_settings : R.string.drc_open_menu), getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));
