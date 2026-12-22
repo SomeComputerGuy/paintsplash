@@ -37,9 +37,19 @@ void put32(uint8_t* out, uint32_t v) {
     for (int i = 0; i < 4; i++) out[i] = (uint8_t)(v >> (24 - 8 * i));
 }
 
+bool elsewhere() {
+    static const release::Data kScenes{0x100B5ED0};
+    uint32_t name = follow(kScenes, {0x44, 0});
+    return name && strcmp((const char*)ppc_ptr(name), "D_GamePlay");
+}
+
 void read_state(const char* map) {
     static const release::Data kPlayers{0x100B5EF0}, kPeopleList{0x100B5F00}, kFlags{0x100B5F58};
     memset(g_state, 0, sizeof(g_state));
+    if (elsewhere()) {
+        g_state[kElsewhereAt] = 1;
+        return;
+    }
     if (!map) return;
     memcpy(g_state, map, kMapName - 1);
     if (uint32_t player = follow(kPlayers, {0xC, 0, 4})) {
@@ -68,7 +78,7 @@ uint32_t course_of(const char* map) {
 void on_swap() {
     const char* map = map_name();
     g_course.store(course_of(map), std::memory_order_relaxed);
-    if (!g_wanted.exchange(false, std::memory_order_relaxed)) return;
+    if (!g_wanted.exchange(false, std::memory_order_relaxed) && !elsewhere()) return;
     std::lock_guard<std::mutex> hold(g_mutex);
     read_state(map);
 }

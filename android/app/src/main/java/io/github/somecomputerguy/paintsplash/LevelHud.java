@@ -101,7 +101,7 @@ final class LevelHud {
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
     private LevelMap.Room here, marked;
-    private boolean known, astray;
+    private boolean known, astray, away = true;
     private float gather = 1;
     private long looked, turned;
     private String map = "", roomKey = "", levelKey = "";
@@ -163,7 +163,11 @@ final class LevelHud {
     boolean ready(int w, int h) {
         if (closed) return false;
         int course = Native.levelCourse();
-        if (course == 0 || !state.poll()) return scene != null && scene.w == w && scene.h == h && shows();
+        boolean named = state.poll();
+        if (state.elsewhere()) away = true;
+        else if (state.placed()) away = false;
+        if (away) return false;
+        if (course == 0 || !named) return scene != null && scene.w == w && scene.h == h && shows();
         if (scene == null || scene.course != course || scene.w != w || scene.h != h) {
             int key = course * 31 + w * 17 + h;
             if (key != asked) {

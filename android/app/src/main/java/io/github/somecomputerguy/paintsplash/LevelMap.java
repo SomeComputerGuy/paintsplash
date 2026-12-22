@@ -153,6 +153,8 @@ final class LevelMap {
 
         boolean placed() { return raw[NAME] != 0; }
 
+        boolean elsewhere() { return raw[NAME + 1] != 0; }
+
         float x() { return b.getFloat(POSITION); }
 
         float z() { return b.getFloat(POSITION + 8); }
