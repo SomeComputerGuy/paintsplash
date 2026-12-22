@@ -258,7 +258,7 @@ final class OptionsMenu extends Dialog {
         if (lp.width == room) return;
         lp.width = room;
         infoRoom.setLayoutParams(lp);
-        if (loading == null) sizeGameTabs();
+        if (loading == null && tabs[TABS - 1] != null) sizeGameTabs();
     }
 
     private void artDone() {
