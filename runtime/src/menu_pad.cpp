@@ -176,7 +176,8 @@ void move_card(Cpu* c, uint32_t panel, input::PadState& pad, Dir held) {
 }
 
 bool card_box(uint32_t panel, Box& out) {
-    const uint32_t first = ld32(panel + 4), n = ok(first) ? (ld32(panel + 8) - first) / 4 : 0, at = ld32(panel + 0x5C);
+    const uint32_t first = ld32(panel + 4), end = ld32(panel + 8);
+    const uint32_t n = ok(first) && ok(end) && end >= first ? (end - first) / 4 : 0, at = ld32(panel + 0x5C);
     const uint32_t card = at < n ? ld32(first + 4 * at) : 0;
     if (!ok(card)) return false;
     const float x = f32(card + 0x10) + kWidth / 2, y = kHeight / 2 - f32(card + 0x28);
