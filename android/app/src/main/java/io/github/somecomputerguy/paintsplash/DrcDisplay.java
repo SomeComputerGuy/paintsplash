@@ -95,6 +95,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         padDisplay = pad;
         artDisplay = art;
         update();
+        if (!w && screen == null && activity.inFront()) dropArt();
     }
 
     private int menuPlace;
@@ -122,6 +123,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void memory(boolean low) {
         memoryLow = low;
+        if (low && screen == null) dropArt();
         if (!low || screen == null) return;
         if (screen.extendView != null) screen.extendView.spare();
         if (!extended() && !screen.lineWanted()) MenuLineup.release();
@@ -131,10 +133,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void menuChanged() {
         if (screen != null) screen.menuChanged();
-        else {
-            MenuLineup.release();
-            DrcExtend.release();
-        }
+        else if (activity.inFront()) dropArt();
+        else MenuLineup.trim();
+    }
+
+    private static void dropArt() {
+        MenuLineup.release();
+        DrcExtend.release();
     }
 
     private Banner banner;
@@ -185,6 +190,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         clearFailure();
         update();
         displays.unregisterDisplayListener(this);
+        if (!activity.isChangingConfigurations()) dropArt();
     }
 
     private void publishNull(Screen s) {
