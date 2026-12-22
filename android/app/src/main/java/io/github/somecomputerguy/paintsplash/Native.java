@@ -81,6 +81,8 @@ final class Native {
     static native int drcTitle();
     static native boolean canLeaveLevel();
     static native boolean gameMenu();
+    static native boolean levelState(byte[] out);
+    static native byte[] levelMap(String gameDir, String language, String course, float aspect);
     static native void setDrcTouch(boolean down, float u, float v);
     static native void textInputDone(boolean ok, String text);
     static native void setPaused(boolean paused);

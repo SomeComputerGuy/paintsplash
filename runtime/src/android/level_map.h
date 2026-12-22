@@ -1,0 +1,38 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "level_room.h"
+
+namespace level_map {
+enum Kind : uint8_t { Spot, Exit, Star, Thing };
+struct Mark {
+    Kind kind;
+    char colour;
+    int32_t flag;
+    float at[3], angle;
+};
+struct Person {
+    std::string name;
+    char kind;
+};
+struct Room {
+    std::string id;
+    int column = 0, row = 0;
+    float lo[3] = {}, hi[3] = {};
+    std::vector<Mark> marks;
+    std::vector<Person> people;
+    std::vector<float> floor;
+    std::vector<AreaKind> kinds;
+};
+struct Map {
+    std::string name;
+    std::vector<Room> rooms;
+    std::vector<std::pair<int, int>> links;
+    int32_t visited = -1, bigStar = -1, toadsDone = -1;
+    std::vector<int32_t> toads, cards;
+};
+bool load(const std::string& gameDir, const std::string& language, const std::string& course, float aspect, Map& out);
+std::vector<uint8_t> pack(const Map& map);
+}

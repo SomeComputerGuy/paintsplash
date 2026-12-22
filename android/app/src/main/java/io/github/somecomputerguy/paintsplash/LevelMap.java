@@ -1,0 +1,174 @@
+package io.github.somecomputerguy.paintsplash;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+final class LevelMap {
+    static final int SPOT = 0, EXIT = 1, STAR = 2, THING = 3;
+    static final int FLOOR = 0, OBSTACLE = 1, PATH = 2, WATER = 3, GRASS = 4, STAIRS = 5, BRIDGE = 6, LAVA = 7, POISON = 8, SPIKES = 9, DROP = 10;
+    private static final float NOWHERE = -1000, REACH = 6;
+    private static final String[] VARIANTS = {"", "_A_PM", "_PM", "_A", "R"};
+
+    static final class Mark {
+        int kind, flag;
+        char colour;
+        float x, y, z, angle;
+    }
+
+    static final class Room {
+        String id;
+        int column, row;
+        final float[] lo = new float[3], hi = new float[3];
+        Mark[] marks;
+        final Map<String, Character> people = new HashMap<>();
+        float[] floor;
+        byte[] kinds;
+
+        boolean known() {
+            int off = 0, all = 0;
+            for (Mark m : marks) {
+                if (m.y <= NOWHERE) continue;
+                all++;
+                if (!near(m.x, m.z)) off++;
+            }
+            return floor.length > 0 && 2 * off <= all;
+        }
+
+        boolean near(float x, float z) {
+            for (int i = 0; i < floor.length; i += 9) {
+                float side = 0, edge = Float.MAX_VALUE;
+                boolean in = true;
+                for (int k = 0; k < 3; k++) {
+                    int a = i + 3 * k, b = i + 3 * ((k + 1) % 3);
+                    float ex = floor[b] - floor[a], ez = floor[b + 2] - floor[a + 2], px = x - floor[a], pz = z - floor[a + 2], turn = ex * pz - ez * px;
+                    if (k == 0) side = turn;
+                    in &= turn * side >= 0;
+                    float t = Math.max(0, Math.min(1, (px * ex + pz * ez) / Math.max(1e-6f, ex * ex + ez * ez)));
+                    edge = Math.min(edge, (px - t * ex) * (px - t * ex) + (pz - t * ez) * (pz - t * ez));
+                }
+                if (in || edge < REACH * REACH) return true;
+            }
+            return false;
+        }
+    }
+
+    String name;
+    int visited, bigStar, toadsDone;
+    int[] toads, cards;
+    int[][] links;
+    Room[] rooms;
+
+    private LevelMap() {}
+
+    static String language(String gameDir, String code) {
+        String wanted = "_" + new Locale(code).getDisplayLanguage(Locale.ENGLISH);
+        String[] all = new File(gameDir, "content/messages").list();
+        if (all != null)
+            for (String s : all) if (("_" + s).endsWith(wanted)) return s;
+        return "";
+    }
+
+    static LevelMap load(String gameDir, String language, String course, float aspect) {
+        byte[] b = Native.levelMap(gameDir, language(gameDir, language), course, aspect);
+        return b == null ? null : read(ByteBuffer.wrap(b));
+    }
+
+    static LevelMap read(ByteBuffer b) {
+        LevelMap m = new LevelMap();
+        m.name = text(b);
+        m.visited = b.getInt();
+        m.bigStar = b.getInt();
+        m.toadsDone = b.getInt();
+        m.toads = ints(b);
+        m.cards = ints(b);
+        m.links = new int[b.getInt()][];
+        for (int i = 0; i < m.links.length; i++) m.links[i] = new int[] {b.getInt(), b.getInt()};
+        m.rooms = new Room[b.getInt()];
+        for (int i = 0; i < m.rooms.length; i++) m.rooms[i] = room(b);
+        return m;
+    }
+
+    private static Room room(ByteBuffer b) {
+        Room r = new Room();
+        r.id = text(b);
+        r.column = b.getInt();
+        r.row = b.getInt();
+        for (int k = 0; k < 3; k++) r.lo[k] = b.getFloat();
+        for (int k = 0; k < 3; k++) r.hi[k] = b.getFloat();
+        r.marks = new Mark[b.getInt()];
+        for (int i = 0; i < r.marks.length; i++) {
+            Mark m = r.marks[i] = new Mark();
+            m.kind = b.getInt();
+            m.colour = (char) b.getInt();
+            m.flag = b.getInt();
+            m.x = b.getFloat();
+            m.y = b.getFloat();
+            m.z = b.getFloat();
+            m.angle = b.getFloat();
+        }
+        for (int n = b.getInt(); n > 0; n--) r.people.put(text(b), (char) b.getInt());
+        r.floor = new float[b.getInt()];
+        for (int i = 0; i < r.floor.length; i++) r.floor[i] = b.getFloat();
+        r.kinds = new byte[r.floor.length / 9];
+        for (int i = 0; i < r.kinds.length; i++) r.kinds[i] = (byte) b.getInt();
+        return r;
+    }
+
+    private static String text(ByteBuffer b) {
+        byte[] s = new byte[b.getInt()];
+        b.get(s);
+        return new String(s, StandardCharsets.UTF_8);
+    }
+
+    private static int[] ints(ByteBuffer b) {
+        int[] v = new int[b.getInt()];
+        for (int i = 0; i < v.length; i++) v[i] = b.getInt();
+        return v;
+    }
+
+    Room room(String map) {
+        for (String end : VARIANTS)
+            for (Room r : rooms) if (map.equals(r.id + end)) return r;
+        return null;
+    }
+
+    static final class State {
+        private static final int NAME = 48, POSITION = 52, COUNT = 64, FLAGS = 68, PEOPLE = FLAGS + 0xBDC, PERSON = 44, SIZE = PEOPLE + 96 * PERSON;
+        final byte[] raw = new byte[SIZE];
+        private final ByteBuffer b = ByteBuffer.wrap(raw);
+
+        boolean poll() { return Native.levelState(raw); }
+
+        private String text(int at, int room) {
+            int n = 0;
+            while (n < room && raw[at + n] != 0) n++;
+            return new String(raw, at, n, StandardCharsets.ISO_8859_1);
+        }
+
+        String map() { return text(0, NAME); }
+
+        boolean placed() { return raw[NAME] != 0; }
+
+        float x() { return b.getFloat(POSITION); }
+
+        float z() { return b.getFloat(POSITION + 8); }
+
+        boolean flag(int n) {
+            if (n < 0) return false;
+            int bit = n < 20000 ? n : n < 40000 ? n - 20000 + 8 * 0xA18 : n - 40000 + 8 * 0xBBC;
+            return bit < 8 * (PEOPLE - FLAGS) && (b.getInt(FLAGS + 4 * (bit >> 5)) >> (bit & 31) & 1) != 0;
+        }
+
+        int people() { return b.getInt(COUNT); }
+
+        String person(int i) { return text(PEOPLE + i * PERSON, PERSON - 12); }
+
+        float personX(int i) { return b.getFloat(PEOPLE + (i + 1) * PERSON - 12); }
+
+        float personZ(int i) { return b.getFloat(PEOPLE + (i + 1) * PERSON - 4); }
+    }
+}

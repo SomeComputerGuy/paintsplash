@@ -127,7 +127,9 @@ bool lzarc_file(const std::string& path, const std::string& name, Bytes& out) {
     }
     const uint8_t* e = nullptr;
     for (uint32_t i = 0; ok && i < count && !e; i++)
-        if (name == std::string((const char*)&table[i * 0x94], strnlen((const char*)&table[i * 0x94], 0x80))) e = &table[i * 0x94];
+        if (std::string entry((const char*)&table[i * 0x94], strnlen((const char*)&table[i * 0x94], 0x80));
+            entry == name || (name[0] == '*' && entry.size() >= name.size() && !entry.compare(entry.size() - name.size() + 1, std::string::npos, name, 1)))
+            e = &table[i * 0x94];
     if (e) {
         uint64_t at = be32(e + 0x80), size = be32(e + 0x84);
         ok = size >= 8 && at <= fileSize && size <= fileSize - at;

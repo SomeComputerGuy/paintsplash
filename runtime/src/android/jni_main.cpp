@@ -39,6 +39,7 @@
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
 #include "jni_bridge.h"
+#include "level_map.h"
 #include "menu_bg.h"
 #include "recomp_table.h"
 #include "ui_icons.h"
@@ -700,6 +701,20 @@ JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
 JNI_FN(jboolean, gameMenu)(JNIEnv*, jclass) { return game_menu::toggle(); }
 JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
+JNI_FN(jboolean, levelState)(JNIEnv* env, jclass, jbyteArray out) {
+    uint8_t now[level::kStateSize];
+    if (env->GetArrayLength(out) != (jsize)sizeof(now) || !level::state(now)) return false;
+    env->SetByteArrayRegion(out, 0, sizeof(now), (const jbyte*)now);
+    return true;
+}
+JNI_FN(jbyteArray, levelMap)(JNIEnv* env, jclass, jstring gameDir, jstring language, jstring course, jfloat aspect) {
+    level_map::Map map;
+    if (!level_map::load(jstr(env, gameDir), jstr(env, language), jstr(env, course), aspect, map)) return nullptr;
+    std::vector<uint8_t> b = level_map::pack(map);
+    jbyteArray out = env->NewByteArray((jsize)b.size());
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)b.size(), (const jbyte*)b.data());
+    return out;
+}
 JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
     input::set_touch(down, u, v);
 }
