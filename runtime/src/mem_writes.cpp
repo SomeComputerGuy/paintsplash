@@ -26,11 +26,13 @@ void mark_all() { g_all.store(g_counter.fetch_add(1, std::memory_order_relaxed) 
 uint32_t now() { return g_counter.load(std::memory_order_acquire); }
 
 bool unchanged_since(uint32_t addr, uint32_t size, uint32_t gen) {
+    if (g_counter.load(std::memory_order_acquire) == gen) return true;
     if (g_all.load(std::memory_order_acquire) > gen) return false;
     if ((uint64_t)addr + size > 0x100000000ull) return false;
     uint32_t last = (uint32_t)(((uint64_t)addr + (size ? size : 1) - 1) >> kPageBits);
-    for (uint32_t p = addr >> kPageBits; p <= last; p++)
-        if (g_pages[p].load(std::memory_order_acquire) > gen) return false;
-    return true;
+    bool same = true;
+    for (uint32_t p = addr >> kPageBits; p <= last && same; p++) same = g_pages[p].load(std::memory_order_relaxed) <= gen;
+    std::atomic_thread_fence(std::memory_order_acquire);
+    return same;
 }
 }  // namespace memw
