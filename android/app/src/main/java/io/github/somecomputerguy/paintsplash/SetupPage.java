@@ -3,13 +3,19 @@ package io.github.somecomputerguy.paintsplash;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
 
 final class SetupPage extends FrameLayout {
     static final float GAP = 24, LEAST = 60, LOGO_TALL = 0.3f, LOGO_WIDE = 0.6f, ROW_SHARE = 0.4f;
@@ -42,11 +48,13 @@ final class SetupPage extends FrameLayout {
     private Place at;
     private float[] slots;
     private PaintProgressBar bar;
+    private final SetupCorners corners;
 
     private SetupPage(Context c, SetupArt.Look look) {
         super(c);
         this.look = look;
         space = new MenuArt.SpaceDrawable(look.space);
+        corners = SetupCorners.create(look.lineup);
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -126,6 +134,21 @@ final class SetupPage extends FrameLayout {
         at = place(r - l, b - t, card.getMeasuredHeight(), MenuLineup.tallest(look.lineup.bottom));
         slots = MenuLineup.slots(look.lineup.bottom, at.rowScale);
         card.layout(card.getLeft(), Math.round(at.cardTop), card.getRight(), Math.round(at.cardTop) + card.getMeasuredHeight());
+        if (corners != null) corners.layout(r - l, at, logoWide(r - l), taken());
+    }
+
+    private float logoWide(int w) { return Math.min(LOGO_WIDE * w, at.logoTall * look.lineup.logo.getWidth() / look.lineup.logo.getHeight()); }
+
+    private List<RectF> taken() {
+        List<RectF> all = new ArrayList<>();
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v != card) all.add(new RectF(v.getLeft(), v.getTop(), v.getRight(), v.getBottom()));
+        }
+        WindowInsets in = getRootWindowInsets();
+        if (in != null && in.getDisplayCutout() != null)
+            for (Rect c : in.getDisplayCutout().getBoundingRects()) all.add(new RectF(c));
+        return all;
     }
 
     private void frame() {
@@ -140,7 +163,8 @@ final class SetupPage extends FrameLayout {
         space.setBounds(0, 0, w, h);
         space.draw(c);
         MenuLineup.Lineup l = look.lineup;
-        float wide = Math.min(LOGO_WIDE * w, at.logoTall * l.logo.getWidth() / l.logo.getHeight());
+        float wide = logoWide(w);
+        if (corners != null) corners.draw(c, t, getContext() instanceof MainActivity a ? a.setupLineup() : null);
         if (wide > 0) MenuLineup.logo(c, l, w / 2f, at.logoMid, wide, at.k, t, paint);
         if (at.rowScale > 0) MenuLineup.drawRow(c, l.bottom, slots, h - GAP * at.k, at.rowScale, w, t, 0, 1, paint);
         super.dispatchDraw(c);

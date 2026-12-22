@@ -422,6 +422,17 @@ final class MenuLineup {
             return true;
         }
 
+        boolean shows(Lineup lineup, Figure f, float from, float secs) {
+            if (l != lineup || getVisibility() != VISIBLE || !laidOut()) return false;
+            int i = l.top.indexOf(f), w = getWidth();
+            float len = top[l.top.size()], half = f.wide * o.k / 2;
+            for (float t = from; t < from + secs + 0.25f; t += 0.25f) {
+                float x = (w / 2f - len / 2 + top[i] - speed(len) * walked(t, FIRST_STOP, 0) + half) % len;
+                if ((x + len) % len < w + 2 * half) return true;
+            }
+            return false;
+        }
+
         private float[] row(List<Figure> figs) {
             return slots(figs, o.k);
         }

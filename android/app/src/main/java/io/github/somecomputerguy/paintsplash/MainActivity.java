@@ -1707,6 +1707,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean canRumble() { return rumbler().canVibrate(); }
 
+    MenuLineup.View setupLineup() { return drcDisplay == null ? null : drcDisplay.setupLineup(); }
+
     boolean hasSecondDisplay() { return drcDisplay != null && !onePicture && drcDisplay.available() != null; }
 
     static final int SINGLE_AUTO = 0, SINGLE_ON = 1, SINGLE_OFF = 2;

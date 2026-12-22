@@ -140,6 +140,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     void setupArt() { if (banner != null) banner.setupArt(true); }
 
+    MenuLineup.View setupLineup() { return banner == null ? null : banner.lineup; }
+
     void setBanner(boolean on) {
         bannerWanted = on;
         update();

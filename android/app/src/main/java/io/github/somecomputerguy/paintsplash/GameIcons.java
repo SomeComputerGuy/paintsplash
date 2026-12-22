@@ -26,6 +26,8 @@ final class GameIcons {
     static final String METER_BACK = "PaintMeterBG.000", METER_FRAME = "PaintMeterFrame.000", METER_SCALE = "PaintMeterScale", METER_SHINE = "PaintMeterSpc";
     static final String METER_RED = "PaintMeterPenk.000", METER_YELLOW = "PaintMeterPenk.001", METER_BLUE = "PaintMeterPenk.002";
     static final String[] READER = {"Pera_Albedo.0044", "Pera_Albedo.0045", "Pera_Albedo.0046"};
+    static final String[] STARS = {"PaintStar.00", "PaintStar.01", "PaintStar.02", "PaintStar.03", "PaintStar.04", "PaintStar.05"};
+    private static final String STAR = "Graphics/UI/Fld/StatusPaintStar";
     private static final String PEACH = "Graphics/Character/Npc/PCH.Default";
     private static final String METER = "Graphics/UI/Cmn/PaintMeter";
     private static final String[][] WANTED = {
@@ -43,7 +45,8 @@ final class GameIcons {
             {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK},
             {METER, METER_BACK}, {METER, METER_FRAME}, {METER, METER_SCALE}, {METER, METER_SHINE},
             {METER, METER_RED}, {METER, METER_YELLOW}, {METER, METER_BLUE},
-            {PEACH, READER[0]}, {PEACH, READER[1]}, {PEACH, READER[2]}};
+            {PEACH, READER[0]}, {PEACH, READER[1]}, {PEACH, READER[2]},
+            {STAR, STARS[0]}, {STAR, STARS[1]}, {STAR, STARS[2]}, {STAR, STARS[3]}, {STAR, STARS[4]}, {STAR, STARS[5]}};
     private static final int VERSION = 4;
 
     private static final Map<String, Bitmap> loaded = new HashMap<>();
