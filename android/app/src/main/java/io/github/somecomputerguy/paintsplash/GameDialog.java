@@ -582,6 +582,14 @@ final class GameDialog extends Dialog {
         Context c = getContext();
         int gap = px(16), h = buttonH();
         int[] natural = new int[buttonViews.size()], fixed = new int[buttonViews.size()];
+        boolean some = false;
+        for (View v : buttonViews) some |= ((TextView) v).getText().length() > 0 && GameFont.covers(((TextView) v).getText().toString());
+        for (View v : buttonViews) {
+            GameUi.OutlinedText t = (GameUi.OutlinedText) v;
+            if (!some || GameFont.covers(t.getText().toString())) continue;
+            int most = room - t.getCompoundPaddingLeft() - t.getCompoundPaddingRight();
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(t.getTextSize(), GameUi.shrunk(t, h * t.fit * GameUi.PLAIN_SIZE, most)));
+        }
         for (int i = 0; i < natural.length; i++) {
             View v = buttonViews.get(i);
             if (buttons.get(i).length > 3) {

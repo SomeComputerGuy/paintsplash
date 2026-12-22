@@ -750,6 +750,15 @@ final class GameUi {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
+    static final float PLAIN_SIZE = 0.72f;
+
+    static float shrunk(OutlinedText t, float size, int room) {
+        TextPaint p = new TextPaint(t.getPaint());
+        p.setTextSize(size);
+        float w = p.measureText(t.getText().toString());
+        return w > room ? size * Math.max(0, room - 1) / w : size;
+    }
+
     static final class ButtonRows extends android.view.ViewGroup {
         private final int gap;
         static final int ONE_ROW = 3;
@@ -982,6 +991,12 @@ final class GameUi {
                 while (!games[i] && size > least && textWidth(t, false, size) > room(t)) size -= 0.5f;
                 if (games[i]) game = Math.min(game, size);
                 else sys = Math.min(sys, size);
+            }
+            if (game < Float.MAX_VALUE && sys < Float.MAX_VALUE) {
+                float same = game * GameFont.cellHeight() * PLAIN_SIZE;
+                for (int i = 0; i < getChildCount(); i++)
+                    if (label(getChildAt(i)) && !games[i]) same = shrunk((OutlinedText) getChildAt(i), same, room((OutlinedText) getChildAt(i)));
+                sys = Math.max(sys, same);
             }
             for (int i = 0; i < getChildCount(); i++) {
                 if (!label(getChildAt(i))) continue;

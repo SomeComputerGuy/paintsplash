@@ -31,6 +31,7 @@ final class ButtonGrid extends ViewGroup {
             b.setMinWidth(0);
             b.setMaxLines(1);
             b.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            b.setPadding(b.getPaddingLeft(), 0, b.getPaddingRight(), 0);
             addView(b);
         }
     }
