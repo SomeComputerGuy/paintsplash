@@ -15,7 +15,6 @@
 #include <thread>
 #include <vector>
 
-#include "../aspect.h"
 #include "../build_info.h"
 #include "../audio_out.h"
 #include "../disc/wua.h"
@@ -684,19 +683,20 @@ JNI_FN(void, setPad)(JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat
 JNI_FN(void, setTouch)(JNIEnv*, jclass, jboolean down, jfloat x, jfloat y) { input::set_touch(down, x, y); }
 
 // the GamePad picture on a second display: its shape (0 = 16:9), and touches on it (u, v in 0..1 of
-// the picture; aspect.cpp maps them to the game's 16:9 touch screen)
+// the picture)
 JNI_FN(void, setTvPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_tv_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
-JNI_FN(float, drcScreen)(JNIEnv*, jclass) { return drc_screen::now(); }
+JNI_FN(float, drcScreen)(JNIEnv*, jclass) {
+    const float cover = drc_screen::now();
+    return cover < 0 && gfx::drc_spread() ? drc_screen::kCards : cover;
+}
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
 JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
 JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
-    float x = u, y = v;
-    if (!aspect::drc_touch(u, v, gfx::drc_picture_aspect(), x, y)) down = false;  // empty space
-    input::set_touch(down, x, y);
+    input::set_touch(down, u, v);
 }
 
 JNI_FN(void, textInputDone)(JNIEnv* env, jclass, jboolean ok, jstring text) {

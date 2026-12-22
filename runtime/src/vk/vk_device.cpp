@@ -1655,6 +1655,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 // 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut)
 std::atomic<int> g_tv_aspect{0};
 std::atomic<int> g_drc_shape{0};
+std::atomic<float> g_drc_spread_aspect{0};
 int drc_fit_mode(int shape) { return shape == 1 ? 1 : 0; }
 
 // rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
@@ -1731,10 +1732,10 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0) {
     if (!scr.img.image) return;
     float pc[8];
-    fit(r, (float)scr.img.width / scr.img.height, pc, ext, mode);
+    fit(r, aspect > 0 ? aspect : (float)scr.img.width / scr.img.height, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
@@ -1957,7 +1958,8 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
     } else {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)));
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
+                    tvInDrc ? 0 : g_drc_spread_aspect.load(std::memory_order_relaxed));
     }
     }
     vkCmdEndRenderPass(cmd);
@@ -2801,7 +2803,12 @@ void copy_surface(uint32_t src, uint32_t srcMip, uint32_t srcSlice, uint32_t dst
 }
 
 static std::atomic<float> g_drc_picture_aspect{16.0f / 9.0f};
-float drc_picture_aspect() { return g_drc_picture_aspect.load(std::memory_order_relaxed); }
+float drc_picture_aspect() {
+    float spread = g_drc_spread_aspect.load(std::memory_order_relaxed);
+    return spread > 0 ? spread : g_drc_picture_aspect.load(std::memory_order_relaxed);
+}
+void set_drc_spread(float aspect) { g_drc_spread_aspect.store(aspect, std::memory_order_relaxed); }
+bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 
 static Surface* g_pending_tv_s = nullptr;
 static uint32_t g_pending_tv_addr = 0;

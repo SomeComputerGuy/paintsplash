@@ -451,7 +451,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** a touch on the phone's GamePad picture (0..1, 16:9) */
     void padTouch(boolean down, float u, float v) {
         if (!started) return;
-        Native.setDrcTouch(down, u, v);  // (a wider or taller picture: its 16:9 middle is the touch screen, as DrcDisplay's)
+        Native.setDrcTouch(down, u, v);
         float pa = Native.drcPictureAspect(), kx = pa > 16f / 9f ? pa / (16f / 9f) : 1f,
                 ky = pa > 0.1f && pa < 16f / 9f ? (16f / 9f) / pa : 1f;
         ControlsView.fingerX = (u - 0.5f) * kx + 0.5f;

@@ -40,6 +40,8 @@ final class DrcExtend {
 
     static boolean cover(float screen) { return screen >= 0; }
 
+    static boolean cards(float screen) { return screen < -1.5f; }
+
     static boolean withButton(float screen) { return screen > 0.5f; }
 
     static float lerp(float a, float b, float t) { return a + (b - a) * t; }
@@ -353,6 +355,7 @@ final class DrcExtend {
     static final class View extends android.view.View {
         private Art a;
         private MenuArt.Art look;
+        private float lastAspect = 16f / 9f;
         private final float[] pic = new float[4], uv = new float[2], colours = new float[6];
         private final Motion motion = new Motion();
         private final LevelColour.Ease level = new LevelColour.Ease();
@@ -470,7 +473,7 @@ final class DrcExtend {
                 return true;
             }
             if (act == MotionEvent.ACTION_DOWN) {
-                if (a != null && o != null && settingsHere && MenuArt.hasButton(look) && o.button.contains(e.getX(), e.getY())) {
+                if (a != null && o != null && settingsHere && !cards(Native.drcScreen()) && MenuArt.hasButton(look) && o.button.contains(e.getX(), e.getY())) {
                     settingsDown = true;
                     settings.down();
                     invalidate();
@@ -530,6 +533,9 @@ final class DrcExtend {
             scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
             uniforms(shader, scrollX, scrollY);
             if (motion.shown < 1 && motion.bands > 0) {
+                float aspect = Native.drcPictureAspect(), wide = 16f / 9f;
+                DrcShape.pictureRect(DrcShape.FIT, Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
+                lastAspect = aspect;
                 float top = pic[1] - Native.drcTitleLift() * pic[3];
                 int layer = motion.bands < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.bands)) : c.save();
                 c.clipOutRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
@@ -541,7 +547,7 @@ final class DrcExtend {
                 drawCover(c, t);
                 if (layer >= 0) c.restoreToCount(layer);
             }
-            drawPill(c);
+            if (!cards(screen)) drawPill(c);
             pacer.next();
         }
 

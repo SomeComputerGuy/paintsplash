@@ -18,6 +18,7 @@
 #include "platform.h"
 #include "runtime.h"
 #include "../no_destroy.h"
+#include "../drc_cards.h"
 #include "../drc_screen.h"
 #include "../level.h"
 #include "../title_view.h"
@@ -32,6 +33,7 @@
 using namespace Latte;
 
 #ifdef __ANDROID__
+#include "../vk/vk_window.h"
 namespace gfx::rp {  // 60 fps (generated), vk/reproj.cpp
 void layout_root(const uint32_t* regs, bool tv);
 void note_camera(const float eye[3], const float center[3], const float up[3], float fovy, float znear, float zfar);
@@ -527,6 +529,9 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
 #endif
     case OP_SWAP:
+#ifdef __ANDROID__
+        gfx::set_drc_spread(n ? u32_as_f32(p[0]) : 0);
+#endif
         gfx::swap();
         break;
     case OP_SETUP_CONTEXT:
@@ -955,7 +960,12 @@ HLE(gx2, GX2SwapScanBuffers) {
     level::on_swap();
     title_view::on_swap();
     game_state::on_swap();
+#ifdef __ANDROID__
+    const uint32_t size = gfx::drc_physical();
+    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF)))});
+#else
     emit_host(OP_SWAP, {});
+#endif
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();

@@ -20,6 +20,7 @@
 #include <unordered_map>
 
 #include "disc/crypto.h"
+#include "drc_cards.h"
 #include "gameid.h"
 #include "recomp/program.h"
 #include "runtime.h"
@@ -523,6 +524,7 @@ void init(const std::string& gameDir) {
         for (auto& n : st.notes) LOG("[packs]   %s", n.c_str());
         g_status.push_back(st);
     }
+    builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     if (g_patch.writes.empty()) return;

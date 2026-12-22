@@ -133,6 +133,7 @@ static uint32_t pack_phys(uint32_t w, uint32_t h) { return (w && w < 65536 && h 
 void set_tv_physical(uint32_t w, uint32_t h) { g_tv_phys = pack_phys(w, h); }
 
 void set_drc_physical(uint32_t w, uint32_t h) { g_drc_phys = pack_phys(w, h); }
+uint32_t drc_physical() { return g_drc_phys.load(std::memory_order_relaxed); }
 
 void drc_physical(uint32_t& w, uint32_t& h) {
     const uint32_t v = g_drc_phys;
@@ -153,7 +154,7 @@ void latch_resolution_scale() {
         g_drc_mode = v;
     g_tv_phys_snap = g_tv_phys.load(std::memory_order_relaxed);
     g_drc_phys_snap = g_drc_phys.load(std::memory_order_relaxed);
-    g_drc_letterboxed_snap = drc_shape() != 1 && !R.drc.fill;
+    g_drc_letterboxed_snap = drc_shape() != 1 && !R.drc.fill && !drc_spread();
     v = tv_base_scale();
     if (v != g_res_setting) {
         g_res_setting = v;

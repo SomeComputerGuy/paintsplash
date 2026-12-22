@@ -48,6 +48,7 @@ void set_resolution_scale(float scale);
 void set_drc_resolution_scale(float scale);
 void set_tv_physical(uint32_t w, uint32_t h);
 void set_drc_physical(uint32_t w, uint32_t h);
+uint32_t drc_physical();
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
@@ -66,6 +67,8 @@ bool builtin_frame_generation();
 void set_tv_aspect(int mode);
 int tv_aspect();
 void set_drc_shape(int shape);
+void set_drc_spread(float aspect);
+bool drc_spread();
 int drc_shape();
 void drc_physical(uint32_t& w, uint32_t& h);
 
