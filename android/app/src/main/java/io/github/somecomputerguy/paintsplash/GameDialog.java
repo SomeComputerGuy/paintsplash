@@ -657,14 +657,14 @@ final class GameDialog extends Dialog {
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
         if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) && !downHere.remove(code)) return true;
-        if (code == InputMapper.menuBack()) {  // the Wii U's B (by position the bottom button): cancel
+        if (code == InputMapper.menuBack(e.getDevice())) {  // the Wii U's B (by position the bottom button): cancel
             if (cancelable) {
                 sound(MenuSounds.CANCEL);
                 cancel();
             }
             return true;
         }
-        if (code == InputMapper.menuSelect()) {  // the Wii U's A (by position the right button): the selected button or row
+        if (code == InputMapper.menuSelect(e.getDevice())) {  // the Wii U's A (by position the right button): the selected button or row
             View f = getCurrentFocus();
             if (f != null) f.performClick();
             return true;

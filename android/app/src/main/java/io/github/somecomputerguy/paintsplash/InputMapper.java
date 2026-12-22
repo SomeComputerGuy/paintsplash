@@ -99,9 +99,21 @@ final class InputMapper {
 
     /** the app's menus and dialogs: the controller button that selects (the Wii U's A: the right face button, or
      *  the A button with the Wii U's A on it, by letters; issue #61), and the one that goes back */
-    static int menuSelect() {
+    static int menuSelect(InputDevice d) {
+        return of(d).map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
+    }
+
+    static InputMapper of(InputDevice d) {
         MainActivity a = MainActivity.instance;
-        return a != null && a.inputMapper().map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
+        if (a == null) return new InputMapper();
+        return !isController(d) || d.getId() == a.inputMapper().mapUser ? a.inputMapper() : saved(a.prefs, d);
+    }
+
+    private static InputMapper saved(android.content.SharedPreferences p, InputDevice d) {
+        InputMapper m = new InputMapper();
+        m.thorLetters = odinThor(d);
+        m.loadMap(d != null ? p.getString("pad_map@" + d.getDescriptor(), m.thorLetters ? "" : p.getString("pad_map", "")) : p.getString("pad_map", ""));
+        return m;
     }
 
     /** A controller's A / B on a plain Android page (the start page, the screen / GamePad search) as the app's menus
@@ -111,17 +123,14 @@ final class InputMapper {
     static KeyEvent pageKey(android.content.SharedPreferences p, KeyEvent e, boolean back) {
         int code = e.getKeyCode();
         if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
-        InputDevice d = e.getDevice();
-        InputMapper m = new InputMapper();
-        m.thorLetters = odinThor(d);
-        m.loadMap(d != null ? p.getString("pad_map@" + d.getDescriptor(), m.thorLetters ? "" : p.getString("pad_map", "")) : p.getString("pad_map", ""));
+        InputMapper m = saved(p, e.getDevice());
         int select = m.map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
         if (code != select && !back) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), code == select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
     }
 
-    static int menuBack() { return menuSelect() == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
+    static int menuBack(InputDevice d) { return menuSelect(d) == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
 
     /** a PlayStation controller (Sony's vendor id, or its name): its face buttons have symbols, not letters */
     static boolean isSony(InputDevice d) {

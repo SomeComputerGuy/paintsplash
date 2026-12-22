@@ -463,7 +463,7 @@ final class OptionsMenu extends Dialog {
             case KeyEvent.KEYCODE_BUTTON_R1: changeTab((tab + 1) % TABS, 1); return true;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B: {
                 if (e.getRepeatCount() > 0) return true;
-                if (code == InputMapper.menuBack()) { onBackPressed(); return true; }
+                if (code == InputMapper.menuBack(e.getDevice())) { onBackPressed(); return true; }
                 View f = getCurrentFocus();
                 if (f != null) f.performClick();
                 return true;
@@ -473,7 +473,7 @@ final class OptionsMenu extends Dialog {
                 if (e.getRepeatCount() == 0) rows.postDelayed(selectHeld, 600);
                 return true;
             default:
-                if ((a.inputMapper().bitFor(code) & Native.PLUS) == 0) return super.onKeyDown(code, e);
+                if ((InputMapper.of(e.getDevice()).bitFor(code) & Native.PLUS) == 0) return super.onKeyDown(code, e);
                 if (e.getRepeatCount() == 0) closeToGame();
                 return true;
         }

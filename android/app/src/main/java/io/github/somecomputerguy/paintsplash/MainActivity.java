@@ -2149,6 +2149,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE)
             return super.dispatchKeyEvent(e);
         if (!controller && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && hotkey(code)) return true;
+        if (controller && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) inputSource(e.getDevice());
         if (controller && (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK)) {
             selectButton(e);
             return true;
