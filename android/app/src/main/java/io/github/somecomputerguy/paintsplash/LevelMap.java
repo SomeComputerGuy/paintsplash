@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 
 final class LevelMap {
-    static final int SPOT = 0, EXIT = 1, STAR = 2, THING = 3;
+    static final int SPOT = 0, EXIT = 1, STAR = 2, THING = 3, SAVE = 4, BONUS = 5;
     static final int FLOOR = 0, OBSTACLE = 1, PATH = 2, WATER = 3, GRASS = 4, STAIRS = 5, BRIDGE = 6, LAVA = 7, POISON = 8, SPIKES = 9, DROP = 10;
     private static final float NOWHERE = -1000, REACH = 6;
     private static final String[] VARIANTS = {"", "_A_PM", "_PM", "_A", "R"};
@@ -83,7 +83,7 @@ final class LevelMap {
         boolean known() {
             int off = 0, all = 0;
             for (Mark m : marks) {
-                if (m.y <= NOWHERE) continue;
+                if (m.y <= NOWHERE || m.kind >= SAVE) continue;
                 all++;
                 if (!near(m.x, m.z)) off++;
             }

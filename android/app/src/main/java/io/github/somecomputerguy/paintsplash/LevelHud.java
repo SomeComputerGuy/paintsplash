@@ -26,7 +26,7 @@ final class LevelHud {
     private static final int VERSION = 1, STEPS = 9;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
-    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet";
+    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", SAVE = "SavePin_Head", BONUS = "Bln.19";
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -110,6 +110,7 @@ final class LevelHud {
     private final RectF[] filters = {new RectF(), new RectF(), new RectF()};
     private final boolean[] shown = {true, true, true}, offered = new boolean[3];
     private final List<Stamp> stamps = new ArrayList<>();
+    private final Paint lit = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint dotted = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float[] ends = {}, dots = {};
     private final List<Marker> markers = new ArrayList<>(), people = new ArrayList<>();
@@ -150,6 +151,7 @@ final class LevelHud {
         grey.setColorFilter(new ColorMatrixColorFilter(m));
         grey.setAlpha(150);
         dark.setColorFilter(SHADE);
+        lit.setColorFilter(new ColorMatrixColorFilter(new float[] {1.6f, 0, 0, 0, 0, 0, 1.6f, 0, 0, 0, 0, 0, 1.6f, 0, 0, 0, 0, 0, 1, 0}));
     }
 
     void close() {
@@ -509,13 +511,14 @@ final class LevelHud {
         List<String[]> want = new ArrayList<>();
         want.add(new String[] {"WorldMapUI/MapName", "MapName." + s.area});
         want.add(new String[] {"Cmn/WdwStar", SPOT});
-        for (String b : new String[] {"Bln.0", "Bln.1", "Bln.2", "Bln.3", "Bln.8", UNKNOWN}) want.add(new String[] {"WorldMap/Bln", b});
+        for (String b : new String[] {"Bln.0", "Bln.1", "Bln.2", "Bln.3", "Bln.8", UNKNOWN, BONUS}) want.add(new String[] {"WorldMap/Bln", b});
         for (int i = 0; i < 7; i++) want.add(new String[] {"Fld/StatusGoalStar", "GoalStar.0" + i});
         want.add(new String[] {"Fld/StatusPaintStar", "PaintStar.0" + s.area});
         want.add(new String[] {"Fld/StatusPaintStar", "PaintStar.07"});
         want.add(new String[] {"Fld/StatusBg", MARIO});
         want.add(new String[] {"Fld/StatusBg", HEART});
         want.add(new String[] {"Cmn/SelectCur", EXIT});
+        want.add(new String[] {"WorldMap/GoalIcon", SAVE});
         want.add(new String[] {"Cmn/IconInfo", FRAME});
         for (String t : new String[] {NOTE, BOOK}) want.add(new String[] {"ItemIcon/ItemIcon", t});
         want.add(new String[] {"Pnl/PNL_Fld", CARD});
@@ -539,7 +542,7 @@ final class LevelHud {
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
-                if (b == null && (t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART))) continue;
+                if (b == null && (t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
                 if (b == null) return null;
                 s.art.put(t, trim(t.equals(HEART) ? heart(b) : b));
             }
@@ -1515,6 +1518,13 @@ final class LevelHud {
             }
             if (m.kind == LevelMap.THING && shown[2] && spoilers && !got) markers.add(marker(s.art.get(UNKNOWN), x, y, 54 * u, .6f, .95f));
             if (m.kind == LevelMap.STAR && (spoilers || got)) markers.add(marker(star(s, m, got), x, y, 44 * u, .5f, .5f));
+            if (m.kind == LevelMap.SAVE && s.art.containsKey(SAVE)) {
+                Marker k = marker(s.art.get(SAVE), x, y, 32 * u, .5f, .5f);
+                k.heart = true;
+                k.paint = lit;
+                markers.add(k);
+            }
+            if (m.kind == LevelMap.BONUS && !got && s.art.containsKey(BONUS)) markers.add(marker(s.art.get(BONUS), x, y, 54 * u, .6f, .95f));
             if (markers.size() > n) markers.get(n).faint = g.hides(p, m.x, m.y, m.z);
         }
         int pipes = 0;

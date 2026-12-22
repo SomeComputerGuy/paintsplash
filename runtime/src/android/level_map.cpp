@@ -757,7 +757,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         Elf e(unpacked(data + "fld/data_dispos_" + (strchr("RYBGOV", course[0]) ? course[0] : 'X') + ".elf.lz"));
         const char* table = "all_disposDataTbl__Q2_4data10DisposData";
         each_room(e, table, level, 4, 312, [&](const std::string& r, Elf::At a) { people[r].push_back({e.string(a), e.string(a + 4), point(e, a + 12)}); });
-        each_room(e, table, level, 0xC, 108, [&](const std::string& r, Elf::At a) { solids[r].push_back({e.string(a), "", point(e, a + 8)}); });
+        each_room(e, table, level, 0xC, 108, [&](const std::string& r, Elf::At a) { solids[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8)}); });
         each_room(e, table, level, 0x14, 64, [&](const std::string& r, Elf::At a) { items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), (int32_t)e.word(a + 0x38)}); });
     }
 
@@ -897,6 +897,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             room.changes.push_back(rules(k.when, flag, score));
             plan(room.changed.emplace_back(), room.marks, m, doors);
         }
+        for (const Placed& p : solids[id])
+            if (p.id.find("BLOCK_SAVE") != std::string::npos) mark(Save, p.at, -1);
+            else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         index[id] = (int)out.rooms.size();
         out.rooms.push_back(std::move(room));
