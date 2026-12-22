@@ -176,7 +176,7 @@ bool chorus_update_params(uint32_t fx) { return chorus_init_delay(fx) && chorus_
 void chorus_shutdown(Cpu* c, uint32_t fx) { do_shutdown(c, fx, kChActive, chorus_free_delay); }
 bool chorus_init(Cpu* c, uint32_t fx) {
     if (!fx) return false;
-    st32(fx + kChActive, ld32(fx + kChActive) | 1);
+    st32(fx + kChActive, 1);
     if (!chorus_alloc_delay(c, fx)) { chorus_shutdown(c, fx); return false; }
     if (!chorus_init_delay(fx)) { chorus_shutdown(c, fx); return false; }
     if (!chorus_init_params(fx)) { chorus_shutdown(c, fx); return false; }
