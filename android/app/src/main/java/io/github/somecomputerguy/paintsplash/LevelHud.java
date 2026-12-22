@@ -68,6 +68,7 @@ final class LevelHud {
 
     private static final class Scene {
         int course, area, w, h, usual;
+        boolean counts;
         LevelMap map;
         Bitmap back;
         final Map<String, Bitmap> art = new HashMap<>();
@@ -210,7 +211,7 @@ final class LevelHud {
             return false;
         }
         if (course == 0 || !named) return scene != null && scene.w == w && scene.h == h && shows() || rest(w, h);
-        boolean changed = scene != null && scene.course == course && scene.map.changed(state);
+        boolean changed = scene != null && scene.course == course && (scene.map.changed(state) || scene.counts != counts(scene.map, state, spoilers));
         if (changed) asked = 0;
         if (scene == null || scene.course != course || scene.w != w || scene.h != h || changed) {
             int key = course * 31 + w * 17 + h;
@@ -224,7 +225,7 @@ final class LevelHud {
                 String files = activity.getFilesDir().getPath(), game = activity.gameDir(), language = activity.gameLanguage();
                 run(() -> {
                     if (asked != key) return;
-                    Scene s = build(files, game, language, course, w, h);
+                    Scene s = build(files, game, language, course, w, h, spoilers);
                     done(() -> {
                         if (asked != key) return;
                         missing = s == null;
@@ -328,7 +329,17 @@ final class LevelHud {
 
     private static float title(float wide) { return narrow(wide) ? 440 : 560; }
 
-    private float side() { return side(scene.w / unit); }
+    private float side() { return side(scene, unit); }
+
+    private static float side(Scene s, float u) { return s.counts || s.note == null ? side(s.w / u) : round(s.w / u, s.h / u) + 12; }
+
+    private static boolean counts(LevelMap m, LevelMap.State now, boolean spoilers) {
+        if (m.toads.length > 0) return true;
+        for (LevelMap.Room r : m.rooms)
+            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.SPOT || k.kind == LevelMap.THING && spoilers) return true;
+        for (int f : m.cards) if (spoilers && !now.flag(f)) return true;
+        return false;
+    }
 
     private float bottom() { return scene.h / unit - MARGIN; }
 
@@ -360,6 +371,12 @@ final class LevelHud {
         }
         if (note != null) {
             float tall = round(scene.w / unit, scene.h / unit), half = side() / 2, y = bottom() - tall;
+            if (!scene.counts) {
+                float middle = (LEVEL_Y + bottom()) / 2;
+                set(game, right() - tall, middle - tall - 6, tall, tall);
+                set(settings, right() - tall, middle + 6, tall, tall);
+                return;
+            }
             set(game, right() - 1.5f * half - tall / 2, y, tall, tall);
             set(settings, right() - .5f * half - tall / 2, y, tall, tall);
             return;
@@ -488,7 +505,7 @@ final class LevelHud {
         }
     }
 
-    private static Scene build(String files, String gameDir, String language, int course, int w, int h) {
+    private static Scene build(String files, String gameDir, String language, int course, int w, int h, boolean spoilers) {
         Scene s = new Scene();
         String code = "" + (char) (course >> 8) + (char) (course & 255);
         float u = Math.min(h / 1080f, w / 1240f);
@@ -500,6 +517,7 @@ final class LevelHud {
         if (s.map == null) return null;
         LevelMap.State now = new LevelMap.State();
         if (now.poll()) for (LevelMap.Room r : s.map.rooms) r.stand(r.ground(now));
+        s.counts = counts(s.map, now, spoilers);
         double[] size = new double[LevelMap.DROP + 1];
         for (LevelMap.Room r : s.map.rooms) {
             Storeys g = new Storeys(r);
@@ -625,11 +643,11 @@ final class LevelHud {
             c.drawBitmap(b, null, new RectF(0, 0, b.getWidth() * k, b.getHeight() * k), p);
         }
         Bitmap frame = s.art.get("MapName." + s.area);
-        float right = w / u - MARGIN, bottom = h / u - MARGIN, side = side(w / u), title = title(w / u), level = right - MARGIN - side - 14;
+        float right = w / u - MARGIN, bottom = h / u - MARGIN, side = side(s, u), title = title(w / u), level = right - MARGIN - side - 14;
         nine(c, frame, MARGIN * u, MARGIN * u, title * u, TITLE_H * u, .5f * u, p);
         nine(c, frame, MARGIN * u, ROOM_Y * u, (right - MARGIN) * u, ROOM_H * u, .6f * u, p);
         nine(c, frame, MARGIN * u, LEVEL_Y * u, level * u, (bottom - LEVEL_Y) * u, .6f * u, p);
-        nine(c, frame, (right - side) * u, LEVEL_Y * u, side * u, (bottom - LEVEL_Y - foot(s, u)) * u, .45f * u, p);
+        if (s.counts) nine(c, frame, (right - side) * u, LEVEL_Y * u, side * u, (bottom - LEVEL_Y - foot(s, u)) * u, .45f * u, p);
         GameFont.Font f = GameFont.pick(GameFont.get(GameFont.POP_L), s.map.name);
         if (f != null) name(c, f, s.map.name, (MARGIN + title / 2) * u, (MARGIN + TITLE_H / 2 - 9) * u, (title - 74) * u, u, p);
         return out;
