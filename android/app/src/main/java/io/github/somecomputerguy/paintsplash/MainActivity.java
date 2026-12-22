@@ -2406,6 +2406,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the assignment of controller d (null: none connected) in use */
     void usePadMap(InputDevice d) {
+        mapper.mapUser = d != null ? d.getId() : -1;
         String key = d != null ? d.getDescriptor() : null;
         if (java.util.Objects.equals(key, padKey)) return;
         padKey = key;
