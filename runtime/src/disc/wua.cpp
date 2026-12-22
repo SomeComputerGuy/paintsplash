@@ -89,7 +89,7 @@ bool Archive::block_at(uint64_t i, uint64_t& pos, uint32_t& size) const {
     pos = be64(r);
     for (uint32_t j = 0; j < i % kBlocksPerRecord; j++) pos += be16(r + 8 + 2 * j) + 1u;
     size = be16(r + 8 + 2 * (i % kBlocksPerRecord)) + 1u;
-    return pos + size <= dataSize_;
+    return pos <= dataSize_ && size <= dataSize_ - pos;
 }
 
 void Archive::collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth) {
