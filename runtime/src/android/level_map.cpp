@@ -586,16 +586,23 @@ constexpr const char* kGates[][3] = {
     {"Fld_TN_YellowArea", "KoopaTape", "!gf_tn_repairstairs_flg"},
     {"Fld_Y1_MountainGate", "MainGate", "!gf_y1_maingate_flg"},
     {"Fld_Y1_MountainGate", "RightGate", "!gf_y1_rightgate_flg"},
+    {"Fld_Y2_GiantGate", "Gate_Door", "!#11400"},
     {"Fld_Y3_KinopioHouse", "Door_White", "!#11600"},
 };
 struct Fence {
     const char* room;
     float x0, z0, x1, z1;
+    const char* when = "";
 };
 constexpr Fence kFences[] = {
     {"Fld_Y3_KinopioHouse", 57.5f, -63, 60, -63}, {"Fld_Y3_KinopioHouse", 65, -63, 67, -63}, {"Fld_Y3_KinopioHouse", 67, -63, 67, -90},
     {"Fld_Y3_KinopioHouse", 37.6f, -75, 37.6f, -55.2f}, {"Fld_Y3_KinopioHouse", 37.6f, -55.2f, 57.4f, -55.2f}, {"Fld_Y3_KinopioHouse", 57.4f, -55.2f, 57.4f, -75},
     {"Fld_Y3_KinopioHouse", 37.6f, -75, 41, -75}, {"Fld_Y3_KinopioHouse", 54, -75, 57.4f, -75},
+    {"Fld_BB_CafeSpace", -4, -45, 24, -45, "!gf_bb_cafespace_paperyzeok_flg"},
+    {"Fld_GB_CircusTent", -4, -54, 4, -54, "!gf_gb_circustent_isopened"}, {"Fld_GB_CircusTent", -45, -70, -29, -70},
+    {"Fld_O3_CraneArea", 40, -27.5f, 40, -17.5f}, {"Fld_O3_CraneArea", -89.6f, -27.5f, -89.6f, -17.5f, "!gf_ext_o2_locomotivedeparture"},
+    {"Fld_O4_VipRoom", -44.5f, -10.4f, -10.5f, -10.4f, "!gf_o4_clear_viproom_flg"},
+    {"Fld_V3_KinopioHouse", 80, -48.5f, 84.5f, -48.5f, "!gf_v3_kinopiohouseshortcutlinkpile_flg"},
 };
 constexpr const char* kFountain = "RYBVOG";
 
@@ -649,6 +656,8 @@ constexpr Changes kChanges[] = {
     {"Fld_Y2_Pitfall", "#11407 | gs_y2_clearnow_flg=7-255", "", 18.7f, -14, 36.3f, -6.4f, 0},
     {"Fld_B2_PrivateBeach", "#8405", "-Tomei104", 112.5f, -10, 125, -5, -2},
     {"Fld_B2_SeaFestival", "#8403", "-Tomei108", 1.8f, 22.5f, 22.5f, 27, 0},
+    {"Fld_B1_RollingLemon", "!gf_b1_bridgecomplete_flg", "-Bridge03 -Bridge04 -Bridge05 -Bridge07 -GroundRock11"},
+    {"Fld_KP_EntranceHall", "gs_kp_stage_flg=6-99", "-Carries_Floor"},
     {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
     {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
@@ -801,7 +810,8 @@ struct Island {
     const char* room;
     Point at;
 };
-constexpr Island kIslands[] = {{"Fld_G4_CurtainCall", {82, 0, -5}}, {"Fld_G4_DropCurtain", {63, 0, -4}}};
+constexpr Island kIslands[] = {{"Fld_G4_CurtainCall", {82, 0, -5}}, {"Fld_G4_DropCurtain", {63, 0, -4}}, {"Fld_G3_DotStart", {10, 0, 100}}, {"Fld_G3_BackRoad", {45, 0, 100}},
+    {"Fld_G3_SkyWalk", {160, 0, 100}}, {"Fld_G3_SkyWalk", {210, 0, 100}}, {"Fld_KP_PaintPlant", {0, 0, 13}}, {"Fld_KP_PaintPlant", {50, 18, -8}}};
 
 constexpr const char* kLoose[] = {
     "Artwork", "ArtWork", "BLOCK_", "BOM", "Baby", "Barrel_Small", "Bedspread", "Blind", "Board", "Book", "Bowl", "Bridge", "Bush", "Candle", "Crane", "CrystalRock", "Curtain", "Decoration", "Display", "Dokan", "Door", "Dossun",
@@ -809,7 +819,7 @@ constexpr const char* kLoose[] = {
     "Sapling", "Seed", "Sign", "SlidDoor", "SlideWall", "Sound", "Tenkai", "Water", "Wave", "Weed", "Wheel", "Window", "_Dot", "_SL",
 };
 constexpr const char* kFixtures[] = {
-    "Barrel", "BigFirePot", "BigStatue", "Box", "Bucket", "Chair", "Container", "Desk", "Mast", "MiniChair", "Pillar", "Piller", "Planter", "Sandbag", "SandBag", "Shelf", "Sofa", "Statue",
+    "Barrel", "BigFirePot", "BigStatue", "Box", "Bucket", "Chair", "Container", "Desk", "Mast", "MiniChair", "Pillar", "Piller", "Planter", "PuzzleCol", "Sandbag", "SandBag", "Shelf", "Sofa", "Statue",
     "StationPillar", "Stove", "Table", "Throne", "TrainingMachine", "pole",
 };
 constexpr const char* kHills[][2] = {{"Fld_G2_AntsLine", "Ground02"}};
@@ -1404,7 +1414,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             return out(p.from) || out(p.to);
         });
         for (const Fence& f : kFences)
-            if (id == f.room) room.bars.push_back({{f.x0, 0, f.z0}, {f.x1, 0, f.z1}, When(1)});
+            if (id == f.room) room.bars.push_back({{f.x0, 0, f.z0}, {f.x1, 0, f.z1}, rules(f.when, flag, score)});
         for (const auto& [where, name, when] : kGates)
             for (const Placed& p : solids[id]) {
                 if (id != where || p.name != name) continue;
