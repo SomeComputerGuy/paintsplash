@@ -305,7 +305,7 @@ void drop_loose_strips(std::vector<Area>& areas) {
 
 void plan(Ground& room, const std::vector<Mark>& shown, const Mesh& mesh, std::vector<Point> marks) {
     for (const Mark& m : shown)
-        if (m.at[1] > kNowhere) marks.push_back({m.at[0], m.at[1], m.at[2]});
+        if (m.at[1] > kNowhere && m.kind != Exit) marks.push_back({m.at[0], m.at[1], m.at[2]});
     std::vector<Area> areas = walkable(mesh, marks);
     ground(mesh, areas);
     drop_loose_strips(areas);
@@ -776,6 +776,25 @@ void change(Mesh& mesh, const Changes& to) {
     Point a{to.x0, to.y, to.z0}, b{to.x1, to.y, to.z0}, c{to.x1, to.y, to.z1}, d{to.x0, to.y, to.z1};
     mesh.faces.push_back({{a, c, b}, {0, 1, 0}, node});
     mesh.faces.push_back({{a, d, c}, {0, 1, 0}, node});
+}
+
+void shut(Mesh& mesh, std::vector<Point>& seeds, std::vector<Mark>& marks, Point door, float turn) {
+    constexpr float kHalf = 6, kBehind = 1.5f, kBefore = 3, kRoom = 12, kTall = 40;
+    const float x = std::sin(turn * 3.14159265f / 180), z = std::cos(turn * 3.14159265f / 180);
+    const Point m{door.x - kBehind * x, door.y - 1, door.z - kBehind * z};
+    const Point a{m.x - kHalf * z, m.y, m.z + kHalf * x}, b{m.x + kHalf * z, m.y, m.z - kHalf * x}, up{0, kTall, 0};
+    for (Point& s : seeds)
+        if (s.x == door.x && s.y == door.y && s.z == door.z) s = {door.x + kBefore * x, door.y, door.z + kBefore * z};
+    for (Mark& m : marks)
+        if (std::fabs((m.at[0] - door.x) * x + (m.at[2] - door.z) * z) < .5f) m.at[0] += kBefore * x, m.at[2] += kBefore * z;
+    std::erase_if(mesh.placed, [&](const Point& p) {
+        const float past = (door.x - p.x) * x + (door.z - p.z) * z, off = (p.x - door.x) * z - (p.z - door.z) * x;
+        return past > 0 && past < kRoom && std::fabs(off) < kRoom / 2;
+    });
+    const uint32_t node = (uint32_t)mesh.nodes.size();
+    mesh.nodes.push_back({"Door", 0, 0});
+    mesh.faces.push_back({{a, b, {b.x, b.y + up.y, b.z}}, {x, 0, z}, node});
+    mesh.faces.push_back({{a, {b.x, b.y + up.y, b.z}, {a.x, a.y + up.y, a.z}}, {x, 0, z}, node});
 }
 
 struct Island {
@@ -1376,7 +1395,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         doors.insert(doors.end(), carried.begin(), carried.end());
         for (const auto& [where, p] : kIslands)
             if (id == where) doors.push_back(p);
-        plan(room, room.marks, c, doors);
+        std::vector<Mark> shown = room.marks;
+        for (const Placed& p : solids[id])
+            if (p.id.find("Door") != std::string::npos && std::any_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name == p.name; })) shut(c, doors, shown, p.at, p.turn.y);
+        plan(room, shown, c, doors);
         std::erase_if(room.pipes, [&](const Pipe& p) {
             auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
             return out(p.from) || out(p.to);
@@ -1404,7 +1426,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             change(m, *k);
             for (; k + 1 < std::end(kChanges) && !strcmp(k->room, k[1].room) && !strcmp(k->when, k[1].when); k++) change(m, k[1]);
             room.changes.push_back(rules(k->when, flag, score));
-            plan(room.changed.emplace_back(), room.marks, m, doors);
+            plan(room.changed.emplace_back(), shown, m, doors);
         }
         std::vector<Ground*> grounds{&room};
         for (Ground& g : room.changed) grounds.push_back(&g);
