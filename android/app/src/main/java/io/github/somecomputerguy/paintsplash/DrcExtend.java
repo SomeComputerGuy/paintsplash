@@ -484,14 +484,17 @@ final class DrcExtend {
             mapChanged();
         }
 
-        private static final int WAIT_MS = 1000, PASSED_MS = 200;
+        private static final int WAIT_MS = 1000, SETUP_MS = 5000, PASSED_MS = 200;
         private boolean waiting = true, linePending;
         private long waitUntil;
+        private Runnable there;
+
+        void whenThere(Runnable r) { there = r; }
 
         void await(boolean line) {
             linePending = line;
             if (!waiting) return;
-            if (waitUntil == 0) waitUntil = SystemClock.uptimeMillis() + WAIT_MS;
+            if (waitUntil == 0) waitUntil = SystemClock.uptimeMillis() + (there == null ? WAIT_MS : SETUP_MS);
             if (a == null && !behind) setVisibility(VISIBLE);
             invalidate();
         }
@@ -501,6 +504,8 @@ final class DrcExtend {
             if ((a == null || linePending) && SystemClock.uptimeMillis() < waitUntil) return true;
             waiting = false;
             fresh = a != null;
+            if (there != null) post(there);
+            there = null;
             return false;
         }
 

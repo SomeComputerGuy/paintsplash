@@ -177,11 +177,16 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     private void leave(Presentation old) {
         if (screen == null || screen.getDisplay().getDisplayId() != old.getDisplay().getDisplayId()) {
-            old.dismiss();
+            left(old);
             return;
         }
-        screen.getWindow().getDecorView().getViewTreeObserver().registerFrameCommitCallback(() -> handler.post(old::dismiss));
-        handler.postDelayed(old::dismiss, 1000);
+        screen.getWindow().getDecorView().getViewTreeObserver().registerFrameCommitCallback(() -> handler.post(() -> left(old)));
+        handler.postDelayed(() -> left(old), 1000);
+    }
+
+    private void left(Presentation old) {
+        old.dismiss();
+        if (leaving == old) leaving = null;
     }
 
     void release() {
@@ -269,11 +274,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     private static final class Banner extends Presentation {
         private MenuLineup.View lineup;
+        private SetupArt.Look look;
 
         Banner(Context outer, Display d) { super(outer, d); }
 
         void setupArt(boolean fade) {
-            SetupArt.Look look = SetupArt.look();
+            look = SetupArt.look();
             boolean shown = lineup.getVisibility() == View.VISIBLE;
             lineup.show(look == null ? null : look.lineup, look == null ? null : look.space, look == null ? 0 : look.since);
             if (fade && look != null && !shown) SetupArt.fadeIn(lineup, null);
@@ -381,6 +387,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 @Override public boolean onTouchEvent(MotionEvent e) { return menuTouch(e); }
             };
             root.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
+            if (leaving instanceof Banner b && b.getDisplay().getDisplayId() == getDisplay().getDisplayId() && b.look != null && extended()) {
+                MenuLineup.View before = new MenuLineup.View(getContext());
+                before.show(b.look.lineup, b.look.space, b.look.since);
+                root.addView(before, new FrameLayout.LayoutParams(-1, -1));
+                extendView.whenThere(() -> root.removeView(before));
+            }
             setContentView(root);
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             WindowInsetsController c = getWindow().getInsetsController();
