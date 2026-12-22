@@ -311,7 +311,7 @@
     <string name="opt_perf_screen_hint">上：1行で表示。動かせます。下：下の画面のGamePad画像の上か下の空いている黒い帯に、最大3行で表示。</string>
     <string name="opt_perf_reset">位置をもどす</string>
     <string name="opt_profile">プロファイル</string>
-    <string name="opt_profile_hint">端末向けのグラフィック、フレームレート、画面の設定をまとめて適用します。どれかを変えるとカスタムになります。</string>
+    <string name="opt_profile_hint">端末向けのグラフィック、フレームレート、画面の設定をまとめて適用します。どれかを変えるとカスタムになります。カスタムに戻すと、自分の設定に戻ります。</string>
     <string name="opt_quit">おわる</string>
     <string name="opt_record_thread">マルチスレッド描画</string>
     <string name="opt_record_thread_hint">描画の作業を2つ目のCPUコアと分け合います。多くの端末で速く、一部の端末では遅くなります。</string>

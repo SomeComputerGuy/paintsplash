@@ -39,7 +39,7 @@ final class Backup {
     private Backup() {}
 
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
-    static final String KEY_TYPES = "|b:aniso|b:ao_hires|i:ao_mode|b:area_blur|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|b:controls_blind|i:controls_blind_face|i:controls_classic_face|b:controls_filled|b:controls_grid|s:controls_layout|s:controls_layout_blind|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|l:crash_seen_ms|b:developer|i:display_res|i:drc_shape|b:distant_shadows|b:drc_second_display|i:dyn_res_min|l:exit_seen_ms|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_risk_ok|b:fg_ui_detection|b:fps_generated|b:gamepad_sounds|s:gpu_driver|b:l_drc_pages|s:language|i:layout|b:leave_state|s:menu_language|b:motion|i:motion_from|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_letters@|s:pad_map|s:pad_map@|s:pad_name@|s:pad_places@|b:pad_zl_every|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:preset_guess|i:record_thread|i:render_aspect|s:res_scale|b:rumble|i:rumble_on|i:screen_orientation|b:second_display_game|b:slow_walk|i:slow_walk_share|b:start_last_trying|i:start_mode|b:stick_follows|i:tv_aspect|i:upscale|b:vsync|b:start_choice|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|s:preset_state|s:layout_presets|b:touch_hints|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:save_path|b:cs_packs_seeded|i:menu_place|i:menu_screen|i:menu_border|i:menu_button_look|i:perf_screen|i:text_size|i:profile|";
+    static final String KEY_TYPES = "|b:aniso|b:ao_hires|i:ao_mode|b:area_blur|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|b:controls_blind|i:controls_blind_face|i:controls_classic_face|b:controls_filled|b:controls_grid|s:controls_layout|s:controls_layout_blind|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|l:crash_seen_ms|b:developer|i:display_res|i:drc_shape|b:distant_shadows|b:drc_second_display|i:dyn_res_min|l:exit_seen_ms|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_risk_ok|b:fg_ui_detection|b:fps_generated|b:gamepad_sounds|s:gpu_driver|b:l_drc_pages|s:language|i:layout|b:leave_state|s:menu_language|b:motion|i:motion_from|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_letters@|s:pad_map|s:pad_map@|s:pad_name@|s:pad_places@|b:pad_zl_every|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:preset_guess|i:record_thread|i:render_aspect|s:res_scale|b:rumble|i:rumble_on|i:screen_orientation|b:second_display_game|b:slow_walk|i:slow_walk_share|b:start_last_trying|i:start_mode|b:stick_follows|i:tv_aspect|i:upscale|b:vsync|b:start_choice|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|s:preset_state|s:layout_presets|b:touch_hints|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:save_path|b:cs_packs_seeded|i:menu_place|i:menu_screen|i:menu_border|i:menu_button_look|i:perf_screen|i:text_size|i:profile|s:profile_custom|";
 
     static boolean deviceOnly(String k) {
         return k.startsWith("pad_token") || k.equals("pad_address") || k.equals("pad_last_tv") || k.equals("crash_shared") || k.equals("touch_hints_seen");
@@ -48,7 +48,7 @@ final class Backup {
     static void forgetOtherDevice(SharedPreferences p, String device) {
         if (device == null || device.equals(p.getString("device_id", null))) return;
         SharedPreferences.Editor e = p.edit().putString("device_id", device);
-        if (p.contains("device_id")) for (String k : p.getAll().keySet()) if (deviceOnly(k) || k.equals("fg_risk_ok") || k.equals("gpu_driver") || k.equals("display_res")) e.remove(k);
+        if (p.contains("device_id")) for (String k : p.getAll().keySet()) if (deviceOnly(k) || k.equals("fg_risk_ok") || k.equals("gpu_driver") || k.equals("display_res") || k.equals(Profiles.OWN)) e.remove(k);
         e.commit();
     }
 
@@ -287,6 +287,7 @@ final class Backup {
             try { if (v.startsWith("s:")) ed.putString(k, v.substring(2)); else if (v.startsWith("b:")) ed.putBoolean(k, Boolean.parseBoolean(v.substring(2))); else if (v.startsWith("i:")) ed.putInt(k, Integer.parseInt(v.substring(2))); else if (v.startsWith("l:")) ed.putLong(k, Long.parseLong(v.substring(2))); else if (v.startsWith("f:") && Float.isFinite(Float.parseFloat(v.substring(2)))) ed.putFloat(k, Float.parseFloat(v.substring(2))); } catch (RuntimeException ignored) {}
         }
         if (!p.containsKey(Profiles.KEY)) ed.putInt(Profiles.KEY, Profiles.CUSTOM);
+        if (!p.containsKey(Profiles.OWN)) ed.remove(Profiles.OWN);
         return ed.commit();
     }
 

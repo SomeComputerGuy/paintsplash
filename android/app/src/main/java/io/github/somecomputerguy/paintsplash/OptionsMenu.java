@@ -1444,10 +1444,7 @@ final class OptionsMenu extends Dialog {
     private void graphics() {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor)};
-        choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> {
-            if (i == Profiles.CUSTOM) a.prefs.edit().putInt(Profiles.KEY, Profiles.CUSTOM).apply();
-            else Profiles.apply(a, i);
-        });
+        choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)]), this::resolutionPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);

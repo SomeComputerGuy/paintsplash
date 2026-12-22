@@ -311,7 +311,7 @@
     <string name="opt_perf_screen_hint">Arriba: una línea que puedes mover. Abajo: hasta 3 filas en la banda negra sobre o bajo la imagen del GamePad.</string>
     <string name="opt_perf_reset">Restablecer su posición</string>
     <string name="opt_profile">Perfil</string>
-    <string name="opt_profile_hint">Aplica de una vez los ajustes de gráficos, velocidad de fotogramas y pantallas hechos para un dispositivo. Al cambiar uno, pasa a Personalizado.</string>
+    <string name="opt_profile_hint">Aplica de una vez los ajustes de gráficos, velocidad de fotogramas y pantallas hechos para un dispositivo. Al cambiar uno, pasa a Personalizado. Al volver a Personalizado se recuperan tus ajustes.</string>
     <string name="opt_quit">Salir</string>
     <string name="opt_record_thread">Renderizado multihilo</string>
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>

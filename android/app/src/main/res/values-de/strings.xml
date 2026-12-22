@@ -311,7 +311,7 @@
     <string name="opt_perf_screen_hint">Oben: eine verschiebbare Zeile. Unten: bis zu 3 Zeilen im schwarzen Balken über oder unter dem GamePad-Bild.</string>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="opt_profile">Profil</string>
-    <string name="opt_profile_hint">Setzt die für ein Gerät gemachten Grafik-, Bildraten- und Bildschirmeinstellungen auf einmal. Wird eine davon geändert, wird daraus „Eigene“.</string>
+    <string name="opt_profile_hint">Setzt die für ein Gerät gemachten Grafik-, Bildraten- und Bildschirmeinstellungen auf einmal. Wird eine davon geändert, wird daraus „Eigene“. Zurück auf „Eigene“ holt deine Einstellungen wieder.</string>
     <string name="opt_quit">Beenden</string>
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>

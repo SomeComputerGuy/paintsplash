@@ -307,7 +307,7 @@
     <string name="opt_perf_screen_hint">Boven: één verplaatsbare regel. Onder: tot 3 regels in de zwarte balk boven of onder het GamePad-beeld.</string>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="opt_profile">Profiel</string>
-    <string name="opt_profile_hint">Zet in één keer de instellingen voor graphics, framerate en schermen die voor een apparaat gemaakt zijn. Verander je er één, dan wordt het Aangepast.</string>
+    <string name="opt_profile_hint">Zet in één keer de instellingen voor graphics, framerate en schermen die voor een apparaat gemaakt zijn. Verander je er één, dan wordt het Aangepast. Terug naar Aangepast zet je eigen instellingen terug.</string>
     <string name="opt_quit">Stoppen</string>
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>

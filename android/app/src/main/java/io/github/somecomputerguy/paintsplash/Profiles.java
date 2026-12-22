@@ -7,7 +7,7 @@ import java.util.Map;
 final class Profiles {
     private Profiles() {}
 
-    static final String KEY = "profile";
+    static final String KEY = "profile", OWN = "profile_custom";
     static final int CUSTOM = 0, AYN_THOR = 1, COUNT = 2;
 
     static final Object[][] THOR = {
@@ -17,6 +17,45 @@ final class Profiles {
             {"drc_second_display", true}, {"second_display_game", false}, {"drc_shape", DrcShape.EXTEND}, {"tv_aspect", 0},
             {"render_aspect", 0}, {"screen_orientation", MenuRules.ORIENT_LANDSCAPE}, {"menu_screen", 1},
     };
+
+    static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
+        switch (key) {
+            case "res_scale": case "res_scale_drc": return "auto";
+            case "upscale": case "ao_mode": case "bloom_strength": return live.applyAsInt(key);
+            case "ao_hires": case "distant_shadows": case "aniso": case "area_blur": return live.applyAsInt(key) != 0;
+            case "display_res": return MainActivity.DISPLAY_RES_AUTO;
+            case "drc_second_display": return true;
+            case "fps_generated": case "fg_enabled": case "second_display_game": return false;
+            case "drc_shape": return DrcShape.DEFAULT;
+            case "screen_orientation": return -1;
+            case "menu_screen": return DrcMenu.DEFAULT_SCREEN;
+            default: return 0;
+        }
+    }
+
+    static String pack(Map<String, ?> prefs, java.util.function.ToIntFunction<String> live) {
+        StringBuilder s = new StringBuilder();
+        for (Object[] kv : THOR) {
+            Object v = prefs.get(kv[0]);
+            s.append(kv[0]).append('=').append(v != null && v.getClass() == kv[1].getClass() ? v : fallback((String) kv[0], live)).append('\n');
+        }
+        return s.toString();
+    }
+
+    static Object[][] unpack(String saved) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        for (Object[] kv : THOR)
+            for (String line : saved.split("\n")) {
+                if (!line.startsWith(kv[0] + "=")) continue;
+                String v = line.substring(((String) kv[0]).length() + 1);
+                try {
+                    out.add(new Object[] {kv[0], kv[1] instanceof String ? v : kv[1] instanceof Boolean ? (Object) Boolean.parseBoolean(v) : (Object) Integer.parseInt(v)});
+                } catch (NumberFormatException ignored) {
+                }
+                break;
+            }
+        return out.toArray(new Object[0][]);
+    }
 
     static Object[][] values(int profile) { return profile == AYN_THOR ? THOR : new Object[0][]; }
 
@@ -69,26 +108,42 @@ final class Profiles {
         if (next != now) p.edit().putInt(KEY, next).apply();
     }
 
+    private static int dynRes(int min) {
+        for (int i = 0; i < MainActivity.DYN_RES_MINS.length; i++) if (MainActivity.DYN_RES_MINS[i] == min) return i;
+        return 0;
+    }
+
     static void apply(MainActivity a, int profile) {
-        a.prefs.edit().putInt(KEY, profile).apply();
-        for (Object[] kv : values(profile)) {
+        SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile);
+        if (profile != CUSTOM && current(a.prefs) == CUSTOM) e.putString(OWN, pack(a.prefs.getAll(), Native::getOption));
+        e.apply();
+        for (Object[] kv : profile == CUSTOM ? unpack(a.prefs.getString(OWN, "")) : values(profile)) {
             Object v = kv[1];
             switch ((String) kv[0]) {
-                case "res_scale": a.setResolution(java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v)); break;
-                case "res_scale_drc": a.setDrcResolution(java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v)); break;
+                case "res_scale": a.setResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
+                case "res_scale_drc": a.setDrcResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "upscale": a.setUpscale((Integer) v); break;
-                case "dyn_res_min": a.setDynResMin(0); break;
+                case "dyn_res_min": a.setDynResMin(dynRes((Integer) v)); break;
                 case "display_res": a.setDisplayRes((Integer) v); break;
                 case "ao_mode": a.setAo((Integer) v); break;
                 case "bloom_strength": a.setBloom((Integer) v); break;
                 case "fps_generated": a.setFpsGenerated((Boolean) v); break;
-                case "fg_enabled": if (a.prefs.getBoolean("fg_enabled", false) != (Boolean) v) a.setFrameGen("fg_enabled", (Boolean) v); break;
-                case "drc_second_display": if ((Boolean) v) a.setDrcOnSecondDisplay(true); break;
-                case "second_display_game": break;
+                case "fg_enabled":
+                    if ((Boolean) v && a.hasFrameGenDll()) a.enableFrameGen(null);
+                    else if (a.prefs.getBoolean("fg_enabled", false)) a.setFrameGen("fg_enabled", false);
+                    break;
+                case "drc_second_display": a.setDrcOnSecondDisplay((Boolean) v); break;
+                case "second_display_game": if ((Boolean) v) a.setGameOnSecondDisplay(); break;
                 case "drc_shape": a.setDrcShape((Integer) v); break;
                 case "tv_aspect": a.setTvAspect((Integer) v); break;
                 case "render_aspect": a.setRenderAspect((Integer) v); break;
-                case "screen_orientation": a.setScreenOrientation((Integer) v); break;
+                case "screen_orientation":
+                    if ((Integer) v >= 0) a.setScreenOrientation((Integer) v);
+                    else {
+                        a.prefs.edit().remove("screen_orientation").apply();
+                        MainActivity.applyOrientation(a, a.prefs);
+                    }
+                    break;
                 case "menu_screen": a.setMenuScreen((Integer) v); break;
                 default: a.setBool((String) kv[0], (Boolean) v);
             }
