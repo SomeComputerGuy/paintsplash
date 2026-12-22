@@ -2349,12 +2349,13 @@ void fg_present_thread() {
         last = job.arrival;
         if (!job.paced) paced.pacer.reset();
         if (!job.paced || !fg_present_paced(paced, job)) {
+            const Image* real = job.real >= 0 && (size_t)job.real < job.images.size() ? job.images[job.real] : nullptr;
             std::erase(job.images, nullptr);
             size_t n = job.images.size();
             for (size_t k = 0; k < n; k++) {
                 if (k) std::this_thread::sleep_until(job.arrival + std::chrono::duration<double>(interval * k / n));
                 if (k && job.images[k] == job.images[k - 1]) continue;
-                if (fg_present(job.images[k]) == FgShow::SHOWN) fg_count_present((int)k != job.real);
+                if (fg_present(job.images[k]) == FgShow::SHOWN) fg_count_present(job.images[k] != real);
             }
         }
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
