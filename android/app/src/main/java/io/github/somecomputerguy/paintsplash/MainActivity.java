@@ -200,7 +200,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String remove = Backup.pendingRemoval(getNoBackupFilesDir());
         if (started) {
             showGame();
-            if (!gameShown) showCacheLoading(SetupArt.kept(this));
+            if (gameShown) gameShows();
+            else showCacheLoading(SetupArt.kept(this));
         } else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
         else checkAndStart();
     }
@@ -1347,6 +1348,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void gameShows() {
         gameShown = true;
+        getWindow().setBackgroundDrawableResource(android.R.color.black);
         applyControlsAppearance();
     }
 
@@ -1356,16 +1358,34 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         FrameLayout root = (FrameLayout) surface.getParent(), holder = new FrameLayout(this);
         root.addView(holder, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        final boolean find = !new File(getNoBackupFilesDir(), "shadercache/headstart-programs.bin").exists();
         final long t0 = android.os.SystemClock.uptimeMillis();
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-        h.post(new Runnable() {
+        class Loading implements Runnable, android.view.ViewTreeObserver.OnPreDrawListener {
             private LoadingPage page;
             private long alone, last = t0;
+
+            private boolean there() {
+                if (page != null) return true;
+                if (!art.isDone() && android.os.SystemClock.uptimeMillis() - t0 < LoadingPage.ART_MS) return false;
+                page = loadingPage(SetupArt.now(art));
+                page.begin(find);
+                holder.addView(page.view);
+                return true;
+            }
+
+            @Override
+            public boolean onPreDraw() {
+                boolean had = page != null, over = holder.getParent() != root;
+                if (!over && !there()) return false;
+                root.getViewTreeObserver().removeOnPreDrawListener(this);
+                return over || had;
+            }
 
             @Override
             public void run() {
                 long[] p = Native.cacheProgress();
-                if (holder.getParent() != root) return;
+                if (holder.getParent() != root || isDestroyed()) return;
                 long now = android.os.SystemClock.uptimeMillis();
                 boolean loaded = p[0] == 2;
                 if (loaded && gameRuns()) alone += now - last;
@@ -1376,18 +1396,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     else holder.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> root.removeView(holder));
                     return;
                 }
-                long waited = now - t0;
-                if (loaded && page != null) page.full();
-                if (LoadingPage.loading(p) && waited > 300 && (page != null || art.isDone() || waited > 2000)) {
-                    if (page == null) {
-                        page = loadingPage(SetupArt.now(art));
-                        holder.addView(page.view);
-                    }
-                    page.show(p);
+                if (there()) {
+                    if (loaded) page.full();
+                    else if (LoadingPage.loading(p)) page.show(p);
                 }
-                h.postDelayed(this, loaded ? 30 : 150);
+                h.postDelayed(this, resumed && (loaded || page == null) ? 30 : 150);
             }
-        });
+        }
+        Loading loading = new Loading();
+        root.getViewTreeObserver().addOnPreDrawListener(loading);
+        loading.run();
     }
 
     // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8

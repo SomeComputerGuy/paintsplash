@@ -4,7 +4,7 @@ import android.view.View;
 import android.widget.TextView;
 
 final class LoadingPage {
-    static final int LEAVE_MS = 250, ALONE_MS = 10000;
+    static final int LEAVE_MS = 250, ALONE_MS = 10000, ART_MS = 2000;
     private static final int FIND = 3;
 
     final View view;
@@ -24,14 +24,23 @@ final class LoadingPage {
 
     void full() { bar.setProgress(1000); }
 
+    void begin(boolean find) {
+        title(find ? FIND : 1);
+        bar.setProgress(0);
+    }
+
+    private void title(long now) {
+        if (state == now) return;
+        state = now;
+        boolean find = now == FIND;
+        String text = view.getResources().getString(find ? R.string.headstart_building : R.string.cache_loading);
+        if (view instanceof SetupPage page) page.title(text, find);
+        else title.setText(text);
+    }
+
     void show(long[] p) {
         boolean find = p[0] == FIND;
-        if (state != p[0]) {
-            state = p[0];
-            String text = view.getResources().getString(find ? R.string.headstart_building : R.string.cache_loading);
-            if (view instanceof SetupPage page) page.title(text, find);
-            else title.setText(text);
-        }
+        title(p[0]);
         detail.setText(view.getResources().getString(find ? R.string.headstart_building_detail : R.string.cache_loading_detail, (int) p[3]));
         bar.setProgress((int) Math.min(1000, p[1] * 1000 / p[2]));
     }

@@ -54,6 +54,7 @@
         <profileable android:shell="true" />
         <activity
             android:name=".MainActivity"
+            android:theme="@style/GameTheme"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|touchscreen|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"
