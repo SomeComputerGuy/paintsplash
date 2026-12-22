@@ -57,6 +57,7 @@ final class Profiles {
         int profile = existing ? CUSTOM : byDefault(thisDevice());
         SharedPreferences.Editor e = p.edit();
         write(e, profile);
+        if (existing && !p.contains("drc_shape")) e.putInt("drc_shape", DrcShape.FIT);
         e.commit();
         return profile != CUSTOM;
     }
