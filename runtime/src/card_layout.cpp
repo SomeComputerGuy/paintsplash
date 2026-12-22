@@ -126,4 +126,8 @@ float shown_aspect(float made, bool whole, float width, float height) {
     return made > 0 && whole && width > 0 && height > 0 ? width / height : made;
 }
 
+bool made_for(float made, bool whole, float width, float height) {
+    return !(made > 0) || !whole || !(width > 0) || !(height > 0) || std::fabs(made * height / width - 1) < 0.002f;
+}
+
 }

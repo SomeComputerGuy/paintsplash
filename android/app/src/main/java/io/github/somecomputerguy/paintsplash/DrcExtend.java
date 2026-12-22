@@ -388,6 +388,54 @@ final class DrcExtend {
         void open();
 
         float seen();
+
+        default void covered(int rgb) {}
+
+        default boolean drawn() { return true; }
+    }
+
+    static final class Curtain {
+        static final int LIFT_MS = 50;
+        private long lifted = -LIFT_MS;
+        private boolean down, seen;
+
+        void drop() {
+            down = true;
+            seen = false;
+        }
+
+        boolean down() { return down; }
+
+        float step(boolean ready, long now) {
+            if (down && ready) {
+                down = false;
+                lifted = seen ? now : now - LIFT_MS;
+            }
+            if (down) seen = true;
+            return down ? 1 : Math.max(0, 1 - (now - lifted) / (float) LIFT_MS);
+        }
+    }
+
+    static final float EDGE = 0.7f;
+    private static final int CARD_BLUE = 0xFF1B66B7;
+
+    static float edgeHeight(float w, float h, float oldW, float oldH) { return EDGE * oldH * Math.min(w / 16, h / 9) / Math.min(oldW / 16, oldH / 9); }
+
+    static int darker(int then, int now) {
+        int by = dark(now) - dark(then);
+        return by <= 0 ? 0 : Math.round(BLACK * by / (float) (BLACK - dark(then))) << 24 | now & 0xFFFFFF;
+    }
+
+    private static final int MAP_PAPER = 0xE6D9B4;
+
+    static int backing(float[] page, float light, boolean map, int veil) {
+        int rgb = 0;
+        for (int i = 0; i < 3; i++) {
+            int shift = 16 - 8 * i;
+            float own = map ? MAP_PAPER >> shift & 0xFF : 255 * lerp((float) Math.pow(Math.max(0, Math.min(1, (page[i] + page[i + 3]) / 2)), 1 / 2.2), 1, light);
+            rgb |= Math.round(lerp(own, veil >> shift & 0xFF, dark(veil) / (float) BLACK)) << shift;
+        }
+        return rgb;
     }
 
     static final class View extends android.view.View {
@@ -494,6 +542,42 @@ final class DrcExtend {
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             o = null;
             lastAspect = 0;
+        }
+
+        private final Curtain curtain = new Curtain();
+        private Bitmap edge;
+        private float edgeW, edgeH;
+        private int edgeVeil;
+
+        boolean wantsEdge() { return a != null && !behind && !curtain.down() && cards(Native.drcScreen()) && dark(Native.drcFade()) < BLACK; }
+
+        void turned(Bitmap from, int oldW, int oldH) {
+            if (a == null) return;
+            if (!curtain.down()) {
+                edge = from;
+                edgeW = oldW;
+                edgeH = oldH;
+                edgeVeil = from == null ? 0 : Native.drcFade();
+            }
+            curtain.drop();
+            invalidate();
+        }
+
+        private void drawCurtain(Canvas c, float alpha, float top, int veil) {
+            int w = getWidth(), h = getHeight(), layer = alpha < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * alpha)) : c.save();
+            if (cards(behindCover)) {
+                c.drawColor(edge == null ? CARD_BLUE : edge.getPixel(0, 0) | 0xFF000000);
+                if (edge != null) {
+                    at.set(0, h - edgeHeight(w, h, edgeW, edgeH), w, h);
+                    c.drawBitmap(edge, null, at, paint);
+                    veil = darker(edgeVeil, veil);
+                }
+            } else {
+                c.clipRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
+                drawSpace(c);
+            }
+            c.drawColor(veil);
+            c.restoreToCount(layer);
         }
 
         private boolean behind;
@@ -686,6 +770,7 @@ final class DrcExtend {
             scrollX = (u - (float) Math.floor(u)) * a.space.tint.getWidth();
             scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
             uniforms(shader, scrollX, scrollY);
+            float curtained = curtain.step(curtain.down() && settings.drawn(), now);
             if (motion.shown < 1 && motion.bands > 0) {
                 float aspect = Native.drcPictureAspect(), wide = 16f / 9f;
                 DrcShape.pictureRect(DrcShape.FIT, lastAspect == 0 || Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
@@ -696,6 +781,7 @@ final class DrcExtend {
                 drawSpace(c);
                 c.drawColor(veil);
                 c.restoreToCount(layer);
+                if (curtained > 0) drawCurtain(c, curtained, top, veil);
             }
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
             if (motion.shown > 0) {
@@ -718,6 +804,7 @@ final class DrcExtend {
                 if (layer >= 0) c.restoreToCount(layer);
             }
             if (entering) levelEntry.draw(c, w, h);
+            if (motion.shown >= 1 && over()) settings.covered(backing(colours, light, map > 0.5f, entering ? BLACK << 24 : veil));
             report(motion.shown >= 1 && over() ? WHOLE : FADING);
             pacer.next();
         }

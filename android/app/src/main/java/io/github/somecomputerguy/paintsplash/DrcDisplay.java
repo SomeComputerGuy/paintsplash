@@ -37,6 +37,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private final DisplayManager displays;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Screen screen;
+    private static final int EDGE_MS = 100, HANDED = 1, SHOWN = 2;
     private long generation; private Runnable recovery;
     private int failedDisplay = -1, invalidShows;
     private boolean wanted, invalidRetryPending;
@@ -296,7 +297,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     /** the presentation: a black window with the picture surface over the whole display */
     private final class Screen extends Presentation implements SurfaceHolder.Callback {
-        private int w, h;
+        private int w, h, backing = -1;
         private android.view.Surface surface;
         private final java.util.function.BooleanSupplier remoteActive;
         private final long token;
@@ -304,6 +305,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private View menuView;
         private MenuLineup.View lineView;
         private DrcExtend.View extendView;
+        private DrcLatch latch;
         private final android.graphics.Paint art = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
         private final android.graphics.Paint clear = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
                 label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -327,6 +329,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             v.setBackgroundColor(Color.TRANSPARENT);
             v.getHolder().addCallback(this);
             v.setOnTouchListener((view, e) -> touch(e));
+            latch = new DrcLatch(then -> DrcLatch.next(v, then));
             FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
             Context inGameLanguage = AppLanguage.context(getContext());
@@ -339,6 +342,15 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 }
 
                 @Override public float seen() { return settingsSeen(); }
+
+                @Override public void covered(int rgb) {
+                    if (rgb != backing) Native.setDrcBack(backing = rgb);
+                }
+
+                @Override public boolean drawn() {
+                    int state = Native.drcReady();
+                    return state >= 0 && (latch.done(state == HANDED) || state == SHOWN);
+                }
             });
             mapChanged();
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
@@ -364,10 +376,34 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         @Override
         public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-            if (generation != token) return; surface = holder.getSurface(); w = width; h = height;
+            if (generation != token) return; surface = holder.getSurface();
+            if (w > 0 && (w != width || h != height) && !remoteActive.getAsBoolean()) {
+                latch.reset();
+                extendView.turned(extendView.wantsEdge() ? edge(surface) : null, w, h);
+            }
+            w = width; h = height;
             if (remoteActive.getAsBoolean()) return;
             Native.setDrcPhysical(width, height);
             Native.drcSurfaceChanged(holder.getSurface());
+        }
+
+        private android.graphics.Bitmap edge(android.view.Surface from) {
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(1, 128, android.graphics.Bitmap.Config.ARGB_8888);
+            android.os.HandlerThread wait = new android.os.HandlerThread("picture edge");
+            java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            boolean[] good = new boolean[1];
+            wait.start();
+            try {
+                android.view.PixelCopy.request(from, new android.graphics.Rect(0, Math.round(h * (1 - DrcExtend.EDGE)), 4, h), out, r -> {
+                    good[0] = r == android.view.PixelCopy.SUCCESS;
+                    done.countDown();
+                }, new Handler(wait.getLooper()));
+                return done.await(EDGE_MS, java.util.concurrent.TimeUnit.MILLISECONDS) && good[0] ? out : null;
+            } catch (IllegalArgumentException | InterruptedException e) {
+                return null;
+            } finally {
+                wait.quit();
+            }
         }
 
         @Override

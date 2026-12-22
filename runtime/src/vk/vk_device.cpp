@@ -25,6 +25,7 @@
 #include <utility>
 
 #include "card_layout.h"
+#include "drc_arrival.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
 #include "fg_pace.h"
@@ -208,7 +209,7 @@ struct RecordJob {
     rec::Stream stream;
     VkSemaphore wait = VK_NULL_HANDLE, signal = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-    uint32_t imageIndex = 0;
+    uint32_t imageIndex = 0, timingId = 0;
     std::atomic<bool>* presentOutdated = nullptr;
     VkFence frameEnd = VK_NULL_HANDLE;
     std::vector<Chunk*> chunks;
@@ -268,6 +269,9 @@ void record_thread_main() {
             pi.swapchainCount = 1;
             pi.pSwapchains = &job.swapchain;
             pi.pImageIndices = &job.imageIndex;
+            VkPresentTimeGOOGLE when{job.timingId, 0};
+            VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
+            if (job.timingId) pi.pNext = &times;
             VkResult r;
             {
                 std::lock_guard<std::mutex> sl(R.swapchainMutex);
@@ -404,7 +408,7 @@ uint64_t enqueue_record(RecordJob job) {
 }
 
 void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t imageIndex,
-                            std::atomic<bool>* outdated, bool count) {
+                            std::atomic<bool>* outdated, bool count, uint32_t timingId = 0) {
     start_record_thread();
     RecordJob job;
     job.present = true;
@@ -413,6 +417,7 @@ void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t
     job.swapchain = swapchain;
     job.imageIndex = imageIndex;
     job.presentOutdated = outdated;
+    job.timingId = timingId;
     {
         std::lock_guard<std::mutex> lk(g_record_mutex);
         job.presentId = ++g_record_present_next;
@@ -1666,6 +1671,8 @@ float spread_aspect(uint32_t w, uint32_t h) {
     return card_layout::shown_aspect(g_drc_spread_aspect.load(std::memory_order_relaxed), g_drc_spread_whole.load(std::memory_order_relaxed), (float)w, (float)h);
 }
 std::atomic<bool> g_drc_hidden{false};
+std::atomic<uint32_t> g_drc_back{0};
+drc_arrival::Arrival g_drc_arrival;
 int drc_fit_mode(int shape) { return shape == 1 ? 1 : 0; }
 
 // rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
@@ -1742,7 +1749,7 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false) {
     if (!scr.img.image) return;
     float pc[8];
     fit(r, aspect > 0 ? aspect : (float)scr.img.width / scr.img.height, pc, ext, mode);
@@ -1758,7 +1765,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     pc[4] = scr.srgb ? 1.0f : 0.0f;
     pc[5] = kUpscaleSharpness;
     pc[6] = scr.dark;
-    pc[7] = 0;
+    pc[7] = edges ? 1.0f : 0.0f;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (!scr.view) scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
@@ -1894,6 +1901,18 @@ std::chrono::steady_clock::time_point g_tvout_last_present;
 // picture over, pictures skipped for want of a free image (a video encoder still holding them)
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 
+drc_arrival::State look_for_drc_picture() {
+    if (std::unique_lock<std::mutex> sl(R.swapchainMutex, std::try_to_lock); sl && g_drc_arrival.timed() && g_sc_drc.sc && !g_sc_drc.stale) {
+        VkPastPresentationTimingGOOGLE t[16];
+        uint32_t n = 16;
+        const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc_drc.sc, &n, t);
+        if (r == VK_SUCCESS || r == VK_INCOMPLETE)
+            for (uint32_t i = 0; i < n; i++)
+                if (g_drc_arrival.reported(t[i].presentID)) LOG("[vk] GamePad display: Android has displayed the picture for its new size");
+    }
+    return g_drc_arrival.look(frames_finished(), std::chrono::steady_clock::now(), drc_physical(), g_sc_drc.generation);
+}
+
 void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vector<VkSemaphore>& freeSems,
                           std::chrono::steady_clock::time_point& last, bool tvPicture) {
     if (int fps = (tvPicture ? g_tvout_window_fps : g_drc_window_fps).load(std::memory_order_relaxed); fps > 0 && sc.window) {
@@ -1952,8 +1971,18 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     prepare(shown.img, Use::SAMPLED);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
+    const bool covered = !tvPicture && !tvInDrc && g_drc_hidden.load(std::memory_order_relaxed);
+    const uint32_t back = covered ? g_drc_back.load(std::memory_order_relaxed) : 0;
+    const float made = g_drc_spread_aspect.load(std::memory_order_relaxed);
+    const bool right = tvPicture || tvInDrc || card_layout::made_for(made, g_drc_spread_whole.load(std::memory_order_relaxed), (float)sc.extent.width, (float)sc.extent.height);
+    uint32_t timingId = 0;
+    if (!tvPicture) {
+        const uint32_t size = drc_physical();
+        look_for_drc_picture();
+        timingId = g_drc_arrival.presented(right && size == (sc.extent.width << 16 | sc.extent.height), size, sc.generation, frames_submitted() + 1, g_display_timing);
+    }
     VkClearValue clear{};
-    clear.color = {{0, 0, 0, 1}};
+    clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = sc.pass;
     bi.framebuffer = sc.fbs[idx];
@@ -1969,14 +1998,16 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
     if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
-    } else if (tvInDrc || !g_drc_hidden.load(std::memory_order_relaxed)) {
+    } else if (!right && !covered) {
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true);
+    } else if (!covered) {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
                     tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height));
     }
     }
     vkCmdEndRenderPass(cmd);
     uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
-    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &outdated, false);
+    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &outdated, false, timingId);
     else {
         wait_record_submitted(submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -1985,6 +2016,9 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         pi.swapchainCount = 1;
         pi.pSwapchains = &sc.sc;
         pi.pImageIndices = &idx;
+        VkPresentTimeGOOGLE when{timingId, 0};
+        VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
+        if (timingId) pi.pNext = &times;
         {
             std::lock_guard<std::mutex> sl(R.swapchainMutex);
             std::lock_guard<std::mutex> lk(R.queueMutex);
@@ -2834,6 +2868,12 @@ void set_drc_spread(float aspect, bool whole) {
     g_drc_spread_whole.store(whole, std::memory_order_relaxed);
 }
 void set_drc_hidden(bool hidden) { g_drc_hidden.store(hidden, std::memory_order_relaxed); }
+void set_drc_back(uint32_t rgb) { g_drc_back.store(rgb, std::memory_order_relaxed); }
+int drc_ready() {
+    std::unique_lock<std::mutex> wl(g_window_mutex, std::try_to_lock);
+    if (!wl) return drc_arrival::kBusy;
+    return g_sc_drc.stale ? drc_arrival::kWaiting : look_for_drc_picture();
+}
 bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 
 static Surface* g_pending_tv_s = nullptr;

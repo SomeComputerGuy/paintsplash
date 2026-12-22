@@ -38,5 +38,6 @@ std::vector<Piece> dashed_frame(Scale part);
 
 float picture_aspect(float opened, float width, float height);
 float shown_aspect(float made, bool whole, float width, float height);
+bool made_for(float made, bool whole, float width, float height);
 
 }
