@@ -39,6 +39,7 @@
     <string name="gpu_driver_use">使う</string>
     <string name="interp_off">30 fps</string>
     <string name="fps_builtin">60 fps 内蔵</string>
+    <string name="fps_builtin_120">120 fps 内蔵</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
     <string name="opt_interp_hint">内蔵はゲームのフレームの間に生成フレームを加えます。LosslessはあなたのLossless.dllを使います</string>
     <string name="opt_aniso">斜めのテクスチャをくっきり</string>

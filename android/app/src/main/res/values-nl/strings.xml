@@ -36,8 +36,9 @@
     <string name="gpu_driver_use">Gebruiken</string>
     <string name="interp_off">30 fps</string>
     <string name="fps_builtin">60 fps ingebouwd</string>
+    <string name="fps_builtin_120">120 fps ingebouwd</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Ingebouwd voegt een gegenereerde frame toe tussen de frames van het spel; Lossless gebruikt je Lossless.dll</string>
+    <string name="opt_interp_hint">Ingebouwd voegt gegenereerde frames toe tussen de frames van het spel; Lossless gebruikt je Lossless.dll</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_ao">Omgevingsocclusie</string>

@@ -39,8 +39,9 @@
     <string name="gpu_driver_use">Verwenden</string>
     <string name="interp_off">30 fps</string>
     <string name="fps_builtin">60 fps integriert</string>
+    <string name="fps_builtin_120">120 fps integriert</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Integriert fügt zwischen den Bildern des Spiels je ein generiertes Bild ein; Lossless nutzt deine Lossless.dll</string>
+    <string name="opt_interp_hint">Integriert fügt zwischen den Bildern des Spiels generierte Bilder ein; Lossless nutzt deine Lossless.dll</string>
     <string name="opt_aniso">Schärfere schräge Texturen</string>
     <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
     <string name="opt_ao">Umgebungsverdeckung</string>

@@ -39,8 +39,9 @@
     <string name="gpu_driver_use">Usar</string>
     <string name="interp_off">30 fps</string>
     <string name="fps_builtin">60 fps integrado</string>
+    <string name="fps_builtin_120">120 fps integrado</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Integrado añade un fotograma generado entre los del juego; Lossless usa tu Lossless.dll</string>
+    <string name="opt_interp_hint">Integrado añade fotogramas generados entre los del juego; Lossless usa tu Lossless.dll</string>
     <string name="opt_aniso">Texturas en ángulo más nítidas</string>
     <string name="opt_aniso_hint">Suelos y paredes siguen nítidos vistos en ángulo</string>
     <string name="opt_ao">Oclusión ambiental</string>

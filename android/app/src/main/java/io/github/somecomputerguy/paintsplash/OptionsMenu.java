@@ -1453,9 +1453,10 @@ final class OptionsMenu extends Dialog {
         String[] rateNames = new String[rates.length];
         for (int i = 0; i < rates.length; i++)
             rateNames[i] = rates[i] == FrameRate.OFF ? a.getString(R.string.interp_off)
-                    : rates[i] == FrameRate.BUILTIN ? a.getString(R.string.fps_builtin) : a.getString(R.string.fps_lossless, 30 * rates[i]);
+                    : rates[i] == FrameRate.BUILTIN ? a.getString(R.string.fps_builtin) : rates[i] == FrameRate.BUILTIN_120 ? a.getString(R.string.fps_builtin_120)
+                    : a.getString(R.string.fps_lossless, 30 * rates[i]);
         choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, indexOf(rates, rate), i -> {
-            a.setFpsGenerated(FrameRate.builtin(rates[i]));
+            a.setBuiltinRate(FrameRate.builtin(rates[i]) ? rates[i] : FrameRate.OFF);
             if (!FrameRate.lossless(rates[i])) {
                 if (a.frameGenSwitchedOn()) a.setFrameGen("fg_enabled", false);
                 a.menuPace();

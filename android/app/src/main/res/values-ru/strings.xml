@@ -39,8 +39,9 @@
     <string name="gpu_driver_use">Использовать</string>
     <string name="interp_off">30 fps</string>
     <string name="fps_builtin">60 fps встроенный</string>
+    <string name="fps_builtin_120">120 fps встроенный</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Встроенный добавляет сгенерированный кадр между кадрами игры; Lossless использует ваш Lossless.dll</string>
+    <string name="opt_interp_hint">Встроенный добавляет сгенерированные кадры между кадрами игры; Lossless использует ваш Lossless.dll</string>
     <string name="opt_aniso">Чёткие текстуры под углом</string>
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
     <string name="opt_ao">Затенение окружения (AO)</string>

@@ -155,7 +155,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             int recordThread = prefs.getInt("record_thread", 0);
             if (recordThread != 0) setenv("PAINTSPLASH_RECORD_THREAD", recordThread == 1 ? "1" : "0");
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
-            if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", "1");
+            if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));
             if (!prefs.getBoolean("cs_task_perf", true)) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
             if (!prefs.getBoolean("skip_fade", true)) setenv("PAINTSPLASH_SKIP_FADE", "0");
             if (prefs.getBoolean("low_latency_audio", false)) setenv("PAINTSPLASH_AUDIO_LOW_LATENCY", "1");
@@ -3009,9 +3009,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setFpsGenerated(boolean on) {
-        prefs.edit().putBoolean("fps_generated", on).apply();
-        Native.setOption("fps_generated", on ? 1 : 0);
+        setBuiltinRate(!on ? FrameRate.OFF : prefs.getBoolean(FrameRate.KEY_120, false) ? FrameRate.BUILTIN_120 : FrameRate.BUILTIN);
+    }
+
+    void setBuiltinRate(int rate) {
+        prefs.edit().putBoolean("fps_generated", FrameRate.builtin(rate)).putBoolean(FrameRate.KEY_120, rate == FrameRate.BUILTIN_120).apply();
+        Native.setOption("fps_generated", builtinMultiplier());
         preferDisplayMode();
+    }
+
+    private int builtinMultiplier() {
+        if (!prefs.getBoolean("fps_generated", false)) return 0;
+        return prefs.getBoolean(FrameRate.KEY_120, false) && FrameRate.offers(120, displayHz()) ? 4 : 1;
     }
 
     private void applyFrameGenSettings() {
@@ -3028,7 +3037,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     int frameRate(int[] rates) {
-        return FrameRate.current(prefs.getBoolean("fps_generated", false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
+        return FrameRate.current(prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
     }
 
     void menuPace() { MenuArt.fps = FrameRate.menuFps(frameRate(FrameRate.values(hasFrameGenDll(), displayHz())), displayHz()); }

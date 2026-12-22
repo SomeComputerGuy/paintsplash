@@ -40,8 +40,9 @@
     <string name="gpu_driver_use">Use</string>
     <string name="interp_off">30 fps</string>
     <string name="fps_builtin">60 fps built-in</string>
+    <string name="fps_builtin_120">120 fps built-in</string>
     <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Built-in adds a generated frame between the game\'s own frames; Lossless uses your Lossless.dll</string>
+    <string name="opt_interp_hint">Built-in adds generated frames between the game\'s own frames; Lossless uses your Lossless.dll</string>
     <string name="opt_aniso">Sharper textures at an angle</string>
     <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
     <string name="opt_ao">Ambient occlusion</string>
