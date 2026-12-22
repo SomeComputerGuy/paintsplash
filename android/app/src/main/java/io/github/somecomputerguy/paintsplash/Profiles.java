@@ -15,7 +15,7 @@ final class Profiles {
             {"edge_smoothing", true}, {"depth_of_field", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
             {"drc_second_display", true}, {"second_display_game", false}, {"drc_shape", DrcShape.EXTEND}, {"tv_aspect", 0},
-            {"render_aspect", 0}, {"screen_orientation", MenuRules.ORIENT_LANDSCAPE}, {"menu_screen", 1},
+            {"screen_orientation", MenuRules.ORIENT_LANDSCAPE}, {"menu_screen", 1},
     };
 
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
@@ -139,7 +139,6 @@ final class Profiles {
                 case "second_display_game": if ((Boolean) v) a.setGameOnSecondDisplay(); break;
                 case "drc_shape": a.setDrcShape((Integer) v); break;
                 case "tv_aspect": a.setTvAspect((Integer) v); break;
-                case "render_aspect": a.setRenderAspect((Integer) v); break;
                 case "screen_orientation":
                     if ((Integer) v >= 0) a.setScreenOrientation((Integer) v);
                     else {

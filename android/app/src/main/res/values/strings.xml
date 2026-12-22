@@ -317,8 +317,6 @@
     <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some devices, with slightly more input lag. Frame generation always uses it.</string>
-    <string name="opt_render_aspect">Widescreen</string>
-    <string name="opt_render_aspect_hint">Screen shape: fills your screen and shows more at the sides. Menus and icons keep their shape.</string>
     <string name="opt_resolution">Rendering resolution</string>
     <string name="opt_rumble">Rumble</string>
     <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>
@@ -412,10 +410,6 @@
         <item>Automatic</item>
         <item>On</item>
         <item>Off</item>
-    </string-array>
-    <string-array name="render_aspect_modes">
-        <item>Original 16:9</item>
-        <item>Screen shape</item>
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>

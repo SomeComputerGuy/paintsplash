@@ -1979,8 +1979,6 @@ void hud_coverage_begin(Surface* tv) {
     g_cov.width = tv->width;
     g_cov.height = tv->height;
     g_cov.rscale = tv->rscale;
-    g_cov.ax = tv->ax;
-    g_cov.ay = tv->ay;
     // cleared by the first HUD pass's load op (or before the in-between frame reads it)
     g_cov.img.pendingClear = {true, 0, VK_IMAGE_ASPECT_COLOR_BIT, VkClearValue{}};
     g_cov_target = tv;
@@ -2654,27 +2652,26 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
 
 // textures of one stage, resolved before the render pass begins
 // image pixels per guest pixel of a rescaled surface, x and y: the image's size over the guest's,
-// not rscale * ax, as the image sizes are rounded. With the product, a full-target viewport ended half
+// not rscale, as the image sizes are rounded. With the product, a full-target viewport ended half
 // a pixel short where the size rounds up at .5 (160x90 at 1.25x: 112.5 of 113 rows, 80x45 at 1.10x:
 // 49.5 of 50); the last row's centre lies on the edge and was never drawn, kept old contents, and the
 // bloom spread it into the blue haze along the bottom edge (Adreno 640, 1.50x at start, 1.10x)
 static float image_scale_x(const Surface* s) {
-    return s->rscale == 1.0f && s->ax == 1.0f ? 1.0f : (float)s->img.width / (float)s->width;
+    return s->rscale == 1.0f ? 1.0f : (float)s->img.width / (float)s->width;
 }
 static float image_scale_y(const Surface* s) {
-    return s->rscale == 1.0f && s->ay == 1.0f ? 1.0f : (float)s->img.height / (float)s->height;
+    return s->rscale == 1.0f ? 1.0f : (float)s->img.height / (float)s->height;
 }
 
 struct StageTextures {
     VkImageView view[LATTE_NUM_MAX_TEX_UNITS];
     VkSampler sampler[LATTE_NUM_MAX_TEX_UNITS];
     float unitScale[LATTE_NUM_MAX_TEX_UNITS];  // by texture unit: resolution scale of the bound surface (x)
-    float unitScaleY[LATTE_NUM_MAX_TEX_UNITS]; // ... (y; differs from x for aspect-widened targets)
+    float unitScaleY[LATTE_NUM_MAX_TEX_UNITS]; // ... (y; the image sizes are rounded)
     uint32_t unitW[LATTE_NUM_MAX_TEX_UNITS], unitH[LATTE_NUM_MAX_TEX_UNITS];  // ... its guest size (0: none)
     Image* sampled[LATTE_NUM_MAX_TEX_UNITS];   // by binding: the image to prepare for sampling (prepare_sampled)
     Surface* surf[LATTE_NUM_MAX_TEX_UNITS];    // ... and the surface it belongs to (note_pass_reads)
     int count = 0;
-    bool tvPicture = false;  // samples a rendered buffer of the TV picture's shape (and size)
 };
 
 static bool pass_prefetch_on() {
@@ -2792,7 +2789,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
     uint32_t samplerBase = vertex ? SAMPLER_BASE_INDEX_VERTEX : SAMPLER_BASE_INDEX_PIXEL;
     for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) out.unitScale[u] = out.unitScaleY[u] = 1.0f, out.unitW[u] = out.unitH[u] = 0;
     out.count = rm.getTextureCount();
-    out.tvPicture = false;
     for (sint32 i = 0; i < rm.getTextureCount(); i++) {
         out.view[i] = VK_NULL_HANDLE;
         out.sampler[i] = VK_NULL_HANDLE;
@@ -2839,8 +2835,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             out.unitScaleY[unit] = image_scale_y(s);
             out.unitW[unit] = s->width;
             out.unitH[unit] = s->height;
-            // a rendered picture (layouts also draw with 16:9 textures from the game files, 800x450)
-            if (s->gpuWritten && s->width >= 640 && target_is_tv(s->width, s->height)) out.tvPicture = true;
         }
         else v = null_texture(type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY && !R.features.imageCubeArray ? VK_IMAGE_VIEW_TYPE_CUBE : type);
         out.view[i] = v;
@@ -4703,9 +4697,7 @@ struct Prepared {
     Surface* depth = nullptr;
     uint32_t depthSlice = 0, w = 0, h = 0, sx = 0, sy = 0, ex = 0, ey = 0, depthControl = 0;
     float targetScale = 1.0f, k = 1.0f;     // x: image pixels per guest pixel
-    float targetScaleY = 1.0f, ky = 1.0f;   // y (differs from x for aspect-widened targets)
-    float ox = 0, oy = 0;                   // the viewport's offset (a 16:9 band in a reshaped GamePad target)
-    bool bars = false;                      // ... black outside it
+    float targetScaleY = 1.0f, ky = 1.0f;   // y (the image sizes are rounded)
     StageTextures vtex, ptex;
     Pipeline* pipe = nullptr;
 };
@@ -4797,7 +4789,7 @@ static void pipeline_budget_step() {
         LOG("[gfx] pipeline budget: %zu unused for 30 s freed, %zu kept (%zu freed so far)", n, g_pipelines.size(), g_pipes_evicted);
 }
 
-static VkViewport guest_viewport(const uint32_t* regs, float k, float ky, float ox, float oy) {
+static VkViewport guest_viewport(const uint32_t* regs, float k, float ky) {
     LATTE_PA_CL_CLIP_CNTL clipCntl;
     uint32_t clipRaw = regs[REGADDR::PA_CL_CLIP_CNTL];
     memcpy(&clipCntl, &clipRaw, 4);
@@ -4805,7 +4797,7 @@ static VkViewport guest_viewport(const uint32_t* regs, float k, float ky, float 
     float ys = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]), yo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YOFFSET]);
     float zs = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_ZSCALE]), zo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_ZOFFSET]);
     bool halfZ = clipCntl.get_DX_CLIP_SPACE_DEF();
-    VkViewport vp{ox + (xo - xs) * k, oy + (yo - ys) * ky, xs * 2.0f * k, ys * 2.0f * ky, halfZ ? zo : zo - zs, zs + zo};
+    VkViewport vp{(xo - xs) * k, (yo - ys) * ky, xs * 2.0f * k, ys * 2.0f * ky, halfZ ? zo : zo - zs, zs + zo};
     if (vp.height == 0) vp.height = 1;  // Vulkan forbids an empty viewport
     if (vp.width <= 0) { vp.x += vp.width; vp.width = std::max(-vp.width, 1.0f); }
     vp.minDepth = std::clamp(vp.minDepth, 0.0f, 1.0f);
@@ -4884,14 +4876,13 @@ static uint32_t replaced_targets(const uint32_t* regs, Shader* vs, const Shader*
     uint32_t replaced = 0;
     for (uint32_t i = 0; i < 8; i++) {
         if (!colors[i]) continue;
-        if (colors[i]->ax != 1.0f || colors[i]->ay != 1.0f) return 0;
         if (((targetMask >> (4 * i)) & 0xF) == 0xF && !(colorControl & (0x100u << i))) replaced |= 1u << i;
     }
     for (uint32_t i = 0; i < 8; i++)
         if (((replaced >> i) & 1) && units_reading(regs, vs, true, colors[i]->addr) + units_reading(regs, ps, false, colors[i]->addr) > 1)
             replaced &= ~(1u << i);
     if (!replaced) return 0;
-    const VkViewport vp = guest_viewport(regs, k, ky, 0, 0);
+    const VkViewport vp = guest_viewport(regs, k, ky);
     const float top = std::min(vp.y, vp.y + vp.height), bottom = std::max(vp.y, vp.y + vp.height);
     if (!(vp.x <= 0 && vp.x + vp.width >= (float)w && top <= 0 && bottom >= (float)h)) return 0;
     float corners[4][4];
@@ -4910,7 +4901,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     Surface* const* colors = P.colors;
     Surface* depth = P.depth;
     const uint32_t depthSlice = P.depthSlice;
-    const float targetScale = P.targetScale, k = P.k, targetScaleY = P.targetScaleY, ky = P.ky, ox = P.ox, oy = P.oy;
+    const float targetScale = P.targetScale, k = P.k, targetScaleY = P.targetScaleY, ky = P.ky;
     const uint32_t sx = P.sx, sy = P.sy, ex = P.ex, ey = P.ey, w = P.w, h = P.h;
     const uint32_t stDepthControl = P.depthControl;
     Pipeline* pipe = P.pipe;
@@ -4959,7 +4950,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         memcpy(g_ds.bias, bias, sizeof bias);
     }
 
-    const VkViewport vp = guest_viewport(regs, k, ky, ox, oy);
+    const VkViewport vp = guest_viewport(regs, k, ky);
     if (!g_ds.valid || memcmp(&vp, &g_ds.viewport, sizeof vp) != 0) {
         vkCmdSetViewport(cmd, 0, 1, &vp);
         g_ds.viewport = vp;
@@ -4970,22 +4961,6 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         g_ds.scissor = scissor;
     }
     g_ds.valid = true;  // all dynamic state above is now set in this pass
-    if (P.bars) {  // around the 16:9 band: black
-        VkClearAttachment ca{VK_IMAGE_ASPECT_COLOR_BIT, 0, {}};
-        ca.clearValue.color.float32[3] = 1.0f;
-        uint32_t bx = (uint32_t)std::max(0.0f, ox), by = (uint32_t)std::max(0.0f, oy);
-        VkClearRect rr[4];
-        uint32_t n = 0;
-        if (by > 0) {
-            rr[n++] = {{{0, 0}, {w, by}}, 0, 1};
-            rr[n++] = {{{0, (int32_t)(h - by)}, {w, by}}, 0, 1};
-        }
-        if (bx > 0) {
-            rr[n++] = {{{0, (int32_t)by}, {bx, h - 2 * by}}, 0, 1};
-            rr[n++] = {{{(int32_t)(w - bx), (int32_t)by}, {bx, h - 2 * by}}, 0, 1};
-        }
-        if (n) vkCmdClearAttachments(cmd, 1, &ca, n, rr);
-    }
 
     // vertex buffers
     for (auto& g : fs->bufferGroups) {
@@ -5296,21 +5271,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     prepare_sampled(vtex, true);
     prepare_sampled(ptex, false);
-    // the TV picture drawn into a GamePad target of another shape (the game mirrors the TV on the
-    // GamePad: title, cutscenes): 16:9 in the middle, black around it (aspect.cpp "GamePad picture")
-    float ox = 0, oy = 0;
-    bool bars = false;
-    if (colors[0] && (colors[0]->ax != 1.0f || colors[0]->ay != 1.0f) &&
-        target_is_drc(colors[0]->width, colors[0]->height) && ptex.tvPicture) {
-        bars = true;
-        k = ky = colors[0]->rscale;
-        ox = std::floor((w - colors[0]->width * k) / 2);
-        oy = std::floor((h - colors[0]->height * ky) / 2);
-        sx = std::min<uint32_t>((uint32_t)(ox + (tl & 0x7FFF) * k), w);
-        sy = std::min<uint32_t>((uint32_t)(oy + ((tl >> 16) & 0x7FFF) * ky), h);
-        ex = std::min<uint32_t>((uint32_t)(ox + (br & 0x7FFF) * k), w);
-        ey = std::min<uint32_t>((uint32_t)(oy + ((br >> 16) & 0x7FFF) * ky), h);
-    }
 
     PipelineState st;
     for (int i = 0; i < 8; i++)
@@ -5397,9 +5357,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     P.targetScaleY = targetScaleY;
     P.k = k;
     P.ky = ky;
-    P.ox = ox;
-    P.oy = oy;
-    P.bars = bars;
     P.sx = sx; P.sy = sy; P.ex = ex; P.ey = ey;
     P.pipe = pipe;
     P.depthControl = st.depthControl;

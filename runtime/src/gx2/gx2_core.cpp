@@ -18,7 +18,6 @@
 #include "platform.h"
 #include "runtime.h"
 #include "../no_destroy.h"
-#include "../aspect.h"
 #include "../drc_screen.h"
 #include "../savestate.h"
 #include <unistd.h>
@@ -523,7 +522,6 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
 #endif
     case OP_SWAP:
-        if (n) gfx::set_frame_aspect(gx2::bitsf(p[0]));
         gfx::swap();
         break;
     case OP_SETUP_CONTEXT:
@@ -948,9 +946,8 @@ HLE(gx2, GX2SwapScanBuffers) {
         LOG("%s", buf);
     }
     wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
-    float a = aspect::on_swap();
     drc_screen::on_swap();
-    emit_host(OP_SWAP, {gx2::fbits(a)});
+    emit_host(OP_SWAP, {});
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();

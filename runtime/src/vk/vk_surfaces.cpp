@@ -107,14 +107,14 @@ static uint32_t g_tv_phys_snap = 0, g_drc_phys_snap = 0;
 static bool g_drc_letterboxed_snap = true;
 static float tv_base_scale();
 static float g_res = [] {
-    float v = resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, 1.0f, 1.0f, 0, 0);
+    float v = resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, 0, 0);
     if (v != 1.0f) LOG("[gfx] resolution scale %.2fx (3D view %.0fx%.0f)", v, 1280 * v, 720 * v);
     return v;
 }();
 static std::atomic<float> g_res_requested{0}, g_drc_requested{0};
 static float g_res_setting = g_res;  // the setting; dynamic resolution may go below it
 // for the performance overlay (read from the app's thread)
-static std::atomic<float> g_res_shown{g_res}, g_tv_kx_shown{1}, g_tv_ky_shown{1};
+static std::atomic<float> g_res_shown{g_res};
 
 float resolution_scale() { return g_res; }
 
@@ -167,8 +167,8 @@ void latch_resolution_scale() {
 void resolution_shown(float out[3]) {
     float s = g_res_shown;
     out[0] = s;
-    out[1] = (float)std::max(1L, lroundf(1280 * s * g_tv_kx_shown));
-    out[2] = (float)std::max(1L, lroundf(720 * s * g_tv_ky_shown));
+    out[1] = (float)std::max(1L, lroundf(1280 * s));
+    out[2] = (float)std::max(1L, lroundf(720 * s));
 }
 
 static bool screen_shaped(const Surface* s) {
@@ -177,29 +177,8 @@ static bool screen_shaped(const Surface* s) {
     return aspect > 1.70f && aspect < 1.84f;
 }
 
-// Aspect ratio of the TV picture (aspect.cpp): the game's TV-shaped buffers (1280x720 ... and their
-// reductions, not the GamePad's 854x480 family) are created kx times wider (ky taller) on top of the
-// resolution scale. Draws keep their guest viewports, which then cover the wider image, and the
-// game's projections are widened to match (Hor+), so every full-screen pass lines up. The factor
-// travels with the swap command and changes between frames only (render thread).
-static float g_aspect_kx = 1.0f, g_aspect_ky = 1.0f;
-static void aspect_factors(float a, float& kx, float& ky) {
-    const float base = 16.0f / 9.0f;
-    if (!(a > 0.49f && a < 8.0f)) a = base;
-    kx = a >= base ? a / base : 1.0f;
-    ky = a >= base ? 1.0f : base / a;
-}
-void set_frame_aspect(float a) {
-    float kx, ky;
-    aspect_factors(a, kx, ky);
-    if (kx != g_aspect_kx || ky != g_aspect_ky) LOG("[gfx] aspect %.4f: TV targets x%.4f wide, x%.4f tall", a, kx, ky);
-    g_aspect_kx = kx;
-    g_aspect_ky = ky;
-    g_tv_kx_shown = kx;
-    g_tv_ky_shown = ky;
-}
 static float tv_base_scale() {
-    return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, g_aspect_kx, g_aspect_ky,
+    return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720,
                                  g_tv_phys_snap >> 16, g_tv_phys_snap & 0xFFFF);
 }
 static bool drc_shaped(uint32_t width, uint32_t height) {
@@ -214,34 +193,19 @@ static bool tv_shaped(uint32_t width, uint32_t height) {
 }
 static bool is_drc_864(uint32_t w, uint32_t h) { return (w == 864 && h == 480); }
 bool target_is_tv(uint32_t w, uint32_t h) { return tv_shaped(w, h) && !is_drc_864(w, h); }
-bool target_is_drc(uint32_t w, uint32_t h) { return drc_shaped(w, h) || is_drc_864(w, h); }
-bool target_aspect_factors(uint32_t w, uint32_t h, float& kx, float& ky) {
-    kx = ky = 1.0f;
-    if (target_is_tv(w, h)) {
-        kx = g_aspect_kx;
-        ky = g_aspect_ky;
-    }
-    return kx != 1.0f || ky != 1.0f;
-}
-static void target_aspect(const Surface* s, float& ax, float& ay) {
-    if (s->slices != 1 || s->mips > 1 || s->fmt.compressed) { ax = ay = 1.0f; return; }
-    target_aspect_factors(s->width, s->height, ax, ay);
-}
 
 static float surface_scale(const Surface* s) {
     resscale::Which which = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth);
     if (which == resscale::Which::Tv) return resolution_scale();
     if (which == resscale::Which::None) return 1.0f;
-    float ax, ay;
-    target_aspect(s, ax, ay);
-    return resscale::effective(g_drc_mode.load(std::memory_order_relaxed), s->width, s->height, ax, ay,
+    return resscale::effective(g_drc_mode.load(std::memory_order_relaxed), s->width, s->height,
                                  g_drc_phys_snap >> 16, g_drc_phys_snap & 0xFFFF, g_drc_letterboxed_snap);
 }
 
 static constexpr int kDynresPerFrame = 4;
 static size_t g_preDoneSurfaces = 0;
 static int g_preDoneLevel = -1, g_preDoneLowest = -1;
-static float g_preDoneBase = 0, g_preDoneKx = 0, g_preDoneKy = 0;
+static float g_preDoneBase = 0;
 static bool g_preComplete = false;
 
 static void release_spares(Surface* s) {
@@ -261,21 +225,18 @@ static void release_all_spares() {
 Surface* rescaled(Surface* s) {
     if (!s || !s->img.image || s->img.type != VK_IMAGE_TYPE_2D || s->mips > 1 || !screen_shaped(s)) return s;
     const bool isTv = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) == resscale::Which::Tv;
-    float want = surface_scale(s), ax, ay;
-    target_aspect(s, ax, ay);
-    if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
+    float want = surface_scale(s);
+    if (std::fabs(s->rscale - want) < 1e-3f) return s;
     Image old = s->img;
-    float oldScale = s->rscale, oldAx = s->ax, oldAy = s->ay;
+    float oldScale = s->rscale;
     s->img = Image{};
     bool tookSpare = false;
     if (dynamic_resolution_on() && isTv) {
         for (size_t i = 0; i < s->dynresSpares.size(); i++) {
             Surface::DynresSpare& sp = s->dynresSpares[i];
-            if (std::fabs(sp.rscale - want) < 1e-3f && sp.ax == ax && sp.ay == ay) {
+            if (std::fabs(sp.rscale - want) < 1e-3f) {
                 s->img = std::move(sp.img);
                 s->rscale = sp.rscale;
-                s->ax = sp.ax;
-                s->ay = sp.ay;
                 s->img.pendingClear = Image::PendingClear{};
                 s->dynresSpares.erase(s->dynresSpares.begin() + (std::ptrdiff_t)i);
                 tookSpare = true;
@@ -286,8 +247,6 @@ Surface* rescaled(Surface* s) {
     if (!tookSpare && !create_surface_image(s, true)) {
         s->img = old;
         s->rscale = oldScale;
-        s->ax = oldAx;
-        s->ay = oldAy;
         return s;
     }
     // keep the contents: a clear still waiting for the next pass (lazy clears) moves to the new image;
@@ -324,7 +283,7 @@ Surface* rescaled(Surface* s) {
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
     if (dynamic_resolution_on() && isTv && gpu_timestamps()) {
-        s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
+        s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale});
         while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
             retire_image(s->dynresSpares.back().img);
             s->dynresSpares.pop_back();
@@ -368,12 +327,10 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
         usage |= s->fmt.depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     uint32_t w = s->width, h = type == VK_IMAGE_TYPE_1D ? 1 : s->height;
     s->rscale = 1.0f;
-    s->ax = s->ay = 1.0f;
-    if (forRendering && type == VK_IMAGE_TYPE_2D && screen_shaped(s)) target_aspect(s, s->ax, s->ay);
     const float scale = scaleOverride >= 0.0f ? scaleOverride : surface_scale(s);
-    if (forRendering && type == VK_IMAGE_TYPE_2D && (scale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) && screen_shaped(s)) {
+    if (forRendering && type == VK_IMAGE_TYPE_2D && scale != 1.0f && screen_shaped(s)) {
         s->rscale = scale;
-        auto sz = resscale::scaled_size(s->width, s->height, s->rscale, s->ax, s->ay);
+        auto sz = resscale::scaled_size(s->width, s->height, s->rscale);
         w = sz.first;
         h = sz.second;
     }
@@ -394,8 +351,7 @@ static void dynres_precreate() {
     if (!gpu_timestamps()) return;
     const int level = dynamic_resolution_level(), lowest = dynamic_resolution_lowest();
     const float base = g_res_setting;
-    if (g_preComplete && g_preDoneSurfaces == R.surfaces.size() && g_preDoneLevel == level && g_preDoneLowest == lowest && g_preDoneBase == base && g_preDoneKx == g_aspect_kx &&
-        g_preDoneKy == g_aspect_ky)
+    if (g_preComplete && g_preDoneSurfaces == R.surfaces.size() && g_preDoneLevel == level && g_preDoneLowest == lowest && g_preDoneBase == base)
         return;
     const int lo = std::max(0, level - 1), hi = std::min(lowest, level + 1);
     int made = 0, dropped = 0;
@@ -405,14 +361,12 @@ static void dynres_precreate() {
             s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) ||
             resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv)
             continue;
-        float ax, ay;
-        target_aspect(s, ax, ay);
         for (size_t i = s->dynresSpares.size(); i > 0; i--) {
             const Surface::DynresSpare& k = s->dynresSpares[i - 1];
             const float r = k.rscale;
-            bool needed = std::fabs(r - s->rscale) < 1e-3f && k.ax == ax && k.ay == ay;
+            bool needed = std::fabs(r - s->rscale) < 1e-3f;
             for (int l = lo; !needed && l <= hi; l++)
-                if (std::fabs(r - base * dynamic_resolution_level_factor(l)) < 1e-3f && k.ax == ax && k.ay == ay)
+                if (std::fabs(r - base * dynamic_resolution_level_factor(l)) < 1e-3f)
                     needed = true;
             if (!needed && dropped < kDynresPerFrame) {
                 retire_image(s->dynresSpares[i - 1].img);
@@ -422,10 +376,10 @@ static void dynres_precreate() {
         }
         for (int l = lo; l <= hi; l++) {
             const float want = base * dynamic_resolution_level_factor(l);
-            if (std::fabs(want - s->rscale) < 1e-3f && ax == s->ax && ay == s->ay) continue;
+            if (std::fabs(want - s->rscale) < 1e-3f) continue;
             bool have = false;
             for (auto& k : s->dynresSpares)
-                if (std::fabs(k.rscale - want) < 1e-3f && k.ax == ax && k.ay == ay) { have = true; break; }
+                if (std::fabs(k.rscale - want) < 1e-3f) { have = true; break; }
             if (have) continue;
             if (made >= kDynresPerFrame) {
                 g_preComplete = false;
@@ -437,7 +391,7 @@ static void dynres_precreate() {
             tmp.feedbackCopy = tmp.mipChain = tmp.volume = nullptr;
             if (!create_surface_image_at(&tmp, true, want)) continue;
             for (uint32_t layer = 0; layer < tmp.img.layers; layer++) attachment_view(tmp.img, layer);
-            s->dynresSpares.push_back({std::move(tmp.img), tmp.rscale, tmp.ax, tmp.ay});
+            s->dynresSpares.push_back({std::move(tmp.img), tmp.rscale});
             made++;
         }
     }
@@ -450,8 +404,6 @@ static void dynres_precreate() {
     g_preDoneLevel = level;
     g_preDoneLowest = lowest;
     g_preDoneBase = base;
-    g_preDoneKx = g_aspect_kx;
-    g_preDoneKy = g_aspect_ky;
 }
 
 Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
@@ -763,8 +715,6 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         c->dim = s->dim;
         c->fmt = s->fmt;
         c->rscale = s->rscale;
-        c->ax = s->ax;
-        c->ay = s->ay;
         c->gpuWritten = true;
         if (!create_image(c->img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, w, h, 1, 1, mips,
                           VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false,
@@ -1454,7 +1404,7 @@ static uint64_t sparse_hash(Surface* s) {
 void upload_surface(Surface* s) {
     if (s->evicted) restore_evicted(s);
     if (!s->img.image || s->gpuWritten) return;
-    if (s->rscale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) {
+    if (s->rscale != 1.0f) {
         Image scaled = s->img;
         s->img = Image{};
         if (!create_surface_image(s, false)) {

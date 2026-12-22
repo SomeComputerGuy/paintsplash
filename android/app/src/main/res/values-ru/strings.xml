@@ -315,8 +315,6 @@
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода. Генерация кадров всегда её использует.</string>
-    <string name="opt_render_aspect">Widescreen</string>
-    <string name="opt_render_aspect_hint">Форма экрана: заполняет ваш экран и показывает больше по бокам. Меню и значки сохраняют форму.</string>
     <string name="opt_resolution">Разрешение рендера</string>
     <string name="opt_rumble">Вибрация</string>
     <string name="opt_rumble_hint">На геймпаде или на этом устройстве, когда играете касанием или геймпад не умеет вибрировать</string>
@@ -412,10 +410,6 @@
         <item>Автоматически</item>
         <item>Вкл.</item>
         <item>Выкл.</item>
-    </string-array>
-    <string-array name="render_aspect_modes">
-        <item>Исходное 16:9</item>
-        <item>Форма экрана</item>
     </string-array>
     <string-array name="start_modes">
         <item>Заставка</item>

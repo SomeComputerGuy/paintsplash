@@ -669,10 +669,6 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     }
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "drc_shape") gfx::set_drc_shape(value);
-    // aspect ratio the game renders at (aspect.cpp): 0 = 16:9 (original), 1 = the screen's shape
-    else if (n == "render_aspect") {
-        if (!getenv("PAINTSPLASH_ASPECT")) aspect::set_mode(value == 1 ? aspect::kWindow : aspect::kOriginal);
-    }
     // 60 fps (generated, vk/reproj.cpp): the game at its own 30, every other frame made on the GPU
     else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
     else if (n == "gamepad_sounds") audio::set_gamepad_sounds(value != 0);
@@ -707,7 +703,6 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "work_done") return gfx::work_done();
     if (n == "pipelines_pending") return gfx::pipelines_pending();
     if (n == "dyn_res_min") return (int)lroundf(gfx::dynamic_resolution_min() * 100);
-    if (n == "render_aspect") return aspect::mode() == aspect::kWindow ? 1 : 0;
     if (n == "fps_generated") return gfx::builtin_frame_generation() ? 1 : 0;
     if (n == "gamepad_sounds") return audio::gamepad_sounds();
     return 0;

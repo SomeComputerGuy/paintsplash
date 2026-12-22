@@ -30,7 +30,6 @@
 #include "vk.h"
 #include "vk_window.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
-#include "../aspect.h"
 #include "vk_background_checkpoint.h"
 #include "vk_background_classify.h"
 #include "vk_compile_journal.h"
@@ -1716,13 +1715,6 @@ TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode,
                  : trim_pixels(pc[0] * W, pc[1] * H, pc[2] * W, pc[3] * H, scissor);
 }
 
-// the shape of the TV picture's rect on screen: the aspect the game renders at in "screen" mode (aspect.cpp)
-void report_tv_shape(const ScreenRect& r, VkExtent2D ext) {
-    if (r.w < 0) return;  // the TV picture is hidden (GamePad on demand): its shape stays
-    float w = r.w > 0 ? r.w : (float)ext.width, h = r.h > 0 ? r.h : (float)ext.height;
-    if (h > 0) aspect::set_window_aspect(w / h);
-}
-
 std::atomic<int> g_upscale{[] { const char* e = getenv("PAINTSPLASH_UPSCALE"); return e ? atoi(e) : 1; }()};
 float upscale_sharpness() { return g_upscale.load(std::memory_order_relaxed) == 1 ? 0.5f : 0.0f; }
 
@@ -1833,7 +1825,6 @@ bool present_frame() {
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    report_tv_shape(g_tv_rect, g_sc.extent);
     if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
         if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
@@ -1957,10 +1948,9 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     VkRect2D scissor{{0, 0}, sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    if (tvPicture) report_tv_shape(ScreenRect{}, sc.extent);
     if (sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
-    if (tvPicture) {  // the game renders the TV picture in this window's shape ("screen" aspect mode)
+    if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
     } else {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)));
@@ -2513,7 +2503,6 @@ bool present_frame_fg() {
         drcRect = g_drc_rect;
         drcVisible = g_drc_visible;
     }
-    report_tv_shape(tvRect, {w, h});
     const bool backdrop = backdrop_tv(tvRect, drcVisible);
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
     const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);

@@ -91,7 +91,6 @@ struct Surface {
     bool dirty = true;         // new, or invalidated by the game: do a full check
     FormatInfo fmt;
     float rscale = 1.0f;              // resolution scale: image size / guest size (render targets only)
-    float ax = 1.0f, ay = 1.0f;       // aspect ratio widening (taller) of TV-shaped targets, on top of rscale
     Surface* feedbackCopy = nullptr;  // copy sampled while this surface is a bound attachment
     Surface* mipChain = nullptr;      // a rendered picture with coarser levels, for sampling with mips
     uint64_t mipChainKey[16] = {};    // per level of mipChain: what it was built from (with_mip_chain)
@@ -107,7 +106,7 @@ struct Surface {
     bool firstDrawFrame = false;      // lastDrawFrame is the first frame it was drawn into
     struct DynresSpare {
         Image img;
-        float rscale = 1.0f, ax = 1.0f, ay = 1.0f;
+        float rscale = 1.0f;
     };
     std::vector<DynresSpare> dynresSpares;
 };

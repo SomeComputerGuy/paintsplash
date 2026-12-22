@@ -315,8 +315,6 @@
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
-    <string name="opt_render_aspect">Écran large</string>
-    <string name="opt_render_aspect_hint">Forme de l\'écran : remplit votre écran et montre plus sur les côtés. Les menus et les icônes gardent leur forme.</string>
     <string name="opt_resolution">Résolution de rendu</string>
     <string name="opt_rumble">Vibrations</string>
     <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil quand vous jouez au toucher ou que la manette ne peut pas vibrer</string>
@@ -410,10 +408,6 @@
         <item>Automatique</item>
         <item>Activé</item>
         <item>Désactivé</item>
-    </string-array>
-    <string-array name="render_aspect_modes">
-        <item>Original 16:9</item>
-        <item>Forme de l\'écran</item>
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>

@@ -315,8 +315,6 @@
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
-    <string name="opt_render_aspect">Panorámico</string>
-    <string name="opt_render_aspect_hint">Forma de pantalla: llena tu pantalla y muestra más a los lados. Los menús y los iconos mantienen su forma.</string>
     <string name="opt_resolution">Resolución de renderizado</string>
     <string name="opt_rumble">Vibración</string>
     <string name="opt_rumble_hint">En el mando, o en este dispositivo cuando juegas en táctil o el mando no puede vibrar</string>
@@ -410,10 +408,6 @@
         <item>Automático</item>
         <item>Sí</item>
         <item>No</item>
-    </string-array>
-    <string-array name="render_aspect_modes">
-        <item>Original 16:9</item>
-        <item>Forma de pantalla</item>
     </string-array>
     <string-array name="start_modes">
         <item>Intro</item>

@@ -1571,8 +1571,6 @@ final class OptionsMenu extends Dialog {
                 a.getResources().getStringArray(R.array.menu_places), MenuRules.place(bottom, a.menuBottom(), a.drcShape(), a.menuPlace(a.menuBottom() && second)), a::setMenuPlace);
         if (extendPlace) dimLast();
         choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
-        choice(R.string.opt_render_aspect, R.string.opt_render_aspect_hint, a.getResources().getStringArray(R.array.render_aspect_modes),
-               a.prefs.getInt("render_aspect", 0), a::setRenderAspect);
         choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
                 a.screenOrientation(), a::setScreenOrientation);
         if (BuildConfig.REMOTE_PLAY)

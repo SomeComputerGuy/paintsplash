@@ -26,8 +26,7 @@ final class GraphicsPresets {
 
     private static final String[] RES_FG = {"0.75", "1", "1.5", "2"};
     private static final String[] RES = {"0.75", "1", "1", "1.5"};
-    // 16x anisotropic filtering (texture bandwidth: the benchmark measures it). Widescreen is the player's choice: the
-    // steps leave it, the benchmark measures with it.
+    // 16x anisotropic filtering (texture bandwidth: the benchmark measures it).
     private static final boolean[] ANISO = {false, false, true, true};
 
     // pref "preset_state": unset before the first start of a version with presets; "guess" = the

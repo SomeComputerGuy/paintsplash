@@ -1458,7 +1458,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs.contains("pro_controller")) prefs.edit().remove("pro_controller").apply();
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("drc_shape", drcShape());
-        Native.setOption("render_aspect", prefs.getInt("render_aspect", 0));
         Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0));
         applyGameOptions();
     }
@@ -2450,13 +2449,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.resetPerfAverage();
     }
 
-    // 0 = 16:9 (original), 1 = the screen's shape
-    void setRenderAspect(int i) {
-        i = MenuRules.pick(i, 2, 0);
-        prefs.edit().putInt("render_aspect", i).apply();
-        Native.setOption("render_aspect", i);
-        updateLayout();  // (the GamePad picture of + follows the TV picture's shape)
-    }
 
     private final SharedPreferences.OnSharedPreferenceChangeListener profileWatch = Profiles::watch;
 
