@@ -352,6 +352,25 @@ void plan(Ground& room, const std::vector<Mark>& shown, const Mesh& mesh, std::v
 
 bool flat(const Ground& g) { return !g.floor.empty() && g.hi[2] - g.lo[2] < 17 && g.hi[1] - g.lo[1] > 1.5f * (g.hi[2] - g.lo[2]); }
 
+bool dots(const Ground& g) {
+    bool near = false, far = false;
+    for (size_t i = 0; i < g.floor.size(); i += 3) near |= g.floor[i + 2] < 20, far |= g.floor[i + 2] > 80;
+    return near && far;
+}
+
+void keep_far(Ground& g) {
+    Ground far;
+    for (int k = 0; k < 3; k++) far.lo[k] = 1e9f, far.hi[k] = -1e9f;
+    for (size_t i = 0; i < g.kinds.size(); i++) {
+        const float* f = &g.floor[9 * i];
+        if (std::min({f[2], f[5], f[8]}) < 50) continue;
+        far.kinds.push_back(g.kinds[i]);
+        far.floor.insert(far.floor.end(), f, f + 9);
+        for (int k = 0; k < 9; k++) far.lo[k % 3] = std::min(far.lo[k % 3], f[k]), far.hi[k % 3] = std::max(far.hi[k % 3], f[k]);
+    }
+    g = std::move(far);
+}
+
 void upright(Ground& g) {
     constexpr float kThick = 2.5f;
     Ground side;
@@ -1311,7 +1330,7 @@ constexpr Opens kOpens[] = {
     {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
 };
 
-constexpr const char *kEvent = "\u30A4", *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A";
+constexpr const char *kEvent = "\u30A4", *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A", *kUpright = "\u571F\u7BA1\uFF1A\u4E0B";
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
     {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
     {"Fld_R1_KinopioRoom", "gf_r1_knpdrawer_flg"},
@@ -1609,7 +1628,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 const When when = among(opens(w.name), w.name);
                 if (when.empty()) continue;
                 left.push_back({to, a, outward(w)});
-                mark(Exit, a, -1, outward(w), 0, when);
+                mark(Exit, a, -1, starts(id, "Fld_G3_") && w.kind == kUpright ? 0 : outward(w), 0, when);
             }
         }
         for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
@@ -1792,7 +1811,13 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         if (id == "Fld_B2_SeaFestival")
             for (const Hider& k : kHiders) mark(Hiding, k.at, -1, 0, k.colour, rules(k.when, flag, score));
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
-        if (flat(room)) {
+        const bool dotted = starts(id, "Fld_G3_") && dots(room);
+        if (dotted) {
+            keep_far(room);
+            for (Ground& g : room.changed) keep_far(g);
+            std::erase_if(room.pipes, [](const Pipe& p) { return p.from[2] < 50; });
+        }
+        if (dotted || flat(room)) {
             room.side = true;
             room.solids.clear();
             upright(room);
@@ -1804,6 +1829,11 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (h.at[1] > kNowhere) turn(h.at);
             for (auto* all : {&room.pipes, &room.bars})
                 for (Pipe& p : *all) turn(p.from), turn(p.to);
+            for (size_t i = 0; i < room.marks.size(); i++)
+                for (size_t k = room.marks.size() - 1; k > i; k--)
+                    if (const Mark &a = room.marks[i], &b = room.marks[k]; dotted && a.kind == Exit && b.kind == Exit && std::equal(a.at, a.at + 3, b.at)) room.marks.erase(room.marks.begin() + k);
+            for (const Mark& m : room.marks)
+                for (int k = 0; k < 3 && m.kind == Exit && m.at[1] > kNowhere; k += 2) room.lo[k] = std::min(room.lo[k], m.at[k] - 2), room.hi[k] = std::max(room.hi[k], m.at[k] + 2);
         }
         index[id] = (int)out.rooms.size();
         out.rooms.push_back(std::move(room));
