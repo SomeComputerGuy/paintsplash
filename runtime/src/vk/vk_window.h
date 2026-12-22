@@ -68,6 +68,7 @@ void set_tv_aspect(int mode);
 int tv_aspect();
 void set_drc_shape(int shape);
 void set_drc_spread(float aspect);
+void set_drc_hidden(bool hidden);
 bool drc_spread();
 uint64_t frames_submitted();
 uint64_t frames_finished();

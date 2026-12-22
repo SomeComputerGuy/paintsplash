@@ -1660,6 +1660,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 std::atomic<int> g_tv_aspect{0};
 std::atomic<int> g_drc_shape{0};
 std::atomic<float> g_drc_spread_aspect{0};
+std::atomic<bool> g_drc_hidden{false};
 int drc_fit_mode(int shape) { return shape == 1 ? 1 : 0; }
 
 // rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
@@ -1963,7 +1964,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
     if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
-    } else {
+    } else if (tvInDrc || !g_drc_hidden.load(std::memory_order_relaxed)) {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
                     tvInDrc ? 0 : g_drc_spread_aspect.load(std::memory_order_relaxed));
     }
@@ -2822,6 +2823,7 @@ float drc_picture_aspect() {
     return spread > 0 ? spread : g_drc_picture_aspect.load(std::memory_order_relaxed);
 }
 void set_drc_spread(float aspect) { g_drc_spread_aspect.store(aspect, std::memory_order_relaxed); }
+void set_drc_hidden(bool hidden) { g_drc_hidden.store(hidden, std::memory_order_relaxed); }
 bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 
 static Surface* g_pending_tv_s = nullptr;

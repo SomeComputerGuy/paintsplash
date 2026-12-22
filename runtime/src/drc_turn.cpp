@@ -30,6 +30,7 @@ Turn g_turn;
 
 float Turn::step(const View& v, int cover) {
     cover_ = cover;
+    held_ = false;
     covered_ = shown_ < 0 ? 0 : std::min(covered_ + 1, kLate);
     whole_ = cover == kWhole && covered_ == kLate ? std::min(whole_ + 1, 2) : 0;
     if (v.menu != kLeaving) closing_ = 0;
@@ -48,8 +49,8 @@ float Turn::step(const View& v, int cover) {
         return shown_ = settle_ ? 1 : v.raw;
     }
     if (shown_ >= 0 && cover == kWhole) {
-        if (v.menu == kOpening) return kHold;
-        if (late_++ < kDrawn) return kHold;
+        held_ = v.menu == kOpening || late_++ < kDrawn;
+        if (held_) return kHold;
     }
     settle_ = 0;
     return shown_ = v.raw;

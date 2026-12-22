@@ -527,10 +527,11 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_SWAP:
 #ifdef __ANDROID__
         gfx::set_drc_spread(n ? u32_as_f32(p[0]) : 0);
-        if (n > 2) {
+        if (n > 3) {
             const float cover = u32_as_f32(p[1]);
             const bool cards = cover < 0 && cover != drc_turn::kHold && gfx::drc_spread();
             drc_shown::drawn(gfx::frames_submitted() + 1, {cards ? drc_screen::kCards : cover, p[2]});
+            gfx::set_drc_hidden(p[3]);
         }
 #endif
         gfx::swap();
@@ -975,7 +976,7 @@ HLE(gx2, GX2SwapScanBuffers) {
 #ifdef __ANDROID__
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
-    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), drc_fade::next()});
+    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), drc_fade::next(), drc_turn::turn().hides_game()});
 #else
     emit_host(OP_SWAP, {});
 #endif

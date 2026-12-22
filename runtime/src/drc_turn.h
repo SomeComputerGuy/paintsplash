@@ -16,11 +16,13 @@ public:
     float step(const View& v, int cover);
     bool wait_to_close();
     bool at_once() const { return whole_ > 0; }
+    bool hides_game() const { return whole_ > 1 && shown_ >= 0 && !held_; }
     float spread(float opened, bool wanted, float by);
 
 private:
     float shown_ = -1;
     int cover_ = kNone, whole_ = 0, covered_ = 0, late_ = 0, settle_ = 0, closing_ = 0, shrinking_ = 0;
+    bool held_ = false;
 };
 
 Turn& turn();
