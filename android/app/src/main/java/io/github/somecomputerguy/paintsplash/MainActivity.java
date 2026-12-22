@@ -3188,6 +3188,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // Lossless Scaling's frame generation (LSFG 3), with the shaders from the user's own copy of
     // Lossless.dll, which the file picker copies into the app's private storage.
     private static final int PICK_DLL = 1;
+    private static final long DLL_MAX = 16L << 20;
     static final String[] FG_FLOW_SCALES = {"0.25", "0.5", "0.75", "1"};
 
     String flowScale() {
@@ -3702,7 +3703,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
              OutputStream out = new FileOutputStream(tmp)) {
             if (in == null) throw new IOException("no data");
             byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            long size = 0;
+            for (int n; (n = in.read(buf)) > 0; ) {
+                if ((size += n) > DLL_MAX) throw new IOException("too large for Lossless.dll");
+                out.write(buf, 0, n);
+            }
             out.close();
             problem = Native.checkFrameGenDll(tmp.getAbsolutePath());
         } catch (IOException e) {
