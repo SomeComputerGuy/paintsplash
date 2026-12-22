@@ -11,6 +11,7 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -420,7 +421,9 @@ static bool first_files(JNIEnv* env, const disc::Archive& wua, const std::string
     return false;
 }
 
-JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir, jstring artDir, jobjectArray artFiles, jobject artReady) {
+static void compile_early(const std::string& gameDir, const std::string& codeDir);
+
+JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir, jstring artDir, jobjectArray artFiles, jobject artReady, jstring codeDir) {
     g_extract_done = 0;
     g_extract_total = 0;
     g_extract_cancel = false;
@@ -429,15 +432,19 @@ JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir, js
     bool ok = wua.open(fd, err);
     if (ok) {
         LOG("[wua] title %s, %zu files: checking and extracting the archive", wua.title_id().c_str(), wua.files().size());
+        auto isCode = [](const std::string& path) { return path.rfind("code/", 0) == 0 || path == "meta/meta.xml"; };
+        if (wua.extract_some(jstr(env, outDir), isCode, [] { return g_extract_cancel.load(); })) compile_early(jstr(env, outDir), jstr(env, codeDir));
         if (artDir && first_files(env, wua, jstr(env, artDir), artFiles)) {
             env->CallVoidMethod(artReady, env->GetMethodID(env->GetObjectClass(artReady), "run", "()V"));
             env->ExceptionClear();
         }
+        auto t0 = std::chrono::steady_clock::now();
         ok = wua.extract(jstr(env, outDir), [](uint64_t done, uint64_t total) {
             g_extract_done = done;
             g_extract_total = total;
             return !g_extract_cancel.load();
         }, err);
+        LOG("[wua] %s after %.1f s", ok ? "extracted" : "stopped", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     }
     close(fd);
     if (!ok) LOG("[wua] extraction failed: %s", err.c_str());
@@ -510,7 +517,6 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     if (const char* o = getenv("PAINTSPLASH_RECOMPILE_OPT")) opt.optLevel = atoi(o);
     g_compile_done = 0;
     g_compile_total = 0;
-    g_compile_cancel = false;
     opt.modulesDone = &g_compile_done;
     opt.modulesTotal = &g_compile_total;
     opt.cancel = &g_compile_cancel;
@@ -552,7 +558,34 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
 JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir) {
     packs::init(jstr(env, gameDir));  // mod packs change the code (packs.h)
     std::string key = recomp::code_cache_key(gameid::game_rpx_path(jstr(env, gameDir)));
-    return !recomp::code_cache_ready(jstr(env, codeDir), key);
+    if (!recomp::code_cache_ready(jstr(env, codeDir), key)) return true;
+    g_compile_cancel = true;
+    return false;
+}
+
+struct EarlyCompile {
+    std::string key, err;
+    std::vector<std::string> objects;
+    std::thread thread;
+    bool join(const std::string& want) {
+        if (!thread.joinable()) return false;
+        if (want != key) g_compile_cancel = true;
+        thread.join();
+        return want == key;
+    }
+};
+static EarlyCompile& g_early = *new EarlyCompile;
+static std::mutex g_early_mu;
+
+static void compile_early(const std::string& gameDir, const std::string& codeDir) {
+    std::lock_guard<std::mutex> lk(g_early_mu);
+    g_early.join("");
+    packs::init(gameDir);
+    g_early.key = recomp::code_cache_key(gameid::game_rpx_path(gameDir));
+    if (g_early.key.empty() || recomp::code_cache_ready(codeDir, g_early.key)) return;
+    recomp::begin_code_cache(codeDir);
+    g_compile_cancel = false;
+    g_early.thread = std::thread([gameDir, codeDir] { g_early.err = compile_code(gameDir, codeDir, g_early.objects); });
 }
 
 // null when done, else why not ("cancelled" after compileCancel); resumes an interrupted compile
@@ -561,9 +594,15 @@ JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring gameDir, jstring codeD
     packs::init(game);
     std::string key = recomp::code_cache_key(gameid::game_rpx_path(game));
     if (key.empty()) return env->NewStringUTF("cannot read the game executable");
+    std::lock_guard<std::mutex> lk(g_early_mu);
+    const bool stopped = g_compile_cancel, early = g_early.join(key);
+    if (early && g_compile_cancel && !stopped) return env->NewStringUTF("cancelled");
     recomp::begin_code_cache(dir);
+    g_compile_cancel = false;
     std::vector<std::string> objects;
-    std::string err = compile_code(game, dir, objects);
+    std::string err;
+    if (early && g_early.err.empty() && recomp::finish_code_cache(dir, key, g_early.objects, err) && recomp::code_cache_ready(dir, key)) return nullptr;
+    err = compile_code(game, dir, objects);
     if (err.empty()) recomp::finish_code_cache(dir, key, objects, err);
     return err.empty() ? nullptr : env->NewStringUTF(err.c_str());
 }
@@ -593,6 +632,7 @@ JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring gameDir, jstring co
     std::string key = recomp::code_cache_key(gameid::game_rpx_path(game), feat);
     if (key.empty()) return env->NewStringUTF("cannot read the game executable");
     recomp::begin_code_cache(dir);
+    g_compile_cancel = false;
     std::vector<std::string> objects;
     LOG("[recomp] for another device: CPU features %s, model %s", feat.c_str(), jstr(env, tune).c_str());
     std::string err = compile_code(game, dir, objects, feat, jstr(env, tune));
@@ -601,6 +641,7 @@ JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring gameDir, jstring co
 }
 JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return true; }
 #else
+static void compile_early(const std::string&, const std::string&) {}
 JNI_FN(jboolean, needsCompile)(JNIEnv*, jclass, jstring, jstring) { return false; }
 JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring, jstring) { return env->NewStringUTF("not in this build"); }
 JNI_FN(jlongArray, compileProgress)(JNIEnv* env, jclass) { return env->NewLongArray(2); }

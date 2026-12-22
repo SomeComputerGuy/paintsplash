@@ -2893,7 +2893,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Backup.deleteTree(work);
             if (err != null) { try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); } catch (IOException ignored) {} return err; }
             SetupArt.Import art = new SetupArt.Import(this);
-            err = Native.extractArchive(fd, work.getAbsolutePath(), art.dir(), SetupArt.files(), art::ready);
+            err = Native.extractArchive(fd, work.getAbsolutePath(), art.dir(), SetupArt.files(), art::ready, codeDir().getAbsolutePath());
             if (err == null && hasGameFiles()) err = Native.checkGame(work.getAbsolutePath());
             if (err == null && GameCheck.keepPresent(work, game)) {
                 art.discard();
@@ -2911,6 +2911,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else {
                 Backup.deleteTree(work);
             }
+            if (err != null) Native.compileCancel();
             if (err == null) {
                 art.finish(game.getPath());
                 MenuBackground.make(getFilesDir(), game.getPath(), menuCard());

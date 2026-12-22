@@ -13,7 +13,7 @@ final class Native {
     static native void setCrashInfo(String section, String text);
     static native String reportInfo();
     static native String buildCommit();
-    static native String extractArchive(int fd, String outDir, String artDir, String[] artFiles, Runnable artReady);
+    static native String extractArchive(int fd, String outDir, String artDir, String[] artFiles, Runnable artReady, String codeDir);
     static native long[] extractProgress();
     static native void extractCancel();
     static native int[] checkFiles(String gameDir, boolean read);
