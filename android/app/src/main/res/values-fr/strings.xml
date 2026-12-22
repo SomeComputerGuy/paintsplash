@@ -379,6 +379,8 @@
     <string name="backup_imported_settings">Réglages restaurés.</string>
     <string name="backup_restarts">Le jeu redémarre maintenant.</string>
     <string name="backup_failed">Échec : %1$s</string>
+    <string name="backup_damaged">le fichier de sauvegarde est incomplet ou endommagé. Rien n\'a été changé.</string>
+    <string name="backup_unreadable">impossible de lire la sauvegarde du jeu ou les états. Aucune copie n\'a été faite.</string>
     <string name="backup_name_save">partie</string>
     <string name="backup_name_states">états</string>
     <string name="backup_name_settings">réglages</string>

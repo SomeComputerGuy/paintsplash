@@ -365,6 +365,8 @@
     <string name="backup_imported_settings">Settings restored.</string>
     <string name="backup_restarts">The game restarts now.</string>
     <string name="backup_failed">Failed: %1$s</string>
+    <string name="backup_damaged">the backup file is incomplete or damaged. Nothing was changed.</string>
+    <string name="backup_unreadable">the game save or the save states can\'t be read. No backup was made.</string>
     <string name="backup_name_save">save</string>
     <string name="backup_name_states">save states</string>
     <string name="backup_name_settings">settings</string>

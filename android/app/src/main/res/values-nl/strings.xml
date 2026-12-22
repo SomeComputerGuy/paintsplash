@@ -374,6 +374,8 @@
     <string name="backup_imported_settings">Instellingen hersteld.</string>
     <string name="backup_restarts">Het spel herstart nu.</string>
     <string name="backup_failed">Mislukt: %1$s</string>
+    <string name="backup_damaged">het back-upbestand is onvolledig of beschadigd. Er is niets gewijzigd.</string>
+    <string name="backup_unreadable">de spel-save of de save states kunnen niet worden gelezen. Er is geen back-up gemaakt.</string>
     <string name="backup_name_save">save</string>
     <string name="backup_name_states">save states</string>
     <string name="backup_name_settings">instellingen</string>

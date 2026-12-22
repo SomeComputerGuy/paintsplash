@@ -379,6 +379,8 @@
     <string name="backup_imported_settings">Ajustes restaurados.</string>
     <string name="backup_restarts">El juego se reinicia ahora.</string>
     <string name="backup_failed">Error: %1$s</string>
+    <string name="backup_damaged">el archivo de copia está incompleto o dañado. No se ha cambiado nada.</string>
+    <string name="backup_unreadable">no se pueden leer la partida o los estados. No se ha hecho ninguna copia.</string>
     <string name="backup_name_save">partida</string>
     <string name="backup_name_states">estados</string>
     <string name="backup_name_settings">ajustes</string>

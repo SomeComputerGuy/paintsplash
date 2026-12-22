@@ -26,7 +26,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
@@ -66,10 +65,10 @@ final class Backup {
         e.commit();
     }
 
-    private static final int MAX_ZIP_ENTRIES = 2048;
     private static final long MAX_SAVE_FILE = 16L * 1024 * 1024;
     private static final long MAX_SAVE_TOTAL = 128L * 1024 * 1024;
     private static final long MAX_STATE_FILE = 512L * 1024 * 1024;
+    private static final long MAX_TOTAL = 5 * MAX_STATE_FILE + MAX_SAVE_TOTAL;
 
     // ------------------------------------------------------------------ export
     /**
@@ -80,19 +79,19 @@ final class Backup {
      */
     static void export(ContentResolver cr, Uri file, File base, boolean save, boolean states, boolean settings,
                        SharedPreferences prefs) throws IOException {
+        File[] stateFiles = new File(base, "states").listFiles((d, n) -> STATE_FILE.matcher(n).matches());
+        if (save && !holdsSave(new File(base, "save"))) throw new Unreadable("save");
+        if (states && (stateFiles == null || stateFiles.length == 0)) throw new Unreadable("states");
         try (OutputStream raw = cr.openOutputStream(file, "wt")) {
             if (raw == null) throw new IOException("cannot write " + file);
             ZipOutputStream zip = new ZipOutputStream(raw);
             if (save) {
                 zip.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION);
-                File s = new File(base, "save");
-                if (s.isDirectory()) zipTree(zip, s, "save");
+                zipTree(zip, new File(base, "save"), "save");
             }
             if (states) {
                 zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
-                File[] files = new File(base, "states").listFiles((d, n) -> STATE_FILE.matcher(n).matches());
-                if (files != null)
-                    for (File f : files) zipFile(zip, f, "states/" + f.getName());
+                for (File f : stateFiles) zipFile(zip, f, "states/" + f.getName());
             }
             if (settings && prefs != null) {
                 java.util.Properties p = new java.util.Properties();
@@ -113,9 +112,13 @@ final class Backup {
                 .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "");
     }
 
+    static final class Unreadable extends IOException {
+        Unreadable(String what) { super("cannot read " + what); }
+    }
+
     private static void zipTree(ZipOutputStream zip, File dir, String path) throws IOException {
         File[] list = dir.listFiles();
-        if (list == null) return;
+        if (list == null) throw new Unreadable(path);
         for (File f : list) {
             if (f.isDirectory()) zipTree(zip, f, path + "/" + f.getName());
             else zipFile(zip, f, path + "/" + f.getName());
@@ -123,9 +126,11 @@ final class Backup {
     }
 
     private static void zipFile(ZipOutputStream zip, File f, String name) throws IOException {
-        zip.putNextEntry(new ZipEntry(name));
         try (InputStream in = new FileInputStream(f)) {
+            zip.putNextEntry(new ZipEntry(name));
             copy(in, zip);
+        } catch (java.io.FileNotFoundException e) {
+            throw new Unreadable(name);
         }
         zip.closeEntry();
     }
@@ -175,10 +180,8 @@ final class Backup {
         f.saveFrom = from;
         try (InputStream in = cr.openInputStream(zipUri)) {
             if (in == null) throw new IOException("cannot read " + zipUri);
-            ZipInputStream zip = new ZipInputStream(in);
-            int entries = 0;
-            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many entries in the backup zip");
+            BackupZip zip = new BackupZip(in, MAX_TOTAL);
+            for (ZipEntry e; (e = zip.next()) != null; ) {
                 String n = e.getName();
                 if (e.isDirectory()) continue;
                 if (n.startsWith("save/user/") && safeLeafName(n.substring(10))) f.saveUser.put(n.substring(10), Uri.EMPTY);
@@ -199,17 +202,14 @@ final class Backup {
         if (save && !user.mkdirs()) throw new IOException("cannot create " + user);
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
-        List<String> stateFiles = new ArrayList<>();
         java.util.Properties pendingSettings = null;
         try (InputStream in = cr.openInputStream(f.zip)) {
             if (in == null) throw new IOException("cannot read " + f.zip);
-            ZipInputStream zip = new ZipInputStream(in);
-            int entries = 0;
+            BackupZip zip = new BackupZip(in, MAX_TOTAL);
             long total = 0;
-            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                if (++entries > MAX_ZIP_ENTRIES) throw new IOException("too many entries in the backup zip");
+            for (ZipEntry e; (e = zip.next()) != null; ) {
                 String n = e.getName();
-                if (settings && prefs != null && n.equals("settings.properties") && f.hasSettings) { java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); total += copySave(zip, b, total); pendingSettings = new java.util.Properties(); pendingSettings.load(new java.io.ByteArrayInputStream(b.toByteArray())); continue; }
+                if (settings && prefs != null && n.equals("settings.properties") && f.hasSettings) { java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); total += copySave(zip.data, b, total); pendingSettings = new java.util.Properties(); pendingSettings.load(new java.io.ByteArrayInputStream(b.toByteArray())); continue; }
                 File dst = null;
                 boolean saveFile = false;
                 if (save && n.startsWith("save/user/") && f.saveUser.containsKey(n.substring(10))) {
@@ -221,48 +221,30 @@ final class Backup {
                     dst = new File(common, n.substring(12));
                     saveFile = true;
                 } else if (states && n.startsWith("states/") && f.states.containsKey(n.substring(7))) {
-                    stateFiles.add(n.substring(7));
                     dst = new File(dir, n.substring(7) + ".importing");
                 }
-                if (dst == null) {
-                    if (!n.startsWith("save/") && !n.startsWith("states/")) {
-                        byte[] skip = new byte[64 * 1024];
-                        for (int r; (r = zip.read(skip)) > 0; ) {
-                            total += r;
-                            if (total > MAX_SAVE_TOTAL) throw new IOException("file too large in the backup zip");
-                        }
-                    }
-                    continue;
-                }
+                if (dst == null) continue;
                 try (FileOutputStream out = new FileOutputStream(dst)) {
-                    if (saveFile) total += copySave(zip, out, total);
-                    else copyBounded(zip, out, 0, MAX_STATE_FILE, Long.MAX_VALUE);
+                    if (saveFile) total += copySave(zip.data, out, total);
+                    else copyBounded(zip.data, out, 0, MAX_STATE_FILE, MAX_STATE_FILE);
                     out.getFD().sync();
                 }
             }
+            boolean all = !settings || !f.hasSettings || zip.has("settings.properties");
+            if (save) for (String n : f.saveUser.keySet()) all &= zip.has("save/user/" + n);
+            if (save) for (String n : f.saveCommon.keySet()) all &= zip.has("save/common/" + n);
+            if (states) for (String n : f.states.keySet()) all &= zip.has("states/" + n);
+            if (!all) throw new BackupZip.Damaged("files are missing in the backup zip");
         }
         int[] skipped = new int[SKIPPED_TEXT.length];
         if (states) {
-            for (int slot : f.slots()) {  // a slot is its state and its picture: an old picture goes
+            List<Integer> fits = new ArrayList<>();
+            for (int slot : f.slots()) {
                 int fit = stateFit(new File(dir, "slot" + slot + ".bin.importing"), gameId);
-                if (fit != STATE_FITS) {
-                    skipped[fit]++;
-                    for (String ext : new String[] {"bin", "png"}) {
-                        stateFiles.remove("slot" + slot + "." + ext);
-                        new File(dir, "slot" + slot + "." + ext + ".importing").delete();
-                    }
-                    continue;
-                }
-                //noinspection ResultOfMethodCallIgnored
-                new File(dir, "slot" + slot + ".png").delete();
+                if (fit == STATE_FITS) fits.add(slot);
+                else skipped[fit]++;
             }
-            for (String n : stateFiles) {
-                File dst = new File(dir, n);
-                //noinspection ResultOfMethodCallIgnored
-                dst.delete();
-                if (!new File(dir, n + ".importing").renameTo(dst)) throw new IOException("cannot write " + dst);
-            }
-            syncDir(dir);
+            placeStates(dir, fits);
         }
         if (save) putSaveInPlace(base, incoming);
         if (pendingSettings != null && !applySettings(pendingSettings, prefs)) throw new IOException("cannot write settings");
@@ -308,7 +290,7 @@ final class Backup {
     static int[] restore(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
                          SharedPreferences prefs, long gameId) throws IOException {
         File incoming = new File(base, "save-importing");
-        boolean done = false;
+        dropStaged(base);
         try {
             int[] skipped = new int[SKIPPED_TEXT.length];
             if (f.zip != null) skipped = importZip(cr, f, base, save, states, settings, prefs, gameId);
@@ -320,18 +302,33 @@ final class Backup {
                 if (states) skipped = importStates(cr, f, base, gameId);
                 if (save) putSaveInPlace(base, incoming);
             }
-            done = true;
             return skipped;
         } finally {
-            if (!done) {
-                deleteTree(incoming);
-                File[] left = new File(base, "states").listFiles((d, n) -> n.endsWith(".importing"));
-                if (left != null) for (File x : left) x.delete();
-            }
+            dropStaged(base);
         }
     }
 
-    static boolean storageFull(IOException e) { return String.valueOf(e.getMessage()).contains("ENOSPC"); }
+    private static void dropStaged(File base) {
+        deleteTree(new File(base, "save-importing"));
+        File[] left = new File(base, "states").listFiles((d, n) -> n.endsWith(".importing"));
+        if (left != null) for (File f : left) f.delete();
+    }
+
+    private static void placeStates(File dir, List<Integer> slots) throws IOException {
+        for (int slot : slots) {
+            String n = "slot" + slot;
+            if (!new File(dir, n + ".bin.importing").renameTo(new File(dir, n + ".bin"))) throw new IOException("cannot write " + n);
+            File picture = new File(dir, n + ".png");
+            if (!new File(dir, n + ".png.importing").renameTo(picture)) picture.delete();
+        }
+        syncDir(dir);
+    }
+
+    static int text(IOException e) {
+        if (String.valueOf(e.getMessage()).contains("ENOSPC")) return R.string.files_not_written;
+        if (e instanceof Unreadable) return R.string.backup_unreadable;
+        return e instanceof BackupZip.Damaged || e instanceof java.util.zip.ZipException || e instanceof java.io.EOFException ? R.string.backup_damaged : 0;
+    }
 
     private static void stageSave(ContentResolver cr, Found f, File incoming) throws IOException {
         deleteTree(incoming);
@@ -458,21 +455,7 @@ final class Backup {
             if (picture != null) copyIn(cr, picture, new File(dir, "slot" + slot + ".png.importing"));
             fits.add(slot);
         }
-        for (int slot : fits) {
-            // a slot is its state and its picture: drop an old picture the import doesn't replace
-            //noinspection ResultOfMethodCallIgnored
-            new File(dir, "slot" + slot + ".png").delete();
-            for (String ext : new String[] {"bin", "png"}) {
-                Uri u = f.states.get("slot" + slot + "." + ext);
-                if (u == null) continue;
-                File tmp = new File(dir, "slot" + slot + "." + ext + ".importing");
-                File dst = new File(dir, "slot" + slot + "." + ext);
-                //noinspection ResultOfMethodCallIgnored
-                dst.delete();
-                if (!tmp.renameTo(dst)) throw new IOException("cannot write " + dst);
-            }
-        }
-        syncDir(dir);
+        placeStates(dir, fits);
         return skipped;
     }
 
@@ -486,7 +469,7 @@ final class Backup {
         for (int n; (n = in.read(buf)) > 0; ) {
             size += n;
             if (size > maxFile || totalSoFar + size > maxTotal)
-                throw new IOException("file too large in the backup zip");
+                throw new BackupZip.Damaged("file too large in the backup");
             out.write(buf, 0, n);
         }
         return size;
@@ -504,7 +487,7 @@ final class Backup {
     private static void copyIn(ContentResolver cr, Uri src, File dst) throws IOException {
         try (InputStream in = cr.openInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
             if (in == null) throw new IOException("cannot read " + src);
-            copyBounded(in, out, 0, MAX_STATE_FILE, Long.MAX_VALUE);
+            copyBounded(in, out, 0, MAX_STATE_FILE, MAX_STATE_FILE);
             out.getFD().sync();
         }
         syncDir(dst.getParentFile());
@@ -601,6 +584,7 @@ final class Backup {
     }
 
     static void recoverAtStart(File base, File files, File noBackup, File game) {
+        dropStaged(base);
         List<File> all = new ArrayList<>();
         for (File f : gameFiles(base, files, noBackup)) listTree(tombstone(f), all);
         for (File f : saveFiles(base)) listTree(tombstone(f), all);

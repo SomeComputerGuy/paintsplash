@@ -374,6 +374,8 @@
     <string name="backup_imported_settings">Definições repostas.</string>
     <string name="backup_restarts">O jogo reinicia agora.</string>
     <string name="backup_failed">Falhou: %1$s</string>
+    <string name="backup_damaged">o ficheiro de cópia está incompleto ou danificado. Nada foi alterado.</string>
+    <string name="backup_unreadable">não foi possível ler o jogo guardado ou os estados. Não foi feita nenhuma cópia.</string>
     <string name="backup_name_save">jogo guardado</string>
     <string name="backup_name_states">estados guardados</string>
     <string name="backup_name_settings">definições</string>

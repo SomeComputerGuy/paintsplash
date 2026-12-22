@@ -379,6 +379,8 @@
     <string name="backup_imported_settings">Einstellungen wiederhergestellt.</string>
     <string name="backup_restarts">Das Spiel startet jetzt neu.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
+    <string name="backup_damaged">die Sicherungsdatei ist unvollständig oder beschädigt. Es wurde nichts geändert.</string>
+    <string name="backup_unreadable">der Spielstand oder die Speicherstände können nicht gelesen werden. Es wurde keine Sicherung erstellt.</string>
     <string name="backup_name_save">Spielstand</string>
     <string name="backup_name_states">Speicherstände</string>
     <string name="backup_name_settings">Einstellungen</string>

@@ -365,6 +365,8 @@
     <string name="backup_imported_settings">Настройки восстановлены.</string>
     <string name="backup_restarts">Игра сейчас перезапустится.</string>
     <string name="backup_failed">Не удалось: %1$s</string>
+    <string name="backup_damaged">файл копии неполный или повреждён. Ничего не изменено.</string>
+    <string name="backup_unreadable">не удалось прочитать сохранение игры или сохранения состояния. Копия не создана.</string>
     <string name="backup_name_save">сохранение</string>
     <string name="backup_name_states">слоты</string>
     <string name="backup_name_settings">настройки</string>

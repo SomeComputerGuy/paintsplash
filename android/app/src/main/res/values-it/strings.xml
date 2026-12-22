@@ -379,6 +379,8 @@
     <string name="backup_imported_settings">Impostazioni ripristinate.</string>
     <string name="backup_restarts">Il gioco ora si riavvia.</string>
     <string name="backup_failed">Non riuscito: %1$s</string>
+    <string name="backup_damaged">il file di backup è incompleto o danneggiato. Non è stato cambiato nulla.</string>
+    <string name="backup_unreadable">impossibile leggere il salvataggio o gli stati. Non è stato fatto alcun backup.</string>
     <string name="backup_name_save">salvataggio</string>
     <string name="backup_name_states">stati</string>
     <string name="backup_name_settings">impostazioni</string>

@@ -374,6 +374,8 @@
     <string name="backup_imported_settings">設定を復元しました。</string>
     <string name="backup_restarts">ゲームを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>
+    <string name="backup_damaged">バックアップファイルが不完全か、こわれています。何も変えていません。</string>
+    <string name="backup_unreadable">セーブデータか途中セーブを読み込めません。バックアップは作られませんでした。</string>
     <string name="backup_name_save">セーブデータ</string>
     <string name="backup_name_states">途中セーブ</string>
     <string name="backup_name_settings">設定</string>

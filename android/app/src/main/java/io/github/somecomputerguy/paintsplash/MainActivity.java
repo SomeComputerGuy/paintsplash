@@ -3152,7 +3152,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             String name = names.get(i);
             final Backup.Found[] found = {null};
             withProgress(R.string.backup_scanning, () -> {
-                found[0] = Backup.scanZip(getContentResolver(), zip, name);
+                try {
+                    found[0] = Backup.scanZip(getContentResolver(), zip, name);
+                } catch (IOException e) {
+                    throw backupError(e);
+                }
                 return "";
             }, r -> {
                 if (r.startsWith("!")) info(getString(R.string.backup_failed, r.substring(1)));
@@ -3225,9 +3229,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.backup_title).message(msg).button(R.string.opt_ok, null).show();
     }
 
+    private IOException backupError(IOException e) {
+        Log.w(TAG, "backup", e);
+        return Backup.text(e) == 0 ? e : new IOException(getString(Backup.text(e)));
+    }
+
     private void doExport(android.net.Uri file) {
         withProgress(R.string.backup_exporting, () -> {
-            Backup.export(getContentResolver(), file, baseDir(), exportSave, exportStates, exportSettings, prefs);
+            try {
+                Backup.export(getContentResolver(), file, baseDir(), exportSave, exportStates, exportSettings, prefs);
+            } catch (IOException e) {
+                throw backupError(e);
+            }
             return displayName(file);
         }, r -> info(r.startsWith("!") ? getString(R.string.backup_failed, r.substring(1)) : getString(R.string.backup_exported, r)));
     }
@@ -3265,7 +3278,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             try {
                 skipped[0] = Backup.restore(getContentResolver(), f, baseDir(), save, states, settings, prefs, gameId);
             } catch (IOException e) {
-                throw Backup.storageFull(e) ? new IOException(getString(R.string.files_not_written)) : e;
+                throw backupError(e);
             }
             return "";
         }, r -> {
