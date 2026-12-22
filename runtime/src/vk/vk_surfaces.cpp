@@ -1370,8 +1370,6 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
     out.assign((size_t)hostRowBytes * hostRows * slices, 0);
     std::vector<uint8_t> row(bw * f.bytesPerBlock);
     const uint8_t* src = mem::ptr(at.address);
-    const bool norm16 = f.convert == Convert::UNORM16_F16 || f.convert == Convert::SNORM16_F16;
-    const bool snorm8 = f.convert == Convert::SNORM8_F16;
     for (uint32_t z = 0; z < slices; z++) {
         LatteAddrLib::CachedSurfaceAddrInfo ci;
         bool macro = Latte::TM_IsMacroTiled(tm);
@@ -1394,7 +1392,7 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
             } else {
                 uint8_t* dst = &out[((size_t)z * hostRows + y) * hostRowBytes];
                 if (f.convert == Convert::NONE || rawBC) memcpy(dst, row.data(), row.size());
-                else convert_row(f.convert, row.data(), dst, norm16 ? bw * f.bytesPerBlock / 2 : snorm8 ? bw * f.bytesPerBlock : bw);
+                else convert_row(f.convert, row.data(), dst, convert_count(f, bw));
             }
         }
     }
@@ -1521,7 +1519,8 @@ struct LinearCopy {
 static std::vector<LinearCopy> g_linear_copies;  // GPU copies into linear destinations since the last GX2DrawDone
 
 static bool plain_texels(const FormatInfo& f) {
-    return f.format != VK_FORMAT_UNDEFINED && !f.compressed && !f.depth && f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock;
+    return f.format != VK_FORMAT_UNDEFINED && !f.compressed && !f.depth &&
+           (restorable(f.convert) || (f.convert == Convert::NONE && f.hostBytesPerBlock == f.bytesPerBlock));
 }
 
 static bool texels_readable(const Surface* s) {
@@ -1568,7 +1567,10 @@ struct Readback {
 
 static const uint8_t* readback_texels(Readback& rb) {
     vmaInvalidateAllocation(R.vma, rb.alloc, 0, VK_WHOLE_SIZE);
-    return (const uint8_t*)rb.info.pMappedData;
+    auto* p = (uint8_t*)rb.info.pMappedData;
+    const FormatInfo& f = rb.s->fmt;
+    if (restorable(f.convert)) restore_row(f.convert, p, p, convert_count(f, (uint32_t)(rb.size / f.bytesPerBlock)));
+    return p;
 }
 
 static void end_readback(Readback& rb) {
@@ -1601,7 +1603,7 @@ static bool start_readback(Surface* s, uint32_t layer, uint32_t w, uint32_t h, R
     }
     rb.size = (size_t)w * h * s->fmt.bytesPerBlock;
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = rb.size;
+    bi.size = (size_t)w * h * s->fmt.hostBytesPerBlock;
     bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
@@ -1634,7 +1636,13 @@ static void write_guest_texels(Surface* s, const std::vector<uint8_t>& texels) {
         if (!guest_size_image(s, s->width, s->height, temp)) return;
         dst = &temp;
     }
-    Upload u = upload(texels.data(), texels.size(), 16);
+    std::vector<uint8_t> host;
+    if (restorable(s->fmt.convert)) {
+        host.resize((size_t)s->width * s->height * s->fmt.hostBytesPerBlock);
+        convert_row(s->fmt.convert, texels.data(), host.data(), convert_count(s->fmt, s->width * s->height));
+    }
+    const std::vector<uint8_t>& data = host.empty() ? texels : host;
+    Upload u = upload(data.data(), data.size(), 16);
     prepare(*dst, Use::COPY_DST);
     VkBufferImageCopy c{};
     c.bufferOffset = u.offset;
@@ -1971,7 +1979,7 @@ static bool in_guest_memory(uint32_t addr, uint64_t size) {
     return false;
 }
 
-static bool read_picture_header(ss::Reader& r, SurfaceDesc& d, bool& sampled, uint32_t& size) {
+static bool read_picture_header(ss::Reader& r, SurfaceDesc& d, bool& sampled, uint32_t& size, bool& usable) {
     d.addr = r.u32();
     d.width = r.u32();
     d.height = r.u32();
@@ -1983,9 +1991,10 @@ static bool read_picture_header(ss::Reader& r, SurfaceDesc& d, bool& sampled, ui
     sampled = r.u32() != 0;
     size = r.u32();
     const FormatInfo f = format_info(d.format, false);
-    return r.ok && d.width != 0 && d.width <= 8192 && d.height != 0 && d.height <= 8192 && d.pitch >= d.width && d.pitch <= 8192 &&
-           d.dim != (uint32_t)Latte::E_DIM::DIM_CUBEMAP && d.tileMode < 16 && plain_texels(f) && size == (uint64_t)d.width * d.height * f.bytesPerBlock &&
-           size <= (size_t)(r.e - r.p) && in_guest_memory(d.addr, (uint64_t)d.pitch * d.height * f.bytesPerBlock);
+    usable = d.width != 0 && d.width <= 8192 && d.height != 0 && d.height <= 8192 && d.pitch >= d.width && d.pitch <= 8192 &&
+             d.dim != (uint32_t)Latte::E_DIM::DIM_CUBEMAP && d.tileMode < 16 && plain_texels(f) &&
+             size == (uint64_t)d.width * d.height * f.bytesPerBlock && in_guest_memory(d.addr, (uint64_t)d.pitch * d.height * f.bytesPerBlock);
+    return r.ok && size <= (size_t)(r.e - r.p);
 }
 
 void ss_load_surfaces(ss::Reader& r) {
@@ -1995,9 +2004,9 @@ void ss_load_surfaces(ss::Reader& r) {
     {
         ss::Reader q = r;
         SurfaceDesc d;
-        bool sampled = false;
+        bool sampled = false, usable = false;
         uint32_t size = 0, i = 0;
-        for (; i < n && read_picture_header(q, d, sampled, size); i++) q.bytes(nullptr, size);
+        for (; i < n && read_picture_header(q, d, sampled, size, usable); i++) q.bytes(nullptr, size);
         const uint32_t m = i == n ? q.u32() : 0;
         for (uint32_t j = 0; j < m && q.ok; j++) {
             uint32_t a = q.u32(), w = q.u32(), h = q.u32(), f = q.u32();
@@ -2015,9 +2024,13 @@ void ss_load_surfaces(ss::Reader& r) {
     uint32_t restored = 0, i = 0;
     for (; i < n; i++) {
         SurfaceDesc d;
-        bool sampled = false;
+        bool sampled = false, usable = false;
         uint32_t size = 0;
-        if (!read_picture_header(r, d, sampled, size)) break;
+        if (!read_picture_header(r, d, sampled, size, usable)) break;
+        if (!usable) {
+            r.bytes(nullptr, size);
+            continue;
+        }
         texels.resize(size);
         r.bytes(texels.data(), size);
         Surface* s = find_or_create_surface(d, true);

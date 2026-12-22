@@ -97,6 +97,9 @@ inline bool rewrite_vertex_split(std::string& source, const char* name, int loca
 // convert one row of `count` texels (or blocks, for compressed guest data) from guest layout to
 // host layout. For decoded BC formats `dst` receives 4 texel rows: `dstPitch` bytes apart.
 void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t count, uint32_t dstPitch = 0);
+bool restorable(Convert c);
+uint32_t convert_count(const FormatInfo& f, uint32_t texels);
+void restore_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t count);
 inline bool is_bc_decode(Convert c) { return c >= Convert::BC1; }
 
 }  // namespace gfx

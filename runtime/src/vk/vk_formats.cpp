@@ -338,6 +338,29 @@ static uint16_t f32_to_f16(float f) {
     return (uint16_t)h;
 }
 
+static float f16_to_f32(uint16_t h) {
+    const int e = (h >> 10) & 31, m = h & 1023;
+    const float v = e == 31 ? (m ? 0.0f : 2.0f) : std::ldexp((float)(e ? m + 1024 : m), (e ? e : 1) - 25);
+    return h & 0x8000 ? -v : v;
+}
+
+bool restorable(Convert c) { return c == Convert::UNORM16_F16 || c == Convert::SNORM8_F16 || c == Convert::SNORM16_F16; }
+
+uint32_t convert_count(const FormatInfo& f, uint32_t texels) {
+    if (f.convert == Convert::SNORM8_F16) return texels * f.bytesPerBlock;
+    return restorable(f.convert) ? texels * f.bytesPerBlock / 2 : texels;
+}
+
+void restore_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n) {
+    const float low = c == Convert::UNORM16_F16 ? 0.0f : -1.0f;
+    const float scale = c == Convert::UNORM16_F16 ? 65535.0f : c == Convert::SNORM16_F16 ? 32767.0f : 127.0f;
+    for (uint32_t i = 0; i < n; i++) {
+        const int v = (int)std::lround(std::clamp(f16_to_f32(((const uint16_t*)src)[i]), low, 1.0f) * scale);
+        if (c == Convert::SNORM8_F16) dst[i] = (uint8_t)v;
+        else ((uint16_t*)dst)[i] = (uint16_t)v;
+    }
+}
+
 // BC4 channel block -> 16 values (signed: values are int8 stored as uint8)
 static void decode_bc4(const uint8_t* b, uint8_t out[16], bool isSigned) {
     const auto v = bc::channel_palette(b, isSigned);
