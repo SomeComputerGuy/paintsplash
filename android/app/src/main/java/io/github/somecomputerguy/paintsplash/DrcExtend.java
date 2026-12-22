@@ -26,7 +26,7 @@ final class DrcExtend {
     static final float GAME_X = 0.5f, GAME_Y = 0.487f, GAME_W = 518f / 1280f, GAME_H = 112f / 720f;
     static final float TALL_ASPECT = 1240f / 1080f, WIDE_ASPECT = 16f / 9f, TALL_REF = 1080f, WIDE_REF = 698f;
     static final float UNIT = 0.97f, BUTTON_W = 528f, BUTTON_H = 112f, BUTTON_LIFT = 56f, TOAD_SPACING = 167f, STAR_GAP = 130f;
-    static final float MOVE = 1.2f, MORPH = 1.5f, FADE = 0.3f, LIGHT_BLUE = 0.3f, LIGHT_RAINBOW = 0.4f, FPS = 60f, TILE = 160f;
+    static final float MOVE = 1.2f, MORPH = 1.5f, FADE = 0.3f, TURN = 0.2f, LIGHT_BLUE = 0.3f, LIGHT_RAINBOW = 0.4f, FPS = 60f, TILE = 160f;
     static final float LOOP = 40f, PEEK_EVERY = 14f, PEEK_FIRST = 6f, PEEK_IN = 0.7f, PEEK_LOOK = 1.9f, PEEK_OUT = 0.7f, PEEK_SCALE = 0.9f;
     static final float[] STRAIGHTEN = {3f, 13f, 22f, 33f};
     static final float LOGO_BOB = 10f, LOGO_SWAY = 1.5f, HUEY_BOB = 12f, HUEY_SWAY = 4f, KAMEK_EVERY = 20f;
@@ -40,13 +40,16 @@ final class DrcExtend {
 
     static boolean cover(float screen) { return screen >= 0; }
 
-    static boolean cards(float screen) { return screen < -1.5f; }
+    static boolean held(float screen) { return screen < -2.5f; }
+
+    static boolean cards(float screen) { return screen < -1.5f && !held(screen); }
 
     static boolean withButton(float screen) { return screen > 0.5f; }
 
     static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
     private static final float MAP_FADE = 0.4f;
+    private static final int NONE = 0, FADING = 1, WHOLE = 2;
 
     static float ease(float t) {
         t = Math.max(0f, Math.min(1f, t));
@@ -127,7 +130,7 @@ final class DrcExtend {
         void step(float screen, float dt, float now) {
             boolean on = cover(screen), with = withButton(screen);
             open = toward(open, openTarget(screen), dt / LABEL_FADE);
-            shown = toward(shown, on ? 1 : 0, dt / FADE);
+            shown = toward(shown, on ? 1 : 0, dt / TURN);
             if (!on) return;
             button = toward(button, with ? 1 : 0, dt / MOVE);
             rainbow = toward(rainbow, with ? 0 : 1, dt / MORPH);
@@ -377,7 +380,8 @@ final class DrcExtend {
         private int pointer = -1;
         private boolean down;
         private LevelHud hud;
-        private float map;
+        private float map, screen = -1, behindCover = -1;
+        private int reported;
 
         View(Context c, Touch touch, Settings settings) {
             super(c);
@@ -394,9 +398,18 @@ final class DrcExtend {
             if (hud != null) hud.close();
             hud = null;
             map = 0;
+            report(NONE);
         }
 
-        private boolean onMap() { return map > 0.5f && motion.shown > 0.5f; }
+        private void report(int state) {
+            if (state == reported) return;
+            reported = state;
+            Native.drcCover(state);
+        }
+
+        private boolean onMap() { return map > 0.5f && over(); }
+
+        private boolean over() { return a != null && cover(screen); }
 
         void show(Art art, MenuArt.Art button, float[] picture) {
             if (art == null || picture == null) {
@@ -406,7 +419,9 @@ final class DrcExtend {
                 space.discardDisplayList();
                 motion.reset();
                 level.reset();
+                screen = behindCover = -1;
                 end();
+                report(NONE);
                 setVisibility(GONE);
                 return;
             }
@@ -439,6 +454,7 @@ final class DrcExtend {
 
         void behind(boolean on) {
             behind = on;
+            if (on) report(NONE);
             if (a != null) setVisibility(on ? INVISIBLE : VISIBLE);
         }
 
@@ -471,7 +487,7 @@ final class DrcExtend {
             return true;
         }
 
-        private boolean buttonLive() { return a != null && motion.shown > 0.5f && motion.open > 0.5f && MenuArt.hasButton(look); }
+        private boolean buttonLive() { return over() && motion.shown > 0.5f && motion.open > 0.5f && MenuArt.hasButton(look); }
 
         private void end() {
             if (pointer != -1) touch.send(false, uv[0], uv[1]);
@@ -496,22 +512,23 @@ final class DrcExtend {
                 return true;
             }
             if (act == MotionEvent.ACTION_DOWN) {
-                if (a != null && onMap() && hud.down(e.getX(), e.getY())) {
+                if (onMap() && motion.shown > 0.5f && hud.down(e.getX(), e.getY())) {
                     settings.down();
                     return true;
                 }
-                if (a != null && o != null && settingsHere && !cards(Native.drcScreen()) && MenuArt.hasButton(look) && settingsSpot().contains(e.getX(), e.getY())) {
+                if (a != null && o != null && settingsHere && (over() || !cards(behindCover)) && MenuArt.hasButton(look) && settingsSpot().contains(e.getX(), e.getY())) {
                     settingsDown = true;
                     settings.down();
                     invalidate();
                     return true;
                 }
-                if (a == null || !cover(Native.drcScreen())) return false;
+                if (!over()) return false;
                 if (o != null && buttonLive() && gameSpot().contains(e.getX(), e.getY())) {
                     pointer = e.getPointerId(0);
                     down = true;
                     toGame(gameSpot(), e.getX(), e.getY(), uv);
                     touch.send(true, uv[0], uv[1]);
+                    Native.gameMenu();
                     invalidate();
                 }
                 return true;
@@ -540,12 +557,16 @@ final class DrcExtend {
             if (w == 0 || h == 0) return;
             if (o == null) o = DrcExtend.layout(w, h);
             long now = SystemClock.uptimeMillis();
-            float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), screen = Native.drcScreen();
-            motion.step(screen, dt, t);
+            float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), read = Native.drcScreen();
+            if (!held(read)) {
+                screen = read;
+                if (!cover(read)) behindCover = read;
+                motion.step(read, dt, t);
+            }
             int title = Native.drcTitle();
             motion.title(title == 2, dt);
             last = now;
-            if (motion.shown <= 0 && pointer != -1) end();
+            if (!over() && pointer != -1) end();
             level.step(title == 0 ? Native.levelCourse() : 0, dt, a.space.colours[0]);
             colour(a.space, level.now, motion.rainbow, t - motion.rainbowFrom, colours);
             float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
@@ -569,19 +590,26 @@ final class DrcExtend {
                 drawSpace(c);
                 c.restoreToCount(layer);
             }
+            if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button);
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
                 boolean ready = hud != null && hud.ready(w, h);
                 map = ready ? Math.min(1, map + dt / MAP_FADE) : 0;
-                if (map < 1) drawCover(c, t);
+                if (map < 1) {
+                    drawCover(c, t);
+                    drawSettings(c, o.button);
+                    drawGame(c, gameAtTop(buttonBelow) ? top : o.button);
+                }
                 if (map > 0) {
                     int over = map < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * map)) : -1;
                     hud.draw(c, dt);
+                    drawSettings(c, hud.settings);
+                    drawGame(c, hud.game);
                     if (over >= 0) c.restoreToCount(over);
                 }
                 if (layer >= 0) c.restoreToCount(layer);
             }
-            if (!cards(screen)) drawPill(c);
+            report(motion.shown >= 1 && over() ? WHOLE : FADING);
             pacer.next();
         }
 
@@ -684,18 +712,15 @@ final class DrcExtend {
             figure(c, peach, peach.walk.image(t * FPS), w - 30 * r - peach.wide * r / 2, h - 24 * r, false);
         }
 
-        private void drawPill(Canvas c) {
-            if (o == null || !MenuArt.hasButton(look)) return;
-            float open = motion.open * motion.shown;
-            float[] idle = MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis()));
-            if (settingsHere) {
-                paint.setAlpha(255);
-                MenuArt.drawButton(c, settingsSpot(), look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, idle);
-            }
-            if (open > 0 && !gameSpot().isEmpty()) {
-                paint.setAlpha(Math.round(255 * open));
-                MenuArt.drawButton(c, gameSpot(), look, down, getContext().getString(R.string.drc_open_menu), paint, label, idle);
-            }
+        private void drawSettings(Canvas c, RectF spot) {
+            if (!settingsHere || !MenuArt.hasButton(look)) return;
+            MenuArt.drawButton(c, spot, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
+        }
+
+        private void drawGame(Canvas c, RectF spot) {
+            if (motion.open <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
+            paint.setAlpha(Math.round(255 * motion.open));
+            MenuArt.drawButton(c, spot, look, down, getContext().getString(R.string.drc_open_menu), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
             paint.setAlpha(255);
         }
 

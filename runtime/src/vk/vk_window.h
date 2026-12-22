@@ -69,6 +69,8 @@ int tv_aspect();
 void set_drc_shape(int shape);
 void set_drc_spread(float aspect);
 bool drc_spread();
+uint64_t frames_submitted();
+uint64_t frames_finished();
 int drc_shape();
 void drc_physical(uint32_t& w, uint32_t& h);
 

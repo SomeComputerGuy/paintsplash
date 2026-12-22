@@ -5,12 +5,13 @@
 #include <cmath>
 #include <cstring>
 
+#include "drc_turn.h"
 #include "release.h"
 #include "runtime.h"
 
 namespace drc_screen {
 namespace {
-std::atomic<float> g_now{-1.0f};
+float g_next = -1.0f;
 std::atomic<bool> g_battle{false};
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
@@ -22,7 +23,8 @@ Cover read() {
     if (!ok(cb) || !ok(mgr)) return c;
     c.field = ld8(fm + 0x10) != 0;
     c.coverIn = ld8(cb + 0x1F4) == 0;
-    c.menuClosed = ld32(fm) == 0;
+    c.menu = ld32(fm);
+    c.menuClosed = c.menu == 0;
     c.button = (float)ldf32(cb + 0x208);
     uint32_t list = ld32(mgr + 0x54);
     for (uint32_t cam = ok(list) ? ld32(list) : 0, k = 0; ok(cam) && k < 256; cam = ld32(cam + 0x170), k++) {
@@ -51,11 +53,12 @@ bool battle(const Cover& c) { return c.battleCamera && !c.otherCamera; }
 
 void on_swap() {
     Cover c = read();
-    g_now.store(kind(c), std::memory_order_relaxed);
+    const drc_turn::View view{kind(c), c.menu, c.field && c.menuCamera && !c.battleCamera && !c.otherCamera};
+    g_next = drc_turn::turn().step(view, drc_turn::cover());
     g_battle.store(battle(c), std::memory_order_relaxed);
 }
 
 bool battle_now() { return g_battle.load(std::memory_order_relaxed); }
 
-float now() { return g_now.load(std::memory_order_relaxed); }
+float next() { return g_next; }
 }

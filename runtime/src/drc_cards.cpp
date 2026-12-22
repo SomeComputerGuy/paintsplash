@@ -5,6 +5,7 @@
 
 #include "card_layout.h"
 #include "drc_screen.h"
+#include "drc_turn.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -76,13 +77,9 @@ float on_swap(bool on, float width, float height) {
     bool sized = on && width > 0 && height > 0;
     if (sized) g_width = width, g_height = height;
     else g_opened = 0;
-    const bool menu = menu_cards();
-    if (sized && (menu || drc_screen::battle_now())) {
-        g_view = menu ? View::Menu : View::Battle;
-        g_opened = std::min(1.0f, g_opened + 1 / kOpenFrames);
-    } else {
-        g_opened = std::max(0.0f, g_opened - 1 / kOpenFrames);
-    }
+    const bool menu = menu_cards(), wanted = sized && (menu || drc_screen::battle_now());
+    if (wanted) g_view = menu ? View::Menu : View::Battle;
+    g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
     return shown;
 }

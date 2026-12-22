@@ -24,7 +24,8 @@
 #include "../state_id.h"
 #include "../state_save_mark.h"
 #include "../crash_info.h"
-#include "../drc_screen.h"
+#include "../drc_shown.h"
+#include "../drc_turn.h"
 #include "../level.h"
 #include "../title_view.h"
 #include "../game_menu.h"
@@ -746,10 +747,8 @@ JNI_FN(void, setTouch)(JNIEnv*, jclass, jboolean down, jfloat x, jfloat y) { inp
 JNI_FN(void, setTvPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_tv_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
-JNI_FN(float, drcScreen)(JNIEnv*, jclass) {
-    const float cover = drc_screen::now();
-    return cover < 0 && gfx::drc_spread() ? drc_screen::kCards : cover;
-}
+JNI_FN(jfloat, drcScreen)(JNIEnv*, jclass) { return drc_shown::at(gfx::frames_finished()).screen; }
+JNI_FN(void, drcCover)(JNIEnv*, jclass, jint state) { drc_turn::cover(state); }
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }

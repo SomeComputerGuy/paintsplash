@@ -75,6 +75,7 @@ final class Native {
     static native void setDrcPhysical(int w, int h);
     static native float drcPictureAspect();
     static native float drcScreen();
+    static native void drcCover(int state);
 
     static native int levelCourse();
     static native float drcTitleLift();

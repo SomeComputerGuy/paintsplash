@@ -3105,6 +3105,10 @@ static void dump_tv(uint64_t frame) {
 }
 
 // ---------------------------------------------------------------- swap
+uint64_t frames_submitted() { return g_frames_submitted.load(); }
+
+uint64_t frames_finished() { return g_frames_completed.load(); }
+
 uint64_t frames_completed() {
     static const bool strict = getenv("PAINTSPLASH_STRICT_FLIPS") != nullptr;
     uint64_t done = g_frames_completed.load();
