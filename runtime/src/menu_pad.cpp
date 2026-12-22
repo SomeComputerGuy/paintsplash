@@ -14,17 +14,21 @@ namespace menu_pad {
 namespace {
 constexpr float kWidth = 1280, kHeight = 720, kHeader = 100;
 constexpr int kTouchFrames = 5, kMissingFrames = 20;
-constexpr uint32_t kClose = 4, kWindowOk = 7;
+constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kCardName = 23, kDonate = 0x19A;
+constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
+constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 enum Page { kStatus, kCards, kItems, kHelp };
 
 const release::Data kMenu{0x100B5F6C}, kWindows{0x100B5F74}, kSystem{0x100B5F60};
 const release::Data kItemRow{0x10130FC8}, kStatusRow{0x10130FD8};
-const release::Code kCardButtons{0x0242C0BC}, kStatusRows{0x02420098};
+const release::Data kGallery{0x1008BE8C};
+const release::Code kCardButtons{0x0242C0BC}, kStatusRows{0x02420098}, kGalleryPages{0x025FEC48};
 
 struct Target {
     uint32_t layout, id;
     Box box;
     bool enabled;
+    uint32_t group;
     bool is(uint32_t l, uint32_t i) const { return layout == l && id == i; }
 };
 
@@ -52,15 +56,15 @@ float f32(uint32_t p) {
     return f;
 }
 
-uint32_t id_of(uint32_t layout, uint32_t body) {
+uint32_t entry_of(uint32_t layout, uint32_t body) {
     const uint32_t head = ld32(layout + 0xD0);
     uint32_t p = ok(head) ? ld32(head + 4) : 0;
     for (int n = 0; n < 32 && ok(p) && p != head; n++) {
         const uint32_t key = ld32(p + 0xC);
-        if (key == body) return ld32(p + 0x10);
+        if (key == body) return p;
         p = ld32(key < body ? p + 8 : p);
     }
-    return ~0u;
+    return 0;
 }
 
 bool box_of(uint32_t body, Box& out) {
@@ -85,22 +89,37 @@ bool box_of(uint32_t body, Box& out) {
     return out.x1 - out.x0 > 8 && out.y1 - out.y0 > 8;
 }
 
+template <class F> void each_body(F f) {
+    const uint32_t windows = ld32(kWindows);
+    if (!ok(windows)) return;
+    for (uint32_t w = ld32(windows + 0x38), n = 0; ok(w) && n < 16; w = ld32(w + 0x14C), n++)
+        for (uint32_t b = ld32(w + 0x154), k = 0; ok(b) && k < 512; b = ld32(b + 0xE4), k++)
+            if (const uint32_t layout = ld32(b + 4); ok(layout)) f(b, layout);
+}
+
 std::vector<Target> targets() {
     std::vector<Target> all;
-    const uint32_t windows = ld32(kWindows);
-    if (!ok(windows)) return all;
-    for (uint32_t w = ld32(windows + 0x38), n = 0; ok(w) && n < 16; w = ld32(w + 0x14C), n++) {
-        for (uint32_t b = ld32(w + 0x154), k = 0; ok(b) && k < 512; b = ld32(b + 0xE4), k++) {
-            const uint32_t layout = ld32(b + 4), node = ld32(b + 0x8C);
-            if (!ok(layout) || !(ld32(b + 0x70) & 0x33) || ld32(b + 0x84)) continue;
-            if (ok(node) && (ld8(node + 0x84) & 0x7C) && !(ld32(node + 0x88) >> 26 & 1)) continue;
-            Target t{layout, id_of(layout, b), {}, false};
-            if (t.id > 31 || !box_of(b, t.box)) continue;
-            t.enabled = !(ld32(layout + 0xE0) >> t.id & 1) && !ld8(layout + 0xE9);
-            all.push_back(t);
-        }
-    }
+    each_body([&](uint32_t b, uint32_t layout) {
+        const uint32_t node = ld32(b + 0x8C);
+        if (!(ld32(b + 0x70) & 0x33) || ld32(b + 0x84)) return;
+        if (ok(node) && (ld8(node + 0x84) & 0x7C) && !(ld32(node + 0x88) >> 26 & 1)) return;
+        const uint32_t entry = entry_of(layout, b);
+        Target t{layout, entry ? ld32(entry + 0x10) : ~0u, {}, false, ld32(b + 0x1C)};
+        if (t.id > 31 || !box_of(b, t.box)) return;
+        t.enabled = !(ld32(layout + 0xE0) >> t.id & 1) && !ld8(layout + 0xE9);
+        all.push_back(t);
+    });
     return all;
+}
+
+uint32_t gallery() {
+    uint32_t object = 0;
+    each_body([&](uint32_t b, uint32_t layout) {
+        if (object) return;
+        const uint32_t entry = entry_of(layout, b);
+        if (entry && ld32(entry + 0x20) == kGalleryPages) object = ld32(entry + 0x18);
+    });
+    return ok(object) ? object : 0;
 }
 
 void touch(const Box& from, const Box& to, bool hold = false) {
@@ -138,14 +157,22 @@ const Target* find(const std::vector<Target>& all, uint32_t layout, uint32_t id)
 
 void cards(Cpu* c, uint32_t panel, Dir dir) {
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0;
-    if (!ok(live) || ld32(panel + 0x68) != 3) return;
-    const uint32_t type = ld32(live + 8);
+    const uint32_t state = ld32(panel + 0x68), type = ok(live) ? ld32(live + 8) : 0;
+    if (!ok(live) || (state != 3 && state != 4)) return;
     if (dir == kNone) st32(panel + 0x2A0, 0);
     st32(live + 8, 1);
     st32(panel + 0x68, 1);
     guest_call(c, kCardButtons, {panel});
-    if (ld32(panel + 0x68) == 1) st32(panel + 0x68, 3);
+    if (ld32(panel + 0x68) == 1) st32(panel + 0x68, state);
     st32(live + 8, type);
+}
+
+void move_card(Cpu* c, uint32_t panel, input::PadState& pad, Dir held) {
+    const bool sideways = held == kLeft || held == kRight;
+    pad.buttons &= ~(kDirs | input::kA);
+    if (sideways) pad.buttons |= held == kLeft ? input::kLeft : input::kRight;
+    pad.lx = pad.ly = 0;
+    cards(c, panel, sideways ? held : kNone);
 }
 
 bool card_box(uint32_t panel, Box& out) {
@@ -157,7 +184,7 @@ bool card_box(uint32_t panel, Box& out) {
     return true;
 }
 
-bool seen(const Box& b) { return b.x() > 0 && b.x() < kWidth && b.y() > kHeader && b.y() < kHeight; }
+bool seen(const Box& b, float top = kHeader) { return b.x() > 0 && b.x() < kWidth && b.y() > top && b.y() < kHeight; }
 
 void show(const Shown& now) {
     const Box &a = now.box, &b = g_shown.box;
@@ -167,7 +194,7 @@ void show(const Shown& now) {
     if (auto f = g_listener.load()) f({now.on, {a.x0 / kWidth, a.y0 / kHeight, a.x1 / kWidth, a.y1 / kHeight}});
 }
 
-const Target* chosen(const std::vector<Target>& all) {
+const Target* chosen(const std::vector<Target>& all, float top = kHeader) {
     if (const Target* t = find(all, g_at.layout, g_at.id)) {
         g_missing = 0;
         return t;
@@ -177,7 +204,7 @@ const Target* chosen(const std::vector<Target>& all) {
     const Target* best = nullptr;
     auto size = [](const Target& t) { return (t.box.x1 - t.box.x0) * (t.box.y1 - t.box.y0); };
     for (const Target& t : all) {
-        if (!seen(t.box)) continue;
+        if (!seen(t.box, top)) continue;
         const float d = best ? size(t) - size(*best) : 1;
         if (!best || d > 1 || (d > -1 && (t.box.y0 < best->box.y0 - 1 || (t.box.y0 < best->box.y0 + 1 && t.box.x0 < best->box.x0)))) best = &t;
     }
@@ -194,9 +221,6 @@ const Target* step(const std::vector<Target>& all, const Box& from, Dir dir) {
 template <class F> void keep(std::vector<Target>& all, F f) {
     all.erase(std::remove_if(all.begin(), all.end(), [&](const Target& t) { return !f(t); }), all.end());
 }
-
-constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
-constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 
 void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     const uint32_t tabs = ld32(menu + 0x18), pages = ld32(menu + 0x1C);
@@ -257,11 +281,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
             if (dir == kDown && below) g_at = *below, g_on_card = false;
             if (pick)
                 if (const Target* name = find(all, page + 0x2C8, 1)) touch(name->box, name->box);
-            const bool sideways = held == kLeft || held == kRight;
-            pad.buttons &= ~(kDirs | input::kA);
-            if (sideways) pad.buttons |= held == kLeft ? input::kLeft : input::kRight;
-            pad.lx = pad.ly = 0;
-            cards(c, panel, sideways ? held : kNone);
+            move_card(c, panel, pad, held);
             return show({});
         }
     } else if (tab == kItems) {
@@ -302,13 +322,50 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     pad.lx = pad.ly = 0;
     show({!g_touch_used && !g_on_card, at->box});
 }
+
+void museum(Cpu* c, input::PadState& pad, uint32_t pressed) {
+    std::vector<Target> all = targets();
+    const bool open = std::any_of(all.begin(), all.end(), [](const Target& t) { return t.group == kGallery; });
+    const uint32_t object = open ? gallery() : 0;
+    if (g_page != object) {
+        g_page = object;
+        g_at = {};
+        g_repeat = {};
+    }
+    if (!object) return show({});
+    const Dir held = direction(pad.buttons, pad.lx, pad.ly, g_repeat.last), dir = g_repeat.step(held);
+    const bool pick = pressed & input::kA;
+
+    if (ld32(object + 0x38) == kDonate) {
+        const uint32_t panel = ld32(object + 0x70);
+        Box card;
+        if (!ok(panel) || !card_box(panel, card)) return show({});
+        const Target* name = find(all, ld32(object + 0x58), kCardName);
+        if (name && ((pressed & input::kX) || (pick && ld8(panel + 0x6C)))) touch(name->box, name->box);
+        else if (pick) touch(card, {560, 180, 720, 380});
+        move_card(c, panel, pad, held);
+        return show({});
+    }
+    if (pressed & kShoulders)
+        if (const Target* t = find(all, ld32(object + 0x54), pressed & (input::kL | input::kZL) ? kPageBack : kPageNext); t && t->enabled && seen(t->box, 0)) touch(t->box, t->box);
+    keep(all, [](const Target& t) { return t.enabled && seen(t.box, 0); });
+    const Target* at = chosen(all, 0);
+    if (!at) return show({});
+    if (const Target* to = dir != kNone ? step(all, at->box, dir) : nullptr) at = to;
+    g_at = *at;
+    if (pick) touch(at->box, at->box);
+    pad.buttons &= ~(kDirs | input::kA);
+    pad.lx = pad.ly = 0;
+    show({!g_touch_used, at->box});
+}
 }
 
 void read(Cpu* c, input::PadState& pad) {
     const uint32_t pressed = pad.buttons & ~g_buttons;
     g_buttons = pad.buttons;
-    const uint32_t menu = ld32(kMenu);
-    if (!(game_state::now() & game_state::kOffTv) || !ok(menu) || ld32(menu) != 2) {
+    const uint32_t menu = ld32(kMenu), state = game_state::now();
+    const bool in_menu = ok(menu) && ld32(menu) == 2;
+    if (!(state & game_state::kOffTv) || (state & game_state::kBattle) || (!in_menu && (state & game_state::kReady))) {
         g_page = 0;
         g_tabs_due = 0;
         g_finger = {};
@@ -321,13 +378,15 @@ void read(Cpu* c, input::PadState& pad) {
     }
     if (std::hypot(pad.rx, pad.ry) > 0.3f) g_touch_used = true;
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
-    if (pressed & kShoulders) g_tabs_due = std::clamp(g_tabs_due + (pressed & (input::kL | input::kZL) ? -1 : 1), -3, 3);
+    if (in_menu && (pressed & kShoulders)) g_tabs_due = std::clamp(g_tabs_due + (pressed & (input::kL | input::kZL) ? -1 : 1), -3, 3);
     if (move_finger(pad)) {
         pad.buttons &= ~(kDirs | kShoulders | input::kA);
         pad.lx = pad.ly = 0;
         return;
     }
-    game_menu(c, menu, pad, pressed);
+    if (in_menu) return game_menu(c, menu, pad, pressed);
+    g_tabs_due = 0;
+    museum(c, pad, pressed);
 }
 
 void set_listener(void (*changed)(const Shown& shown)) { g_listener = changed; }
