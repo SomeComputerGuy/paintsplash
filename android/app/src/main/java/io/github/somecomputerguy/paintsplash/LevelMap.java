@@ -12,7 +12,7 @@ final class LevelMap {
     static final int SPOT = 0, EXIT = 1, STAR = 2, THING = 3, SAVE = 4, BONUS = 5, HIDING = 6;
     static final int FLOOR = 0, OBSTACLE = 1, PATH = 2, WATER = 3, GRASS = 4, STAIRS = 5, BRIDGE = 6, LAVA = 7, POISON = 8, SPIKES = 9, DROP = 10, DEEP_SAND = 11;
     private static final float NOWHERE = -1000, REACH = 6;
-    private static final String[] VARIANTS = {"", "_A_PM", "_PM", "_A", "R"};
+    private static final String[] VARIANTS = {"", "_A_PM", "_PM", "_A"};
 
     static final class Mark extends Rules {
         int kind, flag;
@@ -60,7 +60,7 @@ final class LevelMap {
 
     static final class Room {
         String id;
-        int column, row;
+        int column, row, front;
         float[] lo, hi;
         Mark[] marks;
         final Map<String, Person> people = new HashMap<>();
@@ -174,6 +174,7 @@ final class LevelMap {
         r.id = text(b);
         r.column = b.getInt();
         r.row = b.getInt();
+        r.front = b.getInt();
         r.marks = new Mark[b.getInt()];
         for (int i = 0; i < r.marks.length; i++) {
             Mark m = r.marks[i] = new Mark();
@@ -321,7 +322,7 @@ final class LevelMap {
 
         private int version() {
             String m = map();
-            return m.endsWith("_A_PM") ? 3 : m.endsWith("_PM") ? 2 : m.endsWith("_A") ? 1 : m.endsWith("R") ? 4 : 0;
+            return m.endsWith("_A_PM") ? 3 : m.endsWith("_PM") ? 2 : m.endsWith("_A") ? 1 : 0;
         }
 
         int people() { return b.getInt(COUNT); }

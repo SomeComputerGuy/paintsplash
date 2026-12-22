@@ -49,7 +49,7 @@ struct Solid {
 };
 struct Room : Ground {
     std::string id;
-    int column = 0, row = 0;
+    int column = 0, row = 0, front = -1;
     bool side = false;
     std::vector<Mark> marks;
     std::vector<Person> people;

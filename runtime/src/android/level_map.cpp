@@ -203,7 +203,7 @@ Mesh collision(const Bytes& b) {
     return out;
 }
 
-constexpr const char* kVersions[] = {"", "_A", "_PM", "_A_PM", "R"};
+constexpr const char* kVersions[] = {"", "_A", "_PM", "_A_PM"};
 
 bool goal(const std::string& name) { return starts(name, "GoalStar") && name.find("MIRROR") == std::string::npos; }
 
@@ -399,8 +399,7 @@ float tangle(const std::vector<Link>& links, const std::vector<std::pair<int, in
     return cost;
 }
 
-void arrange(std::vector<Room>& rooms, const std::vector<Link>& links, float aspect) {
-    int n = (int)rooms.size();
+void arrange(std::vector<Room>& rooms, const std::vector<int>& cell, int n, const std::vector<Link>& links, float aspect) {
     aspect = aspect > .05f ? aspect : .05f;
     float best = std::numeric_limits<float>::max();
     std::vector<std::pair<int, int>> chosen;
@@ -440,7 +439,7 @@ void arrange(std::vector<Room>& rooms, const std::vector<Link>& links, float asp
         }
     int x = std::numeric_limits<int>::max(), y = x;
     for (auto p : chosen) x = std::min(x, p.first), y = std::min(y, p.second);
-    for (int i = 0; i < n; i++) rooms[i].column = chosen[i].first - x, rooms[i].row = chosen[i].second - y;
+    for (size_t i = 0; i < rooms.size(); i++) rooms[i].column = chosen[cell[i]].first - x, rooms[i].row = chosen[cell[i]].second - y;
 }
 
 std::string level_name(const std::string& path, const std::string& label) {
@@ -1345,7 +1344,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     }
     auto base = [&](std::string room) {
         room = room.substr(0, room.find(':'));
-        for (const char* end : {"_A_PM", "_PM", "_A", "R"}) {
+        for (const char* end : {"_A_PM", "_PM", "_A"}) {
             size_t n = strlen(end);
             if (room.size() > n && !room.compare(room.size() - n, n, end) && ways.count(room.substr(0, room.size() - n))) return room.substr(0, room.size() - n);
         }
@@ -1448,12 +1447,11 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0, When when = When(1)) {
             if (p.y > -500 || kind == Spot) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
         };
-        for (const std::string& side : {id, id + 'R'}) {
-            if (spots[side].empty() || !ui_icons::lzarc_file(content + "/arc/" + side + "_map.lzarc", "Graphics/Map/Fld/" + side + ".wht", b)) continue;
+        if (!spots[id].empty() && ui_icons::lzarc_file(arc, file + ".wht", b)) {
             Elf e(std::move(b));
             Elf::Symbol s = e.symbol("dataList__Q3_4data3fld5white");
             for (uint32_t i = 0; i + 48 <= s.size; i += 48)
-                if (auto f = spots[side].find(e.string(s.at + i)); f != spots[side].end())
+                if (auto f = spots[id].find(e.string(s.at + i)); f != spots[id].end())
                     if (Point p = point(e, s.at + i + 4); p.y > -500) {
                         auto by = std::find_if(std::begin(kCarried), std::end(kCarried), [&](const Carried& k) { return id == k.room && f->first == k.spot; });
                         if (by != std::end(kCarried)) mark(Spot, by->at, f->second, 0, 0, rules(by->when, flag, score));
@@ -1472,7 +1470,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         std::vector<const Place*> others;
         for (const Placed& p : solids[id]) at.emplace(p.name, p.at);
         for (const auto& [name, p] : c.boxes) at[name] = p;
-        for (const char* end : {"_A", "_PM", "_A_PM", "R"})
+        for (const char* end : {"_A", "_PM", "_A_PM"})
             for (const Placed& p : solids[id + end])
                 if (goal(p.name)) at.emplace(p.name, p.at);
         for (const Way& w : exits)
@@ -1512,17 +1510,17 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             return When(1);
         };
         auto among = [&](When when, const std::string& exit) {
-            int32_t last = 4;
-            for (int v = 4; v > 0; v--)
+            int32_t last = 3;
+            for (int v = 3; v > 0; v--)
                 if (auto o = ways.find(id + kVersions[v]); o != ways.end() && std::none_of(o->second.begin(), o->second.end(), [&](const Way& w) { return w.name == exit; })) last = v - 1;
-            if (last < 4)
+            if (last < 3)
                 for (auto& all : when) all.push_back({kVersion, 0, last});
             return when;
         };
         auto passage = [&](const Way& w, Point a) {
             const std::string other = w.to.substr(w.to.find(':') + 1);
             auto b = at.find(other);
-            if (b == at.end() || (other == w.name && !starts(w.to, (id + "R:").c_str())) || b->second.y < -500) return;
+            if (b == at.end() || other == w.name || b->second.y < -500) return;
             auto same = [&](const float* p, Point q) { return p[0] == q.x && p[1] == q.y && p[2] == q.z; };
             Point z = b->second;
             if (std::any_of(room.pipes.begin(), room.pipes.end(), [&](const Pipe& p) { return same(p.from, z) && same(p.to, a); })) return;
@@ -1558,21 +1556,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         }
         for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
-        if (auto back = ways.find(id + 'R'); back != ways.end())
-            for (const Way& w : back->second) {
-                if (event(w.name) || goal(w.name) || base(w.to) == id || !ways.count(base(w.to)) || std::any_of(exits.begin(), exits.end(), [&](const Way& o) { return o.name == w.name; })) continue;
-                Bytes shape;
-                Point p;
-                if (!ui_icons::lzarc_file(content + "/arc/" + id + "R_map.lzarc", "*.csb", shape)) break;
-                const Mesh other = collision(shape);
-                float angle = w.angle;
-                auto box = other.boxes.find(w.name);
-                auto door = std::find_if(solids[id + 'R'].begin(), solids[id + 'R'].end(), [&](const Placed& o) { return o.name == w.name; });
-                if (door != solids[id + 'R'].end()) p = door->at, angle = door->turn.y + 180;
-                else if (box != other.boxes.end()) p = box->second;
-                else if (!doorway(other, w.name, p)) continue;
-                mark(Exit, p, -1, angle, 0, {{{kVersion, 4, 4}}});
-            }
         for (const char* end : kVersions)
             for (const Placed& p : solids[id + end])
                 if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
@@ -1586,7 +1569,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         for (const Way& w : exits)
             if (at.count(w.name)) placed.insert(id + ':' + w.name);
-        constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM", "R"};
+        constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM"};
         bool together = id == "Fld_OB_StartingStation";
         for (const char* end : kGroups)
             for (const Placed& p : people[id + end])
@@ -1768,20 +1751,29 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     }
     if (out.rooms.empty()) return false;
 
+    std::vector<int> cell(out.rooms.size());
+    int cells = 0;
+    for (const auto& [id, i] : index) {
+        auto front = id.back() == 'R' ? index.find(id.substr(0, id.size() - 1)) : index.end();
+        if (front != index.end()) out.rooms[i].front = front->second;
+        cell[i] = front == index.end() ? cells++ : cell[front->second];
+    }
     std::vector<Link> links;
-    std::set<std::pair<int, int>> joined;
+    std::set<std::pair<int, int>> joined, near;
     for (const auto& [id, exits] : ways) {
         auto a = index.find(id);
         if (a == index.end()) continue;
         for (const Way& w : exits) {
             auto b = index.find(base(w.to));
             if (b == index.end() || b == a || (event(w.name) && !starts(w.name, "Evt")) || !(starts(w.kind, kEvent) || placed.count(id + ':' + w.name) || placed.count(w.to))) continue;
-            if (!joined.insert(std::minmax(a->second, b->second)).second) continue;
+            joined.insert(std::minmax(a->second, b->second));
+            const int from = cell[a->second], to = cell[b->second];
+            if (from == to || !near.insert(std::minmax(from, to)).second) continue;
             float turn = w.angle * 3.14159265f / 180;
-            links.push_back({a->second, b->second, std::sin(turn), std::cos(turn)});
+            links.push_back({from, to, std::sin(turn), std::cos(turn)});
         }
     }
-    arrange(out.rooms, links, aspect);
+    arrange(out.rooms, cell, cells, links, aspect);
     out.links.assign(joined.begin(), joined.end());
 
     const std::string small = lower(course);
@@ -1846,7 +1838,7 @@ std::vector<uint8_t> pack(const Map& map) {
     number((uint32_t)map.rooms.size());
     for (const Room& r : map.rooms) {
         string(r.id);
-        number((uint32_t)r.column), number((uint32_t)r.row);
+        number((uint32_t)r.column), number((uint32_t)r.row), number((uint32_t)r.front);
         number((uint32_t)r.marks.size());
         for (const Mark& m : r.marks) {
             number(m.kind), number((uint32_t)(uint8_t)m.colour), number((uint32_t)m.flag);

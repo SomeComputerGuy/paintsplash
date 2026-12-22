@@ -61,6 +61,7 @@ final class LevelHud {
         int storey;
         float scale, x, z;
         final Map<LevelMap.Room, float[]> corners = new HashMap<>();
+        float[] beyond;
 
         float px(float wx) { return (wx - x) * scale; }
 
@@ -1307,8 +1308,9 @@ final class LevelHud {
         int[] own = FLOOR[s.area], pale = {mix(own[0], 0xFFFFFF, .4f), own[1], mix(own[2], 0xFFFFFF, .3f)};
         Map<LevelMap.Room, Bitmap> images = new HashMap<>();
         Map<LevelMap.Room, int[]> pixels = new HashMap<>();
+        boolean back = behind(current);
         for (LevelMap.Room r : m.rooms) {
-            if (!spoilers && !known.contains(r.id)) continue;
+            if (behind(r) != back || !spoilers && !known.contains(r.id)) continue;
             int[] tones = r == current ? own : pale;
             Bitmap b = plan(r, s.extent.get(r), tones, cw, ch, 5 * u, 5 * u, 0, u, 5, u, s.usual, null, 0).image;
             int[] px = pixels(b);
@@ -1345,8 +1347,14 @@ final class LevelHud {
             p.corners.put(r, corner);
         }
         Set<LevelMap.Room> hinted = new HashSet<>();
+        LevelMap.Room[] pipe = null;
         for (int[] l : m.links) {
             LevelMap.Room a = m.rooms[l[0]], b = m.rooms[l[1]];
+            if (behind(a) != behind(b)) {
+                pipe = behind(a) == back ? new LevelMap.Room[] {a, b} : new LevelMap.Room[] {b, a};
+                continue;
+            }
+            if (behind(a) != back) continue;
             if (!images.containsKey(a) && !images.containsKey(b)) continue;
             if (!images.containsKey(a)) hinted.add(a);
             if (!images.containsKey(b)) hinted.add(b);
@@ -1369,7 +1377,44 @@ final class LevelHud {
             }
             c.drawBitmap(b, x - cw / 2, y - ch / 2, q);
         }
+        if (pipe != null && images.containsKey(pipe[0])) {
+            boolean seen = spoilers || known.contains(pipe[1].id);
+            int[] far = {mix(own[0], PAPER, .6f), mix(own[1], PAPER, .5f), mix(own[2], PAPER, .5f)};
+            if (seen) beyond(p, c, plan(pipe[1], s.extent.get(pipe[1]), far, cw * .5f, ch * .55f, 5 * u, 5 * u, 0, u, 5, u, s.usual, null, 0).image, true, images.get(pipe[0]), pixels.get(pipe[0]), middleX(m, pipe[0], w, u), middleY(m, pipe[0], h, u), u, dot, q);
+            else if (GameFont.covers("?")) beyond(p, c, GameFont.label("?", 0xFFFFFF, 0), false, images.get(pipe[0]), pixels.get(pipe[0]), middleX(m, pipe[0], w, u), middleY(m, pipe[0], h, u), u, dot, q);
+        }
         return p;
+    }
+
+    private static boolean behind(LevelMap.Room r) { return r != null && r.front >= 0; }
+
+    private static void beyond(Plan p, Canvas c, Bitmap b, boolean seen, Bitmap from, int[] shape, float x, float y, float u, Paint dot, Paint q) {
+        Rect solid = solid(b, 128);
+        float k = seen ? 1 : 40 * u / b.getHeight(), wide = solid.width() * k, high = solid.height() * k, best = Float.MAX_VALUE;
+        int[] taken = pixels(p.image);
+        float[] start = null, at = null;
+        for (int turn = 0; turn < 16; turn++) {
+            float dx = (float) Math.cos(turn * Math.PI / 8), dy = (float) Math.sin(turn * Math.PI / 8);
+            float[] edge = end(from, shape, new float[] {x, y}, new float[] {x + 1000 * dx, y + 1000 * dy}, u);
+            float away = 30 * u + Math.min(wide / 2 / Math.max(.01f, Math.abs(dx)), high / 2 / Math.max(.01f, Math.abs(dy)));
+            float mx = edge[0] + dx * away, my = edge[1] + dy * away, cost = 0;
+            for (float j = my - high / 2 - 8 * u; j <= my + high / 2 + 8 * u; j += 4 * u)
+                for (float i = mx - wide / 2 - 8 * u; i <= mx + wide / 2 + 8 * u; i += 4 * u) {
+                    if (i < 0 || j < 0 || i >= p.image.getWidth() || j >= p.image.getHeight()) cost += 5;
+                    else if (taken[(int) j * p.image.getWidth() + (int) i] >>> 24 > 0) cost++;
+                    for (float[] o : p.corners.values()) if (Math.min(Math.hypot(i - o[0], j - o[1]), Math.hypot(i - o[2], j - o[3])) < 14 * u) cost++;
+                }
+            if (cost >= best) continue;
+            best = cost;
+            start = edge;
+            at = new float[] {mx, my, dx, dy};
+        }
+        for (int i = 0; i < 3; i++) c.drawCircle(start[0] + at[2] * i * 10 * u, start[1] + at[3] * i * 10 * u, 2.6f * u, dot);
+        RectF to = new RectF(at[0] - wide / 2 - solid.left * k, at[1] - high / 2 - solid.top * k, 0, 0);
+        to.right = to.left + b.getWidth() * k;
+        to.bottom = to.top + b.getHeight() * k;
+        c.drawBitmap(b, null, to, q);
+        if (seen) p.beyond = new float[] {at[0] + wide / 2, at[1] - high / 2};
     }
 
     private static int[] pixels(Bitmap b) {
@@ -1888,6 +1933,11 @@ final class LevelHud {
             if (heals(r) && s.art.containsKey(HEART)) stampRimmed(s.art.get(HEART), at, starY, 28 * u);
             if (left && shown[1]) stampSpot(s, spotX, spotY, 24 * u);
         }
+        if (level.beyond == null || !shown[1]) return;
+        boolean left = false;
+        for (LevelMap.Room r : s.map.rooms)
+            for (LevelMap.Mark m : r.marks) left |= behind(r) != behind(here) && open(r) && m.kind == LevelMap.SPOT && !state.flag(m.flag);
+        if (left) stampSpot(s, panel.left + level.beyond[0], Math.max(panel.top + 14 * u, panel.top + level.beyond[1]), 20 * u);
     }
 
     private void stampTop(Scene s, float u) {
