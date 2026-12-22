@@ -1231,7 +1231,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void showInfo(int text) {
-        new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
+        new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).reader().button(R.string.opt_ok, null).show();
     }
 
     private int infoSize() {

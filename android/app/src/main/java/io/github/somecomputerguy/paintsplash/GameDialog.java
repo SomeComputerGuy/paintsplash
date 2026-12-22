@@ -124,6 +124,10 @@ final class GameDialog extends Dialog {
 
     GameDialog cancelable(boolean c) { cancelable = c; return this; }
 
+    private boolean reader;
+
+    GameDialog reader() { reader = true; return this; }
+
     private boolean centred;
 
     GameDialog centred() { centred = true; return this; }
@@ -460,7 +464,19 @@ final class GameDialog extends Dialog {
         boolean scrollToggles = toggles.size() > 3;
         boolean scrolls = !bare && (!inline || scrollToggles);
         this.scroll = scrolls ? scroll : null;
-        if (scrolls) card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+        ReaderView figure = reader && game && scrolls ? ReaderView.create(c) : null;
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, -2, 1);
+        if (figure != null) {
+            LinearLayout pair = new LinearLayout(c);
+            LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(-2, -2);
+            beside.leftMargin = px(READER_GAP);
+            beside.gravity = Gravity.BOTTOM;
+            LinearLayout.LayoutParams words = new LinearLayout.LayoutParams(0, -2, 1);
+            words.gravity = Gravity.CENTER_VERTICAL;
+            pair.addView(scroll, words);
+            pair.addView(figure, beside);
+            card.addView(pair, scrollLp);
+        } else if (scrolls) card.addView(scroll, scrollLp);
         for (Object[] t : toggles) {
             View r = toggleRow(t);
             rows.add(r);
@@ -530,7 +546,7 @@ final class GameDialog extends Dialog {
             if (messageView != null) inner = (int) Math.ceil(android.text.Layout.getDesiredWidth(message, messageView.getPaint()));
             for (int i = 0; i < card.getChildCount(); i++) {
                 View v = card.getChildAt(i);
-                if (v == scroll) continue;
+                if (v == scroll || v == scroll.getParent()) continue;
                 v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
                 inner = Math.max(inner, v.getMeasuredWidth());
             }
@@ -541,6 +557,13 @@ final class GameDialog extends Dialog {
             int wanted = inner + card.getPaddingLeft() + card.getPaddingRight() + scroll.getPaddingLeft() + scroll.getPaddingRight();
             clp.width = bare ? Math.min(maxW, wanted) : Math.max(Math.min(maxW, px(420)), Math.min(maxW, wanted));
         }
+        if (figure != null) {
+            figure.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            clp.width = Math.min(maxW, clp.width + figure.getMeasuredWidth() + px(READER_GAP));
+            root.measure(View.MeasureSpec.makeMeasureSpec(screenW, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(screenH, View.MeasureSpec.EXACTLY));
+            if (scroll.getMeasuredWidth() < READER_EMS * m.getTextSize() || body.getMeasuredHeight() > scroll.getMeasuredHeight()
+                    || figure.getMeasuredHeight() > ((View) figure.getParent()).getMeasuredHeight()) figure.setVisibility(View.GONE);
+        }
         setContentView(root);
         MainActivity.checkButtons("dialog " + title, root);
         preselect(body, rows);
@@ -550,6 +573,8 @@ final class GameDialog extends Dialog {
             ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         }
     }
+
+    private static final int READER_GAP = 16, READER_EMS = 14;
 
     private int buttonH() { return px(56); }
 
