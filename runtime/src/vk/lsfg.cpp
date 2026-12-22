@@ -32,6 +32,7 @@
 #include <array>
 #include <map>
 #include <mutex>
+#include <span>
 #include <string>
 
 #include "../disc/crypto.h"
@@ -643,7 +644,7 @@ void free_net() {
 
 // Records `passes` with barriers only where a pass reads or overwrites what an earlier one wrote
 // (or overwrites what it read) since the last barrier.
-void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const Tex*>& written, std::vector<const Tex*>& read) {
+void run(VkCommandBuffer cmd, std::span<const Pass> passes, std::vector<const Tex*>& written, std::vector<const Tex*>& read) {
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
     VkPipeline bound = VK_NULL_HANDLE;
     for (const Pass& p : passes) {
@@ -883,7 +884,13 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
     }
     std::vector<const Tex*> written, read;
     generate = generate && g.frame > 0;
-    run(cmd, generate ? g.genPasses[s][par] : g.framePasses[s], written, read);
+    std::span<const Pass> passes = generate ? g.genPasses[s][par] : g.framePasses[s];
+    run(cmd, passes.first(1), written, read);
+    if (generate && cut::compare(cmd, s, (g.frame - 1) % kSlots)) {
+        written.clear();
+        read.clear();
+    }
+    run(cmd, passes.subspan(1), written, read);
     std::vector<const Image*> show;
     if (generate) {
         for (int k = 0; k < g_cfg.multiplier - 1; k++) show.push_back(&g.out[par][k]->img);
@@ -891,7 +898,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
     if (!show.empty()) {
         std::vector<size_t> made;
         for (size_t k = 0; k < show.size(); k++) made.push_back(par * show.size() + k);
-        cut::hold(cmd, s, (g.frame - 1) % kSlots, made);
+        cut::hold(cmd, (g.frame - 1) % kSlots, made);
     }
     show.push_back(&g.frames[s]->img);
     if (g.queries) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g.queries, 2 * s + 1);
