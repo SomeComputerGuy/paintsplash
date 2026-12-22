@@ -2244,7 +2244,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // ------------------------------------------------------------------ lifecycle
-    private boolean resumed;
+    private boolean resumed, userLeaves;
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        userLeaves = true;
+    }
 
     @Override
     protected void onPause() {
@@ -2261,8 +2267,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menuMusic();
         if (started) Native.setPaused(true);
         if (started && (Native.saveWriting() || Native.stateWritesPending() != 0)) WorkService.keepForLastSession(this);
-        if (started && menusOpen == 0 && topDialog() == null && (controls == null || !controls.editing()) && !isFinishing()) onMenu();
+        if (userLeaves || !getSystemService(android.os.PowerManager.class).isInteractive()) settingsForReturn();
+        userLeaves = false;
         if (rumble != null) rumble.stop();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        settingsForReturn();
+    }
+
+    private void settingsForReturn() {
+        if (started && menusOpen == 0 && topDialog() == null && (controls == null || !controls.editing()) && !isFinishing()) onMenu();
     }
 
     private boolean leaveSaved;
