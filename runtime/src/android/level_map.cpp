@@ -458,6 +458,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_TN_BlueArea", "KNP08", "!gf_ext_tn_checkbreakbridge !gf_tn_checkbluestar !gf_ext_rb_bridgekinopio_movetown !gf_tn_postofficeknp_flg"},
     {"Fld_TN_YellowArea", "KNP02", "!gf_tn_clerkknp_flg"},
     {"Fld_TN_YellowArea", "TN_S_KNP", "gf_ext_g2_finished_minikinopio !gf_ext_tn_chibiredrescuecomplete"},
+    {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=1"},
     {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg"},
     {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
     {"Fld_R1_RollGround", "KNP_01", "gf_r1_heistamp_flg gf_ext_tn_cafekinopio_talk !gf_ext_tn_r1_cafekinopio_swap"},
@@ -471,7 +472,8 @@ constexpr Key kKeyPeople[] = {
     {"Fld_O1_DigSite", "KNP_Bury", "gs_o1_eventstep_flg=2-8"},
     {"Fld_O1_LateralLift", "KNP_Hidden", "!gf_o1_knphidden_flg"},
     {"Fld_G1_SadKinopio", "PFKNP", "!gf_ext_pfknp_back"},
-    {"Fld_Y3_KinopioHouse", "PFKNP_00", "gf_ext_pfknp_back !gf_y3_digpermit_flg"},
+    {"Fld_Y3_KinopioHouse", "PFKNP_00", "gf_ext_pfknp_back !gf_y3_digpermit_flg | gf_y3_digpermit_flg gf_twist_real_bone gs_y3_ochibi_flg=0"},
+    {"Fld_Y3_KinopioRoom", "PFKNP_100", "gf_ext_pfknp_meet_ochibi !gf_y3_togezokey_flg"},
     {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=5"},
     {"Fld_B3_DiningRoom", "KNP_manager", "!gf_b3_attainghost_flg !gf_b3_teapotnothing_flg !gf_b3_askteapot_flg"},
     {"Fld_B3_SecondFloor", "GKNP_201", "!gf_b3_ghostcollected_flg"},
@@ -551,6 +553,17 @@ constexpr const char* kLater[][3] = {
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
 };
 constexpr const char* kFountain = "RYBVOG";
+
+struct Carried {
+    const char *room, *spot;
+    Point at;
+    const char* when;
+};
+constexpr Carried kCarried[] = {
+    {"Fld_TN_YellowArea", "WhiteKNP", {28, 0, 0}, "gs_tn_openingseq_flg=6-7"},
+    {"Fld_O3_CraneArea", "WhiteKNPWhole", {-67.4f, 29.5f, -24.5f}, "gs_o3_craneknp_flg=0"},
+    {"Fld_B3_Room302", "White51", {-2.95f, 1.25f, -10.5f}, "!gf_b3_ghostcollected_flg"},
+};
 
 struct Changes {
     const char *room, *when, *nodes;
@@ -826,7 +839,11 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             Elf::Symbol s = e.symbol("dataList__Q3_4data3fld5white");
             for (uint32_t i = 0; i + 48 <= s.size; i += 48)
                 if (auto f = spots[side].find(e.string(s.at + i)); f != spots[side].end())
-                    if (Point p = point(e, s.at + i + 4); p.y > -500) mark(Spot, p.x || p.y || p.z ? p : Point{0, kNowhere, 0}, f->second);
+                    if (Point p = point(e, s.at + i + 4); p.y > -500) {
+                        auto by = std::find_if(std::begin(kCarried), std::end(kCarried), [&](const Carried& k) { return id == k.room && f->first == k.spot; });
+                        if (by != std::end(kCarried)) mark(Spot, by->at, f->second, 0, 0, rules(by->when, flag, score));
+                        else mark(Spot, p.x || p.y || p.z ? p : Point{0, kNowhere, 0}, f->second);
+                    }
         }
         auto star = [&](const std::string& name, Point p, float angle) {
             size_t c = name.find_first_not_of('_', 8);
@@ -879,7 +896,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const Placed& p : solids[id])
             if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
         for (const Placed& p : items[id])
-            if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos) mark(Thing, p.at, things[id].count(p.name) ? things[id][p.name] : -1);
+            if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos && things[id].count(p.name)) mark(Thing, p.at, things[id][p.name]);
         constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM", "R"};
         bool together = id == "Fld_OB_StartingStation";
         for (const char* end : kGroups)

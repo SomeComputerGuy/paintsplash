@@ -1593,7 +1593,7 @@ final class LevelHud {
     private int spots(Scene s, Plan p, Storeys g, float reach, float u) {
         int n = 0;
         for (LevelMap.Mark m : p.of.marks) {
-            if (m.kind != LevelMap.SPOT || m.y <= LOST || state.flag(m.flag) || !shown[1]) continue;
+            if (m.kind != LevelMap.SPOT || m.y <= LOST || state.flag(m.flag) || !m.matters(state) || !shown[1]) continue;
             float x = p.px(m.x), y = p.py(m.z);
             int storey = g.storey(m.x, m.y, m.z, 0, 0);
             boolean faint = g.hides(p, m.x, m.y, m.z);
