@@ -97,6 +97,20 @@ final class GameDialog extends Dialog {
         return this;
     }
 
+    private boolean needsToggle;
+
+    GameDialog needsToggle() { needsToggle = true; return this; }
+
+    private void toggled() {
+        if (!needsToggle || buttonViews.isEmpty()) return;
+        boolean any = false;
+        for (Object[] t : toggles) any |= ((boolean[]) t[1])[0];
+        View v = buttonViews.get(buttonViews.size() - 1);
+        v.setEnabled(any);
+        v.setFocusable(any);
+        v.setAlpha(any ? 1 : 0.4f);
+    }
+
     private int primary = -1;
 
     GameDialog primary() { primary = buttons.size() - 1; return this; }
@@ -506,6 +520,7 @@ final class GameDialog extends Dialog {
                 buttonViews.add(v);
                 if (!game) row.addView(v, new android.view.ViewGroup.LayoutParams(bw, px(52)));
             }
+            toggled();
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
             rowLp.topMargin = px(18);
             card.addView(game ? gameButtons(maxW - card.getPaddingLeft() - card.getPaddingRight()) : row, rowLp);
@@ -590,6 +605,7 @@ final class GameDialog extends Dialog {
         r.setOnClickListener(v -> {
             on[0] = !on[0];
             ((Toggle) t[2]).set(on[0]);
+            toggled();
             r.removeView(pill[0]);
             pill[0] = GameUi.pill(c, on[0], true);
             r.addView(pill[0], new LinearLayout.LayoutParams(px(92), px(38)));

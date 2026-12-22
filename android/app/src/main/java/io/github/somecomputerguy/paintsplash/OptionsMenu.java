@@ -1235,7 +1235,8 @@ final class OptionsMenu extends Dialog {
                 i -> a.setAutoState(AUTO_STATE_MINUTES[i]));
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, a.prefs.getBoolean("leave_state", false),
                 on -> a.prefs.edit().putBoolean("leave_state", on).apply());
-        pageRow(R.string.opt_page_backup, 0, "", this::backupPage);
+        submenu(R.string.opt_export, R.string.opt_export_hint, "", a::backUp);
+        submenu(R.string.opt_import, R.string.opt_import_hint, "", a::restore);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
@@ -1248,14 +1249,6 @@ final class OptionsMenu extends Dialog {
         for (int slot = 6; slot <= 7; slot++)
             if (auto || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, a.slotLabel(slot), false);
         if (Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, a.slotLabel(8), false);
-    }
-
-    private void backupPage() {
-        pageTitle(R.string.opt_page_backup);
-        submenu(R.string.opt_backup_save, R.string.opt_backup_save_hint, "", a::backupSave);
-        submenu(R.string.opt_restore_save, R.string.opt_restore_save_hint, "", a::restoreSave);
-        submenu(R.string.opt_export, R.string.opt_export_hint, "", a::chooseExport);
-        submenu(R.string.opt_import, R.string.opt_import_hint, "", a::chooseImport);
     }
 
     private void slotRow(int slot, String label, boolean canSave) {

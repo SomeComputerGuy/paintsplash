@@ -133,7 +133,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         applyOrientation(this, prefs);
-        if (state != null) importSaveOnly = state.getBoolean(STATE_IMPORT_SAVE_ONLY);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
@@ -190,12 +189,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (started) showGame();
         else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
         else checkAndStart();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        out.putBoolean(STATE_IMPORT_SAVE_ONLY, importSaveOnly);
     }
 
     // ------------------------------------------------------------------ game language
@@ -512,6 +505,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void padRestartForSaves() {
+        sessionOver = true;
         padStatus(getString(R.string.pad_tv_restart));
         keyHandler.postDelayed(this::restartApp, 1500);
     }
@@ -2099,6 +2093,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean leaveSaved;
+    private boolean sessionOver;
     private final Runnable leaveCheck = () -> {
         if (leaveSaved || hasWindowFocus()) return;
         for (android.app.Dialog d : openDialogs)
@@ -2113,7 +2108,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void saveOnLeave() {
-        if (!started || !prefs.getBoolean("leave_state", false)) return;
+        if (!started || sessionOver || !prefs.getBoolean("leave_state", false)) return;
         leaveSaved = true;
         WorkService.keepForLastSession(this);
         Native.saveStateOnLeave();
@@ -2453,7 +2448,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // never runs here) and the app waits until the file is written (seconds: it is written gently)
     void quitApp() {
         continued();
-        if (started && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
+        if (started && !sessionOver && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
         if (Native.stateWritesPending() == 0 && !Native.saveWriting()) {
             exitNow();
             return;
@@ -2988,23 +2983,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12;
     private boolean exportSave = true, exportStates = true, exportSettings = true;
 
-    void chooseExport() {
-        long states = 0;
+    void backUp() {
+        long bytes = 0;
         File[] files = new File(baseDir(), "states").listFiles((dir, n) -> Backup.STATE_FILE.matcher(n).matches());
-        if (files != null)
-            for (File f : files) states += f.length();
-        boolean[] checked = {states > 0, true};
-        new GameDialog(this).title(R.string.backup_export_title)
-                .toggle(getString(R.string.backup_states, Math.round(states / 1048576.0)), checked[0], on -> checked[0] = on)
-                .toggle(getString(R.string.backup_settings), checked[1], on -> checked[1] = on)
-                .button(R.string.opt_cancel, null)
-                .button(R.string.backup_save_file, () -> {
-                    if (!checked[0] && !checked[1]) return;
-                    pickExportFile(false, checked[0], checked[1]);
-                }).show();
+        if (files != null) for (File f : files) bytes += f.length();
+        String[] saves = new File(baseDir(), "save/user").list();
+        boolean[] on = {saves != null && saves.length > 0, bytes > 0, true};
+        GameDialog d = new GameDialog(this).title(R.string.opt_export);
+        if (on[0]) d.toggle(getString(R.string.backup_save), true, v -> on[0] = v);
+        if (on[1]) d.toggle(getString(R.string.backup_states, Math.round(bytes / 1048576.0)), true, v -> on[1] = v);
+        d.toggle(getString(R.string.backup_settings), true, v -> on[2] = v);
+        d.button(R.string.opt_cancel, null).button(R.string.backup_save_file, () -> pickExportFile(on[0], on[1], on[2])).needsToggle().show();
     }
-
-    void backupSave() { pickExportFile(true, false, false); }
 
     private void pickExportFile(boolean save, boolean states, boolean settings) {
         exportSave = save;
@@ -3099,21 +3089,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void restartForPacks() { restartApp(); }
 
-    private static final String STATE_IMPORT_SAVE_ONLY = "import_save_only";
-    private boolean importSaveOnly;
-
-    void restoreSave() {
-        importSaveOnly = true;
-        askImportFiles(R.string.opt_restore_save, R.string.restore_save_how);
-    }
-
-    void chooseImport() {
-        importSaveOnly = false;
-        askImportFiles(R.string.opt_import, R.string.backup_import_how);
-    }
-
-    private void askImportFiles(int title, int how) {
-        new GameDialog(this).title(title).message(how)
+    void restore() {
+        new GameDialog(this).title(R.string.opt_import).message(R.string.backup_import_how)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.backup_choose_files, () -> {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -3230,51 +3207,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // what to import: the game save and/or the save states found
     private void chooseWhatToImport(Backup.Found f) {
-        if (importSaveOnly) {
-            if (f.saveUser.isEmpty()) {
-                info(getString(R.string.restore_save_none));
-                return;
-            }
-            new GameDialog(this).title(R.string.opt_restore_save).message(getString(R.string.restore_save_text, f.saveFrom))
-                    .button(R.string.opt_cancel, null)
-                    .button(R.string.backup_import_go, () -> runImport(f, true, false, false)).show();
-            return;
-        }
-        List<String> items = new ArrayList<>();
-        List<Integer> kind = new ArrayList<>();
-        if (!f.slots().isEmpty()) {
-            items.add(getString(R.string.backup_import_states, android.text.TextUtils.join(", ", f.slots())));
-            kind.add(1);
-        }
-        if (f.hasSettings) {
-            items.add(getString(R.string.backup_import_settings));
-            kind.add(2);
-        }
-        if (items.isEmpty()) {
+        List<Integer> slots = f.slots();
+        if (f.empty()) {
             info(getString(R.string.backup_nothing_files));
             return;
         }
-        boolean[] checked = new boolean[items.size()];
-        java.util.Arrays.fill(checked, true);
+        String[] mine = new File(baseDir(), "save/user").list();
+        boolean hasSave = mine != null && mine.length > 0;
+        boolean[] on = {!f.saveUser.isEmpty() && (!hasSave || slots.isEmpty() && !f.hasSettings), !slots.isEmpty(), f.hasSettings};
         GameDialog d = new GameDialog(this).title(R.string.backup_import_title);
-        for (int i = 0; i < items.size(); i++) {
-            final int k = i;
-            d.toggle(items.get(i), true, on -> checked[k] = on);
-        }
-        d.button(R.string.opt_cancel, null).button(R.string.backup_import_go, () -> {
-            boolean save = false, states = false, settings = false;
-            for (int i = 0; i < checked.length; i++) {
-                if (!checked[i]) continue;
-                if (kind.get(i) == 0) save = true;
-                else if (kind.get(i) == 1) states = true;
-                else settings = true;
-            }
-            runImport(f, save, states, settings);
-        }).show();
+        if (!f.saveUser.isEmpty() || f.hasSettings) d.message(R.string.backup_import_note);
+        if (!f.saveUser.isEmpty()) d.toggle(getString(hasSave ? R.string.backup_import_save : R.string.backup_save), on[0], v -> on[0] = v);
+        if (on[1]) d.toggle(getString(R.string.backup_import_states, android.text.TextUtils.join(", ", slots)), true, v -> on[1] = v);
+        if (on[2]) d.toggle(getString(R.string.backup_import_settings), true, v -> on[2] = v);
+        d.button(R.string.opt_cancel, null).button(R.string.backup_import_go, () -> runImport(f, on[0], on[1], on[2])).needsToggle().show();
     }
 
     private void runImport(Backup.Found f, boolean save, boolean states, boolean settings) {
-        if (!save && !states && !settings) return;
+        sessionOver |= save;
         int[][] skipped = {new int[Backup.SKIPPED_TEXT.length]};
         withProgress(R.string.backup_importing, () -> {
             long gameId = Native.stateGameId(gameDir());
@@ -3287,6 +3237,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return "";
         }, r -> {
             if (r.startsWith("!")) {
+                sessionOver = false;
                 info(getString(R.string.backup_failed, r.substring(1)));
                 return;
             }
@@ -3302,7 +3253,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 msg += (msg.isEmpty() ? "" : "\n") + (left > 0 || why.isEmpty() ? getString(R.string.backup_imported_states) + why : why.substring(1));
             }
             if (save || settings) {
-                new GameDialog(this).title(R.string.backup_title).message(msg).cancelable(false)
+                new GameDialog(this).title(R.string.backup_title).message(msg + "\n" + getString(R.string.backup_restarts)).cancelable(false)
                         .button(R.string.res_restart_now, this::restartApp).show();
             } else {
                 info(msg);
@@ -3421,6 +3372,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void restartNow(boolean clearShaders, File deleteAfter) {
+        sessionOver = true;
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
         i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);

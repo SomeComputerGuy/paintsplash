@@ -38,8 +38,22 @@ import java.util.zip.ZipOutputStream;
 final class Backup {
     private Backup() {}
 
+    private static final Pattern SAVE_FILE = Pattern.compile("(pr|data\\d\\d)\\.bin");
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
-    static final String KEY_TYPES = "|b:aniso|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|s:controls_layout|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|l:crash_seen_ms|b:depth_of_field|b:developer|i:drc_shape|b:distant_shadows|b:drc_second_display|i:dyn_res_min|b:edge_smoothing|l:exit_seen_ms|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_risk_ok|b:fg_ui_detection|b:fps_generated|b:fps_generated_120|b:profile_custom_120|b:gamepad_sounds|s:gpu_driver|b:l_drc_pages|s:language|i:layout|b:leave_state|s:menu_language|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_map|s:pad_map@|s:pad_name@|b:pad_zl_every|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:preset_guess|i:record_thread|s:res_scale|b:rumble|i:rumble_on|i:screen_orientation|b:second_display_game|b:start_last_trying|b:stick_follows|i:tv_aspect|b:vsync|b:start_choice|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|s:preset_state|b:touch_hints|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:save_path|b:cs_packs_seeded|i:menu_place|i:menu_screen|i:menu_border|i:perf_screen|i:text_size|i:profile|s:profile_custom|";
+    static final String KEY_TYPES = "|b:aniso|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|s:controls_layout|s:controls_layout_flex|f:controls_opacity|f:controls_scale|b:controls_show_sticks|i:controls_style|i:controls_tv_backdrop|b:depth_of_field|i:drc_shape|b:distant_shadows|b:drc_second_display|i:dyn_res_min|b:edge_smoothing|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_ui_detection|b:fps_generated|b:fps_generated_120|b:profile_custom_120|b:gamepad_sounds|s:language|i:layout|b:leave_state|s:menu_language|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|b:pad_host|s:pad_map|s:pad_map@|s:pad_name@|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:record_thread|s:res_scale|b:rumble|i:rumble_on|i:screen_orientation|b:second_display_game|b:stick_follows|i:tv_aspect|b:vsync|b:start_choice|b:pad_saves_to|b:pad_saves_back|b:pad_touch_buttons|b:pad_sound|i:pad_picture|i:pad_screen_picture|s:preset_state|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:save_path|b:cs_packs_seeded|i:menu_place|i:menu_screen|i:menu_border|i:perf_screen|i:text_size|i:profile|s:profile_custom|";
+
+    static char type(String key) {
+        char family = 0;
+        for (String e : KEY_TYPES.split("\\|")) {
+            if (e.length() < 3) continue;
+            String k = e.substring(2);
+            if (key.equals(k)) return e.charAt(0);
+            if (k.endsWith("@") || k.endsWith("_")) if (key.startsWith(k)) family = e.charAt(0);
+        }
+        return family;
+    }
+
+    static boolean inBackup(String key) { return type(key) != 0 && !deviceOnly(key); }
 
     static boolean deviceOnly(String k) {
         return k.startsWith("pad_token") || k.equals("pad_address") || k.equals("pad_last_tv") || k.equals("crash_shared") || k.equals("touch_hints_seen");
@@ -84,7 +98,7 @@ final class Backup {
                 java.util.Properties p = new java.util.Properties();
                 for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
                     Object v = e.getValue(); String tag = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : v instanceof Long ? "l:" : v instanceof Float ? "f:" : null;
-                    if (tag != null && !deviceOnly(e.getKey()) && !e.getKey().equals("device_id")) p.setProperty(e.getKey(), tag + v);
+                    if (tag != null && inBackup(e.getKey())) p.setProperty(e.getKey(), tag + v);
                 }
                 zip.putNextEntry(new ZipEntry("settings.properties")); p.store(zip, null); zip.closeEntry();
             }
@@ -93,9 +107,9 @@ final class Backup {
     }
 
     static String exportName(Context c, boolean save, boolean states, boolean settings) {
-        String what = c.getString(save ? R.string.backup_name_save : states && settings ? R.string.backup_name_states_settings
-                : states ? R.string.backup_name_states : R.string.backup_name_settings);
-        return ("Paint Splash " + what + " " + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()) + ".zip")
+        String what = (save ? 1 : 0) + (states ? 1 : 0) + (settings ? 1 : 0) > 1 ? ""
+                : c.getString(save ? R.string.backup_name_save : states ? R.string.backup_name_states : R.string.backup_name_settings) + " ";
+        return ("Paint Splash " + what + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()) + ".zip")
                 .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "");
     }
 
@@ -147,7 +161,7 @@ final class Backup {
             String n = names.get(i);
             if (!safeLeafName(n)) continue;
             if (STATE_FILE.matcher(n).matches()) f.states.put(n, uris.get(i));
-            else f.saveUser.put(n, uris.get(i));
+            else if (SAVE_FILE.matcher(n).matches()) f.saveUser.put(n, uris.get(i));
         }
         f.saveFrom = from;
         return f;
@@ -274,16 +288,15 @@ final class Backup {
     }
 
     private static boolean applySettings(java.util.Properties p, SharedPreferences prefs) {
-        SharedPreferences.Editor ed = prefs.edit(); Map<String, ?> cur = prefs.getAll(); String[] types = KEY_TYPES.split("\\|");
+        SharedPreferences.Editor ed = prefs.edit(); Map<String, ?> cur = prefs.getAll();
+        for (String k : cur.keySet()) if (inBackup(k) && !MainActivity.keptOnReset(k)) ed.remove(k);
         for (String k : p.stringPropertyNames()) {
             Object o = cur.get(k);
             if (deviceOnly(k) || o instanceof java.util.Set) continue;
             String v = p.getProperty(k);
             Class<?> t = v.startsWith("s:") ? String.class : v.startsWith("b:") ? Boolean.class : v.startsWith("i:") ? Integer.class : v.startsWith("l:") ? Long.class : v.startsWith("f:") ? Float.class : null;
             if (t == null || (o != null && !t.isInstance(o)) || (t == Boolean.class && !v.equals("b:true") && !v.equals("b:false"))) continue;
-            String want = null, fam = null;
-            for (String e : types) { if (e.length() < 3) continue; String kp = e.substring(2), bp = kp.endsWith("@") ? kp.substring(0, kp.length() - 1) : kp; if (k.equals(kp)) want = e.substring(0, 1); else if (fam == null && k.startsWith(bp) && (kp.endsWith("@") || kp.endsWith("_"))) fam = e.substring(0, 1); }
-            String wt = want != null ? want : fam; if (wt == null || !wt.equals(v.substring(0, 1))) continue;
+            if (type(k) != v.charAt(0)) continue;
             try { if (v.startsWith("s:")) ed.putString(k, v.substring(2)); else if (v.startsWith("b:")) ed.putBoolean(k, Boolean.parseBoolean(v.substring(2))); else if (v.startsWith("i:")) ed.putInt(k, Integer.parseInt(v.substring(2))); else if (v.startsWith("l:")) ed.putLong(k, Long.parseLong(v.substring(2))); else if (v.startsWith("f:") && Float.isFinite(Float.parseFloat(v.substring(2)))) ed.putFloat(k, Float.parseFloat(v.substring(2))); } catch (RuntimeException ignored) {}
         }
         if (!p.containsKey(Profiles.KEY)) ed.putInt(Profiles.KEY, Profiles.CUSTOM);
