@@ -110,13 +110,13 @@ final class DrcExtend {
 
 
     static final class Motion {
-        float shown, button = 1, rainbow, open;
+        float shown, button = 1, bands = 1, rainbow, open;
         boolean wasRainbow;
         float rainbowFrom;
 
         void reset() {
             shown = rainbow = open = rainbowFrom = 0;
-            button = 1;
+            button = bands = 1;
             wasRainbow = false;
         }
 
@@ -130,6 +130,8 @@ final class DrcExtend {
             if (!with && !wasRainbow) rainbowFrom = now;
             wasRainbow = !with;
         }
+
+        void title(boolean open, float dt) { bands = toward(bands, open ? 0 : 1, dt / FADE); }
 
         private static float toward(float v, float target, float by) { return v < target ? Math.min(target, v + by) : Math.max(target, v - by); }
     }
@@ -510,9 +512,11 @@ final class DrcExtend {
             long now = SystemClock.uptimeMillis();
             float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), screen = Native.drcScreen();
             motion.step(screen, dt, t);
+            int title = Native.drcTitle();
+            motion.title(title == 2, dt);
             last = now;
             if (motion.shown <= 0 && pointer != -1) end();
-            level.step(Native.levelCourse(), dt, a.space.colours[0]);
+            level.step(title == 0 ? Native.levelCourse() : 0, dt, a.space.colours[0]);
             colour(a.space, level.now, motion.rainbow, t - motion.rainbowFrom, colours);
             float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
             System.arraycopy(spaceKey, 0, lastKey, 0, SPACE_KEY);
@@ -525,11 +529,12 @@ final class DrcExtend {
             scrollX = (u - (float) Math.floor(u)) * a.space.tint.getWidth();
             scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
             uniforms(shader, scrollX, scrollY);
-            if (motion.shown < 1) {
-                c.save();
-                c.clipOutRect(pic[0], pic[1], pic[0] + pic[2], pic[1] + pic[3]);
+            if (motion.shown < 1 && motion.bands > 0) {
+                float top = pic[1] - Native.drcTitleLift() * pic[3];
+                int layer = motion.bands < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.bands)) : c.save();
+                c.clipOutRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
                 drawSpace(c);
-                c.restore();
+                c.restoreToCount(layer);
             }
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;

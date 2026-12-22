@@ -67,5 +67,6 @@ void set_tv_aspect(int mode);
 int tv_aspect();
 void set_drc_shape(int shape);
 int drc_shape();
+void drc_physical(uint32_t& w, uint32_t& h);
 
 }  // namespace gfx

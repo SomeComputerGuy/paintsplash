@@ -306,6 +306,13 @@ blr
 0x02440768 = fmr f1, f30
 0x02440850 = bla _SkipFadeEndEU
 )ASM";
+const char* kCsTitleViewAsm = R"ASM([ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+0x023BE4A8 = bla import.paintsplash.TitleView
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+0x023BE584 = bla import.paintsplash.TitleView
+)ASM";
 const char* kCsTaskPerfAsm = R"ASM([SharedConstants]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
 TASK_MGR_OBJ_SIZE = 0x3878
@@ -517,6 +524,7 @@ void init(const std::string& gameDir) {
         g_status.push_back(st);
     }
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
+    builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;

@@ -22,6 +22,7 @@
 #include <shared_mutex>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "gx2/gx2.h"
 #include "fg_pace.h"
@@ -1955,7 +1956,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
     } else {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)));
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)));
     }
     }
     vkCmdEndRenderPass(cmd);
@@ -2816,8 +2817,11 @@ static bool hidden_tv_on() {
     return !(e && *e && std::atoi(e) == 0) && !rp::enabled() && !fg::loaded();
 }
 
+void drc_fill_next() { R.drc.fillNext = true; }
+
 static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
+    scr.fill = std::exchange(scr.fillNext, false);
     if (!(target & 1)) g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
     if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format) {
         if (scr.img.image) {

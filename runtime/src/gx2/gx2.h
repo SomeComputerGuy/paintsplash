@@ -33,6 +33,7 @@ void clear_color(const uint32_t* regs, uint32_t colorBuffer, const float rgba[4]
 void clear_depth_stencil(const uint32_t* regs, uint32_t depthBuffer, float depth, uint32_t stencil, uint32_t flags);
 void copy_surface(uint32_t src, uint32_t srcMip, uint32_t srcSlice, uint32_t dst, uint32_t dstMip, uint32_t dstSlice);
 void copy_to_scan(uint32_t colorBuffer, uint32_t target);  // target: 1 = TV, 4 = DRC (GamePad)
+void drc_fill_next();
 void swap();                     // present the TV scan buffer
 void cache_warm_held();          // the game holds without frames: more of the shader cache warming at once
 // a render target of the TV picture's shape (not the GamePad's 854x480)

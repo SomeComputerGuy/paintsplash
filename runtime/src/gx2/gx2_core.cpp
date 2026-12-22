@@ -20,6 +20,7 @@
 #include "../no_destroy.h"
 #include "../drc_screen.h"
 #include "../level.h"
+#include "../title_view.h"
 #include "../savestate.h"
 #include <unistd.h>
 #include "mem_writes.h"
@@ -272,7 +273,7 @@ static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
-    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS:
+    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_DRC_FILL:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
     default:
@@ -376,6 +377,7 @@ void framegen_camera(const float v[12]) {
 }
 
 void warm_while_held() { emit_host(OP_WARM, {}); }
+void sync_render() { BlockingScope b; render_sync(); }
 void drain_render() { BlockingScope b; emit_host(OP_DRAW_DONE, {}); render_sync(); }
 
 void set_regs(uint32 first, const uint32* values, uint32 count) {
@@ -489,6 +491,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_SET_CONTEXT: set_context(p[0]); break;
     case OP_INVALIDATE: gfx::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
+    case OP_DRC_FILL: gfx::drc_fill_next(); break;
     case OP_FLUSH: gfx::flush(); break;
     case OP_DRAW_DONE:
         if (n && p[0]) gfx::take_tv_dumps();
@@ -949,6 +952,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
     drc_screen::on_swap();
     level::on_swap();
+    title_view::on_swap();
     emit_host(OP_SWAP, {});
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);

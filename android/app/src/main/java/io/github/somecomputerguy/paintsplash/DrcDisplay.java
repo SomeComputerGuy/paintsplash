@@ -622,6 +622,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private boolean touch(MotionEvent e) {
             if (tv || generation != token || w == 0 || h == 0) return false;
             DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), w, h, pic);
+            pic[1] -= Native.drcTitleLift() * pic[3];
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 if (touchPointer != -1) return true;

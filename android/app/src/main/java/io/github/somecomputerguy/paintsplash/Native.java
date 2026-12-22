@@ -77,6 +77,8 @@ final class Native {
     static native float drcScreen();
 
     static native int levelCourse();
+    static native float drcTitleLift();
+    static native int drcTitle();
     static native void setDrcTouch(boolean down, float u, float v);
     static native void textInputDone(boolean ok, String text);
     static native void setPaused(boolean paused);
