@@ -482,10 +482,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             });
         }
 
+        private boolean openBefore = activity.menuOpen();
+
         private boolean lineWanted() { return screen == Screen.this && activity.menuOpen() && !remoteActive.getAsBoolean() && lineView != null; }
 
         private void lineChanged() {
             if (!lineWanted()) {
+                openBefore = false;
                 if (lineView != null) {
                     lineView.show(null, null);
                     extendView.behind(false);
@@ -506,10 +509,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);
             if (lineView.getVisibility() != View.VISIBLE) extendView.behind(false);
             if (in) {
-                OptionsMenu.slide(lineView, activity.inFront() ? OptionsMenu.slideSide * menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, () -> {
+                boolean slide = activity.inFront() && !openBefore;
+                openBefore = false;
+                OptionsMenu.slide(lineView, slide ? OptionsMenu.slideSide * menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, () -> {
                     if (lineWanted() && lineView.getVisibility() == View.VISIBLE) extendView.behind(true);
                 });
-                lift.go(1, android.os.SystemClock.uptimeMillis(), activity.inFront() ? MenuRules.frames(MenuRules.OPEN_FRAMES) : 0);
+                lift.go(1, android.os.SystemClock.uptimeMillis(), slide ? MenuRules.frames(MenuRules.OPEN_FRAMES) : 0);
             }
             if (!on) lift.drop(android.os.SystemClock.uptimeMillis());
             menuView.invalidate();
