@@ -1695,7 +1695,7 @@ constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
 static const int g_discard_loads = getenv("PAINTSPLASH_DISCARD_LOADS") ? atoi(getenv("PAINTSPLASH_DISCARD_LOADS")) : 0;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
-    uint64_t h = hash_bytes(&pf, sizeof pf, clears);
+    uint64_t h = hash_bytes(&pf, sizeof pf, hash_bytes(&clears, sizeof clears));
     auto it = cache.find(h);
     if (it != cache.end()) return it->second;
     std::vector<VkAttachmentDescription> atts;
@@ -1764,7 +1764,8 @@ static std::unordered_map<uint64_t, VkFramebuffer> g_framebuffers;
 
 static VkFramebuffer get_framebuffer(VkRenderPass rp, const VkImageView* views, uint32_t n, uint32_t w, uint32_t h) {
     auto& cache = g_framebuffers;
-    uint64_t key = hash_bytes(views, n * sizeof(VkImageView), (uint64_t)(uintptr_t)rp);
+    uint64_t key = hash_bytes(&rp, sizeof rp);
+    key = hash_bytes(views, n * sizeof(VkImageView), key);
     key = hash_bytes(&w, 4, key);
     key = hash_bytes(&h, 4, key);
     auto it = cache.find(key);
@@ -2017,9 +2018,11 @@ static VkPipelineColorBlendAttachmentState coverage_blend(const VkPipelineColorB
 static VkShaderModule rect_gs_module(const uint32_t* regs, Shader* vs) {
     static std::unordered_map<uint64_t, VkShaderModule> cache;
     static std::unordered_set<uint64_t> failed;
+    LatteShader_UpdatePSInputs((uint32*)regs);
     LatteShaderPSInputTable* table = LatteSHRC_GetPSInputTable();
     std::vector<int32_t> sems;
-    std::string src = "#version 450\nlayout(triangles) in;\nlayout(triangle_strip) out;\nlayout(max_vertices = 4) out;\n";
+    std::string src = "#version 450\nlayout(triangles) in;\nlayout(triangle_strip) out;\nlayout(max_vertices = 4) out;\n"
+                      "in gl_PerVertex { vec4 gl_Position; } gl_in[];\n";
     for (int pass = 0; pass < 2; pass++) {
         for (uint32_t i = 0; i < 32; i++) {
             if (!(vs->dec->outputParameterMask & (1u << i))) continue;

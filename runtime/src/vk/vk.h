@@ -135,7 +135,6 @@ struct Renderer {
     VkQueue queue = VK_NULL_HANDLE;
     uint32_t queueFamily = 0;
     uint32_t secondaryQueueFamily = UINT32_MAX;
-    bool swapchainMaintenance1 = false;
     VmaAllocator vma = nullptr;
     VkPhysicalDeviceProperties props{};
     std::string driverInfo;  // the running driver's name and version

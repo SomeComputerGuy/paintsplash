@@ -1175,17 +1175,6 @@ static bool open_device() {
         devExts.push_back(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME);
         R.mirrorClampToEdge = true;
     }
-#ifdef VK_EXT_SWAPCHAIN_MAINTENANCE_1_SPEC_VERSION
-    VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maint1{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
-    if (has_ext(exts, VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)) {
-        VkPhysicalDeviceFeatures2 mf2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2}; mf2.pNext = &maint1;
-        vkGetPhysicalDeviceFeatures2(R.pd, &mf2); maint1.pNext = nullptr;
-        if (maint1.swapchainMaintenance1) {
-            devExts.push_back(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
-            R.swapchainMaintenance1 = true;
-        }
-    }
-#endif
     if (has_ext(exts, "VK_KHR_portability_subset")) devExts.push_back("VK_KHR_portability_subset");
 
     // frame generation runs 16-bit float shaders where the GPU supports them
@@ -1218,14 +1207,7 @@ static bool open_device() {
     di.enabledExtensionCount = (uint32_t)devExts.size();
     di.ppEnabledExtensionNames = devExts.data();
     di.pEnabledFeatures = &en;
-#ifdef VK_EXT_SWAPCHAIN_MAINTENANCE_1_SPEC_VERSION
-    if (R.swapchainMaintenance1) {
-        if (R.shaderFloat16) { f16.pNext = &maint1; di.pNext = &f16; }
-        else di.pNext = &maint1;
-    } else if (R.shaderFloat16) di.pNext = &f16;
-#else
     if (R.shaderFloat16) di.pNext = &f16;
-#endif
     VkResult dr = vkCreateDevice(R.pd, &di, nullptr, &R.device);
     if (dr != VK_SUCCESS && custom_driver_runs()) return custom_driver_failed("vkCreateDevice", vk_result_text(dr));
     if (dr == VK_ERROR_DEVICE_LOST) vk_note_device_lost();
@@ -1278,7 +1260,7 @@ static void create_device() {
     R.pd = VK_NULL_HANDLE;
     R.device = VK_NULL_HANDLE;
     R.driverID = (VkDriverId)0;
-    R.mirrorClampToEdge = R.swapchainMaintenance1 = R.shaderFloat16 = false;
+    R.mirrorClampToEdge = R.shaderFloat16 = false;
     g_driver_fallback = true;
     open_device();
 }
@@ -2231,20 +2213,24 @@ bool create_composite(uint32_t w, uint32_t h) {
         sp.colorAttachmentCount = 1;
         sp.pColorAttachments = &ref;
         // earlier reads of the image (the network's copy) before it's overwritten
-        VkSubpassDependency dep{VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0};
+        VkSubpassDependency deps[2] = {
+            {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+             VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0},
+            {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+             VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT, 0}};
         VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
         rp.attachmentCount = 1;
         rp.pAttachments = &a;
         rp.subpassCount = 1;
         rp.pSubpasses = &sp;
-        rp.dependencyCount = 1;
-        rp.pDependencies = &dep;
+        rp.dependencyCount = 2;
+        rp.pDependencies = deps;
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.pass));
         g_comp.pipeline = create_present_pipeline(g_comp.pass);
     }
     if (!create_image(g_comp.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                      VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, false, false, false))
+                      VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false, false, false))
         return false;
     g_comp.view = make_view(g_comp.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
