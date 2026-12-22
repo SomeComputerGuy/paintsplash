@@ -949,10 +949,14 @@ final class ControlsView extends View {
     private boolean inDrc(float x, float y) { return !drcRect.isEmpty() && drcRect.contains(x, y); }
 
     private void pictureRect(RectF out) {
+        out.set(drcRect);
+        fitPicture(out);
+    }
+
+    static void fitPicture(RectF out) {
         float pa = Native.drcPictureAspect();
         if (!(pa > 0.1f)) pa = 16f / 9f;
-        out.set(drcRect);
-        float pw = drcRect.width(), ph = drcRect.height();
+        float pw = out.width(), ph = out.height();
         if (pw / ph > pa) out.inset((pw - ph * pa) / 2, 0);
         else out.inset(0, (ph - pw / pa) / 2);
     }
@@ -987,6 +991,27 @@ final class ControlsView extends View {
     static float pictureV(float y) {
         float pa = Native.drcPictureAspect(), k = pa > 0.1f && pa < 16f / 9f ? (16f / 9f) / pa : 1f;
         return (y - 0.5f) / k + 0.5f;
+    }
+
+    Runnable realTouch;
+    private boolean pointerShown, pointerDown;
+    private float pointerU, pointerV;
+
+    void setPointer(boolean shown, boolean down, float u, float v) {
+        if (!shown && !pointerShown) return;
+        pointerShown = shown;
+        pointerDown = down;
+        pointerU = u;
+        pointerV = v;
+        invalidate();
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        super.draw(canvas);
+        if (!pointerShown || drcRect.isEmpty()) return;
+        pictureRect(pic);
+        PointerView.mark(canvas, pic, pointerDown, pointerU, pointerV);
     }
 
     private boolean focusOn, focusPressed;
@@ -1054,6 +1079,7 @@ final class ControlsView extends View {
         if (editing) return editTouch(e);
         int action = e.getActionMasked();
         int idx = e.getActionIndex();
+        if (pointerShown && action == MotionEvent.ACTION_DOWN) realTouch.run();
         if (action == MotionEvent.ACTION_DOWN && drcBackdrop) {
             noController = MainActivity.firstController() == null;
             invalidate();

@@ -1271,6 +1271,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         bufScale = bufRequested = 1;
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
+        controls.realTouch = pointer::hide;
         root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER));
         darkCover = new DarkCover(this);
@@ -1914,7 +1915,34 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX(), padHost != null ? padAxis(padHost.rx) : 0);
         float ry = pick(controls.stickY(1), mapper.ry, mapper.keyRY(), padHost != null ? padAxis(padHost.ry) : 0);
         if (mapper.keyLX() != 0 && mapper.keyLY() != 0) { lx *= 0.7071f; ly *= 0.7071f; }
-        Native.setPad(b, lx, ly, rx, ry);
+        pointerX = mapper.rx + mapper.keyRX() + (padHost != null ? padAxis(padHost.rx) : 0);
+        pointerY = mapper.ry + mapper.keyRY() + (padHost != null ? padAxis(padHost.ry) : 0);
+        pointerDown = (b & Native.A) != 0;
+        pointerWalk = StickPointer.moves(lx, ly) || (b & (Native.UP | Native.DOWN | Native.LEFT | Native.RIGHT)) != 0;
+        if (!pointerRuns && StickPointer.moves(pointerX, pointerY) && pointerAllowed()) {
+            pointerRuns = true;
+            android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
+        }
+        Native.setPad(pointer.buttons(b), lx, ly, rx, ry);
+    }
+
+    private final StickPointer pointer = new StickPointer();
+    private float pointerX, pointerY;
+    private boolean pointerDown, pointerWalk, pointerRuns;
+
+    private boolean pointerAllowed() { return started && resumed && (offTv || drcShown) && !micHint.shown() && topDialog() == null; }
+
+    private void pointerFrame(long nanos) {
+        boolean shown = pointer.visible, was = pointer.down;
+        if (pointerAllowed()) pointer.step(nanos / 1000000, pointerX, pointerY, pointerDown, pointerWalk);
+        else pointer.hide();
+        if (pointer.down || was) Native.setDrcTouch(pointer.down, pointer.x, pointer.y);
+        boolean there = tvShows() && wholeThere();
+        controls.setPointer(pointer.visible && !there, pointer.down, pointer.x, pointer.y);
+        tvOutput.setPointer(pointer.visible && there, pointer.down, pointer.x, pointer.y);
+        pointerRuns = pointer.visible;
+        if (pointer.visible != shown || pointer.down != was) pushInput();
+        if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
     }
 
     private boolean drcScreen() {

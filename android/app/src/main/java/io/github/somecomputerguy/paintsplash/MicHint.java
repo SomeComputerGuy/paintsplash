@@ -10,6 +10,8 @@ import android.widget.FrameLayout;
 final class MicHint {
     private MenuText view;
 
+    boolean shown() { return view != null; }
+
     /** null: hidden */
     void show(FrameLayout over, String text) {
         if (view != null && view.getParent() != null) ((ViewGroup) view.getParent()).removeView(view);

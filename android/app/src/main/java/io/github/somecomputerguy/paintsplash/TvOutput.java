@@ -55,6 +55,10 @@ final class TvOutput implements DisplayManager.DisplayListener {
         if (window != null) window.getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
+    void setPointer(boolean shown, boolean down, float u, float v) {
+        if (window != null) window.pointer.set(shown, down, u, v);
+    }
+
     private void open(Display tv) {
         Window w = new Window(activity, tv);
         window = w;
@@ -101,6 +105,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
     private final class Window extends Presentation implements SurfaceHolder.Callback {
         private Surface surface;
         private int w, h;
+        private PointerView pointer;
 
         Window(Context outer, Display d) { super(outer, d); }
 
@@ -115,7 +120,10 @@ final class TvOutput implements DisplayManager.DisplayListener {
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             SurfaceView v = new SurfaceView(getContext());
             v.getHolder().addCallback(this);
-            setContentView(v);
+            android.widget.FrameLayout root = new android.widget.FrameLayout(getContext());
+            root.addView(v);
+            root.addView(pointer = new PointerView(getContext()));
+            setContentView(root);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
                 c.hide(WindowInsets.Type.systemBars());
