@@ -6,6 +6,7 @@
 #include "card_layout.h"
 #include "drc_screen.h"
 #include "drc_shapes.h"
+#include "drc_talk.h"
 #include "drc_turn.h"
 #include "release.h"
 #include "runtime.h"
@@ -85,6 +86,7 @@ float on_swap(bool on, float width, float height) {
     if (wanted) g_view = menu ? View::Menu : View::Battle;
     g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
+    drc_talk::on_swap(g_part);
     return shown;
 }
 

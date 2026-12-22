@@ -5,6 +5,7 @@
 
 #include "mem_writes.h"
 #include "runtime.h"
+#include "tutorial_layout.h"
 
 namespace drc_shapes {
 namespace {
@@ -12,9 +13,7 @@ using card_layout::Point;
 using card_layout::Scale;
 
 constexpr uint32_t kVertex = 16, kNormal = 4;
-constexpr uint32_t kMostVertices = card_layout::kMostPieces * 4, kMostIndices = card_layout::kMostPieces * 6;
-constexpr uint32_t kVertices = 0x40, kNormals = kVertices + kMostVertices * kVertex, kIndices = kNormals + kMostVertices * kNormal;
-constexpr uint32_t kMemory = kIndices + kMostIndices * 2;
+constexpr uint32_t kVertices = 0x40;
 constexpr uint32_t kHalfs = 0x80F, kFloats = 0x811;
 
 uint32_t g_memory = 0;
@@ -74,16 +73,30 @@ struct Vertices {
     }
 };
 
-void dashed_frame(Shape shape, Scale part) {
+struct Block {
+    uint32_t at, vertices;
+
+    constexpr uint32_t positions() const { return at + kVertices; }
+    constexpr uint32_t normals() const { return positions() + vertices * kVertex; }
+    constexpr uint32_t indices() const { return normals() + vertices * kNormal; }
+    constexpr uint32_t size() const { return kVertices + vertices * (kVertex + kNormal) + vertices / 4 * 6 * 2; }
+};
+constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layout::kMostPieces * 4};
+constexpr uint32_t kFrameMemory = (kFrame.size() + 0x3F) & ~0x3Fu, kHoleMemory = (kHole.size() + 0x3F) & ~0x3Fu, kMostHoles = 12;
+
+template <class Make>
+void redraw(Shape shape, Block block, uint32_t picture, Scale part, Make make) {
     const uint32_t positions = shape.buffer(0), normals = shape.buffer(1), mesh = shape.mesh();
     const uint32_t range = follow(mesh + 0x10), indices = follow(mesh + 0x14);
-    const bool ours = ld32(positions) == g_memory + kVertices;
+    const bool ours = ld32(positions) == block.positions();
     if (!g_memory || (!ours && part.x == 1 && part.y == 1)) return;
     if (!ours && (ld16(positions + 0xC) != kVertex || ld16(normals + 0xC) != kNormal || ld32(mesh + 4) != 4 || !ok(ld32(normals)))) return;
-    if (ours && ldf32(g_memory) == part.x && ldf32(g_memory + 4) == part.y) return;
+    if (ours && ldf32(block.at) == part.x && ldf32(block.at + 4) == part.y && ld32(block.at + 8) == picture) return;
+    const std::vector<card_layout::Piece> pieces = make(part);
+    if (pieces.empty()) return;
     const uint32_t normal = ld32(ld32(normals));
-    uint32_t vertex = g_memory + kVertices, index = g_memory + kIndices, count = 0;
-    for (const auto& piece : card_layout::dashed_frame(part)) {
+    uint32_t vertex = block.positions(), index = block.indices(), count = 0;
+    for (const auto& piece : pieces) {
         for (int i : {0, 1, 2, 0, 2, 3}) st16(index, (uint16_t)(count + i)), index += 2;
         for (const auto& corner : piece) {
             st16(vertex, to_half(corner.at.x));
@@ -91,22 +104,29 @@ void dashed_frame(Shape shape, Scale part) {
             st32(vertex + 4, to_half(1));
             st8(vertex + 8, corner.u);
             st8(vertex + 9, corner.v);
-            st32(g_memory + kNormals + kNormal * count, normal);
+            st32(block.normals() + kNormal * count, normal);
             vertex += kVertex, count++;
         }
     }
-    stf32(g_memory, part.x);
-    stf32(g_memory + 4, part.y);
-    memw::mark(g_memory, kMemory);
-    const uint32_t used = index - (g_memory + kIndices);
-    st32(positions, g_memory + kVertices);
+    stf32(block.at, part.x);
+    stf32(block.at + 4, part.y);
+    st32(block.at + 8, picture);
+    memw::mark(block.at, block.size());
+    const uint32_t used = index - block.indices();
+    st32(positions, block.positions());
     st32(positions + 4, count * kVertex);
-    st32(normals, g_memory + kNormals);
+    st32(normals, block.normals());
     st32(normals + 4, count * kNormal);
-    st32(indices, g_memory + kIndices);
+    st32(indices, block.indices());
     st32(indices + 4, used);
     st32(mesh + 8, used / 2);
     st32(range + 4, used / 2);
+}
+
+void tutorial(Shape shape, const char* name, uint32_t index, char number, Scale part) {
+    if (index >= kMostHoles) return;
+    redraw(shape, {g_memory + kFrameMemory + index * kHoleMemory, kHole.vertices}, (uint32_t)number, part,
+           [&](Scale s) { return tutorial_layout::pieces(number, name, s); });
 }
 
 void touch_border(Shape shape, Scale part) {
@@ -143,7 +163,7 @@ void backdrop_shape(Shape shape, Scale backdrop) {
 
 uint32_t reserve(uint32_t from) {
     g_memory = (from + 0x7FFF) & ~0x7FFFu;
-    return g_memory + kMemory;
+    return g_memory + kFrameMemory + kMostHoles * kHoleMemory;
 }
 
 void fit(uint32_t model, Scale part, Scale backdrop) {
@@ -154,9 +174,10 @@ void fit(uint32_t model, Scale part, Scale backdrop) {
         const uint32_t entry = shapes + 8 + 16 * i;
         const char* name = (const char*)ppc_ptr(follow(entry + 8));
         const Shape shape{follow(entry + 12)};
-        if (!strcmp(name, "DotLine__MtDotLine")) dashed_frame(shape, part);
+        if (!strcmp(name, "DotLine__MtDotLine")) redraw(shape, {g_memory, kFrame.vertices}, 0, part, card_layout::dashed_frame);
         else if (!strcmp(name, "Touch__MtTouch")) touch_border(shape, part);
         else if (strstr(name, "__MtWarning") && strcmp(name, "Sand__MtWarning")) corner(shape, name, file, part);
+        else if (!strncmp(name, "Tut", 3)) tutorial(shape, name, i - 1, ((const char*)ppc_ptr(follow(file + 4)))[8], part);
         else if (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Sand__MtWarning")) backdrop_shape(shape, backdrop);
     }
 }
