@@ -32,7 +32,6 @@
 #include <array>
 #include <map>
 #include <mutex>
-#include <span>
 #include <string>
 
 #include "../disc/crypto.h"
@@ -258,6 +257,7 @@ struct Pass {
     VkDescriptorSet set = VK_NULL_HANDLE;
     uint32_t gx = 1, gy = 1;
     uint32_t level = 0;                 // selects the uniforms
+    uint32_t frameIndex = 0;
     std::vector<const Tex*> ins, outs;  // for barriers
 };
 
@@ -287,8 +287,8 @@ struct Net {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkImageView srcView = VK_NULL_HANDLE;
     std::vector<Pass> framePasses[kSlots];       // per slot written
-    std::vector<Pass> genPasses[kSlots][kMaxOut];  // per slot of the newer frame, generated frame
-    std::vector<Pass> blend[kSlots][2][kMaxOut];  // per slot, output parity, generated frame
+    std::vector<Pass> genPasses[kSlots];         // per slot of the newer frame, the generated frames side by side
+    std::vector<Pass> blend[kSlots][2];          // per slot, output parity: one for each generated frame
     uint64_t frame = 0;                          // frames recorded since resize
     VkQueryPool queries = VK_NULL_HANDLE;        // GPU time of the network: start and end per slot
     double gpuMs = 0;
@@ -307,6 +307,8 @@ Tex* new_tex(uint32_t w, uint32_t h, VkFormat fmt, VkImageUsageFlags extra = 0) 
     g.texs.push_back(std::move(t));
     return g.texs.back().get();
 }
+
+bool head_starts(uint32_t level, int head) { return head == 0 ? level == g.levels - 1 : head == 1 && level == 2; }
 
 uint32_t div_up(uint32_t a, uint32_t b) { return (a + b - 1) / b; }
 
@@ -550,52 +552,61 @@ void build_passes() {
     // ---- per generated frame: the heads, coarse to fine; then the blend
     for (uint32_t s = 0; s < kSlots; s++) {
         uint32_t ps = (s + kSlots - 1) % kSlots;  // the previous frame's slot
-        for (uint32_t k = 0; k < (uint32_t)g_cfg.multiplier - 1; k++) {
-            auto& [field, scrA, scrB] = g.flow[k];
-            auto& P = g.genPasses[s][k];
-            for (int l = (int)g.levels - 1; l >= 0; l--) {
-                LevelDims d = dims(l);
-                uint32_t gx = div_up(d.fw, 8), gy = div_up(d.fh, 8);
-                bool coarsest = l == (int)g.levels - 1;
-                std::vector<const Tex*> feats;
-                for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[ps][l][i]);
-                for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[s][l][i]);
-                const Tex* c1 = coarsest ? nullptr : field[l + 1][0];
-                const Tex* c2 = l + 1 <= 2 ? field[l + 1][1] : nullptr;
-                const Tex* c3 = l + 1 <= 2 ? field[l + 1][2] : nullptr;
-                int heads = l <= 2 ? 3 : 1;
-                auto take = [](const std::vector<Tex*>& t, uint32_t n) { return std::vector<const Tex*>(t.begin(), t.begin() + n); };
-                // correlation
-                for (int hd = 0; hd < heads; hd++) {
+        const uint32_t made = (uint32_t)g_cfg.multiplier - 1;
+        auto& P = g.genPasses[s];
+        auto add = [&](Pass p, uint32_t k) {
+            p.frameIndex = k + 1;
+            P.push_back(std::move(p));
+        };
+        auto take = [](const std::vector<Tex*>& t, uint32_t n) { return std::vector<const Tex*>(t.begin(), t.begin() + n); };
+        for (int l = (int)g.levels - 1; l >= 0; l--) {
+            LevelDims d = dims(l);
+            uint32_t gx = div_up(d.fw, 8), gy = div_up(d.fh, 8);
+            std::vector<const Tex*> feats;
+            for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[ps][l][i]);
+            for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[s][l][i]);
+            int heads = l <= 2 ? 3 : 1;
+            auto coarser = [&](uint32_t k, int hd) -> const Tex* {
+                return l == (int)g.levels - 1 || (hd > 0 && l + 1 > 2) ? nullptr : g.flow[k].field[l + 1][hd];
+            };
+            // correlation
+            for (int hd = 0; hd < heads; hd++)
+                for (uint32_t k = 0; k < (head_starts(l, hd) ? 1 : made); k++) {
                     std::vector<const Tex*> in = feats;
                     if (hd < 2) {
-                        in.push_back(hd == 0 ? c1 : c2);
-                        P.push_back(make_pass(v.corr, l, in, take(scrA[l][hd], v.corrOut), gx, gy));
+                        in.push_back(coarser(k, hd));
+                        add(make_pass(v.corr, l, in, take(g.flow[k].scrA[l][hd], v.corrOut), gx, gy), k);
                     } else {
-                        in.push_back(c1);
-                        in.push_back(c2);
-                        P.push_back(make_pass(v.corr3, l, in, take(scrA[l][hd], v.corr3Out), gx, gy));
+                        in.push_back(coarser(k, 0));
+                        in.push_back(coarser(k, 1));
+                        add(make_pass(v.corr3, l, in, take(g.flow[k].scrA[l][hd], v.corr3Out), gx, gy), k);
                     }
                 }
-                // refinement: three layers ping-ponging, then the field
-                for (uint32_t layer = 0; layer < 4; layer++)
-                    for (int hd = 0; hd < heads; hd++) {
+            // refinement: three layers ping-ponging, then the field
+            for (uint32_t layer = 0; layer < 4; layer++)
+                for (int hd = 0; hd < heads; hd++)
+                    for (uint32_t k = 0; k < (layer < 3 && head_starts(l, hd) ? 1 : made); k++) {
+                        auto& from = g.flow[head_starts(l, hd) ? 0 : k];
                         uint32_t nin = layer == 0 ? (hd < 2 ? v.corrOut : v.corr3Out) : v.headOut[hd];
-                        auto& src = (layer % 2 == 0) ? scrA[l][hd] : scrB[l][hd];
-                        auto& dst = (layer % 2 == 0) ? scrB[l][hd] : scrA[l][hd];
+                        auto& src = (layer % 2 == 0) ? from.scrA[l][hd] : from.scrB[l][hd];
+                        auto& dst = (layer % 2 == 0) ? from.scrB[l][hd] : from.scrA[l][hd];
                         std::vector<const Tex*> in = take(src, nin);
                         if (layer < 3) {
-                            P.push_back(make_pass(v.head[hd][layer], l, in, take(dst, v.headOut[hd]), gx, gy));
+                            add(make_pass(v.head[hd][layer], l, in, take(dst, v.headOut[hd]), gx, gy), k);
                         } else {
-                            in.push_back(hd == 0 ? c1 : hd == 1 ? c2 : c3);
+                            in.push_back(coarser(k, hd));
                             if (hd < 2) in.push_back(g.mask[std::min(l, 5)]);  // null without UI detection: no mask
-                            P.push_back(make_pass(v.head[hd][layer], l, in, {field[l][hd]}, gx, gy));
+                            add(make_pass(v.head[hd][layer], l, in, {g.flow[k].field[l][hd]}, gx, gy), k);
                         }
                     }
+        }
+        for (uint32_t k = 0; k < made; k++) {
+            auto& field = g.flow[k].field;
+            for (uint32_t par = 0; par < 2; par++) {
+                g.blend[s][par].push_back(make_pass(S_BLEND, 0, {g.frames[ps], g.frames[s], field[0][0], field[0][1], field[0][2]},
+                                                    {g.out[par][k]}, div_up(g.w, 16), div_up(g.h, 16)));
+                g.blend[s][par].back().frameIndex = k + 1;
             }
-            for (uint32_t par = 0; par < 2; par++)
-                g.blend[s][par][k].push_back(make_pass(S_BLEND, 0, {g.frames[ps], g.frames[s], field[0][0], field[0][1], field[0][2]},
-                                                       {g.out[par][k]}, div_up(g.w, 16), div_up(g.h, 16)));
         }
     }
 }
@@ -615,10 +626,9 @@ void free_net() {
 
 // Records `passes` with barriers only where a pass reads or overwrites what an earlier one wrote
 // (or overwrites what it read) since the last barrier.
-void run(VkCommandBuffer cmd, const Pass* passes, size_t count, uint32_t frameIndex, std::vector<const Tex*>& written,
-         std::vector<const Tex*>& read) {
+void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const Tex*>& written, std::vector<const Tex*>& read) {
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
-    for (const Pass& p : std::span(passes, count)) {
+    for (const Pass& p : passes) {
         bool dep = false;
         for (auto* t : p.ins) dep |= has(written, t);
         for (auto* t : p.outs) dep |= has(written, t) || has(read, t);
@@ -633,7 +643,7 @@ void run(VkCommandBuffer cmd, const Pass* passes, size_t count, uint32_t frameIn
         }
         const Pipe& pp = g_pipes[p.shader];
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.pipe);
-        uint32_t off = (uint32_t)((frameIndex * kMaxLevels + p.level) * kUboStride);
+        uint32_t off = (uint32_t)((p.frameIndex * kMaxLevels + p.level) * kUboStride);
         // a dynamic offset only for shaders with a uniform buffer (an extra one is invalid usage)
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.layout, 0, 1, &p.set, pp.dynamic ? 1 : 0, &off);
         vkCmdDispatch(cmd, p.gx, p.gy, 1);
@@ -753,6 +763,7 @@ bool resize(uint32_t w, uint32_t h, VkImageView src) {
                     while (v.size() < n) v.push_back(new_tex(d.fw, d.fh, VK_FORMAT_R8G8B8A8_UNORM));
                 };
                 f.field[l][hd] = new_tex(d.fw, d.fh, VK_FORMAT_R16G16B16A16_SFLOAT);
+                if (k > 0 && head_starts(l, hd)) continue;
                 maps(f.scrA[l][hd], std::max(first, later));
                 maps(f.scrB[l][hd], later);
             }
@@ -852,17 +863,12 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g.queries, 2 * s);
     }
     std::vector<const Tex*> written, read;
-    run(cmd, g.framePasses[s].data(), g.framePasses[s].size(), 0, written, read);
+    run(cmd, g.framePasses[s], written, read);
     std::vector<const Image*> show;
     if (g.frame > 0 && generate) {
-        const int made = g_cfg.multiplier - 1;
-        // every layer warps by the timestamp: the whole estimate is per generated frame
-        for (size_t i = 0; i < g.genPasses[s][0].size(); i++)
-            for (int k = 0; k < made; k++) run(cmd, &g.genPasses[s][k][i], 1, k + 1, written, read);
-        for (int k = 0; k < made; k++) {
-            run(cmd, g.blend[s][par][k].data(), g.blend[s][par][k].size(), k + 1, written, read);
-            show.push_back(&g.out[par][k]->img);
-        }
+        run(cmd, g.genPasses[s], written, read);
+        run(cmd, g.blend[s][par], written, read);
+        for (int k = 0; k < g_cfg.multiplier - 1; k++) show.push_back(&g.out[par][k]->img);
     }
     if (!show.empty()) {
         std::vector<size_t> made;
