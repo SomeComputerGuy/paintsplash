@@ -152,6 +152,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         GraphicsPresets.firstStart(this, prefs, game);
         if (Profiles.firstStart(prefs, existing)) applyOrientation(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(profileWatch);
+        getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(padWatch, null);
         ModPacks.dropSeededWorkarounds(baseDir(), prefs);
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
@@ -359,6 +360,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // the dialog on top goes to a remote GamePad too (PadUi), once it has settled
     private static void dialogsChanged() {
         MainActivity a = instance;
+        if (a != null && a.putDown()) a.keyHandler.post(a::tvChanged);
         if (a != null && a.padHost != null) a.keyHandler.post(() -> { if (a.padHost != null) a.padHost.ui.update(topDialog()); });
     }
 
@@ -471,7 +473,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** another device shows the TV picture: this one shows the GamePad picture with the touch controls over it */
-    boolean screenRemote() { return tvOut || tvShows() || (drcDisplay != null && drcDisplay.tvShown()); }
+    boolean screenRemote() { return tvOut || tvShows() && !putDown() || (drcDisplay != null && drcDisplay.tvShown()); }
 
     void padGameReceived(boolean ok) {
         if (!ok) {
@@ -1063,8 +1065,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             bannerDialogBox = new android.graphics.Rect(at[0] + (int) dlg[0], at[1] + (int) dlg[1], at[0] + (int) dlg[2], at[1] + (int) dlg[3]);
         });
         // a TV: the remote's d-pad starts on the first button (else its first press goes to the scrolling text)
-        if (tv && !buttons.isEmpty()) root.post(() -> buttons.get(0).requestFocus());
-        else if (tv && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
+        if (onTv() && !buttons.isEmpty()) root.post(() -> buttons.get(0).requestFocus());
+        else if (onTv() && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
         checkButtons("page", root);
         return root;
     }
@@ -1295,6 +1297,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls = new ControlsView(this, this);
         root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER));
+        darkCover = new DarkCover(this);
+        root.addView(darkCover, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         applyControlsAppearance();
         hideSystemBars();
@@ -1506,8 +1510,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // Controls > On-screen controls (back for #63; its own pref: the old switch's controls_visible stays ignored)
         // (not while another device is the GamePad: it is the controller then)
         boolean off = tvShows() && drcOnOwnDisplay() && controllerConnected();
-        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && !(padHost != null && padHost.connected());
-        controls.setTouchless(tv || off);
+        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected());
+        controls.setTouchless(onTv() || off);
+        darkCover.cover(putDown() && tvShows());
         final boolean nw = NEW_TOUCH_CONTROLS;
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
@@ -1559,7 +1564,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void routePictures() {
         if (!libraryLoaded) return;
-        boolean away = tvShows(), pad = away && ownSurface != null && !drcOnOwnDisplay();
+        boolean away = tvShows(), pad = away && ownSurface != null && !drcOnOwnDisplay() && !putDown();
         if (ownGamePad && !pad) {
             Native.setOption("drc_window_tv", 0);
             Native.drcSurfaceChanged(null);
@@ -1607,6 +1612,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean tvShows() { return tvOutput != null && tvOutput.showing(); }
 
+    boolean onTv() { return tv || tvOutput != null && (tvOutput.elsewhere() || putDown()); }
+
     void tvChanged() { if (!isDestroyed()) updateDrcDisplay(); }
 
     void tvShown() {
@@ -1617,6 +1624,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void tvGone() { if (started && resumed && menusOpen == 0 && topDialog() == null) onMenu(); }
 
+    private DarkCover darkCover;
+
+    private boolean putDown() { return tvConnected() && !tvOutput.elsewhere() && tvRole() == Displays.PUT_DOWN; }
+
     int tvLines(int displayLines) { return Displays.lines(displayLines, scalePercent(prefs.getString("res_scale", "auto"))); }
 
     int tvMode(android.view.Display d) {
@@ -1624,6 +1635,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return DisplayModeChoice.pick(modes(d), cur.getPhysicalWidth(), cur.getPhysicalHeight(),
                 FrameRate.displayMode(frameRate(FrameRate.values(hasFrameGenDll(), hz(d))), true));
     }
+
+    private GameDialog padLost;
+    private boolean padThere = controllerConnected();
+    private final android.hardware.input.InputManager.InputDeviceListener padWatch = new android.hardware.input.InputManager.InputDeviceListener() {
+        @Override
+        public void onInputDeviceAdded(int id) {
+            padThere = controllerConnected();
+            if (padThere && padLost != null) padLost.dismiss();
+        }
+
+        @Override public void onInputDeviceChanged(int id) {}
+
+        @Override
+        public void onInputDeviceRemoved(int id) {
+            boolean lost = padThere && !controllerConnected();
+            padThere = controllerConnected();
+            if (!lost || !started || !resumed || padLost != null || !putDown() && !tvOutput.elsewhere()) return;
+            if (menusOpen == 0 && topDialog() == null) onMenu();
+            GameDialog d = new GameDialog(MainActivity.this).title(R.string.pad_lost_title).message(R.string.pad_lost_text).button(R.string.opt_ok, null);
+            d.setOnDismissListener(x -> padLost = null);
+            padLost = d;
+            keyHandler.post(d::show);
+        }
+    };
 
     /** a rect of aspect `a` letterboxed in r (as the renderer draws it) */
     private static RectF fit(RectF r, float a) {
@@ -1683,7 +1718,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     int drcShape() {
-        return tvShows() && !drcOnOwnDisplay() ? DrcShape.FIT : MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies());
+        return tvShows() && !putDown() && !drcOnOwnDisplay() ? DrcShape.FIT : MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies());
     }
 
     boolean drcExtendApplies() { return hasSecondDisplay() && drcOnSecondDisplay() && !gameOnSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
@@ -1725,7 +1760,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             });
             drcDisplay.setMenu(menuBottom(), menuPlace(true));
         }
-        tvOutput.update(started && resumed);
+        tvOutput.update(started && resumed, menusOpen > 0 || topDialog() != null);
         if (libraryLoaded) Native.setOption("drc_shape", drcShape());
         drcDisplay.setTvPicture(gameOnSecondDisplay());
         drcDisplay.setBanner(!started && resumed);
@@ -1741,7 +1776,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void updateLayout() {
         preferDisplayMode();
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
-        float W = surfaceW, H = surfaceH;
+        boolean down = tvShows() && putDown();
+        float W = down ? tvOutput.width() : surfaceW, H = down ? tvOutput.height() : surfaceH;
         RectF full = new RectF(0, 0, W, H);
         RectF tv, drc;
         int layout = layoutSetting();
@@ -1787,12 +1823,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 drc = inset;
                 break;
         }
-        float k = bufScale;  // buffer pixels
+        float k = down ? 1 : bufScale;  // buffer pixels
         RectF shownTv = tv, shownDrc = drc;
-        if (tvShows()) Native.setLayout(new float[4], null, false);
+        if (tvShows() && !down) Native.setLayout(new float[4], null, false);
         else Native.setLayout(new float[] {shownTv.left * k, shownTv.top * k, shownTv.right < 0 ? -1 : shownTv.width() * k, shownTv.right < 0 ? -1 : shownTv.height() * k},
                 shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
-        if (shownDrc != null && !tvShows()) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
+        if (shownDrc != null && (!tvShows() || down)) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
         controls.setDrcRect(drc == null ? null : fit(drc, DRC_ASPECT));
         controls.setTvRect(dark || tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(prefs.getBoolean("perf_hud", false));
@@ -2012,6 +2048,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (putDown()) return super.dispatchTouchEvent(e);
         // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
         // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
         // are the GamePad screen's)
@@ -2232,7 +2269,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
-        if (tvOutput != null) tvOutput.release();
+        if (tvOutput != null) {
+            tvOutput.release();
+            getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(padWatch);
+        }
         if (instance == this) {
             MenuSounds.release();
             MenuMusic.play(this, false);

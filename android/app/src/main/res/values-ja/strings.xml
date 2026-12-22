@@ -99,11 +99,16 @@
     <string name="opt_drc_display">GamePad画面の表示先</string>
     <string name="opt_drc_display_hint">2つ目の画面をつないだときのGamePad画面の表示先です。</string>
     <string name="opt_tv_role">テレビ接続時のこの端末</string>
-    <string name="opt_tv_role_hint">GamePad：ゲームはテレビ、GamePad画面はここに表示。ここで遊ぶ：GamePad画面をテレビに表示。</string>
+    <string name="opt_tv_role_hint">GamePad：ゲームはテレビ、GamePad画面はここに表示。ここで遊ぶ：GamePad画面をテレビに表示。置いておく：すべてテレビに表示し、この画面は暗くします。</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>ここで遊ぶ</item>
+        <item>置いておく</item>
     </string-array>
+    <string name="dark_text">ゲームはテレビに表示しています。</string>
+    <string name="dark_use">GamePadとして使う</string>
+    <string name="pad_lost_title">コントローラーの接続が切れました</string>
+    <string name="pad_lost_text">もう一度電源を入れると続けられます。</string>
     <string name="opt_drc_shape">下画面の表示</string>
     <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。</string>
     <string name="opt_dyn_res">動的解像度</string>

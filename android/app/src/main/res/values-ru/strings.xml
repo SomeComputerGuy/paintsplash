@@ -99,11 +99,16 @@
     <string name="opt_drc_display">Экран GamePad</string>
     <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран.</string>
     <string name="opt_tv_role">Это устройство с телевизором</string>
-    <string name="opt_tv_role_hint">GamePad: игра на телевизоре, картинка GamePad здесь. Играть здесь: картинка GamePad на телевизоре.</string>
+    <string name="opt_tv_role_hint">GamePad: игра на телевизоре, картинка GamePad здесь. Играть здесь: картинка GamePad на телевизоре. Отложено: всё на телевизоре, этот экран тёмный.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Играть здесь</item>
+        <item>Отложено</item>
     </string-array>
+    <string name="dark_text">Игра идёт на телевизоре.</string>
+    <string name="dark_use">Использовать как GamePad</string>
+    <string name="pad_lost_title">Геймпад отключился</string>
+    <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
     <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>

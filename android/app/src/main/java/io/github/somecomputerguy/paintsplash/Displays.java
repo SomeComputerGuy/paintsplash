@@ -6,7 +6,7 @@ import android.os.Build;
 import android.view.Display;
 
 final class Displays {
-    static final int IN_HAND = 0, PAD_THERE = 1;
+    static final int IN_HAND = 0, PAD_THERE = 1, PUT_DOWN = 2;
     static final int EXTERNAL = 2, WIFI = 3;
 
     private Displays() {}
@@ -37,15 +37,15 @@ final class Displays {
     static Display tv(Context c, int except) { return first(c, except, true); }
 
     static Display gamePad(Context c, int except, boolean elsewhere, int role) {
-        if (elsewhere) return null;
+        if (elsewhere || role == PUT_DOWN && tv(c, except) != null) return null;
         Display d = first(c, except, false);
         return d == null && role == PAD_THERE ? tv(c, except) : d;
     }
 
-    static int role(int saved) { return saved == PAD_THERE ? saved : IN_HAND; }
+    static int role(int saved) { return saved == PUT_DOWN || saved == PAD_THERE ? saved : IN_HAND; }
 
-    static boolean gameThere(boolean tvThere, boolean elsewhere, int role, boolean playing) {
-        return tvThere && !elsewhere && playing && role != PAD_THERE;
+    static boolean gameThere(boolean tvThere, boolean elsewhere, int role, boolean playing, boolean menuOpen) {
+        return tvThere && !elsewhere && playing && role != PAD_THERE && !(role == PUT_DOWN && menuOpen);
     }
 
     static int lines(int displayLines, int scalePercent) { return Math.min(displayLines, Math.max(1440, 720 * scalePercent / 100)); }

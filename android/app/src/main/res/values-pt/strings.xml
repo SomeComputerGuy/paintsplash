@@ -95,11 +95,16 @@
     <string name="opt_drc_display">Ecrã do GamePad</string>
     <string name="opt_drc_display_hint">Para onde vai a imagem do GamePad quando há um segundo ecrã ligado.</string>
     <string name="opt_tv_role">Este dispositivo com uma TV</string>
-    <string name="opt_tv_role_hint">GamePad: o jogo na TV, a imagem do GamePad aqui. Jogar aqui: a imagem do GamePad na TV.</string>
+    <string name="opt_tv_role_hint">GamePad: o jogo na TV, a imagem do GamePad aqui. Jogar aqui: a imagem do GamePad na TV. Pousado: tudo na TV, este ecrã escuro.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Jogar aqui</item>
+        <item>Pousado</item>
     </string-array>
+    <string name="dark_text">O jogo está na TV.</string>
+    <string name="dark_use">Usar como GamePad</string>
+    <string name="pad_lost_title">Comando desligado</string>
+    <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
     <string name="opt_drc_shape">Forma do ecrã inferior</string>
     <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>

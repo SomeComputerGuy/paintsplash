@@ -99,11 +99,16 @@
     <string name="opt_drc_display">Pantalla del GamePad</string>
     <string name="opt_drc_display_hint">Dónde va la imagen del GamePad cuando hay una segunda pantalla conectada.</string>
     <string name="opt_tv_role">Este dispositivo con un televisor</string>
-    <string name="opt_tv_role_hint">GamePad: el juego en el televisor y la imagen del GamePad aquí. Jugar aquí: la imagen del GamePad en el televisor.</string>
+    <string name="opt_tv_role_hint">GamePad: el juego en el televisor y la imagen del GamePad aquí. Jugar aquí: la imagen del GamePad en el televisor. Aparte: todo en el televisor y esta pantalla oscura.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Jugar aquí</item>
+        <item>Aparte</item>
     </string-array>
+    <string name="dark_text">El juego está en el televisor.</string>
+    <string name="dark_use">Usar como GamePad</string>
+    <string name="pad_lost_title">Mando desconectado</string>
+    <string name="pad_lost_text">Vuelve a encenderlo para seguir jugando.</string>
     <string name="opt_drc_shape">Forma de la pantalla inferior</string>
     <string name="opt_drc_shape_hint">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla. Ampliar: llena el resto con arte del juego.</string>
     <string name="opt_dyn_res">Resolución dinámica</string>

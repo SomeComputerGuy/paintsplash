@@ -99,11 +99,16 @@
     <string name="opt_drc_display">GamePad-Bildschirm</string>
     <string name="opt_drc_display_hint">Wohin das GamePad-Bild kommt, wenn ein zweiter Bildschirm verbunden ist.</string>
     <string name="opt_tv_role">Dieses Gerät am Fernseher</string>
-    <string name="opt_tv_role_hint">GamePad: Spiel auf dem Fernseher, GamePad-Bild hier. Hier spielen: GamePad-Bild auf dem Fernseher.</string>
+    <string name="opt_tv_role_hint">GamePad: Spiel auf dem Fernseher, GamePad-Bild hier. Hier spielen: GamePad-Bild auf dem Fernseher. Weggelegt: alles auf dem Fernseher, dieser Bildschirm dunkel.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Hier spielen</item>
+        <item>Weggelegt</item>
     </string-array>
+    <string name="dark_text">Das Spiel läuft auf dem Fernseher.</string>
+    <string name="dark_use">Als GamePad nutzen</string>
+    <string name="pad_lost_title">Controller getrennt</string>
+    <string name="pad_lost_text">Schalte ihn wieder ein, um weiterzuspielen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
     <string name="opt_drc_shape_hint">Anpassen: GamePad-Bild in 16:9 mit Balken. Strecken: füllt den Bildschirm. Erweitern: füllt den Rest mit Spielgrafik.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>

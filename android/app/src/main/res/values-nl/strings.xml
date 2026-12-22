@@ -95,11 +95,16 @@
     <string name="opt_drc_display">GamePad-scherm</string>
     <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten.</string>
     <string name="opt_tv_role">Dit apparaat met een tv</string>
-    <string name="opt_tv_role_hint">GamePad: het spel op de tv, het GamePad-beeld hier. Hier spelen: het GamePad-beeld op de tv.</string>
+    <string name="opt_tv_role_hint">GamePad: het spel op de tv, het GamePad-beeld hier. Hier spelen: het GamePad-beeld op de tv. Weggelegd: alles op de tv, dit scherm donker.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Hier spelen</item>
+        <item>Weggelegd</item>
     </string-array>
+    <string name="dark_text">Het spel is op de tv.</string>
+    <string name="dark_use">Als GamePad gebruiken</string>
+    <string name="pad_lost_title">Controller losgekoppeld</string>
+    <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
     <string name="opt_drc_shape_hint">Passend: GamePad-beeld in 16:9 met balken. Uitrekken: vult het scherm. Uitbreiden: vult de rest met spelafbeeldingen.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
