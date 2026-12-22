@@ -443,7 +443,6 @@ void init(const std::string& gameDir) {
         return true;
     };
     const bool builtinDone = taskPerf && builtin("patch_taskmgr.asm", kCsTaskPerfAsm, "task performance");
-    if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     for (auto& folder : folders) {
         Status st;
         st.folder = folder;
@@ -511,6 +510,7 @@ void init(const std::string& gameDir) {
         for (auto& n : st.notes) LOG("[packs]   %s", n.c_str());
         g_status.push_back(st);
     }
+    if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;
