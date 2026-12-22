@@ -2572,7 +2572,7 @@ bool present_frame_fg() {
     FgJob job;
     job.paced = gen_paced();
     refresh_clock::want(job.paced);
-    if (job.paced) fg_wait_images();
+    if (job.paced || !rp::enabled()) fg_wait_images();
     if (rp::enabled()) {
         float rect[4];
         fit(tvRect, (float)R.tv.img.width / std::max(1u, R.tv.img.height), rect, {w, h}, g_tv_aspect.load(std::memory_order_relaxed));
