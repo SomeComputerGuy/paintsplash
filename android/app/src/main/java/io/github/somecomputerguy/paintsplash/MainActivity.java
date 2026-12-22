@@ -362,6 +362,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (a != null && a.padHost != null) a.keyHandler.post(() -> { if (a.padHost != null) a.padHost.ui.update(topDialog()); });
     }
 
+    private boolean openedHere(android.app.Dialog d) {
+        android.content.Context c = d.getContext();
+        while (c != this && c instanceof android.content.ContextWrapper) c = ((android.content.ContextWrapper) c).getBaseContext();
+        return c == this;
+    }
+
     private static android.app.Dialog topDialog() {
         for (int i = openDialogs.size() - 1; i >= 0; i--)
             if (openDialogs.get(i).isShowing()) return openDialogs.get(i);
@@ -2211,7 +2217,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(profileWatch);
         saveWait.removeCallbacksAndMessages(null);
         cancelMenuWaits();
-        for (android.app.Dialog d : new ArrayList<>(openDialogs)) d.dismiss();
+        for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         MenuSounds.release();
