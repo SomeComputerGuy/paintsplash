@@ -245,7 +245,7 @@ private:
     llvm::LLVMContext& C;
     const Program& P;
     const Hooks& H;
-    const std::map<uint32_t, const char*> fences = task_done_fences();
+    const std::map<uint32_t, const char*> fences = ready_flag_fences();
     EmitStats& S;
     llvm::IRBuilder<> B;
     llvm::PointerType* ptrTy;
