@@ -917,7 +917,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             String gpu = GpuDrivers.gpuModel();
             boolean a6xx = gpu.startsWith("Adreno6");
             if (!a6xx && d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)) {
-                if (Os.getenv("TU_AUTOTUNE_ALGO") == null) setenv("TU_AUTOTUNE_ALGO", "prefer_gmem");
+                if (Os.getenv("TU_AUTOTUNE_ALGO") == null) setenv("TU_AUTOTUNE_ALGO", "bandwidth");
             } else if (d.library.contains("freedreno") && !a6xx) dbg.add("gmem");
             if (a6xx) dbg.add("noubwc");
             Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown GPU" : gpu) + ": TU_DEBUG=" + String.join(",", dbg) + " TU_AUTOTUNE_ALGO=" + Os.getenv("TU_AUTOTUNE_ALGO"));
