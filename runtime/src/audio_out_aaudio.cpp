@@ -188,8 +188,8 @@ void push(const int16_t* stereo, int frames) {
     static int32_t logged_xruns = 0;
     if (int32_t x = g_xruns.load(std::memory_order_relaxed); x != logged_xruns) {
         logged_xruns = x;
-        std::lock_guard<std::mutex> lk(g_stream_mutex);
-        if (g_stream) LOG("[audio] device underruns %d, buffer now %d frames", x, AAudioStream_getBufferSizeInFrames(g_stream));
+        std::unique_lock<std::mutex> lk(g_stream_mutex, std::try_to_lock);
+        if (lk && g_stream) LOG("[audio] device underruns %d, buffer now %d frames", x, AAudioStream_getBufferSizeInFrames(g_stream));
     }
     if (g_dump) {
         fwrite(stereo, 4, frames, g_dump);
