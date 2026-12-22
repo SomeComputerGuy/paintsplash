@@ -788,6 +788,32 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
         if (v.shown && !patchKept[v.patch] && patchSize[v.patch] * cellArea < kClutter && patchLow[v.patch] > .6f * patchRim[v.patch]) v.shown = false;
         else if (v.shown && !patchKept[v.patch] && (patchSize[v.patch] * cellArea < kSpeck || 2 * patchSize[v.patch] * g.size < kNarrow * patchRim[v.patch])) v.shown = false;
 
+    std::vector<int> above(count, -1);
+    for (int c = 0; c < count; c++) {
+        float low = kNone;
+        for (int l = g.first[c]; l < g.first[c + 1]; l++)
+            if (const Level& v = g.levels[l]; v.shown) low = v.y, above[c] = -1;
+            else if (above[c] < 0 && low != kNone && !v.deadly && v.y > low + kJump) above[c] = l;
+    }
+    for (int s = 0; s < count; s++) {
+        if (above[s] < 0) continue;
+        std::vector<int> list{above[s]};
+        const int mine = -2 - s;
+        above[s] = mine;
+        int rim = 0, deck = 0, patch = -1;
+        for (size_t q = 0; q < list.size(); q++)
+            for (auto [a, b] : kSide) {
+                const int c = cellOf[list[q]], n = g.inside(c % g.w + a, c / g.w + b) ? c + b * g.w + a : -1, l = n < 0 ? -1 : g.near(n, g.levels[list[q]].y, kStep, kStep);
+                if (l >= 0 && above[n] == l) list.push_back(l), above[n] = mine;
+                else if (l < 0 || above[n] != mine) {
+                    rim++;
+                    if (l >= 0 && g.levels[l].shown) deck++, patch = g.levels[l].patch;
+                }
+            }
+        if (!deck || deck < .75f * rim || list.size() * cellArea < kSpeck || list.size() * cellArea > kTop) continue;
+        for (int l : list) g.levels[l].shown = true, g.levels[l].patch = patch;
+    }
+
     std::vector<int> from(count, -1), queue;
     std::vector<float> floorAt(count, kNone), away(count, 0);
     floored.assign(count, 0);
