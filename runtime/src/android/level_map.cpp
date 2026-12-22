@@ -203,6 +203,7 @@ Mesh collision(const Bytes& b) {
 bool goal(const std::string& name) { return starts(name, "GoalStar") && name.find("MIRROR") == std::string::npos; }
 
 bool event(const std::string& way) {
+    if (way == "Elevator") return false;
     for (const char* s : {"Elev", "Time", "Clean", "Ev"})
         if (starts(way, s)) return true;
     return way.find("PenkiStar") != std::string::npos;
@@ -555,6 +556,7 @@ constexpr const char* kLater[][3] = {
     {"Fld_OB_Train", "TrainHaert", nullptr},
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
 };
+constexpr const char* kRides[][3] = {{"Fld_O2_RingRideHard", "Evt0001", "Other03"}};
 constexpr const char* kFountain = "RYBVOG";
 
 struct Carried {
@@ -578,16 +580,121 @@ constexpr Changes kChanges[] = {
     {"Fld_V1_", "gf_v1_purifiywater_flg", "~"},
     {"Fld_TN_BlueArea", "gf_ext_rb_bridgekinopio_movetown", "", -38, -2.5f, -27, 2.5f, .8f},
     {"Fld_RB_BridgeBreak", "!gf_rb_mtn_bridgebreak_flg", "+Collision_Bridge"},
+    {"Fld_R2_KinopioPants", "!gf_ext_r2_funstop !gf_r2_tapebridge_open_flg !#10403", "-Carries_FAN -Carries_TAPE"},
+    {"Fld_R2_KinopioPants", "!gf_ext_r2_funstop", "-Carries_FAN -BellowsBridge_"},
+    {"Fld_R2_KinopioPants", "!gf_r2_tapebridge_open_flg !#10403", "-Carries_TAPE -WindBridge_"},
+    {"Fld_R2_KinopioPants", "", "-BellowsBridge_ -WindBridge_"},
+    {"Fld_R3_MagmaEntrance", "gf_r3_dragodonencount_flg", "-Carries_"},
+    {"Fld_O2_RingRideMagma", "", "", -17.5f, -302, 17.5f, 20, 0},
+    {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
+    {"Fld_O2_TogeReverse", "gf_o2_togezofloor_flg", "=TogeBase02 -TogeBase"},
+    {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=0-2", "-Carries_Lifter"},
+    {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=3-255", "-Tomei03"},
     {"Fld_R2_KinopioTunic", "!gf_r2_kinopiotunicwhitewater_flg", "+Evt_Ground14 +Evt_Ground15 +Evt_Ground16 +Evt_Ground17 +Evt_Bridge"},
     {"Fld_R2_KinopioTunic", "gf_r2_kinopiotunicwhitewater_flg", "~Evt_Ground14 +Evt_Ground18 +Evt_Ground19 +Evt_BrigdeWater01"},
 };
 
+constexpr uint32_t kWood = 6;
+
+struct Turn {
+    float m[3][3];
+    Turn(float x, float y, float z) {
+        const float cx = std::cos(x), sx = std::sin(x), cy = std::cos(y), sy = std::sin(y), cz = std::cos(z), sz = std::sin(z);
+        const float all[3][3] = {{cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz}, {cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz}, {-sy, sx * cy, cx * cy}};
+        memcpy(m, all, sizeof m);
+    }
+    Point operator()(Point p, Point to) const {
+        return {m[0][0] * p.x + m[0][1] * p.y + m[0][2] * p.z + to.x, m[1][0] * p.x + m[1][1] * p.y + m[1][2] * p.z + to.y, m[2][0] * p.x + m[2][1] * p.y + m[2][2] * p.z + to.z};
+    }
+};
+
+void add_object(Mesh& mesh, const Bytes& b, const std::string& name, uint32_t material, bool belt, Point at, Point turn) {
+    static const char kMark[] = "DEADBEEF";
+    auto found = std::search(b.begin(), b.end(), kMark, kMark + 8);
+    if (found == b.end()) return;
+    constexpr float kDegree = 3.14159265f / 180;
+    const Turn whole(turn.x * kDegree, turn.y * kDegree, turn.z * kDegree);
+    uint64_t mark = found - b.begin(), p = mark + 136 + 12 * (uint64_t)u32(b, mark + 68) + 24 * (uint64_t)u32(b, mark + 72);
+    uint32_t count = u32(b, p + 8);
+    p += 36;
+    Point lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+    for (uint32_t i = 0; i < count; i++) {
+        const uint64_t vertices = u32(b, p + 84), triangles = u32(b, p + 88), first = p + 152, faces = first + 12 * vertices, end = faces + 24 * triangles;
+        if (end > b.size()) return;
+        const Point off{f32(b, p + 104), f32(b, p + 108), f32(b, p + 112)};
+        const Turn part(f32(b, p + 116), f32(b, p + 120), f32(b, p + 124));
+        const uint32_t node = (uint32_t)mesh.nodes.size();
+        std::string piece((const char*)&b[p + 16], 64);
+        piece.resize(strlen(piece.c_str()));
+        if (size_t hidden = piece.find("Tomei"); hidden != std::string::npos) piece.resize(hidden);
+        mesh.nodes.push_back({name + "." + piece, u32(b, p + 8) & ~0x2042u, material});
+        for (uint64_t t = faces; t < end; t += 24) {
+            Face face;
+            face.node = node;
+            face.normal = whole(part({f32(b, t + 12), f32(b, t + 16), f32(b, t + 20)}, {}), {});
+            bool ok = true;
+            for (int k = 0; k < 3; k++) {
+                const uint64_t v = u32(b, t + 4 * k);
+                if (!(ok = ok && v < vertices)) break;
+                const Point q = part({f32(b, first + 12 * v), f32(b, first + 12 * v + 4), f32(b, first + 12 * v + 8)}, off);
+                lo = {std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z)}, hi = {std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z)};
+                face.p[k] = whole(q, at);
+            }
+            if (ok && !belt) mesh.faces.push_back(face);
+        }
+        p = end;
+    }
+    if (!belt || lo.x > hi.x) return;
+    mesh.nodes.back().flags = 0;
+    const Point a = whole({lo.x, hi.y, lo.z}, at), c = whole({hi.x, hi.y, hi.z}, at), up = whole({0, 1, 0}, {});
+    const uint32_t node = (uint32_t)mesh.nodes.size() - 1;
+    mesh.faces.push_back({{a, c, whole({hi.x, hi.y, lo.z}, at)}, up, node});
+    mesh.faces.push_back({{a, whole({lo.x, hi.y, hi.z}, at), c}, up, node});
+}
+
+void ends(const Mesh& mesh, uint32_t from, std::vector<Point>& out) {
+    Point sum{}, far{};
+    float n = 0, best = 0;
+    auto each = [&](auto f) {
+        for (const Face& t : mesh.faces)
+            if (t.node >= from && t.normal.y > .7f)
+                for (const Point& p : t.p) f(p);
+    };
+    each([&](const Point& p) { sum = {sum.x + p.x, sum.y + p.y, sum.z + p.z}, n++; });
+    if (!n) return;
+    const Point mid{sum.x / n, sum.y / n, sum.z / n};
+    each([&](const Point& p) {
+        if (float d = std::hypot(p.x - mid.x, p.z - mid.z); d > best) best = d, far = p;
+    });
+    if (best < 1) return;
+    const float k = (best + 4) / best;
+    for (float side : {k, -k}) out.push_back({mid.x + (far.x - mid.x) * side, mid.y + 1, mid.z + (far.z - mid.z) * side});
+}
+
+struct Carrier {
+    const char* id;
+    uint32_t material;
+    bool belt;
+    float rise;
+};
+constexpr Carrier kCarriers[] = {
+    {"B_Bridge", kWood}, {"B_CrystalRock", 0}, {"KP_Conveyor_Long", 0, true}, {"KP_Fall_Board", kWood}, {"KP_Floor", 0}, {"KP_Hallway", 0},
+    {"O_Broken_Bridge", kWood}, {"O_Lift", kWood}, {"O_Move_Foothold", kWood}, {"R_BellowsBridge", kWood}, {"R_Conveyor", 0, true}, {"R_LavaRock_UpDown", 0, false, 5.5f}, {"R_LavaRock_Thick_UpDown", 0, false, 4}, {"R_LavaRock_", 0},
+    {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
+    {"Y_BreakSlope", kWood}, {"Y_Elevator", kWood}, {"Y_Log_Tenkai", kWood},
+};
+
 void change(Mesh& mesh, const Changes& to) {
-    constexpr uint32_t kWater = 5, kWood = 6, kPoison = 7, kDeepPoison = 16;
+    constexpr uint32_t kWater = 5, kPoison = 7, kDeepPoison = 16;
     std::istringstream in(to.nodes);
     for (std::string w; in >> w;)
         for (Node& n : mesh.nodes) {
+            if (w[0] == '-') {
+                if (starts(n.name, w.c_str() + 1)) n.flags |= 1;
+                continue;
+            }
             if (w == "~" ? n.material != kPoison && n.material != kDeepPoison : !starts(n.name, w.c_str() + 1)) continue;
+            if (w[0] == '=') n.name = "Now", n.flags = 0;
             if (w[0] == '~') n.material = kWater;
             if (w.size() > 1 && w[0] == '+') n.name = "Now_" + n.name;
         }
@@ -656,7 +763,7 @@ When rules(const std::string& when, Flag flag, Score score) {
             r = {score(w.substr(0, is)), std::stoi(w.substr(is + 1)), std::stoi(w.substr((to == std::string::npos ? is : to) + 1))};
         } else {
             bool off = w[0] == '!';
-            r = {flag(w.substr(off)), !off, !off};
+            r = {w[off] == '#' ? std::stoi(w.substr(off + 1)) : flag(w.substr(off)), !off, !off};
         }
         if (r.what < 0) return {};
         out.back().push_back(r);
@@ -799,13 +906,14 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         std::string name, id;
         Point at;
         int32_t flag = -1;
+        Point turn{};
     };
     std::map<std::string, std::vector<Placed>> people, solids, items;
     {
         Elf e(unpacked(data + "fld/data_dispos_" + (strchr("RYBGOV", course[0]) ? course[0] : 'X') + ".elf.lz"));
         const char* table = "all_disposDataTbl__Q2_4data10DisposData";
         each_room(e, table, level, 4, 312, [&](const std::string& r, Elf::At a) { people[r].push_back({e.string(a), e.string(a + 4), point(e, a + 12)}); });
-        each_room(e, table, level, 0xC, 108, [&](const std::string& r, Elf::At a) { solids[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8)}); });
+        each_room(e, table, level, 0xC, 108, [&](const std::string& r, Elf::At a) { solids[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), -1, point(e, a + 0x14)}); });
         each_room(e, table, level, 0x14, 64, [&](const std::string& r, Elf::At a) { items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), (int32_t)e.word(a + 0x38)}); });
     }
 
@@ -831,6 +939,18 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const auto* list : {&people[id], &solids[id], &items[id]})
             for (const Placed& p : *list)
                 if (p.name.find("Flower") == std::string::npos && p.name.find("Weed") == std::string::npos && p.name.find("Tree") == std::string::npos) c.placed.push_back(p.at);
+        std::vector<Point> carried;
+        for (const Placed& p : solids[id])
+            for (const Carrier& k : kCarriers) {
+                if (!starts(p.id, k.id) || p.at.y < -500) continue;
+                const size_t before = c.nodes.size();
+                const std::string objects = content + "/arc/" + id + "_mobj.lzarc";
+                Bytes shape;
+                if (ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id + ".csb", shape) || ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape)) add_object(c, shape, "Carries_" + p.name, k.material, k.belt, {p.at.x, p.at.y + k.rise, p.at.z}, p.turn);
+                carried.push_back({p.at.x, p.at.y + k.rise + 1, p.at.z});
+                if (p.id.find("Bridge") != std::string::npos) ends(c, (uint32_t)before, carried);
+                break;
+            }
         Room room;
         room.id = id;
         for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
@@ -856,6 +976,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             mark(Star, p, f == objects[id].end() ? -1 : f->second, angle, c != std::string::npos && strchr("RBYGOV", name[c]) ? name[c] : course[0]);
         };
         std::map<std::string, Point> at;
+        std::set<std::string> rides;
+        for (const auto& [where, way, object] : kRides)
+            for (const Placed& p : solids[id])
+                if (id == where && p.name == object) at[way] = p.at, rides.insert(way);
         for (const Placed& p : solids[id]) at.emplace(p.name, p.at);
         for (const auto& [name, p] : c.boxes) at[name] = p;
         for (const char* end : {"_A", "_PM", "_A_PM", "R"})
@@ -886,7 +1010,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         std::set<std::string> stars;
         for (const Way& w : exits) {
             auto p = at.find(w.name);
-            if (p == at.end() || p->second.y < -500 || event(w.name)) continue;
+            if (p == at.end() || p->second.y < -500 || (event(w.name) && !rides.count(w.name))) continue;
             if (goal(w.name)) {
                 if (stars.insert(w.name).second) star(w.name, p->second, w.angle);
             } else {
@@ -942,6 +1066,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 room.healing.push_back({"", {0, kNowhere, 0}, when});
             }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
+        doors.insert(doors.end(), carried.begin(), carried.end());
         plan(room, room.marks, c, doors);
         std::erase_if(room.pipes, [&](const Pipe& p) {
             auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };

@@ -755,6 +755,7 @@ final class LevelHud {
         if (over == null) return p;
         c.save();
         c.clipPath(over);
+        c.clipPath(below);
         floor(c, r, p, tones, steps, u, usual, p.fate, 1 << Storeys.OWN);
         Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
         veil.setColor(PAPER | 0x40000000);
