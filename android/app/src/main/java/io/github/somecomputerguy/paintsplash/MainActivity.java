@@ -140,7 +140,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         getWindow().setDecorFitsSystemWindows(false);
         // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
         File game = new File(gameDir());
-        boolean existing = prefs.contains(GraphicsPresets.STATE) || game.exists();
+        boolean existing = GraphicsPresets.existing(prefs, game.exists());
         GraphicsPresets.firstStart(this, prefs, game);
         if (Profiles.firstStart(prefs, existing)) applyOrientation(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(profileWatch);
@@ -3502,7 +3502,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.remove_game_go, () -> removeData(false)).destructive().show();
     }
 
-    static final String[] KEPT_ON_RESET = {"save_path", "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
+    static final String[] KEPT_ON_RESET = {"game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
             "fg_risk_ok", "start_last_trying", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order", "layout_presets"};
 
     static boolean keptOnReset(String key) {
@@ -3518,7 +3518,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     prefs.unregisterOnSharedPreferenceChangeListener(profileWatch);
                     SharedPreferences.Editor e = prefs.edit();
                     for (String k : prefs.getAll().keySet()) if (!keptOnReset(k)) e.remove(k);
-                    Profiles.write(e, Profiles.byDefault(Profiles.thisDevice()));
+                    e.putString(GraphicsPresets.STATE, GraphicsPresets.RESET);
                     e.commit();
                     restartApp();
                 }).destructive().show();

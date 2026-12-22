@@ -30,10 +30,16 @@ final class GraphicsPresets {
     private static final boolean[] ANISO = {false, false, true, true};
 
     // pref "preset_state": unset before the first start of a version with presets; "guess" = the
-    // starting guess was applied; "existing" = an installation from before (settings kept)
+    // starting guess was applied; "reset" = as unset, after Reset all settings; "existing" = an installation from before (settings kept)
     static final String STATE = "preset_state";
 
+    static final String RESET = "reset";
+
     private GraphicsPresets() {}
+
+    private static boolean guessed(SharedPreferences p) { return p.contains(STATE) && !RESET.equals(p.getString(STATE, null)); }
+
+    static boolean existing(SharedPreferences p, boolean game) { return guessed(p) || (game && !p.contains(STATE)); }
 
     /** step t has 16x anisotropic filtering */
     static boolean aniso(int t) { return ANISO[t]; }
@@ -54,14 +60,18 @@ final class GraphicsPresets {
      * at the guess; an existing one keeps its settings.
      */
     static void firstStart(Context c, SharedPreferences p, File gameDir) {
-        if (p.contains(STATE)) return;
+        if (guessed(p)) return;
         String gpu = glRenderer();
         int mhz = maxCpuMhz();
         long ramMb = ramMb(c);
         int t = guess(gpu, mhz, ramMb);
-        boolean existing = gameDir.exists();
+        boolean existing = existing(p, gameDir.exists());
         Log.i(TAG, "graphics preset: starting guess " + t + " for GPU '" + gpu + "', CPU " + mhz + " MHz, RAM " + ramMb + " MB"
                 + (existing ? " (existing installation: settings kept)" : ""));
+        start(p, t, existing);
+    }
+
+    static void start(SharedPreferences p, int t, boolean existing) {
         if (!existing) write(p, t, false, false);
         // the guess is kept for the menu's hint either way
         p.edit().putString(STATE, existing ? "existing" : "guess").putInt("preset_guess", t).commit();
