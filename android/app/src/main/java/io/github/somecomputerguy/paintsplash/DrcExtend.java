@@ -171,7 +171,7 @@ final class DrcExtend {
 
         void title(boolean open, float dt) { bands = toward(bands, open ? 0 : 1, dt / FADE); }
 
-        private static float toward(float v, float target, float by) { return v < target ? Math.min(target, v + by) : Math.max(target, v - by); }
+        static float toward(float v, float target, float by) { return v < target ? Math.min(target, v + by) : Math.max(target, v - by); }
     }
 
     static void colour(MenuArt.Space s, float[] level, float rainbow, float since, float[] out) {
@@ -338,6 +338,94 @@ final class DrcExtend {
         });
     }
 
+    static final class Hang {
+        static final float LEAN = 6f, MOST = 1.2f, LEAST = 0.6f;
+        static final int CAST = 35, ASLEEP = 21;
+        static final List<Integer> LOW_EYES = java.util.Arrays.asList(5, 6, 14, 20);
+        MenuLineup.Figure who;
+        final RectF at = new RectF();
+        private float wait = PEEK_FIRST, into, lean, scale, x, turn, up;
+        private int next = (int) (Math.random() * CAST);
+        private List<MenuLineup.Figure> seen;
+        private RectF[] outlines;
+
+        void rest() {
+            who = null;
+            wait = Math.max(wait, PEEK_FIRST);
+        }
+
+        static float turn(int i, int of) { return of == CAST && LOW_EYES.contains(i) ? 20f : 30f; }
+
+        static float up(MenuLineup.Figure f, float turn) { return Math.max(turn < 30 ? 0.18f * f.tall : 0.32f * f.tall, f.wide / 2 * (float) Math.tan(Math.toRadians(turn))); }
+
+        static RectF outline(MenuLineup.Figure f, float turn) {
+            RectF o = new RectF();
+            float up = up(f, turn);
+            for (Bitmap b : f.img) {
+                int w = b.getWidth(), h = b.getHeight();
+                int[] row = new int[w];
+                for (int y = 0; y < h; y++) {
+                    b.getPixels(row, 0, w, 0, y, w, 1);
+                    int first = 0, last = w - 1;
+                    while (first < w && row[first] >>> 24 < 8) first++;
+                    while (last > first && row[last] >>> 24 < 8) last--;
+                    if (first == w) continue;
+                    float down = h - y - up;
+                    for (int k = 0; k <= 2; k++) {
+                        double a = Math.toRadians(turn + LEAN * k / 2);
+                        float cos = (float) Math.cos(a), sin = (float) Math.sin(a), left = first - w / 2f, right = Math.min(last + 1 - w / 2f, (down * cos + 1) / sin);
+                        if (left > right) continue;
+                        o.set(Math.min(o.left, left * cos + (down - 1) * sin - 1), 0, Math.max(o.right, right * cos + down * sin + 1), Math.max(o.bottom, down * cos - left * sin + 1));
+                    }
+                }
+            }
+            return o;
+        }
+
+        static float scale(RectF outline, RectF free, float unit) {
+            float s = Math.min(MOST * unit, Math.min(free.width() / outline.width(), free.height() / outline.bottom));
+            return s < LEAST * unit ? 0 : s;
+        }
+
+        void step(float dt, boolean calm, RectF free, float unit, List<MenuLineup.Figure> all, int[] order) {
+            if (who != null) {
+                into += dt;
+                if (!free.contains(at) && into < PEEK_IN + PEEK_LOOK) into = PEEK_IN + PEEK_LOOK + PEEK_OUT * (1 - Math.min(1, into / PEEK_IN));
+                lean = Motion.toward(lean, into > PEEK_IN && into < PEEK_IN + PEEK_LOOK ? 1 : 0, dt / PEEK_OUT);
+                if (into >= PEEK_IN + PEEK_LOOK + PEEK_OUT) who = null;
+                return;
+            }
+            wait = Math.max(0, wait - dt);
+            if (wait > 0 || !calm) return;
+            if (seen != all) {
+                seen = all;
+                outlines = new RectF[all.size()];
+            }
+            int k = order[next++ % order.length];
+            if (free.isEmpty() || k == ASLEEP && order.length == CAST) return;
+            turn = turn(k, order.length);
+            RectF o = outlines[k] == null ? outlines[k] = outline(all.get(k), turn) : outlines[k];
+            scale = scale(o, free, unit);
+            if (scale == 0) return;
+            who = all.get(k);
+            up = up(who, turn);
+            x = free.centerX() - scale * o.centerX();
+            at.set(x + scale * o.left, 0, x + scale * o.right, scale * o.bottom);
+            into = lean = 0;
+            wait = PEEK_EVERY - PEEK_IN - PEEK_LOOK - PEEK_OUT;
+        }
+
+        void draw(Canvas c, Paint paint) {
+            if (who == null) return;
+            float in = into < PEEK_IN ? ease(into / PEEK_IN) : into < PEEK_IN + PEEK_LOOK ? 1 : 1 - ease((into - PEEK_IN - PEEK_LOOK) / PEEK_OUT);
+            c.save();
+            c.translate(x, (in - 1) * at.bottom);
+            c.rotate(180 - turn - LEAN * ease(lean));
+            MenuLineup.figure(c, who.img[who.walk.image(Math.max(0, into - PEEK_IN) * FPS)], 0, up * scale, scale, true, paint);
+            c.restore();
+        }
+    }
+
     static float[] menuPeek(float into, float h0, float h1, float pos) {
         float in = into < 0 ? 0 : into < PEEK_IN ? ease(into / PEEK_IN) : 1;
         return new float[] {lerp(h0, h1, pos), in};
@@ -468,6 +556,7 @@ final class DrcExtend {
         private boolean leaving, arriving, opening, fresh = true, newMap;
         private final Entry entry = new Entry();
         private final LevelEntry levelEntry = new LevelEntry();
+        private final Hang hang = new Hang();
 
         View(Context c, Touch touch, Settings settings) {
             super(c);
@@ -580,6 +669,7 @@ final class DrcExtend {
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             o = null;
             lastAspect = 0;
+            hang.rest();
             mapChanged();
         }
 
@@ -620,6 +710,12 @@ final class DrcExtend {
         }
 
         private boolean behind;
+
+        @Override
+        public void onVisibilityAggregated(boolean visible) {
+            super.onVisibilityAggregated(visible);
+            hang.rest();
+        }
 
         void behind(boolean on) {
             behind = on;
@@ -847,6 +943,10 @@ final class DrcExtend {
                 if (map > 0 && !hidden) {
                     int over = map < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * map)) : -1;
                     hud.draw(c, dt);
+                    if (hud.whole() && !black) {
+                        hang.step(dt, map == 1 && motion.shown == 1 && dark(veil) == 0 && !entering && settingsHere && settings.seen() > 0.99f, hud.free, hud.unit(), a.peekers, a.order);
+                        hang.draw(c, paint);
+                    }
                     drawSettings(c, hud.settings, 1);
                     drawGame(c, hud.game);
                     if (over >= 0) c.restoreToCount(over);
@@ -854,6 +954,7 @@ final class DrcExtend {
                 c.drawColor(veil);
                 if (layer >= 0) c.restoreToCount(layer);
             }
+            if (motion.shown <= 0 || map <= 0 || hidden || black || !hud.whole()) hang.rest();
             if (entering) levelEntry.draw(c, w, h);
             if (motion.shown >= 1 && over()) settings.covered(backing(colours, light, map > 0.5f, entering ? BLACK << 24 : veil));
             report(motion.shown >= 1 && over() ? WHOLE : FADING);

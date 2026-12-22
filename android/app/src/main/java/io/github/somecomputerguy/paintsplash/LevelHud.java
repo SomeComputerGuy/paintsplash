@@ -36,7 +36,7 @@ final class LevelHud {
             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
     private static final int PAPER = 0xE6D9B4, BROWN = 0x46301C, PATH = 0xFF826446, NIGHT = 0x323C5A;
     private static final float MARGIN = 26, TITLE_H = 150, ROOM_Y = 184, ROOM_H = 560, LEVEL_Y = 752, COUNTERS = 158;
-    private static final float NEAREST = 3, SCROLLS = 1.6f, NARROW = 17, BAND = 110, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54;
+    private static final float NEAREST = 3, SCROLLS = 1.6f, NARROW = 17, BAND = 110, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54, CLEAR = 8;
     private static final int GROUPS = 6, PAPER_GREEN = 135;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
     private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, STOREY_AGAIN = 5, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
@@ -139,7 +139,7 @@ final class LevelHud {
     private final ByteBuffer raw = ByteBuffer.wrap(state.raw);
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), grey = new Paint(Paint.FILTER_BITMAP_FLAG), dark = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF at = new RectF(), panel = new RectF();
-    final RectF game = new RectF(), settings = new RectF();
+    final RectF game = new RectF(), settings = new RectF(), free = new RectF();
     private final RectF spot = new RectF();
     private Round note, book;
     private final RectF[] filters = {new RectF(), new RectF(), new RectF()};
@@ -213,6 +213,7 @@ final class LevelHud {
         mx = LOST;
         game.setEmpty();
         settings.setEmpty();
+        free.setEmpty();
         for (RectF r : filters) r.setEmpty();
     }
 
@@ -245,6 +246,10 @@ final class LevelHud {
     private boolean busy() { return (page == null || !page.failed) && (scene == null || map.isEmpty() || known && !drawn()); }
 
     private boolean drawn() { return scene != null && room != null && (level != null || page.failed); }
+
+    boolean whole() { return still != null || drawn(); }
+
+    float unit() { return unit; }
 
     boolean drawable() { return still != null || drawn() || busy(); }
 
@@ -2150,24 +2155,27 @@ final class LevelHud {
 
     private void stampTop(Scene s, float u) {
         String[] icon = {"Bln.0", SPOT, UNKNOWN};
+        float from = (MARGIN + title(s.w / u)) * u, to = note == null ? settings.left : right() * u;
         for (int i = 0; i < 3; i++) {
             if (!offered[i]) continue;
             Paint p = shown[i] ? paint : grey;
             float size = filters[i].height() * (pressed == i ? .92f : 1);
+            from = Math.max(from, filters[i].right);
             stamp(s.art.get(FRAME), filters[i].centerX(), filters[i].centerY(), size, .5f, p);
             stamp(s.art.get(icon[i]), filters[i].centerX(), filters[i].centerY() - u, size * (i == 1 ? .36f : .56f), .5f, p);
         }
         float x = right() - 40, y = MARGIN + 66;
         if (s.map.bigStar >= 0) {
-            stamp(s.art.get(state.flag(s.map.bigStar) ? "PaintStar.0" + s.area : "PaintStar.07"), (x - 10) * u, y * u, 88 * u, .5f, paint);
+            to = Math.min(to, stamp(s.art.get(state.flag(s.map.bigStar) ? "PaintStar.0" + s.area : "PaintStar.07"), (x - 10) * u, y * u, 88 * u, .5f, paint).at.left);
             x -= 94;
         }
         for (int i = s.map.rooms.length - 1; i >= 0; i--)
             for (LevelMap.Mark m : s.map.rooms[i].marks)
                 if (m.kind == LevelMap.STAR) {
-                    stamp(star(s, m, state.flag(m.flag)), x * u, y * u, 64 * u, .5f, paint);
+                    to = Math.min(to, stamp(star(s, m, state.flag(m.flag)), x * u, y * u, 64 * u, .5f, paint).at.left);
                     x -= 72;
                 }
+        free.set(from + CLEAR * u, 0, Math.max(from, to) - CLEAR * u, (ROOM_Y - CLEAR) * u);
     }
 
     private void stampCounters(Scene s, float u) {
