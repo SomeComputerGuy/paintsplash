@@ -34,6 +34,7 @@ bool g_done = false;
 recomp::CodePatch g_patch;
 std::vector<Status> g_status;
 uint32_t g_caveEnd = kCodeCave;
+std::string g_stateKey;
 // content replacement: lower-case path below content/ -> host path (files; folders); per lower-case
 // folder its entries
 std::unordered_map<std::string, std::string> g_contentFiles, g_contentDirs;
@@ -410,6 +411,7 @@ void init(const std::string& gameDir) {
     g_patch = {};
     g_status.clear();
     g_caveEnd = kCodeCave;
+    g_stateKey.clear();
     g_contentFiles.clear();
     g_contentDirs.clear();
     g_contentEntries.clear();
@@ -425,7 +427,6 @@ void init(const std::string& gameDir) {
     }
     std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
     gpack::Module m = gpack::module_info(rpx);
-    std::string keyText;
     uint32_t cave = kCodeCave;
     auto builtin = [&](const char* file, const char* text, const char* what) {
         if (m.crc != 0x7467d6cf && m.crc != 0xca6b9a52) return false;
@@ -495,9 +496,11 @@ void init(const std::string& gameDir) {
                     for (auto& w : pr.writes) g_patch.writes.push_back({w.addr, w.bytes});
                     for (uint32_t a : pr.codePointers) g_patch.entries.push_back(a);
                     if (!pr.entryCallbacks.empty()) st.notes.push_back("not supported yet: .callback entry");
+                    if (!pr.writes.empty()) {
+                        g_stateKey += folder + "\n" + std::to_string(cave) + "\n";
+                        for (auto& [k, v] : res.vars) g_stateKey += k + "=" + std::to_string(v) + "\n";
+                    }
                     cave = pr.caveEnd;
-                    keyText += folder + "\n";
-                    for (auto& [k, v] : res.vars) keyText += k + "=" + std::to_string(v) + "\n";
                 }
             } else {
                 st.groupsOther = pr.groupsOther;
@@ -660,6 +663,7 @@ std::vector<DirEntry> content_entries(const std::string& relDir) {
 
 namespace packs {
 uint32_t cave_end() { return g_caveEnd; }
+std::string state_key() { return g_stateKey; }
 
 std::string describe(const std::string& packDir, const std::string& selectionText, const std::string& gameDir) {
     std::string out;

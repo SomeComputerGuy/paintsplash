@@ -99,6 +99,7 @@ enum : uint32_t {
     kSecOsTime = 'OSTB',  // the calendar clock's bias (hle/os_time.h); absent in older states
     kSecBoss = 'BOSS',
     kSecAxfx = 'AXFX',
+    kSecPacks = 'PACK',
 };
 
 struct Region { uint32_t base, size; };
@@ -145,6 +146,10 @@ struct Snapshot {
     Snapshot& operator=(const Snapshot&) = delete;
     size_t chunk_bytes() const { return blob.size(); }
 
+    std::string pack_key() const {
+        const Reader r = section(kSecPacks);
+        return std::string((const char*)r.p, size_t(r.e - r.p));
+    }
     Reader section(uint32_t tag) const {
         auto it = sections.find(tag);
         if (it == sections.end()) return Reader(nullptr, 0);
@@ -486,6 +491,10 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     if (ok && !s->parse_sections()) { ok = false; why = "file is corrupt"; }
     if (ok && !s->sections.count(kSecFiles)) { ok = false; why = "incomplete state"; }
     if (ok && !check_file_section(s->section(kSecFiles), why)) ok = false;
+    if (ok && s->sections.count(kSecPacks)) {
+        const std::string saved = s->pack_key();
+        if (!saved.empty() && saved != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
+    }
     fclose(f);
     if (!ok) return nullptr;
     s->chunks.reserve(refs.size());
@@ -686,6 +695,10 @@ bool do_save(int slot, bool quiet) {
     w = Writer();
     axfx_ss_save(w);
     put_section(*payload, kSecAxfx, w);
+    w = Writer();
+    const std::string packKey = packs::state_key();
+    w.bytes(packKey.data(), packKey.size());
+    put_section(*payload, kSecPacks, w);
     double tSections = ms_since(t);
     t = std::chrono::steady_clock::now();
     std::vector<Region> regs = regions();
@@ -865,6 +878,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
         threads_ss_retire();  // before anything changes: they leave their host stacks
     }
     restore_memory(*s);
+    if (s->sections.count(kSecPacks) && s->pack_key().empty() && !packs::state_key().empty()) packs::apply_memory();
     load_dispatch();
     Reader r = s->section(kSecAllocs);
     {

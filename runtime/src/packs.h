@@ -57,6 +57,7 @@ struct Status {
     std::vector<std::string> notes;   // errors and unsupported parts
 };
 const std::vector<Status>& status();
+std::string state_key();
 uint32_t cave_end();  // end of the code caves in use (kCodeCave if none): save states keep [kCodeCave, end)
 
 // the app's pack list entry: a description of the pack in <packsDir>/<folder> as lines
