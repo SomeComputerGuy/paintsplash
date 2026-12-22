@@ -40,6 +40,10 @@ uint32_t make_vtable(uint32_t size, PpcFunc dtor, const char* name) {
     st32(vtable + 12, dispatch::register_host(dtor, name));
     return vtable;
 }
+void keep_state_layout() {
+    mem::runtime_alloc(0x28);
+    mem::runtime_alloc(sizeof "erreula.rpl");
+}
 bool task_found(uint32_t obj, uint32_t& turn_state) {
     if (!obj) return false;
     std::string key = task_key(obj);
@@ -83,7 +87,7 @@ HLE(nn_boss, IsInitialized__Q2_2nn4bossFv) { std::lock_guard<std::mutex> lk(g_mu
 HLE(nn_boss, __dt__Q3_2nn4boss4TaskFv) { if (arg(c, 1) & 1) boss_delete(arg(c, 0)); ret(c, 0); }
 static const dispatch::HostName kTaskDtor("nn_boss.Task dtor", imp_nn_boss___dt__Q3_2nn4boss4TaskFv);
 HLE(nn_boss, __ct__Q3_2nn4boss4TaskFv) {
-    static const uint32_t vtable = make_vtable(16, imp_nn_boss___dt__Q3_2nn4boss4TaskFv, kTaskDtor.name);
+    static const uint32_t vtable = (keep_state_layout(), make_vtable(16, imp_nn_boss___dt__Q3_2nn4boss4TaskFv, kTaskDtor.name));
     uint32_t obj = boss_new(arg(c, 0), 0x20);
     st32(obj, 0);
     memset(mem::ptr(obj + 8), 0, 8);

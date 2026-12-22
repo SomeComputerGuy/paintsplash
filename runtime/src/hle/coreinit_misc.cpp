@@ -217,7 +217,7 @@ static void dyn_notify(Cpu* c, uint32_t first, const std::string& name, uint32_t
     std::vector<std::pair<uint32_t, uint32_t>> cbs;
     { std::lock_guard<std::mutex> lk(g_dyn_mutex); cbs = g_dyn_notify; }
     for (const auto& cb : cbs) {
-        uint32_t data = mem::runtime_alloc(0x28), np = mem::runtime_alloc((uint32_t)mod.size() + 1);
+        uint32_t data = mem::host_alloc(0x28), np = mem::host_alloc((uint32_t)mod.size() + 1);
         mem::write_cstr(np, mod, mod.size() + 1); memset(mem::ptr(data), 0, 0x28); st32(data, np);
         guest_call(c, cb.first, {first, cb.second, reason, data});
     }
