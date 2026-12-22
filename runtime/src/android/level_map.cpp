@@ -451,6 +451,28 @@ constexpr Key kKeyPeople[] = {
     {"Fld_G4_NarrowDepth", "RCK_R_02", "gs_g4_trapezeredrescuekinopio_flg=0"},
 };
 
+struct Heals {
+    const char *room, *what, *when;
+    Point at;
+};
+constexpr Heals kHeals[] = {
+    {"Fld_TN_RedArea", "", "gf_ext_getr_penkistar gf_ext_gety_penkistar gf_ext_getb_penkistar gf_ext_getv_penkistar gf_ext_geto_penkistar gf_ext_getg_penkistar", {0, -1, -20}},
+    {"Fld_TN_BlueArea", "KNP03", "gf_ext_tn_r1_cafekinopio_swap", {}},
+    {"Fld_TN_GuestHouse", "PCH", "!gf_ext_getr_penkistar", {}},
+    {"Fld_R1_RollGround", "KNP_01", "gf_ext_tn_r1_cafekinopio_swap", {}},
+    {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=6", {}},
+    {"Fld_BB_CafeSpace", "Cafe_KNP", "", {}},
+    {"Fld_R4_HotSpa", "", "", {60, -2.5f, -21}},
+    {"Fld_R4_StarRoom", "", "", {-17, -2.5f, 3}},
+    {"Fld_V1_TrainingSpaceA", "", "gf_v1_purifiywater_flg", {20, -2.5f, 0}},
+};
+constexpr const char* kLater[][3] = {
+    {"Fld_Y4_DesertPrison", "BonusInSand_01", nullptr},
+    {"Fld_OB_Train", "TrainHaert", nullptr},
+    {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
+};
+constexpr const char* kFountain = "RYBVOG";
+
 struct Team {
     const char *name, *spelled;
     int size;
@@ -606,6 +628,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     struct Placed {
         std::string name, id;
         Point at;
+        int32_t flag = -1;
     };
     std::map<std::string, std::vector<Placed>> people, solids, items;
     {
@@ -613,7 +636,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         const char* table = "all_disposDataTbl__Q2_4data10DisposData";
         each_room(e, table, level, 4, 312, [&](const std::string& r, Elf::At a) { people[r].push_back({e.string(a), e.string(a + 4), point(e, a + 12)}); });
         each_room(e, table, level, 0xC, 108, [&](const std::string& r, Elf::At a) { solids[r].push_back({e.string(a), "", point(e, a + 8)}); });
-        each_room(e, table, level, 0x14, 64, [&](const std::string& r, Elf::At a) { items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8)}); });
+        each_room(e, table, level, 0x14, 64, [&](const std::string& r, Elf::At a) { items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), (int32_t)e.word(a + 0x38)}); });
     }
 
     std::set<int32_t> cards;
@@ -698,6 +721,28 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (!who.kind) who.kind = 'N';
                 room.people.push_back(std::move(who));
             }
+        auto heals = [&](const std::string& person, Point p, const std::string& when) { room.healing.push_back({person, {p.x, p.y, p.z}, rules(when, flag, score)}); };
+        for (const Heals& h : kHeals)
+            if (id == h.room) heals(h.what, *h.what ? Point{0, kNowhere, 0} : h.at, h.when);
+        for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
+            for (const Placed& p : items[id + end]) {
+                if (!starts(p.id, "IC_HEART")) continue;
+                std::vector<std::vector<Rule>> when(1);
+                if (starts(p.name, "HEART_") && id == "Fld_TN_RedArea") {
+                    const char* c = strchr(kFountain, p.name[6] == 'P' ? 'V' : p.name[6]);
+                    when.clear();
+                    for (const char* later = c; c && *later && *++later;) {
+                        std::string all;
+                        for (const char* k = kFountain; k <= c; k++) all += std::string(" gf_ext_get") + (char)tolower(*k) + "_penkistar";
+                        for (auto& w : rules(all + " !gf_ext_get" + (char)tolower(*later) + "_penkistar", flag, score)) when.push_back(w);
+                    }
+                }
+                for (auto [room, item, shown] : kLater)
+                    if (id == room && p.name == item) when = rules(shown ? shown : "?", flag, score);
+                for (auto& w : when)
+                    if (p.flag >= 0) w.push_back({p.flag, 0, 0});
+                room.healing.push_back({"", {0, kNowhere, 0}, when});
+            }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
         plan(room, c, doors);
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
@@ -757,6 +802,13 @@ std::vector<uint8_t> pack(const Map& map) {
         number((uint32_t)v.size());
         for (int32_t i : v) number((uint32_t)i);
     };
+    auto rules = [&](const std::vector<std::vector<Rule>>& when) {
+        number((uint32_t)when.size());
+        for (const auto& all : when) {
+            number((uint32_t)all.size());
+            for (const Rule& w : all) number((uint32_t)w.what), number((uint32_t)w.least), number((uint32_t)w.most);
+        }
+    };
     string(map.name);
     number((uint32_t)map.visited), number((uint32_t)map.bigStar), number((uint32_t)map.toadsDone);
     list(map.toads), list(map.cards);
@@ -775,13 +827,12 @@ std::vector<uint8_t> pack(const Map& map) {
             real(m.angle);
         }
         number((uint32_t)r.people.size());
-        for (const Person& p : r.people) {
-            string(p.name), number((uint32_t)(uint8_t)p.kind);
-            number((uint32_t)p.when.size());
-            for (const auto& all : p.when) {
-                number((uint32_t)all.size());
-                for (const Rule& w : all) number((uint32_t)w.what), number((uint32_t)w.least), number((uint32_t)w.most);
-            }
+        for (const Person& p : r.people) string(p.name), number((uint32_t)(uint8_t)p.kind), rules(p.when);
+        number((uint32_t)r.healing.size());
+        for (const Healing& h : r.healing) {
+            string(h.person);
+            for (float f : h.at) real(f);
+            rules(h.when);
         }
         list(r.signs);
         number((uint32_t)r.floor.size());

@@ -19,8 +19,16 @@ final class LevelMap {
         float x, y, z, angle;
     }
 
-    static final class Person {
-        char kind;
+    static final class Healing extends Rules {
+        String person;
+        float x, y, z;
+
+        boolean fixed() { return y > NOWHERE; }
+    }
+
+    static final class Person extends Rules { char kind; }
+
+    static class Rules {
         int[][] when;
 
         boolean matters(State s) {
@@ -42,6 +50,7 @@ final class LevelMap {
         final float[] lo = new float[3], hi = new float[3];
         Mark[] marks;
         final Map<String, Person> people = new HashMap<>();
+        Healing[] healing;
         int[] signs;
         float[] floor;
         byte[] kinds;
@@ -132,11 +141,16 @@ final class LevelMap {
             Person p = new Person();
             r.people.put(text(b), p);
             p.kind = (char) b.getInt();
-            p.when = new int[b.getInt()][];
-            for (int i = 0; i < p.when.length; i++) {
-                p.when[i] = new int[3 * b.getInt()];
-                for (int k = 0; k < p.when[i].length; k++) p.when[i][k] = b.getInt();
-            }
+            p.when = rules(b);
+        }
+        r.healing = new Healing[b.getInt()];
+        for (int i = 0; i < r.healing.length; i++) {
+            Healing h = r.healing[i] = new Healing();
+            h.person = text(b);
+            h.x = b.getFloat();
+            h.y = b.getFloat();
+            h.z = b.getFloat();
+            h.when = rules(b);
         }
         r.signs = ints(b);
         r.floor = new float[b.getInt()];
@@ -144,6 +158,15 @@ final class LevelMap {
         r.kinds = new byte[r.floor.length / 9];
         for (int i = 0; i < r.kinds.length; i++) r.kinds[i] = (byte) b.getInt();
         return r;
+    }
+
+    private static int[][] rules(ByteBuffer b) {
+        int[][] when = new int[b.getInt()][];
+        for (int i = 0; i < when.length; i++) {
+            when[i] = new int[3 * b.getInt()];
+            for (int k = 0; k < when[i].length; k++) when[i][k] = b.getInt();
+        }
+        return when;
     }
 
     private static String text(ByteBuffer b) {
@@ -200,6 +223,8 @@ final class LevelMap {
         }
 
         int people() { return b.getInt(COUNT); }
+
+        boolean heart(int i) { return person(i).startsWith("IC_HEART"); }
 
         String person(int i) { return text(PEOPLE + i * PERSON, PERSON - 12); }
 

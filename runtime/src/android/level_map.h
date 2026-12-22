@@ -21,6 +21,11 @@ struct Person {
     char kind;
     std::vector<std::vector<Rule>> when;
 };
+struct Healing {
+    std::string person;
+    float at[3];
+    std::vector<std::vector<Rule>> when;
+};
 constexpr int32_t kScore = 60000, kRescue = 70000;
 struct Room {
     std::string id;
@@ -28,6 +33,7 @@ struct Room {
     float lo[3] = {}, hi[3] = {};
     std::vector<Mark> marks;
     std::vector<Person> people;
+    std::vector<Healing> healing;
     std::vector<int32_t> signs;
     std::vector<float> floor;
     std::vector<AreaKind> kinds;

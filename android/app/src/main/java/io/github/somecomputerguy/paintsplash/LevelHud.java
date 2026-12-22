@@ -26,15 +26,15 @@ final class LevelHud {
     private static final int VERSION = 1, STEPS = 9;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
-    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03";
+    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet";
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
     private static final int PAPER = 0xE6D9B4, BROWN = 0x46301C, PATH = 0xFF826446, NIGHT = 0x323C5A;
     private static final float MARGIN = 26, TITLE_H = 150, ROOM_Y = 184, ROOM_H = 560, LEVEL_Y = 752, COUNTERS = 158;
-    private static final float NEAREST = 3, SCROLLS = 1.6f, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f;
-    private static final int GROUPS = 6;
+    private static final float NEAREST = 3, SCROLLS = 1.6f, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54;
+    private static final int GROUPS = 6, PAPER_GREEN = 135;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
     private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
     private static final float SOFT = 3;
@@ -87,7 +87,7 @@ final class LevelHud {
     private static final class Marker {
         Bitmap icon, count;
         Paint paint;
-        boolean spot, faint;
+        boolean spot, heart, faint;
         float x, y, tall, reach, turn, shownX = LOST, shownY, strength;
         int n, storey;
     }
@@ -114,7 +114,7 @@ final class LevelHud {
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
     private LevelMap.Room here, marked;
-    private boolean known, astray, missing, away = true;
+    private boolean known, astray, missing, away = true, healing;
     private float gather = 1;
     private long looked, turned;
     private String map = "", roomKey = "", levelKey = "";
@@ -508,6 +508,7 @@ final class LevelHud {
         want.add(new String[] {"Fld/StatusPaintStar", "PaintStar.0" + s.area});
         want.add(new String[] {"Fld/StatusPaintStar", "PaintStar.07"});
         want.add(new String[] {"Fld/StatusBg", MARIO});
+        want.add(new String[] {"Fld/StatusBg", HEART});
         want.add(new String[] {"Cmn/SelectCur", EXIT});
         want.add(new String[] {"Cmn/IconInfo", FRAME});
         for (String t : new String[] {NOTE, BOOK}) want.add(new String[] {"ItemIcon/ItemIcon", t});
@@ -532,9 +533,9 @@ final class LevelHud {
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
-                if (b == null && (t.equals(NOTE) || t.equals(BOOK))) continue;
+                if (b == null && (t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART))) continue;
                 if (b == null) return null;
-                s.art.put(t, trim(b));
+                s.art.put(t, trim(t.equals(HEART) ? heart(b) : b));
             }
         if (s.art.containsKey(NOTE) && s.art.containsKey(BOOK)) {
             s.note = new Round(s.art.get(FRAME), s.art.get(NOTE));
@@ -554,6 +555,30 @@ final class LevelHud {
                 if (any.endsWith("_" + language)) return any;
             }
         return any;
+    }
+
+    private static Bitmap heart(Bitmap sheet) {
+        int w = sheet.getWidth() * 62 / 614, h = sheet.getHeight() * 62 / 260, n = 0;
+        int[] px = new int[w * h], next = new int[4 * w * h + 2 * (w + h)];
+        sheet.getPixels(px, 0, w, sheet.getWidth() * 192 / 614, sheet.getHeight() * 44 / 260, w, h);
+        for (int i = 0; i < w; i++) {
+            next[n++] = i;
+            next[n++] = w * h - 1 - i;
+        }
+        for (int i = 0; i < h; i++) {
+            next[n++] = i * w;
+            next[n++] = i * w + w - 1;
+        }
+        while (n > 0) {
+            int i = next[--n];
+            if (px[i] >>> 24 == 0 || (px[i] >> 8 & 255) >= PAPER_GREEN) continue;
+            px[i] = 0;
+            if (i % w > 0) next[n++] = i - 1;
+            if (i % w < w - 1) next[n++] = i + 1;
+            if (i >= w) next[n++] = i - w;
+            if (i < w * h - w) next[n++] = i + w;
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
     }
 
     private static Bitmap trim(Bitmap b) {
@@ -1371,6 +1396,7 @@ final class LevelHud {
         for (LevelMap.Room r : m.rooms) {
             for (LevelMap.Mark o : r.marks) k = 31 * k + (state.flag(o.flag) ? 1 : 0);
             for (LevelMap.Person p : r.people.values()) k = 31 * k + (p.matters(state) ? 1 : 0);
+            k = 31 * k + (heals(r) ? 1 : 0);
         }
         for (int f : m.toads) k = 31 * k + (state.flag(f) ? 1 : 0);
         for (int f : m.cards) k = 31 * k + (state.flag(f) ? 1 : 0);
@@ -1502,7 +1528,7 @@ final class LevelHud {
             float x = p.px(m.x), y = p.py(m.z);
             int storey = g.storey(m.x, m.y, m.z, 0, 0);
             boolean faint = g.hides(p, m.x, m.y, m.z);
-            Marker k = joined(markers, n, x, y, reach, storey);
+            Marker k = joined(markers, n, s.art.get(SPOT), x, y, reach, storey);
             if (k == null) {
                 k = marker(s.art.get(SPOT), x, y, PIN * u, .5f, .5f);
                 k.spot = k.faint = true;
@@ -1525,10 +1551,10 @@ final class LevelHud {
         return k;
     }
 
-    private static Marker joined(List<Marker> all, int count, float x, float y, float reach, int storey) {
+    private static Marker joined(List<Marker> all, int count, Bitmap icon, float x, float y, float reach, int storey) {
         for (int i = 0; i < count; i++) {
             Marker k = all.get(i);
-            if (k.storey != storey || Math.hypot(k.x - x, k.y - y) >= reach) continue;
+            if (k.icon != icon || k.storey != storey || Math.hypot(k.x - x, k.y - y) >= reach) continue;
             k.n++;
             k.x += (x - k.x) / k.n;
             k.y += (y - k.y) / k.n;
@@ -1540,41 +1566,65 @@ final class LevelHud {
     private void crowd(Scene s, Plan p, float u) {
         int was = crowd;
         crowd = 0;
-        if (!shown[0] || p.of != here) return;
-        float tall = 60 * u;
+        healing = false;
+        if (p.of != here) return;
         Storeys g = s.storeys.get(here);
         for (int i = 0; i < state.people(); i++) {
+            float x = state.personX(i), y = personY(i), z = state.personZ(i);
             LevelMap.Person who = here.people.get(state.person(i));
-            String icon = who == null || !who.matters(state) ? null : toad(who.kind);
-            if (icon == null || !state.person(i).startsWith("Rescue") && g.under(state.personX(i), personY(i), state.personZ(i)) < 0) continue;
-            float x = p.px(state.personX(i)) - .1f * tall, y = p.py(state.personZ(i)) - .45f * tall;
-            int storey = g.storey(state.personX(i), personY(i), state.personZ(i), 0, 0);
-            boolean faint = g.hides(p, state.personX(i), personY(i), state.personZ(i));
-            Marker same = joined(people, crowd, x, y, 50 * u * gather, storey);
-            if (same != null) {
-                same.faint &= faint;
-                continue;
-            }
-            if (crowd == people.size()) people.add(new Marker());
-            Marker k = people.get(crowd++);
-            if (crowd > was || Math.hypot(k.x - x, k.y - y) > 80 * u) {
-                k.shownX = LOST;
-                k.strength = faint ? FAINT : 1;
-            }
-            k.storey = storey;
-            k.faint = faint;
-            k.icon = s.art.get(icon);
-            k.paint = paint;
-            k.tall = tall;
-            k.reach = tall * .45f;
-            k.x = x;
-            k.y = y;
-            k.n = 1;
+            String icon = !shown[0] || who == null || !who.matters(state) ? null : toad(who.kind);
+            if (icon != null && (state.person(i).startsWith("Rescue") || g.under(x, y, z) >= 0)) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
+            if (healer(i)) heal(s, p, g, x, y, z, was, u);
         }
+        for (LevelMap.Healing h : here.healing) if (h.fixed() && h.matters(state)) heal(s, p, g, h.x, h.y, h.z, was, u);
         for (int i = 0; i < crowd; i++) {
             Marker k = people.get(i);
             k.count = k.n > 1 ? text(Integer.toString(k.n), 0xFFFFFF, 0) : null;
         }
+    }
+
+    private boolean healer(int i) {
+        if (state.heart(i)) return true;
+        for (LevelMap.Healing h : here.healing) if (h.person.equals(state.person(i)) && h.matters(state)) return true;
+        return false;
+    }
+
+    private boolean heals(LevelMap.Room r) {
+        if (r == here) return healing;
+        for (LevelMap.Healing h : r.healing) if (h.matters(state)) return true;
+        return false;
+    }
+
+    private void heal(Scene s, Plan p, Storeys g, float x, float y, float z, int was, float u) {
+        healing = true;
+        if (s.art.containsKey(HEART)) stand(p, g, s.art.get(HEART), x, y, z, HEART_TALL * u, 0, 0, was, u);
+    }
+
+    private void stand(Plan p, Storeys g, Bitmap icon, float wx, float wy, float wz, float tall, float left, float up, int was, float u) {
+        float x = p.px(wx) - left * tall, y = p.py(wz) - up * tall;
+        int storey = g.storey(wx, wy, wz, 0, 0);
+        boolean faint = g.hides(p, wx, wy, wz);
+        Marker same = joined(people, crowd, icon, x, y, 50 * u * gather, storey);
+        if (same != null) {
+            same.faint &= faint;
+            return;
+        }
+        if (crowd == people.size()) people.add(new Marker());
+        Marker k = people.get(crowd++);
+        if (crowd > was || Math.hypot(k.x - x, k.y - y) > 80 * u) {
+            k.shownX = LOST;
+            k.strength = faint ? FAINT : 1;
+        }
+        k.storey = storey;
+        k.faint = faint;
+        k.icon = icon;
+        k.heart = icon == scene.art.get(HEART);
+        k.paint = paint;
+        k.tall = tall;
+        k.reach = tall * .45f;
+        k.x = x;
+        k.y = y;
+        k.n = 1;
     }
 
     private Marker any(int i) { return i < markers.size() ? markers.get(i) : people.get(i - markers.size()); }
@@ -1625,7 +1675,7 @@ final class LevelHud {
             c.save();
             c.rotate(k.turn, k.shownX, k.shownY);
         }
-        if (k.spot) image(c, k.icon, k.shownX, k.shownY, k.tall + PIN * .22f * u, .5f, .5f, dark, at);
+        if (k.spot || k.heart) image(c, k.icon, k.shownX, k.shownY, k.tall + PIN * .22f * u, .5f, .5f, dark, at);
         image(c, k.icon, k.shownX, k.shownY, k.tall, .5f, .5f, k.paint, at);
         if (k.turn != 0) c.restore();
         if (k.count != null && k.spot) image(c, k.count, k.shownX, k.shownY, k.tall * .85f, .5f, .5f, paint, at);
@@ -1659,9 +1709,11 @@ final class LevelHud {
         return t;
     }
 
-    private void stampSpot(Scene s, float x, float y, float tall) {
-        stamp(s.art.get(SPOT), x, y, tall * 1.22f, .5f, dark);
-        stamp(s.art.get(SPOT), x, y, tall, .5f, paint);
+    private void stampSpot(Scene s, float x, float y, float tall) { stampRimmed(s.art.get(SPOT), x, y, tall); }
+
+    private void stampRimmed(Bitmap icon, float x, float y, float tall) {
+        stamp(icon, x, y, tall * 1.22f, .5f, dark);
+        stamp(icon, x, y, tall, .5f, paint);
     }
 
     private void stampLevel(Scene s, float u) {
@@ -1689,6 +1741,7 @@ final class LevelHud {
                 stamp(star(s, m, got), at, starY, 28 * u, .5f, paint);
                 at -= 24 * u;
             }
+            if (heals(r) && s.art.containsKey(HEART)) stampRimmed(s.art.get(HEART), at, starY, 28 * u);
             if (left && shown[1]) stampSpot(s, spotX, spotY, 24 * u);
         }
     }

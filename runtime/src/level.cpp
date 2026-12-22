@@ -10,7 +10,8 @@
 
 namespace level {
 namespace {
-constexpr uint32_t kPosition = 0x288, kPersonName = 0x56C;
+constexpr uint32_t kPosition = 0x288, kPersonName = 0x56C, kBody = 0x76C, kItemData = 0x9A4;
+constexpr uint32_t kListed = 512;
 std::atomic<uint32_t> g_course{0};
 std::atomic<bool> g_wanted{false};
 std::mutex g_mutex;
@@ -46,12 +47,12 @@ bool elsewhere() {
 bool shown(uint32_t person) {
     for (uint32_t at : {0x944u, 0x948u})
         if (uint32_t part = ld32(person + at); ok(part) && ld8(part + 0x1C8)) return follow(part + 0xF0, {}) && ld8(ld32(part + 0xF0) + 0xE4);
-    uint32_t body = ld32(person + 0x940), model = ok(body) && ld8(body) ? ld32(body + 0xF4) : ld32(person + 0x76C);
+    uint32_t body = ld32(person + 0x940), model = ok(body) && ld8(body) ? ld32(body + 0xF4) : ld32(person + kBody);
     return ok(model) && ld8(model + 0xE4);
 }
 
 void read_state(const char* map) {
-    static const release::Data kPlayers{0x100B5EF0}, kPeopleList{0x100B5F00}, kFlags{0x100B5F58};
+    static const release::Data kPlayers{0x100B5EF0}, kPeopleList{0x100B5F00}, kItems{0x100B5F18}, kFlags{0x100B5F58};
     memset(g_state, 0, sizeof(g_state));
     if (elsewhere()) {
         g_state[kElsewhereAt] = 1;
@@ -67,14 +68,25 @@ void read_state(const char* map) {
         memcpy(g_state + kFlagsAt, ppc_ptr(flags + 0x500), kFlagBytes);
         memcpy(g_state + kScoresAt, ppc_ptr(flags), kScoreBytes);
     }
-    uint32_t manager = follow(kPeopleList, {}), list = manager ? ld32(manager + 0xC) : 0, count = 0;
-    for (uint32_t i = 0; ok(list) && i < ld32(manager + 0x10) && i < kPeople; i++) {
-        uint32_t entry = ld32(list + 4 * i), person = ok(entry) ? ld32(entry) : 0, name = ok(person) ? ld32(person + kPersonName) : 0;
-        if (!ok(name) || ldf32(person + kPosition + 4) < -500 || !shown(person)) continue;
+    uint32_t count = 0;
+    auto put = [&](uint32_t who, const char* name) {
         uint8_t* out = g_state + kPeopleAt + kPerson * count++;
-        const char* from = (const char*)ppc_ptr(name);
-        memcpy(out, from, strnlen(from, kPerson - 13));
-        memcpy(out + kPerson - 12, ppc_ptr(person + kPosition), 12);
+        memcpy(out, name, strnlen(name, kPerson - 13));
+        memcpy(out + kPerson - 12, ppc_ptr(who + kPosition), 12);
+    };
+    for (uint32_t from : {(uint32_t)kItems, (uint32_t)kPeopleList}) {
+        uint32_t manager = follow(from, {}), list = manager ? ld32(manager + 0xC) : 0;
+        for (uint32_t i = 0; ok(list) && i < ld32(manager + 0x10) && i < kListed && count < kPeople; i++) {
+            uint32_t who = follow(list + 4 * i, {0});
+            if (!who || ldf32(who + kPosition + 4) < -500) continue;
+            if (from == kItems) {
+                uint32_t id = follow(who + kItemData, {0}), body = ld32(who + kBody);
+                const char* name = id ? (const char*)ppc_ptr(id) : "";
+                if (!strncmp(name, "IC_HEART", 8) && strcmp(name, "IC_HEART_CONTAINER") && ok(body) && ld8(body + 0xE4)) put(who, name);
+            } else if (uint32_t name = ld32(who + kPersonName); ok(name) && shown(who)) {
+                put(who, (const char*)ppc_ptr(name));
+            }
+        }
     }
     put32(g_state + kCountAt, count);
 }
