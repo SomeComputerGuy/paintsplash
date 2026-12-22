@@ -1,5 +1,6 @@
 #include "one_picture.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -12,7 +13,8 @@
 
 namespace one_picture {
 namespace {
-constexpr size_t kFileSize = 12, kByte = 4;
+constexpr size_t kFileSize = 12, kByte = 4, kButtonsByte = 5, kControls = 8;
+constexpr uint8_t kGiven = 1, kChosen = 2;
 const char* const kFile = "/vol/save/user/cf.bin";
 
 constexpr std::chrono::seconds kSettle{2};
@@ -43,6 +45,26 @@ uint32_t drawing(uint32_t scenes, const char* name) {
     return 0;
 }
 
+void give_buttons(uint32_t settings, uint32_t live, bool on) {
+    const uint8_t mark = ld8(live + kButtonsByte);
+    const uint32_t type = ld32(live + kControls);
+    auto set = [&](uint32_t now, uint32_t saved, uint8_t how) {
+        const uint32_t copy = settings + 4;
+        st32(live + kControls, now);
+        st8(live + kButtonsByte, how);
+        st32(copy + kControls, saved);
+        st8(copy + kButtonsByte, how);
+    };
+    const uint32_t saved = ld32(settings + 4 + kControls);
+    if (!on) {
+        if (mark) mark == kGiven ? set(0, 0, 0) : set(type, saved, 0);
+    } else if (!mark && !type) {
+        set(1, saved ? saved : 1, kGiven);
+    } else if (mark == kGiven && type != 1) {
+        set(type, 0, kChosen);
+    }
+}
+
 bool can_switch(uint32_t s) {
     using namespace game_state;
     return (s & kTitle) || ((s & kReady) && !(s & (kMenu | kBattle | kCutout)));
@@ -67,6 +89,7 @@ void on_swap() {
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0, scenes = ld32(kScenes);
     if (!ok(live) || !ok(scenes)) return;
     const uint8_t now = ld8(live + kByte);
+    give_buttons(settings, live, now == kOurs || (now && on));
     const uint32_t state = game_state::now();
     started = started || (state & (game_state::kTitle | game_state::kPlaying));
     if (on && !now && !started) {
@@ -96,9 +119,11 @@ void after_read(const std::string& path, uint8_t* data, size_t size) {
 }
 
 std::vector<uint8_t> for_file(const std::string& path, const uint8_t* data, size_t size) {
-    if (!is_settings(path, size) || data[kByte] != kOurs) return {};
+    if (!is_settings(path, size) || (data[kByte] != kOurs && !data[kButtonsByte])) return {};
     std::vector<uint8_t> b(data, data + size);
-    b[kByte] = players_choice();
+    if (b[kByte] == kOurs) b[kByte] = players_choice();
+    if (b[kButtonsByte] == kGiven) std::fill_n(b.begin() + kControls, 4, 0);
+    b[kButtonsByte] = 0;
     return b;
 }
 }
