@@ -46,6 +46,7 @@ std::string text(const Bytes& b, uint64_t at) {
     return std::string(b.begin() + at, b.begin() + end);
 }
 constexpr float kNowhere = -1000, kBeside = 20;
+constexpr int32_t kKeptFlags = 20000;
 
 bool starts(const std::string& s, const char* with) { return s.compare(0, strlen(with), with) == 0; }
 std::string lower(std::string s) {
@@ -1192,11 +1193,44 @@ struct Opens {
     const char *room, *exit, *when;
 };
 constexpr Opens kOpens[] = {
+    {"Fld_B2_BigWave", "Bero_SE01", "gf_b2_sailing_event_flg"},
+    {"Fld_B2_SeaFestival", "Bero_E01", "gate_01"},
+    {"Fld_B3_Front", "Bero_N01", "white51"},
+    {"Fld_B3_SecondFloor", "Door_01", "cf_b3_cut201_flg | gf_b3_ghostcollected_flg"},
+    {"Fld_B3_SecondFloor", "Door_02", "cf_b3_blockbreak202_flg | gf_b3_ghostcollected_flg"},
+    {"Fld_B3_ThirdFloor", "Door_01", "!cf_b3_301cleanknpinroom_flg"},
+    {"Fld_B3_Room302", "Bero_S02", "cf_b3_movebed302_flg | gf_b3_ghostcollected_flg"},
+    {"Fld_B4_BaseGate", "Bero_N01", "#8801"},
+    {"Fld_BB_TrainingRoom", "Dokan01", "#9004"},
+    {"Fld_GB_CircusTent", "Bero_N01", "gf_gb_circustent_isopened"},
+    {"Fld_KP_EntranceHall", "Bero_S02", "gs_kp_stage_flg=4 | gs_kp_stage_flg=0-6 cf_kp_runpitfall_flg"},
+    {"Fld_KP_EntranceHall", "Bero_S04", "gs_kp_stage_flg=6 !gf_kp_entrancehalltopaintwave_flg"},
+    {"Fld_O2_TogeEntrance", "Bero_N01", "gf_o2_togezogate_flg"},
+    {"Fld_O3_CraneArea", "Bero_W01", "gf_ext_o2_locomotivedeparture"},
+    {"Fld_O4_VipRoom", "Bero_W01", "gf_o4_clear_viproom_flg"},
+    {"Fld_RB_WhiteBackGround", "Bero_N01", "gf_rb_hugewhite_repair_flg"},
+    {"Fld_RB_WhiteBackGround", "Bero_N02", "gf_rb_hugewhite_repair_flg"},
+    {"Fld_V3_KinopioHouse", "Dokan01", "white01"},
+    {"Fld_V3_KinopioRoom", "Bero_NE01", "?"},
+    {"Fld_V3_KinopioRoom", "Door_KnobLA1", "gs_v3_whirlingwave_flg=2-255"},
+    {"Fld_Y2_GiantGate", "Bero_N01", "gs_y2_giantgate_flg=6-255"},
+    {"Fld_YB_ElevatorHall", "Door_05", "gf_yb_room4box_flg"},
+    {"Fld_YB_ReceptionDesk", "Bero_E01", "gf_yb_battleroyalentry_flg | gf_yb_bossbattlewin_flg | gf_yb_rece1_flg"},
+    {"Fld_YB_WaitingRoom4", "Bero_S04", "gf_yb_room4box_flg"},
     {"Fld_B1_CaveEntrance", "Dokan01", "gs_b1_dokanevent_flg=4-99"},
     {"Fld_B3_Front", "Bero_E02", "?"},
     {"Fld_G2_AntsLine", "Dokan01", "gf_g2_minidokan_flg"},
     {"Fld_G2_BigTurnip", "Dokan01", "gf_g2_bigturnippulldokan_flg"},
-    {"Fld_KP_EntranceHall", "Bero_N01", "gs_kp_stage_flg=0-11"},
+    {"Fld_KP_EntranceHall", "Bero_N01", "gs_kp_stage_flg=7-11 gf_kp_opendoor_flg"},
+    {"Fld_KP_EntranceHall", "Dokan01", "?"},
+    {"Fld_KP_PaintWave", "Bero_W01", "?"},
+    {"Fld_KP_ProductionLine", "Bero_E01", "?"},
+    {"Fld_V4_ToudaiPort", "DoorA00", "gs_v4_eventphase=3-255"},
+    {"Fld_V4_Waterfall", "Bero_E01", "gs_v4_eventphase=5-255"},
+    {"Fld_VB_OtakaraPort", "Bero_W01", "gf_vb_dokuroholer_flg"},
+    {"Fld_VB_OtakaraPort", "Bero_E01", "gf_vb_dokuroholel_flg"},
+    {"Fld_VB_OtakaraPort", "Dokan01", "gf_vb_flipdokan_flg"},
+    {"Fld_VB_OtakaraRoom", "Bero_S01", "gf_vb_treasureboxa_flg"},
     {"Fld_KP_EntranceHall", "Bero_S01", "gs_kp_stage_flg=0-6 | gs_kp_stage_flg=12-99"},
     {"Fld_O1_DigSite", "Bero_W02", "gs_o1_eventstep_flg=10-99"},
     {"Fld_O4_Hall", "Bero_N01", "gf_o4_garcon_move_door_flg"},
@@ -1213,7 +1247,6 @@ constexpr Opens kOpens[] = {
     {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
 };
 
-constexpr int32_t kKeptFlags = 20000;
 constexpr const char *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A";
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
     {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
@@ -1254,7 +1287,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         Elf e(unpacked(data + "data_switch_data.elf.lz"));
         for (auto [table, to] : {std::pair{"gfSwitchTable__4data", &flags}, {"cfSwitchTable__4data", &flags}, {"gsSwitchTable__4data", &scores}}) {
             Elf::Symbol s = e.symbol(table);
-            for (uint32_t i = 0; i + 8 <= s.size; i += 8) to->emplace(lower(e.string(s.at + i)), (int32_t)e.word(s.at + i + 4));
+            const int32_t first = table[0] == 'c' ? kKeptFlags : 0;
+            for (uint32_t i = 0; i + 8 <= s.size; i += 8) to->emplace(lower(e.string(s.at + i)), first + (int32_t)e.word(s.at + i + 4));
         }
     }
     auto score = [&](const std::string& name) {
