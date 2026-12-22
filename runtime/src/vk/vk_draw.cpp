@@ -138,7 +138,7 @@ static uint64_t g_fast_draws, g_slow_draws;  // draws through the fast path (sta
 // byte-identical to an earlier copy in the same submission reuses it (the same mesh or uniform block
 // drawn many times). The comparison reads cached upload memory, much cheaper than another copy.
 struct SubmissionCopies {
-    struct Copy { Upload u; uint32_t gen; bool verified = false; };
+    struct Copy { Upload u; uint64_t gen; bool verified = false; };
     FlatTable<Copy> map;
     uint64_t serial = ~0ull;
 };
@@ -179,7 +179,7 @@ static Upload copy_tracked(SubmissionCopies& c, uint32_t addr, uint32_t size, Vk
         // the check reads the copy back: only from cached upload memory (uncached reads are ~100x
         // slower; original project 3563e7f)
         bool verify = R.uploadCached && !it->verified && ((addr >> 6) + R.frame) % 16 == 0;
-        const uint32_t gen = memw::now();
+        const uint64_t gen = memw::now();
         if (!verify || memcmp(it->u.ptr, src, size) == 0) {
             if (verify) {
                 it->verified = true;
@@ -198,7 +198,7 @@ static Upload copy_tracked(SubmissionCopies& c, uint32_t addr, uint32_t size, Vk
                 addr, size, at, (unsigned long long)R.frame);
         }
     }
-    uint32_t gen = memw::now();  // before the copy: a write during it makes the next use copy again
+    uint64_t gen = memw::now();  // before the copy: a write during it makes the next use copy again
     Upload u = upload_alloc(size, align);
     memcpy(u.ptr, src, size);
     copied += size;
@@ -225,7 +225,7 @@ static uint64_t program_sample(const uint8_t* p, uint32_t size) {
 // the render thread (lookups that miss the CPU caches). A hash stays valid here while the game hasn't
 // written the program's pages since (mem_writes.h, as vertex buffers); each program still goes
 // through the map's check on one frame in 16 (spread by address), counting what the tracking missed.
-struct ProgramHot { uint32_t addr = 0, size = 0, gen = 0; uint64_t frame = ~0ull, hash = 0; };
+struct ProgramHot { uint32_t addr = 0, size = 0; uint64_t gen = 0, frame = ~0ull, hash = 0; };
 static ProgramHot g_program_hot[4096];
 // two slots per address (~1600 programs a frame collide often in one): its own, else the less recently used
 static ProgramHot& program_hot(uint32_t addr) {
@@ -246,7 +246,7 @@ static uint64_t program_hash(uint32_t addr, uint32_t size) {
         return hot.hash;
     }
     g_program_map_lookups++;
-    const uint32_t gen = memw::now();  // before reading: a write during it makes the next use check again
+    const uint64_t gen = memw::now();  // before reading: a write during it makes the next use check again
     auto& e = g_program_hashes[addr];
     if (!(e.size == size && e.frame == R.frame)) {
         const uint8_t* p = (const uint8_t*)mem::ptr(addr);
@@ -3358,8 +3358,8 @@ struct Arena {
     bool tried = false;
 };
 Arena A;
-struct Kept { uint32_t off, cls, n, gen, prim, indexType; VkPrimitiveTopology type; uint64_t used; uint32_t elem = 4; };
-struct Seen { uint32_t gen; uint64_t frame; uint8_t drops; };
+struct Kept { uint32_t off, cls, n; uint64_t gen; uint32_t prim, indexType; VkPrimitiveTopology type; uint64_t used; uint32_t elem = 4; };
+struct Seen { uint64_t gen, frame; uint8_t drops; };
 std::unordered_map<uint64_t, Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
 uint64_t lastSweep = 0;
@@ -3429,7 +3429,7 @@ static bool build_indices_native(uint32_t prim, uint32_t count, uint32_t indexTy
 }
 
 static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, DrawIndices& out) {
-    struct Entry { DrawIndices d; uint32_t prim, indexType, gen; };
+    struct Entry { DrawIndices d; uint32_t prim, indexType; uint64_t gen; };
     static FlatTable<Entry> cache;
     static uint64_t serial = ~0ull;
     static std::vector<uint32_t> tmp;  // render thread; storage reused across draws
@@ -3470,7 +3470,7 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
             Kept& e = k->second;
             bool same = memw::unchanged_since(indexAddr, bytes, e.gen);
             if (same && e.used != R.frame && ((indexAddr >> 6) + R.frame) % 16 == 0) {  // compared now and then, as kept vertices
-                const uint32_t gen = memw::now();
+                const uint64_t gen = memw::now();
                 VkPrimitiveTopology t;
                 if (e.elem == 4) {
                     same = build_indices(prim, count, indexType, indexAddr, tmp, t) && tmp.size() == e.n &&
@@ -3497,7 +3497,7 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
             sn = {memw::now(), R.frame, (uint8_t)std::min(255, sn.drops + 1)};
         }
     }
-    uint32_t gen = memw::now();  // before reading: a write during it makes the next use convert again
+    uint64_t gen = memw::now();  // before reading: a write during it makes the next use convert again
     const uint8_t* raw = nullptr;
     uint32_t rawBytes = 0;
     if (native) {
@@ -4563,8 +4563,8 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     handled = false;
     const bool on = g_keep_vertices;
     if (!on || size < 1024) return {};
-    struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint32_t gen; uint64_t used; };
-    struct Seen { uint32_t gen; uint64_t frame; uint8_t drops; };
+    struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint64_t gen, used; };
+    struct Seen { uint64_t gen, frame; uint8_t drops; };
     static std::unordered_map<uint64_t, Kept> kept;
     static std::unordered_map<uint64_t, Seen> seen;
     static uint64_t lastSweep = 0;
@@ -4594,7 +4594,7 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     if (k != kept.end()) {
         bool same = memw::unchanged_since(addr, size, k->second.gen);
         if (same && R.uploadCached && k->second.used != R.frame && ((addr >> 6) + R.frame) % 16 == 0) {
-            const uint32_t gen = memw::now();
+            const uint64_t gen = memw::now();
             if (memcmp(k->second.ptr, mem::ptr(addr), size) != 0) {
                 g_stale_reuses++;
                 same = false;
@@ -4652,7 +4652,7 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
 }
 
 static Upload vertex_buffer(uint32_t addr, uint32_t size) {
-    struct Shared { Upload u; uint32_t gen; };
+    struct Shared { Upload u; uint64_t gen; };
     static std::unordered_map<uint64_t, Shared> shared;
     static uint64_t sharedSerial = ~0ull;
     bool kept;
@@ -4675,7 +4675,7 @@ static Upload vertex_buffer(uint32_t addr, uint32_t size) {
                                    : R.uploadCached && memcmp(it->second.u.ptr, mem::ptr(addr), size) == 0;
         if (same) return it->second.u;
     }
-    uint32_t gen = memw::now();  // before the copy: a write during it makes the next use copy again
+    uint64_t gen = memw::now();  // before the copy: a write during it makes the next use copy again
     Upload u = upload(mem::ptr(addr), size, 16);
     g_bytes_vtx_shared += size;
     shared[key] = {u, gen};

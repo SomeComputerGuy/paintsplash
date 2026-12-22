@@ -6,7 +6,7 @@
 struct GuestPicture {
     uint64_t seq = 0;
     uint64_t hash = 0;
-    uint32_t gen = 0;
+    uint64_t gen = 0;
 
     static uint64_t mix(uint64_t h, uint64_t w) {
         h = (h ^ w) * 0x100000001B3ull;

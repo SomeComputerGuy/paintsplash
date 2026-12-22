@@ -86,7 +86,7 @@ struct Surface {
     uint64_t lastCheckedFrame = ~0ull;
     uint64_t lastSampledFrame = 0;  // CPU textures: the last frame a draw sampled it (evict_unused_textures)
     uint64_t sparseHash = 0;   // cheap per-frame change check (a few hundred samples)
-    uint32_t checkGen = 0;     // write tracking (mem_writes.h) when the contents were last compared
+    uint64_t checkGen = 0;     // write tracking (mem_writes.h) when the contents were last compared
     uint32_t dataSize = 0;     // base level size in guest memory
     bool dirty = true;         // new, or invalidated by the game: do a full check
     FormatInfo fmt;

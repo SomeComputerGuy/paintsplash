@@ -9,6 +9,6 @@
 namespace memw {
 void mark(uint32_t addr, uint32_t size);
 void mark_all();  // everything may have changed (a save state was loaded)
-uint32_t now();   // take before copying; compare with unchanged_since afterwards
-bool unchanged_since(uint32_t addr, uint32_t size, uint32_t gen);
+uint64_t now();   // take before copying; compare with unchanged_since afterwards
+bool unchanged_since(uint32_t addr, uint32_t size, uint64_t gen);
 }  // namespace memw

@@ -1096,7 +1096,7 @@ static Surface* check_texture(Surface* s) {
             const bool verify = forced || ((R.frame + (s->addr >> 12)) & 15) == 0;
             const bool tracked = g_track_texture_writes && memw::unchanged_since(s->addr, s->dataSize, s->checkGen);
             if (tracked && !verify) return s;
-            const uint32_t gen = memw::now();  // before reading
+            const uint64_t gen = memw::now();  // before reading
             uint64_t h = sparse_hash(s);
             if (h != s->sparseHash) {
                 full = true;
@@ -1107,7 +1107,7 @@ static Surface* check_texture(Surface* s) {
         }
         if (full) {
             g_stat_full_checks++;
-            const uint32_t gen = memw::now();
+            const uint64_t gen = memw::now();
             upload_surface(s);
             s->sparseHash = sparse_hash(s);
             s->checkGen = gen;
