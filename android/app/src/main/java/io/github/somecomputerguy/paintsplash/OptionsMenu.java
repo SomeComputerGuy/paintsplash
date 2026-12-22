@@ -1557,7 +1557,8 @@ final class OptionsMenu extends Dialog {
             boolean look = MenuRules.lookLive(bottom, a.menuBottom(), a.drcShape());
             indentNext = true;
             choice(R.string.opt_menu_button_look, look ? R.string.opt_menu_button_look_hint
-                    : bottom && a.menuBottom() && a.drcShape() == DrcShape.EXTEND ? R.string.opt_menu_button_look_extend_hint
+                    : !bottom ? R.string.opt_second_screen_off_hint
+                    : a.menuBottom() ? R.string.opt_menu_button_look_extend_hint
                     : R.string.opt_menu_button_look_off_hint,
                     a.getResources().getStringArray(R.array.menu_button_looks), MenuRules.look(bottom, a.menuBottom(), a.drcShape(), MenuArt.buttonLook(a.prefs)), a::setMenuButtonLook);
             if (!look) dimLast();
