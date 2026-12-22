@@ -2134,7 +2134,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
             KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, work);
             if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-                if (k.getAction() == KeyEvent.ACTION_UP) workCancel.performClick();
+                if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();
+                workBackDown = k.getAction() == KeyEvent.ACTION_DOWN;
                 return true;
             }
             return k == null || super.dispatchKeyEvent(k);
@@ -2167,6 +2168,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         return super.dispatchKeyEvent(e);
     }
+
+    private boolean workBackDown;
 
     private static final long HOLD_MS = 600;
     private final android.os.Handler keyHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -2795,12 +2798,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startPicker(i, PICK_ARCHIVE_FILES);
+        startPicker(inDownload(i), PICK_ARCHIVE_FILES);
+    }
+
+    private static Intent inDownload(Intent i) {
+        return i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + android.os.Environment.DIRECTORY_DOWNLOADS));
     }
 
     private boolean hasTreePicker() { return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager()) != null; }
 
-    private void pickArchiveFolder() { startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_ARCHIVE_FOLDER); }
+    private void pickArchiveFolder() { startPicker(inDownload(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)), PICK_ARCHIVE_FOLDER); }
 
     private void extractFromFolder(android.net.Uri tree) {
         new Thread(() -> {
