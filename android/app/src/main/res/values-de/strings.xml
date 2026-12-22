@@ -122,7 +122,7 @@
     <string name="opt_drc_display">GamePad-Bildschirm</string>
     <string name="opt_drc_display_hint">Wohin das GamePad-Bild kommt, wenn ein zweiter Bildschirm verbunden ist. Bei einem Fernseher das TV-Bild dorthin legen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
-    <string name="opt_drc_shape_hint">Einpassen: GamePad-Bild in 16:9 mit Balken. Strecken: füllt den Bildschirm. Erweitern: füllt den Rest mit Spielgrafik.</string>
+    <string name="opt_drc_shape_hint">Anpassen: GamePad-Bild in 16:9 mit Balken. Strecken: füllt den Bildschirm. Erweitern: füllt den Rest mit Spielgrafik.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
     <string name="opt_dyn_res_hint">Senkt die Auflösung, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht</string>
     <string name="opt_export">Speicherstände und Einstellungen sichern</string>
