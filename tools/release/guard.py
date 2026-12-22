@@ -52,22 +52,29 @@ def check(name, data, problems):
         problems.append(name + ": key-like string")
 
 
-def check_library(path, names, problems):
+def check_library(path, names, abi, problems):
+    wanted = ["lib/%s/libpaintsplash.so" % abi] if abi else LIBRARIES
     found = [lib for lib in LIBRARIES if lib in names]
-    if len(found) != 1:
-        problems.append(path + ": needs exactly one of " + ", ".join(LIBRARIES) + ", has " + (", ".join(found) or "none"))
+    if len(found) != 1 or found[0] not in wanted:
+        problems.append(path + ": needs exactly one of " + ", ".join(wanted) + ", has " + (", ".join(found) or "none"))
+    abis = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and n.endswith(".so")})
+    if len(abis) > 1:
+        problems.append(path + ": libraries for more than one processor: " + ", ".join(abis))
 
 
 def main(paths):
-    if not paths:
-        print("usage: guard.py ARTIFACT...")
+    abi = None
+    if paths[:1] == ["--abi"]:
+        abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
+    if not paths or abi == "":
+        print("usage: guard.py [--abi arm64-v8a|x86_64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:
         if zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as z:
                 names = z.namelist()
-                check_library(path, names, problems)
+                check_library(path, names, abi, problems)
                 for name in names:
                     check(name, z.read(name), problems)
         elif os.path.isdir(path):
@@ -79,7 +86,7 @@ def main(paths):
                     rels.append(rel)
                     with open(full, "rb") as fh:
                         check(rel, fh.read(), problems)
-            check_library(path, rels, problems)
+            check_library(path, rels, abi, problems)
         else:
             problems.append(path + ": not a zip or directory")
     for p in problems:
