@@ -209,7 +209,7 @@ bool goal(const std::string& name) { return starts(name, "GoalStar") && name.fin
 
 bool event(const std::string& way) {
     if (way == "Elevator") return false;
-    for (const char* s : {"Elev", "Time", "Clean", "Ev"})
+    for (const char* s : {"Elev", "Time", "Clean", "Ev", "B3Clear", "V4Paper"})
         if (starts(way, s)) return true;
     return way.find("PenkiStar") != std::string::npos;
 }
@@ -1247,7 +1247,7 @@ constexpr Opens kOpens[] = {
     {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
 };
 
-constexpr const char *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A";
+constexpr const char *kEvent = "\u30A4", *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A";
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
     {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
     {"Fld_R1_KinopioRoom", "gf_r1_knpdrawer_flg"},
@@ -1388,6 +1388,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
     };
     std::map<std::string, int> index;
+    std::set<std::string> placed;
     for (const auto& [id, exits] : ways) {
         for (const Placed& p : people[id])
             if (!person(p.id)) card(p.id);
@@ -1559,6 +1560,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (starts(p.id, "REAL_WASHER") && european != starts(language, "EU_")) continue;
                 if (const int32_t f = things[id + end][p.name]; f < 0 || found.insert(f).second) mark(Thing, p.at, f);
             }
+        for (const Way& w : exits)
+            if (at.count(w.name)) placed.insert(id + ':' + w.name);
         constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM", "R"};
         bool together = id == "Fld_OB_StartingStation";
         for (const char* end : kGroups)
@@ -1746,7 +1749,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         if (a == index.end()) continue;
         for (const Way& w : exits) {
             auto b = index.find(base(w.to));
-            if (b == index.end() || b == a || (event(w.name) && !starts(w.name, "Evt"))) continue;
+            if (b == index.end() || b == a || (event(w.name) && !starts(w.name, "Evt")) || !(starts(w.kind, kEvent) || placed.count(id + ':' + w.name) || placed.count(w.to))) continue;
             if (!joined.insert(std::minmax(a->second, b->second)).second) continue;
             float turn = w.angle * 3.14159265f / 180;
             links.push_back({a->second, b->second, std::sin(turn), std::cos(turn)});
