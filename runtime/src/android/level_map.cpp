@@ -1312,6 +1312,7 @@ constexpr Opens kOpens[] = {
     {"Fld_O2_TogeEntrance", "Bero_N01", "gf_o2_togezogate_flg"},
     {"Fld_O3_CraneArea", "Bero_W01", "gf_ext_o2_locomotivedeparture"},
     {"Fld_O4_VipRoom", "Bero_W01", "gf_o4_clear_viproom_flg"},
+    {"Fld_OB_StartingStation", "Bero_E01", "gs_ob_forceevent_flg=0-14"},
     {"Fld_RB_WhiteBackGround", "Bero_N01", "gf_rb_hugewhite_repair_flg"},
     {"Fld_RB_WhiteBackGround", "Bero_N02", "gf_rb_hugewhite_repair_flg"},
     {"Fld_V3_KinopioHouse", "Dokan01", "white01"},
