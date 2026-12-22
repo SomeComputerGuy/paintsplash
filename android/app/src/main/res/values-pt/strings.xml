@@ -136,6 +136,7 @@
     <string name="opt_layout_hint">Inserido: a outra imagem pequena em cima ao centro. GamePad no +: carrega em + para o ver. A pedido: um botão no ecrã mostra-o.</string>
     <string name="layout_on_select">GamePad no Select</string>
     <string name="opt_layout_select_hint">Inserido: a outra imagem pequena em cima ao centro. GamePad no Select: carrega em Select para o ver. A pedido: um botão no ecrã mostra-o.</string>
+    <string name="opt_group_level">Nível</string>
     <string name="opt_world_map">Voltar ao mapa do mundo</string>
     <string name="opt_world_map_hint">Sai deste nível; o jogo pergunta antes. Manter Start premido faz o mesmo.</string>
     <string name="btn_swap_pictures">Trocar imagem TV / GamePad</string>

@@ -140,6 +140,7 @@
     <string name="opt_layout_hint">Riquadro: l\'altra immagine piccola in alto al centro. GamePad su +: premi + per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
     <string name="layout_on_select">GamePad su Select</string>
     <string name="opt_layout_select_hint">Riquadro: l\'altra immagine piccola in alto al centro. GamePad su Select: premi Select per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
+    <string name="opt_group_level">Livello</string>
     <string name="opt_world_map">Vai alla mappa del mondo</string>
     <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Tenere premuto Start fa lo stesso.</string>
     <string name="btn_swap_pictures">Scambia immagine TV / GamePad</string>

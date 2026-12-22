@@ -136,6 +136,7 @@
     <string name="opt_layout_hint">Inzet: het andere beeld klein midden boven. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
     <string name="layout_on_select">GamePad op Select</string>
     <string name="opt_layout_select_hint">Inzet: het andere beeld klein midden boven. GamePad op Select: druk op Select om het te zien. Op aanvraag: een schermknop toont het.</string>
+    <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Start ingedrukt houden doet hetzelfde.</string>
     <string name="btn_swap_pictures">Tv- en GamePad-beeld wisselen</string>

@@ -140,6 +140,7 @@
     <string name="opt_layout_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
     <string name="layout_on_select">GamePad en Select</string>
     <string name="opt_layout_select_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en Select: pulsa Select para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
+    <string name="opt_group_level">Nivel</string>
     <string name="opt_world_map">Ir al mapa del mundo</string>
     <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. Mantener Start hace lo mismo.</string>
     <string name="btn_swap_pictures">Cambiar imagen TV / GamePad</string>

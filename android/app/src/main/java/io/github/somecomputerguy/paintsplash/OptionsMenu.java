@@ -1135,7 +1135,10 @@ final class OptionsMenu extends Dialog {
     static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
 
     private void saves() {
-        if (a.canGoToWorldMap()) submenu(R.string.opt_world_map, R.string.opt_world_map_hint, "", a::goToWorldMap);
+        if (a.canGoToWorldMap()) {
+            group(R.string.opt_group_level);
+            submenu(R.string.opt_world_map, R.string.opt_world_map_hint, "", a::goToWorldMap);
+        }
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);
         int minutes = Native.getOption("auto_state");

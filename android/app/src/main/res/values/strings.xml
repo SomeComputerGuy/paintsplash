@@ -142,6 +142,7 @@
     <string name="opt_layout_hint">Inset: the other picture small at the top. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
     <string name="layout_on_select">GamePad on Select</string>
     <string name="opt_layout_select_hint">Inset: the other picture small at the top. GamePad on Select: press Select to see it. On demand: a screen button shows it.</string>
+    <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Go to the world map</string>
     <string name="opt_world_map_hint">Leaves this level; the game asks first. Holding Start does the same.</string>
     <string name="btn_swap_pictures">Swap TV and GamePad picture</string>

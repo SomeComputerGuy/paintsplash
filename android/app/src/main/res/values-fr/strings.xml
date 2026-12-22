@@ -140,6 +140,7 @@
     <string name="opt_layout_hint">Incrusté : l\'autre image en petit en haut au centre. GamePad sur + : appuyez sur + pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>
     <string name="layout_on_select">GamePad sur Select</string>
     <string name="opt_layout_select_hint">Incrusté : l\'autre image en petit en haut au centre. GamePad sur Select : appuyez sur Select pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>
+    <string name="opt_group_level">Niveau</string>
     <string name="opt_world_map">Retour à la carte du monde</string>
     <string name="opt_world_map_hint">Quitte ce niveau ; le jeu demande d\'abord. Un appui long sur Start fait la même chose.</string>
     <string name="btn_swap_pictures">Échanger image TV / GamePad</string>

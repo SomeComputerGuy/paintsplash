@@ -140,6 +140,7 @@
     <string name="opt_layout_hint">Внутри: другая картинка маленькая сверху по центру. GamePad на +: нажмите +, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
     <string name="layout_on_select">GamePad на Select</string>
     <string name="opt_layout_select_hint">Внутри: другая картинка маленькая сверху по центру. GamePad на Select: нажмите Select, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
+    <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
     <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Удержание Start делает то же самое.</string>
     <string name="btn_swap_pictures">Поменять картинки ТВ и GamePad</string>

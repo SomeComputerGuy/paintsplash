@@ -140,6 +140,7 @@
     <string name="opt_layout_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「＋でGamePad」は＋ボタンで表示、「必要なとき」は画面のボタンで表示します。</string>
     <string name="layout_on_select">SelectでGamePad</string>
     <string name="opt_layout_select_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「SelectでGamePad」はSelectで表示、「必要なとき」は画面のボタンで表示します。</string>
+    <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
     <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。Startの長押しでも同じです。</string>
     <string name="btn_swap_pictures">テレビとGamePadの画面を入れ替え</string>

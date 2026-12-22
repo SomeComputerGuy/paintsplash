@@ -140,6 +140,7 @@
     <string name="opt_layout_hint">Klein: das andere Bild klein oben in der Mitte. GamePad auf +: + drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
     <string name="layout_on_select">GamePad auf Select</string>
     <string name="opt_layout_select_hint">Klein: das andere Bild klein oben in der Mitte. GamePad auf Select: Select drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
+    <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
     <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Start gedrückt halten macht dasselbe.</string>
     <string name="btn_swap_pictures">TV- und GamePad-Bild tauschen</string>
