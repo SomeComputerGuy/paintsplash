@@ -144,6 +144,8 @@ public final class WorkService extends Service {
         handler.postDelayed(update, 1000);
     }
 
+    static int percent(long[] p) { return p[1] > 0 ? (int) Math.min(99, p[0] * 100 / p[1]) : 0; }
+
     private Notification build() {
         if (Work.running() == 0)
             return new Notification.Builder(this, CHANNEL)
@@ -156,9 +158,8 @@ public final class WorkService extends Service {
         boolean extract = Work.running() == Work.EXTRACT;
         long[] p = extract ? Native.extractProgress() : Native.compileProgress();
         long s = Work.elapsedSeconds();
-        String text = p[1] <= 0 ? (extract ? "" : getString(R.string.compile_detail_split, s / 60, s % 60)) : extract
-                ? getString(R.string.extract_detail_short, p[0] / 1048576, p[1] / 1048576)
-                : getString(R.string.compile_detail, p[0], p[1], s / 60, s % 60);
+        String text = p[1] > 0 ? getString(R.string.work_detail, percent(p), s / 60, s % 60)
+                : extract ? "" : getString(R.string.compile_detail_split, s / 60, s % 60);
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)

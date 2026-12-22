@@ -339,7 +339,6 @@
     <string name="setup_extract_folder">Kies je spelmap</string>
     <string name="extract_missing">Kies een Cemu-archief van je spel (.wua):\n\n%1$s het archief (.wua)\n\nAls de kiezer je bestand niet toont, verplaats het naar de map Download en open Downloads in de kiezer.</string>
     <string name="extract_running">Spel uitpakken...</string>
-    <string name="extract_detail">%1$d / %2$d MB · %3$.0f MB/s</string>
     <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">Spelinstallatie</string>
     <string name="work_extracting">Spelbestanden uitpakken</string>
@@ -350,7 +349,7 @@
     <string name="compile_running">Spelcode voorbereiden...</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je apparaat. Dat kan enkele minuten duren en is na sommige app-updates opnieuw nodig.\n\nJe kunt intussen andere apps gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
     <string name="extract_info">Je spel wordt naar de app gekopieerd. Dat hoeft maar één keer.\n\nJe kunt intussen andere apps gebruiken. Als het wordt onderbroken, begint het kopiëren opnieuw.</string>
-    <string name="compile_detail">Deel %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Code verdelen · %1$d:%2$02d</string>
     <string name="compile_failed">Spelcode voorbereiden mislukt: %1$s</string>
     <string name="menu_about">Over en licenties</string>
@@ -582,7 +581,7 @@
     <string name="shortcut_screen_long">Scherm voor een ander apparaat</string>
     <string name="pad_console_options">Consoleopties</string>
     <string name="pad_send_game_code_text">De spelbestanden van dit apparaat (%1$s) naar %2$s sturen? Dit apparaat bereidt eerst de spelcode voor %2$s voor, dat duurt een paar minuten. %2$s kan het spel dan meteen starten; daar voorbereiden zou veel langer duren.</string>
-    <string name="pad_preparing_code">Spelcode voor %1$s voorbereiden: %2$d van %3$d</string>
+    <string name="pad_preparing_code">Spelcode voor %1$s voorbereiden: %2$d%%</string>
     <string name="pad_what_code">de spelcode</string>
     <string name="tv_setup_screen">Of zonder spelbestanden hier: kies “Het scherm van een ander apparaat zijn”. Een telefoon of tablet met de app en je spel draait het dan en is de GamePad; deze tv toont het spel en speelt zijn geluid.</string>
     <string name="drc_game_there">Tv-beeld</string>

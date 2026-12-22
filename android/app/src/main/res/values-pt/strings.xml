@@ -339,7 +339,6 @@
     <string name="setup_extract_folder">Escolher a pasta do jogo</string>
     <string name="extract_missing">Escolhe um arquivo Cemu do teu jogo (.wua):\n\n%1$s o arquivo (.wua)\n\nSe o seletor não mostrar o teu ficheiro, move-o para a pasta Download e abre Transferências no seletor.</string>
     <string name="extract_running">A extrair o jogo...</string>
-    <string name="extract_detail">%1$d / %2$d MB · %3$.0f MB/s</string>
     <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">Configuração do jogo</string>
     <string name="work_extracting">A extrair os ficheiros do jogo</string>
@@ -350,7 +349,7 @@
     <string name="compile_running">A preparar o código do jogo...</string>
     <string name="compile_info">O jogo está a ser preparado para o teu dispositivo. Pode demorar vários minutos, e algumas atualizações da aplicação obrigam a repetir.\n\nEntretanto, podes usar outras aplicações. Se for interrompido, continua onde ficou.</string>
     <string name="extract_info">O teu jogo está a ser copiado para a aplicação. Só é preciso fazer isto uma vez.\n\nEntretanto, podes usar outras aplicações. Se for interrompida, a cópia recomeça do início.</string>
-    <string name="compile_detail">Parte %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">A dividir o código · %1$d:%2$02d</string>
     <string name="compile_failed">A preparação do código do jogo falhou: %1$s</string>
     <string name="menu_about">Acerca e licenças</string>
@@ -582,7 +581,7 @@
     <string name="shortcut_screen_long">Ecrã para outro dispositivo</string>
     <string name="pad_console_options">Opções da consola</string>
     <string name="pad_send_game_code_text">Enviar os ficheiros do jogo deste dispositivo (%1$s) para %2$s? Este dispositivo prepara primeiro o código do jogo para %2$s, o que demora alguns minutos. %2$s pode depois arrancar o jogo de imediato; prepará-lo lá demoraria muito mais.</string>
-    <string name="pad_preparing_code">A preparar o código do jogo para %1$s: %2$d de %3$d</string>
+    <string name="pad_preparing_code">A preparar o código do jogo para %1$s: %2$d%%</string>
     <string name="pad_what_code">o código do jogo</string>
     <string name="tv_setup_screen">Ou sem ficheiros do jogo aqui: escolhe “Ser o ecrã de outro dispositivo”. Um telemóvel ou tablet com a aplicação e o teu jogo corre-o então e é o GamePad; esta TV mostra o jogo e toca o som dele.</string>
     <string name="drc_game_there">Imagem de TV</string>

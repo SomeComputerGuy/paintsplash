@@ -497,6 +497,7 @@ extern "C" const char paintsplash_ops_bc[], paintsplash_ops_bc_end[];
 #include "../recomp/loader.h"
 
 static std::atomic<size_t> g_compile_done{0}, g_compile_total{0};
+static std::atomic<unsigned> g_compile_progress{0};
 static std::atomic<bool> g_compile_cancel{false};
 // recompiles the game with LLVM on the device into `outDir`, logging time and memory; "" or why not. `features` /
 // `tune`: for another device's CPU (its cpuFeatures / cpuModel), "" for this one
@@ -517,6 +518,8 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     if (const char* o = getenv("PAINTSPLASH_RECOMPILE_OPT")) opt.optLevel = atoi(o);
     g_compile_done = 0;
     g_compile_total = 0;
+    g_compile_progress = 0;
+    opt.progress = &g_compile_progress;
     opt.modulesDone = &g_compile_done;
     opt.modulesTotal = &g_compile_total;
     opt.cancel = &g_compile_cancel;
@@ -607,9 +610,9 @@ JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring gameDir, jstring codeD
     return err.empty() ? nullptr : env->NewStringUTF(err.c_str());
 }
 
-// {modules done, modules in total (0 until known)}
+// {work done, all work (0 until known)}
 JNI_FN(jlongArray, compileProgress)(JNIEnv* env, jclass) {
-    jlong v[2] = {(jlong)g_compile_done.load(), (jlong)g_compile_total.load()};
+    jlong v[2] = {(jlong)g_compile_progress.load(), g_compile_total ? 10000 : 0};
     jlongArray a = env->NewLongArray(2);
     env->SetLongArrayRegion(a, 0, 2, v);
     return a;

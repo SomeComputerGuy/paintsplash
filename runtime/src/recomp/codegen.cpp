@@ -16,6 +16,8 @@
 #include <llvm/Transforms/IPO/AlwaysInliner.h>
 #include <llvm/Transforms/Scalar/InstSimplifyPass.h>
 
+#include <algorithm>
+#include <ctime>
 #include <mutex>
 
 #include "emit.h"
@@ -139,9 +141,22 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
 };
 }
 
+static constexpr double kEmitShare = 0.08, kOptimizeShare = 0.44, kPassesPerFunction = 94;
+
+double process_seconds() {
+    timespec t;
+    return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) == 0 ? t.tv_sec + t.tv_nsec / 1e9 : 0;
+}
+
+double module_share(const ModuleProgress& p, double seconds) {
+    const double from = p.generateFrom, share = p.share;
+    if (from <= 0) return share;
+    return share + (1 - share) * std::clamp((seconds - from) / (from * (1 - share) / share), 0.0, 0.95);
+}
+
 bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions, const std::string& opsBitcode,
                     const std::string& name, const std::string& cpu, const std::string& features, const std::string& tune, int optLevel,
-                    const std::string& path, EmitStats& st, LocalsStats& ls, std::string& err) {
+                    const std::string& path, EmitStats& st, LocalsStats& ls, ModuleProgress& progress, std::string& err) {
     static std::once_flag init;
     std::call_once(init, [] {
         init_target();
@@ -179,7 +194,16 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     llvm::FunctionAnalysisManager fam;
     llvm::CGSCCAnalysisManager cgam;
     llvm::ModuleAnalysisManager mam;
-    llvm::PassBuilder pb(tm.get());
+    llvm::DenseMap<const llvm::Function*, uint32_t> size;
+    uint64_t sizes = 0, passed = 0;
+    llvm::PassInstrumentationCallbacks callbacks;
+    callbacks.registerBeforeNonSkippedPassCallback([&](llvm::StringRef, llvm::Any ir) {
+        auto* f = llvm::any_cast<const llvm::Function*>(&ir);
+        if (!f || !sizes) return;
+        passed += size.lookup(*f);
+        progress.share = kEmitShare + kOptimizeShare * std::min(1.0, passed / (kPassesPerFunction * sizes));
+    });
+    llvm::PassBuilder pb(tm.get(), llvm::PipelineTuningOptions(), std::nullopt, &callbacks);
     pb.registerPeepholeEPCallback([](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass()); });
     pb.registerModuleAnalyses(mam);
     pb.registerCGSCCAnalyses(cgam);
@@ -193,6 +217,8 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
         mpm.run(*m, mam);
     }
     localize_registers(*m, locals_options(), ls);
+    for (const llvm::Function& f : *m)
+        if (!f.isDeclaration()) sizes += size[&f] = f.getInstructionCount();
     pb.buildPerModuleDefaultPipeline(optLevel >= 3 ? llvm::OptimizationLevel::O3 : llvm::OptimizationLevel::O2).run(*m, mam);
     std::error_code ec;
     llvm::raw_fd_ostream out(path, ec, llvm::sys::fs::OF_None);
@@ -201,6 +227,8 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
         err = "cannot write " + path;
         return false;
     }
+    progress.share = kEmitShare + kOptimizeShare;
+    progress.generateFrom = process_seconds();
     cg.run(*m);
     return true;
 }

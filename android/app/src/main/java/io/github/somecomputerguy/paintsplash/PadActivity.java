@@ -974,7 +974,7 @@ public final class PadActivity extends Activity {
             new Thread(() -> {
                 while (running[0]) {
                     long[] p = Native.compileProgress();
-                    main.post(() -> setStatus(getString(R.string.pad_preparing_code, name, (int) p[0], (int) Math.max(p[1], p[0]))));
+                    main.post(() -> setStatus(getString(R.string.pad_preparing_code, name, WorkService.percent(p))));
                     try {
                         Thread.sleep(1000);
                     } catch (InterruptedException ignored) {

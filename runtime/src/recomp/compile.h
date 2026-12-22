@@ -25,6 +25,7 @@ struct CompileOptions {
     unsigned jobs = 0;
     std::atomic<size_t>* modulesDone = nullptr;   // progress (optional)
     std::atomic<size_t>* modulesTotal = nullptr;  // set once the executable is analyzed
+    std::atomic<unsigned>* progress = nullptr;
     std::atomic<bool>* cancel = nullptr;
     std::atomic<long>* peakKB = nullptr;
 };

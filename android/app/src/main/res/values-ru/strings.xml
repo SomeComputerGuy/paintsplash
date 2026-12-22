@@ -330,7 +330,6 @@
     <string name="setup_extract_folder">Выбрать папку игры</string>
     <string name="extract_missing">Выберите архив вашей игры от Cemu (.wua):\n\n%1$s архив (.wua)\n\nЕсли в выборе файл не виден, переместите его в папку Download и откройте «Загрузки» в окне выбора.</string>
     <string name="extract_running">Извлечение игры...</string>
-    <string name="extract_detail">%1$d / %2$d МБ · %3$.0f МБ/с</string>
     <string name="extract_detail_short">%1$d / %2$d МБ</string>
     <string name="work_channel">Установка игры</string>
     <string name="work_extracting">Извлечение файлов игры</string>
@@ -341,7 +340,7 @@
     <string name="compile_running">Подготовка кода игры...</string>
     <string name="compile_info">Игра готовится к запуску на вашем устройстве. Это может занять несколько минут, а после некоторых обновлений приложения потребуется снова.\n\nПока можно пользоваться другими приложениями. Если подготовка прервётся, она продолжится с того же места.</string>
     <string name="extract_info">Ваша игра копируется в приложение. Это нужно сделать только один раз.\n\nПока можно пользоваться другими приложениями. Если копирование прервётся, оно начнётся сначала.</string>
-    <string name="compile_detail">Часть %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Разбиение кода · %1$d:%2$02d</string>
     <string name="compile_failed">Не удалось подготовить код игры: %1$s</string>
     <string name="menu_about">О программе и лицензии</string>
@@ -577,7 +576,7 @@
     <string name="shortcut_screen_long">Экран для другого устройства</string>
     <string name="pad_console_options">Настройки консоли</string>
     <string name="pad_send_game_code_text">Отправить файлы игры с этого устройства (%1$s) на %2$s? Сначала это устройство подготовит код игры для %2$s — это займёт несколько минут. Тогда %2$s сможет сразу запустить игру; подготовка там заняла бы гораздо больше времени.</string>
-    <string name="pad_preparing_code">Подготовка кода игры для %1$s: %2$d из %3$d</string>
+    <string name="pad_preparing_code">Подготовка кода игры для %1$s: %2$d&#160;%%</string>
     <string name="pad_what_code">код игры</string>
     <string name="tv_setup_screen">Или совсем без файлов игры здесь: выберите «Быть экраном другого устройства». Телефон или планшет с приложением и вашей игрой запустит её и станет GamePad; этот телевизор покажет игру и сыграет её звук.</string>
     <string name="drc_game_there">Картинка ТВ</string>

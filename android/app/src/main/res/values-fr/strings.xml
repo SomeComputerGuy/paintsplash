@@ -344,7 +344,6 @@
     <string name="setup_extract_folder">Choisir le dossier du jeu</string>
     <string name="extract_missing">Choisissez une archive Cemu de votre jeu (.wua) :\n\n%1$s l\'archive (.wua)\n\nSi le sélecteur n\'affiche pas votre fichier, déplacez-le dans le dossier Download et ouvrez Téléchargements dans le sélecteur.</string>
     <string name="extract_running">Extraction du jeu...</string>
-    <string name="extract_detail">%1$d / %2$d Mo · %3$.0f Mo/s</string>
     <string name="extract_detail_short">%1$d / %2$d Mo</string>
     <string name="work_channel">Installation du jeu</string>
     <string name="work_extracting">Extraction des fichiers du jeu</string>
@@ -355,7 +354,7 @@
     <string name="compile_running">Préparation du code du jeu...</string>
     <string name="compile_info">Le jeu se prépare pour votre appareil. Cela peut prendre plusieurs minutes, et certaines mises à jour de l\'application le demandent à nouveau.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>
     <string name="extract_info">Votre jeu est copié dans l\'application. Cela ne se fait qu\'une seule fois.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la copie recommence depuis le début.</string>
-    <string name="compile_detail">Partie %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Découpage du code · %1$d:%2$02d</string>
     <string name="compile_failed">Échec de la préparation du code du jeu : %1$s</string>
     <string name="menu_about">À propos et licences</string>
@@ -591,7 +590,7 @@
     <string name="shortcut_screen_long">Écran d\'un autre appareil</string>
     <string name="pad_console_options">Options de la console</string>
     <string name="pad_send_game_code_text">Envoyer les fichiers du jeu de cet appareil (%1$s) à %2$s ? Cet appareil prépare d\'abord le code du jeu pour %2$s, ce qui prend quelques minutes. %2$s peut ensuite lancer le jeu tout de suite ; le préparer là-bas prendrait beaucoup plus de temps.</string>
-    <string name="pad_preparing_code">Préparation du code du jeu pour %1$s : %2$d sur %3$d</string>
+    <string name="pad_preparing_code">Préparation du code du jeu pour %1$s : %2$d&#160;%%</string>
     <string name="pad_what_code">le code du jeu</string>
     <string name="tv_setup_screen">Ou sans aucun fichier du jeu ici : choisissez « Être l\'écran d\'un autre appareil ». Un téléphone ou une tablette avec l\'app et votre jeu le fait alors tourner et sert de GamePad ; ce téléviseur affiche le jeu et joue le son.</string>
     <string name="drc_game_there">Image TV</string>

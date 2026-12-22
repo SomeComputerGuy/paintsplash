@@ -339,7 +339,6 @@
     <string name="setup_extract_folder">ゲームのフォルダを選ぶ</string>
     <string name="extract_missing">ゲームのCemuアーカイブ（.wua）を選んでください。\n\n%1$s アーカイブ（.wua）\n\n選択画面に出ないときは、ファイルをDownloadフォルダへ移し、選択画面から「ダウンロード」を開いてください。</string>
     <string name="extract_running">ゲームを取り出し中…</string>
-    <string name="extract_detail">%1$d / %2$d MB · %3$.0f MB/s</string>
     <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">ゲームの準備</string>
     <string name="work_extracting">ゲームファイルを取り出し中</string>
@@ -350,7 +349,7 @@
     <string name="compile_running">ゲームコードを準備中…</string>
     <string name="compile_info">ゲームをこの端末で遊べるように準備しています。数分かかることがあります。アプリを新しくした後に、もう一度必要になる場合もあります。\n\n待っている間は、ほかのアプリを使えます。途中で止まっても、次回は続きから再開します。</string>
     <string name="extract_info">ゲームをアプリにコピーしています。この作業は一度だけです。\n\n待っている間は、ほかのアプリを使えます。途中で止まった場合は、最初からやり直します。</string>
-    <string name="compile_detail">パート %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">コードを分割中 · %1$d:%2$02d</string>
     <string name="compile_failed">ゲームコードの準備に失敗しました：%1$s</string>
     <string name="menu_about">アプリ情報とライセンス</string>
@@ -586,7 +585,7 @@
     <string name="shortcut_screen_long">ほかの端末の画面</string>
     <string name="pad_console_options">本体側の設定</string>
     <string name="pad_send_game_code_text">この端末のゲームファイル（%1$s）を%2$sへ送りますか？先にこちらで%2$s用のゲームコードを準備します（数分かかります）。準備して送ることで、%2$sですぐに遊べるようになります。</string>
-    <string name="pad_preparing_code">%1$s用のゲームコードを準備中：%2$d / %3$d</string>
+    <string name="pad_preparing_code">%1$s用のゲームコードを準備中：%2$d%%</string>
     <string name="pad_what_code">ゲームコード</string>
     <string name="tv_setup_screen">ゲームファイルを入れずに遊ぶこともできます。「ほかの端末の画面になる」を選ぶと、アプリとゲームが入ったスマホやタブレットが本体とGamePadになり、このテレビに映像と音が出ます。</string>
     <string name="drc_game_there">テレビ画面</string>

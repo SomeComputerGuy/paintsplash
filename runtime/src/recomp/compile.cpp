@@ -111,6 +111,12 @@ long proc_kb(pid_t pid, const char* field) {
     return 0;
 }
 
+double cpu_seconds(pid_t pid) {
+    clockid_t clock;
+    timespec t;
+    return clock_getcpuclockid(pid, &clock) == 0 && clock_gettime(clock, &t) == 0 ? t.tv_sec + t.tv_nsec / 1e9 : 0;
+}
+
 double memory_stall_percent() {
     std::ifstream f("/proc/pressure/memory");
     std::string line;
@@ -126,6 +132,7 @@ bool storage_full(const std::string& dir) {
 struct ModuleSlot {
     EmitStats st;
     LocalsStats ls;
+    ModuleProgress progress;
     char err[1024] = {};
 };
 }
@@ -214,11 +221,17 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         if (!llvm::sys::fs::exists(opt.outDir + "/" + names[i] + ".o")) todo.push_back(i);
     if (opt.modulesTotal) *opt.modulesTotal = todo.size();
     std::vector<unsigned long long> est(modules.size());
+    std::vector<size_t> works(modules.size());
+    size_t allWork = 0, doneWork = 0;
     for (size_t i = 0; i < modules.size(); i++) {
         size_t work = 0;
         for (uint32_t f : modules[i]) work += work_of(prog, f);
         est[i] = memory_of(work);
+        works[i] = work;
+        allWork += work;
     }
+    doneWork = allWork;
+    for (size_t i : todo) doneWork -= works[i];
     std::stable_sort(todo.begin(), todo.end(), [&](size_t x, size_t y) { return est[x] > est[y]; });
     ModuleSlot* slots = nullptr;
     if (!todo.empty()) {
@@ -250,8 +263,10 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 #endif
             if (getppid() != self) _exit(2);
             ModuleSlot& s = slots[i];
+            s.progress.share = 0;
+            s.progress.generateFrom = 0;
             std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
-            bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, e);
+            bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, s.progress, e);
             const int fd = ok ? open(tmp.c_str(), O_RDONLY | O_CLOEXEC) : -1;
             if (ok && (fd < 0 || fsync(fd) != 0 || llvm::sys::fs::rename(tmp, path))) ok = false, e = "cannot write " + path;
             snprintf(s.err, sizeof s.err, "%s", e.c_str());
@@ -291,6 +306,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 instructions += s.st.instructions;
                 unhandled += s.st.unhandled;
                 ++written;
+                doneWork += works[done.module];
                 if (opt.modulesDone) ++*opt.modulesDone;
             } else if (w == done.pid && WIFEXITED(status)) {
                 failed = true;
@@ -325,6 +341,11 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             }
             queue.pop_front();
         }
+        if (opt.progress) {
+            double work = doneWork;
+            for (auto& w : running) work += works[w.module] * module_share(slots[w.module].progress, cpu_seconds(w.pid));
+            *opt.progress = std::max(opt.progress->load(), (unsigned)std::min(9999.0, 10000 * work / allWork));
+        }
         if (opt.peakKB) {
             long sum = proc_kb(self, "VmRSS");
             for (auto& w : running) sum += proc_kb(w.pid, "VmRSS");
@@ -351,6 +372,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 namespace {
 struct ChildResult {
     std::atomic<size_t> done{0}, total{0};
+    std::atomic<unsigned> progress{0};
     std::atomic<long> peak{0};
     size_t functions = 0, modules = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0, compiled = 0;
     unsigned jobs = 0;
@@ -391,6 +413,7 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
         CompileOptions o = opt;
         o.modulesDone = &sh->done;
         o.modulesTotal = &sh->total;
+        o.progress = &sh->progress;
         o.peakKB = &sh->peak;
         CompileResult r;
         std::string e;
@@ -420,6 +443,7 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
         pid_t w = waitpid(pid, &status, WNOHANG);
         if (opt.modulesDone) *opt.modulesDone = sh->done.load();
         if (opt.modulesTotal) *opt.modulesTotal = sh->total.load();
+        if (opt.progress) *opt.progress = sh->progress.load();
         if (opt.peakKB) *opt.peakKB = std::max(opt.peakKB->load(), sh->peak.load());
         if (w == pid || (w < 0 && errno != EINTR)) break;
         if (!killed && opt.cancel && *opt.cancel) {

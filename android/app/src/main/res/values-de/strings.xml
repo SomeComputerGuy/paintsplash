@@ -344,7 +344,6 @@
     <string name="setup_extract_folder">Spielordner auswählen</string>
     <string name="extract_missing">Wähle ein Cemu-Archiv deines Spiels (.wua):\n\n%1$s das Archiv (.wua)\n\nZeigt die Auswahl deine Datei nicht, verschiebe sie in den Ordner Download und öffne in der Auswahl Downloads.</string>
     <string name="extract_running">Spiel wird entpackt...</string>
-    <string name="extract_detail">%1$d / %2$d MB · %3$.0f MB/s</string>
     <string name="extract_detail_short">%1$d / %2$d MB</string>
     <string name="work_channel">Spiel einrichten</string>
     <string name="work_extracting">Spieldateien werden entpackt</string>
@@ -355,7 +354,7 @@
     <string name="compile_running">Spielcode wird vorbereitet...</string>
     <string name="compile_info">Hier wird das Spiel für dein Gerät vorbereitet. Das kann einige Minuten dauern und ist nach manchen App-Updates noch einmal nötig.\n\nDu kannst solange andere Apps benutzen. Bei einer Unterbrechung geht es später an derselben Stelle weiter.</string>
     <string name="extract_info">Hier wird dein Spiel in die App kopiert. Das ist nur einmal nötig.\n\nDu kannst solange andere Apps benutzen. Bei einer Unterbrechung beginnt das Kopieren von vorn.</string>
-    <string name="compile_detail">Teil %1$d / %2$d · %3$d:%4$02d</string>
+    <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Code wird aufgeteilt · %1$d:%2$02d</string>
     <string name="compile_failed">Vorbereiten des Spielcodes fehlgeschlagen: %1$s</string>
     <string name="menu_about">Info und Lizenzen</string>
@@ -591,7 +590,7 @@
     <string name="shortcut_screen_long">Bildschirm für ein anderes Gerät</string>
     <string name="pad_console_options">Optionen der Konsole</string>
     <string name="pad_send_game_code_text">Die Spieldateien dieses Geräts (%1$s) an %2$s senden? Dieses Gerät bereitet zuerst den Spielcode für %2$s vor, das dauert ein paar Minuten. %2$s kann das Spiel dann sofort starten; dort würde das Vorbereiten viel länger dauern.</string>
-    <string name="pad_preparing_code">Bereite den Spielcode für %1$s vor: %2$d von %3$d</string>
+    <string name="pad_preparing_code">Bereite den Spielcode für %1$s vor: %2$d&#160;%%</string>
     <string name="pad_what_code">den Spielcode</string>
     <string name="tv_setup_screen">Oder ganz ohne Spieldateien hier: Wähle „Bildschirm eines anderen Geräts sein“. Ein Handy oder Tablet mit der App und deinem Spiel führt es dann aus und ist das GamePad; dieser Fernseher zeigt das Spiel und spielt den Ton.</string>
     <string name="drc_game_there">TV-Bild</string>
