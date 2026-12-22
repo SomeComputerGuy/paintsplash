@@ -200,6 +200,8 @@ Mesh collision(const Bytes& b) {
     return out;
 }
 
+bool goal(const std::string& name) { return starts(name, "GoalStar") && name.find("MIRROR") == std::string::npos; }
+
 bool event(const std::string& way) {
     for (const char* s : {"Elev", "Time", "Clean", "Ev"})
         if (starts(way, s)) return true;
@@ -449,19 +451,24 @@ char person(const std::string& id) {
 
 struct Key {
     const char *room, *name, *when;
+    char kind = 0;
 };
 constexpr Key kKeyPeople[] = {
     {"Fld_TN_BlueArea", "Postman_KNP", "gf_ext_rb_bridgekinopio_movetown !gf_tn_enterpostoffice_flg"},
     {"Fld_TN_BlueArea", "KNP08", "!gf_ext_tn_checkbreakbridge !gf_tn_checkbluestar !gf_ext_rb_bridgekinopio_movetown !gf_tn_postofficeknp_flg"},
     {"Fld_TN_YellowArea", "KNP02", "!gf_tn_clerkknp_flg"},
     {"Fld_TN_YellowArea", "TN_S_KNP", "gf_ext_g2_finished_minikinopio !gf_ext_tn_chibiredrescuecomplete"},
-    {"Fld_TN_PostOffice", "PostOffice_KNP", "!gf_tn_repairofficesignboard_flg"},
+    {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg"},
     {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
     {"Fld_R1_RollGround", "KNP_01", "gf_r1_heistamp_flg gf_ext_tn_cafekinopio_talk !gf_ext_tn_r1_cafekinopio_swap"},
-    {"Fld_R2_KinopioPants", "KNP_RED_Nude_KP", "gs_r2_rescuekinopio_flg=1 | !gf_r2_rescuekinopiotalkfirst_flg"},
-    {"Fld_R2_KinopioTunic", "KNP_RED_Cloth_KT", "gf_r2_kinopiomovetunic_flg !gf_r2_goalstarmove_flg | gf_ext_kknp_gate !gf_ext_kknp_rd_inrbmap"},
-    {"Fld_R2_KinopioTunic", "KNP_RED_Special_KT", "gf_r2_kinopiomovetunic_flg !gf_r2_goalstarmove_flg | gf_ext_kknp_gate !gf_ext_kknp_rd_inrbmap"},
-    {"Fld_Y1_MountainGate", "KNP01", "!gf_y1_rightgate_flg | gf_y1_rightgate_flg !gf_y1_maingate_flg | gf_y1_rightgate_flg gf_y1_maingate_flg gf_y1_yellowgatekeeper_flg !gf_y1_knpleavepost_flg | gf_y1_kknp_remember_flg gf_ext_kknp_gate !gf_ext_kknp_yl_inrbmap"},
+    {"Fld_R2_KinopioPants", "KNP_RED_Nude_KP", "gs_r2_rescuekinopio_flg=0"},
+    {"Fld_R2_KinopioPants", "KNP_RED_Cloth_KP", "gs_r2_rescuekinopio_flg=1 | gs_r2_rescuekinopio_flg=3"},
+    {"Fld_R2_KinopioTunic", "KNP_RED_Cloth_KT", "gf_r2_kinopiomovetunic_flg !gf_r2_goalstarmove_flg"},
+    {"Fld_R2_KinopioTunic", "KNP_RED_Special_KT", "gf_r2_goalstarmove_flg gf_ext_kknp_gate !gf_ext_kknp_rd_inrbmap"},
+    {"Fld_Y1_MountainGate", "KNP01", "!gf_y1_rightgate_flg | gf_y1_rightgate_flg !gf_y1_maingate_flg gs_y1_repairevent_flg=4 | gf_y1_rightgate_flg gf_y1_maingate_flg gf_y1_yellowgatekeeper_flg !gf_y1_knpleavepost_flg | gf_y1_knpleavepost_flg !gf_y1_kknp_remember_flg | gf_y1_kknp_remember_flg gf_ext_kknp_gate !gf_ext_kknp_yl_inrbmap"},
+    {"Fld_Y1_KinopioRoom", "KNP03", "gf_y1_rightgate_flg !gf_y1_maingate_flg gs_y1_repairevent_flg=0-3"},
+    {"Fld_O1_DigSite", "KNP_Bury", "gs_o1_eventstep_flg=2-8"},
+    {"Fld_O1_LateralLift", "KNP_Hidden", "!gf_o1_knphidden_flg"},
     {"Fld_G1_SadKinopio", "PFKNP", "!gf_ext_pfknp_back"},
     {"Fld_Y3_KinopioHouse", "PFKNP_00", "gf_ext_pfknp_back !gf_y3_digpermit_flg"},
     {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=5"},
@@ -479,13 +486,14 @@ constexpr Key kKeyPeople[] = {
     {"Fld_V4_ToudaiTop", "TT_KNP00", "gs_v4_eventphase=0-7 !gf_v4_ttopknptalked_flg"},
     {"Fld_V4_Waterfall", "Mori_KNP", "gs_v4_eventphase=4"},
     {"Fld_VB_OtakaraPort", "PKNP_01", "gs_vb_otakaraport_flg=2-3 !gf_ext_getv_penkistar"},
-    {"Fld_B1_CatchBallHeiho", "KNP_BALL", "!gf_b1_rescue01"},
-    {"Fld_B1_CatchBallHeiho", "KNP_SLIT", "!gf_b1_rescue02"},
-    {"Fld_B1_RollingLemon", "KNP_ROCK_PASTE", "!gf_b1_rescue03"},
-    {"Fld_B1_RollingLemon", "KNP_ROUNDABOUT2", "!gf_b1_rescue04"},
-    {"Fld_B1_SlopingRoad", "KNP_PSYCHO", "!gf_b1_rescue05"},
-    {"Fld_B1_SlopingRoad", "KNP_EXORCIST", "!gf_b1_rescue06"},
-    {"Fld_B1_CaveEntrance", "KNP_LEADER", "@green0"},
+    {"Fld_B1_CatchBallHeiho", "KNP_BALL", "!gf_b1_rescue01", 'G'},
+    {"Fld_B1_CatchBallHeiho", "KNP_SLIT", "!gf_b1_rescue02", 'G'},
+    {"Fld_B1_RollingLemon", "KNP_ROCK_PASTE", "!gf_b1_rescue03", 'G'},
+    {"Fld_B1_RollingLemon", "KNP_ROUNDABOUT2", "!gf_b1_rescue04", 'G'},
+    {"Fld_B1_SlopingRoad", "KNP_PSYCHO", "!gf_b1_rescue05", 'G'},
+    {"Fld_B1_SlopingRoad", "KNP_EXORCIST", "!gf_b1_rescue06", 'G'},
+    {"Fld_B1_RollingLemon", "RescueRCKGreenCaptain", "gf_b1_rescue01 gf_b1_rescue02 gf_b1_rescue03 gf_b1_rescue04 gf_b1_rescue05 gf_b1_rescue06 !gf_b1_bridgecomplete_flg", 'G'},
+    {"Fld_B1_CaveEntrance", "KNP_LEADER", "gs_b1_dokanevent_flg=1-3", 'G'},
     {"Fld_B2_PrivateBeach", "RCK_01", "@pink3"},
     {"Fld_BB_CafeSpace", "RCK_Locker", "@blue4"},
     {"Fld_BB_CafeSpace", "RCK_Floor", "@blue15"},
@@ -808,7 +816,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const auto& [name, p] : c.boxes) at[name] = p;
         for (const char* end : {"_A", "_PM", "_A_PM", "R"})
             for (const Placed& p : solids[id + end])
-                if (starts(p.name, "GoalStar")) at.emplace(p.name, p.at);
+                if (goal(p.name)) at.emplace(p.name, p.at);
         for (const Way& w : exits)
             if (Point p; !at.count(w.name) && doorway(c, w.name, p)) at[w.name] = p;
         auto here = [&](const std::string& name) {
@@ -835,7 +843,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const Way& w : exits) {
             auto p = at.find(w.name);
             if (p == at.end() || p->second.y < -500 || event(w.name)) continue;
-            if (starts(w.name, "GoalStar")) {
+            if (goal(w.name)) {
                 if (stars.insert(w.name).second) star(w.name, p->second, w.angle);
             } else {
                 doors.push_back(p->second);
@@ -847,7 +855,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         }
         for (const Placed& p : solids[id])
-            if (starts(p.name, "GoalStar") && stars.insert(p.name).second) star(p.name, p.at, 0);
+            if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
         for (const Placed& p : items[id])
             if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos) mark(Thing, p.at, things[id].count(p.name) ? things[id][p.name] : -1);
         for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
@@ -856,7 +864,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 Person who{p.name, person(p.id), {}};
                 if (int n = rescued(p.name); n >= 0) who.when = {{Rule{n, 0, 0}}};
                 for (const Key& k : kKeyPeople)
-                    if (id == k.room && p.name == k.name) who.when = rules(k.when, flag, score);
+                    if (id == k.room && p.name == k.name) who.when = rules(k.when, flag, score), who.kind = k.kind ? k.kind : who.kind;
                 if (who.when.empty()) continue;
                 if (int team = who.when[0][0].what - kRescue; team >= 0) who.kind = "VGYBR"[team / 64];
                 if (!who.kind) who.kind = 'N';

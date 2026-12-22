@@ -354,7 +354,7 @@ final class LevelHud {
         LevelMap m = scene.map;
         java.util.Arrays.fill(offered, false);
         for (LevelMap.Room r : m.rooms) {
-            for (LevelMap.Person p : r.people.values()) offered[0] |= toad(p.kind) != null && (spoilers || p.matters(state));
+            for (LevelMap.Person p : r.people.values()) offered[0] |= toad(p.kind) != null && p.matters(state);
             for (LevelMap.Mark k : r.marks) {
                 if (state.flag(k.flag)) continue;
                 offered[1] |= k.kind == LevelMap.SPOT;
@@ -1641,7 +1641,7 @@ final class LevelHud {
             float x = state.personX(i), y = personY(i), z = state.personZ(i);
             LevelMap.Person who = here.people.get(state.person(i));
             String icon = !shown[0] || who == null || !who.matters(state) ? null : toad(who.kind);
-            if (icon != null && (state.person(i).startsWith("Rescue") || g.under(x, y, z) >= 0)) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
+            if (icon != null && y > LOST) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
             if (healer(i)) heal(s, p, g, x, y, z, was, u);
         }
         for (LevelMap.Healing h : here.healing) if (h.fixed() && h.matters(state)) heal(s, p, g, h.x, h.y, h.z, was, u);
@@ -1669,9 +1669,10 @@ final class LevelHud {
     }
 
     private void stand(Plan p, Storeys g, Bitmap icon, float wx, float wy, float wz, float tall, float left, float up, int was, float u) {
-        float x = p.px(wx) - left * tall, y = p.py(wz) - up * tall;
+        float px = p.px(wx), py = p.py(wz), w = p.image.getWidth(), h = p.image.getHeight(), edge = .6f * tall;
+        float x = Math.max(edge, Math.min(w - edge, px - left * tall)), y = Math.max(edge, Math.min(h - edge, py - up * tall));
         int storey = g.storey(wx, wy, wz, 0, 0);
-        boolean faint = g.hides(p, wx, wy, wz);
+        boolean faint = px < 0 || px > w || py < 0 || py > h || g.hides(p, wx, wy, wz);
         Marker same = joined(people, crowd, icon, x, y, 50 * u * gather, storey);
         if (same != null) {
             same.faint &= faint;
@@ -1721,8 +1722,9 @@ final class LevelHud {
                         y += (y - o.y) * (gap - d) / d;
                     }
                 }
-                x = Math.max(k.reach, Math.min(p.image.getWidth() - k.reach, x));
-                y = Math.max(k.reach, Math.min(p.image.getHeight() - k.reach, y));
+                float edge = i < markers.size() ? k.reach : .6f * k.tall;
+                x = Math.max(edge, Math.min(p.image.getWidth() - edge, x));
+                y = Math.max(edge, Math.min(p.image.getHeight() - edge, y));
             }
             if (k.shownX == LOST) {
                 k.shownX = x;
