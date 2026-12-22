@@ -32,6 +32,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "vk_spirv_precision.h"
 #include "../mem_writes.h"
 #include "flat_table.h"
+#include "full_cover.h"
 #include "set_pools.h"
 #include <glslang/Public/ShaderLang.h>
 
@@ -498,6 +499,9 @@ struct Shader {
         uint32_t tailLocation;
     };
     std::vector<SplitAttr> splitAttrs;
+    bool discards = true;
+    bool positionTraced = false;
+    ShaderPosition position{};
 };
 // compile state of a shader (translation failure, or its module's compile)
 static const std::atomic<int>& shader_state(const Shader* s) { return s->mod ? s->mod->state : s->state; }
@@ -1516,6 +1520,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->clampWanted = twin->clampWanted;
             a->clampMod = twin->clampMod;
             a->gatherUnits = twin->gatherUnits;
+            a->discards = twin->discards;
             a->splitAttrs = twin->splitAttrs;
             g_shaders[key] = a;
             hot = {key, a};
@@ -1569,6 +1574,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         return s;
     }
     if (!vertex) s->gatherUnits = vk_area_sample::gathered_units(out.shader->strBuf_shaderSource->c_str());
+    s->discards = strstr(out.shader->strBuf_shaderSource->c_str(), "discard") != nullptr;
     s->dec = FinishDecompiledShader(out);
     {
         LATTE_PA_CL_CLIP_CNTL clip;
@@ -2591,9 +2597,24 @@ static Surface* hires_surface(Surface& dst, const Surface* like) {
     return &dst;
 }
 
+static std::vector<Surface*> g_feedback_swaps;
+
+struct FeedbackSwapScope {
+    ~FeedbackSwapScope() {
+        for (Surface* s : g_feedback_swaps) std::swap(s->img, s->feedbackCopy->img);
+        g_feedback_swaps.clear();
+    }
+};
+
+static bool interchangeable(const Image& a, const Image& b) {
+    return a.image && b.image && a.type == b.type && a.format == b.format && a.usage == b.usage && a.cube == b.cube &&
+           a.width == b.width && a.height == b.height && a.depth == 1 && b.depth == 1 && a.layers == 1 && b.layers == 1 &&
+           a.mips == 1 && b.mips == 1;
+}
+
 // a copy of `s` taken now, for sampling while `s` is a bound attachment (Vulkan forbids reading an
 // attachment of the current render pass as a texture; Metal used framebuffer fetch instead)
-static Surface* feedback_copy(Surface* s) {
+static Surface* feedback_copy(Surface* s, bool replaced) {
     if (!s->feedbackCopy) {
         auto* c = new Surface();
         c->width = s->width;
@@ -2610,6 +2631,12 @@ static Surface* feedback_copy(Surface* s) {
         s->feedbackCopy = c;
     }
     Surface* c = s->feedbackCopy;
+    if (replaced && interchangeable(s->img, c->img)) {
+        end_pass();
+        std::swap(s->img, c->img);
+        g_feedback_swaps.push_back(s);
+        return c;
+    }
     prepare(s->img, Use::COPY_SRC);
     prepare(c->img, Use::COPY_DST);
     VkImageCopy r[16]{};
@@ -2751,7 +2778,8 @@ static bool filters_linear(VkFormat f) {
     return known.emplace((uint32_t)f, ok).first->second;
 }
 
-static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surface* const* colors, Surface* depth, StageTextures& out) {
+static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surface* const* colors, Surface* depth, uint32_t replaced,
+                             StageTextures& out) {
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
     uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
@@ -2785,8 +2813,13 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             s = &g_hires_color;
         if (s) {
             bool attached = s == depth;
-            for (int c = 0; c < 8 && !attached; c++) attached = colors[c] == s;
-            if (attached) s = feedback_copy(s);
+            bool kept = attached;
+            for (int c = 0; c < 8; c++) {
+                if (colors[c] != s) continue;
+                attached = true;
+                kept |= !((replaced >> c) & 1);
+            }
+            if (attached) s = feedback_copy(s, !kept);
         }
         VkImageView v = s && s->img.image ? texture_view(s, type, tw) : VK_NULL_HANDLE;
         uint32_t samplerIdx = dec->textureUnitSamplerAssignment[unit];
@@ -3234,20 +3267,21 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
 }
 
 // ---------------------------------------------------------------- indices
+static uint32_t guest_index(uint32_t indexType, uint32_t indexAddr, uint32_t i) {
+    if (!indexAddr) return i;
+    switch (indexType) {
+    case 0: return ((const uint16_t*)mem::ptr(indexAddr))[i];
+    case 1: return ((const uint32_t*)mem::ptr(indexAddr))[i];
+    case 9: return ld32(indexAddr + 4 * i);
+    default: return ld16(indexAddr + 2 * i);
+    }
+}
+
 // Converts guest indices (possibly big-endian, possibly a primitive type Vulkan lacks or that
 // mobile drivers handle poorly) into a 32-bit little-endian index list. Returns the topology.
 static bool build_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, std::vector<uint32_t>& out,
                           VkPrimitiveTopology& type) {
-    auto idx = [&](uint32_t i) -> uint32_t {
-        if (!indexAddr) return i;
-        switch (indexType) {
-        case 0: return ((const uint16_t*)mem::ptr(indexAddr))[i];
-        case 1: return ((const uint32_t*)mem::ptr(indexAddr))[i];
-        case 4: return ld16(indexAddr + 2 * i);
-        case 9: return ld32(indexAddr + 4 * i);
-        default: return ld16(indexAddr + 2 * i);
-        }
-    };
+    auto idx = [&](uint32_t i) { return guest_index(indexType, indexAddr, i); };
     out.clear();
     switch (prim) {
     case 1: type = VK_PRIMITIVE_TOPOLOGY_POINT_LIST; break;
@@ -4738,6 +4772,107 @@ static void pipeline_budget_step() {
         LOG("[gfx] pipeline budget: %zu unused for 30 s freed, %zu kept (%zu freed so far)", n, g_pipelines.size(), g_pipes_evicted);
 }
 
+static VkViewport guest_viewport(const uint32_t* regs, float k, float ky, float ox, float oy) {
+    LATTE_PA_CL_CLIP_CNTL clipCntl;
+    uint32_t clipRaw = regs[REGADDR::PA_CL_CLIP_CNTL];
+    memcpy(&clipCntl, &clipRaw, 4);
+    float xs = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XSCALE]), xo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XOFFSET]);
+    float ys = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]), yo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YOFFSET]);
+    float zs = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_ZSCALE]), zo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_ZOFFSET]);
+    bool halfZ = clipCntl.get_DX_CLIP_SPACE_DEF();
+    VkViewport vp{ox + (xo - xs) * k, oy + (yo - ys) * ky, xs * 2.0f * k, ys * 2.0f * ky, halfZ ? zo : zo - zs, zs + zo};
+    if (vp.height == 0) vp.height = 1;  // Vulkan forbids an empty viewport
+    if (vp.width <= 0) { vp.x += vp.width; vp.width = std::max(-vp.width, 1.0f); }
+    vp.minDepth = std::clamp(vp.minDepth, 0.0f, 1.0f);
+    vp.maxDepth = std::clamp(vp.maxDepth, 0.0f, 1.0f);
+    return vp;
+}
+
+static bool quad_corners(const uint32_t* regs, Shader* vs, const LatteFetchShader* fs, uint32_t indexType, uint32_t indexAddr,
+                         uint32_t baseVertex, float (&out)[4][4]) {
+    if (!vs->positionTraced) {
+        vs->positionTraced = true;
+        vs->position = trace_position((const uint32_t*)mem::ptr(regs[mmSQ_PGM_START_VS] << 8), regs[mmSQ_PGM_START_VS + 1] * 2);
+    }
+    for (int c = 0; c < 4; c++) {
+        const ShaderValue& v = vs->position[c];
+        if (v.kind == ShaderValue::Unknown) return false;
+        if (v.kind == ShaderValue::Constant) {
+            for (auto& vertex : out) vertex[c] = v.value;
+            continue;
+        }
+        if (v.reg < 1 || v.reg > 32) return false;
+        const uint32_t* semantics = &regs[mmSQ_VTX_SEMANTIC_0];
+        const uint32_t semantic = semantics[v.reg - 1];
+        if (std::count(semantics, semantics + 32, semantic) != 1) return false;
+        const LatteParsedFetchShaderAttribute* attribute = nullptr;
+        for (auto* groups : {&fs->bufferGroups, &fs->bufferGroupsInvalid})
+            for (auto& g : *groups)
+                for (int j = 0; j < g.attribCount; j++) {
+                    if (g.attrib[j].semanticId != semantic) continue;
+                    if (attribute || groups != &fs->bufferGroups) return false;
+                    attribute = &g.attrib[j];
+                }
+        if (!attribute || attribute->nfa != 2 || attribute->fetchType != LatteConst::VertexFetchType2::VERTEX_DATA ||
+            attribute->endianSwap != LatteConst::VertexFetchEndianMode::SWAP_U32)
+            return false;
+        const uint32_t held = attribute->format == Latte::E_HWFMT::HWFMT_32_32_FLOAT         ? 2
+                              : attribute->format == Latte::E_HWFMT::HWFMT_32_32_32_FLOAT    ? 3
+                              : attribute->format == Latte::E_HWFMT::HWFMT_32_32_32_32_FLOAT ? 4
+                                                                                             : 0;
+        const uint32_t select = attribute->ds[v.chan];
+        if (!held || select > 5) return false;
+        const uint32_t* buffer = &regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + attribute->attributeBufferIndex * 7];
+        const uint64_t size = (uint64_t)buffer[1] + 1, stride = (buffer[2] >> 11) & 0xFFFF;
+        if (!buffer[0] || buffer[0] + size > 0x100000000ull) return false;
+        for (uint32_t i = 0; i < 4; i++) {
+            if (select >= held) {
+                out[i][c] = select == 5 ? 1.0f : 0.0f;
+                continue;
+            }
+            const uint64_t at = (uint64_t)(guest_index(indexType, indexAddr, i) + baseVertex) * stride + attribute->offset + select * 4;
+            if (at + 4 > size) return false;
+            out[i][c] = gx2::bitsf(ld32(buffer[0] + (uint32_t)at));
+        }
+    }
+    return true;
+}
+
+static uint32_t units_reading(const uint32_t* regs, const Shader* sh, bool vertex, uint32_t addr) {
+    const uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
+    auto& rm = sh->dec->resourceMapping;
+    uint32_t n = 0;
+    for (sint32 i = 0; i < rm.getTextureCount(); i++) {
+        const sint32 unit = rm.getRelativeTextureUnitFromRelativeBindingPoint(i);
+        n += unit >= 0 && ((regs[texBase + unit * 7 + 2] ^ (addr >> 8)) & ~7u) == 0;
+    }
+    return n;
+}
+
+static uint32_t replaced_targets(const uint32_t* regs, Shader* vs, const Shader* ps, const LatteFetchShader* fs, uint32_t indexType,
+                                 uint32_t indexAddr, uint32_t baseVertex, Surface* const* colors, uint32_t targetMask, uint32_t w,
+                                 uint32_t h, float k, float ky) {
+    const uint32_t colorControl = regs[REGADDR::CB_COLOR_CONTROL];
+    if (ps->discards || !R.features.independentBlend || (colorControl & 0x70) || ((colorControl >> 16) & 0xFF) != 0xCC ||
+        (regs[REGADDR::PA_CL_VTE_CNTL] & 0x3F) != 0x3F)
+        return 0;
+    uint32_t replaced = 0;
+    for (uint32_t i = 0; i < 8; i++) {
+        if (!colors[i]) continue;
+        if (colors[i]->ax != 1.0f || colors[i]->ay != 1.0f) return 0;
+        if (((targetMask >> (4 * i)) & 0xF) == 0xF && !(colorControl & (0x100u << i))) replaced |= 1u << i;
+    }
+    for (uint32_t i = 0; i < 8; i++)
+        if (((replaced >> i) & 1) && units_reading(regs, vs, true, colors[i]->addr) + units_reading(regs, ps, false, colors[i]->addr) > 1)
+            replaced &= ~(1u << i);
+    if (!replaced) return 0;
+    const VkViewport vp = guest_viewport(regs, k, ky, 0, 0);
+    const float top = std::min(vp.y, vp.y + vp.height), bottom = std::max(vp.y, vp.y + vp.height);
+    if (!(vp.x <= 0 && vp.x + vp.width >= (float)w && top <= 0 && bottom >= (float)h)) return 0;
+    float corners[4][4];
+    return quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, corners) && quad_covers_clip_space(corners) ? replaced : 0;
+}
+
 // Records a draw whose state is resolved (Prepared): dynamic state, vertex buffers, descriptors and
 // the draw itself, inside the current render pass.
 static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType,
@@ -4757,9 +4892,6 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     LATTE_PA_SU_SC_MODE_CNTL pm;
     uint32_t pmr = regs[REGADDR::PA_SU_SC_MODE_CNTL];
     memcpy(&pm, &pmr, 4);
-    LATTE_PA_CL_CLIP_CNTL clipCntl;
-    uint32_t clipRaw = regs[REGADDR::PA_CL_CLIP_CNTL];
-    memcpy(&clipCntl, &clipRaw, 4);
     (void)w; (void)h; (void)vs; (void)ps;
     VkCommandBuffer cmd = command_buffer();
     if (!g_ds.valid || g_ds.pipeline != pipe->pipeline) {
@@ -4802,15 +4934,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         memcpy(g_ds.bias, bias, sizeof bias);
     }
 
-    float xs = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XSCALE]), xo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XOFFSET]);
-    float ys = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]), yo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YOFFSET]);
-    float zs = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_ZSCALE]), zo = gx2::bitsf(regs[REGADDR::PA_CL_VPORT_ZOFFSET]);
-    bool halfZ = clipCntl.get_DX_CLIP_SPACE_DEF();
-    VkViewport vp{ox + (xo - xs) * k, oy + (yo - ys) * ky, xs * 2.0f * k, ys * 2.0f * ky, halfZ ? zo : zo - zs, zs + zo};
-    if (vp.height == 0) vp.height = 1;  // Vulkan forbids an empty viewport
-    if (vp.width <= 0) { vp.x += vp.width; vp.width = std::max(-vp.width, 1.0f); }
-    vp.minDepth = std::clamp(vp.minDepth, 0.0f, 1.0f);
-    vp.maxDepth = std::clamp(vp.maxDepth, 0.0f, 1.0f);
+    const VkViewport vp = guest_viewport(regs, k, ky, ox, oy);
     if (!g_ds.valid || memcmp(&vp, &g_ds.viewport, sizeof vp) != 0) {
         vkCmdSetViewport(cmd, 0, 1, &vp);
         g_ds.viewport = vp;
@@ -5153,8 +5277,13 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     Prepared& P = g_hires_redraw ? hiresPrep : g_prep;
     StageTextures& vtex = P.vtex;
     StageTextures& ptex = P.ptex;
-    resolve_textures(regs, vs, true, colors, depth, vtex);
-    resolve_textures(regs, ps, false, colors, depth, ptex);
+    uint32_t replaced = 0;
+    if (prim == 0x13 && count == 4 && instances == 1 && !g_hires_redraw && !hudCov && !cf && !cb && !sx && !sy && ex == w && ey == h &&
+        (!depth || borrowedDepth || !(depthControl & 3)))
+        replaced = replaced_targets(regs, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
+    FeedbackSwapScope unswap;
+    resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
+    resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
     if (!g_hires_redraw) {
         note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
         note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
@@ -5249,6 +5378,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (uint32_t a : skipPS)
         if ((regs[mmSQ_PGM_START_PS] << 8) == a) return;
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass)) { g_skip[SK_PASS]++; return; }
+    g_feedback_swaps.clear();
     P.fs = fs;
     P.vs = vs;
     P.ps = ps;
