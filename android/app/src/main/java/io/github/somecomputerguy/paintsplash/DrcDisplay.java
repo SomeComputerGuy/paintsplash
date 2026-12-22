@@ -643,9 +643,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
             boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
-            boolean onPage = extendWanted && up <= 0 && !lineUp, handed = onPage && !buttonOnPage;
+            boolean moving = up > 0 || lineUp, onMap = extendWanted && extendView != null && extendView.onMap();
+            boolean onPage = extendWanted && !moving, handed = onPage && !buttonOnPage && !onMap;
             buttonOnPage = onPage;
-            if (extendView != null) extendView.settingsHere(onPage, placed, extendWanted);
+            if (extendView != null) extendView.settingsHere(onPage, extendWanted && moving, placed, extendWanted);
             extendPill = false;
             if (!menuShown) return;
             if (extendWanted && extendView.waits()) {
@@ -653,7 +654,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 return;
             }
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
-            boolean moving = up > 0 || lineUp;
             if (!moving && extendHere && !handed) {
                 System.arraycopy(closed, 0, menu, 0, 4);
                 extendPill = true;
@@ -661,7 +661,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             }
             boolean openLaid = moving && MenuArt.hasButton(look) && lineView != null && lineView.back(DrcMenu.GAME_WIDE, back);
             if (openLaid && extendHere) DrcMenu.resize(back, closed[2] - closed[0], closed[3] - closed[1]);
-            if (openLaid) {
+            if (moving && onMap) {
+                if (!openLaid) {
+                    java.util.Arrays.fill(menu, 0);
+                    menuPacer.next();
+                    return;
+                }
+                up = 1;
+            } else if (openLaid) {
                 back[0] -= lineView.getTranslationX();
                 back[2] -= lineView.getTranslationX();
             }

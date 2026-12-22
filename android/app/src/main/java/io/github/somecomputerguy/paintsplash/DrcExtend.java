@@ -450,7 +450,7 @@ final class DrcExtend {
         private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Touch touch;
         private final Settings settings;
-        private boolean settingsHere, settingsDown, buttonBelow;
+        private boolean settingsHere, settingsSlide, settingsDown, buttonBelow;
         private final RectF top = new RectF();
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(), cacheFill = new Paint();
         private final android.graphics.RenderNode space = new android.graphics.RenderNode("extend-space");
@@ -533,7 +533,7 @@ final class DrcExtend {
             Native.drcCover(state);
         }
 
-        private boolean onMap() { return map > 0.5f && over(); }
+        boolean onMap() { return map > 0.5f && over(); }
 
         private boolean over() { return a != null && cover(screen); }
 
@@ -630,10 +630,11 @@ final class DrcExtend {
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
 
-        void settingsHere(boolean on, float[] topSpot, boolean below) {
+        void settingsHere(boolean on, boolean slide, float[] topSpot, boolean below) {
             if (topSpot != null) top.set(topSpot[0], topSpot[1], topSpot[2], topSpot[3]);
-            if (settingsHere == on && buttonBelow == below) return;
+            if (settingsHere == on && settingsSlide == slide && buttonBelow == below) return;
             settingsHere = on;
+            settingsSlide = slide;
             buttonBelow = below;
             settingsDown = false;
             invalidate();
@@ -960,7 +961,7 @@ final class DrcExtend {
 
         private void drawSettings(Canvas c, RectF spot, float light) {
             float seen = settings.seen() * light;
-            if (!settingsHere || seen <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
+            if (!settingsHere && !(settingsSlide && onMap()) || seen <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
             paint.setAlpha(Math.round(255 * seen));
             if (hud == null || !hud.drawButton(c, spot, settingsDown, paint))
                 MenuArt.drawButton(c, spot, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
