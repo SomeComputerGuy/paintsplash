@@ -99,6 +99,6 @@ bool state(uint8_t (&out)[kStateSize]) {
     g_wanted.store(true, std::memory_order_relaxed);
     std::lock_guard<std::mutex> hold(g_mutex);
     memcpy(out, g_state, kStateSize);
-    return out[0] != 0;
+    return out[0] || out[kElsewhereAt];
 }
 }
