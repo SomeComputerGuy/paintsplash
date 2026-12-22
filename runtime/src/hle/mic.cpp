@@ -67,7 +67,7 @@ HLE(mic, MICGetStatus) {
         const bool loud = now - m.opened < kGrace || input::held(input::kA);
         m.fill(now, timebase::kTicksPerSec, loud, [](uint32_t i, int16_t v) { st16(g_mic.buffer + i * 2, (uint16_t)v); });
         uint32_t out = arg(c, 1);
-        st32(out, kStateReady | (m.available ? kStateData : 0));
+        st32(out, kStateReady | (m.open ? kStateData : 0));
         st32(out + 4, m.available);
         st32(out + 8, m.read);
     }
