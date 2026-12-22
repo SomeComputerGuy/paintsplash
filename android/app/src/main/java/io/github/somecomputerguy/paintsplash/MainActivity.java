@@ -788,6 +788,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         packsAsked = ModPacks.loading(base, prefs);
         if (!safeStart) packsLoaded = packsAsked;
+        if (!resumed) Native.setPaused(true);
         Native.start(gameDir(), new File(play, "save").getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
