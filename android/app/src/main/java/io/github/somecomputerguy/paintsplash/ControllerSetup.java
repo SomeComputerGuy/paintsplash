@@ -51,11 +51,13 @@ final class ControllerSetup {
 
     private void begin() {
         active = true;
+        a.holdMenuPause();
         a.usePadMap(dev);
     }
 
     private void end() {
         active = false;
+        a.releaseMenuPause();
         if (done != null) done.run();
     }
 

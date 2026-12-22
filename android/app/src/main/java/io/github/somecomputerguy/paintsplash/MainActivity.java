@@ -235,9 +235,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void askRestartForLanguage() {
-        new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
+        holdMenuPause();
+        GameDialog d = new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
                 .button(R.string.gpu_driver_later, null)
-                .button(R.string.res_restart_now, this::restartFresh).show();
+                .button(R.string.res_restart_now, this::restartFresh);
+        d.setOnDismissListener(x -> releaseMenuPause());
+        d.show();
     }
 
     File baseDir() {
@@ -2524,6 +2527,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menuMusic();
     }
 
+    void holdMenuPause() {
+        menusPausing++;
+        Native.setMenuPause(true);
+    }
+
     void releaseMenuPause() {
         if (menusPausing > 0) menusPausing--;
         Native.setMenuPause(menusPausing > 0);
@@ -3825,8 +3833,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         manualOpening = true;
         mapper.reset();
         pushInput();
-        menusPausing++;
-        Native.setMenuPause(true);
+        holdMenuPause();
         File archive = new File(gameDir(), "meta/Manual.bfma");
         String page = ManualBook.page(link), language = AppLanguage.locale(prefs).getLanguage();
         new Thread(() -> {
