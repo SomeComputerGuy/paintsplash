@@ -1,7 +1,6 @@
 // Guest threads run on host pthreads. OS synchronization objects live in guest
 // memory (the game allocates them) and are backed by host objects keyed by
 // their guest address.
-#include <dlfcn.h>
 #include <pthread.h>
 #include <sched.h>
 #include <unistd.h>
@@ -122,6 +121,7 @@ struct HostThread {
     // scheduling
     int prio = 16;            // lower runs first; service threads (alarms, audio) use -1
     bool holds_core = false;
+    bool below_runs = false;
     uint32_t held_core = 0;   // core actually held (affinity may change while holding)
     int irq_off = 0;          // OSDisableInterrupts: no preemption
     std::chrono::steady_clock::time_point ready_since;  // when it started waiting for its core
@@ -217,8 +217,8 @@ static threads::SchedulerTick& g_tick = g_tick_store.value;
 
 static HostThread* best_ready(CoreSched& k) {  // k.m held
     HostThread* b = nullptr;
-    for (HostThread* t : k.ready)  // priority, then FIFO
-        if (!b || t->prio < b->prio) b = t;
+    for (HostThread* t : k.ready)  // priority, then those not parked, then FIFO
+        if (!b || t->prio < b->prio || (t->prio == b->prio && b->wst.load() == kParked && t->wst.load() != kParked)) b = t;
     return b;
 }
 
@@ -233,29 +233,55 @@ static void log_all_threads() {
             t->core, t->prio, t->holds_core ? "running" : "waiting/blocked", t->cpu.lr, t->cpu.r[3], t->cpu.r[31]);
 }
 
-static void core_acquire(HostThread* t) {
-    if (!g_sched_on || t->holds_core) return;
+// save states: threads that do not reach an HLE wait (pollers) park at a guest function entry.
+// 0 off, 1 any thread may (saving), 2 only threads at their saved place (loading)
+static std::atomic<int> g_entry_parks{0};
+static bool entry_can_park(HostThread* t, uint32_t fn);
+static void park_here(HostThread* t, uint32_t fn);
+
+static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t fn, bool park) {
     mainprof::Mark main_mark(&t->cpu, "core wait");
     static std::once_flag tick;
     std::call_once(tick, [] {
         std::thread(sched_tick_thread).detach();
         if (getenv("PAINTSPLASH_WATCH_MEM")) std::thread(mem_watch_thread).detach();
     });
-    uint32_t core = t->core;
-    CoreSched& k = g_sched[core];
-    std::unique_lock<std::mutex> lk(k.m);
-    k.ready.push_back(t);
-    const bool queued = k.owner || best_ready(k) != t;
-    if (queued) g_tick.ready_delta(1);
-    if (k.owner && t->prio < k.owner->prio) {
-        g_core_preempt[core] = 1;
-        set_cpu_preempt(k.owner->cpu, true);
-    }
     auto start = std::chrono::steady_clock::now();
     t->acquired = start;
     t->ready_since = start;
-    bool warned = false;
-    while (k.owner || best_ready(k) != t) {
+    bool warned = false, queued = false;
+    for (;;) {
+        if (park || (fn && g_entry_parks.load())) {
+            lk.unlock();
+            if (park || entry_can_park(t, fn)) {
+                park = false;
+                if (queued) g_tick.ready_delta(-1);
+                queued = false;
+                try {
+                    park_here(t, fn);
+                } catch (const ThreadRetire&) {
+                    std::lock_guard<std::mutex> l(g_sched[t->held_core].m);
+                    std::erase(g_sched[t->held_core].ready, t);
+                    throw;
+                }
+                start = std::chrono::steady_clock::now();
+                lk = std::unique_lock<std::mutex>(g_sched[t->held_core].m);
+                g_sched[t->held_core].cv.notify_all();
+                continue;
+            }
+            lk.lock();
+        }
+        const uint32_t core = t->held_core;
+        CoreSched& k = g_sched[core];
+        if (!k.owner && best_ready(k) == t) break;
+        if (!queued) {
+            queued = true;
+            g_tick.ready_delta(1);
+            if (k.owner && t->prio < k.owner->prio) {
+                g_core_preempt[core] = 1;
+                set_cpu_preempt(k.owner->cpu, true);
+            }
+        }
         k.cv.wait_for(lk, std::chrono::seconds(2));
         if (!warned && std::chrono::steady_clock::now() - start > std::chrono::seconds(10)) {
             warned = true;
@@ -274,18 +300,43 @@ static void core_acquire(HostThread* t) {
             lk.lock();
         }
     }
-    for (auto it = k.ready.begin(); it != k.ready.end(); ++it)
-        if (*it == t) { k.ready.erase(it); if (queued) g_tick.ready_delta(-1); break; }
+    const uint32_t core = t->held_core;
+    CoreSched& k = g_sched[core];
+    std::erase(k.ready, t);
+    if (queued) g_tick.ready_delta(-1);
     k.owner = t;
     t->holds_core = true;
-    t->held_core = core;
     auto now = std::chrono::steady_clock::now();
     t->wait_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count();
     t->acquired = now;
     t->cpu.core = core;
     HostThread* next = best_ready(k);
     g_core_preempt[core] = (next && next->prio < t->prio) || g_ppc_trace;  // (tracing: every entry, see ppc_entry)
-    set_cpu_preempt(t->cpu, g_core_preempt[core] || t->resuming);
+    set_cpu_preempt(t->cpu, g_core_preempt[core] || t->resuming || g_entry_parks.load(std::memory_order_relaxed) != 0);
+}
+
+static std::unique_lock<std::mutex> core_queue(HostThread* t) {
+    const uint32_t core = t->core;
+    std::unique_lock<std::mutex> lk(g_sched[core].m);
+    t->held_core = core;
+    g_sched[core].ready.push_back(t);
+    return lk;
+}
+
+static void core_acquire(HostThread* t) {
+    if (!g_sched_on || t->holds_core) return;
+    auto lk = core_queue(t);
+    core_wait(t, lk, 0, false);
+}
+
+static void core_leave(CoreSched& k, HostThread* t) {
+    if (k.owner == t) k.owner = nullptr;
+    t->holds_core = false;
+    const uint64_t held = (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
+    t->held_ns += held;
+    if (mainprof::on(&t->cpu)) mainprof::note_release(held);
+    g_core_preempt[t->held_core] = g_ppc_trace;
+    set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
 }
 
 static void core_release(HostThread* t) {
@@ -293,13 +344,7 @@ static void core_release(HostThread* t) {
     CoreSched& k = g_sched[t->held_core];
     {
         std::lock_guard<std::mutex> lk(k.m);
-        if (k.owner == t) k.owner = nullptr;
-        t->holds_core = false;
-        const uint64_t held = (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
-        t->held_ns += held;
-        if (mainprof::on(&t->cpu)) mainprof::note_release(held);
-        g_core_preempt[t->held_core] = g_ppc_trace;
-        set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
+        core_leave(k, t);
     }
     k.cv.notify_all();
 }
@@ -315,10 +360,6 @@ static bool should_yield(CoreSched& k, HostThread* t) {  // k.m held
     return next->prio == t->prio && std::chrono::steady_clock::now() - t->acquired >= kSlice;
 }
 
-// save states: threads that do not reach an HLE wait (pollers) park at a guest function entry.
-// 0 off, 1 any thread may (saving), 2 only threads at their saved place (loading)
-static std::atomic<int> g_entry_parks{0};
-static void try_entry_park(HostThread* t, Cpu* c);
 namespace threads { static std::string thread_name(HostThread* t); }
 
 // Rebuilding a call chain (save state loaded elsewhere than it was saved): the thread enters the
@@ -377,8 +418,9 @@ static uint32_t resume_step(HostThread* t, Cpu* c, uint32_t fn, uint32_t size) {
 static void refresh_cpu_preempt(Cpu* c, HostThread* t) {
     std::lock_guard<std::mutex> lk(g_sched[c->core % 3].m);
     set_cpu_preempt(*c, g_core_preempt[c->core % 3] || g_ppc_trace || (t && t->resuming) ||
-                            g_entry_parks.load(std::memory_order_relaxed) != 0);
+                            (g_entry_parks.load(std::memory_order_relaxed) != 0 && !(t && t->below_runs)));
 }
+static void core_yield(Cpu* c, uint32_t fn);
 extern "C" __attribute__((preserve_most)) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size) {
     if (__builtin_expect(g_ppc_trace, 0)) ppc_trace_enter(fn);
     HostThread* t = (HostThread*)c->thread;
@@ -387,7 +429,7 @@ extern "C" __attribute__((preserve_most)) uint32_t ppc_entry(Cpu* c, uint32_t fn
         refresh_cpu_preempt(c, t);
         return r;
     }
-    ppc_preempt(c);
+    core_yield(c, fn);
     refresh_cpu_preempt(c, t);
     return 0;
 }
@@ -405,24 +447,31 @@ extern "C" void ppc_resume_failed(Cpu* c) {
           chain.c_str());
 }
 
-extern "C" void ppc_preempt(Cpu* c) {
-    HostThread* t = (HostThread*)c->thread;
-    if (__builtin_expect(g_entry_parks.load(std::memory_order_relaxed) != 0, 0) && t) try_entry_park(t, c);
-    ppc_yield(c);
-}
+extern "C" void ppc_preempt(Cpu* c) { ppc_yield(c); }
 
-extern "C" void ppc_yield(Cpu* c) {
+extern "C" void ppc_yield(Cpu* c) { core_yield(c, 0); }
+
+static void core_yield(Cpu* c, uint32_t fn) {
     HostThread* t = (HostThread*)c->thread;
-    if (!t || !t->holds_core || t->irq_off) return;
-    {
-        CoreSched& k = g_sched[t->held_core];
-        std::lock_guard<std::mutex> lk(k.m);
-        g_core_preempt[t->held_core] = g_ppc_trace;
-        set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
-        if (!should_yield(k, t)) return;
+    if (!t || t->irq_off) return;
+    const bool park = fn && __builtin_expect(g_entry_parks.load(std::memory_order_relaxed) != 0, 0) && entry_can_park(t, fn);
+    if (!t->holds_core) {
+        if (park) park_here(t, fn);
+        return;
     }
-    core_release(t);
-    core_acquire(t);
+    CoreSched& k = g_sched[t->held_core];
+    std::unique_lock<std::mutex> lk(k.m);
+    g_core_preempt[t->held_core] = g_ppc_trace;
+    set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
+    if (!park && !should_yield(k, t)) return;
+    core_leave(k, t);
+    const bool stays = t->core == t->held_core;
+    if (stays) k.ready.push_back(t);
+    lk.unlock();
+    k.cv.notify_all();
+    if (stays) lk.lock();
+    else lk = core_queue(t);
+    core_wait(t, lk, fn, false);
 }
 
 // scheduler tick: requests time-slice / starvation preemption on cores that need it
@@ -490,6 +539,7 @@ static void sched_tick_thread() {
 
 static const bool g_log_longwait = getenv("PAINTSPLASH_LOG_LONGWAIT") != nullptr;
 static thread_local std::chrono::steady_clock::time_point t_block_start;
+static thread_local std::vector<threads::detail::FreezeClaim> legacy_freeze_attempts;
 
 namespace threads {
 // share of wall time each thread held / waited for its core since the last report
@@ -530,7 +580,7 @@ void block_end() {
             LOG("[longwait] \"%s\" blocked %.1f s (lr %08X)", mem::read_cstr(ld32(t_self->guest + osthread::kName)).c_str(), sec,
                 t_self->cpu.lr);
     }
-    if (t_self && !t_self->retire.load()) core_acquire(t_self);  // (not while leaving its stack: no core needed)
+    if (t_self && !t_self->retire.load() && !(legacy_freeze_attempts.size() && legacy_freeze_attempts.front().epoch)) core_acquire(t_self);  // (not while leaving its stack: no core needed)
 }
 bool ensure_core() {
     if (!t_self || t_self->holds_core || !g_sched_on) return false;
@@ -574,7 +624,6 @@ static std::condition_variable& g_frz_cv = g_frz_cv_store.value;
 static bool g_frozen = false;
 static HostThread* g_frz_owner = nullptr;
 static threads::detail::FreezeOwnership g_freeze_ownership;
-static thread_local std::vector<threads::detail::FreezeClaim> legacy_freeze_attempts;
 static const void* freeze_owner_tag() { return t_self ? static_cast<const void*>(t_self) : static_cast<const void*>(&t_cpu); }
 
 static void park_gate(HostThread* t) {
@@ -636,75 +685,38 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
     return true;
 }
 
-// Return addresses on a host stack: 1 = thread/dispatch glue, >1 = recompiled guest function
-// (its address), 0 = any other host code.
-static std::mutex g_ra_m;
-static std::unordered_map<uintptr_t, uint32_t> g_ra_cache;
-static uint32_t classify_ra(uintptr_t ra) {
-    std::lock_guard<std::mutex> lk(g_ra_m);
-    auto it = g_ra_cache.find(ra);
-    if (it != g_ra_cache.end()) return it->second;
-    uint32_t v = 0;
-    Dl_info di;
-    if (dladdr((void*)ra, &di) && di.dli_sname) {
-        const char* n = di.dli_sname;
-        if (n[0] == '_') n++;
-        if (n[0] == 'f' && n[1] == '_' && isxdigit((unsigned char)n[2])) {
-            v = (uint32_t)strtoul(n + 2, nullptr, 16);
-            if (v < 2) v = 0;
-        } else if (!strcmp(n, "ppc_dispatch") || !strcmp(n, "ppc_preempt") || !strcmp(n, "ppc_entry") || strstr(n, "guest_call") ||
-                   strstr(n, "thread_main") || strstr(n, "try_entry_park") || strstr(n, "thread_start") || strstr(n, "rebuild_run") ||
-                   strstr(n, "resume_step")) {
-            v = 1;
-        }
+static void park_here(HostThread* t, uint32_t fn) {
+    if (fn) {
+        t->wait_kind = W_ENTRY;
+        t->wait_obj = fn;
     }
-    g_ra_cache[ra] = v;
-    return v;
-}
-
-// Park at the entry of the guest function being entered, if only recompiled guest code is on the
-// host stack (no hook or HLE function with host state of its own): the thread's whole state is then
-// its Cpu, guest memory and the call chain.
-__attribute__((noinline)) static void try_entry_park(HostThread* t, Cpu* c) {
-    int mode = g_entry_parks.load();
-    if (!mode || t->service || t->irq_off || t->wst.load() != kRunning) return;
-    {
-        std::lock_guard<std::mutex> l(g_frz_m);
-        if (!g_frozen || t == g_frz_owner) return;
-    }
-    if (mode == 2 && (!t->has_target || c->r[1] != t->tgt_r1 || c->lr != t->tgt_lr)) return;
-    uintptr_t lo, hi;
-    platform::thread_stack_bounds(lo, hi);
-    uintptr_t fp = (uintptr_t)__builtin_frame_address(0);
-    uint32_t fn = 0;
-    for (int depth = 0; fp >= lo && fp < hi; depth++) {
-        uintptr_t ra = ((uintptr_t*)fp)[1];
-        if (!ra || depth > 8192) break;
-        uint32_t k = classify_ra(ra);
-        if (k == 0) {
-            static const bool dbg = getenv("PAINTSPLASH_STATE_DEBUG") != nullptr;
-            static std::atomic<int> logged{0};
-            if (dbg && logged++ < 20) {
-                Dl_info di;
-                const char* n = dladdr((void*)ra, &di) && di.dli_sname ? di.dli_sname : "?";
-                LOG("[savestate] %s: no entry park, host frame %s (depth %d)", threads::thread_name(t).c_str(), n, depth);
-            }
-            return;
-        }
-        if (k > 1 && !fn) fn = k;  // innermost guest function: the one being entered
-        uintptr_t next = ((uintptr_t*)fp)[0];
-        if (next <= fp) break;
-        fp = next;
-    }
-    if (!fn || (mode == 2 && fn != t->tgt_fn)) return;
-    t->wait_kind = W_ENTRY;
-    t->wait_obj = fn;
     t->park_m = nullptr;
     t->park_cv = nullptr;
-    core_release(t);
     t->wst.store(kParked);
     park_gate(t);
-    core_acquire(t);
+}
+
+// Park at the entry of the guest function being entered, if the thread could enter it again from its
+// saved registers and guest stack alone: its whole state is then its Cpu, guest memory and the call
+// chain.
+static bool entry_can_resume(HostThread* t, const Cpu& c, uint32_t fn);
+__attribute__((noinline)) static bool entry_can_park(HostThread* t, uint32_t fn) {
+    const Cpu& c = t->cpu;
+    t->below_runs = false;
+    int mode = g_entry_parks.load();
+    if (!mode || t->service || t->irq_off || t->wst.load() != kRunning) return false;
+    {
+        std::lock_guard<std::mutex> l(g_frz_m);
+        if (!g_frozen || t == g_frz_owner) return false;
+    }
+    if (mode == 2 && (!t->has_target || c.r[1] != t->tgt_r1 || c.lr != t->tgt_lr || fn != t->tgt_fn)) return false;
+    {
+        std::lock_guard<std::mutex> lk(g_threads_mutex);
+        for (auto& [g, u] : g_threads)
+            if (u->core == t->core && u->prio > t->prio && u->started && !u->exited && u->wst.load() == kRunning) t->below_runs = true;
+        if (t->below_runs) return false;
+    }
+    return entry_can_resume(t, c, fn);
 }
 
 namespace threads {
@@ -774,11 +786,9 @@ void service_end() {
 // the parked place of a rebuilt thread: just before the innermost call of its saved chain, without
 // a core (the descent ran without one); the load waits for all of them to get here
 static void park_rebuilt(HostThread* t) {
-    t->park_m = nullptr;
-    t->park_cv = nullptr;
-    t->wst.store(kParked);
-    park_gate(t);
-    core_acquire(t);
+    if (!g_sched_on || t->holds_core) return park_here(t, 0);
+    auto lk = core_queue(t);
+    core_wait(t, lk, 0, true);
 }
 
 // a rebuilt thread: enters its saved call chain (see resume_step); returns when the thread ends
@@ -2108,6 +2118,10 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
         if (entry_mode && std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(entry_after_ms)) {
             g_entry_parks = entry_mode;
             for (int k = 0; k < 3; k++) g_core_preempt[k] = 1;  // running threads look at their next function entry
+            for (CoreSched& k : g_sched) {
+                std::lock_guard<std::mutex> lk(k.m);
+                k.cv.notify_all();
+            }
             std::lock_guard<std::mutex> lk(g_threads_mutex);
             for (auto& [g, t] : g_threads) set_cpu_preempt(t->cpu, true);
         }
@@ -2133,6 +2147,21 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
     }
 }
 
+static void queue_by_core() {
+    std::vector<HostThread*> moved;
+    for (uint32_t core = 0; core < 3; core++) {
+        CoreSched& k = g_sched[core];
+        std::lock_guard<std::mutex> lk(k.m);
+        std::erase_if(k.ready, [&](HostThread* t) {
+            if (t->core == core || t->wst.load() != kParked) return false;
+            moved.push_back(t);
+            return true;
+        });
+        k.cv.notify_all();
+    }
+    for (HostThread* t : moved) core_queue(t);
+}
+
 void thaw() {
     if (legacy_freeze_attempts.empty()) return;
     const auto claim = legacy_freeze_attempts.back();
@@ -2142,6 +2171,7 @@ void thaw() {
         std::lock_guard<std::mutex> l(g_frz_m);
         if (!g_freeze_ownership.release(claim)) return;
         g_entry_parks = 0;
+        queue_by_core();
         g_frozen = false;
         g_frz_owner = nullptr;
     }
@@ -2392,14 +2422,31 @@ static uint32_t direct_target(uint32_t site) {
     return 0;
 }
 
-static uint32_t unsaved_link(uint32_t ra) {
+struct ReturnSlot {
     uint32_t link = 32;
-    for (uint32_t a = dispatch::containing(ra); a && a < ra - 4; a += 4) {
-        const uint32_t w = ld32(a), reg = (w >> 21) & 31, base = (w >> 16) & 31;
-        if ((w & 0xFC1FFFFF) == 0x7C0802A6) link = reg;
-        else if (w >> 26 == 36 && reg == link && (base == 1 || base == 11)) return 32;
+    bool standard = false, elsewhere = false;
+};
+static ReturnSlot return_slot(uint32_t ra) {
+    ReturnSlot s;
+    uint32_t fn = dispatch::containing(ra - 4), frame = 0;
+    if (!fn) return s;
+    while (dispatch::containing(fn - 4) && ld32(fn - 4) == 0x48000005) fn = dispatch::containing(fn - 4);
+    bool called = false;
+    for (uint32_t a = fn; a < ra - 4; a += 4) {
+        const uint32_t w = ld32(a), op = w >> 26, reg = (w >> 21) & 31, base = (w >> 16) & 31, d = w & 0xFFFF;
+        if ((w & 0xFC1FFFFF) == 0x7C0802A6) {
+            s.link = reg;
+            called = false;
+        } else if (w >> 16 == 0x9421 && d >= 0x8000) {
+            frame = 0x10000 - d;
+        } else if (op == 36 && reg == s.link && (base == 1 || base == 11)) {
+            if (d == (base == 1 ? frame + 4 : 4)) return {32, true, false};
+            if (!called) s.elsewhere = true;
+        } else if ((op == 18 || op == 16) && (w & 1)) {
+            called = true;
+        }
     }
-    return link;
+    return s;
 }
 
 // the saved call chain of a thread parked in the save, from the snapshot's memory
@@ -2410,10 +2457,10 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     uint32_t callerLink = 32;
     bool frameless = false;
     if (in_cave(s.cpu.lr)) {
-        if (const uint32_t link = unsaved_link(s.cpu.lr); link < 32) {
+        if (const uint32_t link = return_slot(s.cpu.lr).link; link < 32) {
             frameless = true;
             ras.push_back(s.cpu.r[link]);
-            callerLink = unsaved_link(ras[1]);
+            callerLink = return_slot(ras[1]).link;
         }
     }
     uint32_t a = s.cpu.r[1];
@@ -2431,7 +2478,7 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
     }
     for (size_t i = 0; i < ras.size(); i++) {
         uint32_t ra = ras[i];
-        const bool code = dispatch::containing(ra) && dispatch::containing(ra - 4);
+        const bool code = dispatch::containing(ra) && dispatch::containing(ra - 4) == dispatch::containing(ra);
         uint32_t w = code ? ld32(ra - 4) : 0, op = w >> 26, xo = (w >> 1) & 0x3FF;
         bool call = (w & 1) && (op == 18 || op == 16 || (op == 19 && (xo == 16 || xo == 528)));
         if (!call) {
@@ -2439,10 +2486,15 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
             why = buf;
             return false;
         }
+        if (return_slot(ra).elsewhere) {
+            snprintf(buf, sizeof buf, "the function at %08X keeps its return address elsewhere", dispatch::containing(ra));
+            why = buf;
+            return false;
+        }
         if (!in_cave(ra)) continue;
         const bool inner = i == 0 && frameless;
         bool known = i + 1 < ras.size() && direct_target(ras[i + 1] - 4) == dispatch::containing(ra) &&
-                     (inner || (unsaved_link(ra) == 32 && unsaved_link(ras[i + 1]) == 32));
+                     (inner || (return_slot(ra).standard && return_slot(ras[i + 1]).standard));
         if (inner && callerLink < 32 && ras.size() > 2) known = known && direct_target(ras[2] - 4) == dispatch::containing(ras[1]);
         if (!known) {
             snprintf(buf, sizeof buf, "the caller of the mod pack code at %08X is not known", ra);
@@ -2470,6 +2522,21 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
         }
     }
     return true;
+}
+
+static bool entry_can_resume(HostThread* t, const Cpu& c, uint32_t fn) {
+    if (!dispatch::containing(c.lr) || dispatch::containing(fn) != fn) return false;
+    ThreadRec s{};
+    s.guest = t->guest;
+    s.wst = kParked;
+    s.wait_kind = W_ENTRY;
+    s.wait_obj = fn;
+    s.cpu = c;
+    PlanItem p;
+    std::string why;
+    const bool indirect = ld32(c.lr - 4) >> 26 == 19;
+    if (!saved_chain(s, p, why) || p.root != t->entry || p.forward || (indirect && c.ctr != fn)) return false;
+    return std::all_of(p.chain.begin(), p.chain.end(), [](uint32_t ra) { return return_slot(ra).standard; });
 }
 
 // can the threads of this snapshot be put back into the current process? (all threads parked)

@@ -35,24 +35,6 @@
 
 namespace platform {
 
-void thread_stack_bounds(uintptr_t& lo, uintptr_t& hi) {
-    pthread_t self = pthread_self();
-#ifdef __APPLE__
-    hi = (uintptr_t)pthread_get_stackaddr_np(self);
-    lo = hi - pthread_get_stacksize_np(self);
-#else
-    pthread_attr_t a;
-    void* addr = nullptr;
-    size_t size = 0;
-    if (pthread_getattr_np(self, &a) == 0) {
-        pthread_attr_getstack(&a, &addr, &size);
-        pthread_attr_destroy(&a);
-    }
-    lo = (uintptr_t)addr;
-    hi = lo + size;
-#endif
-}
-
 #ifdef __ANDROID__
 static void drop_inherited_big_cores();
 #endif

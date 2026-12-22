@@ -16,8 +16,6 @@ void prefer_big_cores(bool game);
 // threads to Android's performance hint session (no-op elsewhere); framesPerStep: frames shown per
 // 30 Hz game step (frame interpolation: 2 at 60 fps), which divides the target
 void perf_hint_frame(int framesPerStep = 1);
-// bounds of the calling thread's stack: [lo, hi)
-void thread_stack_bounds(uintptr_t& lo, uintptr_t& hi);
 // CPU time consumed by a thread so far, in microseconds (0 if unavailable)
 uint64_t thread_cpu_us(pthread_t t);
 
