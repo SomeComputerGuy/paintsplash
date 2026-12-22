@@ -160,7 +160,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (banner != null && (d == null || black != bannerBlack || banner.getDisplay().getDisplayId() != d.getDisplayId())) {
             Presentation old = banner;
             banner = null;
-            old.dismiss();
+            handler.post(() -> leave(old));
         }
         if (banner != null || d == null || d.getDisplayId() == bannerFailed) return;
         bannerBlack = black;
@@ -177,6 +177,15 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             banner = null;
             bannerFailed = d.getDisplayId();
         }
+    }
+
+    private void leave(Presentation old) {
+        if (screen == null || screen.getDisplay().getDisplayId() != old.getDisplay().getDisplayId()) {
+            old.dismiss();
+            return;
+        }
+        screen.getWindow().getDecorView().getViewTreeObserver().registerFrameCommitCallback(() -> handler.post(old::dismiss));
+        handler.postDelayed(old::dismiss, 1000);
     }
 
     void release() {
