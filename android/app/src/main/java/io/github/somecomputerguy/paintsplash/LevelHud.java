@@ -1676,8 +1676,10 @@ final class LevelHud {
                 Marker o = markers.get(i);
                 float gap = (k.tall + o.tall) / 2, edge = k.tall / 2;
                 if (!o.spot || Math.hypot(o.x - k.x, o.y - k.y) >= gap) continue;
-                k.x = Math.max(edge, Math.min(p.image.getWidth() - edge, o.x + k.outX() * gap));
-                k.y = Math.max(edge, Math.min(p.image.getHeight() - edge, o.y + k.outY() * gap));
+                float ahead = (k.x - o.x) * k.outX() + (k.y - o.y) * k.outY(), besideX = k.x - o.x - ahead * k.outX(), besideY = k.y - o.y - ahead * k.outY();
+                float out = (float) Math.sqrt(Math.max(0, gap * gap - besideX * besideX - besideY * besideY));
+                k.x = Math.max(edge, Math.min(p.image.getWidth() - edge, o.x + besideX + k.outX() * out));
+                k.y = Math.max(edge, Math.min(p.image.getHeight() - edge, o.y + besideY + k.outY() * out));
                 float back = k.back(o.x, o.y, gap);
                 o.x -= k.outX() * back;
                 o.y -= k.outY() * back;
