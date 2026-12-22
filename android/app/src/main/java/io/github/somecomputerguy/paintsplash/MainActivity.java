@@ -1491,7 +1491,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // Controls > On-screen controls (back for #63; its own pref: the old switch's controls_visible stays ignored)
         // (not while another device is the GamePad: it is the controller then)
         boolean off = tvShows() && drcOnOwnDisplay() && controllerConnected();
-        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected()) && !controls.inGameMenu;
+        controls.touchPage(touchPage());
+        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected()) && !controls.touchPage;
         controls.setTouchless(onTv() || off);
         darkCover.cover(putDown() && tvShows());
         final boolean nw = NEW_TOUCH_CONTROLS;
@@ -1739,7 +1740,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.settingsWanted();
         updateDrcDisplay();
         updateLayout();
-        if (controls != null && controls.inGameMenu(offTv && (Native.gameState & Native.STATE_GAME_MENU) != 0)) applyControlsAppearance();
+        if (controls != null && controls.touchPage(touchPage())) applyControlsAppearance();
     }
 
     int drcShape() {
@@ -1815,6 +1816,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean checkOneDisplay() {
         return pictures != null && !hasSecondDisplay() && !drcOnOwnDisplay() && !screenRemote();
+    }
+
+    private boolean touchPage() {
+        return checkOneDisplay() && (Native.gameState & (Native.STATE_GAME_MENU | Native.STATE_CHOOSING | Native.STATE_LOOKING)) != 0;
     }
 
     void displaysChanged() {

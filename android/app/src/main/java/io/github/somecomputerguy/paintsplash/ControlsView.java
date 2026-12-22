@@ -695,11 +695,11 @@ final class ControlsView extends View {
 
     boolean plusShown() { return controlsVisible && usable(controls.get(11)); }
 
-    boolean inGameMenu;
+    boolean touchPage;
 
-    boolean inGameMenu(boolean on) {
-        boolean changed = on != inGameMenu;
-        inGameMenu = on;
+    boolean touchPage(boolean on) {
+        boolean changed = on != touchPage;
+        touchPage = on;
         return changed;
     }
 

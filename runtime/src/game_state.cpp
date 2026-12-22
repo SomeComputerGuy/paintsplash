@@ -15,7 +15,7 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap); }
+uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C};
@@ -48,6 +48,7 @@ uint32_t read() {
     if (ok(battle) && ld8(battle + 0x15)) {
         s |= kBattle;
         if (ok(ui, 0x2000) && !ld8(ui + 0x1F44) && !ld8(ui + 0x1F45)) s |= kChoosing;
+        else if (ok(ui, 0x2000) && ld8(ui + 0x1F45) && ld8(ui + 0x8DB) && ld32(ui + 0x6D0) && !(ld32(ui + 0x1F34) & 0x10000)) s |= kLooking;
     }
     if (ld32(kCutoutOn) & ~ld32(kCutoutOff) & 0x100) s |= kCutout;
     uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;
@@ -69,8 +70,8 @@ void on_swap() {
     uint32_t field = ld32(kField), at = ok(field) ? ld32(field + 0x38) : 0;
     if (s == before && at == step) return;
     step = at;
-    LOG("[state]%s%s%s%s%s%s%s%s%s%s step %02X map %.40s", s & kTitle ? " title" : "", s & kPlaying ? " playing" : "", s & kMenuOpen ? " menu" : s & kMenu ? " menu-moving" : "",
-        s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
+    LOG("[state]%s%s%s%s%s%s%s%s%s%s%s step %02X map %.40s", s & kTitle ? " title" : "", s & kPlaying ? " playing" : "", s & kMenuOpen ? " menu" : s & kMenu ? " menu-moving" : "",
+        s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kLooking ? " looking" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
         s & kCanLeave ? " can-leave" : s & kReady ? " ready" : "", s & kSettings ? " settings" : "", s & kFading ? " fading" : "", at, map_id());
 }
 
