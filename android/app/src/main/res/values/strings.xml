@@ -45,12 +45,6 @@
     <string name="opt_interp_hint">Built-in adds generated frames between the game\'s own frames; Lossless uses your Lossless.dll</string>
     <string name="opt_aniso">Sharper textures at an angle</string>
     <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
-    <string name="opt_ao">Ambient occlusion</string>
-    <string name="opt_ao_hint">Original: as on Wii U. Line fix removes stripes on sloped ground in shade. Full fix also evens out the grain.</string>
-    <string name="opt_ao_hires">Sharper ambient occlusion</string>
-    <string name="opt_ao_hires_hint">Finer shading in corners and creases. A little more demanding.</string>
-    <string name="opt_area_blur">Smooth blur at high resolution</string>
-    <string name="opt_area_blur_hint">Keeps glow and light blur soft above 1.5× resolution, without a fine grid pattern on the ground</string>
     <string name="opt_bloom">Bloom strength</string>
     <string name="opt_bloom_hint">Glow around bright areas. 100% matches the original game.</string>
     <string name="opt_distant_shadows">Distant shadows</string>
@@ -258,7 +252,7 @@
     <string name="opt_page_res">Resolution &amp; upscaling</string>
     <string name="opt_page_res_hint">Rendering and display resolution, dynamic resolution, upscaling</string>
     <string name="opt_page_quality">Picture quality</string>
-    <string name="opt_page_quality_hint">Ambient occlusion, shadows, bloom, texture filtering</string>
+    <string name="opt_page_quality_hint">Shadows, bloom, texture filtering</string>
     <string name="opt_page_screen">Screens</string>
     <string name="opt_page_advanced">Advanced</string>
     <string name="opt_page_states">Save states</string>
@@ -383,11 +377,6 @@
     <string name="start_states_title">Continue</string>
     <string name="start_states_title_hint">Start the game as usual</string>
     <string name="state_overwrite">Replace save state %1$d?</string>
-    <string-array name="ao_modes">
-        <item>Original</item>
-        <item>Line fix</item>
-        <item>Full fix</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Stretch</item>

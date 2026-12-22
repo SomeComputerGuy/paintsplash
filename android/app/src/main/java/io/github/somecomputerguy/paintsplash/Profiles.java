@@ -12,7 +12,7 @@ final class Profiles {
 
     static final Object[][] THOR = {
             {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"upscale", 1}, {"dyn_res_min", 0}, {"display_res", MainActivity.DISPLAY_RES_FULL},
-            {"ao_mode", 2}, {"ao_hires", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true}, {"area_blur", true},
+            {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
             {"drc_second_display", true}, {"second_display_game", false}, {"drc_shape", DrcShape.EXTEND}, {"tv_aspect", 0},
             {"render_aspect", 0}, {"screen_orientation", MenuRules.ORIENT_LANDSCAPE}, {"menu_screen", 1},
@@ -21,8 +21,8 @@ final class Profiles {
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
         switch (key) {
             case "res_scale": case "res_scale_drc": return "auto";
-            case "upscale": case "ao_mode": case "bloom_strength": return live.applyAsInt(key);
-            case "ao_hires": case "distant_shadows": case "aniso": case "area_blur": return live.applyAsInt(key) != 0;
+            case "upscale": case "bloom_strength": return live.applyAsInt(key);
+            case "distant_shadows": case "aniso": return live.applyAsInt(key) != 0;
             case "display_res": return MainActivity.DISPLAY_RES_AUTO;
             case "drc_second_display": return true;
             case "fps_generated": case "fg_enabled": case "second_display_game": return false;
@@ -129,7 +129,6 @@ final class Profiles {
                 case "upscale": a.setUpscale((Integer) v); break;
                 case "dyn_res_min": a.setDynResMin(dynRes((Integer) v)); break;
                 case "display_res": a.setDisplayRes((Integer) v); break;
-                case "ao_mode": a.setAo((Integer) v); break;
                 case "bloom_strength": a.setBloom((Integer) v); break;
                 case "fps_generated": a.setFpsGenerated((Boolean) v); break;
                 case "fg_enabled":

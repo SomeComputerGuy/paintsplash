@@ -44,12 +44,6 @@
     <string name="opt_interp_hint">Intégré ajoute des images générées entre les images du jeu ; Lossless utilise votre Lossless.dll</string>
     <string name="opt_aniso">Textures inclinées plus nettes</string>
     <string name="opt_aniso_hint">Sols et murs restent nets vus sous un angle rasant</string>
-    <string name="opt_ao">Occlusion ambiante</string>
-    <string name="opt_ao_hint">Original : comme sur Wii U. Lignes : retire les rayures sur le sol en pente à l\'ombre. Complet : lisse aussi le grain.</string>
-    <string name="opt_ao_hires">Occlusion ambiante plus nette</string>
-    <string name="opt_ao_hires_hint">Ombrage plus fin dans les coins et les creux. Un peu plus exigeant.</string>
-    <string name="opt_area_blur">Flou lisse en haute résolution</string>
-    <string name="opt_area_blur_hint">Garde la lueur et le flou de lumière doux au-delà de 1,5× de résolution, sans fine grille au sol</string>
     <string name="opt_bloom">Intensité du bloom</string>
     <string name="opt_bloom_hint">Lueur autour des zones claires. 100% correspond au jeu original.</string>
     <string name="opt_distant_shadows">Ombres lointaines</string>
@@ -256,7 +250,7 @@
     <string name="opt_page_res">Résolution et mise à l\'échelle</string>
     <string name="opt_page_res_hint">Résolution de rendu et d\'affichage, résolution dynamique, mise à l\'échelle</string>
     <string name="opt_page_quality">Qualité d\'image</string>
-    <string name="opt_page_quality_hint">Occlusion ambiante, ombres, bloom, filtrage des textures</string>
+    <string name="opt_page_quality_hint">Ombres, bloom, filtrage des textures</string>
     <string name="opt_page_screen">Écrans</string>
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_states">États</string>
@@ -381,11 +375,6 @@
     <string name="start_states_title">Continuer</string>
     <string name="start_states_title_hint">Lancer le jeu normalement</string>
     <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
-    <string-array name="ao_modes">
-        <item>Original</item>
-        <item>Lignes</item>
-        <item>Complet</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Étirer</item>

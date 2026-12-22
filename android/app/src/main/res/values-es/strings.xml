@@ -44,12 +44,6 @@
     <string name="opt_interp_hint">Integrado añade fotogramas generados entre los del juego; Lossless usa tu Lossless.dll</string>
     <string name="opt_aniso">Texturas en ángulo más nítidas</string>
     <string name="opt_aniso_hint">Suelos y paredes siguen nítidos vistos en ángulo</string>
-    <string name="opt_ao">Oclusión ambiental</string>
-    <string name="opt_ao_hint">Original: como en Wii U. Líneas: quita las rayas del suelo inclinado en sombra. Completo: además suaviza el grano.</string>
-    <string name="opt_ao_hires">Oclusión ambiental más nítida</string>
-    <string name="opt_ao_hires_hint">Sombreado más fino en esquinas y pliegues. Algo más exigente.</string>
-    <string name="opt_area_blur">Desenfoque suave en alta resolución</string>
-    <string name="opt_area_blur_hint">Mantiene suaves el resplandor y el desenfoque de luz por encima de 1,5× de resolución, sin rejilla fina en el suelo</string>
     <string name="opt_bloom">Intensidad del bloom</string>
     <string name="opt_bloom_hint">Resplandor alrededor de las zonas brillantes. 100% coincide con el juego original.</string>
     <string name="opt_distant_shadows">Sombras lejanas</string>
@@ -256,7 +250,7 @@
     <string name="opt_page_res">Resolución y escalado</string>
     <string name="opt_page_res_hint">Resolución de renderizado y de pantalla, resolución dinámica, escalado</string>
     <string name="opt_page_quality">Calidad de imagen</string>
-    <string name="opt_page_quality_hint">Oclusión ambiental, sombras, bloom, filtrado de texturas</string>
+    <string name="opt_page_quality_hint">Sombras, bloom, filtrado de texturas</string>
     <string name="opt_page_screen">Pantallas</string>
     <string name="opt_page_advanced">Avanzado</string>
     <string name="opt_page_states">Estados</string>
@@ -381,11 +375,6 @@
     <string name="start_states_title">Continuar</string>
     <string name="start_states_title_hint">Iniciar el juego como siempre</string>
     <string name="state_overwrite">¿Sustituir el estado %1$d?</string>
-    <string-array name="ao_modes">
-        <item>Original</item>
-        <item>Líneas</item>
-        <item>Completo</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Estirar</item>

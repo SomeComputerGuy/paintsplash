@@ -26,11 +26,9 @@ final class GraphicsPresets {
 
     private static final String[] RES_FG = {"0.75", "1", "1.5", "2"};
     private static final String[] RES = {"0.75", "1", "1", "1.5"};
-    // 16x anisotropic filtering (texture bandwidth: the benchmark measures it) and the full-size
-    // occlusion depth (one more depth draw; off on Lowest only). Widescreen is the player's choice: the
+    // 16x anisotropic filtering (texture bandwidth: the benchmark measures it). Widescreen is the player's choice: the
     // steps leave it, the benchmark measures with it.
     private static final boolean[] ANISO = {false, false, true, true};
-    private static final boolean[] AO_HIRES = {false, true, true, true};
 
     // pref "preset_state": unset before the first start of a version with presets; "guess" = the
     // starting guess was applied; "existing" = an installation from before (settings kept)
@@ -41,9 +39,6 @@ final class GraphicsPresets {
     /** step t has 16x anisotropic filtering */
     static boolean aniso(int t) { return ANISO[t]; }
 
-    /** step t has the full-size occlusion depth */
-    static boolean aoHires(int t) { return AO_HIRES[t]; }
-
     /** step t's rendering resolution, with frame generation or without */
     static String res(int t, boolean fg) { return fg ? RES_FG[t] : RES[t]; }
 
@@ -51,7 +46,7 @@ final class GraphicsPresets {
     static void write(SharedPreferences p, int t, boolean fg, boolean resScale) {
         SharedPreferences.Editor e = p.edit();
         if (resScale) e.putString("res_scale", res(t, fg));
-        e.putInt("dyn_res_min", 0).putBoolean("aniso", ANISO[t]).putBoolean("ao_hires", AO_HIRES[t]);
+        e.putInt("dyn_res_min", 0).putBoolean("aniso", ANISO[t]);
         e.commit();
     }
 

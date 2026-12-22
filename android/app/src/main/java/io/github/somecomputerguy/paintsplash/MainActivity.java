@@ -1445,9 +1445,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void applyOptions() {
-        Native.setOption("ao_mode", prefs.getInt("ao_mode", Native.getOption("ao_mode")));
-        Native.setOption("ao_hires", prefs.getBoolean("ao_hires", Native.getOption("ao_hires") != 0) ? 1 : 0);
-        Native.setOption("area_blur", prefs.getBoolean("area_blur", Native.getOption("area_blur") != 0) ? 1 : 0);
         Native.setOption("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
         Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
         Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
@@ -1945,14 +1942,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final int[] PERF_LABELS = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu,
             R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_settings};
 
-    /** the overlay's settings lines: ambient occlusion and the optional effects (the resolution and the driver are in ControlsView) */
+    /** the overlay's settings lines: the optional effects (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
         java.util.List<String> l = new java.util.ArrayList<>();
-        String[] ao = {"Wii U", "centre fix", "centre+noise"};
-        int aoMode = Math.max(0, Math.min(2, Native.getOption("ao_mode")));
-        l.add("AO " + ao[aoMode]);
         if (Native.getOption("aniso") != 0) l.add("Aniso 16×");
-        if (Native.getOption("ao_hires") != 0) l.add("AO depth full size");
         return l;
     }
 
@@ -2124,12 +2117,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    // single-key shortcuts as in the macOS build: O cycles ambient occlusion, M full-size occlusion
-    // depth, N anisotropic filtering, P capture
+    // single-key shortcuts as in the macOS build: N anisotropic filtering, P capture
     private boolean hotkey(int code) {
         switch (code) {
-            case KeyEvent.KEYCODE_O: setAo((Native.getOption("ao_mode") + 1) % 3); return true;
-            case KeyEvent.KEYCODE_M: setBool("ao_hires", Native.getOption("ao_hires") == 0); return true;
             case KeyEvent.KEYCODE_N: setBool("aniso", Native.getOption("aniso") == 0); return true;
             case KeyEvent.KEYCODE_P: case KeyEvent.KEYCODE_F12: Native.setOption("capture", 1); return true;
             default: return false;
@@ -2236,11 +2226,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setAutoState(int minutes) {
         Native.setOption("auto_state", minutes);
         prefs.edit().putInt("auto_state", minutes).apply();
-    }
-
-    void setAo(int mode) {
-        Native.setOption("ao_mode", mode);
-        prefs.edit().putInt("ao_mode", mode).apply();
     }
 
     // ---- controller buttons (OptionsMenu's Controller buttons page)

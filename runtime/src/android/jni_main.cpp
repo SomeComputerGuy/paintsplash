@@ -38,8 +38,6 @@
 #include "ui_icons.h"
 
 namespace gfx {
-int ao_mode();
-void set_ao_mode(int m);
 bool aniso_enabled();
 void set_aniso(bool v);
 bool vsync();
@@ -49,10 +47,6 @@ void set_drc_window_tv(bool on);
 void set_vsync(bool v);
 int upscale_mode();
 void set_upscale_mode(int m);
-bool ao_hires_enabled();
-void set_ao_hires(bool v);
-bool area_blur_enabled();
-void set_area_blur(bool v);
 int bloom_strength();
 void set_bloom_strength(int pct);
 bool distant_shadows();
@@ -644,10 +638,7 @@ JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPa
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     std::string n = jstr(env, name);
     if (n != "capture" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
-    if (n == "ao_mode") gfx::set_ao_mode(value);
-    else if (n == "ao_hires") gfx::set_ao_hires(value != 0);
-    else if (n == "area_blur") gfx::set_area_blur(value != 0);
-    else if (n == "bloom_strength") gfx::set_bloom_strength(value);
+    if (n == "bloom_strength") gfx::set_bloom_strength(value);
     else if (n == "distant_shadows") gfx::set_distant_shadows(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
@@ -695,11 +686,8 @@ JNI_FN(jstring, packDescribe)(JNIEnv* env, jclass, jstring packDir, jstring sele
 
 JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     std::string n = jstr(env, name);
-    if (n == "ao_mode") return gfx::ao_mode();
     if (n == "auto_state") return ss::auto_interval();
     if (n == "save_path") return (int)ss::save_path();
-    if (n == "ao_hires") return gfx::ao_hires_enabled();
-    if (n == "area_blur") return gfx::area_blur_enabled();
     if (n == "bloom_strength") return gfx::bloom_strength();
     if (n == "distant_shadows") return gfx::distant_shadows();
     if (n == "aniso") return gfx::aniso_enabled();

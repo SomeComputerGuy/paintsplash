@@ -44,12 +44,6 @@
     <string name="opt_interp_hint">Встроенный добавляет сгенерированные кадры между кадрами игры; Lossless использует ваш Lossless.dll</string>
     <string name="opt_aniso">Чёткие текстуры под углом</string>
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
-    <string name="opt_ao">Затенение окружения (AO)</string>
-    <string name="opt_ao_hint">Исходное: как на Wii U. Линии: убирает полосы на наклонной земле в тени. Полная: ещё и сглаживает шум.</string>
-    <string name="opt_ao_hires">Чёткое затенение окружения</string>
-    <string name="opt_ao_hires_hint">Более тонкое затенение в углах и складках. Чуть тяжелее.</string>
-    <string name="opt_area_blur">Плавное размытие при высоком разрешении</string>
-    <string name="opt_area_blur_hint">Сохраняет мягкое свечение и размытие света выше 1.5× разрешения, без мелкой сетки на земле</string>
     <string name="opt_bloom">Сила блуминга</string>
     <string name="opt_bloom_hint">Свечение вокруг ярких участков. 100% — как в оригинальной игре.</string>
     <string name="opt_distant_shadows">Дальние тени</string>
@@ -256,7 +250,7 @@
     <string name="opt_page_res">Разрешение и масштабирование</string>
     <string name="opt_page_res_hint">Разрешение рендера и вывода, динамическое разрешение, масштабирование</string>
     <string name="opt_page_quality">Качество картинки</string>
-    <string name="opt_page_quality_hint">Затенение окружения, тени, свечение, фильтрация текстур</string>
+    <string name="opt_page_quality_hint">Тени, свечение, фильтрация текстур</string>
     <string name="opt_page_screen">Экраны</string>
     <string name="opt_page_advanced">Дополнительно</string>
     <string name="opt_page_states">Слоты сохранений</string>
@@ -383,11 +377,6 @@
     <string name="start_states_title">Продолжить</string>
     <string name="start_states_title_hint">Начать игру как обычно</string>
     <string name="state_overwrite">Заменить сохранение %1$d?</string>
-    <string-array name="ao_modes">
-        <item>Исходное</item>
-        <item>Линии</item>
-        <item>Полная</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Растянуть</item>

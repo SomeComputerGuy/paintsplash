@@ -44,12 +44,6 @@
     <string name="opt_interp_hint">Integriert fügt zwischen den Bildern des Spiels generierte Bilder ein; Lossless nutzt deine Lossless.dll</string>
     <string name="opt_aniso">Schärfere schräge Texturen</string>
     <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
-    <string name="opt_ao">Umgebungsverdeckung</string>
-    <string name="opt_ao_hint">Original: wie auf der Wii U. Linien: entfernt Streifen auf schrägem Boden im Schatten. Komplett: glättet zusätzlich das Rauschen.</string>
-    <string name="opt_ao_hires">Schärfere Umgebungsverdeckung</string>
-    <string name="opt_ao_hires_hint">Feinere Schattierung in Ecken und Falten. Etwas anspruchsvoller.</string>
-    <string name="opt_area_blur">Glatte Unschärfe bei hoher Auflösung</string>
-    <string name="opt_area_blur_hint">Hält Leuchten und Lichtunschärfe über 1,5× Auflösung weich, ohne feines Gittermuster am Boden</string>
     <string name="opt_bloom">Bloom-Stärke</string>
     <string name="opt_bloom_hint">Leuchten um helle Bereiche. 100% entspricht dem Originalspiel.</string>
     <string name="opt_distant_shadows">Ferne Schatten</string>
@@ -256,7 +250,7 @@
     <string name="opt_page_res">Auflösung &amp; Hochskalierung</string>
     <string name="opt_page_res_hint">Render- und Anzeigeauflösung, dynamische Auflösung, Hochskalierung</string>
     <string name="opt_page_quality">Bildqualität</string>
-    <string name="opt_page_quality_hint">Umgebungsverdeckung, Schatten, Bloom, Texturfilterung</string>
+    <string name="opt_page_quality_hint">Schatten, Bloom, Texturfilterung</string>
     <string name="opt_page_screen">Bildschirme</string>
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_states">Speicherstände</string>
@@ -381,11 +375,6 @@
     <string name="start_states_title">Fortsetzen</string>
     <string name="start_states_title_hint">Das Spiel wie gewohnt starten</string>
     <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
-    <string-array name="ao_modes">
-        <item>Original</item>
-        <item>Linien</item>
-        <item>Komplett</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Strecken</item>

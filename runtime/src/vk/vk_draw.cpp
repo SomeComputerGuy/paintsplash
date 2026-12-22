@@ -1867,13 +1867,6 @@ static VkPipelineLayout get_pipeline_layout(Shader* vs, Shader* ps) {
     return l;
 }
 
-static std::atomic<int> g_ao_mode{[] {
-    if (const char* e = getenv("PAINTSPLASH_AO_MODE")) return atoi(e) % 3;
-    return getenv("PAINTSPLASH_NO_AO_QUIRK") ? 0 : 2;
-}()};
-int ao_mode() { return g_ao_mode.load(std::memory_order_relaxed); }
-void set_ao_mode(int m) { g_ao_mode = m % 3; LOG("[gfx] ambient occlusion mode %d", m % 3); }
-
 static bool g_building_ahead = false;
 static bool g_wait_whole = false;
 static const int g_wait_policy = getenv("PAINTSPLASH_WAIT_POLICY") ? atoi(getenv("PAINTSPLASH_WAIT_POLICY")) : 2;
@@ -2557,12 +2550,6 @@ static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t
     return v;
 }
 
-static std::atomic<bool> g_area_blur{[] { const char* e = getenv("PAINTSPLASH_AREA_BLUR"); return !e || atoi(e) != 0; }()};
-bool area_blur_enabled() { return g_area_blur.load(std::memory_order_relaxed); }
-void set_area_blur(bool v) { g_area_blur = v; LOG("[gfx] area-sampled blur %s", v ? "on" : "off"); }
-static std::atomic<bool> g_ao_hires{[] { const char* e = getenv("PAINTSPLASH_AO_HIRES"); return !e || atoi(e) != 0; }()};
-bool ao_hires_enabled() { return g_ao_hires.load(std::memory_order_relaxed); }
-void set_ao_hires(bool v) { g_ao_hires = v; LOG("[gfx] full-size occlusion depth %s", v ? "on" : "off"); }
 // Graphics > Picture quality > bloom strength (percent; 100 is the original game): the extract
 // shader's intensity uniform is scaled, see the uniform pack below
 static std::atomic<int> g_bloom_pct{[] {
@@ -2576,31 +2563,6 @@ void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 200); LOG("[
 static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("PAINTSPLASH_DISTANT_SHADOWS"); return !e || atoi(e) != 0; }()};
 bool distant_shadows() { return g_distant_shadows.load(std::memory_order_relaxed); }
 void set_distant_shadows(bool v) { g_distant_shadows = v; LOG("[gfx] distant shadows %s", v ? "on" : "off"); }
-constexpr uint32_t kDepthDownsamplePS = 0x3BB9DE00, kOcclusionPS = 0x44BDFD00;
-static bool g_hires_redraw = false;          // inside the second draw of the downsample
-static uint32_t g_hires_src = 0;             // guest address of the game's 640x360 buffer
-static uint64_t g_hires_frame = ~0ull;       // frame the private copy was last drawn
-static Surface g_hires_color, g_hires_depth;
-
-static Surface* hires_surface(Surface& dst, const Surface* like) {
-    uint32_t w = like->width * 3 / 2, h = like->height * 3 / 2;
-    if (!dst.img.image || dst.width != w || dst.height != h || dst.fmt.format != like->fmt.format) {
-        // the previous image stays alive: framebuffers and views may still refer to it
-        Surface s;
-        s.width = w;
-        s.height = h;
-        s.slices = 1;
-        s.mips = 1;
-        s.format = like->format;
-        s.dim = 1;
-        s.isDepth = like->isDepth;
-        s.fmt = like->fmt;
-        s.addr = 0;  // private: never found by address lookups
-        if (!create_surface_image(&s, true)) return nullptr;
-        dst = std::move(s);
-    }
-    return &dst;
-}
 
 static std::vector<Surface*> g_feedback_swaps;
 
@@ -2702,7 +2664,7 @@ static uint64_t pass_signature(Surface* const* colors, Surface* depth, uint32_t 
     return hash_bytes(key, sizeof key);
 }
 
-// the surface a texture was found as (not a private copy: feedback, mip chain, AO depth)
+// the surface a texture was found as (not a private copy: feedback, mip chain)
 static bool primary_surface(const Surface* s) {
     if (!s || !s->addr) return false;
     auto range = R.surfaces.equal_range(s->addr);
@@ -2818,9 +2780,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             else reach = std::max((uint32_t)s1.get_MIN_LOD(), (uint32_t)s1.get_MAX_LOD()) / 64 + 2;
         }
         Surface* s = sampled_texture(tw, dec->textureUsesDepthCompare[unit], reach);
-        if (!vertex && s && g_hires_src && s->addr == g_hires_src && g_hires_frame == R.frame && ao_hires_enabled() &&
-            (regs[mmSQ_PGM_START_PS] << 8) == kOcclusionPS && g_hires_color.img.image)
-            s = &g_hires_color;
         if (s) {
             bool attached = s == depth;
             bool kept = attached;
@@ -2854,15 +2813,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         static const uint32_t kDefaultSampler[3] = {};
         const uint32_t* sw = samplerIdx < LATTE_NUM_MAX_TEX_UNITS ? &regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (samplerIdx + samplerBase) * 3]
                                                                  : kDefaultSampler;
-        // quirk: the ambient-occlusion pass (PS 44BDFD00) point-samples its centre depth from a 640x360
-        // buffer while drawing 960x540; every third row lands half a texel off and shows as screen-fixed
-        // lines on sloped ground in shadow. Bilinear for that one fetch matches its neighbour fetches.
-        uint32_t patched[3];
-        if (ao_mode() >= 1 && !vertex && unit == 0 && (regs[mmSQ_PGM_START_PS] << 8) == 0x44BDFD00) {
-            memcpy(patched, sw, sizeof patched);
-            patched[0] = (patched[0] & ~0x7E00u) | (1u << 9) | (1u << 12);  // XY mag/min filter: bilinear
-            sw = patched;
-        }
         // compare samplers (shadow maps) filter depth by the compare feature, not this one
         const bool integer = s && s->fmt.kind != FormatInfo::FLOAT;
         const bool linearSupported = !s || filters_linear(s->img.format);
@@ -3076,10 +3026,6 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
                 if (!addr) continue;
                 for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, mem::ptr(addr + e.indexOffset), 16);
             }
-            // AO mode 2: the occlusion pass's VS (44BDF900) scales its noise coordinates by remapped[0].w
-            // for a 640x360 grid; the pass draws 960x540, so tile the 4x4 noise per output pixel instead
-            if (vertex && ao_mode() == 2 && (regs[mmSQ_PGM_START_VS] << 8) == 0x44BDF900)
-                ((float*)dst)[3] *= 1.5f;
             // bloom strength: the extract shader's intensity (remapped[2].z), scaled once before the
             // blur/downsampling like the original game's own value
             const int bloom = g_bloom_pct.load(std::memory_order_relaxed);
@@ -5096,12 +5042,6 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             dump_texture(depth->img, name, true, false);
         }
     }
-    if (g_hires_redraw) { g_hires_frame = R.frame; return; }  // the private copy is ready for the occlusion pass
-    if (ao_hires_enabled() && colors[0] && (regs[mmSQ_PGM_START_PS] << 8) == kDepthDownsamplePS) {
-        g_hires_redraw = true;
-        draw(regs, prim, count, indexType, indexAddr, baseVertex, instances);
-        g_hires_redraw = false;
-    }
 }
 
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
@@ -5124,7 +5064,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // addresses) changed since the previous draw, which is in the same render pass, and no surface was
     // created, written or invalidated since: everything resolved for it still holds (runs of draws of
     // the same object with different matrices: grass, trees, crowds)
-    if (g_prep_key.valid && !g_hires_redraw && g_prep_key.gen == g_draw_state_gen && g_prep_key.prim == prim &&
+    if (g_prep_key.valid && g_prep_key.gen == g_draw_state_gen && g_prep_key.prim == prim &&
         g_prep_key.frame == R.frame && g_prep_key.writeSeq == write_seq() && g_prep_key.surfaces == R.surfaces.size() &&
         g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE) {
         DrawIndices indices;
@@ -5162,14 +5102,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         const int skip = (!distant_shadows() && depth->slices == 3) ? 4 : 0;  // the game's 3 cascades
         if (skip && depthSlice < 31 && ((skip >> depthSlice) & 1)) { g_skip[SK_FAR_SHADOW]++; return; }
     }
-    if (g_hires_redraw) {
-        if (!colors[0]) return;
-        g_hires_src = colors[0]->addr;
-        colors[0] = hires_surface(g_hires_color, colors[0]);
-        colorSlices[0] = 0;
-        if (depth) { depth = hires_surface(g_hires_depth, depth); depthSlice = 0; }
-        if (!colors[0]) return;
-    }
     // attachments that can't be rendered to on this device (or images that aren't 2D) are dropped
     auto renderable = [](Surface* s) { return s->fmt.renderable && s->img.image && s->img.type == VK_IMAGE_TYPE_2D; };
     for (auto& c : colors)
@@ -5178,7 +5110,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     uint32_t absentColors = 0;
     {
         static const bool subsetOn = [] { const char* e = getenv("PAINTSPLASH_PASS_SUBSET"); return !e || atoi(e) != 0; }();
-        if (subsetOn && R.pass && !g_hires_redraw && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {
+        if (subsetOn && R.pass && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {
             bool ok = !depth || (R.passDepth == depth && R.passDepthSlice == depthSlice);
             uint32_t absent = 0;
             for (int i = 0; i < 8 && ok; i++) {
@@ -5201,7 +5133,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     bool borrowedDepth = false;
     static const bool splitDepthless = getenv("PAINTSPLASH_SPLIT_DEPTHLESS") != nullptr;
-    if (!depth && !g_hires_redraw && !splitDepthless && R.pass && R.passDepth) {
+    if (!depth && !splitDepthless && R.pass && R.passDepth) {
         bool same = false;
         for (int i = 0; i < 8; i++) {
             if (R.passColor[i] != colors[i] || (colors[i] && R.passColorSlice[i] != colorSlices[i])) { same = false; break; }
@@ -5232,7 +5164,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // a HUD draw into the TV picture: its coverage too (hud_coverage_begin)
     bool hudCov = false;
     uint32_t covSlot = 0;
-    if (g_cov_frame == R.frame && g_cov_valid && colors[0] == g_cov_target && !g_hires_redraw) {
+    if (g_cov_frame == R.frame && g_cov_valid && colors[0] == g_cov_target) {
         bool alone = true;
         for (int i = 1; i < 8; i++) alone = alone && !colors[i];
         CovModule cm = alone && ps->mod ? coverage_module(ps->mod) : CovModule{VK_NULL_HANDLE, 0};
@@ -5310,8 +5242,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (cf && cb) { g_skip[SK_CULL]++; return; }
 
     // viewport and scissor (Vulkan's viewport transform is the hardware's: y = YOFFSET + YSCALE * ndc)
-    // guest units -> image pixels: the resolution scale, times 1.5 for the private AO depth copy
-    float k = (g_hires_redraw ? 1.5f : 1.0f) * targetScale, ky = (g_hires_redraw ? 1.5f : 1.0f) * targetScaleY;
+    // guest units -> image pixels: the resolution scale
+    float k = targetScale, ky = targetScaleY;
     uint32_t tl = regs[REGADDR::PA_SC_GENERIC_SCISSOR_TL], br = regs[REGADDR::PA_SC_GENERIC_SCISSOR_BR];
     // rounded as the image sizes are (lroundf in create_surface_image): truncating left the last row or
     // column of a full-target scissor out where the scaled size rounds up (120x67 at 0.8x: 53.6 -> 53 of
@@ -5322,28 +5254,25 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
 
     // textures: uploads, layout changes and copies happen before the render pass begins
     // (resolved in place: the prepared state is only used once g_prep_key says so again)
-    Prepared hiresPrep;  // the AO redraw (called from record_draw) must not replace the fast path's state
-    Prepared& P = g_hires_redraw ? hiresPrep : g_prep;
+    Prepared& P = g_prep;
     StageTextures& vtex = P.vtex;
     StageTextures& ptex = P.ptex;
     uint32_t replaced = 0;
-    if (prim == 0x13 && count == 4 && instances == 1 && !g_hires_redraw && !hudCov && !cf && !cb && !sx && !sy && ex == w && ey == h &&
+    if (prim == 0x13 && count == 4 && instances == 1 && !hudCov && !cf && !cb && !sx && !sy && ex == w && ey == h &&
         (!depth || borrowedDepth || !(depthControl & 3)))
         replaced = replaced_targets(regs, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
     FeedbackSwapScope unswap;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
     resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
-    if (!g_hires_redraw) {
-        note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
-        note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    }
+    note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
+    note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     prepare_sampled(vtex, true);
     prepare_sampled(ptex, false);
     // the TV picture drawn into a GamePad target of another shape (the game mirrors the TV on the
     // GamePad: title, cutscenes): 16:9 in the middle, black around it (aspect.cpp "GamePad picture")
     float ox = 0, oy = 0;
     bool bars = false;
-    if (!g_hires_redraw && colors[0] && (colors[0]->ax != 1.0f || colors[0]->ay != 1.0f) &&
+    if (colors[0] && (colors[0]->ax != 1.0f || colors[0]->ay != 1.0f) &&
         target_is_drc(colors[0]->width, colors[0]->height) && ptex.tvPicture) {
         bars = true;
         k = ky = colors[0]->rscale;
@@ -5446,10 +5375,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     P.sx = sx; P.sy = sy; P.ex = ex; P.ey = ey;
     P.pipe = pipe;
     P.depthControl = st.depthControl;
-    if (!g_hires_redraw) {  // state after ensure_pass: it may have begun the render pass and marked targets written
-        g_prep_key = {g_draw_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, prim, true};
-        g_slow_draws++;
-    }
+    // state after ensure_pass: it may have begun the render pass and marked targets written
+    g_prep_key = {g_draw_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, prim, true};
+    g_slow_draws++;
     // a new command buffer since the indices were uploaded (render pass changes): upload them again
     if (indices.n && R.cmdSerial != indicesSerial) draw_indices(prim, count, indexType, indexAddr, indices);
     auto mark_drawn_one = [&](Surface* s) {

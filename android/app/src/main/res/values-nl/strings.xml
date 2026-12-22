@@ -41,12 +41,6 @@
     <string name="opt_interp_hint">Ingebouwd voegt gegenereerde frames toe tussen de frames van het spel; Lossless gebruikt je Lossless.dll</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
-    <string name="opt_ao">Omgevingsocclusie</string>
-    <string name="opt_ao_hint">Origineel: zoals op Wii U. Lijnen: haalt strepen weg op schuine grond in de schaduw. Volledig: maakt ook de ruis gelijkmatig.</string>
-    <string name="opt_ao_hires">Scherpere omgevingsocclusie</string>
-    <string name="opt_ao_hires_hint">Fijnere schaduw in hoeken en plooien. Iets zwaarder.</string>
-    <string name="opt_area_blur">Zachte vervaging bij hoge resolutie</string>
-    <string name="opt_area_blur_hint">Houdt gloed en lichtvervaging zacht boven 1.5× resolutie, zonder fijn rasterpatroon op de grond</string>
     <string name="opt_bloom">Bloomsterkte</string>
     <string name="opt_bloom_hint">Gloed rond lichte delen. 100% komt overeen met het originele spel.</string>
     <string name="opt_distant_shadows">Verre schaduwen</string>
@@ -252,7 +246,7 @@
     <string name="opt_page_res">Resolutie &amp; opschaling</string>
     <string name="opt_page_res_hint">Render- en schermresolutie, dynamische resolutie, opschaling</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
-    <string name="opt_page_quality_hint">Omgevingsocclusie, schaduwen, bloom, textuurfiltering</string>
+    <string name="opt_page_quality_hint">Schaduwen, bloom, textuurfiltering</string>
     <string name="opt_page_screen">Schermen</string>
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_states">Save states</string>
@@ -377,11 +371,6 @@
     <string name="start_states_title">Verder spelen</string>
     <string name="start_states_title_hint">Start het spel zoals gebruikelijk</string>
     <string name="state_overwrite">Save state %1$d vervangen?</string>
-    <string-array name="ao_modes">
-        <item>Origineel</item>
-        <item>Lijnen</item>
-        <item>Volledig</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Uitrekken</item>

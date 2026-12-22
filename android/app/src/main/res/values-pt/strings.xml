@@ -41,12 +41,6 @@
     <string name="opt_interp_hint">Integrado acrescenta fotogramas gerados entre os do jogo; Lossless usa o teu Lossless.dll</string>
     <string name="opt_aniso">Texturas inclinadas mais nítidas</string>
     <string name="opt_aniso_hint">Chão e paredes ficam nítidos vistos de lado</string>
-    <string name="opt_ao">Oclusão do ambiente</string>
-    <string name="opt_ao_hint">Original: como na Wii U. Linhas: tira as riscas no chão inclinado à sombra. Completa: também suaviza o grão.</string>
-    <string name="opt_ao_hires">Oclusão do ambiente mais nítida</string>
-    <string name="opt_ao_hires_hint">Sombreado mais fino em cantos e dobras. Um pouco mais exigente.</string>
-    <string name="opt_area_blur">Desfoque suave em alta resolução</string>
-    <string name="opt_area_blur_hint">Mantém o brilho e o desfoque de luz suaves acima de 1.5× de resolução, sem grelha fina no chão</string>
     <string name="opt_bloom">Força do bloom</string>
     <string name="opt_bloom_hint">Brilho à volta das áreas claras. 100% corresponde ao jogo original.</string>
     <string name="opt_distant_shadows">Sombras distantes</string>
@@ -252,7 +246,7 @@
     <string name="opt_page_res">Resolução &amp; ampliação</string>
     <string name="opt_page_res_hint">Resolução de renderização e do ecrã, resolução dinâmica, ampliação</string>
     <string name="opt_page_quality">Qualidade da imagem</string>
-    <string name="opt_page_quality_hint">Oclusão do ambiente, sombras, bloom, filtragem de texturas</string>
+    <string name="opt_page_quality_hint">Sombras, bloom, filtragem de texturas</string>
     <string name="opt_page_screen">Ecrãs</string>
     <string name="opt_page_advanced">Avançado</string>
     <string name="opt_page_states">Estados guardados</string>
@@ -377,11 +371,6 @@
     <string name="start_states_title">Continuar</string>
     <string name="start_states_title_hint">Arranca o jogo como habitualmente</string>
     <string name="state_overwrite">Substituir o estado guardado %1$d?</string>
-    <string-array name="ao_modes">
-        <item>Original</item>
-        <item>Linhas</item>
-        <item>Completa</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>Esticar</item>

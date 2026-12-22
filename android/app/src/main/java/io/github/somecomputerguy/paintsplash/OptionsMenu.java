@@ -1499,8 +1499,6 @@ final class OptionsMenu extends Dialog {
 
     private void qualityPage() {
         pageTitle(R.string.opt_page_quality);
-        choice(R.string.opt_ao, R.string.opt_ao_hint, a.getResources().getStringArray(R.array.ao_modes), Native.getOption("ao_mode"), a::setAo);
-        toggle(R.string.opt_ao_hires, R.string.opt_ao_hires_hint, Native.getOption("ao_hires") != 0, on -> a.setBool("ao_hires", on));
         toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, Native.getOption("distant_shadows") != 0,
                on -> a.setBool("distant_shadows", on));
         {
@@ -1514,7 +1512,6 @@ final class OptionsMenu extends Dialog {
             choice(R.string.opt_bloom, R.string.opt_bloom_hint, labels, cur, i -> a.setBloom(pcts[i]));
         }
         toggle(R.string.opt_aniso, R.string.opt_aniso_hint, Native.getOption("aniso") != 0, on -> a.setBool("aniso", on));
-        toggle(R.string.opt_area_blur, R.string.opt_area_blur_hint, Native.getOption("area_blur") != 0, on -> a.setBool("area_blur", on));
     }
 
     private void screens() {

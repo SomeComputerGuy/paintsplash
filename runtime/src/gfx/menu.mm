@@ -9,15 +9,11 @@
 #include "../savestate.h"
 
 namespace gfx {
-int ao_mode();
-void set_ao_mode(int m);
 bool aniso_enabled();
 void set_aniso(bool v);
 void request_capture();
-bool ao_hires_enabled();
 bool fxaa_enabled();
 void set_fxaa(bool v);
-void set_ao_hires(bool v);
 bool drc_window_available();
 bool drc_window_shown();
 void show_drc_window(bool on);
@@ -48,10 +44,8 @@ static NSString* const kTitle = @"Paper Mario: Color Splash (recompiled)";
 
 // the TV title summarises the active options so a key press is visible without opening the menu
 static void update_title() {
-    static const char* ao[3] = {"original", "centre fix", "centre + noise fix"};
     NSString* res = current_res_scale() != 1.0f ? [NSString stringWithFormat:@" \u00b7 %gx res", current_res_scale()] : @"";
-    NSString* t = [NSString stringWithFormat:@"%@ \u2014 %.0f fps%@ \u00b7 AO: %s%s \u00b7 AF: %s%s", kTitle, g_fps, res, ao[gfx::ao_mode()],
-                                             gfx::ao_hires_enabled() ? " + full-size depth" : "",
+    NSString* t = [NSString stringWithFormat:@"%@ \u2014 %.0f fps%@ \u00b7 AF: %s%s", kTitle, g_fps, res,
                                              gfx::aniso_enabled() ? "16x" : "game",
                                              gfx::fxaa_enabled() ? " \u00b7 FXAA" : ""];
     std::string msg = ss::last_message();  // save state confirmations
@@ -97,7 +91,6 @@ static PSStateMenu* g_state_menu;
 @end
 
 @implementation PSGraphicsMenu
-- (void)setAO:(NSMenuItem*)item { gfx::set_ao_mode((int)item.tag); update_title(); }
 - (void)toggleAniso:(NSMenuItem*)item { gfx::set_aniso(!gfx::aniso_enabled()); update_title(); }
 - (void)capture:(NSMenuItem*)item { gfx::request_capture(); }
 - (void)recordSound:(NSMenuItem*)item { gfx::menu_hotkey(kVK_ANSI_9); }
@@ -107,12 +100,10 @@ static PSStateMenu* g_state_menu;
 }
 - (void)toggleDrcWindow:(NSMenuItem*)item { gfx::show_drc_window(!gfx::drc_window_shown()); }
 - (void)toggleFxaa:(NSMenuItem*)item { gfx::set_fxaa(!gfx::fxaa_enabled()); update_title(); }
-- (void)toggleHires:(NSMenuItem*)item { gfx::set_ao_hires(!gfx::ao_hires_enabled()); update_title(); }
 - (void)setRes:(NSMenuItem*)item { set_res(kResScales[item.tag]); update_title(); }
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
     if (item.action == @selector(setRes:))
         item.state = fabsf(kResScales[item.tag] - current_res_scale()) < 0.01f ? NSControlStateValueOn : NSControlStateValueOff;
-    if (item.action == @selector(setAO:)) item.state = item.tag == gfx::ao_mode() ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(setController:))
         item.state = (item.tag == 1) == input::pro_controller() ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(toggleDrcWindow:)) {
@@ -120,7 +111,6 @@ static PSStateMenu* g_state_menu;
         return gfx::drc_window_available();
     }
     if (item.action == @selector(toggleFxaa:)) item.state = gfx::fxaa_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
-    if (item.action == @selector(toggleHires:)) item.state = gfx::ao_hires_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(toggleAniso:)) item.state = gfx::aniso_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
     return YES;
 }
@@ -157,12 +147,6 @@ void install_menu(NSWindow* tv) {
     add(g, @"    1.5x (1920x1080)", @selector(setRes:), @"R", 1);
     add(g, @"    2x (2560x1440)", @selector(setRes:), @"R", 2);
     add(g, @"    3x (3840x2160)", @selector(setRes:), @"R", 3);
-    [g addItem:[NSMenuItem separatorItem]];
-    [g addItemWithTitle:@"Ambient occlusion (O cycles)" action:nil keyEquivalent:@""].enabled = NO;
-    add(g, @"    Original (as on Wii U)", @selector(setAO:), @"O", 0);
-    add(g, @"    Centre fix", @selector(setAO:), @"O", 1);
-    add(g, @"    Centre + noise fix", @selector(setAO:), @"O", 2);
-    add(g, @"Full-size occlusion depth (M)", @selector(toggleHires:), @"M");
     [g addItem:[NSMenuItem separatorItem]];
     add(g, @"16x anisotropic filtering (N)", @selector(toggleAniso:), @"N");
     add(g, @"Edge smoothing, FXAA (8)", @selector(toggleFxaa:), @"8");
@@ -208,9 +192,7 @@ void install_menu(NSWindow* tv) {
 // single-key shortcuts from the game window; true if the key was used
 bool menu_hotkey(uint16_t code) {
     switch (code) {
-    case kVK_ANSI_O: set_ao_mode((ao_mode() + 1) % 3); break;
     case kVK_ANSI_N: set_aniso(!aniso_enabled()); break;
-    case kVK_ANSI_M: set_ao_hires(!ao_hires_enabled()); break;
     case kVK_ANSI_8: set_fxaa(!fxaa_enabled()); break;
     case kVK_ANSI_R: cycle_res(); break;
     case kVK_ANSI_P: case kVK_F12: request_capture(); return true;

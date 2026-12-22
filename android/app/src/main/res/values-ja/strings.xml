@@ -44,12 +44,6 @@
     <string name="opt_interp_hint">内蔵はゲームのフレームの間に生成フレームを加えます。LosslessはあなたのLossless.dllを使います</string>
     <string name="opt_aniso">斜めのテクスチャをくっきり</string>
     <string name="opt_aniso_hint">斜めから見た床や壁もくっきり表示します</string>
-    <string name="opt_ao">アンビエントオクルージョン</string>
-    <string name="opt_ao_hint">オリジナル：Wii Uと同じ。線：影の中の斜面の縞を消します。すべて：さらにざらつきを整えます。</string>
-    <string name="opt_ao_hires">くっきりしたアンビエントオクルージョン</string>
-    <string name="opt_ao_hires_hint">角やくぼみの陰影がより細かくなります。負荷が少し増えます。</string>
-    <string name="opt_area_blur">高解像度での滑らかなぼかし</string>
-    <string name="opt_area_blur_hint">1.5倍を超える解像度でも、光とかがやきのぼかしをやわらかく保ち、地面に細かい格子が出ません</string>
     <string name="opt_bloom">ブルームの強さ</string>
     <string name="opt_bloom_hint">明るい部分のまわりの光。100%で元のゲームと同じです。</string>
     <string name="opt_distant_shadows">遠くの影</string>
@@ -256,7 +250,7 @@
     <string name="opt_page_res">解像度とアップスケール</string>
     <string name="opt_page_res_hint">レンダリング解像度と表示解像度、動的解像度、アップスケール</string>
     <string name="opt_page_quality">画質</string>
-    <string name="opt_page_quality_hint">アンビエントオクルージョン、かげ、ブルーム、テクスチャフィルタリング</string>
+    <string name="opt_page_quality_hint">かげ、ブルーム、テクスチャフィルタリング</string>
     <string name="opt_page_screen">画面</string>
     <string name="opt_page_advanced">詳細</string>
     <string name="opt_page_states">ステート</string>
@@ -380,11 +374,6 @@
     <string name="start_states_title">つづきから</string>
     <string name="start_states_title_hint">いつもどおりゲームを始めます</string>
     <string name="state_overwrite">ステート %1$d を置き換えますか？</string>
-    <string-array name="ao_modes">
-        <item>オリジナル</item>
-        <item>線</item>
-        <item>すべて</item>
-    </string-array>
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>引き伸ばし</item>
