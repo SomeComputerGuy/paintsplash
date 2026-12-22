@@ -272,7 +272,7 @@ static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
-    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM:
+    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
     default:
@@ -480,6 +480,12 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
     case OP_CALL: execute((const uint32*)mem::ptr(p[0]), p[1] / 4); break;
     case OP_CALL_PM4: pm4_execute_payload(p, n); break;
+    case OP_VTX_SEMANTICS: {
+        uint32 v[32];
+        for (uint32 i = 0; i < 32; i++) v[i] = i < n ? p[i] : 0xFF;
+        apply_regs(mmSQ_VTX_SEMANTIC_0, v, 32);
+        break;
+    }
     case OP_SET_CONTEXT: set_context(p[0]); break;
     case OP_INVALIDATE: gfx::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host

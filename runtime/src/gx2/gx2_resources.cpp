@@ -151,10 +151,7 @@ HLE(gx2, GX2SetVertexShader) {
         set_reg(mmPA_CL_VS_OUT_CNTL, tmp[mmPA_CL_VS_OUT_CNTL]);
         if (n) set_regs(mmSPI_VS_OUT_ID_0, tmp.at(mmSPI_VS_OUT_ID_0), n);
     }
-    if (nsem) {
-        set_reg(mmSQ_VTX_SEMANTIC_CLEAR, 0xFFFFFFFF);
-        set_regs(mmSQ_VTX_SEMANTIC_0, tmp.at(mmSQ_VTX_SEMANTIC_0), 32);
-    }
+    gx2::emit(gx2::OP_VTX_SEMANTICS, tmp.at(mmSQ_VTX_SEMANTIC_0), nsem);
 }
 
 HLE(gx2, GX2SetPixelShader) {

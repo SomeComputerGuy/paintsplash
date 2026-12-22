@@ -44,6 +44,7 @@ enum Op : uint32_t {
     OP_QUERY,
     OP_SPECIAL_STATE,
     OP_CALL_PM4,
+    OP_VTX_SEMANTICS,
     OP_COUNT
 };
 
