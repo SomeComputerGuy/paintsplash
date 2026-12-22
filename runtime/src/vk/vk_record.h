@@ -55,6 +55,8 @@ void CmdClearDepthStencilImage(VkCommandBuffer, VkImage, VkImageLayout, const Vk
 void CmdClearAttachments(VkCommandBuffer, uint32_t, const VkClearAttachment*, uint32_t, const VkClearRect*);
 void CmdResetQueryPool(VkCommandBuffer, VkQueryPool, uint32_t, uint32_t);
 void CmdWriteTimestamp(VkCommandBuffer, VkPipelineStageFlagBits, VkQueryPool, uint32_t);
+void CmdBeginQuery(VkCommandBuffer, VkQueryPool, uint32_t, VkQueryControlFlags);
+void CmdEndQuery(VkCommandBuffer, VkQueryPool, uint32_t);
 
 bool crumbs_enabled();
 void crumb_pipeline(VkPipeline pipeline, uint64_t vsKey, uint64_t psKey);
@@ -93,4 +95,6 @@ void crumbs_report();
 #define vkCmdClearAttachments gfx::rec::CmdClearAttachments
 #define vkCmdResetQueryPool gfx::rec::CmdResetQueryPool
 #define vkCmdWriteTimestamp gfx::rec::CmdWriteTimestamp
+#define vkCmdBeginQuery gfx::rec::CmdBeginQuery
+#define vkCmdEndQuery gfx::rec::CmdEndQuery
 #endif

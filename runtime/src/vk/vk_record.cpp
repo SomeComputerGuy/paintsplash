@@ -24,7 +24,7 @@ enum class Op : uint16_t {
     SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
     SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, PipelineBarrier, CopyImage, CopyImage2,
     BlitImage, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
-    WriteTimestamp, ClearAttachments, SetLineWidth,
+    WriteTimestamp, ClearAttachments, SetLineWidth, BeginQuery, EndQuery,
 };
 
 struct Header { Op op; uint16_t reserved; uint32_t size; };
@@ -121,6 +121,8 @@ struct ClearColor { VkImage image; VkImageLayout layout; VkClearColorValue color
 struct ClearDepth { VkImage image; VkImageLayout layout; VkClearDepthStencilValue value; uint32_t count; };
 struct ResetQuery { VkQueryPool pool; uint32_t first, count; };
 struct Timestamp { VkPipelineStageFlagBits stage; VkQueryPool pool; uint32_t query; };
+struct BeginQuery { VkQueryPool pool; uint32_t query; VkQueryControlFlags flags; };
+struct EndQuery { VkQueryPool pool; uint32_t query; };
 
 template <class T> void clear_pnext(T* v, uint32_t n) {
     for (uint32_t i = 0; i < n; i++) v[i].pNext = nullptr;
@@ -345,6 +347,14 @@ void CmdWriteTimestamp(VkCommandBuffer cmd, VkPipelineStageFlagBits stage, VkQue
     if (!deferred(cmd)) return vkCmdWriteTimestamp(cmd, stage, pool, query);
     Writer w(Op::WriteTimestamp, sizeof(Timestamp)); w.put(Timestamp{stage, pool, query});
 }
+void CmdBeginQuery(VkCommandBuffer cmd, VkQueryPool pool, uint32_t query, VkQueryControlFlags flags) {
+    if (!deferred(cmd)) return vkCmdBeginQuery(cmd, pool, query, flags);
+    Writer w(Op::BeginQuery, sizeof(BeginQuery)); w.put(BeginQuery{pool, query, flags});
+}
+void CmdEndQuery(VkCommandBuffer cmd, VkQueryPool pool, uint32_t query) {
+    if (!deferred(cmd)) return vkCmdEndQuery(cmd, pool, query);
+    Writer w(Op::EndQuery, sizeof(EndQuery)); w.put(EndQuery{pool, query});
+}
 
 namespace {
 struct Crumb {
@@ -530,6 +540,8 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::ClearDepthStencilImage: { auto v = r.get<ClearDepth>(); vkCmdClearDepthStencilImage(cmd, v.image, v.layout, &v.value, v.count, r.array<VkImageSubresourceRange>(v.count)); break; }
         case Op::ResetQueryPool: { auto v = r.get<ResetQuery>(); vkCmdResetQueryPool(cmd, v.pool, v.first, v.count); break; }
         case Op::WriteTimestamp: { auto v = r.get<Timestamp>(); vkCmdWriteTimestamp(cmd, v.stage, v.pool, v.query); break; }
+        case Op::BeginQuery: { auto v = r.get<BeginQuery>(); vkCmdBeginQuery(cmd, v.pool, v.query, v.flags); break; }
+        case Op::EndQuery: { auto v = r.get<EndQuery>(); vkCmdEndQuery(cmd, v.pool, v.query); break; }
         case Op::ClearAttachments: {
             auto v = r.get<Range>();  // first = attachments, count = rects
             const VkClearAttachment* atts = r.array<VkClearAttachment>(v.first);
