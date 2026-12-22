@@ -1452,11 +1452,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // every controller and the touch controls act as the Wii U GamePad (+ shows its screen, see
         // pushInput); the setting "Controls act as" is gone, as is the Pro Controller mode
         Native.setOption("pro_controller", 0);
-        if (prefs.contains("pro_controller")) prefs.edit().remove("pro_controller").apply();
+        dropOldSettings(prefs);
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("drc_shape", drcShape());
         Native.setOption("dyn_res_min", prefs.getInt("dyn_res_min", 0));
         applyGameOptions();
+    }
+
+    static final String[] OLD_SETTINGS = {"pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
+            "controls_grid", "layout_presets"};
+
+    static void dropOldSettings(SharedPreferences prefs) {
+        SharedPreferences.Editor e = prefs.edit();
+        for (String k : OLD_SETTINGS) e.remove(k);
+        e.apply();
     }
 
     void applyGameOptions() {
@@ -1476,9 +1485,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
         controls.setStyle(flexible, prefs.getBoolean("controls_show_sticks", true));
-        controls.setClassicSwipe(nw && prefs.getInt("controls_classic_face", 0) == 1);  // (the classic style's face buttons: diamond / swipe)
         controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (another device shows the TV picture: the TV picture behind the controls here)
-        controls.setFilled(nw && prefs.getBoolean("controls_filled", false));
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
         controls.setMenuPlace(menuPlace(false));
         if (drcDisplay != null) drcDisplay.setMenu(menuBottom(), menuPlace(true));
@@ -1725,13 +1732,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     ControlsView controlsView() { return controls; }
 
-    private LayoutPresets layoutPresets;
-
-    LayoutPresets layoutPresets() {
-        if (layoutPresets == null) layoutPresets = new LayoutPresets(this);
-        return layoutPresets;
-    }
-
     private static float pick(float a, float b, float c) {
         float v = a;
         if (Math.abs(b) > Math.abs(v)) v = b;
@@ -1865,8 +1865,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override
-    public void onLayoutEdited(String layout, float opacity, boolean filled) {
-        prefs.edit().putString(controlsLayoutKey(), layout).putFloat("controls_opacity", opacity).putBoolean("controls_filled", filled).apply();
+    public void onLayoutEdited(String layout, float opacity) {
+        prefs.edit().putString(controlsLayoutKey(), layout).putFloat("controls_opacity", opacity).apply();
         applyControlsAppearance();
     }
 
@@ -3366,23 +3366,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return;
         }
-        if (request == LayoutPresets.PICK_EXPORT) {
-            if (result == RESULT_OK && data != null && data.getData() != null) layoutPresets().exportTo(data.getData());
-            else layoutPresets().show();
-            return;
-        }
-        if (request == LayoutPresets.PICK_IMPORT) {
-            List<android.net.Uri> uris = new ArrayList<>();
-            if (result == RESULT_OK && data != null) {
-                if (data.getClipData() != null)
-                    for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
-                else if (data.getData() != null)
-                    uris.add(data.getData());
-            }
-            if (!uris.isEmpty()) layoutPresets().importFrom(uris);
-            else layoutPresets().show();
-            return;
-        }
         if (request == PICK_PACKS) {
             if (result == RESULT_OK && data != null) {
                 List<android.net.Uri> uris = new ArrayList<>();
@@ -3476,7 +3459,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {"game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_last_trying", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order", "layout_presets"};
+            "fg_risk_ok", "start_last_trying", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
 
     static boolean keptOnReset(String key) {
         if (key.startsWith("pad_token@") || key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;

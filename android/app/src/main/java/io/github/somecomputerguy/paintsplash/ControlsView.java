@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.os.SystemClock;
 import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
@@ -18,13 +17,8 @@ final class ControlsView extends View {
         void onMenu();
         void onOverlayMoved(float fx, float fy);
         void onScreenToggle();
-        void onLayoutEdited(String layout, float opacity, boolean filled);
+        void onLayoutEdited(String layout, float opacity);
     }
-
-    private static final int SHAPE_DEFAULT = 0, SHAPE_ROUND = 1, SHAPE_OVAL = 2, SHAPE_SQUARE = 3, SHAPE_RECT = 4, SHAPE_HEX = 5,
-            SHAPE_DIAMOND = 6, SHAPES = 7;
-    private static final int[] SHAPE_NAMES = {R.string.edit_shape_default, R.string.edit_shape_round, R.string.edit_shape_oval,
-            R.string.edit_shape_square, R.string.edit_shape_rect, R.string.edit_shape_hex, R.string.edit_shape_diamond};
 
     private static final int KIND_BUTTON = 0, KIND_STICK = 1, KIND_DPAD = 2, KIND_MENU = 3, KIND_SCREEN = 4;
 
@@ -33,14 +27,10 @@ final class ControlsView extends View {
         String label, key;
         float px = Float.NaN, py = Float.NaN, size = 1f;
         boolean hidden;
-        int shape;
-        int drawShape;
         float cx, cy, w, h;
-        boolean round, pressed;
-        final boolean round0;
-        float corner = 0.5f;
+        boolean pressed;
+        final boolean round;
         float alpha = Float.NaN;
-        boolean latch;
         float sx, sy;
         float hx = Float.NaN, hy;
         int dpadBits;
@@ -48,7 +38,7 @@ final class ControlsView extends View {
             this.kind = kind;
             this.bit = bit;
             this.label = label;
-            this.round = round0 = round;
+            this.round = round;
             key = "BSDMT".charAt(kind) + label;
         }
         boolean hit(float x, float y, float slack) {
@@ -56,10 +46,7 @@ final class ControlsView extends View {
                 float r = w * slack;
                 return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r;
             }
-            float ex = Math.abs(x - cx) / (w / 2 * slack), ey = Math.abs(y - cy) / (h / 2 * slack);
-            if (drawShape == SHAPE_DIAMOND) return ex + ey <= 1;
-            if (drawShape == SHAPE_HEX) return ey <= 1 && ex + ey / 2 <= 1;
-            return ex <= 1 && ey <= 1;
+            return Math.abs(x - cx) <= w / 2 * slack && Math.abs(y - cy) <= h / 2 * slack;
         }
     }
 
@@ -85,7 +72,6 @@ final class ControlsView extends View {
         text.setTextAlign(Paint.Align.CENTER);
         text.setFakeBoldText(true);
         controls.add(new Control(KIND_BUTTON, Native.ZL, "ZL", false));
-        controls.get(0).latch = true;
         controls.add(new Control(KIND_BUTTON, Native.L, "L", false));
         controls.add(new Control(KIND_BUTTON, Native.ZR, "ZR", false));
         controls.add(new Control(KIND_BUTTON, Native.R, "R", false));
@@ -165,13 +151,12 @@ final class ControlsView extends View {
         int a = (int) (255 * opacity);
         RectF r = bgButtonRect;
         float h = r.height(), w = r.width(), x = r.centerX(), y = r.centerY();
-        fill.setColor(filled ? 0xFF303030 : 0xFF202020);
-        fill.setAlpha(filled ? a : a / 4);
+        fill.setColor(0xFF202020);
+        fill.setAlpha(a / 4);
         stroke.setColor(0xFFFFFFFF);
-        stroke.setAlpha(filled ? a / 3 : a);
+        stroke.setAlpha(a);
         canvas.drawRoundRect(r, h / 3, h / 3, fill);
         canvas.drawRoundRect(r, h / 3, h / 3, stroke);
-        stroke.setAlpha(a);
         float sw = stroke.getStrokeWidth();
         if (bgTvNow()) {
             float bw = w * 0.62f, bh = h * 0.5f;
@@ -206,138 +191,6 @@ final class ControlsView extends View {
             canvas.drawText(Math.round(bgTvLevel() * 100) + " %", tx, ty, text);
             text.setTextSize(ts);
         }
-    }
-
-    private boolean classicSwipePref, faceAHeld;
-    private int facePtr = -1;
-    private float faceX, faceY, faceZone, faceU, faceHx, faceHy;
-    private Control faceBtn;
-    private final Runnable faceHoldA = () -> {
-        if (facePtr < 0 || faceBtn != null) return;
-        faceAHeld = true;
-        facePick(controls.get(8));
-    };
-
-    void setClassicSwipe(boolean on) {
-        if (on == classicSwipePref) return;
-        faceRelease();
-        classicSwipePref = on;
-        invalidate();
-    }
-
-    private boolean faceSwipe() {
-        return classicSwipePref && !flexible && inMode(controls.get(8)) && !editing && controlsVisible;
-    }
-
-    private void placeFace(float u) {
-        float sx = 0, sy = 0, far = 0;
-        for (int i = 7; i <= 10; i++) {
-            sx += controls.get(i).cx;
-            sy += controls.get(i).cy;
-        }
-        faceX = sx / 4;
-        faceY = sy / 4;
-        for (int i = 7; i <= 10; i++) {
-            Control c = controls.get(i);
-            far = Math.max(far, (float) Math.hypot(c.cx - faceX, c.cy - faceY) + Math.max(c.w, c.h) * 0.5f);
-        }
-        faceZone = far + u * 0.25f;
-        faceU = u;
-    }
-
-    private void facePick(Control c) {
-        if (c == faceBtn) return;
-        if (faceBtn != null) faceBtn.pressed = false;
-        faceBtn = c;
-        c.pressed = true;
-        buzz(c);
-        listener.onControlsChanged();
-        invalidate();
-    }
-
-    private void faceRelease() {
-        removeCallbacks(faceHoldA);
-        if (faceBtn != null) faceBtn.pressed = false;
-        faceBtn = null;
-        facePtr = -1;
-        faceAHeld = false;
-    }
-
-    private boolean faceTouch(MotionEvent e, int action, int idx) {
-        if (action == MotionEvent.ACTION_CANCEL) {
-            if (facePtr >= 0) faceRelease();
-            return false;
-        }
-        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-            if (facePtr >= 0 || !faceSwipe()) return false;
-            float x = e.getX(idx), y = e.getY(idx);
-            if (Math.hypot(x - faceX, y - faceY) > faceZone) return false;
-            for (Control c : controls) {
-                int i = controls.indexOf(c);
-                if ((i < 7 || i > 10) && usable(c) && c.hit(x, y, 1f)) return false;
-            }
-            facePtr = e.getPointerId(idx);
-            faceHx = x;
-            faceHy = y;
-            faceBtn = null;
-            faceAHeld = false;
-            postDelayed(faceHoldA, 220);
-            invalidate();
-            return true;
-        }
-        if (facePtr < 0) return false;
-        if (action == MotionEvent.ACTION_MOVE) {
-            int pi = e.findPointerIndex(facePtr);
-            if (pi < 0) return false;
-            float dx = e.getX(pi) - faceHx, dy = e.getY(pi) - faceHy;
-            if (Math.hypot(dx, dy) >= faceU * 0.3f) {
-                removeCallbacks(faceHoldA);
-                int i = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 8 : 10) : (dy < 0 ? 7 : 9);
-                facePick(controls.get(i));
-            }
-            return false;
-        }
-        if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) && e.getPointerId(idx) == facePtr) {
-            boolean tap = faceBtn == null;
-            faceRelease();
-            if (tap) {
-                buzz(controls.get(8));
-                pulse(Native.A);
-            } else listener.onControlsChanged();
-            invalidate();
-            return true;
-        }
-        return false;
-    }
-
-    private void drawFaceSwipe(Canvas canvas) {
-        int a = (int) (255 * opacity);
-        float ts = text.getTextSize();
-        text.setTextSize(faceU * 0.42f);
-        float off = faceZone * 0.62f;
-        int[] idx = {7, 8, 9, 10};
-        float[][] dir = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-        float hx = facePtr >= 0 ? faceHx : faceX, hy = facePtr >= 0 ? faceHy : faceY;
-        if (facePtr >= 0) off = faceU * 0.75f;
-        for (int k = 0; k < 4; k++) {
-            Control c = controls.get(idx[k]);
-            float cx = hx + dir[k][0] * off, cy = hy + dir[k][1] * off;
-            boolean on = c == faceBtn;
-            if (on) {
-                fill.setColor(0xFFFFFFFF);
-                fill.setAlpha(Math.min(255, a + 60));
-                canvas.drawCircle(cx, cy, faceU * 0.36f, fill);
-            }
-            text.setColor(on ? 0xFF000000 : 0xFFFFFFFF);
-            text.setAlpha(on ? 255 : Math.min(255, a + 40));
-            canvas.drawText(c.label, cx, cy - (text.descent() + text.ascent()) / 2, text);
-        }
-        if (facePtr >= 0) {
-            stroke.setColor(0xFFFFFFFF);
-            stroke.setAlpha(a);
-            canvas.drawCircle(hx, hy, faceU * 0.3f, stroke);
-        }
-        text.setTextSize(ts);
     }
 
     private android.os.Vibrator vibrator;
@@ -388,35 +241,20 @@ final class ControlsView extends View {
         return !drcMode || (c.kind == KIND_BUTTON && c.bit == Native.PLUS);
     }
 
-    private boolean editing, filled, grid = true;
+    private boolean editing;
     private Control sel;
     private int dragPtr = -1, pinchPtr = -1;
     private float dragDx, dragDy, pinchDist, pinchSize;
-    private static final int[] TOOLS = {R.string.edit_size_minus, R.string.edit_size_plus, R.string.edit_hide, R.string.edit_shape, R.string.edit_opacity,
-            R.string.edit_style_outline, R.string.edit_grid_on, R.string.edit_presets, R.string.edit_reset, R.string.edit_done};
+    private static final int[] TOOLS = {R.string.edit_size_minus, R.string.edit_size_plus, R.string.edit_hide, R.string.edit_opacity,
+            R.string.edit_reset, R.string.edit_done};
     private final RectF[] toolRects = new RectF[TOOLS.length];
-
-    float editOpacity() { return opacity; }
-    boolean filled() { return filled; }
-
-    void setEditLayout(String layout, float opacity, boolean filled) {
-        this.opacity = opacity;
-        this.filled = filled;
-        sel = null;
-        setLayoutString(layout);
-    }
-
-    void setFilled(boolean f) {
-        filled = f;
-        invalidate();
-    }
 
     String layoutString() {
         StringBuilder b = new StringBuilder();
         for (Control c : controls) {
-            if (Float.isNaN(c.px) && c.size == 1f && !c.hidden && c.shape == SHAPE_DEFAULT && Float.isNaN(c.alpha)) continue;
+            if (Float.isNaN(c.px) && c.size == 1f && !c.hidden && Float.isNaN(c.alpha)) continue;
             b.append(c.key).append('=').append(c.px).append(',').append(c.py).append(',').append(c.size).append(',')
-                    .append(c.hidden ? 1 : 0).append(',').append(c.shape).append(',').append(c.alpha).append(';');
+                    .append(c.hidden ? 1 : 0).append(",0,").append(c.alpha).append(';');
         }
         return b.toString();
     }
@@ -432,7 +270,6 @@ final class ControlsView extends View {
             c.px = c.py = Float.NaN;
             c.size = 1f;
             c.hidden = false;
-            c.shape = SHAPE_DEFAULT;
             c.alpha = Float.NaN;
         }
         if (s != null)
@@ -448,7 +285,6 @@ final class ControlsView extends View {
                             c.py = Float.parseFloat(v[1]);
                             c.size = Math.max(0.4f, Math.min(3f, Float.parseFloat(v[2])));
                             c.hidden = v[3].equals("1") && c.kind != KIND_MENU && c.kind != KIND_SCREEN;
-                            if (v.length > 4 && c.kind == KIND_BUTTON) c.shape = Math.max(0, Math.min(SHAPES - 1, Integer.parseInt(v[4])));
                             if (v.length > 5) {
                                 float al = Float.parseFloat(v[5]);
                                 c.alpha = Float.isNaN(al) ? al : Math.max(0.05f, Math.min(1f, al));
@@ -463,7 +299,6 @@ final class ControlsView extends View {
         releaseAll();
         sliderOpen = false;
         sliderPtr = -1;
-        grid = MainActivity.instance == null || MainActivity.instance.prefs.getBoolean("controls_grid", true);
         editing = on;
         sel = null;
         dragPtr = pinchPtr = -1;
@@ -494,40 +329,21 @@ final class ControlsView extends View {
                     invalidate();
                 }
                 break;
-            case 3:
-                if (sel != null && sel.kind == KIND_BUTTON) {
-                    sel.shape = (sel.shape + 1) % SHAPES;
-                    editLayoutChanged();
-                }
-                break;
-            case 4:  // the opacity slider under the toolbar, open or closed
+            case 3:  // the opacity slider under the toolbar, open or closed
                 sliderOpen = !sliderOpen;
                 sliderPtr = -1;
                 invalidate();
                 break;
-            case 5:
-                filled = !filled;
-                invalidate();
-                break;
-            case 6:
-                grid = !grid;
-                if (MainActivity.instance != null) MainActivity.instance.prefs.edit().putBoolean("controls_grid", grid).apply();
-                invalidate();
-                break;
-            case 7:  // saved layouts (LayoutPresets): save this one, load one into the editor, export / import
-                if (MainActivity.instance != null) MainActivity.instance.layoutPresets().show();
-                break;
-            case 8:
+            case 4:
                 setLayoutString("");
                 opacity = 0.45f;
-                filled = false;
                 sel = null;
                 break;
             default:
                 String edited = layoutString();
                 editing = false;
                 sel = null;
-                listener.onLayoutEdited(edited, opacity, filled);
+                listener.onLayoutEdited(edited, opacity);
                 layoutControls(getWidth(), getHeight());
                 invalidate();
         }
@@ -622,11 +438,7 @@ final class ControlsView extends View {
                         sel.size = Math.max(0.4f, Math.min(3f, pinchSize * d / pinchDist));
                     }
                 } else {
-                    float x = e.getX(di) + dragDx, y = e.getY(di) + dragDy, g = gridCell();
-                    if (grid) {
-                        x = snap(x, getWidth() / 2f, g);
-                        y = snap(y, getHeight() / 2f, g);
-                    }
+                    float x = e.getX(di) + dragDx, y = e.getY(di) + dragDy;
                     sel.px = x / getWidth();
                     sel.py = y / getHeight();
                 }
@@ -644,34 +456,6 @@ final class ControlsView extends View {
             }
             default:
                 return true;
-        }
-    }
-
-    private float gridCell() { return Math.min(getWidth(), getHeight()) / 14f * scale; }
-
-    private static float snap(float v, float origin, float cell) {
-        return origin + Math.round((v - origin) / cell) * cell;
-    }
-
-    private void drawGrid(Canvas canvas) {
-        float g = gridCell(), W = getWidth(), H = getHeight(), d = getResources().getDisplayMetrics().density;
-        if (g < 4) return;
-        Paint p = new Paint();
-        p.setStrokeWidth(Math.max(1f, d * 0.75f));
-        int nx = (int) Math.ceil(W / 2 / g), ny = (int) Math.ceil(H / 2 / g);
-        for (int i = -nx; i <= nx; i++) {
-            p.setColor(i == 0 ? 0x60FFFFFF : (i & 1) == 0 ? 0x38FFFFFF : 0x18FFFFFF);
-            canvas.drawLine(W / 2 + i * g, 0, W / 2 + i * g, H, p);
-        }
-        for (int i = -ny; i <= ny; i++) {
-            p.setColor(i == 0 ? 0x60FFFFFF : (i & 1) == 0 ? 0x38FFFFFF : 0x18FFFFFF);
-            canvas.drawLine(0, H / 2 + i * g, W, H / 2 + i * g, p);
-        }
-        if (sel != null) {
-            p.setColor(0xC0FFC107);
-            p.setStrokeWidth(Math.max(1.5f, d * 1.5f));
-            canvas.drawLine(sel.cx, 0, sel.cx, H, p);
-            canvas.drawLine(0, sel.cy, W, sel.cy, p);
         }
     }
 
@@ -697,8 +481,7 @@ final class ControlsView extends View {
         float x = (getWidth() - total + gap) / 2, y = 10 * d;
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < TOOLS.length; i++) {
-            boolean off = (i <= 3 && sel == null) || (i == 2 && sel != null && (sel.kind == KIND_MENU || sel.kind == KIND_SCREEN))
-                    || (i == 3 && sel != null && sel.kind != KIND_BUTTON);
+            boolean off = (i <= 2 && sel == null) || (i == 2 && (sel.kind == KIND_MENU || sel.kind == KIND_SCREEN));
             if (toolRects[i] == null) toolRects[i] = new RectF();
             toolRects[i].set(x, y, x + w[i], y + h);
             bg.setColor(i == TOOLS.length - 1 ? 0xE02E7D32 : 0xE0202020);
@@ -725,11 +508,7 @@ final class ControlsView extends View {
 
     private String toolLabel(int i) {
         if (i == 2) return getContext().getString(sel != null && sel.hidden ? R.string.edit_show : R.string.edit_hide);
-        if (i == 3) return getContext().getString(R.string.edit_shape,
-                getContext().getString(SHAPE_NAMES[sel != null && sel.kind == KIND_BUTTON ? sel.shape : SHAPE_DEFAULT]));
-        if (i == 4) return getContext().getString(R.string.edit_opacity, Math.round(shownOpacity() * 100));
-        if (i == 5) return getContext().getString(filled ? R.string.edit_style_filled : R.string.edit_style_outline);
-        if (i == 6) return getContext().getString(grid ? R.string.edit_grid_on : R.string.edit_grid_off);
+        if (i == 3) return getContext().getString(R.string.edit_opacity, Math.round(shownOpacity() * 100));
         return getContext().getString(TOOLS[i]);
     }
 
@@ -992,8 +771,6 @@ final class ControlsView extends View {
         invalidate();
     }
 
-    boolean flexibleNow() { return flexible; }
-
     private static final long MENU_HIDE_MS = 5000;
     private boolean menuShown = true;
     private final Runnable hideMenu = () -> {
@@ -1023,17 +800,6 @@ final class ControlsView extends View {
         super.onDetachedFromWindow();
     }
 
-    private static final long TITLE_A_MS = 120;
-    private int titleBit;
-    private long titleAUntil;
-
-    void pulse(int bit) {
-        titleBit = bit;
-        titleAUntil = SystemClock.uptimeMillis() + TITLE_A_MS;
-        listener.onControlsChanged();
-        postDelayed(listener::onControlsChanged, TITLE_A_MS + 10);
-    }
-
     int buttons() {
         int b = 0;
         if (editing) return 0;
@@ -1041,7 +807,6 @@ final class ControlsView extends View {
             if (c.kind == KIND_BUTTON && c.pressed) b |= c.bit;
             if (c.kind == KIND_DPAD) b |= c.dpadBits;
         }
-        if (SystemClock.uptimeMillis() < titleAUntil) b |= titleBit;
         return b;
     }
     float stickX(int i) { return controls.get(5 + i).sx; }
@@ -1056,11 +821,6 @@ final class ControlsView extends View {
         if (W == 0 || H == 0) return;
         float u = Math.min(W, H) / 7f * scale;
         float m = u * 0.25f;
-        for (Control c : controls) {
-            c.round = c.round0;
-            c.corner = 0.5f;
-            c.drawShape = c.shape;
-        }
         float colL = m + u * 1.6f, colR = W - m - u * 1.6f;
         set(0, colL, m + u * 0.4f, u * 1.6f, u * 0.65f);
         set(1, colL, m + u * 1.25f, u * 1.6f, u * 0.65f);
@@ -1085,26 +845,12 @@ final class ControlsView extends View {
         set(15, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
         applyOwnPlaces(W, H);
         placeMenu(W, H, u, m);
-        placeFace(u);
         text.setTextSize(u * 0.34f);
         stroke.setStrokeWidth(Math.max(2f, u * 0.04f));
     }
 
     private void applyOwnPlaces(int W, int H) {
         for (Control c : controls) {
-            if (c.kind == KIND_BUTTON && c.shape != SHAPE_DEFAULT) {
-                float s = (float) Math.sqrt(c.w * c.h);
-                c.round = c.shape == SHAPE_ROUND;
-                c.corner = c.shape == SHAPE_OVAL ? 0.5f : 0.22f;
-                switch (c.shape) {
-                    case SHAPE_ROUND: c.w = c.h = s; break;
-                    case SHAPE_OVAL: c.w = s * 1.56f; c.h = s * 0.64f; break;
-                    case SHAPE_SQUARE: c.w = c.h = s * 0.9f; break;
-                    case SHAPE_HEX: c.w = s * 1.07f; c.h = s * 0.93f; break;
-                    case SHAPE_DIAMOND: c.w = c.h = s * 1.25f; break;
-                    default: c.w = s * 1.3f; c.h = s * 0.78f;
-                }
-            }
             c.w *= c.size;
             c.h *= c.size;
             if (!Float.isNaN(c.px) && !(flexible && c.kind == KIND_STICK)) {
@@ -1127,7 +873,6 @@ final class ControlsView extends View {
         for (float slack : new float[] {1f, 1.35f}) {
             for (Control c : controls) {
                 if (!usable(c)) continue;
-                if (faceSwipe() && c.kind == KIND_BUTTON && (c.bit & (Native.A | Native.B | Native.X | Native.Y)) != 0) continue;
                 if (c.hit(x, y, slack)) return c;
             }
         }
@@ -1180,7 +925,6 @@ final class ControlsView extends View {
     }
 
     private void releaseAll() {
-        faceRelease();
         for (Control c : controls) release(c);
         pointers.clear();
         if (drcPointer >= 0) Native.setTouch(false, 0, 0);
@@ -1295,7 +1039,6 @@ final class ControlsView extends View {
         if (editing) return editTouch(e);
         int action = e.getActionMasked();
         int idx = e.getActionIndex();
-        if (faceTouch(e, action, idx)) return true;
         if (action == MotionEvent.ACTION_DOWN && drcBackdrop) {
             noController = MainActivity.firstController() == null;
             invalidate();
@@ -1332,11 +1075,6 @@ final class ControlsView extends View {
                     return true;
                 }
                 if (c != null) {
-                    if (c.latch) {
-                        c.pressed = !c.pressed;
-                        changed = true;
-                        break;
-                    }
                     pointers.put(id, c);
                     if (c.kind == KIND_STICK) updateStick(c, x, y);
                     else if (c.kind == KIND_DPAD) updateDpad(c, x, y);
@@ -1375,7 +1113,7 @@ final class ControlsView extends View {
                     else if (c.kind == KIND_DPAD) updateDpad(c, x, y);
                     else if (c.kind == KIND_BUTTON) {
                         Control now = controlAt(x, y);
-                        if (now != null && now != c && now.kind == KIND_BUTTON && !now.latch) {
+                        if (now != null && now != c && now.kind == KIND_BUTTON) {
                             release(c);
                             now.pressed = true;
                             pointers.put(id, now);
@@ -1445,16 +1183,7 @@ final class ControlsView extends View {
             canvas.drawRect(drcRect, fill);
             fill.setColor(keep);
         }
-        if (faceSwipe()) {
-            int keep = stroke.getColor();
-            stroke.setColor(0xFFFFFFFF);
-            stroke.setAlpha((int) (255 * opacity) / 4);
-            canvas.drawCircle(faceX, faceY, faceZone, stroke);
-            stroke.setColor(keep);
-            drawFaceSwipe(canvas);
-        }
         drawPerfHud(canvas);
-        if (editing && grid) drawGrid(canvas);
         int a0 = (int) (255 * opacity);
         for (Control c : controls) {
             if (c.kind == KIND_SCREEN && !screenButton && !backdropButton()) continue;
@@ -1464,7 +1193,6 @@ final class ControlsView extends View {
                 if (c.kind == KIND_MENU && (!menuShown || menuElsewhere)) continue;
                 if (touchless && (c.kind == KIND_MENU || c.kind == KIND_SCREEN)) continue;
                 if (c.hidden) continue;
-                if (faceSwipe() && c.kind == KIND_BUTTON && (c.bit & (Native.A | Native.B | Native.X | Native.Y)) != 0) continue;
                 if (flexible && c.kind == KIND_STICK && (!showSticks || pointers.indexOfValue(c) < 0)) continue;
             } else if (flexible && c.kind == KIND_STICK) continue;
             drawControl(canvas, c, a0);
@@ -1481,42 +1209,14 @@ final class ControlsView extends View {
         stickFollows = on;
     }
 
-    private final android.graphics.Path shapePath = new android.graphics.Path();
-
-    private void drawPolygon(Canvas canvas, Control c) {
-        float x = c.cx, y = c.cy, hw = c.w / 2, hh = c.h / 2;
-        shapePath.reset();
-        if (c.drawShape == SHAPE_HEX) {
-            shapePath.moveTo(x - hw, y);
-            shapePath.lineTo(x - hw / 2, y - hh);
-            shapePath.lineTo(x + hw / 2, y - hh);
-            shapePath.lineTo(x + hw, y);
-            shapePath.lineTo(x + hw / 2, y + hh);
-            shapePath.lineTo(x - hw / 2, y + hh);
-        } else {
-            shapePath.moveTo(x, y - hh);
-            shapePath.lineTo(x + hw, y);
-            shapePath.lineTo(x, y + hh);
-            shapePath.lineTo(x - hw, y);
-        }
-        shapePath.close();
-        android.graphics.CornerPathEffect round = new android.graphics.CornerPathEffect(Math.min(c.w, c.h) * 0.12f);
-        fill.setPathEffect(round);
-        stroke.setPathEffect(round);
-        canvas.drawPath(shapePath, fill);
-        canvas.drawPath(shapePath, stroke);
-        fill.setPathEffect(null);
-        stroke.setPathEffect(null);
-    }
-
     private void drawControl(Canvas canvas, Control c, int a0) {
         if (!Float.isNaN(c.alpha)) a0 = (int) (255 * c.alpha);
         int a = editing && c.hidden ? a0 / 3 : a0;
         boolean active = c.pressed || c.dpadBits != 0 || c.sx != 0 || c.sy != 0 || (editing && c == sel);
-        fill.setColor(active ? 0xFFFFFFFF : filled ? 0xFF303030 : 0xFF202020);
-        fill.setAlpha(active ? Math.min(255, a + 60) : filled ? a : a / 4);
+        fill.setColor(active ? 0xFFFFFFFF : 0xFF202020);
+        fill.setAlpha(active ? Math.min(255, a + 60) : a / 4);
         stroke.setColor(0xFFFFFFFF);
-        stroke.setAlpha(filled && !active ? a / 3 : a);
+        stroke.setAlpha(a);
         text.setColor(active ? 0xFF000000 : 0xFFFFFFFF);
         text.setAlpha(Math.min(255, a + 40));
         switch (c.kind) {
@@ -1562,21 +1262,18 @@ final class ControlsView extends View {
                 break;
             }
             default: {
-                float inner = c.drawShape == SHAPE_DIAMOND ? 0.62f : 1f;
-                if (c.drawShape == SHAPE_HEX || c.drawShape == SHAPE_DIAMOND) {
-                    drawPolygon(canvas, c);
-                } else if (c.round) {
+                if (c.round) {
                     float r = Math.min(c.w, c.h) / 2;
                     canvas.drawCircle(c.cx, c.cy, r, fill);
                     canvas.drawCircle(c.cx, c.cy, r, stroke);
                 } else {
                     tmp.set(c.cx - c.w / 2, c.cy - c.h / 2, c.cx + c.w / 2, c.cy + c.h / 2);
-                    canvas.drawRoundRect(tmp, c.h * c.corner, c.h * c.corner, fill);
-                    canvas.drawRoundRect(tmp, c.h * c.corner, c.h * c.corner, stroke);
+                    canvas.drawRoundRect(tmp, c.h / 2, c.h / 2, fill);
+                    canvas.drawRoundRect(tmp, c.h / 2, c.h / 2, stroke);
                 }
                 String lbl = c.label;
                 float ts = text.getTextSize();
-                float fit = c.round || inner < 1 ? Math.min(c.w, c.h) * 0.85f * inner : Math.min(c.w * 0.8f, c.h * 1.6f);
+                float fit = c.round ? Math.min(c.w, c.h) * 0.85f : Math.min(c.w * 0.8f, c.h * 1.6f);
                 if (lbl.length() > 2 && text.measureText(lbl) > fit) text.setTextSize(ts * fit / text.measureText(lbl));
                 canvas.drawText(lbl, c.cx, c.cy - (text.descent() + text.ascent()) / 2, text);
                 text.setTextSize(ts);
@@ -1588,8 +1285,8 @@ final class ControlsView extends View {
         if (editing && c == sel) on = true;
         float x = c.cx + dx * s * 1.25f, y = c.cy + dy * s * 1.25f;
         tmp.set(x - s * 0.62f, y - s * 0.62f, x + s * 0.62f, y + s * 0.62f);
-        fill.setColor(on ? 0xFFFFFFFF : filled ? 0xFF303030 : 0xFF202020);
-        fill.setAlpha(on ? Math.min(255, a + 60) : filled ? a : a / 4);
+        fill.setColor(on ? 0xFFFFFFFF : 0xFF202020);
+        fill.setAlpha(on ? Math.min(255, a + 60) : a / 4);
         canvas.drawRoundRect(tmp, s * 0.2f, s * 0.2f, fill);
         canvas.drawRoundRect(tmp, s * 0.2f, s * 0.2f, stroke);
     }

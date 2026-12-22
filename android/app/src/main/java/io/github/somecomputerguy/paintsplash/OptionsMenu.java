@@ -1924,14 +1924,6 @@ final class OptionsMenu extends Dialog {
                 });
                 if (!live) dimLast();
             }
-            if (a.prefs.getInt("controls_style", 0) == 0) {
-                String[] faces = {a.getString(R.string.blind_face_diamond), a.getString(R.string.blind_face_swipe)};
-                choice(R.string.opt_classic_face, R.string.opt_blind_face_hint, faces, a.prefs.getInt("controls_classic_face", 0), i -> {
-                    a.prefs.edit().putInt("controls_classic_face", i).apply();
-                    a.applyControlsAppearance();
-                });
-                if (!live) dimLast();
-            }
         }
     }
 
