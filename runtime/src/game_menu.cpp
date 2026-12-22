@@ -22,10 +22,10 @@ constexpr int kFrames = 30;
 const release::Code kTouchTest{0x024178C4};
 std::atomic<uint64_t> g_until{0};
 
-bool wanted() {
+bool wanted(bool shown) {
     using namespace game_state;
     if (!g_until.load(std::memory_order_relaxed)) return false;
-    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return true;
+    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() & 2);
     g_until = 0;
     return false;
 }
@@ -39,12 +39,13 @@ bool toggle() {
 }
 
 HLE(paintsplash, GameMenuInLevel) {
-    if (wanted()) c->r[3] = 1;
+    if (wanted(game_state::now() & game_state::kReady)) c->r[3] = 1;
     c->r[10] = ld32(c->r[31] + 0x58);
 }
 
 HLE(paintsplash, GameMenuOnMap) {
     const uint32_t touched = guest_call(c, kTouchTest, {arg(c, 0), arg(c, 1), arg(c, 2)});
-    ret(c, wanted() ? 1 : touched);
+    const uint32_t button = ld32(c->r[29] + 0x34);
+    ret(c, wanted(button && ld8(button + 0x95)) ? 1 : touched);
 }
 }

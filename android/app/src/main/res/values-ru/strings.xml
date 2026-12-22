@@ -151,7 +151,6 @@
     <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
     <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка Start делает то же самое.</string>
-    <string name="btn_swap_pictures">Поменять картинки ТВ и GamePad</string>
     <string name="opt_leave_state">Продолжать с того же места</string>
     <string name="opt_leave_state_hint">Запоминает место, когда вы выходите из приложения, и начинает с него в следующий раз. Если игра сохранилась позже, она запустится как обычно.</string>
     <string name="opt_skip_fade">Пропускать плавное появление заставки</string>

@@ -151,7 +151,6 @@
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
     <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。Startを押しても同じです。</string>
-    <string name="btn_swap_pictures">テレビとGamePadの画面を入れ替え</string>
     <string name="opt_leave_state">前回の続きから始める</string>
     <string name="opt_leave_state_hint">アプリを離れるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_skip_fade">起動フェードを省略</string>

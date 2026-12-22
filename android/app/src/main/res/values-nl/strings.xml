@@ -147,7 +147,6 @@
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op Start drukken doet hetzelfde.</string>
-    <string name="btn_swap_pictures">Tv- en GamePad-beeld wisselen</string>
     <string name="opt_leave_state">Verdergaan waar ik was</string>
     <string name="opt_leave_state_hint">Onthoudt waar je bent als je de app verlaat en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
     <string name="opt_skip_fade">Openingsovergang overslaan</string>

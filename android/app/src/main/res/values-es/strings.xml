@@ -151,7 +151,6 @@
     <string name="opt_group_level">Nivel</string>
     <string name="opt_world_map">Ir al mapa del mundo</string>
     <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. También puedes pulsar Start.</string>
-    <string name="btn_swap_pictures">Cambiar imagen TV / GamePad</string>
     <string name="opt_leave_state">Continuar donde lo dejé</string>
     <string name="opt_leave_state_hint">Guarda dónde estás al salir de la app y empieza ahí la próxima vez. Si el juego guardó después, empieza como siempre.</string>
     <string name="opt_skip_fade">Saltar el fundido inicial</string>

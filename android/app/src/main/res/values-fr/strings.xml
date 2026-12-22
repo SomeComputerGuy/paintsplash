@@ -151,7 +151,6 @@
     <string name="opt_group_level">Niveau</string>
     <string name="opt_world_map">Retour à la carte du monde</string>
     <string name="opt_world_map_hint">Quitte ce niveau ; le jeu demande d\'abord. Le bouton Start fait la même chose.</string>
-    <string name="btn_swap_pictures">Échanger image TV / GamePad</string>
     <string name="opt_leave_state">Reprendre où j\'en étais</string>
     <string name="opt_leave_state_hint">Retient où vous en êtes quand vous quittez l\'application et y reprend la fois suivante. Si le jeu a sauvegardé après, il démarre comme d\'habitude.</string>
     <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>

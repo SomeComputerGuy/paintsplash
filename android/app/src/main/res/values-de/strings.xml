@@ -151,7 +151,6 @@
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
     <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit Start geht es auch.</string>
-    <string name="btn_swap_pictures">TV- und GamePad-Bild tauschen</string>
     <string name="opt_leave_state">Da weitermachen, wo ich war</string>
     <string name="opt_leave_state_hint">Merkt sich beim Verlassen der App, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
     <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>

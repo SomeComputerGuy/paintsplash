@@ -382,11 +382,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean padSelectDown;
     private boolean remoteController;
-    private boolean padSelectFromScreen;  // held on a screen device's controller: the options (that one shows the TV picture)
     private final Runnable padSelectHeld = () -> {
-        if (padSelectDown) Log.i(TAG, "GamePad host: − held there: " + (padSelectFromScreen ? "the options" : drcScreen() ? "back" : "the options"));
-        if (padSelectDown && padSelectFromScreen) onMenu();
-        else if (padSelectDown) menuOrBack();
+        if (padSelectDown) {
+            Log.i(TAG, "GamePad host: − held there: the options");
+            selectAction(true);
+        }
         padSelectDown = false;
     };
 
@@ -444,7 +444,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0) {
             padSelectDown = action == KeyEvent.ACTION_DOWN;
             keyHandler.removeCallbacks(padSelectHeld);
-            padSelectFromScreen = fromScreen;
             if (padSelectDown) keyHandler.postDelayed(padSelectHeld, HOLD_MS);
         }
     }
@@ -1807,8 +1806,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean oneDisplay() { return oneDisplay; }
 
-    boolean wholeGame() { return offTv; }
-
     private boolean checkOneDisplay() {
         return drcDisplay != null && !hasSecondDisplay() && !drcOnOwnDisplay() && !screenRemote();
     }
@@ -1896,29 +1893,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setPerfPosition(prefs.getFloat("perf_line_x", -1), prefs.getFloat("perf_line_y", -1));
     }
 
-    private boolean plusHeld, swapHeld;
+    private boolean plusHeld, minusHeld, remoteMinus;
+    private long remoteMinusAt;
 
     private void pushInput() {
         if (controls == null) return;
-        int b = controls.buttons() | mapper.keyButtons | padButtons();
-        if (oneDisplay) {
-            boolean plus = (b & Native.PLUS) != 0, swap = ((b | mapper.padButtons) & Native.MINUS) != 0;
-            if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
-            if (swap && !swapHeld) controls.post(this::onScreenToggle);
-            plusHeld = plus;
-            swapHeld = swap;
-            b &= ~Native.PLUS;
-        }
-        // − only swapped the TV and GamePad pictures (the GamePad is the only controller now): never sent
-        b = (b | mapper.padButtons) & ~Native.MINUS;
-        // + (touch or controller) shows or hides the full GamePad picture, unless the GamePad has a
-        // display of its own: there + goes to the game
-        if (!oneDisplay && !drcOnOwnDisplay() && !screenRemote()) {
-            boolean plus = (b & Native.PLUS) != 0, press = plus && !plusHeld;
-            plusHeld = plus;
-            if (press) controls.post(this::onScreenToggle);
-            b &= ~Native.PLUS;
-        }
+        int remote = padButtons(), b = controls.buttons() | mapper.keyButtons;
+        boolean minus = ((b | mapper.padButtons) & Native.MINUS) != 0, far = (remote & Native.MINUS) != 0;
+        if (minus && !minusHeld) controls.post(this::selectTapped);
+        minusHeld = minus;
+        if (far && !remoteMinus) remoteMinusAt = android.os.SystemClock.uptimeMillis();
+        if (!far && remoteMinus && android.os.SystemClock.uptimeMillis() - remoteMinusAt < HOLD_MS) controls.post(this::selectTapped);
+        remoteMinus = far;
+        b |= remote;
+        boolean plus = (b & Native.PLUS) != 0;
+        if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
+        plusHeld = plus;
+        // − is this app's (selectTapped): never sent
+        b = (b & ~Native.PLUS | mapper.padButtons) & ~Native.MINUS;
         float lx = pick(controls.stickX(0), mapper.lx, mapper.keyLX(), padHost != null ? padAxis(padHost.lx) : 0);
         float ly = pick(controls.stickY(0), mapper.ly, mapper.keyLY(), padHost != null ? padAxis(padHost.ly) : 0);
         float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX(), padHost != null ? padAxis(padHost.rx) : 0);
@@ -2023,10 +2015,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onControlsChanged() { pushInput(); }
 
 
+    private void selectTapped() { selectAction(false); }
+
+    private void selectAction(boolean held) {
+        if (PadRules.select(held) == PadRules.GAME_MENU) gameMenu();
+        else if (started && topDialog() == null) onMenu();
+    }
+
+    private void gameMenu() { if (started && Native.gameMenu()) tapToGame(Native.B); }
+
     @Override
     public void onScreenToggle() {
         if (offTv) {
-            if (started && Native.gameMenu()) tapToGame(Native.B);
+            gameMenu();
             return;
         }
         drcShown = !drcShown;
@@ -2203,7 +2204,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final Runnable selectHeld = () -> {
         if (!selectDown) return;
         selectOpenedMenu = true;
-        menuOrBack();
+        selectAction(true);
     };
 
 
@@ -2275,8 +2276,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             selectDown = false;
             keyHandler.removeCallbacks(selectHeld);
             if (!pressedHere || selectOpenedMenu) return;
-            int bits = mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT);  // the − unless assigned otherwise
-            if (PadRules.select(oneDisplay, bits == Native.MINUS) != PadRules.NOTHING) tapToGame(bits);
+            tapToGame(mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT));  // the − unless assigned otherwise
         }
     }
 
