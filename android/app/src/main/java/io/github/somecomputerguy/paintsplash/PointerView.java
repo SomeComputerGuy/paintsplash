@@ -3,15 +3,18 @@ package io.github.somecomputerguy.paintsplash;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 
 final class PointerView extends View {
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Path PATH = new Path();
 
     private final RectF picture = new RectF();
     private boolean shown, down;
     private float u, v;
+    private float[] choice;
 
     PointerView(Context c) { super(c); }
 
@@ -24,12 +27,40 @@ final class PointerView extends View {
         invalidate();
     }
 
+    void setChoice(float[] box) {
+        if (box == null && choice == null) return;
+        choice = box;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!shown) return;
+        if (!shown && choice == null) return;
         picture.set(0, 0, getWidth(), getHeight());
         ControlsView.fitPicture(picture);
-        mark(canvas, picture, down, u, v);
+        if (choice != null) corners(canvas, picture, choice);
+        if (shown) mark(canvas, picture, down, u, v);
+    }
+
+    static void corners(Canvas canvas, RectF picture, float[] box) {
+        float w = picture.width(), h = picture.height(), out = h * 0.012f, arm = h * 0.045f;
+        float l = Math.max(picture.left + box[0] * w - out, picture.left + out), t = Math.max(picture.top + box[1] * h - out, picture.top + out);
+        float r = Math.min(picture.left + box[2] * w + out, picture.right - out), b = Math.min(picture.top + box[3] * h + out, picture.bottom - out);
+        PATH.rewind();
+        for (int i = 0; i < 4; i++) {
+            float x = i % 2 == 0 ? l : r, y = i < 2 ? t : b, dx = i % 2 == 0 ? arm : -arm, dy = i < 2 ? arm : -arm;
+            PATH.moveTo(x + dx, y);
+            PATH.lineTo(x, y);
+            PATH.lineTo(x, y + dy);
+        }
+        PAINT.setStyle(Paint.Style.STROKE);
+        PAINT.setStrokeCap(Paint.Cap.SQUARE);
+        PAINT.setColor(0xFFFFFFFF);
+        PAINT.setStrokeWidth(h * 0.022f);
+        canvas.drawPath(PATH, PAINT);
+        PAINT.setColor(0xFFFF5A00);
+        PAINT.setStrokeWidth(h * 0.012f);
+        canvas.drawPath(PATH, PAINT);
     }
 
     static void mark(Canvas canvas, RectF picture, boolean down, float u, float v) {

@@ -1007,6 +1007,13 @@ final class ControlsView extends View {
     Runnable realTouch;
     private boolean pointerShown, pointerDown;
     private float pointerU, pointerV;
+    private float[] choice;
+
+    void setChoice(float[] box) {
+        if (box == null && choice == null) return;
+        choice = box;
+        invalidate();
+    }
 
     void setPointer(boolean shown, boolean down, float u, float v) {
         if (!shown && !pointerShown) return;
@@ -1020,8 +1027,10 @@ final class ControlsView extends View {
     @Override
     public void draw(Canvas canvas) {
         super.draw(canvas);
-        if (!pointerShown || drcRect.isEmpty()) return;
+        if ((!pointerShown && choice == null) || drcRect.isEmpty()) return;
         pictureRect(pic);
+        if (choice != null) PointerView.corners(canvas, pic, choice);
+        if (!pointerShown) return;
         PointerView.mark(canvas, pic, pointerDown, pointerU, pointerV);
     }
 

@@ -131,6 +131,15 @@ final class Native {
         if (a != null) a.runOnUiThread(a::gameStateChanged);
     }
 
+    static volatile float[] menuChoice;
+
+    @SuppressWarnings("unused")
+    static void menuChoice(boolean on, float left, float top, float right, float bottom) {
+        menuChoice = on ? new float[] {left, top, right, bottom} : null;
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.runOnUiThread(a::showMenuChoice);
+    }
+
     @SuppressWarnings("unused")
     static void rumbleHold(boolean on) {
         MainActivity a = MainActivity.instance;

@@ -28,6 +28,7 @@
 #include "../title_view.h"
 #include "../game_menu.h"
 #include "../game_state.h"
+#include "../menu_pad.h"
 #include "../one_picture.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
@@ -136,7 +137,7 @@ void open_save_folders_to_group() {
 JavaVM* g_vm = nullptr;
 jclass g_native_class = nullptr;
 jmethodID g_request_text = nullptr;
-jmethodID g_rumble = nullptr, g_rumble_hold = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr;
+jmethodID g_rumble = nullptr, g_rumble_hold = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr;
 std::atomic<bool> g_started{false};
 
 std::string jstr(JNIEnv* env, jstring s) {
@@ -213,6 +214,13 @@ static void game_state_changed(uint32_t state) {
     env->CallStaticVoidMethod(g_native_class, g_game_state, (jint)state);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
+
+static void menu_choice(const menu_pad::Shown& s) {
+    JNIEnv* env = env_for_thread();
+    if (!env || !g_menu_choice) return;
+    env->CallStaticVoidMethod(g_native_class, g_menu_choice, (jboolean)s.on, s.box.x0, s.box.y0, s.box.x1, s.box.y1);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
 }  // namespace jni
 
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
@@ -229,6 +237,8 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     g_mic_listening = env->GetStaticMethodID(c, "micListening", "(Z)V");
     g_game_state = env->GetStaticMethodID(c, "gameStateChanged", "(I)V");
     game_state::set_listener(jni::game_state_changed);
+    g_menu_choice = env->GetStaticMethodID(c, "menuChoice", "(ZFFFF)V");
+    menu_pad::set_listener(jni::menu_choice);
     return JNI_VERSION_1_6;
 }
 

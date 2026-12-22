@@ -55,6 +55,10 @@ final class TvOutput implements DisplayManager.DisplayListener {
         if (window != null) window.getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
+    void setChoice(float[] box) {
+        if (window != null) window.pointer.setChoice(box);
+    }
+
     void setPointer(boolean shown, boolean down, float u, float v) {
         if (window != null) window.pointer.set(shown, down, u, v);
     }

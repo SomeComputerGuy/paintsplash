@@ -1946,6 +1946,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
     }
 
+    void showMenuChoice() {
+        if (controls == null || tvOutput == null) return;
+        float[] box = pointer.visible ? null : Native.menuChoice;
+        boolean there = tvShows() && wholeThere();
+        controls.setChoice(there ? null : box);
+        tvOutput.setChoice(there ? box : null);
+    }
+
     private boolean drcScreen() {
         return drcShown && !drcOnOwnDisplay();
     }
