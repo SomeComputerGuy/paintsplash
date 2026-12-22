@@ -645,6 +645,7 @@ void free_net() {
 // (or overwrites what it read) since the last barrier.
 void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const Tex*>& written, std::vector<const Tex*>& read) {
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
+    VkPipeline bound = VK_NULL_HANDLE;
     for (const Pass& p : passes) {
         bool dep = false;
         for (auto* t : p.ins) dep |= has(written, t);
@@ -659,7 +660,8 @@ void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const
             read.clear();
         }
         const Pipe& pp = g_pipes[p.shader];
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.pipe);
+        if (pp.pipe != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.pipe);
+        bound = pp.pipe;
         uint32_t off = (uint32_t)((p.frameIndex * kMaxLevels + p.level) * kUboStride);
         // a dynamic offset only for shaders with a uniform buffer (an extra one is invalid usage)
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.layout, 0, 1, &p.set, pp.dynamic ? 1 : 0, &off);
