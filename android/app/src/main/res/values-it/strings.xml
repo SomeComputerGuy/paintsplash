@@ -126,7 +126,7 @@
     <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e l\'app; vale dopo un riavvio</string>
     <string name="opt_last_slot">Ultima sessione</string>
     <string name="opt_layout">Disposizione dello schermo</string>
-    <string name="opt_layout_hint">Riquadro: l\'altra immagine piccola in un angolo. GamePad su +: premi + per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
+    <string name="opt_layout_hint">Riquadro: l\'altra immagine piccola in alto al centro. GamePad su +: premi + per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
     <string name="opt_leave_state">Riprendi da dove ho lasciato</string>
     <string name="opt_leave_state_hint">Memorizza dove sei quando esci dall\'app e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
@@ -233,6 +233,22 @@
     <plurals name="packs_order_files">
         <item quantity="one">%1$s: %2$d file</item>
         <item quantity="other">%1$s: %2$d file</item>
+    </plurals>
+    <plurals name="packs_texture_rules">
+        <item quantity="one">Cambia il filtro delle texture (%d regola)</item>
+        <item quantity="other">Cambia il filtro delle texture (%d regole)</item>
+    </plurals>
+    <plurals name="packs_shaders">
+        <item quantity="one">Sostituisce %d shader</item>
+        <item quantity="other">Sostituisce %d shader</item>
+    </plurals>
+    <plurals name="packs_content">
+        <item quantity="one">Sostituisce o aggiunge %d file del gioco</item>
+        <item quantity="other">Sostituisce o aggiunge %d file del gioco</item>
+    </plurals>
+    <plurals name="packs_added">
+        <item quantity="one">%d file è nuovo per il tuo gioco; un file di un\'altra versione del gioco qui non ha effetto:</item>
+        <item quantity="other">%d file sono nuovi per il tuo gioco; quelli di un\'altra versione del gioco qui non hanno effetto:</item>
     </plurals>
     <string name="packs_folder">Cartella: packs/%s</string>
     <string name="packs_groups">Gruppi di patch: %1$d per questa versione del gioco, %2$d per altre</string>

@@ -126,7 +126,7 @@
     <string name="opt_language_hint">Die Sprache deiner Spielkopie, für das Spiel und die App; gilt nach einem Neustart</string>
     <string name="opt_last_slot">Letzte Sitzung</string>
     <string name="opt_layout">Bildschirm-Layout</string>
-    <string name="opt_layout_hint">Klein: das andere Bild klein in einer Ecke. GamePad auf +: + drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
+    <string name="opt_layout_hint">Klein: das andere Bild klein oben in der Mitte. GamePad auf +: + drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
     <string name="opt_leave_state">Da weitermachen, wo ich war</string>
     <string name="opt_leave_state_hint">Merkt sich beim Verlassen der App, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
     <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
@@ -233,6 +233,22 @@
     <plurals name="packs_order_files">
         <item quantity="one">%1$s: %2$d Datei</item>
         <item quantity="other">%1$s: %2$d Dateien</item>
+    </plurals>
+    <plurals name="packs_texture_rules">
+        <item quantity="one">Ändert die Texturfilterung (%d Regel)</item>
+        <item quantity="other">Ändert die Texturfilterung (%d Regeln)</item>
+    </plurals>
+    <plurals name="packs_shaders">
+        <item quantity="one">Ersetzt %d Shader</item>
+        <item quantity="other">Ersetzt %d Shader</item>
+    </plurals>
+    <plurals name="packs_content">
+        <item quantity="one">Ersetzt oder ergänzt %d Spieldatei</item>
+        <item quantity="other">Ersetzt oder ergänzt %d Spieldateien</item>
+    </plurals>
+    <plurals name="packs_added">
+        <item quantity="one">%d Datei gibt es in deinem Spiel nicht; eine Datei einer anderen Spielversion bewirkt hier nichts:</item>
+        <item quantity="other">%d Dateien gibt es in deinem Spiel nicht; Dateien einer anderen Spielversion bewirken hier nichts:</item>
     </plurals>
     <string name="packs_folder">Ordner: packs/%s</string>
     <string name="packs_groups">Patch-Gruppen: %1$d für diese Spielversion, %2$d für andere</string>

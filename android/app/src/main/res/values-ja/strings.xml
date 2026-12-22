@@ -126,7 +126,7 @@
     <string name="opt_language_hint">ゲームとアプリで使う言語です。再起動後に有効になります。</string>
     <string name="opt_last_slot">前回の続き</string>
     <string name="opt_layout">画面レイアウト</string>
-    <string name="opt_layout_hint">「GamePad小」「テレビ小」はもう一方を隅に小さく表示、「＋でGamePad」は＋ボタンで表示、「必要なとき」は画面のボタンで表示します。</string>
+    <string name="opt_layout_hint">「GamePad小」「テレビ小」はもう一方を上に小さく表示、「＋でGamePad」は＋ボタンで表示、「必要なとき」は画面のボタンで表示します。</string>
     <string name="opt_leave_state">前回の続きから始める</string>
     <string name="opt_leave_state_hint">アプリを離れるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_skip_fade">起動フェードを省略</string>
@@ -232,6 +232,18 @@
     <string name="packs_order_over">%1$sより優先</string>
     <plurals name="packs_order_files">
         <item quantity="other">%1$s：%2$dファイル</item>
+    </plurals>
+    <plurals name="packs_texture_rules">
+        <item quantity="other">テクスチャのフィルターを変えます（%d件）</item>
+    </plurals>
+    <plurals name="packs_shaders">
+        <item quantity="other">シェーダー%d個を置き換え</item>
+    </plurals>
+    <plurals name="packs_content">
+        <item quantity="other">ゲームのファイル%d個を置き換えまたは追加</item>
+    </plurals>
+    <plurals name="packs_added">
+        <item quantity="other">今のゲームにないファイルが%d個あります。別バージョン用のファイルは効果がありません：</item>
     </plurals>
     <string name="packs_folder">フォルダ：packs/%s</string>
     <string name="packs_groups">パッチグループ：このバージョン用 %1$d・ほか用 %2$d</string>

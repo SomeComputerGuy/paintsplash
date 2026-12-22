@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- English texts not in the translation files (yet): the app's name, plural forms.
-     The translated ones are in strings.xml. -->
+<!-- The app's name and plural forms. The other texts are in strings.xml. -->
 <resources>
     <string name="app_name">Paint Splash</string>
     <string name="game_widget">The game, with its own icon</string>

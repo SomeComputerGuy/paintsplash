@@ -128,7 +128,7 @@
     <string name="opt_language_hint">The language of your copy of the game, used for the game and the app; applies after a restart</string>
     <string name="opt_last_slot">Last session</string>
     <string name="opt_layout">Screen layout</string>
-    <string name="opt_layout_hint">Inset: the other picture small in a corner. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
+    <string name="opt_layout_hint">Inset: the other picture small at the top. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
     <string name="opt_leave_state">Continue where I left off</string>
     <string name="opt_leave_state_hint">Saves your place when you leave the app and starts there next time. If the game itself saved later, it starts as usual.</string>
     <string name="opt_skip_fade">Skip the opening fade</string>

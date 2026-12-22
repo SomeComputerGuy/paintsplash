@@ -126,7 +126,7 @@
     <string name="opt_language_hint">El idioma de tu copia del juego, para el juego y la app; se aplica tras reiniciar</string>
     <string name="opt_last_slot">Última sesión</string>
     <string name="opt_layout">Disposición de pantalla</string>
-    <string name="opt_layout_hint">Recuadro: la otra imagen pequeña en una esquina. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
+    <string name="opt_layout_hint">Recuadro: la otra imagen pequeña arriba en el centro. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
     <string name="opt_leave_state">Continuar donde lo dejé</string>
     <string name="opt_leave_state_hint">Guarda dónde estás al salir de la app y empieza ahí la próxima vez. Si el juego guardó después, empieza como siempre.</string>
     <string name="opt_skip_fade">Saltar el fundido inicial</string>
@@ -233,6 +233,22 @@
     <plurals name="packs_order_files">
         <item quantity="one">%1$s: %2$d archivo</item>
         <item quantity="other">%1$s: %2$d archivos</item>
+    </plurals>
+    <plurals name="packs_texture_rules">
+        <item quantity="one">Cambia el filtrado de texturas (%d regla)</item>
+        <item quantity="other">Cambia el filtrado de texturas (%d reglas)</item>
+    </plurals>
+    <plurals name="packs_shaders">
+        <item quantity="one">Sustituye %d shader</item>
+        <item quantity="other">Sustituye %d shaders</item>
+    </plurals>
+    <plurals name="packs_content">
+        <item quantity="one">Sustituye o añade %d archivo del juego</item>
+        <item quantity="other">Sustituye o añade %d archivos del juego</item>
+    </plurals>
+    <plurals name="packs_added">
+        <item quantity="one">%d archivo es nuevo para tu juego; uno de otra versión del juego no hace nada aquí:</item>
+        <item quantity="other">%d archivos son nuevos para tu juego; los de otra versión del juego no hacen nada aquí:</item>
     </plurals>
     <string name="packs_folder">Carpeta: packs/%s</string>
     <string name="packs_groups">Grupos de parches: %1$d para esta versión del juego, %2$d para otras</string>

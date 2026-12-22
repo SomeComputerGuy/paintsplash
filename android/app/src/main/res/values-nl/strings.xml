@@ -122,7 +122,7 @@
     <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en de app; geldt na een herstart</string>
     <string name="opt_last_slot">Laatste sessie</string>
     <string name="opt_layout">Schermindeling</string>
-    <string name="opt_layout_hint">Inzet: het andere beeld klein in een hoek. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
+    <string name="opt_layout_hint">Inzet: het andere beeld klein midden boven. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
     <string name="opt_leave_state">Verdergaan waar ik was</string>
     <string name="opt_leave_state_hint">Onthoudt waar je bent als je de app verlaat en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
     <string name="opt_skip_fade">Openingsovergang overslaan</string>
@@ -229,6 +229,22 @@
     <plurals name="packs_order_files">
         <item quantity="one">%1$s: %2$d bestand</item>
         <item quantity="other">%1$s: %2$d bestanden</item>
+    </plurals>
+    <plurals name="packs_texture_rules">
+        <item quantity="one">Wijzigt de textuurfiltering (%d regel)</item>
+        <item quantity="other">Wijzigt de textuurfiltering (%d regels)</item>
+    </plurals>
+    <plurals name="packs_shaders">
+        <item quantity="one">Vervangt %d shader</item>
+        <item quantity="other">Vervangt %d shaders</item>
+    </plurals>
+    <plurals name="packs_content">
+        <item quantity="one">Vervangt of voegt %d spelbestand toe</item>
+        <item quantity="other">Vervangt of voegt %d spelbestanden toe</item>
+    </plurals>
+    <plurals name="packs_added">
+        <item quantity="one">%d bestand is nieuw voor je spel; een bestand van een andere spelversie doet hier niets:</item>
+        <item quantity="other">%d bestanden zijn nieuw voor je spel; bestanden van een andere spelversie doen hier niets:</item>
     </plurals>
     <string name="packs_folder">Map: packs/%s</string>
     <string name="packs_groups">Patchgroepen: %1$d voor deze spelversie, %2$d voor andere</string>
