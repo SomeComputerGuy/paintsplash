@@ -16,12 +16,12 @@ void mark(uint32_t addr, uint32_t size) {
         return;
     }
     if ((uint64_t)addr + size > 0x100000000ull) { mark_all(); return; }
-    uint32_t c = g_counter.fetch_add(1, std::memory_order_relaxed) + 1;
+    uint32_t c = g_counter.fetch_add(1, std::memory_order_release) + 1;
     uint32_t last = (uint32_t)(((uint64_t)addr + size - 1) >> kPageBits);
     for (uint32_t p = addr >> kPageBits; p <= last; p++) g_pages[p].store(c, std::memory_order_release);
 }
 
-void mark_all() { g_all.store(g_counter.fetch_add(1, std::memory_order_relaxed) + 1, std::memory_order_release); }
+void mark_all() { g_all.store(g_counter.fetch_add(1, std::memory_order_release) + 1, std::memory_order_release); }
 
 uint32_t now() { return g_counter.load(std::memory_order_acquire); }
 
