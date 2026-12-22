@@ -188,7 +188,7 @@ static bool screen_shaped(const Surface* s) {
 
 static float tv_base_scale() {
     return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720,
-                                 g_tv_phys_snap >> 16, g_tv_phys_snap & 0xFFFF);
+                                 g_tv_phys_snap >> 16, g_tv_phys_snap & 0xFFFF, tv_aspect() == 0);
 }
 static bool drc_shaped(uint32_t width, uint32_t height) {
     for (uint32_t w = 854, h = 480; w >= 32; w >>= 1, h >>= 1)
