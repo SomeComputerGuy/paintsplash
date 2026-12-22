@@ -162,9 +162,11 @@
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: остаётся только кнопка меню.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
-    <string name="opt_menu_place">Положение кнопки меню</string>
+    <string name="opt_menu_place">Кнопка меню</string>
     <string name="opt_menu_place_hint">Где находится кнопка меню. Если там есть кнопки на экране, она сдвигается рядом.</string>
-    <string name="opt_menu_place_extend_hint">Не используется в «Расширить»: кнопка «Настройки» стоит внизу, а игровая кнопка «Меню игры» переносится наверх.</string>
+    <string name="menu_button_top">На верхнем экране.</string>
+    <string name="menu_button_bottom">На нижнем экране.</string>
+    <string name="menu_button_extend">Нижний экран</string>
     <string-array name="menu_places">
         <item>Вверху слева</item>
         <item>Вверху по центру</item>
@@ -173,8 +175,6 @@
         <item>Внизу по центру</item>
         <item>Внизу справа</item>
     </string-array>
-    <string name="opt_menu_screen">Экран кнопки меню</string>
-    <string name="opt_menu_screen_hint">Верхний: поверх игры. Нижний: на нижнем экране, рядом с изображением GamePad. Меню всегда открывается на верхнем экране.</string>
     <string-array name="menu_screens">
         <item>Верхний</item>
         <item>Нижний</item>
@@ -185,12 +185,6 @@
         <item>Обводка</item>
         <item>Полосы</item>
         <item>Бумага</item>
-    </string-array>
-    <string name="opt_menu_button_look">Вид кнопки меню</string>
-    <string name="opt_menu_button_look_hint">Вид кнопки меню на нижнем экране: прозрачная, как наверху, или кнопка «Настройки», как в игре.</string>
-    <string-array name="menu_button_looks">
-        <item>Прозрачная</item>
-        <item>Кнопка «Настройки»</item>
     </string-array>
     <string name="menu_button_settings">Настройки</string>
     <string name="menu_button_back">Вернуться в игру</string>
@@ -645,8 +639,6 @@
     </string-array>
     <string name="opt_layout_off_hint">Не используется, пока второй экран показывает картинку GamePad или картинку ТВ.</string>
     <string name="opt_second_screen_off_hint">Используется, только когда второй экран показывает картинку GamePad (Экран GamePad: Второй экран).</string>
-    <string name="opt_menu_button_look_off_hint">Используется, только когда кнопка меню на нижнем экране.</string>
-    <string name="opt_menu_button_look_extend_hint">Не используется в «Расширить»: на нижнем экране всегда используется кнопка «Настройки».</string>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_group_sound">Звук</string>
     <string name="opt_group_saving">Сохранение</string>

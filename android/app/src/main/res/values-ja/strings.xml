@@ -162,9 +162,11 @@
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」はメニューボタンだけ残ります。</string>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
-    <string name="opt_menu_place">メニューボタンの位置</string>
+    <string name="opt_menu_place">メニューボタン</string>
     <string name="opt_menu_place_hint">メニューボタンを置く位置です。タッチボタンと重なるときは横にずらします。</string>
-    <string name="opt_menu_place_extend_hint">「広げる」では使いません。「設定」ボタンは下、「ゲームメニュー」ボタンは上に移ります。</string>
+    <string name="menu_button_top">上画面に置きます。</string>
+    <string name="menu_button_bottom">下画面に置きます。</string>
+    <string name="menu_button_extend">下画面</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>
@@ -173,8 +175,6 @@
         <item>下中央</item>
         <item>右下</item>
     </string-array>
-    <string name="opt_menu_screen">メニューボタンの画面</string>
-    <string name="opt_menu_screen_hint">「上」はゲーム画面の上、「下」は下画面のGamePad横に置きます。メニュー自体は常に上画面で開きます。</string>
     <string-array name="menu_screens">
         <item>上</item>
         <item>下</item>
@@ -185,12 +185,6 @@
         <item>ふちどり</item>
         <item>紙の帯</item>
         <item>紙の枠</item>
-    </string-array>
-    <string name="opt_menu_button_look">メニューボタンの見た目</string>
-    <string name="opt_menu_button_look_hint">下画面のメニューボタンの見た目です。上画面と同じ透明ボタンか、ゲーム風の設定ボタンを選べます。</string>
-    <string-array name="menu_button_looks">
-        <item>透明</item>
-        <item>設定ボタン</item>
     </string-array>
     <string name="menu_button_settings">設定</string>
     <string name="menu_button_back">ゲームに戻る</string>
@@ -640,8 +634,6 @@
     </string-array>
     <string name="opt_layout_off_hint">2つ目の画面にGamePad画面かテレビ画面を出している間は使いません。</string>
     <string name="opt_second_screen_off_hint">2つ目の画面にGamePad画面を出しているときだけ使えます（「GamePad画面の表示先」が「2つ目の画面」のとき）。</string>
-    <string name="opt_menu_button_look_off_hint">メニューボタンを下画面に置いているときだけ使えます。</string>
-    <string name="opt_menu_button_look_extend_hint">「広げる」では使いません。下画面では常に「設定」ボタンになります。</string>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_group_saving">セーブ</string>

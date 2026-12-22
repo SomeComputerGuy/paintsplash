@@ -162,9 +162,11 @@
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: resta solo il tasto del menu.</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
-    <string name="opt_menu_place">Posizione del tasto menu</string>
+    <string name="opt_menu_place">Tasto menu</string>
     <string name="opt_menu_place_hint">Dove si trova il tasto menu. Se lì ci sono comandi su schermo, si sposta accanto.</string>
-    <string name="opt_menu_place_extend_hint">Non usata in Estendi: il tasto Impostazioni sta in basso e il tasto Menu di gioco si sposta in alto.</string>
+    <string name="menu_button_top">Sullo schermo superiore.</string>
+    <string name="menu_button_bottom">Sullo schermo inferiore.</string>
+    <string name="menu_button_extend">Schermo inferiore</string>
     <string-array name="menu_places">
         <item>In alto a sinistra</item>
         <item>In alto al centro</item>
@@ -173,8 +175,6 @@
         <item>In basso al centro</item>
         <item>In basso a destra</item>
     </string-array>
-    <string name="opt_menu_screen">Schermo del tasto menu</string>
-    <string name="opt_menu_screen_hint">Sopra: sul gioco. Sotto: sullo schermo inferiore, accanto all\'immagine del GamePad. Il menu si apre sempre sullo schermo superiore.</string>
     <string-array name="menu_screens">
         <item>Sopra</item>
         <item>Sotto</item>
@@ -185,12 +185,6 @@
         <item>Contorno</item>
         <item>Strisce</item>
         <item>Carta</item>
-    </string-array>
-    <string name="opt_menu_button_look">Aspetto del tasto menu</string>
-    <string name="opt_menu_button_look_hint">Aspetto del tasto menu sullo schermo inferiore: trasparente come quello in alto o un tasto Impostazioni come quello del gioco.</string>
-    <string-array name="menu_button_looks">
-        <item>Trasparente</item>
-        <item>Tasto Impostazioni</item>
     </string-array>
     <string name="menu_button_settings">Impostazioni</string>
     <string name="menu_button_back">Torna al gioco</string>
@@ -642,8 +636,6 @@
     </string-array>
     <string name="opt_layout_off_hint">Non si usa mentre il secondo schermo mostra l\'immagine del GamePad o l\'immagine TV.</string>
     <string name="opt_second_screen_off_hint">Si usa solo quando il secondo schermo mostra l\'immagine del GamePad (Schermo del GamePad: Secondo schermo).</string>
-    <string name="opt_menu_button_look_off_hint">Si usa solo quando il tasto menu è sullo schermo in basso.</string>
-    <string name="opt_menu_button_look_extend_hint">Non usata in Estendi: lo schermo inferiore usa sempre il tasto Impostazioni.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Audio</string>
     <string name="opt_group_saving">Salvataggio</string>

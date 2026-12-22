@@ -158,9 +158,11 @@
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop blijft.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
-    <string name="opt_menu_place">Plaats van de menuknop</string>
+    <string name="opt_menu_place">Menuknop</string>
     <string name="opt_menu_place_hint">Waar de menuknop staat. Staat daar besturing op het scherm, dan schuift hij ernaast.</string>
-    <string name="opt_menu_place_extend_hint">Niet gebruikt in Uitbreiden: de Instellingen-knop staat onderaan en de Spelmenu-knop van het spel verhuist naar boven.</string>
+    <string name="menu_button_top">Op het bovenste scherm.</string>
+    <string name="menu_button_bottom">Op het onderste scherm.</string>
+    <string name="menu_button_extend">Onderste scherm</string>
     <string-array name="menu_places">
         <item>Linksboven</item>
         <item>Midden boven</item>
@@ -169,8 +171,6 @@
         <item>Midden onder</item>
         <item>Rechtsonder</item>
     </string-array>
-    <string name="opt_menu_screen">Scherm van de menuknop</string>
-    <string name="opt_menu_screen_hint">Boven: over het spel. Onder: op het onderste scherm, naast het GamePad-beeld. Het menu opent altijd op het bovenste scherm.</string>
     <string-array name="menu_screens">
         <item>Boven</item>
         <item>Onder</item>
@@ -181,12 +181,6 @@
         <item>Omlijning</item>
         <item>Stroken</item>
         <item>Papier</item>
-    </string-array>
-    <string name="opt_menu_button_look">Uiterlijk van de menuknop</string>
-    <string name="opt_menu_button_look_hint">Hoe de menuknop op het onderste scherm eruitziet: doorzichtig zoals de knop boven, of een Instellingen-knop zoals die van het spel.</string>
-    <string-array name="menu_button_looks">
-        <item>Doorzichtig</item>
-        <item>Instellingen-knop</item>
     </string-array>
     <string name="menu_button_settings">Instellingen</string>
     <string name="menu_button_back">Terug naar het spel</string>
@@ -632,8 +626,6 @@
     </string-array>
     <string name="opt_layout_off_hint">Niet gebruikt zolang het tweede scherm het GamePad-beeld of tv-beeld toont.</string>
     <string name="opt_second_screen_off_hint">Alleen gebruikt als het tweede scherm het GamePad-beeld toont (GamePad-scherm: Tweede scherm).</string>
-    <string name="opt_menu_button_look_off_hint">Alleen gebruikt als de menuknop op het onderste scherm staat.</string>
-    <string name="opt_menu_button_look_extend_hint">Niet gebruikt in Uitbreiden: het onderste scherm gebruikt altijd de Instellingen-knop.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Geluid</string>
     <string name="opt_group_saving">Opslaan</string>

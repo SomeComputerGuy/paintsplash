@@ -162,9 +162,11 @@
     <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: nur die Menütaste bleibt.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
-    <string name="opt_menu_place">Position der Menütaste</string>
+    <string name="opt_menu_place">Menütaste</string>
     <string name="opt_menu_place_hint">Wo die Menütaste sitzt. Liegen dort Bildschirm-Tasten, rückt sie daneben.</string>
-    <string name="opt_menu_place_extend_hint">In „Erweitern“ ungenutzt: Die Einstellungen-Taste sitzt unten, und die Spielmenü-Taste des Spiels wandert nach oben.</string>
+    <string name="menu_button_top">Auf dem oberen Bildschirm.</string>
+    <string name="menu_button_bottom">Auf dem unteren Bildschirm.</string>
+    <string name="menu_button_extend">Bildschirm unten</string>
     <string-array name="menu_places">
         <item>Oben links</item>
         <item>Oben Mitte</item>
@@ -173,8 +175,6 @@
         <item>Unten Mitte</item>
         <item>Unten rechts</item>
     </string-array>
-    <string name="opt_menu_screen">Bildschirm der Menütaste</string>
-    <string name="opt_menu_screen_hint">Oben: über dem Spiel. Unten: auf dem unteren Bildschirm, neben dem GamePad-Bild. Das Menü öffnet sich immer oben.</string>
     <string-array name="menu_screens">
         <item>Oben</item>
         <item>Unten</item>
@@ -185,12 +185,6 @@
         <item>Umriss</item>
         <item>Streifen</item>
         <item>Papier</item>
-    </string-array>
-    <string name="opt_menu_button_look">Aussehen der Menütaste</string>
-    <string name="opt_menu_button_look_hint">Wie die Menütaste auf dem unteren Bildschirm aussieht: durchsichtig wie oben oder als Einstellungen-Taste wie die des Spiels.</string>
-    <string-array name="menu_button_looks">
-        <item>Durchsichtig</item>
-        <item>Einstellungen-Taste</item>
     </string-array>
     <string name="menu_button_settings">Einstellungen</string>
     <string name="menu_button_back">Zurück zum Spiel</string>
@@ -642,8 +636,6 @@
     </string-array>
     <string name="opt_layout_off_hint">Ungenutzt, solange der zweite Bildschirm das GamePad- oder TV-Bild zeigt.</string>
     <string name="opt_second_screen_off_hint">Nur genutzt, wenn der zweite Bildschirm das GamePad-Bild zeigt (GamePad-Bildschirm: Zweiter Bildschirm).</string>
-    <string name="opt_menu_button_look_off_hint">Nur genutzt, wenn die Menütaste auf dem unteren Bildschirm ist.</string>
-    <string name="opt_menu_button_look_extend_hint">In „Erweitern“ ungenutzt: Der untere Bildschirm nutzt immer die Einstellungen-Taste.</string>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Ton</string>
     <string name="opt_group_saving">Speichern</string>

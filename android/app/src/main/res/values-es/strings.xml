@@ -162,9 +162,11 @@
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: solo queda el botón del menú.</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
-    <string name="opt_menu_place">Posición del botón de menú</string>
+    <string name="opt_menu_place">Botón de menú</string>
     <string name="opt_menu_place_hint">Dónde está el botón de menú. Si hay controles en pantalla en ese sitio, se coloca a su lado.</string>
-    <string name="opt_menu_place_extend_hint">No se usa en Ampliar: el botón de Ajustes está abajo y el botón de Menú del juego pasa arriba.</string>
+    <string name="menu_button_top">En la pantalla superior.</string>
+    <string name="menu_button_bottom">En la pantalla inferior.</string>
+    <string name="menu_button_extend">Pantalla inferior</string>
     <string-array name="menu_places">
         <item>Arriba a la izquierda</item>
         <item>Arriba en el centro</item>
@@ -173,8 +175,6 @@
         <item>Abajo en el centro</item>
         <item>Abajo a la derecha</item>
     </string-array>
-    <string name="opt_menu_screen">Pantalla del botón de menú</string>
-    <string name="opt_menu_screen_hint">Arriba: sobre el juego. Abajo: en la pantalla inferior, junto a la imagen del GamePad. El menú siempre se abre en la pantalla superior.</string>
     <string-array name="menu_screens">
         <item>Arriba</item>
         <item>Abajo</item>
@@ -185,12 +185,6 @@
         <item>Contorno</item>
         <item>Tiras</item>
         <item>Papel</item>
-    </string-array>
-    <string name="opt_menu_button_look">Aspecto del botón de menú</string>
-    <string name="opt_menu_button_look_hint">Cómo se ve el botón de menú en la pantalla inferior: transparente como el de arriba o un botón de Ajustes como el del juego.</string>
-    <string-array name="menu_button_looks">
-        <item>Transparente</item>
-        <item>Botón de Ajustes</item>
     </string-array>
     <string name="menu_button_settings">Ajustes</string>
     <string name="menu_button_back">Volver al juego</string>
@@ -642,8 +636,6 @@
     </string-array>
     <string name="opt_layout_off_hint">No se usa mientras la segunda pantalla muestra la imagen del GamePad o de TV.</string>
     <string name="opt_second_screen_off_hint">Solo se usa cuando la segunda pantalla muestra la imagen del GamePad (Pantalla del GamePad: Segunda pantalla).</string>
-    <string name="opt_menu_button_look_off_hint">Solo se usa cuando el botón de menú está en la pantalla inferior.</string>
-    <string name="opt_menu_button_look_extend_hint">No se usa en Ampliar: la pantalla inferior usa siempre el botón de Ajustes.</string>
     <string name="opt_group_touch">Pantalla táctil</string>
     <string name="opt_group_sound">Sonido</string>
     <string name="opt_group_saving">Guardado</string>

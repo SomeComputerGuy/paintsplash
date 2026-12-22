@@ -31,7 +31,6 @@ final class MenuArt {
 
     private static final int VERSION = 1;
     static final int OUTLINE = 0, STRIPS = 1, PAPER = 2;
-    static final int BUTTON_CLEAR = 0, BUTTON_GAME = 1;
     static final int FILL = 0xFFFFFFFF, INK = 0xFF1E1923, PAPER_INK = 0xFF2B2E24, LABEL = 0xFF3D3D3D;
     static final float HOLD = 1.5f, FADE = 0.5f, FPS = 60f;
     static final String[] STARS = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
@@ -44,10 +43,6 @@ final class MenuArt {
     static boolean outlined(int border) { return border != PAPER; }
 
     static void setBorder(SharedPreferences p, int v) { p.edit().putInt("menu_border", v).apply(); }
-
-    static int buttonLook(SharedPreferences p) { return p.getInt("menu_button_look", BUTTON_CLEAR) == BUTTON_GAME ? BUTTON_GAME : BUTTON_CLEAR; }
-
-    static void setButtonLook(SharedPreferences p, int v) { p.edit().putInt("menu_button_look", v).apply(); }
 
     static String textFont(int border, boolean title) { return outlined(border) ? GameFont.POP_O : title ? GameFont.POP_L : GameFont.POP; }
 

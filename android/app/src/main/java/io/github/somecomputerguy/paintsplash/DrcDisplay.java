@@ -393,9 +393,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (DrcMenu.shown(menuWanted, extend, activity.menuOpen()) && !tv && !remoteActive.getAsBoolean() && vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
-                boolean game = extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME;
-                float size = Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d) * (game ? DrcMenu.GAME_SIZE : 1);
-                on = DrcMenu.place(extend ? DrcExtend.MENU_PLACE : menuPlace, vw, vh, pic, size, 28 * d, game ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, placed);
+                float size = Math.max(Math.min(vw, vh) * 0.6f / 7f, 40 * d) * (extend ? DrcMenu.GAME_SIZE : 1);
+                on = DrcMenu.place(extend ? DrcExtend.MENU_PLACE : menuPlace, vw, vh, pic, size, 28 * d, extend ? DrcMenu.GAME_WIDE : DrcMenu.WIDE, placed);
                 if (extend) {
                     DrcExtend.topPill(vw, vh, placed);
                     on = true;
@@ -564,7 +563,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             DrcMenu.between(closed, openLaid ? back : closed, openLaid ? up : 0, menu);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
             boolean extend = extendView != null && extendView.covered();
-            if (MenuArt.hasButton(look) && (moving || extend || MenuArt.buttonLook(activity.prefs) == MenuArt.BUTTON_GAME)) {
+            if (MenuArt.hasButton(look) && (moving || extend)) {
                 float t = MenuArt.seconds(now);
                 MenuArt.drawButton(c, box, look, menuDown, getContext().getString(menuWanted ? R.string.menu_button_settings : R.string.drc_open_menu), getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));

@@ -1446,7 +1446,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyGameOptions();
     }
 
-    static final String[] OLD_SETTINGS = {"pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
+    static final String[] OLD_SETTINGS = {"menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
             "controls_grid", "layout_presets", "upscale", "display_res"};
 
     static void dropOldSettings(SharedPreferences prefs) {
@@ -1825,9 +1825,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyControlsAppearance();
     }
 
-    void setMenuButtonLook(int look) {
-        MenuArt.setButtonLook(prefs, look == MenuArt.BUTTON_GAME ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR);
-        applyControlsAppearance();
+    void setMenuButton(int i) {
+        if (MenuRules.bottomLive(hasSecondDisplay(), drcOnSecondDisplay(), gameOnSecondDisplay())) setMenuScreen(i / MenuRules.PLACES);
+        if (i < MenuRules.PLACES || drcShape() != DrcShape.EXTEND) setMenuPlace(i % MenuRules.PLACES);
     }
 
     boolean menuBottom() { return prefs.getInt("menu_screen", DrcMenu.DEFAULT_SCREEN) == 1; }

@@ -164,9 +164,11 @@
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: only the menu button stays.</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
-    <string name="opt_menu_place">Menu button position</string>
+    <string name="opt_menu_place">Menu button</string>
     <string name="opt_menu_place_hint">Where the menu button sits. If on-screen controls are in the way, it moves beside them.</string>
-    <string name="opt_menu_place_extend_hint">Not used in Extend: the Settings button sits at the bottom, and the game\'s Game Menu button moves to the top.</string>
+    <string name="menu_button_top">On the top screen.</string>
+    <string name="menu_button_bottom">On the bottom screen.</string>
+    <string name="menu_button_extend">Bottom screen</string>
     <string-array name="menu_places">
         <item>Top left</item>
         <item>Top center</item>
@@ -175,8 +177,6 @@
         <item>Bottom center</item>
         <item>Bottom right</item>
     </string-array>
-    <string name="opt_menu_screen">Menu button screen</string>
-    <string name="opt_menu_screen_hint">Top: over the game. Bottom: on the lower screen, beside the GamePad picture. The menu always opens on the top screen.</string>
     <string-array name="menu_screens">
         <item>Top</item>
         <item>Bottom</item>
@@ -187,12 +187,6 @@
         <item>Outline</item>
         <item>Strips</item>
         <item>Paper</item>
-    </string-array>
-    <string name="opt_menu_button_look">Menu button look</string>
-    <string name="opt_menu_button_look_hint">How the menu button on the bottom screen looks: clear like the one on the top screen, or a Settings button like the game\'s own.</string>
-    <string-array name="menu_button_looks">
-        <item>Clear</item>
-        <item>Settings button</item>
     </string-array>
     <string name="menu_button_settings">Settings</string>
     <string name="menu_button_back">Back to Game</string>
@@ -644,8 +638,6 @@
     </string-array>
     <string name="opt_layout_off_hint">Not used while the second screen shows the GamePad or TV picture.</string>
     <string name="opt_second_screen_off_hint">Only used while the second screen shows the GamePad picture (GamePad screen: Second screen).</string>
-    <string name="opt_menu_button_look_off_hint">Only used when the menu button is on the bottom screen.</string>
-    <string name="opt_menu_button_look_extend_hint">Not used in Extend: the bottom screen always uses the Settings button.</string>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_group_sound">Sound</string>
     <string name="opt_group_saving">Saving</string>

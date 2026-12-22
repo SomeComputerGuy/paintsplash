@@ -19,26 +19,19 @@ final class MenuRules {
 
     static boolean bottomLive(boolean secondDisplay, boolean drcThere, boolean gameThere) { return secondDisplay && drcThere && !gameThere; }
 
-    static boolean placeLive(boolean bottomLive, boolean menuBottom, int shape) { return !(bottomLive && menuBottom && shape == DrcShape.EXTEND); }
+    static final int PLACES = 6;
 
-    static boolean lookLive(boolean bottomLive, boolean menuBottom, int shape) { return bottomLive && menuBottom && shape != DrcShape.EXTEND; }
+    static int menuPlaces(boolean bottomLive, int shape) { return !bottomLive ? PLACES : shape == DrcShape.EXTEND ? PLACES + 1 : 2 * PLACES; }
 
-    static final int PLACES = 6, BOTTOM_CENTRE = 4;
+    static int menuPlace(boolean bottomLive, boolean menuBottom, int shape, int saved) {
+        return !bottomLive || !menuBottom ? saved : shape == DrcShape.EXTEND ? PLACES : PLACES + saved;
+    }
 
     static int pick(int v, int n, int fallback) { return v >= 0 && v < n ? v : fallback; }
 
     static int shape(int saved, boolean extendApplies) {
         int s = pick(saved, DrcShape.EXTEND + 1, DrcShape.DEFAULT);
         return s == DrcShape.EXTEND && !extendApplies ? DrcShape.FIT : s;
-    }
-
-    static int place(boolean bottomLive, boolean menuBottom, int shape, int saved) {
-        return placeLive(bottomLive, menuBottom, shape) ? pick(saved, PLACES, menuBottom && bottomLive ? BOTTOM_CENTRE : 0) : BOTTOM_CENTRE;
-    }
-
-    static int look(boolean bottomLive, boolean menuBottom, int shape, int saved) {
-        if (bottomLive && shape == DrcShape.EXTEND) return menuBottom ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR;
-        return saved == MenuArt.BUTTON_GAME ? MenuArt.BUTTON_GAME : MenuArt.BUTTON_CLEAR;
     }
 
     static int[] resolutions(String[] scales, int guestLines, int pictureLines, String saved) {
