@@ -386,11 +386,6 @@
         <item>Tv-inzet</item>
         <item>Op aanvraag</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automatisch</item>
-        <item>Aan</item>
-        <item>Uit</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
         <item>Save states</item>

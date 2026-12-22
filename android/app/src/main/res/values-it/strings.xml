@@ -390,11 +390,6 @@
         <item>TV riquadro</item>
         <item>A richiesta</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automatico</item>
-        <item>Sì</item>
-        <item>No</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
         <item>Stati</item>

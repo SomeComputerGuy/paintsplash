@@ -105,4 +105,8 @@ final class MenuRules {
     static int boost(int stored) { return Math.max(0, Math.min(BOOST_MAX, stored)); }
 
     static int side(java.util.Random r) { return r.nextBoolean() ? 1 : -1; }
+
+    static final int RECORD_THREAD_OFF = 2;
+
+    static boolean recordThread(int saved) { return saved != RECORD_THREAD_OFF; }
 }

@@ -392,11 +392,6 @@
         <item>ТВ внутри</item>
         <item>По требованию</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Автоматически</item>
-        <item>Вкл.</item>
-        <item>Выкл.</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Заставка</item>
         <item>Сейв-стейты</item>

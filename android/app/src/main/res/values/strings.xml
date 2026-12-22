@@ -392,11 +392,6 @@
         <item>TV inset</item>
         <item>On demand</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automatic</item>
-        <item>On</item>
-        <item>Off</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
         <item>Save states</item>

@@ -390,11 +390,6 @@
         <item>TV incrustée</item>
         <item>À la demande</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automatique</item>
-        <item>Activé</item>
-        <item>Désactivé</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
         <item>États</item>

@@ -152,8 +152,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             setenv("PAINTSPLASH_LANGUAGE", gameLanguage());
             applyFrameGenSettings();
             setenv("PAINTSPLASH_APP_VERSION", CrashLogs.appVersion(this));
-            int recordThread = prefs.getInt("record_thread", 0);
-            if (recordThread != 0) setenv("PAINTSPLASH_RECORD_THREAD", recordThread == 1 ? "1" : "0");
+            if (!MenuRules.recordThread(prefs.getInt("record_thread", 0))) setenv("PAINTSPLASH_RECORD_THREAD", "0");
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));
             if (!prefs.getBoolean("cs_task_perf", true)) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
@@ -224,9 +223,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // the command recording thread applies from the next start
-    void setRecordThread(int mode) {
-        if (mode == prefs.getInt("record_thread", 0)) return;
-        prefs.edit().putInt("record_thread", mode).commit();
+    void setRecordThread(boolean on) {
+        prefs.edit().putInt("record_thread", on ? 0 : MenuRules.RECORD_THREAD_OFF).commit();
         new GameDialog(this).title(R.string.opt_record_thread).message(R.string.record_thread_restart)
                 .button(R.string.gpu_driver_later, null)
                 .button(R.string.res_restart_now, this::restartApp).show();

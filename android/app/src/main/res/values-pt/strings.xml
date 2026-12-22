@@ -386,11 +386,6 @@
         <item>TV inserida</item>
         <item>A pedido</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automática</item>
-        <item>Ligada</item>
-        <item>Desligada</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Introdução</item>
         <item>Estados</item>

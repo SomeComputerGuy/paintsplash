@@ -390,11 +390,6 @@
         <item>TV klein</item>
         <item>Bei Bedarf</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automatisch</item>
-        <item>An</item>
-        <item>Aus</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
         <item>Speicherstände</item>

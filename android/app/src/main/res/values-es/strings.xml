@@ -390,11 +390,6 @@
         <item>TV recuadro</item>
         <item>Bajo demanda</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>Automático</item>
-        <item>Sí</item>
-        <item>No</item>
-    </string-array>
     <string-array name="start_modes">
         <item>Intro</item>
         <item>Estados</item>

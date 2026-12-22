@@ -1582,8 +1582,8 @@ final class OptionsMenu extends Dialog {
         boolean vsync = MenuRules.vsyncLive(frameRate(frameRates()));
         toggle(R.string.opt_vsync, R.string.opt_vsync_hint, !vsync || Native.getOption("vsync") != 0, on -> a.setBool("vsync", on));
         if (!vsync) dimLast();
-        choice(R.string.opt_record_thread, R.string.opt_record_thread_hint, a.getResources().getStringArray(R.array.record_thread_modes),
-                a.prefs.getInt("record_thread", 0), a::setRecordThread);
+        toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, MenuRules.recordThread(a.prefs.getInt("record_thread", 0)),
+                a::setRecordThread);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
                 on -> a.prefs.edit().putBoolean("cs_task_perf", on).apply());
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),

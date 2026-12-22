@@ -389,11 +389,6 @@
         <item>テレビ小</item>
         <item>必要なとき</item>
     </string-array>
-    <string-array name="record_thread_modes">
-        <item>自動</item>
-        <item>オン</item>
-        <item>オフ</item>
-    </string-array>
     <string-array name="start_modes">
         <item>オープニング</item>
         <item>途中セーブ</item>
