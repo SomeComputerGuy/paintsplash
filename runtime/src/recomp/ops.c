@@ -406,22 +406,28 @@ INLINE int is_rare2(float f, float g) {
 #endif
 }
 #define BOTH(x, y) (ppc_is_single(x) && ppc_is_single(y))
-#define RAW_ARGS double a, double b, double c
-INLINE float raw_adds(RAW_ARGS) { (void)c; return BOTH(a, b) ? (float)a + (float)b : (float)(a + b); }
-INLINE float raw_subs(RAW_ARGS) { (void)c; return BOTH(a, b) ? (float)a - (float)b : (float)(a - b); }
-INLINE float raw_divs(RAW_ARGS) { (void)c; return BOTH(a, b) ? (float)a / (float)b : (float)(a / b); }
-INLINE float raw_muls(RAW_ARGS) { (void)b; return BOTH(a, c) ? (float)a * (float)c : (float)(a * round25(c)); }
-INLINE float raw_rsp(RAW_ARGS) { (void)b; (void)c; return (float)a; }
+#define RAW_ARGS double a, double b, double c, int* tie
+INLINE float raw_adds(RAW_ARGS) { (void)c; (void)tie; return BOTH(a, b) ? (float)a + (float)b : (float)(a + b); }
+INLINE float raw_subs(RAW_ARGS) { (void)c; (void)tie; return BOTH(a, b) ? (float)a - (float)b : (float)(a - b); }
+INLINE float raw_divs(RAW_ARGS) { (void)c; (void)tie; return BOTH(a, b) ? (float)a / (float)b : (float)(a / b); }
+INLINE float raw_muls(RAW_ARGS) { (void)b; (void)tie; return BOTH(a, c) ? (float)a * (float)c : (float)(a * round25(c)); }
+INLINE float raw_rsp(RAW_ARGS) { (void)b; (void)c; (void)tie; return (float)a; }
 INLINE float raw_madds(RAW_ARGS) {
-    return (float)((BOTH(a, c) ? a * c : a * round25(c)) + b);
+#if defined(__aarch64__)
+    if (BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
+#endif
+    double r = BOTH(a, c) ? a * c + b : fma(a, round25(c), b);
+    *tie |= ppc_single_tie(r);
+    return (float)r;
 }
-INLINE float raw_msubs(RAW_ARGS) { return raw_madds(a, -b, c); }
-INLINE float raw_nmadds(RAW_ARGS) { return -raw_madds(a, b, c); }
-INLINE float raw_nmsubs(RAW_ARGS) { return raw_nmadds(a, -b, c); }
+INLINE float raw_msubs(RAW_ARGS) { return raw_madds(a, -b, c, tie); }
+INLINE float raw_nmadds(RAW_ARGS) { float f = raw_madds(a, b, c, tie); *tie |= f == 0; return -f; }
+INLINE float raw_nmsubs(RAW_ARGS) { return raw_nmadds(a, -b, c, tie); }
 #define SINGLE_OP(name, a, b, c) ({ \
     const double a_ = (a), b_ = (b), c_ = (c); \
-    float f_ = raw_##name(a_, b_, c_); \
-    if (is_rare(f_)) f_ = rare_##name(a_, b_, c_); \
+    int tie = 0; \
+    float f_ = raw_##name(a_, b_, c_, &tie); \
+    if (is_rare(f_) || PPC_RARE(tie)) f_ = rare_##name(a_, b_, c_); \
     (double)f_; })
 
 /* ---- op 59: single precision ---- */
@@ -478,10 +484,11 @@ OP(mcrfs) {
 #define PAIR(e0, e1) do { double v0 = (e0), v1 = (e1); F0(D) = v0; F1(D) = v1; fprc(c, w); } while (0)
 #define PAIR_OP(name, a0, b0, c0, a1, b1, c1) do { \
     const double a0_ = (a0), b0_ = (b0), c0_ = (c0), a1_ = (a1), b1_ = (b1), c1_ = (c1); \
-    float f_ = raw_##name(a0_, b0_, c0_), g_ = raw_##name(a1_, b1_, c1_); \
-    if (is_rare2(f_, g_)) { \
-        if (is_rare(f_)) f_ = rare_##name(a0_, b0_, c0_); \
-        if (is_rare(g_)) g_ = rare_##name(a1_, b1_, c1_); \
+    int tie = 0; \
+    float f_ = raw_##name(a0_, b0_, c0_, &tie), g_ = raw_##name(a1_, b1_, c1_, &tie); \
+    if (is_rare2(f_, g_) || PPC_RARE(tie)) { \
+        if (is_rare(f_) || tie) f_ = rare_##name(a0_, b0_, c0_); \
+        if (is_rare(g_) || tie) g_ = rare_##name(a1_, b1_, c1_); \
     } \
     PAIR(f_, g_); \
 } while (0)

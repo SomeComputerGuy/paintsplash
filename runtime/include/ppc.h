@@ -277,10 +277,12 @@ static inline double ppc_towards_exact(double r, double a, double c, double b) {
     if (e == 0) return r;
     return u64_as_f64(f64_as_u64(r) + ((e > 0) == (r > 0) ? 1 : -1));
 }
+static inline int ppc_single_tie(double r) { return f64_as_u64(r) << 35 == 1ull << 63; }
 static inline double ppc_madds(double a, double c, double b, int sub, int neg) {
     const double sb = sub ? -b : b, c25 = round25(c);
-    double r = a * c25 + sb;
+    double r = fma(a, c25, sb);
     if (r != r) return (float)ppc_nan(a, b, c);
+    if (ppc_single_tie(r) || fabs(r) == PPC_MIN_SINGLE) r = ppc_towards_exact(r, a, c25, sb);
     r = to_single(r);
     return neg ? -r : r;
 }
