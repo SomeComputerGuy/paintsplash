@@ -21,6 +21,7 @@
 #include "resscale_core.h"
 #include "vk_background_classify.h"
 #include "vk_compile_journal.h"
+#include "vk_window.h"
 
 
 namespace gfx {
@@ -103,6 +104,7 @@ static float env_scale(const char* name) {
 static std::atomic<float> g_tv_mode{env_scale("PAINTSPLASH_RES_SCALE")}, g_drc_mode{env_scale("PAINTSPLASH_DRC_RES_SCALE")};
 static std::atomic<uint32_t> g_tv_phys{0}, g_drc_phys{0};
 static uint32_t g_tv_phys_snap = 0, g_drc_phys_snap = 0;
+static bool g_drc_letterboxed_snap = true;
 static float tv_base_scale();
 static float g_res = [] {
     float v = resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720, 1.0f, 1.0f, 0, 0);
@@ -143,6 +145,7 @@ void latch_resolution_scale() {
         g_drc_mode = v;
     g_tv_phys_snap = g_tv_phys.load(std::memory_order_relaxed);
     g_drc_phys_snap = g_drc_phys.load(std::memory_order_relaxed);
+    g_drc_letterboxed_snap = drc_shape() != 1;
     v = tv_base_scale();
     if (v != g_res_setting) {
         g_res_setting = v;
@@ -232,7 +235,7 @@ static float surface_scale(const Surface* s) {
     float ax, ay;
     target_aspect(s, ax, ay);
     return resscale::effective(g_drc_mode.load(std::memory_order_relaxed), s->width, s->height, ax, ay,
-                                 g_drc_phys_snap >> 16, g_drc_phys_snap & 0xFFFF);
+                                 g_drc_phys_snap >> 16, g_drc_phys_snap & 0xFFFF, g_drc_letterboxed_snap);
 }
 
 static constexpr int kDynresPerFrame = 4;

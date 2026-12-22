@@ -37,14 +37,16 @@ inline Which match(uint32_t w, uint32_t h, uint32_t format, uint32_t tileMode, u
     return Which::None;
 }
 
-inline float auto_scale(uint32_t gw, uint32_t gh, float ax, float ay, uint32_t pw, uint32_t ph) {
+inline float auto_scale(uint32_t gw, uint32_t gh, float ax, float ay, uint32_t pw, uint32_t ph, bool letterboxed = false) {
     if (!gw || !gh || !pw || !ph) return 1.0f;
-    float s = std::max((float)pw / ((float)gw * ax), (float)ph / ((float)gh * ay));
+    float x = (float)pw / ((float)gw * ax), y = (float)ph / ((float)gh * ay);
+    float s = letterboxed ? std::min(x, y) : std::max(x, y);
     return std::min(4.0f, std::max(0.25f, s));
 }
 
-inline float effective(float mode, uint32_t gw, uint32_t gh, float ax, float ay, uint32_t pw, uint32_t ph) {
-    if (!(mode > 0.0f)) return auto_scale(gw, gh, ax, ay, pw, ph);
+inline float effective(float mode, uint32_t gw, uint32_t gh, float ax, float ay, uint32_t pw, uint32_t ph,
+                       bool letterboxed = false) {
+    if (!(mode > 0.0f)) return auto_scale(gw, gh, ax, ay, pw, ph, letterboxed);
     return mode;
 }
 
