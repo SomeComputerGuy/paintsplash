@@ -688,6 +688,7 @@ struct Fence {
     const char* room;
     float x0, z0, x1, z1;
     const char* when = "";
+    float y = 0;
 };
 constexpr Fence kFences[] = {
     {"Fld_Y3_KinopioHouse", 57.5f, -63, 60, -63}, {"Fld_Y3_KinopioHouse", 65, -63, 67, -63}, {"Fld_Y3_KinopioHouse", 67, -63, 67, -90},
@@ -704,6 +705,7 @@ constexpr Fence kFences[] = {
 constexpr Fence kBlocks[] = {
     {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
     {"Fld_O3_TruckArea", -66, -26, -20, -11.6f, "!gf_ext_o3_locomotivedeparture"},
+    {"Fld_GB_CircusTent", -10.1f, -125.1f, 11.7f, -105.8f, "", 5},
     {"Fld_B1_RollingLemon", 175, -12.5f, 184, -5, "!gf_b1_rollinglemon_flg"},
     {"Fld_V2_VioletPort", 43, -21.5f, 61, -11.5f, "gs_v2_violetportwhite_flg=0"},
     {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4 | gs_ob_forceevent_flg=15-99"},
@@ -1708,7 +1710,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const auto& [where, hill] : kHills)
             if (id == where) block(footprint(room, parts(c, [&](const std::string& n) { return n == hill; }, starts(hill, "PuzzleCol") ? 0 : 10), nullptr));
         for (const Fence& t : kBlocks)
-            if (id == t.room) room.solids.push_back({{t.x0, kTall, t.z0, t.x0, kTall, t.z1, t.x1, kTall, t.z1, t.x0, kTall, t.z0, t.x1, kTall, t.z1, t.x1, kTall, t.z0}, rules(t.when, flag, score)});
+            if (const float y = t.y + kTall; id == t.room) room.solids.push_back({{t.x0, y, t.z0, t.x0, y, t.z1, t.x1, y, t.z1, t.x0, y, t.z0, t.x1, y, t.z1, t.x1, y, t.z0}, rules(t.when, flag, score)});
         for (const Placed& p : solids[id]) {
             auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
             const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && starts(p.name, s[1]); });
