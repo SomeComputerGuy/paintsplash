@@ -1597,6 +1597,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private TvOutput tvOutput;
+    private String shownOn;
+    private static boolean cameBack;
+
+    private String shownOn() {
+        if (!tvOutput.elsewhere()) return "";
+        android.graphics.Rect r = getWindowManager().getMaximumWindowMetrics().getBounds();
+        return Math.max(r.width(), r.height()) + "x" + Math.min(r.width(), r.height());
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (shownOn == null || shownOn.equals(shownOn())) return;
+        cameBack = shownOn().isEmpty();
+        recreate();
+    }
 
     int tvRole() { return Displays.role(prefs.getInt("tv_role", Displays.IN_HAND)); }
 
@@ -1754,11 +1770,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void updateDrcDisplay() {
         if (drcDisplay == null) {
             tvOutput = new TvOutput(this);
+            shownOn = shownOn();
             drcDisplay = new DrcDisplay(this, active -> {
                 routePictures();
                 applyControlsAppearance();
             });
             drcDisplay.setMenu(menuBottom(), menuPlace(true));
+            if (tvOutput.elsewhere()) applyControlsAppearance();
         }
         tvOutput.update(started && resumed, menusOpen > 0 || topDialog() != null);
         if (libraryLoaded) Native.setOption("drc_shape", drcShape());
@@ -2258,6 +2276,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
         menuMusic();
         if (started) Native.setPaused(false);
+        if (cameBack) keyHandler.post(this::tvGone);
+        cameBack = false;
         hideSystemBars();
     }
 
