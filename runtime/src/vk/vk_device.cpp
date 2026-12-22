@@ -1817,7 +1817,7 @@ bool present_frame() {
     TrimRect tvPx = tvDrawn ? quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{}; TrimRect secondPx = secondDrawn ? quad_pixels(secondScr, g_drc_rect, g_sc.extent, 0, false) : TrimRect{};
     const bool hideTv = tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true));
     std::vector<TrimRect> drawnPx;
-    if (tvDrawn && !hideTv) drawnPx.push_back(tvPx); if (secondDrawn) drawnPx.push_back(secondPx);
+    if (tvDrawn) drawnPx.push_back(tvPx); if (secondDrawn) drawnPx.push_back(secondPx);
     const bool covered = g_sc.passNoClear && trim_covers(drawnPx, TrimRect{0, 0, (int)g_sc.extent.width, (int)g_sc.extent.height});
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = covered ? g_sc.passNoClear : g_sc.pass;
@@ -1835,6 +1835,7 @@ bool present_frame() {
         if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
         else if (g_drc_visible) draw_screen(cmd, R.drc, g_drc_rect, g_sc.extent);
+        if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
     }
     vkCmdEndRenderPass(cmd);
     on_complete([acquire] { g_acquire_free.push_back(acquire); });
@@ -2519,6 +2520,7 @@ bool present_frame_fg() {
         if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
         else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h});
+        if (hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
     }
     vkCmdEndRenderPass(cmd);
     FgJob job;
