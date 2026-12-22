@@ -1442,7 +1442,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] OLD_SETTINGS = {"start_mode", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
-            "controls_grid", "layout_presets", "upscale", "display_res"};
+            "controls_grid", "layout_presets", "upscale", "display_res", "gamepad_sounds"};
 
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
@@ -1454,7 +1454,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void applyGameOptions() {
         Native.setOption("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("save_path", prefs.getInt("save_path", 0));
-        Native.setOption("gamepad_sounds", prefs.getBoolean("gamepad_sounds", true) ? 1 : 0);
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
     }
 

@@ -99,7 +99,6 @@ final class MenuSounds {
     }
 
     static void play(MainActivity a, int sound) {
-        if (!a.prefs.getBoolean("gamepad_sounds", true)) return;
         synchronized (MenuSounds.class) {
             if (pool != null) pool.play(ids[sound], volumes[sound], volumes[sound], 1, 0, 1);
         }
