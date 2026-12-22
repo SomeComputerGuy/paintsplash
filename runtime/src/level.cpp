@@ -45,10 +45,11 @@ bool elsewhere() {
 }
 
 bool shown(uint32_t person) {
+    auto drawn = [](uint32_t model) { return ok(model) && ld8(model + 0xE4); };
     for (uint32_t at : {0x944u, 0x948u})
-        if (uint32_t part = ld32(person + at); ok(part) && ld8(part + 0x1C8)) return follow(part + 0xF0, {}) && ld8(ld32(part + 0xF0) + 0xE4);
-    uint32_t body = ld32(person + 0x940), model = ok(body) && ld8(body) ? ld32(body + 0xF4) : ld32(person + kBody);
-    return ok(model) && ld8(model + 0xE4);
+        if (uint32_t part = ld32(person + at); ok(part) && ld8(part + 0x1C8)) return drawn(ld32(part + 0xF0));
+    uint32_t body = ld32(person + 0x940);
+    return drawn(ok(body) && ld8(body) ? ld32(body + 0xF4) : ld32(person + kBody));
 }
 
 void read_state(const char* map) {
