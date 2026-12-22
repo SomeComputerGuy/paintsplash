@@ -98,6 +98,7 @@ layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec
 layout(location=0) in vec2 src;
 layout(location=1) in float away;
 layout(location=0) out vec4 result;
+layout(depth_greater) out float gl_FragDepth;
 vec3 enc(vec3 c) {
  return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
 }
