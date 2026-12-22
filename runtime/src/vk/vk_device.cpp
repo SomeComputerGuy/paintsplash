@@ -577,9 +577,11 @@ void on_complete(std::function<void()> fn) { g_pending_done.push_back(std::move(
 
 void end_pass() {
     if (R.pass) {
+        occlusion_pause();
         vkCmdEndRenderPass(R.cmd);
         prof_pass_end();
         R.pass = VK_NULL_HANDLE;
+        occlusion_prepare();
         // submit work in chunks so the GPU starts while the frame is still being built (like the
         // hardware command processor), instead of all at once on swap
         static const bool chunked = getenv("PAINTSPLASH_NO_CHUNK") == nullptr;
@@ -1188,6 +1190,7 @@ static bool open_device() {
     en.logicOp = avail.logicOp;
     en.geometryShader = avail.geometryShader;
     en.largePoints = avail.largePoints;
+    en.occlusionQueryPrecise = avail.occlusionQueryPrecise;
     en.wideLines = avail.wideLines;
     en.shaderClipDistance = avail.shaderClipDistance;
     en.fragmentStoresAndAtomics = avail.fragmentStoresAndAtomics;

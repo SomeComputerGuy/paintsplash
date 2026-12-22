@@ -1193,5 +1193,6 @@ void gx2_ss_load(ss::Reader& r) {
             else gx2::pm4_ss_load_copies(nullptr, 0);
         } else gx2::pm4_ss_load_copies(nullptr, 0);
     }
+    gfx::occlusion_forget();
     gfx::ss_reset_surfaces();
 }

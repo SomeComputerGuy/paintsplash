@@ -249,6 +249,9 @@ void flush() {
 
 // Metal binds guest memory directly: the GPU must be done before the game reuses it
 void draw_done(bool) { wait_idle(); }
+void occlusion_begin(uint32_t) {}
+bool occlusion_end(uint32_t, std::function<void(uint64_t)> done) { done(1); return true; }
+void occlusion_forget() {}
 
 void wait_idle() {
     end_encoder();

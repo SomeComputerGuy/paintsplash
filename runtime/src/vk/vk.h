@@ -214,6 +214,10 @@ void prof_op_end(VkCommandBuffer cmd);
 void prof_frame();
 bool gpu_timestamps();  // the GPU can time command buffers
 
+void occlusion_prepare();
+void occlusion_draw(float imagePixelsPerGuestPixel);
+void occlusion_pause();
+
 // ---- transient memory
 Upload upload_alloc(VkDeviceSize size, VkDeviceSize align = 256);
 Upload upload(const void* data, VkDeviceSize size, VkDeviceSize align = 256);

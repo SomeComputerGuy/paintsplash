@@ -4994,6 +4994,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     DLOG("[draw]   -> target %ux%u fmt %d depth %d (slice %u of %u) vp %.0f,%.0f %.0fx%.0f", w, h,
          colors[0] ? (int)colors[0]->img.format : 0, depth != nullptr, depthSlice, depth ? depth->slices : 0, vp.x, vp.y, vp.width,
          vp.height);
+    occlusion_draw(targetScale * targetScaleY);
     if (!indices.n) {
         vkCmdDraw(cmd, count, instances, baseVertex, 0);
     } else {
