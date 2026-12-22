@@ -754,7 +754,7 @@ final class GameUi {
         private final int gap;
         static final int ONE_ROW = 3;
         boolean centre;
-        private boolean wrapped;
+        private boolean wrapped, stacked;
 
         ButtonRows(android.content.Context c, int gap) {
             super(c);
@@ -764,7 +764,7 @@ final class GameUi {
         private boolean oneRow() {
             int texts = 0;
             for (int i = 0; i < getChildCount(); i++) if (!art(getChildAt(i))) texts++;
-            return texts <= ONE_ROW && !wrapped;
+            return texts <= ONE_ROW && !wrapped && !stacked;
         }
 
         @Override
@@ -772,6 +772,7 @@ final class GameUi {
             for (int i = 0; i < getChildCount(); i++) {
                 if (!label(getChildAt(i))) continue;
                 OutlinedText t = (OutlinedText) getChildAt(i);
+                t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
                 t.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseSize(t));
                 t.gameFontScale = 0;
             }
@@ -781,10 +782,10 @@ final class GameUi {
 
         private void measureRows(int wSpec, int hSpec) {
             int w = MeasureSpec.getSize(wSpec);
-            wrapped = false;
+            wrapped = stacked = false;
             if (oneRow()) {
                 int n = getChildCount(), sum = 0, fixed = 0, rowH = 0;
-                int[] nat = new int[n];
+                int[] nat = new int[n], least = new int[n];
                 for (int i = 0; i < n; i++) {
                     View v = getChildAt(i);
                     LayoutParams lp = v.getLayoutParams();
@@ -808,6 +809,7 @@ final class GameUi {
                     int cw = !squeeze || art(v) ? nat[i] : even != null ? even[i] : (int) ((long) nat[i] * Math.max(0, room) / sum);
                     if (squeeze && !art(v) && v instanceof TextView) {
                         TextView t = (TextView) v;
+                        least[i] = t.getMinWidth();
                         t.setMinWidth(0);
                         fits &= fitLabel(t, cw, lp.height > 0 ? lp.height : Integer.MAX_VALUE);
                     }
@@ -816,7 +818,7 @@ final class GameUi {
                     total += cw;
                     rowH = Math.max(rowH, v.getMeasuredHeight());
                 }
-                if (fits) {
+                if (fits && !cut()) {
                     total += gap * Math.max(0, n - 1);
                     int mode = MeasureSpec.getMode(wSpec);
                     setMeasuredDimension(mode == MeasureSpec.EXACTLY ? w : mode == MeasureSpec.UNSPECIFIED ? total : Math.min(total, w), rowH);
@@ -841,8 +843,14 @@ final class GameUi {
                     textW += (textW > 0 ? gap : 0) + cw;
                     textH = Math.max(textH, v.getMeasuredHeight());
                 }
-                setMeasuredDimension(MeasureSpec.getMode(wSpec) == MeasureSpec.EXACTLY ? w : Math.min(w, Math.max(textW, artW)),
-                        textH + (artH > 0 ? gap + artH : 0));
+                if (!cut()) {
+                    setMeasuredDimension(MeasureSpec.getMode(wSpec) == MeasureSpec.EXACTLY ? w : Math.min(w, Math.max(textW, artW)),
+                            textH + (artH > 0 ? gap + artH : 0));
+                    return;
+                }
+                wrapped = false;
+                stacked = true;
+                stack(nat, least, w);
                 return;
             }
             boolean free = MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED;
@@ -862,6 +870,37 @@ final class GameUi {
                 rowH = Math.max(rowH, v.getMeasuredHeight());
             }
             setMeasuredDimension(free ? x : w, h + rowH);
+        }
+
+        private void stack(int[] nat, int[] least, int w) {
+            int n = nat.length, high = 0;
+            float[] text = new float[n], pad = new float[n];
+            for (int i = 0; i < n; i++) {
+                pad[i] = nat[i];
+                if (!label(getChildAt(i))) continue;
+                OutlinedText t = (OutlinedText) getChildAt(i);
+                t.setMinWidth(least[i]);
+                t.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseSize(t));
+                pad[i] = t.getCompoundPaddingLeft() + t.getCompoundPaddingRight();
+                text[i] = 2 + textWidth(t, gameFont(t), base(t));
+            }
+            for (int[] row : ButtonGrid.rows(text, pad, ONE_ROW, w, gap)) {
+                int gaps = gap * (row[1] - row[0] - 1), wide = gaps, rowH = 0;
+                float texts = 0, pads = 0;
+                for (int i = row[0]; i < row[1]; i++) {
+                    wide += nat[i];
+                    texts += text[i];
+                    pads += pad[i];
+                }
+                for (int i = row[0]; i < row[1]; i++) {
+                    View v = getChildAt(i);
+                    int cw = wide <= w ? nat[i] : (int) (pad[i] + text[i] * (w - gaps - pads) / Math.max(1, texts)), h = v.getLayoutParams().height;
+                    v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), h > 0 ? MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY) : MeasureSpec.UNSPECIFIED);
+                    rowH = Math.max(rowH, v.getMeasuredHeight());
+                }
+                high += (high > 0 ? gap : 0) + rowH;
+            }
+            setMeasuredDimension(w, high);
         }
 
         static boolean fitLabel(TextView t, int w, int h) {
@@ -916,6 +955,20 @@ final class GameUi {
             return DialogLook.widths(text, pad, room);
         }
 
+        private float base(OutlinedText t) { return gameFont(t) ? t.getMeasuredHeight() * t.fit / GameFont.cellHeight() : baseSize(t); }
+
+        private int room(OutlinedText t) { return t.getMeasuredWidth() - t.getCompoundPaddingLeft() - t.getCompoundPaddingRight() - 1; }
+
+        private boolean cut() {
+            for (int i = 0; i < getChildCount(); i++) {
+                if (!label(getChildAt(i))) continue;
+                OutlinedText t = (OutlinedText) getChildAt(i);
+                float least = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12, getResources().getDisplayMetrics());
+                if (textWidth(t, gameFont(t), base(t)) * Math.min(1, least / baseSize(t)) > room(t)) return true;
+            }
+            return false;
+        }
+
         private void sameSize() {
             float game = Float.MAX_VALUE, sys = Float.MAX_VALUE;
             float least = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12, getResources().getDisplayMetrics());
@@ -923,10 +976,10 @@ final class GameUi {
             for (int i = 0; i < getChildCount(); i++) {
                 if (!label(getChildAt(i))) continue;
                 OutlinedText t = (OutlinedText) getChildAt(i);
-                int room = t.getMeasuredWidth() - t.getCompoundPaddingLeft() - t.getCompoundPaddingRight() - 1;
                 games[i] = gameFont(t);
-                float base = games[i] ? t.getMeasuredHeight() * t.fit / GameFont.cellHeight() : baseSize(t);
-                float size = DialogLook.labelSize(base, room, textWidth(t, games[i], base), least / baseSize(t));
+                float base = base(t);
+                float size = DialogLook.labelSize(base, room(t), textWidth(t, games[i], base), least / baseSize(t));
+                while (!games[i] && size > least && textWidth(t, false, size) > room(t)) size -= 0.5f;
                 if (games[i]) game = Math.min(game, size);
                 else sys = Math.min(sys, size);
             }
