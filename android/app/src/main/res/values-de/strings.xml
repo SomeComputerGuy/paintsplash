@@ -357,8 +357,8 @@
     <string name="space_text">Dieser Schritt braucht etwa %1$d MB freien Speicher; %2$d MB sind frei. Schaffe noch %3$d MB Platz und versuche es erneut.</string>
     <string name="extract_failed">Entpacken fehlgeschlagen: %1$s</string>
     <string name="compile_running">Spielcode wird vorbereitet...</string>
-    <string name="compile_info">Das passiert einmal und dauert je nach Prozessor eine Weile: einige Minuten auf schnellen Geräten, länger auf langsameren. Du kannst die App solange verlassen: Es geht im Hintergrund weiter (siehe Benachrichtigung). Wird es angehalten oder die App geschlossen, geht es dort weiter, wo es aufgehört hat.</string>
-    <string name="extract_info">Die Spieldateien werden einmal aus deiner Kopie des Spiels in die App kopiert. Das läuft mit begrenzter Geschwindigkeit, damit Android keine anderen Apps schließt. Du kannst die App solange verlassen: Es geht im Hintergrund weiter (siehe Benachrichtigung). Wird es angehalten oder die App geschlossen, beginnt es beim nächsten Mal von vorn.</string>
+    <string name="compile_info">Hier wird das Spiel für dein Gerät vorbereitet. Das kann einige Minuten dauern und ist nach manchen App-Updates noch einmal nötig.\n\nDu kannst solange andere Apps benutzen. Bei einer Unterbrechung geht es später an derselben Stelle weiter.</string>
+    <string name="extract_info">Hier wird dein Spiel in die App kopiert. Das ist nur einmal nötig.\n\nDu kannst solange andere Apps benutzen. Bei einer Unterbrechung beginnt das Kopieren von vorn.</string>
     <string name="compile_detail">Teil %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">Code wird aufgeteilt · %1$d:%2$02d</string>
     <string name="compile_failed">Vorbereiten des Spielcodes fehlgeschlagen: %1$s</string>

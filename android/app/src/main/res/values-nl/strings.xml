@@ -352,8 +352,8 @@
     <string name="space_text">Deze stap heeft ongeveer %1$d MB vrije opslag nodig; %2$d MB is vrij. Maak nog %3$d MB vrij en probeer het opnieuw.</string>
     <string name="extract_failed">Uitpakken mislukt: %1$s</string>
     <string name="compile_running">Spelcode voorbereiden...</string>
-    <string name="compile_info">Dit gebeurt eenmalig en duurt even, afhankelijk van de processor van dit apparaat: enkele minuten op snelle apparaten, langer op tragere. Je kunt de app intussen verlaten: hij gaat door op de achtergrond (zie de melding). Als hij wordt gestopt of gesloten, gaat hij door waar hij stopte.</string>
-    <string name="extract_info">De spelbestanden worden eenmalig vanuit jouw kopie van het spel naar de app gekopieerd. Dat gaat met beperkte snelheid, zodat Android geen andere apps sluit. Je kunt de app intussen verlaten: hij gaat door op de achtergrond (zie de melding). Als hij wordt gestopt of gesloten, begint hij de volgende keer opnieuw vanaf het begin.</string>
+    <string name="compile_info">Het spel wordt klaargemaakt voor je apparaat. Dat kan enkele minuten duren en is na sommige app-updates opnieuw nodig.\n\nJe kunt intussen andere apps gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
+    <string name="extract_info">Je spel wordt naar de app gekopieerd. Dat hoeft maar één keer.\n\nJe kunt intussen andere apps gebruiken. Als het wordt onderbroken, begint het kopiëren opnieuw.</string>
     <string name="compile_detail">Deel %1$d / %2$d · %3$d:%4$02d</string>
     <string name="compile_detail_split">Code verdelen · %1$d:%2$02d</string>
     <string name="compile_failed">Spelcode voorbereiden mislukt: %1$s</string>
