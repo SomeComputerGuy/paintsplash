@@ -152,9 +152,8 @@
     <string name="opt_layout_select_hint">Inset: the other picture small at the top. GamePad on Select: press Select to see it. On demand: a screen button shows it.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Go to the world map</string>
-    <string name="opt_world_map_hint">Leaves this level; the game asks first. Holding Start does the same.</string>
+    <string name="opt_world_map_hint">Leaves this level; the game asks first. Pressing Start does the same.</string>
     <string name="btn_swap_pictures">Swap TV and GamePad picture</string>
-    <string name="btn_start_settings">Settings (held: +)</string>
     <string name="opt_leave_state">Continue where I left off</string>
     <string name="opt_leave_state_hint">Saves your place when you leave the app and starts there next time. If the game itself saved later, it starts as usual.</string>
     <string name="opt_skip_fade">Skip the opening fade</string>

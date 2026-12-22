@@ -5,7 +5,7 @@ final class PadRules {
 
     private PadRules() {}
 
-    static int start(boolean oneDisplay, boolean held) { return oneDisplay == held ? GAME : SETTINGS; }
+    static int start(boolean held) { return held ? SETTINGS : GAME; }
 
     static int select(boolean oneDisplay, boolean unassigned) {
         return !unassigned ? GAME : oneDisplay ? SWAP : NOTHING;
@@ -13,10 +13,7 @@ final class PadRules {
 
     static String[] names(MainActivity a) {
         String[] n = a.getResources().getStringArray(R.array.wiiu_buttons);
-        if (a.oneDisplay()) {
-            n[8] = a.getString(a.wholeGame() ? R.string.drc_open_menu : R.string.btn_swap_pictures);
-            n[9] = a.getString(R.string.btn_start_settings);
-        }
+        if (a.oneDisplay()) n[8] = a.getString(a.wholeGame() ? R.string.drc_open_menu : R.string.btn_swap_pictures);
         return n;
     }
 }

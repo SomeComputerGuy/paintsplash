@@ -150,9 +150,8 @@
     <string name="opt_layout_select_hint">Riquadro: l\'altra immagine piccola in alto al centro. GamePad su Select: premi Select per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
     <string name="opt_group_level">Livello</string>
     <string name="opt_world_map">Vai alla mappa del mondo</string>
-    <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Tenere premuto Start fa lo stesso.</string>
+    <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Premere Start fa lo stesso.</string>
     <string name="btn_swap_pictures">Scambia immagine TV / GamePad</string>
-    <string name="btn_start_settings">Impostazioni (tenuto: +)</string>
     <string name="opt_leave_state">Riprendi da dove ho lasciato</string>
     <string name="opt_leave_state_hint">Memorizza dove sei quando esci dall\'app e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>

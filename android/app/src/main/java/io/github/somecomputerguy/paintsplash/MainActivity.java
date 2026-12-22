@@ -2215,7 +2215,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     };
 
     private void startAction(boolean held) {
-        if (PadRules.start(oneDisplay, held) == PadRules.GAME) tapToGame(plusBits);
+        if (PadRules.start(held) == PadRules.GAME) tapToGame(plusBits);
         else if (started && topDialog() == null) onMenu();
     }
 
