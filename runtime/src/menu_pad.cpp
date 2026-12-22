@@ -165,11 +165,10 @@ const Target* find(const std::vector<Target>& all, uint32_t layout, uint32_t id)
     return nullptr;
 }
 
-void cards(Cpu* c, uint32_t panel, Dir dir) {
+void cards(Cpu* c, uint32_t panel) {
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0;
     const uint32_t state = ld32(panel + 0x68), type = ok(live) ? ld32(live + 8) : 0;
     if (!ok(live) || (state != 3 && state != 4)) return;
-    if (dir == kNone) st32(panel + 0x2A0, 0);
     st32(live + 8, 1);
     st32(panel + 0x68, 1);
     guest_call(c, kCardButtons, {panel});
@@ -177,12 +176,12 @@ void cards(Cpu* c, uint32_t panel, Dir dir) {
     st32(live + 8, type);
 }
 
-void move_card(Cpu* c, uint32_t panel, input::PadState& pad, Dir held) {
-    const bool sideways = held == kLeft || held == kRight;
+void move_card(Cpu* c, uint32_t panel, input::PadState& pad, Dir dir) {
     pad.buttons &= ~(kDirs | input::kA);
-    if (sideways) pad.buttons |= held == kLeft ? input::kLeft : input::kRight;
+    if (dir == kLeft) pad.buttons |= input::kLeft;
+    if (dir == kRight) pad.buttons |= input::kRight;
     pad.lx = pad.ly = 0;
-    cards(c, panel, sideways ? held : kNone);
+    cards(c, panel);
 }
 
 bool card_box(uint32_t panel, Box& out) {
@@ -293,7 +292,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
             if (dir == kDown && below) g_at = *below, g_on_card = false;
             if (pick)
                 if (const Target* name = find(all, page + 0x2C8, 1)) touch(name->box, name->box);
-            move_card(c, panel, pad, held);
+            move_card(c, panel, pad, dir);
             return show({});
         }
     } else if (tab == kItems) {
@@ -337,6 +336,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
 
 void cutout(Cpu* c, input::PadState& pad, uint32_t pressed) {
     const uint32_t scene = ld32(kCutouts), window = ok(scene) ? ld32(scene + kHolePanel) : 0;
+    const Dir dir = g_repeat.step(direction(pad.buttons, pad.lx, pad.ly, g_repeat.last));
     show({});
     if (!ok(window)) return;
     const float x = f32(window + 0x290) + kWidth / 2, y = kHeight / 2 - f32(window + 0x294);
@@ -353,7 +353,7 @@ void cutout(Cpu* c, input::PadState& pad, uint32_t pressed) {
     const Target* name = pressed & input::kX ? find(all, window + 0x2D0, kHoleCardName) : nullptr;
     if (name) touch(name->box, name->box);
     else if (pressed & input::kA) touch(card, hole);
-    move_card(c, panel, pad, direction(pad.buttons, pad.lx, pad.ly, kNone));
+    move_card(c, panel, pad, dir);
 }
 
 void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
@@ -376,7 +376,7 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
         const Target* name = find(all, ld32(object + 0x58), kCardName);
         if (name && ((pressed & input::kX) || (pick && ld8(panel + 0x6C)))) touch(name->box, name->box);
         else if (pick) touch(card, {560, 180, 720, 380});
-        move_card(c, panel, pad, held);
+        move_card(c, panel, pad, dir);
         return show({});
     }
     const bool back = pressed & (input::kL | input::kZL);
