@@ -453,6 +453,8 @@ public final class PadActivity extends Activity {
         releaseDecoder();
         stopSound();
         wifi.set(false);
+        if (motion != null) motion.stop();
+        motion = null;
         controls = null;
         showSearch();
     }
@@ -1357,15 +1359,8 @@ public final class PadActivity extends Activity {
                 sendKey(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_MODE, 0));
             });
         d.button(R.string.pad_other_tv, () -> {
-            PadLink.Conn c = conn;
-            if (tv != null) noAutoJoin.add(tv.name);
-            conn = null;
-            tv = null;
             prefs.edit().putBoolean("pad_auto", false).apply();
-            if (c != null) send.post(c::close);
-            PadService.stop(this);
-            releaseDecoder();
-            showSearch();
+            toSearch();
         });
         d.button(R.string.pad_end, this::endSession);
         d.button(R.string.opt_back, null);
