@@ -1068,7 +1068,8 @@ final class GameUi {
         String shown() {
             String s = getText().toString();
             if (gameFontScale <= 0) return s;
-            String dots = GameFont.covers("\u2026") ? "\u2026" : GameFont.covers("...") ? "..." : "";
+            boolean ja = getResources().getConfiguration().getLocales().get(0).getLanguage().equals("ja");
+            String dots = ja && GameFont.covers("\u2026") ? "\u2026" : GameFont.covers("...") ? "..." : "";
             return DialogLook.cut(s, (getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight()) / gameFontScale, dots, GameFont::width);
         }
 

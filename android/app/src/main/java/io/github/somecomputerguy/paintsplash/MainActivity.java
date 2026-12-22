@@ -2099,7 +2099,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int p = d.indexOf(" (");
         if (p > 0) d = d.substring(0, p);
         d = d.replace(" Adreno driver", "").replace("turnip Mesa driver Mesa", "Turnip Mesa").replace("Mesa driver Mesa", "Mesa");
-        return d.length() > 32 ? d.substring(0, 31) + "…" : d;
+        return d.length() > 32 ? d.substring(0, 29) + "..." : d;
     }
 
     // ---- used by the performance overlay page of OptionsMenu
