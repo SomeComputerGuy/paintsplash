@@ -720,13 +720,13 @@ public final class PadActivity extends Activity {
     private void handle(PadLink.Conn c, Tv t, PadLink.Frame f) throws IOException {
         switch (f.type) {
             case PadLink.NEED_CODE:
-                main.post(() -> askCode(c, false));
+                main.post(() -> askCode(c, t, false));
                 break;
             case PadLink.BAD_CODE: {
                 boolean version = f.in.readUTF().equals("version");
                 main.post(() -> {
                     if (version) message(getString(R.string.pad_old_version), this::backToGame);
-                    else askCode(c, true);
+                    else askCode(c, t, true);
                 });
                 break;
             }
@@ -859,7 +859,7 @@ public final class PadActivity extends Activity {
         }
     }
 
-    private void askCode(PadLink.Conn c, boolean wrong) {
+    private void askCode(PadLink.Conn c, Tv t, boolean wrong) {
         EditText edit = new EditText(this);
         edit.setInputType(InputType.TYPE_CLASS_NUMBER);
         edit.setSingleLine(true);
@@ -874,15 +874,15 @@ public final class PadActivity extends Activity {
             String code = edit.getText().toString().trim();
             send.post(() -> {
                 try {
-                    hello(c, code);
+                    hello(c, t, code);
                 } catch (IOException ignored) {
                 }
             });
         };
         // the fourth digit sends it (a TV's remote: no way down to OK through the keyboard first)
         edit.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence t, int a, int b, int n) {}
-            @Override public void onTextChanged(CharSequence t, int a, int b, int n) {}
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int n) {}
 
             @Override
             public void afterTextChanged(android.text.Editable e) {
