@@ -643,13 +643,11 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "tvout_window_fps") gfx::set_tvout_window_fps(value);
     else if (n == "drc_window_tv") gfx::set_drc_window_tv(value != 0);
     else if (n == "trim_memory") gfx::trim_memory();
-    else if (n == "audio_mute") audio::set_muted(value != 0);  // (the game runs on, silent: as the benchmark)
     else if (n == "memory_headroom") {
         ss::set_memory_headroom(value);
         gfx::set_memory_headroom(value);
     }
     else if (n == "memory_threshold") gfx::set_memory_threshold(value);
-    else if (n == "pro_controller") input::set_pro_controller(value != 0);
     else if (n == "capture") gfx::request_capture();
     else if (n == "res_scale") gfx::set_resolution_scale(value / 100.0f);
     else if (n == "res_scale_drc") gfx::set_drc_resolution_scale(value / 100.0f);
@@ -661,10 +659,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "drc_shape") gfx::set_drc_shape(value);
     // 60 fps (generated, vk/reproj.cpp): the game at its own 30, every other frame made on the GPU
     else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
-    else if (n == "gamepad_sounds") audio::set_gamepad_sounds(value != 0);
-    else if (n == "master_volume") audio::set_master_volume(value / 100.0f, false);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
-    else if (n == "gamepad_sounds_volume") audio::set_gamepad_sounds_volume(value / 100.0f, false);
     else if (n == "remote_audio") ax::set_remote_audio(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
@@ -685,15 +680,11 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "distant_shadows") return gfx::distant_shadows();
     if (n == "aniso") return gfx::aniso_enabled();
     if (n == "vsync") return gfx::vsync();
-    if (n == "pro_controller") return input::pro_controller();
     if (n == "tv_aspect") return gfx::tv_aspect();
     if (n == "drc_shape") return gfx::drc_shape();
-    if (n == "work_done") return gfx::work_done();
-    if (n == "pipelines_pending") return gfx::pipelines_pending();
     if (n == "gpu_timestamps") return gfx::dynamic_resolution_possible();
     if (n == "dyn_res_min") return (int)lroundf(gfx::dynamic_resolution_min() * 100);
     if (n == "fps_generated") return gfx::builtin_frame_generation() ? 1 : 0;
-    if (n == "gamepad_sounds") return audio::gamepad_sounds();
     return 0;
 }
 

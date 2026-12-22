@@ -26,7 +26,6 @@ std::atomic<bool> g_started{false};
 std::atomic<bool> g_active{false};  // a stream exists and consumes the ring
 std::atomic<bool> g_paused{false};
 std::atomic<bool> g_flush{false};   // consumer skips everything queued (a save state was loaded)
-std::atomic<bool> g_muted{false};   // silence goes in instead of the game's sound
 std::mutex g_stream_mutex;
 AAudioStream* g_stream = nullptr;
 std::atomic<float> g_gain{1.0f};
@@ -203,11 +202,10 @@ void push(const int16_t* stereo, int frames) {
         g_dropped += frames;
         return;
     }
-    const bool muted = g_muted.load(std::memory_order_relaxed);
     for (int i = 0; i < frames; i++) {
         uint32_t idx = (w + i) & (kCapacity - 1);
-        g_ring[idx * 2] = muted ? 0 : stereo[i * 2];
-        g_ring[idx * 2 + 1] = muted ? 0 : stereo[i * 2 + 1];
+        g_ring[idx * 2] = stereo[i * 2];
+        g_ring[idx * 2 + 1] = stereo[i * 2 + 1];
     }
     g_write.store(w + frames, std::memory_order_release);
 }
@@ -221,8 +219,6 @@ int buffered_frames() {
 int target_frames() { return kTarget; }
 
 void flush() { g_flush = true; }
-
-void set_muted(bool muted) { g_muted = muted; }
 
 void stats(uint64_t& underrun, uint64_t& dropped) {
     underrun = g_underrun;
@@ -253,15 +249,10 @@ void set_paused(bool paused) {
     }
 }
 
-float master_volume() { return g_gain.load(); }
-bool master_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_VOLUME") != nullptr; }
-void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 15) / 20.0f); }
 bool gamepad_sounds() { return g_gamepad_sounds.load(); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
 bool gamepad_sounds_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
 bool gamepad_sounds_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME") != nullptr; }
-void set_gamepad_sounds(bool enabled) { g_gamepad_sounds = enabled; }
-void set_gamepad_sounds_volume(float gain, bool) { g_gamepad_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 
 }  // namespace audio

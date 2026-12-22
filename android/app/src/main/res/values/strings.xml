@@ -4,7 +4,6 @@
      strings_more.xml. Corrections are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Classic</string>
     <string name="controls_flexible">Flexible</string>
     <string name="drc_in_layout">In layout</string>

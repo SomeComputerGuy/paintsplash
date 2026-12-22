@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="controller_pro">Comando Pro da Wii U</string>
     <string name="controls_classic">Clássico</string>
     <string name="controls_flexible">Flexível</string>
     <string name="drc_in_layout">Na disposição</string>

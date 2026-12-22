@@ -130,29 +130,12 @@ final class GameUi {
 
     static int px(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
-    static TextView barButton(Context c, String text, View.OnClickListener click) { return barButton(c, text, click, false); }
-
-    static TextView barButton(Context c, String text, View.OnClickListener click, boolean green) { return barButton(c, text, click, green, false); }
-
-    static TextView barButton(Context c, String text, View.OnClickListener click, boolean green, boolean game) {
-        if (game) {
-            OutlinedText b = new OutlinedText(c);
-            b.setText(text);
-            gameValue(b);
-            b.setFocusable(true);
-            b.setOnClickListener(click);
-            return b;
-        }
-        TextView b = new TextView(c);
+    static OutlinedText barButton(Context c, String text, View.OnClickListener click) {
+        OutlinedText b = new OutlinedText(c);
         b.setText(text);
-        b.setGravity(Gravity.CENTER);
-        b.setTextColor(0xFF203A49);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setPadding(px(c, 16), 0, px(c, 16), 0);
+        gameValue(b);
         b.setFocusable(true);
         b.setOnClickListener(click);
-        b.setBackground(states(green ? greenBar(c) : bar(c, false), bar(c, true)));
         return b;
     }
 
@@ -245,21 +228,6 @@ final class GameUi {
             if (!art) return false;
         }
         return true;
-    }
-
-    private static Drawable bar(Context c, boolean lit) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                lit ? new int[] {0xFFFFF7B8, 0xFFF5DC4A} : new int[] {0xFFA6E4FB, 0xFF4AB6EC});
-        g.setCornerRadius(px(c, 6));
-        g.setStroke(px(c, 3), lit ? 0xFFC9A200 : 0xFF2A86BD);
-        return g;
-    }
-
-    private static Drawable greenBar(Context c) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFFC4EE9C, 0xFF62BE45});
-        g.setCornerRadius(px(c, 6));
-        g.setStroke(px(c, 3), 0xFF3A8A2A);
-        return g;
     }
 
     static Drawable slot(Context c, int fill, int stroke) {
@@ -535,29 +503,13 @@ final class GameUi {
         return s;
     }
 
-    static TextView pill(Context c, boolean on) { return pill(c, on, false); }
-
-    static TextView pill(Context c, boolean on, boolean game) {
-        if (game) {
-            OutlinedText b = new OutlinedText(c);
-            b.setText(on ? R.string.opt_on : R.string.opt_off);
-            gameValue(b);
-            b.setTextSize(15);
-            b.setDuplicateParentStateEnabled(true);
-            return b;
-        }
-        TextView pill = new TextView(c);
-        pill.setText(on ? R.string.opt_on : R.string.opt_off);
-        pill.setGravity(Gravity.CENTER);
-        pill.setTextSize(16);
-        pill.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-        pill.setTextColor(on ? Color.WHITE : 0xFF6B6658);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(px(c, 18));
-        g.setColor(on ? GREEN.mid : 0xFFCBC8B6);
-        g.setStroke(px(c, 2), on ? GREEN.dark : 0xFFA9A595);
-        pill.setBackground(g);
-        return pill;
+    static OutlinedText pill(Context c, boolean on) {
+        OutlinedText b = new OutlinedText(c);
+        b.setText(on ? R.string.opt_on : R.string.opt_off);
+        gameValue(b);
+        b.setTextSize(15);
+        b.setDuplicateParentStateEnabled(true);
+        return b;
     }
 
     static final class Parchment extends Drawable {

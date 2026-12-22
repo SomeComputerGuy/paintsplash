@@ -152,8 +152,6 @@ int target_frames() { return kTarget; }
 
 void flush() { g_flush = true; }
 
-void set_muted(bool) {}
-
 void stats(uint64_t& underrun, uint64_t& dropped) {
     underrun = g_underrun;
     dropped = g_dropped;
@@ -161,14 +159,9 @@ void stats(uint64_t& underrun, uint64_t& dropped) {
 
 void set_paused(bool) {}  // macOS keeps playing in the background
 
-float master_volume() { return g_gain.load(std::memory_order_relaxed); }
-bool master_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_VOLUME") != nullptr; }
-void set_master_volume(float gain, bool) { g_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 bool gamepad_sounds() { return g_gamepad_sounds.load(std::memory_order_relaxed); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(std::memory_order_relaxed); }
 bool gamepad_sounds_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS") != nullptr; }
 bool gamepad_sounds_volume_from_env() { return getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME") != nullptr; }
-void set_gamepad_sounds(bool enabled) { g_gamepad_sounds = enabled; }
-void set_gamepad_sounds_volume(float gain, bool) { g_gamepad_gain = std::isfinite(gain) ? std::clamp(gain, 0.0f, 1.0f) : 1.0f; }
 
 }  // namespace audio

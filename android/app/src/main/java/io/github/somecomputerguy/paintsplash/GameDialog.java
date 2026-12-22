@@ -600,14 +600,14 @@ final class GameDialog extends Dialog {
         l.setTextColor(GameUi.INK);
         l.setTextSize(17);
         r.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView[] pill = {GameUi.pill(c, on[0], true)};  // (the one shown: each tap replaces it)
+        TextView[] pill = {GameUi.pill(c, on[0])};  // (the one shown: each tap replaces it)
         r.addView(pill[0], new LinearLayout.LayoutParams(px(92), px(38)));
         r.setOnClickListener(v -> {
             on[0] = !on[0];
             ((Toggle) t[2]).set(on[0]);
             toggled();
             r.removeView(pill[0]);
-            pill[0] = GameUi.pill(c, on[0], true);
+            pill[0] = GameUi.pill(c, on[0]);
             r.addView(pill[0], new LinearLayout.LayoutParams(px(92), px(38)));
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);

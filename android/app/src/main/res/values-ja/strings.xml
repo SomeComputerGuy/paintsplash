@@ -3,7 +3,6 @@
      here are shown in English (values/strings.xml). Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="controller_pro">Wii U PRO コントローラー</string>
     <string name="controls_classic">クラシック</string>
     <string name="controls_flexible">フレキシブル</string>
     <string name="drc_in_layout">画面内に表示</string>

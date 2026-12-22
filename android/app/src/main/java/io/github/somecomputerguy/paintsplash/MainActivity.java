@@ -222,8 +222,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.res_restart_now, this::restartApp).show();
     }
 
-    /** after the options menu closed with another game language (game) or menu language than it opened with */
-    void askRestartForLanguage(boolean game) {
+    void askRestartForLanguage() {
         new GameDialog(this).title(R.string.opt_language).message(R.string.language_restart)
                 .button(R.string.gpu_driver_later, null)
                 .button(R.string.res_restart_now, this::restartApp).show();
@@ -971,7 +970,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ setup screens
     private View screenRoot;
 
-    private Runnable afterDllPick;
 
     private View bannerScreen(LinearLayout content) { return bannerScreen(content, null); }
 
@@ -1431,9 +1429,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
         Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        // every controller and the touch controls act as the Wii U GamePad (+ shows its screen, see
-        // pushInput); the setting "Controls act as" is gone, as is the Pro Controller mode
-        Native.setOption("pro_controller", 0);
         dropOldSettings(prefs);
         Native.setOption("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("drc_shape", drcShape());
@@ -1442,7 +1437,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] OLD_SETTINGS = {"start_mode", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
-            "controls_grid", "layout_presets", "upscale", "display_res", "gamepad_sounds"};
+            "controls_grid", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
+            "l_drc_pages", "pad_zl_every", "touch_hints"};
 
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
@@ -2654,7 +2650,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             cancel[0].setAlpha(0.5f);
             cancel[0].setText(R.string.compile_stopping);
         };
-        cancel[0] = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(extract, stop), false, true);
+        cancel[0] = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(extract, stop));
         GameUi.redButton(cancel[0]);
         workCancel = cancel[0];
         View screen = bannerScreen(box, workFooter(bar, cancel[0]));
@@ -3312,12 +3308,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             doExport(data.getData());
             return;
         }
-        if (request == PICK_DLL && afterDllPick != null && (result != RESULT_OK || data == null || data.getData() == null)) {
-            Runnable r = afterDllPick;  // no file: back to the benchmark's offer
-            afterDllPick = null;
-            r.run();
-            return;
-        }
         if (request != PICK_DLL || result != RESULT_OK || data == null || data.getData() == null) return;
         File dir = frameGenDll(this).getParentFile();
         //noinspection ResultOfMethodCallIgnored
@@ -3337,21 +3327,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (problem != null) {
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
-            Runnable back = afterDllPick;  // (the benchmark's offer comes back after it)
-            afterDllPick = null;
             new GameDialog(this).title(R.string.fg_title).message(getString(R.string.fg_bad_dll, problem))
-                    .button(R.string.opt_ok, back).show();
+                    .button(R.string.opt_ok, null).show();
             return;
         }
         //noinspection ResultOfMethodCallIgnored
         tmp.renameTo(frameGenDll(this));
-        if (afterDllPick != null) {  // the benchmark's offer: back to it
-            Runnable r = afterDllPick;
-            afterDllPick = null;
-            prefs.edit().putBoolean("fg_enabled", true).commit();
-            r.run();
-            return;
-        }
         enableFrameGen(() -> {
             if (!frameGenOn()) return;  // (the warning for this GPU declined)
             setFpsGenerated(false);

@@ -246,7 +246,6 @@ float dynamic_resolution_min();
 bool dynamic_resolution_on();
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
 void dynres_gpu_interval(double startNs, double endNs);
-int work_done();                      // shaders compiled and pipelines built since the start
 bool low_memory();
 float dynres_scale(float setting);
 int dynamic_resolution_level();

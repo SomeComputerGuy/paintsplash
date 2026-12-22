@@ -22,11 +22,7 @@ final class GraphicsPresets {
     private static final String TAG = "paintsplash";
 
     static final int LOWEST = 0, LOW = 1, MEDIUM = 2, HIGH = 3, CUSTOM = -1;
-    static final int COUNT = 4;
 
-    private static final String[] RES_FG = {"0.75", "1", "1.5", "2"};
-    private static final String[] RES = {"0.75", "1", "1", "1.5"};
-    // 16x anisotropic filtering (texture bandwidth: the benchmark measures it).
     private static final boolean[] ANISO = {false, false, true, true};
 
     // pref "preset_state": unset before the first start of a version with presets; "guess" = the
@@ -40,20 +36,6 @@ final class GraphicsPresets {
     private static boolean guessed(SharedPreferences p) { return p.contains(STATE) && !RESET.equals(p.getString(STATE, null)); }
 
     static boolean existing(SharedPreferences p, boolean game) { return guessed(p) || (game && !p.contains(STATE)); }
-
-    /** step t has 16x anisotropic filtering */
-    static boolean aniso(int t) { return ANISO[t]; }
-
-    /** step t's rendering resolution, with frame generation or without */
-    static String res(int t, boolean fg) { return fg ? RES_FG[t] : RES[t]; }
-
-    /** writes step t into the settings before the game starts (the renderer reads them when it starts) */
-    static void write(SharedPreferences p, int t, boolean fg, boolean resScale) {
-        SharedPreferences.Editor e = p.edit();
-        if (resScale) e.putString("res_scale", res(t, fg));
-        e.putInt("dyn_res_min", 0).putBoolean("aniso", ANISO[t]);
-        e.commit();
-    }
 
     /**
      * Once per installation, before the library loads: a new installation (no game files yet) starts
@@ -72,13 +54,13 @@ final class GraphicsPresets {
     }
 
     static void start(SharedPreferences p, int t, boolean existing) {
-        if (!existing) write(p, t, false, false);
-        // the guess is kept for the menu's hint either way
-        p.edit().putString(STATE, existing ? "existing" : "guess").putInt("preset_guess", t).commit();
+        SharedPreferences.Editor e = p.edit().putString(STATE, existing ? "existing" : "guess");
+        if (!existing) e.putInt("dyn_res_min", 0).putBoolean("aniso", ANISO[t]);
+        e.commit();
     }
 
     /**
-     * A rough step from the GPU's name (OpenGL ES renderer string), refined later by the benchmark.
+     * A rough step from the GPU's name (OpenGL ES renderer string).
      * From the devices tested: Adreno 732 holds 60 fps, Adreno 640 30 fps at 1x, Mali-G52 / G57
      * stay below 30 fps at 1x. The steps with 60 fps need a fast CPU core and RAM for it.
      */

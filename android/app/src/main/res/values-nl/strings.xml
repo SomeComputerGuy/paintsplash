@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="controller_pro">Wii U Pro-controller</string>
     <string name="controls_classic">Klassiek</string>
     <string name="controls_flexible">Flexibel</string>
     <string name="drc_in_layout">In indeling</string>

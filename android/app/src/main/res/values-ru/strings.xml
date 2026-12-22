@@ -3,7 +3,6 @@
      Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Классика</string>
     <string name="controls_flexible">Гибкие</string>
     <string name="drc_in_layout">В раскладке</string>

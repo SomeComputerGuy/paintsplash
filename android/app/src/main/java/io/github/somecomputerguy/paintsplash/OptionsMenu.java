@@ -41,16 +41,13 @@ final class OptionsMenu extends Dialog {
     static int slideSide = 1;
     private static final Random SIDES = new Random();
 
-    private static final int SLATE = GameUi.SLATE, CYAN_DARK = GameUi.CYAN_DARK, INK = GameUi.INK, HINT = GameUi.HINT;
+    private static final int SLATE = GameUi.SLATE, INK = GameUi.INK;
     private static final int YELLOW = GameUi.YELLOW, GLOW = GameUi.GLOW;
 
     private final MainActivity a;
     private final float dp;
     private final float s, tsBase;
     private float ts;
-    private TextView hintLine;
-    private float hintSp;
-    private final boolean compact;
     private android.widget.HorizontalScrollView tabScroll;
     private int tab;
     private LinearLayout rows;
@@ -62,7 +59,6 @@ final class OptionsMenu extends Dialog {
 
     private String languageAtOpen;
 
-    private final boolean gameStyle;
     private float unit, tabTop;
     private int tabInset;
     private RectF paper;
@@ -147,7 +143,6 @@ final class OptionsMenu extends Dialog {
                 if (!space) {
                     sheet.setBackground(new MenuBackground.Cover(art.bg));
                     sheet.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
-                    if (hintLine != null) hintLine.setTextColor(MenuBackground.HINT);
                 }
                 cast.invalidate();
             }
@@ -188,7 +183,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void frameRows() {
-        if (scroll == null || !gameStyle) return;
+        if (scroll == null) return;
         MenuArt.Art look = MenuArt.get();
         boolean on = space && MenuArt.border(a.prefs) == MenuArt.PAPER && look.paper != null;
         int edge = on ? Math.round(unit * 720 / 1080 * 16) : 0;
@@ -197,9 +192,6 @@ final class OptionsMenu extends Dialog {
         scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         int gutter = GameUi.scrollGutter(getContext());
         rows.setPadding(gutter, px(10), gutter, px(10));
-        if (hintLine == null || !space) return;
-        hintLine.setTextColor(ink(0));
-        hintLine.setShadowLayer(outline() ? px(3) : 0, 0, outline() ? px(1) : 0, MenuArt.INK);
     }
 
     private static final Random PEEK = new Random();
@@ -284,7 +276,6 @@ final class OptionsMenu extends Dialog {
     OptionsMenu(MainActivity a) {
         super(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
         this.a = a;
-        gameStyle = true;
         languageAtOpen = a.gameLanguage();
         MenuSounds.prepare(a);
         GameIcons.prepare(a, this::artDone);
@@ -299,27 +290,22 @@ final class OptionsMenu extends Dialog {
         tab = lastTab;
         android.graphics.Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();
         float wDp = win.width() / dp, hDp = win.height() / dp;
-        if (gameStyle) {
-            android.graphics.Insets cut = android.graphics.Insets.NONE;
-            WindowInsets wi = a.getWindow().getDecorView().getRootWindowInsets();
-            if (wi != null) cut = wi.getInsets(WindowInsets.Type.displayCutout());
-            float w = win.width(), h = win.height();
-            unit = Math.min(w / 1280f, h / 720f);
-            paper = new RectF(cut.left + 20 * unit, h / 2 - 350 * unit, w - cut.right - 20 * unit, h / 2 + 350 * unit);
-            float[] page = MenuRules.pageArea(w, h, unit, cut.top, cut.bottom);
-            pageArea = new RectF(paper.left + 44 * unit, page[0], paper.right - 44 * unit, page[1]);
-            tabTop = MenuRules.tabTop(h, unit);
-            tabInset = Math.round(MenuRules.tabInset(cut.top, tabTop));
-        }
-        if (gameStyle) {
-            tabH = Math.round(92 * unit);
-            wDp = pageArea.width() / dp * 1.25f;
-            hDp = pageArea.height() / dp * 1.25f;
-        }
+        android.graphics.Insets cut = android.graphics.Insets.NONE;
+        WindowInsets wi = a.getWindow().getDecorView().getRootWindowInsets();
+        if (wi != null) cut = wi.getInsets(WindowInsets.Type.displayCutout());
+        float w = win.width(), h = win.height();
+        unit = Math.min(w / 1280f, h / 720f);
+        paper = new RectF(cut.left + 20 * unit, h / 2 - 350 * unit, w - cut.right - 20 * unit, h / 2 + 350 * unit);
+        float[] page = MenuRules.pageArea(w, h, unit, cut.top, cut.bottom);
+        pageArea = new RectF(paper.left + 44 * unit, page[0], paper.right - 44 * unit, page[1]);
+        tabTop = MenuRules.tabTop(h, unit);
+        tabInset = Math.round(MenuRules.tabInset(cut.top, tabTop));
+        tabH = Math.round(92 * unit);
+        wDp = pageArea.width() / dp * 1.25f;
+        hDp = pageArea.height() / dp * 1.25f;
         s = Math.max(0.75f, Math.min(1f, Math.min(wDp / 1100f, hDp / 600f)));
         tsBase = 1 - (1 - s) * 0.6f;
         scaleText();
-        compact = gameStyle || wDp < 1000 || hDp < 520;
         arrowW = px(56);
     }
 
@@ -340,35 +326,20 @@ final class OptionsMenu extends Dialog {
 
         root = new FrameLayout(getContext());
         root.setBackgroundColor(SLATE);
-        if (!gameStyle) root.setOnApplyWindowInsetsListener((v, in) -> {
-            android.graphics.Insets c = in.getInsets(WindowInsets.Type.displayCutout());
-            v.setPadding(c.left, c.top, c.right, c.bottom);
-            return in;
-        });
         LinearLayout panel = new LinearLayout(getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
-        if (!gameStyle) panel.setBackground(new GameUi.Parchment(getContext()));
-        if (gameStyle) {
-            sheet = new View(getContext());
-            sheet.setBackground(new GameUi.GameSheet(getContext()));
-            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(Math.round(paper.width()), Math.round(paper.height()));
-            slp.leftMargin = Math.round(paper.left);
-            slp.topMargin = Math.round(paper.top);
-            root.addView(sheet, slp);
-            root.addView(cast = new Cast(), new FrameLayout.LayoutParams(-1, -1));
-            showArt();
-        }
-        if (compact) panel.setPadding(px(20), px(12), px(20), px(8));
-        else panel.setPadding(px(28), px(18), px(28), px(14));
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-1, -1);
-        if (compact) plp.setMargins(px(10), px(8), px(10), px(8));
-        else plp.setMargins(px(26), px(18), px(26), px(18));
-        if (gameStyle) {
-            plp = new FrameLayout.LayoutParams(Math.round(pageArea.width()), Math.round(pageArea.height()));
-            plp.leftMargin = Math.round(pageArea.left);
-            plp.topMargin = Math.round(pageArea.top);
-            panel.setPadding(px(8), px(4), px(8), px(4));
-        }
+        sheet = new View(getContext());
+        sheet.setBackground(new GameUi.GameSheet(getContext()));
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(Math.round(paper.width()), Math.round(paper.height()));
+        slp.leftMargin = Math.round(paper.left);
+        slp.topMargin = Math.round(paper.top);
+        root.addView(sheet, slp);
+        root.addView(cast = new Cast(), new FrameLayout.LayoutParams(-1, -1));
+        showArt();
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Math.round(pageArea.width()), Math.round(pageArea.height()));
+        plp.leftMargin = Math.round(pageArea.left);
+        plp.topMargin = Math.round(pageArea.top);
+        panel.setPadding(px(8), px(4), px(8), px(4));
         root.addView(panel, plp);
 
         LinearLayout top = new LinearLayout(getContext());
@@ -381,28 +352,23 @@ final class OptionsMenu extends Dialog {
         tabScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         tabScroll.addView(strip, new FrameLayout.LayoutParams(-2, -2));
         top.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageView info = null;
-        FrameLayout.LayoutParams ilp = null;
-        if (gameStyle) {
-            info = new ImageView(getContext());
-            info.setImageDrawable(new GameUi.InfoIcon(getContext()));
-            info.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            info.setFocusable(true);
-            info.setContentDescription(a.getString(R.string.menu_about));
-            info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
-            info.setImageTintList(GameUi.pressTint());
-            info.setOnClickListener(v -> { sound(MenuSounds.DECIDE); a.showLicenses(); });
-            android.util.DisplayMetrics m = getContext().getResources().getDisplayMetrics();
-            int size = BannerFit.cornerSize(m.widthPixels, m.heightPixels), winW = a.getWindowManager().getCurrentWindowMetrics().getBounds().width();
-            ilp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.RIGHT);
-            top.addView(infoRoom = new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0));
-            infoAt(BannerFit.corner(winW, size, (int) (12 * dp), 0, 0, 0, false, new java.util.ArrayList<>())[0]);
-            final FrameLayout.LayoutParams lp = ilp;
-            info.setOnApplyWindowInsetsListener((v, in) -> {
-                infoAt(MainActivity.placeCorner(v, lp, in, false, a.getWindowManager().getCurrentWindowMetrics().getBounds().width(), dp)[0]);
-                return in;
-            });
-        }
+        ImageView info = new ImageView(getContext());
+        info.setImageDrawable(new GameUi.InfoIcon(getContext()));
+        info.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        info.setFocusable(true);
+        info.setContentDescription(a.getString(R.string.menu_about));
+        info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+        info.setImageTintList(GameUi.pressTint());
+        info.setOnClickListener(v -> { sound(MenuSounds.DECIDE); a.showLicenses(); });
+        android.util.DisplayMetrics m = getContext().getResources().getDisplayMetrics();
+        int size = BannerFit.cornerSize(m.widthPixels, m.heightPixels), winW = a.getWindowManager().getCurrentWindowMetrics().getBounds().width();
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.RIGHT);
+        top.addView(infoRoom = new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0));
+        infoAt(BannerFit.corner(winW, size, (int) (12 * dp), 0, 0, 0, false, new java.util.ArrayList<>())[0]);
+        info.setOnApplyWindowInsetsListener((v, in) -> {
+            infoAt(MainActivity.placeCorner(v, ilp, in, false, a.getWindowManager().getCurrentWindowMetrics().getBounds().width(), dp)[0]);
+            return in;
+        });
         for (int i = 0; i < TABS; i++) {
             final int t = i;
             TextView v = new GameUi.OutlinedText(getContext());
@@ -417,32 +383,20 @@ final class OptionsMenu extends Dialog {
             v.setDefaultFocusHighlightEnabled(false);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = px(10);
-            if (gameStyle) {
-                lp = new LinearLayout.LayoutParams(-2, tabH);
-                lp.rightMargin = i < TABS - 1 ? Math.round(tabH * 0.12f) : 0;
-                v.setPadding(0, 0, 0, 0);
-                v.setMaxLines(1);
-            }
+            lp = new LinearLayout.LayoutParams(-2, tabH);
+            lp.rightMargin = i < TABS - 1 ? Math.round(tabH * 0.12f) : 0;
+            v.setPadding(0, 0, 0, 0);
+            v.setMaxLines(1);
             strip.addView(v, lp);
         }
-        if (gameStyle) {
-            strip.setGravity(Gravity.TOP);
-            strip.setBaselineAligned(false);
-            strip.setPadding(px(2), 0, px(2), px(2));
-        }
-        if (!gameStyle) {
-            TextView back = barButton(a.getString(R.string.opt_back), v -> onBackPressed());
-            LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(px(130), px(46));
-            backLp.leftMargin = px(10);
-            top.addView(back, backLp);
-        }
+        strip.setGravity(Gravity.TOP);
+        strip.setBaselineAligned(false);
+        strip.setPadding(px(2), 0, px(2), px(2));
         LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(-1, -2);
-        if (gameStyle) {
-            topLp.topMargin = Math.round(tabTop - pageArea.top) - px(4);
-            panel.setClipChildren(false);
-            panel.setClipToPadding(false);
-            root.setClipChildren(false);
-        }
+        topLp.topMargin = Math.round(tabTop - pageArea.top) - px(4);
+        panel.setClipChildren(false);
+        panel.setClipToPadding(false);
+        root.setClipChildren(false);
         panel.addView(top, topLp);
 
         LinearLayout body = new LinearLayout(getContext());
@@ -456,51 +410,22 @@ final class OptionsMenu extends Dialog {
         body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView hint = new TextView(getContext());
-        hint.setTextColor(HINT);
-        hintLine = hint;
-        sp(hint, hintSp = 13);
-        hint.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        if (compact) {
-            LinearLayout bottom = new LinearLayout(getContext());
-            bottom.setGravity(Gravity.CENTER_VERTICAL);
-            bottom.setPadding(0, px(6), 0, 0);
-            TextView quit = barButton(a.getString(R.string.opt_quit), v -> askQuit());
-            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(px(130), px(46));
-            qlp.rightMargin = px(10);
-            if (gameStyle) {
-                quit = footTabs[0] = footPlate(a.getString(R.string.opt_quit), GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark, this::askQuit);
-                qlp = new LinearLayout.LayoutParams(-2, tabH);
-                qlp.rightMargin = Math.round(tabH * 0.12f);
-            }
-            bottom.addView(quit, qlp);
-            sp(hint, hintSp = 11);
-            hint.setMaxLines(2);
-            hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            if (gameStyle) {
-                sp(hint, hintSp = 14);
-                hint.setTextColor(faint(GameUi.OPTION_HINT));
-                hint.setGravity(Gravity.CENTER);
-                hint.setPadding(px(8), px(4), px(8), 0);
-                bottom.addView(new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
-            } else {
-                bottom.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
-            }
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
-            if (gameStyle) {
-                GameUi.OutlinedText t = footPlate(a.getString(R.string.opt_back), GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E, this::onBackPressed);
-                footTabs[1] = t;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, tabH);
-                lp.leftMargin = Math.round(tabH * 0.12f);
-                bottom.addView(t, lp);
-            }
-            panel.addView(bottom, blp);
-            for (TextView f : footTabs) if (f != null && cast != null) f.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> cast.invalidate());
-        } else {
-            panel.addView(hint, new LinearLayout.LayoutParams(-1, -2));
-        }
+        LinearLayout bottom = new LinearLayout(getContext());
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setPadding(0, px(6), 0, 0);
+        footTabs[0] = footPlate(a.getString(R.string.opt_quit), GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark, this::askQuit);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-2, tabH);
+        qlp.rightMargin = Math.round(tabH * 0.12f);
+        bottom.addView(footTabs[0], qlp);
+        bottom.addView(new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0, 1));
+        footTabs[1] = footPlate(a.getString(R.string.opt_back), GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E, this::onBackPressed);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, tabH);
+        lp.leftMargin = Math.round(tabH * 0.12f);
+        bottom.addView(footTabs[1], lp);
+        panel.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
+        for (TextView f : footTabs) if (f != null && cast != null) f.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> cast.invalidate());
 
-        if (info != null) root.addView(info, ilp);
+        root.addView(info, ilp);
         setContentView(root);
         fitToWindow(root);
         if (artPending > 0) {
@@ -942,7 +867,7 @@ final class OptionsMenu extends Dialog {
     private void rumbleButton(LinearLayout row) {
         int state = MenuRules.rumbleTest(a.prefs.getBoolean("rumble", true), a.canRumble());
         if (state == MenuRules.RUMBLE_ABSENT) return;
-        GameUi.OutlinedText b = (GameUi.OutlinedText) GameUi.barButton(getContext(), a.getString(R.string.opt_rumble_test), v -> { sound(MenuSounds.DECIDE); a.testRumble(); }, true, true);
+        GameUi.OutlinedText b = GameUi.barButton(getContext(), a.getString(R.string.opt_rumble_test), v -> { sound(MenuSounds.DECIDE); a.testRumble(); });
         GameUi.sizeValue(b, valueH());
         b.setDefaultFocusHighlightEnabled(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, valueH());
@@ -1047,19 +972,10 @@ final class OptionsMenu extends Dialog {
     private void driverRow(String label, String hint, boolean active, Runnable click, Runnable remove) {
         LinearLayout r = rowText(label, hint == null || hint.isEmpty() ? null : hint);
         r.setOnClickListener(x -> click.run());
-        if (gameStyle) {
-            if (remove != null) addTrash(r, a.getString(R.string.gpu_driver_remove_named, label), remove);
-            GameUi.OutlinedText b = active ? checkButton() : valueButton("", false, true);
-            values.put(b, new String[0]);
-            r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
-            return;
-        }
-        TextView v = new TextView(getContext());
-        v.setText(active ? "✓" : "›");
-        v.setTextColor(active ? GameUi.GREEN.dark : INK);
-        sp(v, active ? 22 : 16);
-        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
+        if (remove != null) addTrash(r, a.getString(R.string.gpu_driver_remove_named, label), remove);
+        GameUi.OutlinedText b = active ? checkButton() : valueButton("", false, true);
+        values.put(b, new String[0]);
+        r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
     }
 
     private GameUi.OutlinedText checkButton() {
@@ -1153,7 +1069,7 @@ final class OptionsMenu extends Dialog {
     public void dismiss() {
         if (!a.isDestroyed() && !a.gameLanguage().equals(languageAtOpen)) {
             languageAtOpen = a.gameLanguage();
-            a.askRestartForLanguage(true);
+            a.askRestartForLanguage();
         }
         rows.removeCallbacks(selectHeld);
         MenuBackground.release();
@@ -1169,17 +1085,11 @@ final class OptionsMenu extends Dialog {
         for (int i = 0; i < TABS; i++) {
             boolean on = i == t;
             GameUi.Palette pal = TAB_COLORS[i];
-            if (gameStyle) {
-                tabs[i].setBackground(new GameUi.TabPlate(getContext(), on, pal));
-                tabs[i].setTextColor(on ? pal.dark : Color.WHITE);
-                ((GameUi.OutlinedText) tabs[i]).outline = on ? Color.WHITE : pal.dark;
-                continue;
-            }
             tabs[i].setBackground(new GameUi.TabPlate(getContext(), on, pal));
-            sp(tabs[i], on ? 26 : 21);
-            ((GameUi.OutlinedText) tabs[i]).outline = on ? pal.dark : pal.muted().dark;
+            tabs[i].setTextColor(on ? pal.dark : Color.WHITE);
+            ((GameUi.OutlinedText) tabs[i]).outline = on ? Color.WHITE : pal.dark;
         }
-        if (gameStyle) sizeGameTabs();
+        sizeGameTabs();
         for (int i = 0; i < TABS; i++) tabs[i].setFocusedByDefault(i == t);
         if (getCurrentFocus() != null) tabs[t].requestFocus();
         View sel = tabs[t];
@@ -1263,8 +1173,6 @@ final class OptionsMenu extends Dialog {
         }
         String desc = !used ? a.getString(R.string.opt_slot_empty)
                 : info[3].isEmpty() ? when : when + " · " + info[3];
-        if (used && info[4].equals("pro"))
-            desc += " · " + a.getString(R.string.controller_pro);
         if (used && !compatible) desc = a.getString(info[1].equals("2") ? R.string.opt_slot_packs : R.string.opt_slot_incompatible, desc);
         LinearLayout r = rowText(label, desc);
         ImageView pic = new ImageView(getContext());
@@ -1282,7 +1190,7 @@ final class OptionsMenu extends Dialog {
         TextView probe = smallButton(a.getString(R.string.opt_slot_save), true, null);
         float words = Math.max(probe.getPaint().measureText(a.getString(R.string.opt_slot_save)),
                 probe.getPaint().measureText(a.getString(R.string.opt_slot_load)));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Math.max(px(112), Math.round(words) + px(24) + valueH()), gameStyle ? valueH() : px(44));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Math.max(px(112), Math.round(words) + px(24) + valueH()), valueH());
         blp.leftMargin = px(10);
         if (canSave) {
             TextView save = smallButton(a.getString(R.string.opt_slot_save), true, v -> {
@@ -1306,7 +1214,7 @@ final class OptionsMenu extends Dialog {
         });
         r.addView(load, new LinearLayout.LayoutParams(blp));
         r.setFocusable(false);
-        r.setBackground(gameStyle ? new ColorDrawable(0) : slot(0x1F000000, 0));
+        r.setBackground(new ColorDrawable(0));
     }
 
     private void saveTo(int slot) {
@@ -1356,7 +1264,6 @@ final class OptionsMenu extends Dialog {
 
     private TextView smallButton(String text, boolean enabled, View.OnClickListener click) {
         TextView b = barButton(text, click);
-        if (!gameStyle) sp(b, 15);
         b.setEnabled(enabled);
         b.setFocusable(enabled);
         if (!enabled) b.setAlpha(0.4f);
@@ -1524,7 +1431,6 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_text_size, R.string.opt_text_size_hint, sizes, a.prefs.getInt("text_size", AppDensity.TEXT_DEFAULT), i -> {
             a.setTextSize(i);
             scaleText();
-            sp(hintLine, hintSp);
         });
         if (space)
             choice(R.string.opt_menu_border, R.string.opt_menu_border_hint, a.getResources().getStringArray(R.array.menu_borders),
@@ -1871,18 +1777,9 @@ final class OptionsMenu extends Dialog {
     };
 
     private void buttonValue(LinearLayout r, int code) {
-        if (gameStyle) {
-            GameUi.OutlinedText b = valueButton(InputMapper.shortName(a, code), false, true);
-            values.put(b, new String[] {InputMapper.shortName(a, code)});
-            r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
-            return;
-        }
-        TextView v = new TextView(getContext());
-        v.setText(InputMapper.buttonName(a, code) + "  ›");
-        v.setTextColor(INK);
-        sp(v, 16);
-        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
+        GameUi.OutlinedText b = valueButton(InputMapper.shortName(a, code), false, true);
+        values.put(b, new String[] {InputMapper.shortName(a, code)});
+        r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
     }
 
     private void pickButton(int i, String name) {
@@ -1941,30 +1838,27 @@ final class OptionsMenu extends Dialog {
         r.setMinimumHeight(px(58));
         r.setFocusable(true);
         r.setDefaultFocusHighlightEnabled(false);
-        if (gameStyle) r.setBackground(states(new ColorDrawable(0), new GameUi.CursorCorners()));
-        else r.setBackground(states(slot(0x1F000000, 0), slot(GLOW, YELLOW)));
+        r.setBackground(states(new ColorDrawable(0), new GameUi.CursorCorners()));
         LinearLayout text = new LinearLayout(getContext());
         text.setOrientation(LinearLayout.VERTICAL);
         TextView t = menuText(true);
         t.setText(label);
-        t.setTextColor(ink(gameStyle ? GameUi.OPTION_TEXT : INK));
+        t.setTextColor(ink(GameUi.OPTION_TEXT));
         sp(t, ROW_TITLE);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         text.addView(t, new LinearLayout.LayoutParams(-2, -2));
         if (hint != null) {
             TextView h = menuText(false);
             h.setText(hint);
-            h.setTextColor(faint(gameStyle ? GameUi.OPTION_HINT : HINT));
+            h.setTextColor(faint(GameUi.OPTION_HINT));
             sp(h, ROW_HINT);
             text.addView(h, new LinearLayout.LayoutParams(-2, -2));
         }
-        if (gameStyle) {
-            text.setPadding(px(TEXT_INSET), 0, 0, 0);
-            strip(text);
-            for (LinearLayout l : new LinearLayout[] {r, text}) {
-                l.setClipChildren(false);
-                l.setClipToPadding(false);
-            }
+        text.setPadding(px(TEXT_INSET), 0, 0, 0);
+        strip(text);
+        for (LinearLayout l : new LinearLayout[] {r, text}) {
+            l.setClipChildren(false);
+            l.setClipToPadding(false);
         }
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1);
         tlp.rightMargin = px(12);
@@ -1982,12 +1876,10 @@ final class OptionsMenu extends Dialog {
     }
 
     private void toggle(LinearLayout r, boolean on, BoolSetter set) {
-        TextView pill = GameUi.pill(getContext(), on, gameStyle);
-        if (gameStyle) {
-            GameUi.sizeValue((GameUi.OutlinedText) pill, valueH());
-            values.put((GameUi.OutlinedText) pill, new String[] {a.getString(R.string.opt_on), a.getString(R.string.opt_off)});
-        } else sp(pill, 16);
-        r.addView(pill, new LinearLayout.LayoutParams(px(gameStyle ? 112 : 92), gameStyle ? valueH() : px(38)));
+        GameUi.OutlinedText pill = GameUi.pill(getContext(), on);
+        GameUi.sizeValue(pill, valueH());
+        values.put(pill, new String[] {a.getString(R.string.opt_on), a.getString(R.string.opt_off)});
+        r.addView(pill, new LinearLayout.LayoutParams(px(112), valueH()));
         r.setOnClickListener(v -> { sound(MenuSounds.DECIDE); set.set(!on); fill(); });
     }
 
@@ -2011,34 +1903,17 @@ final class OptionsMenu extends Dialog {
             if (!wrap && to == idx) return;
             sound(MenuSounds.DECIDE); set.set(to); fill();
         };
-        if (gameStyle) {
-            int h = valueH();
-            GameUi.OutlinedText value = valueButton(values[idx], true, true);
-            this.values.put(value, values);
-            float[] at = {-1};
-            r.setOnTouchListener((v, e) -> { at[0] = e.getX() - value.getLeft(); return false; });
-            r.addView(value, new LinearLayout.LayoutParams(-2, h));
-            r.setOnClickListener(v -> {
-                boolean back = at[0] >= 0 && at[0] < value.getWidth() / 2f;
-                at[0] = -1;
-                (back ? dec : inc).run();
-            });
-        } else {
-            TextView prev = arrow("◀"), next = arrow("▶");
-            TextView value = new TextView(getContext());
-            value.setText(values[idx]);
-            value.setTextColor(INK);
-            sp(value, 16);
-            value.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            value.setGravity(Gravity.CENTER);
-            value.setMinWidth(px(150));
-            r.addView(prev, new LinearLayout.LayoutParams(px(40), px(40)));
-            r.addView(value, new LinearLayout.LayoutParams(-2, -2));
-            r.addView(next, new LinearLayout.LayoutParams(px(40), px(40)));
-            prev.setOnClickListener(v -> dec.run());
-            next.setOnClickListener(v -> inc.run());
-            r.setOnClickListener(v -> inc.run());
-        }
+        int h = valueH();
+        GameUi.OutlinedText value = valueButton(values[idx], true, true);
+        this.values.put(value, values);
+        float[] at = {-1};
+        r.setOnTouchListener((v, e) -> { at[0] = e.getX() - value.getLeft(); return false; });
+        r.addView(value, new LinearLayout.LayoutParams(-2, h));
+        r.setOnClickListener(v -> {
+            boolean back = at[0] >= 0 && at[0] < value.getWidth() / 2f;
+            at[0] = -1;
+            (back ? dec : inc).run();
+        });
         r.setOnKeyListener((v, code, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
             int act = MenuRules.padKey(MenuRules.ROW_VALUE, padDx(code));
@@ -2053,7 +1928,6 @@ final class OptionsMenu extends Dialog {
     private int iconW() { return Math.round(valueH() * 1.3f); }
 
     private void sizeValues() {
-        if (!gameStyle) return;
         int h = valueH();
         float need = px(150);
         for (java.util.Map.Entry<GameUi.OutlinedText, String[]> e : values.entrySet())
@@ -2105,50 +1979,27 @@ final class OptionsMenu extends Dialog {
     private final java.util.Set<View> subRows = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     private void submenu(LinearLayout r, String value, Runnable open) {
-        TextView v = new TextView(getContext());
-        v.setText(value.isEmpty() ? "›" : value + "  ›");
-        v.setTextColor(INK);
-        sp(v, 16);
-        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         subRows.add(r);
-        if (gameStyle) {
-            GameUi.OutlinedText b = valueButton("", false, true);
-            values.put(b, new String[0]);
-            r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
-            r.setOnClickListener(x -> {
-                sound(MenuSounds.DECIDE);
-                b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
-                        b.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
-            });
-            return;
-        }
-        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
-        r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); open.run(); });
-    }
-
-    private TextView arrow(String s) {
-        TextView t = new TextView(getContext());
-        t.setText(s);
-        t.setTextColor(0xFFD9B400);
-        sp(t, 20);
-        t.setGravity(Gravity.CENTER);
-        return t;
+        GameUi.OutlinedText b = valueButton("", false, true);
+        values.put(b, new String[0]);
+        r.addView(b, new LinearLayout.LayoutParams(iconW(), valueH()));
+        r.setOnClickListener(x -> {
+            sound(MenuSounds.DECIDE);
+            b.animate().translationX(px(10)).setDuration(70).withEndAction(() ->
+                    b.animate().translationX(0).setDuration(90).withEndAction(open).start()).start();
+        });
     }
 
     private void addAction(LinearLayout col, int label, Runnable run) {
         TextView b = barButton(a.getString(label), v -> run.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, gameStyle ? valueH() : px(54));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, valueH());
         lp.bottomMargin = px(12);
         col.addView(b, lp);
     }
 
     private TextView barButton(String text, View.OnClickListener click) {
-        TextView b = GameUi.barButton(getContext(), text, click, gameStyle, gameStyle);
-        if (gameStyle) GameUi.sizeValue((GameUi.OutlinedText) b, valueH());
-        else {
-            sp(b, 18);
-            b.setPadding(px(16), 0, px(16), 0);
-        }
+        GameUi.OutlinedText b = GameUi.barButton(getContext(), text, click);
+        GameUi.sizeValue(b, valueH());
         return b;
     }
 

@@ -464,9 +464,6 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
 // ---------------------------------------------------------------- shaders
 static const bool g_sync_shaders = getenv("PAINTSPLASH_SYNC_SHADERS") != nullptr;
 enum CompileState { CS_PENDING, CS_READY, CS_FAILED, CS_DEFERRED };  // deferred: translated from the cache, not compiled yet
-// shaders compiled and pipelines built (or failed) since the start, for the benchmark's boot wait (work_done)
-static std::atomic<int> g_work_done{0};
-int work_done() { return g_work_done.load(std::memory_order_relaxed); }
 
 // A compiled shader module, shared by every shader variant whose translation came out identical.
 // Shader keys include cross-stage state (a vertex shader is keyed by the pixel shader inputs it
@@ -573,7 +570,6 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
     m->hash = hash;
     if (compile_journal::left_out(compile_journal::kModule, hash)) {
         m->state.store(CS_FAILED, std::memory_order_release);
-        g_work_done.fetch_add(1, std::memory_order_relaxed);
         compile_done();
         return;
     }
@@ -586,7 +582,6 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
         if (!compiled) {
             report_compile_error(src, key, log);
             m->state.store(CS_FAILED, std::memory_order_release);
-            g_work_done.fetch_add(1, std::memory_order_relaxed);
             compile_done();
             return;
         }
@@ -608,7 +603,6 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
     }
     g_t_spirv_us += (uint64_t)((now_ms() - t0) * 1000);
     m->state.store(CS_READY, std::memory_order_release);
-    g_work_done.fetch_add(1, std::memory_order_relaxed);
     compile_done();
 }
 
@@ -2318,7 +2312,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             static std::atomic<int> logged{0};
             if (logged++ < 8) LOG("[gfx] pipeline %016llx left out (it crashed while compiling)", (unsigned long long)pl->recipe);
             pl->status.store(CS_FAILED, std::memory_order_release);
-            g_work_done.fetch_add(1, std::memory_order_relaxed);
             compile_done();
             return;
         }
@@ -2336,7 +2329,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             rec::crumb_pipeline(pl->pipeline, vsKey, psKey);
         }
         pl->status.store(r == VK_SUCCESS ? CS_READY : CS_FAILED, std::memory_order_release);
-        g_work_done.fetch_add(1, std::memory_order_relaxed);
         compile_done();
     };
     if (g_sync_shaders) {
@@ -3567,8 +3559,6 @@ struct PipelineRecipe {
     uint32_t strides[16];
 };
 std::vector<PipelineRecipe> g_pending_pipelines;
-// recipes still to be built ahead, for the shader tour (it waits for 0); -1 until the cache has loaded
-static std::atomic<int> g_ahead_left{-1};
 
 // the area head start's state (see headstart_area_load)
 constexpr size_t kCommonAreas = 8;
@@ -4285,7 +4275,6 @@ static void cache_load() {
     if (shaders || pipelines)
         LOG("[gfx] shader cache: replayed %zu shaders, %zu pipelines queued (%.0f ms) from %s", shaders, pipelines,
             now_ms() - t0, path.c_str());
-    g_ahead_left = (int)g_pending_pipelines.size();
     if (getenv("PAINTSPLASH_MEM_LOG")) {
         std::unordered_set<const LatteDecompilerShader*> decs;
         size_t bindings = 0;
@@ -4342,7 +4331,6 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
     }
     g_building_ahead = false;
     g_cache_replaying = false;
-    g_ahead_left = (int)g_pending_pipelines.size();
 }
 
 // the game holds without frames (gx2::warm_while_held, every ~20 ms): the startup warming with
@@ -4441,8 +4429,6 @@ static bool area_evict_now() {
     const int h = g_mem_headroom.load(std::memory_order_relaxed);
     return h < 0 || h < line;
 }
-
-int pipelines_pending() { return g_ahead_left.load(); }
 
 static void area_step() {
     if (g_ahs.on && R.frame % 300 == 0 && area_evict_now()) area_evict();
