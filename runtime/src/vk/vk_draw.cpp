@@ -1931,7 +1931,7 @@ struct PipelineDesc {
     VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     VkPipelineColorBlendAttachmentState blend[8]{};
     VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
-    VkDynamicState dyn[7];
+    VkDynamicState dyn[8];
     VkPipelineDynamicStateCreateInfo dy{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
     VkGraphicsPipelineCreateInfo pi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
 };
@@ -2292,7 +2292,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->dyn[4] = VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK;
     d->dyn[5] = VK_DYNAMIC_STATE_STENCIL_WRITE_MASK;
     d->dyn[6] = VK_DYNAMIC_STATE_STENCIL_REFERENCE;
-    d->dy.dynamicStateCount = 7;
+    d->dyn[7] = VK_DYNAMIC_STATE_LINE_WIDTH;
+    d->dy.dynamicStateCount = 8;
     d->dy.pDynamicStates = d->dyn;
     d->pi.stageCount = gsMod ? 3 : 2;
     d->pi.pStages = d->stages;
@@ -2946,7 +2947,7 @@ void descriptor_cache_trim() {
 struct DrawState {
     VkPipeline pipeline = VK_NULL_HANDLE;
     uint32_t stencil[6] = {};
-    float blend[4] = {}, bias[3] = {};
+    float blend[4] = {}, bias[3] = {}, lineWidth = 1.0f;
     VkViewport viewport{};
     VkRect2D scissor{};
     VkBuffer vb[16] = {};
@@ -4796,6 +4797,12 @@ static VkViewport guest_viewport(const uint32_t* regs, float k, float ky) {
     return vp;
 }
 
+static float line_width(uint32_t cntl, float scale) {
+    if (!R.features.wideLines) return 1.0f;
+    const float* range = R.props.limits.lineWidthRange;
+    return std::clamp(std::max((cntl & 0xFFFF) / 8.0f, 1.0f) * scale, range[0], range[1]);
+}
+
 static bool quad_corners(const uint32_t* regs, Shader* vs, const LatteFetchShader* fs, uint32_t indexType, uint32_t indexAddr,
                          uint32_t baseVertex, float (&out)[4][4]) {
     if (!vs->positionTraced) {
@@ -4939,6 +4946,11 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     if (!g_ds.valid || memcmp(bias, g_ds.bias, sizeof bias) != 0) {
         vkCmdSetDepthBias(cmd, bias[0], bias[1], bias[2]);
         memcpy(g_ds.bias, bias, sizeof bias);
+    }
+    const float lineWidth = line_width(regs[mmPA_SU_LINE_CNTL], k);
+    if (!g_ds.valid || lineWidth != g_ds.lineWidth) {
+        vkCmdSetLineWidth(cmd, lineWidth);
+        g_ds.lineWidth = lineWidth;
     }
 
     const VkViewport vp = guest_viewport(regs, k, ky);

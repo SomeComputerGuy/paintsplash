@@ -32,6 +32,7 @@ void CmdSetViewport(VkCommandBuffer, uint32_t, uint32_t, const VkViewport*);
 void CmdSetScissor(VkCommandBuffer, uint32_t, uint32_t, const VkRect2D*);
 void CmdSetBlendConstants(VkCommandBuffer, const float[4]);
 void CmdSetDepthBias(VkCommandBuffer, float, float, float);
+void CmdSetLineWidth(VkCommandBuffer, float);
 void CmdSetStencilCompareMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
 void CmdSetStencilReference(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
 void CmdSetStencilWriteMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
@@ -73,6 +74,7 @@ void crumbs_report();
 #define vkCmdSetScissor gfx::rec::CmdSetScissor
 #define vkCmdSetBlendConstants gfx::rec::CmdSetBlendConstants
 #define vkCmdSetDepthBias gfx::rec::CmdSetDepthBias
+#define vkCmdSetLineWidth gfx::rec::CmdSetLineWidth
 #define vkCmdSetStencilCompareMask gfx::rec::CmdSetStencilCompareMask
 #define vkCmdSetStencilReference gfx::rec::CmdSetStencilReference
 #define vkCmdSetStencilWriteMask gfx::rec::CmdSetStencilWriteMask

@@ -1187,6 +1187,7 @@ static bool open_device() {
     en.logicOp = avail.logicOp;
     en.geometryShader = avail.geometryShader;
     en.largePoints = avail.largePoints;
+    en.wideLines = avail.wideLines;
     en.shaderClipDistance = avail.shaderClipDistance;
     en.fragmentStoresAndAtomics = avail.fragmentStoresAndAtomics;
     en.vertexPipelineStoresAndAtomics = avail.vertexPipelineStoresAndAtomics;

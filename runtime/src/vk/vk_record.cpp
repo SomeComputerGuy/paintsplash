@@ -24,7 +24,7 @@ enum class Op : uint16_t {
     SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
     SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, PipelineBarrier, CopyImage, CopyImage2,
     BlitImage, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
-    WriteTimestamp, ClearAttachments,
+    WriteTimestamp, ClearAttachments, SetLineWidth,
 };
 
 struct Header { Op op; uint16_t reserved; uint32_t size; };
@@ -206,6 +206,10 @@ void CmdSetBlendConstants(VkCommandBuffer cmd, const float values[4]) {
 void CmdSetDepthBias(VkCommandBuffer cmd, float constant, float clamp, float slope) {
     if (!deferred(cmd)) return vkCmdSetDepthBias(cmd, constant, clamp, slope);
     Writer w(Op::SetDepthBias, sizeof(DepthBias)); w.put(DepthBias{constant, clamp, slope});
+}
+void CmdSetLineWidth(VkCommandBuffer cmd, float width) {
+    if (!deferred(cmd)) return vkCmdSetLineWidth(cmd, width);
+    Writer w(Op::SetLineWidth, sizeof(float)); w.put(width);
 }
 void CmdSetStencilCompareMask(VkCommandBuffer cmd, VkStencilFaceFlags face, uint32_t value) {
     if (!deferred(cmd)) return vkCmdSetStencilCompareMask(cmd, face, value);
@@ -504,6 +508,7 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::SetScissor: { auto v = r.get<Range>(); vkCmdSetScissor(cmd, v.first, v.count, r.array<VkRect2D>(v.count)); break; }
         case Op::SetBlendConstants: vkCmdSetBlendConstants(cmd, r.array<float>(4)); break;
         case Op::SetDepthBias: { auto v = r.get<DepthBias>(); vkCmdSetDepthBias(cmd, v.constant, v.clamp, v.slope); break; }
+        case Op::SetLineWidth: vkCmdSetLineWidth(cmd, r.get<float>()); break;
         case Op::SetStencilCompareMask: { auto v = r.get<Stencil>(); vkCmdSetStencilCompareMask(cmd, v.face, v.value); break; }
         case Op::SetStencilReference: { auto v = r.get<Stencil>(); vkCmdSetStencilReference(cmd, v.face, v.value); break; }
         case Op::SetStencilWriteMask: { auto v = r.get<Stencil>(); vkCmdSetStencilWriteMask(cmd, v.face, v.value); break; }
