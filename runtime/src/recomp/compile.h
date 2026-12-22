@@ -45,6 +45,9 @@ inline size_t clamp_per_module(size_t perModule) { return perModule ? perModule 
 inline constexpr unsigned long long kJobBytes = 2461ull * 1024 * 1024 / 2;
 inline constexpr unsigned long long kReserveBytes = 3ull << 30;
 
+inline constexpr unsigned long long kFullBytes = 32ull << 20;
+inline constexpr const char* kStorageFull = "storage full";
+
 inline unsigned jobs_by_memory(unsigned long long availableBytes) {
     unsigned long long n = availableBytes > kReserveBytes ? (availableBytes - kReserveBytes) / kJobBytes : 0;
     return n ? (unsigned)std::min<unsigned long long>(n, UINT_MAX) : 1u;

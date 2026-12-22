@@ -334,7 +334,7 @@
     <string name="work_extracting">Extraction des fichiers du jeu</string>
     <string name="work_compiling">Préparation du code du jeu</string>
     <string name="space_title">Pas assez d\'espace libre</string>
-    <string name="space_text">Cette étape demande environ %1$d Mo d\'espace libre ; %2$d Mo sont libres. Libérez de l\'espace et réessayez.</string>
+    <string name="space_text">Cette étape demande environ %1$d Mo d\'espace libre ; %2$d Mo sont libres. Libérez encore %3$d Mo et réessayez.</string>
     <string name="extract_failed">Échec de l\'extraction : %1$s</string>
     <string name="compile_running">Préparation du code du jeu…</string>
     <string name="compile_info">Cela se fait une seule fois et prend un moment selon le processeur : quelques minutes sur les appareils rapides, plus sur les plus lents. Vous pouvez quitter l\'application entre-temps : elle continue en arrière-plan (voir la notification). Si elle est arrêtée ou fermée, elle reprend où elle s\'est arrêtée.</string>

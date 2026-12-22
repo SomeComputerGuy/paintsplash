@@ -2711,7 +2711,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } else if (err == null && !cancelled) {
             checkAndStart();
         } else {
-            showCompileStopped(err == null || err.equals("cancelled") ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err));
+            String full = err == null || err.equals("cancelled") ? null : compileSpaceText();
+            showCompileStopped(full != null ? full : err == null || err.equals("cancelled") ? getString(R.string.compile_cancelled) : getString(R.string.compile_failed, err));
         }
     }
 
@@ -2731,11 +2732,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
     }
 
+    private static final long COMPILE_SPACE = 300L << 20;
+
+    private String spaceText(long need, long free) {
+        Log.w(TAG, "[space] " + need / 1048576 + " MB needed, " + free / 1048576 + " MB free");
+        return getString(R.string.space_text, need / 1048576, free / 1048576, Math.max(1, (need - free + 1048575) / 1048576));
+    }
+
+    private String compileSpaceText() {
+        long free = new android.os.StatFs(getNoBackupFilesDir().getAbsolutePath()).getAvailableBytes();
+        return free < COMPILE_SPACE ? getString(R.string.space_title) + "\n\n" + spaceText(COMPILE_SPACE, free) : null;
+    }
+
     // free space in `dir` is at least `need` bytes; else explains and returns false
     private boolean enoughSpace(File dir, long need) {
         long free = new android.os.StatFs(dir.getAbsolutePath()).getAvailableBytes();
         if (free >= need) return true;
-        showProblem(R.string.space_title, getString(R.string.space_text, need / 1048576, free / 1048576));
+        showProblem(R.string.space_title, spaceText(need, free));
         return false;
     }
 
@@ -2746,8 +2759,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void runCompile() {
         String game = gameDir(), dir = codeDir().getAbsolutePath();
-        if (!enoughSpace(getNoBackupFilesDir(), 300L << 20)) {
-            showCompileStopped(getString(R.string.compile_failed, getString(R.string.space_title)));
+        String full = compileSpaceText();
+        if (full != null) {
+            showCompileStopped(full);
             return;
         }
         askNotifications();

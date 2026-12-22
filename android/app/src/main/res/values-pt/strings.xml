@@ -329,7 +329,7 @@
     <string name="work_extracting">A extrair os ficheiros do jogo</string>
     <string name="work_compiling">A preparar o código do jogo</string>
     <string name="space_title">Armazenamento livre insuficiente</string>
-    <string name="space_text">Este passo precisa de cerca de %1$d MB de armazenamento livre; %2$d MB estão livres. Liberta algum espaço e tenta outra vez.</string>
+    <string name="space_text">Este passo precisa de cerca de %1$d MB de armazenamento livre; %2$d MB estão livres. Liberta mais %3$d MB e tenta outra vez.</string>
     <string name="extract_failed">A extração falhou: %1$s</string>
     <string name="compile_running">A preparar o código do jogo…</string>
     <string name="compile_info">Isto acontece uma vez e demora, dependendo do processador deste dispositivo: alguns minutos em dispositivos rápidos, mais tempo em mais lentos. Podes sair da aplicação entretanto: continua em segundo plano (vê a notificação). Se for parada ou fechada, continua onde parou.</string>

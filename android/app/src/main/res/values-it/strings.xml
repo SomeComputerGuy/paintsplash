@@ -334,7 +334,7 @@
     <string name="work_extracting">Estrazione dei file del gioco</string>
     <string name="work_compiling">Preparazione del codice del gioco</string>
     <string name="space_title">Spazio libero insufficiente</string>
-    <string name="space_text">Questo passo richiede circa %1$d MB di spazio libero; ne sono liberi %2$d MB. Libera un po\' di spazio e riprova.</string>
+    <string name="space_text">Questo passo richiede circa %1$d MB di spazio libero; ne sono liberi %2$d MB. Libera altri %3$d MB e riprova.</string>
     <string name="extract_failed">Estrazione non riuscita: %1$s</string>
     <string name="compile_running">Preparazione del codice del gioco…</string>
     <string name="compile_info">Succede una volta sola e richiede un po\' di tempo a seconda del processore: qualche minuto sui dispositivi veloci, di più su quelli lenti. Nel frattempo puoi lasciare l\'app: continua in background (vedi la notifica). Se viene interrotta o chiusa, riprende da dove si era fermata.</string>

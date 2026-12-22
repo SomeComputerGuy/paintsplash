@@ -334,7 +334,7 @@
     <string name="work_extracting">Spieldateien werden entpackt</string>
     <string name="work_compiling">Spielcode wird vorbereitet</string>
     <string name="space_title">Nicht genug freier Speicher</string>
-    <string name="space_text">Dieser Schritt braucht etwa %1$d MB freien Speicher; %2$d MB sind frei. Schaffe etwas Platz und versuche es erneut.</string>
+    <string name="space_text">Dieser Schritt braucht etwa %1$d MB freien Speicher; %2$d MB sind frei. Schaffe noch %3$d MB Platz und versuche es erneut.</string>
     <string name="extract_failed">Entpacken fehlgeschlagen: %1$s</string>
     <string name="compile_running">Spielcode wird vorbereitet…</string>
     <string name="compile_info">Das passiert einmal und dauert je nach Prozessor eine Weile: einige Minuten auf schnellen Geräten, länger auf langsameren. Du kannst die App solange verlassen: Es geht im Hintergrund weiter (siehe Benachrichtigung). Wird es angehalten oder die App geschlossen, geht es dort weiter, wo es aufgehört hat.</string>

@@ -320,7 +320,7 @@
     <string name="work_extracting">Extracting the game files</string>
     <string name="work_compiling">Preparing the game code</string>
     <string name="space_title">Not enough free storage</string>
-    <string name="space_text">This step needs about %1$d MB of free storage; %2$d MB are free. Free up some space and try again.</string>
+    <string name="space_text">This step needs about %1$d MB of free storage; %2$d MB are free. Free up %3$d MB more and try again.</string>
     <string name="extract_failed">Extraction failed: %1$s</string>
     <string name="compile_running">Preparing the game code…</string>
     <string name="compile_info">This happens once and takes a while, depending on this device\'s processor: a few minutes on fast devices, longer on slower ones. You can leave the app meanwhile: it continues in the background (see the notification). If it is stopped or closed, it continues where it stopped.</string>

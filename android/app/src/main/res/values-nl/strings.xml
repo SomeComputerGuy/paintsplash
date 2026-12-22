@@ -329,7 +329,7 @@
     <string name="work_extracting">Spelbestanden uitpakken</string>
     <string name="work_compiling">Spelcode voorbereiden</string>
     <string name="space_title">Niet genoeg vrije opslag</string>
-    <string name="space_text">Deze stap heeft ongeveer %1$d MB vrije opslag nodig; %2$d MB is vrij. Maak wat ruimte vrij en probeer het opnieuw.</string>
+    <string name="space_text">Deze stap heeft ongeveer %1$d MB vrije opslag nodig; %2$d MB is vrij. Maak nog %3$d MB vrij en probeer het opnieuw.</string>
     <string name="extract_failed">Uitpakken mislukt: %1$s</string>
     <string name="compile_running">Spelcode voorbereiden…</string>
     <string name="compile_info">Dit gebeurt eenmalig en duurt even, afhankelijk van de processor van dit apparaat: enkele minuten op snelle apparaten, langer op tragere. Je kunt de app intussen verlaten: hij gaat door op de achtergrond (zie de melding). Als hij wordt gestopt of gesloten, gaat hij door waar hij stopte.</string>

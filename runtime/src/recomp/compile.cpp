@@ -10,6 +10,7 @@
 #include <dirent.h>
 #include <signal.h>
 #include <sys/mman.h>
+#include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #if defined(__linux__)
@@ -100,6 +101,11 @@ double memory_stall_percent() {
     std::string line;
     double v = 0;
     return std::getline(f, line) && sscanf(line.c_str(), "some avg10=%lf", &v) == 1 ? v : 0;
+}
+
+bool storage_full(const std::string& dir) {
+    struct statvfs v;
+    return statvfs(dir.c_str(), &v) == 0 && (unsigned long long)v.f_bavail * v.f_frsize < kFullBytes;
 }
 
 struct ModuleSlot {
@@ -276,6 +282,10 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 failed = true;
                 err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
             }
+        }
+        if (!running.empty() && storage_full(opt.outDir)) {
+            failed = true;
+            err = kStorageFull;
         }
         const bool stopping = std::any_of(running.begin(), running.end(), [](const Worker& w) { return w.stopped; });
         if (!failed && !stopping && running.size() > 1 && (available_memory_bytes() < kReserveBytes || memory_stall_percent() > 10)) {
