@@ -2220,9 +2220,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
-        MenuSounds.release();
-        MenuMusic.play(this, false);
-        if (instance == this) instance = null;
+        if (instance == this) {
+            MenuSounds.release();
+            MenuMusic.play(this, false);
+            instance = null;
+        }
         super.onDestroy();
     }
 
