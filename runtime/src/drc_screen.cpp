@@ -12,7 +12,7 @@
 namespace drc_screen {
 namespace {
 float g_next = -1.0f;
-std::atomic<bool> g_battle{false}, g_other{false};
+std::atomic<bool> g_battle{false}, g_cards{false}, g_other{false};
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -36,7 +36,8 @@ Cover read() {
         if (!strstr(n, "drc") || !strncmp(n, "fade_camera_drc", 15)) continue;
         bool on = ld8(st + 0x1D) != 0;
         if (!strcmp(n, "camera_menu_drc_2d")) c.menuCamera = on;
-        else if (!strcmp(n, "btl_camera_drc_2d") || !strcmp(n, "btl_camera_drc_slot_2d")) c.battleCamera |= on;
+        else if (!strcmp(n, "btl_camera_drc_2d")) c.cards = on, c.battleCamera |= on;
+        else if (!strcmp(n, "btl_camera_drc_slot_2d")) c.battleCamera |= on;
         else c.otherCamera |= on;
     }
     return c;
@@ -56,12 +57,15 @@ void on_swap() {
     const drc_turn::View view{kind(c), c.menu, c.field && c.menuCamera && !c.battleCamera && !c.otherCamera};
     g_next = drc_turn::turn().step(view, drc_turn::cover());
     g_battle.store(battle(c), std::memory_order_relaxed);
+    g_cards.store(c.cards, std::memory_order_relaxed);
     g_other.store(c.otherCamera, std::memory_order_relaxed);
 }
 
 bool other_now() { return g_other.load(std::memory_order_relaxed); }
 
 bool battle_now() { return g_battle.load(std::memory_order_relaxed); }
+
+bool cards_now() { return g_cards.load(std::memory_order_relaxed); }
 
 float next() { return g_next; }
 

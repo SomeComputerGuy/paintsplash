@@ -134,7 +134,7 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
-    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_OFF_TV_OURS = 16384, STATE_CUT_LINE = 32768;
+    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_OFF_TV_OURS = 16384, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536;
     static volatile int gameState;
 
     @SuppressWarnings("unused")

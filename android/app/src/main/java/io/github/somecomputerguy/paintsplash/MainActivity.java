@@ -1878,7 +1878,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean touchPage() {
-        return checkOneDisplay() && (Native.gameState & (Native.STATE_GAME_MENU | Native.STATE_CHOOSING | Native.STATE_LOOKING)) != 0;
+        return checkOneDisplay() && (Native.gameState & (Native.STATE_GAME_MENU | Native.STATE_CHOOSING | Native.STATE_LOOKING | Native.STATE_CARDS_LEAVING)) != 0;
     }
 
     void displaysChanged() {

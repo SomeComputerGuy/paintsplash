@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "drc_fade.h"
+#include "drc_screen.h"
 #include "one_picture.h"
 #include "release.h"
 #include "runtime.h"
@@ -18,7 +19,7 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine); }
+uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine | kCardsLeaving); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
@@ -61,14 +62,15 @@ uint32_t read() {
         if ((s & kPlaying) && player_ready()) s |= ld8(field + 0x60) ? kReady | kCanLeave : kReady;
     }
     if (ok(menu) && ld32(menu)) s |= ld32(menu) == 2 ? kMenu | kMenuOpen : kMenu;
+    uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;
+    if (ok(drawing) && !memcmp(ppc_ptr(drawing + 0x10), "drc", 4)) s |= off_tv_ours() ? kOffTv | kOffTvOurs : kOffTv;
     if (ok(battle) && ld8(battle + 0x15)) {
         s |= kBattle;
         if (ok(ui, 0x2000) && !ld8(ui + 0x1F44) && !ld8(ui + 0x1F45)) s |= kChoosing;
         else if (ok(ui, 0x2000) && ld8(ui + 0x1F45) && ld8(ui + 0x8DB) && ld32(ui + 0x6D0) && !(ld32(ui + 0x1F34) & 0x10000)) s |= kLooking;
+        else if ((s & kOffTv) && ok(ui, 0x2000) && (ld32(ui + 0x1F34) & 0x10000) && drc_screen::cards_now()) s |= kCardsLeaving;
     }
     if (ld32(kCutoutOn) & ~ld32(kCutoutOff) & 0x100) s |= kCutout;
-    uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;
-    if (ok(drawing) && !memcmp(ppc_ptr(drawing + 0x10), "drc", 4)) s |= off_tv_ours() ? kOffTv | kOffTvOurs : kOffTv;
     if ((s & (kCutout | kOffTv)) == (kCutout | kOffTv) && cut_step()) s |= kCutLine;
     return s;
 }
@@ -88,7 +90,7 @@ void on_swap() {
     if (s == before && at == step) return;
     step = at;
     LOG("[state]%s%s%s%s%s%s%s%s%s%s%s step %02X map %.40s", s & kTitle ? " title" : "", s & kPlaying ? " playing" : "", s & kMenuOpen ? " menu" : s & kMenu ? " menu-moving" : "",
-        s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kLooking ? " looking" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
+        s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kLooking ? " looking" : s & kCardsLeaving ? " cards-leaving" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
         s & kCanLeave ? " can-leave" : s & kReady ? " ready" : "", s & kSettings ? " settings" : "", s & kFading ? " fading" : "", at, map_id());
 }
 
