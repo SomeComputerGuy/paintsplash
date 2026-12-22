@@ -74,7 +74,7 @@ jobs:
           PAINTSPLASH_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           PAINTSPLASH_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           PAINTSPLASH_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true -PpaintsplashAbi=${{ matrix.abi }} "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 25))" "-PpaintsplashVersionName=${VERSION_NAME#v}" :app:assembleRelease
+        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true -PpaintsplashAbi=${{ matrix.abi }} "-PpaintsplashVersionCode=$((GITHUB_RUN_NUMBER + 100))" "-PpaintsplashVersionName=${VERSION_NAME#v}" :app:assembleRelease
 
       - name: Legal check and certificate
         env:
