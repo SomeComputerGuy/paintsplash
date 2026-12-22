@@ -118,6 +118,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (screen != null) screen.mapChanged();
     }
 
+    void memoryLow() {
+        if (screen != null && screen.extendView != null) screen.extendView.spare();
+    }
+
     boolean extended() { return DrcExtend.applies(activity.drcShape(), false, remote != null); }
 
     void menuChanged() {

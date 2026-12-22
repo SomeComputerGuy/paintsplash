@@ -463,7 +463,7 @@ final class DrcExtend {
         private LevelHud hud;
         private float map, screen = -1, behindCover = -1;
         private int reported, lastDark;
-        private boolean leaving, arriving;
+        private boolean leaving, arriving, opening;
         private final Entry entry = new Entry();
         private final LevelEntry levelEntry = new LevelEntry();
 
@@ -479,6 +479,10 @@ final class DrcExtend {
             hud = h;
             map = 0;
             invalidate();
+        }
+
+        void spare() {
+            if (hud != null) hud.spare();
         }
 
         @Override
@@ -744,6 +748,7 @@ final class DrcExtend {
             arriving = entering || arriving && !withButton(read);
             int veil = entry.veil(entering ? 0 : fade, !entering && hud != null && cover(read) && hud.loading(w, h), now);
             boolean hidden = entering && levelEntry.covers(), black = entering ? hidden : dark(veil) == BLACK;
+            opening = entering && (opening || hidden);
             if (entering) leaving = !black;
             else if (entered || dark(veil) != lastDark) leaving = dark(veil) > lastDark && !black;
             lastDark = dark(entering ? fade : veil);
@@ -786,8 +791,8 @@ final class DrcExtend {
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
-                boolean ready = hud != null && (leaving ? map > 0 && hud.drawable() : hud.ready(w, h));
-                map = ready ? Math.min(1, map + (black ? AT_ONCE : dt) / MAP_FADE) : 0;
+                boolean ready = hud != null && (leaving && !opening ? map > 0 && hud.drawable() : hud.ready(w, h) || (opening || map > 0) && hud.loading(w, h));
+                map = ready ? Math.min(1, map + (black || opening ? AT_ONCE : dt) / MAP_FADE) : 0;
                 if (map < 1 && !hidden) {
                     drawCover(c, t);
                     drawSettings(c, o.button, 1);
@@ -910,7 +915,7 @@ final class DrcExtend {
 
         private void drawSettings(Canvas c, RectF spot, float light) {
             float seen = settings.seen() * light;
-            if (!settingsHere || seen <= 0 || !MenuArt.hasButton(look)) return;
+            if (!settingsHere || seen <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
             paint.setAlpha(Math.round(255 * seen));
             if (hud == null || !hud.drawButton(c, spot, settingsDown, paint))
                 MenuArt.drawButton(c, spot, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));

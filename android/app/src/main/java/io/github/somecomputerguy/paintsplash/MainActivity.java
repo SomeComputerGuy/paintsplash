@@ -71,7 +71,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("memory_headroom", (int) Math.max(0, (mi.availMem - mi.threshold) >> 20));
         // the line itself: dynamic resolution reads the free memory more often than this check (vk_dynres.cpp)
         Native.setOption("memory_threshold", (int) (mi.threshold >> 20));
-        if ((mi.lowMemory || mi.availMem < mi.threshold + (256L << 20)) && now - memoryTrimmedAt > 30000) {
+        boolean low = mi.lowMemory || mi.availMem < mi.threshold + (256L << 20);
+        LevelHud.memoryToSpare = !low && mi.totalMem >> 20 >= LOW_MEMORY_MB && (LevelHud.memoryToSpare || mi.availMem > mi.threshold + (512L << 20));
+        if (low && drcDisplay != null) drcDisplay.memoryLow();
+        if (low && now - memoryTrimmedAt > 30000) {
             memoryTrimmedAt = now;
             Log.i(TAG, "memory low: " + (mi.availMem >> 20) + " MB available (threshold " + (mi.threshold >> 20) + " MB)");
             Native.setOption("trim_memory", 1);

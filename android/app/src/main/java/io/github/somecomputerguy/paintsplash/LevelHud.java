@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
 final class LevelHud {
     private static final int VERSION = 1, STEPS = 9;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
-    private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
+    private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", SAVE = "SavePin_Head", BONUS = "Bln.19";
     private static final String FIGURE_KINDS = "gysp";
     private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}};
@@ -79,6 +79,23 @@ final class LevelHud {
         Round note, book;
         final Map<LevelMap.Room, RectF> extent = new HashMap<>();
         final Map<LevelMap.Room, Storeys> storeys = new HashMap<>();
+        Plan room, level;
+        String roomKey = "", levelKey = "";
+        int storey;
+    }
+
+    private static final class Page {
+        final int w, h;
+        Scene scene;
+        boolean failed;
+        volatile boolean gone;
+
+        Page(int w, int h) {
+            this.w = w;
+            this.h = h;
+        }
+
+        boolean fits(int w, int h) { return this.w == w && this.h == h; }
     }
 
     private static final class Stamp {
@@ -132,22 +149,23 @@ final class LevelHud {
     private final Paint dotted = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float[] ends = {}, dots = {}, bars = {};
     private final List<Marker> markers = new ArrayList<>(), people = new ArrayList<>();
+    private Page page, aside;
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
     private LevelMap.Room here, marked;
-    private boolean known, astray, missing, away = true, healing;
+    private boolean known, astray, bridged, away = true, healing;
     private float gather = 1;
     private long looked, turned;
-    private String map = "", roomKey = "", levelKey = "";
-    private volatile int asked;
+    private String map = "", place = "", roomKey = "", levelKey = "";
+    private int wanted;
     private int pressed = -1, crowd, storey, building = -1;
     private long stamped;
     private float unit, mx = LOST, mz, peopleIn, fade = 1, waited;
     private volatile boolean closed;
     private Bitmap still;
-    private final RectF stillAt = new RectF(), stillGame = new RectF(), stillSettings = new RectF();
-    private long stillSince;
-    private Set<String> seen = new HashSet<>();
+    private final RectF stillGame = new RectF(), stillSettings = new RectF();
+    private long stillSince, bare = System.nanoTime() - UNCOVER;
+    private Set<String> seen;
 
     private static final class Round {
         final Bitmap ring, picture;
@@ -175,6 +193,7 @@ final class LevelHud {
     void close() {
         closed = true;
         work.shutdown();
+        leave();
         scene = null;
         still = null;
         note = book = null;
@@ -192,15 +211,19 @@ final class LevelHud {
         people.clear();
         crowd = 0;
         mx = LOST;
+        game.setEmpty();
+        settings.setEmpty();
+        for (RectF r : filters) r.setEmpty();
     }
 
-    private void run(Runnable r) {
+    private void run(Page of, Runnable r) {
         work.execute(() -> {
-            if (closed) return;
+            if (closed || of.gone) return;
             try {
                 r.run();
             } catch (RuntimeException | OutOfMemoryError e) {
                 android.util.Log.w("paintsplash", "level map: cannot build", e);
+                done(() -> of.failed = true);
             }
         });
     }
@@ -213,11 +236,13 @@ final class LevelHud {
         });
     }
 
-    boolean loading(int w, int h) {
-        return !ready(w, h) && !closed && !away && !missing && Native.levelCourse() != 0 && (scene == null || map.isEmpty() || known && room == null);
-    }
+    boolean loading(int w, int h) { return !ready(w, h) && !closed && !away && Native.levelCourse() != 0 && busy(); }
 
-    boolean drawable() { return still != null || scene != null && room != null; }
+    private boolean busy() { return (page == null || !page.failed) && (scene == null || map.isEmpty() || known && !drawn()); }
+
+    private boolean drawn() { return scene != null && room != null && (level != null || page.failed); }
+
+    boolean drawable() { return still != null || drawn() || busy(); }
 
     boolean ready(int w, int h) {
         if (closed) return false;
@@ -227,56 +252,135 @@ final class LevelHud {
         else if (state.placed()) away = false;
         if (away) {
             still = null;
+            bridged = false;
+            spare();
             return false;
         }
-        if (course == 0 || !named) return scene != null && scene.w == w && scene.h == h && shows() || rest(w, h);
-        boolean changed = scene != null && scene.course == course && (scene.map.changed(state) || scene.counts != counts(scene.map, state, spoilers));
-        if (changed) asked = 0;
-        if (scene == null || scene.course != course || scene.w != w || scene.h != h || changed) {
-            int key = course * 31 + w * 17 + h;
-            if (key != asked) {
-                asked = key;
-                if (scene != null && scene.course == course) keep();
-                else if (scene != null) still = null;
-                scene = null;
-                missing = false;
-                forget();
-                String files = activity.getFilesDir().getPath(), game = activity.gameDir(), language = activity.gameLanguage();
-                run(() -> {
-                    if (asked != key) return;
-                    Scene s = build(files, game, language, course, w, h, spoilers);
-                    done(() -> {
-                        if (asked != key) return;
-                        missing = s == null;
-                        if (s != null) enter(s);
-                    });
-                });
-            }
-            return rest(w, h);
+        if (course != 0 && named) {
+            boolean same = page != null && course == wanted;
+            if (!same || scene != null && (scene.map.changed(state) || scene.counts != counts(scene.map, state, spoilers))) restart(course, same, w, h);
+            else fit(w, h);
+            String m = state.map();
+            if (scene != null && !m.equals(map) && !m.isEmpty()) follow(m);
+        } else if (page != null) fit(w, h);
+        if (still != null && (shows() && drawn() || !busy() && System.nanoTime() - stillSince > REST)) release();
+        if (still != null) {
+            for (RectF r : filters) r.setEmpty();
+            game.set(stillGame);
+            settings.set(stillSettings);
+            return true;
         }
-        String m = state.map();
-        if (!m.equals(map) && !m.isEmpty()) {
-            map = m;
-            LevelMap.Room now = scene.map.room(m);
-            if (now == null || now != here) {
-                here = now;
-                known = now != null && now.known();
-                astray = false;
-                gather = 1;
-                looked = 0;
-                turned = System.nanoTime();
-                mx = LOST;
-                if (now != null && seen.add(now.id)) remember();
-                plans();
-            }
+        if (shows() && drawn() || !busy()) bridged = false;
+        if (shows() && drawn()) ahead();
+        return bridged || shows() && drawn();
+    }
+
+    static boolean memoryToSpare;
+
+    private void ahead() {
+        if (building >= 0 || fade < 1 || page.w == page.h || aside == null && !memoryToSpare) return;
+        if (aside == null) make(aside = new Page(page.h, page.w), scene);
+        Scene s = aside.scene;
+        if (s == null || aside.failed) return;
+        LevelMap.Room r = s.map.room(map);
+        if (r == null) return;
+        if (!r.id.equals(s.roomKey) || s.storey != storey) picture(aside, s, r, storey);
+        if (!levelKey.equals(s.levelKey)) {
+            s.level = null;
+            overview(aside, s, r, levelKey);
         }
-        if (still != null && shows() && level != null) release();
-        return shows() && still == null || rest(w, h);
+    }
+
+    void spare() {
+        if (aside != null) aside.gone = true;
+        aside = null;
+    }
+
+    private void restart(int course, boolean same, int w, int h) {
+        if (!same) {
+            still = null;
+            seen = null;
+            bridged = false;
+            place = "";
+        } else if (page.fits(w, h)) keep();
+        else {
+            bridged |= still != null || shows();
+            still = null;
+        }
+        leave();
+        wanted = course;
+        astray = false;
+        begin(w, h);
+    }
+
+    private void leave() {
+        if (page != null) page.gone = true;
+        page = null;
+        spare();
+    }
+
+    private void fit(int w, int h) {
+        if (page.fits(w, h)) return;
+        bridged |= still != null || shows();
+        still = null;
+        if (scene != null) {
+            scene.room = room;
+            scene.level = level;
+            scene.roomKey = roomKey;
+            scene.levelKey = levelKey;
+            scene.storey = storey;
+        }
+        Page was = page, back = aside;
+        aside = was;
+        if (back == null || !back.fits(w, h) || back.failed) {
+            if (back != null) back.gone = true;
+            begin(w, h);
+            return;
+        }
+        page = back;
+        scene = null;
+        forget();
+        if (back.scene != null) enter(back.scene);
+    }
+
+    private void begin(int w, int h) {
+        scene = null;
+        forget();
+        make(page = new Page(w, h), null);
+    }
+
+    private void make(Page p, Scene like) {
+        int course = wanted;
+        String files = activity.getFilesDir().getPath(), game = activity.gameDir(), language = activity.gameLanguage();
+        run(p, () -> {
+            Scene s = build(files, game, language, course, p.w, p.h, spoilers, like);
+            done(() -> {
+                p.scene = s;
+                p.failed = s == null;
+                if (s != null && p == page) enter(s);
+            });
+        });
+    }
+
+    private void follow(String m) {
+        map = place = m;
+        LevelMap.Room now = scene.map.room(m);
+        if (now != null && now == here) return;
+        here = now;
+        known = now != null && now.known();
+        astray = false;
+        gather = 1;
+        looked = 0;
+        turned = System.nanoTime();
+        mx = LOST;
+        if (now != null && seen.add(now.id)) remember();
+        plans();
     }
 
     private void keep() {
-        if (!shows()) return;
+        if (still != null || !shows() || !drawn()) return;
         Bitmap b = Bitmap.createBitmap(scene.w, scene.h, Bitmap.Config.ARGB_8888);
+        bare -= UNCOVER;
         draw(new Canvas(b), 0);
         still = b;
         stillGame.set(game);
@@ -287,17 +391,6 @@ final class LevelHud {
     private void release() {
         still = null;
         if (scene != null) layout();
-    }
-
-    private boolean rest(int w, int h) {
-        if (still != null && System.nanoTime() - stillSince > REST) release();
-        if (still == null) return scene != null && scene.w == w && scene.h == h && shows();
-        float k = Math.min((float) w / still.getWidth(), (float) h / still.getHeight()), x = (w - k * still.getWidth()) / 2, y = (h - k * still.getHeight()) / 2;
-        stillAt.set(x, y, w - x, h - y);
-        for (RectF r : filters) r.setEmpty();
-        game.set(x + k * stillGame.left, y + k * stillGame.top, x + k * stillGame.right, y + k * stillGame.bottom);
-        settings.set(x + k * stillSettings.left, y + k * stillSettings.top, x + k * stillSettings.right, y + k * stillSettings.bottom);
-        return true;
     }
 
     private boolean shows() { return known && room != null && !astray(); }
@@ -317,10 +410,18 @@ final class LevelHud {
         scene = s;
         note = s.note;
         book = s.book;
-        unit = Math.min(s.h / 1080f, s.w / 1240f);
-        Set<String> kept = activity.prefs.getStringSet(seenKey(), null);
-        seen = kept == null || !state.flag(s.map.visited) ? new HashSet<>() : new HashSet<>(kept);
+        unit = unit(s);
+        if (seen == null) {
+            Set<String> kept = activity.prefs.getStringSet(seenKey(), null);
+            seen = kept == null || !state.flag(s.map.visited) ? new HashSet<>() : new HashSet<>(kept);
+        }
         layout();
+        if (place.isEmpty()) return;
+        boolean off = astray;
+        long since = turned;
+        follow(place);
+        astray = off;
+        turned = since;
     }
 
     private String seenKey() { return "level_rooms_" + (char) (scene.course >> 8) + (char) (scene.course & 255); }
@@ -340,7 +441,13 @@ final class LevelHud {
         return m.bigStar < 0 ? stars() > 0 : state.flag(m.bigStar);
     }
 
-    private float right() { return scene.w / unit - MARGIN; }
+    private float right() { return right(scene); }
+
+    private static float unit(Scene s) { return Math.min(s.h / 1080f, s.w / 1240f); }
+
+    private static float right(Scene s) { return s.w / unit(s) - MARGIN; }
+
+    private static float bottom(Scene s) { return s.h / unit(s) - MARGIN; }
 
     private static boolean narrow(float wide) { return wide < 1512; }
 
@@ -360,7 +467,7 @@ final class LevelHud {
         return false;
     }
 
-    private float bottom() { return scene.h / unit - MARGIN; }
+    private float bottom() { return bottom(scene); }
 
     private int stars() {
         int n = 0;
@@ -432,41 +539,68 @@ final class LevelHud {
         if (r != null && !roomKey.equals(r.id)) {
             roomKey = r.id;
             building = -1;
-            storey = s.storeys.get(r).storey(state.x(), marioY(r), marioZ(r), 0, 0);
-            picture(s, r, storey, p -> {
-                room = p;
-                before = other = null;
-                fade = 1;
-                mx = LOST;
-                peopleIn = 0;
-                crowd = 0;
-            });
+            if (roomKey.equals(s.roomKey)) {
+                storey = s.storey;
+                if (s.room != null) stand(s.room);
+            } else {
+                storey = s.storeys.get(r).storey(state.x(), marioY(r), marioZ(r), 0, 0);
+                picture(page, s, r, storey);
+            }
         }
         StringBuilder k = new StringBuilder(r == null ? "" : r.id);
-        Set<String> known = new HashSet<>();
-        for (LevelMap.Room o : s.map.rooms) {
-            k.append(open(o) ? '1' : '0');
-            if (open(o)) known.add(o.id);
-        }
+        for (LevelMap.Room o : s.map.rooms) k.append(open(o) ? '1' : '0');
         if (!levelKey.contentEquals(k)) {
             levelKey = k.toString();
-            String key = levelKey;
-            float w = (right() - MARGIN - side() - 58) * unit, h = (bottom() - LEVEL_Y - 64) * unit, u = unit;
-            run(() -> {
-                Plan p = overview(s, r, known, w, h, u);
-                done(() -> { if (scene == s && key.equals(levelKey)) level = p; });
-            });
+            if (levelKey.equals(s.levelKey)) {
+                level = s.level;
+                return;
+            }
+            overview(page, s, r, levelKey);
         }
     }
 
-    private void picture(Scene s, LevelMap.Room r, int storey, java.util.function.Consumer<Plan> take) {
-        String key = roomKey;
-        float w = (right() - MARGIN - 44) * unit, h = (ROOM_H - 64) * unit, u = unit;
-        run(() -> {
+    private void overview(Page of, Scene s, LevelMap.Room r, String key) {
+        s.levelKey = key;
+        Set<String> known = new HashSet<>();
+        for (LevelMap.Room o : s.map.rooms) if (open(o)) known.add(o.id);
+        float u = unit(s), w = (right(s) - MARGIN - side(s, u) - 58) * u, h = (bottom(s) - LEVEL_Y - 64) * u;
+        run(of, () -> {
+            Plan p = overview(s, r, known, w, h, u);
+            done(() -> {
+                if (!key.equals(s.levelKey)) return;
+                s.level = p;
+                if (scene == s) level = p;
+            });
+        });
+    }
+
+    private void picture(Page of, Scene s, LevelMap.Room r, int storey) {
+        s.room = null;
+        s.roomKey = r.id;
+        s.storey = storey;
+        picture(of, s, r, storey, p -> {
+            if (scene == s) stand(p);
+            else if (s.storey == storey) s.room = p;
+        });
+    }
+
+    private void stand(Plan p) {
+        room = p;
+        before = other = null;
+        fade = 1;
+        mx = LOST;
+        peopleIn = 0;
+        crowd = 0;
+    }
+
+    private void picture(Page of, Scene s, LevelMap.Room r, int storey, java.util.function.Consumer<Plan> take) {
+        String key = r.id;
+        float u = unit(s), w = (right(s) - MARGIN - 44) * u, h = (ROOM_H - 64) * u;
+        run(of, () -> {
             Plan p = plan(r, s.extent.get(r), FLOOR[s.area], w, h, 15 * u, 36 * u, NEAREST * u, LARGEST_SCALE * u + 1, STEPS, u, s.usual, s.storeys.get(r), storey);
             if (p.image.getWidth() > w + 1 || p.image.getHeight() > h + 1) p.edges = edges(s.back, (MARGIN + 22) * u, (ROOM_Y + 20) * u, w, h, FADE_EDGE * u);
             p.image.prepareToDraw();
-            done(() -> { if (scene == s && key.equals(roomKey)) take.accept(p); });
+            done(() -> { if (key.equals(scene == s ? roomKey : s.roomKey)) take.accept(p); });
         });
     }
 
@@ -522,14 +656,15 @@ final class LevelHud {
         } else if (building < 0) {
             other = null;
             building = storey;
-            picture(s, here, storey, p -> {
+            picture(page, s, here, storey, p -> {
+                if (scene != s) return;
                 building = -1;
                 other = p;
             });
         }
     }
 
-    private static Scene build(String files, String gameDir, String language, int course, int w, int h, boolean spoilers) {
+    private static Scene build(String files, String gameDir, String language, int course, int w, int h, boolean spoilers, Scene like) {
         Scene s = new Scene();
         String code = "" + (char) (course >> 8) + (char) (course & 255);
         float u = Math.min(h / 1080f, w / 1240f);
@@ -550,6 +685,15 @@ final class LevelHud {
             s.storeys.put(r, g);
         }
         s.usual = usual(size);
+        String paper = AREAS.indexOf(code.charAt(0)) >= 0 ? code.charAt(0) + "1_Bg" : code + "_Bg";
+        File dir = new File(files, "level_map/v" + VERSION + "/" + code);
+        if (like != null) {
+            s.art.putAll(like.art);
+            s.note = like.note;
+            s.book = like.book;
+            s.back = back(s, dir, code, paper, w, h, u);
+            return s;
+        }
         List<String[]> want = new ArrayList<>();
         want.add(new String[] {"WorldMapUI/MapName", "MapName." + s.area});
         want.add(new String[] {"Cmn/WdwStar", SPOT});
@@ -567,9 +711,7 @@ final class LevelHud {
         want.add(new String[] {"Fld/" + newIcon(gameDir, language), NEW});
         for (String l : LAYERS) want.add(new String[] {"WorldTran/" + code + "_" + l, code + "_" + l});
         for (LevelMap.Room r : s.map.rooms) for (LevelMap.Person p : r.people.values()) if (figure(p.kind) != null && !want.contains(figure(p.kind))) want.add(figure(p.kind));
-        String paper = AREAS.indexOf(code.charAt(0)) >= 0 ? code.charAt(0) + "1_Bg" : code + "_Bg";
         want.add(new String[] {"WorldTran/" + paper, paper});
-        File dir = new File(files, "level_map/v" + VERSION + "/" + code);
         String[] file = new String[want.size()], texture = new String[file.length], paths = new String[file.length];
         for (int i = 0; i < file.length; i++) {
             file[i] = (want.get(i)[0].startsWith("Character/") ? "Graphics/" : UI) + want.get(i)[0];
@@ -1454,9 +1596,14 @@ final class LevelHud {
     }
 
     void draw(Canvas c, float dt) {
+        if (page != null) fit(c.getWidth(), c.getHeight());
         if (still != null) {
-            c.drawColor(still.getPixel(1, still.getHeight() / 2));
-            c.drawBitmap(still, null, stillAt, paint);
+            c.drawBitmap(still, 0, 0, null);
+            return;
+        }
+        if (!drawn()) {
+            c.drawColor(0xFF000000 | PAPER);
+            bare = System.nanoTime();
             return;
         }
         Scene s = scene;
@@ -1491,6 +1638,8 @@ final class LevelHud {
             c.drawBitmap(t.image, t.from, t.at, t.paint);
             if (t.turn != 0) c.restore();
         }
+        long since = System.nanoTime() - bare;
+        if (since < UNCOVER) c.drawColor((int) (255 * (UNCOVER - since) / UNCOVER) << 24 | PAPER);
     }
 
     private long now() {
