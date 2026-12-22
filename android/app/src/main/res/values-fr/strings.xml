@@ -620,6 +620,11 @@
     <string name="opt_group_files">Fichiers du jeu</string>
     <string name="opt_check_files">Vérifier les fichiers du jeu</string>
     <string name="opt_check_files_hint">Lit tous les fichiers du jeu et indique s\'il en manque ou s\'ils sont abîmés. Cela peut prendre quelques minutes ; vous pouvez l\'arrêter.</string>
+    <string name="opt_safe_restart">Redémarrer en mode sans échec</string>
+    <string name="opt_safe_restart_hint">Lance cette fois le jeu d\'origine : sans génération d\'images, sans mods, image du GamePad sur Ajuster. Vos réglages reviennent au prochain lancement.</string>
+    <string name="opt_normal_restart">Redémarrer normalement</string>
+    <string name="opt_normal_restart_hint">Le mode sans échec est actif. Relance le jeu avec vos réglages.</string>
+    <string name="safe_restart_text">La progression non sauvegardée est perdue.</string>
     <string name="check_running">Vérification des fichiers du jeu...</string>
     <string name="check_ok">Les %1$d fichiers du jeu sont présents et intacts.</string>
     <string name="check_changed">Les %1$d fichiers du jeu sont présents, mais certains diffèrent du jeu d\'origine. C\'est normal si votre copie contient un mod. Sinon, importez de nouveau le jeu depuis votre fichier de jeu d\'origine (.wua).</string>

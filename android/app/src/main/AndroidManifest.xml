@@ -68,6 +68,10 @@
             <!-- long press on the icon: GamePad / screen for another device -->
             <meta-data android:name="android.app.shortcuts" android:resource="${appShortcuts}" />
         </activity>
+        <activity-alias
+            android:name=".SafeMode"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
         <service
             android:name=".WorkService"
             android:exported="false"

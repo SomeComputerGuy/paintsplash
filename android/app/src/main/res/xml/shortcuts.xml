@@ -28,4 +28,14 @@
             <extra android:name="pad_role" android:value="2" />
         </intent>
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="safe"
+        android:shortcutShortLabel="@string/crash_safe_mode">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.somecomputerguy.paintsplash.SafeMode"
+            android:targetPackage="io.github.somecomputerguy.paintsplash" />
+    </shortcut>
 </shortcuts>

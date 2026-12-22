@@ -134,10 +134,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             finish();
             return;
         }
+        boolean safe = state == null && SafeStart.asked(getIntent());
         // Game > Other devices > Choose at the start: play here, the GamePad or the screen of another device (the start
         // page in PadActivity's process: nothing of the game loaded for the other two); "play here" comes back with
         // EXTRA_CHOSEN
-        if (BuildConfig.REMOTE_PLAY && !libraryLoaded && state == null && !getIntent().getBooleanExtra(EXTRA_CHOSEN, false)
+        if (BuildConfig.REMOTE_PLAY && !libraryLoaded && state == null && !safe && !getIntent().getBooleanExtra(EXTRA_CHOSEN, false)
                 && getSharedPreferences("settings", MODE_PRIVATE).getBoolean(PREF_START_CHOICE, false)
                 && Backup.pendingRemoval(getNoBackupFilesDir()) == null) {
             PadActivity.open(this, PadActivity.ROLE_CHOOSE);
@@ -157,6 +158,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.registerOnSharedPreferenceChangeListener(profileWatch);
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(padWatch, null);
         ModPacks.dropSeededWorkarounds(baseDir(), prefs);
+        boolean restartSafe = safe && libraryLoaded && canSwitchSafe();
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
             setenv("PAINTSPLASH_RES_SCALE", prefs.getString("res_scale", "auto"));
@@ -205,8 +207,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showGame();
             if (gameShown) showsAgain();
             else showCacheLoading(SetupArt.kept(this));
-        } else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
+        } else if (restartSafe) Log.i(TAG, "restart in safe mode");
+        else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
+        else if (safe) startSafe();
         else checkAndStart();
+        if (restartSafe) switchSafe(true);
     }
 
     // ------------------------------------------------------------------ game language
@@ -570,6 +575,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (SafeStart.asked(i) && canSwitchSafe()) {
+            switchSafe(true);
+            return;
+        }
         int role = i.getIntExtra(EXTRA_PAD_ROLE, 0);  // a shortcut while the game runs: it ends first (saved as with Quit)
         if (BuildConfig.REMOTE_PLAY && role != 0 && started) becomePad(role);
     }
@@ -768,7 +777,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!crashOffered) {
             crashOffered = true;
             CrashLogs.recordExit(this, prefs);
-            if (CrashLogs.offerNew(this, prefs, this::checkAndStart, this::startSafe)) return;
+            if (CrashLogs.offerNew(this, prefs, this::checkAndStart, safeStart ? null : this::startSafe)) return;
         }
         // the GPU driver lost the device last time (it hung): offer another driver before the game starts
         if (!gpuLostOffered) {
@@ -832,6 +841,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         CrashLogs.updateInfo(this, prefs);
         ModPacks.writeNone(baseDir());
         checkAndStart();
+    }
+
+    private boolean switching;
+
+    private static boolean canSwitchSafe() { return !(started && safeStart) && WorkService.Work.running() != WorkService.Work.EXTRACT; }
+
+    void askSwitchSafe() {
+        boolean safe = !safeStart;
+        new GameDialog(this).title(safe ? R.string.crash_safe_mode : R.string.opt_normal_restart)
+                .message(getString(safe ? R.string.opt_safe_restart_hint : R.string.opt_normal_restart_hint) + "\n\n" + getString(R.string.safe_restart_text))
+                .button(R.string.opt_cancel, null)
+                .button(R.string.res_restart_now, () -> switchSafe(safe)).show();
+    }
+
+    private void switchSafe(boolean safe) {
+        if (switching) return;
+        switching = true;
+        Native.setPaused(true);
+        whenWritten(safe ? R.string.crash_safe_mode : R.string.opt_normal_restart, () -> restartApp(false, null, safe));
     }
 
     private boolean gpuLostOffered;
@@ -976,7 +1004,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     // restart deletes it once the game's process has ended
                     File cache = GpuDrivers.pipelineCache(this, id);
                     GpuDrivers.remove(this, id);  // the running process keeps its mapping
-                    restartApp(false, cache);
+                    restartApp(false, cache, false);
                 }).destructive().show();
     }
 
@@ -1503,7 +1531,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    private void continued() { prefs.edit().remove("start_trying").commit(); }
+    private void continued() { if (!safeStart) prefs.edit().remove("start_trying").commit(); }
 
     private void hideSystemBars() {
         WindowInsetsController c = getWindow().getInsetsController();
@@ -2431,7 +2459,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         keepScreenOn();
         menuMusic();
-        if (started) Native.setPaused(false);
+        if (started && !switching) Native.setPaused(false);
         hideSystemBars();
     }
 
@@ -2784,18 +2812,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void quitApp() {
         continued();
         if (started && !sessionOver && leaveState()) Native.saveStateOnLeave();
+        whenWritten(R.string.opt_quit, this::exitNow);
+    }
+
+    private void whenWritten(int title, Runnable then) {
         if (Native.stateWritesPending() == 0 && !Native.saveWriting()) {
-            exitNow();
+            then.run();
             return;
         }
-        new GameDialog(this).title(R.string.opt_quit).message(R.string.quit_saving).cancelable(false).show();
+        new GameDialog(this).title(title).message(R.string.quit_saving).cancelable(false).show();
         final long until = android.os.SystemClock.uptimeMillis() + 60000;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if ((Native.stateWritesPending() != 0 || Native.saveWriting()) && android.os.SystemClock.uptimeMillis() < until) h.postDelayed(this, 200);
-                else exitNow();
+                else then.run();
             }
         }, 200);
     }
@@ -3807,22 +3839,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         restartApp();
     }
 
-    private void restartApp(boolean clearShaders) { restartApp(clearShaders, null); }
+    private void restartApp(boolean clearShaders) { restartApp(clearShaders, null, false); }
 
     /** restarts the game; `deleteAfter`: a file to delete once this process has ended */
-    private void restartApp(boolean clearShaders, File deleteAfter) {
+    private void restartApp(boolean clearShaders, File deleteAfter, boolean safe) {
         Native.setPaused(true);  // also writes the pipeline cache
         File[] drivers = GpuDrivers.supported() ? GpuDrivers.root(this).listFiles(File::isDirectory) : null;
         if (drivers != null) for (File d : drivers) new File(d, ".probe").delete();
-        afterGameSave(() -> { if (!isFinishing() && !isDestroyed()) restartNow(clearShaders, deleteAfter); });
+        afterGameSave(() -> { if (!isFinishing() && !isDestroyed()) restartNow(clearShaders, deleteAfter, safe); });
     }
 
-    private void restartNow(boolean clearShaders, File deleteAfter) {
+    private void restartNow(boolean clearShaders, File deleteAfter, boolean safe) {
         continued();
         sessionOver = true;
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
         i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);
+        i.putExtra(RestartActivity.EXTRA_SAFE, safe);
         if (deleteAfter != null) i.putExtra(RestartActivity.EXTRA_DELETE, deleteAfter.getAbsolutePath());
         startActivity(i);
     }

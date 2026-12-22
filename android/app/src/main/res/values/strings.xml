@@ -606,6 +606,11 @@
     <string name="opt_group_files">Game files</string>
     <string name="opt_check_files">Check game files</string>
     <string name="opt_check_files_hint">Reads all game files and shows whether any are missing or damaged. This can take a few minutes; you can stop it.</string>
+    <string name="opt_safe_restart">Restart in safe mode</string>
+    <string name="opt_safe_restart_hint">Starts the plain game this one time: no frame generation, no mods, GamePad picture on Fit. Your own settings come back at the next start.</string>
+    <string name="opt_normal_restart">Restart normally</string>
+    <string name="opt_normal_restart_hint">Safe mode is on. Starts the game again with your own settings.</string>
+    <string name="safe_restart_text">Unsaved progress is lost.</string>
     <string name="check_running">Checking the game files...</string>
     <string name="check_ok">All %1$d game files are there and undamaged.</string>
     <string name="check_changed">All %1$d game files are there, but some differ from the original game. That is normal if your copy contains a mod. If it does not, import the game again from your original game file (.wua).</string>

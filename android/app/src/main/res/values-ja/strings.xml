@@ -614,6 +614,11 @@
     <string name="opt_group_files">ゲームファイル</string>
     <string name="opt_check_files">ゲームファイルを確認</string>
     <string name="opt_check_files_hint">すべてのゲームファイルを読み、足りないものや壊れたものがないか調べます。数分かかることがあり、途中で止められます。</string>
+    <string name="opt_safe_restart">セーフモードで再起動</string>
+    <string name="opt_safe_restart_hint">今回だけ、フレーム生成やModなし、GamePadの画面は「フィット」で、元のゲームのまま起動します。次の起動からは、また自分の設定で遊べます。</string>
+    <string name="opt_normal_restart">通常どおり再起動</string>
+    <string name="opt_normal_restart_hint">今はセーフモードです。自分の設定でゲームを起動し直します。</string>
+    <string name="safe_restart_text">セーブしていない進行状況は失われます。</string>
     <string name="check_running">ゲームファイルを確認しています…</string>
     <string name="check_ok">%1$d個のゲームファイルはすべてそろっていて、壊れていません。</string>
     <string name="check_changed">%1$d個のゲームファイルはすべてそろっていますが、元のゲームとちがうものがあります。Modを入れたゲームなら問題ありません。入れていない場合は、元のゲームファイル（.wua）からもう一度読み込んでください。</string>

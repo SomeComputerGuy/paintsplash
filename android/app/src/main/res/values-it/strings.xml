@@ -620,6 +620,11 @@
     <string name="opt_group_files">File del gioco</string>
     <string name="opt_check_files">Controlla i file del gioco</string>
     <string name="opt_check_files_hint">Legge tutti i file del gioco e mostra se ne mancano o se sono danneggiati. Può richiedere qualche minuto; puoi interromperlo.</string>
+    <string name="opt_safe_restart">Riavvia in modalità sicura</string>
+    <string name="opt_safe_restart_hint">Avvia questa volta il gioco originale: senza generazione di fotogrammi, senza mod, immagine del GamePad su Adatta. Le tue impostazioni tornano al prossimo avvio.</string>
+    <string name="opt_normal_restart">Riavvia normalmente</string>
+    <string name="opt_normal_restart_hint">La modalità sicura è attiva. Riavvia il gioco con le tue impostazioni.</string>
+    <string name="safe_restart_text">I progressi non salvati vanno persi.</string>
     <string name="check_running">Controllo dei file del gioco...</string>
     <string name="check_ok">Tutti i %1$d file del gioco sono presenti e integri.</string>
     <string name="check_changed">Tutti i %1$d file del gioco sono presenti, ma alcuni sono diversi dal gioco originale. È normale se la tua copia contiene una mod. Altrimenti importa di nuovo il gioco dal tuo file originale del gioco (.wua).</string>

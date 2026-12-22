@@ -1,9 +1,17 @@
 package io.github.somecomputerguy.paintsplash;
 
+import android.content.Intent;
+
 import java.util.Map;
 
 final class SafeStart {
     private SafeStart() {}
+
+    static final String ENTRY = "io.github.somecomputerguy.paintsplash.SafeMode";
+
+    static boolean asked(Intent i) {
+        return i != null && i.getComponent() != null && ENTRY.equals(i.getComponent().getClassName()) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0;
+    }
 
     static final Map<String, Object> STOCK = Map.ofEntries(
             Map.entry("res_scale", 100), Map.entry("res_scale_drc", 100), Map.entry("dyn_res_min", 0),

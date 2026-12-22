@@ -75,6 +75,7 @@ final class CrashLogs {
         File newest = logs.get(0);
         if (newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
         prefs.edit().putLong("crash_seen_ms", newest.lastModified()).remove("crash_seen").apply();
+        if (safe == null) return false;
         showOffer(a, prefs, logs, then, safe);
         return true;
     }

@@ -1,3 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- builds without remote play (BuildConfig.REMOTE_PLAY false): no icon shortcuts -->
-<shortcuts xmlns:android="http://schemas.android.com/apk/res/android" />
+<!-- builds without remote play (BuildConfig.REMOTE_PLAY false): only the safe mode among the icon's shortcuts -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="safe"
+        android:shortcutShortLabel="@string/crash_safe_mode">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.somecomputerguy.paintsplash.SafeMode"
+            android:targetPackage="io.github.somecomputerguy.paintsplash" />
+    </shortcut>
+</shortcuts>

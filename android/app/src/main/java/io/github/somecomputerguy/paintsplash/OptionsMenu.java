@@ -1459,6 +1459,8 @@ final class OptionsMenu extends Dialog {
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
         group(R.string.opt_group_files);
         submenu(R.string.opt_check_files, R.string.opt_check_files_hint, "", () -> GameCheck.ask(a, null));
+        if (MainActivity.safeStart) submenu(R.string.opt_normal_restart, R.string.opt_normal_restart_hint, "", a::askSwitchSafe);
+        else submenu(R.string.opt_safe_restart, R.string.opt_safe_restart_hint, "", a::askSwitchSafe);
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_remove_game, R.string.opt_remove_game_hint, R.string.remove_game_go, a::askRemoveGame);
     }

@@ -620,6 +620,11 @@
     <string name="opt_group_files">Spieldateien</string>
     <string name="opt_check_files">Spieldateien prüfen</string>
     <string name="opt_check_files_hint">Liest alle Spieldateien und zeigt, ob welche fehlen oder beschädigt sind. Das kann einige Minuten dauern; du kannst es anhalten.</string>
+    <string name="opt_safe_restart">Im sicheren Modus neu starten</string>
+    <string name="opt_safe_restart_hint">Startet dieses eine Mal das reine Spiel: keine Bildgenerierung, keine Mods, GamePad-Bild auf Anpassen. Beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
+    <string name="opt_normal_restart">Normal neu starten</string>
+    <string name="opt_normal_restart_hint">Der sichere Modus ist an. Startet das Spiel wieder mit deinen eigenen Einstellungen.</string>
+    <string name="safe_restart_text">Ungespeicherter Fortschritt geht verloren.</string>
     <string name="check_running">Spieldateien werden geprüft...</string>
     <string name="check_ok">Alle %1$d Spieldateien sind vorhanden und unbeschädigt.</string>
     <string name="check_changed">Alle %1$d Spieldateien sind vorhanden, aber einige weichen vom Originalspiel ab. Das ist normal, wenn deine Kopie eine Mod enthält. Wenn nicht, importiere das Spiel noch einmal aus deiner ursprünglichen Spieldatei (.wua).</string>

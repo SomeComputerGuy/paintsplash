@@ -611,6 +611,11 @@
     <string name="opt_group_files">Spelbestanden</string>
     <string name="opt_check_files">Spelbestanden controleren</string>
     <string name="opt_check_files_hint">Leest alle spelbestanden en laat zien of er iets ontbreekt of beschadigd is. Dit kan een paar minuten duren; je kunt het stoppen.</string>
+    <string name="opt_safe_restart">Herstarten in veilige modus</string>
+    <string name="opt_safe_restart_hint">Start deze ene keer het gewone spel: geen framegeneratie, geen mods, GamePad-beeld op Passend. Bij de volgende start gelden je eigen instellingen weer.</string>
+    <string name="opt_normal_restart">Normaal herstarten</string>
+    <string name="opt_normal_restart_hint">De veilige modus is aan. Start het spel opnieuw met je eigen instellingen.</string>
+    <string name="safe_restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="check_running">Spelbestanden controleren...</string>
     <string name="check_ok">Alle %1$d spelbestanden zijn er en zijn onbeschadigd.</string>
     <string name="check_changed">Alle %1$d spelbestanden zijn er, maar sommige wijken af van het originele spel. Dat is normaal als je kopie een mod bevat. Zo niet, importeer het spel dan opnieuw vanuit je originele spelbestand (.wua).</string>

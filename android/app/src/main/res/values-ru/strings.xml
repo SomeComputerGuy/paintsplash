@@ -608,6 +608,11 @@
     <string name="opt_group_files">Файлы игры</string>
     <string name="opt_check_files">Проверить файлы игры</string>
     <string name="opt_check_files_hint">Читает все файлы игры и показывает, нет ли недостающих или повреждённых. Это может занять несколько минут; проверку можно остановить.</string>
+    <string name="opt_safe_restart">Перезапустить в безопасном режиме</string>
+    <string name="opt_safe_restart_hint">Один раз запускает обычную игру: без генерации кадров и модов, с картинкой GamePad в режиме «Вписать». Ваши настройки вернутся при следующем запуске.</string>
+    <string name="opt_normal_restart">Перезапустить как обычно</string>
+    <string name="opt_normal_restart_hint">Включён безопасный режим. Перезапускает игру с вашими настройками.</string>
+    <string name="safe_restart_text">Несохранённый прогресс теряется.</string>
     <string name="check_running">Проверка файлов игры...</string>
     <string name="check_ok">Все файлы игры (%1$d) на месте и не повреждены.</string>
     <string name="check_changed">Все файлы игры (%1$d) на месте, но некоторые отличаются от оригинала. Это нормально, если в вашей копии есть мод. Если нет, импортируйте игру снова из исходного файла игры (.wua).</string>

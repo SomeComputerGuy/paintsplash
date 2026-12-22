@@ -611,6 +611,11 @@
     <string name="opt_group_files">Ficheiros do jogo</string>
     <string name="opt_check_files">Verificar ficheiros do jogo</string>
     <string name="opt_check_files_hint">Lê todos os ficheiros do jogo e mostra se falta algum ou se está danificado. Pode demorar alguns minutos; podes parar.</string>
+    <string name="opt_safe_restart">Reiniciar em modo seguro</string>
+    <string name="opt_safe_restart_hint">Arranca desta vez o jogo original: sem geração de fotogramas, sem mods, imagem do GamePad em Ajustar. As definições próprias voltam no arranque seguinte.</string>
+    <string name="opt_normal_restart">Reiniciar normalmente</string>
+    <string name="opt_normal_restart_hint">O modo seguro está ativo. Arranca o jogo de novo com as definições próprias.</string>
+    <string name="safe_restart_text">O progresso não guardado perde-se.</string>
     <string name="check_running">A verificar os ficheiros do jogo...</string>
     <string name="check_ok">Os %1$d ficheiros do jogo estão todos presentes e intactos.</string>
     <string name="check_changed">Os %1$d ficheiros do jogo estão todos presentes, mas alguns são diferentes do jogo original. É normal se a tua cópia tiver um mod. Se não tiver, importa o jogo de novo a partir do teu ficheiro original do jogo (.wua).</string>
