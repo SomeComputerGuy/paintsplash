@@ -46,7 +46,7 @@ std::string text(const Bytes& b, uint64_t at) {
     return std::string(b.begin() + at, b.begin() + end);
 }
 constexpr float kNowhere = -1000, kBeside = 20;
-constexpr int32_t kKeptFlags = 20000;
+constexpr int32_t kKeptFlags = 20000, kPassingScores = 0xE18;
 
 bool starts(const std::string& s, const char* with) { return s.compare(0, strlen(with), with) == 0; }
 std::string lower(std::string s) {
@@ -600,6 +600,11 @@ constexpr Key kKeyPeople[] = {
     {"Fld_G3_KinopioGoal", "Dot_RCK", "gs_g3_rescueprogress_flg=1", 'R'},
     {"Fld_G4_WideDepth", "RCK_R_01", "gs_g4_fufu_redrescuekinopio_flg=0-3"},
     {"Fld_G4_NarrowDepth", "RCK_R_02", "gs_g4_trapezeredrescuekinopio_flg=0"},
+    {"Fld_TN_RedArea", "PKY_DEMO", "gs_tn_openingseq_flg=3", 'p'},
+    {"Fld_GB_CircusTent", "HEI_Usher", "gf_gb_joinallrescue_flg !gf_gb_circustent_isopened", 'g'},
+    {"Fld_YB_ReceptionDesk", "ReceptHEI", "!gf_yb_rece1_flg !gf_yb_bossbattlewin_flg !gf_ext_gety_penkistar", 'y'},
+    {"Fld_YB_ElevatorHall", "ElvHEI", "gf_yb_rece1_flg !cf_yb_elevator_flg !gf_yb_bossbattlewin_flg !gf_ext_gety_penkistar", 'y'},
+    {"Fld_B4_BaseGate", "ShopMUC", "!gf_b4_quizfirstclear_flg cs_b4_makecardsetforquiz_flg=0-1 | !gf_b4_quizfirstclear_flg cs_b4_makecardsetforquiz_flg=7 | !gf_b4_quizfirstclear_flg cs_b4_makecardsetforquiz_flg=10", 's'},
 };
 
 struct Hider {
@@ -1344,9 +1349,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     std::map<std::string, int32_t> flags, scores;
     {
         Elf e(unpacked(data + "data_switch_data.elf.lz"));
-        for (auto [table, to] : {std::pair{"gfSwitchTable__4data", &flags}, {"cfSwitchTable__4data", &flags}, {"gsSwitchTable__4data", &scores}}) {
+        for (auto [table, to] : {std::pair{"gfSwitchTable__4data", &flags}, {"cfSwitchTable__4data", &flags}, {"gsSwitchTable__4data", &scores}, {"csSwitchTable__4data", &scores}}) {
             Elf::Symbol s = e.symbol(table);
-            const int32_t first = table[0] == 'c' ? kKeptFlags : 0;
+            const int32_t first = table[0] != 'c' ? 0 : to == &scores ? kPassingScores : kKeptFlags;
             for (uint32_t i = 0; i + 8 <= s.size; i += 8) to->emplace(lower(e.string(s.at + i)), first + (int32_t)e.word(s.at + i + 4));
         }
     }

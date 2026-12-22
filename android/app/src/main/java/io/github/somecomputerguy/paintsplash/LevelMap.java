@@ -316,7 +316,7 @@ final class LevelMap {
         int value(int n) {
             if (n == VERSION) return version();
             if (n >= RESCUE) return b.getInt(SCORES + TEAMS + 16 * ((n - RESCUE) / 64) + 4 * ((n - RESCUE) % 64 / 16)) >> 2 * ((n - RESCUE) % 16) & 3;
-            if (n >= SCORE) return n - SCORE < SCORE_BYTES ? raw[SCORES + n - SCORE] & 255 : -1;
+            if (n >= SCORE) return n - SCORE < SCORE_BYTES ? raw[SCORES + n - SCORE] & 255 : n - SCORE < SCORE_BYTES + PEOPLE - FLAGS ? raw[FLAGS + n - SCORE - SCORE_BYTES] & 255 : -1;
             return flag(n) ? 1 : 0;
         }
 

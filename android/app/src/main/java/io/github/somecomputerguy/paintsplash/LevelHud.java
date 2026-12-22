@@ -28,6 +28,8 @@ final class LevelHud {
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", SAVE = "SavePin_Head", BONUS = "Bln.19";
+    private static final String FIGURE_KINDS = "gysp";
+    private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}};
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -564,12 +566,13 @@ final class LevelHud {
         want.add(new String[] {"Pnl/PNL_Fld", CARD});
         want.add(new String[] {"Fld/" + newIcon(gameDir, language), NEW});
         for (String l : LAYERS) want.add(new String[] {"WorldTran/" + code + "_" + l, code + "_" + l});
+        for (LevelMap.Room r : s.map.rooms) for (LevelMap.Person p : r.people.values()) if (figure(p.kind) != null && !want.contains(figure(p.kind))) want.add(figure(p.kind));
         String paper = AREAS.indexOf(code.charAt(0)) >= 0 ? code.charAt(0) + "1_Bg" : code + "_Bg";
         want.add(new String[] {"WorldTran/" + paper, paper});
         File dir = new File(files, "level_map/v" + VERSION + "/" + code);
         String[] file = new String[want.size()], texture = new String[file.length], paths = new String[file.length];
         for (int i = 0; i < file.length; i++) {
-            file[i] = UI + want.get(i)[0];
+            file[i] = (want.get(i)[0].startsWith("Character/") ? "Graphics/" : UI) + want.get(i)[0];
             texture[i] = want.get(i)[1];
             paths[i] = gameDir + "/content/" + file[i] + ".bfres.lz";
         }
@@ -582,7 +585,7 @@ final class LevelHud {
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
-                if (b == null && (t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
+                if (b == null && (t.startsWith("Pera_Albedo") || t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
                 if (b == null) return null;
                 s.art.put(t, trim(t.equals(HEART) ? heart(b) : b));
             }
@@ -1518,6 +1521,11 @@ final class LevelHud {
         return i < 0 ? null : "Bln." + "001238".charAt(i);
     }
 
+    private static String[] figure(char kind) {
+        int i = FIGURE_KINDS.indexOf(kind);
+        return i < 0 ? null : FIGURES[i];
+    }
+
     private void drawRoom(Canvas c, Scene s, float u, float dt) {
         Plan p = room;
         open(c, MARGIN, ROOM_Y, right() - MARGIN, ROOM_H);
@@ -1731,7 +1739,11 @@ final class LevelHud {
         return null;
     }
 
-    private String sign(LevelMap.Person who) { return who == null || !who.matters(state) ? null : toad(who.kind); }
+    private String sign(LevelMap.Person who) {
+        if (who == null || !who.matters(state)) return null;
+        String[] figure = figure(who.kind);
+        return figure == null ? toad(who.kind) : scene.art.containsKey(figure[1]) ? figure[1] : null;
+    }
 
     private boolean sought(LevelMap.Room r) {
         if (r != here) {
