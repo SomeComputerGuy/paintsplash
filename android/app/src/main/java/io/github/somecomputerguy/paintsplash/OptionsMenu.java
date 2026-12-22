@@ -859,8 +859,7 @@ final class OptionsMenu extends Dialog {
         lp.rightMargin = px(10);
         GameUi.OutlinedText b = iconButton(art, desc, run);
         row.addView(b, lp);
-        row.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT && b.requestFocus());
-        b.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT && row.requestFocus());
+        ((OptionRow) row).reach(b);
         return b;
     }
 
@@ -873,13 +872,13 @@ final class OptionsMenu extends Dialog {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, valueH());
         lp.rightMargin = px(10);
         row.addView(b, lp);
-        row.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT && b.requestFocus());
-        b.setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT && row.requestFocus());
-        if (state == MenuRules.RUMBLE_ACTIVE) return;
+        if (state == MenuRules.RUMBLE_ACTIVE) {
+            ((OptionRow) row).reach(b);
+            return;
+        }
         b.setEnabled(false);
         b.setFocusable(false);
         b.setAlpha(0.4f);
-        row.setOnKeyListener(null);
     }
 
     private void deleteRow(int label, int hint, int go, Runnable ask) {
@@ -1212,7 +1211,7 @@ final class OptionsMenu extends Dialog {
             });
             r.addView(save, blp);
         } else {
-            r.addView(new View(getContext()), blp);
+            r.addView(new android.widget.Space(getContext()), blp);
         }
         TextView load = smallButton(a.getString(R.string.opt_slot_load), used && compatible, v -> {
             if (pausedGame) {
@@ -1819,7 +1818,7 @@ final class OptionsMenu extends Dialog {
     static final float ROW_TITLE = 22, ROW_HINT = 17, HEAD_SIZE = 24, HEAD_SIZE_BIG = 26, ROW_GAP = 8, SECTION_GAP = 16, INDENT = 28;
 
     private LinearLayout rowText(String label, String hint) {
-        LinearLayout r = new LinearLayout(getContext());
+        LinearLayout r = new OptionRow(getContext(), px(ROW_GAP));
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(px(16), px(10), px(16), px(10));
         r.setMinimumHeight(px(58));
