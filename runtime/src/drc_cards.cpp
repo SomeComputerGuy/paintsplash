@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "card_layout.h"
+#include "drc_screen.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -17,6 +18,7 @@ constexpr float kOpenFrames = 10;
 constexpr uint32_t kMenuOpen = 2;
 
 float g_opened = 0, g_width = 0, g_height = 0;
+View g_view = View::Menu;
 bool g_active = false;
 Scale g_part, g_card, g_backdrop;
 
@@ -34,16 +36,17 @@ bool menu_cards() {
 void set_scales() {
     float a = card_layout::picture_aspect(g_opened, g_width, g_height);
     g_part = card_layout::part(a, 1);
-    g_card = card_layout::card(View::Menu, a, 1);
+    g_card = card_layout::card(g_view, a, 1);
     g_backdrop = card_layout::backdrop(a, 1);
     g_active = g_opened > 0 && a != card_layout::kGameAspect;
 }
 
-enum class Kind { Other, Parts, TopBar, Cursor };
+enum class Kind { Other, Parts, TopBar, Cursor, Whole };
 
 Kind kind_of(uint32_t layout) {
     static const struct { const char* file; Kind kind; } kFiles[] = {
-        {"Fld/PanelLayoutDRC.bfres", Kind::Parts}, {"Fld/Tab.bfres", Kind::TopBar}, {"Btl/CurPnl.bfres", Kind::Cursor}};
+        {"Fld/PanelLayoutDRC.bfres", Kind::Parts}, {"Fld/Tab.bfres", Kind::TopBar}, {"Btl/CurPnl.bfres", Kind::Cursor},
+        {"Btl/LayoutDrc.bfres", Kind::Parts}, {"Btl/AC.bfres", Kind::Whole}};
     const char* path = text(ld32(layout + 8));
     if (strncmp(path, "Graphics/UI/", 12)) return Kind::Other;
     for (const auto& f : kFiles)
@@ -55,6 +58,7 @@ Scale part_scale(uint32_t node) {
     const char* name = text(ld32(ld32(node + 0xC) + 0xE0));
     if (!strcmp(name, "l_Bg")) return g_backdrop;
     if (!strcmp(name, "l_PnlSpace")) return g_card;
+    if (!strcmp(name, "l_PnlSetSpace")) return {1, g_card.y};
     return g_part;
 }
 
@@ -72,15 +76,21 @@ float on_swap(bool on, float width, float height) {
     bool sized = on && width > 0 && height > 0;
     if (sized) g_width = width, g_height = height;
     else g_opened = 0;
-    if (sized && menu_cards()) g_opened = std::min(1.0f, g_opened + 1 / kOpenFrames);
-    else g_opened = std::max(0.0f, g_opened - 1 / kOpenFrames);
+    const bool menu = menu_cards();
+    if (sized && (menu || drc_screen::battle_now())) {
+        g_view = menu ? View::Menu : View::Battle;
+        g_opened = std::min(1.0f, g_opened + 1 / kOpenFrames);
+    } else {
+        g_opened = std::max(0.0f, g_opened - 1 / kOpenFrames);
+    }
     set_scales();
     return shown;
 }
 
 HLE(drc_cards, Layout) {
     if (!g_active) return;
-    if (kind_of(c->r[29]) == Kind::Cursor) scale_rows(c->r[1] + 0x40, g_card);
+    Kind kind = kind_of(c->r[29]);
+    if (kind == Kind::Cursor || kind == Kind::Whole) scale_rows(c->r[1] + 0x40, kind == Kind::Cursor ? g_card : g_part);
 }
 
 HLE(drc_cards, Part) {

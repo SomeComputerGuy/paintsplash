@@ -11,6 +11,7 @@
 namespace drc_screen {
 namespace {
 std::atomic<float> g_now{-1.0f};
+std::atomic<bool> g_battle{false};
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -33,6 +34,7 @@ Cover read() {
         if (!strstr(n, "drc") || !strncmp(n, "fade_camera_drc", 15)) continue;
         bool on = ld8(st + 0x1D) != 0;
         if (!strcmp(n, "camera_menu_drc_2d")) c.menuCamera = on;
+        else if (!strcmp(n, "btl_camera_drc_2d") || !strcmp(n, "btl_camera_drc_slot_2d")) c.battleCamera |= on;
         else c.otherCamera |= on;
     }
     return c;
@@ -41,14 +43,19 @@ Cover read() {
 }
 
 float kind(const Cover& c) {
-    if (!c.field || !c.coverIn || !c.menuClosed || !c.menuCamera || c.otherCamera || !std::isfinite(c.button)) return -1.0f;
+    if (!c.field || !c.coverIn || !c.menuClosed || !c.menuCamera || c.battleCamera || c.otherCamera || !std::isfinite(c.button)) return -1.0f;
     return std::clamp(c.button, 0.0f, 1.0f);
 }
+
+bool battle(const Cover& c) { return c.battleCamera && !c.otherCamera; }
 
 void on_swap() {
     Cover c = read();
     g_now.store(kind(c), std::memory_order_relaxed);
+    g_battle.store(battle(c), std::memory_order_relaxed);
 }
+
+bool battle_now() { return g_battle.load(std::memory_order_relaxed); }
 
 float now() { return g_now.load(std::memory_order_relaxed); }
 }
