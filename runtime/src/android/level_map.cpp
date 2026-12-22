@@ -200,6 +200,8 @@ Mesh collision(const Bytes& b) {
     return out;
 }
 
+constexpr const char* kVersions[] = {"", "_A", "_PM", "_A_PM", "R"};
+
 bool goal(const std::string& name) { return starts(name, "GoalStar") && name.find("MIRROR") == std::string::npos; }
 
 bool event(const std::string& way) {
@@ -937,6 +939,14 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         return room;
     };
 
+    auto whole = [&](const std::string& set) {
+        for (const char* end : {"_C", "_1F", "_2F", "_B1F", "_Async"}) {
+            const size_t n = strlen(end);
+            if (set.size() > n && !set.compare(set.size() - n, n, end) && ways.count(set.substr(0, set.size() - n))) return set.substr(0, set.size() - n);
+        }
+        return set;
+    };
+
     std::set<std::string> counted, colourless;
     {
         std::ifstream f(data + "fld/WhiteCheckPoints.txt");
@@ -954,9 +964,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     {
         Elf e(unpacked(data + "fld/data_dispos.elf.lz"));
         const char* table = "all_commonDataTbl__Q2_4data10DisposData";
-        each_room(e, table, level, 4, 0x18, [&](const std::string& r, Elf::At a) { sign(r, own[r][lower(e.string(a))] = objects[r][e.string(a)] = (int32_t)e.word(a + 4)); });
-        each_room(e, table, level, 0xC, 8, [&](const std::string& r, Elf::At a) { sign(r, things[r][e.string(a)] = (int32_t)e.word(a + 4)); });
-        each_room(e, table, level, 0x14, 0x34, [&](const std::string& r, Elf::At a) {
+        each_room(e, table, level, 4, 0x18, [&](const std::string& set, Elf::At a) { const std::string r = whole(set); sign(r, own[r][lower(e.string(a))] = objects[r][e.string(a)] = (int32_t)e.word(a + 4)); });
+        each_room(e, table, level, 0xC, 8, [&](const std::string& set, Elf::At a) { const std::string r = whole(set); sign(r, things[r][e.string(a)] = (int32_t)e.word(a + 4)); });
+        each_room(e, table, level, 0x14, 0x34, [&](const std::string& set, Elf::At a) {
+            const std::string r = whole(set);
             const std::string name = e.string(a);
             sign(r, (int32_t)e.word(a + 0x30));
             colourless.insert(r);
@@ -974,9 +985,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     {
         Elf e(unpacked(data + "fld/data_dispos_" + (strchr("RYBGOV", course[0]) ? course[0] : 'X') + ".elf.lz"));
         const char* table = "all_disposDataTbl__Q2_4data10DisposData";
-        each_room(e, table, level, 4, 312, [&](const std::string& r, Elf::At a) { people[r].push_back({e.string(a), e.string(a + 4), point(e, a + 12)}); });
-        each_room(e, table, level, 0xC, 108, [&](const std::string& r, Elf::At a) { solids[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), -1, point(e, a + 0x14)}); });
-        each_room(e, table, level, 0x14, 64, [&](const std::string& r, Elf::At a) { items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), (int32_t)e.word(a + 0x38)}); });
+        each_room(e, table, level, 4, 312, [&](const std::string& set, Elf::At a) { const std::string r = whole(set); people[r].push_back({e.string(a), e.string(a + 4), point(e, a + 12)}); });
+        each_room(e, table, level, 0xC, 108, [&](const std::string& set, Elf::At a) { const std::string r = whole(set); solids[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), -1, point(e, a + 0x14)}); });
+        each_room(e, table, level, 0x14, 64, [&](const std::string& set, Elf::At a) { const std::string r = whole(set); items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), (int32_t)e.word(a + 0x38)}); });
     }
 
     std::set<int32_t> cards;
@@ -1018,7 +1029,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         Room room;
         room.id = id;
-        for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
+        for (const char* end : kVersions)
             if (auto f = signs.find(id + end); f != signs.end()) room.signs.insert(room.signs.end(), f->second.begin(), f->second.end());
         auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0, When when = When(1)) {
             if (p.y > -500 || kind == Spot) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
@@ -1037,8 +1048,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         }
         auto star = [&](const std::string& name, Point p, float angle) {
             size_t c = name.find_first_not_of('_', 8);
-            auto f = objects[id].find(name);
-            mark(Star, p, f == objects[id].end() ? -1 : f->second, angle, c != std::string::npos && strchr("RBYGOV", name[c]) ? name[c] : course[0]);
+            int32_t taken = -1;
+            for (const char* end : kVersions)
+                if (auto f = objects[id + end].find(name); taken < 0 && f != objects[id + end].end()) taken = f->second;
+            mark(Star, p, taken, angle, c != std::string::npos && strchr("RBYGOV", name[c]) ? name[c] : course[0]);
         };
         std::map<std::string, Point> at;
         std::set<std::string> rides;
@@ -1092,10 +1105,17 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 mark(Exit, p->second, -1, outward(w.name, w.angle), 0, opens(w.name));
             }
         }
-        for (const Placed& p : solids[id])
-            if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
-        for (const Placed& p : items[id])
-            if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos && things[id].count(p.name)) mark(Thing, p.at, things[id][p.name]);
+        for (const char* end : kVersions)
+            for (const Placed& p : solids[id + end])
+                if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
+        std::set<int32_t> found;
+        for (const char* end : kVersions)
+            for (const Placed& p : items[id + end]) {
+                const bool european = p.id.size() > 3 && !p.id.compare(p.id.size() - 3, 3, "_EU");
+                if (!starts(p.id, "REAL_") || p.id.find("DEMO") != std::string::npos || !things[id + end].count(p.name)) continue;
+                if (starts(p.id, "REAL_WASHER") && european != starts(language, "EU_")) continue;
+                if (const int32_t f = things[id + end][p.name]; f < 0 || found.insert(f).second) mark(Thing, p.at, f);
+            }
         constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM", "R"};
         bool together = id == "Fld_OB_StartingStation";
         for (const char* end : kGroups)
@@ -1116,7 +1136,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto heals = [&](const std::string& person, Point p, const std::string& when) { room.healing.push_back({person, {p.x, p.y, p.z}, rules(when, flag, score)}); };
         for (const Heals& h : kHeals)
             if (id == h.room) heals(h.what, *h.what ? Point{0, kNowhere, 0} : h.at, h.when);
-        for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
+        for (const char* end : kVersions)
             for (const Placed& p : items[id + end]) {
                 if (!starts(p.id, "IC_HEART")) continue;
                 When when(1);
