@@ -21,6 +21,7 @@
 #include <sstream>
 
 #include "decode.h"
+#include "fences.h"
 #include "locals.h"
 #include "ppc.h"
 
@@ -211,6 +212,7 @@ private:
                 B.SetInsertPoint(llvm::BasicBlock::Create(C, "", F));  // unreachable code after a jump
             }
             if (H.sites.count(a)) B.CreateCall(external("site_" + sym(a)), {c});
+            if (auto f = fences.find(a); f != fences.end()) call_op(f->second, 0, a);
             instruction(a, P.word(a));
             if (!fastTo) S.instructions++;  // (a function split in two: counted once)
         }
@@ -243,6 +245,7 @@ private:
     llvm::LLVMContext& C;
     const Program& P;
     const Hooks& H;
+    const std::map<uint32_t, const char*> fences = task_done_fences();
     EmitStats& S;
     llvm::IRBuilder<> B;
     llvm::PointerType* ptrTy;
