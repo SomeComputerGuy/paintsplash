@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="opt_jump_button">Controllerknop</string>
-    <string name="opt_jump_button_hint">De controllerknop hiervoor. Gebruikt het spel die al, dan gaat de actie van het spel naar een andere knop.</string>
-    <string name="opt_jump_clash">%1$s drukt %2$s in het spel in. Met %3$s er ook op zou het beide doen.</string>
-    <string name="opt_jump_clash_move">Verplaatsen: %1$s gaat naar %2$s.</string>
-    <string name="opt_jump_clash_nofree">Er blijft geen vrije controllerknop over voor %1$s.</string>
-    <string name="opt_jump_move">Verplaatsen</string>
     <string name="controller_pro">Wii U Pro-controller</string>
     <string name="controls_classic">Klassiek</string>
     <string name="controls_flexible">Flexibel</string>
@@ -57,7 +51,7 @@
     <string name="opt_buttons_custom">Aangepast</string>
     <string name="opt_buttons_default">Standaard</string>
     <string name="opt_buttons_hint">Welke controllerknop welke Wii U-knop indrukt</string>
-    <string name="opt_buttons_note">Kies een Wii U-knop en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke Wii U-knop een knop houdt. Langzaam lopen vraagt het eerst voordat het een knop neemt die het spel tijdens het spelen gebruikt. Home / Guide en Select ingedrukt houden openen altijd het menu. In het menu werken knoppen altijd op positie.</string>
+    <string name="opt_buttons_note">Kies een Wii U-knop en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke Wii U-knop een knop houdt. Home / Guide en Select ingedrukt houden openen altijd het menu. In het menu werken knoppen altijd op positie.</string>
     <string name="opt_buttons_press">Druk de controllerknop in voor %1$s (nu: %2$s).\n\nHome / Guide of Annuleren houdt het zoals het is.</string>
     <string name="opt_buttons_reset">Naar standaard terugzetten</string>
     <string name="cs_title">Controller instellen</string>
@@ -141,10 +135,6 @@
     <string name="opt_layout_hint">Inzet: het andere beeld klein in een hoek. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
     <string name="opt_leave_state">Save state bij verlaten van de app</string>
     <string name="opt_leave_state_hint">Bewaart waar je was als Android het spel sluit terwijl het op de achtergrond draait</string>
-    <string name="opt_slow_walk">Langzaam lopen (ingedrukt houden)</string>
-    <string name="opt_slow_walk_hint">Langzaam lopen zolang je de controllerknop ervan ingedrukt houdt</string>
-    <string name="opt_slow_walk_share">Loopsnelheid</string>
-    <string name="opt_slow_walk_share_hint">Hoe snel je loopt terwijl de knop Langzaam lopen ingedrukt is</string>
     <string name="opt_skip_fade">Openingsovergang overslaan</string>
     <string name="opt_skip_fade_hint">Het titelbeeld verschijnt meteen in plaats van langzaam in te faden. Werkt na een herstart.</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>

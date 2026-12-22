@@ -3,12 +3,6 @@
      here are shown in English (values/strings.xml). Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="opt_jump_button">Botón del mando</string>
-    <string name="opt_jump_button_hint">El botón del mando para esto. Si el juego ya lo usa, su acción pasa a otro botón.</string>
-    <string name="opt_jump_clash">%1$s pulsa %2$s en el juego. Con %3$s también, haría las dos cosas.</string>
-    <string name="opt_jump_clash_move">Mover: %1$s pasa a %2$s.</string>
-    <string name="opt_jump_clash_nofree">No queda ningún botón del mando libre para %1$s.</string>
-    <string name="opt_jump_move">Mover</string>
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Clásico</string>
     <string name="controls_flexible">Flexible</string>
@@ -60,7 +54,7 @@
     <string name="opt_buttons_custom">Personalizado</string>
     <string name="opt_buttons_default">Predeterminado</string>
     <string name="opt_buttons_hint">Qué botón del mando pulsa qué botón de Wii U</string>
-    <string name="opt_buttons_note">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Caminar despacio pregunta antes de quedarse con un botón que el juego usa al jugar. Home / Guide y mantener Select siempre abren el menú. En el menú, los botones funcionan siempre según su posición.</string>
+    <string name="opt_buttons_note">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Home / Guide y mantener Select siempre abren el menú. En el menú, los botones funcionan siempre según su posición.</string>
     <string name="opt_buttons_press">Pulsa el botón del mando para %1$s (ahora: %2$s).\n\nHome / Guide o Cancelar lo deja como está.</string>
     <string name="opt_buttons_reset">Restablecer predeterminados</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -145,10 +139,6 @@
     <string name="opt_layout_hint">Recuadro: la otra imagen pequeña en una esquina. GamePad en +: pulsa + para verlo. Bajo demanda: un botón en pantalla lo muestra.</string>
     <string name="opt_leave_state">Guardar estado al salir de la app</string>
     <string name="opt_leave_state_hint">Conserva tu sitio si Android cierra el juego mientras está en segundo plano</string>
-    <string name="opt_slow_walk">Caminar despacio (mantener)</string>
-    <string name="opt_slow_walk_hint">Camina despacio mientras mantienes su botón del mando</string>
-    <string name="opt_slow_walk_share">Velocidad al caminar</string>
-    <string name="opt_slow_walk_share_hint">Lo rápido que caminas mientras mantienes el botón de Caminar despacio</string>
     <string name="opt_skip_fade">Saltar el fundido inicial</string>
     <string name="opt_skip_fade_hint">La imagen del título aparece al instante en vez de aparecer poco a poco. Se aplica tras reiniciar.</string>
     <string name="opt_cs_task_perf">Corrección de espera de CPU</string>

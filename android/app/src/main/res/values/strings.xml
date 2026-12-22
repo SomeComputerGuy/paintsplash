@@ -4,12 +4,6 @@
      strings_more.xml. Corrections are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="opt_jump_button">Controller button</string>
-    <string name="opt_jump_button_hint">The controller button for this. If the game already uses it, the game\'s action moves to another button.</string>
-    <string name="opt_jump_clash">%1$s presses %2$s in the game. With %3$s on it as well, it would do both.</string>
-    <string name="opt_jump_clash_move">Move: %1$s goes to %2$s.</string>
-    <string name="opt_jump_clash_nofree">No free controller button is left for %1$s.</string>
-    <string name="opt_jump_move">Move</string>
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Classic</string>
     <string name="controls_flexible">Flexible</string>
@@ -61,7 +55,7 @@
     <string name="opt_buttons_custom">Custom</string>
     <string name="opt_buttons_default">Default</string>
     <string name="opt_buttons_hint">Which controller button presses which Wii U button</string>
-    <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Slow walk asks before it takes a button the game uses while playing. Home / Guide and holding Select always open the menu. In the menu, buttons always work by position.</string>
+    <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Home / Guide and holding Select always open the menu. In the menu, buttons always work by position.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
     <string name="opt_buttons_reset">Reset to default</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -147,10 +141,6 @@
     <string name="opt_layout_hint">Inset: the other picture small in a corner. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
     <string name="opt_leave_state">Save state when leaving the app</string>
     <string name="opt_leave_state_hint">Keeps your place if Android closes the game while it\'s in the background</string>
-    <string name="opt_slow_walk">Slow walk (hold)</string>
-    <string name="opt_slow_walk_hint">Walk slowly while you hold its controller button</string>
-    <string name="opt_slow_walk_share">Walking speed</string>
-    <string name="opt_slow_walk_share_hint">How fast you walk while the Slow walk button is held</string>
     <string name="opt_skip_fade">Skip the opening fade</string>
     <string name="opt_skip_fade_hint">The title picture appears at once instead of slowly fading in. Applies after a restart.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>

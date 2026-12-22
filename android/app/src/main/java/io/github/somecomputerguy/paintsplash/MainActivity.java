@@ -1703,8 +1703,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls == null) return;
         // − only swapped the TV and GamePad pictures (the GamePad is the only controller now): never sent
         int b = (controls.buttons() | mapper.padButtons | mapper.keyButtons | padButtons()) & ~Native.MINUS;
-        final boolean slowHeld = (b & Native.SLOW) != 0;  // slow walk's own input (below; never the game's)
-        b &= ~Native.SLOW;
         // + (touch or controller) shows or hides the full GamePad picture, unless the GamePad has a
         // display of its own: there + goes to the game
         if (!drcOnOwnDisplay() && !screenRemote()) {
@@ -1718,11 +1716,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX(), padHost != null ? padAxis(padHost.rx) : 0);
         float ry = pick(controls.stickY(1), mapper.ry, mapper.keyRY(), padHost != null ? padAxis(padHost.ry) : 0);
         if (mapper.keyLX() != 0 && mapper.keyLY() != 0) { lx *= 0.7071f; ly *= 0.7071f; }
-        if (slowHeld && prefs.getBoolean("slow_walk", false)) {  // slow walk held: the left stick reaches only its share
-            float k = prefs.getInt("slow_walk_share", 30) / 100f;
-            lx *= k;
-            ly *= k;
-        }
         Native.setPad(b, lx, ly, rx, ry);
     }
 
@@ -2180,12 +2173,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         savePadMap();
     }
 
-    /** Jump anywhere's / the moon jump's controller button (InputMapper.assignOwn) */
-    void assignOwnButton(int ownIndex, int code, boolean remove) {
-        mapper.assignOwn(ownIndex, code, remove);
-        savePadMap();
-    }
-
     // Each controller keeps its own assignment (pad_map@<InputDevice descriptor>, its name at pad_name@...); one
     // without starts from pad_map (the one assignment of the builds before, else the default), as does editing with
     // no controller connected. The map in use is the controller's last used, else the first connected one's.
@@ -2593,8 +2580,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
         }, 200);
     }
-
-    static final int[] SLOW_WALK_SHARES = {10, 20, 30, 40, 50, 60, 70, 80, 90};  // Controls > Slow walk: the stick's reach, percent
 
     void pickArchiveFiles() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);

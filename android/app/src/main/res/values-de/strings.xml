@@ -3,12 +3,6 @@
      here are shown in English (values/strings.xml). Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="opt_jump_button">Controller-Taste</string>
-    <string name="opt_jump_button_hint">Die Controller-Taste dafür. Nutzt das Spiel sie schon, wandert seine Aktion auf eine andere Taste.</string>
-    <string name="opt_jump_clash">%1$s drückt im Spiel %2$s. Mit %3$s darauf würde sie beides tun.</string>
-    <string name="opt_jump_clash_move">Verschieben: %1$s kommt auf %2$s.</string>
-    <string name="opt_jump_clash_nofree">Für %1$s ist keine Controller-Taste mehr frei.</string>
-    <string name="opt_jump_move">Verschieben</string>
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Klassisch</string>
     <string name="controls_flexible">Flexibel</string>
@@ -60,7 +54,7 @@
     <string name="opt_buttons_custom">Eigene</string>
     <string name="opt_buttons_default">Standard</string>
     <string name="opt_buttons_hint">Welche Controller-Taste welche Wii-U-Taste drückt</string>
-    <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Langsam gehen fragt nach, bevor es eine Taste nimmt, die das Spiel beim Spielen nutzt. Home / Guide und Select gedrückt halten öffnen immer das Menü. Im Menü gelten die Tasten immer nach ihrer Position.</string>
+    <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide und Select gedrückt halten öffnen immer das Menü. Im Menü gelten die Tasten immer nach ihrer Position.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -145,10 +139,6 @@
     <string name="opt_layout_hint">Klein: das andere Bild klein in einer Ecke. GamePad auf +: + drücken, um es zu sehen. Bei Bedarf: eine Bildschirmtaste zeigt es.</string>
     <string name="opt_leave_state">Speicherstand beim Verlassen der App</string>
     <string name="opt_leave_state_hint">Behält deinen Platz, falls Android das Spiel im Hintergrund schließt</string>
-    <string name="opt_slow_walk">Langsam gehen (halten)</string>
-    <string name="opt_slow_walk_hint">Langsam gehen, solange du seine Controller-Taste hältst</string>
-    <string name="opt_slow_walk_share">Gehtempo</string>
-    <string name="opt_slow_walk_share_hint">Wie schnell du gehst, solange die Taste für Langsam gehen gehalten wird</string>
     <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
     <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>

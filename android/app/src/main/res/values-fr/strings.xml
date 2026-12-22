@@ -3,12 +3,6 @@
      here are shown in English (values/strings.xml). Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="opt_jump_button">Bouton de la manette</string>
-    <string name="opt_jump_button_hint">Le bouton de la manette pour cela. Si le jeu l\'utilise déjà, son action passe sur un autre bouton.</string>
-    <string name="opt_jump_clash">%1$s appuie sur %2$s dans le jeu. Avec %3$s en plus, il ferait les deux.</string>
-    <string name="opt_jump_clash_move">Déplacer : %1$s passe sur %2$s.</string>
-    <string name="opt_jump_clash_nofree">Aucun bouton de manette n\'est libre pour %1$s.</string>
-    <string name="opt_jump_move">Déplacer</string>
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Classique</string>
     <string name="controls_flexible">Flexible</string>
@@ -60,7 +54,7 @@
     <string name="opt_buttons_custom">Personnalisé</string>
     <string name="opt_buttons_default">Par défaut</string>
     <string name="opt_buttons_hint">Quel bouton de la manette appuie sur quel bouton Wii U</string>
-    <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Marcher lentement demande avant de prendre un bouton que le jeu utilise en jouant. Home / Guide et un appui long sur Select ouvrent toujours le menu. Dans le menu, les boutons fonctionnent toujours selon leur position.</string>
+    <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Home / Guide et un appui long sur Select ouvrent toujours le menu. Dans le menu, les boutons fonctionnent toujours selon leur position.</string>
     <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
     <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -145,10 +139,6 @@
     <string name="opt_layout_hint">Incrusté : l\'autre image en petit dans un coin. GamePad sur + : appuyez sur + pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>
     <string name="opt_leave_state">État en quittant l\'application</string>
     <string name="opt_leave_state_hint">Garde votre place si Android ferme le jeu pendant qu\'il est en arrière-plan</string>
-    <string name="opt_slow_walk">Marcher lentement (maintenir)</string>
-    <string name="opt_slow_walk_hint">Marcher lentement tant que vous maintenez son bouton de manette</string>
-    <string name="opt_slow_walk_share">Vitesse de marche</string>
-    <string name="opt_slow_walk_share_hint">La vitesse de marche tant que le bouton Marcher lentement est maintenu</string>
     <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>

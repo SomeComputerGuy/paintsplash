@@ -8,7 +8,6 @@ final class Native {
     static final int PLUS = 0x0008, MINUS = 0x0004, HOME = 0x0002;
     static final int UP = 0x0200, DOWN = 0x0100, LEFT = 0x0800, RIGHT = 0x0400;
     static final int STICK_R = 0x00020000, STICK_L = 0x00040000;
-    static final int SLOW = 0x00400000;
 
     static native String checkGame(String gameDir);
     static native void setCrashInfo(String section, String text);

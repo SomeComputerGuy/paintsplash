@@ -8,15 +8,12 @@ final class InputMapper {
     int padButtons, keyButtons;
 
     static final int[] WIIU = {Native.A, Native.B, Native.X, Native.Y, Native.L, Native.R, Native.ZL, Native.ZR,
-            Native.MINUS, Native.PLUS, Native.STICK_L, Native.STICK_R, Native.UP, Native.DOWN, Native.LEFT, Native.RIGHT,
-            Native.SLOW};
-    static final int OWN_SLOW = 16, WIIU_COUNT = 16;
+            Native.MINUS, Native.PLUS, Native.STICK_L, Native.STICK_R, Native.UP, Native.DOWN, Native.LEFT, Native.RIGHT};
     static final int[] DEFAULT_MAP = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_Y,
             KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2,
             KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
             KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-            0};
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
     final int[] map = DEFAULT_MAP.clone();
     // the controller's printed letters (ControllerSetup asks for them, pad_letters@<descriptor>): the key codes of the
     // buttons printed A, B, X, Y; null: not known (the names then by position, as on the Wii U). Some controllers
@@ -119,9 +116,11 @@ final class InputMapper {
     void loadMap(String s) {
         System.arraycopy(DEFAULT_MAP, 0, map, 0, map.length);
         String[] f = s == null ? new String[0] : s.split(",");
-        if (f.length == WIIU_COUNT || f.length == map.length) {
+        if (f.length == map.length || f.length == map.length + 1) {
             try {
-                for (int i = 0; i < f.length; i++) map[i] = Integer.parseInt(f[i].trim());
+                for (int i = 0; i < map.length; i++) map[i] = Integer.parseInt(f[i].trim());
+                for (int i = 0; i < map.length && f.length > map.length; i++)
+                    if (map[i] == 0) { map[i] = Integer.parseInt(f[map.length].trim()); break; }
             } catch (NumberFormatException e) {
                 System.arraycopy(DEFAULT_MAP, 0, map, 0, map.length);
             }
@@ -152,22 +151,6 @@ final class InputMapper {
         recompute();
     }
 
-    static boolean own(int i) { return i >= WIIU_COUNT; }
-
-    /** the Wii U buttons (indices) on controller button `code` that our own input there would clash with */
-    java.util.List<Integer> clashes(int code) {
-        java.util.List<Integer> l = new java.util.ArrayList<>();
-        for (int j = 0; j < WIIU_COUNT; j++)
-            if (map[j] == code) l.add(j);
-        return l;
-    }
-
-    int moveTarget(int i, int code) {
-        int old = map[i];
-        if (old != 0 && old != code) return old;
-        return freeButton(code);
-    }
-
     private int freeButton(int except) {
         for (int c : DEFAULT_MAP) {
             if (c == except || c == 0) continue;
@@ -177,17 +160,6 @@ final class InputMapper {
             if (free) return c;
         }
         return 0;
-    }
-
-    void assignOwn(int i, int code, boolean remove) {
-        java.util.List<Integer> moving = clashes(code);
-        int target = remove || moving.isEmpty() ? 0 : moveTarget(i, code);
-        if (target != 0)
-            for (int j = 0; j < WIIU_COUNT; j++)
-                if (map[j] == target) map[j] = code;
-        for (int j : moving) map[j] = target;
-        map[i] = code;
-        recompute();
     }
 
     void preset(boolean letters) {

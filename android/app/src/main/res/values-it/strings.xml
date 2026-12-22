@@ -3,12 +3,6 @@
      here are shown in English (values/strings.xml). Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="opt_jump_button">Tasto del controller</string>
-    <string name="opt_jump_button_hint">Il tasto del controller per questo. Se il gioco lo usa già, la sua azione passa a un altro tasto.</string>
-    <string name="opt_jump_clash">%1$s preme %2$s nel gioco. Con anche %3$s farebbe entrambe le cose.</string>
-    <string name="opt_jump_clash_move">Sposta: %1$s va su %2$s.</string>
-    <string name="opt_jump_clash_nofree">Non resta nessun tasto del controller libero per %1$s.</string>
-    <string name="opt_jump_move">Sposta</string>
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Classico</string>
     <string name="controls_flexible">Flessibile</string>
@@ -60,7 +54,7 @@
     <string name="opt_buttons_custom">Personalizzati</string>
     <string name="opt_buttons_default">Predefiniti</string>
     <string name="opt_buttons_hint">Quale tasto del controller preme quale tasto Wii U</string>
-    <string name="opt_buttons_note">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Cammina piano chiede prima di prendere un tasto che il gioco usa durante il gioco. Home / Guide e tenere premuto Select aprono sempre il menu. Nel menu i tasti funzionano sempre in base alla posizione.</string>
+    <string name="opt_buttons_note">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide e tenere premuto Select aprono sempre il menu. Nel menu i tasti funzionano sempre in base alla posizione.</string>
     <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
     <string name="opt_buttons_reset">Ripristina predefiniti</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -145,10 +139,6 @@
     <string name="opt_layout_hint">Riquadro: l\'altra immagine piccola in un angolo. GamePad su +: premi + per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
     <string name="opt_leave_state">Stato all\'uscita dall\'app</string>
     <string name="opt_leave_state_hint">Mantiene il punto in cui eri se Android chiude il gioco mentre è in background</string>
-    <string name="opt_slow_walk">Cammina piano (tieni premuto)</string>
-    <string name="opt_slow_walk_hint">Cammina piano finché tieni premuto il suo tasto del controller</string>
-    <string name="opt_slow_walk_share">Velocità del passo</string>
-    <string name="opt_slow_walk_share_hint">Quanto veloce cammini mentre tieni premuto il tasto Cammina piano</string>
     <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
     <string name="opt_skip_fade_hint">L\'immagine del titolo appare subito invece di comparire lentamente in dissolvenza. Ha effetto dopo un riavvio.</string>
     <string name="opt_cs_task_perf">Correzione attesa CPU</string>

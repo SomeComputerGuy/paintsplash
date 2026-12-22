@@ -228,7 +228,7 @@ final class ControllerSetup {
         // the Wii U buttons no controller button presses
         StringBuilder off = new StringBuilder();
         String[] wiiu = a.getResources().getStringArray(R.array.wiiu_buttons);
-        for (int j = 0; j < InputMapper.WIIU_COUNT; j++)
+        for (int j = 0; j < InputMapper.WIIU.length; j++)
             if (m.map[j] == 0) off.append(off.length() == 0 ? "" : ", ").append(wiiu[j]);
         if (off.length() > 0) {
             TextView r = new TextView(a);
@@ -280,7 +280,7 @@ final class ControllerSetup {
     private String gameNames(InputMapper m, int code) {
         String[] wiiu = a.getResources().getStringArray(R.array.wiiu_buttons);
         StringBuilder b = new StringBuilder();
-        for (int j = 0; j < InputMapper.WIIU_COUNT; j++) {
+        for (int j = 0; j < InputMapper.WIIU.length; j++) {
             if (m.map[j] != code) continue;
             if (b.length() > 0) b.append(" · ");
             b.append(wiiu[j]);
@@ -351,7 +351,7 @@ final class ControllerSetup {
             InputMapper m = a.inputMapper();
             String[] shortWiiu = {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "−", "+", "L3", "R3", "▲", "▼", "◀", "▶"};
             StringBuilder b = new StringBuilder();
-            for (int j = 0; j < InputMapper.WIIU_COUNT; j++)
+            for (int j = 0; j < InputMapper.WIIU.length; j++)
                 if (m.map[j] == code) b.append(b.length() > 0 ? "+" : "").append(shortWiiu[j]);
             return b.length() == 0 ? "—" : b.toString();
         }

@@ -3,12 +3,6 @@
      Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="opt_jump_button">Кнопка геймпада</string>
-    <string name="opt_jump_button_hint">Кнопка геймпада для этого. Если игра уже её использует, действие игры переходит на другую кнопку.</string>
-    <string name="opt_jump_clash">%1$s нажимает в игре %2$s. Если повесить на неё ещё и %3$s, она будет делать и то и другое.</string>
-    <string name="opt_jump_clash_move">Переместить: %1$s перейдёт на %2$s.</string>
-    <string name="opt_jump_clash_nofree">Для %1$s не осталось свободной кнопки геймпада.</string>
-    <string name="opt_jump_move">Переместить</string>
     <string name="controller_pro">Wii U Pro Controller</string>
     <string name="controls_classic">Классика</string>
     <string name="controls_flexible">Гибкие</string>
@@ -60,7 +54,7 @@
     <string name="opt_buttons_custom">Свои</string>
     <string name="opt_buttons_default">По умолчанию</string>
     <string name="opt_buttons_hint">Какая кнопка геймпада нажимает какую кнопку Wii U</string>
-    <string name="opt_buttons_note">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. «Медленный шаг» спрашивает, прежде чем занять кнопку, которую игра использует во время игры. Home / Guide и удержание Select всегда открывают меню. В меню кнопки всегда работают по расположению.</string>
+    <string name="opt_buttons_note">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide и удержание Select всегда открывают меню. В меню кнопки всегда работают по расположению.</string>
     <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
     <string name="opt_buttons_reset">Сбросить на умолчания</string>
     <!-- the controller setup (ControllerSetup) -->
@@ -145,10 +139,6 @@
     <string name="opt_layout_hint">Внутри: другая картинка маленькой в углу. GamePad на +: нажмите +, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
     <string name="opt_leave_state">Сохранять состояние при выходе</string>
     <string name="opt_leave_state_hint">Сохраняет место в игре, если Android закроет её в фоне</string>
-    <string name="opt_slow_walk">Медленный шаг (удерживать)</string>
-    <string name="opt_slow_walk_hint">Медленный шаг, пока удерживается его кнопка геймпада</string>
-    <string name="opt_slow_walk_share">Скорость шага</string>
-    <string name="opt_slow_walk_share_hint">Скорость ходьбы, пока удерживается кнопка «Медленный шаг»</string>
     <string name="opt_skip_fade">Пропускать плавное появление заставки</string>
     <string name="opt_skip_fade_hint">Титульная картинка появляется сразу, а не проявляется медленно. Вступает в силу после перезапуска.</string>
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>

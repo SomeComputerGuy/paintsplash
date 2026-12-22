@@ -1642,21 +1642,6 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_mods);
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
-        boolean slow = a.prefs.getBoolean("slow_walk", false);
-        toggle(R.string.opt_slow_walk, R.string.opt_slow_walk_hint, slow, on -> {
-            a.prefs.edit().putBoolean("slow_walk", on).apply();
-            fill();
-        });
-        if (slow) {
-            indentNext = true;
-            ownButtonRow(InputMapper.OWN_SLOW);
-            String[] shares = new String[MainActivity.SLOW_WALK_SHARES.length];
-            for (int k = 0; k < shares.length; k++) shares[k] = MainActivity.SLOW_WALK_SHARES[k] + "%";
-            int cur = java.util.Arrays.binarySearch(MainActivity.SLOW_WALK_SHARES, a.prefs.getInt("slow_walk_share", 30));
-            indentNext = true;
-            choice(R.string.opt_slow_walk_share, R.string.opt_slow_walk_share_hint, shares, Math.max(cur, 0),
-                    k -> a.prefs.edit().putInt("slow_walk_share", MainActivity.SLOW_WALK_SHARES[k]).apply());
-        }
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
         pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
@@ -2018,20 +2003,6 @@ final class OptionsMenu extends Dialog {
         }
     };
 
-    private void ownButtonRow(int own) {
-        InputMapper m = a.inputMapper();
-        LinearLayout r = rowText(a.getString(R.string.opt_jump_button), a.getString(R.string.opt_jump_button_hint));
-        buttonValue(r, m.map[own]);
-        r.setOnClickListener(x -> pickButton(own, buttonNames()[own]));
-    }
-
-    private String[] buttonNames() {
-        String[] wiiu = a.getResources().getStringArray(R.array.wiiu_buttons);
-        String[] n = java.util.Arrays.copyOf(wiiu, InputMapper.WIIU.length);
-        n[InputMapper.OWN_SLOW] = a.getString(R.string.opt_slow_walk);
-        return n;
-    }
-
     private void buttonValue(LinearLayout r, int code) {
         if (gameStyle) {
             GameUi.OutlinedText b = valueButton(InputMapper.shortName(code), false, true);
@@ -2053,30 +2024,10 @@ final class OptionsMenu extends Dialog {
                 .message(a.getString(R.string.opt_buttons_press, name, InputMapper.buttonName(m.map[i])))
                 .button(R.string.opt_cancel, null)
                 .captureButton(code -> {
-                    java.util.List<Integer> clash = InputMapper.own(i) ? m.clashes(code) : java.util.Collections.emptyList();
-                    if (clash.isEmpty()) {
-                        if (InputMapper.own(i)) a.assignOwnButton(i, code, false);
-                        else a.assignButton(i, code);
-                        fill();
-                        return;
-                    }
-                    askClash(i, name, code, clash);
+                    a.assignButton(i, code);
+                    fill();
                 })
                 .show();
-    }
-
-    private void askClash(int i, String name, int code, java.util.List<Integer> clash) {
-        InputMapper m = a.inputMapper();
-        String[] names = buttonNames();
-        StringBuilder w = new StringBuilder();
-        for (int j : clash) w.append(w.length() == 0 ? "" : ", ").append(names[j]);
-        int target = m.moveTarget(i, code);
-        String msg = a.getString(R.string.opt_jump_clash, InputMapper.buttonName(code), w, name);
-        msg += "\n\n" + (target != 0 ? a.getString(R.string.opt_jump_clash_move, w, InputMapper.buttonName(target))
-                : a.getString(R.string.opt_jump_clash_nofree, w));
-        GameDialog d = new GameDialog(getContext()).title(name).message(msg);
-        if (target != 0) d.button(R.string.opt_jump_move, () -> { a.assignOwnButton(i, code, false); fill(); });
-        d.button(R.string.opt_cancel, null).show();
     }
 
     private void buttonsPage() {
@@ -2084,9 +2035,8 @@ final class OptionsMenu extends Dialog {
         String pad = a.padName();
         note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
         InputMapper m = a.inputMapper();
-        String[] names = buttonNames();
+        String[] names = a.getResources().getStringArray(R.array.wiiu_buttons);
         for (int i = 0; i < InputMapper.WIIU.length; i++) {
-            if (i == InputMapper.OWN_SLOW && !a.prefs.getBoolean("slow_walk", false)) continue;
             final int n = i;
             LinearLayout r = rowText(names[i], null);
             buttonValue(r, m.map[i]);
