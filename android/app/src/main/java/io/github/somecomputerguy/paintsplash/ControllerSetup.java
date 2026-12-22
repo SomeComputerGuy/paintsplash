@@ -268,17 +268,17 @@ final class ControllerSetup {
             shoulder(c, KeyEvent.KEYCODE_BUTTON_R2, 670, 30, sony ? "R2" : "RT", false);
             shoulder(c, KeyEvent.KEYCODE_BUTTON_R1, 670, 84, sony ? "R1" : "RB", false);
             // d-pad
-            dpad(c, KeyEvent.KEYCODE_DPAD_UP, 250, 205, 0, -1);
-            dpad(c, KeyEvent.KEYCODE_DPAD_DOWN, 250, 295, 0, 1);
-            dpad(c, KeyEvent.KEYCODE_DPAD_LEFT, 205, 250, -1, 0);
-            dpad(c, KeyEvent.KEYCODE_DPAD_RIGHT, 295, 250, 1, 0);
+            dpad(c, KeyEvent.KEYCODE_DPAD_UP, 250, 235, 0, -1);
+            dpad(c, KeyEvent.KEYCODE_DPAD_DOWN, 250, 325, 0, 1);
+            dpad(c, KeyEvent.KEYCODE_DPAD_LEFT, 205, 280, -1, 0);
+            dpad(c, KeyEvent.KEYCODE_DPAD_RIGHT, 295, 280, 1, 0);
             // face buttons
             for (int code : InputMapper.FACE_CODES) {
                 switch (a.inputMapper().placeOf(code)) {
-                    case InputMapper.NORTH: face(c, code, 750, 180, 0, -1); break;
-                    case InputMapper.SOUTH: face(c, code, 750, 320, 0, 1); break;
-                    case InputMapper.WEST: face(c, code, 680, 250, -1, 0); break;
-                    default: face(c, code, 820, 250, 1, 0); break;
+                    case InputMapper.NORTH: face(c, code, 750, 210, 0, -1); break;
+                    case InputMapper.SOUTH: face(c, code, 750, 350, 0, 1); break;
+                    case InputMapper.WEST: face(c, code, 680, 280, -1, 0); break;
+                    default: face(c, code, 820, 280, 1, 0); break;
                 }
             }
             // Select / Start
@@ -351,7 +351,7 @@ final class ControllerSetup {
             c.drawCircle(X(ux), Y(uy), 33 * k, p);
             if (sony) symbol(c, code, X(ux), Y(uy));
             else text(c, faceLetter(code, InputMapper.isNintendo(dev)), X(ux), Y(uy), 34, 0xFFFFFFFF, true);
-            tagAt(c, code, ux + dx * 85, uy + dy * 70);
+            tagAt(c, code, ux + dx * 85, uy + dy * 57);
         }
 
         // ✕ ○ □ △ in their colours
