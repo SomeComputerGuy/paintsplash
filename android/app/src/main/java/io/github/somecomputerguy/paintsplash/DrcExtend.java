@@ -134,10 +134,9 @@ final class DrcExtend {
         private static float toward(float v, float target, float by) { return v < target ? Math.min(target, v + by) : Math.max(target, v - by); }
     }
 
-    static void colour(MenuArt.Space s, float rainbow, float since, float[] out) {
-        java.util.Arrays.fill(out, 0, 6, 0f);
+    static void colour(MenuArt.Space s, float[] level, float rainbow, float since, float[] out) {
         float w = ease(rainbow);
-        MenuArt.sample(s, 0, 0, 1 - w, out);
+        for (int i = 0; i < 6; i++) out[i] = (1 - w) * level[i];
         MenuArt.sample(s, 1, Math.max(0, since) * FPS, w, out);
     }
 
@@ -354,6 +353,7 @@ final class DrcExtend {
         private MenuArt.Art look;
         private final float[] pic = new float[4], uv = new float[2], colours = new float[6];
         private final Motion motion = new Motion();
+        private final LevelColour.Ease level = new LevelColour.Ease();
         private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Touch touch;
         private final Settings settings;
@@ -384,6 +384,7 @@ final class DrcExtend {
                 cacheFill.setShader(null);
                 space.discardDisplayList();
                 motion.reset();
+                level.reset();
                 end();
                 setVisibility(GONE);
                 return;
@@ -391,6 +392,7 @@ final class DrcExtend {
             if (art != a) {
                 a = art;
                 motion.reset();
+                level.reset();
                 fill.setShader(shader = shader(art.space));
                 cacheFill.setShader(cacheShader = shader(art.space));
                 space.discardDisplayList();
@@ -506,11 +508,12 @@ final class DrcExtend {
             if (w == 0 || h == 0) return;
             if (o == null) o = DrcExtend.layout(w, h);
             long now = SystemClock.uptimeMillis();
-            float t = (now - start) / 1000f, screen = Native.drcScreen();
-            motion.step(screen, Math.min(0.1f, (now - last) / 1000f), t);
+            float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), screen = Native.drcScreen();
+            motion.step(screen, dt, t);
             last = now;
             if (motion.shown <= 0 && pointer != -1) end();
-            colour(a.space, motion.rainbow, t - motion.rainbowFrom, colours);
+            level.step(Native.levelCourse(), dt, a.space.colours[0]);
+            colour(a.space, level.now, motion.rainbow, t - motion.rainbowFrom, colours);
             float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
             System.arraycopy(spaceKey, 0, lastKey, 0, SPACE_KEY);
             System.arraycopy(colours, 0, spaceKey, 0, 6);

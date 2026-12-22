@@ -19,6 +19,7 @@
 #include "runtime.h"
 #include "../no_destroy.h"
 #include "../drc_screen.h"
+#include "../level.h"
 #include "../savestate.h"
 #include <unistd.h>
 #include "mem_writes.h"
@@ -947,6 +948,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     }
     wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
     drc_screen::on_swap();
+    level::on_swap();
     emit_host(OP_SWAP, {});
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);

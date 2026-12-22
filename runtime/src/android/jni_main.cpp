@@ -22,6 +22,7 @@
 #include "../state_id.h"
 #include "../crash_info.h"
 #include "../drc_screen.h"
+#include "../level.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
 #include "../packs.h"
@@ -607,6 +608,7 @@ JNI_FN(void, setTvPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_tv_physi
 JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
 JNI_FN(float, drcScreen)(JNIEnv*, jclass) { return drc_screen::now(); }
+JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
     float x = u, y = v;
     if (!aspect::drc_touch(u, v, gfx::drc_picture_aspect(), x, y)) down = false;  // empty space
