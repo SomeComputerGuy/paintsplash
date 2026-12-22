@@ -18,6 +18,6 @@ private:
     uint32_t rgb_ = 0;
 };
 
-void on_swap();
+void on_swap(char scene);
 uint32_t next();
 }

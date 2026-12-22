@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "drc_start.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -46,9 +47,10 @@ uint32_t Fade::step(const Seen& s) {
     return (uint32_t)std::lround(255 * dark_) << 24 | rgb_;
 }
 
-void on_swap() {
+void on_swap(char scene) {
     static Fade fade;
-    g_next = fade.step(read());
+    static drc_start::Start start;
+    g_next = start.step(scene, fade.step(read()));
 }
 
 uint32_t next() { return g_next >> 24 ? g_next : 0; }

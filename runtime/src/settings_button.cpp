@@ -19,12 +19,15 @@ bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 
 uint32_t follow(uint32_t p, uint32_t at) { return ok(p) ? ld32(p + at) : 0; }
 
 Seen read(uint32_t state) {
-    const uint32_t mgr = ld32(kScenes), name = follow(follow(mgr, 0x44), 0);
-    Seen s{.state = state, .otherCamera = drc_screen::other_now()};
-    if (name >= 0x10000000 && name < mem::kMem2End - 0x40) s.scene = (char)ld8(name);
-    if (s.scene == 'C') s.map = follow(follow(follow(follow(follow(mgr, 0x4C), 0x48), 0x10), 0x48), 4);
+    Seen s{.scene = scene(), .state = state, .otherCamera = drc_screen::other_now()};
+    if (s.scene == 'C') s.map = follow(follow(follow(follow(follow(ld32(kScenes), 0x4C), 0x48), 0x10), 0x48), 4);
     return s;
 }
+}
+
+char scene() {
+    const uint32_t name = follow(follow(ld32(kScenes), 0x44), 0);
+    return name >= 0x10000000 && name < mem::kMem2End - 0x40 ? (char)ld8(name) : 0;
 }
 
 bool Rule::step(const Seen& s, double now) {

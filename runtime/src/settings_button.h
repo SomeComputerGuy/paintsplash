@@ -18,5 +18,6 @@ private:
     double since_ = -1;
 };
 
+char scene();
 bool on_swap(uint32_t state);
 }

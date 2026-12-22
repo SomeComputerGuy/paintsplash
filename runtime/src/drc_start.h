@@ -1,0 +1,27 @@
+#pragma once
+#include <cstdint>
+
+namespace drc_start {
+constexpr uint32_t kBlack = 0xFF000000;
+
+class Start {
+public:
+    uint32_t step(char scene, uint32_t veil) {
+        if (scene != 'C' && scene != 'D') {
+            waiting_ = scene != 'E' && scene != 'G';
+            dark_ = false;
+            frames_ = 0;
+        } else if (waiting_) {
+            const bool dark = veil >> 24 == 255;
+            dark_ |= dark;
+            waiting_ = dark_ ? dark : ++frames_ < kPatience;
+        }
+        return waiting_ ? kBlack : veil;
+    }
+
+private:
+    static constexpr int kPatience = 15;
+    bool waiting_ = true, dark_ = false;
+    int frames_ = 0;
+};
+}

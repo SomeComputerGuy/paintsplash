@@ -969,7 +969,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     drc_screen::on_swap();
     level::on_swap();
     title_view::on_swap();
-    drc_fade::on_swap();
+    drc_fade::on_swap(settings_button::scene());
     game_state::on_swap();
     one_picture::on_swap();
 #ifdef __ANDROID__
