@@ -113,9 +113,10 @@ std::string read_file(const std::string& path) {
 }
 
 bool write_file(const std::string& path, const std::string& s) {
-    std::ofstream f(path, std::ios::binary | std::ios::trunc);
-    f << s;
-    return f.good();
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = fwrite(s.data(), 1, s.size(), f) == s.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    return fclose(f) == 0 && ok;
 }
 
 std::string hex(const uint8_t* p, size_t n) {
@@ -373,6 +374,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
         }
         if (auto e = keep->addObjectFile(std::move(*buf))) {
             err = name + ": " + llvm::toString(std::move(e));
+            unlink((dir + "/" + name).c_str());
             return false;
         }
         objects++;

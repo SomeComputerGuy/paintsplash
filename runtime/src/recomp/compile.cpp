@@ -8,6 +8,7 @@
 #include <sys/auxv.h>
 #endif
 #include <dirent.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/statvfs.h>
@@ -231,7 +232,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             ModuleSlot& s = slots[i];
             std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
             bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, e);
-            if (ok && llvm::sys::fs::rename(tmp, path)) ok = false, e = "cannot write " + path;
+            const int fd = ok ? open(tmp.c_str(), O_RDONLY | O_CLOEXEC) : -1;
+            if (ok && (fd < 0 || fsync(fd) != 0 || llvm::sys::fs::rename(tmp, path))) ok = false, e = "cannot write " + path;
             snprintf(s.err, sizeof s.err, "%s", e.c_str());
             _exit(ok ? 0 : 1);
         }
