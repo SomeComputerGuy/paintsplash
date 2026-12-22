@@ -73,6 +73,7 @@ struct SlotInfo {
     int controller = 0;  // controls when saved: 0 unknown (older states), 1 GamePad, 2 Pro Controller
     std::string path;
     uint64_t bytes = 0;
+    uint64_t save_key = 0, order = 0;
 };
 SlotInfo slot_info(int slot);           // 1..kAllSlots
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);

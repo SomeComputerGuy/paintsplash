@@ -759,6 +759,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         dropOldSettings(prefs);
         boolean goOn = prefs.getBoolean("leave_state", false) && hasStates(play);
         long progress = goOn ? progressTime(new File(play, "save")) : 0;
+        String saveKey = goOn ? Native.saveKey(new File(play, "save").getAbsolutePath()) : "0";
         if (goOn) Native.setStartHold(true);
         else if (prefs.contains("start_fresh")) prefs.edit().remove("start_fresh").apply();
         if (!frameGenOn() || safeStart) {
@@ -785,7 +786,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (padHost != null) padHost.gameStarted();
         frontHandler.post(frontPoll);
         showCacheLoading();
-        if (goOn) continueWhereLeft(progress);
+        if (goOn) continueWhereLeft(progress, saveKey);
         updateDrcDisplay();
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver))
@@ -1390,22 +1391,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return t;
     }
 
-    static int continueSlot(String[][] slots, long progress, String skip) {
+    static int continueSlot(String[][] slots, long progress, String save, long now, String skip) {
         int newest = 0;
-        long at = 0;
+        long at = 0, last = 0;
         for (int i = 0; i < slots.length; i++) {
             long t = Long.parseLong(slots[i][5]);
-            if (slots[i][0].equals("1") && t > 0 && t >= at) {
-                newest = i + 1;
-                at = t;
-            }
+            if (!slots[i][0].equals("1") || t <= 0) continue;
+            String key = slots[i].length > 9 ? slots[i][8] : "0";
+            long order = slots[i].length > 9 ? Long.parseLong(slots[i][9]) : 0;
+            boolean known = !key.equals("0") && !save.equals("0");
+            if (known ? !key.equals(save) : t < progress || t > now) continue;
+            if (newest > 0 && (order > 0 && last > 0 ? order < last : t < at)) continue;
+            newest = i + 1;
+            at = t;
+            last = order;
         }
-        return newest == 0 || progress == 0 || at < progress || slots[newest - 1][5].equals(skip) ? 0 : slots[newest - 1][1].equals("1") ? newest : -1;
+        return newest == 0 || progress == 0 || at > now || slots[newest - 1][5].equals(skip) ? 0 : slots[newest - 1][1].equals("1") ? newest : -1;
     }
 
-    static int startSlot(SharedPreferences prefs, String[][] slots, long progress) {
+    static int startSlot(SharedPreferences prefs, String[][] slots, long progress, String save) {
         String skip = prefs.getString("start_skip", "");
-        int slot = continueSlot(slots, progress, skip);
+        int slot = continueSlot(slots, progress, save, System.currentTimeMillis() / 1000, skip);
         String state = slot > 0 ? slots[slot - 1][5] : "";
         boolean fresh = prefs.getBoolean("start_fresh", false), crashed = slot > 0 && state.equals(prefs.getString("start_trying", ""));
         if (slot > 0 && (fresh || crashed)) skip = state;
@@ -1415,7 +1421,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return slot;
     }
 
-    private void continueWhereLeft(long progress) {
+    private void continueWhereLeft(long progress, String save) {
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
             @Override
@@ -1425,7 +1431,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (st == 1) { h.postDelayed(this, 100); return; }
                 String[][] slots = new String[8][];
                 for (int i = 0; i < slots.length; i++) slots[i] = Native.saveSlotInfo(i + 1);
-                int slot = startSlot(prefs, slots, progress);
+                int slot = startSlot(prefs, slots, progress, save);
                 if (slot > 0) {
                     Native.loadState(slot);
                     android.widget.Toast.makeText(MainActivity.this, R.string.start_last_loading, android.widget.Toast.LENGTH_SHORT).show();

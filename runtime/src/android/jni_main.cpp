@@ -21,6 +21,7 @@
 #include "game_check.h"
 #include "../gameid.h"
 #include "../state_id.h"
+#include "../state_save_mark.h"
 #include "../crash_info.h"
 #include "../drc_screen.h"
 #include "../level.h"
@@ -727,7 +728,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
 // {used, compatible (2 = saved with other mod packs), time, area, controller ("", "gamepad" or "pro")} of slot 1..8
 JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     ss::SlotInfo i = ss::slot_info(slot);
-    jobjectArray a = env->NewObjectArray(8, env->FindClass("java/lang/String"), nullptr);
+    jobjectArray a = env->NewObjectArray(10, env->FindClass("java/lang/String"), nullptr);
     env->SetObjectArrayElement(a, 0, env->NewStringUTF(i.used ? "1" : "0"));
     env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : i.other_packs ? "2" : "0"));
     env->SetObjectArrayElement(a, 2, env->NewStringUTF(i.when.c_str()));
@@ -736,8 +737,11 @@ JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     env->SetObjectArrayElement(a, 5, env->NewStringUTF(std::to_string(i.created).c_str()));
     env->SetObjectArrayElement(a, 6, env->NewStringUTF(i.path.c_str()));
     env->SetObjectArrayElement(a, 7, env->NewStringUTF(std::to_string(i.bytes).c_str()));
+    env->SetObjectArrayElement(a, 8, env->NewStringUTF(std::to_string(i.save_key).c_str()));
+    env->SetObjectArrayElement(a, 9, env->NewStringUTF(std::to_string(i.order).c_str()));
     return a;
 }
+JNI_FN(jstring, saveKey)(JNIEnv* env, jclass, jstring dir) { return env->NewStringUTF(std::to_string(ss::save_key(jstr(env, dir))).c_str()); }
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { ss::request_save(slot); }
 JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { ss::request_load(slot); }
 // the picker at start: armed before start(), released by "Start game" (or by the load)

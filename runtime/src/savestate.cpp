@@ -2,6 +2,7 @@
 #include "full_state_stream.h"
 #include "state_file_section.h"
 #include "state_load_result.h"
+#include "state_save_mark.h"
 
 #ifdef __APPLE__
 #include <compression.h>
@@ -640,6 +641,19 @@ int min_headroom_mb() {
 
 // true when done (saved or failed for good); false to retry on the next frame. An auto save (quiet)
 // gives the game threads less time to reach their waits and doesn't retry: it comes again later.
+uint64_t last_order() {
+    uint64_t last = 0;
+    for (int slot = 1; slot <= kAllSlots; slot++) {
+        FILE* f = fopen(slot_path(slot).c_str(), "rb");
+        if (!f) continue;
+        FullStateHeader h{};
+        std::string why;
+        if (read_header(f, h, why)) last = std::max(last, read_save_mark(f, h).order);
+        fclose(f);
+    }
+    return last;
+}
+
 bool do_save(int slot, bool quiet) {
     auto fail = [&](const std::string& why) {
         report_done(slot, false, why);
@@ -690,8 +704,12 @@ bool do_save(int slot, bool quiet) {
     gfx::request_tv_dump(slot_path(slot, "png"), 0);
     gx2_ss_drain();
     auto payload = std::make_shared<Writer>();
-    put_section(*payload, kSecThreads, threads_w);
     Writer w;
+    static uint64_t order = last_order();
+    w.pod(SaveMark{save_key(config::save_dir), ++order});
+    put_section(*payload, kSecSaveMark, w);
+    put_section(*payload, kSecThreads, threads_w);
+    w = Writer();
     mem_ss_save(w);
     put_section(*payload, kSecHeaps, w);
     w = Writer();
@@ -1026,15 +1044,17 @@ SlotInfo slot_info(int slot) {
     info.used = true;
     info.compatible = read_header(f, h, why);
     if (info.compatible) {
-        struct Seen { time_t time; uint64_t bytes, created; std::string packs; bool same; };
+        struct Seen { time_t time; uint64_t bytes, created; std::string packs; bool same; SaveMark mark; };
         static std::mutex mu;
         static std::map<int, Seen> seen;
         std::lock_guard<std::mutex> lk(mu);
         Seen& s = seen[slot];
         if (s.time != st.st_mtime || s.bytes != info.bytes || s.created != h.created || s.packs != packs::state_key())
-            s = {st.st_mtime, info.bytes, h.created, packs::state_key(), same_packs(f, h)};
+            s = {st.st_mtime, info.bytes, h.created, packs::state_key(), same_packs(f, h), read_save_mark(f, h)};
         info.other_packs = !s.same;
         info.compatible = s.same;
+        info.save_key = s.mark.key;
+        info.order = s.mark.order;
     }
     fclose(f);
     if (info.compatible || info.other_packs || memcmp(h.magic, kPsMagic, 8) == 0) {

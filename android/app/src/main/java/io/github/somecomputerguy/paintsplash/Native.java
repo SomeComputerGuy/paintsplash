@@ -92,6 +92,7 @@ final class Native {
 
 
     static native String[] saveSlotInfo(int slot);
+    static native String saveKey(String saveDir);
     static native void saveState(int slot);
     static native void loadState(int slot);
     static native void setStartHold(boolean on);
