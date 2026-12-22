@@ -446,6 +446,7 @@ void init(const std::string& gameDir) {
         return true;
     };
     const bool builtinDone = taskPerf && builtin("patch_taskmgr.asm", kCsTaskPerfAsm, "task performance");
+    if (builtinDone) g_stateKey += "cs-task-perf\n";
     for (auto& folder : folders) {
         Status st;
         st.folder = folder;

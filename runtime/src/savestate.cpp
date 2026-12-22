@@ -492,8 +492,7 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     if (ok && !s->sections.count(kSecFiles)) { ok = false; why = "incomplete state"; }
     if (ok && !check_file_section(s->section(kSecFiles), why)) ok = false;
     if (ok && s->sections.count(kSecPacks)) {
-        const std::string saved = s->pack_key();
-        if (!saved.empty() && saved != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
+        if (s->pack_key() != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
     }
     fclose(f);
     if (!ok) return nullptr;
@@ -878,7 +877,6 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
         threads_ss_retire();  // before anything changes: they leave their host stacks
     }
     restore_memory(*s);
-    if (s->sections.count(kSecPacks) && s->pack_key().empty() && !packs::state_key().empty()) packs::apply_memory();
     load_dispatch();
     Reader r = s->section(kSecAllocs);
     {
