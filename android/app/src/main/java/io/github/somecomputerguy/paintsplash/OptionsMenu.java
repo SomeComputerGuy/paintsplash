@@ -2144,6 +2144,10 @@ final class OptionsMenu extends Dialog {
         if (gameStyle) {
             text.setPadding(px(TEXT_INSET), 0, 0, 0);
             strip(text);
+            for (LinearLayout l : new LinearLayout[] {r, text}) {
+                l.setClipChildren(false);
+                l.setClipToPadding(false);
+            }
         }
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1);
         tlp.rightMargin = px(12);
