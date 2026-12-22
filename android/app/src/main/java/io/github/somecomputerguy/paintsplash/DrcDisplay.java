@@ -454,6 +454,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (menuView != null) menuView.invalidate();
             lineChanged();
             extendChanged(extend);
+            if (extendWanted) extendView.await(lineWanted() && lineView.getVisibility() != View.VISIBLE);
         }
 
         private void extendChanged(boolean extend) {
@@ -511,6 +512,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             MenuArt.Art look = MenuArt.get();
             boolean on = lineWanted() && MenuArt.canDraw(look), in = on && lineView.getVisibility() != View.VISIBLE;
             lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);
+            if (extendWanted) extendView.await(false);
             if (lineView.getVisibility() != View.VISIBLE) extendView.behind(false);
             if (in) {
                 boolean slide = activity.inFront() && !openBefore;
@@ -610,6 +612,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (extendView != null) extendView.settingsHere(onPage, placed, extendWanted);
             extendPill = false;
             if (!menuShown) return;
+            if (extendWanted && extendView.waits()) {
+                menuPacer.next();
+                return;
+            }
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
             boolean moving = up > 0 || lineUp;
             if (!moving && extendHere && !handed) {

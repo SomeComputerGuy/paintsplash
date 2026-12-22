@@ -482,6 +482,26 @@ final class DrcExtend {
             mapChanged();
         }
 
+        private static final int WAIT_MS = 1000;
+        private boolean waiting = true, linePending;
+        private long waitUntil;
+
+        void await(boolean line) {
+            linePending = line;
+            if (!waiting) return;
+            if (waitUntil == 0) waitUntil = SystemClock.uptimeMillis() + WAIT_MS;
+            if (a == null && !behind) setVisibility(VISIBLE);
+            invalidate();
+        }
+
+        boolean waits() {
+            if (!waiting || waitUntil == 0) return false;
+            if ((a == null || linePending) && SystemClock.uptimeMillis() < waitUntil) return true;
+            waiting = false;
+            fresh = a != null;
+            return false;
+        }
+
         void mapChanged() {
             if (!behind || a == null || hud == null || getWidth() == 0) invalidate();
             else if (cover(Native.drcScreen()) && hud.ready(getWidth(), getHeight())) map = 1;
@@ -744,6 +764,11 @@ final class DrcExtend {
 
         @Override
         protected void onDraw(Canvas c) {
+            if (waits()) {
+                c.drawColor(0xFF000000);
+                pacer.next();
+                return;
+            }
             if (a == null) return;
             int w = getWidth(), h = getHeight();
             if (w == 0 || h == 0) return;
