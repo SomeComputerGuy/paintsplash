@@ -2016,6 +2016,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             autoHidden = true;
             applyControlsAppearance();
         }
+        if (controls != null) controls.controllerUsed();
     }
 
     @Override

@@ -174,7 +174,7 @@
     <string name="opt_group_delete">Apagar dados</string>
     <string name="opt_page_advanced_hint">Definições raramente precisas e apagar dados</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
-    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: só fica o botão do menu.</string>
+    <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: só aparece o botão do menu, por um momento após um toque.</string>
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Botão de menu</string>

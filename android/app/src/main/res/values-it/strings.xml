@@ -178,7 +178,7 @@
     <string name="opt_group_delete">Elimina dati</string>
     <string name="opt_page_advanced_hint">Impostazioni usate di rado ed eliminazione dei dati</string>
     <string name="opt_onscreen">Comandi su schermo</string>
-    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: resta solo il tasto del menu.</string>
+    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: compare solo il tasto del menu, per un attimo dopo un tocco.</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_menu_place">Tasto menu</string>

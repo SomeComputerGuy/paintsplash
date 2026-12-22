@@ -178,7 +178,7 @@
     <string name="opt_group_delete">Daten löschen</string>
     <string name="opt_page_advanced_hint">Selten gebrauchte Einstellungen und Daten löschen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
-    <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: nur die Menütaste bleibt.</string>
+    <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: nur die Menütaste erscheint, kurz nach einer Berührung.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Menütaste</string>

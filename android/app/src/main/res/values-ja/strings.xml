@@ -178,7 +178,7 @@
     <string name="opt_group_delete">データの削除</string>
     <string name="opt_page_advanced_hint">めったに使わない設定とデータの削除</string>
     <string name="opt_onscreen">タッチボタン</string>
-    <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」はメニューボタンだけ残ります。</string>
+    <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」はタッチした後にメニューボタンだけ少しの間表示します。</string>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
     <string name="opt_menu_place">メニューボタン</string>

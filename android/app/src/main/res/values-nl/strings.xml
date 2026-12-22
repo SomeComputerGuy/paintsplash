@@ -174,7 +174,7 @@
     <string name="opt_group_delete">Gegevens wissen</string>
     <string name="opt_page_advanced_hint">Zelden nodige instellingen en gegevens wissen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
-    <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop blijft.</string>
+    <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop verschijnt, even na een aanraking.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_menu_place">Menuknop</string>

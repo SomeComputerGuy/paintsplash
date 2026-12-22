@@ -180,7 +180,7 @@
     <string name="opt_group_delete">Delete data</string>
     <string name="opt_page_advanced_hint">Rarely needed settings, and deleting data</string>
     <string name="opt_onscreen">On-screen controls</string>
-    <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: only the menu button stays.</string>
+    <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: only the menu button shows, for a moment after a touch.</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button</string>

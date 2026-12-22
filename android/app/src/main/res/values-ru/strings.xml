@@ -178,7 +178,7 @@
     <string name="opt_group_delete">Удаление данных</string>
     <string name="opt_page_advanced_hint">Редко нужные настройки и удаление данных</string>
     <string name="opt_onscreen">Кнопки на экране</string>
-    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: остаётся только кнопка меню.</string>
+    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: появляется только кнопка меню, ненадолго после касания.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_menu_place">Кнопка меню</string>

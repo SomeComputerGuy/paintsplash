@@ -707,6 +707,7 @@ final class ControlsView extends View {
     void setAppearance(boolean visible, float scale, float opacity) {
         if (!visible && controlsVisible) releaseControls();
         controlsVisible = visible;
+        if (visible) menuShown = true;
         this.scale = scale;
         this.opacity = opacity;
         layoutControls(getWidth(), getHeight());
@@ -789,10 +790,16 @@ final class ControlsView extends View {
     private static final long MENU_HIDE_MS = 5000;
     private boolean menuShown = true;
     private final Runnable hideMenu = () -> {
-        if (!flexible) return;
+        if (!flexible && controlsVisible) return;
         menuShown = false;
         invalidate();
     };
+
+    void controllerUsed() {
+        if (!menuShown || controlsVisible || editing) return;
+        removeCallbacks(hideMenu);
+        hideMenu.run();
+    }
 
     private boolean touched() {
         boolean wasHidden = !menuShown;

@@ -178,7 +178,7 @@
     <string name="opt_group_delete">Supprimer des données</string>
     <string name="opt_page_advanced_hint">Réglages rarement utiles et suppression de données</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
-    <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : seul le bouton de menu reste.</string>
+    <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : seul le bouton de menu apparaît, un moment après un toucher.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Bouton de menu</string>
