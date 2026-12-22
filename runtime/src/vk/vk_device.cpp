@@ -2190,21 +2190,24 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
+    const bool noClear = g_sc.passNoClear && g_sc.pipelineNoClear && idx < g_sc.fbsNoClear.size();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     VkRenderPassBeginInfo rb{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    rb.renderPass = g_sc.pass;
-    rb.framebuffer = g_sc.fbs[idx];
+    rb.renderPass = noClear ? g_sc.passNoClear : g_sc.pass;
+    rb.framebuffer = noClear ? g_sc.fbsNoClear[idx] : g_sc.fbs[idx];
     rb.renderArea = {{0, 0}, g_sc.extent};
-    rb.clearValueCount = 1;
-    rb.pClearValues = &clear;
+    if (!noClear) {
+        rb.clearValueCount = 1;
+        rb.pClearValues = &clear;
+    }
     vkCmdBeginRenderPass(cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    if (g_sc.pipeline) {
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
+    if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     float pc[8] = {0, 0, 1, 1, 0, 0, 0, 0};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
