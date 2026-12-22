@@ -32,6 +32,7 @@
 #include <array>
 #include <map>
 #include <mutex>
+#include <span>
 #include <string>
 
 #include "../disc/crypto.h"
@@ -275,8 +276,10 @@ struct Net {
     Tex* feats[kSlots][kMaxLevels][4] = {};
     Tex* out[2][kMaxOut] = {};  // generated frames, double-buffered
     std::vector<Tex*> enc[kMaxLevels][3];                 // encoder scratch (shared by the slots)
-    Tex* field[kMaxLevels][3] = {};                       // per level and head: the field it produces
-    std::vector<Tex*> scrA[kMaxLevels][3], scrB[kMaxLevels][3];  // and its scratch maps
+    struct Flow {
+        Tex* field[kMaxLevels][3] = {};                       // per level and head: the field it produces
+        std::vector<Tex*> scrA[kMaxLevels][3], scrB[kMaxLevels][3];  // and its scratch maps
+    } flow[kMaxOut];
     Tex* maskScr[2][2] = {};  // UI detection scratch
     Tex* mask[6] = {};        // where the image is static (the HUD): motion is suppressed there
     VkBuffer ubo = VK_NULL_HANDLE;
@@ -284,7 +287,7 @@ struct Net {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkImageView srcView = VK_NULL_HANDLE;
     std::vector<Pass> framePasses[kSlots];       // per slot written
-    std::vector<Pass> genPasses[kSlots];         // per slot of the newer frame
+    std::vector<Pass> genPasses[kSlots][kMaxOut];  // per slot of the newer frame, generated frame
     std::vector<Pass> blend[kSlots][2][kMaxOut];  // per slot, output parity, generated frame
     uint64_t frame = 0;                          // frames recorded since resize
     VkQueryPool queries = VK_NULL_HANDLE;        // GPU time of the network: start and end per slot
@@ -545,57 +548,55 @@ void build_passes() {
     }
 
     // ---- per generated frame: the heads, coarse to fine; then the blend
-    auto& field = g.field;
-    auto& scrA = g.scrA;
-    auto& scrB = g.scrB;
     for (uint32_t s = 0; s < kSlots; s++) {
         uint32_t ps = (s + kSlots - 1) % kSlots;  // the previous frame's slot
-        auto& P = g.genPasses[s];
-        for (int l = (int)g.levels - 1; l >= 0; l--) {
-            LevelDims d = dims(l);
-            uint32_t gx = div_up(d.fw, 8), gy = div_up(d.fh, 8);
-            bool coarsest = l == (int)g.levels - 1;
-            std::vector<const Tex*> feats;
-            for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[ps][l][i]);
-            for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[s][l][i]);
-            const Tex* c1 = coarsest ? nullptr : field[l + 1][0];
-            const Tex* c2 = l + 1 <= 2 ? field[l + 1][1] : nullptr;
-            const Tex* c3 = l + 1 <= 2 ? field[l + 1][2] : nullptr;
-            int heads = l <= 2 ? 3 : 1;
-            auto take = [](const std::vector<Tex*>& t, uint32_t n) { return std::vector<const Tex*>(t.begin(), t.begin() + n); };
-            // correlation
-            for (int hd = 0; hd < heads; hd++) {
-                std::vector<const Tex*> in = feats;
-                if (hd < 2) {
-                    in.push_back(hd == 0 ? c1 : c2);
-                    P.push_back(make_pass(v.corr, l, in, take(scrA[l][hd], v.corrOut), gx, gy));
-                } else {
-                    in.push_back(c1);
-                    in.push_back(c2);
-                    P.push_back(make_pass(v.corr3, l, in, take(scrA[l][hd], v.corr3Out), gx, gy));
-                }
-            }
-            // refinement: three layers ping-ponging, then the field
-            for (uint32_t layer = 0; layer < 4; layer++)
+        for (uint32_t k = 0; k < (uint32_t)g_cfg.multiplier - 1; k++) {
+            auto& [field, scrA, scrB] = g.flow[k];
+            auto& P = g.genPasses[s][k];
+            for (int l = (int)g.levels - 1; l >= 0; l--) {
+                LevelDims d = dims(l);
+                uint32_t gx = div_up(d.fw, 8), gy = div_up(d.fh, 8);
+                bool coarsest = l == (int)g.levels - 1;
+                std::vector<const Tex*> feats;
+                for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[ps][l][i]);
+                for (uint32_t i = 0; i < v.feats; i++) feats.push_back(g.feats[s][l][i]);
+                const Tex* c1 = coarsest ? nullptr : field[l + 1][0];
+                const Tex* c2 = l + 1 <= 2 ? field[l + 1][1] : nullptr;
+                const Tex* c3 = l + 1 <= 2 ? field[l + 1][2] : nullptr;
+                int heads = l <= 2 ? 3 : 1;
+                auto take = [](const std::vector<Tex*>& t, uint32_t n) { return std::vector<const Tex*>(t.begin(), t.begin() + n); };
+                // correlation
                 for (int hd = 0; hd < heads; hd++) {
-                    uint32_t nin = layer == 0 ? (hd < 2 ? v.corrOut : v.corr3Out) : v.headOut[hd];
-                    auto& src = (layer % 2 == 0) ? scrA[l][hd] : scrB[l][hd];
-                    auto& dst = (layer % 2 == 0) ? scrB[l][hd] : scrA[l][hd];
-                    std::vector<const Tex*> in = take(src, nin);
-                    if (layer < 3) {
-                        P.push_back(make_pass(v.head[hd][layer], l, in, take(dst, v.headOut[hd]), gx, gy));
+                    std::vector<const Tex*> in = feats;
+                    if (hd < 2) {
+                        in.push_back(hd == 0 ? c1 : c2);
+                        P.push_back(make_pass(v.corr, l, in, take(scrA[l][hd], v.corrOut), gx, gy));
                     } else {
-                        in.push_back(hd == 0 ? c1 : hd == 1 ? c2 : c3);
-                        if (hd < 2) in.push_back(g.mask[std::min(l, 5)]);  // null without UI detection: no mask
-                        P.push_back(make_pass(v.head[hd][layer], l, in, {field[l][hd]}, gx, gy));
+                        in.push_back(c1);
+                        in.push_back(c2);
+                        P.push_back(make_pass(v.corr3, l, in, take(scrA[l][hd], v.corr3Out), gx, gy));
                     }
                 }
+                // refinement: three layers ping-ponging, then the field
+                for (uint32_t layer = 0; layer < 4; layer++)
+                    for (int hd = 0; hd < heads; hd++) {
+                        uint32_t nin = layer == 0 ? (hd < 2 ? v.corrOut : v.corr3Out) : v.headOut[hd];
+                        auto& src = (layer % 2 == 0) ? scrA[l][hd] : scrB[l][hd];
+                        auto& dst = (layer % 2 == 0) ? scrB[l][hd] : scrA[l][hd];
+                        std::vector<const Tex*> in = take(src, nin);
+                        if (layer < 3) {
+                            P.push_back(make_pass(v.head[hd][layer], l, in, take(dst, v.headOut[hd]), gx, gy));
+                        } else {
+                            in.push_back(hd == 0 ? c1 : hd == 1 ? c2 : c3);
+                            if (hd < 2) in.push_back(g.mask[std::min(l, 5)]);  // null without UI detection: no mask
+                            P.push_back(make_pass(v.head[hd][layer], l, in, {field[l][hd]}, gx, gy));
+                        }
+                    }
+            }
+            for (uint32_t par = 0; par < 2; par++)
+                g.blend[s][par][k].push_back(make_pass(S_BLEND, 0, {g.frames[ps], g.frames[s], field[0][0], field[0][1], field[0][2]},
+                                                       {g.out[par][k]}, div_up(g.w, 16), div_up(g.h, 16)));
         }
-        for (uint32_t par = 0; par < 2; par++)
-            for (uint32_t k = 0; k < kMaxOut; k++)
-                if (g.out[par][k])
-                    g.blend[s][par][k].push_back(make_pass(S_BLEND, 0, {g.frames[ps], g.frames[s], field[0][0], field[0][1], field[0][2]},
-                                                           {g.out[par][k]}, div_up(g.w, 16), div_up(g.h, 16)));
     }
 }
 
@@ -614,10 +615,10 @@ void free_net() {
 
 // Records `passes` with barriers only where a pass reads or overwrites what an earlier one wrote
 // (or overwrites what it read) since the last barrier.
-void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, uint32_t frameIndex, std::vector<const Tex*>& written,
+void run(VkCommandBuffer cmd, const Pass* passes, size_t count, uint32_t frameIndex, std::vector<const Tex*>& written,
          std::vector<const Tex*>& read) {
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
-    for (const Pass& p : passes) {
+    for (const Pass& p : std::span(passes, count)) {
         bool dep = false;
         for (auto* t : p.ins) dep |= has(written, t);
         for (auto* t : p.outs) dep |= has(written, t) || has(read, t);
@@ -745,10 +746,15 @@ bool resize(uint32_t w, uint32_t h, VkImageView src) {
                 g.enc[l][layer].push_back(new_tex(layer < 2 ? d.hw : d.fw, layer < 2 ? d.hh : d.fh, VK_FORMAT_R8G8B8A8_UNORM));
         for (uint32_t hd = 0; hd < 3; hd++) {
             if (hd > 0 && l > 2) continue;  // heads 2 and 3 work on the three finest levels
-            g.field[l][hd] = new_tex(d.fw, d.fh, VK_FORMAT_R16G16B16A16_SFLOAT);
-            for (uint32_t i = 0; i < 4; i++) {
-                g.scrA[l][hd].push_back(new_tex(d.fw, d.fh, VK_FORMAT_R8G8B8A8_UNORM));
-                g.scrB[l][hd].push_back(new_tex(d.fw, d.fh, VK_FORMAT_R8G8B8A8_UNORM));
+            const uint32_t first = hd < 2 ? g.v->corrOut : g.v->corr3Out, later = g.v->headOut[hd];
+            for (int k = 0; k < g_cfg.multiplier - 1; k++) {
+                auto& f = g.flow[k];
+                auto maps = [&](std::vector<Tex*>& v, uint32_t n) {
+                    while (v.size() < n) v.push_back(new_tex(d.fw, d.fh, VK_FORMAT_R8G8B8A8_UNORM));
+                };
+                f.field[l][hd] = new_tex(d.fw, d.fh, VK_FORMAT_R16G16B16A16_SFLOAT);
+                maps(f.scrA[l][hd], std::max(first, later));
+                maps(f.scrB[l][hd], later);
             }
         }
     }
@@ -846,15 +852,18 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g.queries, 2 * s);
     }
     std::vector<const Tex*> written, read;
-    run(cmd, g.framePasses[s], 0, written, read);
+    run(cmd, g.framePasses[s].data(), g.framePasses[s].size(), 0, written, read);
     std::vector<const Image*> show;
-    if (g.frame > 0 && generate)
-        for (int k = 0; k < g_cfg.multiplier - 1; k++) {
-            // every layer warps by the timestamp: the whole estimate is per generated frame
-            run(cmd, g.genPasses[s], k + 1, written, read);
-            run(cmd, g.blend[s][par][k], k + 1, written, read);
+    if (g.frame > 0 && generate) {
+        const int made = g_cfg.multiplier - 1;
+        // every layer warps by the timestamp: the whole estimate is per generated frame
+        for (size_t i = 0; i < g.genPasses[s][0].size(); i++)
+            for (int k = 0; k < made; k++) run(cmd, &g.genPasses[s][k][i], 1, k + 1, written, read);
+        for (int k = 0; k < made; k++) {
+            run(cmd, g.blend[s][par][k].data(), g.blend[s][par][k].size(), k + 1, written, read);
             show.push_back(&g.out[par][k]->img);
         }
+    }
     if (!show.empty()) {
         std::vector<size_t> made;
         for (size_t k = 0; k < show.size(); k++) made.push_back(par * show.size() + k);
