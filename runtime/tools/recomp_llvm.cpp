@@ -19,7 +19,7 @@ static std::string slurp(const std::string& p) {
 
 int main(int argc, char** argv) {
     if (argc < 5) {
-        fprintf(stderr, "usage: %s RPX OPS_BC HOOKS_DIR OUTDIR [functions-per-module] [jobs]\n", argv[0]);
+        fprintf(stderr, "usage: %s RPX OPS_BC HOOKS_DIR OUTDIR [work-per-module] [jobs]\n", argv[0]);
         return 2;
     }
     recomp::CompileOptions opt;
@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
         opt.hooksText += slurp(hooksDir + "/" + f) + "\n# builds-reset\n";
     opt.outDir = argv[4];
     opt.cpu = "generic";
-    if (argc > 5) opt.perModule = strtoul(argv[5], nullptr, 10);
+    if (argc > 5) opt.moduleSize = strtoul(argv[5], nullptr, 10);
     if (argc > 6) opt.jobs = (unsigned)strtoul(argv[6], nullptr, 10);
     recomp::CompileResult res;
     std::string err;

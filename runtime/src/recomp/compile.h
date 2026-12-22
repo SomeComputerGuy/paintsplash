@@ -2,9 +2,7 @@
 // replacement for tools/recomp/recomp.py + the C compiler. Used by the app (first start) and by
 // runtime/tools/recomp_llvm.cpp on a PC.
 #pragma once
-#include <algorithm>
 #include <atomic>
-#include <climits>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -22,7 +20,7 @@ struct CompileOptions {
     std::string cpu;          // target CPU ("" = the host's, e.g. on the device; "generic" for a PC build)
     std::string features;     // another device's CPU features (its host_features(): code made here for it; "" = ours)
     std::string tune;         // that device's CPU model, for scheduling only ("" = generic there)
-    size_t perModule = 1500;  // guest functions per module (and object file)
+    size_t moduleSize = 0;    // the most work (work_of, compile.cpp) in a module and object file; 0: kModuleSize
     int optLevel = kDefaultOptLevel;  // LLVM -O2 or -O3
     unsigned jobs = 0;
     std::atomic<size_t>* modulesDone = nullptr;   // progress (optional)
@@ -40,27 +38,13 @@ struct CompileResult {
     std::vector<std::string> objects;  // the object files of this code, in module order
 };
 
-inline size_t clamp_per_module(size_t perModule) { return perModule ? perModule : 1500; }
-
-inline constexpr unsigned long long kJobBytes = 2461ull * 1024 * 1024 / 2;
-inline constexpr unsigned long long kReserveBytes = 3ull << 30;
+inline constexpr size_t kModuleSize = 16000;
+inline constexpr unsigned long long kModuleKB = 160 << 10, kWorkKB = 8;
 
 inline constexpr unsigned long long kFullBytes = 32ull << 20;
 inline constexpr const char* kStorageFull = "storage full";
 
-inline unsigned jobs_by_memory(unsigned long long availableBytes) {
-    unsigned long long n = availableBytes > kReserveBytes ? (availableBytes - kReserveBytes) / kJobBytes : 0;
-    return n ? (unsigned)std::min<unsigned long long>(n, UINT_MAX) : 1u;
-}
-
-inline unsigned jobs_by_ram_class(unsigned cores, unsigned long long totalBytes) {
-    if (!cores) return 1u;
-    return totalBytes < (7ull << 30) ? std::min(cores, 2u) : totalBytes < (14ull << 30) ? std::min(cores, 4u) : std::max(1u, cores - 1);
-}
-
-inline unsigned choose_jobs(unsigned cores, unsigned long long totalBytes, unsigned long long availableBytes) {
-    return std::max(1u, std::min(jobs_by_ram_class(cores, totalBytes), jobs_by_memory(availableBytes)));
-}
+inline unsigned choose_jobs(unsigned cores) { return cores > 1 ? cores - 1 : 1; }
 
 unsigned long long available_memory_bytes();
 unsigned long long total_memory_bytes();
@@ -69,9 +53,6 @@ unsigned long long total_memory_bytes();
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err);
 
 bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err);
-
-// how many modules compile_game will produce (for progress)
-size_t module_count(size_t functions, size_t perModule);
 
 // the target features compile_game uses on this device (part of the code cache's key)
 std::string host_features();

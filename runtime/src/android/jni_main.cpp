@@ -502,7 +502,7 @@ static std::string compile_code(const std::string& gameDir, const std::string& o
     opt.baseKey = recomp::code_base_key(opt.rpxPath, features);
     opt.features = features;
     opt.tune = tune;
-    opt.jobs = recomp::choose_jobs(std::thread::hardware_concurrency(), recomp::total_memory_bytes(), recomp::available_memory_bytes());
+    opt.jobs = recomp::choose_jobs(std::thread::hardware_concurrency());
     if (const char* j = getenv("PAINTSPLASH_RECOMPILE_JOBS")) {
         long jn = strtol(j, nullptr, 10);
         if (jn > 0) opt.jobs = (unsigned)(jn > INT_MAX ? INT_MAX : jn);

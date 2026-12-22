@@ -122,7 +122,7 @@ public:
         i32 = llvm::Type::getInt32Ty(C);
     }
 
-    void emit(uint32_t start) {
+    void emit(uint32_t start, bool copy = false) {
         cur = start;
         end = P.funcEnd(start);
         bool hooked = H.functions.count(start) != 0;
@@ -146,7 +146,8 @@ public:
         } else {
             emit_function(fn, nullptr);
         }
-        S.functions++;
+        if (copy) fn->setLinkage(llvm::GlobalValue::AvailableExternallyLinkage);
+        else S.functions++;
     }
 
 private:
@@ -565,6 +566,29 @@ std::string import_symbol(const Import& i) {
     return "imp_" + c_ident(lib) + "_" + c_ident(i.name);
 }
 
+std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions) {
+    constexpr uint32_t kMaxBytes = 128, kReach = 256 << 10;
+    std::set<uint32_t> seen(functions.begin(), functions.end());
+    std::vector<uint32_t> work = functions, copies;
+    while (!work.empty()) {
+        const uint32_t f = work.back(), end = prog.funcEnd(f);
+        work.pop_back();
+        for (uint32_t a = f; a < end; a += 4) {
+            const uint32_t w = prog.word(a), op = w >> 26;
+            if ((op != 18 && op != 16) || prog.importCalls.count(a) || prog.undefCalls.count(a) || prog.dataWords.count(a)) continue;
+            const uint32_t t = (uint32_t)((op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : (int32_t)a));
+            if (t >= f && t < end) continue;
+            if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t) || (t >= prog.caveLo && t < prog.caveHi)) continue;
+            if (t + kReach < functions.front() || t > functions.back() + kReach) continue;
+            if (prog.funcEnd(t) - t > kMaxBytes || hooks.functions.count(t) || !seen.insert(t).second) continue;
+            copies.push_back(t);
+            work.push_back(t);
+        }
+    }
+    std::sort(copies.begin(), copies.end());
+    return copies;
+}
+
 std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program& prog, const Hooks& hooks,
                                           const std::vector<uint32_t>& functions, const std::string& opsBitcode,
                                           const std::string& name, EmitStats& stats, std::string& err) {
@@ -581,6 +605,9 @@ std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program&
         if (!f.isDeclaration() && f.getName().starts_with("ppcop_")) f.setLinkage(llvm::GlobalValue::InternalLinkage);
     FunctionEmitter fe(*m, prog, hooks, stats);
     for (uint32_t f : functions) fe.emit(f);
+    const size_t instructions = stats.instructions, unhandled = stats.unhandled;
+    for (uint32_t f : inline_copies(prog, hooks, functions)) fe.emit(f, true);
+    stats.instructions = instructions, stats.unhandled = unhandled;
     // the slow entry copies (emit) after all the module's functions: rarely run, they stay out of the
     // way of the code that runs (functions are laid out in this order)
     std::vector<llvm::Function*> slow;

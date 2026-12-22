@@ -34,6 +34,8 @@ struct EmitStats {
     size_t functions = 0, instructions = 0, unhandled = 0;
 };
 
+std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions);
+
 // One module with the given guest functions (entries of `prog`), plus the ops.c bitcode linked in.
 // `opsBitcode`: ops.c compiled with clang -emit-llvm for the target.
 std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program& prog, const Hooks& hooks,

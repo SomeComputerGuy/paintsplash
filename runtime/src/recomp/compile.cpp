@@ -91,12 +91,18 @@ unsigned long long available_memory_bytes() { return meminfo_bytes("MemAvailable
 
 unsigned long long total_memory_bytes() { return meminfo_bytes("MemTotal"); }
 
-size_t module_count(size_t functions, size_t perModule) {
-    perModule = clamp_per_module(perModule);
-    return functions ? (functions - 1) / perModule + 1 : 0;
+namespace {
+size_t work_of(const Program& prog, uint32_t f) {
+    size_t n = 0;
+    for (uint32_t a = f, end = prog.funcEnd(f); a < end; a += 4) {
+        const uint32_t op = prog.word(a) >> 26;
+        n += op == 4 || op == 56 || op == 57 || op == 60 || op == 61 ? 16 : 1;
+    }
+    return n;
 }
 
-namespace {
+unsigned long long memory_of(size_t work) { return (kModuleKB + work * kWorkKB) << 10; }
+
 long proc_kb(pid_t pid, const char* field) {
     std::ifstream f("/proc/" + std::to_string(pid) + "/status");
     std::string line, want = std::string(field) + ":";
@@ -126,7 +132,7 @@ struct ModuleSlot {
 
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
     auto t0 = std::chrono::steady_clock::now();
-    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency(), total_memory_bytes(), available_memory_bytes());
+    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency());
     res.jobs = jobs;
     Program prog;
     if (!prog.load(opt.rpxPath, err)) return false;
@@ -141,9 +147,9 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::string features = !opt.features.empty() ? opt.features : opt.cpu.empty() ? host_features() : "";
     std::string tune = !opt.features.empty() ? opt.tune : opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
 
-    // Modules are cut at every perModule-th entry of the unpatched executable, so mod pack patches
-    // (CodePatch) change only the modules that hold patched code; code caves get modules of their own.
-    size_t perModule = clamp_per_module(opt.perModule);
+    // Modules are cut in the unpatched executable, so mod pack patches (CodePatch) change only the
+    // modules that hold patched code; code caves get modules of their own.
+    const size_t moduleSize = opt.moduleSize ? opt.moduleSize : kModuleSize;
     std::vector<uint32_t> cuts;
     {
         Program base;
@@ -153,20 +159,26 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             if (!base.load(opt.rpxPath, err)) return false;
             b = &base;
         }
-        for (size_t i = 0; i < b->entries.size(); i += perModule) cuts.push_back(b->entries[i]);
+        size_t size = 0;
+        for (uint32_t f : b->entries) {
+            const size_t n = work_of(*b, f);
+            if (cuts.empty() || size + n > moduleSize) cuts.push_back(f), size = 0;
+            size += n;
+        }
     }
     std::vector<std::vector<uint32_t>> modules(cuts.size());
-    std::vector<uint32_t> caveFuncs;
+    size_t caveSize = 0;
     for (uint32_t a : prog.entries) {
         if (a >= prog.caveLo && a < prog.caveHi) {
-            caveFuncs.push_back(a);
+            const size_t n = work_of(prog, a);
+            if (!caveSize || caveSize + n > moduleSize) modules.emplace_back(), caveSize = 0;
+            modules.back().push_back(a);
+            caveSize += n;
             continue;
         }
         auto it = std::upper_bound(cuts.begin(), cuts.end(), a);
         modules[(it == cuts.begin() ? 0 : it - cuts.begin() - 1)].push_back(a);
     }
-    for (size_t i = 0; i < caveFuncs.size(); i += perModule)
-        modules.emplace_back(caveFuncs.begin() + i, caveFuncs.begin() + std::min(caveFuncs.size(), i + perModule));
     modules.erase(std::remove_if(modules.begin(), modules.end(), [](auto& m) { return m.empty(); }), modules.end());
     std::vector<std::string> names(modules.size());
     for (size_t i = 0; i < modules.size(); i++) {
@@ -175,7 +187,9 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         auto isEntry = [&](uint32_t a) { return std::binary_search(prog.entries.begin(), prog.entries.end(), a); };
         if (getenv("PAINTSPLASH_PACK_TRACE") && atoi(getenv("PAINTSPLASH_PACK_TRACE")) && modules[i][0] >= prog.caveLo && modules[i][0] < prog.caveHi)
             d += "pack trace\n";  // emit.cpp, trace()
-        for (uint32_t f : modules[i]) {
+        std::vector<uint32_t> code = modules[i], copies = inline_copies(prog, hooks, modules[i]);
+        code.insert(code.end(), copies.begin(), copies.end());
+        for (uint32_t f : code) {
             uint32_t end = prog.funcEnd(f);
             put(f), put(end), put(prog.inText(end) && isEntry(end));
             for (uint32_t a = f; a < end; a += 4) {
@@ -199,14 +213,12 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (size_t i = 0; i < modules.size(); i++)
         if (!llvm::sys::fs::exists(opt.outDir + "/" + names[i] + ".o")) todo.push_back(i);
     if (opt.modulesTotal) *opt.modulesTotal = todo.size();
-    std::vector<unsigned long long> est(modules.size(), kJobBytes);
-    size_t allWords = 0;
-    std::vector<size_t> words(modules.size());
+    std::vector<unsigned long long> est(modules.size());
     for (size_t i = 0; i < modules.size(); i++) {
-        for (uint32_t f : modules[i]) words[i] += (prog.funcEnd(f) - f) / 4;
-        allWords += words[i];
+        size_t work = 0;
+        for (uint32_t f : modules[i]) work += work_of(prog, f);
+        est[i] = memory_of(work);
     }
-    for (size_t i = 0; allWords && i < modules.size(); i++) est[i] = (unsigned long long)((long double)kJobBytes * words[i] * modules.size() / allWords);
     std::stable_sort(todo.begin(), todo.end(), [&](size_t x, size_t y) { return est[x] > est[y]; });
     ModuleSlot* slots = nullptr;
     if (!todo.empty()) {
@@ -250,6 +262,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         most = std::max(most, (unsigned)running.size());
         return true;
     };
+    const unsigned long long total = total_memory_bytes(), reserve = std::min(3ull << 30, total / 5);
     auto fits = [&](unsigned long long more) {
         long long growth = 0, use = 0;
         for (auto& w : running) {
@@ -257,8 +270,8 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             growth += std::max(0ll, (long long)est[w.module] - rss);
             use += std::max((long long)est[w.module], rss);
         }
-        return (long long)available_memory_bytes() - growth - (long long)kReserveBytes >= (long long)more &&
-               use + (long long)more <= (long long)(total_memory_bytes() / 4);
+        return (long long)available_memory_bytes() - growth - (long long)reserve >= (long long)more &&
+               use + (long long)more <= (long long)(total / 4);
     };
     while (!failed && (!queue.empty() || !running.empty())) {
         for (size_t k = 0; k < running.size();) {
@@ -298,7 +311,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             err = kStorageFull;
         }
         const bool stopping = std::any_of(running.begin(), running.end(), [](const Worker& w) { return w.stopped; });
-        if (!failed && !stopping && running.size() > 1 && (available_memory_bytes() < kReserveBytes || memory_stall_percent() > 10)) {
+        if (!failed && !stopping && running.size() > 1 && (available_memory_bytes() < reserve || memory_stall_percent() > 10)) {
             kill(running.back().pid, SIGKILL);
             running.back().stopped = true;
             cap = std::max(1u, (unsigned)running.size() - 1);
