@@ -712,10 +712,12 @@ public final class PadActivity extends Activity {
             return;
         }
         tv = null;
+        PadService.stop(this);
+        if (motion != null) motion.stop();
+        motion = null;
+        controls = null;
         if (autoJoin) {  // waiting for a device (the screen app): back to looking, no message to answer; joined again once it is back
             Log.i(TAG, "GamePad: " + t.name + " gone (" + why + "), looking again");
-            PadService.stop(this);
-            controls = null;
             showSearch();
             return;
         }
@@ -865,6 +867,7 @@ public final class PadActivity extends Activity {
     }
 
     private void askCode(PadLink.Conn c, Tv t, boolean wrong) {
+        if (isFinishing() || conn != c || tv != t) return;
         EditText edit = new EditText(this);
         edit.setInputType(InputType.TYPE_CLASS_NUMBER);
         edit.setSingleLine(true);
@@ -902,9 +905,11 @@ public final class PadActivity extends Activity {
         shown[0] = new GameDialog(this).title(R.string.pad_code_title).message(wrong ? R.string.pad_code_wrong : R.string.pad_code_text)
                 .content(edit).top().cancelable(false)
                 .button(R.string.opt_cancel, () -> {
-                    if (tv != null) noAutoJoin.add(tv.name);
+                    noAutoJoin.add(t.name);
+                    send.post(c::close);
+                    if (tv != t) return;
                     tv = null;
-                    c.close();
+                    if (conn == c) conn = null;
                     showSearch();
                 })
                 .button(R.string.opt_ok, ok);
