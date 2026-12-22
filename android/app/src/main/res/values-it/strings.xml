@@ -680,4 +680,5 @@
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e schermi, e l\'app si riavvia. Salvataggi, stati salvati, file del gioco, mod e dispositivi associati restano. I progressi non salvati vanno persi.</string>
     <string name="reset_settings_go">Ripristina</string>
     <string name="manual_missing">Impossibile aprire il manuale: manca nella tua copia del gioco oppure questo dispositivo non ha WebView.</string>
+    <string name="mic_hold">Tieni premuto A per gridare!</string>
 </resources>

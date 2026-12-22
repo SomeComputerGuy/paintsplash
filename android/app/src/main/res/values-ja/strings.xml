@@ -674,4 +674,5 @@
     <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Mod、ペアリング済み端末は残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、この端末にWebViewがありません。</string>
+    <string name="mic_hold">Aを押し続けて大声を出そう！</string>
 </resources>

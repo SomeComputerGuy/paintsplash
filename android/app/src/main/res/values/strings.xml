@@ -666,4 +666,5 @@
     <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and displays, and the app restarts. Your saves, save states, game files, mods and paired devices stay. Unsaved progress is lost.</string>
     <string name="reset_settings_go">Reset</string>
     <string name="manual_missing">The manual can\'t be opened: your game copy has none, or this device has no WebView.</string>
+    <string name="mic_hold">Hold A to shout!</string>
 </resources>

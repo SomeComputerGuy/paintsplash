@@ -74,6 +74,8 @@ void boss_ss_save(ss::Writer& w);
 void boss_ss_load(ss::Reader& r);
 void axfx_ss_save(ss::Writer& w);
 void axfx_ss_load(ss::Reader r);
+void mic_ss_save(ss::Writer& w);
+void mic_ss_load(ss::Reader r);
 namespace gfx {
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
@@ -102,6 +104,7 @@ enum : uint32_t {
     kSecOsTime = 'OSTB',  // the calendar clock's bias (hle/os_time.h); absent in older states
     kSecBoss = 'BOSS',
     kSecAxfx = 'AXFX',
+    kSecMic = 'MIC ',
     kSecPacks = 'PACK',
     kSecSurfaces = 'SURF',
 };
@@ -740,6 +743,9 @@ bool do_save(int slot, bool quiet) {
     axfx_ss_save(w);
     put_section(*payload, kSecAxfx, w);
     w = Writer();
+    mic_ss_save(w);
+    put_section(*payload, kSecMic, w);
+    w = Writer();
     const std::string packKey = packs::state_key();
     w.bytes(packKey.data(), packKey.size());
     put_section(*payload, kSecPacks, w);
@@ -944,6 +950,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     r = s->section(kSecBoss);
     boss_ss_load(r);
     if (s->sections.count(kSecAxfx)) axfx_ss_load(s->section(kSecAxfx));
+    mic_ss_load(s->section(kSecMic));
     {  // the calendar clock continues from the state's (os_time::restored_bias)
         Reader t = s->section(kSecOsTime);
         const bool has = s->sections.count(kSecOsTime) != 0;

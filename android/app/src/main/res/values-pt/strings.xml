@@ -670,4 +670,5 @@
     <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a app reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo, mods e dispositivos emparelhados ficam. O progresso não guardado perde-se.</string>
     <string name="reset_settings_go">Repor</string>
     <string name="manual_missing">Não é possível abrir o manual: falta na tua cópia do jogo ou este dispositivo não tem WebView.</string>
+    <string name="mic_hold">Mantém A premido para gritar!</string>
 </resources>

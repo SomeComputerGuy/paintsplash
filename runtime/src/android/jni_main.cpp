@@ -131,7 +131,7 @@ void open_save_folders_to_group() {
 JavaVM* g_vm = nullptr;
 jclass g_native_class = nullptr;
 jmethodID g_request_text = nullptr;
-jmethodID g_rumble = nullptr, g_rumble_hold = nullptr, g_open_manual = nullptr;
+jmethodID g_rumble = nullptr, g_rumble_hold = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr;
 std::atomic<bool> g_started{false};
 
 std::string jstr(JNIEnv* env, jstring s) {
@@ -194,6 +194,13 @@ void open_manual(const std::string& link) {
     env->DeleteLocalRef(s);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
+
+void mic_listening(bool on) {
+    JNIEnv* env = env_for_thread();
+    if (!env || !g_mic_listening) return;
+    env->CallStaticVoidMethod(g_native_class, g_mic_listening, (jboolean)on);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
 }  // namespace jni
 
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
@@ -207,6 +214,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     g_rumble = env->GetStaticMethodID(c, "rumble", "([BI)V");
     g_rumble_hold = env->GetStaticMethodID(c, "rumbleHold", "(Z)V");
     g_open_manual = env->GetStaticMethodID(c, "openManual", "(Ljava/lang/String;)V");
+    g_mic_listening = env->GetStaticMethodID(c, "micListening", "(Z)V");
     return JNI_VERSION_1_6;
 }
 

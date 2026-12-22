@@ -680,4 +680,5 @@
     <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las pantallas, y la app se reinicia. Se conservan tus partidas, estados guardados, archivos del juego, mods y dispositivos vinculados. Se pierde el progreso no guardado.</string>
     <string name="reset_settings_go">Restablecer</string>
     <string name="manual_missing">No se puede abrir el manual: falta en tu copia del juego o este dispositivo no tiene WebView.</string>
+    <string name="mic_hold">¡Mantén A para gritar!</string>
 </resources>

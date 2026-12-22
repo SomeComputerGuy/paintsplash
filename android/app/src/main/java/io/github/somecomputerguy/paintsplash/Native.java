@@ -138,4 +138,10 @@ final class Native {
         MainActivity a = MainActivity.instance;
         if (a != null) a.runOnUiThread(() -> a.showManual(link));
     }
+
+    @SuppressWarnings("unused")
+    static void micListening(boolean on) {
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.runOnUiThread(() -> a.micListening(on));
+    }
 }

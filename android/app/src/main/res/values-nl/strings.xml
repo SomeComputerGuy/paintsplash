@@ -670,4 +670,5 @@
     <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en schermen, en de app start opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden, mods en gekoppelde apparaten blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="reset_settings_go">Herstellen</string>
     <string name="manual_missing">De handleiding kan niet worden geopend: ze ontbreekt in je spelkopie of dit apparaat heeft geen WebView.</string>
+    <string name="mic_hold">Houd A ingedrukt om te roepen!</string>
 </resources>

@@ -85,6 +85,11 @@ PadState read() {
     return s;
 }
 
+bool held(uint32_t bits) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_pad.buttons & bits;
+}
+
 static std::mutex g_prompt_mu;
 static std::function<void(bool, std::u16string)> g_prompt_done;
 

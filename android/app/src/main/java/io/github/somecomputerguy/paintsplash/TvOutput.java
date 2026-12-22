@@ -35,6 +35,9 @@ final class TvOutput implements DisplayManager.DisplayListener {
 
     boolean showing() { return window != null && window.surface != null; }
 
+    /** its window's content while the picture is there, else null */
+    android.widget.FrameLayout frame() { return showing() ? window.findViewById(android.R.id.content) : null; }
+
     Surface surface() { return window == null ? null : window.surface; }
 
     int width() { return window.w; }

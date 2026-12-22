@@ -3770,6 +3770,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         d.show();
     }
 
+    private final MicHint micHint = new MicHint();
+
+    /** the game listens to the GamePad's microphone, or stopped */
+    void micListening(boolean on) {
+        if (surface != null && surface.getParent() instanceof FrameLayout) micHint.show(pictureFrame(), on ? getString(R.string.mic_hold) : null);
+    }
+
+    private FrameLayout pictureFrame() {
+        FrameLayout tv = tvOutput != null && putDown() ? tvOutput.frame() : null;
+        return tv != null ? tv : (FrameLayout) surface.getParent();
+    }
+
     // ------------------------------------------------------------------ software keyboard
     void showTextInput(String initial, int maxLen) {
         mapper.reset();
