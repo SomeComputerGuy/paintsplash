@@ -20,7 +20,7 @@ import java.util.List;
 final class SetupPage extends FrameLayout {
     static final float GAP = 24, LEAST = 60, LOGO_TALL = 0.3f, LOGO_WIDE = 0.6f, ROW_SHARE = 0.4f;
     static final float UPRIGHT = 1.15f, UPRIGHT_LOGO = 0.95f, LOGO_LEAST = 0.92f, UPRIGHT_ROW = 0.26f, STARS_TALL = 200, PEEK_TALL = 180, PEEK_SHARE = 0.6f, ROW_MORE = 0.3f, OVER_LOGO = 0.3f, UNDER_LOGO = 0.35f;
-    private static final int CARD_WIDE = 560, BUTTON_TEXT = 17;
+    private static final int CARD_WIDE = 560, BUTTON_TEXT = 17, STRIP_TALL = 46;
 
     static final class Place {
         float k, cardTop, logoMid, logoTall, logoMost, rowScale;
@@ -78,6 +78,8 @@ final class SetupPage extends FrameLayout {
     private Place at;
     private float[] slots;
     private PaintProgressBar bar;
+    private GameUi.OutlinedText strip;
+    private TextView sentence;
     private final SetupCorners corners;
 
     private SetupPage(Context c, SetupArt.Look look) {
@@ -98,20 +100,39 @@ final class SetupPage extends FrameLayout {
 
     static SetupPage work(Context c, SetupArt.Look look, String title, TextView detail, PaintProgressBar bar, GameUi.OutlinedText stop) {
         SetupPage p = new SetupPage(c, look);
-        GameUi.OutlinedText t = new GameUi.OutlinedText(c);
-        t.setText(title);
-        t.setTextSize(18);
-        GameUi.stripButton(t);
-        t.setPadding(p.px(40), 0, p.px(40), 0);
-        p.card.addView(t, new LinearLayout.LayoutParams(-2, p.px(46)));
-        p.card.addView(detail, p.below(6));
-        bar.useMeter();
-        p.bar = bar;
-        p.card.addView(bar, p.below(2));
+        p.progress(detail, bar);
+        p.title(title, false);
         stop.setTextSize(BUTTON_TEXT);
         GameUi.gamePill(stop, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
         p.card.addView(stop, p.button(2));
         return p;
+    }
+
+    static SetupPage loading(Context c, SetupArt.Look look, TextView detail, PaintProgressBar bar) {
+        SetupPage p = new SetupPage(c, look);
+        p.progress(detail, bar);
+        return p;
+    }
+
+    private void progress(TextView detail, PaintProgressBar bar) {
+        strip = new GameUi.OutlinedText(getContext());
+        strip.setTextSize(18);
+        GameUi.stripButton(strip);
+        strip.setPadding(px(40), 0, px(40), 0);
+        card.addView(strip, new LinearLayout.LayoutParams(-2, px(STRIP_TALL)));
+        sentence = text(getContext());
+        sentence.setMinimumHeight(px(STRIP_TALL));
+        card.addView(sentence, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(detail, below(6));
+        bar.useMeter();
+        this.bar = bar;
+        card.addView(bar, below(2));
+    }
+
+    void title(String text, boolean wrap) {
+        strip.setVisibility(wrap ? GONE : VISIBLE);
+        sentence.setVisibility(wrap ? VISIBLE : GONE);
+        (wrap ? sentence : strip).setText(text);
     }
 
     static SetupPage message(Context c, SetupArt.Look look, String message, GameUi.OutlinedText... buttons) {

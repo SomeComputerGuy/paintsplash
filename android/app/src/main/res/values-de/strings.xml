@@ -413,7 +413,6 @@
     <string name="start_last_unusable">Deine letzte Sitzung lässt sich nicht laden. Das Spiel startet wie gewohnt.</string>
     <string name="quit_saving">Letzte Sitzung wird gespeichert...</string>
     <string name="opt_ok">OK</string>
-    <string name="bench_step_boot">Das Spiel startet...</string>
     <string name="packs_importing">Wird importiert...</string>
     <string name="packs_imported">Importiert:</string>
     <string name="packs_import_failed">Nicht importiert:</string>

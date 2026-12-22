@@ -399,7 +399,6 @@
     <string name="start_last_unusable">Your last session can\'t be loaded. The game starts as usual.</string>
     <string name="quit_saving">Saving the last session...</string>
     <string name="opt_ok">OK</string>
-    <string name="bench_step_boot">Starting the game...</string>
     <string name="packs_importing">Importing...</string>
     <string name="packs_imported">Imported:</string>
     <string name="packs_import_failed">Not imported:</string>

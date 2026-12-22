@@ -408,7 +408,6 @@
     <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>
     <string name="quit_saving">Laatste sessie opslaan...</string>
     <string name="opt_ok">OK</string>
-    <string name="bench_step_boot">Spel starten...</string>
     <string name="packs_importing">Importeren...</string>
     <string name="packs_imported">Geïmporteerd:</string>
     <string name="packs_import_failed">Niet geïmporteerd:</string>

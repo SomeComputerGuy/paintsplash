@@ -408,7 +408,6 @@
     <string name="start_last_unusable">前回の続きを読み込めません。いつもどおり始めます。</string>
     <string name="quit_saving">前回の続きを保存中…</string>
     <string name="opt_ok">OK</string>
-    <string name="bench_step_boot">ゲームを起動中…</string>
     <string name="packs_importing">読み込み中…</string>
     <string name="packs_imported">読み込み完了：</string>
     <string name="packs_import_failed">読み込み失敗：</string>

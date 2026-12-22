@@ -399,7 +399,6 @@
     <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса...</string>
     <string name="opt_ok">ОК</string>
-    <string name="bench_step_boot">Запуск игры...</string>
     <string name="packs_importing">Импорт...</string>
     <string name="packs_imported">Импортировано:</string>
     <string name="packs_import_failed">Не импортировано:</string>

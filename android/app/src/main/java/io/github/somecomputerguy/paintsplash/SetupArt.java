@@ -14,10 +14,12 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 final class SetupArt {
@@ -113,6 +115,40 @@ final class SetupArt {
         WORK.execute(() -> make(a, id, null));
     }
 
+    static Future<Look> kept(MainActivity a) {
+        Look now = look();
+        if (now != null || !supported()) return CompletableFuture.completedFuture(now);
+        File files = a.getFilesDir();
+        String game = a.gameDir();
+        return WORK.submit(() -> {
+            for (Map.Entry<File, String> k : keys(files, game).entrySet())
+                if (!GameIcons.marker(k.getKey()).equals(k.getValue())) return null;
+            return read(a);
+        });
+    }
+
+    static Look now(Future<Look> art) {
+        try {
+            return art.isDone() ? art.get() : null;
+        } catch (InterruptedException | ExecutionException e) {
+            return null;
+        }
+    }
+
+    private static Look read(MainActivity a) throws IOException, InterruptedException {
+        CountDownLatch loaded = new CountDownLatch(3);
+        MenuArt.prepare(a, loaded::countDown);
+        GameFont.prepare(a, loaded::countDown);
+        GameIcons.prepare(a, loaded::countDown);
+        File files = a.getFilesDir();
+        boolean lined = MenuLineup.ready(files, source(a.gameDir()));
+        if (!loaded.await(60, TimeUnit.SECONDS) || !lined) return null;
+        MenuLineup.Lineup lineup = figures(MenuLineup.dir(files));
+        MenuArt.Art art = MenuArt.get();
+        if (lineup == null || !MenuArt.canDraw(art) || GameFont.get(GameFont.POP) == null || GameIcons.get(GameIcons.VALUE) == null) return null;
+        return new Look(lineup, art.space);
+    }
+
     private static void forget() {
         MenuArt.forget();
         GameFont.forget();
@@ -128,17 +164,7 @@ final class SetupArt {
                 forget();
                 unpacked = from;
             }
-            CountDownLatch loaded = new CountDownLatch(3);
-            MenuArt.prepare(a, loaded::countDown);
-            GameFont.prepare(a, loaded::countDown);
-            GameIcons.prepare(a, loaded::countDown);
-            File files = a.getFilesDir();
-            boolean lined = MenuLineup.ready(files, source(a.gameDir()));
-            if (!loaded.await(60, TimeUnit.SECONDS) || !lined) return false;
-            MenuLineup.Lineup lineup = figures(MenuLineup.dir(files));
-            MenuArt.Art art = MenuArt.get();
-            if (lineup == null || !MenuArt.canDraw(art) || GameFont.get(GameFont.POP) == null || GameIcons.get(GameIcons.VALUE) == null) return false;
-            got = new Look(lineup, art.space);
+            if ((got = read(a)) == null) return false;
             Log.i("paintsplash", "setup art: ready after " + (SystemClock.elapsedRealtime() - start) + " ms");
             return true;
         } catch (Throwable e) {
@@ -203,13 +229,17 @@ final class SetupArt {
         return true;
     }
 
-    static void adopt(File files, File from, String game) {
+    private static Map<File, String> keys(File files, String game) {
         Map<File, String> keys = new HashMap<>();
         keys.put(MenuArt.dir(files), MenuArt.sourceKey(game));
         keys.put(MenuLineup.dir(files), MenuLineup.sourceKey(game));
         keys.put(GameFont.dir(files), GameFont.sourceKey(game));
         keys.put(GameIcons.dir(files), GameIcons.sourceKey(GameIcons.files(game + "/")));
-        for (Map.Entry<File, String> k : keys.entrySet())
+        return keys;
+    }
+
+    static void adopt(File files, File from, String game) {
+        for (Map.Entry<File, String> k : keys(files, game).entrySet())
             if (GameIcons.marker(k.getKey()).startsWith(from.getPath() + "/")) GameIcons.mark(k.getKey(), k.getValue());
     }
 }

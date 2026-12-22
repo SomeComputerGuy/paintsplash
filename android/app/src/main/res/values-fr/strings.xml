@@ -413,7 +413,6 @@
     <string name="start_last_unusable">Impossible de charger votre dernière session. Le jeu démarre comme d\'habitude.</string>
     <string name="quit_saving">Enregistrement de la dernière session...</string>
     <string name="opt_ok">OK</string>
-    <string name="bench_step_boot">Démarrage du jeu...</string>
     <string name="packs_importing">Importation...</string>
     <string name="packs_imported">Importés :</string>
     <string name="packs_import_failed">Non importés :</string>

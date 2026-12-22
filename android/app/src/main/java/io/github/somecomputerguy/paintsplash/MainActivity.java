@@ -771,6 +771,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         File base = baseDir();
         if (Os.getenv("PAINTSPLASH_CLEAR_SHADERS") != null) Backup.deleteTree(new File(getNoBackupFilesDir(), "shadercache"));
+        java.util.concurrent.Future<SetupArt.Look> art = SetupArt.kept(this);
         installShaderTemplate();
         String failedDriver = applyGpuDriver();
         try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
@@ -804,7 +805,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOptions();
         showGame();
         if (padHost != null) padHost.gameStarted();
-        showCacheLoading();
+        showCacheLoading(art);
         if (goOn) continueWhereLeft(progress, saveKey);
         updateDrcDisplay();
         if (failedDriver != null)
@@ -1321,52 +1322,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    private void showCacheLoading() {
-        if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
-        FrameLayout root = (FrameLayout) surface.getParent();
+    private LoadingPage loadingPage(SetupArt.Look look) {
+        PaintProgressBar bar = new PaintProgressBar(this);
+        if (look != null) {
+            TextView detail = SetupPage.text(this);
+            return new LoadingPage(SetupPage.loading(this, look, detail, bar), null, detail, bar);
+        }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        TextView t = cardText();
-        t.setText(R.string.cache_loading);
+        TextView t = cardText(), detail = cardText();
         box.addView(t);
-        PaintProgressBar bar = new PaintProgressBar(this);
-        bar.setMax(1000);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
         blp.gravity = Gravity.CENTER_HORIZONTAL;
         box.addView(bar, blp);
-        TextView detail = cardText();
         box.addView(detail);
         View screen = bannerScreen(box);
         screenRoot = null;
-        screen.setVisibility(View.GONE);
-        root.addView(screen, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        return new LoadingPage(screen, t, detail, bar);
+    }
+
+    private void showCacheLoading(java.util.concurrent.Future<SetupArt.Look> art) {
+        if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
+        FrameLayout root = (FrameLayout) surface.getParent(), holder = new FrameLayout(this);
+        root.addView(holder, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         final long t0 = android.os.SystemClock.uptimeMillis();
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
+            private LoadingPage page;
+
             @Override
             public void run() {
                 long[] p = Native.cacheProgress();
-                long now = android.os.SystemClock.uptimeMillis();
-                if (p[0] == 2 || screen.getParent() != root) {
-                    root.removeView(screen);
+                if (holder.getParent() != root) return;
+                if (p[0] == 2) {
+                    if (page == null) root.removeView(holder);
+                    else holder.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> root.removeView(holder));
                     return;
                 }
-                if (screen.getVisibility() != View.VISIBLE && (p[0] == 1 || p[0] == 3) && p[2] > 0
-                        && now - t0 > 300)
-                    screen.setVisibility(View.VISIBLE);
-                if (p[0] == 2 || p[0] == 0) {  // the shaders are done (or not begun): the game boots
-                    t.setText(R.string.bench_step_boot);
-                    detail.setText("");
-                    bar.setProgress(p[0] == 2 ? 1000 : 0);
-                    h.postDelayed(this, 150);
-                    return;
+                long waited = android.os.SystemClock.uptimeMillis() - t0;
+                if (LoadingPage.loading(p) && waited > 300 && (page != null || art.isDone() || waited > 2000)) {
+                    if (page == null) {
+                        page = loadingPage(SetupArt.now(art));
+                        holder.addView(page.view);
+                    }
+                    page.show(p);
                 }
-                if (p[2] > 0) {
-                    bar.setProgress((int) Math.min(1000, p[1] * 1000 / p[2]));
-                }
-                t.setText(p[0] == 3 ? R.string.headstart_building : R.string.cache_loading);
-                detail.setText(p[0] == 3 ? getString(R.string.headstart_building_detail, (int) p[3])
-                                         : getString(R.string.cache_loading_detail, (int) p[3]));
                 h.postDelayed(this, 150);
             }
         });

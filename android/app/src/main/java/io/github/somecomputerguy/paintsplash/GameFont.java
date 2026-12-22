@@ -151,6 +151,8 @@ final class GameFont {
                     f.glyphs.put((char) Integer.parseInt(v[0]), g);
                 }
             }
+            Glyph space = f.glyphs.get(' ');
+            if (space != null && !name.equals(JP)) for (char c : new char[] {'\u00a0', '\u202f'}) f.glyphs.putIfAbsent(c, space);
             return f.baseline > 0 && f.baseline <= f.cellH ? f : null;
         } catch (IOException | RuntimeException e) {
             return null;
