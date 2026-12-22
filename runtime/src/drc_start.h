@@ -6,7 +6,7 @@ constexpr uint32_t kBlack = 0xFF000000;
 
 class Start {
 public:
-    uint32_t step(char scene, uint32_t veil) {
+    uint32_t step(char scene, uint32_t veil, bool only_picture = false) {
         if (scene != 'C' && scene != 'D') {
             waiting_ = scene != 'E' && scene != 'G';
             dark_ = false;
@@ -16,7 +16,7 @@ public:
             dark_ |= dark;
             waiting_ = dark_ ? dark : ++frames_ < kPatience;
         }
-        return waiting_ ? kBlack : veil;
+        return waiting_ && !only_picture ? kBlack : veil;
     }
 
 private:

@@ -4,9 +4,9 @@
 #include <cmath>
 
 #include "drc_start.h"
+#include "game_state.h"
 #include "release.h"
 #include "runtime.h"
-#include "settings_button.h"
 
 namespace drc_fade {
 namespace {
@@ -16,9 +16,9 @@ uint32_t g_next = 0;
 
 bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 && !(p & 3); }
 
-Seen read() {
+Seen read(char scene, bool only_picture) {
     Seen s;
-    s.film = settings_button::scene() == 'F';
+    s.film = scene == 'F' && !only_picture;
     const uint32_t mgr = ld32(kFades), fade = ok(mgr) ? ld32(mgr + 4) : 0, part = ok(fade) ? ld32(fade + 0x44) : 0;
     if (!ok(part)) return s;
     s.any = true;
@@ -55,7 +55,8 @@ uint32_t Fade::step(const Seen& s) {
 void on_swap(char scene) {
     static Fade fade;
     static drc_start::Start start;
-    g_next = start.step(scene, fade.step(read()));
+    const bool only_picture = game_state::now() & game_state::kOffTv;
+    g_next = start.step(scene, fade.step(read(scene, only_picture)), only_picture);
 }
 
 uint32_t next() { return g_next >> 24 ? g_next : 0; }
