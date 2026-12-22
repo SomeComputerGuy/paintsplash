@@ -80,6 +80,9 @@ final class Native {
     static native float drcScreen();
     static native void drcCover(int state);
     static native int drcFade();
+    static native int levelEntry(float[] circleFoldTearTravel);
+    static native String[] levelSceneLayers(String gameDir, String level);
+    static native byte[] levelSceneTexture(String gameDir, String layer, boolean torn, int[] size);
 
     static native int levelCourse();
     static native float drcTitleLift();

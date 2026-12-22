@@ -415,8 +415,9 @@ final class DrcExtend {
         private LevelHud hud;
         private float map, screen = -1, behindCover = -1;
         private int reported, lastDark;
-        private boolean leaving;
+        private boolean leaving, arriving;
         private final Entry entry = new Entry();
+        private final LevelEntry levelEntry = new LevelEntry();
 
         View(Context c, Touch touch, Settings settings) {
             super(c);
@@ -652,14 +653,20 @@ final class DrcExtend {
             if (o == null) o = DrcExtend.layout(w, h);
             long now = SystemClock.uptimeMillis();
             float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), read = Native.drcScreen();
-            int veil = entry.veil(Native.drcFade(), hud != null && cover(read) && hud.loading(w, h), now);
-            boolean black = dark(veil) == BLACK;
-            if (dark(veil) != lastDark) leaving = dark(veil) > lastDark && !black;
-            lastDark = dark(veil);
+            int fade = Native.drcFade();
+            boolean entered = levelEntry.active();
+            levelEntry.step();
+            boolean entering = levelEntry.active();
+            arriving = entering || arriving && !withButton(read);
+            int veil = entry.veil(entering ? 0 : fade, !entering && hud != null && cover(read) && hud.loading(w, h), now);
+            boolean hidden = entering && levelEntry.covers(), black = entering ? hidden : dark(veil) == BLACK;
+            if (entering) leaving = !black;
+            else if (entered || dark(veil) != lastDark) leaving = dark(veil) > lastDark && !black;
+            lastDark = dark(entering ? fade : veil);
             if (!held(read) && !leaving) {
                 screen = read;
                 if (!cover(read)) behindCover = read;
-                motion.plain = (Native.gameState & Native.STATE_WORLD_MAP) != 0;
+                motion.plain = arriving || (Native.gameState & Native.STATE_WORLD_MAP) != 0;
                 motion.step(read, black ? AT_ONCE : dt, t);
             }
             int title = Native.drcTitle();
@@ -695,12 +702,12 @@ final class DrcExtend {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
                 boolean ready = hud != null && (leaving ? map > 0 : hud.ready(w, h));
                 map = ready ? Math.min(1, map + (black ? AT_ONCE : dt) / MAP_FADE) : 0;
-                if (map < 1) {
+                if (map < 1 && !hidden) {
                     drawCover(c, t);
                     drawSettings(c, o.button, 1);
                     drawGame(c, gameAtTop(buttonBelow) ? top : o.button);
                 }
-                if (map > 0) {
+                if (map > 0 && !hidden) {
                     int over = map < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * map)) : -1;
                     hud.draw(c, dt);
                     drawSettings(c, hud.settings, 1);
@@ -710,6 +717,7 @@ final class DrcExtend {
                 c.drawColor(veil);
                 if (layer >= 0) c.restoreToCount(layer);
             }
+            if (entering) levelEntry.draw(c, w, h);
             report(motion.shown >= 1 && over() ? WHOLE : FADING);
             pacer.next();
         }

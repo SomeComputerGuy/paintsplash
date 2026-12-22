@@ -24,6 +24,7 @@
 #include "../drc_turn.h"
 #include "../drc_screen.h"
 #include "../level.h"
+#include "../level_entry.h"
 #include "../title_view.h"
 #include "../game_state.h"
 #include "../one_picture.h"
@@ -530,7 +531,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         if (n > 3) {
             const float cover = u32_as_f32(p[1]);
             const bool cards = cover < 0 && cover != drc_turn::kHold && gfx::drc_spread();
-            drc_shown::drawn(gfx::frames_submitted() + 1, {cards ? drc_screen::kCards : cover, p[2]});
+            drc_shown::drawn(gfx::frames_submitted() + 1, {cards ? drc_screen::kCards : cover, p[2], n > 9 ? level_entry::State{p[5], u32_as_f32(p[6]), u32_as_f32(p[7]), u32_as_f32(p[8]), u32_as_f32(p[9])} : level_entry::State{}});
             gfx::set_drc_hidden(p[3]);
         }
 #endif
@@ -971,12 +972,14 @@ HLE(gx2, GX2SwapScanBuffers) {
     level::on_swap();
     title_view::on_swap();
     drc_fade::on_swap(settings_button::scene());
+    level_entry::on_swap(c);
     game_state::on_swap();
     one_picture::on_swap();
 #ifdef __ANDROID__
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
-    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), drc_fade::next(), drc_turn::turn().hides_game(), drc_cards::whole()});
+    const level_entry::State& entry = level_entry::next();
+    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), drc_fade::next(), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel)});
 #else
     emit_host(OP_SWAP, {});
 #endif

@@ -43,6 +43,7 @@
 #include "../vk/vk_window.h"
 #include "jni_bridge.h"
 #include "level_map.h"
+#include "level_scene.h"
 #include "menu_bg.h"
 #include "recomp_table.h"
 #include "ui_icons.h"
@@ -339,6 +340,24 @@ JNI_FN(jint, extractUiTextures)(JNIEnv* env, jclass, jstring gameDir, jstring ou
         env->DeleteLocalRef(t);
     }
     return ui_icons::extract(jstr(env, gameDir), jstr(env, outDir), req);
+}
+
+JNI_FN(jobjectArray, levelSceneLayers)(JNIEnv* env, jclass, jstring gameDir, jstring level) {
+    const auto all = level_scene::layers(jstr(env, gameDir), jstr(env, level));
+    jobjectArray out = env->NewObjectArray((jsize)all.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; out && i < all.size(); i++) env->SetObjectArrayElement(out, (jsize)i, env->NewStringUTF(all[i].c_str()));
+    return out;
+}
+
+JNI_FN(jbyteArray, levelSceneTexture)(JNIEnv* env, jclass, jstring gameDir, jstring layer, jboolean torn, jintArray size) {
+    uint32_t w = 0, h = 0;
+    std::vector<uint8_t> px;
+    if (!level_scene::texture(jstr(env, gameDir), jstr(env, layer), torn, w, h, px)) return nullptr;
+    const jint wh[2] = {(jint)w, (jint)h};
+    env->SetIntArrayRegion(size, 0, 2, wh);
+    jbyteArray out = env->NewByteArray((jsize)(w * h * 4));
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)(w * h * 4), (const jbyte*)px.data());
+    return out;
 }
 
 JNI_FN(jboolean, buildMenuBackground)(JNIEnv* env, jclass, jstring gameDir, jstring outDir, jint width, jint height) {
@@ -754,6 +773,12 @@ JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_phy
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
 JNI_FN(jfloat, drcScreen)(JNIEnv*, jclass) { return drc_shown::at(gfx::frames_finished()).screen; }
 JNI_FN(jint, drcFade)(JNIEnv*, jclass) { return (jint)drc_shown::at(gfx::frames_finished()).veil; }
+JNI_FN(jint, levelEntry)(JNIEnv* env, jclass, jfloatArray out) {
+    const level_entry::State s = drc_shown::at(gfx::frames_finished()).entry;
+    const jfloat v[4] = {s.circle, s.fold, s.tear, s.travel};
+    env->SetFloatArrayRegion(out, 0, 4, v);
+    return (jint)s.level;
+}
 JNI_FN(void, drcCover)(JNIEnv*, jclass, jint state) { drc_turn::cover(state); }
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
