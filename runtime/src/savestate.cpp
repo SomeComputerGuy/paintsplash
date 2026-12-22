@@ -418,6 +418,24 @@ bool read_header(FILE* f, FullStateHeader& h, std::string& why) {
     return true;
 }
 
+bool same_packs(FILE* f, const FullStateHeader& h) {
+    if (fseek(f, long(h.header_size), SEEK_SET) != 0) return true;
+    FullStateBlockReader br(f, h);
+    std::vector<uint8_t> skip(kStreamBlock);
+    uint32_t tag = 0;
+    uint64_t n = 0;
+    while (br.read(&tag, 4) && br.read(&n, 8) && tag != kSecMemory) {
+        if (tag == kSecPacks) {
+            const std::string now = packs::state_key();
+            std::string key(now.size(), 0);
+            return n == now.size() && br.read(key.data(), key.size()) && key == now;
+        }
+        for (size_t m; n; n -= m)
+            if (!br.read(skip.data(), m = size_t(std::min<uint64_t>(n, skip.size())))) return true;
+    }
+    return true;
+}
+
 std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     FILE* f = fopen(slot_path(slot).c_str(), "rb");
     if (!f) { why = "empty"; return nullptr; }
@@ -996,8 +1014,19 @@ SlotInfo slot_info(int slot) {
     std::string why;
     info.used = true;
     info.compatible = read_header(f, h, why);
+    if (info.compatible) {
+        struct Seen { time_t time; uint64_t bytes, created; std::string packs; bool same; };
+        static std::mutex mu;
+        static std::map<int, Seen> seen;
+        std::lock_guard<std::mutex> lk(mu);
+        Seen& s = seen[slot];
+        if (s.time != st.st_mtime || s.bytes != info.bytes || s.created != h.created || s.packs != packs::state_key())
+            s = {st.st_mtime, info.bytes, h.created, packs::state_key(), same_packs(f, h)};
+        info.other_packs = !s.same;
+        info.compatible = s.same;
+    }
     fclose(f);
-    if (info.compatible || memcmp(h.magic, kPsMagic, 8) == 0) {
+    if (info.compatible || info.other_packs || memcmp(h.magic, kPsMagic, 8) == 0) {
         time_t t = (time_t)h.created;
         struct tm tmv;
         localtime_r(&t, &tmv);

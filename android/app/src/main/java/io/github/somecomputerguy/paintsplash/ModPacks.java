@@ -132,6 +132,21 @@ final class ModPacks {
         return out;
     }
 
+    static List<String> loading(File base, SharedPreferences prefs) {
+        List<String> out = new ArrayList<>();
+        for (String f : order(base, prefs)) out.add(f + "\n" + prefs.getString(selKey(f), "") + "\n" + new File(dir(base), f).lastModified());
+        return out;
+    }
+
+    static List<String> codePacks(android.content.Context c, File base, String gameDir, SharedPreferences prefs, List<String> loading) {
+        List<String> out = new ArrayList<>();
+        for (String p : loading) {
+            String folder = p.substring(0, p.indexOf('\n'));
+            if (!new File(dir(base), folder).exists() || describe(c, base, gameDir, prefs, folder).groups > 0) out.add(p.substring(0, p.lastIndexOf('\n')));
+        }
+        return out;
+    }
+
     static void setOrder(SharedPreferences prefs, List<String> folders) {
         prefs.edit().putString(ORDER_KEY, String.join("\n", folders)).commit();
     }

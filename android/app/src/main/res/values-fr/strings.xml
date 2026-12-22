@@ -133,6 +133,7 @@
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
     <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
+    <string name="cs_task_perf_ask">Avec ce changement, vos états ne pourront plus être chargés après un redémarrage. Revenez en arrière et ils se chargeront à nouveau. Votre sauvegarde fonctionne dans les deux cas.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_off">NON</string>
     <string name="opt_on">OUI</string>
@@ -219,6 +220,7 @@
     <string name="opt_slot">État %1$d</string>
     <string name="opt_slot_empty">Vide</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>
+    <string name="opt_slot_packs">%1$s · fait avec d\'autres packs de mods ou un autre réglage d\'attente CPU, ne peut pas être chargé maintenant</string>
     <string name="opt_slot_load">Charger</string>
     <string name="opt_slot_save">Enregistrer</string>
     <string name="packs_about">Importe des mods depuis des fichiers .zip, .rar et .7z : packs graphiques Cemu (par exemple de GameBanana ou GitHub) et mods qui remplacent des fichiers du jeu. La plupart des packs fonctionnent. Les packs qui remplacent des vertex shaders ou changent la résolution des textures ne marchent pas encore. Un pack qui change le code du jeu ne marche qu\'avec la version du jeu pour laquelle il a été fait. Les changements de packs s\'appliquent après un redémarrage.</string>
@@ -242,7 +244,7 @@
     <string name="packs_preset">Réglage</string>
     <string name="packs_restart">Redémarrer maintenant</string>
     <string name="packs_restart_note">Les changements s\'appliquent après un redémarrage. Si un pack change le code du jeu, ce redémarrage prend un peu plus de temps la première fois.</string>
-    <string name="packs_title_hint">Après avoir activé un pack qui change le code du jeu, partez une fois de l\'écran titre et chargez-y votre sauvegarde. Les états faits avant l\'activation du pack ne l\'incluent pas.</string>
+    <string name="packs_states_note">Vos états ont été faits avec d\'autres packs de code et ne pourront plus être chargés après ce redémarrage. Votre sauvegarde fonctionne comme avant.</string>
     <string name="packs_unsupported">Pas encore pris en charge : %s</string>
     <string name="packs_no_dlc">fichiers de DLC</string>
     <string name="packs_no_geometry">shaders de géométrie</string>

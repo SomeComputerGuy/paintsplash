@@ -133,6 +133,7 @@
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
     <string name="opt_cs_task_perf">CPU待機の修正</string>
     <string name="opt_cs_task_perf_hint">待機中のむだなCPU負荷を減らします。再起動後に有効になります。</string>
+    <string name="cs_task_perf_ask">この設定を変えて再起動すると、今ある途中セーブは読み込めません。元に戻せばまた読み込めます。ゲーム内のセーブデータはどちらでも使えます。</string>
     <string name="opt_mods">Mod</string>
     <string name="opt_off">オフ</string>
     <string name="opt_on">オン</string>
@@ -219,6 +220,7 @@
     <string name="opt_slot">途中セーブ %1$d</string>
     <string name="opt_slot_empty">空き</string>
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
+    <string name="opt_slot_packs">%1$s · ModパックかCPU待機の修正の設定が違うため、今は読み込めません</string>
     <string name="opt_slot_load">ロード</string>
     <string name="opt_slot_save">セーブ</string>
     <string name="packs_about">.zip・.rar・.7zファイルからCemuグラフィックパック（GameBananaやGitHubなど）やファイル置き換えModを読み込みます。多くはそのまま動きますが、頂点シェーダーの置き換えやテクスチャ解像度を変えるものは未対応です。ゲームコードを変えるパックは対応バージョンのみ有効です。設定は再起動後に反映されます。</string>
@@ -241,7 +243,7 @@
     <string name="packs_preset">設定</string>
     <string name="packs_restart">今すぐ再起動</string>
     <string name="packs_restart_note">変えた内容は再起動後に反映されます。ゲームコードを変えるパックがある場合、初回は再起動が少し長くなります。</string>
-    <string name="packs_title_hint">ゲームコードを変えるパックをオンにしたら、一度タイトル画面からセーブデータを読み込んでください。オンにする前の途中セーブには反映されません。</string>
+    <string name="packs_states_note">今ある途中セーブは、ゲームコードを変えるパックの組み合わせが違うため、再起動後は読み込めません。ゲーム内のセーブデータはそのまま使えます。</string>
     <string name="packs_unsupported">未対応：%s</string>
     <string name="packs_no_dlc">DLCのファイル</string>
     <string name="packs_no_geometry">ジオメトリシェーダー</string>

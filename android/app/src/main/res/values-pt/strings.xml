@@ -129,6 +129,7 @@
     <string name="opt_skip_fade_hint">A imagem do título aparece logo, em vez de surgir devagar. Aplica-se após reiniciar.</string>
     <string name="opt_cs_task_perf">Correção de espera da CPU</string>
     <string name="opt_cs_task_perf_hint">Impede o jogo de desperdiçar tempo de CPU enquanto espera. Aplica-se após reiniciar.</string>
+    <string name="cs_task_perf_ask">Com esta mudança, os teus estados guardados não carregam depois de reiniciar. Se voltares atrás, carregam de novo. O teu jogo guardado funciona nos dois casos.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_off">DESLIGADO</string>
     <string name="opt_on">LIGADO</string>
@@ -215,6 +216,7 @@
     <string name="opt_slot">Estado guardado %1$d</string>
     <string name="opt_slot_empty">Vazio</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão da aplicação, não pode ser carregado</string>
+    <string name="opt_slot_packs">%1$s · feito com outros pacotes de mods ou outra definição de espera da CPU, não pode ser carregado agora</string>
     <string name="opt_slot_load">Carregar</string>
     <string name="opt_slot_save">Guardar</string>
     <string name="packs_about">Importa mods de ficheiros .zip, .rar e .7z: pacotes gráficos do Cemu (por exemplo do GameBanana ou do GitHub) e mods que substituem ficheiros do jogo. A maioria dos pacotes funciona. Os pacotes que substituem vertex shaders ou mudam a resolução das texturas ainda não funcionam. Um pacote que muda o código do jogo só funciona com a versão do jogo para a qual foi feito. As mudanças nos pacotes aplicam-se após reiniciar.</string>
@@ -238,7 +240,7 @@
     <string name="packs_preset">Definição</string>
     <string name="packs_restart">Reiniciar agora</string>
     <string name="packs_restart_note">As mudanças aplicam-se após reiniciar. Se um pacote mudar o código do jogo, esse reinício demora um pouco mais da primeira vez.</string>
-    <string name="packs_title_hint">Depois de ligar um pacote que muda o código do jogo, começa uma vez no ecrã de título e carrega lá o teu jogo guardado. Os estados guardados feitos antes de ligar o pacote não o incluem.</string>
+    <string name="packs_states_note">Os teus estados guardados foram feitos com outros pacotes de código e não carregam depois desse reinício. O teu jogo guardado funciona como antes.</string>
     <string name="packs_unsupported">Ainda não suportado: %s</string>
     <string name="packs_no_dlc">ficheiros de DLC</string>
     <string name="packs_no_geometry">shaders de geometria</string>

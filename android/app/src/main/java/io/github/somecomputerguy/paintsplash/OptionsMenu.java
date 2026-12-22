@@ -1277,7 +1277,7 @@ final class OptionsMenu extends Dialog {
                 : info[3].isEmpty() ? when : when + " · " + info[3];
         if (used && info[4].equals("pro"))
             desc += " · " + a.getString(R.string.controller_pro);
-        if (used && !compatible) desc = a.getString(R.string.opt_slot_incompatible, desc);
+        if (used && !compatible) desc = a.getString(info[1].equals("2") ? R.string.opt_slot_packs : R.string.opt_slot_incompatible, desc);
         LinearLayout r = rowText(label, desc);
         ImageView pic = new ImageView(getContext());
         pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1504,7 +1504,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, MenuRules.recordThread(a.prefs.getInt("record_thread", 0)),
                 a::setRecordThread);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
-                on -> a.prefs.edit().putBoolean("cs_task_perf", on).apply());
+                on -> a.setTaskPerf(on, this::fill));
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
                 this::perfPage);
         if (a.debuggable())
@@ -1597,27 +1597,16 @@ final class OptionsMenu extends Dialog {
         java.util.List<String> order = ModPacks.order(base, a.prefs);
         if (order.size() >= 2) packOrder(order, names);
         else orderHeld = null;
-        if (a.packsChanged) {
+        if (a.packsChanged()) {
             note(a.getString(R.string.packs_restart_note));
-            note(a.getString(R.string.packs_title_hint));
+            if (a.statesWontLoad()) note(a.getString(R.string.packs_states_note));
             addAction(rows, R.string.packs_restart, a::restartForPacks);
         }
     }
 
     private void packsEdit(Runnable change, boolean refill) {
-        java.io.File f = new java.io.File(ModPacks.dir(a.baseDir()), "enabled.txt");
-        String before = readText(f);
         change.run();
-        if (!before.equals(readText(f))) a.markPacksChanged();
         if (refill) fill();
-    }
-
-    private static String readText(java.io.File f) {
-        try {
-            return new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-        } catch (java.io.IOException | RuntimeException e) {
-            return "";
-        }
     }
 
     private String orderHeld;

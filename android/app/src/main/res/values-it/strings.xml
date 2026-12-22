@@ -133,6 +133,7 @@
     <string name="opt_skip_fade_hint">L\'immagine del titolo appare subito invece di comparire lentamente in dissolvenza. Ha effetto dopo un riavvio.</string>
     <string name="opt_cs_task_perf">Correzione attesa CPU</string>
     <string name="opt_cs_task_perf_hint">Evita che il gioco sprechi tempo di CPU mentre aspetta. Ha effetto dopo un riavvio.</string>
+    <string name="cs_task_perf_ask">Con questa modifica, dopo un riavvio i tuoi stati non si potranno caricare. Se torni indietro, si caricano di nuovo. Il tuo salvataggio funziona in entrambi i casi.</string>
     <string name="opt_mods">Mod</string>
     <string name="opt_off">NO</string>
     <string name="opt_on">SÌ</string>
@@ -219,6 +220,7 @@
     <string name="opt_slot">Stato %1$d</string>
     <string name="opt_slot_empty">Vuoto</string>
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione dell\'app, non si può caricare</string>
+    <string name="opt_slot_packs">%1$s · fatto con altri pacchetti mod o un\'altra impostazione dell\'attesa CPU, ora non si può caricare</string>
     <string name="opt_slot_load">Carica</string>
     <string name="opt_slot_save">Salva</string>
     <string name="packs_about">Importa mod da file .zip, .rar e .7z: pacchetti grafici di Cemu (per esempio da GameBanana o GitHub) e mod che sostituiscono file del gioco. La maggior parte dei pacchetti funziona. I pacchetti che sostituiscono vertex shader o cambiano la risoluzione delle texture non funzionano ancora. Un pacchetto che cambia il codice del gioco funziona solo con la versione del gioco per cui è stato fatto. Le modifiche ai pacchetti hanno effetto dopo un riavvio.</string>
@@ -242,7 +244,7 @@
     <string name="packs_preset">Impostazione</string>
     <string name="packs_restart">Riavvia ora</string>
     <string name="packs_restart_note">Le modifiche hanno effetto dopo un riavvio. Se un pacchetto cambia il codice del gioco, quel riavvio richiede un po\' di più la prima volta.</string>
-    <string name="packs_title_hint">Dopo aver attivato un pacchetto che cambia il codice del gioco, parti una volta dalla schermata del titolo e carica lì il tuo salvataggio. Gli stati fatti prima di attivare il pacchetto non lo includono.</string>
+    <string name="packs_states_note">I tuoi stati sono stati fatti con altri pacchetti di codice e dopo il riavvio non si potranno caricare. Il tuo salvataggio funziona come prima.</string>
     <string name="packs_unsupported">Non ancora supportato: %s</string>
     <string name="packs_no_dlc">file di DLC</string>
     <string name="packs_no_geometry">geometry shader</string>

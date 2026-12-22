@@ -133,6 +133,7 @@
     <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
     <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
+    <string name="cs_task_perf_ask">Deine Speicherstände lassen sich nach einem Neustart mit dieser Änderung nicht laden. Stellst du sie zurück, gehen sie wieder. Dein Spielstand funktioniert in beiden Fällen.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_off">AUS</string>
     <string name="opt_on">AN</string>
@@ -219,6 +220,7 @@
     <string name="opt_slot">Speicherstand %1$d</string>
     <string name="opt_slot_empty">Leer</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen App-Version, kann nicht geladen werden</string>
+    <string name="opt_slot_packs">%1$s · mit anderen Mod-Paketen oder anderem Fix für CPU-Warten gemacht, lässt sich jetzt nicht laden</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Speichern</string>
     <string name="packs_about">Importiert Mods aus .zip-, .rar- und .7z-Dateien: Cemu-Grafikpakete (zum Beispiel von GameBanana oder GitHub) und Mods, die Spieldateien ersetzen. Die meisten Pakete funktionieren. Pakete, die Vertex-Shader ersetzen oder die Texturauflösung ändern, gehen noch nicht. Ein Paket, das Spielcode ändert, funktioniert nur mit der Spielversion, für die es gemacht wurde. Änderungen an Paketen wirken nach einem Neustart.</string>
@@ -242,7 +244,7 @@
     <string name="packs_preset">Einstellung</string>
     <string name="packs_restart">Jetzt neu starten</string>
     <string name="packs_restart_note">Änderungen wirken nach einem Neustart. Ändert ein Paket Spielcode, dauert dieser Neustart beim ersten Mal etwas länger.</string>
-    <string name="packs_title_hint">Hast du ein Paket eingeschaltet, das Spielcode ändert, starte einmal vom Titelbildschirm und lade dort deinen Spielstand. Speicherstände von vor dem Einschalten enthalten es nicht.</string>
+    <string name="packs_states_note">Deine Speicherstände wurden mit anderen Code-Paketen gemacht und lassen sich nach diesem Neustart nicht laden. Dein Spielstand funktioniert wie bisher.</string>
     <string name="packs_unsupported">Noch nicht unterstützt: %s</string>
     <string name="packs_no_dlc">DLC-Dateien</string>
     <string name="packs_no_geometry">Geometry-Shader</string>

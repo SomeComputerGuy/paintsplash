@@ -133,6 +133,7 @@
     <string name="opt_skip_fade_hint">Титульная картинка появляется сразу, а не проявляется медленно. Вступает в силу после перезапуска.</string>
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>
     <string name="opt_cs_task_perf_hint">Не даёт игре тратить время CPU впустую, пока она ждёт. Вступает в силу после перезапуска.</string>
+    <string name="cs_task_perf_ask">С этим изменением ваши слоты сохранений не загрузятся после перезапуска. Верните настройку, и они снова загрузятся. Сохранение игры работает в обоих случаях.</string>
     <string name="opt_mods">Моды</string>
     <string name="opt_off">ВЫКЛ</string>
     <string name="opt_on">ВКЛ</string>
@@ -219,6 +220,7 @@
     <string name="opt_slot">Сохранение %1$d</string>
     <string name="opt_slot_empty">Пусто</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>
+    <string name="opt_slot_packs">%1$s · сделано с другими пакетами модов или другой настройкой ожидания CPU, сейчас загрузить нельзя</string>
     <string name="opt_slot_load">Загрузить</string>
     <string name="opt_slot_save">Сохранить</string>
     <string name="packs_about">Импортирует моды из файлов .zip, .rar и .7z: графические пакеты Cemu (например, с GameBanana или GitHub) и моды, заменяющие файлы игры. Большинство пакетов работает. Пакеты, которые заменяют вершинные шейдеры или меняют разрешение текстур, пока не работают. Пакет, меняющий код игры, работает только с той версией игры, для которой сделан. Изменения пакетов вступают в силу после перезапуска.</string>
@@ -244,7 +246,7 @@
     <string name="packs_preset">Настройка</string>
     <string name="packs_restart">Перезапустить</string>
     <string name="packs_restart_note">Изменения вступают в силу после перезапуска. Если пакет меняет код игры, первый такой перезапуск займёт немного больше времени.</string>
-    <string name="packs_title_hint">Включив пакет, который меняет код игры, один раз начните с титульного экрана и загрузите там сохранение. Слоты сохранений, сделанные до включения пакета, его не содержат.</string>
+    <string name="packs_states_note">Ваши слоты сохранений сделаны с другими пакетами кода и после перезапуска не загрузятся. Сохранение игры работает как раньше.</string>
     <string name="packs_unsupported">Пока не поддерживается: %s</string>
     <string name="packs_no_dlc">файлы DLC</string>
     <string name="packs_no_geometry">геометрические шейдеры</string>

@@ -66,6 +66,7 @@ constexpr int kAllSlots = kLastSlot;
 struct SlotInfo {
     bool used = false;
     bool compatible = true;
+    bool other_packs = false;
     std::string when;  // local time of the save
     int64_t created = 0;  // ... as seconds since 1970 (the app shows it in the device's language)
     std::string area;  // stage name, if known

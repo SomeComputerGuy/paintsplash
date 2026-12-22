@@ -129,6 +129,7 @@
     <string name="opt_skip_fade_hint">Het titelbeeld verschijnt meteen in plaats van langzaam in te faden. Werkt na een herstart.</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
     <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
+    <string name="cs_task_perf_ask">Met deze wijziging laden je save states niet meer na een herstart. Zet je het terug, dan laden ze weer. Je spel-save werkt in beide gevallen.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_off">UIT</string>
     <string name="opt_on">AAN</string>
@@ -215,6 +216,7 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Leeg</string>
     <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>
+    <string name="opt_slot_packs">%1$s · gemaakt met andere modpakketten of een andere instelling voor CPU-wachten, kan nu niet worden geladen</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Opslaan</string>
     <string name="packs_about">Importeert mods uit .zip-, .rar- en .7z-bestanden: Cemu-grafische pakketten (bijvoorbeeld van GameBanana of GitHub) en mods die spelbestanden vervangen. De meeste pakketten werken. Pakketten die vertex shaders vervangen of de textuurresolutie veranderen werken nog niet. Een pakket dat spelcode verandert werkt alleen met de spelversie waarvoor het is gemaakt. Wijzigingen in pakketten werken na een herstart.</string>
@@ -238,7 +240,7 @@
     <string name="packs_preset">Instelling</string>
     <string name="packs_restart">Nu herstarten</string>
     <string name="packs_restart_note">Wijzigingen werken na een herstart. Als een pakket spelcode verandert, duurt die herstart de eerste keer iets langer.</string>
-    <string name="packs_title_hint">Nadat je een pakket hebt aangezet dat spelcode verandert, begin één keer vanaf het titelscherm en laad daar je spel-save. Save states van voordat het pakket aan stond bevatten het niet.</string>
+    <string name="packs_states_note">Je save states zijn gemaakt met andere codepakketten en laden niet meer na die herstart. Je spel-save werkt zoals altijd.</string>
     <string name="packs_unsupported">Nog niet ondersteund: %s</string>
     <string name="packs_no_dlc">DLC-bestanden</string>
     <string name="packs_no_geometry">geometry-shaders</string>

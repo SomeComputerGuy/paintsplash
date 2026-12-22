@@ -700,12 +700,12 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
 
 // ---- save states (runtime/src/savestate.cpp): 5 slots, 2 auto slots (6, 7) and the last session (8),
 // the last 3 loaded only; saved and loaded at the next frame boundary
-// {used, compatible, time, area, controller ("", "gamepad" or "pro")} of slot 1..8
+// {used, compatible (2 = saved with other mod packs), time, area, controller ("", "gamepad" or "pro")} of slot 1..8
 JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     ss::SlotInfo i = ss::slot_info(slot);
     jobjectArray a = env->NewObjectArray(8, env->FindClass("java/lang/String"), nullptr);
     env->SetObjectArrayElement(a, 0, env->NewStringUTF(i.used ? "1" : "0"));
-    env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : "0"));
+    env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : i.other_packs ? "2" : "0"));
     env->SetObjectArrayElement(a, 2, env->NewStringUTF(i.when.c_str()));
     env->SetObjectArrayElement(a, 3, env->NewStringUTF(i.area.c_str()));
     env->SetObjectArrayElement(a, 4, env->NewStringUTF(i.controller == 2 ? "pro" : i.controller == 1 ? "gamepad" : ""));

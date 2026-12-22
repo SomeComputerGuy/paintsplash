@@ -135,6 +135,7 @@
     <string name="opt_skip_fade_hint">The title picture appears at once instead of slowly fading in. Applies after a restart.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
+    <string name="cs_task_perf_ask">The save states you have won\'t load after a restart with this change. Switch it back and they load again. Your game save works either way.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_off">OFF</string>
     <string name="opt_on">ON</string>
@@ -221,6 +222,7 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Empty</string>
     <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
+    <string name="opt_slot_packs">%1$s · made with other mod packs or another CPU wait fix setting, can\'t be loaded now</string>
     <string name="opt_slot_load">Load</string>
     <string name="opt_slot_save">Save</string>
     <string name="packs_about">Imports mods from .zip, .rar and .7z files: Cemu graphic packs (for example from GameBanana or GitHub) and mods that replace game files. Most packs work. Packs that replace vertex shaders or change texture resolution don\'t work yet. A pack that changes game code only works with the game version it was made for. Changes to packs apply after a restart.</string>
@@ -244,7 +246,7 @@
     <string name="packs_preset">Setting</string>
     <string name="packs_restart">Restart now</string>
     <string name="packs_restart_note">Changes apply after a restart. If a pack changes game code, that restart takes a little longer the first time.</string>
-    <string name="packs_title_hint">After turning on a pack that changes game code, start from the title screen once and load your game save there. Save states made before the pack was on don\'t include it.</string>
+    <string name="packs_states_note">The save states you have were made with other code packs and won\'t load after that restart. Your game save works as before.</string>
     <string name="packs_unsupported">Not supported yet: %s</string>
     <string name="packs_no_dlc">DLC files</string>
     <string name="packs_no_geometry">geometry shaders</string>

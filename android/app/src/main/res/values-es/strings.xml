@@ -133,6 +133,7 @@
     <string name="opt_skip_fade_hint">La imagen del título aparece al instante en vez de aparecer poco a poco. Se aplica tras reiniciar.</string>
     <string name="opt_cs_task_perf">Corrección de espera de CPU</string>
     <string name="opt_cs_task_perf_hint">Evita que el juego malgaste tiempo de CPU mientras espera. Se aplica tras reiniciar.</string>
+    <string name="cs_task_perf_ask">Con este cambio, tus estados guardados no se podrán cargar tras reiniciar. Si lo deshaces, volverán a cargarse. Tu partida funciona en ambos casos.</string>
     <string name="opt_mods">Mods</string>
     <string name="opt_off">NO</string>
     <string name="opt_on">SÍ</string>
@@ -219,6 +220,7 @@
     <string name="opt_slot">Estado %1$d</string>
     <string name="opt_slot_empty">Vacío</string>
     <string name="opt_slot_incompatible">%1$s · de otra versión de la app, no se puede cargar</string>
+    <string name="opt_slot_packs">%1$s · hecho con otros paquetes de mods u otro ajuste de espera de CPU, no se puede cargar ahora</string>
     <string name="opt_slot_load">Cargar</string>
     <string name="opt_slot_save">Guardar</string>
     <string name="packs_about">Importa mods de archivos .zip, .rar y .7z: paquetes gráficos de Cemu (por ejemplo de GameBanana o GitHub) y mods que sustituyen archivos del juego. La mayoría de los paquetes funcionan. Los que sustituyen vertex shaders o cambian la resolución de las texturas aún no funcionan. Un paquete que cambia el código del juego solo funciona con la versión del juego para la que se hizo. Los cambios en los paquetes se aplican tras reiniciar.</string>
@@ -242,7 +244,7 @@
     <string name="packs_preset">Ajuste</string>
     <string name="packs_restart">Reiniciar ahora</string>
     <string name="packs_restart_note">Los cambios se aplican tras reiniciar. Si un paquete cambia el código del juego, ese reinicio tarda un poco más la primera vez.</string>
-    <string name="packs_title_hint">Tras activar un paquete que cambia el código del juego, empieza una vez desde la pantalla de título y carga allí tu partida. Los estados hechos antes de activar el paquete no lo incluyen.</string>
+    <string name="packs_states_note">Tus estados guardados se hicieron con otros paquetes de código y no se podrán cargar tras ese reinicio. Tu partida funciona como antes.</string>
     <string name="packs_unsupported">Aún no compatible: %s</string>
     <string name="packs_no_dlc">archivos de DLC</string>
     <string name="packs_no_geometry">shaders de geometría</string>

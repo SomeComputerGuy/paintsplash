@@ -153,7 +153,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (!MenuRules.recordThread(prefs.getInt("record_thread", 0))) setenv("PAINTSPLASH_RECORD_THREAD", "0");
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));
-            if (!prefs.getBoolean("cs_task_perf", true)) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
+            taskPerfLoaded = prefs.getBoolean("cs_task_perf", true);
+            if (!taskPerfLoaded) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
             if (!prefs.getBoolean("skip_fade", true)) setenv("PAINTSPLASH_SKIP_FADE", "0");
             if (prefs.getBoolean("low_latency_audio", false)) setenv("PAINTSPLASH_AUDIO_LOW_LATENCY", "1");
             // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
@@ -767,6 +768,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } catch (ErrnoException ignored) {
             }
         }
+        packsAsked = ModPacks.loading(base, prefs);
+        if (!safeStart) packsLoaded = packsAsked;
         Native.start(gameDir(), new File(play, "save").getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
@@ -3010,20 +3013,39 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- mod packs (ModPacks): zip files with Cemu graphic packs; changes apply after a restart
     private static final int PICK_PACKS = 9;
-    boolean packsChanged;  // enabled packs or presets changed since the start (the menu offers a restart)
-    boolean packsAsked;  // the restart was offered for the current changes ("Later": not again until the next change)
+    private List<String> packsLoaded = new ArrayList<>(), packsAsked;
 
-    void markPacksChanged() {
-        packsChanged = true;
-        packsAsked = false;
+    boolean packsChanged() { return !ModPacks.loading(baseDir(), prefs).equals(packsLoaded); }
+
+    boolean statesWontLoad() {
+        return statesLoad() && !ModPacks.codePacks(this, baseDir(), gameDir(), prefs, packsLoaded)
+                .equals(ModPacks.codePacks(this, baseDir(), gameDir(), prefs, ModPacks.loading(baseDir(), prefs)));
+    }
+
+    private static boolean statesLoad() {
+        for (int slot = 1; slot <= 8; slot++) if (Native.saveSlotInfo(slot)[1].equals("1")) return true;
+        return false;
+    }
+
+    private boolean taskPerfLoaded = true;
+
+    void setTaskPerf(boolean on, Runnable done) {
+        Runnable set = () -> {
+            prefs.edit().putBoolean("cs_task_perf", on).apply();
+            done.run();
+        };
+        if (on == taskPerfLoaded || !statesLoad()) set.run();
+        else new GameDialog(this).title(R.string.opt_cs_task_perf).message(R.string.cs_task_perf_ask)
+                .button(R.string.opt_cancel, null).button(R.string.opt_ok, set).show();
     }
 
     // leaving the mod packs or the menu with changes that need a restart: offer it once per change;
     // returns false (and runs nothing) when there is nothing to ask, else `later` runs on "Later"
     boolean askRestartForPacks(Runnable later) {
-        if (!packsChanged || packsAsked || isFinishing() || isDestroyed()) return false;
-        packsAsked = true;
-        new GameDialog(this).title(R.string.opt_packs).message(R.string.packs_restart_ask).cancelable(false)
+        List<String> now = ModPacks.loading(baseDir(), prefs);
+        if (now.equals(packsLoaded) || now.equals(packsAsked) || isFinishing() || isDestroyed()) return false;
+        packsAsked = now;
+        new GameDialog(this).title(R.string.opt_packs).message(getString(R.string.packs_restart_ask) + (statesWontLoad() ? "\n\n" + getString(R.string.packs_states_note) : "")).cancelable(false)
                 .button(R.string.res_restart_later, later)
                 .button(R.string.packs_restart, this::restartForPacks).show();
         return true;
