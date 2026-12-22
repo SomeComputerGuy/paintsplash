@@ -273,6 +273,7 @@ mtlr r0
 addi r1, r1, 0x10
 blr
 0x024403B4 = bla _SkipFadeFromUS
+0x0244068C = fmr f1, f30
 0x02440774 = bla _SkipFadeEndUS
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
@@ -302,6 +303,7 @@ mtlr r0
 addi r1, r1, 0x10
 blr
 0x02440490 = bla _SkipFadeFromEU
+0x02440768 = fmr f1, f30
 0x02440850 = bla _SkipFadeEndEU
 )ASM";
 const char* kCsTaskPerfAsm = R"ASM([SharedConstants]
