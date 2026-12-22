@@ -8,6 +8,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 // binding and primitive submission. Follows gfx/metal_draw.mm; binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
 #include "../packs.h"
+#include "../title_texts.h"
 #include "area_sample.h"
 #include "game_effects.h"
 #include "texture_swizzle.h"
@@ -3049,6 +3050,8 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
                 uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
                 if (!addr) continue;
                 for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, mem::ptr(addr + e.indexOffset), 16);
+                if (title_texts::watching())
+                    for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
             }
             if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
                 game_effects::scale_bloom((float*)dst, bloom_strength());
@@ -3135,6 +3138,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
             u = upload_alloc(size, uboAlign);
             memset(u.ptr, 0, size);
         }
+        if (title_texts::watching()) title_texts::note_block(addr, size, u.ptr);
         buffers[nb] = {u.buf, dyn ? 0 : u.offset, size};
         if (dyn) dynOffsets[nd++] = {(uint32_t)binding, (uint32_t)u.offset};
         write((uint32_t)binding, uboType, nullptr, &buffers[nb++]);
@@ -4900,6 +4904,30 @@ static uint32_t replaced_targets(const uint32_t* regs, Shader* vs, const Shader*
     return quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, corners) && quad_covers_clip_space(corners) ? replaced : 0;
 }
 
+static void note_title_text(const uint32_t* regs, const Shader* ps, const StageTextures& textures) {
+    const int which = std::exchange(title_texts::g_which, -1);
+    const bool read = std::exchange(title_texts::g_alpha_read, false);
+    if (which < 0) return;
+    title_texts::Drawn& d = title_texts::g_drawn[which];
+    d.draws++;
+    if (read) d.alpha.add(title_texts::g_alpha);
+    const int unit = textures.count ? ps->dec->resourceMapping.getRelativeTextureUnitFromRelativeBindingPoint(0) : -1;
+    if (unit < 0) return;
+    const uint32_t* words = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7];
+    Latte::LATTE_SQ_TEX_RESOURCE_WORD0_N w0;
+    Latte::LATTE_SQ_TEX_RESOURCE_WORD1_N w1;
+    memcpy(&w0, &words[0], 4);
+    memcpy(&w1, &words[1], 4);
+    const Surface* s = textures.surf[0];
+    d.address = words[2] << 8;
+    d.wantedWidth = w0.get_WIDTH() + 1;
+    d.wantedHeight = w1.get_HEIGHT() + 1;
+    d.width = s ? s->width : 0;
+    d.height = s ? s->height : 0;
+    d.format = s ? s->format : 0;
+    d.gpu = s && s->gpuWritten;
+}
+
 // Records a draw whose state is resolved (Prepared): dynamic state, vertex buffers, descriptors and
 // the draw itself, inside the current render pass.
 static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType,
@@ -5016,6 +5044,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         }
         vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
+    if (title_texts::watching()) note_title_text(regs, ps, ptex);
     static uint64_t dumpFrame = ~0ull;
     static std::set<uint64_t> dumpDraws = [] {
         std::set<uint64_t> d;

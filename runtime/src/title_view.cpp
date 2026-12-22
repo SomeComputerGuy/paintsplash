@@ -16,6 +16,7 @@
 #include "runtime.h"
 #include "savestate.h"
 #include "title_picture.h"
+#include "title_texts.h"
 #include "vk/reproj.h"
 #include "vk/vk_window.h"
 
@@ -92,46 +93,89 @@ void note_moved(const std::vector<Saved>& before) {
             if (ld8(s.at + i) != (uint8_t)s.bytes[i] && !g_moved++) g_moved_at = s.at + i;
 }
 
-void log_texts(const std::vector<Part>& title, bool once) {
-    static const release::Data kScenes{0x100B5ED0}, kPausedOn{0x100B5F98}, kPausedOff{0x100B5F9C};
-    constexpr const char* kNames[3] = {"MtLogo", "MtPush", "MypTxtCopyright"};
-    constexpr uint32_t kAlpha[3] = {0x50, 0x50, 0x10};
-    static float alpha[3];
-    static uint32_t changed, flags;
-    static int pictures = 0;
-    static std::string last;
-    if (g_live < kSettled) {
-        pictures = 0;
-        last.clear();
+struct Texts {
+    int pictures = 0, ready = 0, once = 0, lines = 0;
+    title_texts::Alpha alpha[3][2];
+    uint32_t missing[3] = {}, block[3][2] = {}, state = 0, changed = 0, flags = 0;
+    float at[3] = {};
+    std::string was, found, last;
+} g_texts;
+int g_away = 0;
+constexpr int kSecond = 30;
+
+void read_texts(const std::vector<Part>& title, bool once) {
+    static const release::Data kScenes{0x100B5ED0};
+    constexpr const char* kMaterials[3] = {"MtLogo", "MtPush", "MypTxtCopyright"};
+    Texts& t = g_texts;
+    if (!t.pictures++) {
+        g_moved = g_moved_at = 0;
+        for (title_texts::Drawn& d : title_texts::g_drawn) d = {};
     }
-    if (!pictures++) alpha[0] = alpha[1] = alpha[2] = -1, changed = flags = g_moved = g_moved_at = 0;
-    std::string was, found;
+    if (map_ready()) t.ready++;
+    if (once) t.once++;
+    t.was.clear();
+    t.found.clear();
     for (const Part& p : title) {
-        changed += ld8(p.at) != p.now;
-        was += p.was ? '1' : '0';
-        found += ld8(p.at) ? '1' : '0';
+        t.changed += ld8(p.at) != p.now;
+        t.was += p.was ? '1' : '0';
+        t.found += ld8(p.at) ? '1' : '0';
     }
+    bool seen[3] = {};
     const uint32_t scenes = ld32(kScenes), scene = ok(scenes) ? ld32(scenes + 0x4C) : 0, list = ok(scene) ? ld32(scene + 0x150) : 0;
+    t.state = ok(scene) ? ld32(scene + 0x40) : 0;
     for (uint32_t m = ok(list) ? ld32(list + 0x3C) : 0, n = 0; ok(m) && n < 16; m = ld32(m + 4), n++) {
-        const uint32_t name = ld32(m + 0xC), materials = ld32(m + 0x50), count = ld16(m + 0x46);
+        const uint32_t name = ld32(m + 0xC), materials = ld32(m + 0x50), count = ld16(m + 0x46), players = ld32(m + 0x78);
         if (!ok(name) || !ok(materials) || strcmp((const char*)ppc_ptr(name), "Title")) continue;
-        flags |= ld8(m + 0x84);
+        t.flags |= ld8(m + 0x84);
+        const uint32_t player = ok(players) ? ld32(players) : 0;
+        for (int k = 0; k < 3; k++) t.at[k] = ok(player) ? ldf32(player + 0x48 + k * 0x100) : -1;
         for (uint32_t i = 0; i < count && i < 16; i++) {
             const uint32_t at = materials + i * 0x3C, resource = ld32(at), block = ld32(at + 0x14);
-            if (!ok(resource) || !ok(block)) continue;
-            const char* material = (const char*)ppc_ptr(resource + 4 + ld32(resource + 4));
+            const uint32_t material = ok(resource) ? resource + 4 + ld32(resource + 4) : 0;
+            if (!ok(material) || !ok(block)) continue;
             for (int k = 0; k < 3; k++)
-                if (!strcmp(material, kNames[k])) alpha[k] = std::max(alpha[k], u32_as_f32(__builtin_bswap32(ld32(block + kAlpha[k]))));
+                if (!strcmp((const char*)ppc_ptr(material), kMaterials[k])) {
+                    const uint32_t size = ld32(at + 0x18), other = size >= 0x60 && size <= 0x1000 && ld8(at + 7) == 2 ? block + size : 0;
+                    for (int copy = 0; copy < 2; copy++) {
+                        t.block[k][copy] = copy ? other : block;
+                        if (t.block[k][copy]) t.alpha[k][copy].add(u32_as_f32(__builtin_bswap32(ld32(t.block[k][copy] + title_texts::kAlpha[k]))));
+                    }
+                    seen[k] = true;
+                }
         }
     }
-    if (pictures < kSettled) return;
-    pictures = 0;
-    char line[320];
-    snprintf(line, sizeof line, "drawn once %d, alpha logo %.1f press %.1f copyright %.1f, parts %s then %s, changed meanwhile %u, camera bytes changed in the wait %u at %08X, flags %02X, paused %X",
-             once, alpha[0], alpha[1], alpha[2], was.c_str(), found.c_str(), changed, g_moved, g_moved_at, flags, ld32(kPausedOn) & ~ld32(kPausedOff));
-    if (last == line) return;
-    last = line;
-    LOG("[title] %s", line);
+    for (int k = 0; k < 3; k++) t.missing[k] += !seen[k];
+}
+
+void log_texts() {
+    static const release::Data kPausedOn{0x100B5F98}, kPausedOff{0x100B5F9C};
+    Texts& t = g_texts;
+    for (int k = 0; k < 3; k++) std::copy(t.block[k], t.block[k] + 2, title_texts::g_drawn[k].block);
+    title_texts::g_watch = t.ready <= 10 * kSecond;
+    const bool first = t.ready == kSecond && !t.once, switched = t.once == kSecond;
+    if (!first && !switched && (t.ready < kSecond || t.ready % kSecond)) return;
+    std::string game, drawing, kind = std::to_string(t.state) + ' ' + t.was + t.found + (t.changed ? 'c' : ' ') + (g_moved ? 'm' : ' ');
+    char b[256];
+    for (int k = 0; k < 3; k++) {
+        const title_texts::Drawn& d = title_texts::g_drawn[k];
+        const bool other = d.width != d.wantedWidth || d.height != d.wantedHeight;
+        game += std::string(k ? ", " : "") + title_texts::kNames[k] + ' ' + t.alpha[k][0].text() + " and " + t.alpha[k][1].text();
+        if (t.missing[k]) game += " missing in " + std::to_string(t.missing[k]);
+        snprintf(b, sizeof b, "%s%s %u draws, alpha %s, texture %08X %ux%u format %X %s%s", k ? "; " : "", title_texts::kNames[k], d.draws, d.alpha.text().c_str(), d.address, d.width,
+                 d.height, d.format, !d.width ? "NONE" : d.gpu ? "DRAWN BY THE GPU" : "from the game", other ? (" WANTED " + std::to_string(d.wantedWidth) + "x" + std::to_string(d.wantedHeight)).c_str() : "");
+        drawing += b;
+        kind += t.alpha[k][0].kind(k != 1) + t.alpha[k][1].kind(k != 1) + (t.missing[k] ? 'x' : ' ') + d.alpha.kind(k != 1);
+        snprintf(b, sizeof b, "%d %08X %d %d ", d.draws > 0, d.address, d.gpu, other);
+        kind += b;
+    }
+    const uint32_t paused = ld32(kPausedOn) & ~ld32(kPausedOff);
+    kind += std::to_string(t.flags) + ' ' + std::to_string(paused);
+    if ((!first && !switched && t.last == kind) || t.lines >= 12) return;
+    t.last = kind;
+    t.lines++;
+    LOG("[title] picture %d, map ready for %d, drawn once for %d, state %u, alpha %s, animations at %.1f %.1f %.1f, parts %s then %s, changed meanwhile %u, camera bytes changed in the wait %u at %08X, flags %02X, paused %X",
+        t.pictures, t.ready, t.once, t.state, game.c_str(), t.at[0], t.at[1], t.at[2], t.was.c_str(), t.found.c_str(), t.changed, g_moved, g_moved_at, t.flags, paused);
+    LOG("[title] drawn: %s", drawing.c_str());
 }
 
 void project(Cpu* c, uint32_t p) {
@@ -221,7 +265,7 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         only(false, false, true);
         pass(cam);
     }
-    log_texts(title, drawn);
+    read_texts(title, drawn);
     for (const Part& p : title)
         if (p.was) st8(p.at, p.was);
     std::vector<Saved> before;
@@ -229,6 +273,7 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         for (const Saved& s : *saved) before.emplace_back(s.at, (uint32_t)s.bytes.size());
     gx2::sync_render();
     note_moved(before);
+    log_texts();
     for (const Saved& s : projections) {
         s.restore();
         project(c, s.at);
@@ -325,7 +370,14 @@ void on_swap() {
     g_lift = g_next_lift;
     g_icon = g_next_icon;
     g_state = g_next_state;
-    if (!g_title) g_opening = false, g_live = 0;
+    if (!g_title) {
+        g_opening = false;
+        g_live = 0;
+        title_texts::g_watch = false;
+        if (++g_away == kSecond) g_texts = {};
+    } else {
+        g_away = 0;
+    }
     static unsigned loads = 0;
     if (const unsigned n = ss::load_count(); n != loads) {
         loads = n;

@@ -513,6 +513,18 @@ static void dynres_precreate() {
     g_preDoneBase = base;
 }
 
+static Surface* note_other_size(Surface* s, const SurfaceDesc& d) {
+    static uint64_t seen[8];
+    static int logged = 0;
+    if ((s->width == d.width && s->height == d.height) || logged == 8) return s;
+    const uint64_t id = (uint64_t)d.addr << 32 | d.width << 16 | d.height;
+    if (std::find(seen, seen + logged, id) != seen + logged) return s;
+    seen[logged++] = id;
+    LOG("[gfx] texture %08X %ux%u (format %X, %u levels) is read from a picture drawn by the GPU of %ux%u (format %X, drawn in frame %llu, now %llu)", d.addr,
+        d.width, d.height, d.format, d.mips, s->width, s->height, s->format, (unsigned long long)s->lastDrawFrame, (unsigned long long)R.frame);
+    return s;
+}
+
 Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
     SurfaceDesc d = desc;
     {
@@ -555,11 +567,11 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
     }
     if (exact && (exact->gpuWritten || !rendered || exact->writeSeq > rendered->writeSeq)) {
         if (restore_evicted(exact, false)) return exact->gpuWritten ? adopt_newer_alias(exact) : exact;
-        if (rendered) return rendered;
+        if (rendered) return note_other_size(rendered, d);
         LOG("[gfx] cannot restore surface at %08X", d.addr);
         return nullptr;
     }
-    if (rendered) return rendered;
+    if (rendered) return note_other_size(rendered, d);
     if (exact) return exact;
 
     auto s = std::make_unique<Surface>();
