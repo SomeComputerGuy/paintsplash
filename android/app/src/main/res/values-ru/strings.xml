@@ -46,6 +46,8 @@
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
     <string name="opt_bloom">Сила блуминга</string>
     <string name="opt_bloom_hint">Свечение вокруг ярких участков. 100% — как в оригинальной игре.</string>
+    <string name="opt_depth_of_field">Глубина резкости</string>
+    <string name="opt_depth_of_field_hint">Размывает фон в некоторых сценах, как в оригинальной игре. Выкл.: всё остаётся чётким.</string>
     <string name="opt_distant_shadows">Дальние тени</string>
     <string name="opt_distant_shadows_hint">Тени вдали от камеры. Выкл.: меньше нагрузки на слабых устройствах.</string>
     <string name="opt_aspect">Соотношение сторон</string>
@@ -250,7 +252,7 @@
     <string name="opt_page_res">Разрешение и масштабирование</string>
     <string name="opt_page_res_hint">Разрешение рендера и вывода, динамическое разрешение, масштабирование</string>
     <string name="opt_page_quality">Качество картинки</string>
-    <string name="opt_page_quality_hint">Тени, свечение, фильтрация текстур</string>
+    <string name="opt_page_quality_hint">Глубина резкости, свечение, тени, фильтрация текстур</string>
     <string name="opt_page_screen">Экраны</string>
     <string name="opt_page_advanced">Дополнительно</string>
     <string name="opt_page_states">Слоты сохранений</string>

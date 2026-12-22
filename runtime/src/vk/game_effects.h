@@ -3,11 +3,16 @@
 
 namespace game_effects {
 
-enum Effect : uint8_t { NONE, BLOOM_EXTRACT };
+enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD };
 
 inline Effect of_pixel_program(uint64_t hash) {
     switch (hash) {
     case 0x3b2cd73208b393f1ull: return BLOOM_EXTRACT;
+    case 0x8bae9daf090fcf6aull:
+    case 0x271f5309a1cdc21cull:
+    case 0x8feaab31ab76f6f6ull:
+    case 0x6761ba32e61254c9ull:
+    case 0x2571c708a5a3b8a9ull: return DEPTH_OF_FIELD;
     default: return NONE;
     }
 }

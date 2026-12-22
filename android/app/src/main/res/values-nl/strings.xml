@@ -43,6 +43,8 @@
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_bloom">Bloomsterkte</string>
     <string name="opt_bloom_hint">Gloed rond lichte delen. 100% komt overeen met het originele spel.</string>
+    <string name="opt_depth_of_field">Scherptediepte</string>
+    <string name="opt_depth_of_field_hint">Maakt in sommige scènes de achtergrond wazig, zoals in het originele spel. Uit: alles blijft scherp.</string>
     <string name="opt_distant_shadows">Verre schaduwen</string>
     <string name="opt_distant_shadows_hint">Schaduwen ver van de camera. Uit: minder werk voor zwakkere apparaten.</string>
     <string name="opt_aspect">Beeldverhouding</string>
@@ -246,7 +248,7 @@
     <string name="opt_page_res">Resolutie &amp; opschaling</string>
     <string name="opt_page_res_hint">Render- en schermresolutie, dynamische resolutie, opschaling</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
-    <string name="opt_page_quality_hint">Schaduwen, bloom, textuurfiltering</string>
+    <string name="opt_page_quality_hint">Scherptediepte, bloom, schaduwen, textuurfiltering</string>
     <string name="opt_page_screen">Schermen</string>
     <string name="opt_page_advanced">Geavanceerd</string>
     <string name="opt_page_states">Save states</string>

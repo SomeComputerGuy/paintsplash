@@ -46,6 +46,8 @@
     <string name="opt_aniso_hint">Pavimenti e muri restano nitidi visti di sbieco</string>
     <string name="opt_bloom">Intensità del bloom</string>
     <string name="opt_bloom_hint">Bagliore attorno alle zone luminose. 100% corrisponde al gioco originale.</string>
+    <string name="opt_depth_of_field">Profondità di campo</string>
+    <string name="opt_depth_of_field_hint">Sfoca lo sfondo in alcune scene, come nel gioco originale. Disattivato: tutto resta nitido.</string>
     <string name="opt_distant_shadows">Ombre lontane</string>
     <string name="opt_distant_shadows_hint">Ombre lontane dalla telecamera. Disattivato: meno lavoro per i dispositivi meno potenti.</string>
     <string name="opt_aspect">Proporzioni</string>
@@ -250,7 +252,7 @@
     <string name="opt_page_res">Risoluzione e upscaling</string>
     <string name="opt_page_res_hint">Risoluzione di rendering e dello schermo, risoluzione dinamica, upscaling</string>
     <string name="opt_page_quality">Qualità dell\'immagine</string>
-    <string name="opt_page_quality_hint">Ombre, bloom, filtro delle texture</string>
+    <string name="opt_page_quality_hint">Profondità di campo, bloom, ombre, filtro delle texture</string>
     <string name="opt_page_screen">Schermi</string>
     <string name="opt_page_advanced">Avanzate</string>
     <string name="opt_page_states">Stati</string>

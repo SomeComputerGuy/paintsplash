@@ -2569,6 +2569,14 @@ static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("PAINTSPL
 bool distant_shadows() { return g_distant_shadows.load(std::memory_order_relaxed); }
 void set_distant_shadows(bool v) { g_distant_shadows = v; LOG("[gfx] distant shadows %s", v ? "on" : "off"); }
 
+static std::atomic<bool> g_depth_of_field{true};
+bool depth_of_field() { return g_depth_of_field.load(std::memory_order_relaxed); }
+void set_depth_of_field(bool v) { g_depth_of_field = v; LOG("[gfx] depth of field %s", v ? "on" : "off"); }
+
+static bool effect_off(game_effects::Effect effect) {
+    return effect == game_effects::DEPTH_OF_FIELD && !depth_of_field();
+}
+
 static bool skip_far_shadow(const uint32_t* regs, const Shader* ps, const Surface* target) {
     using Maps = game_effects::ShadowMaps;
     static Maps maps;
@@ -4465,11 +4473,11 @@ void cache_warm_step() {
 }
 
 enum Skip { SK_GS, SK_RASTER_KILL, SK_NO_FETCH, SK_NO_SHADER, SK_NO_TARGET, SK_PRIM, SK_PASS, SK_PIPELINE, SK_CULL, SK_SCISSOR, SK_COMPILING,
-            SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_FAR_SHADOW, SK_COUNT };
+            SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_FAR_SHADOW, SK_EFFECT_OFF, SK_COUNT };
 static uint64_t g_skip[SK_COUNT];
 static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no-fetch-shader", "shader-failed", "no-target",
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
-                                           "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow"};
+                                           "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow", "effect-off"};
 // draws left out so far because their shader or pipeline was still compiling (the benchmark)
 
 void report_skips() {
@@ -5101,6 +5109,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
+    if (effect_off(ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
     compile_deferred(vs);
     compile_deferred(ps);
 

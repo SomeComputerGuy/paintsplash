@@ -1499,8 +1499,8 @@ final class OptionsMenu extends Dialog {
 
     private void qualityPage() {
         pageTitle(R.string.opt_page_quality);
-        toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, Native.getOption("distant_shadows") != 0,
-               on -> a.setBool("distant_shadows", on));
+        toggle(R.string.opt_depth_of_field, R.string.opt_depth_of_field_hint, Native.getOption("depth_of_field") != 0,
+               on -> a.setBool("depth_of_field", on));
         {
             int[] pcts = {0, 25, 50, 75, 100};
             String[] labels = new String[pcts.length];
@@ -1511,6 +1511,8 @@ final class OptionsMenu extends Dialog {
             }
             choice(R.string.opt_bloom, R.string.opt_bloom_hint, labels, cur, i -> a.setBloom(pcts[i]));
         }
+        toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, Native.getOption("distant_shadows") != 0,
+               on -> a.setBool("distant_shadows", on));
         toggle(R.string.opt_aniso, R.string.opt_aniso_hint, Native.getOption("aniso") != 0, on -> a.setBool("aniso", on));
     }
 

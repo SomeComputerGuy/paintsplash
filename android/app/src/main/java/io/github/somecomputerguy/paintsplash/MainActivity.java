@@ -1446,6 +1446,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void applyOptions() {
         Native.setOption("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
+        Native.setOption("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
         Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
         Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);

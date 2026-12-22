@@ -46,6 +46,8 @@
     <string name="opt_aniso_hint">Suelos y paredes siguen nítidos vistos en ángulo</string>
     <string name="opt_bloom">Intensidad del bloom</string>
     <string name="opt_bloom_hint">Resplandor alrededor de las zonas brillantes. 100% coincide con el juego original.</string>
+    <string name="opt_depth_of_field">Profundidad de campo</string>
+    <string name="opt_depth_of_field_hint">Desenfoca el fondo en algunas escenas, como en el juego original. Desactivado: todo queda nítido.</string>
     <string name="opt_distant_shadows">Sombras lejanas</string>
     <string name="opt_distant_shadows_hint">Sombras lejos de la cámara. Desactivado: menos trabajo para dispositivos menos potentes.</string>
     <string name="opt_aspect">Relación de aspecto</string>
@@ -250,7 +252,7 @@
     <string name="opt_page_res">Resolución y escalado</string>
     <string name="opt_page_res_hint">Resolución de renderizado y de pantalla, resolución dinámica, escalado</string>
     <string name="opt_page_quality">Calidad de imagen</string>
-    <string name="opt_page_quality_hint">Sombras, bloom, filtrado de texturas</string>
+    <string name="opt_page_quality_hint">Profundidad de campo, bloom, sombras, filtrado de texturas</string>
     <string name="opt_page_screen">Pantallas</string>
     <string name="opt_page_advanced">Avanzado</string>
     <string name="opt_page_states">Estados</string>

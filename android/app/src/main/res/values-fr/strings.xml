@@ -46,6 +46,8 @@
     <string name="opt_aniso_hint">Sols et murs restent nets vus sous un angle rasant</string>
     <string name="opt_bloom">Intensité du bloom</string>
     <string name="opt_bloom_hint">Lueur autour des zones claires. 100% correspond au jeu original.</string>
+    <string name="opt_depth_of_field">Profondeur de champ</string>
+    <string name="opt_depth_of_field_hint">Rend le fond flou dans certaines scènes, comme dans le jeu original. Désactivé : tout reste net.</string>
     <string name="opt_distant_shadows">Ombres lointaines</string>
     <string name="opt_distant_shadows_hint">Ombres loin de la caméra. Désactivé : moins de travail pour les appareils modestes.</string>
     <string name="opt_aspect">Format d\'image</string>
@@ -250,7 +252,7 @@
     <string name="opt_page_res">Résolution et mise à l\'échelle</string>
     <string name="opt_page_res_hint">Résolution de rendu et d\'affichage, résolution dynamique, mise à l\'échelle</string>
     <string name="opt_page_quality">Qualité d\'image</string>
-    <string name="opt_page_quality_hint">Ombres, bloom, filtrage des textures</string>
+    <string name="opt_page_quality_hint">Profondeur de champ, bloom, ombres, filtrage des textures</string>
     <string name="opt_page_screen">Écrans</string>
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_states">États</string>

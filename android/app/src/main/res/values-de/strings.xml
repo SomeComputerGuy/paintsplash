@@ -46,6 +46,8 @@
     <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
     <string name="opt_bloom">Bloom-Stärke</string>
     <string name="opt_bloom_hint">Leuchten um helle Bereiche. 100% entspricht dem Originalspiel.</string>
+    <string name="opt_depth_of_field">Tiefenunschärfe</string>
+    <string name="opt_depth_of_field_hint">Macht in manchen Szenen den Hintergrund unscharf, wie im Originalspiel. Aus: alles bleibt scharf.</string>
     <string name="opt_distant_shadows">Ferne Schatten</string>
     <string name="opt_distant_shadows_hint">Schatten weit weg von der Kamera. Aus: weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
@@ -250,7 +252,7 @@
     <string name="opt_page_res">Auflösung &amp; Hochskalierung</string>
     <string name="opt_page_res_hint">Render- und Anzeigeauflösung, dynamische Auflösung, Hochskalierung</string>
     <string name="opt_page_quality">Bildqualität</string>
-    <string name="opt_page_quality_hint">Schatten, Bloom, Texturfilterung</string>
+    <string name="opt_page_quality_hint">Tiefenunschärfe, Bloom, Schatten, Texturfilterung</string>
     <string name="opt_page_screen">Bildschirme</string>
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_states">Speicherstände</string>

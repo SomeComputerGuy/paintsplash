@@ -46,6 +46,8 @@
     <string name="opt_aniso_hint">斜めから見た床や壁もくっきり表示します</string>
     <string name="opt_bloom">ブルームの強さ</string>
     <string name="opt_bloom_hint">明るい部分のまわりの光。100%で元のゲームと同じです。</string>
+    <string name="opt_depth_of_field">背景のぼかし</string>
+    <string name="opt_depth_of_field_hint">元のゲームと同じように、一部の場面で背景をぼかします。オフ：すべてくっきり表示します。</string>
     <string name="opt_distant_shadows">遠くの影</string>
     <string name="opt_distant_shadows_hint">カメラから遠いかげ。オフ：力の弱い端末の負荷が減ります。</string>
     <string name="opt_aspect">アスペクト比</string>
@@ -250,7 +252,7 @@
     <string name="opt_page_res">解像度とアップスケール</string>
     <string name="opt_page_res_hint">レンダリング解像度と表示解像度、動的解像度、アップスケール</string>
     <string name="opt_page_quality">画質</string>
-    <string name="opt_page_quality_hint">かげ、ブルーム、テクスチャフィルタリング</string>
+    <string name="opt_page_quality_hint">背景のぼかし、ブルーム、かげ、テクスチャフィルタリング</string>
     <string name="opt_page_screen">画面</string>
     <string name="opt_page_advanced">詳細</string>
     <string name="opt_page_states">ステート</string>
