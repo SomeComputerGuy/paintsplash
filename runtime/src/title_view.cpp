@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game_state.h"
@@ -21,7 +22,7 @@ std::atomic<float> g_lift{0};
 std::atomic<int> g_state{0};
 float g_next_lift = 0;
 int g_next_state = 0;
-bool g_title = false, g_opening = false, g_begun = false;
+bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -160,7 +161,8 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     const uint32_t kind = !map_ready() ? title_picture::kOpening : g_opening ? title_picture::kFirst : title_picture::kLive;
     uint32_t w = 0, h = 0;
     gfx::drc_physical(w, h);
-    if (!w || !h) {
+    g_skipped = gfx::drc_asleep();
+    if (!w || !h || g_skipped) {
         g_next_lift = g_lift;
         g_next_state = g_state;
         return;
@@ -184,6 +186,7 @@ void on_swap() {
     g_next_lift = 0;
     g_next_state = 0;
     g_title = false;
+    g_unseen = std::exchange(g_skipped, false);
 }
 
 bool blank(char scene) {
@@ -194,6 +197,7 @@ bool blank(char scene) {
 
 float lift() { return g_lift; }
 int state() { return g_state; }
+bool unseen() { return g_unseen; }
 }
 
 HLE(paintsplash, TitleView) {

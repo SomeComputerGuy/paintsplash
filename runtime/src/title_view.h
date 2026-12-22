@@ -24,4 +24,5 @@ void on_swap();
 bool blank(char scene);
 float lift();
 int state();
+bool unseen();
 }

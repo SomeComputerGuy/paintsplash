@@ -1670,7 +1670,7 @@ std::atomic<bool> g_drc_spread_whole{false};
 float spread_aspect(uint32_t w, uint32_t h) {
     return card_layout::shown_aspect(g_drc_spread_aspect.load(std::memory_order_relaxed), g_drc_spread_whole.load(std::memory_order_relaxed), (float)w, (float)h);
 }
-std::atomic<bool> g_drc_hidden{false};
+std::atomic<bool> g_drc_hidden{false}, g_drc_asleep{false}, g_drc_unseen{false};
 std::atomic<uint32_t> g_drc_back{0};
 drc_arrival::Arrival g_drc_arrival;
 int drc_fit_mode(int shape) { return shape == 1 ? 1 : 0; }
@@ -1915,6 +1915,7 @@ drc_arrival::State look_for_drc_picture() {
 
 void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vector<VkSemaphore>& freeSems,
                           std::chrono::steady_clock::time_point& last, bool tvPicture) {
+    if (!tvPicture && g_drc_unseen.load(std::memory_order_relaxed)) return;
     if (int fps = (tvPicture ? g_tvout_window_fps : g_drc_window_fps).load(std::memory_order_relaxed); fps > 0 && sc.window) {
         auto now = std::chrono::steady_clock::now();
         // a quarter of a frame early still counts, and the rhythm is kept (the next one is due a frame after this
@@ -2884,6 +2885,9 @@ void set_drc_spread(float aspect, bool whole) {
     g_drc_spread_whole.store(whole, std::memory_order_relaxed);
 }
 void set_drc_hidden(bool hidden) { g_drc_hidden.store(hidden, std::memory_order_relaxed); }
+void set_drc_asleep(bool asleep) { g_drc_asleep.store(asleep, std::memory_order_relaxed); }
+bool drc_asleep() { return g_drc_asleep.load(std::memory_order_relaxed); }
+void set_drc_unseen(bool unseen) { g_drc_unseen.store(unseen, std::memory_order_relaxed); }
 void set_drc_back(uint32_t rgb) { g_drc_back.store(rgb, std::memory_order_relaxed); }
 int drc_ready() {
     std::unique_lock<std::mutex> wl(g_window_mutex, std::try_to_lock);

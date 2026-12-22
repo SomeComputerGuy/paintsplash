@@ -857,6 +857,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     }
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "drc_shape") gfx::set_drc_shape(value);
+    else if (n == "drc_asleep") gfx::set_drc_asleep(value != 0);
     // 60 fps (generated, vk/reproj.cpp): the game at its own 30, every other frame made on the GPU
     else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
     else if (n == "audio_boost_db") audio::set_boost_db(value);

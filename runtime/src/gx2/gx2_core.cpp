@@ -533,6 +533,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
             const bool cards = cover < 0 && cover != drc_turn::kHold && gfx::drc_spread();
             drc_shown::drawn(gfx::frames_submitted() + 1, {cards ? drc_screen::kCards : cover, p[2], n > 9 ? level_entry::State{p[5], u32_as_f32(p[6]), u32_as_f32(p[7]), u32_as_f32(p[8]), u32_as_f32(p[9])} : level_entry::State{}});
             gfx::set_drc_hidden(p[3]);
+            gfx::set_drc_unseen(n > 10 && p[10]);
         }
 #endif
         gfx::swap();
@@ -979,7 +980,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();
-    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), drc_fade::next(), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel)});
+    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), drc_fade::next(), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel), title_view::unseen()});
 #else
     emit_host(OP_SWAP, {});
 #endif

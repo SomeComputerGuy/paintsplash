@@ -40,7 +40,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private static final int EDGE_MS = 100, HANDED = 1, SHOWN = 2;
     private long generation; private Runnable recovery;
     private int failedDisplay = -1, invalidShows;
-    private boolean wanted, invalidRetryPending;
+    private boolean wanted, invalidRetryPending, asleep;
 
     DrcDisplay(MainActivity a, Listener l) {
         activity = a;
@@ -229,6 +229,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 if (d.isValid() && invalidShows < 4) { scheduleRecovery(generation, invalidShows * 500L); invalidRetryPending = true; }
             }
         }
+        boolean off = screen != null && screen.getDisplay().getState() == Display.STATE_OFF;
+        if (off != asleep) Native.setOption("drc_asleep", (asleep = off) ? 1 : 0);
     }
 
     private void displayEvent(int id) {
