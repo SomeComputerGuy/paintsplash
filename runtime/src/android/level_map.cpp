@@ -638,6 +638,14 @@ constexpr Changes kChanges[] = {
     {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 97.5f, -7.5f, 122, -2.5f, -20.5f},
     {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 125, -7.5f, 165, -2.5f, -21},
     {"Fld_G1_EnemyStopper", "#12202", "-Hippari_off", 12.5f, -4.5f, 30, .5f, 0},
+    {"Fld_G1_EnemyStopper", "#12202", "", 37, -26, 46.5f, -22, 5},
+    {"Fld_G1_EnemyStopper", "", "", 37, -26, 46.5f, -22, 5},
+    {"Fld_G2_AntsLine", "#12411", "", 37, 7.5f, 53, 12.5f, -1},
+    {"Fld_G4_CurtainCall", "#12804 #12805", "", 29, -8, 76, -3, 0},
+    {"Fld_G4_CurtainCall", "#12804 #12805", "", 100, -9.5f, 126, -4.5f, 0},
+    {"Fld_G4_CurtainCall", "#12804", "", 29, -8, 76, -3, 0},
+    {"Fld_G4_CurtainCall", "#12805", "", 100, -9.5f, 126, -4.5f, 0},
+    {"Fld_G4_DropCurtain", "#12808", "", 72, -4.5f, 103, .5f, 0},
     {"Fld_Y2_Pitfall", "#11407 | gs_y2_clearnow_flg=7-255", "", 18.7f, -14, 36.3f, -6.4f, 0},
     {"Fld_B2_PrivateBeach", "#8405", "-Tomei104", 112.5f, -10, 125, -5, -2},
     {"Fld_B2_SeaFestival", "#8403", "-Tomei108", 1.8f, 22.5f, 22.5f, 27, 0},
@@ -769,6 +777,12 @@ void change(Mesh& mesh, const Changes& to) {
     mesh.faces.push_back({{a, c, b}, {0, 1, 0}, node});
     mesh.faces.push_back({{a, d, c}, {0, 1, 0}, node});
 }
+
+struct Island {
+    const char* room;
+    Point at;
+};
+constexpr Island kIslands[] = {{"Fld_G4_CurtainCall", {82, 0, -5}}, {"Fld_G4_DropCurtain", {63, 0, -4}}};
 
 constexpr const char* kLoose[] = {
     "Artwork", "ArtWork", "BLOCK_", "BOM", "Baby", "Barrel_Small", "Bedspread", "Blind", "Board", "Book", "Bowl", "Bridge", "Bush", "Candle", "Crane", "CrystalRock", "Curtain", "Decoration", "Display", "Dokan", "Door", "Dossun",
@@ -1360,6 +1374,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
         doors.insert(doors.end(), carried.begin(), carried.end());
+        for (const auto& [where, p] : kIslands)
+            if (id == where) doors.push_back(p);
         plan(room, room.marks, c, doors);
         std::erase_if(room.pipes, [&](const Pipe& p) {
             auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
