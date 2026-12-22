@@ -32,7 +32,7 @@ final class LevelHud {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
     private static final int PAPER = 0xE6D9B4, BROWN = 0x46301C, PATH = 0xFF826446, NIGHT = 0x323C5A;
-    private static final float MARGIN = 26, TITLE_H = 150, ROOM_Y = 184, ROOM_H = 560, LEVEL_Y = 752;
+    private static final float MARGIN = 26, TITLE_H = 150, ROOM_Y = 184, ROOM_H = 560, LEVEL_Y = 752, COUNTERS = 158;
     private static final float NEAREST = 3, SCROLLS = 1.6f, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f;
     private static final int GROUPS = 6;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
@@ -1615,7 +1615,7 @@ final class LevelHud {
         int[][] all = {spots, toads, things};
         int rows = 0;
         for (int[] n : all) if (n[1] > 0) rows++;
-        float left = right() - side(), room = bottom() - LEVEL_Y - 92 - 52, gap = room / 3, y = LEVEL_Y + 14 + (room - gap * rows) / 2 + gap / 2, wide = (card ? side() - 140 : side() - 24) - 82;
+        float left = right() - side(), room = bottom() - LEVEL_Y - 144, gap = COUNTERS / 3, middle = LEVEL_Y + 14 + room / 2, y = middle - gap * (rows - 1) / 2, wide = (card ? side() - 140 : side() - 24) - 82;
         for (int i = 0; i < 3; i++) {
             if (all[i][1] == 0) continue;
             if (i == 0) stampSpot(s, (left + 48) * u, y * u, gap * .62f * u);
@@ -1625,8 +1625,8 @@ final class LevelHud {
             y += gap;
         }
         if (!card) return;
-        stamp(s.art.get(CARD), (right() - 76) * u, (LEVEL_Y + 84) * u, 112 * u, .5f, paint).turn = -6;
-        stamp(s.art.get(NEW), (right() - 80) * u, (LEVEL_Y + 136) * u, tall(40 * u, 100 * u, s.art.get(NEW)), .5f, paint);
+        stamp(s.art.get(CARD), (right() - 76) * u, (middle - 9) * u, 112 * u, .5f, paint).turn = -6;
+        stamp(s.art.get(NEW), (right() - 80) * u, (middle + 43) * u, tall(40 * u, 100 * u, s.art.get(NEW)), .5f, paint);
     }
 
     boolean down(float x, float y) {
