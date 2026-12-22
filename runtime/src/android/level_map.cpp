@@ -639,11 +639,16 @@ constexpr Fence kFences[] = {
     {"Fld_GB_CircusTent", -4, -54, 4, -54, "!gf_gb_circustent_isopened"}, {"Fld_GB_CircusTent", -45, -70, -29, -70},
     {"Fld_O3_CraneArea", 40, -27.5f, 40, -17.5f}, {"Fld_O3_CraneArea", -89.6f, -27.5f, -89.6f, -17.5f, "!gf_ext_o2_locomotivedeparture"},
     {"Fld_O4_VipRoom", -44.5f, -10.4f, -10.5f, -10.4f, "!gf_o4_clear_viproom_flg"},
+    {"Fld_B4_BaseGate", 77, -64.3f, 88, -64.3f, "!#8801"}, {"Fld_Y3_KinopioHouse", 60, -63, 65, -63, "!#11610"},
     {"Fld_V3_KinopioHouse", 80, -48.5f, 84.5f, -48.5f, "!gf_v3_kinopiohouseshortcutlinkpile_flg"},
 };
-constexpr Fence kTrains[] = {
+constexpr Fence kBlocks[] = {
     {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
     {"Fld_O3_TruckArea", -66, -26, -20, -11.6f, "!gf_ext_o3_locomotivedeparture"},
+    {"Fld_B1_RollingLemon", 175, -12.5f, 184, -5, "!gf_b1_rollinglemon_flg"},
+    {"Fld_V2_VioletPort", 43, -21.5f, 61, -11.5f, "gs_v2_violetportwhite_flg=0"},
+    {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4 | gs_ob_forceevent_flg=15-99"},
+    {"Fld_OB_StartingStation", -101, -21, -65.6f, -8, "gs_ob_forceevent_flg=0-4"},
 };
 constexpr const char* kFountain = "RYBVOG";
 
@@ -698,7 +703,13 @@ constexpr Changes kChanges[] = {
     {"Fld_B2_PrivateBeach", "#8405", "-Tomei104", 112.5f, -10, 125, -5, -2},
     {"Fld_B2_SeaFestival", "#8403", "-Tomei108", 1.8f, 22.5f, 22.5f, 27, 0},
     {"Fld_B1_RollingLemon", "!gf_b1_bridgecomplete_flg", "-Bridge03 -Bridge04 -Bridge05 -Bridge07 -GroundRock11"},
+    {"Fld_KP_EntranceHall", "gs_kp_stage_flg=0-3", ".", -5, -85, 5, -75, .1f},
+    {"Fld_G3_BasementPipe", "", ".", 50, 5, 70, 10, 2.5f},
     {"Fld_KP_EntranceHall", "gs_kp_stage_flg=6-99", "-Carries_Floor"},
+    {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 55, 1, 174, 73, -2.5f},
+    {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 65, -13, 164, 87, -2.5f},
+    {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 79, -23, 150, 97, -2.5f},
+    {"Fld_V2_VioletPort", "gs_v2_violetport_flg=2-99", "-BridgeWall01"},
     {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
     {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
@@ -816,7 +827,7 @@ void change(Mesh& mesh, const Changes& to) {
             if (w.size() > 1 && w[0] == '+') n.name = "Now_" + n.name;
         }
     const uint32_t node = (uint32_t)mesh.nodes.size();
-    mesh.nodes.push_back({"Bridge", 0, kWood});
+    mesh.nodes.push_back(strchr(to.nodes, '.') ? Node{"Ground", 0, 0} : Node{"Bridge", 0, kWood});
     in = std::istringstream(to.nodes);
     for (std::string w; in >> w;)
         if (w[0] == '^')
@@ -863,10 +874,12 @@ constexpr const char* kFixtures[] = {
     "Barrel", "BigFirePot", "BigStatue", "Box", "Bucket", "Chair", "Container", "Desk", "Mast", "MiniChair", "Pillar", "Piller", "Planter", "PuzzleCol", "Sandbag", "SandBag", "Shelf", "Sofa", "Statue",
     "StationPillar", "Stove", "Table", "Throne", "TrainingMachine", "pole",
 };
-constexpr const char* kHills[][2] = {{"Fld_G2_AntsLine", "Ground02"}};
+constexpr const char* kHills[][2] = {{"Fld_G2_AntsLine", "Ground02"}, {"Fld_V1_BigFlower", "PuzzleCol01"}, {"Fld_V1_BigFlower", "PuzzleCol02"}};
 constexpr const char* kStands[][3] = {
     {"Fld_G1_GiantCoin", "Coin_Giant", "gs_g1_giantcoin_flg=0-4"},
     {"Fld_G2_BigTurnip", "Dokan_Big", "gs_g2_bigturnip_flg=0-2"},
+    {"Fld_V2_VioletPort", "BarrierBlock0", "gs_v2_violetportwhite_flg=0"},
+    {"Fld_V2_VioletPort", "BarrierBlock1", "gs_v2_violetportwhite_flg=0"},
 };
 constexpr const char* kGone[] = {"BLOCK", "Box", "Break", "Cage", "Fence", "Gate", "HideRoom", "Wall"};
 
@@ -936,7 +949,7 @@ Ground around(const Ground& room, const std::vector<Point>& points) {
 
 std::vector<float> footprint(const Ground& room, const Mesh& object, const std::vector<Mark>* marks) {
     constexpr uint32_t kNotForMario = 0x111010d | 0x8000;
-    constexpr float kStep = 1.2f, kBody = 3.4f, kLeast = 3, kMost = 14;
+    constexpr float kStep = 1.2f, kBody = 3.4f, kLeast = 3, kMost = 14, kHedge = 14.5f;
     std::vector<float> out;
     float foot = 1e9f;
     for (const Face& f : object.faces)
@@ -1000,7 +1013,7 @@ std::vector<float> footprint(const Ground& room, const Mesh& object, const std::
             }
             return in;
         };
-        if (marks && !fence && (wide > kMost || std::any_of(marks->begin(), marks->end(), holds))) continue;
+        if (marks && !fence && (wide > (starts(object.nodes[node].name, "PuzzleCol") ? kHedge : kMost) || std::any_of(marks->begin(), marks->end(), holds))) continue;
         float rim = 0, open = 0;
         for (size_t i = 0; i < at.size(); i++) {
             const Point a = at[i], b = at[(i + 1) % at.size()];
@@ -1029,7 +1042,7 @@ std::vector<float> footprint(const Ground& room, const Mesh& object, const std::
 }
 
 template <class Wanted>
-Mesh parts(const Mesh& all, Wanted wanted) {
+Mesh parts(const Mesh& all, Wanted wanted, float fine = 10) {
     Mesh out;
     std::map<std::tuple<uint32_t, int, int, int>, int> seen;
     std::vector<int> to;
@@ -1044,7 +1057,7 @@ Mesh parts(const Mesh& all, Wanted wanted) {
         const int me = (int)to.size();
         to.push_back(me);
         for (const Point& p : f.p) {
-            auto [at, fresh] = seen.try_emplace({f.node, (int)std::lround(p.x * 10), (int)std::lround(p.y * 10), (int)std::lround(p.z * 10)}, me);
+            auto [at, fresh] = seen.try_emplace({f.node, (int)std::lround(p.x * fine), (int)std::lround(p.y * fine), (int)std::lround(p.z * fine)}, me);
             if (!fresh) to[root(me)] = root(at->second);
         }
         out.faces.push_back(f);
@@ -1485,15 +1498,16 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto block = [&](const std::vector<float>& floor) {
             for (Ground* g : grounds) g->floor.insert(g->floor.end(), floor.begin(), floor.end()), g->kinds.insert(g->kinds.end(), floor.size() / 9, Obstacle);
         };
-        constexpr float kTrain = 3.4f;
+        constexpr float kTall = 3.4f;
         block(footprint(room, parts(c, is_fixture), &room.marks));
+        block(footprint(room, parts(c, [](const std::string& n) { return starts(n, "PuzzleCol"); }, 0), &room.marks));
         for (const auto& [where, hill] : kHills)
-            if (id == where) block(footprint(room, parts(c, [&](const std::string& n) { return n == hill; }), nullptr));
-        for (const Fence& t : kTrains)
-            if (id == t.room) room.solids.push_back({{t.x0, kTrain, t.z0, t.x0, kTrain, t.z1, t.x1, kTrain, t.z1, t.x0, kTrain, t.z0, t.x1, kTrain, t.z1, t.x1, kTrain, t.z0}, rules(t.when, flag, score)});
+            if (id == where) block(footprint(room, parts(c, [&](const std::string& n) { return n == hill; }, starts(hill, "PuzzleCol") ? 0 : 10), nullptr));
+        for (const Fence& t : kBlocks)
+            if (id == t.room) room.solids.push_back({{t.x0, kTall, t.z0, t.x0, kTall, t.z1, t.x1, kTall, t.z1, t.x0, kTall, t.z0, t.x1, kTall, t.z1, t.x1, kTall, t.z0}, rules(t.when, flag, score)});
         for (const Placed& p : solids[id]) {
             auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
-            const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && p.name == s[1]; });
+            const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && starts(p.name, s[1]); });
             if (p.at.y < -500 || (any(kLoose) && !brick && !stands) || std::any_of(std::begin(kCarriers), std::end(kCarriers), [&](const Carrier& k) { return starts(p.id, k.id); }) || std::any_of(std::begin(kGates), std::end(kGates), [&](const auto& g) { return id == g[0] && p.name == g[1]; })) continue;
             const std::string objectsFile = content + "/arc/" + id + "_mobj.lzarc";
             Bytes shape;
@@ -1506,12 +1520,17 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                     object.faces.push_back({{{p.at.x + x - z, p.at.y, p.at.z + z - x}, {p.at.x + x + z, p.at.y, p.at.z + z + x}, {p.at.x + x + z, p.at.y + 2 * kHalf, p.at.z + z + x}}, {x, 0, z}, 0});
             } else {
                 add_object(object, shape, "", 0, false, p.at, p.turn);
+                if (p.id == "O_Fence") {
+                    const uint32_t nodes = (uint32_t)object.nodes.size();
+                    for (uint32_t n = 0; n < nodes; n++) object.nodes.push_back(object.nodes[n]);
+                    for (Face& f : object.faces) f.node += std::abs(f.normal.x) > std::abs(f.normal.z) ? nodes : 0;
+                }
             }
             Solid solid{footprint(room, object, nullptr), {}};
             if (solid.floor.empty()) continue;
             if (auto f = objects[id].find(p.name); f != objects[id].end() && any(kGone)) solid.when = {{Rule{f->second, 0, 0}}};
             for (const auto& [where, name, when] : kStands)
-                if (id == where && p.name == name) solid.when = rules(when, flag, score);
+                if (id == where && starts(p.name, name)) solid.when = rules(when, flag, score);
             if (!solid.when.empty() && room.solids.size() < 24) {
                 room.solids.push_back(std::move(solid));
                 continue;
