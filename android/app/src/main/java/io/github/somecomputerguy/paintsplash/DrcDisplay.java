@@ -601,12 +601,14 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
             boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
-            if (extendView != null) extendView.settingsHere(extendWanted && up <= 0 && !lineUp, placed, extendWanted);
+            boolean onPage = extendWanted && up <= 0 && !lineUp, handed = onPage && !buttonOnPage;
+            buttonOnPage = onPage;
+            if (extendView != null) extendView.settingsHere(onPage, placed, extendWanted);
             extendPill = false;
             if (!menuShown) return;
             if (!extendHere) System.arraycopy(placed, 0, closed, 0, 4);
             boolean moving = up > 0 || lineUp;
-            if (!moving && extendHere) {
+            if (!moving && extendHere && !handed) {
                 System.arraycopy(closed, 0, menu, 0, 4);
                 extendPill = true;
                 return;
@@ -623,13 +625,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             DrcMenu.between(closed, openLaid ? back : closed, openLaid ? up : 0, menu);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
             boolean extend = extendView != null && extendView.covered();
-            if (MenuArt.hasButton(look) && (moving || extend)) {
+            if (MenuArt.hasButton(look) && (moving || extend || handed)) {
                 float t = MenuArt.seconds(now);
                 art.setAlpha(Math.round(255 * alpha));
                 MenuArt.drawButton(c, box, look, menuDown, menuView.getContext().getString(R.string.menu_button_settings), menuView.getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));
                 art.setAlpha(255);
-                if (moving || extend || seen.moving(now) || MenuArt.idleMoving(t)) menuPacer.next();
+                if (moving || extend || handed || seen.moving(now) || MenuArt.idleMoving(t)) menuPacer.next();
                 else menuView.postInvalidateDelayed(MenuArt.idleWait(t));
                 return;
             }
@@ -644,7 +646,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             art.setAlpha(255);
         }
 
-        private boolean extendPill, extendWanted;
+        private boolean extendPill, extendWanted, buttonOnPage;
 
         private boolean menuTouch(MotionEvent e) {
             if (!menuShown || extendPill) return false;
