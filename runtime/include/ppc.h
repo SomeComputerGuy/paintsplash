@@ -102,7 +102,12 @@ static inline uint64_t f64_as_u64(double d) { uint64_t u; memcpy(&u, &d, 8); ret
 static inline float u32_as_f32(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 static inline uint32_t f32_as_u32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 
-static __attribute__((noinline, cold)) uint32_t ppc_stfs_bits_slow(uint64_t b) {
+#if defined(__clang__) && (defined(__aarch64__) || defined(__x86_64__))
+#define PPC_COLD_PRESERVE __attribute__((noinline, cold, preserve_all))
+#else
+#define PPC_COLD_PRESERVE __attribute__((noinline, cold))
+#endif
+static PPC_COLD_PRESERVE uint32_t ppc_stfs_bits_slow(uint64_t b) {
     uint32_t e = (uint32_t)(b >> 52) & 0x7FF;
     if (e > 896 || e < 874)
         return (uint32_t)((b >> 32) & 0xC0000000u) | (uint32_t)((b >> 29) & 0x3FFFFFFFu);
@@ -291,7 +296,7 @@ static inline double ppc_double(double r, double a, double b, double c) {
     if (PPC_RARE(!(fabs(r) >= PPC_MIN_DOUBLE))) return r != r ? ppc_nan(a, b, c) : copysign(0.0, r);
     return r;
 }
-static __attribute__((noinline, cold)) int ppc_madd_below(double a, double c, double b) {
+static PPC_COLD_PRESERVE int ppc_madd_below(double a, double c, double b) {
     const double s = 0x1p200;
     if (fabs(b) == PPC_MIN_DOUBLE && fabs(a * c) < PPC_MIN_DOUBLE / 4) return a != 0 && c != 0 && copysign(1, a) * copysign(1, c) * copysign(1, b) < 0;
     if (fabs(a) < fabs(c)) a *= s;
@@ -301,7 +306,7 @@ static __attribute__((noinline, cold)) int ppc_madd_below(double a, double c, do
     if (fabs(r) == PPC_MIN_DOUBLE * s) r = ppc_towards_exact(r, a, c, b);
     return fabs(r) < PPC_MIN_DOUBLE * s;
 }
-static __attribute__((noinline, cold)) int ppc_div_below(double a, double b) {
+static PPC_COLD_PRESERVE int ppc_div_below(double a, double b) {
     const double s = 0x1p200;
     return fma(fabs(b), PPC_MIN_DOUBLE * s, -fabs(a) * s) > 0;
 }
