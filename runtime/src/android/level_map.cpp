@@ -653,6 +653,9 @@ constexpr Place kPlaces[] = {
     {"Fld_GB_CircusTent", "Slit_Enter", "SlitEnter", {}, 0, "gs_gb_circusstage_battle=2"},
     {"Fld_B4_BaseHall", "Dokan01", "", {-14.9f, 0, -44.2f}, 270, "gf_b4_quizperfect_flg"},
     {"Fld_OB_StartingStation", "ChaseTrain", "Handcar", {}, 90, "gs_ob_forceevent_flg=6-14"},
+    {"Fld_OB_Train", "EscapeFromTrain", "", {27.5f, 3, 0}, 270, "gs_ob_forceevent_flg=0-13"},
+    {"Fld_OB_Train", "Boss", "", {355, 16.8f, 0}, 90, "gs_ob_forceevent_flg=12-13"},
+    {"Fld_OB_Train", "ClearTrain", "", {355, 16.8f, 0}, 90, "gs_ob_forceevent_flg=14-255"},
     {"Fld_OB_PassingTrain", "Handcar_Exit", "", {117, .8f, .5f}, 90, "gs_ob_forceevent_flg=5"},
     {"Fld_OB_StartingStation", "ChaseTrain", "", {-16, 2.6f, -26}, 180, "gs_ob_forceevent_flg=15-255"},
     {"Fld_KP_CastleGate", "Worldmap", "", {-6.2f, 1.8f, 1.4f}, 0, "gs_kp_stage_flg=1-10"},
@@ -670,6 +673,22 @@ constexpr Place kPlaces[] = {
     {"Fld_V3_Cabin", "Cabin", "", {3, 16.2f, 0}, 90, ""},
     {"Fld_V4_Cabin", "Cabin", "", {3, 16.2f, 0}, 90, ""},
     {"Fld_VB_Cabin", "Cabin", "", {3, 16.2f, 0}, 90, ""},
+};
+struct Car {
+    const char *room, *name, *shape;
+    Point at;
+    std::array<Point, 2> walks;
+};
+constexpr Car kCars[] = {
+    {"Fld_OB_Train", "Handcar", "O_Handcar", {31.5f, .85f, 0}, {{{0, 4, 0}, {-20, 4, 0}}}},
+    {"Fld_OB_Train", "SL_Train1", "O_SL_Passenger", {83.5f, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train", "SL_Train2", "O_SL_Room", {129, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train", "SL_Train3", "O_SL_Passenger", {174.5f, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train", "SL_Train4", "O_SL_Freight", {220, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train", "SL_Train5", "O_SL_Wood", {265.5f, .8f, 0}, {{{-23, 6.5f, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train", "SL_Train6", "O_SL_VIP", {311, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train", "SL_Train7", "O_SL_Passenger", {356.5f, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
+    {"Fld_OB_Train_Boss", "SL_Train7", "O_SL_Passenger", {356.5f, .8f, 0}, {{{-23, 17, 0}, {30, 17, 0}}}},
 };
 constexpr const char* kGates[][3] = {
     {"Fld_B2_SeaFestival", "Gate_01", "!#20361"},
@@ -710,7 +729,13 @@ constexpr Fence kBlocks[] = {
     {"Fld_B1_RollingLemon", 175, -12.5f, 184, -5, "!gf_b1_rollinglemon_flg"},
     {"Fld_V2_VioletPort", 43, -21.5f, 61, -11.5f, "gs_v2_violetportwhite_flg=0"},
     {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4 | gs_ob_forceevent_flg=15-99"},
+    {"Fld_OB_TerminalStation", -104, -6.6f, 53, 6.6f},
     {"Fld_OB_StartingStation", -101, -21, -65.6f, -8, "gs_ob_forceevent_flg=0-4"},
+    {"Fld_OB_Train", 94.4f, -5.4f, 94.9f, 1.8f, "", 6.4f}, {"Fld_OB_Train", 102.1f, -5.4f, 102.4f, 1.4f, "", 6.4f},
+    {"Fld_OB_Train", 109.6f, -5.4f, 109.9f, 1.4f, "", 6.4f}, {"Fld_OB_Train", 117.1f, -5.4f, 117.6f, 1.8f, "", 6.4f},
+    {"Fld_OB_Train", 94.4f, 1.4f, 96.9f, 1.8f, "", 6.4f}, {"Fld_OB_Train", 100.5f, 1.4f, 104.2f, 1.8f, "", 6.4f},
+    {"Fld_OB_Train", 108, 1.4f, 111.7f, 1.8f, "", 6.4f}, {"Fld_OB_Train", 115.5f, 1.4f, 117.6f, 1.8f, "", 6.4f},
+    {"Fld_OB_Train", 259.1f, 3, 263.3f, 7.2f, "", 7.1f},
 };
 constexpr const char* kFountain = "RYBVOG";
 
@@ -765,6 +790,13 @@ constexpr Changes kChanges[] = {
     {"Fld_B2_PrivateBeach", "#8405", "-Tomei104", 112.5f, -10, 125, -5, -2},
     {"Fld_B2_SeaFestival", "#8403", "-Tomei108", 1.8f, 22.5f, 22.5f, 27, 0},
     {"Fld_B1_RollingLemon", "!gf_b1_bridgecomplete_flg", "-Bridge03 -Bridge04 -Bridge05 -Bridge07 -GroundRock11"},
+    {"Fld_OB_Train_Boss", "", ".", 356.4f, -5.8f, 371.4f, 5.9f, 16.4f},
+    {"Fld_OB_Train_Boss", "", ".", 371.2f, -2, 376.7f, 2, 16.4f},
+    {"Fld_OB_Train_Boss", "", ".", 376.5f, -6.5f, 390.5f, 6.5f, 16.4f},
+    {"Fld_OB_Train_Boss", "", ".", 390.5f, -4.1f, 416.5f, 4.1f, 16.4f},
+    {"Fld_OB_TerminalStation", "", ".", -104, -6.6f, -69, 6.6f, 0},
+    {"Fld_OB_Train", "gs_ob_forceevent_flg=0-13", "", 2, -2.5f, 25.5f, 2.5f, 3},
+    {"Fld_OB_Train", "gs_ob_forceevent_flg=14-255", "-Carries_Handcar"},
     {"Fld_KP_EntranceHall", "gs_kp_stage_flg=0-3", ".", -5, -85, 5, -75, .1f},
     {"Fld_G3_BasementPipe", "", ".", 50, 5, 70, 10, 2.5f},
     {"Fld_KP_EntranceHall", "gs_kp_stage_flg=6-99", "-Carries_Floor"},
@@ -822,7 +854,7 @@ void add_object(Mesh& mesh, const Bytes& b, const std::string& name, uint32_t ma
         std::string piece((const char*)&b[p + 16], 64);
         piece.resize(strlen(piece.c_str()));
         if (size_t hidden = piece.find("Tomei"); hidden != std::string::npos) piece.resize(hidden);
-        mesh.nodes.push_back({name + "." + piece, u32(b, p + 8) & ~0x2042u, material});
+        mesh.nodes.push_back({name + "." + piece, (u32(b, p + 8) & ~0x2042u) | (piece.find("Battle") != std::string::npos), material});
         for (uint64_t t = faces; t < end; t += 24) {
             Face face;
             face.node = node;
@@ -939,7 +971,7 @@ struct Island {
     const char* room;
     Point at;
 };
-constexpr Island kIslands[] = {{"Fld_G4_CurtainCall", {82, 0, -5}}, {"Fld_G4_DropCurtain", {63, 0, -4}}, {"Fld_G3_DotStart", {10, 0, 100}}, {"Fld_G3_BackRoad", {45, 0, 100}},
+constexpr Island kIslands[] = {{"Fld_OB_TerminalStation", {0, 6, 12}}, {"Fld_OB_TerminalStation", {60, 1, 13}}, {"Fld_G4_CurtainCall", {82, 0, -5}}, {"Fld_G4_DropCurtain", {63, 0, -4}}, {"Fld_G3_DotStart", {10, 0, 100}}, {"Fld_G3_BackRoad", {45, 0, 100}},
     {"Fld_G3_SkyWalk", {160, 0, 100}}, {"Fld_G3_SkyWalk", {210, 0, 100}}, {"Fld_KP_PaintPlant", {0, 0, 13}}, {"Fld_KP_PaintPlant", {50, 18, -8}}};
 
 constexpr const char* kLoose[] = {
@@ -1449,6 +1481,16 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (p.id.find("Bridge") != std::string::npos) ends(c, (uint32_t)before, carried);
                 break;
             }
+        for (const Car& k : kCars) {
+            Bytes shape;
+            if (id != k.room || !(ui_icons::lzarc_file(content + "/arc/" + id + "_mobj.lzarc", std::string("*/MOBJ_") + k.shape + ".csb", shape) || ui_icons::lzarc_file(content + "/arc/" + level + ".lzarc", std::string("*/MOBJ_") + k.shape + ".csb", shape))) continue;
+            const size_t before = c.nodes.size();
+            add_object(c, shape, std::string("Carries_") + k.name, kWood, false, k.at, {});
+            for (size_t n = before; n < c.nodes.size(); n++)
+                for (const char* fitting : {"Chair", "Inside", "Parts_Red", "Seat", "Sofa", "Table", "Wall_"})
+                    if (has(c.nodes[n].name, fitting)) c.nodes[n].flags |= 1;
+            for (const Point& p : k.walks) carried.push_back({k.at.x + p.x, k.at.y + p.y, k.at.z + p.z});
+        }
         Room room;
         room.id = id;
         for (const char* end : kVersions)
@@ -1617,7 +1659,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                     if (p.flag >= 0) w.push_back({p.flag, 0, 0});
                 room.healing.push_back({"", {0, kNowhere, 0}, when});
             }
-        if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
+        if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name.find("_PenkiStar") != std::string::npos || (!event(w.name) && ways.count(base(w.to))); })) continue;
         doors.insert(doors.end(), carried.begin(), carried.end());
         for (const auto& [where, p] : kIslands)
             if (id == where) doors.push_back(p);
@@ -1690,6 +1732,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             uncover(now, when);
             room.changes.push_back(when);
             room.changed.push_back(std::move(now));
+            if (!*k->when) break;
         }
         uncover(room, When(1));
         std::vector<Ground*> grounds{&room};
