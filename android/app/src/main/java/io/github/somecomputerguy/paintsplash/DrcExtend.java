@@ -533,7 +533,7 @@ final class DrcExtend {
             Native.drcCover(state);
         }
 
-        boolean onMap() { return map > 0.5f && over(); }
+        private boolean onMap() { return map > 0.5f && over(); }
 
         private boolean over() { return a != null && cover(screen); }
 
@@ -632,8 +632,8 @@ final class DrcExtend {
 
         void settingsHere(boolean on, boolean slide, float[] topSpot, boolean below) {
             if (topSpot != null) top.set(topSpot[0], topSpot[1], topSpot[2], topSpot[3]);
-            if (settingsHere == on && settingsSlide == slide && buttonBelow == below) return;
-            settingsHere = on;
+            if (settingsHere == (on || slide) && settingsSlide == slide && buttonBelow == below) return;
+            settingsHere = on || slide;
             settingsSlide = slide;
             buttonBelow = below;
             settingsDown = false;
@@ -644,7 +644,7 @@ final class DrcExtend {
 
         private RectF settingsSpot() { return onMap() ? hud.settings : o.button; }
 
-        private boolean settingsLive() { return a != null && o != null && settingsHere && settings.seen() > 0.5f && (over() || !cards(behindCover)) && MenuArt.hasButton(look); }
+        private boolean settingsLive() { return a != null && o != null && settingsHere && !settingsSlide && settings.seen() > 0.5f && (over() || !cards(behindCover)) && MenuArt.hasButton(look); }
 
         private static final int SETTINGS_NODE = 1, GAME_NODE = 2;
 
@@ -961,7 +961,7 @@ final class DrcExtend {
 
         private void drawSettings(Canvas c, RectF spot, float light) {
             float seen = settings.seen() * light;
-            if (!settingsHere && !(settingsSlide && onMap()) || seen <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
+            if (!settingsHere || seen <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
             paint.setAlpha(Math.round(255 * seen));
             if (hud == null || !hud.drawButton(c, spot, settingsDown, paint))
                 MenuArt.drawButton(c, spot, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));

@@ -646,9 +646,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             boolean lineUp = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (lineView != null) lineView.backShown(menuShown && MenuArt.hasButton(look));
             boolean extendHere = extendWanted && extendView != null && extendView.pill(closed);
-            boolean moving = up > 0 || lineUp, onMap = extendWanted && extendView != null && extendView.onMap();
-            boolean onPage = extendWanted && !moving, handed = onPage && !buttonOnPage && !onMap;
-            buttonOnPage = onPage;
+            boolean moving = up > 0 || lineUp, onPage = extendWanted && !moving, handed = onPage && !buttonOnPage;
+            buttonOnPage = extendWanted;
             if (extendView != null) extendView.settingsHere(onPage, extendWanted && moving, placed, extendWanted);
             extendPill = false;
             if (!menuShown) return;
@@ -664,7 +663,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             }
             boolean openLaid = moving && MenuArt.hasButton(look) && lineView != null && lineView.back(DrcMenu.GAME_WIDE, back);
             if (openLaid && extendHere) DrcMenu.resize(back, closed[2] - closed[0], closed[3] - closed[1]);
-            if (moving && onMap) {
+            if (moving && extendHere) {
                 if (!openLaid) {
                     java.util.Arrays.fill(menu, 0);
                     menuPacer.next();
