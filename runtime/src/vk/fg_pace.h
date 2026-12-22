@@ -25,7 +25,6 @@ struct FgPacer {
         const int64_t ahead = next ? (due - first) / period : 0;
         if (!next || ahead > span + kMaxAhead) {
             base = first + period;
-            last = 0;
             idle = 0;
         } else if (ahead < 0) {
             base = first;
@@ -82,7 +81,8 @@ struct FgInterval {
         int64_t s[kKeep];
         std::copy(v, v + m, s);
         std::nth_element(s, s + m / 2, s + m);
-        return std::clamp<int64_t>(s[m / 2], 4'000'000, 200'000'000);
+        const int64_t latest = v[(n - 1) % kKeep];
+        return std::clamp<int64_t>(latest * 5 <= s[m / 2] * 3 ? latest : s[m / 2], 4'000'000, 200'000'000);
     }
     int64_t v[kKeep] = {}, last = 0;
     int n = 0;
