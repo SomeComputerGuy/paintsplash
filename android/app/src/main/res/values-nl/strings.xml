@@ -93,7 +93,13 @@
     <string name="opt_controls_style">Stijl van besturing op scherm</string>
     <string name="opt_controls_style_hint">Flexibel: er verschijnt een stick waar je duim neerkomt. De linkerhelft beweegt, de rechterhelft draait de camera.</string>
     <string name="opt_drc_display">GamePad-scherm</string>
-    <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten. Zet bij een tv het tv-beeld daar.</string>
+    <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten.</string>
+    <string name="opt_tv_role">Dit apparaat met een tv</string>
+    <string name="opt_tv_role_hint">GamePad: het spel op de tv, het GamePad-beeld hier. Hier spelen: het GamePad-beeld op de tv.</string>
+    <string-array name="tv_roles">
+        <item>GamePad</item>
+        <item>Hier spelen</item>
+    </string-array>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
     <string name="opt_drc_shape_hint">Passend: GamePad-beeld in 16:9 met balken. Uitrekken: vult het scherm. Uitbreiden: vult de rest met spelafbeeldingen.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>

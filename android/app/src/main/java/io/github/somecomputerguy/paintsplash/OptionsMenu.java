@@ -1359,6 +1359,11 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_page_screen);
         boolean second = a.hasSecondDisplay();
         boolean bottom = MenuRules.bottomLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
+        if (a.tvConnected())
+            choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), i -> {
+                a.setTvRole(i);
+                fill();
+            });
         if (second) {
             String[] where = {a.getString(R.string.drc_second_display), a.getString(R.string.drc_in_layout), a.getString(R.string.drc_game_there)};
             choice(R.string.opt_drc_display, R.string.opt_drc_display_hint, where, a.gameOnSecondDisplay() ? 2 : a.drcOnSecondDisplay() ? 0 : 1, i -> {
@@ -1371,7 +1376,7 @@ final class OptionsMenu extends Dialog {
         if (!MainActivity.NEW_TOUCH_CONTROLS) layouts = java.util.Arrays.copyOf(layouts, MainActivity.LAYOUT_ON_DEMAND);
         int layout = a.layoutSetting();
         if (layout >= layouts.length) layout = MainActivity.LAYOUT_INSET;
-        boolean layoutLive = MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay());
+        boolean layoutLive = MenuRules.layoutLive(second, a.drcOnSecondDisplay(), a.gameOnSecondDisplay()) && !a.tvShows();
         indentNext = second;
         choice(R.string.opt_layout, layoutLive ? R.string.opt_layout_hint : R.string.opt_layout_off_hint, layouts, layout, a::setLayout);
         if (!layoutLive) dimLast();

@@ -99,7 +99,13 @@
     <string name="opt_controls_style">On-screen controls style</string>
     <string name="opt_controls_style_hint">Flexible: a stick appears where your thumb lands. Left half moves, right half turns the camera.</string>
     <string name="opt_drc_display">GamePad screen</string>
-    <string name="opt_drc_display_hint">Where the GamePad picture goes when a second screen is connected. For a TV, put the TV picture there.</string>
+    <string name="opt_drc_display_hint">Where the GamePad picture goes when a second screen is connected.</string>
+    <string name="opt_tv_role">This device with a TV</string>
+    <string name="opt_tv_role_hint">GamePad: game on the TV, GamePad picture here. Play here: GamePad picture on the TV.</string>
+    <string-array name="tv_roles">
+        <item>GamePad</item>
+        <item>Play here</item>
+    </string-array>
     <string name="opt_drc_shape">Bottom screen shape</string>
     <string name="opt_drc_shape_hint">Fit: 16:9 GamePad picture with bars. Stretch: fills the screen. Extend: fills the rest with game art.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>

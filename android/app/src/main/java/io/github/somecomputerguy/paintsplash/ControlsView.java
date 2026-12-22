@@ -1174,7 +1174,7 @@ final class ControlsView extends View {
         boolean tvBack = bgTvNow() && controllerView() && !editing;
         if (tvBack != tvBackdropSent) {
             tvBackdropSent = tvBack;
-            Native.setBackdropTv(tvBack);
+            if (MainActivity.instance != null) MainActivity.instance.setBackdropTv(tvBack);
         }
         if (controllerView() && !editing && !drcRect.isEmpty()) {
             int keep = fill.getColor();

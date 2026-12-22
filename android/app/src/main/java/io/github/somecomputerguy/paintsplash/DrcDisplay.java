@@ -51,11 +51,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
     /** a second display the GamePad picture can use, or null */
     Display available() {
-        Display[] d = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-        Display pick = null;
         int mainId = activity.getDisplay() != null ? activity.getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
-        for (Display x : d) { if (x.getDisplayId() == mainId || !x.isValid()) continue; if (pick == null || x.getDisplayId() < pick.getDisplayId()) pick = x; }
-        return pick;
+        return Displays.gamePad(activity, mainId, mainId != Display.DEFAULT_DISPLAY, activity.tvRole());
     }
 
     boolean active() { return (screen != null && !screen.tv) || remote != null; }

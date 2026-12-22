@@ -97,7 +97,13 @@
     <string name="opt_controls_style">Stile dei comandi su schermo</string>
     <string name="opt_controls_style_hint">Flessibile: uno stick compare dove appoggi il pollice. La metà sinistra muove, la destra gira la telecamera.</string>
     <string name="opt_drc_display">Schermo del GamePad</string>
-    <string name="opt_drc_display_hint">Dove va l\'immagine del GamePad quando è collegato un secondo schermo. Per un televisore, mettici l\'immagine TV.</string>
+    <string name="opt_drc_display_hint">Dove va l\'immagine del GamePad quando è collegato un secondo schermo.</string>
+    <string name="opt_tv_role">Questo dispositivo con un televisore</string>
+    <string name="opt_tv_role_hint">GamePad: il gioco sul televisore, l\'immagine del GamePad qui. Gioca qui: l\'immagine del GamePad sul televisore.</string>
+    <string-array name="tv_roles">
+        <item>GamePad</item>
+        <item>Gioca qui</item>
+    </string-array>
     <string name="opt_drc_shape">Forma dello schermo inferiore</string>
     <string name="opt_drc_shape_hint">Adatta: immagine del GamePad in 16:9 con bande. Allunga: riempie lo schermo. Estendi: riempie il resto con grafica del gioco.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>

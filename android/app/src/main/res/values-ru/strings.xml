@@ -97,7 +97,13 @@
     <string name="opt_controls_style">Стиль кнопок на экране</string>
     <string name="opt_controls_style_hint">Гибкий: стик появляется там, где коснулся палец. Левая половина — движение, правая поворачивает камеру.</string>
     <string name="opt_drc_display">Экран GamePad</string>
-    <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран. Для телевизора выведите туда картинку ТВ.</string>
+    <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран.</string>
+    <string name="opt_tv_role">Это устройство с телевизором</string>
+    <string name="opt_tv_role_hint">GamePad: игра на телевизоре, картинка GamePad здесь. Играть здесь: картинка GamePad на телевизоре.</string>
+    <string-array name="tv_roles">
+        <item>GamePad</item>
+        <item>Играть здесь</item>
+    </string-array>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
     <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
