@@ -705,7 +705,7 @@ final class ControlsView extends View {
     }
 
     void setAppearance(boolean visible, float scale, float opacity) {
-        if (!visible && controlsVisible) releaseAll();
+        if (!visible && controlsVisible) releaseControls();
         controlsVisible = visible;
         this.scale = scale;
         this.opacity = opacity;
@@ -939,9 +939,13 @@ final class ControlsView extends View {
         }
     }
 
-    private void releaseAll() {
+    private void releaseControls() {
         for (Control c : controls) release(c);
         pointers.clear();
+    }
+
+    private void releaseAll() {
+        releaseControls();
         if (drcPointer >= 0) Native.setTouch(false, 0, 0);
         drcPointer = -1;
     }
