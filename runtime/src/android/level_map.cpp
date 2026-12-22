@@ -1700,7 +1700,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         const std::vector<Area> plain = reached(shown, c, doors);
         plan(room, shown, c, plain);
         auto outside = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
-        std::erase_if(room.pipes, [&](const Pipe& p) { return outside(p.from) || outside(p.to); });
+        for (Pipe& p : room.pipes)
+            if (outside(p.from) != outside(p.to)) std::copy_n(outside(p.from) ? p.to : p.from, 3, outside(p.from) ? p.from : p.to);
+        std::erase_if(room.pipes, [&](const Pipe& p) { return outside(p.from); });
         for (Mark& m : room.marks)
             if (m.kind == Star && outside(m.at)) m.at[1] = kNowhere;
         for (const Fence& f : kFences)
