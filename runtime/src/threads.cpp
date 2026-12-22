@@ -408,6 +408,11 @@ extern "C" void ppc_resume_failed(Cpu* c) {
 extern "C" void ppc_preempt(Cpu* c) {
     HostThread* t = (HostThread*)c->thread;
     if (__builtin_expect(g_entry_parks.load(std::memory_order_relaxed) != 0, 0) && t) try_entry_park(t, c);
+    ppc_yield(c);
+}
+
+extern "C" void ppc_yield(Cpu* c) {
+    HostThread* t = (HostThread*)c->thread;
     if (!t || !t->holds_core || t->irq_off) return;
     {
         CoreSched& k = g_sched[t->held_core];

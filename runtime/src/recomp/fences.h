@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <map>
+#include <set>
 
 #include "../release.h"
 
@@ -13,5 +14,7 @@ inline std::map<uint32_t, const char*> ready_flag_fences() {
         f[release::code(usa)] = "isync";
     return f;
 }
+
+inline std::set<uint32_t> core_spins() { return {release::code(0x0228D0C8), release::code(0x02291E50)}; }
 
 }  // namespace recomp

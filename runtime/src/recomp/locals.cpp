@@ -281,6 +281,11 @@ private:
     // would miss the copy's newer values
     bool struct_only_in_calls() {
         for (llvm::User* user : c->users()) {
+            if (auto* g = llvm::dyn_cast<llvm::GetElementPtrInst>(user); g && llvm::all_of(g->users(), [](llvm::User* u) {
+                    auto* l = llvm::dyn_cast<llvm::LoadInst>(u);
+                    return l && l->isVolatile();
+                }))
+                continue;
             auto* cb = llvm::dyn_cast<llvm::CallBase>(user);
             if (!cb || cb->isInlineAsm() || cb->getCalledOperand() == c) return fail(user);
         }

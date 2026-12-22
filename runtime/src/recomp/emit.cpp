@@ -204,7 +204,10 @@ private:
             if (it != blocks.end()) {
                 if (!B.GetInsertBlock()->getTerminator()) B.CreateBr(it->second);
                 B.SetInsertPoint(it->second);
-                if (loopHeads.count(a)) loop_barrier();
+                if (loopHeads.count(a)) {
+                    loop_barrier();
+                    if (spins.count(a)) core_check();
+                }
                 trace(a);
             } else if (a == start) {
                 trace(a);
@@ -246,6 +249,7 @@ private:
     const Program& P;
     const Hooks& H;
     const std::map<uint32_t, const char*> fences = ready_flag_fences();
+    const std::set<uint32_t> spins = core_spins();
     EmitStats& S;
     llvm::IRBuilder<> B;
     llvm::PointerType* ptrTy;
@@ -323,6 +327,17 @@ private:
         // guest loops may wait for another core's store: memory is re-read every iteration
         auto* asmTy = llvm::FunctionType::get(llvm::Type::getVoidTy(C), false);
         B.CreateCall(llvm::InlineAsm::get(asmTy, "", "~{memory}", true));
+    }
+
+    void core_check() {
+        auto* wanted = llvm::BasicBlock::Create(C, "", F);
+        auto* go = llvm::BasicBlock::Create(C, "", F);
+        llvm::Value* flag = B.CreateLoad(i32, B.CreateConstInBoundsGEP1_64(i8, c, offsetof(Cpu, preempt)), true);
+        B.CreateCondBr(B.CreateICmpNE(flag, B.getInt32(0)), wanted, go, llvm::MDBuilder(C).createBranchWeights(1, 1 << 20));
+        B.SetInsertPoint(wanted);
+        B.CreateCall(external("ppc_yield"), {c});
+        B.CreateBr(go);
+        B.SetInsertPoint(go);
     }
 
     // ---- labels: branch targets inside the function and jump table entries
