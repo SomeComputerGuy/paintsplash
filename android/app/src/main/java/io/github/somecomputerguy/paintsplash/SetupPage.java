@@ -37,10 +37,11 @@ final class SetupPage extends FrameLayout {
     private final SetupArt.Look look;
     private final MenuArt.SpaceDrawable space;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
+    private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::frame);
     private final LinearLayout card;
     private Place at;
     private float[] slots;
+    private PaintProgressBar bar;
 
     private SetupPage(Context c, SetupArt.Look look) {
         super(c);
@@ -56,7 +57,7 @@ final class SetupPage extends FrameLayout {
         addView(card, lp);
     }
 
-    static SetupPage work(Context c, SetupArt.Look look, String title, TextView detail, View bar, GameUi.OutlinedText stop) {
+    static SetupPage work(Context c, SetupArt.Look look, String title, TextView detail, PaintProgressBar bar, GameUi.OutlinedText stop) {
         SetupPage p = new SetupPage(c, look);
         GameUi.OutlinedText t = new GameUi.OutlinedText(c);
         t.setText(title);
@@ -65,6 +66,8 @@ final class SetupPage extends FrameLayout {
         t.setPadding(p.px(40), 0, p.px(40), 0);
         p.card.addView(t, new LinearLayout.LayoutParams(-2, p.px(46)));
         p.card.addView(detail, p.below(6));
+        bar.useMeter();
+        p.bar = bar;
         p.card.addView(bar, p.below(2));
         stop.setTextSize(BUTTON_TEXT);
         GameUi.gamePill(stop, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
@@ -123,6 +126,11 @@ final class SetupPage extends FrameLayout {
         at = place(r - l, b - t, card.getMeasuredHeight(), MenuLineup.tallest(look.lineup.bottom));
         slots = MenuLineup.slots(look.lineup.bottom, at.rowScale);
         card.layout(card.getLeft(), Math.round(at.cardTop), card.getRight(), Math.round(at.cardTop) + card.getMeasuredHeight());
+    }
+
+    private void frame() {
+        invalidate();
+        if (bar != null) bar.move();
     }
 
     @Override

@@ -23,6 +23,9 @@ final class GameIcons {
     static final String VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
     static final String ORANGE = "BtnOrg.0", ORANGE_DOWN = "BtnOrg.1", QUIT = "BtnOrg.0.red", QUIT_DOWN = "BtnOrg.1.red", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
     static final String HEADER = "InfoBar", WINDOW = "System", INFO = "Manual.01", INFO_MARK = "lg_UI_Fld_Tab_ManualQ.00";
+    static final String METER_BACK = "PaintMeterBG.000", METER_FRAME = "PaintMeterFrame.000", METER_SCALE = "PaintMeterScale", METER_SHINE = "PaintMeterSpc";
+    static final String METER_RED = "PaintMeterPenk.000", METER_YELLOW = "PaintMeterPenk.001", METER_BLUE = "PaintMeterPenk.002";
+    private static final String METER = "Graphics/UI/Cmn/PaintMeter";
     private static final String[][] WANTED = {
             {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.03"},
             {"Graphics/UI/Fld/TabPanel", "Panel.00"}, {"Graphics/UI/Fld/TabPanel", "Panel.03"},
@@ -35,7 +38,9 @@ final class GameIcons {
             {"Graphics/UI/Fld/BtnOrg", ORANGE}, {"Graphics/UI/Fld/BtnOrg", ORANGE_DOWN},
             {"Graphics/UI/Town/BtnShopBack", BACK}, {"Graphics/UI/Town/BtnShopBack", BACK_DOWN},
             {"Graphics/UI/Cmn/InfoBar", HEADER}, {"Graphics/UI/Cmn/WdwSystem", WINDOW},
-            {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK}};
+            {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK},
+            {METER, METER_BACK}, {METER, METER_FRAME}, {METER, METER_SCALE}, {METER, METER_SHINE},
+            {METER, METER_RED}, {METER, METER_YELLOW}, {METER, METER_BLUE}};
     private static final int VERSION = 4;
 
     private static final Map<String, Bitmap> loaded = new HashMap<>();

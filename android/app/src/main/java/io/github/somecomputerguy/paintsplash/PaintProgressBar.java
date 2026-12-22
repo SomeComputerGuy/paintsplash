@@ -13,6 +13,7 @@ import android.widget.ProgressBar;
 
 final class PaintProgressBar extends ProgressBar {
     private final float maxWidth;
+    private PaintMeter meter;
 
     PaintProgressBar(Context c) {
         super(c, null, android.R.attr.progressBarStyleHorizontal);
@@ -20,9 +21,20 @@ final class PaintProgressBar extends ProgressBar {
         setProgressDrawable(new Art(c));
     }
 
+    void useMeter() {
+        meter = PaintMeter.create();
+        if (meter == null) return;
+        setProgressDrawable(meter);
+        requestLayout();
+    }
+
+    void move() {
+        if (meter != null) meter.move();
+    }
+
     @Override protected synchronized void onMeasure(int wSpec, int hSpec) {
         int w = BarArt.width(MeasureSpec.getSize(wSpec), maxWidth);
-        setMeasuredDimension(w, BarArt.height(w));
+        setMeasuredDimension(w, meter != null ? Math.round(w * PaintMeter.H / PaintMeter.W) : BarArt.height(w));
     }
 
     static final class Art extends Drawable {
