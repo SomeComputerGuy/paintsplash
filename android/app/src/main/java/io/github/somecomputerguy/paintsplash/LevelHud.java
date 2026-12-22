@@ -39,7 +39,7 @@ final class LevelHud {
     private static final float NEAREST = 3, SCROLLS = 1.6f, NARROW = 17, BAND = 110, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54;
     private static final int GROUPS = 6, PAPER_GREEN = 135;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
-    private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
+    private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, STOREY_AGAIN = 5, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
     private static final float SOFT = 3;
     private static final int CROWD = 20, MARIO_Y = 56, PEOPLE_AT = 68 + 0xBDC, PERSON = 44;
 
@@ -216,14 +216,16 @@ final class LevelHud {
         for (RectF r : filters) r.setEmpty();
     }
 
-    private void run(Page of, Runnable r) {
+    private void run(Page of, Runnable r) { run(of, r, () -> of.failed = true); }
+
+    private void run(Page of, Runnable r, Runnable failed) {
         work.execute(() -> {
             if (closed || of.gone) return;
             try {
                 r.run();
             } catch (RuntimeException | OutOfMemoryError e) {
                 android.util.Log.w("paintsplash", "level map: cannot build", e);
-                done(() -> of.failed = true);
+                done(failed);
             }
         });
     }
@@ -613,6 +615,9 @@ final class LevelHud {
         picture(of, s, r, storey, p -> {
             if (scene == s) stand(p);
             else if (s.storey == storey) s.room = p;
+        }, () -> {
+            of.failed = true;
+            if (scene == s && roomKey.equals(r.id)) stand(null);
         });
     }
 
@@ -625,7 +630,7 @@ final class LevelHud {
         crowd = 0;
     }
 
-    private void picture(Page of, Scene s, LevelMap.Room r, int storey, java.util.function.Consumer<Plan> take) {
+    private void picture(Page of, Scene s, LevelMap.Room r, int storey, java.util.function.Consumer<Plan> take, Runnable failed) {
         String key = r.id;
         float u = unit(s), w = (right(s) - MARGIN - 44) * u, h = (ROOM_H - 64) * u;
         run(of, () -> {
@@ -633,7 +638,7 @@ final class LevelHud {
             if (p.image.getWidth() > w + 1 || p.image.getHeight() > h + 1) p.edges = edges(s.back, (MARGIN + 22) * u, (ROOM_Y + 20) * u, w, h, FADE_EDGE * u);
             p.image.prepareToDraw();
             done(() -> { if (key.equals(scene == s ? roomKey : s.roomKey)) take.accept(p); });
-        });
+        }, failed);
     }
 
     private static Bitmap[] edges(Bitmap back, float x, float y, float w, float h, float wide) {
@@ -692,6 +697,11 @@ final class LevelHud {
                 if (scene != s) return;
                 building = -1;
                 other = p;
+            }, () -> {
+                if (scene != s || room == null || room.of != here) return;
+                building = -1;
+                storey = room.storey;
+                waited = -STOREY_AGAIN;
             });
         }
     }
