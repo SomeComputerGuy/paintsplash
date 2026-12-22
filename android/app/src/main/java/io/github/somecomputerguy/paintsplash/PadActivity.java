@@ -1337,15 +1337,6 @@ public final class PadActivity extends Activity {
                     prefs.edit().putBoolean(PREF_TOUCH, on).apply();
                     cs.invalidate();
                 })
-                .toggle(getString(R.string.opt_controls_blind), prefs.getBoolean("controls_blind", true), on -> {
-                    prefs.edit().putBoolean("controls_blind", on).apply();  // (the console's own option: the same file)
-                    cs.invalidate();
-                })
-                .toggle(getString(R.string.opt_blind_face) + ": " + getString(R.string.blind_face_swipe),
-                        prefs.getInt("controls_blind_face", 1) == 1, on -> {
-                    prefs.edit().putInt("controls_blind_face", on ? 1 : 0).apply();
-                    cs.invalidate();
-                })
                 .toggle(getString(R.string.pad_saves_to), prefs.getBoolean(PREF_SAVES_TO, true),
                         on -> prefs.edit().putBoolean(PREF_SAVES_TO, on).apply())
                 .toggle(getString(R.string.pad_saves_back), prefs.getBoolean(PREF_SAVES_BACK, true),
@@ -1920,7 +1911,6 @@ public final class PadActivity extends Activity {
             final int kind, bit;
             final String label;
             float x, y, r;  // middle and radius (px)
-            float w, h;     // a rounded box instead of a circle (the eyes-free layout's shoulder buttons; 0: a circle)
             float homeX, homeY;  // a stick's own place (it follows a touch beside it in the controller view)
             int pointer = -1;
             float kx, ky;   // a stick's knob offset (-1..1)
@@ -1958,8 +1948,6 @@ public final class PadActivity extends Activity {
             ctls.add(new Ctl(K_MENU, 0, ""));
             ctls.add(new Ctl(K_BUTTON, Native.PLUS, "+"));
             ctls.add(new Ctl(K_SCREEN, 0, ""));
-            ctls.add(new Ctl(K_BUTTON, Native.STICK_L, "L3"));  // 15, 16: the eyes-free layout's stick clicks
-            ctls.add(new Ctl(K_BUTTON, Native.STICK_R, "R3"));
             line.setStyle(Paint.Style.STROKE);
             text.setTextAlign(Paint.Align.CENTER);
             text.setFakeBoldText(true);
@@ -1985,16 +1973,10 @@ public final class PadActivity extends Activity {
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
-            laidBlind = blind();
             layout(w, h);
         }
 
         private void layout(int w, int h) {
-            for (Ctl c : ctls) c.w = c.h = 0;
-            if (laidBlind) {
-                layoutBlind(w, h);
-                return;
-            }
             float u = h / 100f;
             place(0, 12, 10, 7);   // ZL
             place(1, 12, 27, 7);   // L
@@ -2030,184 +2012,8 @@ public final class PadActivity extends Activity {
             line.setStrokeWidth(Math.max(2, 0.5f * u));
         }
 
-        // ---- the eyes-free layout (the console's Controls > Touch > Eyes-free controller view, the same option: the
-        // same places as there, ControlsView.layoutBlind): ZL / ZR in the top corners, L / R below them on the edges,
-        // the d-pad in the bottom left corner, − ☰ ▭ + at the top middle, L3 / R3 at the bottom middle, the face
-        // buttons a zone on the right (a swipe from where the thumb lands, or the nearest of the four), every button
-        // its own vibration; elsewhere the floating sticks
-        private boolean laidBlind;
-        private float faceX, faceY, faceZone, faceU;
-        private int facePtr = -1, faceBit, pulseBits;
-        private float faceHx, faceHy;
-        private boolean faceAHeld;
-        private final Runnable faceHoldA = () -> {
-            if (facePtr < 0 || faceBit != 0) return;
-            faceAHeld = true;
-            facePick(Native.A);
-        };
-
-        private boolean blind() { return controllerView() && prefs.getBoolean("controls_blind", true); }
-
-        private boolean faceSwipe() { return laidBlind && prefs.getInt("controls_blind_face", 1) == 1; }
-
-        private void layoutBlind(int W, int H) {
-            float u = H / 100f;
-            float cw = 24 * u, ch = 11 * u, lh = 9 * u, gap = u;
-            box(0, cw / 2, ch / 2, cw, ch);                    // ZL: the top left corner
-            box(1, cw / 2, ch + gap + lh / 2, cw, lh);         // L: below it, on the edge
-            box(4, W - cw / 2, ch / 2, cw, ch);                // ZR
-            box(5, W - cw / 2, ch + gap + lh / 2, cw, lh);     // R
-            place(3, 10, 90, 9);                               // d-pad: the bottom left corner
-            place(2, 25, 60, 11);                              // (floating sticks: where a thumb lands)
-            placeR(10, 25, 60, 11);
-            float d = 10 * u, r = 8 * u;
-            faceU = 10 * u;
-            faceX = W - 19 * u;
-            faceY = H * 0.57f;
-            faceZone = d + r + 2.5f * u;
-            Ctl a = ctls.get(6), b = ctls.get(7), x = ctls.get(8), y = ctls.get(9);
-            a.x = faceX + d; a.y = faceY;
-            b.x = faceX; b.y = faceY + d;
-            x.x = faceX; x.y = faceY - d;
-            y.x = faceX - d; y.y = faceY;
-            a.r = b.r = x.r = y.r = r;
-            Ctl minus = ctls.get(11), menu = ctls.get(12), plus = ctls.get(13), screen = ctls.get(14);
-            minus.x = W / 2f - 19 * u;
-            menu.x = W / 2f - 6.5f * u;
-            screen.x = W / 2f + 6.5f * u;
-            plus.x = W / 2f + 19 * u;
-            minus.y = menu.y = plus.y = screen.y = 7 * u;
-            minus.r = menu.r = plus.r = screen.r = 5 * u;
-            Ctl l3 = ctls.get(15), r3 = ctls.get(16);
-            l3.x = W / 2f - 9 * u;
-            r3.x = W / 2f + 9 * u;
-            l3.y = r3.y = H - 7 * u;
-            l3.r = r3.r = 5 * u;
-            homes(u);
-        }
-
-        private void box(int i, float x, float y, float w, float h) {
-            Ctl c = ctls.get(i);
-            c.x = x;
-            c.y = y;
-            c.w = w;
-            c.h = h;
-            c.r = Math.min(w, h) / 2;
-        }
-
-        /** the layout follows the view: eyes-free or not (the screen button, a controller, the option) */
-        private void checkLayout() {
-            boolean b = blind();
-            if (b == laidBlind) return;
-            releaseAll();
-            laidBlind = b;
-            layout(getWidth(), getHeight());
-            recompute();
-        }
-
-        private void releaseAll() {
-            for (Ctl c : ctls) {
-                c.pointer = -1;
-                c.kx = c.ky = 0;
-                c.clickHeld = false;
-            }
-            faceRelease();
-            bgPtr = -1;
-            removeCallbacks(bgStep);
-        }
-
-        private void facePick(int bit) {
-            if (bit == faceBit) return;
-            faceBit = bit;
-            buzz(bit, false);
-            recompute();
-        }
-
-        private void faceRelease() {
-            removeCallbacks(faceHoldA);
-            facePtr = -1;
-            faceBit = 0;
-            faceAHeld = false;
-        }
-
-        private boolean inFaceZone(float x, float y) { return laidBlind && Math.hypot(x - faceX, y - faceY) <= faceZone; }
-
-        /** the swipe's own touches: true when the event is used up */
-        private boolean faceTouch(MotionEvent e, int action, int idx) {
-            if (action == MotionEvent.ACTION_CANCEL) {
-                if (facePtr >= 0) faceRelease();
-                return false;
-            }
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-                float x = e.getX(idx), y = e.getY(idx);
-                if (facePtr >= 0 || !faceSwipe() || !inFaceZone(x, y)) return false;
-                Ctl other = at(x, y);
-                if (other != null && !isFace(other)) return false;  // another button right there keeps its touch
-                facePtr = e.getPointerId(idx);
-                faceHx = x;
-                faceHy = y;
-                faceBit = 0;
-                faceAHeld = false;
-                postDelayed(faceHoldA, 220);
-                invalidate();
-                return true;
-            }
-            if (facePtr < 0) return false;
-            if (action == MotionEvent.ACTION_MOVE) {
-                int pi = e.findPointerIndex(facePtr);
-                if (pi < 0) return false;
-                float dx = e.getX(pi) - faceHx, dy = e.getY(pi) - faceHy;
-                if (Math.hypot(dx, dy) >= faceU * 0.3f) {
-                    removeCallbacks(faceHoldA);
-                    facePick(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Native.A : Native.Y) : (dy < 0 ? Native.X : Native.B));
-                }
-                return false;
-            }
-            if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) && e.getPointerId(idx) == facePtr) {
-                boolean tap = faceBit == 0;
-                faceRelease();
-                if (tap) {  // a tap: A
-                    buzz(Native.A, false);
-                    pulseBits |= Native.A;
-                    postDelayed(() -> {
-                        pulseBits &= ~Native.A;
-                        recompute();
-                    }, 80);
-                }
-                recompute();
-                return true;
-            }
-            return false;
-        }
-
-        private boolean isFace(Ctl c) {
-            return c.kind == K_BUTTON && (c.bit == Native.A || c.bit == Native.B || c.bit == Native.X || c.bit == Native.Y);
-        }
-
-        private android.os.Vibrator vibrator;
-
-        /** a button's own vibration (eyes-free layout, as on the console): A one short, B two short, X one long,
-         *  Y long and short, the shoulder buttons a light tick, the d-pad a tick, the others three ticks */
-        private void buzz(int bit, boolean dpad) {
-            if (!laidBlind) return;
-            if (vibrator == null) vibrator = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
-            if (vibrator == null || !vibrator.hasVibrator()) return;
-            long[] w;
-            if (dpad) w = new long[] {0, 10};
-            else if (bit == Native.A) w = new long[] {0, 18};
-            else if (bit == Native.B) w = new long[] {0, 14, 60, 14};
-            else if (bit == Native.X) w = new long[] {0, 45};
-            else if (bit == Native.Y) w = new long[] {0, 40, 60, 14};
-            else if (bit == Native.ZL || bit == Native.ZR || bit == Native.L || bit == Native.R) w = new long[] {0, 7};
-            else w = new long[] {0, 8, 40, 8, 40, 8};
-            try {
-                vibrator.vibrate(android.os.VibrationEffect.createWaveform(w, -1));
-            } catch (RuntimeException ignored) {
-            }
-        }
-
-        // ---- the TV picture behind the buttons (the console's Controls > Touch > TV picture in the controller view,
-        // the same option): the console sends the TV picture instead of the GamePad's while the controller view is
+        // ---- the TV picture behind the buttons (as on the console, with
+        // the same saved brightness): the console sends the TV picture instead of the GamePad's while the controller view is
         // on (PadLink.VIEW); the shortcut below ▭ switches it for now, a long press steps its brightness
         private Boolean bgTv;
         private float bgX, bgY, bgR;
@@ -2289,33 +2095,6 @@ public final class PadActivity extends Activity {
             }
         }
 
-        /** the face buttons' zone: a faint ring; with the swipe the four letters round it (round the thumb's home
-         *  while it is on), the side taken filled */
-        private void drawFace(Canvas cv) {
-            line.setColor(Color.argb(60, 255, 255, 255));
-            cv.drawCircle(faceX, faceY, faceZone, line);
-            if (!faceSwipe()) return;
-            String[] ls = {"X", "A", "B", "Y"};
-            int[] bits = {Native.X, Native.A, Native.B, Native.Y};
-            float[][] dir = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-            boolean on = facePtr >= 0;
-            float hx = on ? faceHx : faceX, hy = on ? faceHy : faceY, off = on ? faceU * 0.75f : faceZone * 0.62f;
-            for (int k = 0; k < 4; k++) {
-                float cx = hx + dir[k][0] * off, cy = hy + dir[k][1] * off;
-                boolean taken = faceBit == bits[k];
-                if (taken) {
-                    fill.setColor(Color.argb(230, 255, 255, 255));
-                    cv.drawCircle(cx, cy, faceU * 0.36f, fill);
-                }
-                text.setColor(taken ? Color.BLACK : Color.argb(220, 255, 255, 255));
-                cv.drawText(ls[k], cx, cy + text.getTextSize() * 0.35f, text);
-            }
-            if (on) {
-                line.setColor(Color.argb(200, 255, 255, 255));
-                cv.drawCircle(hx, hy, faceU * 0.3f, line);
-            }
-        }
-
         private void place(int i, float x, float y, float r) {
             float u = getHeight() / 100f;
             Ctl c = ctls.get(i);
@@ -2332,7 +2111,6 @@ public final class PadActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas cv) {
-            checkLayout();
             sendView();
             if (!shown()) {  // the menu button stays (faint), so the menu is always there
                 // (the screen: on a TV none, the remote's Back opens the menu; elsewhere for a few seconds after a touch)
@@ -2350,14 +2128,10 @@ public final class PadActivity extends Activity {
                 fill.setColor(tvBack() ? Color.argb(Math.round((100 - tvLevel()) * 2.55f), 0, 0, 0) : Color.argb(110, 0, 0, 0));
                 cv.drawRect(picture.getLeft(), picture.getTop(), picture.getRight(), picture.getBottom(), fill);
             }
-            if (laidBlind) drawFace(cv);
             drawBgButton(cv);
             for (Ctl c : ctls) {
                 if (c.kind == K_SCREEN && !hasScreen()) continue;
-                if ((c.bit == Native.STICK_L || c.bit == Native.STICK_R) && c.kind == K_BUTTON && !laidBlind) continue;
-                if (faceSwipe() && isFace(c)) continue;
                 if (c.kind == K_STICK) {
-                    if (laidBlind && c.pointer < 0) continue;  // (floating: only under the thumb)
                     fill.setColor(Color.argb(60, 255, 255, 255));
                     cv.drawCircle(c.x, c.y, c.r, fill);
                     line.setColor(Color.argb(140, 255, 255, 255));
@@ -2382,14 +2156,8 @@ public final class PadActivity extends Activity {
         private void drawButton(Canvas cv, Ctl c, boolean down, float alpha) {
             fill.setColor(Color.argb((int) ((down ? 200 : 80) * alpha), 255, 255, 255));
             line.setColor(Color.argb((int) (150 * alpha), 255, 255, 255));
-            if (c.w > 0) {
-                float rr = c.h * 0.22f;
-                cv.drawRoundRect(c.x - c.w / 2, c.y - c.h / 2, c.x + c.w / 2, c.y + c.h / 2, rr, rr, fill);
-                cv.drawRoundRect(c.x - c.w / 2, c.y - c.h / 2, c.x + c.w / 2, c.y + c.h / 2, rr, rr, line);
-            } else {
-                cv.drawCircle(c.x, c.y, c.r, fill);
-                cv.drawCircle(c.x, c.y, c.r, line);
-            }
+            cv.drawCircle(c.x, c.y, c.r, fill);
+            cv.drawCircle(c.x, c.y, c.r, line);
             text.setColor(Color.argb((int) (230 * alpha), down ? 20 : 255, down ? 40 : 255, down ? 60 : 255));
             if (c.kind == K_SCREEN) {  // a GamePad screen with a finger's dot on it
                 float hw = c.r * 0.55f, hh = c.r * 0.36f;
@@ -2422,23 +2190,10 @@ public final class PadActivity extends Activity {
                 if (!shown() && c.kind != K_MENU) continue;
                 if (shown() && screenTouch && c.kind != K_MENU && c.kind != K_SCREEN) continue;
                 if (c.kind == K_SCREEN && !hasScreen()) continue;
-                if (c.kind == K_BUTTON && (c.bit == Native.STICK_L || c.bit == Native.STICK_R) && !laidBlind) continue;
-                if (laidBlind && (c.kind == K_STICK || (faceSwipe() && isFace(c)))) continue;  // (floating; the swipe)
-                float d = c.w > 0 ? (Math.abs(x - c.x) <= c.w * 0.6f && Math.abs(y - c.y) <= c.h * 0.65f ? 0 : Float.MAX_VALUE)
-                        : (float) Math.hypot(x - c.x, y - c.y);
+                float d = (float) Math.hypot(x - c.x, y - c.y);
                 if (d < c.r * 1.25f && d < bestD) {
                     best = c;
                     bestD = d;
-                }
-            }
-            if (best == null && laidBlind && !faceSwipe() && inFaceZone(x, y)) {  // the diamond: the nearest of the four
-                for (Ctl c : ctls) {
-                    if (!isFace(c)) continue;
-                    float d = (float) Math.hypot(x - c.x, y - c.y);
-                    if (d < bestD) {
-                        best = c;
-                        bestD = d;
-                    }
                 }
             }
             return best;
@@ -2451,9 +2206,7 @@ public final class PadActivity extends Activity {
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked(), idx = e.getActionIndex();
-            checkLayout();
             if (shown() && bgTouch(e, a, idx)) return true;
-            if (shown() && faceTouch(e, a, idx)) return true;
             if (screenRole() && a == MotionEvent.ACTION_DOWN) {
                 boolean wasHidden = android.os.SystemClock.uptimeMillis() - lastTouch > MENU_SHOWN_MS;
                 lastTouch = android.os.SystemClock.uptimeMillis();
@@ -2486,8 +2239,6 @@ public final class PadActivity extends Activity {
                     }
                     if (c != null) {
                         c.pointer = id;
-                        if (c.kind == K_BUTTON) buzz(c.bit, false);
-                        else if (c.kind == K_DPAD) buzz(0, true);
                         if (c.kind == K_STICK && android.os.SystemClock.uptimeMillis() - c.lastUp < 300) c.clickHeld = true;
                         if (c.kind == K_MENU) openMenu();
                         if (c.kind == K_SCREEN) screenTouch = !screenTouch;
@@ -2567,7 +2318,7 @@ public final class PadActivity extends Activity {
         }
 
         private void recompute() {
-            int b = faceBit | pulseBits;
+            int b = 0;
             stick[0] = stick[1] = stick[2] = stick[3] = 0;
             for (Ctl c : ctls) {
                 if (c.pointer < 0) continue;

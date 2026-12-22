@@ -157,7 +157,7 @@
     <string name="opt_off">ВЫКЛ</string>
     <string name="opt_on">ВКЛ</string>
     <string name="opt_page_touch">Сенсор</string>
-    <string name="opt_page_touch_hint">Раскладка, размер, стики, кнопки действий, кнопки вслепую</string>
+    <string name="opt_page_touch_hint">Раскладка, размер, стики, кнопки действий</string>
     <string name="opt_page_controller">Геймпад</string>
     <string name="opt_page_controller_hint">Настройка, кнопки, сведения о геймпаде</string>
     <string name="cd_title">Сведения о геймпаде</string>
@@ -251,7 +251,6 @@
     <string name="opt_page_states">Слоты сохранений</string>
     <string name="opt_page_backup">Резервное копирование</string>
     <string name="opt_group_delete">Удаление данных</string>
-    <string name="opt_page_blind">Игра не глядя</string>
     <string name="opt_page_advanced_hint">Редко нужные настройки и удаление данных</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: остаётся только кнопка меню.</string>
@@ -313,17 +312,10 @@
     <string name="opt_saves">Сохранения</string>
     <string name="opt_shaders">Удалить кэш шейдеров</string>
     <string name="opt_shaders_hint">Перезапускает игру. Пока кэш не соберётся заново, сцены грузятся дольше и могут подтормаживать.</string>
-    <string name="opt_controls_blind">Большие кнопки вслепую</string>
-    <string name="opt_controls_blind_hint">Для игры, не глядя на этот экран: крупные неподвижные кнопки, которые вибрируют при нажатии</string>
-    <string name="opt_controls_edit_blind">Изменить кнопки вслепую</string>
-    <string name="opt_controls_edit_blind_hint">Двигать, масштабировать, менять форму и скрывать кнопки вслепую</string>
-    <string name="opt_blind_face">Кнопки действий</string>
     <string name="opt_blind_face_hint">Ромб: четыре кнопки. Свайп: одна большая область. Касание — A, или ведите: вверх X, вправо A, вниз B, влево Y.</string>
     <string name="opt_classic_face">Кнопки действий: классика</string>
     <string name="blind_face_diamond">Ромб</string>
     <string name="blind_face_swipe">Свайп</string>
-    <string name="opt_controls_tv_backdrop">Картинка ТВ в виде геймпада</string>
-    <string name="opt_controls_tv_backdrop_hint">Показывает за кнопками картинку телевизора вместо картинки GamePad, чтобы ничего не упустить</string>
     <string name="opt_show_sticks">Показывать стики</string>
     <string name="opt_show_sticks_hint">Выкл.: стики работают, но не рисуются</string>
     <string name="opt_stick_follows">Левый стик следует за пальцем</string>

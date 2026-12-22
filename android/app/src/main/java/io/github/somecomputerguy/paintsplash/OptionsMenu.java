@@ -1948,39 +1948,6 @@ final class OptionsMenu extends Dialog {
                 if (!live) dimLast();
             }
         }
-        if (MainActivity.NEW_TOUCH_CONTROLS) pageRow(R.string.opt_page_blind, R.string.opt_controls_blind_hint, "", this::blindPage);
-    }
-
-    private void blindPage() {
-        pageTitle(R.string.opt_page_blind);
-        toggle(R.string.opt_controls_blind, R.string.opt_controls_blind_hint, a.prefs.getBoolean("controls_blind", true), on -> {
-            a.prefs.edit().putBoolean("controls_blind", on).apply();
-            a.applyControlsAppearance();
-        });
-        if (a.prefs.getBoolean("controls_blind", true)) {
-            indentNext = true;
-            submenu(R.string.opt_controls_edit_blind, R.string.opt_controls_edit_blind_hint, "", () -> {
-                a.editBlindControls();
-                dismiss();
-            });
-            String[] faces = {a.getString(R.string.blind_face_diamond), a.getString(R.string.blind_face_swipe)};
-            indentNext = true;
-            choice(R.string.opt_blind_face, R.string.opt_blind_face_hint, faces, a.prefs.getInt("controls_blind_face", 1), i -> {
-                a.prefs.edit().putInt("controls_blind_face", i).apply();
-                a.applyControlsAppearance();
-            });
-        }
-        int[] pct = {0, 25, 50, 75};
-        String[] names = new String[pct.length];
-        int sel = 0, now = a.prefs.getInt("controls_tv_backdrop", 50);
-        for (int i = 0; i < pct.length; i++) {
-            names[i] = pct[i] == 0 ? a.getString(R.string.opt_off) : pct[i] + "%";
-            if (pct[i] == now) sel = i;
-        }
-        choice(R.string.opt_controls_tv_backdrop, R.string.opt_controls_tv_backdrop_hint, names, sel, i -> {
-            a.prefs.edit().putInt("controls_tv_backdrop", pct[i]).apply();
-            a.applyControlsAppearance();
-        });
     }
 
     private void controllerPage() {

@@ -251,7 +251,6 @@
     <string name="opt_page_states">途中セーブ</string>
     <string name="opt_page_backup">バックアップと復元</string>
     <string name="opt_group_delete">データの削除</string>
-    <string name="opt_page_blind">見ないで遊ぶ</string>
     <string name="opt_page_advanced_hint">めったに使わない設定とデータの削除</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」はメニューボタンだけ残ります。</string>
@@ -313,17 +312,10 @@
     <string name="opt_saves">セーブ</string>
     <string name="opt_shaders">シェーダーキャッシュ削除</string>
     <string name="opt_shaders_hint">ゲームを再起動します。キャッシュを作り直すまで、場面の読み込みがおそくなったりカクついたりします。</string>
-    <string name="opt_controls_blind">大きな見ないでボタン</string>
-    <string name="opt_controls_blind_hint">この画面を見ないで遊ぶとき用：押すと振動する、大きな固定ボタン</string>
-    <string name="opt_controls_edit_blind">見ないでボタンの配置を変える</string>
-    <string name="opt_controls_edit_blind_hint">見ないでボタンの移動、サイズ、形、非表示</string>
-    <string name="opt_blind_face">メインボタン</string>
     <string name="opt_blind_face_hint">ひし形：4つのボタン。スワイプ：大きな1つの面。タップでA、またはずらして上X、右A、下B、左Y。</string>
     <string name="opt_classic_face">クラシックのメインボタン</string>
     <string name="blind_face_diamond">ひし形</string>
     <string name="blind_face_swipe">スワイプ</string>
-    <string name="opt_controls_tv_backdrop">ボタン背景にテレビ画面</string>
-    <string name="opt_controls_tv_backdrop_hint">ボタンの後ろにGamePad画面ではなくテレビ画面を映し、見落としを防ぎます。</string>
     <string name="opt_show_sticks">スティックを表示</string>
     <string name="opt_show_sticks_hint">オフにすると見えなくなりますが、操作できます。</string>
     <string name="opt_stick_follows">Lスティックが指についてくる</string>

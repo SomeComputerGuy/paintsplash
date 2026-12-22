@@ -159,7 +159,7 @@
     <string name="opt_off">OFF</string>
     <string name="opt_on">ON</string>
     <string name="opt_page_touch">Touch</string>
-    <string name="opt_page_touch_hint">Layout, size, sticks, face buttons, no-look buttons</string>
+    <string name="opt_page_touch_hint">Layout, size, sticks, face buttons</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Set up, buttons, controller details</string>
     <string name="cd_title">Controller details</string>
@@ -253,7 +253,6 @@
     <string name="opt_page_states">Save states</string>
     <string name="opt_page_backup">Backup &amp; restore</string>
     <string name="opt_group_delete">Delete data</string>
-    <string name="opt_page_blind">Play without looking</string>
     <string name="opt_page_advanced_hint">Rarely needed settings, and deleting data</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: only the menu button stays.</string>
@@ -315,17 +314,10 @@
     <string name="opt_saves">Saves</string>
     <string name="opt_shaders">Delete shader cache</string>
     <string name="opt_shaders_hint">Restarts the game. Scenes load slower and may stutter until the cache is rebuilt.</string>
-    <string name="opt_controls_blind">Big no-look buttons</string>
-    <string name="opt_controls_blind_hint">For playing without looking at this screen: big fixed buttons that vibrate when pressed</string>
-    <string name="opt_controls_edit_blind">Edit no-look buttons</string>
-    <string name="opt_controls_edit_blind_hint">Move, resize, reshape and hide the no-look buttons</string>
-    <string name="opt_blind_face">Face buttons</string>
     <string name="opt_blind_face_hint">Diamond: four buttons. Swipe: one big pad. Tap for A, or slide up for X, right A, down B, left Y.</string>
     <string name="opt_classic_face">Classic face buttons</string>
     <string name="blind_face_diamond">Diamond</string>
     <string name="blind_face_swipe">Swipe</string>
-    <string name="opt_controls_tv_backdrop">TV picture in the controller view</string>
-    <string name="opt_controls_tv_backdrop_hint">Shows the TV picture behind the controls instead of the GamePad picture, so you miss nothing</string>
     <string name="opt_show_sticks">Show sticks</string>
     <string name="opt_show_sticks_hint">Off: the sticks still work but aren\'t drawn</string>
     <string name="opt_stick_follows">Left stick follows the thumb</string>

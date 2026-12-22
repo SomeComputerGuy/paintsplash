@@ -153,7 +153,7 @@
     <string name="opt_off">DESLIGADO</string>
     <string name="opt_on">LIGADO</string>
     <string name="opt_page_touch">Toque</string>
-    <string name="opt_page_touch_hint">Disposição, tamanho, sticks, botões de ação, botões sem olhar</string>
+    <string name="opt_page_touch_hint">Disposição, tamanho, sticks, botões de ação</string>
     <string name="opt_page_controller">Comando</string>
     <string name="opt_page_controller_hint">Configurar, botões, detalhes do comando</string>
     <string name="cd_title">Detalhes do comando</string>
@@ -247,7 +247,6 @@
     <string name="opt_page_states">Estados guardados</string>
     <string name="opt_page_backup">Cópia e reposição</string>
     <string name="opt_group_delete">Apagar dados</string>
-    <string name="opt_page_blind">Jogar sem olhar</string>
     <string name="opt_page_advanced_hint">Definições raramente precisas e apagar dados</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: só fica o botão do menu.</string>
@@ -309,17 +308,10 @@
     <string name="opt_saves">Guardados</string>
     <string name="opt_shaders">Apagar cache de shaders</string>
     <string name="opt_shaders_hint">Reinicia o jogo. As cenas carregam mais devagar e podem engasgar até a cache ser refeita.</string>
-    <string name="opt_controls_blind">Botões grandes sem olhar</string>
-    <string name="opt_controls_blind_hint">Para jogar sem olhar para este ecrã: botões grandes e fixos que vibram quando premidos</string>
-    <string name="opt_controls_edit_blind">Editar botões sem olhar</string>
-    <string name="opt_controls_edit_blind_hint">Move, redimensiona, remodela e esconde os botões sem olhar</string>
-    <string name="opt_blind_face">Botões frontais</string>
     <string name="opt_blind_face_hint">Losango: quatro botões. Deslizar: uma área grande. Toca para A, ou desliza: cima X, direita A, baixo B, esquerda Y.</string>
     <string name="opt_classic_face">Botões frontais clássicos</string>
     <string name="blind_face_diamond">Losango</string>
     <string name="blind_face_swipe">Deslize</string>
-    <string name="opt_controls_tv_backdrop">Imagem da TV na vista do comando</string>
-    <string name="opt_controls_tv_backdrop_hint">Mostra a imagem da TV atrás dos controlos em vez da imagem do GamePad, para não perderes nada</string>
     <string name="opt_show_sticks">Mostrar sticks</string>
     <string name="opt_show_sticks_hint">Desligado: os sticks continuam a funcionar mas não são desenhados</string>
     <string name="opt_stick_follows">Stick esquerdo segue o polegar</string>

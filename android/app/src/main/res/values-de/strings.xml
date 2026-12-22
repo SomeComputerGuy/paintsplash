@@ -157,7 +157,7 @@
     <string name="opt_off">AUS</string>
     <string name="opt_on">AN</string>
     <string name="opt_page_touch">Touch</string>
-    <string name="opt_page_touch_hint">Layout, Größe, Sticks, Haupttasten, Blindtasten</string>
+    <string name="opt_page_touch_hint">Layout, Größe, Sticks, Haupttasten</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Einrichten, Tasten, Controller-Details</string>
     <string name="cd_title">Controller-Details</string>
@@ -251,7 +251,6 @@
     <string name="opt_page_states">Speicherstände</string>
     <string name="opt_page_backup">Sichern &amp; wiederherstellen</string>
     <string name="opt_group_delete">Daten löschen</string>
-    <string name="opt_page_blind">Ohne Hinsehen spielen</string>
     <string name="opt_page_advanced_hint">Selten gebrauchte Einstellungen und Daten löschen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: nur die Menütaste bleibt.</string>
@@ -313,17 +312,10 @@
     <string name="opt_saves">Speichern</string>
     <string name="opt_shaders">Shader-Cache löschen</string>
     <string name="opt_shaders_hint">Startet das Spiel neu. Szenen laden langsamer und können ruckeln, bis der Cache neu aufgebaut ist.</string>
-    <string name="opt_controls_blind">Große Blindtasten</string>
-    <string name="opt_controls_blind_hint">Zum Spielen, ohne auf diesen Bildschirm zu schauen: große feste Tasten, die beim Drücken vibrieren</string>
-    <string name="opt_controls_edit_blind">Blindtasten bearbeiten</string>
-    <string name="opt_controls_edit_blind_hint">Blindtasten verschieben, in der Größe ändern, umformen und ausblenden</string>
-    <string name="opt_blind_face">Haupttasten</string>
     <string name="opt_blind_face_hint">Raute: vier Tasten. Wischen: eine große Fläche. Tippen für A, oder schieben: hoch X, rechts A, runter B, links Y.</string>
     <string name="opt_classic_face">Klassische Haupttasten</string>
     <string name="blind_face_diamond">Raute</string>
     <string name="blind_face_swipe">Wischen</string>
-    <string name="opt_controls_tv_backdrop">TV-Bild in der Controlleransicht</string>
-    <string name="opt_controls_tv_backdrop_hint">Zeigt das TV-Bild statt des GamePad-Bilds hinter den Tasten, damit dir nichts entgeht</string>
     <string name="opt_show_sticks">Sticks anzeigen</string>
     <string name="opt_show_sticks_hint">Aus: Die Sticks funktionieren weiter, werden aber nicht gezeichnet</string>
     <string name="opt_stick_follows">Linker Stick folgt dem Daumen</string>

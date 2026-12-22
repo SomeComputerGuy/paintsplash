@@ -153,7 +153,7 @@
     <string name="opt_off">UIT</string>
     <string name="opt_on">AAN</string>
     <string name="opt_page_touch">Aanraking</string>
-    <string name="opt_page_touch_hint">Indeling, grootte, sticks, actieknoppen, blinde knoppen</string>
+    <string name="opt_page_touch_hint">Indeling, grootte, sticks, actieknoppen</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Instellen, knoppen, controllerdetails</string>
     <string name="cd_title">Controllerdetails</string>
@@ -247,7 +247,6 @@
     <string name="opt_page_states">Save states</string>
     <string name="opt_page_backup">Back-up en herstel</string>
     <string name="opt_group_delete">Gegevens wissen</string>
-    <string name="opt_page_blind">Spelen zonder te kijken</string>
     <string name="opt_page_advanced_hint">Zelden nodige instellingen en gegevens wissen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: alleen de menuknop blijft.</string>
@@ -309,17 +308,10 @@
     <string name="opt_saves">Saves</string>
     <string name="opt_shaders">Shadercache wissen</string>
     <string name="opt_shaders_hint">Herstart het spel. Scènes laden trager en kunnen haperen tot de cache opnieuw is opgebouwd.</string>
-    <string name="opt_controls_blind">Grote blinde knoppen</string>
-    <string name="opt_controls_blind_hint">Om te spelen zonder naar dit scherm te kijken: grote vaste knoppen die trillen als je ze indrukt</string>
-    <string name="opt_controls_edit_blind">Blinde knoppen bewerken</string>
-    <string name="opt_controls_edit_blind_hint">De blinde knoppen verplaatsen, vergroten, hervormen en verbergen</string>
-    <string name="opt_blind_face">Actieknoppen</string>
     <string name="opt_blind_face_hint">Ruit: vier knoppen. Veeg: één groot vlak. Tik voor A, of schuif omhoog X, rechts A, omlaag B, links Y.</string>
     <string name="opt_classic_face">Klassieke actieknoppen</string>
     <string name="blind_face_diamond">Ruit</string>
     <string name="blind_face_swipe">Veeg</string>
-    <string name="opt_controls_tv_backdrop">Tv-afbeelding in de controllerweergave</string>
-    <string name="opt_controls_tv_backdrop_hint">Toont het tv-beeld achter de besturing in plaats van het GamePad-beeld, zodat je niets mist</string>
     <string name="opt_show_sticks">Sticks tonen</string>
     <string name="opt_show_sticks_hint">Uit: de sticks werken nog maar worden niet getekend</string>
     <string name="opt_stick_follows">Linkerstick volgt de duim</string>

@@ -157,7 +157,7 @@
     <string name="opt_off">NO</string>
     <string name="opt_on">SÌ</string>
     <string name="opt_page_touch">Touch</string>
-    <string name="opt_page_touch_hint">Layout, dimensione, levette, tasti azione, tasti alla cieca</string>
+    <string name="opt_page_touch_hint">Layout, dimensione, levette, tasti azione</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Configurazione, tasti, dettagli del controller</string>
     <string name="cd_title">Dettagli del controller</string>
@@ -251,7 +251,6 @@
     <string name="opt_page_states">Stati</string>
     <string name="opt_page_backup">Backup e ripristino</string>
     <string name="opt_group_delete">Elimina dati</string>
-    <string name="opt_page_blind">Gioca senza guardare</string>
     <string name="opt_page_advanced_hint">Impostazioni usate di rado ed eliminazione dei dati</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: resta solo il tasto del menu.</string>
@@ -313,17 +312,10 @@
     <string name="opt_saves">Salvataggi</string>
     <string name="opt_shaders">Elimina la cache degli shader</string>
     <string name="opt_shaders_hint">Riavvia il gioco. Le scene caricano più lentamente e possono scattare finché la cache non è ricostruita.</string>
-    <string name="opt_controls_blind">Tasti grandi alla cieca</string>
-    <string name="opt_controls_blind_hint">Per giocare senza guardare questo schermo: tasti grandi e fissi che vibrano quando li premi</string>
-    <string name="opt_controls_edit_blind">Modifica tasti alla cieca</string>
-    <string name="opt_controls_edit_blind_hint">Sposta, ridimensiona, cambia forma e nascondi i tasti alla cieca</string>
-    <string name="opt_blind_face">Tasti principali</string>
     <string name="opt_blind_face_hint">Rombo: quattro tasti. Scorri: un\'unica area grande. Tocca per A, o scorri: su X, destra A, giù B, sinistra Y.</string>
     <string name="opt_classic_face">Tasti principali classici</string>
     <string name="blind_face_diamond">Rombo</string>
     <string name="blind_face_swipe">Scorri</string>
-    <string name="opt_controls_tv_backdrop">Immagine TV nella vista controller</string>
-    <string name="opt_controls_tv_backdrop_hint">Mostra l\'immagine TV dietro i comandi invece di quella del GamePad, così non perdi nulla</string>
     <string name="opt_show_sticks">Mostra gli stick</string>
     <string name="opt_show_sticks_hint">No: gli stick funzionano ancora ma non vengono disegnati</string>
     <string name="opt_stick_follows">Lo stick sinistro segue il pollice</string>

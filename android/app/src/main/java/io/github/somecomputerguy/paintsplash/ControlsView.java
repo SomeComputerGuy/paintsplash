@@ -18,7 +18,7 @@ final class ControlsView extends View {
         void onMenu();
         void onOverlayMoved(float fx, float fy);
         void onScreenToggle();
-        void onLayoutEdited(String layout, float opacity, boolean filled, boolean blindLayout);
+        void onLayoutEdited(String layout, float opacity, boolean filled);
     }
 
     private static final int SHAPE_DEFAULT = 0, SHAPE_ROUND = 1, SHAPE_OVAL = 2, SHAPE_SQUARE = 3, SHAPE_RECT = 4, SHAPE_HEX = 5,
@@ -113,12 +113,9 @@ final class ControlsView extends View {
         drcBackdrop = on;
         backdropTouch = false;
         noController = MainActivity.firstController() == null;
-        restyle();
+        if (menuPlace != 0) layoutControls(getWidth(), getHeight());
         invalidate();
     }
-
-    private boolean flexiblePref, blindPref = true, blind;
-    private float blindFx, blindFy, blindZone;
 
     private float tvBackdrop;
     private boolean tvBackdropSent;
@@ -211,22 +208,15 @@ final class ControlsView extends View {
         }
     }
 
-    private boolean blindSwipePref = true, classicSwipePref, faceAHeld;
+    private boolean classicSwipePref, faceAHeld;
     private int facePtr = -1;
-    private float faceHx, faceHy, blindU;
+    private float faceX, faceY, faceZone, faceU, faceHx, faceHy;
     private Control faceBtn;
     private final Runnable faceHoldA = () -> {
         if (facePtr < 0 || faceBtn != null) return;
         faceAHeld = true;
         facePick(controls.get(8));
     };
-
-    void setBlindSwipe(boolean on) {
-        if (on == blindSwipePref) return;
-        faceRelease();
-        blindSwipePref = on;
-        invalidate();
-    }
 
     void setClassicSwipe(boolean on) {
         if (on == classicSwipePref) return;
@@ -236,24 +226,23 @@ final class ControlsView extends View {
     }
 
     private boolean faceSwipe() {
-        boolean on = blind ? blindSwipePref : classicSwipePref && !flexible && inMode(controls.get(8));
-        return on && !editing && controlsVisible;
+        return classicSwipePref && !flexible && inMode(controls.get(8)) && !editing && controlsVisible;
     }
 
-    private void faceZone(float u) {
+    private void placeFace(float u) {
         float sx = 0, sy = 0, far = 0;
         for (int i = 7; i <= 10; i++) {
             sx += controls.get(i).cx;
             sy += controls.get(i).cy;
         }
-        blindFx = sx / 4;
-        blindFy = sy / 4;
+        faceX = sx / 4;
+        faceY = sy / 4;
         for (int i = 7; i <= 10; i++) {
             Control c = controls.get(i);
-            far = Math.max(far, (float) Math.hypot(c.cx - blindFx, c.cy - blindFy) + Math.max(c.w, c.h) * 0.5f);
+            far = Math.max(far, (float) Math.hypot(c.cx - faceX, c.cy - faceY) + Math.max(c.w, c.h) * 0.5f);
         }
-        blindZone = far + u * 0.25f;
-        blindU = u;
+        faceZone = far + u * 0.25f;
+        faceU = u;
     }
 
     private void facePick(Control c) {
@@ -282,7 +271,7 @@ final class ControlsView extends View {
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             if (facePtr >= 0 || !faceSwipe()) return false;
             float x = e.getX(idx), y = e.getY(idx);
-            if (Math.hypot(x - blindFx, y - blindFy) > blindZone) return false;
+            if (Math.hypot(x - faceX, y - faceY) > faceZone) return false;
             for (Control c : controls) {
                 int i = controls.indexOf(c);
                 if ((i < 7 || i > 10) && usable(c) && c.hit(x, y, 1f)) return false;
@@ -301,7 +290,7 @@ final class ControlsView extends View {
             int pi = e.findPointerIndex(facePtr);
             if (pi < 0) return false;
             float dx = e.getX(pi) - faceHx, dy = e.getY(pi) - faceHy;
-            if (Math.hypot(dx, dy) >= blindU * 0.3f) {
+            if (Math.hypot(dx, dy) >= faceU * 0.3f) {
                 removeCallbacks(faceHoldA);
                 int i = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 8 : 10) : (dy < 0 ? 7 : 9);
                 facePick(controls.get(i));
@@ -324,12 +313,12 @@ final class ControlsView extends View {
     private void drawFaceSwipe(Canvas canvas) {
         int a = (int) (255 * opacity);
         float ts = text.getTextSize();
-        text.setTextSize(blindU * 0.42f);
-        float off = blindZone * 0.62f;
+        text.setTextSize(faceU * 0.42f);
+        float off = faceZone * 0.62f;
         int[] idx = {7, 8, 9, 10};
         float[][] dir = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-        float hx = facePtr >= 0 ? faceHx : blindFx, hy = facePtr >= 0 ? faceHy : blindFy;
-        if (facePtr >= 0) off = blindU * 0.75f;
+        float hx = facePtr >= 0 ? faceHx : faceX, hy = facePtr >= 0 ? faceHy : faceY;
+        if (facePtr >= 0) off = faceU * 0.75f;
         for (int k = 0; k < 4; k++) {
             Control c = controls.get(idx[k]);
             float cx = hx + dir[k][0] * off, cy = hy + dir[k][1] * off;
@@ -337,7 +326,7 @@ final class ControlsView extends View {
             if (on) {
                 fill.setColor(0xFFFFFFFF);
                 fill.setAlpha(Math.min(255, a + 60));
-                canvas.drawCircle(cx, cy, blindU * 0.36f, fill);
+                canvas.drawCircle(cx, cy, faceU * 0.36f, fill);
             }
             text.setColor(on ? 0xFF000000 : 0xFFFFFFFF);
             text.setAlpha(on ? 255 : Math.min(255, a + 40));
@@ -346,30 +335,9 @@ final class ControlsView extends View {
         if (facePtr >= 0) {
             stroke.setColor(0xFFFFFFFF);
             stroke.setAlpha(a);
-            canvas.drawCircle(hx, hy, blindU * 0.3f, stroke);
+            canvas.drawCircle(hx, hy, faceU * 0.3f, stroke);
         }
         text.setTextSize(ts);
-    }
-
-    void setBlindLayout(boolean on) {
-        blindPref = on;
-        restyle();
-    }
-
-    boolean blind() { return blind; }
-
-    private void restyle() {
-        boolean b = editing ? editBlind : blindPref && drcBackdrop && noController && !backdropTouch;
-        boolean f = flexiblePref || b;
-        if (b == blind && f == flexible) return;
-        if (f != flexible) releaseAll();
-        blind = b;
-        flexible = f;
-        swapLayoutFields();
-        if (!blind) touched();
-        layoutControls(getWidth(), getHeight());
-        invalidate();
-        if (MainActivity.instance != null) post(MainActivity.instance::applyControlsAppearance);
     }
 
     private android.os.Vibrator vibrator;
@@ -453,30 +421,10 @@ final class ControlsView extends View {
         return b.toString();
     }
 
-    private String normalLayoutStr = "", blindLayoutStr = "";
-    private boolean blindFieldsIn;
-    private boolean editBlind;
-
     void setLayoutString(String s) {
-        normalLayoutStr = s == null ? "" : s;
-        if (!blindFieldsIn) applyLayoutFields(normalLayoutStr);
+        applyLayoutFields(s);
         layoutControls(getWidth(), getHeight());
         invalidate();
-    }
-
-    void setBlindLayoutString(String s) {
-        blindLayoutStr = s == null ? "" : s;
-        if (blindFieldsIn) applyLayoutFields(blindLayoutStr);
-        layoutControls(getWidth(), getHeight());
-        invalidate();
-    }
-
-    boolean editingBlind() { return editBlind; }
-
-    private void swapLayoutFields() {
-        if (blind == blindFieldsIn) return;
-        blindFieldsIn = blind;
-        applyLayoutFields(blind ? blindLayoutStr : normalLayoutStr);
     }
 
     private void applyLayoutFields(String s) {
@@ -511,16 +459,12 @@ final class ControlsView extends View {
             }
     }
 
-    void setEditing(boolean on) { setEditing(on, false); }
-
-    void setEditing(boolean on, boolean blindLayout) {
-        editBlind = on && blindLayout;
+    void setEditing(boolean on) {
         releaseAll();
         sliderOpen = false;
         sliderPtr = -1;
         grid = MainActivity.instance == null || MainActivity.instance.prefs.getBoolean("controls_grid", true);
         editing = on;
-        restyle();
         sel = null;
         dragPtr = pinchPtr = -1;
         listener.onControlsChanged();
@@ -571,16 +515,9 @@ final class ControlsView extends View {
                 invalidate();
                 break;
             case 7:  // saved layouts (LayoutPresets): save this one, load one into the editor, export / import
-                if (editBlind) break;
                 if (MainActivity.instance != null) MainActivity.instance.layoutPresets().show();
                 break;
             case 8:
-                if (editBlind) {
-                    applyLayoutFields("");
-                    sel = null;
-                    editLayoutChanged();
-                    break;
-                }
                 setLayoutString("");
                 opacity = 0.45f;
                 filled = false;
@@ -588,14 +525,9 @@ final class ControlsView extends View {
                 break;
             default:
                 String edited = layoutString();
-                boolean wasBlind = editBlind;
-                if (wasBlind) blindLayoutStr = edited;
-                else normalLayoutStr = edited;
                 editing = false;
-                restyle();
-                editBlind = false;
                 sel = null;
-                listener.onLayoutEdited(edited, opacity, filled, wasBlind);
+                listener.onLayoutEdited(edited, opacity, filled);
                 layoutControls(getWidth(), getHeight());
                 invalidate();
         }
@@ -766,7 +698,7 @@ final class ControlsView extends View {
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < TOOLS.length; i++) {
             boolean off = (i <= 3 && sel == null) || (i == 2 && sel != null && (sel.kind == KIND_MENU || sel.kind == KIND_SCREEN))
-                    || (i == 3 && sel != null && sel.kind != KIND_BUTTON) || (i == 7 && editBlind);
+                    || (i == 3 && sel != null && sel.kind != KIND_BUTTON);
             if (toolRects[i] == null) toolRects[i] = new RectF();
             toolRects[i].set(x, y, x + w[i], y + h);
             bg.setColor(i == TOOLS.length - 1 ? 0xE02E7D32 : 0xE0202020);
@@ -1052,9 +984,8 @@ final class ControlsView extends View {
     }
 
     void setStyle(boolean flexible, boolean showSticks) {
-        if (flexible != flexiblePref) releaseAll();
-        flexiblePref = flexible;
-        this.flexible = flexible || blind;
+        if (flexible != this.flexible) releaseAll();
+        this.flexible = flexible;
         if (!flexible) touched();
         this.showSticks = showSticks;
         layoutControls(getWidth(), getHeight());
@@ -1066,7 +997,7 @@ final class ControlsView extends View {
     private static final long MENU_HIDE_MS = 5000;
     private boolean menuShown = true;
     private final Runnable hideMenu = () -> {
-        if (!flexible || blind) return;
+        if (!flexible) return;
         menuShown = false;
         invalidate();
     };
@@ -1130,15 +1061,6 @@ final class ControlsView extends View {
             c.corner = 0.5f;
             c.drawShape = c.shape;
         }
-        if (blind) {
-            layoutBlind(W, H, u, m);
-            applyOwnPlaces(W, H);
-            placeMenu(W, H, u, m);
-            faceZone(u);
-            text.setTextSize(u * 0.34f);
-            stroke.setStrokeWidth(Math.max(2f, u * 0.04f));
-            return;
-        }
         float colL = m + u * 1.6f, colR = W - m - u * 1.6f;
         set(0, colL, m + u * 0.4f, u * 1.6f, u * 0.65f);
         set(1, colL, m + u * 1.25f, u * 1.6f, u * 0.65f);
@@ -1163,7 +1085,7 @@ final class ControlsView extends View {
         set(15, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
         applyOwnPlaces(W, H);
         placeMenu(W, H, u, m);
-        faceZone(u);
+        placeFace(u);
         text.setTextSize(u * 0.34f);
         stroke.setStrokeWidth(Math.max(2f, u * 0.04f));
     }
@@ -1192,32 +1114,6 @@ final class ControlsView extends View {
         }
     }
 
-    private void layoutBlind(int W, int H, float u, float m) {
-        float cw = u * 2.4f, ch = u * 1.05f, lh = u * 0.9f, gap = u * 0.08f;
-        set(0, cw / 2, ch / 2, cw, ch);
-        set(1, cw / 2, ch + gap + lh / 2, cw, lh);
-        set(2, W - cw / 2, ch / 2, cw, ch);
-        set(3, W - cw / 2, ch + gap + lh / 2, cw, lh);
-        for (int i = 0; i < 4; i++) controls.get(i).corner = 0.22f;
-        set(4, u * 0.85f, H - u * 0.85f, u * 0.8f, 0);
-        controls.get(5).w = controls.get(6).w = u * 1.05f;
-        float d = u * 0.95f, r = u * 0.9f;
-        blindU = u;
-        blindFx = W - u * 1.85f;
-        blindFy = H * 0.57f;
-        blindZone = d + r * 0.5f + u * 0.25f;
-        set(7, blindFx, blindFy - d, r, r);
-        set(8, blindFx + d, blindFy, r, r);
-        set(9, blindFx, blindFy + d, r, r);
-        set(10, blindFx - d, blindFy, r, r);
-        float top = m + u * 0.35f;
-        set(14, W * 0.5f - u * 1.1f, top, u * 0.6f, u * 0.6f);
-        set(15, W * 0.5f, top, u * 0.8f, u * 0.55f);
-        set(11, W * 0.5f + u * 1.1f, top, u * 0.6f, u * 0.6f);
-        set(12, W * 0.5f - u * 0.9f, H - m - u * 0.35f, u * 0.6f, u * 0.6f);
-        set(13, W * 0.5f + u * 0.9f, H - m - u * 0.35f, u * 0.6f, u * 0.6f);
-    }
-
     private void set(int i, float cx, float cy, float w, float h) {
         Control c = controls.get(i);
         c.cx = cx;
@@ -1233,19 +1129,6 @@ final class ControlsView extends View {
                 if (!usable(c)) continue;
                 if (faceSwipe() && c.kind == KIND_BUTTON && (c.bit & (Native.A | Native.B | Native.X | Native.Y)) != 0) continue;
                 if (c.hit(x, y, slack)) return c;
-            }
-            if (blind && !faceSwipe() && Math.hypot(x - blindFx, y - blindFy) <= blindZone) {
-                Control best = null;
-                double bd = Double.MAX_VALUE;
-                for (int i = 7; i <= 10; i++) {
-                    Control c = controls.get(i);
-                    double dd = Math.hypot(x - c.cx, y - c.cy);
-                    if (usable(c) && dd < bd) {
-                        bd = dd;
-                        best = c;
-                    }
-                }
-                if (best != null) return best;
             }
         }
         return null;
@@ -1415,7 +1298,7 @@ final class ControlsView extends View {
         if (faceTouch(e, action, idx)) return true;
         if (action == MotionEvent.ACTION_DOWN && drcBackdrop) {
             noController = MainActivity.firstController() == null;
-            restyle();
+            invalidate();
         }
         boolean changed = false;
         boolean menuWasHidden = touched();
@@ -1435,7 +1318,6 @@ final class ControlsView extends View {
                         if (backdropButton()) {
                             backdropTouch = !backdropTouch;
                             releaseAll();
-                            restyle();
                             invalidate();
                         } else listener.onScreenToggle();
                         return true;
@@ -1450,7 +1332,6 @@ final class ControlsView extends View {
                     return true;
                 }
                 if (c != null) {
-                    if (blind) buzz(c);
                     if (c.latch) {
                         c.pressed = !c.pressed;
                         changed = true;
@@ -1564,13 +1445,13 @@ final class ControlsView extends View {
             canvas.drawRect(drcRect, fill);
             fill.setColor(keep);
         }
-        if ((blind || faceSwipe()) && controlsVisible) {
+        if (faceSwipe()) {
             int keep = stroke.getColor();
             stroke.setColor(0xFFFFFFFF);
             stroke.setAlpha((int) (255 * opacity) / 4);
-            canvas.drawCircle(blindFx, blindFy, blindZone, stroke);
+            canvas.drawCircle(faceX, faceY, faceZone, stroke);
             stroke.setColor(keep);
-            if (faceSwipe()) drawFaceSwipe(canvas);
+            drawFaceSwipe(canvas);
         }
         drawPerfHud(canvas);
         if (editing && grid) drawGrid(canvas);

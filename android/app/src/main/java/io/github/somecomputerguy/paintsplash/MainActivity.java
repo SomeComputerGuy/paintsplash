@@ -1476,19 +1476,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
         controls.setStyle(flexible, prefs.getBoolean("controls_show_sticks", true));
-        controls.setBlindLayout(nw && prefs.getBoolean("controls_blind", true));  // (the backdrop's controller view)
-        controls.setBlindSwipe(prefs.getInt("controls_blind_face", 1) == 1);  // (its face buttons: diamond / swipe)
-        controls.setClassicSwipe(nw && prefs.getInt("controls_classic_face", 0) == 1);  // (the classic style's, the same choice)
-        controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (that view: the TV picture there)
+        controls.setClassicSwipe(nw && prefs.getInt("controls_classic_face", 0) == 1);  // (the classic style's face buttons: diamond / swipe)
+        controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (another device shows the TV picture: the TV picture behind the controls here)
         controls.setFilled(nw && prefs.getBoolean("controls_filled", false));
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
         controls.setMenuPlace(menuPlace(false));
         if (drcDisplay != null) drcDisplay.setMenu(menuBottom(), menuPlace(true));
         menuScreenChanged();
-        if (!controls.editing()) {
-            controls.setLayoutString(nw ? controlsLayout() : "");
-            controls.setBlindLayoutString(nw ? prefs.getString("controls_layout_blind", "") : "");
-        }
+        if (!controls.editing()) controls.setLayoutString(nw ? controlsLayout() : "");
         updateLayout();
     }
 
@@ -1840,15 +1835,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls != null) controls.setEditing(true);
     }
 
-    /** the editor on the eyes-free controller view's own layout (Controls > Touch) */
-    void editBlindControls() {
-        if (controls != null) controls.setEditing(true, true);
-    }
-
     // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
     void setMenuPlace(int place) {
         SharedPreferences.Editor e = prefs.edit().putInt("menu_place", MenuRules.pick(place, MenuRules.PLACES, DrcMenu.defaultPlace(menuBottom())));
-        for (String k : new String[] {"controls_layout", "controls_layout_flex", "controls_layout_blind"})
+        for (String k : new String[] {"controls_layout", "controls_layout_flex"})
             if (prefs.contains(k)) e.putString(k, ControlsView.withoutMenuPlace(prefs.getString(k, "")));
         e.commit();
         applyControlsAppearance();
@@ -1882,8 +1872,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override
-    public void onLayoutEdited(String layout, float opacity, boolean filled, boolean blindLayout) {
-        prefs.edit().putString(blindLayout ? "controls_layout_blind" : controlsLayoutKey(), layout).putFloat("controls_opacity", opacity).putBoolean("controls_filled", filled).apply();
+    public void onLayoutEdited(String layout, float opacity, boolean filled) {
+        prefs.edit().putString(controlsLayoutKey(), layout).putFloat("controls_opacity", opacity).putBoolean("controls_filled", filled).apply();
         applyControlsAppearance();
     }
 

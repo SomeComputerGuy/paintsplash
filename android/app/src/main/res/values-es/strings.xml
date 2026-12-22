@@ -157,7 +157,7 @@
     <string name="opt_off">NO</string>
     <string name="opt_on">SÍ</string>
     <string name="opt_page_touch">Táctil</string>
-    <string name="opt_page_touch_hint">Diseño, tamaño, sticks, botones de acción, botones a ciegas</string>
+    <string name="opt_page_touch_hint">Diseño, tamaño, sticks, botones de acción</string>
     <string name="opt_page_controller">Mando</string>
     <string name="opt_page_controller_hint">Configurar, botones, detalles del mando</string>
     <string name="cd_title">Detalles del mando</string>
@@ -251,7 +251,6 @@
     <string name="opt_page_states">Estados</string>
     <string name="opt_page_backup">Copia y restauración</string>
     <string name="opt_group_delete">Borrar datos</string>
-    <string name="opt_page_blind">Jugar sin mirar</string>
     <string name="opt_page_advanced_hint">Ajustes poco usados y borrado de datos</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: solo queda el botón del menú.</string>
@@ -313,17 +312,10 @@
     <string name="opt_saves">Partidas</string>
     <string name="opt_shaders">Borrar la caché de shaders</string>
     <string name="opt_shaders_hint">Reinicia el juego. Las escenas cargan más lento y pueden dar tirones hasta que se rehaga la caché.</string>
-    <string name="opt_controls_blind">Botones grandes a ciegas</string>
-    <string name="opt_controls_blind_hint">Para jugar sin mirar esta pantalla: botones grandes y fijos que vibran al pulsarlos</string>
-    <string name="opt_controls_edit_blind">Editar botones a ciegas</string>
-    <string name="opt_controls_edit_blind_hint">Mover, cambiar de tamaño, de forma y ocultar los botones a ciegas</string>
-    <string name="opt_blind_face">Botones principales</string>
     <string name="opt_blind_face_hint">Rombo: cuatro botones. Deslizar: un área grande. Toca para A, o desliza arriba X, derecha A, abajo B, izquierda Y.</string>
     <string name="opt_classic_face">Botones principales clásicos</string>
     <string name="blind_face_diamond">Rombo</string>
     <string name="blind_face_swipe">Deslizar</string>
-    <string name="opt_controls_tv_backdrop">Imagen de TV en la vista de mando</string>
-    <string name="opt_controls_tv_backdrop_hint">Muestra la imagen de la TV detrás de los controles en lugar de la del GamePad, para no perderte nada</string>
     <string name="opt_show_sticks">Mostrar los sticks</string>
     <string name="opt_show_sticks_hint">No: los sticks siguen funcionando pero no se dibujan</string>
     <string name="opt_stick_follows">El stick izquierdo sigue al pulgar</string>
