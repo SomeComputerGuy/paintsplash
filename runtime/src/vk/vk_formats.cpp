@@ -441,7 +441,7 @@ void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32
         for (uint32_t bi = 0; bi < n; bi++) {
             const uint8_t* b = src + bi * bs;
             uint8_t px[16][4];
-            for (int i = 0; i < 16; i++) memcpy(px[i], bc::pixel(b, type, false, i).data(), 4);
+            bc::decode_block(b, type, false, px[0]);
             for (int y = 0; y < 4; y++) memcpy(dst + y * dstPitch + bi * 16, px[y * 4], 16);
         }
         break;
