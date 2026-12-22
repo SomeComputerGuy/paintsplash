@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 final class LevelHud {
-    private static final int VERSION = 1, STEPS = 9;
+    private static final int VERSION = 1, STEPS = 9, KEPT = 3;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", SAVE = "SavePin_Head", BONUS = "Bln.19";
@@ -355,13 +355,43 @@ final class LevelHud {
         int course = wanted;
         String files = activity.getFilesDir().getPath(), game = activity.gameDir(), language = activity.gameLanguage();
         run(p, () -> {
-            Scene s = build(files, game, language, course, p.w, p.h, spoilers, like);
+            Scene s;
+            synchronized (FOLDERS) {
+                s = build(files, game, language, course, p.w, p.h, spoilers, like);
+            }
             done(() -> {
                 p.scene = s;
                 p.failed = s == null;
                 if (s != null && p == page) enter(s);
             });
+            if (like == null) tidy(files);
         });
+    }
+
+    private static final String PICTURES = "level_map";
+    private static final Object FOLDERS = new Object();
+    private static String latest = "";
+
+    private static void tidy(String files) {
+        Thread t = new Thread(() -> {
+            synchronized (LevelHud.class) {
+                File all = new File(files, PICTURES), now = new File(all, "v" + VERSION);
+                for (int i = 0; ; i++) {
+                    File out = new File(all, "old" + i);
+                    synchronized (FOLDERS) {
+                        File[] levels = now.listFiles();
+                        if (levels == null || levels.length <= KEPT) break;
+                        File oldest = null;
+                        for (File f : levels) if (!f.getName().equals(latest) && (oldest == null || f.lastModified() < oldest.lastModified())) oldest = f;
+                        if (oldest == null || !out.exists() && !oldest.renameTo(out)) break;
+                    }
+                    Backup.deleteTree(out);
+                }
+                Backup.deleteOtherVersions(now);
+            }
+        }, "level-map-old");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 
     private void follow(String m) {
@@ -688,7 +718,9 @@ final class LevelHud {
         }
         s.usual = usual(size);
         String paper = AREAS.indexOf(code.charAt(0)) >= 0 ? code.charAt(0) + "1_Bg" : code + "_Bg";
-        File dir = new File(files, "level_map/v" + VERSION + "/" + code);
+        File dir = new File(files, PICTURES + "/v" + VERSION + "/" + code);
+        latest = code;
+        dir.setLastModified(System.currentTimeMillis());
         if (like != null) {
             s.art.putAll(like.art);
             s.note = like.note;
