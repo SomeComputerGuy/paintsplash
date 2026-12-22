@@ -118,6 +118,16 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
+    static final int STATE_OFF_TV = 128;
+    static volatile int gameState;
+
+    @SuppressWarnings("unused")
+    static void gameStateChanged(int state) {
+        gameState = state;
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.runOnUiThread(a::updateLayout);
+    }
+
     @SuppressWarnings("unused")
     static void rumbleHold(boolean on) {
         MainActivity a = MainActivity.instance;

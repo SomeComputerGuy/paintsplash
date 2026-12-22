@@ -1761,7 +1761,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         drcDisplay.setWanted(started && resumed && (drcOnSecondDisplay() || gameOnSecondDisplay()));
     }
 
-    private boolean oneDisplay;
+    private boolean oneDisplay, offTv;
 
     boolean oneDisplay() { return oneDisplay; }
 
@@ -1793,15 +1793,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         boolean dark = tvShows() && drcOnOwnDisplay(), screenRemote = screenRemote() && !dark;
         surface.setVisibility(dark ? View.INVISIBLE : View.VISIBLE);
+        offTv = oneDisplay && (Native.gameState & Native.STATE_OFF_TV) != 0;
+        if (offTv) drcShown = false;
         if (screenRemote) drcShown = false;  // (another device shows the TV picture: the GamePad's here, controls over it)
-        controls.setSwapButton(oneDisplay);
-        controls.setScreenButton(layout == LAYOUT_ON_DEMAND, drcShown);
+        controls.setSwapButton(oneDisplay && !offTv);
+        controls.setScreenButton(layout == LAYOUT_ON_DEMAND && !offTv, drcShown);
         controls.setDrcBackdrop(screenRemote);
         // the inset sits between the shoulder buttons, sized to leave them free
         float insetW = Math.min(W * 0.3f, W - 2 * (Math.min(W, H) / 7f * 3.6f));
         RectF inset = new RectF((W - insetW) / 2, 0, (W + insetW) / 2, insetW / DRC_ASPECT);
         if (drcShown) layout = -1;  // + (or the screen button): only the GamePad picture
-        if (screenRemote) layout = -2;
+        if (screenRemote || offTv) layout = -2;
         switch (layout) {
             case -2:  // the GamePad picture, the touch controls over it (a touch on the picture is the GamePad's)
                 tv = new RectF(0, 0, -1, -1);
@@ -1948,6 +1950,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public void onScreenToggle() {
+        if (offTv) return;
         drcShown = !drcShown;
         updateLayout();
         pushInput();  // the switch let go of the touch +: else it still counts as held and the next + is lost

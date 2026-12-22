@@ -10,6 +10,8 @@
 namespace game_state {
 namespace {
 std::atomic<uint32_t> g_now{0};
+std::atomic<void (*)(uint32_t)> g_listener{nullptr};
+constexpr uint32_t kReported = kOffTv;
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C};
@@ -51,6 +53,7 @@ uint32_t read() {
 
 void on_swap() {
     uint32_t s = read(), before = g_now.exchange(s, std::memory_order_relaxed);
+    if (auto changed = g_listener.load(std::memory_order_relaxed); changed && ((s ^ before) & kReported)) changed(s);
     static const bool log = getenv("PAINTSPLASH_TRACE_GAME_STATE") != nullptr;
     if (!log) return;
     static uint32_t step = 0;
@@ -61,6 +64,8 @@ void on_swap() {
         s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
         s & kCanLeave ? " can-leave" : "", at, map_id());
 }
+
+void set_listener(void (*changed)(uint32_t)) { g_listener = changed; }
 
 uint32_t now() { return g_now.load(std::memory_order_relaxed); }
 }
