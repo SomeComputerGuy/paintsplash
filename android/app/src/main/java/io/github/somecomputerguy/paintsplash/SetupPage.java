@@ -134,7 +134,10 @@ final class SetupPage extends FrameLayout {
         at = place(r - l, b - t, card.getMeasuredHeight(), MenuLineup.tallest(look.lineup.bottom));
         slots = MenuLineup.slots(look.lineup.bottom, at.rowScale);
         card.layout(card.getLeft(), Math.round(at.cardTop), card.getRight(), Math.round(at.cardTop) + card.getMeasuredHeight());
-        if (corners != null) corners.layout(r - l, at, logoWide(r - l), taken());
+        if (corners != null) {
+            float rowTop = at.rowScale > 0 ? b - t - GAP * at.k - MenuLineup.tallest(look.lineup.bottom) * at.rowScale : b - t;
+            corners.layout(r - l, at, new RectF(card.getLeft(), card.getTop(), card.getRight(), card.getBottom()), rowTop, logoWide(r - l), taken());
+        }
     }
 
     private float logoWide(int w) { return Math.min(LOGO_WIDE * w, at.logoTall * look.lineup.logo.getWidth() / look.lineup.logo.getHeight()); }

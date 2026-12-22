@@ -15,9 +15,10 @@ import java.util.List;
 final class SetupCorners {
     static final int LEFT = 0, RIGHT = 1, UPPER_ROW = 22, SMALLEST = 6;
     static final List<Integer> WALKS_BELOW = Arrays.asList(1, 2, 8, 19, 20);
-    static final float IN = 0.6f, HOLD = 2.6f, PEEK = 2 * IN + HOLD, REST = 0.5f;
+    static final float IN = 0.6f, HOLD = 2.6f, PEEK = 2 * IN + HOLD, EVERY = 8, FIRST = 2;
     private static final float STAR = 120, STAR_SHARE = 0.34f, SPEED = 65, APART = 1.5f, EDGE = 6, CLEAR = 16;
-    private static final float LOGO_GAP = 25, TOP_GAP = 24, GAP = 14, SCALE = 1.49f, OUT = 0.8f, TILT = 10, LEAST = 0.6f;
+    private static final float LOGO_GAP = 25, GAP = 14, SCALE = 1.49f, OUT = 0.8f, LEAST_OUT = 0.5f, TILT = 10, LEAST = 0.6f, FIGURE = 180, LOW = 90;
+    private static final float COS = (float) Math.cos(Math.toRadians(TILT)), SIN = (float) Math.sin(Math.toRadians(TILT));
 
     private final MenuLineup.Lineup lineup;
     private final Bitmap[] stars = new Bitmap[GameIcons.STARS.length];
@@ -29,12 +30,22 @@ final class SetupCorners {
     private Room room;
     private List<Object> laidOut;
     private MenuLineup.Figure who;
-    private int chosen = -1;
+    private int chosen = -1, side;
 
     static final class Room {
-        float w, k, reach, size, tall, pass;
+        float w, k, reach, size, longest;
         final PathMeasure[] path = new PathMeasure[2];
-        final float[] mid = new float[2];
+        final Spot[] spot = new Spot[2];
+    }
+
+    static final class Spot {
+        final float mid, wide, tall;
+
+        Spot(float mid, float wide, float tall) {
+            this.mid = mid;
+            this.wide = wide;
+            this.tall = tall;
+        }
     }
 
     private SetupCorners(MenuLineup.Lineup lineup) {
@@ -69,17 +80,17 @@ final class SetupCorners {
         return Math.max(w / 2f - first, last + 1 - w / 2f) / w;
     }
 
-    void layout(float w, SetupPage.Place page, float logoWide, List<RectF> taken) {
-        List<Object> now = Arrays.asList(w, page.k, page.cardTop, logoWide, taken);
+    void layout(float w, SetupPage.Place page, RectF card, float rowTop, float logoWide, List<RectF> taken) {
+        List<Object> now = Arrays.asList(w, page.k, card, rowTop, logoWide, taken);
         if (now.equals(laidOut)) return;
         laidOut = now;
-        room = room(w, page, logoWide * logoHalf * 1.01f, taken);
+        room = room(w, page.k, card, rowTop, logoWide * logoHalf * 1.01f, taken);
         chosen = -1;
     }
 
-    static Room room(float w, SetupPage.Place page, float logoHalf, List<RectF> taken) {
+    static Room room(float w, float k, RectF card, float rowTop, float logoHalf, List<RectF> taken) {
         Room o = new Room();
-        float k = o.k = page.k;
+        o.k = k;
         o.w = w;
         o.reach = w / 2 - logoHalf - LOGO_GAP * k;
         float size = Math.min(STAR * k, STAR_SHARE * o.reach);
@@ -89,22 +100,14 @@ final class SetupCorners {
         PathMeasure same = null;
         for (int part = 10; part >= SMALLEST && same == null; part--) {
             o.size = size * part / 10;
-            same = path(o, page.cardTop, both);
+            same = path(o, card.top, both);
         }
         if (same == null) o.size = size;
-        o.path[LEFT] = same != null ? same : path(o, page.cardTop, left);
-        o.path[RIGHT] = same != null ? same : path(o, page.cardTop, right);
-        float longest = 0;
-        for (PathMeasure p : o.path) if (p != null) longest = Math.max(longest, p.getLength());
-        o.pass = (longest + 2 * APART * o.size) / (SPEED * k) + REST;
-        if (longest == 0) o.pass = 2 * PEEK;
-        o.tall = Float.MAX_VALUE;
-        for (int side = LEFT; side <= RIGHT; side++) {
-            float[] free = free(o, page.cardTop, side == LEFT ? left : right);
-            if (free == null) continue;
-            o.mid[side] = (free[0] + free[1]) / 2;
-            o.tall = Math.min(o.tall, free[1] - free[0]);
-        }
+        o.path[LEFT] = same != null ? same : path(o, card.top, left);
+        o.path[RIGHT] = same != null ? same : path(o, card.top, right);
+        for (PathMeasure p : o.path) if (p != null) o.longest = Math.max(o.longest, p.getLength());
+        o.spot[LEFT] = spot(w, k, card, rowTop, left);
+        o.spot[RIGHT] = spot(w, k, new RectF(w - card.right, card.top, w - card.left, card.bottom), rowTop, right);
         return o;
     }
 
@@ -132,67 +135,81 @@ final class SetupCorners {
         return true;
     }
 
-    private static float[] free(Room o, float cardTop, List<RectF> taken) {
-        float gap = GAP * o.k;
-        List<Float> tops = new ArrayList<>(Collections.singletonList(TOP_GAP * o.k));
-        for (RectF b : taken) if (b.left < o.reach) tops.add(Math.max(TOP_GAP * o.k, b.bottom + gap));
-        float[] best = null;
+    private static Spot spot(float w, float k, RectF card, float rowTop, List<RectF> taken) {
+        float gap = GAP * k;
+        Spot beside = free(k, card.left - gap, card.top, rowTop - gap, taken), below = free(k, w / 3, card.bottom + gap, rowTop - gap, taken);
+        return size(k, below) > size(k, beside) ? below : beside;
+    }
+
+    private static float size(float k, Spot s) { return s == null ? 0 : Math.min(FIGURE * k, Math.min(s.tall, s.wide / OUT)); }
+
+    private static Spot free(float k, float wide, float from, float to, List<RectF> taken) {
+        float gap = GAP * k;
+        List<Float> tops = new ArrayList<>(Collections.singletonList(from));
+        for (RectF b : taken) if (b.left < wide + gap) tops.add(Math.max(from, b.bottom + gap));
+        Spot best = null;
         for (float top : tops) {
-            float low = cardTop - gap;
-            for (RectF b : taken) if (b.left < o.reach && b.bottom + gap > top) low = Math.min(low, b.top - gap);
-            if (low - top > (best == null ? STAR * o.k : best[1] - best[0])) best = new float[] {top, low};
+            float low = to;
+            for (RectF b : taken) if (b.left < wide + gap && b.bottom + gap > top) low = Math.min(low, b.top - gap);
+            if (low - top > (best == null ? LOW * k : best.tall)) best = new Spot((top + low) / 2, wide, low - top);
         }
         return best;
     }
 
-    static float scale(Room o, MenuLineup.Figure f) {
-        float s = Math.min(SCALE * o.k, Math.min(0.94f * o.tall / f.tall, o.reach / (0.88f * f.wide)));
-        return s < LEAST * o.k ? 0 : s;
+    private static float halfWide(MenuLineup.Figure f) { return (f.wide * COS + f.tall * SIN) / 2; }
+
+    static float scale(float k, Spot spot, MenuLineup.Figure f) {
+        if (spot == null) return 0;
+        float s = Math.min(SCALE * k, Math.min(spot.tall / (f.tall * COS + f.wide * SIN), spot.wide / (2 * LEAST_OUT * halfWide(f))));
+        return s < LEAST * k ? 0 : s;
     }
 
     void draw(Canvas c, float t, MenuLineup.View other) {
         if (room == null) return;
-        int n = (int) (t / room.pass), side = n % 2 == 0 ? LEFT : RIGHT;
-        float into = t - n * room.pass;
-        if (room.path[side] != null)
-            for (int i = 0; i < 3; i++) star(c, side, 3 * side + i, into * SPEED * room.k - i * APART * room.size, t);
-        float look = into - room.pass / 2 + 2;
-        if (look < 0 || look >= PEEK || room.mid[1 - side] == 0) return;
+        float gap = APART * room.size, moved = t * SPEED * room.k;
+        if (room.longest > 0)
+            for (int i = (int) Math.ceil((moved - room.longest) / gap); i * gap < moved; i++)
+                for (int s = LEFT; s <= RIGHT; s++) star(c, s, Math.floorMod(i, stars.length), moved - i * gap, t);
+        int n = (int) (t / EVERY);
+        float look = t - n * EVERY - FIRST;
+        if (look < 0 || look >= PEEK) return;
         if (chosen != n) {
             chosen = n;
-            who = choose(peekers, n, t - look, lineup, other);
+            side = n % 2 == 0 ? RIGHT : LEFT;
+            who = choose(peekers, n, t - look, lineup, other, room, side);
+            if (who == null) who = choose(peekers, n, t - look, lineup, other, room, side = 1 - side);
         }
-        if (who != null) peek(c, 1 - side, look);
+        if (who != null) peek(c, side, look);
     }
 
-    static MenuLineup.Figure choose(List<MenuLineup.Figure> all, int n, float from, MenuLineup.Lineup lineup, MenuLineup.View other) {
+    static MenuLineup.Figure choose(List<MenuLineup.Figure> all, int n, float from, MenuLineup.Lineup lineup, MenuLineup.View other, Room room, int side) {
         for (int i = 0; i < all.size(); i++) {
             MenuLineup.Figure f = all.get((n * 5 + i) % all.size());
-            if (other == null || !other.shows(lineup, f, from, PEEK)) return f;
+            if (scale(room.k, room.spot[side], f) > 0 && (other == null || !other.shows(lineup, f, from, PEEK))) return f;
         }
         return null;
     }
 
     private void star(Canvas c, int side, int i, float d, float t) {
         PathMeasure path = room.path[side];
-        if (d <= 0 || d >= path.getLength()) return;
-        path.getPosTan(side == RIGHT ? path.getLength() - d : d, at, null);
+        if (path == null || d >= path.getLength()) return;
+        path.getPosTan(d, at, null);
         float half = room.size / 2;
         c.save();
         c.translate(side == RIGHT ? room.w - at[0] : at[0], at[1]);
-        c.rotate(8 * (float) Math.sin(t * 2 * Math.PI / 4 + i * 0.7));
+        c.rotate((side == RIGHT ? -8 : 8) * (float) Math.sin(t * 2 * Math.PI / 4 + i * 0.7));
         to.set(-half, -half, half, half);
         c.drawBitmap(stars[i], null, to, paint);
         c.restore();
     }
 
     private void peek(Canvas c, int side, float into) {
-        float s = scale(room, who);
-        if (s == 0) return;
-        float a = Math.min(1, Math.min(into, PEEK - into) / IN), in = a * a * (3 - 2 * a), wide = who.wide * s, x = -wide / 2 + OUT * wide * in;
+        Spot spot = room.spot[side];
+        float s = scale(room.k, spot, who), half = halfWide(who) * s, rest = Math.min(2 * OUT * half, spot.wide);
+        float a = Math.min(1, Math.min(into, PEEK - into) / IN), in = a * a * (3 - 2 * a), x = rest * in - half;
         MenuLineup.Clip clip = who.poses.length > 0 ? who.poses[0] : who.walk;
         c.save();
-        c.translate(side == RIGHT ? room.w - x : x, room.mid[side]);
+        c.translate(side == RIGHT ? room.w - x : x, spot.mid);
         c.rotate(side == RIGHT ? -TILT : TILT);
         MenuLineup.figure(c, who.img[clip.image(Math.max(0, into - IN) * MenuLineup.FPS)], 0, who.tall * s / 2, s, side == LEFT, paint);
         c.restore();
