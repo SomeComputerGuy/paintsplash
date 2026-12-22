@@ -916,6 +916,7 @@ struct TexLookup {
     uint64_t writeSeq;
     size_t surfaces;
     Surface* s;
+    bool aliased;
     bool used;
 };
 static TexLookup g_tex_lookups[512];
@@ -925,7 +926,8 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
     uint64_t key = 0x9E3779B97F4A7C15ull;
     for (int i = 0; i < 7; i++) key = (key ^ w[i]) * 0xFF51AFD7ED558CCDull;
     TexLookup& tl = g_tex_lookups[(key ^ (key >> 29)) & 511];
-    if (tl.used && tl.writeSeq == g_write_seq && tl.surfaces == R.surfaces.size() && tl.depthSampler == isDepthSampler &&
+    if (tl.used && tl.surfaces == R.surfaces.size() && tl.depthSampler == isDepthSampler &&
+        (tl.writeSeq == g_write_seq || (!tl.aliased && tl.s && !tl.s->gpuWritten && !tl.s->evicted)) &&
         memcmp(tl.w, w, sizeof tl.w) == 0) {
         Surface* s = check_texture(tl.s);
         if (s && s->gpuWritten && tl.d.dim == (uint32_t)Latte::E_DIM::DIM_3D) return with_volume(s, tl.d);
@@ -985,7 +987,17 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
                 continue;
             if (!renderedDepth || c->writeSeq > renderedDepth->writeSeq) renderedDepth = c;
         }
-        if (renderedDepth) return renderedDepth;
+        if (renderedDepth) {
+            memcpy(tl.w, w, sizeof tl.w);
+            tl.depthSampler = isDepthSampler;
+            tl.d = d;
+            tl.writeSeq = g_write_seq;
+            tl.surfaces = R.surfaces.size();
+            tl.s = renderedDepth;
+            tl.aliased = true;
+            tl.used = true;
+            return renderedDepth;
+        }
     }
     d.isDepth = isDepthSampler && !colorLookup;
     Surface* s = find_or_create_surface(d, false);
@@ -996,6 +1008,7 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
     tl.writeSeq = g_write_seq;  // after the check: an upload counts as a write
     tl.surfaces = R.surfaces.size();
     tl.s = s;
+    tl.aliased = R.surfaces.count(d.addr) > 1;
     tl.used = true;
     if (s && s->gpuWritten && d.dim == (uint32_t)Latte::E_DIM::DIM_3D) return with_volume(s, d);
     if (s && s->gpuWritten && d.mips > 1 && !d.isDepth) return with_mip_chain(s, d, maxLevels);
