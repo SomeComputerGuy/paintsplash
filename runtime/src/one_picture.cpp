@@ -19,7 +19,7 @@ const char* const kFile = "/vol/save/user/cf.bin";
 
 constexpr std::chrono::seconds kSettle{2};
 
-std::atomic<bool> g_want{false}, g_turn_on{false};
+std::atomic<bool> g_want{false};
 std::atomic<std::chrono::steady_clock::time_point> g_changed{};
 
 const release::Data kSystem{0x100B5F60}, kScenes{0x100B5EC8};
@@ -73,16 +73,15 @@ bool can_switch(uint32_t s) {
 
 void want(bool on) {
     if (g_want.exchange(on) == on) return;
-    g_turn_on = on;
     g_changed = std::chrono::steady_clock::now();
 }
 
 void on_swap() {
     static unsigned loads = 0;
     static bool started = false;
+    static int seen = -1;
     if (unsigned n = ss::load_count(); n != loads) {
         loads = n;
-        g_turn_on = g_want.load();
         started = true;
     }
     const bool on = g_want.load(std::memory_order_relaxed);
@@ -90,18 +89,20 @@ void on_swap() {
     if (!ok(live) || !ok(scenes)) return;
     const uint8_t now = ld8(live + kByte);
     give_buttons(settings, live, now == kOurs || (now && on));
+    if (now != seen) {
+        seen = now;
+        g_changed = std::chrono::steady_clock::now();
+    }
     const uint32_t state = game_state::now();
     started = started || (state & (game_state::kTitle | game_state::kPlaying));
     if (on && !now && !started) {
         st8(live + kByte, kOurs);
         st8(settings + 4 + kByte, kOurs);
+        seen = kOurs;
         return;
     }
     const bool half = on && now == kOurs && (state & game_state::kTitle) && ld32(scenes + 0x108) == drawing(scenes, "simple");
-    if (!half && (on ? !g_turn_on || now : now != kOurs)) {
-        if (on && now) g_turn_on = false;
-        return;
-    }
+    if (!half && (on ? now : now != kOurs)) return;
     if (!can_switch(state) || std::chrono::steady_clock::now() - g_changed.load() < kSettle) return;
     const uint8_t next = on ? kOurs : players_choice();
     const uint32_t to = drawing(scenes, next ? "drc" : "simple");
@@ -109,7 +110,7 @@ void on_swap() {
     st8(live + kByte, next);
     st8(settings + 4 + kByte, next);
     st32(scenes + 0x108, to);
-    g_turn_on = false;
+    seen = next;
     LOG("[one picture] %s", on ? "on" : next ? "off, the game's own setting stays on" : "off");
 }
 
