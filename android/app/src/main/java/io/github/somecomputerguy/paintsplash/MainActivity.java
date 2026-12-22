@@ -734,6 +734,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (WorkService.Work.takeFinished(this)) return;
         Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()));
+        Backup.deleteTree(new File(baseDir(), "game-extracting"));
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
         String release = problem == null ? release() : "";
         if (!release.equals(prefs.getString("game_release", ""))) {
