@@ -177,7 +177,9 @@ Mesh collision(const Bytes& b) {
     if (placeNames.size() >= balls + boxes)
         for (uint64_t i = 0; i < balls + boxes; i++) {
             uint64_t at = i < balls ? 8 + 32 * i : boxAt + 4 + 88 * (i - balls);
-            out.boxes[placeNames[placeNames.size() - balls - boxes + i]] = {f32(b, at), f32(b, at + 4), f32(b, at + 8)};
+            const std::string& name = placeNames[placeNames.size() - balls - boxes + i];
+            out.boxes[name] = {f32(b, at), f32(b, at + 4), f32(b, at + 8)};
+            if (i >= balls) out.halves[name] = {f32(b, at + 24), f32(b, at + 28), f32(b, at + 32)};
         }
 
     for (uint64_t n = 0; n < nodes; n++) {
@@ -211,15 +213,27 @@ bool event(const std::string& way) {
     return way.find("PenkiStar") != std::string::npos;
 }
 
-float outward(const std::string& way, float angle) {
-    if (!starts(way, "Door_")) return angle;
-    switch (way.size() > 5 ? way[5] : 0) {
-        case 'N': return 180;
-        case 'E': return 90;
-        case 'S': return 0;
-        case 'W': return 270;
-        default: return angle;
+bool within(const Mesh& mesh, const std::string& way, bool fall, bool hanging) {
+    constexpr float kAround = 6, kNear = 25;
+    auto half = mesh.halves.find(way);
+    if (half == mesh.halves.end() && (!hanging || !mesh.boxes.count(way))) return true;
+    const Point c = mesh.boxes.at(way), h = half == mesh.halves.end() ? Point{} : half->second;
+    bool ground = false, higher = false, nowhere = true;
+    float top = -1e9f;
+    for (const Face& f : mesh.faces) {
+        if (f.normal.y < .7f || mesh.nodes[f.node].flags & 1) continue;
+        nowhere = false;
+        auto [x0, x1] = std::minmax({f.p[0].x, f.p[1].x, f.p[2].x});
+        auto [z0, z1] = std::minmax({f.p[0].z, f.p[1].z, f.p[2].z});
+        auto [y0, y1] = std::minmax({f.p[0].y, f.p[1].y, f.p[2].y});
+        const float dx = std::max({x0 - c.x, c.x - x1, 0.f}) - h.x, dz = std::max({z0 - c.z, c.z - z1, 0.f}) - h.z;
+        higher |= dx < kNear && dz < kNear && y1 > c.y;
+        if (dx > kAround || dz > kAround || y0 > c.y + h.y) continue;
+        ground = true;
+        top = std::max(top, y1);
     }
+    if (nowhere) return true;
+    return ground ? !fall && (higher && !hanging || c.y - h.y - top < kAround) : higher;
 }
 
 bool doorway(const Mesh& mesh, const std::string& way, Point& at) {
@@ -617,7 +631,42 @@ constexpr const char* kLater[][3] = {
     {"Fld_OB_Train", "TrainHaert", nullptr},
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
 };
-constexpr const char* kRides[][3] = {{"Fld_O2_RingRideHard", "Evt0001", "Other03"}};
+struct Place {
+    const char *room, *exit, *object;
+    Point off;
+    float angle;
+    const char* when;
+};
+constexpr Place kPlaces[] = {
+    {"Fld_O2_RingRideHard", "Evt0001", "Other03", {}, 90, ""},
+    {"Fld_G3_BackRoad", "Evt1101", "Dot_Flag", {0, 0, 100}, 90, ""},
+    {"Fld_G3_KinopioGoal", "Evt1301", "Dot_Flag", {0, 0, 100}, 90, ""},
+    {"Fld_G3_SkyWalk", "Evt0801", "Dot_Flag", {0, 0, 100}, 90, ""},
+    {"Fld_G3_StarGoal", "Evt0701", "Dot_Flag", {0, 0, 100}, 90, ""},
+    {"Fld_G3_LabRoom", "Evt0201", "Paperyze_Door", {}, 180, "gs_g3_event_state_flg=6-255 | gs_g3_event_state_flg=4-5 gf_g3_resucuepainky_flg"},
+    {"Fld_GB_CircusStage", "Tramppoline_Exit", "Tramppoline", {}, 180, "gs_gb_circusstage_battle=2"},
+    {"Fld_GB_CircusTent", "Bero_E01", "", {12.5f, 10.75f, -112.2f}, 270, ""},
+    {"Fld_GB_CircusTent", "Slit_Enter", "SlitEnter", {}, 0, "gs_gb_circusstage_battle=2"},
+    {"Fld_B4_BaseHall", "Dokan01", "", {-14.9f, 0, -44.2f}, 270, "gf_b4_quizperfect_flg"},
+    {"Fld_OB_StartingStation", "ChaseTrain", "Handcar", {}, 90, "gs_ob_forceevent_flg=6-14"},
+    {"Fld_OB_PassingTrain", "Handcar_Exit", "", {117, .8f, .5f}, 90, "gs_ob_forceevent_flg=5"},
+    {"Fld_OB_StartingStation", "ChaseTrain", "", {-16, 2.6f, -26}, 180, "gs_ob_forceevent_flg=15-255"},
+    {"Fld_KP_CastleGate", "Worldmap", "", {-6.2f, 1.8f, 1.4f}, 0, "gs_kp_stage_flg=1-10"},
+    {"Fld_KP_PaintPlant", "PaintPlant_Exit", "", {-28, 0, -50}, 180, ""},
+    {"Fld_RB_WhiteBackGround", "WhiteBackGround_Exit", "KoopaTape_01", {}, 90, "!gf_rb_pullanchor_flg"},
+    {"Fld_V2_VioletPort", "Cabin", "PirateShip", {5.25f, -2.05f, 0}, 270, "gs_v2_violetportwhite_flg=4-255"},
+    {"Fld_V3_UzuPort", "Cabin", "Ship", {5.25f, -2.05f, 0}, 270, ""},
+    {"Fld_V4_ToudaiPort", "Cabin", "Ship00", {5.25f, -2.05f, 0}, 270, ""},
+    {"Fld_VB_OtakaraPort", "Cabin", "Ship", {5.25f, -2.05f, 0}, 270, ""},
+    {"Fld_V2_VioletPort", "LeavePort", "", {162.5f, 8, -83}, 90, "gs_v2_violetportwhite_flg=4-255 gs_v2_violetport_flg=5-255"},
+    {"Fld_V3_UzuPort", "LeavePort", "", {84.3f, 7.6f, 17.5f}, 90, "gs_v3_whirlingwave_flg=1-3 | gs_v3_whirlingwave_flg=5-255"},
+    {"Fld_V4_ToudaiPort", "LeavePort", "", {83.5f, 7.7f, 17.5f}, 90, ""},
+    {"Fld_VB_OtakaraPort", "LeavePort", "", {84.3f, 7.6f, 17.5f}, 90, ""},
+    {"Fld_V2_Cabin", "VioletPort", "", {3, 16.2f, 0}, 90, ""},
+    {"Fld_V3_Cabin", "Cabin", "", {3, 16.2f, 0}, 90, ""},
+    {"Fld_V4_Cabin", "Cabin", "", {3, 16.2f, 0}, 90, ""},
+    {"Fld_VB_Cabin", "Cabin", "", {3, 16.2f, 0}, 90, ""},
+};
 constexpr const char* kGates[][3] = {
     {"Fld_B2_SeaFestival", "Gate_01", "!#20361"},
     {"Fld_R2_LakeGate", "GATE_LG", "!gf_r2_gate_open_flg !#10400"},
@@ -1165,6 +1214,7 @@ constexpr Opens kOpens[] = {
 };
 
 constexpr int32_t kKeptFlags = 20000;
+constexpr const char *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A";
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
     {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
     {"Fld_R1_KinopioRoom", "gf_r1_knpdrawer_flg"},
@@ -1219,6 +1269,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     struct Way {
         std::string name, to;
         float angle;
+        std::string kind;
     };
     std::map<std::string, std::vector<Way>> ways;
     {
@@ -1231,7 +1282,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (!starts(room, (level + "_").c_str()) || stat((content + "/arc/" + room + "_map.lzarc").c_str(), &st)) continue;
             auto& w = ways[room];
             if (!e.follow(s.at + i + 4, list)) continue;
-            for (uint32_t k = 0, n = e.word(s.at + i + 8); k < n; k++) w.push_back({e.string(list + 60 * k), e.string(list + 60 * k + 4), e.number(list + 60 * k + 16)});
+            for (uint32_t k = 0, n = e.word(s.at + i + 8); k < n; k++) w.push_back({e.string(list + 60 * k), e.string(list + 60 * k + 4), e.number(list + 60 * k + 16), e.string(list + 60 * k + 8)});
         }
     }
     auto base = [&](std::string room) {
@@ -1358,10 +1409,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             mark(Star, p, taken, angle, c != std::string::npos && strchr("RBYGOV", name[c]) ? name[c] : course[0], rules(id == "Fld_G3_LabRoom" ? "gf_g3_goalstar_state_flg" : "", flag, score));
         };
         std::map<std::string, Point> at;
-        std::set<std::string> rides;
-        for (const auto& [where, way, object] : kRides)
-            for (const Placed& p : solids[id])
-                if (id == where && p.name == object) at[way] = p.at, rides.insert(way);
+        std::map<std::string, const Place*> places;
+        std::vector<const Place*> others;
         for (const Placed& p : solids[id]) at.emplace(p.name, p.at);
         for (const auto& [name, p] : c.boxes) at[name] = p;
         for (const char* end : {"_A", "_PM", "_A_PM", "R"})
@@ -1369,11 +1418,36 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (goal(p.name)) at.emplace(p.name, p.at);
         for (const Way& w : exits)
             if (Point p; !at.count(w.name) && doorway(c, w.name, p)) at[w.name] = p;
+        for (const Place& k : kPlaces) {
+            if (id != k.room) continue;
+            Placed on{};
+            for (const Placed& p : solids[id])
+                if (p.name == k.object) on = p;
+            if (*k.object && on.name.empty()) continue;
+            if (places.count(k.exit)) {
+                others.push_back(&k);
+                continue;
+            }
+            at[k.exit] = Turn(0, on.turn.y * 3.14159265f / 180, 0)(k.off, on.at);
+            places[k.exit] = &k;
+        }
+        auto outward = [&](const Way& w) {
+            if (auto k = places.find(w.name); k != places.end()) return k->second->angle;
+            for (const Placed& p : solids[id])
+                if (p.name == w.name && std::cos((p.turn.y + 180 - w.angle) * 3.14159265f / 180) < .7f) return p.turn.y + 180;
+            return w.angle;
+        };
+        auto falls = [&](const Way& w) {
+            size_t n = w.to.find(':');
+            auto other = ways.find(w.to.substr(0, n));
+            return starts(w.kind, kFall) || (other != ways.end() && std::any_of(other->second.begin(), other->second.end(), [&](const Way& o) { return starts(o.kind, kFall) && o.name == w.to.substr(n + 1); }));
+        };
         auto here = [&](const std::string& name) {
             auto f = own[id].find(name);
             return f == own[id].end() ? flag(name) : f->second;
         };
         auto opens = [&](const std::string& exit) {
+            if (auto k = places.find(exit); k != places.end()) return rules(k->second->when, flag, score);
             for (const Opens& o : kOpens)
                 if (id == o.room && exit == o.exit) return rules(o.when, here, score);
             return When(1);
@@ -1381,7 +1455,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto passage = [&](const Way& w, Point a) {
             const std::string other = w.to.substr(w.to.find(':') + 1);
             auto b = at.find(other);
-            if (b == at.end() || other == w.name || b->second.y < -500) return;
+            if (b == at.end() || (other == w.name && !starts(w.to, (id + "R:").c_str())) || b->second.y < -500) return;
             auto same = [&](const float* p, Point q) { return p[0] == q.x && p[1] == q.y && p[2] == q.z; };
             Point z = b->second;
             if (std::any_of(room.pipes.begin(), room.pipes.end(), [&](const Pipe& p) { return same(p.from, z) && same(p.to, a); })) return;
@@ -1397,18 +1471,26 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         std::set<std::string> stars;
         for (const Way& w : exits) {
             auto p = at.find(w.name);
-            if (p == at.end() || p->second.y < -500 || (event(w.name) && !rides.count(w.name))) continue;
+            if (p == at.end() || p->second.y < -500 || (event(w.name) && !places.count(w.name))) continue;
             if (goal(w.name)) {
                 if (stars.insert(w.name).second) star(w.name, p->second, w.angle);
             } else {
-                doors.push_back(p->second);
+                if (!places.count(w.name)) doors.push_back(p->second);
                 std::string to = base(w.to);
                 if (to == id) passage(w, p->second);
-                if (to == id || to == "none" || std::any_of(left.begin(), left.end(), [&](const Left& l) { return l.to == to && std::hypot(l.at.x - p->second.x, l.at.z - p->second.z) < 20 && std::cos((l.angle - outward(w.name, w.angle)) * 3.14159265f / 180) > .5f; })) continue;
-                left.push_back({to, p->second, outward(w.name, w.angle)});
-                mark(Exit, p->second, -1, outward(w.name, w.angle), 0, opens(w.name));
+                const Point a = p->second;
+                if (to == id || to == "none" || (!places.count(w.name) && !within(c, w.name, falls(w), w.kind == kHanging)) || std::any_of(left.begin(), left.end(), [&](const Left& l) { return l.to == to && std::hypot(l.at.x - a.x, l.at.y - a.y, l.at.z - a.z) < 8 && std::cos((l.angle - outward(w)) * 3.14159265f / 180) > .5f; })) continue;
+                if (std::any_of(exits.begin(), exits.end(), [&](const Way& o) {
+                        auto q = at.find(o.name);
+                        return base(o.to) == to && q != at.end() && std::hypot(q->second.x - a.x, q->second.y - a.y) < 1 && q->second.z - a.z > 50;
+                    })) continue;
+                const When when = opens(w.name);
+                if (when.empty()) continue;
+                left.push_back({to, a, outward(w)});
+                mark(Exit, a, -1, outward(w), 0, when);
             }
         }
+        for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
         for (const char* end : kVersions)
             for (const Placed& p : solids[id + end])
                 if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
@@ -1464,6 +1546,11 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const auto& [where, p] : kIslands)
             if (id == where) doors.push_back(p);
         std::vector<Mark> shown = room.marks;
+        std::erase_if(shown, [&](const Mark& m) {
+            return m.kind == Exit && std::any_of(places.begin(), places.end(), [&](const auto& k) { const Point p = at[k.first]; return m.at[0] == p.x && m.at[1] == p.y && m.at[2] == p.z; });
+        });
+        for (const auto& [exit, k] : places)
+            if (auto box = c.boxes.find(exit); box != c.boxes.end()) doors.push_back(box->second);
         for (const Placed& p : solids[id])
             if (p.id.find("Door") != std::string::npos && std::any_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name == p.name; })) shut(c, doors, shown, p.at, p.turn.y);
         plan(room, shown, c, doors);

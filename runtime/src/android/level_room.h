@@ -19,7 +19,7 @@ struct Face {
 struct Mesh {
     std::vector<Node> nodes;
     std::vector<Face> faces;
-    std::map<std::string, Point> boxes;
+    std::map<std::string, Point> boxes, halves;
     std::vector<Point> placed;
 };
 enum AreaKind : uint8_t { Floor, Obstacle, Path, Water, Grass, Stairs, Bridge, Lava, Poison, Spikes, Drop, DeepSand };
