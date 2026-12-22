@@ -315,6 +315,33 @@ moduleMatches = 0x7467d6cf
 moduleMatches = 0xca6b9a52
 0x023BE584 = bla import.paintsplash.TitleView
 )ASM";
+const char* kCsFilmEndAsm = R"ASM([ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+0x02434D48 = li r3, 1
+0x02434DFC = lwz r12, 0xB0(r30)
+0x02434E00 = lbz r0, 0x41(r12)
+0x02434E04 = cmpwi r0, 0
+0x02434E08 = beq 0x024350DC
+0x02434E0C = b 0x02434DC8
+0x02435020 = lwz r5, 0xB0(r30)
+0x02435024 = lbz r0, 0x41(r5)
+0x02435028 = cmpwi r0, 0
+0x0243502C = beq 0x024350DC
+0x02435030 = b 0x02434FEC
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+0x02434E24 = li r3, 1
+0x02434ED8 = lwz r12, 0xB0(r30)
+0x02434EDC = lbz r0, 0x41(r12)
+0x02434EE0 = cmpwi r0, 0
+0x02434EE4 = beq 0x024351B8
+0x02434EE8 = b 0x02434EA4
+0x024350FC = lwz r5, 0xB0(r30)
+0x02435100 = lbz r0, 0x41(r5)
+0x02435104 = cmpwi r0, 0
+0x02435108 = beq 0x024351B8
+0x0243510C = b 0x024350C8
+)ASM";
 const char* kCsTaskPerfAsm = R"ASM([SharedConstants]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
 TASK_MGR_OBJ_SIZE = 0x3878
@@ -528,6 +555,7 @@ void init(const std::string& gameDir) {
     builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
+    builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
