@@ -45,7 +45,9 @@ enum Op : uint32_t {
     OP_SPECIAL_STATE,
     OP_CALL_PM4,
     OP_VTX_SEMANTICS,
-    OP_DRC_FILL,
+    OP_DRC_BLACK,
+    OP_TITLE_SHOW,
+    OP_TITLE_PICTURE,
     OP_COUNT
 };
 
@@ -65,6 +67,7 @@ void set_regs(uint32_t first, const uint32_t* values, uint32_t count);
 void warm_while_held();
 void drain_render();
 void sync_render();
+void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]);
 
 // the live register file used for execution
 uint32_t* regs();

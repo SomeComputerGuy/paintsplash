@@ -37,5 +37,5 @@ void main() {
     c = clamp(c, 0.0, 1.0);
     // opts.x: the scan buffer is sRGB, i.e. the display encodes (the window surface is UNORM)
     if (pc.opts.x > 0.5) c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
-    color = vec4(c, 1.0);
+    color = vec4(c * (1.0 - pc.opts.z), 1.0);
 }

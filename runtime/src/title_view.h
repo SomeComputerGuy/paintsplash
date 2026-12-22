@@ -21,6 +21,7 @@ inline View view(float w, float h) {
 }
 
 void on_swap();
+bool blank(char scene);
 float lift();
 int state();
 }

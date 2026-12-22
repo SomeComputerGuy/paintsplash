@@ -120,6 +120,7 @@ struct Screen {
     VkImageView view = VK_NULL_HANDLE;  // for presentation
     std::atomic<bool> srgb{false};      // scan buffer is sRGB: presentation applies the encoding
     bool fill = false, fillNext = false;
+    float dark = 0, darkNext = 0;
 };
 
 uint64_t next_write_seq();

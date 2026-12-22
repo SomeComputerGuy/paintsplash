@@ -29,6 +29,7 @@
 #include "../one_picture.h"
 #include "../scene_camera.h"
 #include "../savestate.h"
+#include "../settings_button.h"
 #include <unistd.h>
 #include "mem_writes.h"
 #include "register_blocks.h"
@@ -281,7 +282,7 @@ static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
-    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_DRC_FILL:
+    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_TITLE_SHOW: case OP_TITLE_PICTURE: case OP_DRC_BLACK:
     case OP_FRAMEGEN_CAMERA:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
@@ -489,7 +490,14 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_SET_CONTEXT: set_context(p[0]); break;
     case OP_INVALIDATE: gfx::invalidate(p[0], p[1], p[2]); break;
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
-    case OP_DRC_FILL: gfx::drc_fill_next(); break;
+    case OP_DRC_BLACK: gfx::drc_fill_next(0); break;
+    case OP_TITLE_SHOW: gfx::title_show(); break;
+    case OP_TITLE_PICTURE: {
+        const uint32* q = p + kColorBufferWords;
+        const float shape[3] = {bitsf(q[1]), bitsf(q[2]), bitsf(q[3])};
+        gfx::title_picture(unpack_struct(p, kColorBufferWords, 0), q[0], shape);
+        break;
+    }
     case OP_FLUSH: gfx::flush(); break;
     case OP_DRAW_DONE:
         if (n && p[0]) gfx::take_tv_dumps();
@@ -867,6 +875,14 @@ HLE(gx2, GX2ConvertDepthBufferToTextureSurface) {
     }
     ret(c, 0);
 }
+namespace gx2 {
+void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]) {
+    std::vector<uint32> p;
+    put_struct(p, colorBuffer, kColorBufferWords);
+    p.insert(p.end(), {kind, f32_as_u32(view[0]), f32_as_u32(view[1]), f32_as_u32(view[2])});
+    emit(OP_TITLE_PICTURE, p.data(), (uint32)p.size());
+}
+}
 HLE(gx2, GX2CopyColorBufferToScanBuffer) {
     const uint32 target = arg(c, 1);
     const uint32 buffers = target & 3 ? g_scan_buffers[0] : target & 0xC ? g_scan_buffers[1] : 0;
@@ -878,6 +894,7 @@ HLE(gx2, GX2CopyColorBufferToScanBuffer) {
     if (target & 0xF) g_scan_copied = true;
     std::vector<uint32> p;
     put_struct(p, arg(c, 0), kColorBufferWords);
+    if ((target & 0xC) && title_view::blank(settings_button::scene())) emit(OP_DRC_BLACK, {});
     p.push_back(target);
     p.push_back((uint32)std::max<int64_t>(flips, 0));
     emit(OP_COPY_TO_SCAN, p.data(), (uint32)p.size());

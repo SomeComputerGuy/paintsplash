@@ -1751,7 +1751,8 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     }
     pc[4] = scr.srgb ? 1.0f : 0.0f;
     pc[5] = kUpscaleSharpness;
-    pc[6] = pc[7] = 0;
+    pc[6] = scr.dark;
+    pc[7] = 0;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (!scr.view) scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
@@ -2838,11 +2839,15 @@ static bool hidden_tv_on() {
     return !(e && *e && std::atoi(e) == 0) && !rp::enabled() && !fg::loaded();
 }
 
-void drc_fill_next() { R.drc.fillNext = true; }
+void drc_fill_next(float light) {
+    R.drc.fillNext = true;
+    R.drc.darkNext = 1 - light;
+}
 
 static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
     scr.fill = std::exchange(scr.fillNext, false);
+    scr.dark = std::exchange(scr.darkNext, 0.0f);
     if (!(target & 1)) g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
     if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format) {
         if (scr.img.image) {
