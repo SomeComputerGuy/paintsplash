@@ -114,6 +114,8 @@ void open_to_group(const std::string& path, bool parent_sgid, int depth) {
             LOG("[boot] %s made anew, open to the storage group (#70)", path.c_str());
             lstat(path.c_str(), &st);
         } else {
+            for (const std::string& e : dir_entries(fresh)) rename((fresh + "/" + e).c_str(), (path + "/" + e).c_str());
+            rmdir(fresh.c_str());
             LOG("[boot] %s: could not make it anew for the storage group", path.c_str());
         }
     }
