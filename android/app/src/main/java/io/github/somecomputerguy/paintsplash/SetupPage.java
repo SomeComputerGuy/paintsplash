@@ -86,6 +86,7 @@ final class SetupPage extends FrameLayout {
 
     private SetupPage(Context c, SetupArt.Look look) {
         super(c);
+        setWillNotDraw(false);
         this.look = look;
         space = new MenuArt.SpaceDrawable(look.space);
         logoHalf = SetupCorners.logoHalf(look.lineup.logo);
