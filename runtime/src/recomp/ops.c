@@ -88,11 +88,7 @@ OP(rlwimi) { UNUSED; uint32_t m = ppc_mask(CC, (w >> 1) & 31); c->r[A] = (rotl32
 OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >> 1) & 31); rc0(c, w, c->r[A]); }
 
 /* ---- integer loads / stores, D-form ----
- * The host address is base + register + offset in 64 bits, not the 32-bit guest address: LLVM folds the
- * offset into the load or store (ldr w8, [x9, #0x98]) and shares the base between the fields of a struct,
- * instead of an add and a register-offset access each. It differs only where base + offset wraps past
- * 0 or 4 GiB, an invalid access on the console too (the guest window has guard ranges on both sides,
- * mem::init). Indexed forms keep 32-bit addresses: their index register may hold a negative value. */
+ * The offset is added to the register in 32 bits and wraps, as the console computes the address. */
 #define DP(off) (PPC_MEM_BASE + (uint64_t)(uint32_t)(RA0 + (uint32_t)(int32_t)(off)))
 static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return __builtin_bswap32(v); }
 static inline uint16_t ld16p(const uint8_t* p) { uint16_t v; memcpy(&v, p, 2); return __builtin_bswap16(v); }
@@ -176,7 +172,7 @@ static inline __attribute__((always_inline)) void psq_st(Cpu* c, int fs, uint32_
     }
     psq_store_q(c, fs, ea, w, i);
 }
-/* D-form (as DP above): the fast path through the 64-bit host address, the quantized one with the guest's */
+/* D-form (as DP above) */
 static inline __attribute__((always_inline)) void psq_ld_d(Cpu* c, int fd, uint32_t ra, int32_t off, int w, int i) {
     double p0, p1 = 1.0;
     if (__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1)) {

@@ -146,8 +146,7 @@ void init() {
     if (!platform::map_fixed(PPC_MEM_BASE, 0x100000000ull)) fatal("cannot reserve guest address space at %p", PPC_MEM_BASE);
     // null page guard: catches guest null-pointer accesses
     mprotect(PPC_MEM_BASE, 0x10000, PROT_NONE);
-    // guard ranges around the window: the recompiled code's D-form accesses add their offset (+-32 KiB)
-    // in 64 bits (recomp/ops.c), so one that wraps on the console lands here and faults
+    // guard ranges around the window: an access that runs past either end faults
 #ifndef MAP_FIXED_NOREPLACE
 #define MAP_FIXED_NOREPLACE 0x100000
 #endif
