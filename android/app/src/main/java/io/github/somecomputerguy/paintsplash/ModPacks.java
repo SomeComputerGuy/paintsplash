@@ -241,17 +241,17 @@ final class ModPacks {
         File packs = dir(base), stage = new File(packs, ".import");
         deleteTree(stage);
         stage.mkdirs();
-        try (android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(uri, "r")) {
-            if (pfd == null) throw new IOException(ctx.getString(R.string.packs_unreadable));
-            String err = Native.extractModArchive(pfd.getFd(), stage.getAbsolutePath());
-            if (err != null) {
-                android.util.Log.w("paintsplash", "mod archive: " + err);
-                throw new IOException(ctx.getString(R.string.packs_unreadable));
-            }
-        }
         String base0 = clean(name.replaceAll("(?i)\\.(zip|rar|7z)$", ""));
         List<String> out = new ArrayList<>();
         try {
+            try (android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(uri, "r")) {
+                if (pfd == null) throw new IOException(ctx.getString(R.string.packs_unreadable));
+                String err = Native.extractModArchive(pfd.getFd(), stage.getAbsolutePath());
+                if (err != null) {
+                    android.util.Log.w("paintsplash", "mod archive: " + err);
+                    throw new IOException(ctx.getString(R.string.packs_unreadable));
+                }
+            }
             List<File> rules = new ArrayList<>(), contents = new ArrayList<>();
             find(stage, rules, contents);
             if (!rules.isEmpty()) {
