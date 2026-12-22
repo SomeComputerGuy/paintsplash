@@ -500,8 +500,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                     lineView.show(null, null);
                     extendView.behind(false);
                 }
-                long now = android.os.SystemClock.uptimeMillis();
-                if (!lift.moving(now)) lift.go(0, now, 0);
+                lift.drop(android.os.SystemClock.uptimeMillis());
                 if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) MenuLineup.release();
                 return;
             }
@@ -522,7 +521,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 });
                 lift.go(1, android.os.SystemClock.uptimeMillis(), activity.inFront() ? MenuRules.frames(MenuRules.OPEN_FRAMES) : 0);
             }
-            if (!on && !lift.moving(android.os.SystemClock.uptimeMillis())) lift.go(0, android.os.SystemClock.uptimeMillis(), 0);
+            if (!on) lift.drop(android.os.SystemClock.uptimeMillis());
             menuView.invalidate();
         }
 

@@ -21,6 +21,10 @@ final class DrcMenu {
         float value(long now) { return from + (to - from) * MenuRules.ease((now - at) / (float) ms); }
 
         boolean moving(long now) { return now - at < ms; }
+
+        void drop(long now) {
+            if (to != 0 || !moving(now)) go(0, now, 0);
+        }
     }
 
     static float lerp(float a, float b, float t) { return a + (b - a) * t; }
