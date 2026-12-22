@@ -258,6 +258,7 @@ struct Pass {
     uint32_t gx = 1, gy = 1;
     uint32_t level = 0;                 // selects the uniforms
     uint32_t frameIndex = 0;
+    uint32_t step = 0;
     std::vector<const Tex*> ins, outs;  // for barriers
 };
 
@@ -287,8 +288,7 @@ struct Net {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkImageView srcView = VK_NULL_HANDLE;
     std::vector<Pass> framePasses[kSlots];       // per slot written
-    std::vector<Pass> genPasses[kSlots];         // per slot of the newer frame, the generated frames side by side
-    std::vector<Pass> blend[kSlots][2];          // per slot, output parity: one for each generated frame
+    std::vector<Pass> genPasses[kSlots][2];      // per slot of the newer frame, output parity: these and the generated frames
     uint64_t frame = 0;                          // frames recorded since resize
     VkQueryPool queries = VK_NULL_HANDLE;        // GPU time of the network: start and end per slot
     double gpuMs = 0;
@@ -506,6 +506,21 @@ void write_uniforms() {
         }
 }
 
+void by_step(std::vector<Pass>& passes) {
+    std::map<const Tex*, uint32_t> written, used;
+    for (Pass& p : passes) {
+        for (auto* t : p.ins)
+            if (auto it = written.find(t); it != written.end()) p.step = std::max(p.step, it->second + 1);
+        for (auto* t : p.outs)
+            if (auto it = used.find(t); it != used.end()) p.step = std::max(p.step, it->second + 1);
+        for (auto* t : p.outs) written[t] = used[t] = p.step;
+        for (auto* t : p.ins) used[t] = std::max(used[t], p.step);
+    }
+    std::stable_sort(passes.begin(), passes.end(), [](const Pass& a, const Pass& b) {
+        return a.step != b.step ? a.step < b.step : a.shader < b.shader;
+    });
+}
+
 void build_passes() {
     const Variant& v = *g.v;
     // ---- per frame: copy, luminance pyramid, encoder on each level
@@ -553,7 +568,7 @@ void build_passes() {
     for (uint32_t s = 0; s < kSlots; s++) {
         uint32_t ps = (s + kSlots - 1) % kSlots;  // the previous frame's slot
         const uint32_t made = (uint32_t)g_cfg.multiplier - 1;
-        auto& P = g.genPasses[s];
+        std::vector<Pass> P = g.framePasses[s];
         auto add = [&](Pass p, uint32_t k) {
             p.frameIndex = k + 1;
             P.push_back(std::move(p));
@@ -600,13 +615,15 @@ void build_passes() {
                         }
                     }
         }
-        for (uint32_t k = 0; k < made; k++) {
-            auto& field = g.flow[k].field;
-            for (uint32_t par = 0; par < 2; par++) {
-                g.blend[s][par].push_back(make_pass(S_BLEND, 0, {g.frames[ps], g.frames[s], field[0][0], field[0][1], field[0][2]},
-                                                    {g.out[par][k]}, div_up(g.w, 16), div_up(g.h, 16)));
-                g.blend[s][par].back().frameIndex = k + 1;
+        for (uint32_t par = 0; par < 2; par++) {
+            auto& all = g.genPasses[s][par] = P;
+            for (uint32_t k = 0; k < made; k++) {
+                auto& field = g.flow[k].field;
+                all.push_back(make_pass(S_BLEND, 0, {g.frames[ps], g.frames[s], field[0][0], field[0][1], field[0][2]}, {g.out[par][k]},
+                                        div_up(g.w, 16), div_up(g.h, 16)));
+                all.back().frameIndex = k + 1;
             }
+            by_step(all);
         }
     }
 }
@@ -863,11 +880,10 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g.queries, 2 * s);
     }
     std::vector<const Tex*> written, read;
-    run(cmd, g.framePasses[s], written, read);
+    generate = generate && g.frame > 0;
+    run(cmd, generate ? g.genPasses[s][par] : g.framePasses[s], written, read);
     std::vector<const Image*> show;
-    if (g.frame > 0 && generate) {
-        run(cmd, g.genPasses[s], written, read);
-        run(cmd, g.blend[s][par], written, read);
+    if (generate) {
         for (int k = 0; k < g_cfg.multiplier - 1; k++) show.push_back(&g.out[par][k]->img);
     }
     if (!show.empty()) {
