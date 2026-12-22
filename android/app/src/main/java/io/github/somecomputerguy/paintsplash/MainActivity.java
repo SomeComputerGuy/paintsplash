@@ -198,8 +198,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         CrashLogs.updateInfo(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(crashInfoUpdater);
         String remove = Backup.pendingRemoval(getNoBackupFilesDir());
-        if (started) showGame();
-        else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
+        if (started) {
+            showGame();
+            if (!gameShown) showCacheLoading(SetupArt.kept(this));
+        } else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
         else checkAndStart();
     }
 
@@ -1341,6 +1343,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return new LoadingPage(screen, t, detail, bar);
     }
 
+    private static boolean gameShown;
+
+    private void gameShows() {
+        gameShown = true;
+        applyControlsAppearance();
+    }
+
+    private boolean gameRuns() { return resumed && menusPausing == 0 && Native.startHoldState() == 0; }
+
     private void showCacheLoading(java.util.concurrent.Future<SetupArt.Look> art) {
         if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         FrameLayout root = (FrameLayout) surface.getParent(), holder = new FrameLayout(this);
@@ -1349,17 +1360,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
             private LoadingPage page;
+            private long alone, last = t0;
 
             @Override
             public void run() {
                 long[] p = Native.cacheProgress();
                 if (holder.getParent() != root) return;
-                if (p[0] == 2) {
+                long now = android.os.SystemClock.uptimeMillis();
+                boolean loaded = p[0] == 2;
+                if (loaded && gameRuns()) alone += now - last;
+                last = now;
+                if (loaded && (Native.gameShown() || alone > LoadingPage.ALONE_MS)) {
+                    gameShows();
                     if (page == null) root.removeView(holder);
                     else holder.animate().alpha(0).setDuration(LoadingPage.LEAVE_MS).withEndAction(() -> root.removeView(holder));
                     return;
                 }
-                long waited = android.os.SystemClock.uptimeMillis() - t0;
+                long waited = now - t0;
+                if (loaded && page != null) page.full();
                 if (LoadingPage.loading(p) && waited > 300 && (page != null || art.isDone() || waited > 2000)) {
                     if (page == null) {
                         page = loadingPage(SetupArt.now(art));
@@ -1367,7 +1385,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     }
                     page.show(p);
                 }
-                h.postDelayed(this, 150);
+                h.postDelayed(this, loaded ? 30 : 150);
             }
         });
     }
@@ -1495,6 +1513,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected()) && !controls.touchPage;
         controls.setTouchless(onTv() || off);
         darkCover.cover(putDown() && tvShows());
+        controls.setVisibility(gameShown || controls.editing() ? View.VISIBLE : View.INVISIBLE);
         final boolean nw = NEW_TOUCH_CONTROLS;
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
@@ -2021,7 +2040,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the on-screen controls' layout editor (ControlsView); the menu closes for it */
     void editControls() {
-        if (controls != null) controls.setEditing(true);
+        if (controls == null) return;
+        controls.setEditing(true);
+        applyControlsAppearance();
     }
 
     void setMenuPlace(int place) {
@@ -3869,7 +3890,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final MicHint micHint = new MicHint(), plusHint = new MicHint();
 
     private void showPlusHint() {
-        if (prefs.getBoolean("plus_hint", false) || !resumed || micHint.shown() || topDialog() != null || Native.cacheProgress()[0] != 2
+        if (prefs.getBoolean("plus_hint", false) || !resumed || micHint.shown() || topDialog() != null || !gameShown
                 || controls == null || !controls.plusShown() || !(surface.getParent() instanceof FrameLayout)) return;
         prefs.edit().putBoolean("plus_hint", true).apply();
         plusHint.show((FrameLayout) surface.getParent(), getString(R.string.plus_hint));

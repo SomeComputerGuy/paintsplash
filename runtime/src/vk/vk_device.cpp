@@ -26,6 +26,7 @@
 
 #include "card_layout.h"
 #include "drc_arrival.h"
+#include "first_picture.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
 #include "fg_pace.h"
@@ -2894,6 +2895,10 @@ int drc_ready() {
     if (!wl) return drc_arrival::kBusy;
     return g_sc_drc.stale ? drc_arrival::kWaiting : look_for_drc_picture();
 }
+static first_picture::First g_first_picture;
+static bool g_game_drawn = false;
+void set_game_drawn(bool drawn) { g_game_drawn = drawn; }
+bool game_shown() { return g_first_picture.shown(frames_finished()); }
 bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 
 static Surface* g_pending_tv_s = nullptr;
@@ -3256,6 +3261,7 @@ void cache_warm_step();
 const char* capture_begin_frame();
 void report_skips();
 size_t pipelines_created();
+extern uint64_t g_draws_left_out;
 
 void descriptor_cache_trim();
 
@@ -3412,7 +3418,11 @@ void swap() {
     }
     take_pending_tv(false);
     if (extraFirst) present_drc_window();
+    static uint64_t leftOut = 0;
+    const bool whole = g_draws_left_out == leftOut;
+    leftOut = g_draws_left_out;
     if (!(gen_on() ? present_frame_fg() : present_frame())) submit();
+    else g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole);
     if (!extraFirst) present_drc_window();
     signal_frame_end();
     g_pending_tv_s = nullptr;

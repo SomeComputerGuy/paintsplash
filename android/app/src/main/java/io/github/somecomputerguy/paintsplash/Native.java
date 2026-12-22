@@ -80,6 +80,7 @@ final class Native {
     static native float drcScreen();
     static native void drcCover(int state);
     static native int drcReady();
+    static native boolean gameShown();
     static native void setDrcBack(int rgb);
     static native int drcFade();
     static native int levelEntry(float[] circleFoldTearTravel);

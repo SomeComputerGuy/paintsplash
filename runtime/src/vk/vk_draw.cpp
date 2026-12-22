@@ -4474,6 +4474,7 @@ void cache_warm_step() {
 enum Skip { SK_GS, SK_RASTER_KILL, SK_NO_FETCH, SK_NO_SHADER, SK_NO_TARGET, SK_PRIM, SK_PASS, SK_PIPELINE, SK_CULL, SK_SCISSOR, SK_COMPILING,
             SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_FAR_SHADOW, SK_EFFECT_OFF, SK_COUNT };
 static uint64_t g_skip[SK_COUNT];
+uint64_t g_draws_left_out = 0;
 static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no-fetch-shader", "shader-failed", "no-target",
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
                                            "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow", "effect-off"};
@@ -5230,6 +5231,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     g_wait_kind = kind;
     g_wait_whole = verdict != kBgSkippable || (g_wait_policy == 1 ? !everyFrame : g_wait_policy == 2 ? kind == 2 : false);
     auto mark_left_out = [&] {
+        g_draws_left_out++;
         for (int i = 0; i < 8; i++)
             if (writes_color(i) && colors[i]->addr) bg_tracker().left_out(colors[i]->addr, R.frame);
         if (writesDepth && depth->addr) bg_tracker().left_out(depth->addr, R.frame);

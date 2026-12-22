@@ -74,6 +74,8 @@ bool drc_asleep();
 void set_drc_unseen(bool unseen);
 void set_drc_back(uint32_t rgb);
 int drc_ready();
+void set_game_drawn(bool drawn);
+bool game_shown();
 bool drc_spread();
 uint64_t frames_submitted();
 uint64_t frames_finished();

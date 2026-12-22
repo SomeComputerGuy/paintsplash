@@ -4,7 +4,7 @@ import android.view.View;
 import android.widget.TextView;
 
 final class LoadingPage {
-    static final int LEAVE_MS = 250;
+    static final int LEAVE_MS = 250, ALONE_MS = 10000;
     private static final int FIND = 3;
 
     final View view;
@@ -21,6 +21,8 @@ final class LoadingPage {
     }
 
     static boolean loading(long[] p) { return (p[0] == 1 || p[0] == FIND) && p[2] > 0; }
+
+    void full() { bar.setProgress(1000); }
 
     void show(long[] p) {
         boolean find = p[0] == FIND;

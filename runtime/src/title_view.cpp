@@ -22,6 +22,7 @@ std::atomic<float> g_lift{0};
 std::atomic<int> g_state{0};
 float g_next_lift = 0;
 int g_next_state = 0;
+constexpr uint32_t kPictureUp = 7;
 bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
@@ -193,6 +194,13 @@ bool blank(char scene) {
     if (scene != 'B') g_begun = false;
     if (game_state::now() & game_state::kOffTv) return false;
     return !scene || scene == 'A' || (scene == 'B' && !g_begun);
+}
+
+bool drawn(char scene) {
+    static const release::Data kScenes{0x100B5ED0};
+    if (scene != 'B') return scene && scene != 'A';
+    const uint32_t scenes = ld32(kScenes), title = ok(scenes) ? ld32(scenes + 0x4C) : 0;
+    return ok(title) && ld32(title + 0x40) >= kPictureUp;
 }
 
 float lift() { return g_lift; }

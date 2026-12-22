@@ -780,6 +780,7 @@ JNI_FN(jint, levelEntry)(JNIEnv* env, jclass, jfloatArray out) {
     return (jint)s.level;
 }
 JNI_FN(jint, drcReady)(JNIEnv*, jclass) { return gfx::drc_ready(); }
+JNI_FN(jboolean, gameShown)(JNIEnv*, jclass) { return gfx::game_shown(); }
 JNI_FN(void, setDrcBack)(JNIEnv*, jclass, jint rgb) { gfx::set_drc_back((uint32_t)rgb); }
 JNI_FN(void, drcCover)(JNIEnv*, jclass, jint state) { drc_turn::cover(state); }
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
