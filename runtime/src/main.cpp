@@ -46,6 +46,9 @@ static int g_crash_fd = -1;
 static timespec g_boot_time;     // for the time since start in a crash log
 static char g_crash_name[64] = "captures/paintsplash_%Y%m%d-%H%M%S.log";
 static std::atomic<int> g_crashing{0};
+#ifdef __ANDROID__
+static std::atomic<pid_t> g_crash_tid{0};
+#endif
 
 static void crash_write(const char* buf, int n) {
     if (n <= 0) return;
@@ -132,12 +135,19 @@ extern "C" void paintsplash_compile_journal_on_crash() __attribute__((weak));
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     if (g_crashing.exchange(1) != 0) {
 #ifdef __ANDROID__
+        if (g_crash_tid.load() != gettid()) {
+            timespec ts{0, 100000000};
+            for (int i = 0; i < 50; i++) nanosleep(&ts, nullptr);
+        }
         sigaction(sig, &g_prev_action[sig], nullptr);
         return;
 #else
         _exit(128 + sig);
 #endif
     }
+#ifdef __ANDROID__
+    g_crash_tid = gettid();
+#endif
     log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (paintsplash_compile_journal_on_crash) paintsplash_compile_journal_on_crash();
