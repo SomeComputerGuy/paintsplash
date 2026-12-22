@@ -1,6 +1,7 @@
 // LLVM compile pipeline for the recompiled game (see compile.h).
 #include "compile.h"
 
+#include <llvm/ADT/StringMap.h>
 #include <llvm/Support/FileSystem.h>
 #include <llvm/TargetParser/Host.h>
 
@@ -40,6 +41,7 @@
 #include "emit.h"
 #include "locals.h"
 #include "program.h"
+#include "target.h"
 
 namespace recomp {
 
@@ -61,6 +63,12 @@ std::string host_features() {
     f += sve ? "+sve," : "-sve,";
     f += sve2 ? "+sve2," : "-sve2,";
     f += "-sme";
+#elif defined(PAINTSPLASH_TARGET_X86_64)
+    const auto have = llvm::sys::getHostCPUFeatures();
+    for (const char* name : {"avx", "avx2", "bmi", "bmi2", "f16c", "fma", "lzcnt", "movbe"}) {
+        if (!f.empty()) f += ",";
+        f += (have.lookup(name) ? "+" : "-") + std::string(name);
+    }
 #else
     f += "-sve,-sve2,-sme";
 #endif
@@ -129,7 +137,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     Hooks hooks;
     if (!hooks.parse(opt.hooksText, err)) return false;
 
-    std::string cpu = opt.cpu.empty() ? "generic" : opt.cpu;
+    std::string cpu = opt.cpu.empty() ? kTargetCpu : opt.cpu;
     std::string features = !opt.features.empty() ? opt.features : opt.cpu.empty() ? host_features() : "";
     std::string tune = !opt.features.empty() ? opt.tune : opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
 

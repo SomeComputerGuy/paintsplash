@@ -9,7 +9,6 @@
 #include <llvm/MC/TargetRegistry.h>
 #include <llvm/Passes/PassBuilder.h>
 #include <llvm/Support/FileSystem.h>
-#include <llvm/Support/TargetSelect.h>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Transforms/IPO/AlwaysInliner.h>
@@ -19,6 +18,7 @@
 
 #include "emit.h"
 #include "locals.h"
+#include "target.h"
 
 namespace recomp {
 
@@ -87,12 +87,10 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
                     const std::string& path, EmitStats& st, LocalsStats& ls, std::string& err) {
     static std::once_flag init;
     std::call_once(init, [] {
-        LLVMInitializeAArch64TargetInfo();
-        LLVMInitializeAArch64Target();
-        LLVMInitializeAArch64TargetMC();
-        LLVMInitializeAArch64AsmPrinter();
+        init_target();
+        init_asm_printer();
     });
-    const std::string triple = "aarch64-unknown-linux-android30";
+    const std::string triple = kTargetTriple;
     const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, err);
     if (!target) return false;
     llvm::LLVMContext ctx;

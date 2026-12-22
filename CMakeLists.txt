@@ -298,14 +298,22 @@ elseif(ANDROID)
   if(PAINTSPLASH_BUNDLED_TURNIP)
     list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")
   endif()
-  set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
+  if(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
+    set(PAINTSPLASH_RECOMP_TARGET x86_64)
+    set(LLVM_BUILD llvm-x86_64)
+  else()
+    set(PAINTSPLASH_RECOMP_TARGET aarch64)
+    set(LLVM_BUILD llvm)
+  endif()
+  set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/${LLVM_BUILD}/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
   if(PAINTSPLASH_DEVICE_RECOMP AND EXISTS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
     find_package(LLVM REQUIRED CONFIG PATHS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
       message(FATAL_ERROR "on-device recompiler needs LLVM 20.1.8 (tools/android/build-llvm.sh), found ${LLVM_PACKAGE_VERSION}")
     endif()
     message(STATUS "on-device recompiler: LLVM ${LLVM_PACKAGE_VERSION} from ${PAINTSPLASH_LLVM_DIR}")
-    set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes aarch64codegen aarch64desc aarch64info target mc
+    include(cmake/recomp_inputs.cmake)
+    set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes ${RECOMP_LLVM_TARGET} target mc
         orcjit jitlink orcshared orctargetprocess executionengine)
     llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
     target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
@@ -313,11 +321,10 @@ elseif(ANDROID)
     set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                                 runtime/src/recomp/codegen.cpp PROPERTIES
                                 INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
-    target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RELEASE_MAPS=1)
+    target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RELEASE_MAPS=1 ${RECOMP_TARGET_DEFINE})
     target_link_libraries(paintsplash PRIVATE ${PAINTSPLASH_LLVM_LIBS})
     list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${PAINTSPLASH_LLVM_DIR}/LICENSE.TXT")
     set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
-    include(cmake/recomp_inputs.cmake)
     add_custom_command(OUTPUT ${OPS_BC}
       # relative paths: the bitcode records the source file name as given (embedded in the APK)
       COMMAND ${CMAKE_C_COMPILER} ${RECOMP_OPS_FLAGS} -emit-llvm
@@ -394,7 +401,9 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
     message(FATAL_ERROR "recomp_llvm needs LLVM 20.1.8, found ${LLVM_PACKAGE_VERSION}")
   endif()
-  llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS core bitreader passes aarch64codegen aarch64desc aarch64info target mc)
+  set(PAINTSPLASH_RECOMP_TARGET aarch64 CACHE STRING "CPU recomp_llvm compiles for: aarch64 or x86_64")
+  include(cmake/recomp_inputs.cmake)
+  llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS core bitreader passes ${RECOMP_LLVM_TARGET} target mc)
   file(WRITE ${CMAKE_BINARY_DIR}/recomp_maps.S
 "    .section .rodata
     .global paintsplash_release_cs_eur, paintsplash_release_cs_eur_end
@@ -406,7 +415,7 @@ paintsplash_release_cs_eur_end:
   add_executable(recomp_llvm runtime/tools/recomp_llvm.cpp runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp
                               runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                               runtime/src/recomp/codegen.cpp runtime/src/release.cpp runtime/src/disc/crypto.cpp runtime/src/gameid.cpp runtime/src/sha256.cpp ${CMAKE_BINARY_DIR}/recomp_maps.S)
-  target_compile_definitions(recomp_llvm PRIVATE PAINTSPLASH_RELEASE_MAPS=1)
+  target_compile_definitions(recomp_llvm PRIVATE PAINTSPLASH_RELEASE_MAPS=1 ${RECOMP_TARGET_DEFINE})
   target_include_directories(recomp_llvm PRIVATE runtime/include runtime/src ${LLVM_INCLUDE_DIRS})
   find_package(ZLIB REQUIRED)
   target_link_libraries(recomp_llvm PRIVATE ${PAINTSPLASH_LLVM_LIBS} ZLIB::ZLIB)

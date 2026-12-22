@@ -387,7 +387,7 @@ OP(fres) { UNUSED; SET_SINGLE(ppc_fres(F0(B))); }
 OP(fdiv) { UNUSED; SET_DOUBLE(ppc_nan2(F0(A), F0(B), F0(A) / F0(B))); }
 OP(fsub) { UNUSED; SET_DOUBLE(ppc_nan2(F0(A), F0(B), F0(A) - F0(B))); }
 OP(fadd) { UNUSED; SET_DOUBLE(ppc_nan2(F0(A), F0(B), F0(A) + F0(B))); }
-OP(fsqrt) { UNUSED; SET_DOUBLE(sqrt(F0(B))); }
+OP(fsqrt) { UNUSED; SET_DOUBLE(ppc_nan2(F0(B), F0(B), sqrt(F0(B)))); }
 OP(fsel) { UNUSED; SET_DOUBLE(ppc_fsel(F0(A), F0(B), F0(CC))); }
 OP(fmul) { UNUSED; SET_DOUBLE(ppc_nan2(F0(A), F0(CC), F0(A) * F0(CC))); }
 OP(frsqrte) { UNUSED; SET_DOUBLE(ppc_frsqrte(F0(B))); }
