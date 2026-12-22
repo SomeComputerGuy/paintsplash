@@ -58,6 +58,7 @@ void set_depth_of_field(bool v);
 void request_capture();
 }  // namespace gfx
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
+int fs_save_failures();
 
 void run_selftest();  // selftest.cpp
 
@@ -752,6 +753,7 @@ JNI_FN(jint, startHoldState)(JNIEnv*, jclass) { return ss::start_hold_state(); }
 JNI_FN(void, saveStateOnLeave)(JNIEnv*, jclass) { if (g_started) ss::save_on_leave(); }
 JNI_FN(jint, stateWritesPending)(JNIEnv*, jclass) { return ss::writes_pending(); }
 JNI_FN(jboolean, saveWriting)(JNIEnv*, jclass) { return fs_save_busy(std::chrono::steady_clock::now()); }
+JNI_FN(jint, saveFailures)(JNIEnv*, jclass) { return fs_save_failures(); }
 JNI_FN(jint, leaveStateOutcome)(JNIEnv*, jclass) { return ss::leave_outcome(); }
 // the latest save state result: {serial, slot, result (savestate.h)}
 JNI_FN(jintArray, saveStateResult)(JNIEnv* env, jclass) {

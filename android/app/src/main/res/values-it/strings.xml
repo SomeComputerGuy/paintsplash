@@ -266,6 +266,7 @@
     <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altre app e riprova.</string>
     <string name="state_not_saved">%1$s: non salvato, il gioco era occupato. Riprova tra un attimo.</string>
     <string name="state_not_written">%1$s: non salvato. C\'è abbastanza spazio libero?</string>
+    <string name="game_not_saved">La partita non è stata salvata. Controlla lo spazio libero e salva di nuovo.</string>
     <string name="state_not_loaded">%1$s: impossibile caricare</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

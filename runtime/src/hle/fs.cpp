@@ -46,6 +46,11 @@ struct OpenFile {
     std::string final_host, part; bool failed = false;
 };
 std::atomic<uint32_t> g_parts{0};
+std::atomic<int> g_save_failures{0};
+
+void note_save_failure(const std::string& final_host) {
+    if (final_host.size() >= 11 && final_host.compare(final_host.size() - 11, 11, "/data00.bin") == 0) g_save_failures++;
+}
 
 bool hidden(const std::string& n) {
     size_t d = n.find_last_not_of("0123456789") + 1;
@@ -256,7 +261,7 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     if (m.find('b') == std::string::npos) m += "b";
     FILE* f = fopen(hp.c_str(), m.c_str());
     TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
-    if (!f) { unlink(part.c_str()); return FS_NOT_FOUND; }
+    if (!f) { unlink(part.c_str()); note_save_failure(final_host); return FS_NOT_FOUND; }
     // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
     // for this app (issue #70; no other app can enter files/ anyway)
     if (mode.find_first_of("wa+") != std::string::npos && fstat(fileno(f), &st) == 0 && st.st_uid == getuid() &&
@@ -517,6 +522,7 @@ HLE(coreinit, FSCloseFile) {
         } else if (!of.final_host.empty()) {
             unlink(of.part.c_str());
             LOG("[fs] writing %s failed; the save is unchanged", of.final_host.c_str());
+            note_save_failure(of.final_host);
             status = FS_MEDIA_ERROR;
         }
         if (!of.final_host.empty()) {
@@ -781,6 +787,8 @@ static bool save_busy_locked(std::chrono::steady_clock::time_point now) {
     if (save_writes_locked() > 0) return true;
     return g_last_commit.time_since_epoch().count() && now - g_last_commit < std::chrono::milliseconds(500);
 }
+
+int fs_save_failures() { return g_save_failures; }
 
 int fs_save_writes() {
     std::lock_guard<std::mutex> lk(g_fs_mutex);

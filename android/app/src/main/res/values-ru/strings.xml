@@ -252,6 +252,7 @@
     <string name="state_no_memory">%1$s: не сохранено, мало свободной памяти. Закройте другие приложения и повторите.</string>
     <string name="state_not_saved">%1$s: не сохранено, игра была занята. Повторите чуть позже.</string>
     <string name="state_not_written">%1$s: не сохранено. Достаточно ли свободного места?</string>
+    <string name="game_not_saved">Игра не сохранена. Проверьте свободное место и сохранитесь ещё раз.</string>
     <string name="state_not_loaded">%1$s: не удалось загрузить</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

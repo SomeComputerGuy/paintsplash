@@ -80,10 +80,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
+    private static int saveFailuresShown;
+
+    private void showSaveFailure() {
+        if (!started) return;
+        int n = Native.saveFailures();
+        if (n == saveFailuresShown) return;
+        saveFailuresShown = n;
+        android.widget.Toast.makeText(this, R.string.game_not_saved, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private final Runnable frontPoll = new Runnable() {
         @Override
         public void run() {
             checkMemory();
+            showSaveFailure();
             if (lastController == null) usePadMap(firstController());  // (the one the menu's buttons page edits)
             frontHandler.postDelayed(this, 250);
         }
