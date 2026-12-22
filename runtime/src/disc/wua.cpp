@@ -373,6 +373,7 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
     while (ferr.empty() && renamed < parts.size())
         if (rename((parts[renamed] + ".part").c_str(), parts[renamed].c_str()) == 0) renamed++;
         else ferr = "cannot write " + parts[renamed];
+    if (ferr.empty()) sync();
     drop_cache(fd_, 0, fileSize_, false);
     if (ferr.empty()) return true;
     for (Out& o : active) fclose(o.file);
