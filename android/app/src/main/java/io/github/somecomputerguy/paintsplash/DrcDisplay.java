@@ -449,7 +449,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         private void lineChanged() {
             if (!lineWanted()) {
-                if (lineView != null) lineView.show(null, null);
+                if (lineView != null) {
+                    lineView.show(null, null);
+                    extendView.behind(false);
+                }
                 long now = android.os.SystemClock.uptimeMillis();
                 if (!lift.moving(now)) lift.go(0, now, 0);
                 if (!DrcExtend.applies(activity.drcShape(), tv, remoteActive.getAsBoolean())) MenuLineup.release();
@@ -465,8 +468,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             MenuArt.Art look = MenuArt.get();
             boolean on = lineWanted() && MenuArt.canDraw(look), in = on && lineView.getVisibility() != View.VISIBLE;
             lineView.show(on ? MenuLineup.get() : null, on ? look.space : null);
+            if (lineView.getVisibility() != View.VISIBLE) extendView.behind(false);
             if (in) {
-                OptionsMenu.slide(lineView, activity.inFront() ? OptionsMenu.slideSide * menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, null);
+                OptionsMenu.slide(lineView, activity.inFront() ? OptionsMenu.slideSide * menuView.getWidth() : 0, 0, MenuRules.OPEN_FRAMES, () -> {
+                    if (lineWanted() && lineView.getVisibility() == View.VISIBLE) extendView.behind(true);
+                });
                 lift.go(1, android.os.SystemClock.uptimeMillis(), activity.inFront() ? MenuRules.frames(MenuRules.OPEN_FRAMES) : 0);
             }
             if (!on && !lift.moving(android.os.SystemClock.uptimeMillis())) lift.go(0, android.os.SystemClock.uptimeMillis(), 0);
@@ -475,6 +481,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         void lineOut() {
             if (lineView == null || lineView.getVisibility() != View.VISIBLE) return;
+            extendView.behind(false);
             OptionsMenu.slide(lineView, lineView.getTranslationX(), OptionsMenu.slideSide * menuView.getWidth(), MenuRules.CLOSE_FRAMES, null);
             lift.go(0, android.os.SystemClock.uptimeMillis(), MenuRules.frames(MenuRules.CLOSE_FRAMES));
             menuView.invalidate();

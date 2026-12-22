@@ -398,7 +398,7 @@ final class DrcExtend {
             }
             look = button;
             System.arraycopy(picture, 0, pic, 0, 4);
-            setVisibility(VISIBLE);
+            setVisibility(behind ? INVISIBLE : VISIBLE);
             invalidate();
         }
 
@@ -411,6 +411,13 @@ final class DrcExtend {
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) { o = null; }
+
+        private boolean behind;
+
+        void behind(boolean on) {
+            behind = on;
+            if (a != null) setVisibility(on ? INVISIBLE : VISIBLE);
+        }
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
 
@@ -425,8 +432,13 @@ final class DrcExtend {
 
         private RectF gameSpot() { return gameAtTop(buttonBelow) ? top : o.button; }
 
+        private boolean laidOut() {
+            if (o == null && getWidth() > 0 && getHeight() > 0) o = DrcExtend.layout(getWidth(), getHeight());
+            return o != null;
+        }
+
         boolean pill(float[] out) {
-            if (a == null || o == null || !MenuArt.hasButton(look)) return false;
+            if (a == null || !laidOut() || !MenuArt.hasButton(look)) return false;
             out[0] = o.button.left;
             out[1] = o.button.top;
             out[2] = o.button.right;
@@ -444,7 +456,7 @@ final class DrcExtend {
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            if (o == null && getWidth() > 0 && getHeight() > 0) o = DrcExtend.layout(getWidth(), getHeight());
+            laidOut();
             int act = e.getActionMasked();
             if (settingsDown) {
                 boolean in = o != null && o.button.contains(e.getX(), e.getY());
