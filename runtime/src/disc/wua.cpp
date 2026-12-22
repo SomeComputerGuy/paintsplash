@@ -27,6 +27,7 @@ constexpr uint64_t kBlock = 0x10000;  // uncompressed bytes per data block
 constexpr uint32_t kBlocksPerRecord = 16, kRecordSize = 8 + 2 * kBlocksPerRecord;
 constexpr uint32_t kFooterSize = 0x90, kMagic = 0x169F52D6, kVersion = 0x61BF3A01;
 constexpr uint64_t kDropStride = 64u << 20;
+constexpr uint64_t kSomeBytes = 128u << 20;
 constexpr double kReadBytesPerSecond = 40.0 * (1 << 20);
 
 uint64_t be64(const uint8_t* p) {
@@ -381,6 +382,35 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
     for (auto d = made.rbegin(); d != made.rend(); ++d) rmdir(d->c_str());
     err = ferr;
     return false;
+}
+
+bool Archive::extract_some(const std::string& outDir, const std::function<bool(const std::string&)>& want, const std::function<bool()>& stop) const {
+    std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
+    std::vector<uint8_t> in(kBlock), block(kBlock);
+    std::vector<std::string> made;
+    uint64_t left = kSomeBytes;
+    for (const File& f : files_) {
+        if (!want(f.path)) continue;
+        if (f.size > left) return false;
+        left -= f.size;
+        std::string dst = outDir + "/" + f.path;
+        if (!mkdirs(dst.substr(0, dst.find_last_of('/')), made)) return false;
+        std::unique_ptr<FILE, int (*)(FILE*)> out(fopen(dst.c_str(), "wb"), fclose);
+        if (!out) return false;
+        for (uint64_t pos = f.offset, end = f.offset + f.size; pos < end;) {
+            uint64_t at;
+            uint32_t stored;
+            if (stop() || !block_at(pos / kBlock, at, stored) || !read(dataOffset_ + at, in.data(), stored)) return false;
+            drop_cache(fd_, dataOffset_ + at, stored, false);
+            size_t have = stored < kBlock ? ZSTD_decompressDCtx(dctx.get(), block.data(), kBlock, in.data(), stored) : kBlock;
+            size_t from = pos % kBlock, n = (size_t)std::min<uint64_t>(kBlock - from, end - pos);
+            if (ZSTD_isError(have) || from + n > have) return false;
+            if (fwrite((stored < kBlock ? block : in).data() + from, 1, n, out.get()) != n) return false;
+            pos += n;
+        }
+        if (fclose(out.release()) != 0) return false;
+    }
+    return true;
 }
 
 }  // namespace disc
