@@ -604,6 +604,10 @@ constexpr Fence kFences[] = {
     {"Fld_O4_VipRoom", -44.5f, -10.4f, -10.5f, -10.4f, "!gf_o4_clear_viproom_flg"},
     {"Fld_V3_KinopioHouse", 80, -48.5f, 84.5f, -48.5f, "!gf_v3_kinopiohouseshortcutlinkpile_flg"},
 };
+constexpr Fence kTrains[] = {
+    {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
+    {"Fld_O3_TruckArea", -66, -26, -20, -11.6f, "!gf_ext_o3_locomotivedeparture"},
+};
 constexpr const char* kFountain = "RYBVOG";
 
 struct Carried {
@@ -1444,9 +1448,12 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto block = [&](const std::vector<float>& floor) {
             for (Ground* g : grounds) g->floor.insert(g->floor.end(), floor.begin(), floor.end()), g->kinds.insert(g->kinds.end(), floor.size() / 9, Obstacle);
         };
+        constexpr float kTrain = 3.4f;
         block(footprint(room, parts(c, is_fixture), &room.marks));
         for (const auto& [where, hill] : kHills)
             if (id == where) block(footprint(room, parts(c, [&](const std::string& n) { return n == hill; }), nullptr));
+        for (const Fence& t : kTrains)
+            if (id == t.room) room.solids.push_back({{t.x0, kTrain, t.z0, t.x0, kTrain, t.z1, t.x1, kTrain, t.z1, t.x0, kTrain, t.z0, t.x1, kTrain, t.z1, t.x1, kTrain, t.z0}, rules(t.when, flag, score)});
         for (const Placed& p : solids[id]) {
             auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
             const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && p.name == s[1]; });
