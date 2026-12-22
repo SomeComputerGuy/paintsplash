@@ -159,7 +159,9 @@ bool close_rgba(FILE* o, bool ok) {
 
 bool write_rgba(const std::string& path, uint32_t w, uint32_t h, const Bytes& rgba) {
     FILE* o = open_rgba(path, w, h);
-    return o && close_rgba(o, fwrite(rgba.data(), 1, rgba.size(), o) == rgba.size());
+    if (o && close_rgba(o, fwrite(rgba.data(), 1, rgba.size(), o) == rgba.size())) return true;
+    remove(path.c_str());
+    return false;
 }
 
 namespace {

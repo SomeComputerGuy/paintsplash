@@ -525,10 +525,10 @@ final class LevelHud {
             paths[i] = gameDir + "/content/" + file[i] + ".bfres.lz";
         }
         String source = GameIcons.sourceKey(paths);
-        if (!source.equals(GameIcons.marker(dir))) {
+        if (!source.equals(GameIcons.marker(dir)) || !whole(dir, paths, texture)) {
             Backup.deleteTree(dir);
             if (!dir.mkdirs() || Native.extractUiTextures(gameDir, dir.getAbsolutePath(), file, texture) == 0) return null;
-            GameIcons.mark(dir, source);
+            if (whole(dir, paths, texture)) GameIcons.mark(dir, source);
         }
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
@@ -543,6 +543,11 @@ final class LevelHud {
         }
         s.back = back(s, dir, code, paper, w, h, u);
         return s;
+    }
+
+    private static boolean whole(File dir, String[] paths, String[] texture) {
+        for (int i = 0; i < paths.length; i++) if (new File(paths[i]).isFile() && !new File(dir, texture[i] + ".rgba").isFile()) return false;
+        return true;
     }
 
     private static String newIcon(String gameDir, String language) {
