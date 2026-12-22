@@ -4049,7 +4049,8 @@ uint32_t g_use_session = 0;                   // this session's number once it c
 std::string g_use_path;
 size_t g_used_merged = 0;                     // g_used_keys entries in g_use
 std::atomic<bool> g_use_writing{false};
-double g_use_saved_at = 0;
+double g_use_saved_at = 0, g_use_loaded_at = 0;
+bool g_use_counted = false;
 
 uint32_t cache_keep_sessions() {
     static const uint32_t n = getenv("PAINTSPLASH_CACHE_KEEP_SESSIONS") ? (uint32_t)atoi(getenv("PAINTSPLASH_CACHE_KEEP_SESSIONS")) : 6;
@@ -4094,14 +4095,17 @@ void shader_use_write(std::vector<uint8_t> data, std::string path) {
 }  // namespace
 
 static void shader_use_save() {
-    if (g_use_path.empty() || g_use_writing || g_used_merged == g_used_keys.size()) return;
+    if (g_use_path.empty() || g_use_writing) return;
     const double now = now_ms();
-    static const double every = (getenv("PAINTSPLASH_CACHE_USE_SAVE_S") ? atof(getenv("PAINTSPLASH_CACHE_USE_SAVE_S")) : 300) * 1000;
+    static const double every = (getenv("PAINTSPLASH_CACHE_USE_SAVE_S") ? atof(getenv("PAINTSPLASH_CACHE_USE_SAVE_S")) : 30) * 1000;
     if (now - g_use_saved_at < every) return;
+    const bool counts = now - g_use_loaded_at >= every * 10;
+    if (g_used_merged == g_used_keys.size() && (g_use_counted || !counts || g_used_keys.empty())) return;
+    g_use_counted = counts;
     g_use_saved_at = now;
     for (; g_used_merged < g_used_keys.size(); g_used_merged++) g_use[g_used_keys[g_used_merged]] = g_use_session;
     std::vector<uint8_t> data(16 + g_use.size() * 12);
-    uint32_t hdr[4] = {0, 1, g_use_session, (uint32_t)g_use.size()};
+    uint32_t hdr[4] = {0, 1, counts ? g_use_session : g_use_session - 1, (uint32_t)g_use.size()};
     memcpy(hdr, "PSHU", 4);
     memcpy(data.data(), hdr, 16);
     size_t at = 16;
@@ -4125,7 +4129,7 @@ static void cache_load() {
     spirv_cache_open_local(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
     const size_t heap0 = (size_t)mallinfo().uordblks;
     double t0 = now_ms();
-    g_use_saved_at = t0;
+    g_use_saved_at = g_use_loaded_at = t0;
     g_use_path = path + ".use";
     const uint32_t sessions = shader_use_load(g_use_path);
     g_use_session = sessions + 1;
