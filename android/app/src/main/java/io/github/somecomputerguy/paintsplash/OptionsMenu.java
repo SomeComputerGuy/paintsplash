@@ -462,6 +462,7 @@ final class OptionsMenu extends Dialog {
             case KeyEvent.KEYCODE_BUTTON_L1: changeTab((tab + TABS - 1) % TABS, -1); return true;
             case KeyEvent.KEYCODE_BUTTON_R1: changeTab((tab + 1) % TABS, 1); return true;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B: {
+                if (e.getRepeatCount() > 0) return true;
                 if (code == InputMapper.menuBack()) { onBackPressed(); return true; }
                 View f = getCurrentFocus();
                 if (f != null) f.performClick();

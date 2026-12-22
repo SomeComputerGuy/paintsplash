@@ -623,7 +623,7 @@ final class GameDialog extends Dialog {
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {  // acted on release
-            downHere.add(code);
+            if (e.getRepeatCount() == 0) downHere.add(code);
             return true;
         }
         return super.onKeyDown(code, e);
