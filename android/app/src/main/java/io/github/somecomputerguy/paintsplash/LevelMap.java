@@ -211,11 +211,11 @@ final class LevelMap {
             (r.solids[i] = new Rules()).when = rules(b);
             r.blocks[i] = floats(b);
         }
-        Ground plain = ground(b);
+        Ground plain = ground(b, null);
         r.changes = new Rules[b.getInt()];
         for (int i = 0; i < r.changes.length; i++) (r.changes[i] = new Rules()).when = rules(b);
         r.grounds = new Ground[r.changes.length + 1];
-        for (int i = 0; i < r.changes.length; i++) r.grounds[i] = ground(b);
+        for (int i = 0; i < r.changes.length; i++) r.grounds[i] = ground(b, plain);
         r.grounds[r.changes.length] = plain;
         r.stand(r.changes.length);
         return r;
@@ -232,11 +232,12 @@ final class LevelMap {
         return all;
     }
 
-    private static Ground ground(ByteBuffer b) {
+    private static Ground ground(ByteBuffer b, Ground before) {
         Ground g = new Ground();
         for (int k = 0; k < 3; k++) g.lo[k] = b.getFloat();
         for (int k = 0; k < 3; k++) g.hi[k] = b.getFloat();
-        g.floor = floats(b);
+        int n = b.getInt();
+        g.floor = n < 0 ? before.floor : floats(b, n);
         g.kinds = new byte[g.floor.length / 9];
         for (int i = 0; i < g.kinds.length; i++) g.kinds[i] = (byte) b.getInt();
         return g;
@@ -257,8 +258,10 @@ final class LevelMap {
         return new String(s, StandardCharsets.UTF_8);
     }
 
-    private static float[] floats(ByteBuffer b) {
-        float[] v = new float[b.getInt()];
+    private static float[] floats(ByteBuffer b) { return floats(b, b.getInt()); }
+
+    private static float[] floats(ByteBuffer b, int n) {
+        float[] v = new float[n];
         for (int i = 0; i < v.length; i++) v[i] = b.getFloat();
         return v;
     }

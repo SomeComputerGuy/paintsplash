@@ -318,10 +318,13 @@ void drop_loose_strips(std::vector<Area>& areas) {
     areas.resize(n);
 }
 
-void plan(Ground& room, const std::vector<Mark>& shown, const Mesh& mesh, std::vector<Point> marks) {
+std::vector<Area> reached(const std::vector<Mark>& shown, const Mesh& mesh, std::vector<Point> marks) {
     for (const Mark& m : shown)
         if (m.at[1] > kNowhere && m.kind != Exit) marks.push_back({m.at[0], m.at[1], m.at[2]});
-    std::vector<Area> areas = walkable(mesh, marks);
+    return walkable(mesh, marks);
+}
+
+void plan(Ground& room, const std::vector<Mark>& shown, const Mesh& mesh, std::vector<Area> areas) {
     ground(mesh, areas);
     drop_loose_strips(areas);
     for (int k = 0; k < 3; k++) room.lo[k] = 1e9f, room.hi[k] = -1e9f;
@@ -1613,7 +1616,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (auto box = c.boxes.find(exit); box != c.boxes.end()) doors.push_back(box->second);
         for (const Placed& p : solids[id])
             if (p.id.find("Door") != std::string::npos && std::any_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name == p.name; })) shut(c, doors, shown, p.at, p.turn.y);
-        plan(room, shown, c, doors);
+        const std::vector<Area> plain = reached(shown, c, doors);
+        plan(room, shown, c, plain);
         std::erase_if(room.pipes, [&](const Pipe& p) {
             auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
             return out(p.from) || out(p.to);
@@ -1665,9 +1669,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (!starts(id, k->room)) continue;
             Mesh m = c;
             change(m, *k);
-            for (; k + 1 < std::end(kChanges) && !strcmp(k->room, k[1].room) && !strcmp(k->when, k[1].when); k++) change(m, k[1]);
+            bool same = !strcmp(k->nodes, "~") && k->x0 == k->x1;
+            for (; k + 1 < std::end(kChanges) && !strcmp(k->room, k[1].room) && !strcmp(k->when, k[1].when); k++) change(m, k[1]), same = false;
             Ground now;
-            plan(now, shown, m, doors);
+            plan(now, shown, m, same ? plain : reached(shown, m, doors));
             const When when = rules(k->when, flag, score);
             uncover(now, when);
             room.changes.push_back(when);
@@ -1798,11 +1803,16 @@ std::vector<uint8_t> pack(const Map& map) {
             for (const Rule& w : all) number((uint32_t)w.what), number((uint32_t)w.least), number((uint32_t)w.most);
         }
     };
-    auto ground = [&](const Ground& g) {
+    constexpr uint32_t kSame = 0xFFFFFFFF;
+    auto ground = [&](const Ground& g, const Ground* before) {
         for (float f : g.lo) real(f);
         for (float f : g.hi) real(f);
-        number((uint32_t)g.floor.size());
-        for (float f : g.floor) real(f);
+        if (before && before->floor == g.floor) {
+            number(kSame);
+        } else {
+            number((uint32_t)g.floor.size());
+            for (float f : g.floor) real(f);
+        }
         for (AreaKind k : g.kinds) number(k);
     };
     string(map.name);
@@ -1847,10 +1857,10 @@ std::vector<uint8_t> pack(const Map& map) {
             number((uint32_t)s.floor.size());
             for (float f : s.floor) real(f);
         }
-        ground(r);
+        ground(r, nullptr);
         number((uint32_t)r.changes.size());
         for (const auto& when : r.changes) rules(when);
-        for (const Ground& g : r.changed) ground(g);
+        for (const Ground& g : r.changed) ground(g, &r);
     }
     return out;
 }
