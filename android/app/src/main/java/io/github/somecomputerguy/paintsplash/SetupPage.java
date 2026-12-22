@@ -80,7 +80,9 @@ final class SetupPage extends FrameLayout {
     private PaintProgressBar bar;
     private GameUi.OutlinedText strip;
     private TextView sentence;
-    private final SetupCorners corners;
+    private SetupCorners corners;
+    private final List<RectF> keptCorners = new ArrayList<>();
+    private int keptWide, keptTall, keptCard;
 
     private SetupPage(Context c, SetupArt.Look look) {
         super(c);
@@ -113,6 +115,18 @@ final class SetupPage extends FrameLayout {
         p.progress(detail, bar);
         return p;
     }
+
+    void goOn(SetupPage before) {
+        if (before.look != look) return;
+        corners = before.corners;
+        keptWide = before.getWidth();
+        keptTall = before.getHeight();
+        keptCard = before.card.getHeight();
+        for (int i = 0; i < before.getChildCount(); i++)
+            if (before.getChildAt(i) != before.card) keptCorners.add(box(before.getChildAt(i)));
+    }
+
+    private static RectF box(View v) { return new RectF(v.getLeft(), v.getTop(), v.getRight(), v.getBottom()); }
 
     private void progress(TextView detail, PaintProgressBar bar) {
         strip = new GameUi.OutlinedText(getContext());
@@ -176,6 +190,7 @@ final class SetupPage extends FrameLayout {
 
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
+        card.setMinimumHeight(MeasureSpec.getSize(wSpec) == keptWide && MeasureSpec.getSize(hSpec) == keptTall ? keptCard : 0);
         card.getLayoutParams().width = Math.min(px(CARD_WIDE), MeasureSpec.getSize(wSpec) - px(24));
         super.onMeasure(wSpec, hSpec);
     }
@@ -202,8 +217,9 @@ final class SetupPage extends FrameLayout {
         List<RectF> all = new ArrayList<>();
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            if (v != card) all.add(new RectF(v.getLeft(), v.getTop(), v.getRight(), v.getBottom()));
+            if (v != card) all.add(box(v));
         }
+        if (getWidth() == keptWide && getHeight() == keptTall) all.addAll(keptCorners);
         WindowInsets in = getRootWindowInsets();
         if (in != null && in.getDisplayCutout() != null)
             for (Rect c : in.getDisplayCutout().getBoundingRects()) all.add(new RectF(c));

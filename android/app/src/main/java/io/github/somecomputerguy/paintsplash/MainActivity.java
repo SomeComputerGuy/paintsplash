@@ -1268,7 +1268,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
     }
 
+    private SetupPage pageBefore;
+
     private void showGame() {
+        pageBefore = screenRoot instanceof SetupPage p ? p : null;
         screenRoot = null;
         SetupArt.drop();
         FrameLayout root = new FrameLayout(this);
@@ -1326,10 +1329,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private LoadingPage loadingPage(SetupArt.Look look) {
+        SetupPage before = pageBefore;
+        pageBefore = null;
         PaintProgressBar bar = new PaintProgressBar(this);
         if (look != null) {
             TextView detail = SetupPage.text(this);
-            return new LoadingPage(SetupPage.loading(this, look, detail, bar), null, detail, bar);
+            SetupPage page = SetupPage.loading(this, look, detail, bar);
+            if (before != null) page.goOn(before);
+            return new LoadingPage(page, null, detail, bar);
         }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
