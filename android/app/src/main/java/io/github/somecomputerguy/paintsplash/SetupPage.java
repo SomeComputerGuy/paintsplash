@@ -80,17 +80,11 @@ final class SetupPage extends FrameLayout {
         GameUi.themeScroll(scroll);
         scroll.addView(m);
         p.card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.CENTER);
         for (GameUi.OutlinedText b : buttons) {
             b.setTextSize(BUTTON_TEXT);
             b.setPadding(p.px(18), 0, p.px(18), 0);
-            float wide = b.getPaint().measureText(b.getText().toString()) + p.px(36);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, p.px(52), wide);
-            lp.setMargins(p.px(5), 0, p.px(5), 0);
-            row.addView(b, lp);
         }
-        p.card.addView(row, p.below(14));
+        p.card.addView(new ButtonGrid(c, java.util.Arrays.asList(buttons), buttons.length, p.px(52), p.px(10)), p.below(14));
         return p;
     }
 

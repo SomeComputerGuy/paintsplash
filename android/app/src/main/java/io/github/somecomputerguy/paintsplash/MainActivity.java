@@ -1010,8 +1010,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         banner.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
         root.addView(banner, new android.widget.FrameLayout.LayoutParams(-1, -1));
         styleCardText(content);
-        java.util.List<View> buttons = new java.util.ArrayList<>();
-        for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, content.getChildAt(i));
+        java.util.List<TextView> buttons = new java.util.ArrayList<>();
+        for (int i = content.getChildCount() - 1; i >= 0 && isCardButton(content.getChildAt(i)); i--) buttons.add(0, (TextView) content.getChildAt(i));
         for (View b : buttons) content.removeView(b);
         boolean oneRow = footer == null && !buttons.isEmpty() && buttons.size() <= GameUi.ButtonRows.ONE_ROW;
         if (oneRow)
@@ -1033,7 +1033,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!buttons.isEmpty()) {
             LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
             glp.topMargin = content.getChildCount() > 0 || footer != null ? (int) (10 * d) : 0;
-            card.addView(buttonGrid(buttons, oneRow ? buttons.size() : 2), glp);
+            card.addView(new ButtonGrid(this, buttons, oneRow ? buttons.size() : 2, (int) (52 * d), (int) (8 * d)), glp);
         }
         android.widget.FrameLayout slot = new android.widget.FrameLayout(this) {
             @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -1073,34 +1073,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else if (onTv() && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
         checkButtons("page", root);
         return root;
-    }
-
-    private LinearLayout buttonGrid(java.util.List<View> buttons, int cols) {
-        float d = getResources().getDisplayMetrics().density;
-        int gap = (int) (8 * d);
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < buttons.size(); i += cols) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setWeightSum(cols);
-            row.setGravity(Gravity.CENTER_HORIZONTAL);
-            int n = Math.min(cols, buttons.size() - i);
-            for (int c = 0; c < n; c++) {
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, (int) (52 * d), 1);
-                if (c > 0) blp.leftMargin = gap;
-                else if (n < cols) blp.leftMargin = blp.rightMargin = gap * (cols - n) / 2;
-                TextView b = (TextView) buttons.get(i + c);
-                b.setMinWidth(0);
-                b.setMaxLines(1);
-                b.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-                row.addView(b, blp);
-            }
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-            if (i > 0) rlp.topMargin = gap;
-            grid.addView(row, rlp);
-        }
-        return grid;
     }
 
     /** the work screens' footer: the progress bar, below it the progress line and a small grey Cancel beside it
