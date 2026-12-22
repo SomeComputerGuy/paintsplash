@@ -90,6 +90,8 @@ final class MenuRules {
         return new float[] {Math.max(h / 2 - PAGE_HALF * unit, cutTop + EDGE * unit), Math.min(h / 2 + PAGE_HALF * unit, h - cutBottom - EDGE * unit)};
     }
 
+    static float insetWidth(float w, float h) { return Math.max(w * 0.2f, Math.min(w * 0.3f, w - 2 * (Math.min(w, h) / 7f * 3.6f))); }
+
     static final int BOOST_MAX = 15;
 
     static float tabTop(float h, float unit) { return Math.max(0, h / 2 - PAGE_HALF * unit); }

@@ -10,6 +10,11 @@ final class AppDensity {
 
     static int dpi(int w, int h) { return Math.round(REFERENCE_DPI * Math.min(w, h) / (float) REFERENCE_SIDE); }
 
+    static int dpi(android.content.Context c) {
+        android.graphics.Rect s = c.getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
+        return dpi(s.width(), s.height());
+    }
+
     static float textScale(int step) {
         if (step < 0 || step >= TEXT_SIZES.length) step = TEXT_DEFAULT;
         return TEXT_SCALE * TEXT_SIZES[step] / 100f;
@@ -21,8 +26,7 @@ final class AppDensity {
         android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
         android.content.SharedPreferences p = base.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE);
         c.setLocale(AppLanguage.locale(p));
-        android.graphics.Rect s = base.getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
-        int dpi = dpi(s.width(), s.height());
+        int dpi = dpi(base);
         c.screenWidthDp = c.screenWidthDp * c.densityDpi / dpi;
         c.screenHeightDp = c.screenHeightDp * c.densityDpi / dpi;
         c.smallestScreenWidthDp = c.smallestScreenWidthDp * c.densityDpi / dpi;

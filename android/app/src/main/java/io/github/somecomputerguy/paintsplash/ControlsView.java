@@ -834,7 +834,7 @@ final class ControlsView extends View {
 
     private void layoutControls(int W, int H) {
         if (W == 0 || H == 0) return;
-        float u = Math.min(W, H) / 7f * scale;
+        float u = Math.min(Math.min(W, H) / 7f * scale, W / 6.6f);
         float m = u * 0.25f;
         float colL = m + u * 1.6f, colR = W - m - u * 1.6f;
         set(0, colL, m + u * 0.4f, u * 1.6f, u * 0.65f);
@@ -853,9 +853,9 @@ final class ControlsView extends View {
         set(8, fx + d, fy, r, r);
         set(9, fx, fy + d, r, r);
         set(10, fx - d, fy, r, r);
-        set(11, W * 0.5f, H - m - u * 0.35f, u * 0.6f, u * 0.6f);
-        set(12, colL + u * 1.55f, H - m - u * 0.35f, u * 0.55f, u * 0.55f);
-        set(13, colR - u * 1.55f, H - m - u * 0.35f, u * 0.55f, u * 0.55f);
+        set(11, W * 0.5f, H - m - u * (W < u * 8 ? 1.2f : 0.35f), u * 0.6f, u * 0.6f);
+        set(12, Math.min(colL + u * 1.55f, W * 0.5f - u * 0.35f), H - m - u * 0.35f, u * 0.55f, u * 0.55f);
+        set(13, Math.max(colR - u * 1.55f, W * 0.5f + u * 0.35f), H - m - u * 0.35f, u * 0.55f, u * 0.55f);
         set(14, m + u * 0.3f, m + u * 0.4f, u * 0.6f, u * 0.6f);
         set(15, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
         applyOwnPlaces(W, H);

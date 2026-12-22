@@ -117,6 +117,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(AppDensity.wrap(base));
+        dpi = getResources().getConfiguration().densityDpi;
     }
 
     @Override
@@ -806,7 +807,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOptions();
         showGame();
         if (padHost != null) padHost.gameStarted();
-        frontHandler.post(frontPoll);
         showCacheLoading();
         if (goOn) continueWhereLeft(progress, saveKey);
         updateDrcDisplay();
@@ -1277,6 +1277,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
         controls.realTouch = pointer::hide;
+        frontHandler.post(frontPoll);
         root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER));
         darkCover = new DarkCover(this);
@@ -1582,6 +1583,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private TvOutput tvOutput;
     private String shownOn;
     private static boolean cameBack;
+    private int dpi;
 
     private String shownOn() {
         if (!tvOutput.elsewhere()) return "";
@@ -1592,8 +1594,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
-        if (shownOn == null || shownOn.equals(shownOn())) return;
-        cameBack = shownOn().isEmpty();
+        boolean moved = shownOn != null && !shownOn.equals(shownOn());
+        if (!moved && AppDensity.dpi(this) == dpi) return;
+        cameBack = shownOn == null || shownOn().isEmpty();
         recreate();
     }
 
@@ -1843,7 +1846,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setScreenButton(layout == LAYOUT_ON_DEMAND && !offTv, drcShown);
         controls.setDrcBackdrop(screenRemote);
         // the inset sits between the shoulder buttons, sized to leave them free
-        float insetW = Math.min(W * 0.3f, W - 2 * (Math.min(W, H) / 7f * 3.6f));
+        float insetW = MenuRules.insetWidth(W, H);
         RectF inset = new RectF((W - insetW) / 2, 0, (W + insetW) / 2, insetW / DRC_ASPECT);
         if (drcShown) layout = -1;  // + (or the screen button): only the GamePad picture
         if (screenRemote || offTv) layout = -2;
@@ -2371,6 +2374,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(profileWatch);
         saveWait.removeCallbacksAndMessages(null);
         cancelMenuWaits();
+        frontHandler.removeCallbacks(frontPoll);
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (manual != null) manual.close();
         if (padHost != null) padHost.stop();
@@ -3378,7 +3382,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ---- mod packs (ModPacks): zip files with Cemu graphic packs; changes apply after a restart
     private static final int PICK_PACKS = 9;
-    private List<String> packsLoaded = new ArrayList<>(), packsAsked;
+    private static List<String> packsLoaded = new ArrayList<>(), packsAsked;
 
     boolean packsChanged() { return !ModPacks.loading(baseDir(), prefs).equals(packsLoaded); }
 
@@ -3392,7 +3396,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return false;
     }
 
-    private boolean taskPerfLoaded = true;
+    private static boolean taskPerfLoaded = true;
 
     void setTaskPerf(boolean on, Runnable done) {
         Runnable set = () -> {
