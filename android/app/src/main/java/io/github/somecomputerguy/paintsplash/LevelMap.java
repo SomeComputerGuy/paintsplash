@@ -30,6 +30,11 @@ final class LevelMap {
 
     static final class Person extends Rules { char kind; }
 
+    static final class Toad extends Rules {
+        char kind;
+        int many;
+    }
+
     static class Rules {
         int[][] when;
 
@@ -109,8 +114,9 @@ final class LevelMap {
     }
 
     String name;
-    int visited, bigStar, toadsDone;
-    int[] toads, cards;
+    int visited, bigStar;
+    Toad[] toads;
+    int[] cards;
     int[][] links;
     Room[] rooms;
 
@@ -134,8 +140,13 @@ final class LevelMap {
         m.name = text(b);
         m.visited = b.getInt();
         m.bigStar = b.getInt();
-        m.toadsDone = b.getInt();
-        m.toads = ints(b);
+        m.toads = new Toad[b.getInt()];
+        for (int i = 0; i < m.toads.length; i++) {
+            Toad t = m.toads[i] = new Toad();
+            t.kind = (char) b.getInt();
+            t.many = b.getInt();
+            t.when = rules(b);
+        }
         m.cards = ints(b);
         m.links = new int[b.getInt()][];
         for (int i = 0; i < m.links.length; i++) m.links[i] = new int[] {b.getInt(), b.getInt()};

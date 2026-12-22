@@ -15,6 +15,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1431,9 +1432,9 @@ final class LevelHud {
             for (LevelMap.Person p : r.people.values()) k = 31 * k + (p.matters(state) ? 1 : 0);
             k = 31 * k + (heals(r) ? 1 : 0);
         }
-        for (int f : m.toads) k = 31 * k + (state.flag(f) ? 1 : 0);
+        for (LevelMap.Toad t : m.toads) k = 31 * k + (t.matters(state) ? 1 : 0);
         for (int f : m.cards) k = 31 * k + (state.flag(f) ? 1 : 0);
-        return 31 * k + (state.flag(m.toadsDone) ? 1 : 0) + (state.flag(m.bigStar) ? 2 : 0);
+        return 31 * k + (state.flag(m.bigStar) ? 1 : 0);
     }
 
     private void open(Canvas c, float x, float y, float w, float h) {
@@ -1839,8 +1840,9 @@ final class LevelHud {
     }
 
     private void stampCounters(Scene s, float u) {
-        int[] spots = new int[2], things = new int[2], toads = {0, s.map.toads.length};
-        String squad = "Bln.0";
+        int[] spots = new int[2], things = new int[2];
+        Map<String, int[]> all = new LinkedHashMap<>();
+        all.put(SPOT, spots);
         for (LevelMap.Room r : s.map.rooms) {
             for (LevelMap.Mark m : r.marks) {
                 int[] n = m.kind == LevelMap.SPOT ? spots : m.kind == LevelMap.THING ? things : null;
@@ -1848,22 +1850,23 @@ final class LevelHud {
                 n[1]++;
                 if (state.flag(m.flag)) n[0]++;
             }
-            for (Map.Entry<String, LevelMap.Person> p : r.people.entrySet())
-                if (p.getKey().startsWith("Rescue") && p.getKey().endsWith("Captain") && toad(p.getValue().kind) != null) squad = toad(p.getValue().kind);
         }
-        for (int f : s.map.toads) if (state.flag(f) || state.flag(s.map.toadsDone)) toads[0]++;
+        for (LevelMap.Toad t : s.map.toads) {
+            int[] n = all.computeIfAbsent(toad(t.kind), k -> new int[2]);
+            n[1] += t.many;
+            if (t.matters(state)) n[0] += t.many;
+        }
+        all.put(UNKNOWN, things);
         boolean card = false;
         for (int f : s.map.cards) card |= spoilers && !state.flag(f);
-        String[] icon = {SPOT, squad, UNKNOWN};
-        int[][] all = {spots, toads, things};
-        int rows = 0;
-        for (int[] n : all) if (n[1] > 0) rows++;
+        all.values().removeIf(n -> n[1] == 0);
+        int rows = all.size();
         float left = right() - side(), room = bottom() - LEVEL_Y - foot(s, u) - 52, small = Math.min(1, room / COUNTERS), gap = Math.min(COUNTERS / 3, room / Math.max(rows, 1)), middle = LEVEL_Y + 14 + room / 2, y = middle - gap * (rows - 1) / 2, wide = (card ? side() - 140 : side() - 24) - 82;
-        for (int i = 0; i < 3; i++) {
-            if (all[i][1] == 0) continue;
-            if (i == 0) stampSpot(s, (left + 48) * u, y * u, gap * .62f * u);
-            else stamp(s.art.get(icon[i]), (left + 48) * u, y * u, gap * .95f * u, .5f, paint);
-            Bitmap b = text(all[i][0] + "/" + all[i][1], 0xFFFFFF, 0);
+        for (Map.Entry<String, int[]> k : all.entrySet()) {
+            int[] n = k.getValue();
+            if (n == spots) stampSpot(s, (left + 48) * u, y * u, gap * .62f * u);
+            else stamp(s.art.get(k.getKey()), (left + 48) * u, y * u, gap * .95f * u, .5f, paint);
+            Bitmap b = text(n[0] + "/" + n[1], 0xFFFFFF, 0);
             if (b != null) stamp(b, (left + 82) * u, y * u, tall(Math.min(50, .95f * gap) * u, wide * u, b), 0, paint);
             y += gap;
         }

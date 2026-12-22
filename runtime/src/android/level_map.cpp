@@ -461,6 +461,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg"},
     {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
     {"Fld_R1_RollGround", "KNP_01", "gf_r1_heistamp_flg gf_ext_tn_cafekinopio_talk !gf_ext_tn_r1_cafekinopio_swap"},
+    {"Fld_R1_StairsKinopio", "RescueRCKPinkCaptain", "@pink0 | @pink* !gf_r1_stairskinopio_flg"},
     {"Fld_R2_KinopioPants", "KNP_RED_Nude_KP", "gs_r2_rescuekinopio_flg=0"},
     {"Fld_R2_KinopioPants", "KNP_RED_Cloth_KP", "gs_r2_rescuekinopio_flg=1 | gs_r2_rescuekinopio_flg=3"},
     {"Fld_R2_KinopioTunic", "KNP_RED_Cloth_KT", "gf_r2_kinopiomovetunic_flg !gf_r2_goalstarmove_flg"},
@@ -519,6 +520,9 @@ constexpr Key kKeyPeople[] = {
     {"Fld_R3_MagmaEntrance", "RCK_Y11", "@yellow11"},
     {"Fld_R3_MagmaPond", "RCK_R40", "@red14"},
     {"Fld_V1_Theater", "RCK", "@yellow1"},
+    {"Fld_G2_BigTurnip", "RescueRCKYellowCaptain", "@yellow0 | @yellow* gs_g2_bigturnip_flg=0-1"},
+    {"Fld_O2_TogeEntrance", "RescueRCKBlueCaptain", "gf_o2_trainstopheard_flg gs_o2_railrepair_flg=0-1", 'B'},
+    {"Fld_GB_CircusTent", "RCKRedCaptainBall", "@red0"},
     {"Fld_G3_BasementKiller", "Dot_RCK", "@red17"},
     {"Fld_G3_KinopioGoal", "Dot_RCK", "@red17"},
     {"Fld_G3_LabRoom", "Dot_RCK", "@red17"},
@@ -582,13 +586,27 @@ struct Team {
     int size;
 };
 constexpr Team kTeams[] = {{"pink", "RCKPink", 4}, {"green", "RCKGreen", 7}, {"yellow", "RCKYellow", 12}, {"blue", "RCKBlue", 19}, {"red", "RCKRed", 21}};
+constexpr const char* kTeamKind = "VGYBR";
+
+struct Found {
+    const char* course;
+    int team, first, last;
+};
+constexpr Found kFound[] = {
+    {"R1", 0, 0, 0}, {"Y1", 0, 1, 1}, {"Y2", 0, 2, 2}, {"B2", 0, 3, 3}, {"B1", 1, 0, 6},
+    {"G2", 2, 0, 0}, {"V1", 2, 1, 1}, {"YB", 2, 2, 4}, {"Y4", 2, 5, 5}, {"V2", 2, 6, 10}, {"R3", 2, 11, 11},
+    {"O2", 3, 0, 0}, {"V2", 3, 1, 1}, {"BB", 3, 2, 16}, {"V4", 3, 17, 17}, {"O4", 3, 18, 18},
+    {"GB", 4, 0, 0}, {"OB", 4, 1, 13}, {"R3", 4, 14, 14}, {"R4", 4, 15, 16}, {"G3", 4, 17, 17}, {"G4", 4, 18, 19}, {"TN", 4, 20, 20},
+};
+constexpr int heads(int team, int member) { return team == 3 && member == 11 ? 6 : team == 4 && member == 3 ? 30 : 1; }
 
 int rescued(const std::string& name) {
     for (int t = 0; t < 5; t++) {
         size_t at = name.find(kTeams[t].spelled);
         if (at != 0 && (at != 6 || !starts(name, "Rescue"))) continue;
-        const std::string rest = name.substr(at + strlen(kTeams[t].spelled));
+        std::string rest = name.substr(at + strlen(kTeams[t].spelled));
         if (rest == "Captain") return kRescue + 64 * t;
+        if (rest.size() == 6 && !rest.compare(2, 2, "To")) rest.resize(2);
         if (rest.size() != 2 || !isdigit((uint8_t)rest[0]) || !isdigit((uint8_t)rest[1])) return -1;
         int n = std::stoi(rest);
         if (t == 3 && n > 10) n = n < 17 ? 11 : n - 5;
@@ -610,7 +628,11 @@ When rules(const std::string& when, Flag flag, Score score) {
         Rule r{-1, 1, 1};
         if (w[0] == '@') {
             for (int t = 0; t < 5; t++)
-                if (starts(w.substr(1), kTeams[t].name)) r = {kRescue + 64 * t + std::stoi(w.substr(1 + strlen(kTeams[t].name))), 0, 0};
+                if (starts(w.substr(1), kTeams[t].name)) {
+                    const std::string n = w.substr(1 + strlen(kTeams[t].name));
+                    r = n == "*" ? Rule{kRescue + 64 * t, 1, 1} : Rule{kRescue + 64 * t + std::stoi(n), 0, 0};
+                    for (int k = 1; n == "*" && k < kTeams[t].size; k++) out.back().push_back({kRescue + 64 * t + k, 1, 1});
+                }
         } else if (size_t is = w.find('='); is != std::string::npos) {
             size_t to = w.find('-', is);
             r = {score(w.substr(0, is)), std::stoi(w.substr(is + 1)), std::stoi(w.substr((to == std::string::npos ? is : to) + 1))};
@@ -858,15 +880,20 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
         for (const Placed& p : items[id])
             if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos) mark(Thing, p.at, things[id].count(p.name) ? things[id][p.name] : -1);
-        for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
+        constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM", "R"};
+        bool together = id == "Fld_OB_StartingStation";
+        for (const char* end : kGroups)
+            for (const Placed& p : people[id + end])
+                if (int n = rescued(p.name); n >= 0 && (n - kRescue) % 64 == 0) together = true;
+        for (const char* end : kGroups)
             for (const Placed& p : people[id + end]) {
                 if (std::any_of(room.people.begin(), room.people.end(), [&](const Person& o) { return o.name == p.name; })) continue;
                 Person who{p.name, person(p.id), {}};
-                if (int n = rescued(p.name); n >= 0) who.when = {{Rule{n, 0, 0}}};
+                if (int n = rescued(p.name); n >= 0 && (!together || (n - kRescue) % 64 == 0)) who.when = {{Rule{n, 0, 0}}};
                 for (const Key& k : kKeyPeople)
                     if (id == k.room && p.name == k.name) who.when = rules(k.when, flag, score), who.kind = k.kind ? k.kind : who.kind;
                 if (who.when.empty()) continue;
-                if (int team = who.when[0][0].what - kRescue; team >= 0) who.kind = "VGYBR"[team / 64];
+                if (int team = who.when[0][0].what - kRescue; team >= 0) who.kind = kTeamKind[team / 64];
                 if (!who.kind) who.kind = 'N';
                 room.people.push_back(std::move(who));
             }
@@ -934,14 +961,12 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     out.name = level_name(content + "/messages/" + language + "/WorldMap.msbt.lz", "Wld_Fld_" + course);
     out.visited = flag("gf_ext_visit_" + small);
     if (course[1] == 'B') out.bigStar = flag(std::string("gf_ext_get") + small[0] + "_penkistar");
-    if (course == "R1") {
-        for (const char* n : {"02", "03", "04"}) out.toads.push_back(flag(std::string("gf_r1_collectknp") + n + "_flg"));
-        out.toadsDone = flag("gf_ext_r1_finished_violetrescue");
-    }
-    if (course == "B1") {
-        for (const char* n : {"01", "02", "03", "04", "05", "06"}) out.toads.push_back(flag(std::string("gf_b1_rescue") + n));
-        out.toadsDone = flag("gf_ext_b1_finished_greenrescue");
-    }
+    for (const Found& f : kFound)
+        for (int n = f.first; course == f.course && n <= f.last; n++) {
+            Toad toad{kTeamKind[f.team], heads(f.team, n), {{{kRescue + 64 * f.team + n, 1, 3}}}};
+            if (course == "B1" && n > 0) toad.when.push_back({{flag("gf_b1_rescue0" + std::to_string(n)), 1, 1}});
+            out.toads.push_back(std::move(toad));
+        }
     out.cards.assign(cards.begin(), cards.end());
     return true;
 } catch (const std::exception&) {
@@ -980,8 +1005,10 @@ std::vector<uint8_t> pack(const Map& map) {
         for (AreaKind k : g.kinds) number(k);
     };
     string(map.name);
-    number((uint32_t)map.visited), number((uint32_t)map.bigStar), number((uint32_t)map.toadsDone);
-    list(map.toads), list(map.cards);
+    number((uint32_t)map.visited), number((uint32_t)map.bigStar);
+    number((uint32_t)map.toads.size());
+    for (const Toad& t : map.toads) number((uint32_t)(uint8_t)t.kind), number((uint32_t)t.many), rules(t.when);
+    list(map.cards);
     number((uint32_t)map.links.size());
     for (auto [a, b] : map.links) number((uint32_t)a), number((uint32_t)b);
     number((uint32_t)map.rooms.size());

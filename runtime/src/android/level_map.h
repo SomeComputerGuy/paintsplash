@@ -28,6 +28,11 @@ struct Healing {
     float at[3];
     When when;
 };
+struct Toad {
+    char kind;
+    int32_t many;
+    When when;
+};
 constexpr int32_t kScore = 60000, kRescue = 70000;
 struct Ground {
     float lo[3] = {}, hi[3] = {};
@@ -53,8 +58,9 @@ struct Map {
     std::string name;
     std::vector<Room> rooms;
     std::vector<std::pair<int, int>> links;
-    int32_t visited = -1, bigStar = -1, toadsDone = -1;
-    std::vector<int32_t> toads, cards;
+    int32_t visited = -1, bigStar = -1;
+    std::vector<Toad> toads;
+    std::vector<int32_t> cards;
 };
 bool load(const std::string& gameDir, const std::string& language, const std::string& course, float aspect, Map& out);
 std::vector<uint8_t> pack(const Map& map);
