@@ -22,7 +22,7 @@ namespace {
 enum class Op : uint16_t {
     BeginRenderPass, EndRenderPass, BindPipeline, BindDescriptorSets, BindVertexBuffers, BindIndexBuffer,
     SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
-    SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, PipelineBarrier, CopyImage, CopyImage2,
+    SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, DispatchIndirect, PipelineBarrier, CopyImage, CopyImage2,
     BlitImage, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
     WriteTimestamp, ClearAttachments, SetLineWidth, BeginQuery, EndQuery,
 };
@@ -112,6 +112,7 @@ struct PushConstants { VkPipelineLayout layout; VkShaderStageFlags stages; uint3
 struct Draw { uint32_t vertices, instances, firstVertex, firstInstance; };
 struct DrawIndexed { uint32_t indices, instances, firstIndex; int32_t vertexOffset; uint32_t firstInstance; };
 struct Dispatch { uint32_t x, y, z; };
+struct DispatchIndirect { VkBuffer buffer; VkDeviceSize offset; };
 struct PipelineBarrier { VkPipelineStageFlags src, dst; VkDependencyFlags deps; uint32_t mem, buf, img; };
 struct CopyImage { VkImage src; VkImageLayout srcLayout; VkImage dst; VkImageLayout dstLayout; uint32_t count; };
 struct BlitImage { VkImage src; VkImageLayout srcLayout; VkImage dst; VkImageLayout dstLayout; uint32_t count; VkFilter filter; };
@@ -245,6 +246,15 @@ void CmdDispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z) {
         vkCmdDispatch(cmd, x, y, z);
     } else {
         Writer w(Op::Dispatch, sizeof(Dispatch)); w.put(Dispatch{x, y, z});
+    }
+    prof_op_end(cmd);
+}
+void CmdDispatchIndirect(VkCommandBuffer cmd, VkBuffer buffer, VkDeviceSize offset) {
+    prof_op_begin(cmd, "dispatch", 0, 0);
+    if (!deferred(cmd)) {
+        vkCmdDispatchIndirect(cmd, buffer, offset);
+    } else {
+        Writer w(Op::DispatchIndirect, sizeof(DispatchIndirect)); w.put(DispatchIndirect{buffer, offset});
     }
     prof_op_end(cmd);
 }
@@ -527,6 +537,9 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::DrawIndexed: { auto v = r.get<DrawIndexed>(); vkCmdDrawIndexed(cmd, v.indices, v.instances, v.firstIndex, v.vertexOffset, v.firstInstance); g_crumb_pass.draws++; break; }
         case Op::Dispatch: { auto v = r.get<Dispatch>(); vkCmdDispatch(cmd, v.x, v.y, v.z);
             if (crumbs) crumb_mark(cmd, "dispatch %ux%ux%u", v.x, v.y, v.z);
+            break; }
+        case Op::DispatchIndirect: { auto v = r.get<DispatchIndirect>(); vkCmdDispatchIndirect(cmd, v.buffer, v.offset);
+            if (crumbs) crumb_mark(cmd, "dispatch (indirect)");
             break; }
         case Op::PipelineBarrier: { auto v = r.get<PipelineBarrier>(); auto m = r.array<VkMemoryBarrier>(v.mem);
             auto b = r.array<VkBufferMemoryBarrier>(v.buf); auto i = r.array<VkImageMemoryBarrier>(v.img);

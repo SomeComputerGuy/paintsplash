@@ -40,6 +40,7 @@ void CmdPushConstants(VkCommandBuffer, VkPipelineLayout, VkShaderStageFlags, uin
 void CmdDraw(VkCommandBuffer, uint32_t, uint32_t, uint32_t, uint32_t);
 void CmdDrawIndexed(VkCommandBuffer, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
 void CmdDispatch(VkCommandBuffer, uint32_t, uint32_t, uint32_t);
+void CmdDispatchIndirect(VkCommandBuffer, VkBuffer, VkDeviceSize);
 void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFlags, VkDependencyFlags,
                         uint32_t, const VkMemoryBarrier*, uint32_t, const VkBufferMemoryBarrier*,
                         uint32_t, const VkImageMemoryBarrier*);
@@ -84,6 +85,7 @@ void crumbs_report();
 #define vkCmdDraw gfx::rec::CmdDraw
 #define vkCmdDrawIndexed gfx::rec::CmdDrawIndexed
 #define vkCmdDispatch gfx::rec::CmdDispatch
+#define vkCmdDispatchIndirect gfx::rec::CmdDispatchIndirect
 #define vkCmdPipelineBarrier gfx::rec::CmdPipelineBarrier
 #define vkCmdCopyImage gfx::rec::CmdCopyImage
 #define vkCmdCopyImage2 gfx::rec::CmdCopyImage2

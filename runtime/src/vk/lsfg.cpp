@@ -21,6 +21,8 @@
 // the interpolated frame's position between the previous (0) and the new frame (1).
 #include "lsfg.h"
 
+#include "cut_guard.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -599,6 +601,7 @@ void build_passes() {
 
 void free_net() {
     if (!g.w) return;
+    cut::release();
     for (auto& t : g.texs) {
         if (t->view) vkDestroyImageView(R.device, t->view, nullptr);
         vmaDestroyImage(R.vma, t->img.image, t->img.alloc);
@@ -782,6 +785,11 @@ bool resize(uint32_t w, uint32_t h, VkImageView src) {
     if (R.props.limits.timestampComputeAndGraphics) VK_CHECK(vkCreateQueryPool(R.device, &qi, nullptr, &g.queries));
     g.srcView = src;
     build_passes();
+    std::vector<VkImageView> frames, made;
+    for (Tex* t : g.frames) frames.push_back(t->view);
+    for (auto& par : g.out)
+        for (int k = 0; k < g_cfg.multiplier - 1; k++) made.push_back(par[k]->view);
+    cut::resize(frames, made);
     g.frame = 0;
     g.fresh = true;
     LOG("[fg] network for %ux%u: %u levels, features %ux%u to %ux%u, %zu images", w, h, g.levels, dims(0).fw, dims(0).fh,
@@ -847,6 +855,11 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
             run(cmd, g.blend[s][par][k], k + 1, written, read);
             show.push_back(&g.out[par][k]->img);
         }
+    if (!show.empty()) {
+        std::vector<size_t> made;
+        for (size_t k = 0; k < show.size(); k++) made.push_back(par * show.size() + k);
+        cut::hold(cmd, s, (g.frame - 1) % kSlots, made);
+    }
     show.push_back(&g.frames[s]->img);
     if (g.queries) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g.queries, 2 * s + 1);
     g.frame++;
@@ -863,6 +876,7 @@ void destroy() { free_net(); }
 
 void unload() {
     free_net();
+    cut::destroy();
     for (Pipe& p : g_pipes) {
         if (p.pipe) vkDestroyPipeline(R.device, p.pipe, nullptr);
         if (p.layout) vkDestroyPipelineLayout(R.device, p.layout, nullptr);
