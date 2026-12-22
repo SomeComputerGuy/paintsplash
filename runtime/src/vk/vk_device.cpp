@@ -11,6 +11,7 @@
 #include <zlib.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -25,6 +26,7 @@
 #include <utility>
 
 #include "card_layout.h"
+#include "cut_top.h"
 #include "drc_arrival.h"
 #include "first_picture.h"
 #include "game_state.h"
@@ -1389,7 +1391,7 @@ void create_present_objects() {
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 40};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1742,6 +1744,14 @@ TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode,
 
 constexpr float kUpscaleSharpness = 0.5f;
 
+std::atomic<uint32_t> g_cut{0};
+std::array<float, 2> g_cut_missing{};
+float g_cut_white = 0;
+bool cut_slides() { return g_cut_missing[0] > 0 || g_cut_missing[1] > 0; }
+bool cut_on_top(const ScreenRect& tv, bool drcVisible) {
+    return (g_cut.load(std::memory_order_relaxed) & cut_top::kTop) && tv.w >= 0 && !drcVisible && R.tv.img.image && R.drc.img.image;
+}
+
 // the console's GamePad view while the game is on another screen, in its controller view (app option "TV picture
 // in the controller view"): the TV picture, whole, in the GamePad picture's place (the app dims it over that). Only
 // while the TV picture itself is not drawn here and the GamePad picture would be
@@ -1750,9 +1760,9 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}) {
     if (!scr.img.image) return;
-    float pc[8];
+    float pc[10];
     fit(r, aspect > 0 ? aspect : (float)scr.img.width / scr.img.height, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
@@ -1767,6 +1777,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     pc[5] = kUpscaleSharpness;
     pc[6] = scr.dark;
     pc[7] = edges ? 1.0f : 0.0f;
+    pc[8] = cut[0], pc[9] = cut[1];
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (!scr.view) scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
@@ -1830,11 +1841,14 @@ bool present_frame() {
     clear.color = {{0, 0, 0, 1}};
     const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
     const bool backdrop = backdrop_tv(g_tv_rect, g_drc_visible);
-    const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image;
-    const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (g_drc_visible && (bool)R.drc.img.image);
+    const bool cut = cut_on_top(g_tv_rect, g_drc_visible), drcVisible = g_drc_visible || cut;
+    const ScreenRect drcRect = cut ? g_tv_rect : g_drc_rect;
+    const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
     Screen& secondScr = backdrop ? R.tv : R.drc;
-    TrimRect tvPx = tvDrawn ? quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{}; TrimRect secondPx = secondDrawn ? quad_pixels(secondScr, g_drc_rect, g_sc.extent, 0, false) : TrimRect{};
-    const bool hideTv = tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true));
+    TrimRect secondPx = secondDrawn ? quad_pixels(secondScr, drcRect, g_sc.extent, 0, false) : TrimRect{};
+    const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(cut && !cut_slides() && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true)));
+    TrimRect tvPx = tvDrawn ? quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{};
+    const bool hideTv = !cut && tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true));
     std::vector<TrimRect> drawnPx;
     if (tvDrawn) drawnPx.push_back(tvPx); if (secondDrawn) drawnPx.push_back(secondPx);
     const bool covered = g_sc.passNoClear && trim_covers(drawnPx, TrimRect{0, 0, (int)g_sc.extent.width, (int)g_sc.extent.height});
@@ -1853,7 +1867,7 @@ bool present_frame() {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
         if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
-        else if (g_drc_visible) draw_screen(cmd, R.drc, g_drc_rect, g_sc.extent);
+        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, g_sc.extent, 0, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
         if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
     }
     vkCmdEndRenderPass(cmd);
@@ -1927,7 +1941,10 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         last = now - last > period * 2 ? now : last + period;
     }
     if (outdated.exchange(false, std::memory_order_acquire)) sc.stale = true;
-    bool tvInDrc = !tvPicture && g_drc_window_tv.load(std::memory_order_relaxed);
+    const uint32_t cut = tvPicture || !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
+    const bool paper = cut & cut_top::kTop;
+    bool tvInDrc = paper || (!tvPicture && g_drc_window_tv.load(std::memory_order_relaxed));
+    const bool around = (cut & cut_top::kSheet) && !tvInDrc && g_drc_shape.load(std::memory_order_relaxed) == 2 && g_drc_spread_aspect.load(std::memory_order_relaxed) <= 0;
     Screen& shown = tvPicture || tvInDrc ? R.tv : R.drc;
     if (!sc.window || !shown.img.image || !ensure_swapchain(sc, false)) return;
     (void)freeSems;
@@ -1971,9 +1988,10 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     idx = sc.acquiredIdx;
     g_extra_shown.fetch_add(1, std::memory_order_relaxed);
     prepare(shown.img, Use::SAMPLED);
+    if (around) prepare(R.tv.img, Use::SAMPLED);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
-    const bool covered = !tvPicture && !tvInDrc && g_drc_hidden.load(std::memory_order_relaxed);
+    const bool covered = !tvPicture && !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
     const uint32_t back = covered ? g_drc_back.load(std::memory_order_relaxed) : 0;
     const float made = g_drc_spread_aspect.load(std::memory_order_relaxed);
     const bool right = tvPicture || tvInDrc || card_layout::made_for(made, g_drc_spread_whole.load(std::memory_order_relaxed), (float)sc.extent.width, (float)sc.extent.height);
@@ -1985,6 +2003,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     }
     VkClearValue clear{};
     clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
+    if (!tvPicture && !covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = sc.pass;
     bi.framebuffer = sc.fbs[idx];
@@ -2003,8 +2022,9 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     } else if (!right && !covered) {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true);
     } else if (!covered) {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
-                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height));
+        if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2);
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, paper ? 2 : tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
+                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{});
     }
     }
     vkCmdEndRenderPass(cmd);
@@ -2211,7 +2231,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[8] = {0, 0, 1, 1, 0, 0, 0, 0};  // the whole window; already display encoded
+    float pc[10] = {0, 0, 1, 1};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -2574,17 +2594,22 @@ bool present_frame_fg() {
         drcRect = g_drc_rect;
         drcVisible = g_drc_visible;
     }
+    const bool cut = cut_on_top(tvRect, drcVisible);
+    if (cut) {
+        drcRect = tvRect;
+        drcVisible = true;
+    }
     const bool backdrop = backdrop_tv(tvRect, drcVisible);
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
     const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
-    const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn &&
+    const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn && !(cut && cut_slides()) &&
         trim_covers({quad_pixels(R.drc, drcRect, {w, h}, 0, false)},
                     quad_pixels(R.tv, tvRect, {w, h}, tvMode, true));
     if (g_comp.pipeline) {
         if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
-        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h});
-        if (hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
+        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h}, 0, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
+        if (hideTv && !cut) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
     }
     vkCmdEndRenderPass(cmd);
     FgJob job;
@@ -2604,7 +2629,7 @@ bool present_frame_fg() {
             steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
             generate = steps > 1;
         }
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, window, kUpscaleSharpness, generate && R.tv.img.image && tvRect.w >= 0 && !hideTv, steps);
+        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, window, kUpscaleSharpness, generate && R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut, steps);
         job.real = rp::real_slot((int)job.images.size());
         if (job.paced && !job.images.empty()) {
             const Image* real = job.images[job.images.size() > 1 ? job.real : 0];
@@ -2887,6 +2912,12 @@ void set_drc_spread(float aspect, bool whole) {
     g_drc_spread_aspect.store(aspect, std::memory_order_relaxed);
     g_drc_spread_whole.store(whole, std::memory_order_relaxed);
 }
+void set_cut(uint32_t parts, float missingLeft, float missingRight, float white) {
+    g_cut.store(parts, std::memory_order_relaxed);
+    g_cut_missing = {missingLeft, missingRight};
+    g_cut_white = white;
+}
+bool cut_full() { return g_cut.load(std::memory_order_relaxed) & cut_top::kFull; }
 void set_drc_hidden(bool hidden) { g_drc_hidden.store(hidden, std::memory_order_relaxed); }
 void set_drc_asleep(bool asleep) { g_drc_asleep.store(asleep, std::memory_order_relaxed); }
 bool drc_asleep() { return g_drc_asleep.load(std::memory_order_relaxed); }

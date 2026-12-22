@@ -107,6 +107,8 @@
     <string name="pad_lost_text">もう一度電源を入れると続けられます。</string>
     <string name="opt_drc_shape">下画面の表示</string>
     <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。</string>
+    <string name="opt_cut_top">切り取りを上画面に表示</string>
+    <string name="opt_cut_top_hint">切り取り中は、線をなぞる画面を上画面にフル解像度で表示します。オフにすると下画面のままです。</string>
     <string name="opt_level_map">コースマップ</string>
     <string name="opt_level_map_hint">プレイ中のコースのマップを下画面に表示します。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_all">マップにすべて表示</string>

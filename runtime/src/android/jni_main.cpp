@@ -24,6 +24,7 @@
 #include "../state_id.h"
 #include "../state_save_mark.h"
 #include "../crash_info.h"
+#include "../cut_top.h"
 #include "../drc_shown.h"
 #include "../drc_turn.h"
 #include "../level.h"
@@ -773,6 +774,7 @@ JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_phy
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
 JNI_FN(jfloat, drcScreen)(JNIEnv*, jclass) { return drc_shown::at(gfx::frames_finished()).screen; }
 JNI_FN(jint, drcFade)(JNIEnv*, jclass) { return (jint)drc_shown::at(gfx::frames_finished()).veil; }
+JNI_FN(jint, drcCut)(JNIEnv*, jclass) { return (jint)drc_shown::at(gfx::frames_finished()).cut; }
 JNI_FN(jint, drcCovered)(JNIEnv*, jclass) { return (jint)drc_shown::covered(); }
 JNI_FN(jint, levelEntry)(JNIEnv* env, jclass, jfloatArray out) {
     const level_entry::State s = drc_shown::at(gfx::frames_finished()).entry;
@@ -841,6 +843,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "distant_shadows") gfx::set_distant_shadows(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
+    else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "drc_window_fps") gfx::set_drc_window_fps(value);

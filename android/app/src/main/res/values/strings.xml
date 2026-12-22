@@ -109,6 +109,8 @@
     <string name="pad_lost_text">Switch it on again to go on playing.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
     <string name="opt_drc_shape_hint">Fit: 16:9 GamePad picture with bars. Stretch: fills the screen. Extend: fills the rest with game art.</string>
+    <string name="opt_cut_top">Cutouts on the top display</string>
+    <string name="opt_cut_top_hint">While cutting out, the game picture you draw on is on the top screen at full resolution. Off: it stays on the bottom screen.</string>
     <string name="opt_level_map">Level map</string>
     <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
     <string name="opt_level_map_all">Show everything on the map</string>

@@ -107,6 +107,8 @@
     <string name="pad_lost_text">Riaccendilo per continuare a giocare.</string>
     <string name="opt_drc_shape">Forma dello schermo inferiore</string>
     <string name="opt_drc_shape_hint">Adatta: immagine del GamePad in 16:9 con bande. Allunga: riempie lo schermo. Estendi: riempie il resto con grafica del gioco.</string>
+    <string name="opt_cut_top">Ritagli sullo schermo superiore</string>
+    <string name="opt_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è sullo schermo superiore a piena risoluzione. Disattivato: resta sullo schermo inferiore.</string>
     <string name="opt_level_map">Mappa del livello</string>
     <string name="opt_level_map_hint">Mostra una mappa del livello sullo schermo inferiore mentre giochi. Disattivato: il logo del gioco.</string>
     <string name="opt_level_map_all">Mostra tutto sulla mappa</string>

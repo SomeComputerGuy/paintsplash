@@ -57,6 +57,7 @@ final class DrcExtend {
 
     private static final float MAP_FADE = 0.4f, AT_ONCE = 100f;
     private static final int NONE = 0, FADING = 1, WHOLE = 2;
+    private static final int CUT_BEFORE = 1, CUT_SHEET = 2;
 
     static float ease(float t) {
         t = Math.max(0f, Math.min(1f, t));
@@ -728,7 +729,7 @@ final class DrcExtend {
             c.restoreToCount(layer);
         }
 
-        private boolean behind;
+        private boolean behind, cutSheet;
 
         @Override
         public void onVisibilityAggregated(boolean visible) {
@@ -898,6 +899,11 @@ final class DrcExtend {
             if (o == null) o = DrcExtend.layout(w, h);
             long now = SystemClock.uptimeMillis();
             float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), read = Native.drcScreen();
+            int cut = Native.drcCut();
+            boolean sheet = (cut & CUT_SHEET) != 0, cutTurns = sheet != cutSheet;
+            cutSheet = sheet;
+            if (sheet) read = -1;
+            else if ((cut & CUT_BEFORE) != 0) read = cover(screen) ? 0 : screen;
             int passed = settings.passed(), fade = passed != 0 && now - last < PASSED_MS ? passed : Native.drcFade();
             boolean entered = levelEntry.active();
             levelEntry.step();
@@ -913,7 +919,7 @@ final class DrcExtend {
                 screen = read;
                 if (!cover(read)) behindCover = read;
                 motion.plain = arriving || (Native.gameState & Native.STATE_WORLD_MAP) != 0;
-                motion.step(read, black || fresh ? AT_ONCE : dt, t);
+                motion.step(read, black || fresh || cutTurns ? AT_ONCE : dt, t);
                 fresh = false;
             }
             int title = Native.drcTitle();
@@ -934,8 +940,8 @@ final class DrcExtend {
             scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
             uniforms(shader, scrollX, scrollY);
             float curtained = curtain.step(curtain.down() && settings.drawn(), now);
-            if (motion.shown < 1 && motion.bands == 0 && curtained > 0) drawCurtain(c, curtained, 0, veil);
-            if (motion.shown < 1 && motion.bands > 0) {
+            if (motion.shown < 1 && motion.bands == 0 && curtained > 0 && !sheet) drawCurtain(c, curtained, 0, veil);
+            if (motion.shown < 1 && motion.bands > 0 && !sheet) {
                 float aspect = Native.drcPictureAspect(), wide = 16f / 9f;
                 DrcShape.pictureRect(DrcShape.FIT, lastAspect == 0 || Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
                 lastAspect = aspect;

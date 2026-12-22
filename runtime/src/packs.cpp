@@ -20,6 +20,7 @@
 #include <unordered_map>
 
 #include "disc/crypto.h"
+#include "cut_top.h"
 #include "drc_cards.h"
 #include "drc_shapes.h"
 #include "drc_turn.h"
@@ -565,6 +566,7 @@ void init(const std::string& gameDir) {
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
+    builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;

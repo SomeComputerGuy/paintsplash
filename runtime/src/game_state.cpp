@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "cut_top.h"
 #include "drc_fade.h"
 #include "drc_screen.h"
 #include "one_picture.h"
@@ -19,7 +20,7 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine | kCardsLeaving); }
+uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine | kCardsLeaving | kCutTop); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
@@ -79,6 +80,7 @@ void on_swap() {
     g_frames.fetch_add(1, std::memory_order_relaxed);
     uint32_t s = read();
     if (settings_button::on_swap(s)) s |= kSettings;
+    if (cut_top::next().parts & cut_top::kTop) s |= cut_step() ? kCutTop | kCutLine : kCutTop;
     if (drc_fade::next()) s |= kFading;
     if (settings_button::scene() == 'C') s |= kWorldMap;
     uint32_t before = g_now.exchange(s, std::memory_order_relaxed);

@@ -734,10 +734,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (a == MotionEvent.ACTION_DOWN) {
                 if (touchPointer != -1) return true;
                 float down = DrcShape.touch(pic, Native.drcTitleIcon(), e.getX(0), e.getY(0), uv);
-                if (down < 0) return false;
-                touchDown = down;
+                if (down < 0 && !activity.cutOnTop()) return false;
+                touchDown = Math.max(0, down);
                 touchPointer = e.getPointerId(0);
-                sendTouch(true, uv[0], uv[1]);
+                sendTouch(true, Math.max(0, Math.min(1, uv[0])), Math.max(0, Math.min(1, uv[1])));
                 return true;
             }
             if (touchPointer == -1) return false;
@@ -760,6 +760,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private void sendTouch(boolean down, float tx, float ty) {
             lastX = tx; lastY = ty;
             Native.setDrcTouch(down, tx, ty);
+            activity.touchBelow(down, tx, ty);
             float pa16 = Native.drcPictureAspect(), kx = pa16 > 16f / 9f ? pa16 / (16f / 9f) : 1f,
                     ky = pa16 > 0.1f && pa16 < 16f / 9f ? (16f / 9f) / pa16 : 1f;
             ControlsView.fingerX = (tx - 0.5f) * kx + 0.5f;

@@ -21,6 +21,8 @@ final class Pictures {
 
     boolean one() { return own == ONE || tv == ONE; }
 
+    boolean cutsSwap() { return own == GAME && padOn == SECOND; }
+
     static boolean second(boolean builtIn, boolean single, boolean onTv) { return builtIn && !single && !onTv; }
 
     static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean padJoined, boolean gameJoined, boolean single, int tvRole) {

@@ -230,6 +230,7 @@ static float surface_scale(const Surface* s) {
     resscale::Which which = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth);
     if (which == resscale::Which::Tv) return resolution_scale();
     if (which == resscale::Which::None) return 1.0f;
+    if (cut_full()) return clamp_scale(g_res_setting * 720 / 480);
     return resscale::effective(g_drc_mode.load(std::memory_order_relaxed), s->width, s->height,
                                  g_drc_phys_snap >> 16, g_drc_phys_snap & 0xFFFF, g_drc_letterboxed_snap);
 }

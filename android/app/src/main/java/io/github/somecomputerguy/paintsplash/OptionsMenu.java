@@ -1388,6 +1388,8 @@ final class OptionsMenu extends Dialog {
                 toggle(R.string.opt_level_map_all, R.string.opt_level_map_all_hint, LevelHud.all(a.prefs), on -> a.setLevelMap(LevelHud.ALL, on));
             }
         }
+        if (a.cutTopApplies())
+            toggle(R.string.opt_cut_top, R.string.opt_cut_top_hint, a.cutTopSetting(), a::setCutTop);
         if (bottom && a.drcShapeSetting() != DrcShape.EXTEND)
             choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
         choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);

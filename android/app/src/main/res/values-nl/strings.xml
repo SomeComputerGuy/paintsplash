@@ -103,6 +103,8 @@
     <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
     <string name="opt_drc_shape_hint">Passend: GamePad-beeld in 16:9 met balken. Uitrekken: vult het scherm. Uitbreiden: vult de rest met spelafbeeldingen.</string>
+    <string name="opt_cut_top">Uitknippen op het bovenste scherm</string>
+    <string name="opt_cut_top_hint">Tijdens het uitknippen staat het beeld waarop je tekent in volle resolutie op het bovenste scherm. Uit: het blijft op het onderste scherm.</string>
     <string name="opt_level_map">Levelkaart</string>
     <string name="opt_level_map_hint">Toont tijdens het spelen een kaart van het level op het onderste scherm. Uit: het logo van het spel.</string>
     <string name="opt_level_map_all">Alles op de kaart tonen</string>

@@ -84,6 +84,7 @@ final class Native {
     static native void setDrcBack(int rgb);
     static native int drcFade();
     static native int drcCovered();
+    static native int drcCut();
     static native int levelEntry(float[] circleFoldTearTravel);
     static native String[] levelSceneLayers(String gameDir, String level);
     static native byte[] levelSceneTexture(String gameDir, String layer, boolean torn, int[] size);
@@ -135,7 +136,7 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
-    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_OFF_TV_OURS = 16384, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536;
+    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_OFF_TV_OURS = 16384, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536, STATE_CUT_TOP = 131072;
     static volatile int gameState;
 
     @SuppressWarnings("unused")

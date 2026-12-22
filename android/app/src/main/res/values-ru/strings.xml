@@ -107,6 +107,8 @@
     <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
     <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
+    <string name="opt_cut_top">Вырезание на верхнем экране</string>
+    <string name="opt_cut_top_hint">Во время вырезания картинка, на которой вы рисуете, показана на верхнем экране в полном разрешении. Выкл.: она остаётся на нижнем экране.</string>
     <string name="opt_level_map">Карта уровня</string>
     <string name="opt_level_map_hint">Показывает карту уровня на нижнем экране во время игры. Выкл.: логотип игры.</string>
     <string name="opt_level_map_all">Показывать на карте всё</string>

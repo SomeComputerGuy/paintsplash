@@ -1870,6 +1870,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("title_once", titleOnce() ? 1 : 0);
     }
 
+    boolean cutTopSetting() { return prefs.getBoolean("cut_top", true); }
+
+    boolean cutTopApplies() { return drcDisplay != null && wantedPictures().cutsSwap(); }
+
+    void setCutTop(boolean on) {
+        prefs.edit().putBoolean("cut_top", on).apply();
+        sendCutTop();
+    }
+
+    private void sendCutTop() { Native.setOption("cut_top", pictures != null && pictures.cutsSwap() && !tvShows() && SafeStart.used("cut_top", cutTopSetting()) ? 1 : 0); }
+
+    boolean cutOnTop() { return (Native.gameState & Native.STATE_CUT_TOP) != 0; }
+
     boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false, drcDisplay.remote()); }
 
     void setLevelMap(String key, boolean on) {
@@ -1908,7 +1921,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 (Native.gameState & (wanted.one() ? Native.STATE_OFF_TV : Native.STATE_OFF_TV_OURS)) != 0);
         if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
         tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
-        if (libraryLoaded) sendDrcShape();
+        if (libraryLoaded) {
+            sendDrcShape();
+            sendCutTop();
+        }
         int pad = pictures.padWindow(started, resumed), art = pictures.artWindow(started, resumed);
         drcDisplay.show(pad == Pictures.SECOND ? second : pad == Pictures.TV ? tv : null, art == Pictures.SECOND ? second : art == Pictures.TV ? tv : null);
         if (!pictures.equals(was)) tvShown();
@@ -1923,6 +1939,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean touchPage() {
+        if (cutOnTop() && (Native.gameState & Native.STATE_CUT_LINE) != 0) return true;
         return checkOneDisplay() && (Native.gameState & (Native.STATE_GAME_MENU | Native.STATE_CHOOSING | Native.STATE_LOOKING | Native.STATE_CARDS_LEAVING)) != 0;
     }
 
@@ -1942,7 +1959,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float W = down ? tvOutput.width() : surfaceW, H = down ? tvOutput.height() : surfaceH;
         RectF full = new RectF(0, 0, W, H);
         boolean dark = ownShows() == Pictures.DARK;
-        padShown = Pictures.padPicture(shown, Native.gameState, Native.STATE_OFF_TV);
+        boolean cut = cutOnTop() && shown == Pictures.GAME && !tvShows();
+        padShown = !cut && Pictures.padPicture(shown, Native.gameState, Native.STATE_OFF_TV);
         surface.setVisibility(dark ? View.INVISIBLE : View.VISIBLE);
         offTv = oneDisplay && (Native.gameState & Native.STATE_OFF_TV) != 0;
         controls.setDrcBackdrop(screenRemote());
@@ -1958,8 +1976,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
         if (shownDrc != null && shown != Pictures.GAME && (!tvShows() || down)) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
         if (down && drc != null) drc = new RectF(drc.left * surfaceW / W, drc.top * surfaceH / H, drc.right * surfaceW / W, drc.bottom * surfaceH / H);
-        controls.setDrcRect(drc == null ? null : fit(drc, DRC_ASPECT));
-        controls.setTvRect(dark || tv.right < 0 ? null : fit(tv, TV_ASPECT));
+        padShown |= cut;
+        controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc == null ? null : fit(drc, DRC_ASPECT));
+        controls.setTvRect(dark || cut || tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(SafeStart.used("perf_hud", prefs.getBoolean("perf_hud", false)));
         controls.setPerfItems(prefs.getInt("perf_items", PerfLine.ALL));
         loadButtonMap();
@@ -2036,6 +2055,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pointerRuns = resumed && pointer.runs();
         if (pointer.visible != shown || pointer.down != was) pushInput();
         if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
+    }
+
+    void touchBelow(boolean down, float x, float y) {
+        if (controls == null) return;
+        boolean cut = cutOnTop();
+        if (cut) {
+            float[] start = down || !pointer.line ? null : Native.cutStart();
+            pointer.put(start != null ? start : new float[] {x, y});
+        }
+        if (!pointerRuns) controls.setPointer(down && cut, down, x, y);
     }
 
     void showMenuChoice() {

@@ -68,6 +68,8 @@ void set_tv_aspect(int mode);
 int tv_aspect();
 void set_drc_shape(int shape);
 void set_drc_spread(float aspect, bool whole);
+void set_cut(uint32_t parts, float missingLeft, float missingRight, float white);
+bool cut_full();
 void set_drc_hidden(bool hidden);
 void set_drc_asleep(bool asleep);
 bool drc_asleep();

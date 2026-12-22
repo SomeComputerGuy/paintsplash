@@ -107,6 +107,8 @@
     <string name="pad_lost_text">Vuelve a encenderlo para seguir jugando.</string>
     <string name="opt_drc_shape">Forma de la pantalla inferior</string>
     <string name="opt_drc_shape_hint">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla. Ampliar: llena el resto con arte del juego.</string>
+    <string name="opt_cut_top">Recortes en la pantalla superior</string>
+    <string name="opt_cut_top_hint">Al recortar, la imagen en la que dibujas está en la pantalla superior a resolución completa. Desactivado: sigue en la pantalla inferior.</string>
     <string name="opt_level_map">Mapa del nivel</string>
     <string name="opt_level_map_hint">Muestra un mapa del nivel en la pantalla inferior mientras juegas. Desactivado: el logotipo del juego.</string>
     <string name="opt_level_map_all">Mostrar todo en el mapa</string>

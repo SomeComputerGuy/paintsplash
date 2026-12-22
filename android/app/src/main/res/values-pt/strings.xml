@@ -103,6 +103,8 @@
     <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
     <string name="opt_drc_shape">Forma do ecrã inferior</string>
     <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo.</string>
+    <string name="opt_cut_top">Recortes no ecrã superior</string>
+    <string name="opt_cut_top_hint">Durante um recorte, a imagem em que desenha está no ecrã superior em resolução total. Desativado: fica no ecrã inferior.</string>
     <string name="opt_level_map">Mapa do nível</string>
     <string name="opt_level_map_hint">Mostra um mapa do nível no ecrã inferior enquanto jogas. Desligado: o logótipo do jogo.</string>
     <string name="opt_level_map_all">Mostrar tudo no mapa</string>

@@ -107,6 +107,8 @@
     <string name="pad_lost_text">Schalte ihn wieder ein, um weiterzuspielen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
     <string name="opt_drc_shape_hint">Anpassen: GamePad-Bild in 16:9 mit Balken. Strecken: füllt den Bildschirm. Erweitern: füllt den Rest mit Spielgrafik.</string>
+    <string name="opt_cut_top">Ausschneiden oben anzeigen</string>
+    <string name="opt_cut_top_hint">Beim Ausschneiden ist das Bild, auf dem du zeichnest, in voller Auflösung auf dem oberen Bildschirm. Aus: Es bleibt auf dem unteren Bildschirm.</string>
     <string name="opt_level_map">Levelkarte</string>
     <string name="opt_level_map_hint">Zeigt beim Spielen eine Karte des Levels auf dem unteren Bildschirm. Aus: das Logo des Spiels.</string>
     <string name="opt_level_map_all">Alles auf der Karte zeigen</string>
