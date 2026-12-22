@@ -92,6 +92,7 @@ final class DrcExtend {
     }
 
     static final float LABEL_FADE = 0.25f;
+    static final int SPACE_KEY = 10;
     static final float[][] CONFETTI_DRAWS = confetti();
 
     static float[][] confetti() {
@@ -102,6 +103,8 @@ final class DrcExtend {
         }
         return d;
     }
+
+    static float spaceShift(float scrollTex, float scale, float period) { return (scrollTex / scale) % period; }
 
     static float openTarget(float screen) { return cover(screen) && withButton(screen) ? 1 : 0; }
 
@@ -356,9 +359,12 @@ final class DrcExtend {
         private final Settings settings;
         private boolean settingsHere, settingsDown, buttonBelow;
         private final RectF top = new RectF();
-        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint();
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(), cacheFill = new Paint();
+        private final android.graphics.RenderNode space = new android.graphics.RenderNode("extend-space");
+        private final float[] spaceKey = new float[SPACE_KEY], lastKey = new float[SPACE_KEY], recorded = new float[SPACE_KEY];
+        private float scrollX, scrollY;
         private final RectF at = new RectF();
-        private android.graphics.RuntimeShader shader;
+        private android.graphics.RuntimeShader shader, cacheShader;
         private Layout o;
         private long start, last;
         private int pointer = -1;
@@ -374,7 +380,9 @@ final class DrcExtend {
         void show(Art art, MenuArt.Art button, float[] picture) {
             if (art == null || picture == null) {
                 a = null;
-                shader = null;
+                shader = cacheShader = null;
+                cacheFill.setShader(null);
+                space.discardDisplayList();
                 motion.reset();
                 end();
                 setVisibility(GONE);
@@ -383,16 +391,22 @@ final class DrcExtend {
             if (art != a) {
                 a = art;
                 motion.reset();
-                shader = new android.graphics.RuntimeShader(MenuArt.SHADER);
-                shader.setInputShader("tint", MenuArt.SpaceDrawable.tiled(art.space.tint));
-                shader.setInputShader("mask", MenuArt.SpaceDrawable.tiled(art.space.mask));
-                fill.setShader(shader);
+                fill.setShader(shader = shader(art.space));
+                cacheFill.setShader(cacheShader = shader(art.space));
+                space.discardDisplayList();
                 start = last = SystemClock.uptimeMillis();
             }
             look = button;
             System.arraycopy(picture, 0, pic, 0, 4);
             setVisibility(VISIBLE);
             invalidate();
+        }
+
+        private static android.graphics.RuntimeShader shader(MenuArt.Space s) {
+            android.graphics.RuntimeShader r = new android.graphics.RuntimeShader(MenuArt.SHADER);
+            r.setInputShader("tint", MenuArt.SpaceDrawable.tiled(s.tint));
+            r.setInputShader("mask", MenuArt.SpaceDrawable.tiled(s.mask));
+            return r;
         }
 
         @Override
@@ -486,12 +500,16 @@ final class DrcExtend {
             if (motion.shown <= 0 && pointer != -1) end();
             colour(a.space, motion.rainbow, t - motion.rainbowFrom, colours);
             float scale = a.space.tint.getWidth() / (TILE * o.r), light = lerp(LIGHT_BLUE, LIGHT_RAINBOW, ease(motion.rainbow));
-            shader.setFloatUniform("a1", colours[0], colours[1], colours[2]);
-            shader.setFloatUniform("a2", colours[3], colours[4], colours[5]);
+            System.arraycopy(spaceKey, 0, lastKey, 0, SPACE_KEY);
+            System.arraycopy(colours, 0, spaceKey, 0, 6);
+            spaceKey[6] = light;
+            spaceKey[7] = scale;
+            spaceKey[8] = w;
+            spaceKey[9] = h;
             float frame = t * FPS, u = -a.space.dx * frame, v = -a.space.dy * frame;
-            shader.setFloatUniform("scroll", (u - (float) Math.floor(u)) * a.space.tint.getWidth(), (v - (float) Math.floor(v)) * a.space.tint.getHeight());
-            shader.setFloatUniform("scale", scale);
-            shader.setFloatUniform("light", light);
+            scrollX = (u - (float) Math.floor(u)) * a.space.tint.getWidth();
+            scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
+            uniforms(shader, scrollX, scrollY);
             if (motion.shown < 1) {
                 c.save();
                 c.clipOutRect(pic[0], pic[1], pic[0] + pic[2], pic[1] + pic[3]);
@@ -508,7 +526,34 @@ final class DrcExtend {
         }
 
         private void drawSpace(Canvas c) {
-            c.drawRect(0, 0, getWidth(), getHeight(), fill);
+            int tw = a.space.tint.getWidth(), th = a.space.tint.getHeight();
+            boolean still = java.util.Arrays.equals(spaceKey, lastKey) && tw == a.space.mask.getWidth() && th == a.space.mask.getHeight();
+            if (!still || !c.isHardwareAccelerated()) {
+                c.drawRect(0, 0, getWidth(), getHeight(), fill);
+                return;
+            }
+            float scale = spaceKey[7], pw = tw / scale, ph = th / scale;
+            if (!space.hasDisplayList() || !java.util.Arrays.equals(recorded, spaceKey)) {
+                int cw = (int) Math.ceil(getWidth() + pw), ch = (int) Math.ceil(getHeight() + ph);
+                uniforms(cacheShader, 0, 0);
+                space.setPosition(0, 0, cw, ch);
+                space.setUseCompositingLayer(true, null);
+                space.beginRecording().drawRect(0, 0, cw, ch, cacheFill);
+                space.endRecording();
+                System.arraycopy(spaceKey, 0, recorded, 0, SPACE_KEY);
+            }
+            c.save();
+            c.translate(-spaceShift(scrollX, scale, pw), -spaceShift(scrollY, scale, ph));
+            c.drawRenderNode(space);
+            c.restore();
+        }
+
+        private void uniforms(android.graphics.RuntimeShader s, float x, float y) {
+            s.setFloatUniform("a1", spaceKey[0], spaceKey[1], spaceKey[2]);
+            s.setFloatUniform("a2", spaceKey[3], spaceKey[4], spaceKey[5]);
+            s.setFloatUniform("scroll", x, y);
+            s.setFloatUniform("scale", spaceKey[7]);
+            s.setFloatUniform("light", spaceKey[6]);
         }
 
         private void drawCover(Canvas c, float t) {
