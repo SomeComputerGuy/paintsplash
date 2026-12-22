@@ -89,9 +89,22 @@ final class LevelHud {
     private static final class Marker {
         Bitmap icon, count;
         Paint paint;
-        boolean spot, heart, faint;
+        boolean spot, exit, heart, faint;
         float x, y, tall, reach, turn, shownX = LOST, shownY, strength;
         int n, storey;
+
+        float nowX() { return exit && shownX != LOST ? shownX : x; }
+
+        float nowY() { return exit && shownX != LOST ? shownY : y; }
+
+        float outX() { return (float) Math.cos(Math.toRadians(turn - 45)); }
+
+        float outY() { return (float) Math.sin(Math.toRadians(turn - 45)); }
+
+        float back(float px, float py, float gap) {
+            float dx = px - nowX(), dy = py - nowY(), far = dx * dx + dy * dy, along = dx * outX() + dy * outY();
+            return far >= gap * gap ? 0 : along + (float) Math.sqrt(along * along - far + gap * gap);
+        }
     }
 
     private final MainActivity activity;
@@ -1556,6 +1569,7 @@ final class LevelHud {
             if (m.kind == LevelMap.EXIT) {
                 Marker k = marker(s.art.get(EXIT), x, y, 26 * u, .5f, .5f);
                 k.turn = 135 - Math.round(m.angle / 45) * 45;
+                k.exit = true;
                 markers.add(k);
             }
             if (m.kind == LevelMap.THING && shown[2] && spoilers && !got) markers.add(marker(s.art.get(UNKNOWN), x, y, 54 * u, .6f, .95f));
@@ -1604,11 +1618,15 @@ final class LevelHud {
                 k.y = y;
                 k.faint = true;
             }
-            for (int i = 0; i < markers.size() && k.icon == s.art.get(EXIT); i++) {
+            for (int i = 0; i < markers.size() && k.exit; i++) {
                 Marker o = markers.get(i);
-                if (!o.spot || Math.hypot(o.x - k.x, o.y - k.y) >= .8f * PIN * u) continue;
-                k.x = o.x + (float) Math.cos(Math.toRadians(k.turn - 45)) * .8f * PIN * u;
-                k.y = o.y + (float) Math.sin(Math.toRadians(k.turn - 45)) * .8f * PIN * u;
+                float gap = (k.tall + o.tall) / 2, edge = k.tall / 2;
+                if (!o.spot || Math.hypot(o.x - k.x, o.y - k.y) >= gap) continue;
+                k.x = Math.max(edge, Math.min(p.image.getWidth() - edge, o.x + k.outX() * gap));
+                k.y = Math.max(edge, Math.min(p.image.getHeight() - edge, o.y + k.outY() * gap));
+                float back = k.back(o.x, o.y, gap);
+                o.x -= k.outX() * back;
+                o.y -= k.outY() * back;
             }
             if (k.spot && k.n > 1) {
                 k.tall *= 1.25f;
@@ -1757,7 +1775,8 @@ final class LevelHud {
             float x = k.x, y = k.y, room = HEAD * u + k.reach;
             boolean near = mx != LOST && Math.hypot(x - hx, y - hy) < room;
             if (near || i >= markers.size()) {
-                for (int turn = 0; turn < 4; turn++) {
+                float edge = i < markers.size() ? k.reach : .6f * k.tall;
+                for (int turn = 0; turn < 6; turn++) {
                     float far = (float) Math.hypot(x - hx, y - hy);
                     if (mx != LOST && far < room) {
                         x = far < 1 ? hx : hx + (x - hx) * room / far;
@@ -1765,16 +1784,21 @@ final class LevelHud {
                     }
                     for (int j = 0; j < all; j++) {
                         Marker o = any(j);
-                        if (o == k) continue;
-                        float gap = .85f * (k.reach + o.reach), d = (float) Math.hypot(x - o.x, y - o.y);
+                        if (o == k || (k.exit ? o.exit : turn > 3 && !o.exit)) continue;
+                        if (o.exit && turn < 2) {
+                            float back = o.back(x, y, (k.tall + o.tall) / 2);
+                            x -= o.outX() * back;
+                            y -= o.outY() * back;
+                            continue;
+                        }
+                        float gap = o.exit ? (k.tall + o.tall) / 2 : .85f * (k.reach + o.reach), d = (float) Math.hypot(x - o.nowX(), y - o.nowY());
                         if (d >= gap || d < 1) continue;
-                        x += (x - o.x) * (gap - d) / d;
-                        y += (y - o.y) * (gap - d) / d;
+                        x += (x - o.nowX()) * (gap - d) / d;
+                        y += (y - o.nowY()) * (gap - d) / d;
                     }
+                    x = Math.max(edge, Math.min(p.image.getWidth() - edge, x));
+                    y = Math.max(edge, Math.min(p.image.getHeight() - edge, y));
                 }
-                float edge = i < markers.size() ? k.reach : .6f * k.tall;
-                x = Math.max(edge, Math.min(p.image.getWidth() - edge, x));
-                y = Math.max(edge, Math.min(p.image.getHeight() - edge, y));
             }
             if (k.shownX == LOST) {
                 k.shownX = x;
