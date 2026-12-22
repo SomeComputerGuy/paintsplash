@@ -1148,6 +1148,7 @@ static const bool g_use_key_digest = !getenv("PAINTSPLASH_KEY_DIGEST") || atoi(g
 static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const Shader* vs = nullptr) {
     const uint32_t start = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
     const uint32_t addr = regs[start], size = regs[start + 1];
+    if (regs != gx2::regs()) return get_shader_uncached(regs, vertex, fs, fsKey, vertex ? PsLink{} : ps_link(regs, vs));
     // nothing shader-relevant changed since the previous draw: same shader
     struct Last { uint64_t gen = 0, frame = ~0ull, fsKey = 0; uint32_t addr = 0, size = 0; const Shader* vs = nullptr; Shader* s = nullptr; };
     static Last last[2];
@@ -1164,7 +1165,7 @@ static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* f
     const bool useDigest = g_use_key_digest;
     DigestMemo& D = dmemo[vertex ? 0 : 1];
     uint64_t dk = 0;
-    if (useDigest && regs == gx2::regs()) {
+    if (useDigest) {
         dk = kd::stage_digest(vertex);
         dk = FlatTable<DigestHit>::mix(dk ^ ((uint64_t)addr << 32 | size)) ^
              (vertex ? fsKey * 0xC2B2AE3D27D4EB4Full : (uint64_t)(uintptr_t)vs * 0x165667B19E3779F9ull);

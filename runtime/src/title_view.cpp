@@ -158,7 +158,10 @@ void widen(uint32_t p, const View& v) {
     st8(p + 0x50, 0);
 }
 
-void shape(const View& v) { gx2::emit(gx2::OP_TITLE_SHAPE, {f32_as_u32(v.wide), f32_as_u32(v.up), f32_as_u32(v.down)}); }
+void shape(const View& v) {
+    gx2::emit(gx2::OP_TITLE_SHAPE, {f32_as_u32(v.wide), f32_as_u32(v.up), f32_as_u32(v.down)});
+    g_tall = v.on();
+}
 
 void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View& v, uint32_t kind, bool drawn) {
     static const release::Code kBind{0x0237CF98}, kClear{0x0237D678};
@@ -309,7 +312,6 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_opening = kind == title_picture::kOpening;
     g_live = kind == title_picture::kLive ? std::min(g_live + 1, kSettled) : 0;
     draw(c, cams, tv, v, kind, whole);
-    g_tall = whole;
     gx2::emit(gx2::OP_TITLE_SHOW, {});
     g_next_lift = v.lift();
     g_next_icon = (v.up - 1) / 2;
@@ -333,7 +335,7 @@ void on_swap() {
     }
     if (!g_kept.empty()) restore(nullptr);
     g_drawn = {};
-    if (std::exchange(g_tall, false)) shape({});
+    if (g_tall) shape({});
     g_next_lift = 0;
     g_next_icon = 0;
     g_next_state = 0;
