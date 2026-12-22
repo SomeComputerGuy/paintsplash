@@ -1649,6 +1649,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
         @Override
         public void onInputDeviceRemoved(int id) {
+            if (mapper.deviceGone(id)) pushInput();
             boolean lost = padThere && !controllerConnected();
             padThere = controllerConnected();
             if (!lost || !started || !resumed || padLost != null || !putDown() && !tvOutput.elsewhere()) return;

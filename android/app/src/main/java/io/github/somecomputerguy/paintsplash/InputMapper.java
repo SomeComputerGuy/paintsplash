@@ -253,6 +253,7 @@ final class InputMapper {
             if (bitFor(code) == 0) return false;
             press(code, down);
             recompute();
+            heldFrom = e.getDeviceId();
             lastControllerInput = e.getEventTime();
             return true;
         }
@@ -293,6 +294,7 @@ final class InputMapper {
     boolean onMotion(MotionEvent e) {
         InputDevice dev = e.getDevice();
         if (!isController(dev) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
+        heldFrom = e.getDeviceId();
         lx = e.getAxisValue(MotionEvent.AXIS_X);
         ly = -e.getAxisValue(MotionEvent.AXIS_Y);
         // right stick: Z/RZ on most controllers, RX/RY on some
@@ -332,6 +334,14 @@ final class InputMapper {
     float keyLY() { return (kW ? 1f : 0f) - (kS ? 1f : 0f); }
     float keyRX() { return (kRight ? 1f : 0f) - (kLeft ? 1f : 0f); }
     float keyRY() { return (kUp ? 1f : 0f) - (kDown ? 1f : 0f); }
+
+    private int heldFrom = -1;
+
+    boolean deviceGone(int id) {
+        if (id != heldFrom) return false;
+        reset();
+        return true;
+    }
 
     /** Drop everything held (the activity lost focus). */
     void reset() {
