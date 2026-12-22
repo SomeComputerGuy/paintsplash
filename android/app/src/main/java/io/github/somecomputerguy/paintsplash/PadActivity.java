@@ -372,6 +372,7 @@ public final class PadActivity extends Activity {
         PadService.stop(this);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(devices);
         stopDiscovery();
+        tv = null;
         PadLink.Conn c = conn;
         conn = null;
         if (c != null) c.close();
@@ -645,7 +646,8 @@ public final class PadActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ the connection
-    private void connect(Tv t) {
+    private void connect(Tv to) {
+        final Tv t = new Tv(to.name, to.host, to.port);
         tv = t;
         board = null;
         prefs.edit().putString("pad_last_tv", t.name).apply();
@@ -907,10 +909,7 @@ public final class PadActivity extends Activity {
                 .button(R.string.opt_cancel, () -> {
                     noAutoJoin.add(t.name);
                     send.post(c::close);
-                    if (tv != t) return;
-                    tv = null;
-                    if (conn == c) conn = null;
-                    showSearch();
+                    if (tv == t) toSearch();
                 })
                 .button(R.string.opt_ok, ok);
         shown[0].show();
@@ -1335,23 +1334,24 @@ public final class PadActivity extends Activity {
     }
 
     private void openMenu() {
+        final Controls cs = controls;
         GameDialog d = new GameDialog(this).title(tv != null ? tv.name : getString(R.string.pad_title));
         long[] r = rtts.get(), p = pictureDelays.get(), s = soundDelays.get();
         if (r[0] >= 0) d.message(getString(R.string.pad_delays, p[0] < 0 ? "–" : String.valueOf(p[0]), String.valueOf(r[0]),
                 s[0] < 0 ? "–" : String.valueOf(s[0] + r[0] / 2)));
-        if (!screenRole() && controls != null) d.toggle(getString(R.string.pad_touch_buttons), controls.touchButtons, on -> {
-                    controls.touchButtons = on;
+        if (!screenRole() && cs != null) d.toggle(getString(R.string.pad_touch_buttons), cs.touchButtons, on -> {
+                    cs.touchButtons = on;
                     prefs.edit().putBoolean(PREF_TOUCH, on).apply();
-                    controls.invalidate();
+                    cs.invalidate();
                 })
                 .toggle(getString(R.string.opt_controls_blind), prefs.getBoolean("controls_blind", true), on -> {
                     prefs.edit().putBoolean("controls_blind", on).apply();  // (the console's own option: the same file)
-                    controls.invalidate();
+                    cs.invalidate();
                 })
                 .toggle(getString(R.string.opt_blind_face) + ": " + getString(R.string.blind_face_swipe),
                         prefs.getInt("controls_blind_face", 1) == 1, on -> {
                     prefs.edit().putInt("controls_blind_face", on ? 1 : 0).apply();
-                    controls.invalidate();
+                    cs.invalidate();
                 })
                 .toggle(getString(R.string.pad_saves_to), prefs.getBoolean(PREF_SAVES_TO, true),
                         on -> prefs.edit().putBoolean(PREF_SAVES_TO, on).apply())
