@@ -10,6 +10,7 @@
 #include <map>
 #include <random>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -379,10 +380,122 @@ char person(const std::string& id) {
     return colour + 2 == id.size() && strchr("RBYGVP", id.back()) ? (id.back() == 'P' ? 'V' : id.back()) : 'N';
 }
 
-bool staged(const std::string& name) {
-    for (const char* part : {"EVT_", "EV_", "_EV", "_TGT", "Invisible", "_Proxy", "KNP_LAST"})
-        if (name.find(part) != std::string::npos) return true;
-    return false;
+struct Key {
+    const char *room, *name, *when;
+};
+constexpr Key kKeyPeople[] = {
+    {"Fld_TN_BlueArea", "Postman_KNP", "gf_ext_rb_bridgekinopio_movetown !gf_tn_enterpostoffice_flg"},
+    {"Fld_TN_BlueArea", "KNP08", "!gf_ext_tn_checkbreakbridge !gf_tn_checkbluestar !gf_ext_rb_bridgekinopio_movetown !gf_tn_postofficeknp_flg"},
+    {"Fld_TN_YellowArea", "KNP02", "!gf_tn_clerkknp_flg"},
+    {"Fld_TN_YellowArea", "TN_S_KNP", "gf_ext_g2_finished_minikinopio !gf_ext_tn_chibiredrescuecomplete"},
+    {"Fld_TN_PostOffice", "PostOffice_KNP", "!gf_tn_repairofficesignboard_flg"},
+    {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
+    {"Fld_R1_RollGround", "KNP_01", "gf_r1_heistamp_flg gf_ext_tn_cafekinopio_talk !gf_ext_tn_r1_cafekinopio_swap"},
+    {"Fld_R2_KinopioPants", "KNP_RED_Nude_KP", "gs_r2_rescuekinopio_flg=1 | !gf_r2_rescuekinopiotalkfirst_flg"},
+    {"Fld_R2_KinopioTunic", "KNP_RED_Cloth_KT", "gf_r2_kinopiomovetunic_flg !gf_r2_goalstarmove_flg | gf_ext_kknp_gate !gf_ext_kknp_rd_inrbmap"},
+    {"Fld_R2_KinopioTunic", "KNP_RED_Special_KT", "gf_r2_kinopiomovetunic_flg !gf_r2_goalstarmove_flg | gf_ext_kknp_gate !gf_ext_kknp_rd_inrbmap"},
+    {"Fld_Y1_MountainGate", "KNP01", "!gf_y1_rightgate_flg | gf_y1_rightgate_flg !gf_y1_maingate_flg | gf_y1_rightgate_flg gf_y1_maingate_flg gf_y1_yellowgatekeeper_flg !gf_y1_knpleavepost_flg | gf_y1_kknp_remember_flg gf_ext_kknp_gate !gf_ext_kknp_yl_inrbmap"},
+    {"Fld_G1_SadKinopio", "PFKNP", "!gf_ext_pfknp_back"},
+    {"Fld_Y3_KinopioHouse", "PFKNP_00", "gf_ext_pfknp_back !gf_y3_digpermit_flg"},
+    {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=5"},
+    {"Fld_B3_DiningRoom", "KNP_manager", "!gf_b3_attainghost_flg !gf_b3_teapotnothing_flg !gf_b3_askteapot_flg"},
+    {"Fld_B3_SecondFloor", "GKNP_201", "!gf_b3_ghostcollected_flg"},
+    {"Fld_B3_Room202", "GKNP_202", "!gf_b3_ghostcollected_flg"},
+    {"Fld_B3_Room203", "GKNP_203", "!gf_b3_ghostcollected_flg"},
+    {"Fld_B3_Room301", "GKNP_301", "!gf_b3_ghostcollected_flg"},
+    {"Fld_B3_Library", "GKNP_302", "!gf_b3_ghostcollected_flg"},
+    {"Fld_B3_Room303", "GKNP_303", "!gf_b3_ghostcollected_flg"},
+    {"Fld_O4_Kitchen", "Chef_KNP", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg"},
+    {"Fld_V2_VioletPort", "CaptainKinopio", "gs_v2_violetport_flg=2-3"},
+    {"Fld_V2_SmileKinoko", "CaptainKinopio", "gs_v2_tutorialstate_flg=5 !gf_v2_painkyevent_flg"},
+    {"Fld_V4_ToudaiPort", "PKNP00", "gs_v4_eventphase=0-2"},
+    {"Fld_V4_ToudaiTop", "TT_KNP00", "gs_v4_eventphase=0-7 !gf_v4_ttopknptalked_flg"},
+    {"Fld_V4_Waterfall", "Mori_KNP", "gs_v4_eventphase=4"},
+    {"Fld_VB_OtakaraPort", "PKNP_01", "gs_vb_otakaraport_flg=2-3 !gf_ext_getv_penkistar"},
+    {"Fld_B1_CatchBallHeiho", "KNP_BALL", "!gf_b1_rescue01"},
+    {"Fld_B1_CatchBallHeiho", "KNP_SLIT", "!gf_b1_rescue02"},
+    {"Fld_B1_RollingLemon", "KNP_ROCK_PASTE", "!gf_b1_rescue03"},
+    {"Fld_B1_RollingLemon", "KNP_ROUNDABOUT2", "!gf_b1_rescue04"},
+    {"Fld_B1_SlopingRoad", "KNP_PSYCHO", "!gf_b1_rescue05"},
+    {"Fld_B1_SlopingRoad", "KNP_EXORCIST", "!gf_b1_rescue06"},
+    {"Fld_B1_CaveEntrance", "KNP_LEADER", "@green0"},
+    {"Fld_B2_PrivateBeach", "RCK_01", "@pink3"},
+    {"Fld_BB_CafeSpace", "RCK_Locker", "@blue4"},
+    {"Fld_BB_CafeSpace", "RCK_Floor", "@blue15"},
+    {"Fld_BB_CafeSpace", "RCK_Masq", "@blue3"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_01", "@blue8"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_02", "@blue9"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_03", "@blue10"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_04", "@blue11"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_05", "@blue11"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_06", "@blue11"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_07", "@blue11"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_08", "@blue11"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_09", "@blue11"},
+    {"Fld_BB_CafeSpace", "Duct_RCK_10", "@blue12"},
+    {"Fld_BB_Stockyard", "RCK_Caught", "@blue2"},
+    {"Fld_BB_Stockyard", "RCK_Hide", "@blue16"},
+    {"Fld_BB_Stockyard", "RCK_Sneak", "@blue14"},
+    {"Fld_BB_TrainingRoom", "RCK_01", "@blue5"},
+    {"Fld_BB_TrainingRoom", "RCK_02", "@blue6"},
+    {"Fld_BB_TrainingRoom", "RCK_03", "@blue7"},
+    {"Fld_BB_ShuffleFence", "RCK_01", "@blue13"},
+    {"Fld_O4_Hall", "RCK_B01", "@blue18"},
+    {"Fld_R3_MagmaEntrance", "RCK_Y11", "@yellow11"},
+    {"Fld_R3_MagmaPond", "RCK_R40", "@red14"},
+    {"Fld_V1_Theater", "RCK", "@yellow1"},
+    {"Fld_G3_BasementKiller", "Dot_RCK", "@red17"},
+    {"Fld_G3_KinopioGoal", "Dot_RCK", "@red17"},
+    {"Fld_G3_LabRoom", "Dot_RCK", "@red17"},
+    {"Fld_G4_WideDepth", "RCK_R_01", "gs_g4_fufu_redrescuekinopio_flg=0-3"},
+    {"Fld_G4_NarrowDepth", "RCK_R_02", "gs_g4_trapezeredrescuekinopio_flg=0"},
+};
+
+struct Team {
+    const char *name, *spelled;
+    int size;
+};
+constexpr Team kTeams[] = {{"pink", "RCKPink", 4}, {"green", "RCKGreen", 7}, {"yellow", "RCKYellow", 12}, {"blue", "RCKBlue", 19}, {"red", "RCKRed", 21}};
+
+int rescued(const std::string& name) {
+    for (int t = 0; t < 5; t++) {
+        size_t at = name.find(kTeams[t].spelled);
+        if (at != 0 && (at != 6 || !starts(name, "Rescue"))) continue;
+        const std::string rest = name.substr(at + strlen(kTeams[t].spelled));
+        if (rest == "Captain") return kRescue + 64 * t;
+        if (rest.size() != 2 || !isdigit((uint8_t)rest[0]) || !isdigit((uint8_t)rest[1])) return -1;
+        int n = std::stoi(rest);
+        if (t == 3 && n > 10) n = n < 17 ? 11 : n - 5;
+        if (t == 4 && n > 2) n = n < 33 ? 3 : n - 29;
+        return n > 0 && n < kTeams[t].size ? kRescue + 64 * t + n : -1;
+    }
+    return -1;
+}
+
+template <class Flag, class Score>
+std::vector<std::vector<Rule>> rules(const std::string& when, Flag flag, Score score) {
+    std::vector<std::vector<Rule>> out(1);
+    std::istringstream in(when);
+    for (std::string w; in >> w;) {
+        if (w == "|") {
+            out.emplace_back();
+            continue;
+        }
+        Rule r{-1, 1, 1};
+        if (w[0] == '@') {
+            for (int t = 0; t < 5; t++)
+                if (starts(w.substr(1), kTeams[t].name)) r = {kRescue + 64 * t + std::stoi(w.substr(1 + strlen(kTeams[t].name))), 0, 0};
+        } else if (size_t is = w.find('='); is != std::string::npos) {
+            size_t to = w.find('-', is);
+            r = {score(w.substr(0, is)), std::stoi(w.substr(is + 1)), std::stoi(w.substr((to == std::string::npos ? is : to) + 1))};
+        } else {
+            bool off = w[0] == '!';
+            r = {flag(w.substr(off)), !off, !off};
+        }
+        if (r.what < 0) return {};
+        out.back().push_back(r);
+    }
+    return out;
 }
 
 constexpr int32_t kKeptFlags = 20000;
@@ -420,12 +533,18 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
     out = {};
     if (course.size() != 2) return false;
     const std::string content = gameDir + "/content", data = content + "/data/", level = "Fld_" + course;
-    std::map<std::string, int32_t> flags;
+    std::map<std::string, int32_t> flags, scores;
     {
         Elf e(unpacked(data + "data_switch_data.elf.lz"));
-        Elf::Symbol s = e.symbol("gfSwitchTable__4data");
-        for (uint32_t i = 0; i + 8 <= s.size; i += 8) flags.emplace(lower(e.string(s.at + i)), (int32_t)e.word(s.at + i + 4));
+        for (auto [table, to] : {std::pair{"gfSwitchTable__4data", &flags}, {"gsSwitchTable__4data", &scores}}) {
+            Elf::Symbol s = e.symbol(table);
+            for (uint32_t i = 0; i + 8 <= s.size; i += 8) to->emplace(lower(e.string(s.at + i)), (int32_t)e.word(s.at + i + 4));
+        }
     }
+    auto score = [&](const std::string& name) {
+        auto f = scores.find(name);
+        return f == scores.end() ? -1 : kScore + f->second;
+    };
     auto flag = [&](const std::string& name) {
         auto f = flags.find(name);
         return f == flags.end() ? -1 : f->second;
@@ -567,8 +686,18 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (starts(p.name, "GoalStar") && stars.insert(p.name).second) star(p.name, p.at, 0);
         for (const Placed& p : items[id])
             if (starts(p.id, "REAL_") && p.id.find("DEMO") == std::string::npos) mark(Thing, p.at, things[id].count(p.name) ? things[id][p.name] : -1);
-        for (const Placed& p : people[id])
-            if (char kind = person(p.id); kind && !staged(p.name)) room.people.push_back({p.name, kind});
+        for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
+            for (const Placed& p : people[id + end]) {
+                if (std::any_of(room.people.begin(), room.people.end(), [&](const Person& o) { return o.name == p.name; })) continue;
+                Person who{p.name, person(p.id), {}};
+                if (int n = rescued(p.name); n >= 0) who.when = {{Rule{n, 0, 0}}};
+                for (const Key& k : kKeyPeople)
+                    if (id == k.room && p.name == k.name) who.when = rules(k.when, flag, score);
+                if (who.when.empty()) continue;
+                if (int team = who.when[0][0].what - kRescue; team >= 0) who.kind = "VGYBR"[team / 64];
+                if (!who.kind) who.kind = 'N';
+                room.people.push_back(std::move(who));
+            }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
         plan(room, c, doors);
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
@@ -646,7 +775,14 @@ std::vector<uint8_t> pack(const Map& map) {
             real(m.angle);
         }
         number((uint32_t)r.people.size());
-        for (const Person& p : r.people) string(p.name), number((uint32_t)(uint8_t)p.kind);
+        for (const Person& p : r.people) {
+            string(p.name), number((uint32_t)(uint8_t)p.kind);
+            number((uint32_t)p.when.size());
+            for (const auto& all : p.when) {
+                number((uint32_t)all.size());
+                for (const Rule& w : all) number((uint32_t)w.what), number((uint32_t)w.least), number((uint32_t)w.most);
+            }
+        }
         list(r.signs);
         number((uint32_t)r.floor.size());
         for (float f : r.floor) real(f);

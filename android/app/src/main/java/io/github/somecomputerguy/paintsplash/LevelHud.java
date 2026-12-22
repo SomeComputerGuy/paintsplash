@@ -300,7 +300,7 @@ final class LevelHud {
         LevelMap m = scene.map;
         java.util.Arrays.fill(offered, false);
         for (LevelMap.Room r : m.rooms) {
-            for (Character kind : r.people.values()) offered[0] |= toad(kind) != null;
+            for (LevelMap.Person p : r.people.values()) offered[0] |= toad(p.kind) != null && (spoilers || p.matters(state));
             for (LevelMap.Mark k : r.marks) {
                 offered[1] |= k.kind == LevelMap.SPOT;
                 offered[2] |= k.kind == LevelMap.THING && spoilers;
@@ -1268,6 +1268,7 @@ final class LevelHud {
             stampedRoom = room;
             stampedLevel = level;
             stamps.clear();
+            layout();
             if (room != null) mark(s, u);
             if (level != null) stampLevel(s, u);
             stampTop(s, u);
@@ -1294,8 +1295,10 @@ final class LevelHud {
         LevelMap m = scene.map;
         long k = pressed + 2;
         for (boolean b : shown) k = 31 * k + (b ? 1 : 0);
-        for (LevelMap.Room r : m.rooms)
+        for (LevelMap.Room r : m.rooms) {
             for (LevelMap.Mark o : r.marks) k = 31 * k + (state.flag(o.flag) ? 1 : 0);
+            for (LevelMap.Person p : r.people.values()) k = 31 * k + (p.matters(state) ? 1 : 0);
+        }
         for (int f : m.toads) k = 31 * k + (state.flag(f) ? 1 : 0);
         for (int f : m.cards) k = 31 * k + (state.flag(f) ? 1 : 0);
         return 31 * k + (state.flag(m.toadsDone) ? 1 : 0) + (state.flag(m.bigStar) ? 2 : 0);
@@ -1468,8 +1471,8 @@ final class LevelHud {
         float tall = 60 * u;
         Storeys g = s.storeys.get(here);
         for (int i = 0; i < state.people(); i++) {
-            Character kind = here.people.get(state.person(i));
-            String icon = kind == null ? null : toad(kind);
+            LevelMap.Person who = here.people.get(state.person(i));
+            String icon = who == null || !who.matters(state) ? null : toad(who.kind);
             if (icon == null || !state.person(i).startsWith("Rescue") && g.under(state.personX(i), personY(i), state.personZ(i)) < 0) continue;
             float x = p.px(state.personX(i)) - .1f * tall, y = p.py(state.personZ(i)) - .45f * tall;
             int storey = g.storey(state.personX(i), personY(i), state.personZ(i), 0, 0);
@@ -1649,8 +1652,8 @@ final class LevelHud {
                 n[1]++;
                 if (state.flag(m.flag)) n[0]++;
             }
-            for (Map.Entry<String, Character> p : r.people.entrySet())
-                if (p.getKey().startsWith("Rescue") && p.getKey().endsWith("Captain") && toad(p.getValue()) != null) squad = toad(p.getValue());
+            for (Map.Entry<String, LevelMap.Person> p : r.people.entrySet())
+                if (p.getKey().startsWith("Rescue") && p.getKey().endsWith("Captain") && toad(p.getValue().kind) != null) squad = toad(p.getValue().kind);
         }
         for (int f : s.map.toads) if (state.flag(f) || state.flag(s.map.toadsDone)) toads[0]++;
         boolean card = false;

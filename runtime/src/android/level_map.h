@@ -13,10 +13,15 @@ struct Mark {
     int32_t flag;
     float at[3], angle;
 };
+struct Rule {
+    int32_t what, least, most;
+};
 struct Person {
     std::string name;
     char kind;
+    std::vector<std::vector<Rule>> when;
 };
+constexpr int32_t kScore = 60000, kRescue = 70000;
 struct Room {
     std::string id;
     int column = 0, row = 0;

@@ -19,12 +19,29 @@ final class LevelMap {
         float x, y, z, angle;
     }
 
+    static final class Person {
+        char kind;
+        int[][] when;
+
+        boolean matters(State s) {
+            for (int[] all : when) {
+                boolean yes = true;
+                for (int i = 0; i < all.length; i += 3) {
+                    int v = s.value(all[i]);
+                    yes &= v >= all[i + 1] && v <= all[i + 2];
+                }
+                if (yes) return true;
+            }
+            return false;
+        }
+    }
+
     static final class Room {
         String id;
         int column, row;
         final float[] lo = new float[3], hi = new float[3];
         Mark[] marks;
-        final Map<String, Character> people = new HashMap<>();
+        final Map<String, Person> people = new HashMap<>();
         int[] signs;
         float[] floor;
         byte[] kinds;
@@ -111,7 +128,16 @@ final class LevelMap {
             m.z = b.getFloat();
             m.angle = b.getFloat();
         }
-        for (int n = b.getInt(); n > 0; n--) r.people.put(text(b), (char) b.getInt());
+        for (int n = b.getInt(); n > 0; n--) {
+            Person p = new Person();
+            r.people.put(text(b), p);
+            p.kind = (char) b.getInt();
+            p.when = new int[b.getInt()][];
+            for (int i = 0; i < p.when.length; i++) {
+                p.when[i] = new int[3 * b.getInt()];
+                for (int k = 0; k < p.when[i].length; k++) p.when[i][k] = b.getInt();
+            }
+        }
         r.signs = ints(b);
         r.floor = new float[b.getInt()];
         for (int i = 0; i < r.floor.length; i++) r.floor[i] = b.getFloat();
@@ -139,7 +165,7 @@ final class LevelMap {
     }
 
     static final class State {
-        private static final int NAME = 48, POSITION = 52, COUNT = 64, FLAGS = 68, PEOPLE = FLAGS + 0xBDC, PERSON = 44, SIZE = PEOPLE + 96 * PERSON;
+        static final int NAME = 48, POSITION = 52, COUNT = 64, FLAGS = 68, PEOPLE = FLAGS + 0xBDC, PERSON = 44, SCORES = PEOPLE + 96 * PERSON, SCORE_BYTES = 0x500, SIZE = SCORES + SCORE_BYTES, SCORE = 60000, RESCUE = 70000, TEAMS = 792;
         final byte[] raw = new byte[SIZE];
         private final ByteBuffer b = ByteBuffer.wrap(raw);
 
@@ -165,6 +191,12 @@ final class LevelMap {
             if (n < 0) return false;
             int bit = n < 20000 ? n : n < 40000 ? n - 20000 + 8 * 0xA18 : n - 40000 + 8 * 0xBBC;
             return bit < 8 * (PEOPLE - FLAGS) && (b.getInt(FLAGS + 4 * (bit >> 5)) >> (bit & 31) & 1) != 0;
+        }
+
+        int value(int n) {
+            if (n >= RESCUE) return b.getInt(SCORES + TEAMS + 16 * ((n - RESCUE) / 64) + 4 * ((n - RESCUE) % 64 / 16)) >> 2 * ((n - RESCUE) % 16) & 3;
+            if (n >= SCORE) return n - SCORE < SCORE_BYTES ? raw[SCORES + n - SCORE] & 255 : -1;
+            return flag(n) ? 1 : 0;
         }
 
         int people() { return b.getInt(COUNT); }
