@@ -2958,6 +2958,43 @@ void descriptor_cache_trim() {
     LOG("[gfx] descriptor set cache reset");
 }
 
+// ---------------------------------------------------------------- redundant state filter
+// State recorded by the draws of the current render pass: commands that would set it to what it
+// already is are skipped (each one costs the driver at the next draw). Only draws record state inside
+// their render passes (presentation and the other passes begin their own), so the cache starts over
+// whenever a draw render pass begins.
+struct DrawState {
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    uint32_t stencil[6] = {};
+    float blend[4] = {}, bias[3] = {};
+    VkViewport viewport{};
+    VkRect2D scissor{};
+    VkBuffer vb[16] = {};
+    VkDeviceSize vbOffset[16] = {};
+    VkBuffer ib = VK_NULL_HANDLE;
+    VkIndexType ibType = VK_INDEX_TYPE_UINT32;
+    VkPipelineLayout dsLayout[2] = {};
+    VkDescriptorSet dsSet[2] = {};
+    uint32_t dsDynCount[2] = {};
+    uint32_t dsDynOffsets[2][LATTE_NUM_MAX_UNIFORM_BUFFERS + 1] = {};
+    bool valid = false;
+};
+static DrawState g_ds;
+
+static void bind_draw_set(VkCommandBuffer cmd, VkPipelineLayout layout, uint32_t stage, VkDescriptorSet set, uint32_t dynCount,
+                          const uint32_t* dynOffsets) {
+    if (g_ds.valid && g_ds.dsLayout[stage] == layout && g_ds.dsSet[stage] == set && g_ds.dsDynCount[stage] == dynCount &&
+        (!dynCount || memcmp(g_ds.dsDynOffsets[stage], dynOffsets, dynCount * sizeof(uint32_t)) == 0))
+        return;
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, stage, 1, &set, dynCount, dynOffsets);
+    const uint32_t other = 1 - stage;
+    if (g_ds.dsLayout[other] != layout) g_ds.dsSet[other] = VK_NULL_HANDLE;
+    g_ds.dsLayout[stage] = layout;
+    g_ds.dsSet[stage] = set;
+    g_ds.dsDynCount[stage] = dynCount;
+    if (dynCount) memcpy(g_ds.dsDynOffsets[stage], dynOffsets, dynCount * sizeof(uint32_t));
+}
+
 // binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
 static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
@@ -3109,7 +3146,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
     }
     if (!dyn) {
         vkUpdateDescriptorSets(R.device, nw, writes, 0, nullptr);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, vertex ? 0 : 1, 1, &set, 0, nullptr);
+        bind_draw_set(cmd, layout, vertex ? 0 : 1, set, 0, nullptr);
         return;
     }
     // cached set: identified by its layout and contents (offsets are dynamic). Consecutive draws of a
@@ -3146,28 +3183,10 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
     std::sort(dynOffsets, dynOffsets + nd, [](const Dyn& a, const Dyn& b) { return a.binding < b.binding; });
     uint32_t offs[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
     for (uint32_t i = 0; i < nd; i++) offs[i] = dynOffsets[i].offset;
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, vertex ? 0 : 1, 1, &set, nd, offs);
+    bind_draw_set(cmd, layout, vertex ? 0 : 1, set, nd, offs);
 }
 
 // ---------------------------------------------------------------- render pass
-// ---------------------------------------------------------------- redundant state filter
-// State recorded by the draws of the current render pass: commands that would set it to what it
-// already is are skipped (each one costs the driver at the next draw). Only draws record state inside
-// their render passes (presentation and the other passes begin their own), so the cache starts over
-// whenever a draw render pass begins.
-struct DrawState {
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    uint32_t stencil[6] = {};
-    float blend[4] = {}, bias[3] = {};
-    VkViewport viewport{};
-    VkRect2D scissor{};
-    VkBuffer vb[16] = {};
-    VkDeviceSize vbOffset[16] = {};
-    VkBuffer ib = VK_NULL_HANDLE;
-    VkIndexType ibType = VK_INDEX_TYPE_UINT32;
-    bool valid = false;
-};
-static DrawState g_ds;
 static uint64_t g_pass_serial = 0;  // render passes begun by draws (the fast path stays within one)
 
 static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Surface* depth, uint32_t depthSlice, uint32_t w,
