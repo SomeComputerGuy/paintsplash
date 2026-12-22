@@ -909,10 +909,12 @@ static void* thread_main(void* p) {
             ht->cv.wait(l, [&] { return ht->fate != FateWait; });
             ht->unwound = false;
             if (ht->fate == FateDrop) {  // not running in the save: this host thread ends quietly
+                const bool detach = ht->pt_joinable;
+                ht->pt_joinable = false;
                 ht->fate = FateNone;
                 ht->cv.notify_all();
                 l.unlock();
-                pthread_detach(pthread_self());
+                if (detach) pthread_detach(pthread_self());
                 return nullptr;
             }
         }
@@ -2766,10 +2768,15 @@ void threads_ss_rebuild() {
         HostThread* t = host_thread(p.guest);
         if (!t) continue;
         if (p.act == ADrop) {
-            std::lock_guard<std::mutex> l(t->m);
-            t->pt_joinable = false;
-            t->fate = FateDrop;
+            bool join;
+            {
+                std::lock_guard<std::mutex> l(t->m);
+                join = t->pt_joinable;
+                t->pt_joinable = false;
+                t->fate = FateDrop;
+            }
             t->cv.notify_all();
+            if (join) pthread_join(t->pt, nullptr);
             continue;
         }
         t->chain = p.chain;
@@ -2792,6 +2799,7 @@ void threads_ss_rebuild() {
             t->fate = FateRebuild;
             t->cv.notify_all();
         } else {
+            if (t->pt_joinable) pthread_join(t->pt, nullptr);
             t->started = true;
             t->exited = false;
             t->fate = FateRebuild;
