@@ -55,8 +55,6 @@
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
     <string name="opt_auto_state">État de sauvegarde automatique</string>
     <string name="opt_auto_state_hint">Crée un état de sauvegarde à intervalles pendant que vous jouez. Les deux emplacements auto servent à tour de rôle.</string>
-    <string name="opt_save_path">Méthode des états</string>
-    <string name="opt_save_path_hint">Comment les états sont écrits. Automatique choisit la meilleure méthode pour cet appareil.</string>
     <string name="opt_back">Retour</string>
     <string name="opt_buttons">Boutons de la manette</string>
     <string name="opt_buttons_custom">Personnalisé</string>
@@ -387,11 +385,6 @@
         <item>Toutes les 2 min</item>
         <item>Toutes les 5 min</item>
         <item>Toutes les 10 min</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>Automatique</item>
-        <item>Moins de mémoire</item>
-        <item>Rapide</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Automatique</item>

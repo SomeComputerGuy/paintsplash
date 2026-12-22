@@ -56,8 +56,6 @@
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
     <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
-    <string name="opt_save_path">Save state method</string>
-    <string name="opt_save_path_hint">How save states are written. Automatic picks the best way for this device.</string>
     <string name="opt_back">Back</string>
     <string name="opt_buttons">Controller buttons</string>
     <string name="opt_buttons_custom">Custom</string>
@@ -389,11 +387,6 @@
         <item>Every 2 min</item>
         <item>Every 5 min</item>
         <item>Every 10 min</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>Automatic</item>
-        <item>Less memory</item>
-        <item>Fast</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Automatic</item>

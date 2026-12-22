@@ -55,8 +55,6 @@
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
     <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>
-    <string name="opt_save_path">Methode für Speicherstände</string>
-    <string name="opt_save_path_hint">Wie Speicherstände geschrieben werden. Automatisch wählt den besten Weg für dieses Gerät.</string>
     <string name="opt_back">Zurück</string>
     <string name="opt_buttons">Controller-Tasten</string>
     <string name="opt_buttons_custom">Eigene</string>
@@ -387,11 +385,6 @@
         <item>Alle 2 Min.</item>
         <item>Alle 5 Min.</item>
         <item>Alle 10 Min.</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>Automatisch</item>
-        <item>Weniger Speicher</item>
-        <item>Schnell</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Automatisch</item>

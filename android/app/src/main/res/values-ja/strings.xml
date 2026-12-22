@@ -55,8 +55,6 @@
     <string name="opt_auto_slot">オートセーブ %1$d</string>
     <string name="opt_auto_state">自動途中セーブ</string>
     <string name="opt_auto_state_hint">プレイ中、一定時間ごとに自動で途中セーブします。2つのオート枠を交互に使います。</string>
-    <string name="opt_save_path">ステートの保存方法</string>
-    <string name="opt_save_path_hint">ステートの書き込み方。自動はこの端末にいちばん合う方法を選びます。</string>
     <string name="opt_back">戻る</string>
     <string name="opt_buttons">ボタン割り当て</string>
     <string name="opt_buttons_custom">カスタム</string>
@@ -386,11 +384,6 @@
         <item>2分ごと</item>
         <item>5分ごと</item>
         <item>10分ごと</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>自動</item>
-        <item>メモリ節約</item>
-        <item>高速</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>自動</item>

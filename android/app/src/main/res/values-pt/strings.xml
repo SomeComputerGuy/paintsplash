@@ -52,8 +52,6 @@
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_auto_state">Estado guardado automaticamente</string>
     <string name="opt_auto_state_hint">Cria um estado guardado de tempos a tempos enquanto jogas. As duas ranhuras automáticas alternam-se.</string>
-    <string name="opt_save_path">Método dos estados guardados</string>
-    <string name="opt_save_path_hint">Como os estados guardados são escritos. Automático escolhe a melhor forma para este dispositivo.</string>
     <string name="opt_back">Voltar</string>
     <string name="opt_buttons">Botões do comando</string>
     <string name="opt_buttons_custom">Personalizado</string>
@@ -383,11 +381,6 @@
         <item>A cada 2 min</item>
         <item>A cada 5 min</item>
         <item>A cada 10 min</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>Automático</item>
-        <item>Menos memória</item>
-        <item>Rápido</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Automático</item>

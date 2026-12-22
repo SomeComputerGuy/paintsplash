@@ -55,8 +55,6 @@
     <string name="opt_auto_slot">Автосохранение %1$d</string>
     <string name="opt_auto_state">Автосохранение состояния</string>
     <string name="opt_auto_state_hint">Создаёт сохранение состояния через промежутки времени во время игры. Два автослота используются по очереди.</string>
-    <string name="opt_save_path">Способ записи слотов</string>
-    <string name="opt_save_path_hint">Как записываются сохранения состояния. «Автоматически» выбирает лучший способ для этого устройства.</string>
     <string name="opt_back">Назад</string>
     <string name="opt_buttons">Кнопки геймпада</string>
     <string name="opt_buttons_custom">Свои</string>
@@ -389,11 +387,6 @@
         <item>Каждые 2 мин</item>
         <item>Каждые 5 мин</item>
         <item>Каждые 10 мин</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>Автоматически</item>
-        <item>Меньше памяти</item>
-        <item>Быстро</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Автоматически</item>

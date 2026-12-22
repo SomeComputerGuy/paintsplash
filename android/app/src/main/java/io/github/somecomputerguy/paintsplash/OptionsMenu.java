@@ -1290,8 +1290,6 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_start_mode, R.string.opt_start_mode_hint, a.getResources().getStringArray(R.array.start_modes), a.startMode(),
                 i -> a.prefs.edit().putInt("start_mode", i).apply());
         pageRow(R.string.opt_page_backup, 0, "", this::backupPage);
-        choice(R.string.opt_save_path, R.string.opt_save_path_hint, a.getResources().getStringArray(R.array.save_path_modes), Native.getOption("save_path"),
-                i -> { Native.setOption("save_path", i); a.prefs.edit().putInt("save_path", i).apply(); });
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);

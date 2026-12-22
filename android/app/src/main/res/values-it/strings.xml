@@ -55,8 +55,6 @@
     <string name="opt_auto_slot">Salvataggio auto %1$d</string>
     <string name="opt_auto_state">Stato di salvataggio automatico</string>
     <string name="opt_auto_state_hint">Crea uno stato di salvataggio a intervalli mentre giochi. I due slot automatici si alternano.</string>
-    <string name="opt_save_path">Metodo degli stati</string>
-    <string name="opt_save_path_hint">Come vengono scritti gli stati. Automatico sceglie il modo migliore per questo dispositivo.</string>
     <string name="opt_back">Indietro</string>
     <string name="opt_buttons">Tasti del controller</string>
     <string name="opt_buttons_custom">Personalizzati</string>
@@ -387,11 +385,6 @@
         <item>Ogni 2 min</item>
         <item>Ogni 5 min</item>
         <item>Ogni 10 min</item>
-    </string-array>
-    <string-array name="save_path_modes">
-        <item>Automatico</item>
-        <item>Meno memoria</item>
-        <item>Veloce</item>
     </string-array>
     <string-array name="display_res_modes">
         <item>Automatico</item>
