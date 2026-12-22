@@ -1900,11 +1900,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static final int[] PERF_LABELS = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu,
             R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_settings};
 
-    /** the overlay's settings lines: the optional effects (the resolution and the driver are in ControlsView) */
+    /** the overlay's settings lines: the picture quality settings not at their default (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
-        java.util.List<String> l = new java.util.ArrayList<>();
-        if (Native.getOption("aniso") != 0) l.add("Aniso 16×");
-        return l;
+        return PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
+                Native.getOption("bloom_strength"), Native.getOption("distant_shadows") != 0, Native.getOption("aniso") != 0);
     }
 
     // "Qualcomm Adreno driver v762.24 (07/17/24)" -> "Qualcomm v762.24",
