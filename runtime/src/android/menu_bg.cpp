@@ -733,6 +733,16 @@ bool read(const std::string& file, int w, int h, uint8_t* rgba, size_t stride, i
     }
 }
 
+bool setup_file(const std::string& path) {
+    static const std::string ui = "content/Graphics/UI/", characters = "content/Graphics/Character/", end = ".bfres.lz";
+    if (path == ui + "Bg/BigStarSpace" + end || path == ui + "WorldTran/TN_Bg" + end || path == ui + "Cmn/BtnMenuDrc" + end) return true;
+    if (path.rfind(ui + "Title/Title.", 0) == 0) return true;
+    return path.rfind(characters, 0) == 0 && std::any_of(std::begin(LINEUP), std::end(LINEUP), [&](const Walker& f) {
+               std::string base = characters + f.kind + "/" + f.code;
+               return path == base + end || path == base + "." + f.colour + end;
+           });
+}
+
 bool build_lineup(const std::string& gameDir, const std::string& outDir, uint64_t budget) try {
     std::string content = gameDir + "/content", dir = content + "/Graphics/Character", out = "glow " + std::to_string(GLOW_PAD) + "\n";
     if (!logo(content, outDir)) return false;

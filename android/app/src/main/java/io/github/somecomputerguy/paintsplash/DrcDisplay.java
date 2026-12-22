@@ -145,9 +145,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         activity.menuScreenChanged();
     }
 
-    private Presentation banner;
+    private Banner banner;
     private boolean bannerWanted;
     private int bannerFailed = -1;
+
+    void setupArt() { if (banner != null) banner.setupArt(true); }
 
     void setBanner(boolean on) {
         bannerWanted = on;
@@ -162,7 +164,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             old.dismiss();
         }
         if (banner != null || d == null || d.getDisplayId() == bannerFailed) return;
-        Presentation p = new Banner(activity, d);
+        Banner p = new Banner(activity, d);
         p.setOnDismissListener(x -> {
             if (banner != p) return;
             banner = null;
@@ -256,7 +258,16 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     public void onDisplayChanged(int id) { displayEvent(id); }
 
     private static final class Banner extends Presentation {
+        private MenuLineup.View lineup;
+
         Banner(Context outer, Display d) { super(outer, d); }
+
+        void setupArt(boolean fade) {
+            SetupArt.Look look = SetupArt.look();
+            boolean shown = lineup.getVisibility() == View.VISIBLE;
+            lineup.show(look == null ? null : look.lineup, look == null ? null : look.space, look == null ? 0 : look.since);
+            if (fade && look != null && !shown) SetupArt.fadeIn(lineup, null);
+        }
 
         @Override
         protected void onCreate(Bundle state) {
@@ -276,7 +287,12 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 m.postTranslate(p[1], p[2]);
                 art.setImageMatrix(m);
             });
-            setContentView(art);
+            lineup = new MenuLineup.View(getContext());
+            FrameLayout root = new FrameLayout(getContext());
+            root.addView(art);
+            root.addView(lineup);
+            setContentView(root);
+            setupArt(false);
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {

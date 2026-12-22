@@ -45,6 +45,23 @@ final class GameFont {
     private static boolean started;
     private static final Map<String, Bitmap> labels = new HashMap<>();
 
+    static File dir(File filesDir) { return new File(filesDir, "game_font/v" + VERSION); }
+
+    static String[] files(String gameDir) {
+        String[] paths = new String[FONTS.length];
+        for (int i = 0; i < FONTS.length; i++) paths[i] = gameDir + "content/fonts/" + FONTS[i] + ".bffnt.lz";
+        return paths;
+    }
+
+    static String sourceKey(String gameDir) { return GameIcons.sourceKey(files(gameDir + "/")); }
+
+    static synchronized void forget() {
+        font = null;
+        fonts.clear();
+        labels.clear();
+        started = false;
+    }
+
     static synchronized void prepare(MainActivity a, Runnable whenDone) {
         if (font != null) {
             whenDone.run();
@@ -61,13 +78,11 @@ final class GameFont {
     private static void start(MainActivity a, boolean cachedOnly) {
         if (started) return;
         started = true;
-        File dir = new File(a.getFilesDir(), "game_font/v" + VERSION);
-        String gameDir = a.gameDir();
+        File dir = dir(a.getFilesDir());
+        String gameDir = SetupArt.source(a.gameDir());
         new Thread(() -> {
             Backup.deleteOtherVersions(dir);
-            String[] paths = new String[FONTS.length];
-            for (int i = 0; i < FONTS.length; i++) paths[i] = gameDir + "/content/fonts/" + FONTS[i] + ".bffnt.lz";
-            String key = GameIcons.sourceKey(paths);
+            String key = sourceKey(gameDir);
             if (!key.equals(GameIcons.marker(dir))) {
                 synchronized (GameFont.class) {
                     if (cachedOnly && waiting.isEmpty()) {

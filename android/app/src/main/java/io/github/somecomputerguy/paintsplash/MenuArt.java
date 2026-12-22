@@ -85,6 +85,7 @@ final class MenuArt {
 
     private static Art art;
     private static boolean started;
+    private static final Object BUILD = new Object();
     private static final List<Runnable> waiting = new ArrayList<>();
 
     static File dir(File filesDir) { return new File(filesDir, "menu_art/v" + VERSION); }
@@ -96,13 +97,18 @@ final class MenuArt {
 
     static synchronized Art get() { return art; }
 
+    static synchronized void forget() {
+        art = null;
+        started = false;
+    }
+
     static synchronized void prepare(MainActivity a, Runnable whenDone) {
         if (art != null) {
             whenDone.run();
             return;
         }
         waiting.add(whenDone);
-        start(a.getFilesDir(), a.gameDir());
+        start(a.getFilesDir(), SetupArt.source(a.gameDir()));
     }
 
     private static void start(File filesDir, String gameDir) {
@@ -133,18 +139,20 @@ final class MenuArt {
     }
 
     static boolean fresh(File dir, String key, String what, java.util.function.Predicate<String> build, boolean allowPartial) {
-        if (!key.equals(GameIcons.marker(dir))) {
-            File[] old = dir.getParentFile().listFiles();
-            if (old != null) for (File f : old) Backup.deleteTree(f);
-            if (dir.mkdirs()) {
-                boolean ok = build.test(dir.getAbsolutePath());
-                if (!ok) android.util.Log.w("paintsplash", what + ": not all of it could be built");
-                File[] made = dir.listFiles();
-                if (ok || (allowPartial && made != null && made.length > 0)) GameIcons.mark(dir, key);
-                else Backup.deleteTree(dir);
+        synchronized (BUILD) {
+            if (!key.equals(GameIcons.marker(dir))) {
+                File[] old = dir.getParentFile().listFiles();
+                if (old != null) for (File f : old) Backup.deleteTree(f);
+                if (dir.mkdirs()) {
+                    boolean ok = build.test(dir.getAbsolutePath());
+                    if (!ok) android.util.Log.w("paintsplash", what + ": not all of it could be built");
+                    File[] made = dir.listFiles();
+                    if (ok || (allowPartial && made != null && made.length > 0)) GameIcons.mark(dir, key);
+                    else Backup.deleteTree(dir);
+                }
             }
+            return key.equals(GameIcons.marker(dir));
         }
-        return key.equals(GameIcons.marker(dir));
     }
 
     static Art load(File dir) throws IOException {

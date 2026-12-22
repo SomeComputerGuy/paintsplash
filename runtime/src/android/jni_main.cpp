@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <climits>
@@ -362,7 +363,21 @@ JNI_FN(jlongArray, cacheProgress)(JNIEnv* env, jclass) {
 static std::atomic<uint64_t> g_extract_done{0}, g_extract_total{0};
 static std::atomic<bool> g_extract_cancel{false};
 
-JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir) {
+static bool first_files(JNIEnv* env, const disc::Archive& wua, const std::string& outDir, jobjectArray more) try {
+    std::vector<std::string> names;
+    for (jsize i = 0, n = env->GetArrayLength(more); i < n; i++) {
+        auto s = (jstring)env->GetObjectArrayElement(more, i);
+        names.push_back(jstr(env, s));
+        env->DeleteLocalRef(s);
+    }
+    return wua.extract_some(outDir, [&](const std::string& path) {
+        return menu_bg::setup_file(path) || std::find(names.begin(), names.end(), path) != names.end();
+    }, [] { return g_extract_cancel.load(); });
+} catch (const std::exception&) {
+    return false;
+}
+
+JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir, jstring artDir, jobjectArray artFiles, jobject artReady) {
     g_extract_done = 0;
     g_extract_total = 0;
     g_extract_cancel = false;
@@ -371,6 +386,10 @@ JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir) {
     bool ok = wua.open(fd, err);
     if (ok) {
         LOG("[wua] title %s, %zu files: checking and extracting the archive", wua.title_id().c_str(), wua.files().size());
+        if (artDir && first_files(env, wua, jstr(env, artDir), artFiles)) {
+            env->CallVoidMethod(artReady, env->GetMethodID(env->GetObjectClass(artReady), "run", "()V"));
+            env->ExceptionClear();
+        }
         ok = wua.extract(jstr(env, outDir), [](uint64_t done, uint64_t total) {
             g_extract_done = done;
             g_extract_total = total;

@@ -42,6 +42,19 @@ final class GameIcons {
     private static final List<Runnable> waiting = new ArrayList<>();
     private static boolean started;
 
+    static File dir(File filesDir) { return new File(filesDir, "game_icons/v" + VERSION); }
+
+    static String[] files(String gameDir) {
+        String[] paths = new String[WANTED.length];
+        for (int i = 0; i < WANTED.length; i++) paths[i] = gameDir + "content/" + WANTED[i][0] + ".bfres.lz";
+        return paths;
+    }
+
+    static synchronized void forget() {
+        loaded.clear();
+        started = false;
+    }
+
     static synchronized void prepare(MainActivity a, Runnable whenDone) {
         if (!loaded.isEmpty()) {
             whenDone.run();
@@ -58,17 +71,16 @@ final class GameIcons {
     private static void start(MainActivity a, boolean cachedOnly) {
         if (started) return;
         started = true;
-        File dir = new File(a.getFilesDir(), "game_icons/v" + VERSION);
-        String gameDir = a.gameDir();
+        File dir = dir(a.getFilesDir());
+        String gameDir = SetupArt.source(a.gameDir());
         new Thread(() -> {
             Backup.deleteOtherVersions(dir);
-            String[] files = new String[WANTED.length], textures = new String[WANTED.length], paths = new String[WANTED.length];
+            String[] files = new String[WANTED.length], textures = new String[WANTED.length];
             for (int i = 0; i < WANTED.length; i++) {
                 files[i] = WANTED[i][0];
                 textures[i] = WANTED[i][1];
-                paths[i] = gameDir + "/content/" + files[i] + ".bfres.lz";
             }
-            String key = sourceKey(paths);
+            String key = sourceKey(files(gameDir + "/"));
             if (!key.equals(marker(dir))) {
                 synchronized (GameIcons.class) {
                     if (cachedOnly && waiting.isEmpty()) {

@@ -590,6 +590,7 @@ final class Backup {
         for (File f : gameFiles(base, files, noBackup)) listTree(tombstone(f), all);
         for (File f : saveFiles(base)) listTree(tombstone(f), all);
         for (File f : all) f.delete();
+        deleteTree(SetupArt.root(noBackup));
         File keep = new File(base, "game-before-extract");
         if (game.exists()) deleteTree(keep);
         else if (keep.exists()) keep.renameTo(game);

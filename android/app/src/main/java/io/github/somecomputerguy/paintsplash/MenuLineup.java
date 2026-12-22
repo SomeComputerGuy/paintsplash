@@ -260,7 +260,7 @@ final class MenuLineup {
         return GameIcons.sourceKey(c + "UI/Title", c + "Character/Enemy", c + "Character/Npc", c + "Character/Boss", c + "Character/Player");
     }
 
-    private static boolean ready(File filesDir, String gameDir) {
+    static boolean ready(File filesDir, String gameDir) {
         return MenuArt.fresh(dir(filesDir), sourceKey(gameDir), "menu lineup", d -> Native.buildMenuLineup(gameDir, d), false);
     }
 
@@ -321,6 +321,37 @@ final class MenuLineup {
         c.restore();
     }
 
+    static float[] slots(List<Figure> figs, float k) {
+        float[] w = new float[figs.size()];
+        for (int i = 0; i < w.length; i++) w[i] = figs.get(i).wide * k;
+        return slots(w, SPACING * k);
+    }
+
+    static void logo(Canvas c, Lineup l, float x, float mid, float wide, float k, float t, Paint paint) {
+        float s = 1 + 0.01f * (float) Math.sin(t * 2 * Math.PI / 11), lw = wide * s, lh = lw * l.logo.getHeight() / l.logo.getWidth();
+        float y = mid + BOB * k * (float) Math.sin(t * 2 * Math.PI / 7), pad = l.glowPad * lw / l.logo.getWidth();
+        c.drawBitmap(l.glow, null, new RectF(x - lw / 2 - pad, y - lh / 2 - pad, x + lw / 2 + pad, y + lh / 2 + pad), paint);
+        c.drawBitmap(l.logo, null, new RectF(x - lw / 2, y - lh / 2, x + lw / 2, y + lh / 2), paint);
+    }
+
+    static void drawRow(Canvas c, List<Figure> figs, float[] slot, float feet, float k, float w, float t, float shift, int way, Paint paint) {
+        float len = slot[figs.size()], moved = speed(len) * walked(t, FIRST_STOP, shift);
+        int n = stop(t, FIRST_STOP, shift);
+        float since = n < 0 ? 0 : t - stopAt(n, FIRST_STOP, shift);
+        for (int i = 0; i < figs.size(); i++) {
+            Figure f = figs.get(i);
+            float half = f.wide * k / 2, x = slot[i] + way * moved, base = w / 2 - len / 2;
+            x = base + (((x % len) + len) % len);
+            x -= len * (float) Math.ceil((x + half) / len);
+            for (; x - half < w; x += len) {
+                if (x + half <= 0) continue;
+                int img = n >= 0 && f.poses.length > 0 ? f.poses[n % f.poses.length].image(since * FPS)
+                        : f.walk.image(walked(t, FIRST_STOP, shift) * FPS + i * 13);
+                figure(c, f.img[img], x, feet, k, way > 0, paint);
+            }
+        }
+    }
+
     static final class View extends android.view.View {
         private Lineup l;
         private MenuArt.SpaceDrawable space;
@@ -330,7 +361,6 @@ final class MenuLineup {
         private boolean withBack;
         private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private final RectF at = new RectF();
 
         View(Context c) {
             super(c);
@@ -344,7 +374,9 @@ final class MenuLineup {
             invalidate();
         }
 
-        void show(Lineup lineup, MenuArt.Space s) {
+        void show(Lineup lineup, MenuArt.Space s) { show(lineup, s, SystemClock.uptimeMillis()); }
+
+        void show(Lineup lineup, MenuArt.Space s, long since) {
             if (lineup == null || s == null) {
                 l = null;
                 space = null;
@@ -355,7 +387,7 @@ final class MenuLineup {
                 l = lineup;
                 space = new MenuArt.SpaceDrawable(s);
                 o = null;
-                start = SystemClock.uptimeMillis();
+                start = since;
             }
             setVisibility(VISIBLE);
             invalidate();
@@ -391,9 +423,7 @@ final class MenuLineup {
         }
 
         private float[] row(List<Figure> figs) {
-            float[] w = new float[figs.size()];
-            for (int i = 0; i < w.length; i++) w[i] = figs.get(i).wide * o.k;
-            return slots(w, o.spacing);
+            return slots(figs, o.k);
         }
 
         @Override
@@ -403,42 +433,15 @@ final class MenuLineup {
             float t = (SystemClock.uptimeMillis() - start) / 1000f;
             space.setBounds(0, 0, w, h);
             space.draw(c);
-            if (o.logoW > 0) {
-                float s = 1 + 0.01f * (float) Math.sin(t * 2 * Math.PI / 11), lw = o.logoW * s, lh = o.logoH * s;
-                float y = o.logoY + BOB * o.k * (float) Math.sin(t * 2 * Math.PI / 7), pad = l.glowPad * lw / l.logo.getWidth();
-                at.set(o.logoX - lw / 2 - pad, y - lh / 2 - pad, o.logoX + lw / 2 + pad, y + lh / 2 + pad);
-                c.drawBitmap(l.glow, null, at, paint);
-                at.set(o.logoX - lw / 2, y - lh / 2, o.logoX + lw / 2, y + lh / 2);
-                c.drawBitmap(l.logo, null, at, paint);
-            }
-            drawRow(c, l.top, top, o.topFeet, t, 0, -1);
-            drawRow(c, l.bottom, bottom, o.bottomFeet, t, ROW_DELAY, 1);
+            if (o.logoW > 0) logo(c, l, o.logoX, o.logoY, o.logoW, o.k, t, paint);
+            drawRow(c, l.top, top, o.topFeet, o.k, w, t, 0, -1, paint);
+            drawRow(c, l.bottom, bottom, o.bottomFeet, o.k, w, t, ROW_DELAY, 1, paint);
             drawKamek(c, t);
             pacer.next();
-        }
-
-        private void drawRow(Canvas c, List<Figure> figs, float[] slot, float feet, float t, float shift, int way) {
-            float len = slot[figs.size()], moved = speed(len) * walked(t, FIRST_STOP, shift), w = getWidth();
-            int n = stop(t, FIRST_STOP, shift);
-            float since = n < 0 ? 0 : t - stopAt(n, FIRST_STOP, shift);
-            for (int i = 0; i < figs.size(); i++) {
-                Figure f = figs.get(i);
-                float half = f.wide * o.k / 2, x = slot[i] + way * moved, base = w / 2 - len / 2;
-                x = base + (((x % len) + len) % len);
-                x -= len * (float) Math.ceil((x + half) / len);
-                for (; x - half < w; x += len) {
-                    if (x + half <= 0) continue;
-                    int img = n >= 0 && f.poses.length > 0 ? f.poses[n % f.poses.length].image(since * FPS)
-                            : f.walk.image(walked(t, FIRST_STOP, shift) * FPS + i * 13);
-                    figure(c, f.img[img], x, feet, o.k, way > 0);
-                }
-            }
         }
 
         private void drawKamek(Canvas c, float t) {
             if (o.logoW > 0) kamek(c, l.kamek, t, PASS, getWidth(), o.bandTop, o.bandBottom, o.kamek, o.k, paint);
         }
-
-        private void figure(Canvas c, Bitmap b, float x, float feet, float s, boolean mirror) { MenuLineup.figure(c, b, x, feet, s, mirror, paint); }
     }
 }

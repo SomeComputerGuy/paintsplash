@@ -1177,6 +1177,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void showSetup(String problem, boolean extractFailed) {
         float d = getResources().getDisplayMetrics().density;
         boolean picker = hasPicker();
+        SetupArt.drop();
+        if (drcDisplay != null) drcDisplay.setupArt();
         SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv,
                 BuildConfig.REMOTE_PLAY);
         LinearLayout box = new LinearLayout(this);
@@ -1227,7 +1229,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private View corner(View screen, int art, int label, Runnable tap, boolean left) {
         float d = getResources().getDisplayMetrics().density;
         android.widget.ImageView info = new android.widget.ImageView(this);
-        info.setImageResource(art);
+        if (screen instanceof SetupPage) info.setImageDrawable(new GameUi.InfoIcon(this));
+        else info.setImageResource(art);
         info.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         info.setFocusable(true);
         info.setContentDescription(getString(label));
@@ -1283,6 +1286,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void showGame() {
         screenRoot = null;
+        SetupArt.drop();
         FrameLayout root = new FrameLayout(this);
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
@@ -2649,9 +2653,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             String err = !game.exists() && keep.exists() && !keep.renameTo(game) ? "cannot restore the previous game folder" : null;
             Backup.deleteTree(work);
             if (err != null) { try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); } catch (IOException ignored) {} return err; }
-            err = Native.extractArchive(fd, work.getAbsolutePath());
+            SetupArt.Import art = new SetupArt.Import(this);
+            err = Native.extractArchive(fd, work.getAbsolutePath(), art.dir(), SetupArt.files(), art::ready);
             if (err == null && hasGameFiles()) err = Native.checkGame(work.getAbsolutePath());
             if (err == null && GameCheck.keepPresent(work, game)) {
+                art.discard();
                 Backup.deleteTree(work);
                 return null;
             }
@@ -2666,7 +2672,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else {
                 Backup.deleteTree(work);
             }
-            if (err == null) MenuBackground.make(getFilesDir(), game.getPath(), menuCard());
+            if (err == null) {
+                art.finish(game.getPath());
+                MenuBackground.make(getFilesDir(), game.getPath(), menuCard());
+            } else {
+                art.discard();
+            }
             return err;
         });
         if (ok) showWorkScreen(WorkService.Work.EXTRACT);
@@ -2675,30 +2686,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ extraction and compile screens
     // The work runs in WorkService.Work (with a notification, so it continues in the background);
     // this screen shows its progress, also when the app is opened again while it runs.
-    private void showWorkScreen(int kind) {
+    void setupArtReady() {
+        if (drcDisplay != null) drcDisplay.setupArt();
+        if (started || WorkService.Work.running() == 0 || workCancel == null || !workCancel.isAttachedToWindow()) return;
+        android.view.ViewGroup window = findViewById(android.R.id.content);
+        View before = window.getChildAt(0);
+        boolean focused = workCancel.isFocused();
+        showWorkScreen(WorkService.Work.running(), page -> {
+            window.addView(page);
+            page.requestApplyInsets();
+            SetupArt.fadeIn(page, () -> window.removeView(before));
+        });
+        if (focused) workCancel.requestFocus();
+    }
+
+    private void showWorkScreen(int kind) { showWorkScreen(kind, this::setContentView); }
+
+    private void showWorkScreen(int kind, java.util.function.Consumer<View> show) {
         boolean extract = kind == WorkService.Work.EXTRACT;
+        SetupArt.Look look = SetupArt.look();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
         t.setText(extract ? R.string.extract_running : R.string.compile_running);
-        TextView detail = cardText();
-        box.addView(statusLine(t, detail));
+        TextView detail = look == null ? cardText() : SetupPage.text(this);
         PaintProgressBar bar = new PaintProgressBar(this);
         bar.setMax(1000);
-        TextView[] cancel = new TextView[1];
         Runnable stop = () -> {
             WorkService.Work.markCancelled();
             if (extract) Native.extractCancel();
             else Native.compileCancel();
-            cancel[0].setEnabled(false);
-            cancel[0].setAlpha(0.5f);
-            cancel[0].setText(R.string.compile_stopping);
+            showStopping();
         };
-        cancel[0] = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(extract, stop));
-        GameUi.redButton(cancel[0]);
-        workCancel = cancel[0];
-        View screen = bannerScreen(box, workFooter(bar, cancel[0]));
-        setContentView(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
+        GameUi.OutlinedText cancel = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(extract, stop));
+        workCancel = cancel;
+        View screen;
+        if (look == null) {
+            box.addView(statusLine(t, detail));
+            GameUi.redButton(cancel);
+            screen = bannerScreen(box, workFooter(bar, cancel));
+        } else {
+            screen = setupPage(SetupPage.work(this, look, t.getText().toString(), detail, bar, cancel));
+            if (tv) cancel.post(cancel::requestFocus);
+        }
+        if (WorkService.Work.stopping()) showStopping();
+        show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
@@ -2723,6 +2755,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private TextView workCancel;
+
+    private void showStopping() {
+        workCancel.setEnabled(false);
+        workCancel.setAlpha(0.5f);
+        workCancel.setText(R.string.compile_stopping);
+    }
+
+    private View setupPage(SetupPage page) {
+        screenRoot = page;
+        bannerDialogBox = null;
+        checkButtons("page", page);
+        return page;
+    }
+
     private GameDialog stopDialog;
 
     private void askStopWork(boolean extract, Runnable stop) {
@@ -2800,6 +2846,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         askNotifications();
+        SetupArt.show(this);
         if (WorkService.Work.start(this, WorkService.Work.COMPILE, () -> Native.compileGame(game, dir)))
             showWorkScreen(WorkService.Work.COMPILE);
     }
@@ -2862,6 +2909,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void showCompileStopped(String message) {
+        SetupArt.Look look = SetupArt.look();
+        if (look != null) {
+            GameUi.OutlinedText remove = GameUi.barButton(this, getString(R.string.opt_remove_game), v -> askRemoveGame()),
+                    quit = GameUi.barButton(this, getString(R.string.opt_quit), v -> quitApp()),
+                    go = GameUi.barButton(this, getString(R.string.compile_continue), v -> checkAndStart());
+            GameUi.gamePill(remove, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
+            GameUi.gamePill(quit, GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E);
+            setContentView(withInfo(setupPage(SetupPage.message(this, look, message, remove, quit, go)), () -> showInfo(R.string.compile_info), false));
+            if (tv) go.post(go::requestFocus);
+            return;
+        }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();

@@ -45,6 +45,8 @@ public final class WorkService extends Service {
 
         static void markCancelled() { cancelled = true; }
 
+        static boolean stopping() { return cancelled; }
+
         /** Starts `job` (returns null or an error) unless a job is running; the result goes to MainActivity.workFinished. */
         static synchronized boolean start(Context ctx, int kind, Callable<String> job) {
             if (running != 0) return false;
