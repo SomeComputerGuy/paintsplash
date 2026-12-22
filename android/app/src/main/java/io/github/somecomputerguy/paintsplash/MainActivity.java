@@ -2211,6 +2211,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(profileWatch);
         saveWait.removeCallbacksAndMessages(null);
         cancelMenuWaits();
+        for (android.app.Dialog d : new ArrayList<>(openDialogs)) d.dismiss();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         MenuSounds.release();

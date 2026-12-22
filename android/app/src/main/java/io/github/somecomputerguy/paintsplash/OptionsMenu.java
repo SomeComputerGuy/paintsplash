@@ -1202,7 +1202,7 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public void dismiss() {
-        if (!a.gameLanguage().equals(languageAtOpen)) {
+        if (!a.isDestroyed() && !a.gameLanguage().equals(languageAtOpen)) {
             languageAtOpen = a.gameLanguage();
             a.askRestartForLanguage(true);
         }
