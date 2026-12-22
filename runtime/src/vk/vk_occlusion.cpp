@@ -19,7 +19,7 @@ struct Count {
     double pixels = 0;
 };
 constexpr uint32_t kSlots = 64;
-std::vector<Slot> g_free;
+std::vector<Slot> g_clean, g_dirty;
 std::vector<std::shared_ptr<Count>> g_open;
 Slot g_ready, g_running;
 double g_scale = 1;
@@ -33,31 +33,46 @@ bool precise() {
     return on;
 }
 
-Slot take_slot() {
-    if (g_free.empty()) {
+void refill_clean(bool needOne) {
+    VkCommandBuffer cb = VK_NULL_HANDLE;
+    if (!g_dirty.empty()) {
+        cb = command_buffer();
+        for (const Slot& s : g_dirty) {
+            vkCmdResetQueryPool(cb, s.pool, s.index, 1);
+            g_clean.push_back(s);
+        }
+        g_dirty.clear();
+    }
+    if (needOne && g_clean.empty()) {
+        if (!cb) cb = command_buffer();
         VkQueryPoolCreateInfo ci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         ci.queryType = VK_QUERY_TYPE_OCCLUSION;
         ci.queryCount = kSlots;
         VkQueryPool pool;
         VK_CHECK(vkCreateQueryPool(R.device, &ci, nullptr, &pool));
-        for (uint32_t i = 0; i < kSlots; i++) g_free.push_back({pool, i});
+        vkCmdResetQueryPool(cb, pool, 0, kSlots);
+        for (uint32_t i = kSlots; i > 0; i--) g_clean.push_back({pool, i - 1});
     }
-    Slot s = g_free.back();
-    g_free.pop_back();
-    return s;
 }
 
 void prepare_now() {
     if (g_ready.pool || g_open.empty()) return;
+    if (!g_clean.empty()) {
+        g_ready = g_clean.back();
+        g_clean.pop_back();
+        return;
+    }
     end_pass();
     occlusion_prepare();
 }
 }  // namespace
 
 void occlusion_prepare() {
+    if (!g_dirty.empty() || (!g_ready.pool && !g_open.empty() && g_clean.empty()))
+        refill_clean(!g_ready.pool && !g_open.empty());
     if (g_ready.pool || g_open.empty()) return;
-    g_ready = take_slot();
-    vkCmdResetQueryPool(command_buffer(), g_ready.pool, g_ready.index, 1);
+    g_ready = g_clean.back();
+    g_clean.pop_back();
 }
 
 void occlusion_draw(float scale) {
@@ -75,7 +90,7 @@ void occlusion_pause() {
         uint64_t n = 0;
         if (vkGetQueryPoolResults(R.device, slot.pool, slot.index, 1, sizeof n, &n, sizeof n, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
             for (auto& c : open) c->pixels += (double)n / scale;
-        g_free.push_back(slot);
+        g_dirty.push_back(slot);
     });
     g_running = {};
 }
@@ -103,6 +118,13 @@ bool occlusion_end(uint32_t id, std::function<void(uint64_t)> done) {
     return true;
 }
 
-void occlusion_forget() { g_open.clear(); }
+void occlusion_forget() {
+    occlusion_pause();
+    if (g_ready.pool) {
+        g_clean.push_back(g_ready);
+        g_ready = {};
+    }
+    g_open.clear();
+}
 
 }  // namespace gfx
