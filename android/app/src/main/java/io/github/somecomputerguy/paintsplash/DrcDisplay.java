@@ -422,7 +422,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         void mapChanged() {
-            if (extendView != null) extendView.hud(LevelHud.on(activity.prefs) ? new LevelHud(activity, extendView::invalidate) : null);
+            if (extendView != null) extendView.hud(LevelHud.on(activity.prefs) ? new LevelHud(activity, extendView::mapChanged) : null);
         }
 
         void letGo() {

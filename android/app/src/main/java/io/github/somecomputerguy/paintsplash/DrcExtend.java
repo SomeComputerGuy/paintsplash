@@ -463,7 +463,7 @@ final class DrcExtend {
         private LevelHud hud;
         private float map, screen = -1, behindCover = -1;
         private int reported, lastDark;
-        private boolean leaving, arriving, opening;
+        private boolean leaving, arriving, opening, fresh = true, newMap;
         private final Entry entry = new Entry();
         private final LevelEntry levelEntry = new LevelEntry();
 
@@ -478,7 +478,13 @@ final class DrcExtend {
             if (hud != null) hud.close();
             hud = h;
             map = 0;
-            invalidate();
+            newMap = h != null;
+            mapChanged();
+        }
+
+        void mapChanged() {
+            if (!behind || a == null || hud == null || getWidth() == 0) invalidate();
+            else if (cover(Native.drcScreen()) && hud.ready(getWidth(), getHeight())) map = 1;
         }
 
         void spare() {
@@ -521,6 +527,7 @@ final class DrcExtend {
                 return;
             }
             if (art != a) {
+                fresh |= behind;
                 a = art;
                 motion.reset();
                 level.reset();
@@ -532,7 +539,7 @@ final class DrcExtend {
             look = button;
             System.arraycopy(picture, 0, pic, 0, 4);
             setVisibility(behind ? INVISIBLE : VISIBLE);
-            invalidate();
+            mapChanged();
         }
 
         private static android.graphics.RuntimeShader shader(MenuArt.Space s) {
@@ -546,6 +553,7 @@ final class DrcExtend {
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             o = null;
             lastAspect = 0;
+            mapChanged();
         }
 
         private final Curtain curtain = new Curtain();
@@ -590,6 +598,7 @@ final class DrcExtend {
             behind = on;
             if (on) report(NONE);
             if (a != null) setVisibility(on ? INVISIBLE : VISIBLE);
+            mapChanged();
         }
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
@@ -756,7 +765,8 @@ final class DrcExtend {
                 screen = read;
                 if (!cover(read)) behindCover = read;
                 motion.plain = arriving || (Native.gameState & Native.STATE_WORLD_MAP) != 0;
-                motion.step(read, black ? AT_ONCE : dt, t);
+                motion.step(read, black || fresh ? AT_ONCE : dt, t);
+                fresh = false;
             }
             int title = Native.drcTitle();
             motion.title(title == 2, black ? AT_ONCE : dt);
@@ -791,6 +801,8 @@ final class DrcExtend {
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
+                if (newMap && hud.loading(w, h)) map = 1;
+                else if (newMap && !hud.away()) newMap = false;
                 boolean ready = hud != null && (leaving && !opening ? map > 0 && hud.drawable() : hud.ready(w, h) || (opening || map > 0) && hud.loading(w, h));
                 map = ready ? Math.min(1, map + (black || opening ? AT_ONCE : dt) / MAP_FADE) : 0;
                 if (map < 1 && !hidden) {

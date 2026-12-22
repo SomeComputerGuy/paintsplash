@@ -238,6 +238,8 @@ final class LevelHud {
 
     boolean loading(int w, int h) { return !ready(w, h) && !closed && !away && Native.levelCourse() != 0 && busy(); }
 
+    boolean away() { return away; }
+
     private boolean busy() { return (page == null || !page.failed) && (scene == null || map.isEmpty() || known && !drawn()); }
 
     private boolean drawn() { return scene != null && room != null && (level != null || page.failed); }
