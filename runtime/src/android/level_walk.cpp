@@ -580,20 +580,6 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
         }
     }
 
-    if (!last) {
-        int i0 = g.w, i1 = 0, j0 = g.h, j1 = 0;
-        for (size_t l = 0; l < g.levels.size(); l++)
-            if (int c = cellOf[l]; g.levels[l].reached) i0 = std::min(i0, c % g.w), i1 = std::max(i1, c % g.w), j0 = std::min(j0, c / g.w), j1 = std::max(j1, c / g.w);
-        int rim = 2 + (int)std::ceil(4 / g.size);
-        bool more = false;
-        auto widen = [&](bool near, float& edge, float limit, float by) {
-            if (near && std::fabs(limit - edge) > .5f) more = true, edge = by < 0 ? std::max(limit, edge + by) : std::min(limit, edge + by);
-        };
-        widen(i0 < rim, box.lo.x, whole.lo.x, -kMargin), widen(i1 >= g.w - rim, box.hi.x, whole.hi.x, kMargin);
-        widen(j0 < rim, box.lo.z, whole.lo.z, -kMargin), widen(j1 >= g.h - rim, box.hi.z, whole.hi.z, kMargin);
-        if (more) return false;
-    }
-
     auto stem = [&](uint32_t node) {
         const std::string& name = mesh.nodes[node].name;
         return name.substr(0, std::find_if(name.begin(), name.end(), [](char c) { return !std::isalpha((unsigned char)c); }) - name.begin());
@@ -646,6 +632,20 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
             }
         if (joined)
             for (int l : island) g.levels[l].reached = true;
+    }
+
+    if (!last) {
+        int i0 = g.w, i1 = 0, j0 = g.h, j1 = 0;
+        for (size_t l = 0; l < g.levels.size(); l++)
+            if (int c = cellOf[l]; g.levels[l].reached) i0 = std::min(i0, c % g.w), i1 = std::max(i1, c % g.w), j0 = std::min(j0, c / g.w), j1 = std::max(j1, c / g.w);
+        int rim = 2 + (int)std::ceil(4 / g.size);
+        bool more = false;
+        auto widen = [&](bool near, float& edge, float limit, float by) {
+            if (near && std::fabs(limit - edge) > .5f) more = true, edge = by < 0 ? std::max(limit, edge + by) : std::min(limit, edge + by);
+        };
+        widen(i0 < rim, box.lo.x, whole.lo.x, -kMargin), widen(i1 >= g.w - rim, box.hi.x, whole.hi.x, kMargin);
+        widen(j0 < rim, box.lo.z, whole.lo.z, -kMargin), widen(j1 >= g.h - rim, box.hi.z, whole.hi.z, kMargin);
+        if (more) return false;
     }
 
     std::vector<int> edge, more;
@@ -722,6 +722,8 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
         patchLow.assign(patchSize.size(), 0), patchRim = patchLow, patchKept.assign(patchSize.size(), 0);
         for (int l : seeds)
             if (g.levels[l].patch >= 0) patchKept[g.levels[l].patch] = 1;
+        for (const Level& v : g.levels)
+            if (v.patch >= 0 && mesh.nodes[v.node].name.rfind("Now_", 0) == 0) patchKept[v.patch] = 1;
     };
     auto rims = [&] {
         for (size_t l = 0; l < g.levels.size(); l++) {

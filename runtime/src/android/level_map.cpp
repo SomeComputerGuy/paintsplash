@@ -783,6 +783,8 @@ struct Changes {
 };
 constexpr Changes kChanges[] = {
     {"Fld_V1_", "gf_v1_purifiywater_flg", "~"},
+    {"Fld_YB_BattleStage", "", "=Tomei101 =Tomei102 =Tomei103 =Tomei104"},
+    {"Fld_TN_PortArea", "", ".", 24, 12, 36, 24, -10},
     {"Fld_TN_BlueArea", "gf_ext_rb_bridgekinopio_movetown", "", -38, -2.5f, -27, 2.5f, .8f},
     {"Fld_RB_BridgeBreak", "!gf_rb_mtn_bridgebreak_flg", "+Collision_Bridge"},
     {"Fld_R2_KinopioPants", "!gf_ext_r2_funstop !gf_r2_tapebridge_open_flg !#10403", "-Carries_FAN -Carries_TAPE"},
@@ -803,8 +805,8 @@ constexpr Changes kChanges[] = {
     {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 97.5f, -7.5f, 122, -2.5f, -20.5f},
     {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 125, -7.5f, 165, -2.5f, -21},
     {"Fld_G1_EnemyStopper", "#12202", "-Hippari_off", 12.5f, -4.5f, 30, .5f, 0},
-    {"Fld_G1_EnemyStopper", "#12202", "", 37, -26, 46.5f, -22, 5},
-    {"Fld_G1_EnemyStopper", "", "", 37, -26, 46.5f, -22, 5},
+    {"Fld_G1_EnemyStopper", "#12202", "", 10, -26, 46.5f, -22, 5},
+    {"Fld_G1_EnemyStopper", "", "", 10, -26, 46.5f, -22, 5},
     {"Fld_G2_AntsLine", "#12411", "", 37, 7.5f, 53, 12.5f, -1},
     {"Fld_G4_CurtainCall", "#12804 #12805", "", 29, -8, 76, -3, 0},
     {"Fld_G4_CurtainCall", "#12804 #12805", "", 100, -9.5f, 126, -4.5f, 0},
@@ -823,6 +825,8 @@ constexpr Changes kChanges[] = {
     {"Fld_OB_Train", "gs_ob_forceevent_flg=0-13", "", 2, -2.5f, 25.5f, 2.5f, 3},
     {"Fld_OB_Train", "gs_ob_forceevent_flg=14-255", "-Carries_Handcar"},
     {"Fld_KP_EntranceHall", "gs_kp_stage_flg=0-3", ".", -5, -85, 5, -75, .1f},
+    {"Fld_KP_EntranceHall", "gs_kp_stage_flg=0-3", "-HoleStop .", -8, -34, 8, -15, .1f},
+    {"Fld_KP_EntranceHall", "gs_kp_stage_flg=4-5", "-HoleStop .", -8, -34, 8, -15, .1f},
     {"Fld_G3_BasementPipe", "", ".", 50, 5, 70, 10, 2.5f},
     {"Fld_KP_EntranceHall", "gs_kp_stage_flg=6-99", "-Carries_Floor"},
     {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 55, 1, 174, 73, -2.5f},
@@ -833,10 +837,13 @@ constexpr Changes kChanges[] = {
     {"Fld_KP_ConveyorRoom", "", ".", -52.5f, -30, 15, -25, 2.5f},
     {"Fld_KP_ConveyorRoom", "", ".", -69, -30, -52.5f, -25, 4.4f},
     {"Fld_Y4_SilentZone", "!#11801", "", -28.5f, -15.3f, -16.5f, -15.3f, -1},
+    {"Fld_Y4_PipeMaze", "", "^Dokan_HammerInk01 ^Dokan_HammerInk02 ^Dokan_HammerInk03 ^Dokan_HammerInk04 ^Dokan_HammerInk07 ^Dokan_HammerInk08 ^Dokan_HammerInk10 ^Dokan_HammerInk11 ^Dokan_HammerInk12 ^Dokan_HammerInk13 ^Dokan_HammerInk14"},
+    {"Fld_Y4_ParasolKinopio", "", "^Dokan_HammerInk01 ^Dokan_HammerInk02 ^Dokan_HammerInk03"},
     {"Fld_Y4_DesertPrison", "", "^Ground03_Floor ^Ground04_Floor ^Ground05_Floor ^Ground06_Floor"},
     {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
     {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
-    {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
+    {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00 ^Ground02_Tomei"},
+    {"Fld_O2_TogeEntrance", "", "^Ground02_Tomei"},
     {"Fld_O2_TogeReverse", "gf_o2_togezofloor_flg", "=TogeBase02 -TogeBase"},
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=0-2", "-Carries_Lifter"},
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=3-255", "-Tomei03"},
@@ -932,9 +939,10 @@ struct Carrier {
 constexpr Carrier kCarriers[] = {
     {"B_Bridge", kWood}, {"B_CrystalRock", 0}, {"B_Pitfall_BaseHall", 0}, {"KP_Conveyor_Long", 0, true}, {"KP_Fall_Board", kWood}, {"KP_Floor", 0}, {"KP_Hallway", 0},
     {"O_Broken_Bridge", kWood}, {"O_Lift", kWood}, {"O_Move_Foothold", kWood}, {"R_BellowsBridge", kWood}, {"R_Conveyor", 0, true}, {"R_LavaRock_UpDown", 0, false, 5.5f}, {"R_LavaRock_Thick_UpDown", 0, false, 4}, {"R_LavaRock_", 0},
-    {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Barrel", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_PirateShip", kWood}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
+    {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Barrel", kWood}, {"V_BasculeBridge", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_PirateShip", kWood}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
     {"Y_BreakSlope", kWood}, {"Y_Dokan_RollA", 0}, {"Y_SandSurface_ParasolKinopio", 14}, {"Y_Elevator", kWood}, {"Y_Log_Tenkai", kWood},
 };
+bool carries(const Carrier& k, const std::string& id) { return starts(id, k.id) && !starts(id, "V_Barrel_"); }
 
 void change(Mesh& mesh, const Changes& to) {
     constexpr uint32_t kWater = 5, kPoison = 7, kDeepPoison = 16, kSlide = 0x2000;
@@ -953,7 +961,7 @@ void change(Mesh& mesh, const Changes& to) {
             if (w.size() > 1 && w[0] == '+') n.name = "Now_" + n.name;
         }
     const uint32_t node = (uint32_t)mesh.nodes.size();
-    mesh.nodes.push_back(strchr(to.nodes, '.') ? Node{"Ground", 0, 0} : Node{"Bridge", 0, kWood});
+    mesh.nodes.push_back((" " + std::string(to.nodes) + " ").find(" . ") != std::string::npos ? Node{"Ground", 0, 0} : Node{"Now_Bridge", 0, kWood});
     in = std::istringstream(to.nodes);
     for (std::string w; in >> w;)
         if (w[0] == '^')
@@ -1494,8 +1502,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         std::vector<Point> carried;
         for (const Placed& p : solids[id])
             for (const Carrier& k : kCarriers) {
-                const bool afloat = starts(p.id, "V_Barrel_") || (starts(p.id, "V_PirateShip") && !p.at.x && !p.at.z);
-                if (!starts(p.id, k.id) || afloat || p.at.y < -500) continue;
+                const bool afloat = starts(p.id, "V_PirateShip") && !p.at.x && !p.at.z;
+                if (!carries(k, p.id) || afloat || p.at.y < -500) continue;
                 const size_t before = c.nodes.size();
                 Bytes shape;
                 bool found = false;
@@ -1778,7 +1786,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const Placed& p : solids[id]) {
             auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
             const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && starts(p.name, s[1]); });
-            if (p.at.y < -500 || (any(kLoose) && !brick && !stands) || std::any_of(std::begin(kCarriers), std::end(kCarriers), [&](const Carrier& k) { return starts(p.id, k.id); }) || std::any_of(std::begin(kGates), std::end(kGates), [&](const auto& g) { return id == g[0] && p.name == g[1]; })) continue;
+            if (p.at.y < -500 || (any(kLoose) && !brick && !stands) || std::any_of(std::begin(kCarriers), std::end(kCarriers), [&](const Carrier& k) { return carries(k, p.id); }) || std::any_of(std::begin(kGates), std::end(kGates), [&](const auto& g) { return id == g[0] && p.name == g[1]; })) continue;
             const std::string objectsFile = content + "/arc/" + id + "_mobj.lzarc";
             Bytes shape;
             if (!brick && !ui_icons::lzarc_file(objectsFile, "*/MOBJ_" + p.id + ".csb", shape) && !ui_icons::lzarc_file(objectsFile, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape)) continue;
