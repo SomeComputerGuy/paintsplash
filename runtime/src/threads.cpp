@@ -666,7 +666,6 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
         lk.lock();
         auto woken = [&] { return pred() || (t && t->retire.load()); };
         if (deadline) {
-            threads::SchedulerTick::TimedWait timed(g_tick);
             if (virtual_wait) {
                 const auto now = timebase::simulation_now();
                 const auto left = now < *simulation_deadline ? ticks_to_ns(*simulation_deadline - now) / game_clock::rate() : std::chrono::nanoseconds(0);
@@ -733,7 +732,6 @@ void park_sleep_until(std::chrono::steady_clock::time_point tp, bool precise,
     block_begin();
     for (uint64_t still = timebase::g_still.load();;) {
         {
-            SchedulerTick::TimedWait timed(g_tick);
             if (!t) {
                 std::this_thread::sleep_until(tp);
             } else if (precise) {
@@ -1952,7 +1950,6 @@ static void alarm_thread() {
                 g_alarm_cv.wait(lk);
                 continue;
             }
-            threads::SchedulerTick::TimedWait timed(g_tick);
             g_alarm_cv.wait_for(lk, ticks_to_ns(it->first - now) / game_clock::rate());
             continue;
         }
