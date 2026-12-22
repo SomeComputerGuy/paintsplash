@@ -1376,7 +1376,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         FrameLayout root = (FrameLayout) surface.getParent(), holder = new FrameLayout(this);
         root.addView(holder, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        final boolean find = !new File(getNoBackupFilesDir(), "shadercache/headstart-programs.bin").exists();
+        File cache = new File(getNoBackupFilesDir(), "shadercache");
+        final boolean find = GraphicsPresets.ramMb(this) >= VERY_LOW_MEMORY_MB && new File(cache, "headstart-template.bin").exists() && !new File(cache, "headstart-programs.bin").exists();
         final long t0 = android.os.SystemClock.uptimeMillis();
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         class Loading implements Runnable, android.view.ViewTreeObserver.OnPreDrawListener {
