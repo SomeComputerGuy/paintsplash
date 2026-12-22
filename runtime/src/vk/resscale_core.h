@@ -50,9 +50,9 @@ inline float effective(float mode, uint32_t gw, uint32_t gh, uint32_t pw, uint32
     return mode;
 }
 
-inline std::pair<uint32_t, uint32_t> scaled_size(uint32_t gw, uint32_t gh, float scale) {
-    uint32_t w = std::max<uint32_t>(1, (uint32_t)lroundf((float)gw * scale));
-    uint32_t h = std::max<uint32_t>(1, (uint32_t)lroundf((float)gh * scale));
+inline std::pair<uint32_t, uint32_t> scaled_size(uint32_t gw, uint32_t gh, float scale, float ax = 1.0f, float ay = 1.0f) {
+    uint32_t w = std::max<uint32_t>(1, (uint32_t)lroundf((float)gw * scale * ax));
+    uint32_t h = std::max<uint32_t>(1, (uint32_t)lroundf((float)gh * scale * ay));
     return {w, h};
 }
 

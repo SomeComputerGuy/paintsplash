@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 
 namespace title_view {
 struct View {
@@ -20,9 +21,16 @@ inline View view(float w, float h) {
     return v;
 }
 
+inline View whole_rows(const View& v) {
+    auto part = [](float side, float half) { return 1 + std::round((side - 1) * half / 4) * 4 / half; };
+    return {part(v.wide, 640), part(v.up, 360), part(v.down, 360)};
+}
+
 void on_swap();
 bool blank(char scene);
 bool drawn(char scene);
+bool once();
+void set_once(bool on);
 float lift();
 int state();
 bool unseen();

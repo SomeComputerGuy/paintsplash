@@ -211,6 +211,8 @@
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
+    <string name="opt_title_once">Titelszene nur einmal zeichnen</string>
+    <string name="opt_title_once_hint">Ein Bild für beide Bildschirme statt zwei. Ausschalten, wenn der Titel falsch aussieht.</string>
     <string name="opt_resolution">Renderauflösung</string>
     <string name="opt_rumble">Vibration</string>
     <string name="opt_rumble_hint">Am Controller, oder an diesem Gerät, wenn du per Touch spielst oder der Controller nicht vibrieren kann</string>

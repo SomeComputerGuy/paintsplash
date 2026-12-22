@@ -312,9 +312,15 @@ blr
 )ASM";
 const char* kCsTitleViewAsm = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
+0x023BE0B8 = bla import.paintsplash.TitleCameras
+0x023BE210 = bla import.paintsplash.TitleDraw
+0x023BE458 = bla import.paintsplash.TitleTop
 0x023BE4A8 = bla import.paintsplash.TitleView
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
+0x023BE194 = bla import.paintsplash.TitleCameras
+0x023BE2EC = bla import.paintsplash.TitleDraw
+0x023BE534 = bla import.paintsplash.TitleTop
 0x023BE584 = bla import.paintsplash.TitleView
 )ASM";
 const char* kCsFilmEndAsm = R"ASM([ColorSplashUSv0]

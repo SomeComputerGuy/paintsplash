@@ -1522,6 +1522,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("tv_aspect", prefs.getInt("tv_aspect", 0));
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
+        SafeStart.option("title_once", titleOnce() ? 1 : 0);
         SafeStart.option("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();
     }
@@ -1830,6 +1831,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         sendDrcShape();
         if (drcDisplay != null) drcDisplay.menuChanged();
         if (padHost != null) padHost.drcShapeChanged();
+    }
+
+    boolean titleOnce() { return prefs.getBoolean("title_once", true); }
+
+    boolean titleOnceApplies() { return levelMapApplies(); }
+
+    void setTitleOnce(boolean on) {
+        prefs.edit().putBoolean("title_once", on).apply();
+        SafeStart.option("title_once", titleOnce() ? 1 : 0);
     }
 
     boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false, drcDisplay.remote()); }

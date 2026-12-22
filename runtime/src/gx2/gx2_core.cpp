@@ -283,7 +283,7 @@ static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
-    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_TITLE_SHOW: case OP_TITLE_PICTURE: case OP_DRC_BLACK:
+    case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_TITLE_SHOW: case OP_TITLE_PICTURE: case OP_TITLE_SHAPE: case OP_DRC_BLACK:
     case OP_FRAMEGEN_CAMERA:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
@@ -493,6 +493,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
     case OP_DRC_BLACK: gfx::drc_fill_next(0); break;
     case OP_TITLE_SHOW: gfx::title_show(); break;
+    case OP_TITLE_SHAPE: gfx::set_tv_shape(bitsf(p[0]), bitsf(p[1]), bitsf(p[2])); gfx::draw_corners(); break;
     case OP_TITLE_PICTURE: {
         const uint32* q = p + kColorBufferWords;
         const float shape[3] = {bitsf(q[1]), bitsf(q[2]), bitsf(q[3])};

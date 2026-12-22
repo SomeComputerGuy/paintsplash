@@ -3,7 +3,7 @@
 
 namespace game_effects {
 
-enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD, EDGE_SMOOTHING };
+enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD, EDGE_SMOOTHING, GLOW_BLUR, DARK_CORNERS };
 
 inline Effect of_pixel_program(uint64_t hash) {
     switch (hash) {
@@ -14,12 +14,20 @@ inline Effect of_pixel_program(uint64_t hash) {
     case 0x6761ba32e61254c9ull:
     case 0x2571c708a5a3b8a9ull: return DEPTH_OF_FIELD;
     case 0xb4ad3f6c36f5b964ull: return EDGE_SMOOTHING;
+    case 0x0daca65844c8a09full: return GLOW_BLUR;
+    case 0x46fa25e30cb7a300ull: return DARK_CORNERS;
     default: return NONE;
     }
 }
 
 inline void scale_bloom(float* extractParams, int percent) {
     if (percent != 100) extractParams[1] *= percent / 100.0f;
+}
+
+inline void scale_texel_steps(float* params, Effect effect, float x, float y) {
+    const int at = effect == GLOW_BLUR ? 2 : 0;
+    params[at] /= x;
+    params[at + 1] /= y;
 }
 
 inline bool rewrites_own_picture(uint32_t targetBase, const uint32_t* texture) {

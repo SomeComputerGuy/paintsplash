@@ -1404,6 +1404,8 @@ final class OptionsMenu extends Dialog {
         boolean vsync = MenuRules.vsyncLive(frameRate(frameRates()));
         toggle(R.string.opt_vsync, R.string.opt_vsync_hint, !vsync || Native.getOption("vsync") != 0, on -> a.setBool("vsync", on));
         if (!vsync) dimLast();
+        if (a.titleOnceApplies())
+            toggle(R.string.opt_title_once, R.string.opt_title_once_hint, a.prefs.getBoolean("title_once", true), a::setTitleOnce);
         toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, MenuRules.recordThread(a.prefs.getInt("record_thread", 0)),
                 a::setRecordThread);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),

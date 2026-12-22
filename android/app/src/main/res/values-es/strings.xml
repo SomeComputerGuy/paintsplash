@@ -211,6 +211,8 @@
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
+    <string name="opt_title_once">Dibujar la escena del título una vez</string>
+    <string name="opt_title_once_hint">Una imagen para las dos pantallas en lugar de dos. Desactívalo si el título se ve mal.</string>
     <string name="opt_resolution">Resolución de renderizado</string>
     <string name="opt_rumble">Vibración</string>
     <string name="opt_rumble_hint">En el mando, o en este dispositivo cuando juegas en táctil o el mando no puede vibrar</string>

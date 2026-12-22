@@ -38,6 +38,9 @@ void drc_fill_next(float light);
 void title_picture_load();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float shape[3]);
 void title_show();
+void draw_corners();
+void set_tv_shape(float wide, float up, float down);
+void tv_shape(float& wide, float& up, float& down);
 void swap();                     // present the TV scan buffer
 void cache_warm_held();          // the game holds without frames: more of the shader cache warming at once
 // a render target of the TV picture's shape (not the GamePad's 854x480)

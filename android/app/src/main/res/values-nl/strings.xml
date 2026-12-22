@@ -207,6 +207,8 @@
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
+    <string name="opt_title_once">Titelscène één keer tekenen</string>
+    <string name="opt_title_once_hint">Eén beeld voor beide schermen in plaats van twee. Zet dit uit als de titel er verkeerd uitziet.</string>
     <string name="opt_resolution">Renderresolutie</string>
     <string name="opt_rumble">Trilfunctie</string>
     <string name="opt_rumble_hint">Op de controller, of op dit apparaat als je met aanraking speelt of de controller niet kan trillen</string>

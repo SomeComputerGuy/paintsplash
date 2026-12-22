@@ -7,7 +7,7 @@ final class SafeStart {
 
     static final Map<String, Object> STOCK = Map.ofEntries(
             Map.entry("res_scale", 100), Map.entry("res_scale_drc", 100), Map.entry("dyn_res_min", 0),
-            Map.entry("tv_aspect", 0), Map.entry("drc_shape", DrcShape.FIT),
+            Map.entry("tv_aspect", 0), Map.entry("drc_shape", DrcShape.FIT), Map.entry("title_once", 0),
             Map.entry("bloom_strength", 100), Map.entry("edge_smoothing", 1), Map.entry("depth_of_field", 1),
             Map.entry("distant_shadows", 1), Map.entry("aniso", 0),
             Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),

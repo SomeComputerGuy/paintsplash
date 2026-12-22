@@ -48,6 +48,7 @@ enum Op : uint32_t {
     OP_DRC_BLACK,
     OP_TITLE_SHOW,
     OP_TITLE_PICTURE,
+    OP_TITLE_SHAPE,
     OP_COUNT
 };
 

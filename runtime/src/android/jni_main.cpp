@@ -839,6 +839,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
     else if (n == "distant_shadows") gfx::set_distant_shadows(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
+    else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "drc_window_fps") gfx::set_drc_window_fps(value);
@@ -882,6 +883,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "depth_of_field") return gfx::depth_of_field();
     if (n == "distant_shadows") return gfx::distant_shadows();
     if (n == "aniso") return gfx::aniso_enabled();
+    if (n == "title_once") return title_view::once();
     if (n == "vsync") return gfx::vsync();
     if (n == "tv_aspect") return gfx::tv_aspect();
     if (n == "drc_shape") return gfx::drc_shape();

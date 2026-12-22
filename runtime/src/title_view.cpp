@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -13,7 +14,9 @@
 #include "gx2/gx2_cmd.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 #include "title_picture.h"
+#include "vk/reproj.h"
 #include "vk/vk_window.h"
 
 namespace title_view {
@@ -23,7 +26,12 @@ std::atomic<int> g_state{0};
 float g_next_lift = 0;
 int g_next_state = 0;
 constexpr uint32_t kPictureUp = 7;
-bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false;
+bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false, g_tall = false;
+View g_view, g_drawn;
+int g_live = 0, g_expected = 0;
+constexpr int kSettled = 90;
+const int g_forced = getenv("PAINTSPLASH_TITLE_ONCE") ? atoi(getenv("PAINTSPLASH_TITLE_ONCE")) != 0 : -1;
+std::atomic<bool> g_once{true};
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -99,16 +107,23 @@ void widen(uint32_t p, const View& v) {
     st8(p + 0x50, 0);
 }
 
-void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View& v, uint32_t kind) {
+void shape(const View& v) { gx2::emit(gx2::OP_TITLE_SHAPE, {f32_as_u32(v.wide), f32_as_u32(v.up), f32_as_u32(v.down)}); }
+
+void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View& v, uint32_t kind, bool drawn) {
     static const release::Code kBind{0x0237CF98}, kClear{0x0237D678};
     std::vector<Saved> projections, rest;
     gx2::sync_render();
-    const Saved clear(target + 0xD8, 0xC);
-    st32(target + 0xD8, 0x000000FF);
-    st8(target + 0xE1, 1);
-    guest_call(c, kBind, {target});
-    guest_call(c, kClear, {target});
-    clear.restore();
+    if (drawn) {
+        shape(v);
+        guest_call(c, kBind, {target});
+    } else {
+        const Saved clear(target + 0xD8, 0xC);
+        st32(target + 0xD8, 0x000000FF);
+        st8(target + 0xE1, 1);
+        guest_call(c, kBind, {target});
+        guest_call(c, kClear, {target});
+        clear.restore();
+    }
     const std::vector<Part> title = parts();
     auto pass = [&](uint32_t cam) {
         const uint32_t table = ld32(cam + 0x168);
@@ -118,9 +133,10 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
     auto only = [&](bool logo, bool others) {
         for (const Part& p : title) st8(p.at, !p.backdrop && (p.logo ? logo : others) ? p.was : 0);
     };
-    const float shape[3] = {v.wide, v.up, v.down};
+    const float seen[3] = {v.wide, v.up, v.down};
     for (uint32_t cam : cams) {
         const uint32_t p = ld32(cam + 0x160), matrices = ld32(cam + 0x1A4);
+        if (drawn && ld8(p + 0x28)) continue;
         projections.emplace_back(p, 0xAC);
         rest.emplace_back(cam, 0x1C4);
         for (uint32_t m : {ld32(p + 0x34), ld32(p + 0x38)}) rest.emplace_back(m, 0x40);
@@ -139,7 +155,7 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
             only(true, false);
             pass(cam);
         }
-        gx2::title_picture(ld32(target + 0xC) + 0x3C, kind, shape);
+        gx2::title_picture(ld32(target + 0xC) + 0x3C, kind, seen);
         only(!first, true);
         pass(cam);
     }
@@ -153,8 +169,62 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
     for (const Saved& s : rest) s.restore();
 }
 
+std::vector<Saved> g_kept;
+
+void restore(Cpu* c) {
+    gx2::sync_render();
+    for (const Saved& s : g_kept) s.restore();
+    if (c) {
+        project(c, g_kept[0].at);
+        g_kept[0].restore();
+    }
+    g_kept.clear();
+}
+
+void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
+    if (!once() || g_live < kSettled || gfx::drc_shape() != 2 || gfx::drc_asleep() || gfx::rp::enabled() || !map_ready()) return;
+    const std::vector<uint32_t> cams = cameras(pipeline, tv);
+    uint32_t w = 0, h = 0;
+    gfx::drc_physical(w, h);
+    if (!w || !h || std::none_of(cams.begin(), cams.end(), boot)) return;
+    const View v = whole_rows(view((float)w, (float)h));
+    auto scene = [](uint32_t cam) { return ld8(ld32(cam + 0x160) + 0x28) != 0; };
+    if (!v.on() || !scene(cams[0]) || std::count_if(cams.begin(), cams.end(), scene) != 1) return;
+    gx2::sync_render();
+    const uint32_t p = ld32(cams[0] + 0x160);
+    g_kept.emplace_back(p, 0xAC);
+    widen(p, v);
+    project(c, p);
+    for (uint32_t flat : cams)
+        if (flat != cams[0]) {
+            g_kept.emplace_back(ld32(flat + 0x178) + 0x1C, 4);
+            st8(ld32(flat + 0x178) + 0x1D, 0);
+        }
+    g_view = v;
+    g_expected = 3;
+}
+
+void shape_scene() {
+    if (!g_kept.empty()) shape(g_view);
+}
+
+void top(Cpu* c, uint32_t pipeline, uint32_t tv) {
+    if (!g_kept.empty()) restore(c);
+    if (!g_expected) return;
+    gx2::sync_render();
+    gfx::tv_shape(g_drawn.wide, g_drawn.up, g_drawn.down);
+    if (!g_drawn.on()) return;
+    static const release::Code kBind{0x0237CF98};
+    shape({});
+    guest_call(c, kBind, {tv});
+    for (uint32_t cam : cameras(pipeline, tv))
+        if (!ld8(ld32(cam + 0x160) + 0x28)) guest_call(c, ld32(ld32(cam + 0x168) + 0x24), {cam});
+}
+
 void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     const std::vector<uint32_t> cams = cameras(pipeline, tv);
+    const View drawn = std::exchange(g_drawn, {});
+    const bool whole = drawn.on();
     if (std::none_of(cams.begin(), cams.end(), boot)) return;
     g_begun = true;
     if (gfx::drc_shape() != 2) return;
@@ -168,10 +238,12 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
         g_next_state = g_state;
         return;
     }
-    const View v = view((float)w, (float)h);
+    const View wanted = view((float)w, (float)h), v = whole ? drawn : once() ? whole_rows(wanted) : wanted;
     if (!v.on()) return;
     g_opening = kind == title_picture::kOpening;
-    draw(c, cams, tv, v, kind);
+    g_live = kind == title_picture::kLive ? std::min(g_live + 1, kSettled) : 0;
+    draw(c, cams, tv, v, kind, whole);
+    g_tall = whole;
     gx2::emit(gx2::OP_TITLE_SHOW, {});
     g_next_lift = v.lift();
     g_next_state = 2;
@@ -183,7 +255,17 @@ void on_swap() {
     (void)ready;
     g_lift = g_next_lift;
     g_state = g_next_state;
-    if (!g_title) g_opening = false;
+    if (!g_title) g_opening = false, g_live = 0;
+    static unsigned loads = 0;
+    if (const unsigned n = ss::load_count(); n != loads) {
+        loads = n;
+        g_expected = 3;
+    } else if (g_expected) {
+        g_expected--;
+    }
+    if (!g_kept.empty()) restore(nullptr);
+    g_drawn = {};
+    if (std::exchange(g_tall, false)) shape({});
     g_next_lift = 0;
     g_next_state = 0;
     g_title = false;
@@ -203,9 +285,31 @@ bool drawn(char scene) {
     return ok(title) && ld32(title + 0x40) >= kPictureUp;
 }
 
+bool once() { return g_forced < 0 ? g_once.load() : g_forced != 0; }
+void set_once(bool on) { g_once = on; }
 float lift() { return g_lift; }
 int state() { return g_state; }
 bool unseen() { return g_unseen; }
+}
+
+HLE(paintsplash, TitleDraw) {
+    static const release::Code kBind{0x0237CF98};
+    const uint32_t tv = arg(c, 0);
+    title_view::shape_scene();
+    guest_call(c, kBind, {tv});
+}
+
+HLE(paintsplash, TitleCameras) {
+    const uint32_t tv = ld32(c->r[30] + 0x34);
+    if (tv) title_view::begin(c, c->r[30], tv);
+    c->r[8] = tv;
+}
+
+HLE(paintsplash, TitleTop) {
+    static const release::Code kCopy{0x0237D174};
+    const uint32_t tv = arg(c, 0);
+    title_view::top(c, c->r[31], tv);
+    guest_call(c, kCopy, {tv, 0, 0});
 }
 
 HLE(paintsplash, TitleView) {

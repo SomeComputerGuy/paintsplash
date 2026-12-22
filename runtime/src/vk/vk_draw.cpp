@@ -1973,6 +1973,8 @@ void hud_coverage_begin(Surface* tv) {
     g_cov.width = tv->width;
     g_cov.height = tv->height;
     g_cov.rscale = tv->rscale;
+    g_cov.ax = tv->ax;
+    g_cov.ay = tv->ay;
     // cleared by the first HUD pass's load op (or before the in-between frame reads it)
     g_cov.img.pendingClear = {true, 0, VK_IMAGE_ASPECT_COLOR_BIT, VkClearValue{}};
     g_cov_target = tv;
@@ -2650,10 +2652,10 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
 // 49.5 of 50); the last row's centre lies on the edge and was never drawn, kept old contents, and the
 // bloom spread it into the blue haze along the bottom edge (Adreno 640, 1.50x at start, 1.10x)
 static float image_scale_x(const Surface* s) {
-    return s->rscale == 1.0f ? 1.0f : (float)s->img.width / (float)s->width;
+    return s->rscale == 1.0f && s->ax == 1.0f ? 1.0f : (float)s->img.width / (float)s->width;
 }
 static float image_scale_y(const Surface* s) {
-    return s->rscale == 1.0f ? 1.0f : (float)s->img.height / (float)s->height;
+    return s->rscale == 1.0f && s->ay == 1.0f ? 1.0f : (float)s->img.height / (float)s->height;
 }
 
 struct StageTextures {
@@ -2979,7 +2981,7 @@ static void bind_draw_set(VkCommandBuffer cmd, VkPipelineLayout layout, uint32_t
 // binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
 static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
-                       const StageTextures& tex, float targetScale, float targetScaleY) {
+                       const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
     if (!sh->dsl || sh->bindings.empty()) return;
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
@@ -3049,6 +3051,11 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
             }
             if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
                 game_effects::scale_bloom((float*)dst, bloom_strength());
+            if ((effect == game_effects::GLOW_BLUR && !vertex) || effect == game_effects::EDGE_SMOOTHING) {
+                float wide, up, down;
+                tv_shape(wide, up, down);
+                if ((uint32_t)dec->uniform.loc_remapped + 4 * 4 <= size) game_effects::scale_texel_steps((float*)dst, effect, wide, (up + down) / 2);
+            }
             // the half-size light buffer's grid on an upscaled buffer (area_sample.h scale_gather_grid)
             for (uint32_t units = sh->gatherUnits; units; units &= units - 1) {
                 const int unit = std::countr_zero(units);
@@ -4985,8 +4992,8 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.vbOffset[slot] = off;
         }
     }
-    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY);
-    bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY);
+    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
+    bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
 
     static uint64_t drawInFrame = 0, lastFrame = 0;
     if (lastFrame != R.frame) { lastFrame = R.frame; drawInFrame = 0; }
@@ -5058,6 +5065,32 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     }
 }
 
+static constexpr uint32_t kRegisters = 0x10000;
+struct HeldDraw {
+    std::vector<uint32_t> regs;
+    uint32_t prim = 0, count = 0, indexType = 0, indexAddr = 0, baseVertex = 0, instances = 0;
+    uint64_t frame = ~0ull;
+    bool redrawing = false;
+};
+static HeldDraw g_corners;
+
+static bool tall_picture() {
+    float wide, up, down;
+    tv_shape(wide, up, down);
+    return wide != 1.0f || up + down != 2.0f;
+}
+
+void draw_corners() {
+    prep_invalidate();
+    HeldDraw& h = g_corners;
+    if (h.frame != R.frame) return;
+    h.redrawing = true;
+    draw(h.regs.data(), h.prim, h.count, h.indexType, h.indexAddr, h.baseVertex, h.instances);
+    h.redrawing = false;
+    prep_invalidate();
+    if (tall_picture()) h.frame = ~0ull;
+}
+
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
           uint32_t instances) {
     static bool cacheLoaded = (cache_load(), true);
@@ -5103,6 +5136,12 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
     if (effect_off(regs, ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
+    if (ps->effect == game_effects::DARK_CORNERS && !g_corners.redrawing && tall_picture()) {
+        g_corners.regs.assign(regs, regs + kRegisters);
+        g_corners.prim = prim, g_corners.count = count, g_corners.indexType = indexType, g_corners.indexAddr = indexAddr;
+        g_corners.baseVertex = baseVertex, g_corners.instances = instances, g_corners.frame = R.frame;
+        return;
+    }
     compile_deferred(vs);
     compile_deferred(ps);
 
