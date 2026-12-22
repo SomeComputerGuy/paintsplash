@@ -7,7 +7,7 @@ import java.util.Map;
 final class Profiles {
     private Profiles() {}
 
-    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", CHANGED = "profile_changed";
+    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", CHANGED = "profile_changed", NEW_LOOK = "new_look";
     static final int CUSTOM = 0, AYN_THOR = 1, COUNT = 2;
 
     static final Object[][] THOR = {
@@ -92,13 +92,14 @@ final class Profiles {
     }
 
     static boolean firstStart(SharedPreferences p, boolean existing) {
-        if (p.contains(KEY)) return false;
+        boolean known = p.contains(KEY);
+        if (known && p.contains(NEW_LOOK)) return false;
         int profile = existing ? CUSTOM : byDefault(thisDevice());
         SharedPreferences.Editor e = p.edit();
-        write(e, profile);
-        if (existing) e.putInt("drc_shape", DrcShape.EXTEND).putBoolean(LevelHud.MAP, true);
-        e.commit();
-        return profile != CUSTOM;
+        if (!known) write(e, profile);
+        if (existing && !p.contains(NEW_LOOK)) e.putInt("drc_shape", DrcShape.EXTEND).putBoolean(LevelHud.MAP, true);
+        e.putBoolean(NEW_LOOK, true).commit();
+        return !known && profile != CUSTOM;
     }
 
     static void watch(SharedPreferences p, String key) {

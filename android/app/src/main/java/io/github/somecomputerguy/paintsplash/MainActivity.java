@@ -3866,7 +3866,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.remove_game_go, () -> removeData(false)).destructive().show();
     }
 
-    static final String[] KEPT_ON_RESET = {"game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
+    static final String[] KEPT_ON_RESET = {Profiles.NEW_LOOK, "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
             "fg_risk_ok", "start_trying", "start_skip", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
 
     static boolean keptOnReset(String key) {
