@@ -1458,7 +1458,7 @@ static bool no_60hz_request() {
     return off;
 }
 static bool gen_on() { return fg::loaded() || rp::enabled(); }
-static int gen_multiplier() { return rp::enabled() ? 2 : fg::config().multiplier; }
+static int gen_multiplier() { return rp::enabled() ? rp::multiplier() : fg::config().multiplier; }
 static bool gen_paced() { return gen_on() && gen_multiplier() > 2; }
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
@@ -1467,7 +1467,7 @@ static void request_display_rate(ANativeWindow* window, bool force) {
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
-        // the built-in reprojection doubles the game's own 30 fps; LSFG multiplies what is drawn
+        // the built-in reprojection multiplies the game's own 30 fps; LSFG multiplies what is drawn
         rate = (float)((rp::enabled() ? 30 : shown) * gen_multiplier());
         compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
     } else {
@@ -2375,6 +2375,7 @@ bool create_composite(uint32_t w, uint32_t h) {
 struct FgRequest {
     bool on = false;
     bool builtin = false;  // the built-in reprojection (reproj.cpp) instead of LSFG
+    int builtinMultiplier = 2;
     fg::Config cfg;
 };
 FgRequest g_fg_lsfg;  // the LSFG settings asked for last: back when the built-in one goes off
@@ -2411,7 +2412,7 @@ void apply_frame_generation() {
         }
         if (fg::loaded()) fg::unload();
     }
-    if (r.on && r.builtin) rp::set_enabled(true);
+    if (r.on && r.builtin) rp::set_enabled(true, r.builtinMultiplier);
     else if (r.on) fg::load(r.cfg);  // logs why if the DLL can't be used
     refresh_clock::want(gen_paced());
     // present mode (FIFO with frame generation) and the display rate hint differ: new swapchain
@@ -2511,7 +2512,20 @@ bool present_frame_fg() {
         float rect[4];
         fit(tvRect, (float)R.tv.img.width / std::max(1u, R.tv.img.height), rect, {w, h}, g_tv_aspect.load(std::memory_order_relaxed));
         const float upscale = g_upscale.load(std::memory_order_relaxed) == 2 ? -1.0f : upscale_sharpness();
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, upscale, generate && R.tv.img.image && tvRect.w >= 0);
+        int steps = gen_multiplier();
+        if (refresh_clock::Clock v; job.paced && refresh_clock::read(v)) {
+            steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
+            generate = steps > 1;
+        }
+        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, upscale, generate && R.tv.img.image && tvRect.w >= 0, steps);
+        if (job.paced && !job.images.empty()) {
+            const Image* real = job.images[job.images.size() > 1 ? rp::real_slot((int)job.images.size()) : 0];
+            job.real = rp::real_slot(steps);
+            job.images.resize(steps, nullptr);
+            for (int k = 0; k < steps; k++)
+                if (k != job.real && job.images[k] == real) job.images[k] = nullptr;
+            job.images[job.real] = real;
+        }
     } else {
         job.images = fg::record(cmd, generate);
         job.real = (int)job.images.size() - 1;
@@ -2607,13 +2621,15 @@ void request_frame_generation(bool on, const char* dll, bool quality, float flow
 
 // 60 fps (generated): the built-in reprojection on or off (at the next frame boundary); it goes before
 // LSFG, whose settings come back when it is switched off
-void request_builtin_frame_generation(bool on) {
+void request_builtin_frame_generation(int multiplier) {
     std::lock_guard<std::mutex> lk(g_fg_req_mutex);
-    if (on == (g_fg_req.builtin && g_fg_req.on)) return;
+    const bool on = multiplier > 0;
+    if (on == (g_fg_req.builtin && g_fg_req.on) && (!on || g_fg_req.builtinMultiplier == std::max(multiplier, 2))) return;
     if (on) {
         g_fg_req = FgRequest{};
         g_fg_req.on = true;
         g_fg_req.builtin = true;
+        g_fg_req.builtinMultiplier = std::max(multiplier, 2);
     } else {
         g_fg_req = g_fg_lsfg;
     }
@@ -2653,7 +2669,8 @@ void init() {
         if (!getenv("PAINTSPLASH_FPS_GENERATED") || !atoi(getenv("PAINTSPLASH_FPS_GENERATED"))) fg::load(c);
     }
     // 60 fps (generated) chosen in the app: on from the first frame (apply_frame_generation)
-    if (getenv("PAINTSPLASH_FPS_GENERATED") && atoi(getenv("PAINTSPLASH_FPS_GENERATED"))) request_builtin_frame_generation(true);
+    if (getenv("PAINTSPLASH_FPS_GENERATED") && atoi(getenv("PAINTSPLASH_FPS_GENERATED")))
+        request_builtin_frame_generation(atoi(getenv("PAINTSPLASH_FPS_GENERATED")));
 }
 
 void run_main_loop() {}  // Android: the activity owns the main thread

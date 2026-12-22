@@ -677,7 +677,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
         if (!getenv("PAINTSPLASH_ASPECT")) aspect::set_mode(value == 1 ? aspect::kWindow : aspect::kOriginal);
     }
     // 60 fps (generated, vk/reproj.cpp): the game at its own 30, every other frame made on the GPU
-    else if (n == "fps_generated") gfx::request_builtin_frame_generation(value != 0);
+    else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
     else if (n == "gamepad_sounds") audio::set_gamepad_sounds(value != 0);
     else if (n == "master_volume") audio::set_master_volume(value / 100.0f, false);
     else if (n == "audio_boost_db") audio::set_boost_db(value);

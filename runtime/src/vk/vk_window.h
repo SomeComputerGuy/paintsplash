@@ -59,8 +59,8 @@ void set_memory_threshold(int mb);  // Android's low-memory line itself (dynres 
 
 // frame generation settings (the app's menu); applied from the next frame on (any thread)
 void request_frame_generation(bool on, const char* dll, bool quality, float flowScale, int multiplier, bool uiDetection);
-// 60 fps (generated, reproj.cpp): the built-in in-between frames on or off; it goes before LSFG
-void request_builtin_frame_generation(bool on);
+// built-in in-between frames (reproj.cpp): 0 off, 1 or 2 for 60 fps, 4 for 120 fps; it goes before LSFG
+void request_builtin_frame_generation(int multiplier);
 bool builtin_frame_generation();
 
 // how the TV picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut)

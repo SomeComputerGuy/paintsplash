@@ -85,16 +85,16 @@ vec2 toGenCam(vec2 q, float z) {
  if (g.z > -1e-4) return q;
  return vec2(g.x / (-g.z) / p.t.x * 0.5 + 0.5, 0.5 - g.y / (-g.z) / p.t.y * 0.5);
 }
-// half the movement of the object at q beyond the camera's (TV uv), where q's depth is its block's
+// the share of the movement (z.w: the generated picture's time) of the object at q beyond the camera's (TV uv), where q's depth is its block's
 // (characters and enemies: with the camera's movement alone they stood still in the in-between frame,
 // then jumped: 30 fps motion)
 vec2 objectMove(vec2 q, float z, float fw) {
- if (p.z.w < 0.5) return vec2(0.0);
+ if (p.z.w == 0.0) return vec2(0.0);
  vec4 f = textureLod(flowImg, q, 0.0);
  if (f.w < 0.5) return vec2(0.0);
  float bz = p.z.x * exp(f.z * log(p.z.y / p.z.x));
  if (abs(z - bz) > 0.15 * bz) return vec2(0.0);
- return f.xy * 0.5 * (1.0 - fw);  // (what follows the camera already keeps its place)
+ return f.xy * p.z.w * (1.0 - fw);  // (what follows the camera already keeps its place)
 }
 // the HUD and a few pixels around it (glows, outlines and their soft edges): the mask's texels cover
 // 4x4 TV pixels, its bilinear tap anything within one texel of them
@@ -174,12 +174,12 @@ vec2 toGenCam(vec2 q, float z) {
  return vec2(g.x / (-g.z) / p.t.x * 0.5 + 0.5, 0.5 - g.y / (-g.z) / p.t.y * 0.5);
 }
 vec2 objectMove(vec2 q, float z, float fw) {
- if (p.z.w < 0.5) return vec2(0.0);
+ if (p.z.w == 0.0) return vec2(0.0);
  vec4 f = textureLod(flowImg, q, 0.0);
  if (f.w < 0.5) return vec2(0.0);
  float bz = p.z.x * exp(f.z * log(p.z.y / p.z.x));
  if (abs(z - bz) > 0.15 * bz) return vec2(0.0);
- return f.xy * 0.5 * (1.0 - fw);
+ return f.xy * p.z.w * (1.0 - fw);
 }
 void main() {
  // (unsigned: a signed division by a variable is what some mobile shader compilers get wrong)
@@ -303,12 +303,12 @@ vec2 toGenCam(vec2 q, float z) {
 }
 vec2 toGen(vec2 q, float z, float fw) { return mix(toGenCam(q, z), q, fw); }
 vec2 objectMove(vec2 q, float z, float fw) {
- if (p.z.w < 0.5) return vec2(0.0);
+ if (p.z.w == 0.0) return vec2(0.0);
  vec4 f = textureLod(flowImg, q, 0.0);
  if (f.w < 0.5) return vec2(0.0);
  float bz = p.z.x * exp(f.z * log(p.z.y / p.z.x));
  if (abs(z - bz) > 0.15 * bz) return vec2(0.0);
- return f.xy * 0.5 * (1.0 - fw);
+ return f.xy * p.z.w * (1.0 - fw);
 }
 vec4 window(vec2 q) {
  ivec2 sz = textureSize(comp, 0);
@@ -595,10 +595,10 @@ struct State {
     Cam cur, prev;
     // the window-sized pictures handed to the present thread: real copies and generated ones (3 sets:
     // record()'s images stay unchanged until it was called twice more)
-    Image real[3], gen[3];
-    VkImageView realView[3]{}, genView[3]{};
-    VkFramebuffer genFb[3]{};
-    int next = 0;
+    Image real[3], gen[3][3];
+    VkImageView realView[3]{}, genView[3][3]{};
+    VkFramebuffer genFb[3][3]{};
+    int next = 0, sets = 3, multiplier = 2;
     uint32_t w = 0, h = 0;
     // the TV picture before the HUD, and the scene's depth buffer, of this frame
     Image scene;
@@ -835,14 +835,18 @@ VkPipeline pipeline16_for(const char* src) {
 
 void release_images() {
     for (int i = 0; i < 3; i++) {
-        if (S.genFb[i]) vkDestroyFramebuffer(R.device, S.genFb[i], nullptr);
-        if (S.genView[i]) vkDestroyImageView(R.device, S.genView[i], nullptr);
+        for (int k = 0; k < 3; k++) {
+            if (S.genFb[i][k]) vkDestroyFramebuffer(R.device, S.genFb[i][k], nullptr);
+            if (S.genView[i][k]) vkDestroyImageView(R.device, S.genView[i][k], nullptr);
+            if (S.gen[i][k].image) vmaDestroyImage(R.vma, S.gen[i][k].image, S.gen[i][k].alloc);
+            S.genFb[i][k] = VK_NULL_HANDLE;
+            S.genView[i][k] = VK_NULL_HANDLE;
+            S.gen[i][k] = Image{};
+        }
         if (S.realView[i]) vkDestroyImageView(R.device, S.realView[i], nullptr);
-        if (S.gen[i].image) vmaDestroyImage(R.vma, S.gen[i].image, S.gen[i].alloc);
         if (S.real[i].image) vmaDestroyImage(R.vma, S.real[i].image, S.real[i].alloc);
-        S.genFb[i] = VK_NULL_HANDLE;
-        S.genView[i] = S.realView[i] = VK_NULL_HANDLE;
-        S.gen[i] = S.real[i] = Image{};
+        S.realView[i] = VK_NULL_HANDLE;
+        S.real[i] = Image{};
     }
     S.w = S.h = 0;
 }
@@ -1229,9 +1233,12 @@ Surface* scene_depth() {
 void keep_depth(Surface* s) { keep_depth_impl(s); }
 
 bool enabled() { return S.enabled; }
-void set_enabled(bool on) {
+int multiplier() { return S.multiplier; }
+int real_slot(int steps) { return steps > 2 ? 1 : 0; }
+void set_enabled(bool on, int multiplier) {
     S.enabled = on;
-    LOG("[framegen] built-in 60 fps generation %s", on ? "on" : "off");
+    S.multiplier = multiplier > 2 ? 4 : 2;
+    LOG("[framegen] built-in %d fps generation %s", 30 * S.multiplier, on ? "on" : "off");
 }
 
 // render thread (OP_FRAMEGEN_CAMERA): the 3D camera of the frame being drawn
@@ -1310,14 +1317,19 @@ void layout_root(const uint32_t* regs, bool) {
 
 bool resize(uint32_t w, uint32_t h) {
     release_images();
-    for (int i = 0; i < 3; i++) {
+    S.next = 0;
+    S.sets = S.multiplier > 2 ? 2 : 3;
+    for (int i = 0; i < S.sets; i++) {
         if (!create_image(S.real[i], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false) ||
-            !create_image(S.gen[i], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
+                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
             return false;
         S.realView[i] = make_view(S.real[i], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        S.genView[i] = make_view(S.gen[i], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        for (int k = 0; k < S.multiplier - 1; k++) {
+            if (!create_image(S.gen[i][k], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
+                              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
+                return false;
+            S.genView[i][k] = make_view(S.gen[i][k], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        }
     }
     S.w = w;
     S.h = h;
@@ -1327,19 +1339,21 @@ bool resize(uint32_t w, uint32_t h) {
 VkImageView view_of(const Image* img) {
     for (int i = 0; i < 3; i++) {
         if (img == &S.real[i]) return S.realView[i];
-        if (img == &S.gen[i]) return S.genView[i];
+        for (int k = 0; k < 3; k++)
+            if (img == &S.gen[i][k]) return S.genView[i][k];
     }
     return VK_NULL_HANDLE;
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], float upscale, bool generate) {
+std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], float upscale, bool generate, int steps) {
     std::vector<const Image*> out;
     if (!S.w) return out;
-    if ((S.generated + S.skipped) % 600 == 599)
+    static uint64_t recorded = 0;
+    if (++recorded % 600 == 599)
         LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage), %llu shown as the real one (no 3D scene or camera)",
             (unsigned long long)S.generated, (unsigned long long)S.withCoverage, (unsigned long long)S.skipped);
     const int i = S.next;
-    S.next = (S.next + 1) % 3;
+    S.next = (S.next + 1) % S.sets;
     // the real picture: a copy of the window picture (the composite is drawn again next frame)
     image_barrier(cmd, S.real[i].image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
                   VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
@@ -1351,10 +1365,12 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                   VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
     out.push_back(&S.real[i]);
     if (!generate || !make_pipeline()) return out;
+    const int made = std::clamp(steps, 2, S.multiplier) - 1, realAt = real_slot(made + 1);
+    out.assign(made + 1, &S.real[i]);
 
-    // the generated camera: half the last rotation (D = Cprev^T Ccur, D^(1/2)) and half the last
+    // the generated cameras: a share of the last rotation (D = Cprev^T Ccur, D^share) and of the last
     // movement, in the real camera's space; none across a cut or without a camera of the last two frames
-    float half[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, move[3] = {0, 0, 0};
+    float axis[3] = {0, 0, 0}, angle = 0, move[3] = {0, 0, 0};
     float full[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, fullMove[3] = {0, 0, 0};
     bool fullValid = false;
     float fovy, znear, zfar, target;
@@ -1378,7 +1394,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             for (int j = 0; j < 3; j++) {
                 float v = 0;
                 for (int k = 0; k < 3; k++) v += S.cur.m[k * 3 + j] * step[k];
-                move[j] = 0.5f * v;
+                move[j] = v;
             }
             float d[9];
             for (int a = 0; a < 3; a++)
@@ -1402,11 +1418,8 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                 const float l = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
                 if (l > 1e-8f) {
                     for (float& v : ax) v /= l;
-                    const float a = ang * 0.5f, co = std::cos(a), si = std::sin(a), t = 1 - co;
-                    const float x = ax[0], y = ax[1], z = ax[2];
-                    const float rm[9] = {t * x * x + co,     t * x * y - si * z, t * x * z + si * y, t * x * y + si * z, t * y * y + co,
-                                         t * y * z - si * x, t * x * z - si * y, t * y * z + si * x, t * z * z + co};
-                    std::memcpy(half, rm, sizeof half);
+                    std::memcpy(axis, ax, sizeof axis);
+                    angle = ang;
                 }
             } else if (ang >= 0.5f) {
                 move[0] = move[1] = move[2] = 0;  // a cut
@@ -1423,14 +1436,12 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             LOG("[framegen] not generated: scene frame %lld (now %llu), scene image %d, depth %p (frame %lld addr %08X), camera frame %llu, near %.2f far %.1f",
                 (long long)S.sceneFrame, (unsigned long long)R.frame, S.scene.image != VK_NULL_HANDLE, (void*)depth, (long long)S.depthFrame,
                 S.depthAddr, (unsigned long long)S.cur.frame, znear, zfar);
-        out.push_back(&S.real[i]);
         return out;
     }
     // the TV picture's size relative to its own height: its projection's aspect (the game widens it)
     const float tanY = std::tan(fovy * 0.5f * 3.14159265f / 180.0f), tanX = tanY * (float)R.tv.img.width / (float)R.tv.img.height;
     static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
-    Push pc{{half[0], half[1], half[2], move[0]}, {half[3], half[4], half[5], move[1]}, {half[6], half[7], half[8], move[2]},
-            {tanX, tanY, hudThreshold, getenv("PAINTSPLASH_FRAMEGEN_TINT") ? 1.0f : 0.0f}, {znear, zfar, 1, 0}, {tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
+    Push pc{{}, {}, {}, {tanX, tanY, hudThreshold, getenv("PAINTSPLASH_FRAMEGEN_TINT") ? 1.0f : 0.0f}, {znear, zfar, 1, 0}, {tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
             {target, followOn ? 1.0f : 0.0f, 0, 0}};
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
@@ -1513,18 +1524,39 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             }
         }
     }
-    pc.z[3] = flow ? 1.0f : 0.0f;
     if (flow && !motionView) motionView = S.flow.view;
-    if (!S.genFb[i]) {
+    auto time_of = [&](int k) {
+        const int slot = k < realAt ? k : k + 1;
+        return (float)(slot - realAt) / (float)(made + 1);
+    };
+    auto camera_at = [&](Push& p, float time) {
+        const float a = angle * time, co = std::cos(a), si = std::sin(a), t = 1 - co;
+        const float x = axis[0], y = axis[1], z = axis[2];
+        const float m[9] = {t * x * x + co,     t * x * y - si * z, t * x * z + si * y, t * x * y + si * z, t * y * y + co,
+                            t * y * z - si * x, t * x * z - si * y, t * y * z + si * x, t * z * z + co};
+        float* rows[3] = {p.r0, p.r1, p.r2};
+        for (int j = 0; j < 3; j++) {
+            for (int c = 0; c < 3; c++) rows[j][c] = m[j * 3 + c];
+            rows[j][3] = move[j] * time;
+        }
+        p.z[3] = flow ? time : 0.0f;
+    };
+    for (int k = 0; k < made; k++) {
+        if (S.genFb[i][k]) continue;
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         fi.renderPass = S.pass;
         fi.attachmentCount = 1;
-        fi.pAttachments = &S.genView[i];
+        fi.pAttachments = &S.genView[i][k];
         fi.width = S.w;
         fi.height = S.h;
         fi.layers = 1;
-        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &S.genFb[i]));
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &S.genFb[i][k]));
     }
+    auto finish = [&](bool withCov) {
+        for (int k = 0; k < made; k++) out[k < realAt ? k : k + 1] = &S.gen[i][k];
+        S.generated += made;
+        if (withCov) S.withCoverage += made;
+    };
     static const bool gridOn = !getenv("PAINTSPLASH_FRAMEGEN_GRID") || atoi(getenv("PAINTSPLASH_FRAMEGEN_GRID")) != 0;
     if (gridOn && make_grid_pipeline()) {
         VkPipeline composePipe = pipeline_for(kCompose);
@@ -1560,7 +1592,6 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                             {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                             {flow ? motionView : sceneView, S.nearest,
                              flow ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            run_grid(cmd, gin, gp);
             Push cp = pc;
             cp.a[2] = gp.a[2];
             cp.a[3] = upscale;
@@ -1568,10 +1599,13 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                             {S.gridColorView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                             {cov ? covView : S.hudMask.view, R.linearClamp, cov ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL},
                             {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            run_pass(cmd, composePipe, S.genFb[i], S.w, S.h, cin, 4, cp);
-            S.generated++;
-            if (cov) S.withCoverage++;
-            out.push_back(&S.gen[i]);
+            for (int k = 0; k < made; k++) {
+                camera_at(gp, time_of(k));
+                camera_at(cp, time_of(k));
+                run_grid(cmd, gin, gp);
+                run_pass(cmd, composePipe, S.genFb[i][k], S.w, S.h, cin, 4, cp);
+            }
+            finish(cov != nullptr);
             return out;
         }
     }
@@ -1590,10 +1624,11 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                             {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                             {flow ? motionView : sceneView, S.nearest,
                              flow ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            run_pass(cmd, covPipe, S.genFb[i], S.w, S.h, cin, 5, pc);
-            S.generated++;
-            S.withCoverage++;
-            out.push_back(&S.gen[i]);
+            for (int k = 0; k < made; k++) {
+                camera_at(pc, time_of(k));
+                run_pass(cmd, covPipe, S.genFb[i][k], S.w, S.h, cin, 5, pc);
+            }
+            finish(true);
             return out;
         }
     }
@@ -1601,10 +1636,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     // pictures at five places twice for every window pixel: about 7 ms a frame at 1.5x on an Adreno 650)
     VkPipeline maskPipe = pipeline_for(kHudMask);
     const uint32_t mw = std::max(1u, (R.tv.img.width + 3) / 4), mh = std::max(1u, (R.tv.img.height + 3) / 4);
-    if (!maskPipe || !ensure_target(S.hudMask, mw, mh)) {
-        out.push_back(&S.real[i]);
-        return out;
-    }
+    if (!maskPipe || !ensure_target(S.hudMask, mw, mh)) return out;
     {
         Input min_[2] = {{scanView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                          {sceneView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
@@ -1616,9 +1648,11 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                     {S.hudMask.view, R.linearClamp, VK_IMAGE_LAYOUT_GENERAL},
                     {flow ? motionView : sceneView, S.nearest,
                      flow ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-    run_pass(cmd, S.pipeline, S.genFb[i], S.w, S.h, win, 5, pc);
-    S.generated++;
-    out.push_back(&S.gen[i]);
+    for (int k = 0; k < made; k++) {
+        camera_at(pc, time_of(k));
+        run_pass(cmd, S.pipeline, S.genFb[i][k], S.w, S.h, win, 5, pc);
+    }
+    finish(false);
     return out;
 }
 
