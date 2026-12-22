@@ -355,6 +355,8 @@ final class DrcExtend {
         void down();
 
         void open();
+
+        float seen();
     }
 
     static final class View extends android.view.View {
@@ -505,7 +507,7 @@ final class DrcExtend {
                 return true;
             }
             if (settingsDown) {
-                boolean in = o != null && settingsSpot().contains(e.getX(), e.getY());
+                boolean in = o != null && settings.seen() > 0.5f && settingsSpot().contains(e.getX(), e.getY());
                 if (act == MotionEvent.ACTION_UP && in) settings.open();
                 if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || o == null) settingsDown = false;
                 invalidate();
@@ -516,7 +518,7 @@ final class DrcExtend {
                     settings.down();
                     return true;
                 }
-                if (a != null && o != null && settingsHere && (over() || !cards(behindCover)) && MenuArt.hasButton(look) && settingsSpot().contains(e.getX(), e.getY())) {
+                if (a != null && o != null && settingsHere && settings.seen() > 0.5f && (over() || !cards(behindCover)) && MenuArt.hasButton(look) && settingsSpot().contains(e.getX(), e.getY())) {
                     settingsDown = true;
                     settings.down();
                     invalidate();
@@ -713,8 +715,11 @@ final class DrcExtend {
         }
 
         private void drawSettings(Canvas c, RectF spot) {
-            if (!settingsHere || !MenuArt.hasButton(look)) return;
+            float seen = settings.seen();
+            if (!settingsHere || seen <= 0 || !MenuArt.hasButton(look)) return;
+            paint.setAlpha(Math.round(255 * seen));
             MenuArt.drawButton(c, spot, look, settingsDown, getContext().getString(R.string.menu_button_settings), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
+            paint.setAlpha(255);
         }
 
         private void drawGame(Canvas c, RectF spot) {

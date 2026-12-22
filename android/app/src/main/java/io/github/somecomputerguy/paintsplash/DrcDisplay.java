@@ -126,6 +126,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (screen != null) screen.lineOut();
     }
 
+    void settingsWanted() { if (screen != null) screen.settingsWanted(); }
+
     void menuChanged() {
         if (screen != null) screen.menuChanged();
         else {
@@ -349,6 +351,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                     MenuSounds.play(activity, MenuSounds.BUTTON_RELEASE);
                     activity.onMenu();
                 }
+
+                @Override public float seen() { return settingsSeen(); }
             });
             if (LevelHud.on()) extendView.hud(new LevelHud(activity, extendView::invalidate));
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
@@ -427,6 +431,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 System.arraycopy(placed, 0, menu, 0, 4);
             }
             menuShown = on;
+            settingsWanted();
             if (!on) menuDown = false;
             extendWanted = on && extend;
             if (on) {
@@ -559,7 +564,22 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private final MenuArt.Pacer menuPacer = new MenuArt.Pacer(() -> { if (menuView != null) menuView.invalidate(); });
 
         private final DrcMenu.Lift lift = new DrcMenu.Lift();
+        private final DrcMenu.Lift seen = new DrcMenu.Lift();
+        private boolean useful;
         private final float[] closed = new float[4];
+
+        void settingsWanted() {
+            boolean on = (Native.gameState & Native.STATE_SETTINGS) != 0;
+            if (on == useful) return;
+            useful = on;
+            if (!on) menuDown = false;
+            seen.go(on ? 1 : 0, android.os.SystemClock.uptimeMillis(), on ? DrcMenu.IN_MS : DrcMenu.OUT_MS);
+            if (menuView != null) menuView.invalidate();
+        }
+
+        private float settingsSeen() { return seen.value(android.os.SystemClock.uptimeMillis()); }
+
+        private boolean menuUsable() { return useful || lift.value(android.os.SystemClock.uptimeMillis()) > 0; }
 
         private void drawMenu(Canvas c) {
             MenuArt.Art look = MenuArt.get();
@@ -584,14 +604,19 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 back[0] -= lineView.getTranslationX();
                 back[2] -= lineView.getTranslationX();
             }
+            float alpha = DrcMenu.lerp(seen.value(now), 1, up);
+            if (seen.moving(now)) menuPacer.next();
+            if (alpha <= 0) return;
             DrcMenu.between(closed, openLaid ? back : closed, openLaid ? up : 0, menu);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
             boolean extend = extendView != null && extendView.covered();
             if (MenuArt.hasButton(look) && (moving || extend)) {
                 float t = MenuArt.seconds(now);
+                art.setAlpha(Math.round(255 * alpha));
                 MenuArt.drawButton(c, box, look, menuDown, menuView.getContext().getString(R.string.menu_button_settings), menuView.getContext().getString(R.string.menu_button_back),
                         openLaid ? up : 0, art, label, MenuArt.idle(t));
-                if (moving || extend || MenuArt.idleMoving(t)) menuPacer.next();
+                art.setAlpha(255);
+                if (moving || extend || seen.moving(now) || MenuArt.idleMoving(t)) menuPacer.next();
                 else menuView.postInvalidateDelayed(MenuArt.idleWait(t));
                 return;
             }
@@ -599,8 +624,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             art.setAlpha(255);
             float r = Math.min(box.width(), box.height()) / 2;
             clear.setColor(menuDown ? 0xA0303030 : 0x73303030);
+            clear.setAlpha(Math.round(clear.getAlpha() * alpha));
             c.drawCircle(box.centerX(), box.centerY(), r, clear);
-            art.setAlpha(153);
+            art.setAlpha(Math.round(153 * alpha));
             GameUi.drawFit(c, GameUi.bitmap(getContext(), R.drawable.ctl_menu_overlay), box.centerX(), box.centerY(), 2 * r, art);
             art.setAlpha(255);
         }
@@ -609,7 +635,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         private boolean menuTouch(MotionEvent e) {
             if (!menuShown || extendPill) return false;
-            boolean in = e.getX() >= menu[0] && e.getX() <= menu[2] && e.getY() >= menu[1] && e.getY() <= menu[3];
+            boolean in = menuUsable() && e.getX() >= menu[0] && e.getX() <= menu[2] && e.getY() >= menu[1] && e.getY() <= menu[3];
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 if (!in) return false;

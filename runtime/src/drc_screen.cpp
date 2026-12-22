@@ -12,7 +12,7 @@
 namespace drc_screen {
 namespace {
 float g_next = -1.0f;
-std::atomic<bool> g_battle{false};
+std::atomic<bool> g_battle{false}, g_other{false};
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -56,9 +56,13 @@ void on_swap() {
     const drc_turn::View view{kind(c), c.menu, c.field && c.menuCamera && !c.battleCamera && !c.otherCamera};
     g_next = drc_turn::turn().step(view, drc_turn::cover());
     g_battle.store(battle(c), std::memory_order_relaxed);
+    g_other.store(c.otherCamera, std::memory_order_relaxed);
 }
+
+bool other_now() { return g_other.load(std::memory_order_relaxed); }
 
 bool battle_now() { return g_battle.load(std::memory_order_relaxed); }
 
 float next() { return g_next; }
+
 }

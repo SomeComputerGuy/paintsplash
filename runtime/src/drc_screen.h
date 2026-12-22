@@ -14,4 +14,5 @@ void on_swap();
 float next();
 bool battle(const Cover& c);
 bool battle_now();
+bool other_now();
 }

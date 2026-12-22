@@ -6,6 +6,7 @@
 
 #include "release.h"
 #include "runtime.h"
+#include "settings_button.h"
 
 namespace game_state {
 namespace {
@@ -13,7 +14,7 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & kOffTv ? s & (kOffTv | kMenu) : 0; }
+uint32_t reported(uint32_t s) { return (s & kOffTv ? s & (kOffTv | kMenu) : 0) | (s & kSettings); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C};
@@ -55,7 +56,9 @@ uint32_t read() {
 
 void on_swap() {
     g_frames.fetch_add(1, std::memory_order_relaxed);
-    uint32_t s = read(), before = g_now.exchange(s, std::memory_order_relaxed);
+    uint32_t s = read();
+    if (settings_button::on_swap(s)) s |= kSettings;
+    uint32_t before = g_now.exchange(s, std::memory_order_relaxed);
     if (auto changed = g_listener.load(std::memory_order_relaxed); changed && reported(s) != reported(before)) changed(s);
     static const bool log = getenv("PAINTSPLASH_TRACE_GAME_STATE") != nullptr;
     if (!log) return;
@@ -63,9 +66,9 @@ void on_swap() {
     uint32_t field = ld32(kField), at = ok(field) ? ld32(field + 0x38) : 0;
     if (s == before && at == step) return;
     step = at;
-    LOG("[state]%s%s%s%s%s%s%s%s step %02X map %.40s", s & kTitle ? " title" : "", s & kPlaying ? " playing" : "", s & kMenuOpen ? " menu" : s & kMenu ? " menu-moving" : "",
+    LOG("[state]%s%s%s%s%s%s%s%s%s step %02X map %.40s", s & kTitle ? " title" : "", s & kPlaying ? " playing" : "", s & kMenuOpen ? " menu" : s & kMenu ? " menu-moving" : "",
         s & kBattle ? " battle" : "", s & kChoosing ? " choosing" : "", s & kCutout ? " cutout" : "", s & kOffTv ? " off-tv" : "",
-        s & kCanLeave ? " can-leave" : s & kReady ? " ready" : "", at, map_id());
+        s & kCanLeave ? " can-leave" : s & kReady ? " ready" : "", s & kSettings ? " settings" : "", at, map_id());
 }
 
 void set_listener(void (*changed)(uint32_t)) { g_listener = changed; }

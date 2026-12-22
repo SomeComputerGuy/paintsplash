@@ -3,6 +3,7 @@ package io.github.somecomputerguy.paintsplash;
 final class DrcMenu {
     static final float WIDE = 1.6f, GAME_WIDE = 528f / 112f, GAME_SIZE = 1.3f;
     static final int DEFAULT_PLACE = 4;
+    static final long IN_MS = 250, OUT_MS = 120;
 
     private DrcMenu() {}
 
@@ -21,6 +22,8 @@ final class DrcMenu {
 
         boolean moving(long now) { return now - at < ms; }
     }
+
+    static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
     static void resize(float[] box, float w, float h) {
         float cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;

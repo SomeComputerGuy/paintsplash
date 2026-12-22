@@ -1729,6 +1729,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void gameStateChanged() {
+        if (drcDisplay != null) drcDisplay.settingsWanted();
         updateDrcDisplay();
         updateLayout();
         if (controls != null && controls.inGameMenu(offTv && (Native.gameState & Native.STATE_GAME_MENU) != 0)) applyControlsAppearance();
