@@ -106,8 +106,6 @@
     <string name="opt_controls_edit_hint">Tasten verschieben, in der Größe ändern und ausblenden; Deckkraft einstellen</string>
     <string name="opt_controls_style">Stil der Bildschirm-Steuerung</string>
     <string name="opt_controls_style_hint">Flexibel: Ein Stick erscheint, wo dein Daumen aufsetzt. Die linke Hälfte bewegt, die rechte dreht die Kamera.</string>
-    <string name="opt_display_res">Anzeigeauflösung</string>
-    <string name="opt_display_res_hint">Automatisch ist auf hochauflösenden Bildschirmen schneller. Voll zeichnet immer in der eigenen Auflösung des Bildschirms.</string>
     <string name="opt_drc_display">GamePad-Bildschirm</string>
     <string name="opt_drc_display_hint">Wohin das GamePad-Bild kommt, wenn ein zweiter Bildschirm verbunden ist. Bei einem Fernseher das TV-Bild dorthin legen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
@@ -230,8 +228,8 @@
     <string name="cd_none_reported">Keine gemeldet</string>
     <string name="cd_why_rumble">Warum keine: Android gibt die Vibration eines Controllers nur an Apps weiter, wenn das Gerät einen eigenen Treiber für diesen Controller hat (für diesen: %1$s). Die Systemsoftware dieses Geräts (Kernel %2$s) hat ihn nicht, daher gehen nur Tasten und Sticks. Eine App kann das nicht umgehen. Ein System-Update kann den Treiber bringen; bei einem Custom-ROM frag dessen Macher. Bis dahin vibriert stattdessen dieses Gerät.</string>
     <string name="cd_unknown">Unbekannt</string>
-    <string name="opt_page_res">Auflösung &amp; Hochskalierung</string>
-    <string name="opt_page_res_hint">Render- und Anzeigeauflösung, dynamische Auflösung, Hochskalierung</string>
+    <string name="opt_page_res">Auflösung</string>
+    <string name="opt_page_res_hint">Renderauflösung, dynamische Auflösung</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>
     <string name="opt_edge_smoothing_hint">Das Originalspiel macht das Bild etwas weicher, um Treppchen an Kanten zu verbergen. Aus: schärfer; am besten bei hoher Auflösung.</string>
     <string name="opt_page_quality">Bildqualität</string>
@@ -313,8 +311,6 @@
     <string name="opt_slot_save">Speichern</string>
     <string name="opt_start_mode">Beim Start</string>
     <string name="opt_start_mode_hint">Womit das Spiel startet: mit dem Intro, einer Liste der Speicherstände oder dort, wo du aufgehört hast</string>
-    <string name="opt_upscale">Hochskalierung</string>
-    <string name="opt_upscale_hint">Wie das Bild auf den Bildschirm vergrößert wird. Scharf hält Kanten klar. Pixelgenau zeigt eckige Pixel.</string>
     <string name="packs_about">Importiert Mods aus .zip-, .rar- und .7z-Dateien: Cemu-Grafikpakete (zum Beispiel von GameBanana oder GitHub) und Mods, die Spieldateien ersetzen. Die meisten Pakete funktionieren. Pakete, die Vertex-Shader ersetzen oder die Texturauflösung ändern, gehen noch nicht. Ein Paket, das Spielcode ändert, funktioniert nur mit der Spielversion, für die es gemacht wurde. Änderungen an Paketen wirken nach einem Neustart.</string>
     <string name="packs_delete">Paket löschen</string>
     <string name="packs_delete_confirm">Dieses Paket vom Gerät löschen?</string>
@@ -357,10 +353,6 @@
         <item>Alle 5 Min.</item>
         <item>Alle 10 Min.</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>Automatisch</item>
-        <item>Voll</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad klein</item>
         <item>Nebeneinander</item>
@@ -377,11 +369,6 @@
         <item>Immer sichtbar</item>
         <item>Bis Antippen aus</item>
         <item>Nie</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>Weich</item>
-        <item>Scharf</item>
-        <item>Pixelgenau</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>A</item>

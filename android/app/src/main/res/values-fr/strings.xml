@@ -106,8 +106,6 @@
     <string name="opt_controls_edit_hint">Déplacer, redimensionner et masquer les boutons ; régler l\'opacité</string>
     <string name="opt_controls_style">Style des commandes à l\'écran</string>
     <string name="opt_controls_style_hint">Flexible : un stick apparaît là où votre pouce se pose. La moitié gauche déplace, la droite tourne la caméra.</string>
-    <string name="opt_display_res">Résolution d\'affichage</string>
-    <string name="opt_display_res_hint">Automatique est plus rapide sur les écrans haute résolution. Pleine dessine toujours à la résolution propre de l\'écran.</string>
     <string name="opt_drc_display">Écran du GamePad</string>
     <string name="opt_drc_display_hint">Où va l\'image du GamePad quand un second écran est connecté. Pour un téléviseur, mettez-y l\'image TV.</string>
     <string name="opt_drc_shape">Forme de l\'écran du bas</string>
@@ -230,8 +228,8 @@
     <string name="cd_none_reported">Aucun signalé</string>
     <string name="cd_why_rumble">Pourquoi aucun : Android ne transmet la vibration d\'une manette aux applis que si l\'appareil a un pilote propre à cette manette (pour celle-ci : %1$s). Le logiciel système de cet appareil (noyau %2$s) ne l\'a pas, donc seuls les boutons et les sticks fonctionnent. Une appli ne peut pas contourner cela. Une mise à jour du système peut ajouter le pilote ; sur une ROM personnalisée, demandez à son auteur. D\'ici là, c\'est cet appareil qui vibre.</string>
     <string name="cd_unknown">Inconnu</string>
-    <string name="opt_page_res">Résolution et mise à l\'échelle</string>
-    <string name="opt_page_res_hint">Résolution de rendu et d\'affichage, résolution dynamique, mise à l\'échelle</string>
+    <string name="opt_page_res">Résolution</string>
+    <string name="opt_page_res_hint">Résolution de rendu, résolution dynamique</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
     <string name="opt_edge_smoothing_hint">Le jeu original adoucit un peu l\'image pour cacher les bords crénelés. Désactivé : plus net ; idéal en haute résolution.</string>
     <string name="opt_page_quality">Qualité d\'image</string>
@@ -313,8 +311,6 @@
     <string name="opt_slot_save">Enregistrer</string>
     <string name="opt_start_mode">Au démarrage</string>
     <string name="opt_start_mode_hint">Ce par quoi le jeu commence : l\'intro, une liste d\'états, ou là où vous vous êtes arrêté</string>
-    <string name="opt_upscale">Mise à l\'échelle</string>
-    <string name="opt_upscale_hint">Comment l\'image est agrandie pour remplir l\'écran. Net garde des bords précis. Pixels nets montre des pixels carrés.</string>
     <string name="packs_about">Importe des mods depuis des fichiers .zip, .rar et .7z : packs graphiques Cemu (par exemple de GameBanana ou GitHub) et mods qui remplacent des fichiers du jeu. La plupart des packs fonctionnent. Les packs qui remplacent des vertex shaders ou changent la résolution des textures ne marchent pas encore. Un pack qui change le code du jeu ne marche qu\'avec la version du jeu pour laquelle il a été fait. Les changements de packs s\'appliquent après un redémarrage.</string>
     <string name="packs_delete">Supprimer le pack</string>
     <string name="packs_delete_confirm">Supprimer ce pack de l\'appareil ?</string>
@@ -357,10 +353,6 @@
         <item>Toutes les 5 min</item>
         <item>Toutes les 10 min</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>Automatique</item>
-        <item>Pleine</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad incrusté</item>
         <item>Côte à côte</item>
@@ -377,11 +369,6 @@
         <item>Toujours</item>
         <item>Jusqu\'au toucher</item>
         <item>Jamais</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>Doux</item>
-        <item>Net</item>
-        <item>Pixels nets</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>A</item>

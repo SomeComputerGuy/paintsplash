@@ -102,8 +102,6 @@
     <string name="opt_controls_edit_hint">Knoppen verplaatsen, vergroten en verbergen; dekking instellen</string>
     <string name="opt_controls_style">Stijl van besturing op scherm</string>
     <string name="opt_controls_style_hint">Flexibel: er verschijnt een stick waar je duim neerkomt. De linkerhelft beweegt, de rechterhelft draait de camera.</string>
-    <string name="opt_display_res">Schermresolutie</string>
-    <string name="opt_display_res_hint">Automatisch is sneller op schermen met hoge resolutie. Volledig tekent altijd op de eigen resolutie van het scherm.</string>
     <string name="opt_drc_display">GamePad-scherm</string>
     <string name="opt_drc_display_hint">Waar het GamePad-beeld heen gaat als er een tweede scherm is aangesloten. Zet bij een tv het tv-beeld daar.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
@@ -226,8 +224,8 @@
     <string name="cd_none_reported">Geen gemeld</string>
     <string name="cd_why_rumble">Waarom geen: Android geeft de trilfunctie van een controller alleen aan apps door als het apparaat een eigen driver voor die controller heeft (voor deze: %1$s). De systeemsoftware van dit apparaat (kernel %2$s) heeft die niet, dus alleen de knoppen en sticks werken. Een app kan daar niet omheen. Een systeemupdate kan de driver toevoegen; bij een aangepaste ROM: vraag de maker. Tot dan trilt dit apparaat in plaats daarvan.</string>
     <string name="cd_unknown">Onbekend</string>
-    <string name="opt_page_res">Resolutie &amp; opschaling</string>
-    <string name="opt_page_res_hint">Render- en schermresolutie, dynamische resolutie, opschaling</string>
+    <string name="opt_page_res">Resolutie</string>
+    <string name="opt_page_res_hint">Renderresolutie, dynamische resolutie</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>
     <string name="opt_edge_smoothing_hint">Het originele spel maakt het beeld iets zachter om kartelranden te verbergen. Uit: scherper; het best bij hoge resolutie.</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
@@ -309,8 +307,6 @@
     <string name="opt_slot_save">Opslaan</string>
     <string name="opt_start_mode">Bij start</string>
     <string name="opt_start_mode_hint">Waarmee het spel begint: de intro, een lijst met save states, of precies waar je gebleven was</string>
-    <string name="opt_upscale">Opschaling</string>
-    <string name="opt_upscale_hint">Hoe het beeld wordt vergroot tot het scherm. Scherp houdt randen strak. Pixelperfect toont vierkante pixels.</string>
     <string name="packs_about">Importeert mods uit .zip-, .rar- en .7z-bestanden: Cemu-grafische pakketten (bijvoorbeeld van GameBanana of GitHub) en mods die spelbestanden vervangen. De meeste pakketten werken. Pakketten die vertex shaders vervangen of de textuurresolutie veranderen werken nog niet. Een pakket dat spelcode verandert werkt alleen met de spelversie waarvoor het is gemaakt. Wijzigingen in pakketten werken na een herstart.</string>
     <string name="packs_delete">Pack verwijderen</string>
     <string name="packs_delete_confirm">Dit pack van het apparaat verwijderen?</string>
@@ -353,10 +349,6 @@
         <item>Elke 5 min</item>
         <item>Elke 10 min</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>Automatisch</item>
-        <item>Volledig</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad-inzet</item>
         <item>Naast elkaar</item>
@@ -373,11 +365,6 @@
         <item>Altijd</item>
         <item>Tot aanraken</item>
         <item>Nooit</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>Zacht</item>
-        <item>Scherp</item>
-        <item>Pixelperfect</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>A</item>

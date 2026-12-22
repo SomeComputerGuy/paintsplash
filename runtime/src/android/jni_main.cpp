@@ -44,8 +44,6 @@ void set_drc_window_fps(int fps);
 void set_tvout_window_fps(int fps);
 void set_drc_window_tv(bool on);
 void set_vsync(bool v);
-int upscale_mode();
-void set_upscale_mode(int m);
 int bloom_strength();
 void set_bloom_strength(int pct);
 bool distant_shadows();
@@ -651,7 +649,6 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
         gfx::set_memory_headroom(value);
     }
     else if (n == "memory_threshold") gfx::set_memory_threshold(value);
-    else if (n == "upscale") gfx::set_upscale_mode(value);
     else if (n == "pro_controller") input::set_pro_controller(value != 0);
     else if (n == "capture") gfx::request_capture();
     else if (n == "res_scale") gfx::set_resolution_scale(value / 100.0f);
@@ -688,7 +685,6 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "distant_shadows") return gfx::distant_shadows();
     if (n == "aniso") return gfx::aniso_enabled();
     if (n == "vsync") return gfx::vsync();
-    if (n == "upscale") return gfx::upscale_mode();
     if (n == "pro_controller") return input::pro_controller();
     if (n == "tv_aspect") return gfx::tv_aspect();
     if (n == "drc_shape") return gfx::drc_shape();

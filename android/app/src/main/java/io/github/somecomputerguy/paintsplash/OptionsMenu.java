@@ -1488,11 +1488,7 @@ final class OptionsMenu extends Dialog {
             dyn[i] = m == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.dyn_res_down_to, Math.round(7.2f * m) + "p");
             if (m == a.prefs.getInt("dyn_res_min", 0)) dynCur = i;
         }
-        choice(R.string.opt_upscale, R.string.opt_upscale_hint, a.getResources().getStringArray(R.array.upscale_modes),
-               Native.getOption("upscale"), a::setUpscale);
         choice(R.string.opt_dyn_res, R.string.opt_dyn_res_hint, dyn, dynCur, a::setDynResMin);
-        choice(R.string.opt_display_res, R.string.opt_display_res_hint, a.getResources().getStringArray(R.array.display_res_modes),
-               a.prefs.getInt("display_res", MainActivity.DISPLAY_RES_AUTO), a::setDisplayRes);
     }
 
     private void qualityPage() {

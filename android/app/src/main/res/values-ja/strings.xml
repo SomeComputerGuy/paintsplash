@@ -106,8 +106,6 @@
     <string name="opt_controls_edit_hint">ボタンの位置や大きさ、表示、不透明度を調整</string>
     <string name="opt_controls_style">タッチ操作のタイプ</string>
     <string name="opt_controls_style_hint">「フレキシブル」は親指を置いた位置にスティックが出ます。左半分で移動、右半分でカメラを動かします。</string>
-    <string name="opt_display_res">表示解像度</string>
-    <string name="opt_display_res_hint">「自動」は高解像度の画面で軽く動きます。「フル」は常に画面そのままの解像度で描きます。</string>
     <string name="opt_drc_display">GamePad画面の表示先</string>
     <string name="opt_drc_display_hint">2つ目の画面をつないだときのGamePad画面の表示先です。テレビにつなぐ場合はテレビ画面をそちらに出します。</string>
     <string name="opt_drc_shape">下画面の表示</string>
@@ -230,8 +228,8 @@
     <string name="cd_none_reported">情報なし</string>
     <string name="cd_why_rumble">使えない理由：Androidは、端末側にそのコントローラー専用ドライバー（この機種では%1$s）がある場合のみ、振動機能をアプリに渡します。この端末のシステム（カーネル %2$s）には入っていないため、ボタンとスティックだけが使えます。アプリ側では対処できず、システムアップデートで対応することがあります（カスタムROMの場合は制作元へご相談ください）。それまでは端末が振動します。</string>
     <string name="cd_unknown">不明</string>
-    <string name="opt_page_res">解像度とアップスケール</string>
-    <string name="opt_page_res_hint">描画解像度、表示解像度、動的解像度、アップスケール</string>
+    <string name="opt_page_res">解像度</string>
+    <string name="opt_page_res_hint">描画解像度、動的解像度</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>
     <string name="opt_edge_smoothing_hint">元のゲームはギザギザを目立たなくするため画面を少しやわらげます。オフにするとくっきりし、高解像度におすすめです。</string>
     <string name="opt_page_quality">画質</string>
@@ -313,8 +311,6 @@
     <string name="opt_slot_save">セーブ</string>
     <string name="opt_start_mode">起動時の画面</string>
     <string name="opt_start_mode_hint">起動時にオープニングから始めるか、途中セーブ一覧を開くか、前回の続きから始めるか選べます。</string>
-    <string name="opt_upscale">アップスケール</string>
-    <string name="opt_upscale_hint">画面に合わせて映像を大きくする方法です。「シャープ」はくっきり、「ピクセルパーフェクト」はドットを四角く保ちます。</string>
     <string name="packs_about">.zip・.rar・.7zファイルからCemuグラフィックパック（GameBananaやGitHubなど）やファイル置き換えModを読み込みます。多くはそのまま動きますが、頂点シェーダーの置き換えやテクスチャ解像度を変えるものは未対応です。ゲームコードを変えるパックは対応バージョンのみ有効です。設定は再起動後に反映されます。</string>
     <string name="packs_delete">パックを削除</string>
     <string name="packs_delete_confirm">このパックを端末から削除しますか？</string>
@@ -356,10 +352,6 @@
         <item>5分ごと</item>
         <item>10分ごと</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>自動</item>
-        <item>フル</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad小</item>
         <item>並べる</item>
@@ -376,11 +368,6 @@
         <item>常に表示</item>
         <item>タッチで表示</item>
         <item>表示しない</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>なめらか</item>
-        <item>シャープ</item>
-        <item>ピクセルパーフェクト</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>Aボタン</item>

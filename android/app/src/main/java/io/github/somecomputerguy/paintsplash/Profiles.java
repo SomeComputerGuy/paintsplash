@@ -11,7 +11,7 @@ final class Profiles {
     static final int CUSTOM = 0, AYN_THOR = 1, COUNT = 2;
 
     static final Object[][] THOR = {
-            {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"upscale", 1}, {"dyn_res_min", 0}, {"display_res", MainActivity.DISPLAY_RES_FULL},
+            {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", true}, {"depth_of_field", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
             {"drc_second_display", true}, {"second_display_game", false}, {"drc_shape", DrcShape.EXTEND}, {"tv_aspect", 0},
@@ -21,9 +21,8 @@ final class Profiles {
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
         switch (key) {
             case "res_scale": case "res_scale_drc": return "auto";
-            case "upscale": case "bloom_strength": return live.applyAsInt(key);
+            case "bloom_strength": return live.applyAsInt(key);
             case "edge_smoothing": case "depth_of_field": case "distant_shadows": case "aniso": return live.applyAsInt(key) != 0;
-            case "display_res": return MainActivity.DISPLAY_RES_AUTO;
             case "drc_second_display": return true;
             case "fps_generated": case "fg_enabled": case "second_display_game": return false;
             case "drc_shape": return DrcShape.DEFAULT;
@@ -126,9 +125,7 @@ final class Profiles {
             switch ((String) kv[0]) {
                 case "res_scale": a.setResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "res_scale_drc": a.setDrcResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
-                case "upscale": a.setUpscale((Integer) v); break;
                 case "dyn_res_min": a.setDynResMin(dynRes((Integer) v)); break;
-                case "display_res": a.setDisplayRes((Integer) v); break;
                 case "bloom_strength": a.setBloom((Integer) v); break;
                 case "fps_generated": a.setFpsGenerated((Boolean) v); break;
                 case "fg_enabled":

@@ -106,8 +106,6 @@
     <string name="opt_controls_edit_hint">Sposta, ridimensiona e nascondi i tasti; regola l\'opacità</string>
     <string name="opt_controls_style">Stile dei comandi su schermo</string>
     <string name="opt_controls_style_hint">Flessibile: uno stick compare dove appoggi il pollice. La metà sinistra muove, la destra gira la telecamera.</string>
-    <string name="opt_display_res">Risoluzione di visualizzazione</string>
-    <string name="opt_display_res_hint">Automatico è più veloce sugli schermi ad alta risoluzione. Piena disegna sempre alla risoluzione propria dello schermo.</string>
     <string name="opt_drc_display">Schermo del GamePad</string>
     <string name="opt_drc_display_hint">Dove va l\'immagine del GamePad quando è collegato un secondo schermo. Per un televisore, mettici l\'immagine TV.</string>
     <string name="opt_drc_shape">Forma dello schermo inferiore</string>
@@ -230,8 +228,8 @@
     <string name="cd_none_reported">Nessuno segnalato</string>
     <string name="cd_why_rumble">Perché nessuno: Android passa la vibrazione di un controller alle app solo se il dispositivo ha un driver proprio per quel controller (per questo: %1$s). Il software di sistema di questo dispositivo (kernel %2$s) non ce l\'ha, quindi funzionano solo tasti e levette. Un\'app non può aggirarlo. Un aggiornamento di sistema può aggiungere il driver; con una ROM personalizzata, chiedi a chi la crea. Fino ad allora vibra questo dispositivo.</string>
     <string name="cd_unknown">Sconosciuto</string>
-    <string name="opt_page_res">Risoluzione e upscaling</string>
-    <string name="opt_page_res_hint">Risoluzione di rendering e dello schermo, risoluzione dinamica, upscaling</string>
+    <string name="opt_page_res">Risoluzione</string>
+    <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
     <string name="opt_edge_smoothing_hint">Il gioco originale ammorbidisce un po\' l\'immagine per nascondere i bordi seghettati. Disattivato: più nitido; ideale ad alta risoluzione.</string>
     <string name="opt_page_quality">Qualità dell\'immagine</string>
@@ -313,8 +311,6 @@
     <string name="opt_slot_save">Salva</string>
     <string name="opt_start_mode">All\'avvio</string>
     <string name="opt_start_mode_hint">Con cosa si apre il gioco: l\'intro, un elenco di stati o proprio dove avevi lasciato</string>
-    <string name="opt_upscale">Upscaling</string>
-    <string name="opt_upscale_hint">Come l\'immagine viene ingrandita per riempire lo schermo. Nitido mantiene i bordi netti. Pixel esatti mostra pixel quadrati.</string>
     <string name="packs_about">Importa mod da file .zip, .rar e .7z: pacchetti grafici di Cemu (per esempio da GameBanana o GitHub) e mod che sostituiscono file del gioco. La maggior parte dei pacchetti funziona. I pacchetti che sostituiscono vertex shader o cambiano la risoluzione delle texture non funzionano ancora. Un pacchetto che cambia il codice del gioco funziona solo con la versione del gioco per cui è stato fatto. Le modifiche ai pacchetti hanno effetto dopo un riavvio.</string>
     <string name="packs_delete">Elimina pacchetto</string>
     <string name="packs_delete_confirm">Eliminare questo pacchetto dal dispositivo?</string>
@@ -357,10 +353,6 @@
         <item>Ogni 5 min</item>
         <item>Ogni 10 min</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>Automatico</item>
-        <item>Piena</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad riquadro</item>
         <item>Affiancati</item>
@@ -377,11 +369,6 @@
         <item>Sempre</item>
         <item>Fino al tocco</item>
         <item>Mai</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>Morbido</item>
-        <item>Nitido</item>
-        <item>Pixel esatti</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>A</item>

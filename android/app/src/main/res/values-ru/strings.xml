@@ -106,8 +106,6 @@
     <string name="opt_controls_edit_hint">Двигать, масштабировать и скрывать кнопки; менять прозрачность</string>
     <string name="opt_controls_style">Стиль кнопок на экране</string>
     <string name="opt_controls_style_hint">Гибкий: стик появляется там, где коснулся палец. Левая половина — движение, правая поворачивает камеру.</string>
-    <string name="opt_display_res">Разрешение вывода</string>
-    <string name="opt_display_res_hint">«Автоматически» быстрее на экранах высокого разрешения. «Полное» всегда рисует в родном разрешении экрана.</string>
     <string name="opt_drc_display">Экран GamePad</string>
     <string name="opt_drc_display_hint">Куда идёт картинка GamePad, когда подключён второй экран. Для телевизора выведите туда картинку ТВ.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
@@ -230,8 +228,8 @@
     <string name="cd_none_reported">Не сообщается</string>
     <string name="cd_why_rumble">Почему нет: Android отдаёт приложениям вибрацию геймпада, только если у устройства есть свой драйвер для этого геймпада (для этого: %1$s). В системе этого устройства (ядро %2$s) его нет, поэтому работают только кнопки и стики. Приложение этого не обойдёт. Драйвер может прийти с обновлением системы; на кастомной прошивке спросите её автора. До тех пор вибрирует это устройство.</string>
     <string name="cd_unknown">Неизвестно</string>
-    <string name="opt_page_res">Разрешение и масштабирование</string>
-    <string name="opt_page_res_hint">Разрешение рендера и вывода, динамическое разрешение, масштабирование</string>
+    <string name="opt_page_res">Разрешение</string>
+    <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
     <string name="opt_edge_smoothing_hint">Оригинальная игра слегка смягчает картинку, чтобы скрыть «лесенку» на краях. Выкл.: чётче; лучше при высоком разрешении.</string>
     <string name="opt_page_quality">Качество картинки</string>
@@ -313,8 +311,6 @@
     <string name="opt_slot_save">Сохранить</string>
     <string name="opt_start_mode">При запуске</string>
     <string name="opt_start_mode_hint">С чего начинается игра: заставка, список сохранений состояния или место, где вы остановились</string>
-    <string name="opt_upscale">Масштабирование</string>
-    <string name="opt_upscale_hint">Как картинка увеличивается до размера экрана. «Резкое» сохраняет чёткие края. «Пиксель в пиксель» показывает квадратные пиксели.</string>
     <string name="packs_about">Импортирует моды из файлов .zip, .rar и .7z: графические пакеты Cemu (например, с GameBanana или GitHub) и моды, заменяющие файлы игры. Большинство пакетов работает. Пакеты, которые заменяют вершинные шейдеры или меняют разрешение текстур, пока не работают. Пакет, меняющий код игры, работает только с той версией игры, для которой сделан. Изменения пакетов вступают в силу после перезапуска.</string>
     <string name="packs_delete">Удалить пак</string>
     <string name="packs_delete_confirm">Удалить этот пак с устройства?</string>
@@ -359,10 +355,6 @@
         <item>Каждые 5 мин</item>
         <item>Каждые 10 мин</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>Автоматически</item>
-        <item>Полное</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad внутри</item>
         <item>Рядом</item>
@@ -379,11 +371,6 @@
         <item>Всегда</item>
         <item>До касания</item>
         <item>Никогда</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>Плавное</item>
-        <item>Резкое</item>
-        <item>Пиксель в пиксель</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>A</item>

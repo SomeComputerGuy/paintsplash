@@ -240,11 +240,7 @@ layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec
 vec3 enc(vec3 c) {
  return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
 }
-)glsl" RP_CUBIC R"glsl(vec3 pixels(vec2 uv, vec2 d) {
- vec2 size = vec2(textureSize(warpImg, 0)), pos = uv * size - 0.5;
- return textureLod(warpImg, (floor(pos) + 0.5 + clamp((fract(pos) - 0.5) / d + 0.5, 0.0, 1.0)) / size, 0.0).rgb;
-}
-void main() {
+)glsl" RP_CUBIC R"glsl(void main() {
  vec4 c0 = textureLod(comp, uv, 0.0);
  vec2 tv = (uv - p.rect.xy) / p.rect.zw;
  vec2 d = max(vec2(abs(dFdx(tv.x)), abs(dFdy(tv.y))) * vec2(textureSize(warpImg, 0)), vec2(1e-4));
@@ -252,7 +248,7 @@ void main() {
  if (any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0)))) { result = c0; return; }
  float c = textureLod(covImg, tv, 0.0).r;
  if (c > 0.996) { result = c0; return; }
- vec3 moved = enlarged && p.a.w < 0.0 ? pixels(tv, d) : enlarged && p.a.w > 0.0 ? cubic(warpImg, tv, p.a.w) : textureLod(warpImg, tv, 0.0).rgb;
+ vec3 moved = enlarged ? cubic(warpImg, tv, p.a.w) : textureLod(warpImg, tv, 0.0).rgb;
  if (c < 0.004) result = vec4(moved, c0.a);  // no HUD here: the moved scene
  else result = vec4(clamp(c0.rgb + (moved - enc(textureLod(sceneImg, tv, 0.0).rgb)) * (1.0 - c), 0.0, 1.0), c0.a);
  if (p.t.w > 0.5) result.rgb *= vec3(1.0, 0.6, 0.6);

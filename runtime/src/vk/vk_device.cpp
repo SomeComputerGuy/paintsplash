@@ -1715,8 +1715,7 @@ TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode,
                  : trim_pixels(pc[0] * W, pc[1] * H, pc[2] * W, pc[3] * H, scissor);
 }
 
-std::atomic<int> g_upscale{[] { const char* e = getenv("PAINTSPLASH_UPSCALE"); return e ? atoi(e) : 1; }()};
-float upscale_sharpness() { return g_upscale.load(std::memory_order_relaxed) == 1 ? 0.5f : 0.0f; }
+constexpr float kUpscaleSharpness = 0.5f;
 
 // the console's GamePad view while the game is on another screen, in its controller view (app option "TV picture
 // in the controller view"): the TV picture, whole, in the GamePad picture's place (the app dims it over that). Only
@@ -1740,9 +1739,8 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
         vkCmdSetScissor(cmd, 0, 1, &sc);
     }
     pc[4] = scr.srgb ? 1.0f : 0.0f;
-    pc[5] = upscale_sharpness();
-    pc[6] = g_upscale.load(std::memory_order_relaxed) == 2 ? 1.0f : 0.0f;
-    pc[7] = 0;
+    pc[5] = kUpscaleSharpness;
+    pc[6] = pc[7] = 0;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (!scr.view) scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
@@ -2522,13 +2520,12 @@ bool present_frame_fg() {
     if (rp::enabled()) {
         float rect[4];
         fit(tvRect, (float)R.tv.img.width / std::max(1u, R.tv.img.height), rect, {w, h}, g_tv_aspect.load(std::memory_order_relaxed));
-        const float upscale = g_upscale.load(std::memory_order_relaxed) == 2 ? -1.0f : upscale_sharpness();
         int steps = gen_multiplier();
         if (refresh_clock::Clock v; job.paced && refresh_clock::read(v)) {
             steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
             generate = steps > 1;
         }
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, upscale, generate && R.tv.img.image && tvRect.w >= 0, steps);
+        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, kUpscaleSharpness, generate && R.tv.img.image && tvRect.w >= 0, steps);
         if (job.paced && !job.images.empty()) {
             const Image* real = job.images[job.images.size() > 1 ? rp::real_slot((int)job.images.size()) : 0];
             job.real = rp::real_slot(steps);
@@ -3413,12 +3410,6 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
             next_write_seq();  // draws must check their textures again (draw's fast path)
         }
     }
-}
-
-int upscale_mode() { return g_upscale.load(std::memory_order_relaxed); }
-void set_upscale_mode(int m) {
-    g_upscale = m;
-    LOG("[gfx] upscaling %s", m == 2 ? "pixel perfect" : m ? "sharp" : "bilinear");
 }
 
 }  // namespace gfx

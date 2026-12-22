@@ -100,10 +100,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final InputMapper mapper = new InputMapper();
     private boolean autoHidden;
     private int surfaceW, surfaceH;  // the game view's size (screen pixels)
-    static final int DISPLAY_RES_AUTO = 0, DISPLAY_RES_FULL = 1;
     private float bufScale = 1;      // buffer pixels per view pixel, as the surface has it now
     private float bufRequested = 1;  // what was last asked for (setFixedSize)
-    private float renderScale = 1;   // the rendering resolution setting (the 3D view is 720 lines at 1x)
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -1266,16 +1264,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
         bufScale = bufRequested = 1;
-        String envScale = Os.getenv("PAINTSPLASH_RES_SCALE");
-        String scale = envScale != null ? envScale : prefs.getString("res_scale", "auto");
-        if (!"auto".equals(scale)) {
-            try {
-                Float.parseFloat(scale);
-            } catch (Exception ignored) {
-                scale = prefs.getString("res_scale", "auto");
-            }
-        }
-        renderScale = scaleValue(scale);
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
         root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1448,7 +1436,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
         Native.setOption("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        Native.setOption("upscale", prefs.getInt("upscale", Native.getOption("upscale")));
         // every controller and the touch controls act as the Wii U GamePad (+ shows its screen, see
         // pushInput); the setting "Controls act as" is gone, as is the Pro Controller mode
         Native.setOption("pro_controller", 0);
@@ -1460,7 +1447,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] OLD_SETTINGS = {"pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
-            "controls_grid", "layout_presets"};
+            "controls_grid", "layout_presets", "upscale", "display_res"};
 
     static void dropOldSettings(SharedPreferences prefs) {
         SharedPreferences.Editor e = prefs.edit();
@@ -2346,8 +2333,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (RES_SCALES[i].equals(prefs.getString("res_scale", "auto"))) return;
         prefs.edit().putString("res_scale", RES_SCALES[i]).commit();
         Native.setOption("res_scale", scalePercent(RES_SCALES[i]));
-        renderScale = scaleValue(RES_SCALES[i]);
-        updateBufferSize();
         controls.resetPerfAverage();
     }
 
@@ -2362,14 +2347,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return "auto".equals(scale) ? 0 : Math.round(Float.parseFloat(scale) * 100);
     }
 
-    float scaleValue(String scale) {
-        try {
-            return Float.parseFloat(scale);
-        } catch (Exception ignored) {
-        }
-        return 1f;
-    }
-
     // dynamic resolution's lowest scale in percent (0 = off): the Rendering resolution is its upper limit
     static final int[] DYN_RES_MINS = {0, 100, 75, 60, 50, 40};
 
@@ -2381,12 +2358,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
 
     private final SharedPreferences.OnSharedPreferenceChangeListener profileWatch = Profiles::watch;
-
-    void setUpscale(int i) {
-        prefs.edit().putInt("upscale", i).apply();
-        Native.setOption("upscale", i);
-        updateBufferSize();
-    }
 
     void setBloom(int pct) {
         prefs.edit().putInt("bloom_strength", pct).apply();
@@ -2403,11 +2374,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putInt("tv_aspect", i).apply();
         Native.setOption("tv_aspect", i);
         updateLayout();
-    }
-
-    void setDisplayRes(int i) {
-        prefs.edit().putInt("display_res", i).apply();
-        updateBufferSize();
     }
 
     // a TV box with little memory (Tegra X1, 3 GB) at 4K: the game's swapchain and the options' window
@@ -2468,7 +2434,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Log.i(TAG, "display mode asked for: " + (id == 0 ? "the display's own" : id + " (" + hz + " fps)"));
     }
 
-    /** the surface buffer's size for the Display resolution setting (see bufScale) */
+    /** the surface buffer's size (see bufScale) */
     void updateBufferSize() {
         if (surface == null || surfaceW <= 0 || surfaceH <= 0) return;
         float k = 1;
@@ -2482,12 +2448,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 k = Float.parseFloat(test);
             } catch (NumberFormatException ignored) {
             }
-        } else if (prefs.getInt("display_res", DISPLAY_RES_AUTO) == DISPLAY_RES_AUTO && Native.getOption("upscale") != 2) {
-            // 1.5x the 3D view's lines (it fills the height; wider screens add width only), at least the
-            // game's own 720 lines: small screens keep their resolution (writing them is cheap). Not with
-            // Upscaling "Pixel perfect": the system would enlarge the buffer filtered, blurring its blocks
-            k = Math.max(720f * renderScale * 1.5f, 720f) / surfaceH;
-            k = (float) Math.ceil(k * 8) / 8;          // eighths: a few sizes, not one per setting
         }
         // little memory: the game's picture at most 1080 lines (the screen enlarges it)
         if (test == null && GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB) k = Math.min(k, 1080f / Math.min(surfaceW, surfaceH));

@@ -108,8 +108,6 @@
     <string name="opt_controls_edit_hint">Move, resize and hide buttons; set the opacity</string>
     <string name="opt_controls_style">On-screen controls style</string>
     <string name="opt_controls_style_hint">Flexible: a stick appears where your thumb lands. Left half moves, right half turns the camera.</string>
-    <string name="opt_display_res">Display resolution</string>
-    <string name="opt_display_res_hint">Automatic is faster on high-resolution screens. Full always draws at the screen\'s own resolution.</string>
     <string name="opt_drc_display">GamePad screen</string>
     <string name="opt_drc_display_hint">Where the GamePad picture goes when a second screen is connected. For a TV, put the TV picture there.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
@@ -232,8 +230,8 @@
     <string name="cd_none_reported">None reported</string>
     <string name="cd_why_rumble">Why none: Android only passes a controller\'s rumble to apps when the device has its own driver for that controller (for this one: %1$s). This device\'s system software (kernel %2$s) doesn\'t have it, so only the buttons and sticks work. An app can\'t work around that. A system update may add the driver; on a custom ROM, ask its maker. Until then, this device rumbles instead.</string>
     <string name="cd_unknown">Unknown</string>
-    <string name="opt_page_res">Resolution &amp; upscaling</string>
-    <string name="opt_page_res_hint">Rendering and display resolution, dynamic resolution, upscaling</string>
+    <string name="opt_page_res">Resolution</string>
+    <string name="opt_page_res_hint">Rendering resolution, dynamic resolution</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>
     <string name="opt_edge_smoothing_hint">The original game softens the picture a little to hide jagged edges. Off: crisper; best at a high resolution.</string>
     <string name="opt_page_quality">Picture quality</string>
@@ -315,8 +313,6 @@
     <string name="opt_slot_save">Save</string>
     <string name="opt_start_mode">At start</string>
     <string name="opt_start_mode_hint">What the game opens with: the intro, a list of save states, or right where you left off</string>
-    <string name="opt_upscale">Upscaling</string>
-    <string name="opt_upscale_hint">How the picture is enlarged to fit the screen. Sharp keeps edges crisp. Pixel perfect shows square pixels.</string>
     <string name="packs_about">Imports mods from .zip, .rar and .7z files: Cemu graphic packs (for example from GameBanana or GitHub) and mods that replace game files. Most packs work. Packs that replace vertex shaders or change texture resolution don\'t work yet. A pack that changes game code only works with the game version it was made for. Changes to packs apply after a restart.</string>
     <string name="packs_delete">Delete pack</string>
     <string name="packs_delete_confirm">Delete this pack from the device?</string>
@@ -359,10 +355,6 @@
         <item>Every 5 min</item>
         <item>Every 10 min</item>
     </string-array>
-    <string-array name="display_res_modes">
-        <item>Automatic</item>
-        <item>Full</item>
-    </string-array>
     <string-array name="layouts">
         <item>GamePad inset</item>
         <item>Side by side</item>
@@ -379,11 +371,6 @@
         <item>Always shown</item>
         <item>Hide until touched</item>
         <item>Never</item>
-    </string-array>
-    <string-array name="upscale_modes">
-        <item>Smooth</item>
-        <item>Sharp</item>
-        <item>Pixel perfect</item>
     </string-array>
     <string-array name="wiiu_buttons">
         <item>A</item>

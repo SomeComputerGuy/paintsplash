@@ -57,9 +57,7 @@ In the menu under Graphics:
 
 - Rendering resolution: 1080p
 - GamePad rendering resolution: Automatic
-- Upscaling: Sharp
 - Dynamic resolution: Off
-- Display resolution: Full
 - Frame rate: 60 fps built-in, or Lossless
 - With Lossless, under Frame generation: Mode Performance, Motion detail 75%
 
