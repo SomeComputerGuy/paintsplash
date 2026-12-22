@@ -681,8 +681,10 @@ final class ControlsView extends View {
     }
 
     void setAppearance(boolean visible, float scale, float opacity) {
-        if (!visible && controlsVisible) releaseControls();
+        boolean letGo = !visible && controlsVisible;
+        if (letGo) releaseControls();
         controlsVisible = visible;
+        if (letGo) listener.onControlsChanged();
         this.scale = scale;
         this.opacity = opacity;
         layoutControls(getWidth(), getHeight());
@@ -1001,6 +1003,7 @@ final class ControlsView extends View {
                     if (c.kind == KIND_SCREEN) {
                         backdropTouch = !backdropTouch;
                         releaseAll();
+                        listener.onControlsChanged();
                         invalidate();
                         return true;
                     }
