@@ -154,11 +154,12 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
         if (caveHi > textLo) return err = "code cave overlaps .text", false;
         cave.assign(caveHi - caveLo, 0);
     }
+    std::set<uint32_t> patched;
     if (pt)
         for (auto& w : pt->writes)
             for (size_t k = 0; k < w.bytes.size(); k++) {
                 uint32_t a = w.addr + (uint32_t)k;
-                if (a >= textLo && a < textHi) textBytes[a - textLo] = w.bytes[k];
+                if (a >= textLo && a < textHi) textBytes[a - textLo] = w.bytes[k], patched.insert(a & ~3u);
                 else if (a >= caveLo && a < caveHi) cave[a - caveLo] = w.bytes[k];
             }
     words.resize(textBytes.size() / 4);
@@ -246,6 +247,7 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
             int32_t addend = (int32_t)be32(&s.data[k + 8]);
             uint32_t typ = info & 0xFF, si = info >> 8;
             if (si >= syms.size()) return err = "corrupt relocation symbol", false;
+            if (target.name == ".text" && patched.count(off & ~3u)) continue;
             const Symbol& y = syms[si];
             if (!y.importLib.empty()) {
                 if (typ == R_PPC_REL24) importCalls[off] = y.value;
