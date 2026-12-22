@@ -116,6 +116,7 @@
     <string name="opt_graphics">Graphics</string>
     <string name="opt_import">Herstellen</string>
     <string name="opt_import_hint">Haalt ze terug uit een back-upbestand. Je kiest wat er wordt vervangen.</string>
+    <string name="opt_import_aside">Je spel-save van voor het herstellen</string>
     <string name="opt_interp">Framerate</string>
     <string name="opt_language">Speltaal</string>
     <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en de app; geldt na een herstart</string>
@@ -368,7 +369,7 @@
     <string name="backup_import_title">Herstellen (vervangt wat er is)</string>
     <string name="backup_import_note">Bij de spel-save of de instellingen herstart het spel. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="backup_import_settings">Instellingen</string>
-    <string name="backup_import_save">Spel-save (je huidige gaat naar de map save-before-import)</string>
+    <string name="backup_import_save">Spel-save (je huidige blijft beschikbaar onder Herstellen)</string>
     <string name="backup_import_states">Save states: sleuf %1$s</string>
     <string name="backup_import_go">Herstellen</string>
     <string name="backup_importing">Herstellen…</string>
@@ -377,7 +378,7 @@
     <string name="backup_states_older_app">Sommige save states zijn gemaakt met een oudere versie van de app, kunnen niet worden geladen en zijn niet geïmporteerd.</string>
     <string name="backup_states_newer_app">Sommige save states zijn gemaakt met een nieuwere versie van de app en zijn niet geïmporteerd.</string>
     <string name="backup_states_damaged">Sommige save state-bestanden zijn beschadigd en zijn niet geïmporteerd.</string>
-    <string name="backup_imported_save">Spel-save hersteld. De vorige staat in de map save-before-import.</string>
+    <string name="backup_imported_save">Spel-save hersteld. De vorige blijft beschikbaar onder Herstellen.</string>
     <string name="backup_imported_settings">Instellingen hersteld.</string>
     <string name="backup_restarts">Het spel herstart nu.</string>
     <string name="backup_failed">Mislukt: %1$s</string>
@@ -626,7 +627,7 @@
     <string name="check_continue">Toch doorgaan</string>
     <string name="check_choose">Kies je .wua-archief opnieuw. Je huidige kopie blijft tot de nieuwe volledig is.</string>
     <string name="delete_save_title">Save verwijderen</string>
-    <string name="delete_save_text">Dit verwijdert je spel-save (je voortgang), en ook de vorige save die de laatste herstelling heeft bewaard. Dit kan niet ongedaan worden gemaakt: maak eerst een back-up van de save als je die later misschien nog wilt.\n\nBlijft: save states, back-ups, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
+    <string name="delete_save_text">Dit verwijdert je spel-save (je voortgang), en ook alle saves die van voor een herstelling zijn bewaard. Dit kan niet ongedaan worden gemaakt: maak eerst een back-up van de save als je die later misschien nog wilt.\n\nBlijft: save states, back-ups, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
     <string name="delete_save_go">Verwijderen</string>
     <string name="delete_save_done">De spel-save is verwijderd.</string>
     <string name="opt_low_latency_audio">Audio met lage latentie</string>

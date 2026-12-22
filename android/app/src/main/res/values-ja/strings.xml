@@ -120,6 +120,7 @@
     <string name="opt_graphics">グラフィック</string>
     <string name="opt_import">復元</string>
     <string name="opt_import_hint">バックアップファイルから戻します。何を置き換えるかを選べます</string>
+    <string name="opt_import_aside">復元する前のセーブデータ</string>
     <string name="opt_interp">フレームレート</string>
     <string name="opt_language">ゲームの言語</string>
     <string name="opt_language_hint">ゲームとアプリで使う言語です。再起動後に有効になります。</string>
@@ -368,7 +369,7 @@
     <string name="backup_import_title">復元（今あるものを置き換え）</string>
     <string name="backup_import_note">セーブデータか設定を復元すると、ゲームを再起動します。セーブしていない進行状況は失われます。</string>
     <string name="backup_import_settings">設定</string>
-    <string name="backup_import_save">セーブデータ（今のデータはsave-before-importフォルダに移します）</string>
+    <string name="backup_import_save">セーブデータ（今のデータは「復元」に残ります）</string>
     <string name="backup_import_states">途中セーブ：枠 %1$s</string>
     <string name="backup_import_go">復元する</string>
     <string name="backup_importing">復元中…</string>
@@ -377,7 +378,7 @@
     <string name="backup_states_older_app">古いバージョンのアプリで作られた途中セーブは読み込めないため、スキップしました。</string>
     <string name="backup_states_newer_app">新しいバージョンのアプリで作られた途中セーブは読み込めないため、スキップしました。</string>
     <string name="backup_states_damaged">こわれている途中セーブは読み込めないため、スキップしました。</string>
-    <string name="backup_imported_save">セーブデータを復元しました。前のデータはsave-before-importフォルダにあります。</string>
+    <string name="backup_imported_save">セーブデータを復元しました。前のデータは「復元」に残っています。</string>
     <string name="backup_imported_settings">設定を復元しました。</string>
     <string name="backup_restarts">ゲームを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>
@@ -629,7 +630,7 @@
     <string name="check_continue">このまま続ける</string>
     <string name="check_choose">.wuaをもう一度選んでください。新しいファイルがすべてそろうまで、今のファイルは残ります。</string>
     <string name="delete_save_title">セーブデータを削除</string>
-    <string name="delete_save_text">現在のセーブデータと、前回の復元時に残した古いセーブデータを削除します。元には戻せないため、必要なら先にバックアップしてください。\n\n残るもの：途中セーブ、バックアップ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
+    <string name="delete_save_text">現在のセーブデータと、復元の前に残したすべてのセーブデータを削除します。元には戻せないため、必要なら先にバックアップしてください。\n\n残るもの：途中セーブ、バックアップ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
     <string name="delete_save_go">削除</string>
     <string name="delete_save_done">セーブデータを削除しました。</string>
 

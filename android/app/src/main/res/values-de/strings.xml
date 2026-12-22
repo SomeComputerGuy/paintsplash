@@ -120,6 +120,7 @@
     <string name="opt_graphics">Grafik</string>
     <string name="opt_import">Wiederherstellen</string>
     <string name="opt_import_hint">Holt sie aus einer Sicherungsdatei zurück. Du wählst, was ersetzt wird.</string>
+    <string name="opt_import_aside">Dein Spielstand von vor der Wiederherstellung</string>
     <string name="opt_interp">Bildrate</string>
     <string name="opt_language">Spielsprache</string>
     <string name="opt_language_hint">Die Sprache deiner Spielkopie, für das Spiel und die App; gilt nach einem Neustart</string>
@@ -373,7 +374,7 @@
     <string name="backup_import_title">Wiederherstellen (ersetzt, was da ist)</string>
     <string name="backup_import_note">Mit Spielstand oder Einstellungen startet das Spiel neu. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="backup_import_settings">Einstellungen</string>
-    <string name="backup_import_save">Spielstand (dein jetziger kommt in den Ordner save-before-import)</string>
+    <string name="backup_import_save">Spielstand (dein jetziger bleibt unter „Wiederherstellen“ verfügbar)</string>
     <string name="backup_import_states">Speicherstände: Platz %1$s</string>
     <string name="backup_import_go">Wiederherstellen</string>
     <string name="backup_importing">Wird wiederhergestellt…</string>
@@ -382,7 +383,7 @@
     <string name="backup_states_older_app">Einige Speicherstände stammen aus einer älteren Version der App, können nicht geladen werden und wurden nicht importiert.</string>
     <string name="backup_states_newer_app">Einige Speicherstände stammen aus einer neueren Version der App und wurden nicht importiert.</string>
     <string name="backup_states_damaged">Einige Speicherstand-Dateien sind beschädigt und wurden nicht importiert.</string>
-    <string name="backup_imported_save">Spielstand wiederhergestellt. Der vorige liegt im Ordner save-before-import.</string>
+    <string name="backup_imported_save">Spielstand wiederhergestellt. Den vorigen findest du weiter unter „Wiederherstellen“.</string>
     <string name="backup_imported_settings">Einstellungen wiederhergestellt.</string>
     <string name="backup_restarts">Das Spiel startet jetzt neu.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>
@@ -635,7 +636,7 @@
     <string name="check_continue">Trotzdem fortfahren</string>
     <string name="check_choose">Wähle dein .wua-Archiv noch einmal aus. Deine jetzige Kopie bleibt, bis die neue vollständig ist.</string>
     <string name="delete_save_title">Spielstand löschen</string>
-    <string name="delete_save_text">Das löscht deinen Spielstand (deinen Fortschritt) und auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
+    <string name="delete_save_text">Das löscht deinen Spielstand (deinen Fortschritt) und auch alle, die von vor einer Wiederherstellung aufbewahrt wurden. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
     <string name="delete_save_go">Löschen</string>
     <string name="delete_save_done">Der Spielstand ist gelöscht.</string>
 

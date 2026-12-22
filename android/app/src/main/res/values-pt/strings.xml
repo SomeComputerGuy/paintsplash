@@ -116,6 +116,7 @@
     <string name="opt_graphics">Gráficos</string>
     <string name="opt_import">Repor</string>
     <string name="opt_import_hint">Recupera-os de um ficheiro de cópia. Escolhes o que é substituído.</string>
+    <string name="opt_import_aside">O teu jogo guardado de antes da reposição</string>
     <string name="opt_interp">Taxa de fotogramas</string>
     <string name="opt_language">Língua do jogo</string>
     <string name="opt_language_hint">O idioma da tua cópia do jogo, para o jogo e a app; aplica-se após reiniciar</string>
@@ -368,7 +369,7 @@
     <string name="backup_import_title">Repor (substitui o que lá está)</string>
     <string name="backup_import_note">Com o jogo guardado ou as definições, o jogo reinicia. O progresso não guardado perde-se.</string>
     <string name="backup_import_settings">Definições</string>
-    <string name="backup_import_save">Jogo guardado (o atual passa para a pasta save-before-import)</string>
+    <string name="backup_import_save">Jogo guardado (o atual continua disponível em Repor)</string>
     <string name="backup_import_states">Estados guardados: ranhura %1$s</string>
     <string name="backup_import_go">Repor</string>
     <string name="backup_importing">A repor…</string>
@@ -377,7 +378,7 @@
     <string name="backup_states_older_app">Alguns estados guardados são de uma versão mais antiga da aplicação, não podem ser carregados e não foram importados.</string>
     <string name="backup_states_newer_app">Alguns estados guardados são de uma versão mais recente da aplicação e não foram importados.</string>
     <string name="backup_states_damaged">Alguns ficheiros de estados guardados estão danificados e não foram importados.</string>
-    <string name="backup_imported_save">Jogo guardado reposto. O anterior está na pasta save-before-import.</string>
+    <string name="backup_imported_save">Jogo guardado reposto. O anterior continua disponível em Repor.</string>
     <string name="backup_imported_settings">Definições repostas.</string>
     <string name="backup_restarts">O jogo reinicia agora.</string>
     <string name="backup_failed">Falhou: %1$s</string>
@@ -626,7 +627,7 @@
     <string name="check_continue">Continuar mesmo assim</string>
     <string name="check_choose">Escolhe de novo o teu arquivo .wua. A tua cópia atual fica até a nova estar completa.</string>
     <string name="delete_save_title">Apagar jogo guardado</string>
-    <string name="delete_save_text">Isto apaga o teu jogo guardado (o teu progresso), e também o anterior guardado pela última reposição. Não pode ser desfeito: faz antes uma cópia do jogo guardado se talvez o quiseres mais tarde.\n\nFicam: os estados guardados, as cópias de segurança, as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
+    <string name="delete_save_text">Isto apaga o teu jogo guardado (o teu progresso), e também todos os que ficaram de antes de uma reposição. Não pode ser desfeito: faz antes uma cópia do jogo guardado se talvez o quiseres mais tarde.\n\nFicam: os estados guardados, as cópias de segurança, as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
     <string name="delete_save_go">Apagar</string>
     <string name="delete_save_done">O jogo guardado foi apagado.</string>
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>

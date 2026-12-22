@@ -120,6 +120,7 @@
     <string name="opt_graphics">Графика</string>
     <string name="opt_import">Восстановить</string>
     <string name="opt_import_hint">Возвращает их из файла копии. Вы выбираете, что заменить.</string>
+    <string name="opt_import_aside">Ваше сохранение до восстановления</string>
     <string name="opt_interp">Частота кадров</string>
     <string name="opt_language">Язык игры</string>
     <string name="opt_language_hint">Язык вашей копии игры, для игры и приложения; применяется после перезапуска</string>
@@ -359,7 +360,7 @@
     <string name="backup_import_title">Восстановление (заменяет то, что есть)</string>
     <string name="backup_import_note">При восстановлении сохранения игры или настроек игра перезапустится. Несохранённый прогресс теряется.</string>
     <string name="backup_import_settings">Настройки</string>
-    <string name="backup_import_save">Сохранение игры (нынешнее переместится в папку save-before-import)</string>
+    <string name="backup_import_save">Сохранение игры (нынешнее останется в разделе «Восстановить»)</string>
     <string name="backup_import_states">Сохранения: слот %1$s</string>
     <string name="backup_import_go">Восстановить</string>
     <string name="backup_importing">Восстановление…</string>
@@ -368,7 +369,7 @@
     <string name="backup_states_older_app">Некоторые сохранения состояния сделаны в более старой версии приложения, их нельзя загрузить, и они не импортированы.</string>
     <string name="backup_states_newer_app">Некоторые сохранения состояния сделаны в более новой версии приложения и не импортированы.</string>
     <string name="backup_states_damaged">Некоторые файлы сохранений состояния повреждены и не импортированы.</string>
-    <string name="backup_imported_save">Сохранение игры восстановлено. Прежнее лежит в папке save-before-import.</string>
+    <string name="backup_imported_save">Сохранение игры восстановлено. Прежнее осталось в разделе «Восстановить».</string>
     <string name="backup_imported_settings">Настройки восстановлены.</string>
     <string name="backup_restarts">Игра сейчас перезапустится.</string>
     <string name="backup_failed">Не удалось: %1$s</string>
@@ -623,7 +624,7 @@
     <string name="check_continue">Всё равно продолжить</string>
     <string name="check_choose">Выберите архив .wua ещё раз. Текущая копия останется, пока новая не будет полной.</string>
     <string name="delete_save_title">Удалить сохранение</string>
-    <string name="delete_save_text">Будет удалено сохранение игры (ваш прогресс), а также предыдущее сохранение, оставленное последним восстановлением. Это нельзя отменить: если сохранение может понадобиться позже, сначала сделайте резервную копию.\n\nОстаются: сохранения состояния, резервные копии, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
+    <string name="delete_save_text">Будет удалено сохранение игры (ваш прогресс), а также все сохранения, оставленные при восстановлениях. Это нельзя отменить: если сохранение может понадобиться позже, сначала сделайте резервную копию.\n\nОстаются: сохранения состояния, резервные копии, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
     <string name="delete_save_go">Удалить</string>
     <string name="delete_save_done">Сохранение игры удалено.</string>
     <string name="opt_low_latency_audio">Звук с малой задержкой</string>

@@ -120,6 +120,7 @@
     <string name="opt_graphics">Gráficos</string>
     <string name="opt_import">Restaurar</string>
     <string name="opt_import_hint">Los recupera de un archivo de copia. Tú eliges qué sustituir.</string>
+    <string name="opt_import_aside">Tu partida de antes de la restauración</string>
     <string name="opt_interp">Tasa de fotogramas</string>
     <string name="opt_language">Idioma del juego</string>
     <string name="opt_language_hint">El idioma de tu copia del juego, para el juego y la app; se aplica tras reiniciar</string>
@@ -373,7 +374,7 @@
     <string name="backup_import_title">Restaurar (sustituye lo que hay)</string>
     <string name="backup_import_note">Con la partida o los ajustes, el juego se reinicia. Se pierde el progreso no guardado.</string>
     <string name="backup_import_settings">Ajustes</string>
-    <string name="backup_import_save">Partida (la que tienes pasa a la carpeta save-before-import)</string>
+    <string name="backup_import_save">Partida (la que tienes sigue disponible en Restaurar)</string>
     <string name="backup_import_states">Estados: ranura %1$s</string>
     <string name="backup_import_go">Restaurar</string>
     <string name="backup_importing">Restaurando…</string>
@@ -382,7 +383,7 @@
     <string name="backup_states_older_app">Algunos estados son de una versión anterior de la app, no se pueden cargar y no se han importado.</string>
     <string name="backup_states_newer_app">Algunos estados son de una versión más reciente de la app y no se han importado.</string>
     <string name="backup_states_damaged">Algunos archivos de estado están dañados y no se han importado.</string>
-    <string name="backup_imported_save">Partida restaurada. La anterior está en la carpeta save-before-import.</string>
+    <string name="backup_imported_save">Partida restaurada. La anterior sigue disponible en Restaurar.</string>
     <string name="backup_imported_settings">Ajustes restaurados.</string>
     <string name="backup_restarts">El juego se reinicia ahora.</string>
     <string name="backup_failed">Error: %1$s</string>
@@ -635,7 +636,7 @@
     <string name="check_continue">Continuar igualmente</string>
     <string name="check_choose">Elige otra vez tu archivo .wua. Tu copia actual se queda hasta que la nueva esté completa.</string>
     <string name="delete_save_title">Borrar partida</string>
-    <string name="delete_save_text">Esto borra tu partida (tu progreso) y también la anterior guardada por la última restauración. No se puede deshacer: haz antes una copia de la partida si quizá la quieras más tarde.\n\nSe quedan: los estados, las copias de seguridad, los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
+    <string name="delete_save_text">Esto borra tu partida (tu progreso) y también todas las guardadas de antes de una restauración. No se puede deshacer: haz antes una copia de la partida si quizá la quieras más tarde.\n\nSe quedan: los estados, las copias de seguridad, los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
     <string name="delete_save_go">Borrar</string>
     <string name="delete_save_done">La partida del juego se ha borrado.</string>
 

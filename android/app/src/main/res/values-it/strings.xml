@@ -120,6 +120,7 @@
     <string name="opt_graphics">Grafica</string>
     <string name="opt_import">Ripristina</string>
     <string name="opt_import_hint">Li recupera da un file di backup. Scegli tu cosa sostituire.</string>
+    <string name="opt_import_aside">Il tuo salvataggio di prima del ripristino</string>
     <string name="opt_interp">Frequenza dei fotogrammi</string>
     <string name="opt_language">Lingua del gioco</string>
     <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e l\'app; vale dopo un riavvio</string>
@@ -373,7 +374,7 @@
     <string name="backup_import_title">Ripristina (sostituisce ciò che c\'è)</string>
     <string name="backup_import_note">Con il salvataggio o le impostazioni, il gioco si riavvia. I progressi non salvati vanno persi.</string>
     <string name="backup_import_settings">Impostazioni</string>
-    <string name="backup_import_save">Salvataggio del gioco (quello attuale va nella cartella save-before-import)</string>
+    <string name="backup_import_save">Salvataggio del gioco (quello attuale resta disponibile in Ripristina)</string>
     <string name="backup_import_states">Stati: slot %1$s</string>
     <string name="backup_import_go">Ripristina</string>
     <string name="backup_importing">Ripristino…</string>
@@ -382,7 +383,7 @@
     <string name="backup_states_older_app">Alcuni stati sono di una versione precedente dell\'app, non si possono caricare e non sono stati importati.</string>
     <string name="backup_states_newer_app">Alcuni stati sono di una versione più recente dell\'app e non sono stati importati.</string>
     <string name="backup_states_damaged">Alcuni file di stato sono danneggiati e non sono stati importati.</string>
-    <string name="backup_imported_save">Salvataggio ripristinato. Quello di prima è nella cartella save-before-import.</string>
+    <string name="backup_imported_save">Salvataggio ripristinato. Quello di prima resta disponibile in Ripristina.</string>
     <string name="backup_imported_settings">Impostazioni ripristinate.</string>
     <string name="backup_restarts">Il gioco ora si riavvia.</string>
     <string name="backup_failed">Non riuscito: %1$s</string>
@@ -635,7 +636,7 @@
     <string name="check_continue">Continua comunque</string>
     <string name="check_choose">Scegli di nuovo il tuo archivio .wua. La copia attuale resta finché quella nuova non è completa.</string>
     <string name="delete_save_title">Elimina salvataggio</string>
-    <string name="delete_save_text">Questo elimina il tuo salvataggio del gioco (i tuoi progressi) e anche quello precedente tenuto dall\'ultimo ripristino. Non si può annullare: fai prima un backup del salvataggio se potrebbe servirti più avanti.\n\nRestano: gli stati, i backup, le impostazioni e i file del gioco.\n\nIl gioco si riavvia senza salvataggio.</string>
+    <string name="delete_save_text">Questo elimina il tuo salvataggio del gioco (i tuoi progressi) e anche tutti quelli tenuti da prima di un ripristino. Non si può annullare: fai prima un backup del salvataggio se potrebbe servirti più avanti.\n\nRestano: gli stati, i backup, le impostazioni e i file del gioco.\n\nIl gioco si riavvia senza salvataggio.</string>
     <string name="delete_save_go">Elimina</string>
     <string name="delete_save_done">Il salvataggio del gioco è stato eliminato.</string>
 

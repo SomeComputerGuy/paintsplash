@@ -3144,6 +3144,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }).show();
     }
 
+    void restoreAside(File dir) { chooseWhatToImport(Backup.fromAside(dir)); }
+
     private void importFiles(List<android.net.Uri> uris) {
         List<String> names = new ArrayList<>();
         List<android.net.Uri> kept = new ArrayList<>();
@@ -3271,11 +3273,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int[][] skipped = {new int[Backup.SKIPPED_TEXT.length]};
         withProgress(R.string.backup_importing, () -> {
             long gameId = Native.stateGameId(gameDir());
-            if (f.zip != null) {
-                skipped[0] = Backup.importZip(getContentResolver(), f, baseDir(), save, states, settings, prefs, gameId);
-            } else {
-                if (states) skipped[0] = Backup.importStates(getContentResolver(), f, baseDir(), gameId);
-                if (save) Backup.importSave(getContentResolver(), f, baseDir());
+            try {
+                skipped[0] = Backup.restore(getContentResolver(), f, baseDir(), save, states, settings, prefs, gameId);
+            } catch (IOException e) {
+                throw Backup.storageFull(e) ? new IOException(getString(R.string.files_not_written)) : e;
             }
             return "";
         }, r -> {

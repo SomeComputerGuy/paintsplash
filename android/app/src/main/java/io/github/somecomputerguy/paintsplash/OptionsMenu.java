@@ -1146,10 +1146,25 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, a.prefs.getBoolean("leave_state", false),
                 on -> a.prefs.edit().putBoolean("leave_state", on).apply());
         submenu(R.string.opt_export, R.string.opt_export_hint, "", a::backUp);
-        submenu(R.string.opt_import, R.string.opt_import_hint, "", a::restore);
+        submenu(R.string.opt_import, R.string.opt_import_hint, "", () -> {
+            if (Backup.setAside(a.baseDir()).isEmpty()) a.restore();
+            else openPage(this::restorePage);
+        });
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_delete_save, R.string.opt_delete_save_hint, R.string.delete_save_go, a::askDeleteSave);
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
+    }
+
+    private void restorePage() {
+        pageTitle(R.string.opt_import);
+        submenu(R.string.backup_choose_files, 0, "", a::restore);
+        for (java.io.File f : Backup.setAside(a.baseDir()))
+            submenu(a.getString(R.string.opt_import_aside), date(Backup.setAsideAt(f), "yMMMdHHmmss"), "", () -> a.restoreAside(f));
+    }
+
+    private String date(long at, String parts) {
+        java.util.Locale loc = a.getResources().getConfiguration().getLocales().get(0);
+        return new java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(loc, parts), loc).format(new java.util.Date(at));
     }
 
     private void statesPage() {
@@ -1166,11 +1181,7 @@ final class OptionsMenu extends Dialog {
         boolean used = info[0].equals("1"), compatible = info[1].equals("1");
         String when = info[2];
         long created = info.length > 5 ? Long.parseLong(info[5]) : 0;
-        if (created > 0) {
-            java.util.Locale loc = a.getResources().getConfiguration().getLocales().get(0);
-            when = new java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(loc, "MMMdHHmmss"), loc)
-                    .format(new java.util.Date(created * 1000));
-        }
+        if (created > 0) when = date(created * 1000, "MMMdHHmmss");
         String desc = !used ? a.getString(R.string.opt_slot_empty)
                 : info[3].isEmpty() ? when : when + " · " + info[3];
         if (used && !compatible) desc = a.getString(info[1].equals("2") ? R.string.opt_slot_packs : R.string.opt_slot_incompatible, desc);

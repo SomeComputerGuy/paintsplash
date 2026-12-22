@@ -139,6 +139,7 @@ final class Backup {
         String saveFrom;                                      // where the game save was found (for the dialog)
         Uri zip;                                              // a backup zip: the maps name its entries
         boolean hasSettings;
+        File aside;
 
         boolean empty() { return saveUser.isEmpty() && states.isEmpty() && !hasSettings; }
 
@@ -304,9 +305,35 @@ final class Backup {
         return ed.commit();
     }
 
-    /** Replaces the game save; the current one is kept in save-before-import. */
-    static void importSave(ContentResolver cr, Found f, File base) throws IOException {
+    static int[] restore(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
+                         SharedPreferences prefs, long gameId) throws IOException {
         File incoming = new File(base, "save-importing");
+        boolean done = false;
+        try {
+            int[] skipped = new int[SKIPPED_TEXT.length];
+            if (f.zip != null) skipped = importZip(cr, f, base, save, states, settings, prefs, gameId);
+            else {
+                if (save && f.aside != null) {
+                    deleteTree(incoming);
+                    copyTree(f.aside, incoming);
+                } else if (save) stageSave(cr, f, incoming);
+                if (states) skipped = importStates(cr, f, base, gameId);
+                if (save) putSaveInPlace(base, incoming);
+            }
+            done = true;
+            return skipped;
+        } finally {
+            if (!done) {
+                deleteTree(incoming);
+                File[] left = new File(base, "states").listFiles((d, n) -> n.endsWith(".importing"));
+                if (left != null) for (File x : left) x.delete();
+            }
+        }
+    }
+
+    static boolean storageFull(IOException e) { return String.valueOf(e.getMessage()).contains("ENOSPC"); }
+
+    private static void stageSave(ContentResolver cr, Found f, File incoming) throws IOException {
         deleteTree(incoming);
         File user = new File(incoming, "user"), common = new File(incoming, "common");
         if (!user.mkdirs()) throw new IOException("cannot create " + user);
@@ -316,14 +343,85 @@ final class Backup {
             if (!common.mkdirs()) throw new IOException("cannot create " + common);
             for (Map.Entry<String, Uri> e : f.saveCommon.entrySet()) total += copyIn(cr, e.getValue(), new File(common, e.getKey()), total);
         }
-        putSaveInPlace(base, incoming);
+    }
+
+    private static final String ASIDE = "save-before-import", REMOVING = "-removing";
+    private static final Pattern ASIDE_NAME = Pattern.compile(ASIDE + "(-\\d{8}-\\d{6}(-\\d+)?)?");
+
+    private static SimpleDateFormat asideDate() { return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT); }
+
+    static List<File> setAside(File base) {
+        File[] in = base.listFiles((d, n) -> ASIDE_NAME.matcher(n).matches());
+        List<File> l = new ArrayList<>();
+        if (in != null) for (File f : in) if (holdsSave(f)) l.add(f);
+        l.sort((a, b) -> Long.compare(setAsideAt(b), setAsideAt(a)));
+        return l;
+    }
+
+    static long setAsideAt(File dir) {
+        try {
+            if (!dir.getName().equals(ASIDE)) return asideDate().parse(dir.getName().substring(ASIDE.length() + 1)).getTime();
+            return ((java.nio.file.attribute.FileTime) Files.getAttribute(dir.toPath(), "unix:ctime")).toMillis();
+        } catch (java.text.ParseException | IOException | RuntimeException e) {
+            return dir.lastModified();
+        }
+    }
+
+    static Found fromAside(File dir) {
+        Found f = new Found();
+        f.aside = dir;
+        String[] user = new File(dir, "user").list();
+        if (user != null) for (String n : user) f.saveUser.put(n, Uri.EMPTY);
+        return f;
+    }
+
+    private static boolean holdsSave(File dir) {
+        String[] user = new File(dir, "user").list();
+        return user != null && user.length > 0;
+    }
+
+    private static boolean same(File a, File b) throws IOException {
+        if (a.isDirectory() != b.isDirectory()) return false;
+        if (!a.isDirectory()) return a.length() == b.length() && java.util.Arrays.equals(Files.readAllBytes(a.toPath()), Files.readAllBytes(b.toPath()));
+        String[] x = a.list(), y = b.list();
+        if (x == null || y == null || x.length != y.length) return false;
+        for (String n : x) if (!new File(b, n).exists() || !same(new File(a, n), new File(b, n))) return false;
+        return true;
+    }
+
+    private static boolean nameAside(File base, File last, long at) throws IOException {
+        boolean spare = !holdsSave(last);
+        for (File f : setAside(base)) spare |= !f.equals(last) && same(f, last);
+        if (spare) {
+            if (!last.renameTo(tombstone(last))) return false;
+            deleteTree(tombstone(last));
+            return true;
+        }
+        String name = ASIDE + "-" + asideDate().format(new Date(at));
+        File to = new File(base, name);
+        for (int i = 2; to.exists(); i++) to = new File(base, name + "-" + i);
+        return last.renameTo(to);
+    }
+
+    private static void copyTree(File from, File to) throws IOException {
+        if (from.isDirectory()) {
+            if (!to.mkdirs()) throw new IOException("cannot create " + to);
+            File[] list = from.listFiles();
+            if (list == null) throw new IOException("cannot read " + from);
+            for (File f : list) copyTree(f, new File(to, f.getName()));
+            return;
+        }
+        try (InputStream in = new FileInputStream(from); FileOutputStream out = new FileOutputStream(to)) {
+            copy(in, out);
+            out.getFD().sync();
+        }
     }
 
     // everything copied: swap the folders
     private static void putSaveInPlace(File base, File incoming) throws IOException {
         syncTree(incoming);
-        File save = new File(base, "save"), keep = new File(base, "save-before-import");
-        deleteTree(keep);
+        File save = new File(base, "save"), keep = new File(base, ASIDE);
+        if (keep.exists() && !nameAside(base, keep, setAsideAt(keep))) throw new IOException("cannot keep the save set aside before");
         if (save.exists() && !save.renameTo(keep)) throw new IOException("cannot move the current save aside");
         try {
             syncDir(base);
@@ -333,6 +431,11 @@ final class Backup {
             if (!save.exists() && keep.exists()) keep.renameTo(save);
             throw failure;
         }
+        try {
+            if (keep.exists() && nameAside(base, keep, System.currentTimeMillis())) syncDir(base);
+        } catch (IOException stays) {
+            android.util.Log.w("paintsplash", "the save set aside stays in " + keep.getName(), stays);
+        }
     }
 
     /** Copies the found save states over the slots with the same numbers. */
@@ -341,6 +444,7 @@ final class Backup {
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         int[] skipped = new int[SKIPPED_TEXT.length];
+        List<Integer> fits = new ArrayList<>();
         for (int slot : f.slots()) {
             File state = new File(dir, "slot" + slot + ".bin.importing");
             copyIn(cr, f.states.get("slot" + slot + ".bin"), state);
@@ -350,6 +454,11 @@ final class Backup {
                 state.delete();
                 continue;
             }
+            Uri picture = f.states.get("slot" + slot + ".png");
+            if (picture != null) copyIn(cr, picture, new File(dir, "slot" + slot + ".png.importing"));
+            fits.add(slot);
+        }
+        for (int slot : fits) {
             // a slot is its state and its picture: drop an old picture the import doesn't replace
             //noinspection ResultOfMethodCallIgnored
             new File(dir, "slot" + slot + ".png").delete();
@@ -357,7 +466,6 @@ final class Backup {
                 Uri u = f.states.get("slot" + slot + "." + ext);
                 if (u == null) continue;
                 File tmp = new File(dir, "slot" + slot + "." + ext + ".importing");
-                if (ext.equals("png")) copyIn(cr, u, tmp);
                 File dst = new File(dir, "slot" + slot + "." + ext);
                 //noinspection ResultOfMethodCallIgnored
                 dst.delete();
@@ -420,7 +528,7 @@ final class Backup {
     }
 
     static void recoverSave(File base) throws IOException {
-        File save = new File(base, "save"), keep = new File(base, "save-before-import");
+        File save = new File(base, "save"), keep = new File(base, ASIDE);
         if (!save.exists() && keep.exists()) {
             if (!keep.renameTo(save)) throw new IOException("cannot restore the save");
             syncDir(base);
@@ -448,7 +556,16 @@ final class Backup {
     }
 
     static List<File> saveFiles(File base) {
-        return java.util.Arrays.asList(new File(base, "save-before-import"), new File(base, "save-importing"), new File(base, "save"));
+        java.util.Set<File> all = new java.util.LinkedHashSet<>();
+        String[] in = base.list();
+        if (in != null)
+            for (String n : in) {
+                if (n.endsWith(REMOVING)) n = n.substring(0, n.length() - REMOVING.length());
+                if (ASIDE_NAME.matcher(n).matches()) all.add(new File(base, n));
+            }
+        all.add(new File(base, "save-importing"));
+        all.add(new File(base, "save"));
+        return new ArrayList<>(all);
     }
 
     interface Counter { void at(int done, int total); }
@@ -493,7 +610,7 @@ final class Backup {
         else if (keep.exists()) keep.renameTo(game);
     }
 
-    private static File tombstone(File f) { return new File(f.getParentFile(), f.getName() + "-removing"); }
+    private static File tombstone(File f) { return new File(f.getParentFile(), f.getName() + REMOVING); }
 
     private static List<String> remove(List<File> what, Counter progress) throws IOException {
         List<String> failed = new ArrayList<>();
