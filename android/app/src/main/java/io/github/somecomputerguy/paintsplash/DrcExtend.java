@@ -392,6 +392,8 @@ final class DrcExtend {
         default void covered(int rgb) {}
 
         default boolean drawn() { return true; }
+
+        default int passed() { return 0; }
     }
 
     static final class Curtain {
@@ -482,7 +484,7 @@ final class DrcExtend {
             mapChanged();
         }
 
-        private static final int WAIT_MS = 1000;
+        private static final int WAIT_MS = 1000, PASSED_MS = 200;
         private boolean waiting = true, linePending;
         private long waitUntil;
 
@@ -775,7 +777,7 @@ final class DrcExtend {
             if (o == null) o = DrcExtend.layout(w, h);
             long now = SystemClock.uptimeMillis();
             float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), read = Native.drcScreen();
-            int fade = Native.drcFade();
+            int passed = settings.passed(), fade = passed != 0 && now - last < PASSED_MS ? passed : Native.drcFade();
             boolean entered = levelEntry.active();
             levelEntry.step();
             boolean entering = levelEntry.active();

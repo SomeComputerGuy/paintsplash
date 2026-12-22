@@ -773,6 +773,7 @@ JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_phy
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
 JNI_FN(jfloat, drcScreen)(JNIEnv*, jclass) { return drc_shown::at(gfx::frames_finished()).screen; }
 JNI_FN(jint, drcFade)(JNIEnv*, jclass) { return (jint)drc_shown::at(gfx::frames_finished()).veil; }
+JNI_FN(jint, drcCovered)(JNIEnv*, jclass) { return (jint)drc_shown::covered(); }
 JNI_FN(jint, levelEntry)(JNIEnv* env, jclass, jfloatArray out) {
     const level_entry::State s = drc_shown::at(gfx::frames_finished()).entry;
     const jfloat v[4] = {s.circle, s.fold, s.tear, s.travel};

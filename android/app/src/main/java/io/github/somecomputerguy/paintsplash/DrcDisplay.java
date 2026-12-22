@@ -353,6 +353,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                     if (rgb != backing) Native.setDrcBack(backing = rgb);
                 }
 
+                @Override public int passed() { return Native.drcCovered(); }
+
                 @Override public boolean drawn() {
                     int state = Native.drcReady();
                     return state >= 0 && (latch.done(state == HANDED) || state == SHOWN);

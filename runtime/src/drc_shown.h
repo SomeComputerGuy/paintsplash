@@ -13,4 +13,5 @@ struct View {
 
 void drawn(uint64_t frame, View v);
 View at(uint64_t finished);
+uint32_t covered();
 }

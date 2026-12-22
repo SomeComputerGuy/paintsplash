@@ -83,6 +83,7 @@ final class Native {
     static native boolean gameShown();
     static native void setDrcBack(int rgb);
     static native int drcFade();
+    static native int drcCovered();
     static native int levelEntry(float[] circleFoldTearTravel);
     static native String[] levelSceneLayers(String gameDir, String level);
     static native byte[] levelSceneTexture(String gameDir, String layer, boolean torn, int[] size);
