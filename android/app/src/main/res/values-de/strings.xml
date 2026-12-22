@@ -617,6 +617,23 @@
     </plurals>
     <string name="remove_error">Das Entfernen wurde abgebrochen: %1$s</string>
     <string name="remove_busy">Das Spiel wird gerade importiert oder sein Code übersetzt. Versuche es wieder, wenn das fertig ist.</string>
+    <string name="opt_group_files">Spieldateien</string>
+    <string name="opt_check_files">Spieldateien prüfen</string>
+    <string name="opt_check_files_hint">Liest alle Spieldateien und zeigt, ob welche fehlen oder beschädigt sind. Das kann einige Minuten dauern; du kannst es anhalten.</string>
+    <string name="check_running">Spieldateien werden geprüft…</string>
+    <string name="check_ok">Alle %1$d Spieldateien sind vorhanden und unbeschädigt.</string>
+    <string name="check_changed">Alle %1$d Spieldateien sind vorhanden, aber einige weichen vom Originalspiel ab. Das ist normal, wenn deine Kopie eine Mod enthält. Wenn nicht, importiere das Spiel noch einmal aus deiner ursprünglichen Spieldatei (.wua).</string>
+    <string name="check_incomplete">Die Spieldateien sind unvollständig</string>
+    <string name="check_missing">Es fehlen: %1$d von %2$d Dateien</string>
+    <string name="check_damaged">Beschädigt: %1$d</string>
+    <string name="check_no_list">Die Dateiliste, die zum Spiel gehört, fehlt oder ist beschädigt.</string>
+    <string name="check_repair">Das Spiel kann dadurch abstürzen. Für die Reparatur brauchst du deine ursprüngliche Spieldatei (.wua) noch einmal. Deine jetzige Kopie bleibt, bis die neue vollständig ist, und dein Spielstand wird nicht verändert.</string>
+    <string name="check_import">Neu importieren</string>
+    <string name="check_setup">Deine .wua ist wahrscheinlich eine unvollständige Kopie des Spiels. Du kannst fortfahren, aber das Spiel kann abstürzen. Eine vollständige .wua behebt das.</string>
+    <string name="check_kept">Die neue .wua ist eine unvollständige Kopie des Spiels. Deine bisherige Kopie wurde deshalb behalten.</string>
+    <string name="check_other_file">Andere Datei wählen</string>
+    <string name="check_continue">Trotzdem fortfahren</string>
+    <string name="check_choose">Wähle dein .wua-Archiv noch einmal aus. Deine jetzige Kopie bleibt, bis die neue vollständig ist.</string>
     <string name="delete_save_title">Spielstand löschen</string>
     <string name="delete_save_text">Das löscht deinen Spielstand (deinen Fortschritt) und auch den vorigen, den die letzte Wiederherstellung aufbewahrt hat. Das lässt sich nicht rückgängig machen: Sichere den Spielstand vorher, wenn du ihn später vielleicht brauchst.\n\nBleibt: Speicherstände, Sicherungen, Einstellungen und die Spieldateien.\n\nDas Spiel startet ohne Spielstand neu.</string>
     <string name="delete_save_go">Löschen</string>

@@ -18,6 +18,7 @@
 #include "../build_info.h"
 #include "../audio_out.h"
 #include "../disc/wua.h"
+#include "game_check.h"
 #include "../gameid.h"
 #include "../state_id.h"
 #include "../crash_info.h"
@@ -385,6 +386,36 @@ JNI_FN(jlongArray, extractProgress)(JNIEnv* env, jclass) {
     return a;
 }
 JNI_FN(void, extractCancel)(JNIEnv*, jclass) { g_extract_cancel = true; }
+
+static std::atomic<uint64_t> g_check_done{0}, g_check_total{0};
+static std::atomic<bool> g_check_cancel{false};
+
+JNI_FN(jintArray, checkFiles)(JNIEnv* env, jclass, jstring gameDir, jboolean read) {
+    g_check_done = 0;
+    g_check_total = 0;
+    g_check_cancel = false;
+    auto t0 = std::chrono::steady_clock::now();
+    game_check::Result r = game_check::check(jstr(env, gameDir), read, [](uint64_t done, uint64_t total) {
+        g_check_done = done;
+        g_check_total = total;
+        return !g_check_cancel.load();
+    });
+    LOG("[files] %s in %.2f s: %u listed, %u missing, %u damaged, %u changed%s%s%s", read ? "read" : "looked up",
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), r.listed, r.missing, r.damaged, r.changed,
+        r.list ? "" : ", no list", r.known ? "" : ", unknown version", r.cancelled ? ", stopped" : "");
+    for (const std::string& n : r.names) LOG("[files] missing or damaged: %s", n.c_str());
+    jint v[7] = {r.list, r.known ? r.same : r.changed == 0, r.cancelled, (jint)r.listed, (jint)r.missing, (jint)r.damaged, (jint)r.changed};
+    jintArray a = env->NewIntArray(7);
+    env->SetIntArrayRegion(a, 0, 7, v);
+    return a;
+}
+JNI_FN(jlongArray, checkProgress)(JNIEnv* env, jclass) {
+    jlong v[2] = {(jlong)g_check_done.load(), (jlong)g_check_total.load()};
+    jlongArray a = env->NewLongArray(2);
+    env->SetLongArrayRegion(a, 0, 2, v);
+    return a;
+}
+JNI_FN(void, checkCancel)(JNIEnv*, jclass) { g_check_cancel = true; }
 #ifdef PAINTSPLASH_DEVICE_RECOMP
 #include <sys/sysinfo.h>
 

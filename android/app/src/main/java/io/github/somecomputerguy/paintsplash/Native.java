@@ -16,6 +16,9 @@ final class Native {
     static native String extractArchive(int fd, String outDir);
     static native long[] extractProgress();
     static native void extractCancel();
+    static native int[] checkFiles(String gameDir, boolean read);
+    static native long[] checkProgress();
+    static native void checkCancel();
     static native boolean buildsGameCode();
     static native boolean needsCompile(String gameDir, String codeDir);
     static native String compileGame(String gameDir, String codeDir);

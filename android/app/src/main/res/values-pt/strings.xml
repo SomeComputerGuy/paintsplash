@@ -608,6 +608,23 @@
     </plurals>
     <string name="remove_error">A remoção parou: %1$s</string>
     <string name="remove_busy">O jogo está a ser importado ou o seu código a ser compilado. Tenta de novo quando terminar.</string>
+    <string name="opt_group_files">Ficheiros do jogo</string>
+    <string name="opt_check_files">Verificar ficheiros do jogo</string>
+    <string name="opt_check_files_hint">Lê todos os ficheiros do jogo e mostra se falta algum ou se está danificado. Pode demorar alguns minutos; podes parar.</string>
+    <string name="check_running">A verificar os ficheiros do jogo…</string>
+    <string name="check_ok">Os %1$d ficheiros do jogo estão todos presentes e intactos.</string>
+    <string name="check_changed">Os %1$d ficheiros do jogo estão todos presentes, mas alguns são diferentes do jogo original. É normal se a tua cópia tiver um mod. Se não tiver, importa o jogo de novo a partir do teu ficheiro original do jogo (.wua).</string>
+    <string name="check_incomplete">Os ficheiros do jogo estão incompletos</string>
+    <string name="check_missing">Em falta: %1$d de %2$d ficheiros</string>
+    <string name="check_damaged">Danificados: %1$d</string>
+    <string name="check_no_list">A lista de ficheiros que faz parte do jogo está em falta ou danificada.</string>
+    <string name="check_repair">O jogo pode fechar por causa disto. Para o reparar, precisas de novo do teu ficheiro original do jogo (.wua). A tua cópia atual fica até a nova estar completa, e o teu jogo guardado não é alterado.</string>
+    <string name="check_import">Importar de novo</string>
+    <string name="check_setup">O teu .wua é provavelmente uma cópia incompleta do jogo. Podes continuar, mas o jogo pode fechar. Um .wua completo resolve isto.</string>
+    <string name="check_kept">O novo .wua é uma cópia incompleta do jogo, por isso a tua cópia atual foi mantida.</string>
+    <string name="check_other_file">Escolher outro ficheiro</string>
+    <string name="check_continue">Continuar mesmo assim</string>
+    <string name="check_choose">Escolhe de novo o teu arquivo .wua. A tua cópia atual fica até a nova estar completa.</string>
     <string name="delete_save_title">Apagar jogo guardado</string>
     <string name="delete_save_text">Isto apaga o teu jogo guardado (o teu progresso), e também o anterior guardado pela última reposição. Não pode ser desfeito: faz antes uma cópia do jogo guardado se talvez o quiseres mais tarde.\n\nFicam: os estados guardados, as cópias de segurança, as definições e os ficheiros do jogo.\n\nO jogo reinicia sem jogo guardado.</string>
     <string name="delete_save_go">Apagar</string>

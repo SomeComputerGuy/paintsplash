@@ -84,6 +84,7 @@ final class CrashLogs {
                 .info(() -> details(a, R.string.crash_info))
                 .button(R.string.crash_start_game, then).primary()
                 .button(R.string.crash_safe_mode, safe)
+                .button(R.string.opt_check_files, () -> GameCheck.ask((MainActivity) a, () -> showOffer(a, prefs, logs, then, safe)))
                 .button(R.string.crash_share, () -> {
                     share(a, prefs, logs.subList(0, 1));
                     then.run();

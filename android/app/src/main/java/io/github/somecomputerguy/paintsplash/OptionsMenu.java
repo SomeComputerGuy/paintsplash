@@ -1447,6 +1447,8 @@ final class OptionsMenu extends Dialog {
         });
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
+        group(R.string.opt_group_files);
+        submenu(R.string.opt_check_files, R.string.opt_check_files_hint, "", () -> GameCheck.ask(a, null));
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_remove_game, R.string.opt_remove_game_hint, R.string.remove_game_go, a::askRemoveGame);
     }

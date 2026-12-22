@@ -617,6 +617,23 @@
     </plurals>
     <string name="remove_error">Se detuvo la eliminación: %1$s</string>
     <string name="remove_busy">Se está importando el juego o compilando su código. Inténtalo de nuevo cuando termine.</string>
+    <string name="opt_group_files">Archivos del juego</string>
+    <string name="opt_check_files">Comprobar archivos del juego</string>
+    <string name="opt_check_files_hint">Lee todos los archivos del juego y muestra si falta alguno o está dañado. Puede tardar unos minutos; puedes detenerlo.</string>
+    <string name="check_running">Comprobando los archivos del juego…</string>
+    <string name="check_ok">Los %1$d archivos del juego están y no tienen daños.</string>
+    <string name="check_changed">Los %1$d archivos del juego están, pero algunos son distintos del juego original. Es normal si tu copia contiene un mod. Si no, importa el juego otra vez desde tu archivo original del juego (.wua).</string>
+    <string name="check_incomplete">Los archivos del juego están incompletos</string>
+    <string name="check_missing">Faltan: %1$d de %2$d archivos</string>
+    <string name="check_damaged">Dañados: %1$d</string>
+    <string name="check_no_list">La lista de archivos que pertenece al juego falta o está dañada.</string>
+    <string name="check_repair">El juego puede cerrarse por esto. Para repararlo necesitas otra vez tu archivo original del juego (.wua). Tu copia actual se queda hasta que la nueva esté completa, y tu partida no se cambia.</string>
+    <string name="check_import">Importar otra vez</string>
+    <string name="check_setup">Tu .wua es probablemente una copia incompleta del juego. Puedes continuar, pero el juego puede cerrarse. Un .wua completo lo soluciona.</string>
+    <string name="check_kept">El nuevo .wua es una copia incompleta del juego, así que se ha conservado tu copia actual.</string>
+    <string name="check_other_file">Elegir otro archivo</string>
+    <string name="check_continue">Continuar igualmente</string>
+    <string name="check_choose">Elige otra vez tu archivo .wua. Tu copia actual se queda hasta que la nueva esté completa.</string>
     <string name="delete_save_title">Borrar partida</string>
     <string name="delete_save_text">Esto borra tu partida (tu progreso) y también la anterior guardada por la última restauración. No se puede deshacer: haz antes una copia de la partida si quizá la quieras más tarde.\n\nSe quedan: los estados, las copias de seguridad, los ajustes y los archivos del juego.\n\nEl juego se reinicia sin partida.</string>
     <string name="delete_save_go">Borrar</string>

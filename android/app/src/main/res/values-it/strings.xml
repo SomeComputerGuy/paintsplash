@@ -617,6 +617,23 @@
     </plurals>
     <string name="remove_error">La rimozione si è interrotta: %1$s</string>
     <string name="remove_busy">Il gioco è in importazione o il suo codice in compilazione. Riprova quando ha finito.</string>
+    <string name="opt_group_files">File del gioco</string>
+    <string name="opt_check_files">Controlla i file del gioco</string>
+    <string name="opt_check_files_hint">Legge tutti i file del gioco e mostra se ne mancano o se sono danneggiati. Può richiedere qualche minuto; puoi interromperlo.</string>
+    <string name="check_running">Controllo dei file del gioco…</string>
+    <string name="check_ok">Tutti i %1$d file del gioco sono presenti e integri.</string>
+    <string name="check_changed">Tutti i %1$d file del gioco sono presenti, ma alcuni sono diversi dal gioco originale. È normale se la tua copia contiene una mod. Altrimenti importa di nuovo il gioco dal tuo file originale del gioco (.wua).</string>
+    <string name="check_incomplete">I file del gioco sono incompleti</string>
+    <string name="check_missing">Mancanti: %1$d file su %2$d</string>
+    <string name="check_damaged">Danneggiati: %1$d</string>
+    <string name="check_no_list">L\'elenco dei file che fa parte del gioco manca o è danneggiato.</string>
+    <string name="check_repair">Il gioco può chiudersi per questo. Per ripararlo ti serve di nuovo il tuo file originale del gioco (.wua). La copia attuale resta finché quella nuova non è completa, e il tuo salvataggio non viene modificato.</string>
+    <string name="check_import">Importa di nuovo</string>
+    <string name="check_setup">Il tuo .wua è probabilmente una copia incompleta del gioco. Puoi continuare, ma il gioco può chiudersi. Un .wua completo risolve il problema.</string>
+    <string name="check_kept">Il nuovo .wua è una copia incompleta del gioco, quindi la tua copia attuale è stata mantenuta.</string>
+    <string name="check_other_file">Scegli un altro file</string>
+    <string name="check_continue">Continua comunque</string>
+    <string name="check_choose">Scegli di nuovo il tuo archivio .wua. La copia attuale resta finché quella nuova non è completa.</string>
     <string name="delete_save_title">Elimina salvataggio</string>
     <string name="delete_save_text">Questo elimina il tuo salvataggio del gioco (i tuoi progressi) e anche quello precedente tenuto dall\'ultimo ripristino. Non si può annullare: fai prima un backup del salvataggio se potrebbe servirti più avanti.\n\nRestano: gli stati, i backup, le impostazioni e i file del gioco.\n\nIl gioco si riavvia senza salvataggio.</string>
     <string name="delete_save_go">Elimina</string>

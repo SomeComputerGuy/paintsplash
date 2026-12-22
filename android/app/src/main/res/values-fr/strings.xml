@@ -617,6 +617,23 @@
     </plurals>
     <string name="remove_error">La suppression s\'est arrêtée : %1$s</string>
     <string name="remove_busy">Le jeu est en cours d\'import ou son code en cours de compilation. Réessayez quand ce sera fini.</string>
+    <string name="opt_group_files">Fichiers du jeu</string>
+    <string name="opt_check_files">Vérifier les fichiers du jeu</string>
+    <string name="opt_check_files_hint">Lit tous les fichiers du jeu et indique s\'il en manque ou s\'ils sont abîmés. Cela peut prendre quelques minutes ; vous pouvez l\'arrêter.</string>
+    <string name="check_running">Vérification des fichiers du jeu…</string>
+    <string name="check_ok">Les %1$d fichiers du jeu sont présents et intacts.</string>
+    <string name="check_changed">Les %1$d fichiers du jeu sont présents, mais certains diffèrent du jeu d\'origine. C\'est normal si votre copie contient un mod. Sinon, importez de nouveau le jeu depuis votre fichier de jeu d\'origine (.wua).</string>
+    <string name="check_incomplete">Les fichiers du jeu sont incomplets</string>
+    <string name="check_missing">Manquants : %1$d fichiers sur %2$d</string>
+    <string name="check_damaged">Abîmés : %1$d</string>
+    <string name="check_no_list">La liste des fichiers qui fait partie du jeu est absente ou abîmée.</string>
+    <string name="check_repair">Le jeu peut planter à cause de cela. Pour le réparer, il vous faut de nouveau votre fichier de jeu d\'origine (.wua). Votre copie actuelle reste jusqu\'à ce que la nouvelle soit complète, et votre sauvegarde n\'est pas modifiée.</string>
+    <string name="check_import">Importer de nouveau</string>
+    <string name="check_setup">Votre .wua est sans doute une copie incomplète du jeu. Vous pouvez continuer, mais le jeu peut planter. Un .wua complet règle le problème.</string>
+    <string name="check_kept">Le nouveau .wua est une copie incomplète du jeu : votre copie actuelle a été gardée.</string>
+    <string name="check_other_file">Choisir un autre fichier</string>
+    <string name="check_continue">Continuer quand même</string>
+    <string name="check_choose">Choisissez de nouveau votre archive .wua. Votre copie actuelle reste jusqu\'à ce que la nouvelle soit complète.</string>
     <string name="delete_save_title">Supprimer la partie</string>
     <string name="delete_save_text">Cela supprime votre sauvegarde du jeu (votre progression), ainsi que la précédente gardée par la dernière restauration. C\'est définitif : sauvegardez la partie avant si vous en aurez peut-être besoin plus tard.\n\nRestent : les états, les sauvegardes, les réglages et les fichiers du jeu.\n\nLe jeu redémarre sans sauvegarde.</string>
     <string name="delete_save_go">Supprimer</string>

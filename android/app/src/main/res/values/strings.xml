@@ -603,6 +603,23 @@
     </plurals>
     <string name="remove_error">The removal stopped: %1$s</string>
     <string name="remove_busy">The game is being imported or its code compiled. Try again when that has finished.</string>
+    <string name="opt_group_files">Game files</string>
+    <string name="opt_check_files">Check game files</string>
+    <string name="opt_check_files_hint">Reads all game files and shows whether any are missing or damaged. This can take a few minutes; you can stop it.</string>
+    <string name="check_running">Checking the game files…</string>
+    <string name="check_ok">All %1$d game files are there and undamaged.</string>
+    <string name="check_changed">All %1$d game files are there, but some differ from the original game. That is normal if your copy contains a mod. If it does not, import the game again from your original game file (.wua).</string>
+    <string name="check_incomplete">The game files are incomplete</string>
+    <string name="check_missing">Missing: %1$d of %2$d files</string>
+    <string name="check_damaged">Damaged: %1$d</string>
+    <string name="check_no_list">The list of files that belongs to the game is missing or damaged.</string>
+    <string name="check_repair">The game can crash because of this. To repair it, you need your original game file (.wua) again. Your current copy stays until the new one is complete, and your game save is not changed.</string>
+    <string name="check_import">Import again</string>
+    <string name="check_setup">Your .wua is probably an incomplete copy of the game. You can continue, but the game can crash. A complete .wua fixes this.</string>
+    <string name="check_kept">The new .wua is an incomplete copy of the game, so your current copy was kept.</string>
+    <string name="check_other_file">Choose another file</string>
+    <string name="check_continue">Continue anyway</string>
+    <string name="check_choose">Choose your .wua archive again. Your current copy stays until the new one is complete.</string>
     <string name="delete_save_title">Delete save</string>
     <string name="delete_save_text">This deletes your game save (your progress), and also the previous save kept by the last restore. This can\'t be undone: back up the save first if you may want it later.\n\nKept: save states, backups, settings and the game files.\n\nThe game restarts without a save.</string>
     <string name="delete_save_go">Delete</string>

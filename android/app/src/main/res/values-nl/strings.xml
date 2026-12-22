@@ -608,6 +608,23 @@
     </plurals>
     <string name="remove_error">Het verwijderen is gestopt: %1$s</string>
     <string name="remove_busy">Het spel wordt geïmporteerd of de code ervan gecompileerd. Probeer het opnieuw als dat klaar is.</string>
+    <string name="opt_group_files">Spelbestanden</string>
+    <string name="opt_check_files">Spelbestanden controleren</string>
+    <string name="opt_check_files_hint">Leest alle spelbestanden en laat zien of er iets ontbreekt of beschadigd is. Dit kan een paar minuten duren; je kunt het stoppen.</string>
+    <string name="check_running">Spelbestanden controleren…</string>
+    <string name="check_ok">Alle %1$d spelbestanden zijn er en zijn onbeschadigd.</string>
+    <string name="check_changed">Alle %1$d spelbestanden zijn er, maar sommige wijken af van het originele spel. Dat is normaal als je kopie een mod bevat. Zo niet, importeer het spel dan opnieuw vanuit je originele spelbestand (.wua).</string>
+    <string name="check_incomplete">De spelbestanden zijn onvolledig</string>
+    <string name="check_missing">Ontbreekt: %1$d van %2$d bestanden</string>
+    <string name="check_damaged">Beschadigd: %1$d</string>
+    <string name="check_no_list">De bestandslijst die bij het spel hoort, ontbreekt of is beschadigd.</string>
+    <string name="check_repair">Het spel kan hierdoor crashen. Voor de reparatie heb je je originele spelbestand (.wua) weer nodig. Je huidige kopie blijft tot de nieuwe volledig is, en je spel-save verandert niet.</string>
+    <string name="check_import">Opnieuw importeren</string>
+    <string name="check_setup">Je .wua is waarschijnlijk een onvolledige kopie van het spel. Je kunt doorgaan, maar het spel kan crashen. Een volledige .wua lost dit op.</string>
+    <string name="check_kept">De nieuwe .wua is een onvolledige kopie van het spel. Daarom is je huidige kopie behouden.</string>
+    <string name="check_other_file">Ander bestand kiezen</string>
+    <string name="check_continue">Toch doorgaan</string>
+    <string name="check_choose">Kies je .wua-archief opnieuw. Je huidige kopie blijft tot de nieuwe volledig is.</string>
     <string name="delete_save_title">Save verwijderen</string>
     <string name="delete_save_text">Dit verwijdert je spel-save (je voortgang), en ook de vorige save die de laatste herstelling heeft bewaard. Dit kan niet ongedaan worden gemaakt: maak eerst een back-up van de save als je die later misschien nog wilt.\n\nBlijft: save states, back-ups, instellingen en de spelbestanden.\n\nHet spel herstart zonder save.</string>
     <string name="delete_save_go">Verwijderen</string>

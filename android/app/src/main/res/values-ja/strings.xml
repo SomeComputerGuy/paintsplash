@@ -611,6 +611,23 @@
     </plurals>
     <string name="remove_error">削除を中止しました：%1$s</string>
     <string name="remove_busy">ゲームの読み込みまたはコード準備の実行中です。終わってからもう一度お試しください。</string>
+    <string name="opt_group_files">ゲームファイル</string>
+    <string name="opt_check_files">ゲームファイルを確認</string>
+    <string name="opt_check_files_hint">すべてのゲームファイルを読み、足りないものや壊れたものがないか調べます。数分かかることがあり、途中で止められます。</string>
+    <string name="check_running">ゲームファイルを確認しています…</string>
+    <string name="check_ok">%1$d個のゲームファイルはすべてそろっていて、壊れていません。</string>
+    <string name="check_changed">%1$d個のゲームファイルはすべてそろっていますが、元のゲームとちがうものがあります。Modを入れたゲームなら問題ありません。入れていない場合は、元のゲームファイル（.wua）からもう一度読み込んでください。</string>
+    <string name="check_incomplete">ゲームファイルが足りません</string>
+    <string name="check_missing">足りないファイル：%2$d個中%1$d個</string>
+    <string name="check_damaged">壊れたファイル：%1$d個</string>
+    <string name="check_no_list">ゲームに入っているファイルの一覧がないか、壊れています。</string>
+    <string name="check_repair">このままではゲームが止まることがあります。直すには、元のゲームファイル（.wua）がもう一度必要です。新しいファイルがすべてそろうまで今のファイルは残り、セーブデータは変わりません。</string>
+    <string name="check_import">もう一度読み込む</string>
+    <string name="check_setup">選んだ.wuaには、足りないファイルがあるようです。続けられますが、ゲームが止まることがあります。すべてそろった.wuaを使えば直ります。</string>
+    <string name="check_kept">新しい.wuaには足りないファイルがあるため、今のファイルを残しました。</string>
+    <string name="check_other_file">ほかのファイルを選ぶ</string>
+    <string name="check_continue">このまま続ける</string>
+    <string name="check_choose">.wuaをもう一度選んでください。新しいファイルがすべてそろうまで、今のファイルは残ります。</string>
     <string name="delete_save_title">セーブデータを削除</string>
     <string name="delete_save_text">現在のセーブデータと、前回の復元時に残した古いセーブデータを削除します。元には戻せないため、必要なら先にバックアップしてください。\n\n残るもの：途中セーブ、バックアップ、設定、ゲームファイル。\n\nゲームはセーブデータなしで再起動します。</string>
     <string name="delete_save_go">削除</string>

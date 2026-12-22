@@ -729,6 +729,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showSetup(problem, false);
             return;
         }
+        if (prefs.getBoolean("import_again", false)) {
+            prefs.edit().remove("import_again").commit();
+            importAgain();
+            return;
+        }
         if (Native.needsCompile(gameDir(), codeDir().getAbsolutePath())) {
             runCompile();
             return;
@@ -1148,6 +1153,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
+    void importAgain() {
+        if (started) {
+            prefs.edit().putBoolean("import_again", true).commit();
+            restartApp();
+        } else showSetup(getString(R.string.check_choose), false);
+    }
+
     private void showSetup(String problem, boolean extractFailed) {
         float d = getResources().getDisplayMetrics().density;
         boolean picker = hasPicker();
@@ -1157,8 +1169,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
         t.setTextSize(17);
+        boolean present = hasGameFiles(), again = present && !extractFailed;
         if (notice.line != SetupNotice.Line.CHOOSE) {
-            t.setText(notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad
+            t.setText(again ? R.string.check_choose : notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad
                     : notice.line == SetupNotice.Line.FILES_BAD ? R.string.setup_files_bad : R.string.setup_copy);
             box.addView(t);
         }
@@ -1171,6 +1184,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()));
         if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder(), !picker));
         if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir(), !picker && !hasTreePicker()));
+        if (present) box.addView(cardButton(getText(R.string.crash_start_game), v -> checkAndStart(), false));
         // without game files too: this device as another's GamePad or screen (a TV: its screen only; a phone or
         // tablet runs the game and is the GamePad, the TV needs no game files and no compile)
         if (!tv && BuildConfig.REMOTE_PLAY)
@@ -1188,7 +1202,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         View screen = corner(withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed), true),
                 R.drawable.setup_help, R.string.menu_about, this::showLicenses, false);
         setContentView(screen);
-        if (notice.error()) {
+        if (notice.error() && !again) {
             t.setTextColor(0xFFB3261E);
             t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
         }
@@ -1245,7 +1259,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             switch (part) {
                 case WELCOME: text.append(getString(R.string.setup_welcome)); break;
                 case SETUP_TEXT: text.append(getString(R.string.setup_text, gameDir(), problem)); break;
-                case PROBLEM: text.append(extractFailed ? problem : getString(R.string.setup_problem, problem)); break;
+                case PROBLEM: text.append(extractFailed || hasGameFiles() ? problem : getString(R.string.setup_problem, problem)); break;
                 case TV_TEXT: text.append(getString(R.string.tv_setup_text, importDir().getAbsolutePath())); break;
                 case TV_SCREEN: text.append(getString(R.string.tv_setup_screen)); break;
             }
@@ -2628,6 +2642,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Backup.deleteTree(work);
             if (err != null) { try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); } catch (IOException ignored) {} return err; }
             err = Native.extractArchive(fd, work.getAbsolutePath());
+            if (err == null && hasGameFiles()) err = Native.checkGame(work.getAbsolutePath());
+            if (err == null && GameCheck.keepPresent(work, game)) {
+                Backup.deleteTree(work);
+                return null;
+            }
             if (err == null) {
                 boolean hadGame = false;
                 if (game.exists()) { Backup.deleteTree(keep); hadGame = game.renameTo(keep); }
@@ -2721,7 +2740,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (kind == WorkService.Work.EXTRACT) {
             GameWidget.refresh(this);
             if (cancelled) err = null;
-            if (err == null) checkAndStart();  // checks the extracted executable against this build
+            if (err == null) GameCheck.afterSetup(this, this::checkAndStart);  // checks the extracted executable against this build
             else if (err.startsWith("cannot ") && extractSpaceShort()) showSetup("", false);
             else showSetup(getString(R.string.extract_failed, err), true);
         } else if (err == null && !cancelled) {
