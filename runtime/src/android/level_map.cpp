@@ -1638,10 +1638,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (p.id.find("Door") != std::string::npos && std::any_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name == p.name; })) shut(c, doors, shown, p.at, p.turn.y);
         const std::vector<Area> plain = reached(shown, c, doors);
         plan(room, shown, c, plain);
-        std::erase_if(room.pipes, [&](const Pipe& p) {
-            auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
-            return out(p.from) || out(p.to);
-        });
+        auto outside = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
+        std::erase_if(room.pipes, [&](const Pipe& p) { return outside(p.from) || outside(p.to); });
+        for (Mark& m : room.marks)
+            if (m.kind == Star && outside(m.at)) m.at[1] = kNowhere;
         for (const Fence& f : kFences)
             if (id == f.room) room.bars.push_back({{f.x0, 0, f.z0}, {f.x1, 0, f.z1}, rules(f.when, flag, score)});
         for (const auto& [where, name, when] : kGates)
