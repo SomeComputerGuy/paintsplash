@@ -602,6 +602,17 @@ constexpr Changes kChanges[] = {
     {"Fld_R2_KinopioPants", "", "-BellowsBridge_ -WindBridge_"},
     {"Fld_R3_MagmaEntrance", "gf_r3_dragodonencount_flg", "-Carries_"},
     {"Fld_O2_RingRideMagma", "", "", -17.5f, -302, 17.5f, 20, 0},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=0-1", "", 104, -7.5f, 165, -2.5f, 25},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=0-1", "", 104, -7.5f, 165, -2.5f, 7.5f},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=0-1", "", 125, -7.5f, 165, -2.5f, -21},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=2-9", "", 125, -7.5f, 165, -2.5f, 25},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=2-9", "", 104, -7.5f, 165, -2.5f, 7.5f},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=2-9", "", 125, -7.5f, 165, -2.5f, -21},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=10", "", 97.5f, -7.5f, 122, -2.5f, -20.5f},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=10", "", 125, -7.5f, 165, -2.5f, -21},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 104, -7.5f, 165, -2.5f, 25},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 97.5f, -7.5f, 122, -2.5f, -20.5f},
+    {"Fld_O1_DigSite", "gs_o1_eventstep_flg=11-255", "", 125, -7.5f, 165, -2.5f, -21},
     {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
     {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
@@ -1114,11 +1125,12 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 }
                 room.bars.push_back({{a.x, a.y, a.z}, {b.x, b.y, b.z}, rules(when, flag, score)});
             }
-        for (const Changes& k : kChanges) {
-            if (!starts(id, k.room)) continue;
+        for (const Changes* k = kChanges; k < std::end(kChanges); k++) {
+            if (!starts(id, k->room)) continue;
             Mesh m = c;
-            change(m, k);
-            room.changes.push_back(rules(k.when, flag, score));
+            change(m, *k);
+            for (; k + 1 < std::end(kChanges) && !strcmp(k->room, k[1].room) && !strcmp(k->when, k[1].when); k++) change(m, k[1]);
+            room.changes.push_back(rules(k->when, flag, score));
             plan(room.changed.emplace_back(), room.marks, m, doors);
         }
         for (const Placed& p : solids[id])
