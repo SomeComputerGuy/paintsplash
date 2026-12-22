@@ -955,6 +955,7 @@ HLE(gx2, GX2DrawDone) {
     ret(c, 1);
 }
 HLE(gx2, GX2SwapScanBuffers) {
+    title_view::put_back(c);
     ss::service(c);
     static int trace = getenv("PAINTSPLASH_TRACE_SWAP") ? atoi(getenv("PAINTSPLASH_TRACE_SWAP")) : 0;
     if (trace > 0) {

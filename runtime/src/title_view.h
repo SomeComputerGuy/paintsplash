@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 
+struct Cpu;
+
 namespace title_view {
 struct View {
     float wide = 1, up = 1, down = 1;
@@ -26,6 +28,7 @@ inline View whole_rows(const View& v) {
     return {part(v.wide, 640), part(v.up, 360), part(v.down, 360)};
 }
 
+void put_back(Cpu* c);
 void on_swap();
 bool blank(char scene);
 bool drawn(char scene);

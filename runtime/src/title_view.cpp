@@ -287,14 +287,13 @@ std::vector<Saved> g_kept;
 void restore(Cpu* c) {
     gx2::sync_render();
     for (const Saved& s : g_kept) s.restore();
-    if (c) {
-        project(c, g_kept[0].at);
-        g_kept[0].restore();
-    }
+    project(c, g_kept[0].at);
+    g_kept[0].restore();
     g_kept.clear();
 }
 
 void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
+    if (!g_kept.empty()) return;
     if (!once() || g_live < kSettled || gfx::drc_shape() != 2 || gfx::drc_asleep() || gfx::rp::enabled() || !map_ready()) return;
     const std::vector<uint32_t> cams = cameras(pipeline, tv);
     uint32_t w = 0, h = 0;
@@ -364,6 +363,10 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
 }
 }
 
+void put_back(Cpu* c) {
+    if (!g_kept.empty()) restore(c);
+}
+
 void on_swap() {
     static const bool ready = (gfx::title_picture_load(), true);
     (void)ready;
@@ -385,7 +388,6 @@ void on_swap() {
     } else if (g_expected) {
         g_expected--;
     }
-    if (!g_kept.empty()) restore(nullptr);
     g_drawn = {};
     if (g_tall) shape({});
     g_next_lift = 0;

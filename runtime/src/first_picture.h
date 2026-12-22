@@ -15,6 +15,7 @@ public:
     void again() {
         window_.fetch_add(1, std::memory_order_relaxed);
         frame_.store(0, std::memory_order_relaxed);
+        partial_ = 0;
     }
 
     unsigned window() const { return window_.load(std::memory_order_relaxed); }
