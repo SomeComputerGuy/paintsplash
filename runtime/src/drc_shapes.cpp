@@ -1,0 +1,164 @@
+#include "drc_shapes.h"
+
+#include <cmath>
+#include <cstring>
+
+#include "mem_writes.h"
+#include "runtime.h"
+
+namespace drc_shapes {
+namespace {
+using card_layout::Point;
+using card_layout::Scale;
+
+constexpr uint32_t kVertex = 16, kNormal = 4;
+constexpr uint32_t kMostVertices = card_layout::kMostPieces * 4, kMostIndices = card_layout::kMostPieces * 6;
+constexpr uint32_t kVertices = 0x40, kNormals = kVertices + kMostVertices * kVertex, kIndices = kNormals + kMostVertices * kNormal;
+constexpr uint32_t kMemory = kIndices + kMostIndices * 2;
+constexpr uint32_t kHalfs = 0x80F, kFloats = 0x811;
+
+uint32_t g_memory = 0;
+
+bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
+
+uint32_t follow(uint32_t at) { return ld32(at) ? at + ld32(at) : 0; }
+
+uint16_t to_half(float v) {
+    if (std::fabs(v) < 1.0f / 1024) return 0;
+    int e;
+    const float m = std::frexp(std::fabs(v), &e);
+    return (uint16_t)((v < 0 ? 0x8000 : 0) + ((e + 14) << 10) + (int)std::lround((2 * m - 1) * 1024));
+}
+
+float from_half(uint16_t h) {
+    if (!(h & 0x7FFF)) return 0;
+    const float v = std::ldexp(1 + (h & 1023) / 1024.0f, ((h >> 10) & 31) - 15);
+    return h & 0x8000 ? -v : v;
+}
+
+struct Shape {
+    uint32_t at;
+
+    uint32_t vertices() const { return follow(at + 0x20); }
+    uint32_t buffer(int i) const { return follow(vertices() + 0x18) + 0x18 * i; }
+    uint32_t mesh() const { return follow(at + 0x24); }
+    uint32_t bone(uint32_t model) const { return follow(follow(model + 0xC) + 0x14) + 0x40 * ld16(at + 0x10); }
+};
+
+struct Vertices {
+    uint32_t data, stride, count, format, buffer;
+
+    explicit Vertices(Shape s)
+        : data(ld32(s.buffer(0))), stride(ld16(s.buffer(0) + 0xC)), count(ld32(s.vertices() + 8)), format(ld32(follow(s.vertices() + 0x10) + 8)), buffer(s.buffer(0)) {}
+
+    bool usable() const {
+        return ok(data) && stride >= 12 && ld32(buffer + 4) >= stride * count && (format == kHalfs || format == kFloats);
+    }
+    uint32_t at(uint32_t i) const { return data + i * stride; }
+    Point get(uint32_t i) const {
+        const uint32_t p = at(i);
+        if (format == kHalfs) return {from_half(ld16(p)), from_half(ld16(p + 2))};
+        return {(float)ldf32(p), (float)ldf32(p + 4)};
+    }
+    Point picture(uint32_t i) const {
+        const uint32_t p = at(i) + (format == kHalfs ? 8 : 12);
+        return {ld8(p) / 255.0f, ld8(p + 1) / 255.0f};
+    }
+    void set(uint32_t i, Point v) const {
+        const Point old = get(i);
+        if (std::fabs(old.x - v.x) < 0.3f && std::fabs(old.y - v.y) < 0.3f) return;
+        const uint32_t p = at(i);
+        if (format == kHalfs) st16(p, to_half(v.x)), st16(p + 2, to_half(v.y));
+        else stf32(p, v.x), stf32(p + 4, v.y);
+        memw::mark(p, 8);
+    }
+};
+
+void dashed_frame(Shape shape, Scale part) {
+    const uint32_t positions = shape.buffer(0), normals = shape.buffer(1), mesh = shape.mesh();
+    const uint32_t range = follow(mesh + 0x10), indices = follow(mesh + 0x14);
+    const bool ours = ld32(positions) == g_memory + kVertices;
+    if (!g_memory || (!ours && part.x == 1 && part.y == 1)) return;
+    if (!ours && (ld16(positions + 0xC) != kVertex || ld16(normals + 0xC) != kNormal || ld32(mesh + 4) != 4 || !ok(ld32(normals)))) return;
+    if (ours && ldf32(g_memory) == part.x && ldf32(g_memory + 4) == part.y) return;
+    const uint32_t normal = ld32(ld32(normals));
+    uint32_t vertex = g_memory + kVertices, index = g_memory + kIndices, count = 0;
+    for (const auto& piece : card_layout::dashed_frame(part)) {
+        for (int i : {0, 1, 2, 0, 2, 3}) st16(index, (uint16_t)(count + i)), index += 2;
+        for (const auto& corner : piece) {
+            st16(vertex, to_half(corner.at.x));
+            st16(vertex + 2, to_half(corner.at.y));
+            st32(vertex + 4, to_half(1));
+            st8(vertex + 8, corner.u);
+            st8(vertex + 9, corner.v);
+            st32(g_memory + kNormals + kNormal * count, normal);
+            vertex += kVertex, count++;
+        }
+    }
+    stf32(g_memory, part.x);
+    stf32(g_memory + 4, part.y);
+    memw::mark(g_memory, kMemory);
+    const uint32_t used = index - (g_memory + kIndices);
+    st32(positions, g_memory + kVertices);
+    st32(positions + 4, count * kVertex);
+    st32(normals, g_memory + kNormals);
+    st32(normals + 4, count * kNormal);
+    st32(indices, g_memory + kIndices);
+    st32(indices + 4, used);
+    st32(mesh + 8, used / 2);
+    st32(range + 4, used / 2);
+}
+
+void touch_border(Shape shape, Scale part) {
+    const Vertices v(shape);
+    if (!v.usable()) return;
+    for (uint32_t i = 0; i < v.count; i++) v.set(i, card_layout::touch_border(part, v.get(i)));
+}
+
+void corner(Shape shape, const char* name, uint32_t model, Scale part) {
+    const Vertices v(shape);
+    if (!v.usable()) return;
+    const uint32_t bone = shape.bone(model);
+    const Scale size{(float)ldf32(bone + 0x14), (float)ldf32(bone + 0x18)};
+    const Point place{(float)ldf32(bone + 0x30), (float)ldf32(bone + 0x34)};
+    if (!(size.x > 0) || !(size.y > 0)) return;
+    const bool shadow = name[2] == 'S';
+    const float width = !shadow ? 204 : name[1] == 'U' ? 87 : 64, height = shadow ? 64 : 128;
+    for (uint32_t i = 0; i < v.count; i++) {
+        const Point uv = v.picture(i);
+        const Point to = card_layout::keep_to_edges(part, {place.x + size.x * width * (2 * uv.x - 1), place.y + size.y * height * (1 - 2 * uv.y)});
+        v.set(i, {(to.x - place.x) / size.x, (to.y - place.y) / size.y});
+    }
+}
+
+void backdrop_shape(Shape shape, Scale backdrop) {
+    const Vertices v(shape);
+    if (!v.usable()) return;
+    for (uint32_t i = 0; i < v.count; i++) {
+        const Point p = v.get(i);
+        v.set(i, {std::copysign(card_layout::kHalfWidth * backdrop.x, p.x), std::copysign(card_layout::kHalfHeight * backdrop.y, p.y)});
+    }
+}
+}
+
+uint32_t reserve(uint32_t from) {
+    g_memory = (from + 0x7FFF) & ~0x7FFFu;
+    return g_memory + kMemory;
+}
+
+void fit(uint32_t model, Scale part, Scale backdrop) {
+    const uint32_t file = ok(model) ? ld32(model + 0x30) : 0;
+    if (!ok(file) || memcmp(ppc_ptr(file), "FMDL", 4)) return;
+    const uint32_t shapes = follow(file + 0x14);
+    for (uint32_t i = 1; i <= ld32(shapes + 4); i++) {
+        const uint32_t entry = shapes + 8 + 16 * i;
+        const char* name = (const char*)ppc_ptr(follow(entry + 8));
+        const Shape shape{follow(entry + 12)};
+        if (!strcmp(name, "DotLine__MtDotLine")) dashed_frame(shape, part);
+        else if (!strcmp(name, "Touch__MtTouch")) touch_border(shape, part);
+        else if (strstr(name, "__MtWarning") && strcmp(name, "Sand__MtWarning")) corner(shape, name, file, part);
+        else if (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Sand__MtWarning")) backdrop_shape(shape, backdrop);
+    }
+}
+
+}

@@ -5,6 +5,7 @@
 
 #include "card_layout.h"
 #include "drc_screen.h"
+#include "drc_shapes.h"
 #include "drc_turn.h"
 #include "release.h"
 #include "runtime.h"
@@ -42,12 +43,14 @@ void set_scales() {
     g_active = g_opened > 0 && a != card_layout::kGameAspect;
 }
 
-enum class Kind { Other, Parts, TopBar, Cursor, Whole };
+enum class Kind { Other, Parts, TopBar, Cursor, Whole, Shapes };
 
 Kind kind_of(uint32_t layout) {
     static const struct { const char* file; Kind kind; } kFiles[] = {
         {"Fld/PanelLayoutDRC.bfres", Kind::Parts}, {"Fld/Tab.bfres", Kind::TopBar}, {"Btl/CurPnl.bfres", Kind::Cursor},
-        {"Btl/LayoutDrc.bfres", Kind::Parts}, {"Btl/AC.bfres", Kind::Whole}};
+        {"Btl/LayoutDrc.bfres", Kind::Parts}, {"Btl/AC.bfres", Kind::Shapes},
+        {"Btl/WarningEff.bfres", Kind::Shapes}, {"Btl/WarningKMK.bfres", Kind::Shapes}, {"Btl/WarningSand.bfres", Kind::Shapes},
+        {"Cmn/FadeBtlKMK.bfres", Kind::Whole}, {"Cmn/PMeterLayout.bfres", Kind::Whole}};
     const char* path = text(ld32(layout + 8));
     if (strncmp(path, "Graphics/UI/", 12)) return Kind::Other;
     for (const auto& f : kFiles)
@@ -85,8 +88,9 @@ float on_swap(bool on, float width, float height) {
 }
 
 HLE(drc_cards, Layout) {
-    if (!g_active) return;
     Kind kind = kind_of(c->r[29]);
+    if (kind == Kind::Shapes) drc_shapes::fit(c->r[3], g_part, g_backdrop);
+    if (!g_active) return;
     if (kind == Kind::Cursor || kind == Kind::Whole) scale_rows(c->r[1] + 0x40, kind == Kind::Cursor ? g_card : g_part);
 }
 
@@ -95,12 +99,25 @@ HLE(drc_cards, Part) {
     Kind kind = kind_of(c->r[29]);
     if (kind != Kind::Parts && kind != Kind::TopBar) return;
     const uint32_t matrix = c->r[1] + 0x10;
-    const Scale scale = part_scale(c->r[30]);
+    Scale scale = part_scale(c->r[30]);
     const Point from{(float)ldf32(matrix + 0xC), (float)ldf32(matrix + 0x1C)};
-    const Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from) : card_layout::place(scale, from);
+    Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from) : card_layout::place(scale, from);
+    if (!strcmp(text(ld32(ld32(c->r[30] + 0xC) + 0xE0)), "l_PnlSpace")) scale = card_layout::table(scale, to);
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);
+}
+
+HLE(drc_cards, Actor) {
+    if (!g_active) return;
+    const uint32_t models = c->r[27] + 0x38;
+    for (uint32_t i = 0; i < 10; i++) {
+        const uint32_t model = ld32(models + 0x28 * i), scene = ok(model) ? ld32(model + 8) : 0;
+        if (!ok(scene) || !strstr(text(scene + 0x14), "_drc_2d")) continue;
+        c->f[22].ps0 *= g_part.x;
+        c->f[23].ps0 *= g_part.y;
+        return;
+    }
 }
 
 HLE(drc_cards, Card) {

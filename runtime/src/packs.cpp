@@ -21,6 +21,7 @@
 
 #include "disc/crypto.h"
 #include "drc_cards.h"
+#include "drc_shapes.h"
 #include "drc_turn.h"
 #include "game_menu.h"
 #include "gameid.h"
@@ -562,7 +563,7 @@ void init(const std::string& gameDir) {
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;
-    g_caveEnd = (cave + 0xFFFF) & ~0xFFFFu;
+    g_caveEnd = (drc_shapes::reserve(cave) + 0xFFFF) & ~0xFFFFu;
     // the key: everything that changes the code (the writes themselves, with the entries)
     std::string blob;
     for (auto& w : g_patch.writes) {

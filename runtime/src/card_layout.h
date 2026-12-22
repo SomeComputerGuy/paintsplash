@@ -1,5 +1,9 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <vector>
+
 namespace card_layout {
 
 enum class View { Menu, Battle };
@@ -12,6 +16,7 @@ struct Point {
     float x = 0, y = 0;
 };
 
+inline constexpr float kHalfWidth = 640, kHalfHeight = 360;
 inline constexpr float kGameAspect = 16.0f / 9.0f;
 
 Scale part(float width, float height);
@@ -19,6 +24,18 @@ Scale card(View view, float width, float height);
 Scale backdrop(float width, float height);
 Point place(Scale part, Point p);
 Point place_in_top_bar(Scale part, Point p);
+Point keep_to_edges(Scale part, Point p);
+Point touch_border(Scale part, Point p);
+Scale table(Scale card, Point& centre);
+
+struct Corner {
+    Point at;
+    uint8_t u, v;
+};
+using Piece = std::array<Corner, 4>;
+inline constexpr int kMostPieces = 128;
+std::vector<Piece> dashed_frame(Scale part);
+
 float picture_aspect(float opened, float width, float height);
 
 }

@@ -23,16 +23,24 @@ bl import.drc_cards.Card
 mtlr r6
 lwz r6, 0x100(r31)
 blr
+_CardViewsActor:
+lfs f23, 0xe4(r30)
+mflr r9
+bl import.drc_cards.Actor
+mtlr r9
+blr
 [ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02630E08 = bla _CardViewsLayout
 0x026311D4 = bla _CardViewsPart
 0x02424874 = bla _CardViewsCard
+0x02162724 = bla _CardViewsActor
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x02630EE4 = bla _CardViewsLayout
 0x026312B0 = bla _CardViewsPart
 0x02424950 = bla _CardViewsCard
+0x02162738 = bla _CardViewsActor
 )ASM";
 
 float on_swap(bool on, float width, float height);
