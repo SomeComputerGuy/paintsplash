@@ -689,7 +689,7 @@ void ax_ss_load(ss::Reader& r) {
     r.u8();
     r.u32();
     uint32_t n = r.u32();
-    for (uint32_t i = 0; i < n && i < (uint32_t)kMaxVoices; i++) g_voices[i] = r.pod<Voice>();
+    for (uint32_t i = 0; i < n && i < (uint32_t)kMaxVoices; i++) { g_voices[i] = r.pod<Voice>(); g_voices[i].lpf_yn1 = 0; }
     g_app_frame_cb[0] = 0;
     r.bytes(g_app_frame_cb, sizeof g_app_frame_cb);
     r.bytes(g_final_mix_cb, sizeof g_final_mix_cb);
