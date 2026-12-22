@@ -103,7 +103,7 @@ final class LevelHud {
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
     private LevelMap.Room here, marked;
-    private boolean known, astray, away = true;
+    private boolean known, astray, missing, away = true;
     private float gather = 1;
     private long looked, turned;
     private String map = "", roomKey = "", levelKey = "";
@@ -167,6 +167,10 @@ final class LevelHud {
         });
     }
 
+    boolean loading(int w, int h) {
+        return !ready(w, h) && !closed && !away && !missing && Native.levelCourse() != 0 && (scene == null || map.isEmpty() || known && room == null);
+    }
+
     boolean ready(int w, int h) {
         if (closed) return false;
         int course = Native.levelCourse();
@@ -185,12 +189,17 @@ final class LevelHud {
                 if (scene != null && scene.course == course) keep();
                 else if (scene != null) still = null;
                 scene = null;
+                missing = false;
                 forget();
                 String files = activity.getFilesDir().getPath(), game = activity.gameDir(), language = activity.gameLanguage();
                 run(() -> {
                     if (asked != key) return;
                     Scene s = build(files, game, language, course, w, h);
-                    if (s != null) done(() -> { if (asked == key) enter(s); });
+                    done(() -> {
+                        if (asked != key) return;
+                        missing = s == null;
+                        if (s != null) enter(s);
+                    });
                 });
             }
             return rest(w, h);

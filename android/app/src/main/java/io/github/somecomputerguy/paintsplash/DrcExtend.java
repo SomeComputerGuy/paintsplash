@@ -123,6 +123,30 @@ final class DrcExtend {
     static float openTarget(float screen) { return cover(screen) && withButton(screen) ? 1 : 0; }
 
 
+    static final class Entry {
+        static final int PATIENCE = 1500, REVEAL = 250;
+        private long black, until;
+        private boolean held;
+
+        int veil(int game, boolean loading, long now) {
+            if (dark(game) == BLACK) {
+                black = now;
+                held = false;
+                until = 0;
+                return game;
+            }
+            if (loading && now - black < PATIENCE && (held || now - black < REVEAL)) {
+                held = true;
+                until = now + REVEAL;
+                return BLACK << 24;
+            }
+            if (now >= until) return game;
+            held = false;
+            int left = Math.round(BLACK * (until - now) / (float) REVEAL);
+            return left > dark(game) ? left << 24 : game;
+        }
+    }
+
     static final class Motion {
         float shown, button = 1, bands = 1, rainbow, open;
         boolean wasRainbow;
@@ -392,6 +416,7 @@ final class DrcExtend {
         private float map, screen = -1, behindCover = -1;
         private int reported, lastDark;
         private boolean leaving;
+        private final Entry entry = new Entry();
 
         View(Context c, Touch touch, Settings settings) {
             super(c);
@@ -612,7 +637,7 @@ final class DrcExtend {
             if (o == null) o = DrcExtend.layout(w, h);
             long now = SystemClock.uptimeMillis();
             float t = (now - start) / 1000f, dt = Math.min(0.1f, (now - last) / 1000f), read = Native.drcScreen();
-            int veil = Native.drcFade();
+            int veil = entry.veil(Native.drcFade(), hud != null && cover(read) && hud.loading(w, h), now);
             boolean black = dark(veil) == BLACK;
             if (dark(veil) != lastDark) leaving = dark(veil) > lastDark && !black;
             lastDark = dark(veil);
