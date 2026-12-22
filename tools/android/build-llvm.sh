@@ -8,7 +8,13 @@ if [ "$NDK_REVISION" != "${NDK_VERSION:-30.0.16248370}" ]; then
   echo "NDK must be exactly ${NDK_VERSION:-30.0.16248370} ($NDK/source.properties reports '$NDK_REVISION')" >&2
   exit 1
 fi
-LLVM_BUILD_DIR=${LLVM_BUILD_DIR:-$PWD/build/llvm}
+ABI=${ANDROID_ABI:-arm64-v8a}
+case "$ABI" in
+  arm64-v8a) TRIPLE=aarch64-linux-android TARGET=AArch64 BUILD_DIR=build/llvm ;;
+  x86_64) TRIPLE=x86_64-linux-android TARGET=X86 BUILD_DIR=build/llvm-x86_64 ;;
+  *) echo "ANDROID_ABI must be arm64-v8a or x86_64, not $ABI" >&2; exit 1 ;;
+esac
+LLVM_BUILD_DIR=${LLVM_BUILD_DIR:-$PWD/$BUILD_DIR}
 LLVM_SRC=${LLVM_SRC:-}
 LLVM_TABLEGEN_BIN=${LLVM_TABLEGEN:-}
 JOPT=""
@@ -56,15 +62,15 @@ if [ -n "$(git -C src status --porcelain)" ]; then
   exit 1
 fi
 if [ -z "$LLVM_TABLEGEN_BIN" ]; then
-  cmake -S src/llvm -B host -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_TARGETS_TO_BUILD=AArch64 \
+  cmake -S src/llvm -B host -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_TARGETS_TO_BUILD=$TARGET \
     -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_ZLIB=OFF
   ninja $JOPT -C host llvm-tblgen llvm-config
   LLVM_TABLEGEN_BIN=$PWD/host/bin/llvm-tblgen
 fi
-# Android arm64 libraries (static), no tools
+# Android libraries (static), no tools
 cmake -S src/llvm -B android -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
-  -DLLVM_HOST_TRIPLE=aarch64-linux-android -DLLVM_TARGETS_TO_BUILD=AArch64 -DLLVM_TABLEGEN=$LLVM_TABLEGEN_BIN \
+  -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-30 \
+  -DLLVM_HOST_TRIPLE=$TRIPLE -DLLVM_TARGETS_TO_BUILD=$TARGET -DLLVM_TABLEGEN=$LLVM_TABLEGEN_BIN \
   -DLLVM_BUILD_TOOLS=OFF -DLLVM_INCLUDE_TOOLS=OFF -DLLVM_INCLUDE_UTILS=OFF -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
   -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_DOCS=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_LIBXML2=OFF \
   -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_RTTI=ON -DLLVM_ENABLE_EH=OFF \
