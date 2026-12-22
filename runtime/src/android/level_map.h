@@ -7,24 +7,26 @@
 
 namespace level_map {
 enum Kind : uint8_t { Spot, Exit, Star, Thing };
+struct Rule {
+    int32_t what, least, most;
+};
+using When = std::vector<std::vector<Rule>>;
 struct Mark {
     Kind kind;
     char colour;
     int32_t flag;
     float at[3], angle;
-};
-struct Rule {
-    int32_t what, least, most;
+    When when;
 };
 struct Person {
     std::string name;
     char kind;
-    std::vector<std::vector<Rule>> when;
+    When when;
 };
 struct Healing {
     std::string person;
     float at[3];
-    std::vector<std::vector<Rule>> when;
+    When when;
 };
 constexpr int32_t kScore = 60000, kRescue = 70000;
 struct Ground {
@@ -32,14 +34,19 @@ struct Ground {
     std::vector<float> floor;
     std::vector<AreaKind> kinds;
 };
+struct Pipe {
+    float from[3], to[3];
+    When when;
+};
 struct Room : Ground {
     std::string id;
     int column = 0, row = 0;
     std::vector<Mark> marks;
     std::vector<Person> people;
     std::vector<Healing> healing;
+    std::vector<Pipe> pipes;
     std::vector<int32_t> signs;
-    std::vector<std::vector<std::vector<Rule>>> changes;
+    std::vector<When> changes;
     std::vector<Ground> changed;
 };
 struct Map {

@@ -110,6 +110,8 @@ final class LevelHud {
     private final RectF[] filters = {new RectF(), new RectF(), new RectF()};
     private final boolean[] shown = {true, true, true}, offered = new boolean[3];
     private final List<Stamp> stamps = new ArrayList<>();
+    private final Paint dotted = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float[] ends = {}, dots = {};
     private final List<Marker> markers = new ArrayList<>(), people = new ArrayList<>();
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
@@ -1403,7 +1405,8 @@ final class LevelHud {
         long k = pressed + 2;
         for (boolean b : shown) k = 31 * k + (b ? 1 : 0);
         for (LevelMap.Room r : m.rooms) {
-            for (LevelMap.Mark o : r.marks) k = 31 * k + (state.flag(o.flag) ? 1 : 0);
+            for (LevelMap.Mark o : r.marks) k = 31 * k + (state.flag(o.flag) ? 1 : 0) + (o.matters(state) ? 2 : 0);
+            for (LevelMap.Pipe o : r.pipes) k = 31 * k + (o.matters(state) ? 1 : 0);
             for (LevelMap.Person p : r.people.values()) k = 31 * k + (p.matters(state) ? 1 : 0);
             k = 31 * k + (heals(r) ? 1 : 0);
         }
@@ -1454,6 +1457,10 @@ final class LevelHud {
         open(c, MARGIN, ROOM_Y, right() - MARGIN, ROOM_H);
         c.translate(left, top);
         place(p, u, dt);
+        points(c, ends, 20 * u, 0xFFFFFFFF);
+        points(c, ends, 14 * u, PATH);
+        points(c, dots, 9 * u, 0xFFFFFFFF);
+        points(c, dots, 5.2f * u, PATH);
         for (int i = 0; i < markers.size(); i++) show(c, markers.get(i), u);
         for (int i = 0; i < crowd; i++) show(c, people.get(i), u);
         if (p.edges != null) {
@@ -1465,6 +1472,14 @@ final class LevelHud {
             edge(c, p.edges[3], 0, h - p.edges[3].getHeight(), p.image.getHeight() + top - h - pad, u);
         }
         c.restore();
+    }
+
+    private void points(Canvas c, float[] at, float wide, int colour) {
+        if (at.length == 0) return;
+        dotted.setStrokeCap(Paint.Cap.ROUND);
+        dotted.setStrokeWidth(wide);
+        dotted.setColor(colour);
+        c.drawPoints(at, dotted);
     }
 
     private void edge(Canvas c, Bitmap b, float x, float y, float hidden, float u) {
@@ -1489,7 +1504,7 @@ final class LevelHud {
             reach *= 1.2f;
         }
         for (LevelMap.Mark m : p.of.marks) {
-            if (m.y <= LOST) continue;
+            if (m.y <= LOST || !m.matters(state)) continue;
             float x = p.px(m.x), y = p.py(m.z);
             boolean got = state.flag(m.flag);
             int n = markers.size();
@@ -1502,6 +1517,22 @@ final class LevelHud {
             if (m.kind == LevelMap.STAR && (spoilers || got)) markers.add(marker(star(s, m, got), x, y, 44 * u, .5f, .5f));
             if (markers.size() > n) markers.get(n).faint = g.hides(p, m.x, m.y, m.z);
         }
+        int pipes = 0;
+        for (LevelMap.Pipe k : p.of.pipes) if (k.matters(state)) pipes++;
+        ends = new float[4 * pipes];
+        List<Float> way = new ArrayList<>();
+        for (LevelMap.Pipe k : p.of.pipes) {
+            if (!k.matters(state)) continue;
+            int i = 4 * --pipes;
+            float x = ends[i] = p.px(k.from[0]), y = ends[i + 1] = p.py(k.from[2]), dx = (ends[i + 2] = p.px(k.to[0])) - x, dy = (ends[i + 3] = p.py(k.to[2])) - y;
+            int n = (int) (Math.hypot(dx, dy) / (11 * u));
+            for (int j = 1; j < n; j++) {
+                way.add(x + dx * j / n);
+                way.add(y + dy * j / n);
+            }
+        }
+        dots = new float[way.size()];
+        for (int i = 0; i < dots.length; i++) dots[i] = way.get(i);
         for (Marker k : markers) {
             float x = Math.max(PIN * u, Math.min(p.image.getWidth() - PIN * u, k.x)), y = Math.max(PIN * u, Math.min(p.image.getHeight() - PIN * u, k.y));
             if (Math.hypot(x - k.x, y - k.y) > PIN * u) {

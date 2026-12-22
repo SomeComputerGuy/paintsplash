@@ -13,7 +13,7 @@ final class LevelMap {
     private static final float NOWHERE = -1000, REACH = 6;
     private static final String[] VARIANTS = {"", "_A_PM", "_PM", "_A", "R"};
 
-    static final class Mark {
+    static final class Mark extends Rules {
         int kind, flag;
         char colour;
         float x, y, z, angle;
@@ -25,6 +25,8 @@ final class LevelMap {
 
         boolean fixed() { return y > NOWHERE; }
     }
+
+    static final class Pipe extends Rules { final float[] from = new float[3], to = new float[3]; }
 
     static final class Person extends Rules { char kind; }
 
@@ -57,6 +59,7 @@ final class LevelMap {
         Mark[] marks;
         final Map<String, Person> people = new HashMap<>();
         Healing[] healing;
+        Pipe[] pipes;
         int[] signs;
         float[] floor;
         byte[] kinds;
@@ -156,6 +159,7 @@ final class LevelMap {
             m.y = b.getFloat();
             m.z = b.getFloat();
             m.angle = b.getFloat();
+            m.when = rules(b);
         }
         for (int n = b.getInt(); n > 0; n--) {
             Person p = new Person();
@@ -171,6 +175,13 @@ final class LevelMap {
             h.y = b.getFloat();
             h.z = b.getFloat();
             h.when = rules(b);
+        }
+        r.pipes = new Pipe[b.getInt()];
+        for (int i = 0; i < r.pipes.length; i++) {
+            Pipe p = r.pipes[i] = new Pipe();
+            for (int k = 0; k < 3; k++) p.from[k] = b.getFloat();
+            for (int k = 0; k < 3; k++) p.to[k] = b.getFloat();
+            p.when = rules(b);
         }
         r.signs = ints(b);
         Ground plain = ground(b);

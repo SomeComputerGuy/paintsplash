@@ -222,6 +222,13 @@ bool doorway(const Mesh& mesh, const std::string& way, Point& at) {
     Point lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     std::vector<bool> named;
     for (const Node& n : mesh.nodes) named.push_back(n.name == wanted || starts(n.name, (wanted + "_").c_str()));
+    if (std::none_of(mesh.faces.begin(), mesh.faces.end(), [&](const Face& f) { return named[f.node]; }))
+        for (size_t i = std::find(named.begin(), named.end(), true) - named.begin(), at = i; i < named.size(); i++)
+            if (std::any_of(mesh.faces.begin(), mesh.faces.end(), [&](const Face& f) { return f.node == i; })) {
+                named[at] = false;
+                named[i] = true;
+                break;
+            }
     for (const Face& f : mesh.faces) {
         if (!named[f.node]) continue;
         for (const Point& p : f.p) {
@@ -584,8 +591,8 @@ int rescued(const std::string& name) {
 }
 
 template <class Flag, class Score>
-std::vector<std::vector<Rule>> rules(const std::string& when, Flag flag, Score score) {
-    std::vector<std::vector<Rule>> out(1);
+When rules(const std::string& when, Flag flag, Score score) {
+    When out(1);
     std::istringstream in(when);
     for (std::string w; in >> w;) {
         if (w == "|") {
@@ -608,6 +615,31 @@ std::vector<std::vector<Rule>> rules(const std::string& when, Flag flag, Score s
     }
     return out;
 }
+
+struct Opens {
+    const char *room, *exit, *when;
+};
+constexpr Opens kOpens[] = {
+    {"Fld_B1_CaveEntrance", "Dokan01", "gs_b1_dokanevent_flg=4-99"},
+    {"Fld_B3_Front", "Bero_E02", "?"},
+    {"Fld_G2_AntsLine", "Dokan01", "gf_g2_minidokan_flg"},
+    {"Fld_G2_BigTurnip", "Dokan01", "gf_g2_bigturnippulldokan_flg"},
+    {"Fld_KP_EntranceHall", "Bero_N01", "gs_kp_stage_flg=0-11"},
+    {"Fld_KP_EntranceHall", "Bero_S01", "gs_kp_stage_flg=0-6 | gs_kp_stage_flg=12-99"},
+    {"Fld_O1_DigSite", "Bero_W02", "gs_o1_eventstep_flg=10-99"},
+    {"Fld_O4_Hall", "Bero_N01", "gf_o4_garcon_move_door_flg"},
+    {"Fld_O4_Hall", "Bero_W01", "gf_o4_first_enter_viproom_flg"},
+    {"Fld_O4_TheRestaurant", "Bero_NE01", "gf_o4_clear_viproom_flg"},
+    {"Fld_R1_Tutorial", "Door_KnobR", "gf_ext_r1_knpcrowd"},
+    {"Fld_R3_MagmaPond", "Dokan01A", "white01"},
+    {"Fld_TN_BlueArea", "Door_N02", "gf_tn_enterpostoffice_flg"},
+    {"Fld_TN_YellowArea", "Door_N01", "gf_tn_firstguesthouse_flg"},
+    {"Fld_Y1_DepthPipe", "Dokan05A", "depthpipe"},
+    {"Fld_Y1_ExtendPipe", "Dokan03A", "extendpipe"},
+    {"Fld_Y4_DesertCafe", "Dokan_02A", "gf_y4_isclearedcloggedpipe_flg"},
+    {"Fld_Y4_PainkyLost", "Dokan_01A", "white06"},
+    {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
+};
 
 constexpr int32_t kKeptFlags = 20000;
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
@@ -701,16 +733,17 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         if (flag >= 0 && flag < kKeptFlags) signs[room].push_back(flag);
     };
     for (auto [room, name] : kBeenThere) sign(room, flag(name));
-    std::map<std::string, std::map<std::string, int32_t>> spots, things, objects;
+    std::map<std::string, std::map<std::string, int32_t>> spots, things, objects, own;
     {
         Elf e(unpacked(data + "fld/data_dispos.elf.lz"));
         const char* table = "all_commonDataTbl__Q2_4data10DisposData";
-        each_room(e, table, level, 4, 0x18, [&](const std::string& r, Elf::At a) { sign(r, objects[r][e.string(a)] = (int32_t)e.word(a + 4)); });
+        each_room(e, table, level, 4, 0x18, [&](const std::string& r, Elf::At a) { sign(r, own[r][lower(e.string(a))] = objects[r][e.string(a)] = (int32_t)e.word(a + 4)); });
         each_room(e, table, level, 0xC, 8, [&](const std::string& r, Elf::At a) { sign(r, things[r][e.string(a)] = (int32_t)e.word(a + 4)); });
         each_room(e, table, level, 0x14, 0x34, [&](const std::string& r, Elf::At a) {
             const std::string name = e.string(a);
             sign(r, (int32_t)e.word(a + 0x30));
             colourless.insert(r);
+            own[r][lower(name)] = (int32_t)e.word(a + 0x30);
             if (int32_t share = (int32_t)e.word(a + 0x1c); share > 0 || (share < 0 && (counted.empty() || counted.count(r + ' ' + name)))) spots[r][name] = (int32_t)e.word(a + 0x30);
         });
     }
@@ -754,8 +787,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         room.id = id;
         for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
             if (auto f = signs.find(id + end); f != signs.end()) room.signs.insert(room.signs.end(), f->second.begin(), f->second.end());
-        auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0) {
-            if (p.y > -500 || kind == Spot) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle});
+        auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0, When when = When(1)) {
+            if (p.y > -500 || kind == Spot) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
         };
         for (const std::string& side : {id, id + 'R'}) {
             if (spots[side].empty() || !ui_icons::lzarc_file(content + "/arc/" + side + "_map.lzarc", "Graphics/Map/Fld/" + side + ".wht", b)) continue;
@@ -778,6 +811,24 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (starts(p.name, "GoalStar")) at.emplace(p.name, p.at);
         for (const Way& w : exits)
             if (Point p; !at.count(w.name) && doorway(c, w.name, p)) at[w.name] = p;
+        auto here = [&](const std::string& name) {
+            auto f = own[id].find(name);
+            return f == own[id].end() ? flag(name) : f->second;
+        };
+        auto opens = [&](const std::string& exit) {
+            for (const Opens& o : kOpens)
+                if (id == o.room && exit == o.exit) return rules(o.when, here, score);
+            return When(1);
+        };
+        auto passage = [&](const Way& w, Point a) {
+            const std::string other = w.to.substr(w.to.find(':') + 1);
+            auto b = at.find(other);
+            if (b == at.end() || other == w.name || b->second.y < -500) return;
+            auto same = [&](const float* p, Point q) { return p[0] == q.x && p[1] == q.y && p[2] == q.z; };
+            Point z = b->second;
+            if (std::any_of(room.pipes.begin(), room.pipes.end(), [&](const Pipe& p) { return same(p.from, z) && same(p.to, a); })) return;
+            room.pipes.push_back({{a.x, a.y, a.z}, {z.x, z.y, z.z}, opens(std::min(w.name, other))});
+        };
         std::vector<Point> doors;
         std::vector<std::pair<std::string, Point>> left;
         std::set<std::string> stars;
@@ -789,9 +840,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             } else {
                 doors.push_back(p->second);
                 std::string to = base(w.to);
+                if (to == id) passage(w, p->second);
                 if (to == id || to == "none" || std::any_of(left.begin(), left.end(), [&](const auto& l) { return l.first == to && std::hypot(l.second.x - p->second.x, l.second.z - p->second.z) < 20; })) continue;
                 left.emplace_back(to, p->second);
-                mark(Exit, p->second, -1, outward(w.name, w.angle));
+                mark(Exit, p->second, -1, outward(w.name, w.angle), 0, opens(w.name));
             }
         }
         for (const Placed& p : solids[id])
@@ -816,7 +868,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const char* end : {"", "_A", "_PM", "_A_PM", "R"})
             for (const Placed& p : items[id + end]) {
                 if (!starts(p.id, "IC_HEART")) continue;
-                std::vector<std::vector<Rule>> when(1);
+                When when(1);
                 if (starts(p.name, "HEART_") && id == "Fld_TN_RedArea") {
                     const char* c = strchr(kFountain, p.name[6] == 'P' ? 'V' : p.name[6]);
                     when.clear();
@@ -834,6 +886,10 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
         plan(room, room.marks, c, doors);
+        std::erase_if(room.pipes, [&](const Pipe& p) {
+            auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
+            return out(p.from) || out(p.to);
+        });
         for (const Changes& k : kChanges) {
             if (!starts(id, k.room)) continue;
             Mesh m = c;
@@ -898,7 +954,7 @@ std::vector<uint8_t> pack(const Map& map) {
         number((uint32_t)v.size());
         for (int32_t i : v) number((uint32_t)i);
     };
-    auto rules = [&](const std::vector<std::vector<Rule>>& when) {
+    auto rules = [&](const When& when) {
         number((uint32_t)when.size());
         for (const auto& all : when) {
             number((uint32_t)all.size());
@@ -926,6 +982,7 @@ std::vector<uint8_t> pack(const Map& map) {
             number(m.kind), number((uint32_t)(uint8_t)m.colour), number((uint32_t)m.flag);
             for (float f : m.at) real(f);
             real(m.angle);
+            rules(m.when);
         }
         number((uint32_t)r.people.size());
         for (const Person& p : r.people) string(p.name), number((uint32_t)(uint8_t)p.kind), rules(p.when);
@@ -934,6 +991,12 @@ std::vector<uint8_t> pack(const Map& map) {
             string(h.person);
             for (float f : h.at) real(f);
             rules(h.when);
+        }
+        number((uint32_t)r.pipes.size());
+        for (const Pipe& p : r.pipes) {
+            for (float f : p.from) real(f);
+            for (float f : p.to) real(f);
+            rules(p.when);
         }
         list(r.signs);
         ground(r);
