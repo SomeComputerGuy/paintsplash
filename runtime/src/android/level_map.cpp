@@ -1485,14 +1485,45 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 }
                 room.bars.push_back({{a.x, a.y, a.z}, {b.x, b.y, b.z}, rules(when, flag, score)});
             }
+        std::vector<const Placed*> hidden;
+        for (const Placed& p : solids[id])
+            if (p.id.find("_HTA_") == 1 || p.id.find("_HTB_") == 1) hidden.push_back(&p);
+        auto uncover = [&](const Ground& before, const When& when) {
+            for (uint32_t set = 1u << hidden.size(); --set;) {
+                Ground now = before;
+                room.changes.push_back(when);
+                for (size_t i = 0; i < hidden.size(); i++) {
+                    if (!(set >> i & 1)) continue;
+                    const Placed& p = *hidden[i];
+                    Bytes shape;
+                    Mesh m;
+                    if (ui_icons::lzarc_file(content + "/arc/" + id + "_mobj.lzarc", "*/MOBJ_" + p.id + ".csb", shape)) add_object(m, shape, "", 0, false, p.at, p.turn);
+                    for (const Face& f : m.faces) {
+                        if (m.nodes[f.node].name.find("Base_Top") == std::string::npos) continue;
+                        now.kinds.push_back(Floor);
+                        for (const Point& q : f.p) {
+                            const float at[3] = {q.x, q.y, q.z};
+                            for (int k = 0; k < 3; k++) now.floor.push_back(at[k]), now.lo[k] = std::min(now.lo[k], at[k]), now.hi[k] = std::max(now.hi[k], at[k]);
+                        }
+                    }
+                    for (auto& all : room.changes.back()) all.push_back(rules("#" + std::to_string(objects[id].count(p.name) ? objects[id][p.name] : -1), flag, score)[0][0]);
+                }
+                room.changed.push_back(std::move(now));
+            }
+        };
         for (const Changes* k = kChanges; k < std::end(kChanges); k++) {
             if (!starts(id, k->room)) continue;
             Mesh m = c;
             change(m, *k);
             for (; k + 1 < std::end(kChanges) && !strcmp(k->room, k[1].room) && !strcmp(k->when, k[1].when); k++) change(m, k[1]);
-            room.changes.push_back(rules(k->when, flag, score));
-            plan(room.changed.emplace_back(), shown, m, doors);
+            Ground now;
+            plan(now, shown, m, doors);
+            const When when = rules(k->when, flag, score);
+            uncover(now, when);
+            room.changes.push_back(when);
+            room.changed.push_back(std::move(now));
         }
+        uncover(room, When(1));
         std::vector<Ground*> grounds{&room};
         for (Ground& g : room.changed) grounds.push_back(&g);
         auto block = [&](const std::vector<float>& floor) {
