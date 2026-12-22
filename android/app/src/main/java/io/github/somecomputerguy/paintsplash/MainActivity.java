@@ -1539,11 +1539,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private android.view.Surface ownSurface;
-    private boolean ownGamePad, backdropTv;
+    private boolean ownGamePad, backdropTv, heldUnseen;
 
     void routePictures() {
         if (!libraryLoaded) return;
-        boolean away = tvShows(), pad = away && ownSurface != null && ownShows() == Pictures.PAD;
+        boolean away = tvShows(), pad = away && ownSurface != null && ownShows() == Pictures.PAD, unseen = started && resumed && !away && ownSurface == null;
+        if (unseen != heldUnseen) {
+            heldUnseen = unseen;
+            if (unseen) holdMenuPause();
+            else releaseMenuPause();
+        }
         if (ownGamePad && !pad) {
             Native.setOption("drc_window_tv", 0);
             Native.drcSurfaceChanged(null);
@@ -1575,7 +1580,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private TvOutput tvOutput;
     private String shownOn;
-    private static boolean cameBack;
     private int dpi;
 
     private String shownOn() {
@@ -1589,7 +1593,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onConfigurationChanged(c);
         boolean moved = shownOn != null && !shownOn.equals(shownOn());
         if (!moved && AppDensity.dpi(this) == dpi) return;
-        cameBack = shownOn == null || shownOn().isEmpty();
         recreate();
     }
 
@@ -1615,8 +1618,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         routePictures();
         if (libraryLoaded) Native.setOption("fps_generated", builtinMultiplier());
     }
-
-    void tvGone() { if (started && resumed && menusOpen == 0 && topDialog() == null) onMenu(); }
 
     private DarkCover darkCover;
 
@@ -2297,8 +2298,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
         menuMusic();
         if (started) Native.setPaused(false);
-        if (cameBack) keyHandler.post(this::tvGone);
-        cameBack = false;
         hideSystemBars();
     }
 
@@ -2310,6 +2309,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         frontHandler.removeCallbacks(frontPoll);
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (manual != null) manual.close();
+        if (heldUnseen) releaseMenuPause();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) {

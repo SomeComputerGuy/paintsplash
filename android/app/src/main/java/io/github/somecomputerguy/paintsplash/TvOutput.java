@@ -65,7 +65,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
     private void open(Display tv) {
         Window w = new Window(activity, tv);
         window = w;
-        w.setOnDismissListener(x -> { if (window == w) { close(); activity.tvGone(); } });
+        w.setOnDismissListener(x -> { if (window == w) close(); });
         try {
             w.show();
         } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException | SecurityException e) {
@@ -90,11 +90,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
         w.dismiss();
     }
 
-    private void changed() {
-        boolean had = window != null;
-        activity.tvChanged();
-        if (had && window == null && Displays.tv(activity, here()) == null) activity.tvGone();
-    }
+    private void changed() { activity.tvChanged(); }
 
     @Override
     public void onDisplayAdded(int id) { changed(); }
