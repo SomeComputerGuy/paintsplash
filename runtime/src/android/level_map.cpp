@@ -769,7 +769,11 @@ constexpr Changes kChanges[] = {
     {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 65, -13, 164, 87, -2.5f},
     {"Fld_Y4_DesertCafe", "!gf_y4_desertcafe_isrepairedvastwhite_flg", ".", 79, -23, 150, 97, -2.5f},
     {"Fld_V2_VioletPort", "gs_v2_violetport_flg=2-99", "-BridgeWall01"},
+    {"Fld_VB_DokuroInside", "gf_vb_tenkaibarrel_flg", "", -35, -12.5f, -20, -7.5f, -3},
+    {"Fld_KP_ConveyorRoom", "", ".", -52.5f, -30, 15, -25, 2.5f},
+    {"Fld_KP_ConveyorRoom", "", ".", -69, -30, -52.5f, -25, 4.4f},
     {"Fld_Y4_SilentZone", "!#11801", "", -28.5f, -15.3f, -16.5f, -15.3f, -1},
+    {"Fld_Y4_DesertPrison", "", "^Ground03_Floor ^Ground04_Floor ^Ground05_Floor ^Ground06_Floor"},
     {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
     {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
@@ -864,7 +868,7 @@ struct Carrier {
     float rise;
 };
 constexpr Carrier kCarriers[] = {
-    {"B_Bridge", kWood}, {"B_CrystalRock", 0}, {"KP_Conveyor_Long", 0, true}, {"KP_Fall_Board", kWood}, {"KP_Floor", 0}, {"KP_Hallway", 0},
+    {"B_Bridge", kWood}, {"B_CrystalRock", 0}, {"B_Pitfall_BaseHall", 0}, {"KP_Conveyor_Long", 0, true}, {"KP_Fall_Board", kWood}, {"KP_Floor", 0}, {"KP_Hallway", 0},
     {"O_Broken_Bridge", kWood}, {"O_Lift", kWood}, {"O_Move_Foothold", kWood}, {"R_BellowsBridge", kWood}, {"R_Conveyor", 0, true}, {"R_LavaRock_UpDown", 0, false, 5.5f}, {"R_LavaRock_Thick_UpDown", 0, false, 4}, {"R_LavaRock_", 0},
     {"R_RockBreak", 0}, {"R_WindBridge", kWood}, {"V_Lift", kWood}, {"V_LotusLeafL", 0}, {"V_SlideFloor", 0}, {"V_WoodDebris", kWood},
     {"Y_BreakSlope", kWood}, {"Y_Dokan_RollA", 0}, {"Y_SandSurface_ParasolKinopio", 14}, {"Y_Elevator", kWood}, {"Y_Log_Tenkai", kWood},
@@ -1216,6 +1220,7 @@ constexpr Opens kOpens[] = {
     {"Fld_B3_ThirdFloor", "Door_01", "!cf_b3_301cleanknpinroom_flg"},
     {"Fld_B3_Room302", "Bero_S02", "cf_b3_movebed302_flg | gf_b3_ghostcollected_flg"},
     {"Fld_B4_BaseGate", "Bero_N01", "#8801"},
+    {"Fld_B4_BaseHall", "EntryPipe", "gf_b4_firstentrypipe_flg"},
     {"Fld_BB_TrainingRoom", "Dokan01", "#9004"},
     {"Fld_GB_CircusTent", "Bero_N01", "gf_gb_circustent_isopened"},
     {"Fld_KP_EntranceHall", "Bero_S02", "gs_kp_stage_flg=4 | gs_kp_stage_flg=0-6 cf_kp_runpitfall_flg"},
