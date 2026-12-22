@@ -638,6 +638,7 @@ bool do_save(int slot, bool quiet) {
         return fail("game busy");
     }
     struct ThawGuard { bool active = true; ~ThawGuard() { if (active) threads::thaw(); } } thaw;
+    if (fs_save_write_holds(std::chrono::steady_clock::now())) return false;
     double tQuiesce = ms_since(t0);
     auto t = std::chrono::steady_clock::now();
     gx2_ss_drain();
