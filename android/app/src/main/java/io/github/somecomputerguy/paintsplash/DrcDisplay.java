@@ -199,7 +199,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (s.tv) Native.tvOutSurfaceChanged(null); else if (remote == null) Native.drcSurfaceChanged(null);
     }
 
-    private void dismissScreen(Screen s) { if (screen == s) screen = null; ++generation; publishNull(s); s.dismiss(); menuChanged(); }
+    private void dismissScreen(Screen s) { if (screen == s) screen = null; s.letGo(); ++generation; publishNull(s); s.dismiss(); menuChanged(); }
 
     private void clearFailure() {
         failedDisplay = -1; invalidShows = 0;
@@ -412,7 +412,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             menuChanged();
             if (surface != null && now) { Native.drcSurfaceChanged(null); Native.setDrcPhysical(0, 0); Native.setTvPhysical(w, h); Native.tvOutSurfaceChanged(surface); }
             else if (surface != null) { Native.setTvPhysical(0, 0); Native.tvOutSurfaceChanged(null); Native.setDrcPhysical(w, h); Native.drcSurfaceChanged(surface); }
-            if (now && touchPointer != -1) { touchPointer = -1; sendTouch(false, lastX, lastY); }
+            if (now) letGo();
+        }
+
+        void letGo() {
+            if (touchPointer != -1) { touchPointer = -1; sendTouch(false, lastX, lastY); }
         }
 
         void menuChanged() {
