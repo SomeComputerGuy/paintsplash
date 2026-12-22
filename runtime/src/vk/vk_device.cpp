@@ -2,7 +2,9 @@
 // Android window, clears, copies and debug image dumps. Counterpart of gfx/metal_main.mm.
 #include "vk.h"
 
+#if defined(__aarch64__)
 #include <adrenotools/driver.h>
+#endif
 #include <android/native_window.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
@@ -982,6 +984,7 @@ namespace { ANativeWindow* present_window_snapshot(); ANativeWindow* drc_window_
 
 static void load_vulkan() {
     void* lib = nullptr;
+#if defined(__aarch64__)
     const char* dir = getenv("PAINTSPLASH_GPU_DRIVER_DIR");
     const char* name = getenv("PAINTSPLASH_GPU_DRIVER_LIB");
     const char* hooks = getenv("PAINTSPLASH_GPU_HOOK_DIR");
@@ -991,6 +994,7 @@ static void load_vulkan() {
         if (!lib) g_driver_fallback = true;
         LOG("[vk] GPU driver %s%s: %s", dir, name, lib ? "loading" : "could not be loaded, using the system driver");
     }
+#endif
     if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
     auto gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : nullptr;
     if (!gipa) fatal("Vulkan is not available");

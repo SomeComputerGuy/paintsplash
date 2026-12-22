@@ -15,6 +15,8 @@ add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map
 # arm64, where the runtime was written and tested (original project 2a54901)
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
   add_compile_options(-fsigned-char)
+elseif(ANDROID_ABI STREQUAL "x86_64")
+  add_compile_options(-fno-strict-float-cast-overflow)
 endif()
 
 set(CMAKE_C_STANDARD 11)
@@ -188,6 +190,7 @@ elseif(ANDROID)
   FetchContent_MakeAvailable(glslang vma volk)
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     FetchContent_MakeAvailable(adrenotools)
+    set(ADRENOTOOLS adrenotools)
   endif()
   # liblzma for 7z archives (LZMA/LZMA2) in the mod pack import: library only
   FetchContent_Declare(xz URL https://github.com/tukaani-project/xz/archive/refs/tags/v5.8.1.tar.gz
@@ -255,7 +258,7 @@ elseif(ANDROID)
   # directly instead of through the PLT (their names stay exported for backtraces)
   target_link_options(paintsplash PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
   target_link_libraries(paintsplash PRIVATE cemu_latte glslang glslang-default-resource-limits SPIRV
-                                     adrenotools archive_static android jnigraphics nativewindow log aaudio mediandk z dl)
+                                     ${ADRENOTOOLS} archive_static android jnigraphics nativewindow log aaudio mediandk z dl)
   target_include_directories(paintsplash PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     add_dependencies(paintsplash main_hook hook_impl)
@@ -273,6 +276,10 @@ elseif(ANDROID)
   endif()
 
   # ---- the licenses of everything in the APK, shown in the app (About and licenses)
+  if(ADRENOTOOLS)
+    set(ADRENOTOOLS_LICENSE "libadrenotools|BSD-2-Clause|${adrenotools_SOURCE_DIR}/LICENSE")
+    set(LINKERNSBYPASS_LICENSE "linkernsbypass (part of libadrenotools)|BSD-2-Clause|${adrenotools_SOURCE_DIR}/lib/linkernsbypass/LICENSE")
+  endif()
   set(LIC_PARTS
     "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
     "Cemu (GPU address library, shader decompiler, PPC assembler and graphic pack patches, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
@@ -283,10 +290,10 @@ elseif(ANDROID)
     "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
     "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
     "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
-    "libadrenotools|BSD-2-Clause|${adrenotools_SOURCE_DIR}/LICENSE"
+    ${ADRENOTOOLS_LICENSE}
     "libarchive (mod pack archives: zip, RAR, 7z)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
     "liblzma from XZ Utils (7z mod pack archives)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
-    "linkernsbypass (part of libadrenotools)|BSD-2-Clause|${adrenotools_SOURCE_DIR}/lib/linkernsbypass/LICENSE"
+    ${LINKERNSBYPASS_LICENSE}
     "Color Splash Improve Performance graphic pack (bundled in the app, Mods)|CC0-1.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-CC0.txt")
   if(PAINTSPLASH_BUNDLED_TURNIP)
     list(APPEND LIC_PARTS "Mesa Turnip (the bundled GPU driver)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/mesa-turnip/LICENSE")
