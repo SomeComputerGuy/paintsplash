@@ -30,6 +30,7 @@ namespace {
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kExecOk = 0x80u | 100u;
 constexpr uint32_t kMaxBitstreamCopy = 64u << 20;
+constexpr uint32_t kMaxWidth = 2800, kMaxHeight = 1408;
 #if defined(__ANDROID__)
 constexpr const char* kDecoders[] = {nullptr, "c2.android.avc.decoder"};
 constexpr int64_t kWaitUs = 100000;
@@ -161,6 +162,8 @@ void refreshFromGuest(Session& s) {
 }
 
 uint32_t guestStrideFor(uint32_t width) { return (width + 0xFFu) & ~0xFFu; }
+
+bool possibleSize(uint32_t width, uint32_t height) { return width <= kMaxWidth && height <= kMaxHeight; }
 
 void fillBlack(uint32_t guestAddr, uint32_t width, uint32_t height) {
     if (!guestAddr || !width || !height) return;
@@ -646,6 +649,7 @@ void h264_ss_load(ss::Reader r) {
         Session& s = *p;
         s.work = work; s.id = r.u32(); s.opened = r.u8() != 0; s.stopped = r.u8() != 0;
         s.width = r.u32(); s.height = r.u32(); s.cropEnable = r.u8() != 0;
+        if (!possibleSize(s.width, s.height)) s.width = s.height = 0;
         s.cropLeft = r.u32(); s.cropRight = r.u32(); s.cropTop = r.u32(); s.cropBottom = r.u32();
         s.cachedSps = bytes();
         s.cachedPps = bytes();
@@ -655,7 +659,11 @@ void h264_ss_load(ss::Reader r) {
 #if defined(__ANDROID__)
         s.decoder = 0;
 #endif
-        for (uint32_t k = 0, m = r.u32(); k < m && r.ok; k++) s.pending.push_back(r.pod<Pending>());
+        for (uint32_t k = 0, m = r.u32(); k < m && r.ok; k++) {
+            const Pending f = r.pod<Pending>();
+            const uint64_t end = f.imageOutput + uint64_t(guestStrideFor(f.width)) * f.height * 3 / 2;
+            if (possibleSize(f.width, f.height) && end <= 0x100000000ull) s.pending.push_back(f);
+        }
         for (uint32_t k = 0, m = r.u32(); k < m && r.ok; k++) {
             Unit u;
             u.ptsUs = r.pod<int64_t>(); u.key = r.u8() != 0; u.data = bytes();
@@ -669,7 +677,7 @@ void h264_ss_load(ss::Reader r) {
 
 HLE(h264, H264DECMemoryRequirement) {
     uint32_t profile = arg(c, 0), level = arg(c, 1), width = arg(c, 2), height = arg(c, 3);
-    if (width < 64 || height < 64 || width > 2800 || height > 1408 || !arg(c, 4) || level - 10 >= 42 || (profile != 66 && profile != 77 && profile != 100)) {
+    if (width < 64 || height < 64 || width > kMaxWidth || height > kMaxHeight || !arg(c, 4) || level - 10 >= 42 || (profile != 66 && profile != 77 && profile != 100)) {
         ret(c, static_cast<uint32_t>(h264sps::kInvalidParam));
         return;
     }
