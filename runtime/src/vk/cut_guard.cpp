@@ -202,14 +202,11 @@ void resize(const std::vector<VkImageView>& frames, const std::vector<VkImageVie
     S.frames = n;
 }
 
-bool compare(VkCommandBuffer cmd, size_t now, size_t before) {
-    if (!S.frames) return false;
-    wait(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-         VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+void compare(VkCommandBuffer cmd, size_t now, size_t before) {
+    if (!S.frames) return;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, S.compare.pipe);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, S.compare.layout, 0, 1, &S.compareSets[before * S.frames + now], 0, nullptr);
     vkCmdDispatch(cmd, 1, 1, 1);
-    return true;
 }
 
 void hold(VkCommandBuffer cmd, size_t before, const std::vector<size_t>& made) {

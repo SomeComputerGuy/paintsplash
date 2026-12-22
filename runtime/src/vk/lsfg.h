@@ -30,11 +30,14 @@ std::string check_dll(const std::string& path, bool* tested = nullptr);
 std::string last_error();
 const Config& config();
 
-// Render thread. Size the network for input frames `src` of w x h (recreates everything; GPU idle).
-bool resize(uint32_t w, uint32_t h, VkImageView src);
-// Records the network for a new frame in `src` (sampled in GENERAL layout) into `cmd`. Returns
+// Render thread. Size the network for input frames of w x h (recreates everything; GPU idle).
+bool resize(uint32_t w, uint32_t h);
+// The images to draw the frames into in turn, and the one record() takes next (left in GENERAL layout).
+std::vector<VkImageView> inputs();
+uint32_t input();
+// Records the network for the new frame in inputs()[input()] into `cmd`. Returns
 // the images to present in order: the generated frames (none for the first frame after a resize
-// or without `generate`), then a copy of the input. They stay unchanged until record() was called
+// or without `generate`), then the input. They stay unchanged until record() was called
 // twice more.
 std::vector<const Image*> record(VkCommandBuffer cmd, bool generate);
 VkImageView view_of(const Image* img);

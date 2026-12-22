@@ -7,7 +7,7 @@
 // 0, samplers at 16+, sampled images at 32+ and writes storage images at 48+.
 //
 // The network, per game frame:
-//  - copy the frame (rgba8) and build a 7-level luminance pyramid (r8);
+//  - build a 7-level luminance pyramid (r8);
 //  - per pyramid level, a 4-layer encoder turns the luminance into feature maps at a quarter of
 //    the level's size (kept for the previous frame too);
 //  - per interpolated frame, coarse to fine over the levels: three heads each correlate the two
@@ -32,7 +32,6 @@
 #include <array>
 #include <map>
 #include <mutex>
-#include <span>
 #include <string>
 
 #include "../disc/crypto.h"
@@ -273,7 +272,7 @@ struct Net {
     const Variant* v = nullptr;
     std::vector<std::unique_ptr<Tex>> texs;  // everything, for destruction
     Tex* dummy = nullptr;                    // unbound inputs read zero
-    Tex* frames[kSlots] = {};                // copies of the input
+    Tex* frames[kSlots] = {};                // the input
     Tex* luma[7] = {};
     Tex* feats[kSlots][kMaxLevels][4] = {};
     Tex* out[2][kMaxOut] = {};  // generated frames, double-buffered
@@ -287,7 +286,6 @@ struct Net {
     VkBuffer ubo = VK_NULL_HANDLE;
     VmaAllocation uboAlloc = nullptr;
     VkDescriptorPool pool = VK_NULL_HANDLE;
-    VkImageView srcView = VK_NULL_HANDLE;
     std::vector<Pass> framePasses[kSlots];       // per slot written
     std::vector<Pass> genPasses[kSlots][2];      // per slot of the newer frame, output parity: these and the generated frames
     uint64_t frame = 0;                          // frames recorded since resize
@@ -420,9 +418,9 @@ bool create_pipelines() {
     return true;
 }
 
-// a pass reading `ins` (null: unbound) and writing `outs`; `srcView` stands in for the input frame
+// a pass reading `ins` (null: unbound) and writing `outs`
 Pass make_pass(uint32_t shader, uint32_t level, std::vector<const Tex*> ins, std::vector<const Tex*> outs, uint32_t gx,
-               uint32_t gy, VkImageView srcView = VK_NULL_HANDLE) {
+               uint32_t gy) {
     Pass p;
     p.shader = shader;
     p.level = level;
@@ -453,7 +451,7 @@ Pass make_pass(uint32_t shader, uint32_t level, std::vector<const Tex*> ins, std
         } else if (b < 48) {
             uint32_t i = b - 32;
             const Tex* t = i < ins.size() ? ins[i] : nullptr;
-            VkImageView v = (i == 0 && srcView) ? srcView : (t ? t->view : g.dummy->view);
+            VkImageView v = t ? t->view : g.dummy->view;
             infos.push_back({VK_NULL_HANDLE, v, VK_IMAGE_LAYOUT_GENERAL});
             w.pImageInfo = &infos.back();
         } else {
@@ -524,10 +522,9 @@ void by_step(std::vector<Pass>& passes) {
 
 void build_passes() {
     const Variant& v = *g.v;
-    // ---- per frame: copy, luminance pyramid, encoder on each level
+    // ---- per frame: luminance pyramid, encoder on each level
     for (uint32_t s = 0; s < kSlots; s++) {
         auto& P = g.framePasses[s];
-        P.push_back(make_pass(S_COPY, 0, {nullptr}, {g.frames[s]}, div_up(g.w, 8), div_up(g.h, 8), g.srcView));
         LevelDims d0 = dims(0);
         P.push_back(make_pass(S_MIPS, 0, {g.frames[s]}, {g.luma[0], g.luma[1], g.luma[2], g.luma[3], g.luma[4], g.luma[5], g.luma[6]},
                               div_up(d0.lw, 64), div_up(d0.lh, 64)));
@@ -644,7 +641,7 @@ void free_net() {
 
 // Records `passes` with barriers only where a pass reads or overwrites what an earlier one wrote
 // (or overwrites what it read) since the last barrier.
-void run(VkCommandBuffer cmd, std::span<const Pass> passes, std::vector<const Tex*>& written, std::vector<const Tex*>& read) {
+void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const Tex*>& written, std::vector<const Tex*>& read) {
     auto has = [](const std::vector<const Tex*>& v, const Tex* t) { return std::find(v.begin(), v.end(), t) != v.end(); };
     VkPipeline bound = VK_NULL_HANDLE;
     for (const Pass& p : passes) {
@@ -751,7 +748,7 @@ bool loaded() { return g_loaded; }
 float gpu_ms() { return g_gpu_ms.load(std::memory_order_relaxed); }
 const Config& config() { return g_cfg; }
 
-bool resize(uint32_t w, uint32_t h, VkImageView src) {
+bool resize(uint32_t w, uint32_t h) {
     free_net();
     g.w = w;
     g.h = h;
@@ -759,7 +756,7 @@ bool resize(uint32_t w, uint32_t h, VkImageView src) {
     g.levels = h * g.fs > 512 ? 7 : 6;
     g.v = g_cfg.performance ? &kPerf : &kQuality;
     g.dummy = new_tex(1, 1, VK_FORMAT_R8G8B8A8_UNORM);
-    for (auto& f : g.frames) f = new_tex(w, h, VK_FORMAT_R8G8B8A8_UNORM);
+    for (auto& f : g.frames) f = new_tex(w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
     for (uint32_t i = 0; i < 7; i++) {
         LevelDims d = dims(i);
         g.luma[i] = new_tex(d.lw, d.lh, VK_FORMAT_R8_UNORM);
@@ -820,7 +817,6 @@ bool resize(uint32_t w, uint32_t h, VkImageView src) {
     qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
     qi.queryCount = 2 * kSlots;
     if (R.props.limits.timestampComputeAndGraphics) VK_CHECK(vkCreateQueryPool(R.device, &qi, nullptr, &g.queries));
-    g.srcView = src;
     build_passes();
     std::vector<VkImageView> frames, made;
     for (Tex* t : g.frames) frames.push_back(t->view);
@@ -837,7 +833,9 @@ bool resize(uint32_t w, uint32_t h, VkImageView src) {
 std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
     if (g.fresh) {
         std::vector<VkImageMemoryBarrier> bs;
+        auto isInput = [](const Tex* t) { return std::find(std::begin(g.frames), std::end(g.frames), t) != std::end(g.frames); };
         for (auto& t : g.texs) {
+            if (isInput(t.get())) continue;
             VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
             b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
             b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -852,16 +850,18 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
         // zero: the dummy input, and the frames the UI detection reads before they exist
         VkClearColorValue zero{};
         VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        for (auto& t : g.texs) vkCmdClearColorImage(cmd, t->img.image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
+        for (auto& t : g.texs)
+            if (!isInput(t.get())) vkCmdClearColorImage(cmd, t->img.image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
         g.fresh = false;
     }
     // the input was just rendered; the previous frames' outputs may still be being presented
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-    mb.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+    mb.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     vkCmdPipelineBarrier(cmd,
                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT |
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                             VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
     uint32_t s = g.frame % kSlots, par = g.frame % 2;
     if (g.queries) {
@@ -884,13 +884,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
     }
     std::vector<const Tex*> written, read;
     generate = generate && g.frame > 0;
-    std::span<const Pass> passes = generate ? g.genPasses[s][par] : g.framePasses[s];
-    run(cmd, passes.first(1), written, read);
-    if (generate && cut::compare(cmd, s, (g.frame - 1) % kSlots)) {
-        written.clear();
-        read.clear();
-    }
-    run(cmd, passes.subspan(1), written, read);
+    const std::vector<Pass>& passes = generate ? g.genPasses[s][par] : g.framePasses[s];
+    if (generate) cut::compare(cmd, s, (g.frame - 1) % kSlots);
+    run(cmd, passes, written, read);
     std::vector<const Image*> show;
     if (generate) {
         for (int k = 0; k < g_cfg.multiplier - 1; k++) show.push_back(&g.out[par][k]->img);
@@ -905,6 +901,14 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
     g.frame++;
     return show;
 }
+
+std::vector<VkImageView> inputs() {
+    std::vector<VkImageView> v;
+    for (Tex* t : g.frames) v.push_back(t->view);
+    return v;
+}
+
+uint32_t input() { return g.frame % kSlots; }
 
 VkImageView view_of(const Image* img) {
     for (auto& t : g.texs)

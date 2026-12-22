@@ -2044,7 +2044,8 @@ struct Composite {
     Image img;
     VkImageView view = VK_NULL_HANDLE;
     VkRenderPass pass = VK_NULL_HANDLE;
-    VkFramebuffer fb = VK_NULL_HANDLE;
+    std::vector<VkFramebuffer> fbs;
+    uint32_t w = 0, h = 0;
     VkPipeline pipeline = VK_NULL_HANDLE;
 };
 Composite g_comp;
@@ -2384,10 +2385,11 @@ void fg_wait_images() {
 }
 
 void destroy_composite() {
-    if (g_comp.fb) vkDestroyFramebuffer(R.device, g_comp.fb, nullptr);
+    for (VkFramebuffer fb : g_comp.fbs) vkDestroyFramebuffer(R.device, fb, nullptr);
     if (g_comp.view) vkDestroyImageView(R.device, g_comp.view, nullptr);
     if (g_comp.img.image) vmaDestroyImage(R.vma, g_comp.img.image, g_comp.img.alloc);
-    g_comp.fb = VK_NULL_HANDLE;
+    g_comp.fbs.clear();
+    g_comp.w = g_comp.h = 0;
     g_comp.view = VK_NULL_HANDLE;
     g_comp.img = Image{};
 }
@@ -2425,18 +2427,29 @@ bool create_composite(uint32_t w, uint32_t h) {
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.pass));
         g_comp.pipeline = create_present_pipeline(g_comp.pass);
     }
-    if (!create_image(g_comp.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                      VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false, false, false))
-        return false;
-    g_comp.view = make_view(g_comp.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    std::vector<VkImageView> views;
+    if (rp::enabled()) {
+        if (!create_image(g_comp.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
+                          VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false, false, false))
+            return false;
+        g_comp.view = make_view(g_comp.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        views = {g_comp.view};
+    } else {
+        fg::resize(w, h);
+        views = fg::inputs();
+    }
+    g_comp.w = w;
+    g_comp.h = h;
     VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
     fi.renderPass = g_comp.pass;
     fi.attachmentCount = 1;
-    fi.pAttachments = &g_comp.view;
     fi.width = w;
     fi.height = h;
     fi.layers = 1;
-    VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &g_comp.fb));
+    for (VkImageView& v : views) {
+        fi.pAttachments = &v;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &g_comp.fbs.emplace_back()));
+    }
     return true;
 }
 
@@ -2506,7 +2519,7 @@ bool present_frame_fg() {
         request_display_rate(g_sc.window, false);
     }
     if (!w || !h) return false;
-    if (w != g_comp.img.width || h != g_comp.img.height) {
+    if (w != g_comp.w || h != g_comp.h) {
         wait_idle();
         fg_wait_present(true);
         {
@@ -2520,7 +2533,6 @@ bool present_frame_fg() {
         destroy_composite();
         if (!create_composite(w, h)) return false;
         if (rp::enabled()) rp::resize(w, h);
-        else fg::resize(w, h, g_comp.view);
     }
     // the game's frame interval decides if generated frames fit the display's refresh rate
     static const double hz = getenv("PAINTSPLASH_DISPLAY_HZ") ? atof(getenv("PAINTSPLASH_DISPLAY_HZ")) : 60.0;
@@ -2542,7 +2554,7 @@ bool present_frame_fg() {
     clear.color = {{0, 0, 0, 1}};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = g_comp.pass;
-    bi.framebuffer = g_comp.fb;
+    bi.framebuffer = g_comp.fbs[rp::enabled() ? 0 : fg::input()];
     bi.renderArea = {{0, 0}, {w, h}};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
