@@ -206,7 +206,9 @@ final class LevelHud {
             return false;
         }
         if (course == 0 || !named) return scene != null && scene.w == w && scene.h == h && shows() || rest(w, h);
-        if (scene == null || scene.course != course || scene.w != w || scene.h != h) {
+        boolean changed = scene != null && scene.course == course && scene.map.changed(state);
+        if (changed) asked = 0;
+        if (scene == null || scene.course != course || scene.w != w || scene.h != h || changed) {
             int key = course * 31 + w * 17 + h;
             if (key != asked) {
                 asked = key;
@@ -492,6 +494,8 @@ final class LevelHud {
         s.area = Math.max(0, AREAS.indexOf(code.charAt(0)));
         s.map = LevelMap.load(gameDir, language, code, (w / u - 440) / 238);
         if (s.map == null) return null;
+        LevelMap.State now = new LevelMap.State();
+        if (now.poll()) for (LevelMap.Room r : s.map.rooms) r.stand(r.ground(now));
         double[] size = new double[LevelMap.DROP + 1];
         for (LevelMap.Room r : s.map.rooms) {
             Storeys g = new Storeys(r);

@@ -44,16 +44,38 @@ final class LevelMap {
         }
     }
 
+    static final class Ground {
+        final float[] lo = new float[3], hi = new float[3];
+        float[] floor;
+        byte[] kinds;
+    }
+
     static final class Room {
         String id;
         int column, row;
-        final float[] lo = new float[3], hi = new float[3];
+        float[] lo, hi;
         Mark[] marks;
         final Map<String, Person> people = new HashMap<>();
         Healing[] healing;
         int[] signs;
         float[] floor;
         byte[] kinds;
+        Ground[] grounds;
+        Rules[] changes;
+        int standing;
+
+        int ground(State s) {
+            for (int i = 0; i < changes.length; i++) if (changes[i].matters(s)) return i;
+            return changes.length;
+        }
+
+        void stand(int n) {
+            standing = n;
+            lo = grounds[n].lo;
+            hi = grounds[n].hi;
+            floor = grounds[n].floor;
+            kinds = grounds[n].kinds;
+        }
 
         boolean known() {
             int off = 0, all = 0;
@@ -124,8 +146,6 @@ final class LevelMap {
         r.id = text(b);
         r.column = b.getInt();
         r.row = b.getInt();
-        for (int k = 0; k < 3; k++) r.lo[k] = b.getFloat();
-        for (int k = 0; k < 3; k++) r.hi[k] = b.getFloat();
         r.marks = new Mark[b.getInt()];
         for (int i = 0; i < r.marks.length; i++) {
             Mark m = r.marks[i] = new Mark();
@@ -153,11 +173,25 @@ final class LevelMap {
             h.when = rules(b);
         }
         r.signs = ints(b);
-        r.floor = new float[b.getInt()];
-        for (int i = 0; i < r.floor.length; i++) r.floor[i] = b.getFloat();
-        r.kinds = new byte[r.floor.length / 9];
-        for (int i = 0; i < r.kinds.length; i++) r.kinds[i] = (byte) b.getInt();
+        Ground plain = ground(b);
+        r.changes = new Rules[b.getInt()];
+        for (int i = 0; i < r.changes.length; i++) (r.changes[i] = new Rules()).when = rules(b);
+        r.grounds = new Ground[r.changes.length + 1];
+        for (int i = 0; i < r.changes.length; i++) r.grounds[i] = ground(b);
+        r.grounds[r.changes.length] = plain;
+        r.stand(r.changes.length);
         return r;
+    }
+
+    private static Ground ground(ByteBuffer b) {
+        Ground g = new Ground();
+        for (int k = 0; k < 3; k++) g.lo[k] = b.getFloat();
+        for (int k = 0; k < 3; k++) g.hi[k] = b.getFloat();
+        g.floor = new float[b.getInt()];
+        for (int i = 0; i < g.floor.length; i++) g.floor[i] = b.getFloat();
+        g.kinds = new byte[g.floor.length / 9];
+        for (int i = 0; i < g.kinds.length; i++) g.kinds[i] = (byte) b.getInt();
+        return g;
     }
 
     private static int[][] rules(ByteBuffer b) {
@@ -179,6 +213,11 @@ final class LevelMap {
         int[] v = new int[b.getInt()];
         for (int i = 0; i < v.length; i++) v[i] = b.getInt();
         return v;
+    }
+
+    boolean changed(State s) {
+        for (Room r : rooms) if (r.ground(s) != r.standing) return true;
+        return false;
     }
 
     Room room(String map) {

@@ -291,8 +291,8 @@ void drop_loose_strips(std::vector<Area>& areas) {
     areas.resize(n);
 }
 
-void plan(Room& room, const Mesh& mesh, std::vector<Point> marks) {
-    for (const Mark& m : room.marks)
+void plan(Ground& room, const std::vector<Mark>& shown, const Mesh& mesh, std::vector<Point> marks) {
+    for (const Mark& m : shown)
         if (m.at[1] > kNowhere) marks.push_back({m.at[0], m.at[1], m.at[2]});
     std::vector<Area> areas = walkable(mesh, marks);
     ground(mesh, areas);
@@ -308,7 +308,7 @@ void plan(Room& room, const Mesh& mesh, std::vector<Point> marks) {
             room.floor.insert(room.floor.end(), at, at + 3), grow(at, 0);
         }
     }
-    for (const Mark& m : room.marks) {
+    for (const Mark& m : shown) {
         if (m.at[1] <= kNowhere) continue;
         bool beside = areas.empty();
         for (const Area& t : areas) {
@@ -532,6 +532,35 @@ constexpr const char* kLater[][3] = {
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
 };
 constexpr const char* kFountain = "RYBVOG";
+
+struct Changes {
+    const char *room, *when, *nodes;
+    float x0 = 0, z0 = 0, x1 = 0, z1 = 0, y = 0;
+};
+constexpr Changes kChanges[] = {
+    {"Fld_V1_", "gf_v1_purifiywater_flg", "~"},
+    {"Fld_TN_BlueArea", "gf_ext_rb_bridgekinopio_movetown", "", -38, -2.5f, -27, 2.5f, .8f},
+    {"Fld_RB_BridgeBreak", "!gf_rb_mtn_bridgebreak_flg", "+Collision_Bridge"},
+    {"Fld_R2_KinopioTunic", "!gf_r2_kinopiotunicwhitewater_flg", "+Evt_Ground14 +Evt_Ground15 +Evt_Ground16 +Evt_Ground17 +Evt_Bridge"},
+    {"Fld_R2_KinopioTunic", "gf_r2_kinopiotunicwhitewater_flg", "~Evt_Ground14 +Evt_Ground18 +Evt_Ground19 +Evt_BrigdeWater01"},
+};
+
+void change(Mesh& mesh, const Changes& to) {
+    constexpr uint32_t kWater = 5, kWood = 6, kPoison = 7, kDeepPoison = 16;
+    std::istringstream in(to.nodes);
+    for (std::string w; in >> w;)
+        for (Node& n : mesh.nodes) {
+            if (w == "~" ? n.material != kPoison && n.material != kDeepPoison : !starts(n.name, w.c_str() + 1)) continue;
+            if (w[0] == '~') n.material = kWater;
+            if (w.size() > 1 && w[0] == '+') n.name = "Now_" + n.name;
+        }
+    if (to.x0 == to.x1) return;
+    const uint32_t node = (uint32_t)mesh.nodes.size();
+    mesh.nodes.push_back({"Bridge", 0, kWood});
+    Point a{to.x0, to.y, to.z0}, b{to.x1, to.y, to.z0}, c{to.x1, to.y, to.z1}, d{to.x0, to.y, to.z1};
+    mesh.faces.push_back({{a, c, b}, {0, 1, 0}, node});
+    mesh.faces.push_back({{a, d, c}, {0, 1, 0}, node});
+}
 
 struct Team {
     const char *name, *spelled;
@@ -804,7 +833,14 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 room.healing.push_back({"", {0, kNowhere, 0}, when});
             }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return !event(w.name) && ways.count(base(w.to)); })) continue;
-        plan(room, c, doors);
+        plan(room, room.marks, c, doors);
+        for (const Changes& k : kChanges) {
+            if (!starts(id, k.room)) continue;
+            Mesh m = c;
+            change(m, k);
+            room.changes.push_back(rules(k.when, flag, score));
+            plan(room.changed.emplace_back(), room.marks, m, doors);
+        }
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         index[id] = (int)out.rooms.size();
         out.rooms.push_back(std::move(room));
@@ -869,6 +905,13 @@ std::vector<uint8_t> pack(const Map& map) {
             for (const Rule& w : all) number((uint32_t)w.what), number((uint32_t)w.least), number((uint32_t)w.most);
         }
     };
+    auto ground = [&](const Ground& g) {
+        for (float f : g.lo) real(f);
+        for (float f : g.hi) real(f);
+        number((uint32_t)g.floor.size());
+        for (float f : g.floor) real(f);
+        for (AreaKind k : g.kinds) number(k);
+    };
     string(map.name);
     number((uint32_t)map.visited), number((uint32_t)map.bigStar), number((uint32_t)map.toadsDone);
     list(map.toads), list(map.cards);
@@ -878,8 +921,6 @@ std::vector<uint8_t> pack(const Map& map) {
     for (const Room& r : map.rooms) {
         string(r.id);
         number((uint32_t)r.column), number((uint32_t)r.row);
-        for (float f : r.lo) real(f);
-        for (float f : r.hi) real(f);
         number((uint32_t)r.marks.size());
         for (const Mark& m : r.marks) {
             number(m.kind), number((uint32_t)(uint8_t)m.colour), number((uint32_t)m.flag);
@@ -895,9 +936,10 @@ std::vector<uint8_t> pack(const Map& map) {
             rules(h.when);
         }
         list(r.signs);
-        number((uint32_t)r.floor.size());
-        for (float f : r.floor) real(f);
-        for (AreaKind k : r.kinds) number(k);
+        ground(r);
+        number((uint32_t)r.changes.size());
+        for (const auto& when : r.changes) rules(when);
+        for (const Ground& g : r.changed) ground(g);
     }
     return out;
 }

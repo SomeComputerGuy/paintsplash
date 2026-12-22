@@ -27,16 +27,20 @@ struct Healing {
     std::vector<std::vector<Rule>> when;
 };
 constexpr int32_t kScore = 60000, kRescue = 70000;
-struct Room {
+struct Ground {
+    float lo[3] = {}, hi[3] = {};
+    std::vector<float> floor;
+    std::vector<AreaKind> kinds;
+};
+struct Room : Ground {
     std::string id;
     int column = 0, row = 0;
-    float lo[3] = {}, hi[3] = {};
     std::vector<Mark> marks;
     std::vector<Person> people;
     std::vector<Healing> healing;
     std::vector<int32_t> signs;
-    std::vector<float> floor;
-    std::vector<AreaKind> kinds;
+    std::vector<std::vector<std::vector<Rule>>> changes;
+    std::vector<Ground> changed;
 };
 struct Map {
     std::string name;

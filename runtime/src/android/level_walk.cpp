@@ -12,6 +12,10 @@ constexpr float kFloor = .55f, kDrop = 40, kNone = -1e9f;
 constexpr float kClutter = 60, kSpeck = 8, kMargin = 60, kSmallest = 25, kIsland = 450, kApart = 45, kNarrow = 2.4f, kDeep = 8, kSmallThing = 5, kBig = 25, kTop = 400, kLong = 10, kAround = 25;
 constexpr float kFurniture = 60, kGap = 4, kBump = 4.2f, kEdge = 1.5f;
 
+constexpr uint32_t kWater = 5, kPoison = 7, kLava = 11, kWaterDeep = 15, kPoisonDeep = 16;
+
+bool wet(const Node& n) { return n.material == kWater || n.material == kPoison || n.material == kLava || n.material == kWaterDeep || n.material == kPoisonDeep; }
+
 struct Kept {
     bool wall = false, floor = false, seen = false, deadly = false;
 };
@@ -23,7 +27,7 @@ Kept use(const Node& n) {
     constexpr uint32_t kNotForMario = 0x111010d, kDeepSand = 0xC0000000, kInvisible = 0x2 | 0x40, kGuard = 0x8000, kSlide = 0x2000, kSteep = 0x800000;
     Kept k;
     if (n.flags & (kNotForMario | kGuard) && !(n.flags & kDeepSand)) return k;
-    if (starts(n.name, "Evt") || starts(n.name, "Event") || starts(n.name, "Item") || starts(n.name, "BB") || starts(n.name, "Btl_") || starts(n.name, "Collision_Bridge")) return k;
+    if ((starts(n.name, "Evt") && !wet(n)) || starts(n.name, "Event") || starts(n.name, "Item") || starts(n.name, "BB") || starts(n.name, "Btl_") || starts(n.name, "Collision_Bridge")) return k;
     bool deadly = n.flags & kInvisible && (starts(n.name, "Lava") || starts(n.name, "Magma") || starts(n.name, "Toge"));
     if (deadly) {
         k.deadly = k.floor = k.wall = true;
@@ -1204,7 +1208,8 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
                 i = e;
             }
     };
-    uint32_t ground = out.empty() ? 0 : out[0].node;
+    auto dry = std::find_if(out.begin(), out.end(), [&](const Area& a) { return !wet(mesh.nodes[a.node]); });
+    uint32_t ground = dry != out.end() ? dry->node : out.empty() ? 0 : out[0].node;
     std::vector<float> field(count);
     for (int c = 0; c < count; c++) field[c] = patchOf[c] == 1 || patchOf[c] == 2 || veil[c] ? .6f : -.4f;
     for (int c = 0; c < count; c++)
