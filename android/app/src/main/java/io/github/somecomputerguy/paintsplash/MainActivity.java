@@ -2584,15 +2584,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         int fd;
+        long size;
         try {
             android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(archive, "r");
             if (pfd == null) throw new IOException("cannot open the archive");
+            size = pfd.getStatSize();
             fd = pfd.detachFd();
         } catch (IOException e) {
             showProblem(R.string.setup_extract, e.getMessage());
             return;
         }
-        if (!enoughSpace(baseDir(), 2000L << 20)) {
+        if (!enoughSpace(baseDir(), Math.max(2000L << 20, size + size / 6))) {
             try {
                 android.os.ParcelFileDescriptor.adoptFd(fd).close();
             } catch (IOException ignored) {
