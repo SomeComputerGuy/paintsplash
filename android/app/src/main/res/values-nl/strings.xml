@@ -123,8 +123,8 @@
     <string name="opt_last_slot">Laatste sessie</string>
     <string name="opt_layout">Schermindeling</string>
     <string name="opt_layout_hint">Inzet: het andere beeld klein in een hoek. GamePad op +: druk op + om het te zien. Op aanvraag: een schermknop toont het.</string>
-    <string name="opt_leave_state">Save state bij verlaten van de app</string>
-    <string name="opt_leave_state_hint">Bewaart waar je was als Android het spel sluit terwijl het op de achtergrond draait</string>
+    <string name="opt_leave_state">Verdergaan waar ik was</string>
+    <string name="opt_leave_state_hint">Onthoudt waar je bent als je de app verlaat en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
     <string name="opt_skip_fade">Openingsovergang overslaan</string>
     <string name="opt_skip_fade_hint">Het titelbeeld verschijnt meteen in plaats van langzaam in te faden. Werkt na een herstart.</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
@@ -217,8 +217,6 @@
     <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Opslaan</string>
-    <string name="opt_start_mode">Bij start</string>
-    <string name="opt_start_mode_hint">Waarmee het spel begint: de intro, een lijst met save states, of precies waar je gebleven was</string>
     <string name="packs_about">Importeert mods uit .zip-, .rar- en .7z-bestanden: Cemu-grafische pakketten (bijvoorbeeld van GameBanana of GitHub) en mods die spelbestanden vervangen. De meeste pakketten werken. Pakketten die vertex shaders vervangen of de textuurresolutie veranderen werken nog niet. Een pakket dat spelcode verandert werkt alleen met de spelversie waarvoor het is gemaakt. Wijzigingen in pakketten werken na een herstart.</string>
     <string name="packs_delete">Pack verwijderen</string>
     <string name="packs_delete_confirm">Dit pack van het apparaat verwijderen?</string>
@@ -249,10 +247,6 @@
     <string name="packs_versions">Gemaakt voor: %s (niet deze spelversie)</string>
     <string name="perf_show">Weergave tonen</string>
     <string name="preset_custom">Aangepast</string>
-    <string name="start_states_loading">Save state laden…</string>
-    <string name="start_states_pad_hint">Controller: D-pad beweegt · rechterknop selecteert · onderste knop start het spel</string>
-    <string name="start_states_title">Verder spelen</string>
-    <string name="start_states_title_hint">Start het spel zoals gebruikelijk</string>
     <string name="state_overwrite">Save state %1$d vervangen?</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
@@ -271,11 +265,6 @@
         <item>GamePad op +</item>
         <item>Tv-inzet</item>
         <item>Op aanvraag</item>
-    </string-array>
-    <string-array name="start_modes">
-        <item>Intro</item>
-        <item>Save states</item>
-        <item>Laatste sessie</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Altijd</item>
@@ -393,7 +382,7 @@
     <string name="perf_settings">Instellingen (resolutie, effecten, GPU-driver)</string>
     <string name="perf_move_hint">Sleep om te verplaatsen · tik elders als je klaar bent</string>
     <string name="start_last_loading">Laatste sessie laden…</string>
-    <string name="start_last_unusable">De laatste sessie kan niet worden geladen (opgeslagen met een andere spel- of appversie).</string>
+    <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>
     <string name="quit_saving">Laatste sessie opslaan…</string>
     <string name="opt_ok">OK</string>
     <string name="bench_step_boot">Spel starten…</string>

@@ -129,8 +129,8 @@
     <string name="opt_last_slot">Last session</string>
     <string name="opt_layout">Screen layout</string>
     <string name="opt_layout_hint">Inset: the other picture small in a corner. GamePad on +: press + to see it. On demand: a screen button shows it.</string>
-    <string name="opt_leave_state">Save state when leaving the app</string>
-    <string name="opt_leave_state_hint">Keeps your place if Android closes the game while it\'s in the background</string>
+    <string name="opt_leave_state">Continue where I left off</string>
+    <string name="opt_leave_state_hint">Saves your place when you leave the app and starts there next time. If the game itself saved later, it starts as usual.</string>
     <string name="opt_skip_fade">Skip the opening fade</string>
     <string name="opt_skip_fade_hint">The title picture appears at once instead of slowly fading in. Applies after a restart.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
@@ -223,8 +223,6 @@
     <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
     <string name="opt_slot_load">Load</string>
     <string name="opt_slot_save">Save</string>
-    <string name="opt_start_mode">At start</string>
-    <string name="opt_start_mode_hint">What the game opens with: the intro, a list of save states, or right where you left off</string>
     <string name="packs_about">Imports mods from .zip, .rar and .7z files: Cemu graphic packs (for example from GameBanana or GitHub) and mods that replace game files. Most packs work. Packs that replace vertex shaders or change texture resolution don\'t work yet. A pack that changes game code only works with the game version it was made for. Changes to packs apply after a restart.</string>
     <string name="packs_delete">Delete pack</string>
     <string name="packs_delete_confirm">Delete this pack from the device?</string>
@@ -255,10 +253,6 @@
     <string name="packs_versions">Made for: %s (not this game version)</string>
     <string name="perf_show">Show the overlay</string>
     <string name="preset_custom">Custom</string>
-    <string name="start_states_loading">Loading the save state…</string>
-    <string name="start_states_pad_hint">Controller: D-pad moves · right button selects · bottom button starts the game</string>
-    <string name="start_states_title">Continue</string>
-    <string name="start_states_title_hint">Start the game as usual</string>
     <string name="state_overwrite">Replace save state %1$d?</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
@@ -277,11 +271,6 @@
         <item>GamePad on +</item>
         <item>TV inset</item>
         <item>On demand</item>
-    </string-array>
-    <string-array name="start_modes">
-        <item>Intro</item>
-        <item>Save states</item>
-        <item>Last session</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Always shown</item>
@@ -400,7 +389,7 @@
     <string name="perf_settings">Settings (resolution, effects, GPU driver)</string>
     <string name="perf_move_hint">Drag to move · tap elsewhere when done</string>
     <string name="start_last_loading">Loading the last session…</string>
-    <string name="start_last_unusable">The last session can\'t be loaded (saved with another game or app version).</string>
+    <string name="start_last_unusable">Your last session can\'t be loaded. The game starts as usual.</string>
     <string name="quit_saving">Saving the last session…</string>
     <string name="opt_ok">OK</string>
     <string name="bench_step_boot">Starting the game…</string>

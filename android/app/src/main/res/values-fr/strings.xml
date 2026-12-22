@@ -127,8 +127,8 @@
     <string name="opt_last_slot">Dernière session</string>
     <string name="opt_layout">Disposition de l\'écran</string>
     <string name="opt_layout_hint">Incrusté : l\'autre image en petit dans un coin. GamePad sur + : appuyez sur + pour le voir. À la demande : un bouton à l\'écran l\'affiche.</string>
-    <string name="opt_leave_state">État en quittant l\'application</string>
-    <string name="opt_leave_state_hint">Garde votre place si Android ferme le jeu pendant qu\'il est en arrière-plan</string>
+    <string name="opt_leave_state">Reprendre où j\'en étais</string>
+    <string name="opt_leave_state_hint">Retient où vous en êtes quand vous quittez l\'application et y reprend la fois suivante. Si le jeu a sauvegardé après, il démarre comme d\'habitude.</string>
     <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
@@ -221,8 +221,6 @@
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>
     <string name="opt_slot_load">Charger</string>
     <string name="opt_slot_save">Enregistrer</string>
-    <string name="opt_start_mode">Au démarrage</string>
-    <string name="opt_start_mode_hint">Ce par quoi le jeu commence : l\'intro, une liste d\'états, ou là où vous vous êtes arrêté</string>
     <string name="packs_about">Importe des mods depuis des fichiers .zip, .rar et .7z : packs graphiques Cemu (par exemple de GameBanana ou GitHub) et mods qui remplacent des fichiers du jeu. La plupart des packs fonctionnent. Les packs qui remplacent des vertex shaders ou changent la résolution des textures ne marchent pas encore. Un pack qui change le code du jeu ne marche qu\'avec la version du jeu pour laquelle il a été fait. Les changements de packs s\'appliquent après un redémarrage.</string>
     <string name="packs_delete">Supprimer le pack</string>
     <string name="packs_delete_confirm">Supprimer ce pack de l\'appareil ?</string>
@@ -253,10 +251,6 @@
     <string name="packs_versions">Fait pour : %s (pas cette version du jeu)</string>
     <string name="perf_show">Afficher la superposition</string>
     <string name="preset_custom">Personnalisé</string>
-    <string name="start_states_loading">Chargement de l\'état…</string>
-    <string name="start_states_pad_hint">Manette : la croix déplace · le bouton de droite valide · le bouton du bas lance le jeu</string>
-    <string name="start_states_title">Continuer</string>
-    <string name="start_states_title_hint">Lancer le jeu normalement</string>
     <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
@@ -275,11 +269,6 @@
         <item>GamePad sur +</item>
         <item>TV incrustée</item>
         <item>À la demande</item>
-    </string-array>
-    <string-array name="start_modes">
-        <item>Intro</item>
-        <item>États</item>
-        <item>Dernière session</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Toujours</item>
@@ -398,7 +387,7 @@
     <string name="perf_settings">Réglages (résolution, effets, pilote GPU)</string>
     <string name="perf_move_hint">Faites glisser pour déplacer · touchez ailleurs pour finir</string>
     <string name="start_last_loading">Chargement de la dernière session…</string>
-    <string name="start_last_unusable">Impossible de charger la dernière session (enregistrée avec une autre version du jeu ou de l\'appli).</string>
+    <string name="start_last_unusable">Impossible de charger votre dernière session. Le jeu démarre comme d\'habitude.</string>
     <string name="quit_saving">Enregistrement de la dernière session…</string>
     <string name="opt_ok">OK</string>
     <string name="bench_step_boot">Démarrage du jeu…</string>

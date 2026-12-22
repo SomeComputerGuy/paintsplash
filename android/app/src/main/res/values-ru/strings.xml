@@ -127,8 +127,8 @@
     <string name="opt_last_slot">Последний сеанс</string>
     <string name="opt_layout">Раскладка экрана</string>
     <string name="opt_layout_hint">Внутри: другая картинка маленькой в углу. GamePad на +: нажмите +, чтобы увидеть. По требованию: его показывает кнопка на экране.</string>
-    <string name="opt_leave_state">Сохранять состояние при выходе</string>
-    <string name="opt_leave_state_hint">Сохраняет место в игре, если Android закроет её в фоне</string>
+    <string name="opt_leave_state">Продолжать с того же места</string>
+    <string name="opt_leave_state_hint">Запоминает место, когда вы выходите из приложения, и начинает с него в следующий раз. Если игра сохранилась позже, она запустится как обычно.</string>
     <string name="opt_skip_fade">Пропускать плавное появление заставки</string>
     <string name="opt_skip_fade_hint">Титульная картинка появляется сразу, а не проявляется медленно. Вступает в силу после перезапуска.</string>
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>
@@ -221,8 +221,6 @@
     <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>
     <string name="opt_slot_load">Загрузить</string>
     <string name="opt_slot_save">Сохранить</string>
-    <string name="opt_start_mode">При запуске</string>
-    <string name="opt_start_mode_hint">С чего начинается игра: заставка, список сохранений состояния или место, где вы остановились</string>
     <string name="packs_about">Импортирует моды из файлов .zip, .rar и .7z: графические пакеты Cemu (например, с GameBanana или GitHub) и моды, заменяющие файлы игры. Большинство пакетов работает. Пакеты, которые заменяют вершинные шейдеры или меняют разрешение текстур, пока не работают. Пакет, меняющий код игры, работает только с той версией игры, для которой сделан. Изменения пакетов вступают в силу после перезапуска.</string>
     <string name="packs_delete">Удалить пак</string>
     <string name="packs_delete_confirm">Удалить этот пак с устройства?</string>
@@ -255,10 +253,6 @@
     <string name="packs_versions">Сделано для: %s (не эта версия игры)</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="preset_custom">Свои</string>
-    <string name="start_states_loading">Загрузка сохранения…</string>
-    <string name="start_states_pad_hint">Геймпад: крестовина двигает · правая кнопка выбирает · нижняя запускает игру</string>
-    <string name="start_states_title">Продолжить</string>
-    <string name="start_states_title_hint">Начать игру как обычно</string>
     <string name="state_overwrite">Заменить сохранение %1$d?</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
@@ -277,11 +271,6 @@
         <item>GamePad на +</item>
         <item>ТВ внутри</item>
         <item>По требованию</item>
-    </string-array>
-    <string-array name="start_modes">
-        <item>Заставка</item>
-        <item>Сейв-стейты</item>
-        <item>Последний сеанс</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Всегда</item>
@@ -400,7 +389,7 @@
     <string name="perf_settings">Настройки (разрешение, эффекты, драйвер GPU)</string>
     <string name="perf_move_hint">Тащите, чтобы двигать · коснитесь в другом месте, когда закончите</string>
     <string name="start_last_loading">Загрузка последнего сеанса…</string>
-    <string name="start_last_unusable">Последний сеанс не загрузить (сохранён другой версией игры или приложения).</string>
+    <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса…</string>
     <string name="opt_ok">ОК</string>
     <string name="bench_step_boot">Запуск игры…</string>

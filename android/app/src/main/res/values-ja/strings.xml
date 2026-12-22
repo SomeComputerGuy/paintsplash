@@ -127,8 +127,8 @@
     <string name="opt_last_slot">前回の続き</string>
     <string name="opt_layout">画面レイアウト</string>
     <string name="opt_layout_hint">「GamePad小」「テレビ小」はもう一方を隅に小さく表示、「＋でGamePad」は＋ボタンで表示、「必要なとき」は画面のボタンで表示します。</string>
-    <string name="opt_leave_state">終了時に途中セーブ</string>
-    <string name="opt_leave_state_hint">バックグラウンドでAndroidがアプリを閉じても、続きから遊べるようにします。</string>
+    <string name="opt_leave_state">前回の続きから始める</string>
+    <string name="opt_leave_state_hint">アプリを離れるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_skip_fade">起動フェードを省略</string>
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
     <string name="opt_cs_task_perf">CPU待機の修正</string>
@@ -221,8 +221,6 @@
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
     <string name="opt_slot_load">ロード</string>
     <string name="opt_slot_save">セーブ</string>
-    <string name="opt_start_mode">起動時の画面</string>
-    <string name="opt_start_mode_hint">起動時にオープニングから始めるか、途中セーブ一覧を開くか、前回の続きから始めるか選べます。</string>
     <string name="packs_about">.zip・.rar・.7zファイルからCemuグラフィックパック（GameBananaやGitHubなど）やファイル置き換えModを読み込みます。多くはそのまま動きますが、頂点シェーダーの置き換えやテクスチャ解像度を変えるものは未対応です。ゲームコードを変えるパックは対応バージョンのみ有効です。設定は再起動後に反映されます。</string>
     <string name="packs_delete">パックを削除</string>
     <string name="packs_delete_confirm">このパックを端末から削除しますか？</string>
@@ -252,10 +250,6 @@
     <string name="packs_versions">対象バージョン：%s（このゲームとは異なります）</string>
     <string name="perf_show">表示する</string>
     <string name="preset_custom">カスタム</string>
-    <string name="start_states_loading">途中セーブを読み込み中…</string>
-    <string name="start_states_pad_hint">コントローラー：十字ボタンで移動 · 右ボタンで決定 · 下ボタンでゲーム開始</string>
-    <string name="start_states_title">つづきから</string>
-    <string name="start_states_title_hint">いつも通りゲームを始めます。</string>
     <string name="state_overwrite">途中セーブ %1$dを上書きしますか？</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
@@ -274,11 +268,6 @@
         <item>＋でGamePad</item>
         <item>テレビ小</item>
         <item>必要なとき</item>
-    </string-array>
-    <string-array name="start_modes">
-        <item>オープニング</item>
-        <item>途中セーブ</item>
-        <item>前回の続き</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>常に表示</item>
@@ -397,7 +386,7 @@
     <string name="perf_settings">設定（解像度・エフェクト・GPUドライバー）</string>
     <string name="perf_move_hint">ドラッグで移動 · 終わったら別の場所をタップ</string>
     <string name="start_last_loading">前回の続きを読み込み中…</string>
-    <string name="start_last_unusable">前回の続きを読み込めません（ゲームまたはアプリのバージョンが異なります）。</string>
+    <string name="start_last_unusable">前回の続きを読み込めません。いつもどおり始めます。</string>
     <string name="quit_saving">前回の続きを保存中…</string>
     <string name="opt_ok">OK</string>
     <string name="bench_step_boot">ゲームを起動中…</string>

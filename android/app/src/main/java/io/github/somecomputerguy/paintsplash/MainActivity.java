@@ -755,11 +755,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (Os.getenv("PAINTSPLASH_CLEAR_SHADERS") != null) Backup.deleteTree(new File(getNoBackupFilesDir(), "shadercache"));
         installShaderTemplate();
         String failedDriver = applyGpuDriver();
-        // the save state picker before the intro: the game waits for it from its first frame on
         try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
         File play = baseDir();
-        boolean offerStates = startMode() != START_INTRO && !usedStateSlots(play).isEmpty();
-        if (offerStates) Native.setStartHold(true);
+        boolean goOn = prefs.getBoolean("leave_state", false) && hasStates(play);
+        long progress = goOn ? progressTime(new File(play, "save")) : 0;
+        if (goOn) Native.setStartHold(true);
         if (!frameGenOn() || safeStart) {
             try {
                 Os.unsetenv("PAINTSPLASH_LSFG_DLL");
@@ -782,7 +782,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (padHost != null) padHost.gameStarted();
         frontHandler.post(frontPoll);
         showCacheLoading();
-        if (offerStates) offerStartStates();
+        if (goOn) continueWhereLeft(progress);
         updateDrcDisplay();
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver))
@@ -1367,23 +1367,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return new File(new File(base, "states"), name + "." + ext);
     }
 
-    // the slots with a state file, the latest first
-    static java.util.List<Integer> usedStateSlots(File base) {
-        java.util.List<Integer> used = new java.util.ArrayList<>();
-        for (int slot = 1; slot <= 8; slot++) if (stateFile(base, slot, "bin").exists()) used.add(slot);
-        used.sort((x, y) -> Long.compare(stateFile(base, y, "bin").lastModified(), stateFile(base, x, "bin").lastModified()));
-        return used;
+    static boolean hasStates(File base) {
+        for (int slot = 1; slot <= 8; slot++) if (stateFile(base, slot, "bin").exists()) return true;
+        return false;
     }
 
-    // Saves > At start: the intro as usual, the save state picker, or the last session loaded at once
-    static final int START_INTRO = 0, START_STATES = 1, START_LAST = 2;
+    static long progressTime(File f) {
+        long t = f.lastModified() / 1000;
+        File[] in = f.listFiles();
+        if (in != null) for (File x : in) t = Math.max(t, progressTime(x));
+        return t;
+    }
 
-    int startMode() { return prefs.getInt("start_mode", START_INTRO); }
+    static int continueSlot(String[][] slots, long progress) {
+        int newest = 0;
+        long at = 0;
+        for (int i = 0; i < slots.length; i++) {
+            long t = Long.parseLong(slots[i][5]);
+            if (slots[i][0].equals("1") && t > 0 && t >= at) {
+                newest = i + 1;
+                at = t;
+            }
+        }
+        return newest == 0 || progress == 0 || at < progress ? 0 : slots[newest - 1][1].equals("1") ? newest : -1;
+    }
 
-    // Once the game waits before its intro (after the shader cache replay): the last session loads
-    // right away (Saves > At start), else the save states to load, or Start
-    // game. Without a state this game can load, it starts right away.
-    private void offerStartStates() {
+    private void continueWhereLeft(long progress) {
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
             @Override
@@ -1391,36 +1400,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 int st = Native.startHoldState();
                 if (st == 0) return;
                 if (st == 1) { h.postDelayed(this, 100); return; }
-                // an automatic load that didn't keep running for 20 s (crashed): the picker this time
-                boolean lastFailed = prefs.getBoolean("start_last_trying", false);
-                prefs.edit().putBoolean("start_last_trying", false).commit();
-                String[] last = Native.saveSlotInfo(8);
-                if (startMode() == START_LAST && !lastFailed && last[0].equals("1") && last[1].equals("1")) {
-                    prefs.edit().putBoolean("start_last_trying", true).commit();
-                    Native.loadState(8);
+                String[][] slots = new String[8][];
+                for (int i = 0; i < slots.length; i++) slots[i] = Native.saveSlotInfo(i + 1);
+                int slot = continueSlot(slots, progress);
+                boolean crashed = prefs.getBoolean("start_last_trying", false);
+                prefs.edit().putBoolean("start_last_trying", slot > 0 && !crashed).commit();
+                if (slot > 0 && !crashed) {
+                    Native.loadState(slot);
                     android.widget.Toast.makeText(MainActivity.this, R.string.start_last_loading, android.widget.Toast.LENGTH_SHORT).show();
                     showStateResult();
-                    h.postDelayed(() -> prefs.edit().putBoolean("start_last_trying", false).apply(), 20000);
+                    h.postDelayed(MainActivity.this::continued, 20000);
                     return;
                 }
-                // a last session this game can't load (another game executable or app build): said, and the
-                // picker in its place (before: the game just started, nothing said)
-                boolean lastUnusable = startMode() == START_LAST && last[0].equals("1") && !last[1].equals("1");
-                if (lastUnusable) {
-                    android.util.Log.i("paintsplash", "[savestate] last session not loadable by this game: picker instead");
-                    android.widget.Toast.makeText(MainActivity.this, R.string.start_last_unusable, android.widget.Toast.LENGTH_LONG).show();
-                }
-                boolean any = false;
-                for (int slot : usedStateSlots(baseDir())) {
-                    String[] info = Native.saveSlotInfo(slot);
-                    any |= info[0].equals("1") && info[1].equals("1");
-                }
-                boolean picker = startMode() == START_STATES || lastFailed || lastUnusable;
-                if (any && picker && !isFinishing()) showMenu(new OptionsMenu(MainActivity.this, true));
-                else Native.setStartHold(false);
+                if (slot != 0) android.widget.Toast.makeText(MainActivity.this, R.string.start_last_unusable, android.widget.Toast.LENGTH_LONG).show();
+                Native.setStartHold(false);
             }
         });
     }
+
+    private void continued() { prefs.edit().putBoolean("start_last_trying", false).commit(); }
 
     private void hideSystemBars() {
         WindowInsetsController c = getWindow().getInsetsController();
@@ -1446,7 +1444,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyGameOptions();
     }
 
-    static final String[] OLD_SETTINGS = {"menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
+    static final String[] OLD_SETTINGS = {"start_mode", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
             "controls_grid", "layout_presets", "upscale", "display_res"};
 
     static void dropOldSettings(SharedPreferences prefs) {
@@ -2084,6 +2082,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onPause() {
         super.onPause();
         resumed = false;
+        if (started && Native.startHoldState() == 0) continued();
         keepScreenOn();
         // Android may end the app any time once it's in the background, without a word: the moment it
         // leaves is the last chance for a state (taken now while the game still runs, written after)
@@ -2447,9 +2446,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.clear_shaders_restart, () -> restartApp(true)).destructive().show();
     }
 
-    // with "Save state when leaving the app" the last session is saved first (as onPause would, which
+    // with "Continue where I left off" the last session is saved first (as onPause would, which
     // never runs here) and the app waits until the file is written (seconds: it is written gently)
     void quitApp() {
+        continued();
         if (started && prefs.getBoolean("leave_state", false)) Native.saveStateOnLeave();
         if (Native.stateWritesPending() == 0 && !Native.saveWriting()) {
             exitNow();

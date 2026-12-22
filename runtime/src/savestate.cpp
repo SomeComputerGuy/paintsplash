@@ -1038,22 +1038,6 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
         result.complete(false, "a load is already in progress");
         return;
     }
-    if (slot == kLastSlot) {
-        SlotInfo last = slot_info(kLastSlot);
-        struct stat lst{};
-        time_t lastTime = stat(slot_path(kLastSlot).c_str(), &lst) == 0 ? lst.st_mtime : 0;
-        int newest = 0;
-        time_t newestTime = 0;
-        for (int s2 = kSlots + 1; s2 <= kSlots + kAutoSlots; s2++) {
-            struct stat st{};
-            if (stat(slot_path(s2).c_str(), &st) != 0 || !slot_info(s2).compatible) continue;
-            if (!newest || st.st_mtime >= newestTime) { newest = s2; newestTime = st.st_mtime; }
-        }
-        if (newest && (!last.used || !last.compatible || newestTime > lastTime)) {
-            LOG("[savestate] last session slot unusable or older: loading newest auto slot %d instead", newest);
-            slot = newest;
-        }
-    }
     try {
         std::thread([slot, result] {
         try {
@@ -1126,7 +1110,7 @@ int leave_outcome() { return g_leave_outcome.load(); }
 void save_on_leave() {
     if (g_hold.load()) {
         g_leave_outcome = 2;
-        LOG("[savestate] leaving the app: NOT saved (start picker)");
+        LOG("[savestate] leaving the app: NOT saved (the game has not started)");
         return;
     }
     g_leave_outcome = 0;

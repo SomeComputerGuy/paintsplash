@@ -84,8 +84,6 @@ final class MenuRules {
         return t * t * (3 - 2 * t);
     }
 
-    static boolean menuFx(boolean atStart, boolean inFront) { return !atStart && inFront; }
-
     static final float PAGE_HALF = 360, EDGE = 12;
 
     static float[] pageArea(float w, float h, float unit, float cutTop, float cutBottom) {

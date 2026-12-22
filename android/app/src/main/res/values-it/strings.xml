@@ -127,8 +127,8 @@
     <string name="opt_last_slot">Ultima sessione</string>
     <string name="opt_layout">Disposizione dello schermo</string>
     <string name="opt_layout_hint">Riquadro: l\'altra immagine piccola in un angolo. GamePad su +: premi + per vederlo. A richiesta: un tasto sullo schermo lo mostra.</string>
-    <string name="opt_leave_state">Stato all\'uscita dall\'app</string>
-    <string name="opt_leave_state_hint">Mantiene il punto in cui eri se Android chiude il gioco mentre è in background</string>
+    <string name="opt_leave_state">Riprendi da dove ho lasciato</string>
+    <string name="opt_leave_state_hint">Memorizza dove sei quando esci dall\'app e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
     <string name="opt_skip_fade_hint">L\'immagine del titolo appare subito invece di comparire lentamente in dissolvenza. Ha effetto dopo un riavvio.</string>
     <string name="opt_cs_task_perf">Correzione attesa CPU</string>
@@ -221,8 +221,6 @@
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione dell\'app, non si può caricare</string>
     <string name="opt_slot_load">Carica</string>
     <string name="opt_slot_save">Salva</string>
-    <string name="opt_start_mode">All\'avvio</string>
-    <string name="opt_start_mode_hint">Con cosa si apre il gioco: l\'intro, un elenco di stati o proprio dove avevi lasciato</string>
     <string name="packs_about">Importa mod da file .zip, .rar e .7z: pacchetti grafici di Cemu (per esempio da GameBanana o GitHub) e mod che sostituiscono file del gioco. La maggior parte dei pacchetti funziona. I pacchetti che sostituiscono vertex shader o cambiano la risoluzione delle texture non funzionano ancora. Un pacchetto che cambia il codice del gioco funziona solo con la versione del gioco per cui è stato fatto. Le modifiche ai pacchetti hanno effetto dopo un riavvio.</string>
     <string name="packs_delete">Elimina pacchetto</string>
     <string name="packs_delete_confirm">Eliminare questo pacchetto dal dispositivo?</string>
@@ -253,10 +251,6 @@
     <string name="packs_versions">Fatto per: %s (non questa versione del gioco)</string>
     <string name="perf_show">Mostra l\'overlay</string>
     <string name="preset_custom">Personalizzato</string>
-    <string name="start_states_loading">Caricamento dello stato…</string>
-    <string name="start_states_pad_hint">Controller: la croce direzionale sposta · il tasto destro seleziona · il tasto in basso avvia il gioco</string>
-    <string name="start_states_title">Continua</string>
-    <string name="start_states_title_hint">Avvia il gioco come al solito</string>
     <string name="state_overwrite">Sostituire lo stato %1$d?</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
@@ -275,11 +269,6 @@
         <item>GamePad su +</item>
         <item>TV riquadro</item>
         <item>A richiesta</item>
-    </string-array>
-    <string-array name="start_modes">
-        <item>Intro</item>
-        <item>Stati</item>
-        <item>Ultima sessione</item>
     </string-array>
     <string-array name="onscreen_modes">
         <item>Sempre</item>
@@ -398,7 +387,7 @@
     <string name="perf_settings">Impostazioni (risoluzione, effetti, driver GPU)</string>
     <string name="perf_move_hint">Trascina per spostare · tocca altrove quando hai finito</string>
     <string name="start_last_loading">Caricamento dell\'ultima sessione…</string>
-    <string name="start_last_unusable">Impossibile caricare l\'ultima sessione (salvata con un\'altra versione del gioco o dell\'app).</string>
+    <string name="start_last_unusable">Impossibile caricare l\'ultima sessione. Il gioco parte come al solito.</string>
     <string name="quit_saving">Salvataggio dell\'ultima sessione…</string>
     <string name="opt_ok">OK</string>
     <string name="bench_step_boot">Avvio del gioco…</string>
