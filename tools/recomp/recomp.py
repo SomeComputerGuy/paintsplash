@@ -362,8 +362,7 @@ class Recompiler:
         with _Output(os.path.join(outdir, "funcs.h")) as f:
             gqr = ("#define PPC_GQR_STATIC_FLOAT 0x%02X\n" % self.static_float_gqrs()
                    if GQR_STATIC else "")
-            nan = "#define PPC_NAN_PROPAGATION 1\n" if ppc2c.NAN_PROPAGATION else ""
-            f.write('#pragma once\n%s%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr, nan))
+            f.write('#pragma once\n%s%s#include "ppc.h"\n\n' % ("#define PPC_CR_CHECK 1\n" if CR_CHECK else "", gqr))
             for e in self.sorted_entries:
                 f.write("void f_%08X(Cpu* __restrict c);\n" % self.sym(e))
             f.write("\n/* hooked functions: hook_X is implemented in the runtime, f_X_orig is the game's code */\n")
@@ -410,8 +409,6 @@ class Recompiler:
             f.write("CR writers masked: %d, dead stores dropped: %d\n" % (self.cr_stats[0], self.cr_stats[1]))
             f.write("raw lfs->stfs copies (rawstore.py): %d, stores of single results: %d\n" % (self.raw_stores, self.single_stores))
             f.write("register locals: %d leaf, %d non-leaf functions\n" % (self.leaf_count, self.nonleaf_count))
-            if ppc2c.NAN_PROPAGATION:
-                f.write("PowerPC NaN propagation: on (verification build, ppc_nan.h)\n")
             if self.preserve_registers:
                 f.write("guest register preservation: on (CR liveness and ABI register-local passes off)\n")
             f.write("embedded data words skipped: %d\n" % len(self.p.data_words))
@@ -430,10 +427,7 @@ if __name__ == "__main__":
                                     "its SHA-256 (%s)" % ", ".join(b.name for b in game_builds.all_builds()))
     ap.add_argument("--preserve-registers", action="store_true",
                     help="experimental patched RPX: preserve scratch GPR/FPR/CR writes across guest calls")
-    ap.add_argument("--ppc-nan-propagation", action="store_true", default=os.environ.get("PAINTSPLASH_RECOMP_PPC_NAN") == "1",
-                    help="verification builds: float instructions return the NaN operand the PowerPC would (ppc_nan.h)")
     a = ap.parse_args()
-    ppc2c.NAN_PROPAGATION = a.ppc_nan_propagation
     build = None
     if a.build:
         build = game_builds.by_name(a.build)

@@ -29,7 +29,6 @@ endif()
 # The game code: either recompiled on the PC (tools/recomp/recomp.py -> build/gen, linked in), or,
 # for an APK without game code, recompiled on the device and loaded at startup (runtime/src/recomp)
 option(PAINTSPLASH_DEVICE_RECOMP "Android: no build/gen; the app recompiles the game from the user's .wua archive" OFF)
-option(PAINTSPLASH_PPC_NAN_PROPAGATION "ops.c: PowerPC NaN propagation (verification builds)" OFF)
 option(PAINTSPLASH_PUBLIC_RELEASE "A published release: developer exports (shader template) off" OFF)
 set(GEN_DIR ${CMAKE_SOURCE_DIR}/build/gen CACHE PATH "recompiler output")
 option(PAINTSPLASH_PPC_TRACE "game code checks the function-entry trace switch" ON)

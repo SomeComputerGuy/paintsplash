@@ -43,9 +43,6 @@ F0 = lambda n: "c->f[%d].ps0" % n
 F1 = lambda n: "c->f[%d].ps1" % n
 
 
-NAN_PROPAGATION = False
-
-
 def ra0(a):
     """(rA|0) operand."""
     return "0u" if a == 0 else R(a)

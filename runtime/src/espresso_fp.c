@@ -39,7 +39,7 @@ double ppc_frsqrte(double input) {
     uint32_t e = (uint32_t)(x >> 52) & 0x7FF;
     if (e == 0x7FF) {
         if ((x & 0xFFFFFFFFFFFFFull) == 0) return (int64_t)x < 0 ? u64_as_f64(0x7FF8000000000000ull) : 0.0;
-        return input;
+        return ppc_nan_quiet(input);
     }
     if ((int64_t)x < 0) return u64_as_f64(0x7FF8000000000000ull);
     if (e == 0) {

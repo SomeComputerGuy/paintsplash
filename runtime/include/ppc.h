@@ -10,12 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#ifdef PPC_NAN_PROPAGATION
 #include "ppc_nan.h"
-#define PPC_NAN(r, a, b, c) ppc_nan(a, b, c)
-#else
-#define PPC_NAN(r, a, b, c) (r)
-#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -265,7 +260,7 @@ static inline double round25(double d) {
 static inline double ppc_single(double r, double a, double b, double c) {
     float f = (float)r;
     if (PPC_RARE(!(fabsf(f) > (float)PPC_MIN_SINGLE))) {
-        if (r != r) f = (float)PPC_NAN(r, a, b, c);
+        if (r != r) f = (float)ppc_nan(a, b, c);
         else if (fabs(r) < PPC_MIN_SINGLE) f = copysignf(0.0f, f);
     }
     return f;
@@ -285,13 +280,13 @@ static inline double ppc_towards_exact(double r, double a, double c, double b) {
 static inline double ppc_madds(double a, double c, double b, int sub, int neg) {
     const double sb = sub ? -b : b, c25 = round25(c);
     double r = a * c25 + sb;
-    if (r != r) return (float)PPC_NAN(r, a, b, c);
+    if (r != r) return (float)ppc_nan(a, b, c);
     r = to_single(r);
     return neg ? -r : r;
 }
 
 static inline double ppc_double(double r, double a, double b, double c) {
-    if (PPC_RARE(!(fabs(r) >= PPC_MIN_DOUBLE))) return r != r ? PPC_NAN(r, a, b, c) : copysign(0.0, r);
+    if (PPC_RARE(!(fabs(r) >= PPC_MIN_DOUBLE))) return r != r ? ppc_nan(a, b, c) : copysign(0.0, r);
     return r;
 }
 static __attribute__((noinline, cold)) int ppc_madd_below(double a, double c, double b) {
@@ -322,7 +317,7 @@ static inline double ppc_madd(double a, double c, double b, int sub, int neg) {
     const double sb = sub ? -b : b;
     double r = fma(a, c, sb);
     if (PPC_RARE(!(fabs(r) > PPC_MIN_DOUBLE))) {
-        if (r != r) return PPC_NAN(r, a, b, c);
+        if (r != r) return ppc_nan(a, b, c);
         if (fabs(r) < PPC_MIN_DOUBLE || ppc_madd_below(a, c, sb)) r = copysign(0.0, r);
     }
     return neg ? -r : r;
