@@ -114,7 +114,7 @@ final class LevelHud {
     private final List<Stamp> stamps = new ArrayList<>();
     private final Paint lit = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint dotted = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float[] ends = {}, dots = {};
+    private float[] ends = {}, dots = {}, bars = {};
     private final List<Marker> markers = new ArrayList<>(), people = new ArrayList<>();
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
@@ -1430,6 +1430,7 @@ final class LevelHud {
         for (LevelMap.Room r : m.rooms) {
             for (LevelMap.Mark o : r.marks) k = 31 * k + (state.flag(o.flag) ? 1 : 0) + (o.matters(state) ? 2 : 0);
             for (LevelMap.Pipe o : r.pipes) k = 31 * k + (o.matters(state) ? 1 : 0);
+            for (LevelMap.Pipe o : r.bars) k = 31 * k + (o.matters(state) ? 1 : 0);
             for (LevelMap.Person p : r.people.values()) k = 31 * k + (p.matters(state) ? 1 : 0);
             k = 31 * k + (heals(r) ? 1 : 0);
         }
@@ -1467,6 +1468,11 @@ final class LevelHud {
         c.drawBitmap(p.image, 0, 0, paint);
         paint.setAlpha(255);
         c.restore();
+        c.save();
+        c.translate(panel.left + left, panel.top + top);
+        bars(c, 11 * u, 0xFFFFFFFF);
+        bars(c, 6 * u, PATH);
+        c.restore();
         if (mx != LOST) {
             c.save();
             c.translate(panel.left + left, panel.top + top);
@@ -1495,6 +1501,14 @@ final class LevelHud {
             edge(c, p.edges[3], 0, h - p.edges[3].getHeight(), p.image.getHeight() + top - h - pad, u);
         }
         c.restore();
+    }
+
+    private void bars(Canvas c, float wide, int colour) {
+        if (bars.length == 0) return;
+        dotted.setStrokeCap(Paint.Cap.SQUARE);
+        dotted.setStrokeWidth(wide);
+        dotted.setColor(colour);
+        for (int i = 0; i < bars.length; i += 4) c.drawLine(bars[i], bars[i + 1], bars[i + 2], bars[i + 3], dotted);
     }
 
     private void points(Canvas c, float[] at, float wide, int colour) {
@@ -1546,6 +1560,17 @@ final class LevelHud {
             }
             if (m.kind == LevelMap.BONUS && !got && s.art.containsKey(BONUS)) markers.add(marker(s.art.get(BONUS), x, y, 54 * u, .6f, .95f));
             if (markers.size() > n) markers.get(n).faint = g.hides(p, m.x, m.y, m.z);
+        }
+        int gates = 0;
+        for (LevelMap.Pipe k : p.of.bars) if (k.matters(state)) gates++;
+        bars = new float[4 * gates];
+        for (LevelMap.Pipe k : p.of.bars) {
+            if (!k.matters(state)) continue;
+            int i = 4 * --gates;
+            bars[i] = p.px(k.from[0]);
+            bars[i + 1] = p.py(k.from[2]);
+            bars[i + 2] = p.px(k.to[0]);
+            bars[i + 3] = p.py(k.to[2]);
         }
         int pipes = 0;
         for (LevelMap.Pipe k : p.of.pipes) if (k.matters(state)) pipes++;

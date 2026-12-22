@@ -557,6 +557,22 @@ constexpr const char* kLater[][3] = {
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
 };
 constexpr const char* kRides[][3] = {{"Fld_O2_RingRideHard", "Evt0001", "Other03"}};
+constexpr const char* kGates[][3] = {
+    {"Fld_R2_LakeGate", "GATE_LG", "!gf_r2_gate_open_flg !#10400"},
+    {"Fld_TN_YellowArea", "KoopaTape", "!gf_tn_repairstairs_flg"},
+    {"Fld_Y1_MountainGate", "MainGate", "!gf_y1_maingate_flg"},
+    {"Fld_Y1_MountainGate", "RightGate", "!gf_y1_rightgate_flg"},
+    {"Fld_Y3_KinopioHouse", "Door_White", "!#11600"},
+};
+struct Fence {
+    const char* room;
+    float x0, z0, x1, z1;
+};
+constexpr Fence kFences[] = {
+    {"Fld_Y3_KinopioHouse", 57.5f, -63, 60, -63}, {"Fld_Y3_KinopioHouse", 65, -63, 67, -63}, {"Fld_Y3_KinopioHouse", 67, -63, 67, -90},
+    {"Fld_Y3_KinopioHouse", 37.6f, -75, 37.6f, -55.2f}, {"Fld_Y3_KinopioHouse", 37.6f, -55.2f, 57.4f, -55.2f}, {"Fld_Y3_KinopioHouse", 57.4f, -55.2f, 57.4f, -75},
+    {"Fld_Y3_KinopioHouse", 37.6f, -75, 41, -75}, {"Fld_Y3_KinopioHouse", 54, -75, 57.4f, -75},
+};
 constexpr const char* kFountain = "RYBVOG";
 
 struct Carried {
@@ -586,6 +602,8 @@ constexpr Changes kChanges[] = {
     {"Fld_R2_KinopioPants", "", "-BellowsBridge_ -WindBridge_"},
     {"Fld_R3_MagmaEntrance", "gf_r3_dragodonencount_flg", "-Carries_"},
     {"Fld_O2_RingRideMagma", "", "", -17.5f, -302, 17.5f, 20, 0},
+    {"Fld_R1_Tutorial", "", "^Tomei04 ^Tomei06"},
+    {"Fld_R1_KinopioRoom", "", "!Tablecloth !Table_Tomei !TopBoard"},
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00"},
     {"Fld_O2_TogeReverse", "gf_o2_togezofloor_flg", "=TogeBase02 -TogeBase"},
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=0-2", "-Carries_Lifter"},
@@ -685,22 +703,29 @@ constexpr Carrier kCarriers[] = {
 };
 
 void change(Mesh& mesh, const Changes& to) {
-    constexpr uint32_t kWater = 5, kPoison = 7, kDeepPoison = 16;
+    constexpr uint32_t kWater = 5, kPoison = 7, kDeepPoison = 16, kSlide = 0x2000;
     std::istringstream in(to.nodes);
     for (std::string w; in >> w;)
         for (Node& n : mesh.nodes) {
+            if (w[0] == '^') continue;
             if (w[0] == '-') {
                 if (starts(n.name, w.c_str() + 1)) n.flags |= 1;
                 continue;
             }
             if (w == "~" ? n.material != kPoison && n.material != kDeepPoison : !starts(n.name, w.c_str() + 1)) continue;
             if (w[0] == '=') n.name = "Now", n.flags = 0;
+            if (w[0] == '!') n.flags |= kSlide;
             if (w[0] == '~') n.material = kWater;
             if (w.size() > 1 && w[0] == '+') n.name = "Now_" + n.name;
         }
-    if (to.x0 == to.x1) return;
     const uint32_t node = (uint32_t)mesh.nodes.size();
     mesh.nodes.push_back({"Bridge", 0, kWood});
+    in = std::istringstream(to.nodes);
+    for (std::string w; in >> w;)
+        if (w[0] == '^')
+            for (Face& f : mesh.faces)
+                if (f.normal.y > .7f && mesh.nodes[f.node].name == w.substr(1)) f.node = node;
+    if (to.x0 == to.x1) return;
     Point a{to.x0, to.y, to.z0}, b{to.x1, to.y, to.z0}, c{to.x1, to.y, to.z1}, d{to.x0, to.y, to.z1};
     mesh.faces.push_back({{a, c, b}, {0, 1, 0}, node});
     mesh.faces.push_back({{a, d, c}, {0, 1, 0}, node});
@@ -1072,6 +1097,23 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             auto out = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
             return out(p.from) || out(p.to);
         });
+        for (const Fence& f : kFences)
+            if (id == f.room) room.bars.push_back({{f.x0, 0, f.z0}, {f.x1, 0, f.z1}, When(1)});
+        for (const auto& [where, name, when] : kGates)
+            for (const Placed& p : solids[id]) {
+                if (id != where || p.name != name) continue;
+                Mesh gate;
+                Bytes shape;
+                if (ui_icons::lzarc_file(content + "/arc/" + id + "_mobj.lzarc", "*/MOBJ_" + p.id + ".csb", shape)) add_object(gate, shape, "", 0, true, p.at, p.turn);
+                Point a{p.at.x, p.at.y, p.at.z - 5}, b{p.at.x, p.at.y, p.at.z + 5};
+                if (!gate.faces.empty()) {
+                    const Point *q = gate.faces[0].p, *o = gate.faces[1].p;
+                    auto half = [](Point m, Point n) { return Point{(m.x + n.x) / 2, (m.y + n.y) / 2, (m.z + n.z) / 2}; };
+                    const bool wide = std::hypot(q[2].x - q[0].x, q[2].z - q[0].z) > std::hypot(o[1].x - o[0].x, o[1].z - o[0].z);
+                    a = half(q[0], wide ? o[1] : q[2]), b = half(q[1], wide ? q[2] : o[1]);
+                }
+                room.bars.push_back({{a.x, a.y, a.z}, {b.x, b.y, b.z}, rules(when, flag, score)});
+            }
         for (const Changes& k : kChanges) {
             if (!starts(id, k.room)) continue;
             Mesh m = c;
@@ -1177,11 +1219,13 @@ std::vector<uint8_t> pack(const Map& map) {
             for (float f : h.at) real(f);
             rules(h.when);
         }
-        number((uint32_t)r.pipes.size());
-        for (const Pipe& p : r.pipes) {
-            for (float f : p.from) real(f);
-            for (float f : p.to) real(f);
-            rules(p.when);
+        for (const auto* all : {&r.pipes, &r.bars}) {
+            number((uint32_t)all->size());
+            for (const Pipe& p : *all) {
+                for (float f : p.from) real(f);
+                for (float f : p.to) real(f);
+                rules(p.when);
+            }
         }
         list(r.signs);
         ground(r);

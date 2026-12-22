@@ -64,7 +64,7 @@ final class LevelMap {
         Mark[] marks;
         final Map<String, Person> people = new HashMap<>();
         Healing[] healing;
-        Pipe[] pipes;
+        Pipe[] pipes, bars;
         int[] signs;
         float[] floor;
         byte[] kinds;
@@ -187,13 +187,8 @@ final class LevelMap {
             h.z = b.getFloat();
             h.when = rules(b);
         }
-        r.pipes = new Pipe[b.getInt()];
-        for (int i = 0; i < r.pipes.length; i++) {
-            Pipe p = r.pipes[i] = new Pipe();
-            for (int k = 0; k < 3; k++) p.from[k] = b.getFloat();
-            for (int k = 0; k < 3; k++) p.to[k] = b.getFloat();
-            p.when = rules(b);
-        }
+        r.pipes = pipes(b);
+        r.bars = pipes(b);
         r.signs = ints(b);
         Ground plain = ground(b);
         r.changes = new Rules[b.getInt()];
@@ -203,6 +198,17 @@ final class LevelMap {
         r.grounds[r.changes.length] = plain;
         r.stand(r.changes.length);
         return r;
+    }
+
+    private static Pipe[] pipes(ByteBuffer b) {
+        Pipe[] all = new Pipe[b.getInt()];
+        for (int i = 0; i < all.length; i++) {
+            Pipe p = all[i] = new Pipe();
+            for (int k = 0; k < 3; k++) p.from[k] = b.getFloat();
+            for (int k = 0; k < 3; k++) p.to[k] = b.getFloat();
+            p.when = rules(b);
+        }
+        return all;
     }
 
     private static Ground ground(ByteBuffer b) {

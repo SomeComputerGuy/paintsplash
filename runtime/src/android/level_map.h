@@ -49,7 +49,7 @@ struct Room : Ground {
     std::vector<Mark> marks;
     std::vector<Person> people;
     std::vector<Healing> healing;
-    std::vector<Pipe> pipes;
+    std::vector<Pipe> pipes, bars;
     std::vector<int32_t> signs;
     std::vector<When> changes;
     std::vector<Ground> changed;
