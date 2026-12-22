@@ -82,10 +82,11 @@ aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, in
     uint32_t r = g_read.load(std::memory_order_relaxed), w = g_write.load(std::memory_order_acquire);
     if (g_flush.exchange(false)) r = w;
     uint32_t avail = w - r, n = std::min<uint32_t>(avail, (uint32_t)frames);
-    for (uint32_t i = 0; i < n; i++) {
-        uint32_t idx = (r + i) & (kCapacity - 1);
-        out[i * 2] = g_ring[idx * 2];
-        out[i * 2 + 1] = g_ring[idx * 2 + 1];
+    if (n) {
+        uint32_t start = r & (kCapacity - 1);
+        uint32_t first = std::min<uint32_t>(n, kCapacity - start);
+        memcpy(out, g_ring + start * 2, first * 4);
+        if (n > first) memcpy(out + first * 2, g_ring, (n - first) * 4);
     }
     const float volume = g_gain.load(std::memory_order_relaxed);
     const float boost = g_boost.load(std::memory_order_relaxed);
@@ -216,10 +217,11 @@ void push(const int16_t* stereo, int frames) {
         g_dropped += frames;
         return;
     }
-    for (int i = 0; i < frames; i++) {
-        uint32_t idx = (w + i) & (kCapacity - 1);
-        g_ring[idx * 2] = stereo[i * 2];
-        g_ring[idx * 2 + 1] = stereo[i * 2 + 1];
+    if (frames > 0) {
+        uint32_t start = w & (kCapacity - 1);
+        uint32_t first = std::min<uint32_t>((uint32_t)frames, kCapacity - start);
+        memcpy(g_ring + start * 2, stereo, first * 4);
+        if ((uint32_t)frames > first) memcpy(g_ring, stereo + first * 2, ((uint32_t)frames - first) * 4);
     }
     g_write.store(w + frames, std::memory_order_release);
 }
