@@ -11,6 +11,7 @@
 #include <llvm/MC/TargetRegistry.h>
 #include <llvm/Passes/PassBuilder.h>
 #include <llvm/Support/FileSystem.h>
+#include <llvm/Support/KnownBits.h>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Transforms/IPO/AlwaysInliner.h>
@@ -28,15 +29,20 @@ namespace recomp {
 
 namespace {
 struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
+    static bool fits_float(const llvm::ConstantFP* c) {
+        llvm::APFloat f = c->getValueAPF();
+        bool lost = false;
+        return c->getType()->isDoubleTy() && f.convert(llvm::APFloat::IEEEsingle(), llvm::APFloat::rmNearestTiesToEven, &lost) == llvm::APFloat::opOK && !lost;
+    }
     static bool single(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen, int depth) {
         using namespace llvm;
         if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->getScalarType()->isFloatTy();
-        if (auto* c = dyn_cast<ConstantFP>(v)) return (c->getValueAPF().bitcastToAPInt().getZExtValue() & 0x1FFFFFFFull) == 0;
+        if (auto* c = dyn_cast<ConstantFP>(v)) return fits_float(c);
         if (auto* c = dyn_cast<Constant>(v); c && c->getType()->isVectorTy()) {
             auto* vt = cast<FixedVectorType>(c->getType());
             for (unsigned k = 0; k < vt->getNumElements(); k++) {
                 Constant* el = c->getAggregateElement(k);
-                if (!el || !(isa<UndefValue>(el) || (isa<ConstantFP>(el) && (cast<ConstantFP>(el)->getValueAPF().bitcastToAPInt().getZExtValue() & 0x1FFFFFFFull) == 0)))
+                if (!el || !(isa<UndefValue>(el) || (isa<ConstantFP>(el) && fits_float(cast<ConstantFP>(el)))))
                     return false;
             }
             return true;
@@ -58,8 +64,10 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         if (auto* sv = dyn_cast<ShuffleVectorInst>(v))
             return single(sv->getOperand(0), seen, depth + 1) && single(sv->getOperand(1), seen, depth + 1);
         if (isa<PoisonValue>(v) || isa<UndefValue>(v)) return true;
-        if (auto* b = dyn_cast<BitCastInst>(v); b && b->getSrcTy()->isIntegerTy(64))
-            return MaskedValueIsZero(b->getOperand(0), APInt(64, 0x1FFFFFFF), SimplifyQuery(b->getModule()->getDataLayout()));
+        if (auto* b = dyn_cast<BitCastInst>(v); b && b->getSrcTy()->isIntegerTy(64)) {
+            KnownBits k = computeKnownBits(b->getOperand(0), 0, SimplifyQuery(b->getModule()->getDataLayout()));
+            return k.Zero.countr_one() >= 29 && (k.One.getZExtValue() >> 52 & 0x7FF) == 0x7FF;
+        }
         return false;
     }
     static bool is_float(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen) {

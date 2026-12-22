@@ -122,7 +122,7 @@ static inline uint32_t ppc_psq_bits(double d) {
 static inline double ppc_lfs_value(uint32_t w) {
     float f = u32_as_f32(w);
     if (__builtin_expect(f != f, 0))
-        return u64_as_f64(((uint64_t)(w & 0xC0000000u) << 32) | 0x3800000000000000ull |
+        return u64_as_f64(((uint64_t)(w & 0xC0000000u) << 32) | 0x7FF0000000000000ull |
                           ((uint64_t)(w & 0x3FFFFFFFu) << 29));
     return f;
 }
