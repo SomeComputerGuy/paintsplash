@@ -1688,7 +1688,7 @@ void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 
 
 struct TrimRect { int x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
 TrimRect trim_pixels(float x, float y, float w, float h, const TrimRect& scissor) {
-    constexpr float e = 1e-3f;
+    constexpr float e = 5e-3f;
     if (!(w > 0) || !(h > 0) || !std::isfinite(x + y + w + h)) return {};
     TrimRect r{int(std::floor(x - 0.5f + e)) + 1, int(std::floor(y - 0.5f + e)) + 1, int(std::ceil(x + w - 0.5f - e)),
                int(std::ceil(y + h - 0.5f - e))};
