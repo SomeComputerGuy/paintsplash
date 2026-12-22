@@ -94,6 +94,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         update();
     }
 
+    /** the second display's window while the GamePad picture is on it, else null */
+    FrameLayout pictureWindow() { return screen != null && !screen.tv ? screen.findViewById(android.R.id.content) : null; }
+
     private boolean keepOn = true;
 
     void setKeepScreenOn(boolean on) {

@@ -9,6 +9,8 @@ bool request_text_input(const std::u16string& initial, int maxLen);
 // the vibration motor (input::rumble): a pattern of `bits` 1/120 s steps, or stop (bits == 0)
 void rumble(const uint8_t* pattern, int bits);
 void rumble_hold(bool on);
+// the game opens its electronic manual at `link` (":manual:OEBPS/index.html"): the app shows it and pauses the game
+void open_manual(const std::string& link);
 }  // namespace jni
 
 namespace input {

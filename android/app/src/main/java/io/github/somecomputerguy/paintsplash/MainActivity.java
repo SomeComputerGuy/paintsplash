@@ -401,6 +401,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (started && topDialog() == null) controllerUsed();
         }
         android.app.Dialog d = topDialog();
+        if (d == null && manual != null) {
+            manual.key(new KeyEvent(now, now, action, code, repeat));
+            return;
+        }
         if (d != null) {
             // out of touch mode first, as a key from a controller connected here would be (else the d-pad finds no focus)
             // and with a focus in it (its window needn't have the system's focus: the keys come from here)
@@ -2080,6 +2084,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (manual != null) return manual.key(e) || super.dispatchKeyEvent(e);
         if (!started) {  // the start page: a controller's A / B as in the menus; its back button does nothing (it left the app)
             boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
             KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, work);
@@ -2204,6 +2209,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (manual != null) return manual.motion(e) || super.dispatchGenericMotionEvent(e);
         if (started && mapper.onMotion(e)) {
             if (mapper.motionActive) controllerUsed(e.getDevice());
             pushInput();
@@ -2287,6 +2293,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         saveWait.removeCallbacksAndMessages(null);
         cancelMenuWaits();
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
+        if (manual != null) manual.close();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) {
@@ -3715,6 +3722,52 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     : !res.isEmpty() ? res : getString(save ? R.string.delete_save_done : R.string.remove_game_done);
             new GameDialog(this).title(title).message(msg).cancelable(false).button(R.string.opt_ok, this::checkAndStart).show();
         });
+    }
+
+    // ------------------------------------------------------------------ the game's manual
+    private ManualView manual;
+    private boolean manualOpening;
+
+    /** the game opened its manual at `link`; it waits until the player closes it, as on the console */
+    void showManual(String link) {
+        if (manualOpening || manual != null) return;
+        manualOpening = true;
+        mapper.reset();
+        pushInput();
+        menusPausing++;
+        Native.setMenuPause(true);
+        File archive = new File(gameDir(), "meta/Manual.bfma");
+        String page = ManualBook.page(link), language = AppLanguage.locale(prefs).getLanguage();
+        new Thread(() -> {
+            ManualBook book = null;
+            try {
+                if (page != null) book = ManualBook.open(archive, language);
+            } catch (java.io.IOException e) {
+                Log.w(TAG, "manual: " + e);
+            }
+            final ManualBook b = book;
+            runOnUiThread(() -> showManual(b, page));
+        }, "manual").start();
+    }
+
+    private void showManual(ManualBook book, String page) {
+        manualOpening = false;
+        if (isFinishing() || isDestroyed()) return;
+        if (book != null) {
+            FrameLayout drc = drcDisplay == null ? null : drcDisplay.pictureWindow();
+            try {
+                manual = new ManualView(this, book, page, drc, drc == null && drcOnOwnDisplay(), () -> {
+                    manual = null;
+                    releaseMenuPause();
+                });
+                return;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "manual", e);
+            }
+        }
+        GameDialog d = new GameDialog(this).message(R.string.manual_missing).button(R.string.receiver_close, null);
+        d.setOnDismissListener(x -> releaseMenuPause());
+        d.show();
     }
 
     // ------------------------------------------------------------------ software keyboard

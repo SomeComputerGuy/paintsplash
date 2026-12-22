@@ -132,4 +132,10 @@ final class Native {
         }
         a.runOnUiThread(() -> a.showTextInput(initial, maxLen));
     }
+
+    @SuppressWarnings("unused")
+    static void openManual(String link) {
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.runOnUiThread(() -> a.showManual(link));
+    }
 }
