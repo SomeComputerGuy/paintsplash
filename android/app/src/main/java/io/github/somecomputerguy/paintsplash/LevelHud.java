@@ -26,7 +26,7 @@ final class LevelHud {
     private static final int VERSION = 1, STEPS = 9;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L;
-    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30";
+    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25";
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -61,6 +61,7 @@ final class LevelHud {
         LevelMap map;
         Bitmap back;
         final Map<String, Bitmap> art = new HashMap<>();
+        Rect note;
         final Map<LevelMap.Room, RectF> extent = new HashMap<>();
         final Map<LevelMap.Room, Storeys> storeys = new HashMap<>();
     }
@@ -94,6 +95,7 @@ final class LevelHud {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), grey = new Paint(Paint.FILTER_BITMAP_FLAG), dark = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF at = new RectF(), panel = new RectF();
     final RectF game = new RectF(), settings = new RectF();
+    private final RectF spot = new RectF();
     private final RectF[] filters = {new RectF(), new RectF(), new RectF()};
     private final boolean[] shown = {true, true, true}, offered = new boolean[3];
     private final List<Stamp> stamps = new ArrayList<>();
@@ -314,9 +316,28 @@ final class LevelHud {
             set(filters[i], x, MARGIN + 66 - size / 2, size, size);
             x += step;
         }
-        float end = right() - 40 - (m.bigStar >= 0 ? 104 : 0) - 72 * stars() + 24;
-        set(settings, Math.max(x + 4, end - 250), MARGIN + 27, Math.min(250, end - x - 4), 78);
+        if (roundSettings()) set(settings, right() - size, MARGIN + 66 - size / 2, size, size);
+        else {
+            float end = right() - 40 - (m.bigStar >= 0 ? 104 : 0) - 72 * stars() + 24;
+            set(settings, Math.max(x + 4, end - 250), MARGIN + 27, Math.min(250, end - x - 4), 78);
+        }
         set(game, right() - side() + 4, bottom() - 81, side() - 8, 78);
+    }
+
+    private boolean roundSettings() { return scene.art.containsKey(NOTE); }
+
+    boolean drawSettings(Canvas c, boolean down, Paint p) {
+        if (!roundSettings()) return false;
+        Bitmap ring = scene.art.get(FRAME), note = scene.art.get(NOTE);
+        float x = settings.centerX(), y = settings.centerY(), tall = settings.height() * (down ? .92f : 1), wide = tall * ring.getWidth() / ring.getHeight();
+        spot.set(x - wide / 2, y - tall / 2, x + wide / 2, y + tall / 2);
+        c.drawBitmap(ring, null, spot, p);
+        float k = Math.min(.52f * tall / scene.note.height(), .54f * tall / scene.note.width());
+        x -= scene.note.exactCenterX() * k;
+        y -= scene.note.exactCenterY() * k + unit;
+        spot.set(x, y, x + note.getWidth() * k, y + note.getHeight() * k);
+        c.drawBitmap(note, null, spot, p);
+        return true;
     }
 
     private void set(RectF r, float x, float y, float w, float h) { r.set(x * unit, y * unit, (x + w) * unit, (y + h) * unit); }
@@ -448,6 +469,7 @@ final class LevelHud {
         want.add(new String[] {"Fld/StatusBg", MARIO});
         want.add(new String[] {"Cmn/SelectCur", EXIT});
         want.add(new String[] {"Cmn/IconInfo", FRAME});
+        want.add(new String[] {"ItemIcon/ItemIcon", NOTE});
         want.add(new String[] {"Pnl/PNL_Fld", CARD});
         want.add(new String[] {"Fld/" + newIcon(gameDir, language), NEW});
         for (String l : LAYERS) want.add(new String[] {"WorldTran/" + code + "_" + l, code + "_" + l});
@@ -469,9 +491,11 @@ final class LevelHud {
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
+                if (b == null && t.equals(NOTE)) continue;
                 if (b == null) return null;
                 s.art.put(t, trim(b));
             }
+        if (s.art.containsKey(NOTE)) s.note = solid(s.art.get(NOTE), 200);
         s.back = back(s, dir, code, paper, w, h, u);
         return s;
     }
@@ -489,17 +513,22 @@ final class LevelHud {
     }
 
     private static Bitmap trim(Bitmap b) {
+        Rect r = solid(b, 8);
+        return Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height());
+    }
+
+    private static Rect solid(Bitmap b, int least) {
         int w = b.getWidth(), h = b.getHeight(), x0 = w, y0 = h, x1 = -1, y1 = -1;
         int[] px = new int[w * h];
         b.getPixels(px, 0, w, 0, 0, w, h);
         for (int i = 0; i < px.length; i++) {
-            if (px[i] >>> 24 < 8) continue;
+            if (px[i] >>> 24 < least) continue;
             x0 = Math.min(x0, i % w);
             x1 = Math.max(x1, i % w);
             y0 = Math.min(y0, i / w);
             y1 = i / w;
         }
-        return x1 < 0 ? b : Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        return x1 < 0 ? new Rect(0, 0, w, h) : new Rect(x0, y0, x1 + 1, y1 + 1);
     }
 
     private static Bitmap back(Scene s, File dir, String code, String paper, int w, int h, float u) {
@@ -1629,7 +1658,7 @@ final class LevelHud {
             stamp(s.art.get(FRAME), filters[i].centerX(), filters[i].centerY(), size, .5f, p);
             stamp(s.art.get(icon[i]), filters[i].centerX(), filters[i].centerY() - u, size * (i == 1 ? .36f : .56f), .5f, p);
         }
-        float x = right() - 40, y = MARGIN + 66;
+        float x = right() - (roundSettings() ? settings.width() / u + 64 : 40), y = MARGIN + 66;
         if (s.map.bigStar >= 0) {
             stamp(s.art.get(state.flag(s.map.bigStar) ? "PaintStar.0" + s.area : "PaintStar.07"), (x - 10) * u, y * u, 88 * u, .5f, paint);
             x -= 94;
