@@ -3,6 +3,7 @@
    file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #include "../release.h"
 #include "../runtime.h"
+#include "../savestate.h"
 #include "h264_sps.h"
 
 #include <algorithm>
@@ -288,9 +289,8 @@ void noteStream([[maybe_unused]] Cpu* c, Session& s, const uint8_t* data, size_t
 }
 
 #if defined(__ANDROID__)
-void destroyCodec(Session& s) {
+void releaseCodec(Session& s) {
     if (s.codec) {
-        BlockingScope blockingScope;
         if (s.codecStarted) AMediaCodec_stop(s.codec);
         AMediaCodec_delete(s.codec);
         s.codec = nullptr;
@@ -302,6 +302,12 @@ void destroyCodec(Session& s) {
     s.outColor = 21;
     s.cropL = s.cropT = s.cropR = s.cropB = 0;
     s.haveCrop = false;
+}
+
+void destroyCodec(Session& s) {
+    if (!s.codec) return releaseCodec(s);
+    BlockingScope blockingScope;
+    releaseCodec(s);
 }
 
 bool startConfiguredCodec(Session& s, size_t length) {
@@ -503,6 +509,7 @@ bool feedInput(Cpu* c, Session& s, const Unit& unit) {
         if (index == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
             s.waits++;
             if (!drainOne(c, s, 0) && (s.broken || s.waits >= kMaxWaits)) return false;
+            if (!s.codec) return true;  // a save state was loaded in the callback
             continue;
         }
         s.broken = true;
@@ -527,9 +534,9 @@ bool decode(Cpu* c, Session& s, size_t framesToBuffer) {
         if (!openCodec(s)) return false;
         next = 0;
     }
-    for (; next < s.units.size(); next++)
+    for (; s.codec && next < s.units.size(); next++)
         if (!feedInput(c, s, s.units[next])) return false;
-    while (s.pending.size() > framesToBuffer) {
+    while (s.codec && s.pending.size() > framesToBuffer) {
         s.waits++;
         if (drainOne(c, s, kWaitUs)) break;
         if (s.broken || s.waits >= kMaxWaits) return false;
@@ -604,6 +611,60 @@ void findPoint(Cpu* c, int32_t (*fn)(const uint8_t*, size_t, uint32_t&)) {
     ret(c, static_cast<uint32_t>(status));
 }
 
+}
+
+void h264_ss_save(ss::Writer& w) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto bytes = [&](const std::vector<uint8_t>& v) { w.u32((uint32_t)v.size()); w.bytes(v.data(), v.size()); };
+    w.u32((uint32_t)g_sessions.size());
+    for (const auto& [work, p] : g_sessions) {
+        const Session& s = *p;
+        w.u32(work); w.u32(s.id); w.u8(s.opened); w.u8(s.stopped);
+        w.u32(s.width); w.u32(s.height); w.u8(s.cropEnable);
+        w.u32(s.cropLeft); w.u32(s.cropRight); w.u32(s.cropTop); w.u32(s.cropBottom);
+        bytes(s.cachedSps);
+        bytes(s.cachedPps);
+        w.u64(s.nextSeq);
+        w.u32((uint32_t)s.pending.size());
+        for (const Pending& f : s.pending) w.pod(f);
+        w.u32((uint32_t)s.units.size());
+        for (const Unit& u : s.units) { w.pod(u.ptsUs); w.u8(u.key); bytes(u.data); }
+    }
+}
+
+void h264_ss_load(ss::Reader r) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto bytes = [&] { std::string v = r.str(); return std::vector<uint8_t>(v.begin(), v.end()); };
+#if defined(__ANDROID__)
+    for (auto& [work, p] : g_sessions) releaseCodec(*p);
+#endif
+    std::unordered_map<uint32_t, SessionPtr> loaded;
+    for (uint32_t i = 0, n = r.u32(); i < n && r.ok; i++) {
+        uint32_t work = r.u32();
+        auto it = g_sessions.find(work);
+        SessionPtr p = it != g_sessions.end() ? it->second : std::make_shared<Session>();
+        Session& s = *p;
+        s.work = work; s.id = r.u32(); s.opened = r.u8() != 0; s.stopped = r.u8() != 0;
+        s.width = r.u32(); s.height = r.u32(); s.cropEnable = r.u8() != 0;
+        s.cropLeft = r.u32(); s.cropRight = r.u32(); s.cropTop = r.u32(); s.cropBottom = r.u32();
+        s.cachedSps = bytes();
+        s.cachedPps = bytes();
+        s.nextSeq = r.u64();
+        s.pending.clear();
+        s.units.clear();
+#if defined(__ANDROID__)
+        s.decoder = 0;
+#endif
+        for (uint32_t k = 0, m = r.u32(); k < m && r.ok; k++) s.pending.push_back(r.pod<Pending>());
+        for (uint32_t k = 0, m = r.u32(); k < m && r.ok; k++) {
+            Unit u;
+            u.ptsUs = r.pod<int64_t>(); u.key = r.u8() != 0; u.data = bytes();
+            s.units.push_back(std::move(u));
+        }
+        if (s.id >= g_nextId) g_nextId = s.id + 1;
+        loaded[work] = p;
+    }
+    g_sessions = std::move(loaded);
 }
 
 HLE(h264, H264DECMemoryRequirement) {
@@ -731,7 +792,7 @@ HLE(h264, H264DECEnd) {
                     drainOne(c, s, 100000, true);
                 }
             }
-            {
+            if (s.codec) {
                 BlockingScope blockingScope;
                 AMediaCodec_stop(s.codec);
             }
