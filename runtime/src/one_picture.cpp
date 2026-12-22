@@ -65,9 +65,9 @@ void give_buttons(uint32_t settings, uint32_t live, bool on) {
     }
 }
 
-bool can_switch(uint32_t s) {
+bool can_switch(uint32_t s, bool on) {
     using namespace game_state;
-    return (s & kTitle) || ((s & kReady) && !(s & (kMenu | kBattle | kCutout)));
+    return (s & kTitle) || (on && (s & kChoosing)) || ((s & kReady) && !(s & (kMenu | kBattle | kCutout)));
 }
 }
 
@@ -103,7 +103,7 @@ void on_swap() {
     }
     const bool half = on && now == kOurs && (state & game_state::kTitle) && ld32(scenes + 0x108) == drawing(scenes, "simple");
     if (!half && (on ? now : now != kOurs)) return;
-    if (!can_switch(state) || std::chrono::steady_clock::now() - g_changed.load() < kSettle) return;
+    if (!can_switch(state, on) || std::chrono::steady_clock::now() - g_changed.load() < kSettle) return;
     const uint8_t next = on ? kOurs : players_choice();
     const uint32_t to = drawing(scenes, next ? "drc" : "simple");
     if (!to) return;
