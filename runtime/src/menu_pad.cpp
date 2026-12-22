@@ -247,7 +247,8 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
         g_on_bin = false;
         g_repeat = {};
     }
-    const bool active = !(ld32(tabs + 0xE0) >> kClose & 1);
+    const bool drop_one = tab == kCards && ld8(menu + 0x26);
+    const bool active = drop_one ? !(ld32(page + 0x2C8 + 0xE0) & 3) : !(ld32(tabs + 0xE0) >> kClose & 1);
     if (g_tabs_due && active) {
         const int way = g_tabs_due < 0 ? -1 : 1;
         const Target* to = nullptr;
