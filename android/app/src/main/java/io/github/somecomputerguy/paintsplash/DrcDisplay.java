@@ -145,7 +145,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private Banner banner;
     private int bannerFailed = -1;
 
-    void setupArt() { if (banner != null) banner.setupArt(true); }
+    void setupArt(boolean fade) { if (banner != null) banner.setupArt(fade); }
 
     MenuLineup.View setupLineup() { return banner == null ? null : banner.lineup; }
 
@@ -309,6 +309,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             root.addView(lineup);
             setContentView(root);
             setupArt(false);
+            SetupArt.awaited(getWindow().getDecorView());
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {

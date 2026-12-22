@@ -63,6 +63,7 @@ final class SetupArt {
     static synchronized void drop() {
         run++;
         look = null;
+        readBy = 0;
     }
 
     private static synchronized int begin() {
@@ -106,13 +107,38 @@ final class SetupArt {
         }
     }
 
+    private static final int READ_MS = 2000;
+    private static long readBy;
+
     static void show(MainActivity a) {
         int id;
+        boolean read = look() == null && supported() && built(a.getFilesDir(), a.gameDir());
         synchronized (SetupArt.class) {
             if (look != null || !supported()) return;
             id = begin();
+            if (read) readBy = SystemClock.uptimeMillis() + READ_MS;
         }
         WORK.execute(() -> make(a, id, null));
+    }
+
+    private static boolean built(File files, String game) {
+        for (Map.Entry<File, String> k : keys(files, game).entrySet())
+            if (!GameIcons.marker(k.getKey()).equals(k.getValue())) return false;
+        return true;
+    }
+
+    static synchronized boolean soon() { return SystemClock.uptimeMillis() < readBy; }
+
+    static void awaited(android.view.View window) {
+        if (!soon()) return;
+        window.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (soon()) return false;
+                window.getViewTreeObserver().removeOnPreDrawListener(this);
+                return true;
+            }
+        });
     }
 
     static Future<Look> kept(MainActivity a) {
@@ -121,9 +147,7 @@ final class SetupArt {
         File files = a.getFilesDir();
         String game = a.gameDir();
         return WORK.submit(() -> {
-            for (Map.Entry<File, String> k : keys(files, game).entrySet())
-                if (!GameIcons.marker(k.getKey()).equals(k.getValue())) return null;
-            return read(a);
+            return built(files, game) ? read(a) : null;
         });
     }
 
@@ -181,10 +205,17 @@ final class SetupArt {
     private static synchronized void publish(int id, Look got) {
         if (id != run) return;
         look = got;
-        if (got == null) return;
+        if (got == null) {
+            readBy = 0;
+            return;
+        }
         new Handler(Looper.getMainLooper()).post(() -> {
             MainActivity a = MainActivity.instance;
-            if (look() == got && a != null && !a.isDestroyed()) a.setupArtReady();
+            if (look() != got) return;
+            if (a != null && !a.isDestroyed()) a.setupArtReady();
+            synchronized (SetupArt.class) {
+                if (id == run) readBy = 0;
+            }
         });
     }
 

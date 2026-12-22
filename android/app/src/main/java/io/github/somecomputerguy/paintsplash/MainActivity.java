@@ -1165,7 +1165,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float d = getResources().getDisplayMetrics().density;
         boolean picker = hasPicker();
         SetupArt.drop();
-        if (drcDisplay != null) drcDisplay.setupArt();
+        if (drcDisplay != null) drcDisplay.setupArt(true);
         SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv,
                 BuildConfig.REMOTE_PLAY);
         LinearLayout box = new LinearLayout(this);
@@ -2989,12 +2989,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // The work runs in WorkService.Work (with a notification, so it continues in the background);
     // this screen shows its progress, also when the app is opened again while it runs.
     void setupArtReady() {
-        if (drcDisplay != null) drcDisplay.setupArt();
+        boolean fade = !SetupArt.soon();
+        if (drcDisplay != null) drcDisplay.setupArt(fade);
         if (started || WorkService.Work.running() == 0 || workCancel == null || !workCancel.isAttachedToWindow()) return;
         android.view.ViewGroup window = findViewById(android.R.id.content);
         View before = window.getChildAt(0);
         boolean focused = workCancel.isFocused();
-        showWorkScreen(WorkService.Work.running(), page -> {
+        showWorkScreen(WorkService.Work.running(), !fade ? this::setContentView : page -> {
             window.addView(page);
             page.requestApplyInsets();
             SetupArt.fadeIn(page, () -> window.removeView(before));
@@ -3033,6 +3034,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (WorkService.Work.stopping()) showStopping();
         show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
+        SetupArt.awaited(getWindow().getDecorView());
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
