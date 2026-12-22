@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -26,7 +27,7 @@ std::atomic<bool> g_started{false};
 std::atomic<bool> g_active{false};  // a stream exists and consumes the ring
 std::atomic<bool> g_paused{false};
 std::atomic<bool> g_flush{false};   // consumer skips everything queued (a save state was loaded)
-std::mutex g_stream_mutex;
+std::mutex& g_stream_mutex = *new std::mutex;
 AAudioStream* g_stream = nullptr;
 std::atomic<float> g_gain{1.0f};
 std::atomic<float> g_boost{1.0f};
@@ -107,7 +108,7 @@ aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, in
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
-void open_stream();
+void open_or_retry();
 
 // the device went away (headphones unplugged, Bluetooth switch): reopen on another thread, as
 // AAudio requires
@@ -120,7 +121,7 @@ void on_error(AAudioStream* stream, void*, aaudio_result_t err) {
         g_stream = nullptr;
         g_active = false;
         LOG("[audio] output disconnected, reopening");
-        if (!g_paused) open_stream();
+        if (!g_paused) open_or_retry();
     }).detach();
 }
 
@@ -165,6 +166,19 @@ void open_stream() {  // g_stream_mutex held
         AAudioStream_getBufferSizeInFrames(g_stream));
 }
 
+void open_or_retry() {  // g_stream_mutex held
+    open_stream();
+    if (g_stream) return;
+    std::thread([] {
+        for (int i = 0; i < 20; i++) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            std::lock_guard<std::mutex> lk(g_stream_mutex);
+            if (!g_stream && !g_paused) open_stream();
+            if (g_stream || g_paused) return;
+        }
+    }).detach();
+}
+
 }  // namespace
 
 void init() {
@@ -181,7 +195,7 @@ void init() {
     if (const char* e = getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
     if (getenv("PAINTSPLASH_NO_AUDIO")) return;
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    if (!g_paused) open_stream();
+    if (!g_paused) open_or_retry();
 }
 
 void push(const int16_t* stereo, int frames) {
@@ -229,7 +243,7 @@ void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     g_paused = paused;
     if (!g_stream) {
-        if (!paused && g_started && !getenv("PAINTSPLASH_NO_AUDIO")) open_stream();
+        if (!paused && g_started && !getenv("PAINTSPLASH_NO_AUDIO")) open_or_retry();
         return;
     }
     if (paused) {
@@ -245,7 +259,7 @@ void set_paused(bool paused) {
         }
         AAudioStream_close(g_stream);
         g_stream = nullptr;
-        open_stream();
+        open_or_retry();
     }
 }
 
