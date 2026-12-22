@@ -2981,13 +2981,21 @@ void _emitTEXVFetchCode(LatteDecompilerShaderContext* shaderContext, LatteDecomp
 	else
 		src->add("(");
 
-	src->addFmt("{}{}[", _getShaderUniformBlockVariableName(shaderContext->shader->shaderType), texInstruction->textureFetch.textureIndex - 0x80);
-
-	if( shaderContext->typeTracker.defaultDataType == LATTE_DECOMPILER_DTYPE_SIGNED_INT )
-		src->addFmt("{}.{}", _getRegisterVarName(shaderContext, texInstruction->srcGpr), resultElemTable[texInstruction->textureFetch.srcSel[0]]);
+	const sint32 blockIndex = texInstruction->textureFetch.textureIndex - 0x80;
+	std::string index = fmt::format("{}.{}", _getRegisterVarName(shaderContext, texInstruction->srcGpr), resultElemTable[texInstruction->textureFetch.srcSel[0]]);
+	if (shaderContext->typeTracker.defaultDataType != LATTE_DECOMPILER_DTYPE_SIGNED_INT)
+		index = "floatBitsToInt(" + index + ")";
+	const char* blockName = _getShaderUniformBlockVariableName(shaderContext->shader->shaderType);
+	if (shaderContext->shaderType == LatteConst::ShaderType::Pixel)
+	{
+		const sint32 blockSize = shaderContext->analyzer.uniformBufferAccessTracker[blockIndex].DetermineSize(shaderContext->shaderBaseHash, LATTE_GLSL_DYNAMIC_UNIFORM_BLOCK_SIZE);
+		const std::string inside = fmt::format("uint({}) < {}u", index, blockSize);
+		src->addFmt("mix(vec4(0.0), {}{}[{} ? {} : 0], bvec4({})).", blockName, blockIndex, inside, index, inside);
+	}
 	else
-		src->addFmt("floatBitsToInt({}.{})", _getRegisterVarName(shaderContext, texInstruction->srcGpr), resultElemTable[texInstruction->textureFetch.srcSel[0]]);
-	src->add("].");
+	{
+		src->addFmt("{}{}[{}].", blockName, blockIndex, index);
+	}
 
 
 	for(sint32 f=0; f<4; f++)
