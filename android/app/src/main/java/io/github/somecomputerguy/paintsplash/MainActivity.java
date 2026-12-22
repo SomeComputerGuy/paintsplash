@@ -1403,12 +1403,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static int startSlot(SharedPreferences prefs, String[][] slots, long progress) {
-        int slot = continueSlot(slots, progress, prefs.getString("start_skip", ""));
-        if (!prefs.getBoolean("start_fresh", false)) return slot;
-        SharedPreferences.Editor e = prefs.edit().remove("start_fresh");
-        if (slot > 0) e.putString("start_skip", slots[slot - 1][5]);
-        e.commit();
-        return 0;
+        String skip = prefs.getString("start_skip", "");
+        int slot = continueSlot(slots, progress, skip);
+        String state = slot > 0 ? slots[slot - 1][5] : "";
+        boolean fresh = prefs.getBoolean("start_fresh", false), crashed = slot > 0 && state.equals(prefs.getString("start_trying", ""));
+        if (slot > 0 && (fresh || crashed)) skip = state;
+        if (fresh) slot = 0;
+        else if (crashed) slot = -1;
+        prefs.edit().remove("start_fresh").putString("start_skip", skip).putString("start_trying", slot > 0 ? state : "").commit();
+        return slot;
     }
 
     private void continueWhereLeft(long progress) {
@@ -1422,9 +1425,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 String[][] slots = new String[8][];
                 for (int i = 0; i < slots.length; i++) slots[i] = Native.saveSlotInfo(i + 1);
                 int slot = startSlot(prefs, slots, progress);
-                boolean crashed = prefs.getBoolean("start_last_trying", false);
-                prefs.edit().putBoolean("start_last_trying", slot > 0 && !crashed).commit();
-                if (slot > 0 && !crashed) {
+                if (slot > 0) {
                     Native.loadState(slot);
                     android.widget.Toast.makeText(MainActivity.this, R.string.start_last_loading, android.widget.Toast.LENGTH_SHORT).show();
                     showStateResult();
@@ -1437,7 +1438,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    private void continued() { prefs.edit().putBoolean("start_last_trying", false).commit(); }
+    private void continued() { prefs.edit().remove("start_trying").commit(); }
 
     private void hideSystemBars() {
         WindowInsetsController c = getWindow().getInsetsController();
@@ -1460,7 +1461,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyGameOptions();
     }
 
-    static final String[] OLD_SETTINGS = {"start_mode", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
+    static final String[] OLD_SETTINGS = {"start_mode", "start_last_trying", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
             "controls_grid", "controls_show_sticks", "rumble_on", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
             "l_drc_pages", "pad_zl_every", "touch_hints"};
 
@@ -3394,6 +3395,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void restartNow(boolean clearShaders, File deleteAfter) {
+        continued();
         sessionOver = true;
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
@@ -3409,7 +3411,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {"game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_last_trying", "start_skip", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
+            "fg_risk_ok", "start_trying", "start_skip", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
 
     static boolean keptOnReset(String key) {
         if (key.startsWith("pad_token@") || key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;
