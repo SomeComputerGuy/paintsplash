@@ -76,6 +76,7 @@ final class Native {
     static native float drcPictureAspect();
     static native float drcScreen();
     static native void drcCover(int state);
+    static native int drcFade();
 
     static native int levelCourse();
     static native float drcTitleLift();
@@ -122,7 +123,7 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
-    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_SETTINGS = 1024;
+    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_SETTINGS = 1024, STATE_FADING = 2048;
     static volatile int gameState;
 
     @SuppressWarnings("unused")

@@ -748,6 +748,7 @@ JNI_FN(void, setTvPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_tv_physi
 JNI_FN(void, setDrcPhysical)(JNIEnv*, jclass, jint w, jint h) { gfx::set_drc_physical((uint32_t)w, (uint32_t)h); }
 JNI_FN(float, drcPictureAspect)(JNIEnv*, jclass) { return gfx::drc_picture_aspect(); }
 JNI_FN(jfloat, drcScreen)(JNIEnv*, jclass) { return drc_shown::at(gfx::frames_finished()).screen; }
+JNI_FN(jint, drcFade)(JNIEnv*, jclass) { return (jint)drc_shown::at(gfx::frames_finished()).veil; }
 JNI_FN(void, drcCover)(JNIEnv*, jclass, jint state) { drc_turn::cover(state); }
 JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }

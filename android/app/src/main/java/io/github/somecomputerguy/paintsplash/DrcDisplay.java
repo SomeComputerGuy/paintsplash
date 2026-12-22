@@ -570,11 +570,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         void settingsWanted() {
             boolean on = (Native.gameState & Native.STATE_SETTINGS) != 0;
+            if (menuView != null) menuView.invalidate();
             if (on == useful) return;
             useful = on;
             if (!on) menuDown = false;
             seen.go(on ? 1 : 0, android.os.SystemClock.uptimeMillis(), on ? DrcMenu.IN_MS : DrcMenu.OUT_MS);
-            if (menuView != null) menuView.invalidate();
         }
 
         private float settingsSeen() { return seen.value(android.os.SystemClock.uptimeMillis()); }
@@ -604,8 +604,8 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 back[0] -= lineView.getTranslationX();
                 back[2] -= lineView.getTranslationX();
             }
-            float alpha = DrcMenu.lerp(seen.value(now), 1, up);
-            if (seen.moving(now)) menuPacer.next();
+            float alpha = DrcMenu.lerp(seen.value(now) * (1 - DrcExtend.dark(Native.drcFade()) / (float) DrcExtend.BLACK), 1, up);
+            if (seen.moving(now) || (Native.gameState & Native.STATE_FADING) != 0) menuPacer.next();
             if (alpha <= 0) return;
             DrcMenu.between(closed, openLaid ? back : closed, openLaid ? up : 0, menu);
             android.graphics.RectF box = new android.graphics.RectF(menu[0], menu[1], menu[2], menu[3]);
