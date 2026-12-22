@@ -2708,12 +2708,12 @@ void threads_ss_load(ss::Reader& r) {
             } else {
                 t = it->second;
             }
-            if (!t->started) {
-                t->entry = s.entry;
-                t->argc = s.argc;
-                t->argv = s.argv;
-            }
             std::lock_guard<std::mutex> l(t->m);
+            const bool idle = !t->started || t->exited;
+            t->entry = s.entry;
+            t->argc = s.argc;
+            t->argv = s.argv;
+            t->irq_off = s.irq_off;
             void* self = t->cpu.thread;
             t->cpu = s.cpu;
             t->cpu.thread = t;
@@ -2729,10 +2729,12 @@ void threads_ss_load(ss::Reader& r) {
             t->initialized.store(true, std::memory_order_release);
             (void)self;
             auto a = act.find(s.guest);
-            if (a != act.end() && (a->second == ADrop || a->second == AStart)) {
+            if (idle || (a != act.end() && (a->second == ADrop || a->second == AStart))) {
+                if (!s.started && t->exited && t->pt_joinable) {
+                    pthread_detach(t->pt);
+                    t->pt_joinable = false;
+                }
                 t->started = s.started;  // AStart: set again when its host thread starts
-                t->exited = s.exited;
-            } else if (!t->started) {
                 t->exited = s.exited;
             }
         }
