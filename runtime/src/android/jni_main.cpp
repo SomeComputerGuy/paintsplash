@@ -786,6 +786,13 @@ JNI_FN(jint, levelCourse)(JNIEnv*, jclass) { return (jint)level::course(); }
 JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
 JNI_FN(jboolean, gameMenu)(JNIEnv*, jclass) { return game_menu::toggle(); }
+JNI_FN(jfloatArray, cutStart)(JNIEnv* env, jclass) {
+    float at[2];
+    if (!game_state::cut_start(at[0], at[1])) return nullptr;
+    jfloatArray a = env->NewFloatArray(2);
+    if (a) env->SetFloatArrayRegion(a, 0, 2, at);
+    return a;
+}
 JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
 JNI_FN(jboolean, levelState)(JNIEnv* env, jclass, jbyteArray out) {
     uint8_t now[level::kStateSize];

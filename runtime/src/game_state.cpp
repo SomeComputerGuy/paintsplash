@@ -1,6 +1,8 @@
 #include "game_state.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -16,11 +18,11 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs); }
+uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
-    kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60};
-constexpr uint32_t kFieldPlaying = 0x0B;
+    kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
+constexpr uint32_t kFieldPlaying = 0x0B, kCutting = 4, kCutWaits = 2, kCutRuns = 3;
 
 bool ok(uint32_t p, uint32_t size = 0x400) { return p >= mem::kMem2Start && p <= mem::kMem2End - size && !(p & 3); }
 
@@ -35,6 +37,14 @@ bool player_ready() {
 bool off_tv_ours() {
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0;
     return ok(live) && ld8(live + 4) == one_picture::kOurs;
+}
+
+uint32_t cut_step() {
+    const uint32_t scene = ld32(kCutouts), steps = ok(scene) ? ld32(scene + 4) : 0;
+    const uint32_t step = ok(steps) && ld32(steps + 0x4C) == kCutting ? ld32(steps + 4 + 4 * kCutting) : 0;
+    if (!ok(step, 0xC50)) return 0;
+    const uint32_t at = ld32(step + 0xC);
+    return at == kCutWaits || at == kCutRuns ? step : 0;
 }
 
 const char* map_id() {
@@ -59,6 +69,7 @@ uint32_t read() {
     if (ld32(kCutoutOn) & ~ld32(kCutoutOff) & 0x100) s |= kCutout;
     uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;
     if (ok(drawing) && !memcmp(ppc_ptr(drawing + 0x10), "drc", 4)) s |= off_tv_ours() ? kOffTv | kOffTvOurs : kOffTv;
+    if ((s & (kCutout | kOffTv)) == (kCutout | kOffTv) && cut_step()) s |= kCutLine;
     return s;
 }
 
@@ -86,4 +97,16 @@ void set_listener(void (*changed)(uint32_t)) { g_listener = changed; }
 uint64_t frames() { return g_frames.load(std::memory_order_relaxed); }
 
 uint32_t now() { return g_now.load(std::memory_order_relaxed); }
+
+bool cut_start(float& x, float& y) {
+    const uint32_t step = now() & kCutLine ? cut_step() : 0, xy[] = {step ? ld32(step + 0xC2C) : 0, step ? ld32(step + 0xC30) : 0};
+    std::memcpy(&x, &xy[0], 4);
+    std::memcpy(&y, &xy[1], 4);
+    x /= 1280;
+    y /= 720;
+    if (!step || !(std::fabs(x - 0.5f) < 0.7f && std::fabs(y - 0.5f) < 0.7f)) return false;
+    x = std::clamp(x, 0.01f, 0.99f);
+    y = std::clamp(y, 0.01f, 0.99f);
+    return true;
+}
 }

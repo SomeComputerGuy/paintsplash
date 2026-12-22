@@ -1743,6 +1743,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.settingsWanted();
         updateDrcDisplay();
         updateLayout();
+        if (controls != null) cutLine((Native.gameState & Native.STATE_CUT_LINE) != 0);
         if (controls != null && controls.touchPage(touchPage())) applyControlsAppearance();
     }
 
@@ -1896,10 +1897,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pointerY = mapper.ry + mapper.keyRY() + (padHost != null ? padAxis(padHost.ry) : 0);
         pointerDown = (b & Native.A) != 0;
         pointerWalk = StickPointer.moves(lx, ly) || (b & (Native.UP | Native.DOWN | Native.LEFT | Native.RIGHT)) != 0;
-        if (!pointerRuns && StickPointer.moves(pointerX, pointerY) && pointerAllowed()) {
-            pointerRuns = true;
-            android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
+        if (pointer.line && Math.hypot(lx, ly) > Math.hypot(pointerX, pointerY)) {
+            pointerX = lx;
+            pointerY = ly;
         }
+        if (StickPointer.moves(pointerX, pointerY) && pointerAllowed()) runPointer();
         Native.setPad(pointer.buttons(b), lx, ly, rx, ry);
     }
 
@@ -1909,15 +1911,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean pointerAllowed() { return started && resumed && padShown && !screenRemote() && !micHint.shown() && topDialog() == null; }
 
+    private void runPointer() {
+        if (pointerRuns) return;
+        pointerRuns = true;
+        android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
+    }
+
+    private void cutLine(boolean on) {
+        if (on == pointer.line) return;
+        pointer.line(on, on && controllerConnected() && !controls.controlsVisible() ? Native.cutStart() : null);
+        runPointer();
+    }
+
     private void pointerFrame(long nanos) {
         boolean shown = pointer.visible, was = pointer.down;
         if (pointerAllowed()) pointer.step(nanos / 1000000, pointerX, pointerY, pointerDown, pointerWalk);
         else pointer.hide();
+        float[] start = was && !pointer.down && pointer.line ? Native.cutStart() : null;
+        if (start != null) pointer.put(start);
         if (pointer.down || was) Native.setDrcTouch(pointer.down, pointer.x, pointer.y);
         boolean there = tvShows() && putDown();
         controls.setPointer(pointer.visible && !there, pointer.down, pointer.x, pointer.y);
         tvOutput.setPointer(pointer.visible && there, pointer.down, pointer.x, pointer.y);
-        pointerRuns = pointer.visible;
+        pointerRuns = pointer.runs();
         if (pointer.visible != shown || pointer.down != was) pushInput();
         if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
     }

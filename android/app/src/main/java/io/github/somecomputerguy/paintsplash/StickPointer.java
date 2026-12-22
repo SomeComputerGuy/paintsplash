@@ -6,22 +6,37 @@ final class StickPointer {
 
     float x = 0.5f, y = 0.5f;
     boolean visible, down;
-    private boolean fingerWas, swallow;
+    boolean line;
+    private boolean fingerWas, swallow, over, starts;
     private long last, used;
 
     static boolean moves(float sx, float sy) { return Math.hypot(sx, sy) > DEAD; }
+
+    void line(boolean on, float[] start) {
+        line = on;
+        over = !on;
+        starts = on && start != null;
+        if (starts) put(start);
+    }
+
+    void put(float[] at) {
+        x = at[0];
+        y = at[1];
+    }
 
     void step(long now, float sx, float sy, boolean finger, boolean walking) {
         float dt = Math.min(now - last, 50) / 1000f;
         last = now;
         boolean moving = moves(sx, sy);
-        if (walking && !down && !moving) visible = false;
+        if (over || walking && !down && !moving && !line) visible = false;
+        over = false;
+        if (starts) visible = true;
         if (moving && !visible) {
             visible = true;
             dt = 0;
         }
-        if (moving || down) used = now;
-        if (visible && now - used > HIDE_MS) visible = false;
+        if (moving) used = now;
+        if (visible && !down && !line && now - used > HIDE_MS) visible = false;
         if (!finger) swallow = false;
         down = visible && finger && (down || !fingerWas);
         if (down) swallow = true;
@@ -35,5 +50,10 @@ final class StickPointer {
 
     void hide() { visible = down = false; }
 
-    int buttons(int b) { return visible || swallow ? b & ~Native.A : b; }
+    boolean runs() { return visible || starts; }
+
+    int buttons(int b) {
+        if ((b & Native.A) == 0) swallow = false;
+        return visible || swallow ? b & ~Native.A : b;
+    }
 }
