@@ -2077,8 +2077,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    // single-key shortcuts as in the macOS build: N anisotropic filtering, P capture
+    // single-key shortcuts as in the macOS build (debug builds only): N anisotropic filtering, P capture
     private boolean hotkey(int code) {
+        if (!debuggable()) return false;
         switch (code) {
             case KeyEvent.KEYCODE_N: setBool("aniso", Native.getOption("aniso") == 0); return true;
             case KeyEvent.KEYCODE_P: case KeyEvent.KEYCODE_F12: Native.setOption("capture", 1); return true;
