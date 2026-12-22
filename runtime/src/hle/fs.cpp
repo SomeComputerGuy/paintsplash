@@ -793,17 +793,18 @@ bool fs_save_busy(std::chrono::steady_clock::time_point now) {
 }
 
 bool fs_save_write_holds(std::chrono::steady_clock::time_point now) {
-    static std::chrono::steady_clock::time_point since;
+    static std::chrono::steady_clock::time_point since, seen;
     static bool open = false;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     if (!save_busy_locked(now)) {
         open = false;
         return false;
     }
-    if (!open) {
+    if (!open || now - seen > std::chrono::seconds(1)) {
         open = true;
         since = now;
     }
+    seen = now;
     return now - since < std::chrono::seconds(10);
 }
 
