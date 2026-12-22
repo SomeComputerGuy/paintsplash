@@ -1068,7 +1068,12 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             room.pipes.push_back({{a.x, a.y, a.z}, {z.x, z.y, z.z}, opens(std::min(w.name, other))});
         };
         std::vector<Point> doors;
-        std::vector<std::pair<std::string, Point>> left;
+        struct Left {
+            std::string to;
+            Point at;
+            float angle;
+        };
+        std::vector<Left> left;
         std::set<std::string> stars;
         for (const Way& w : exits) {
             auto p = at.find(w.name);
@@ -1079,8 +1084,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 doors.push_back(p->second);
                 std::string to = base(w.to);
                 if (to == id) passage(w, p->second);
-                if (to == id || to == "none" || std::any_of(left.begin(), left.end(), [&](const auto& l) { return l.first == to && std::hypot(l.second.x - p->second.x, l.second.z - p->second.z) < 20; })) continue;
-                left.emplace_back(to, p->second);
+                if (to == id || to == "none" || std::any_of(left.begin(), left.end(), [&](const Left& l) { return l.to == to && std::hypot(l.at.x - p->second.x, l.at.z - p->second.z) < 20 && std::cos((l.angle - outward(w.name, w.angle)) * 3.14159265f / 180) > .5f; })) continue;
+                left.push_back({to, p->second, outward(w.name, w.angle)});
                 mark(Exit, p->second, -1, outward(w.name, w.angle), 0, opens(w.name));
             }
         }
