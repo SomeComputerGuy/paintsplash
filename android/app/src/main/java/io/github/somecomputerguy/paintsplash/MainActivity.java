@@ -1567,13 +1567,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Native.surfaceDestroyed();
         }
         if (!pad) return;
-        Native.setOption("drc_window_tv", backdropTv ? 1 : 0);
+        sendBackdropTv();
         Native.setDrcPhysical(surfaceW, surfaceH);
         Native.drcSurfaceChanged(ownSurface);
     }
 
     void setBackdropTv(boolean on) {
         backdropTv = on;
+        sendBackdropTv();
+    }
+
+    private void sendBackdropTv() {
+        boolean on = backdropTv && (Native.gameState & Native.STATE_OFF_TV) == 0;
         Native.setBackdropTv(on);
         if (ownGamePad) Native.setOption("drc_window_tv", on ? 1 : 0);
     }
@@ -1747,9 +1752,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean drcShapeApplies() { return padWindowWanted() || padHost != null; }
 
+    private void sendDrcShape() {
+        int shape = drcShape();
+        boolean both = shape == DrcShape.EXTEND && (Native.gameState & Native.STATE_OFF_TV) != 0;
+        Native.setOption("drc_shape", both ? DrcShape.FIT : shape);
+    }
+
     void setDrcShape(int shape) {
         prefs.edit().putInt("drc_shape", MenuRules.pick(shape, DrcShape.EXTEND + 1, DrcShape.DEFAULT)).apply();
-        Native.setOption("drc_shape", drcShape());
+        sendDrcShape();
         if (drcDisplay != null) drcDisplay.menuChanged();
         if (padHost != null) padHost.drcShapeChanged();
     }
@@ -1792,7 +1803,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 (Native.gameState & Native.STATE_OFF_TV) != 0);
         if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
         tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
-        if (libraryLoaded) Native.setOption("drc_shape", drcShape());
+        if (libraryLoaded) sendDrcShape();
         int pad = pictures.padWindow(started, resumed), art = pictures.artWindow(started, resumed);
         drcDisplay.show(pad == Pictures.SECOND ? second : pad == Pictures.TV ? tv : null, art == Pictures.SECOND ? second : art == Pictures.TV ? tv : null);
         if (!pictures.equals(was)) tvShown();
@@ -1829,10 +1840,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         RectF tv = padShown ? new RectF(0, 0, -1, -1) : full, drc = padShown ? full : null;
         float k = down ? 1 : bufScale;  // buffer pixels
         RectF shownTv = tv, shownDrc = drc;
-        if (tvShows() && !down) Native.setLayout(new float[4], null, false);
+        sendBackdropTv();
+        if (tvShows() && !down) {
+            boolean pad = Pictures.padPicture(Pictures.GAME, Native.gameState, Native.STATE_OFF_TV);
+            Native.setLayout(pad ? new float[] {0, 0, -1, -1} : new float[4], pad ? new float[4] : null, pad);
+        }
         else Native.setLayout(new float[] {shownTv.left * k, shownTv.top * k, shownTv.right < 0 ? -1 : shownTv.width() * k, shownTv.right < 0 ? -1 : shownTv.height() * k},
                 shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
-        if (shownDrc != null && (!tvShows() || down)) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
+        if (shownDrc != null && shown != Pictures.GAME && (!tvShows() || down)) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
         if (down && drc != null) drc = new RectF(drc.left * surfaceW / W, drc.top * surfaceH / H, drc.right * surfaceW / W, drc.bottom * surfaceH / H);
         controls.setDrcRect(drc == null ? null : fit(drc, DRC_ASPECT));
         controls.setTvRect(dark || tv.right < 0 ? null : fit(tv, TV_ASPECT));

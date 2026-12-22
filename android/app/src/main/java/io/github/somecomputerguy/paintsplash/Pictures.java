@@ -55,7 +55,7 @@ final class Pictures {
     }
 
     static boolean padPicture(int shown, int gameState, int offTvBit) {
-        return shown == PAD || shown == ONE && (gameState & (offTvBit | NEEDS_PAD)) != 0;
+        return shown == PAD || shown == GAME && (gameState & offTvBit) != 0 || shown == ONE && (gameState & (offTvBit | NEEDS_PAD)) != 0;
     }
 
     @Override
