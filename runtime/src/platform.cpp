@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -464,9 +465,19 @@ void print_backtrace(int fd) {
 #if !defined(__ANDROID__) && !defined(__APPLE__)
 constexpr const char* kShownPipe = "PAINTSPLASH_SHOWN_PIPE";
 
+static void run_again(char** argv) {
+    char own[PATH_MAX];
+    const ssize_t n = readlink("/proc/self/exe", own, sizeof own - 1);
+    if (n > 0) {
+        own[n] = 0;
+        execv(own, argv);
+    }
+    execv("/proc/self/exe", argv);
+}
+
 int start_again(char** argv, const std::function<void(bool)>& wait) {
     if (!wait) {
-        execv("/proc/self/exe", argv);
+        run_again(argv);
         return 1;
     }
     int ends[2];
@@ -475,7 +486,7 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
     const pid_t child = fork();
     if (child == 0) {
         fcntl(ends[1], F_SETFD, 0);
-        execv("/proc/self/exe", argv);
+        run_again(argv);
         _exit(1);
     }
     ::close(ends[1]);
