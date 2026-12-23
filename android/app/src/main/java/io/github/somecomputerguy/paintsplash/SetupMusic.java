@@ -1,0 +1,73 @@
+package io.github.somecomputerguy.paintsplash;
+
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.io.File;
+
+final class SetupMusic {
+    private SetupMusic() {}
+
+    private static final String KEY = "setup_music";
+    private static final int FADE_MS = 400, TAIL_MS = 300;
+
+    private static MenuMusic.Player player;
+    private static AudioFocusRequest focus;
+    private static long at;
+
+    static File file(MainActivity a) {
+        File f = MenuMusic.track(a.gameDir());
+        return f != null ? f : MenuMusic.track(new File(a.baseDir(), "game-extracting").getPath());
+    }
+
+    static boolean playing() { return player != null && player.isAlive(); }
+
+    static void play(MainActivity a, boolean asked) {
+        AudioManager am = a.getSystemService(AudioManager.class);
+        if (playing() || !a.prefs.getBoolean(KEY, true) || file(a) == null || !asked && am.isMusicActive()) return;
+        stop(a, false);
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(MenuMusic.SOUND)
+                .setOnAudioFocusChangeListener(SetupMusic::focusChanged).build();
+        if (am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) start(a);
+    }
+
+    private static void focusChanged(int change) {
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) halt(false);
+        else if (change == AudioManager.AUDIOFOCUS_GAIN && !playing() && MainActivity.instance != null) start(MainActivity.instance);
+    }
+
+    private static void start(MainActivity a) {
+        File f = file(a);
+        if (f == null) return;
+        player = new MenuMusic.Player(f, a.prefs.getInt("audio_boost_db", 0), at);
+        player.start();
+    }
+
+    private static void halt(boolean fade) {
+        MenuMusic.Player p = player;
+        player = null;
+        if (p == null) return;
+        at = p.at;
+        if (!fade) {
+            p.halt();
+            return;
+        }
+        p.fadeOut(FADE_MS);
+        new Handler(Looper.getMainLooper()).postDelayed(p::halt, FADE_MS + TAIL_MS);
+    }
+
+    static void stop(MainActivity a, boolean fade) {
+        halt(fade);
+        if (focus != null) a.getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
+        focus = null;
+    }
+
+    static void tap(MainActivity a) {
+        boolean on = !playing();
+        a.prefs.edit().putBoolean(KEY, on).apply();
+        if (on) play(a, true);
+        else stop(a, false);
+    }
+}

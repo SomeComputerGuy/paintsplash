@@ -22,7 +22,7 @@ final class GameIcons {
     static final String[] CURSOR = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
     static final String VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
     static final String ORANGE = "BtnOrg.0", ORANGE_DOWN = "BtnOrg.1", QUIT = "BtnOrg.0.red", QUIT_DOWN = "BtnOrg.1.red", GAME = "BtnOrg.0.blue", GAME_DOWN = "BtnOrg.1.blue", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
-    static final String HEADER = "InfoBar", WINDOW = "System", INFO = "Manual.01", INFO_MARK = "lg_UI_Fld_Tab_ManualQ.00";
+    static final String HEADER = "InfoBar", WINDOW = "System", INFO = "Manual.01", INFO_MARK = "lg_UI_Fld_Tab_ManualQ.00", INFO_OFF = "Manual.02", MUSIC = "ThmbSnd.02", MUSIC_OFF = "ThmbSnd.07";
     static final String METER_BACK = "PaintMeterBG.000", METER_FRAME = "PaintMeterFrame.000", METER_SCALE = "PaintMeterScale", METER_SHINE = "PaintMeterSpc";
     static final String METER_RED = "PaintMeterPenk.000", METER_YELLOW = "PaintMeterPenk.001", METER_BLUE = "PaintMeterPenk.002";
     static final String[] READER = {"Pera_Albedo.0044", "Pera_Albedo.0045", "Pera_Albedo.0046"};
@@ -42,7 +42,8 @@ final class GameIcons {
             {"Graphics/UI/Fld/BtnOrg", ORANGE}, {"Graphics/UI/Fld/BtnOrg", ORANGE_DOWN},
             {"Graphics/UI/Town/BtnShopBack", BACK}, {"Graphics/UI/Town/BtnShopBack", BACK_DOWN},
             {"Graphics/UI/Cmn/InfoBar", HEADER}, {"Graphics/UI/Cmn/WdwSystem", WINDOW},
-            {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK},
+            {"Graphics/UI/Fld/TabManual", INFO}, {"Graphics/UI/Fld/TabManual", INFO_MARK}, {"Graphics/UI/Fld/TabManual", INFO_OFF},
+            {"Graphics/UI/Town/ThmbSnd", MUSIC}, {"Graphics/UI/Town/ThmbSnd", MUSIC_OFF},
             {METER, METER_BACK}, {METER, METER_FRAME}, {METER, METER_SCALE}, {METER, METER_SHINE},
             {METER, METER_RED}, {METER, METER_YELLOW}, {METER, METER_BLUE},
             {PEACH, READER[0]}, {PEACH, READER[1]}, {PEACH, READER[2]},

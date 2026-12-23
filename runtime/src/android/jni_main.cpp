@@ -461,6 +461,7 @@ JNI_FN(jstring, extractArchive)(JNIEnv* env, jclass, jint fd, jstring outDir, js
         auto isCode = [](const std::string& path) { return path.rfind("code/", 0) == 0 || path == "meta/meta.xml"; };
         if (wua.extract_some(jstr(env, outDir), isCode, [] { return g_extract_cancel.load(); })) compile_early(jstr(env, outDir), jstr(env, codeDir));
         if (artDir && first_files(env, wua, jstr(env, artDir), artFiles)) {
+            wua.extract_some(jstr(env, outDir), [](const std::string& path) { return path == "content/sound/stream/BGM_SYS_Title_aac.aac"; }, [] { return g_extract_cancel.load(); });
             env->CallVoidMethod(artReady, env->GetMethodID(env->GetObjectClass(artReady), "run", "()V"));
             env->ExceptionClear();
         }

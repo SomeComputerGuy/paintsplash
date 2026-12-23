@@ -772,6 +772,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             runCompile();
             return;
         }
+        setupMusic(null);
         // the last run ended unexpectedly: offer its log before the game starts (a game that closes
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
@@ -1197,6 +1198,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         float d = getResources().getDisplayMetrics().density;
         boolean picker = hasPicker();
         SetupArt.drop();
+        setupMusic(null);
         if (drcDisplay != null) drcDisplay.setupArt(true);
         SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv,
                 BuildConfig.REMOTE_PLAY);
@@ -1246,10 +1248,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private View withInfo(View screen, Runnable tap, boolean left) { return corner(screen, R.drawable.setup_info, R.string.setup_details, tap, left); }
 
     private View corner(View screen, int art, int label, Runnable tap, boolean left) {
+        cornerButton(screen, screen instanceof SetupPage ? new GameUi.InfoIcon(this) : getDrawable(art), label, tap, left);
+        return screen;
+    }
+
+    private android.widget.ImageView cornerButton(View screen, android.graphics.drawable.Drawable art, int label, Runnable tap, boolean left) {
         float d = getResources().getDisplayMetrics().density;
         android.widget.ImageView info = new android.widget.ImageView(this);
-        if (screen instanceof SetupPage) info.setImageDrawable(new GameUi.InfoIcon(this));
-        else info.setImageResource(art);
+        info.setImageDrawable(art);
         info.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         info.setFocusable(true);
         info.setContentDescription(getString(label));
@@ -1263,7 +1269,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return in;
         });
         ((android.widget.FrameLayout) screen).addView(info, ilp);
-        return screen;
+        return info;
+    }
+
+    private android.widget.ImageView musicButton;
+
+    private void setupMusic(View page) {
+        musicButton = page != null && SetupMusic.file(this) != null && GameIcons.get(GameIcons.MUSIC) != null
+                ? cornerButton(page, new GameUi.MusicIcon(), R.string.opt_group_sound, () -> {
+                    SetupMusic.tap(this);
+                    musicShown();
+                }, true) : null;
+        if (resumed || musicButton == null) setupMusicGoesOn();
+    }
+
+    private void setupMusicGoesOn() {
+        if (musicButton == null) SetupMusic.stop(this, true);
+        else SetupMusic.play(this, false);
+        musicShown();
+    }
+
+    private void musicShown() {
+        if (musicButton == null) return;
+        musicButton.setStateDescription(getString(SetupMusic.playing() ? R.string.opt_on : R.string.opt_off));
+        musicButton.invalidate();
     }
 
     private void showInfo(int text) {
@@ -2474,6 +2503,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!leaveSaved || Native.leaveStateOutcome() == 2) saveOnLeave();
         updateDrcDisplay();
         menuMusic();
+        if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (started) Native.setPaused(true);
         if (started && (Native.saveWriting() || Native.stateWritesPending() != 0)) WorkService.keepForLastSession(this);
         if (userLeaves || !getSystemService(android.os.PowerManager.class).isInteractive()) settingsForReturn();
@@ -2524,6 +2554,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         keepScreenOn();
         menuMusic();
+        setupMusicGoesOn();
         if (started && !switching) Native.setPaused(false);
         hideSystemBars();
     }
@@ -3145,6 +3176,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (tv) cancel.post(cancel::requestFocus);
         }
         if (WorkService.Work.stopping()) showStopping();
+        setupMusic(look == null ? null : screen);
         show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
         SetupArt.awaited(getWindow().getDecorView());
         final View myRoot = screenRoot;
@@ -3161,6 +3193,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 } else if (!extract) {  // (the first seconds, before the recompiler knows its parts: no "0 of 0")
                     detail.setText(getString(R.string.compile_detail_split, s / 60, s % 60));
                 }
+                musicShown();
                 h.postDelayed(this, 500);
             }
         });
@@ -3321,6 +3354,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void showCompileStopped(String message) {
+        setupMusic(null);
         SetupArt.Look look = SetupArt.look();
         if (look != null) {
             GameUi.OutlinedText remove = GameUi.barButton(this, getString(R.string.opt_remove_game), v -> askRemoveGame()),

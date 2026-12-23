@@ -19,6 +19,9 @@ final class MenuMusic {
     private static final int FADE_MS = 400;
     static final float CEILING = 31000f, RELEASE = 2.1e-4f;
 
+    static final AudioAttributes SOUND = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+
     private static Player player;
 
     static File track(String gameDir) {
@@ -50,18 +53,22 @@ final class MenuMusic {
         }
     }
 
-    private static final class Player extends Thread {
+    static final class Player extends Thread {
         private final File file;
+        volatile long at;
         final Level level = new Level();
         private volatile boolean done;
         private volatile long fadeOutMs = -1;
         private volatile AudioTrack track;
 
-        Player(File file, int db) {
+        Player(File file, int db, long from) {
             super("menu-music");
             this.file = file;
+            at = from;
             level.gain = gain(db);
         }
+
+        void fadeOut(long ms) { fadeOutMs = ms; }
 
         void halt() {
             done = true;
@@ -83,14 +90,14 @@ final class MenuMusic {
                 ex.setDataSource(file.getAbsolutePath());
                 MediaFormat f = ex.getTrackFormat(0);
                 ex.selectTrack(0);
+                if (at > 0) ex.seekTo(at, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
                 int rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE), ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
                 codec = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME));
                 codec.configure(f, null, null, 0);
                 codec.start();
                 int mask = ch == 1 ? AudioFormat.CHANNEL_OUT_MONO : AudioFormat.CHANNEL_OUT_STEREO;
                 out = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                        .setAudioAttributes(SOUND)
                         .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(mask).build())
                         .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT), rate * ch / 5))
                         .setTransferMode(AudioTrack.MODE_STREAM).build();
@@ -114,7 +121,8 @@ final class MenuMusic {
                             size = ex.readSampleData(b, 0);
                         }
                         if (size < 0) break;
-                        codec.queueInputBuffer(in, 0, size, Math.max(0, ex.getSampleTime()), 0);
+                        at = Math.max(0, ex.getSampleTime());
+                        codec.queueInputBuffer(in, 0, size, at, 0);
                         ex.advance();
                     }
                     int o = codec.dequeueOutputBuffer(info, 10_000);
@@ -164,7 +172,7 @@ final class MenuMusic {
         if (player != null) return;
         File f = track(a.gameDir());
         if (f == null) return;
-        player = new Player(f, a.prefs.getInt("audio_boost_db", 0));
+        player = new Player(f, a.prefs.getInt("audio_boost_db", 0), 0);
         player.start();
     }
 
@@ -173,7 +181,7 @@ final class MenuMusic {
     }
 
     static synchronized void fadeOut(long ms) {
-        if (player != null) player.fadeOutMs = ms;
+        if (player != null) player.fadeOut(ms);
     }
 
     private static synchronized void stop() {

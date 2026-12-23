@@ -407,6 +407,25 @@ final class GameUi {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
+    static final class MusicIcon extends Drawable {
+        @Override
+        public void draw(Canvas canvas) {
+            boolean on = SetupMusic.playing();
+            android.graphics.Bitmap plate = GameIcons.get(on ? GameIcons.INFO : GameIcons.INFO_OFF), disc = GameIcons.get(on ? GameIcons.MUSIC : GameIcons.MUSIC_OFF);
+            if (plate == null || disc == null) return;
+            Rect b = getBounds();
+            float size = Math.min(b.width(), b.height());
+            drawFit(canvas, plate, b.exactCenterX(), b.exactCenterY(), size, ART);
+            drawFit(canvas, disc, b.exactCenterX(), b.exactCenterY(), size * 0.85f, ART);
+        }
+
+        @Override public int getIntrinsicWidth() { return 100; }
+        @Override public int getIntrinsicHeight() { return 100; }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     static final class GameBand extends Drawable {
         private final String art;
 
