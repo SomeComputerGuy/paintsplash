@@ -13,6 +13,12 @@
 namespace desktop::text_entry {
 namespace {
 
+#ifdef __APPLE__
+constexpr SDL_Keymod kPaste = SDL_KMOD_GUI;
+#else
+constexpr SDL_Keymod kPaste = SDL_KMOD_CTRL;
+#endif
+
 using namespace menu;
 
 struct Request {
@@ -101,7 +107,7 @@ bool key(const SDL_KeyboardEvent& e) {
     case SDLK_HOME: g_caret = 0; break;
     case SDLK_END: g_caret = g_text.size(); break;
     case SDLK_V:
-        if (e.mod & SDL_KMOD_CTRL) {
+        if (e.mod & kPaste) {
             char* clip = SDL_GetClipboardText();
             insert(clip ? clip : "");
             SDL_free(clip);

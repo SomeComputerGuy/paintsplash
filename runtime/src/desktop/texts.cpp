@@ -22,6 +22,11 @@ FontFile font_file(const std::string& language) {
     std::error_code e;
     for (const char* name : {language == "ja" ? "YuGothM.ttc" : "segoeui.ttf", language == "ja" ? "meiryo.ttc" : "arial.ttf", language == "ja" ? "msgothic.ttc" : "tahoma.ttf"})
         if (const std::string file = platform::font_folder() + "/" + name; std::filesystem::exists(file, e)) return {file};
+#elif defined(__APPLE__)
+FontFile font_file(const std::string& language) {
+    std::error_code e;
+    for (const char* name : {language == "ja" ? "\u30D2\u30E9\u30AE\u30CE\u89D2\u30B4\u30B7\u30C3\u30AF W3.ttc" : "Helvetica.ttc", language == "ja" ? "Supplemental/Arial Unicode.ttf" : "Supplemental/Arial.ttf"})
+        if (const std::string file = std::string("/System/Library/Fonts/") + name; std::filesystem::exists(file, e)) return {file};
     return {};
 }
 #else

@@ -51,6 +51,8 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
     info.pLayer = SDL_Metal_GetLayer(window->view);
     return vkCreateMetalSurfaceEXT(instance, &info, nullptr, surface);
 }
+
+bool mailbox_never_tears() { return false; }
 #else
 const char* vulkan_library() {
 #ifdef _WIN32

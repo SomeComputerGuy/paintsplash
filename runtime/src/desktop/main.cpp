@@ -1,5 +1,10 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#ifdef __APPLE__
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #ifdef __linux__
 #include <dlfcn.h>
@@ -44,6 +49,9 @@
 #include "stage.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
+#ifdef __APPLE__
+void run_selftest();
+#endif
 
 namespace fs = std::filesystem;
 
@@ -72,6 +80,22 @@ int fail(const std::string& why) {
 
 #ifdef _WIN32
 std::string folder(const char* name) { return (fs::path(platform::local_folder()) / "Paint Splash" / name).string(); }
+#elif defined(__APPLE__)
+fs::path folder(const char* in_library) {
+    const char* home = getenv("HOME");
+    return fs::path(home && *home ? home : ".") / "Library" / in_library / "Paint Splash";
+}
+
+void log_to(const fs::path& file) {
+    struct stat now{}, nothing{};
+    if (fstat(STDERR_FILENO, &now) != 0 || stat("/dev/null", &nothing) != 0 || now.st_rdev != nothing.st_rdev) return;
+    std::error_code e;
+    fs::create_directories(file.parent_path(), e);
+    const int fd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
+    if (fd < 0) return;
+    dup2(fd, STDERR_FILENO);
+    ::close(fd);
+}
 #else
 std::string folder(const char* variable, const char* below_home) {
     const char* set = getenv(variable);
@@ -106,6 +130,8 @@ const gameid::Build* build_of(const std::string& game) {
     fclose(f);
     return ok ? gameid::by_entry(gameid::entry_of(head)) : nullptr;
 }
+
+std::string release_of(const gameid::Build& build, const std::string& game) { return release::name_of(gameid::dump_release(build.releaseId, gameid::title_id(game))); }
 
 std::string offered(const std::string& release) { return release == "CS-JPN" ? "ja" : release == "CS-EUR" ? "en fr de it es nl pt ru" : "en fr es"; }
 
@@ -242,6 +268,19 @@ int run(int argc, char** argv) {
     std::error_code made;
     fs::create_directories(state, made);
     platform::log_to((state / "log.txt").string());
+#elif defined(__APPLE__)
+    const fs::path data = folder("Application Support"), cache = folder("Caches"), state = folder("Logs");
+    log_to(state / "log.txt");
+    setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
+    setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
+    if (!getenv("PAINTSPLASH_RELEASE")) {
+        options::load((data / "settings").string());
+        const std::string game = a.game.empty() ? kept_game(data) : a.game;
+        if (const gameid::Build* build = build_of(game)) {
+            environment(release_of(*build, game));
+            return platform::start_again(argv, nullptr);
+        }
+    }
 #else
     const fs::path data = folder("XDG_DATA_HOME", ".local/share"), cache = folder("XDG_CACHE_HOME", ".cache"),
                    state = folder("XDG_STATE_HOME", ".local/state");
@@ -311,7 +350,7 @@ int run(int argc, char** argv) {
         unsetenv("PAINTSPLASH_RELEASE");
     }
     const gameid::Build* build = build_of(game);
-    const std::string release = release::name_of(gameid::dump_release(build->releaseId, gameid::title_id(game)));
+    const std::string release = release_of(*build, game);
     const char* now = getenv("PAINTSPLASH_RELEASE");
     if (!now || release != now) {
         environment(release);
@@ -368,6 +407,9 @@ int run(int argc, char** argv) {
         LOG("[boot] game %s, saves %s, caches %s", config::game_dir.c_str(), config::save_dir.c_str(), config::cache_dir.c_str());
         boot_runtime();
         gfx::init();
+#ifdef __APPLE__
+        if (getenv("PAINTSPLASH_SELFTEST")) std::thread(run_selftest).detach();
+#endif
         start_game_thread();
     }).detach();
 
