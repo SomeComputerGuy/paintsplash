@@ -964,8 +964,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (Os.getenv("TU_AUTOTUNE_ALGO") == null) setenv("TU_AUTOTUNE_ALGO", "bandwidth");
             } else if (tuned && d.library.contains("freedreno")) dbg.add("gmem");
             if (a6xx) dbg.add("noubwc");
-            if (gpu.startsWith("Adreno740") && "samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) && d.id.startsWith(GpuDrivers.BUNDLED_PREFIX)
-                    && Os.getenv("FD_DEV_FEATURES") == null) setenv("FD_DEV_FEATURES", "enable_tp_ubwc_flag_hint=1");
+            if (d.id.startsWith(GpuDrivers.BUNDLED_PREFIX) && Os.getenv("FD_DEV_FEATURES") == null && GpuDrivers.needsUbwcHint(this, prefs)) setenv("FD_DEV_FEATURES", "enable_tp_ubwc_flag_hint=1");
             Log.i(TAG, "Turnip on " + (gpu.isEmpty() ? "an unknown GPU" : gpu) + ": TU_DEBUG=" + String.join(",", dbg) + " TU_AUTOTUNE_ALGO=" + Os.getenv("TU_AUTOTUNE_ALGO") + " FD_DEV_FEATURES=" + Os.getenv("FD_DEV_FEATURES"));
             if (!dbg.isEmpty()) setenv("TU_DEBUG", String.join(",", dbg));
         }
