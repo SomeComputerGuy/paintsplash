@@ -285,7 +285,7 @@ final class PadLink {
     /** the game files (files/game) */
     static List<Entry> gameFiles(File base) {
         List<Entry> l = new ArrayList<>();
-        list(new File(base, "game"), "", l);
+        list(Folders.game(base), "", l);
         return l;
     }
 
@@ -293,8 +293,10 @@ final class PadLink {
      * Which game this device has: its title ID and version (game/meta/meta.xml), "" without one. Saves and
      * above all save states (a picture of the game's memory) go only between devices with the same.
      */
-    static String gameId(File base) {
-        File meta = new File(base, "game/meta/meta.xml");
+    static String gameId(File base) { return gameIdIn(Folders.game(base)); }
+
+    static String gameIdIn(File game) {
+        File meta = new File(game, "meta/meta.xml");
         try {
             String x = new String(java.nio.file.Files.readAllBytes(meta.toPath()), java.nio.charset.StandardCharsets.UTF_8);
             java.util.regex.Matcher id = java.util.regex.Pattern.compile("<title_id[^>]*>([0-9A-Fa-f]+)<").matcher(x),
@@ -323,9 +325,9 @@ final class PadLink {
     /** the plain game's save and (`states`) its states (slots 1-5; the last session's stays with its device), paths below files/ */
     static List<Entry> saveFiles(File base, boolean states) {
         List<Entry> l = new ArrayList<>();
-        list(new File(base, "save"), "save/", l);
+        list(Folders.save(base), "save/", l);
         if (!states) return l;
-        File[] stateFiles = new File(base, "states").listFiles((d, n) -> n.matches("slot[1-5]\\.(bin|png)"));
+        File[] stateFiles = Folders.states(base).listFiles((d, n) -> n.matches("slot[1-5]\\.(bin|png)"));
         if (stateFiles != null)
             for (File f : stateFiles) l.add(new Entry("states/" + f.getName(), f.length(), f.lastModified()));
         return l;
@@ -421,7 +423,7 @@ final class PadLink {
 
     static List<Integer> newerSaves(File base, List<Entry> offered) {
         List<Integer> want = new ArrayList<>();
-        long mine = newest(new File(base, "save"), new File(base, "save/mlc")), theirs = -1;
+        long mine = newest(Folders.save(base), new File(Folders.save(base), "mlc")), theirs = -1;
         for (Entry e : offered)
             if (e.path.startsWith("save/") && !e.path.startsWith("save/mlc/")) theirs = Math.max(theirs, e.time);
         boolean save = theirs >= 0 && (mine < 0 || theirs > mine + 1000);
@@ -594,6 +596,7 @@ final class PadLink {
             save |= e.path.startsWith("save/");
             states |= e.path.startsWith("states/");
         }
+        if (save && Folders.custom(Folders.SAVE) || states && Folders.custom(Folders.STATES)) throw new IOException("the saves are in a folder of the player's");
         if (save) {  // the game save as a whole (newerSaves): the current one moves aside, kept once; the received one is it
             File cur = new File(base, "save"), keep = new File(base, "save-before-sync"), in = new File(incoming, "save");
             Backup.deleteTree(keep);

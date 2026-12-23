@@ -1498,11 +1498,30 @@ final class OptionsMenu extends Dialog {
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
         group(R.string.opt_group_files);
         submenu(R.string.opt_check_files, R.string.opt_check_files_hint, "", () -> GameCheck.ask(a, null));
+        pageRow(R.string.folders_title, R.string.folders_hint, "", foldersPage);
         if (MainActivity.safeStart) submenu(R.string.opt_normal_restart, R.string.opt_normal_restart_hint, "", a::askSwitchSafe);
         else submenu(R.string.opt_safe_restart, R.string.opt_safe_restart_hint, "", a::askSwitchSafe);
         group(R.string.opt_group_delete);
         String copy = a.gameCopy();
         deleteRow(R.string.opt_remove_game, (copy.isEmpty() ? "" : copy + "\n") + a.getString(R.string.opt_remove_game_hint), R.string.remove_game_go, a::askRemoveGame);
+    }
+
+    private final Runnable foldersPage = this::fillFolders;
+
+    private void fillFolders() {
+        pageTitle(R.string.folders_title);
+        a.folderMenu = () -> {
+            if (isShowing() && filledPage == foldersPage) fill();
+        };
+        for (int kind = 0; kind < FolderPage.LABELS.length; kind++) {
+            final int k = kind;
+            submenu(a.getString(FolderPage.LABELS[k]), a.folderPage.place(k), "", () -> a.folderPage.show(k));
+        }
+        java.util.List<Object[]> old = Folders.old(a);
+        if (!old.isEmpty()) group(R.string.folder_old);
+        for (Object[] o : old)
+            if ((boolean) o[2]) submenu(a.getString(FolderPage.LABELS[(int) o[0]]), a.getString(R.string.folder_newer_files, a.folderPage.shown((java.io.File) o[1])), "", () -> a.folderPage.changeTo((int) o[0], (java.io.File) o[1]));
+            else deleteRow(FolderPage.LABELS[(int) o[0]], a.folderPage.shown((java.io.File) o[1]), R.string.delete_save_go, () -> a.folderPage.deleteOld((int) o[0], (java.io.File) o[1]));
     }
 
     private void mods() {

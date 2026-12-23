@@ -140,6 +140,7 @@ public final class PadActivity extends Activity {
     // the app's own texts in its menu language, as in the game (MainActivity)
     @Override
     protected void attachBaseContext(android.content.Context base) {
+        Folders.loadOnce(base);
         super.attachBaseContext(AppDensity.wrap(base));
     }
 
@@ -983,7 +984,7 @@ public final class PadActivity extends Activity {
                 }
             }).start();
             long t0 = android.os.SystemClock.uptimeMillis();
-            String err = Native.compileGameFor(new File(baseDir(), "game").getAbsolutePath(), dir.getAbsolutePath(), tvFeatures, tvModel);
+            String err = Native.compileGameFor(Folders.game(baseDir()).getAbsolutePath(), dir.getAbsolutePath(), tvFeatures, tvModel);
             running[0] = false;
             Log.i(TAG, "GamePad: game code for " + name + (err == null ? " compiled" : " not compiled: " + err) + " in "
                     + (android.os.SystemClock.uptimeMillis() - t0) / 1000 + " s");
@@ -1037,7 +1038,7 @@ public final class PadActivity extends Activity {
         List<PadLink.Entry> files = offered;
         String what = getString(kind == PadLink.KIND_GAME ? R.string.pad_what_game : kind == PadLink.KIND_CODE ? R.string.pad_what_code
                                                                                                     : R.string.pad_what_saves);
-        File root = kind == PadLink.KIND_GAME ? new File(baseDir(), "game")
+        File root = kind == PadLink.KIND_GAME ? Folders.game(baseDir())
                   : kind == PadLink.KIND_CODE ? new File(getNoBackupFilesDir(), "codecache-for-other") : baseDir();
         new Thread(() -> {
             long[] last = {0};

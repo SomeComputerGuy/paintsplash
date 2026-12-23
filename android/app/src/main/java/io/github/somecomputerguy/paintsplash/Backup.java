@@ -79,30 +79,34 @@ final class Backup {
      */
     static void export(ContentResolver cr, Uri file, File base, boolean save, boolean states, boolean settings,
                        SharedPreferences prefs) throws IOException {
-        File[] stateFiles = new File(base, "states").listFiles((d, n) -> STATE_FILE.matcher(n).matches());
-        if (save && !holdsSave(new File(base, "save"))) throw new Unreadable("save");
+        File[] stateFiles = Folders.states(base).listFiles((d, n) -> STATE_FILE.matcher(n).matches());
+        if (save && !holdsSave(Folders.save(base))) throw new Unreadable("save");
         if (states && (stateFiles == null || stateFiles.length == 0)) throw new Unreadable("states");
         try (OutputStream raw = cr.openOutputStream(file, "wt")) {
             if (raw == null) throw new IOException("cannot write " + file);
             ZipOutputStream zip = new ZipOutputStream(raw);
             if (save) {
                 zip.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION);
-                zipTree(zip, new File(base, "save"), "save");
+                zipTree(zip, Folders.save(base), "save");
             }
             if (states) {
                 zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
                 for (File f : stateFiles) zipFile(zip, f, "states/" + f.getName());
             }
             if (settings && prefs != null) {
-                java.util.Properties p = new java.util.Properties();
-                for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
-                    Object v = e.getValue(); String tag = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : v instanceof Long ? "l:" : v instanceof Float ? "f:" : null;
-                    if (tag != null && inBackup(e.getKey())) p.setProperty(e.getKey(), tag + v);
-                }
-                zip.putNextEntry(new ZipEntry("settings.properties")); p.store(zip, null); zip.closeEntry();
+                zip.putNextEntry(new ZipEntry("settings.properties")); settings(prefs).store(zip, null); zip.closeEntry();
             }
             zip.finish();
         }
+    }
+
+    static java.util.Properties settings(SharedPreferences prefs) {
+        java.util.Properties p = new java.util.Properties();
+        for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+            Object v = e.getValue(); String tag = v instanceof String ? "s:" : v instanceof Boolean ? "b:" : v instanceof Integer ? "i:" : v instanceof Long ? "l:" : v instanceof Float ? "f:" : null;
+            if (tag != null && inBackup(e.getKey())) p.setProperty(e.getKey(), tag + v);
+        }
+        return p;
     }
 
     static String exportName(Context c, boolean save, boolean states, boolean settings) {
@@ -196,7 +200,7 @@ final class Backup {
     /** Imports from a backup zip in one pass: the game save (if `save`) and the states found (if `states`). */
     static int[] importZip(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
                          SharedPreferences prefs, long gameId) throws IOException {
-        File incoming = new File(base, "save-importing"), dir = new File(base, "states");
+        File incoming = new File(Folders.besideSave(base), "save-importing"), dir = Folders.states(base);
         deleteTree(incoming);
         File user = new File(incoming, "user"), common = new File(incoming, "common");
         if (save && !user.mkdirs()) throw new IOException("cannot create " + user);
@@ -270,7 +274,7 @@ final class Backup {
         return gameId == 0 || java.nio.ByteBuffer.wrap(h, 72, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() == gameId ? STATE_FITS : STATE_OTHER_GAME;
     }
 
-    private static boolean applySettings(java.util.Properties p, SharedPreferences prefs) {
+    static boolean applySettings(java.util.Properties p, SharedPreferences prefs) {
         SharedPreferences.Editor ed = prefs.edit(); Map<String, ?> cur = prefs.getAll();
         for (String k : cur.keySet()) if (inBackup(k) && !MainActivity.keptOnReset(k)) ed.remove(k);
         for (String k : p.stringPropertyNames()) {
@@ -290,7 +294,7 @@ final class Backup {
 
     static int[] restore(ContentResolver cr, Found f, File base, boolean save, boolean states, boolean settings,
                          SharedPreferences prefs, long gameId) throws IOException {
-        File incoming = new File(base, "save-importing");
+        File incoming = new File(Folders.besideSave(base), "save-importing");
         dropStaged(base);
         try {
             int[] skipped = new int[SKIPPED_TEXT.length];
@@ -310,8 +314,8 @@ final class Backup {
     }
 
     private static void dropStaged(File base) {
-        deleteTree(new File(base, "save-importing"));
-        File[] left = new File(base, "states").listFiles((d, n) -> n.endsWith(".importing"));
+        deleteTree(new File(Folders.besideSave(base), "save-importing"));
+        File[] left = Folders.states(base).listFiles((d, n) -> n.endsWith(".importing"));
         if (left != null) for (File f : left) f.delete();
     }
 
@@ -343,15 +347,18 @@ final class Backup {
         }
     }
 
+    private static final java.util.Set<String> SAVE_PARTS = java.util.Set.of("user", "common", "mlc");
     private static final String ASIDE = "save-before-import", REMOVING = "-removing";
     private static final Pattern ASIDE_NAME = Pattern.compile(ASIDE + "(-\\d{8}-\\d{6}(-\\d+)?)?");
 
     private static SimpleDateFormat asideDate() { return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT); }
 
     static List<File> setAside(File base) {
-        File[] in = base.listFiles((d, n) -> ASIDE_NAME.matcher(n).matches());
         List<File> l = new ArrayList<>();
-        if (in != null) for (File f : in) if (holdsSave(f)) l.add(f);
+        for (File where : new java.util.LinkedHashSet<>(java.util.Arrays.asList(Folders.besideSave(base), base))) {
+            File[] in = where.listFiles((d, n) -> ASIDE_NAME.matcher(n).matches());
+            if (in != null) for (File f : in) if (holdsSave(f)) l.add(f);
+        }
         l.sort((a, b) -> Long.compare(setAsideAt(b), setAsideAt(a)));
         return l;
     }
@@ -387,17 +394,25 @@ final class Backup {
         return true;
     }
 
+    private static boolean giveBack(File aside, File save) {
+        String[] in = save.isDirectory() ? aside.list((d, n) -> !SAVE_PARTS.contains(n)) : null;
+        boolean left = false;
+        if (in != null) for (String n : in) left |= new File(save, n).exists() || !new File(aside, n).renameTo(new File(save, n));
+        return left;
+    }
+
     private static boolean nameAside(File base, File last, long at) throws IOException {
-        boolean spare = !holdsSave(last);
+        boolean foreign = giveBack(last, Folders.save(base)), spare = !holdsSave(last);
         for (File f : setAside(base)) spare |= !f.equals(last) && same(f, last);
+        spare &= !foreign;
         if (spare) {
             if (!last.renameTo(tombstone(last))) return false;
             deleteTree(tombstone(last));
             return true;
         }
         String name = ASIDE + "-" + asideDate().format(new Date(at));
-        File to = new File(base, name);
-        for (int i = 2; to.exists(); i++) to = new File(base, name + "-" + i);
+        File to = new File(last.getParentFile(), name);
+        for (int i = 2; to.exists(); i++) to = new File(last.getParentFile(), name + "-" + i);
         return last.renameTo(to);
     }
 
@@ -418,19 +433,19 @@ final class Backup {
     // everything copied: swap the folders
     private static void putSaveInPlace(File base, File incoming) throws IOException {
         syncTree(incoming);
-        File save = new File(base, "save"), keep = new File(base, ASIDE);
+        File save = Folders.save(base), home = save.getParentFile(), keep = new File(home, ASIDE);
         if (keep.exists() && !nameAside(base, keep, setAsideAt(keep))) throw new IOException("cannot keep the save set aside before");
         if (save.exists() && !save.renameTo(keep)) throw new IOException("cannot move the current save aside");
         try {
-            syncDir(base);
+            syncDir(home);
             if (!incoming.renameTo(save)) throw new IOException("cannot put the imported save in place");
-            syncDir(base);
+            syncDir(home);
         } catch (IOException failure) {
             if (!save.exists() && keep.exists()) keep.renameTo(save);
             throw failure;
         }
         try {
-            if (keep.exists() && nameAside(base, keep, System.currentTimeMillis())) syncDir(base);
+            if (keep.exists() && nameAside(base, keep, System.currentTimeMillis())) syncDir(home);
         } catch (IOException stays) {
             android.util.Log.w("paintsplash", "the save set aside stays in " + keep.getName(), stays);
         }
@@ -438,7 +453,7 @@ final class Backup {
 
     /** Copies the found save states over the slots with the same numbers. */
     static int[] importStates(ContentResolver cr, Found f, File base, long gameId) throws IOException {
-        File dir = new File(base, "states");
+        File dir = Folders.states(base);
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         int[] skipped = new int[SKIPPED_TEXT.length];
@@ -512,10 +527,10 @@ final class Backup {
     }
 
     static void recoverSave(File base) throws IOException {
-        File save = new File(base, "save"), keep = new File(base, ASIDE);
+        File save = Folders.save(base), keep = new File(save.getParentFile(), ASIDE);
         if (!save.exists() && keep.exists()) {
             if (!keep.renameTo(save)) throw new IOException("cannot restore the save");
-            syncDir(base);
+            syncDir(save.getParentFile());
         }
     }
 
@@ -535,20 +550,22 @@ final class Backup {
 
     static boolean hasGameFiles(File base, File files, File noBackup) {
         File states = new File(base, "states");
-        String[] saved = states.list((d, n) -> n.endsWith(".bin"));
-        return gameFiles(base, files, noBackup).stream().anyMatch(f -> f.equals(states) ? saved != null && saved.length > 0 : f.exists());
+        String[] saved = Folders.states(base).list((d, n) -> n.endsWith(".bin"));
+        return Folders.custom(Folders.GAME) || gameFiles(base, files, noBackup).stream().anyMatch(f -> f.equals(states) ? saved != null && saved.length > 0 : f.exists());
     }
 
     static List<File> saveFiles(File base) {
         java.util.Set<File> all = new java.util.LinkedHashSet<>();
-        String[] in = base.list();
-        if (in != null)
-            for (String n : in) {
-                if (n.endsWith(REMOVING)) n = n.substring(0, n.length() - REMOVING.length());
-                if (ASIDE_NAME.matcher(n).matches()) all.add(new File(base, n));
-            }
-        all.add(new File(base, "save-importing"));
-        all.add(new File(base, "save"));
+        for (File where : java.util.Arrays.asList(Folders.besideSave(base), base)) {
+            String[] in = where.list();
+            if (in != null)
+                for (String n : in) {
+                    if (n.endsWith(REMOVING)) n = n.substring(0, n.length() - REMOVING.length());
+                    if (ASIDE_NAME.matcher(n).matches()) all.add(new File(where, n));
+                }
+            all.add(new File(where, "save-importing"));
+        }
+        if (!Folders.custom(Folders.SAVE)) all.add(new File(base, "save"));
         return new ArrayList<>(all);
     }
 
@@ -573,25 +590,34 @@ final class Backup {
         }
     }
 
-    static List<String> runRemoval(File base, File files, File noBackup, SharedPreferences prefs, Counter progress) throws IOException {
+    static void cancelRemoval(File noBackup) { new File(noBackup, PENDING_REMOVE).delete(); }
+
+    static List<String> runRemoval(Context c, File base, File files, File noBackup, SharedPreferences prefs, Counter progress) throws IOException {
         String what = pendingRemoval(noBackup);
         List<String> failed = new ArrayList<>();
-        if (REMOVE_SAVE.equals(what)) failed = remove(saveFiles(base), progress);
-        else if (REMOVE_GAME.equals(what)) failed = remove(gameFiles(base, files, noBackup), progress);
+        if (REMOVE_SAVE.equals(what)) {
+            failed = remove(saveFiles(base), progress);
+            if (Folders.custom(Folders.SAVE) && !Folders.emptySave(c)) failed.add(Folders.save(base).getPath());
+        } else if (REMOVE_GAME.equals(what)) {
+            String states = Folders.states(base).getPath();
+            boolean gone = Folders.removeGame(c);
+            failed = remove(gameFiles(base, files, noBackup), progress);
+            if (!gone) failed.add(states);
+        }
         File marker = new File(noBackup, PENDING_REMOVE);
         if (marker.exists() && !marker.delete()) throw new IOException("cannot clear the removal request");
         syncDir(noBackup);
         return failed;
     }
 
-    static void recoverAtStart(File base, File files, File noBackup, File game) {
+    static void recoverAtStart(File base, File files, File noBackup, File game, File unpacking) {
         dropStaged(base);
         List<File> all = new ArrayList<>();
         for (File f : gameFiles(base, files, noBackup)) listTree(tombstone(f), all);
         for (File f : saveFiles(base)) listTree(tombstone(f), all);
         for (File f : all) f.delete();
         deleteTree(SetupArt.root(noBackup));
-        File keep = new File(base, "game-before-extract");
+        File keep = new File(unpacking, "game-before-extract");
         if (game.exists()) deleteTree(keep);
         else if (keep.exists()) keep.renameTo(game);
     }

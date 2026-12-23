@@ -34,8 +34,9 @@ public class GameWidget extends AppWidgetProvider {
 
     private static RemoteViews views(Context context) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.game_widget);
+        Folders.loadOnce(context);
         File base = context.getExternalFilesDir(null);
-        Bitmap art = icon(new File(base != null ? base : context.getFilesDir(), "game/meta/iconTex.tga"));
+        Bitmap art = icon(new File(Folders.game(base != null ? base : context.getFilesDir()), "meta/iconTex.tga"));
         if (art != null) views.setImageViewBitmap(R.id.game_widget_icon, rounded(art));
         Intent play = new Intent(Intent.ACTION_MAIN).setClass(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         views.setOnClickPendingIntent(R.id.game_widget_root, PendingIntent.getActivity(context, 0, play,

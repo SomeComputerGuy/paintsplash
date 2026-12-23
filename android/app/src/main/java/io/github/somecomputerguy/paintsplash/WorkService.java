@@ -31,8 +31,8 @@ public final class WorkService extends Service {
 
     /** The one long job that may run (extraction or compile), shared by every MainActivity instance. */
     static final class Work {
-        static final int EXTRACT = 1, COMPILE = 2;
-        private static int running;                  // EXTRACT, COMPILE or 0
+        static final int EXTRACT = 1, COMPILE = 2, COPY = 3;
+        private static int running;                  // EXTRACT, COMPILE, COPY or 0
         private static long startedAt;               // SystemClock.elapsedRealtime()
         private static volatile boolean cancelled;
         private static int finished;                 // a finished job not yet shown by an activity
@@ -78,7 +78,7 @@ public final class WorkService extends Service {
                     MainActivity a = MainActivity.instance;
                     if (a != null && !a.isDestroyed()) takeFinished(a);
                 });
-            }, kind == EXTRACT ? "extract" : "compile").start();
+            }, kind == EXTRACT ? "extract" : kind == COPY ? "copy" : "compile").start();
             return true;
         }
 
@@ -155,16 +155,16 @@ public final class WorkService extends Service {
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .build();
-        boolean extract = Work.running() == Work.EXTRACT;
-        long[] p = extract ? Native.extractProgress() : Native.compileProgress();
+        boolean extract = Work.running() == Work.EXTRACT, copy = Work.running() == Work.COPY;
+        long[] p = extract ? Native.extractProgress() : copy ? Native.folderProgress() : Native.compileProgress();
         long s = Work.elapsedSeconds();
         String text = p[1] > 0 ? getString(R.string.work_detail, percent(p), s / 60, s % 60)
-                : extract ? "" : getString(R.string.compile_detail_split, s / 60, s % 60);
+                : extract || copy ? "" : getString(R.string.compile_detail_split, s / 60, s % 60);
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(getString(extract ? R.string.work_extracting : R.string.work_compiling))
+                .setContentTitle(getString(extract ? R.string.work_extracting : copy ? R.string.folder_copying : R.string.work_compiling))
                 .setContentText(text)
                 .setProgress(1000, p[1] > 0 ? (int) (p[0] * 1000 / p[1]) : 0, p[1] <= 0)
                 .setOngoing(true)

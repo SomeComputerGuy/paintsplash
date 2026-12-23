@@ -118,6 +118,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
+        Folders.readSettings(base);
         super.attachBaseContext(AppDensity.wrap(base));
         dpi = getResources().getConfiguration().densityDpi;
     }
@@ -182,7 +183,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             ModPacks.writeEnabled(baseDir(), prefs);
             if (Os.getenv("PAINTSPLASH_DUMP_SHADERS") == null) Backup.deleteTree(new File(baseDir(), "shaders"));
             // the game's release (meta.xml) before the library loads: its address constants are worked out then
-            setenv("PAINTSPLASH_RELEASE", PadLink.release(PadLink.gameId(new File(gameDir()).getParentFile())));
+            setenv("PAINTSPLASH_RELEASE", PadLink.release(PadLink.gameIdIn(new File(gameDir()))));
             System.loadLibrary("paintsplash");
             libraryLoaded = true;
         }
@@ -202,13 +203,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // the crash log's app section, kept current while settings change
         CrashLogs.updateInfo(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(crashInfoUpdater);
+        Folders.watchSettings(this);
         String remove = Backup.pendingRemoval(getNoBackupFilesDir());
         if (started) {
             showGame();
             if (gameShown) showsAgain();
             else showCacheLoading(SetupArt.kept(this));
         } else if (restartSafe) Log.i(TAG, "restart in safe mode");
-        else if (remove != null) removeNow(remove.equals(Backup.REMOVE_SAVE));
+        else if (remove != null) {
+            if (foldersReady()) removeNow(remove.equals(Backup.REMOVE_SAVE));
+        }
         else if (safe) startSafe();
         else checkAndStart();
         if (restartSafe) switchSafe(true);
@@ -677,7 +681,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     String gameDir() {
         String extra = debuggable() ? getIntent().getStringExtra("gameDir") : null;
         if (extra != null) return extra;
-        return new File(baseDir(), "game").getAbsolutePath();
+        return Folders.game(baseDir()).getAbsolutePath();
     }
 
     private void applyEnvironment() {
@@ -722,7 +726,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             box.addView(statusLine(t, detail));
             PaintProgressBar bar = new PaintProgressBar(this);
             bar.setMax(1000);
-            workCancel = GameUi.redButton(cardButton(getString(android.R.string.cancel), v -> askStopWork(extract, () -> {}), false));
+            workCancel = GameUi.redButton(cardButton(getString(android.R.string.cancel), v -> askStopWork(extract ? WorkService.Work.EXTRACT : WorkService.Work.COMPILE, () -> {}), false));
             setContentView(bannerScreen(box, workFooter(bar, workCancel)));
             final long t0 = android.os.SystemClock.elapsedRealtime();
             final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -747,15 +751,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
 
-    private void checkAndStart() {
+    final FolderPage folderPage = new FolderPage(this);
+    Runnable folderMenu = () -> {};
+
+    private boolean foldersReady() {
+        Folders.start(this);
+        Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()), unpackingDir());
+        Backup.deleteTree(new File(unpackingDir(), "game-extracting"));
+        try { Backup.recoverSave(baseDir()); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
+        List<Integer> missing = Folders.missing(baseDir());
+        if (missing.isEmpty()) return true;
+        showFoldersMissing(missing);
+        return false;
+    }
+
+    void showFoldersMissing(List<Integer> missing) {
+        Log.i(TAG, "folders not there: " + missing + ", allowed " + Folders.allowed());
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView t = cardText();
+        t.setText(folderPage.missingText(missing));
+        box.addView(t);
+        box.addView(cardButton(getText(R.string.opt_quit), v -> quitApp(), false));
+        box.addView(cardButton(getText(R.string.folder_usual), v -> folderPage.askStandard(missing), false));
+        if (Folders.allowed()) box.addView(cardButton(getText(R.string.folder_try_again), v -> folderPage.tryAgain()));
+        else box.addView(cardButton(getText(R.string.folder_allow), v -> folderPage.askAccess()));
+        setContentView(bannerScreen(box));
+    }
+
+    private File unpackingDir() {
+        File game = new File(gameDir());
+        return Folders.custom(Folders.GAME) && Folders.ours(this, game) ? game.getParentFile() : baseDir();
+    }
+
+    void checkAndStart() {
         if (preview()) return;
         if (WorkService.Work.running() != 0) {  // opened again while extracting or compiling
             showWorkScreen(WorkService.Work.running());
             return;
         }
         if (WorkService.Work.takeFinished(this)) return;
-        Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()));
-        Backup.deleteTree(new File(baseDir(), "game-extracting"));
+        if (!foldersReady()) return;
+        if (Folders.copyWaits()) {
+            folderPage.copy();
+            return;
+        }
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
         String release = problem == null ? release() : "";
         if (!release.equals(prefs.getString("game_release", ""))) {
@@ -795,12 +835,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         java.util.concurrent.Future<SetupArt.Look> art = SetupArt.kept(this);
         installShaderTemplate();
         String failedDriver = applyGpuDriver();
-        try { Backup.recoverSave(base); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
         File play = baseDir();
         dropOldSettings(prefs);
+        setenv("PAINTSPLASH_STATE_DIR", Folders.states(play).getAbsolutePath());
         boolean goOn = leaveState() && hasStates(play);
-        long progress = goOn ? progressTime(new File(play, "save")) : 0;
-        String saveKey = goOn ? Native.saveKey(new File(play, "save").getAbsolutePath()) : "0";
+        long progress = goOn ? progressTime(Folders.save(play)) : 0;
+        String saveKey = goOn ? Native.saveKey(Folders.save(play).getAbsolutePath()) : "0";
         if (goOn) Native.setStartHold(true);
         else if (!safeStart && prefs.contains("start_fresh")) prefs.edit().remove("start_fresh").apply();
         if (!frameGenOn()) {
@@ -812,7 +852,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         packsAsked = ModPacks.loading(base, prefs);
         if (!safeStart) packsLoaded = packsAsked;
         if (!resumed) Native.setPaused(true);
-        Native.start(gameDir(), new File(play, "save").getAbsolutePath(),
+        Native.start(gameDir(), Folders.save(play).getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
         GameIcons.preload(this);
@@ -1522,7 +1562,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8
     static File stateFile(File base, int slot, String ext) {
         String name = slot == 8 ? "last" : slot > 5 ? "auto" + (slot - 5) : "slot" + slot;
-        return new File(new File(base, "states"), name + "." + ext);
+        return new File(Folders.states(base), name + "." + ext);
     }
 
     static boolean hasStates(File base) {
@@ -3125,7 +3165,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + android.os.Environment.DIRECTORY_DOWNLOADS));
     }
 
-    private boolean hasTreePicker() { return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager()) != null; }
+    boolean hasTreePicker() { return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager()) != null; }
 
     private void pickArchiveFolder() { startPicker(inDownload(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)), PICK_ARCHIVE_FOLDER); }
 
@@ -3165,7 +3205,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static long extractSpace;
 
     private boolean extractSpaceShort() {
-        long free = new android.os.StatFs(baseDir().getAbsolutePath()).getAvailableBytes();
+        long free = new android.os.StatFs(unpackingDir().getAbsolutePath()).getAvailableBytes();
         if (extractFiles == null || free >= extractSpace) return false;
         List<String[]> files = extractFiles;
         new GameDialog(this).title(R.string.space_title).message(spaceText(extractSpace, free)).cancelable(false)
@@ -3207,8 +3247,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         runExtraction(fd);
     }
 
+    private void useUnpacked(File game) {
+        if (!game.equals(Folders.game(baseDir())) && Folders.use(this, Folders.GAME, game)) Folders.load(this);
+    }
+
     private void runExtraction(int fd) {
-        File base = baseDir(), work = new File(base, "game-extracting"), game = new File(gameDir());
+        File base = unpackingDir(), work = new File(base, "game-extracting"), game = Folders.in(Folders.GAME, base);
         File keep = new File(base, "game-before-extract");
         askNotifications();
         boolean ok = WorkService.Work.start(this, WorkService.Work.EXTRACT, () -> {
@@ -3221,6 +3265,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (err == null && GameCheck.keepPresent(work, game)) {
                 art.discard();
                 Backup.deleteTree(work);
+                useUnpacked(game);
                 return null;
             }
             if (err == null) {
@@ -3236,6 +3281,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             if (err != null) Native.compileCancel();
             if (err == null) {
+                useUnpacked(game);
                 art.finish(game.getPath());
                 MenuBackground.make(getFilesDir(), game.getPath(), menuCard());
             } else {
@@ -3264,25 +3310,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (focused) workCancel.requestFocus();
     }
 
-    private void showWorkScreen(int kind) { showWorkScreen(kind, this::setContentView); }
+    void showWorkScreen(int kind) { showWorkScreen(kind, this::setContentView); }
 
     private void showWorkScreen(int kind, java.util.function.Consumer<View> show) {
-        boolean extract = kind == WorkService.Work.EXTRACT;
+        boolean extract = kind == WorkService.Work.EXTRACT, copy = kind == WorkService.Work.COPY;
         SetupArt.Look look = SetupArt.look();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
-        t.setText(extract ? R.string.extract_running : R.string.compile_running);
+        t.setText(extract ? R.string.extract_running : copy ? R.string.folder_copying : R.string.compile_running);
         TextView detail = look == null ? cardText() : SetupPage.text(this);
         PaintProgressBar bar = new PaintProgressBar(this);
         bar.setMax(1000);
         Runnable stop = () -> {
             WorkService.Work.markCancelled();
             if (extract) Native.extractCancel();
+            else if (copy) Native.folderStop();
             else Native.compileCancel();
             showStopping();
         };
-        GameUi.OutlinedText cancel = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(extract, stop));
+        GameUi.OutlinedText cancel = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(kind, stop));
         workCancel = cancel;
         View screen;
         if (look == null) {
@@ -3295,7 +3342,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (WorkService.Work.stopping()) showStopping();
         setupMusic(look == null ? null : screen);
-        show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : R.string.compile_info), false));
+        show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : copy ? R.string.folder_copy_info : R.string.compile_info), false));
         SetupArt.awaited(getWindow().getDecorView());
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -3303,12 +3350,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override
             public void run() {
                 if (WorkService.Work.running() != kind || screenRoot != myRoot) return;
-                long[] p = extract ? Native.extractProgress() : Native.compileProgress();
+                long[] p = extract ? Native.extractProgress() : copy ? Native.folderProgress() : Native.compileProgress();
                 long s = WorkService.Work.elapsedSeconds();
                 if (p[1] > 0) {
                     bar.setProgress((int) (p[0] * 1000 / p[1]));
                     detail.setText(getString(R.string.work_detail, WorkService.percent(p), s / 60, s % 60));
-                } else if (!extract) {  // (the first seconds, before the recompiler knows its parts: no "0 of 0")
+                } else if (!extract && !copy) {  // (the first seconds, before the recompiler knows its parts: no "0 of 0")
                     detail.setText(getString(R.string.compile_detail_split, s / 60, s % 60));
                 }
                 musicShown();
@@ -3334,10 +3381,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private GameDialog stopDialog;
 
-    private void askStopWork(boolean extract, Runnable stop) {
+    private void askStopWork(int kind, Runnable stop) {
+        boolean extract = kind == WorkService.Work.EXTRACT, copy = kind == WorkService.Work.COPY;
         if (stopDialog != null && stopDialog.isShowing()) return;
-        stopDialog = new GameDialog(this).title(extract ? R.string.extract_stop_title : R.string.compile_stop_title)
-                .message(extract ? R.string.extract_stop_text : R.string.compile_stop_text)
+        stopDialog = new GameDialog(this).title(extract ? R.string.extract_stop_title : copy ? R.string.folder_stop_title : R.string.compile_stop_title)
+                .message(extract ? R.string.extract_stop_text : copy ? R.string.folder_stop_text : R.string.compile_stop_text)
                 .button(R.string.work_keep_going, null)
                 .button(R.string.work_stop, stop).destructive();
         stopDialog.show();
@@ -3352,6 +3400,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (padCodeArrived && kind == WorkService.Work.COMPILE) {  // stopped for the code a phone made: it is ready now
             padCodeArrived = false;
             checkAndStart();
+            return;
+        }
+        if (kind == WorkService.Work.COPY) {
+            folderPage.copied(err);
             return;
         }
         if (kind == WorkService.Work.EXTRACT) {
@@ -3386,7 +3438,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static final long COMPILE_SPACE = 150L << 20, SETUP_SPACE = 300L << 20;
 
-    private String spaceText(long need, long free) {
+    String spaceText(long need, long free) {
         Log.w(TAG, "[space] " + need / 1048576 + " MB needed, " + free / 1048576 + " MB free");
         return getString(R.string.space_text, need / 1048576, free / 1048576, Math.max(1, (need - free + 1048575) / 1048576));
     }
@@ -3666,14 +3718,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------------ import / export
     // the game save (files/save) and the save states (files/states) to and from a folder the user picks
+    static final int PICK_FOLDER = 14, ALLOW_FOLDERS = 15;
     static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12;
     private boolean exportSave = true, exportStates = true, exportSettings = true;
 
     void backUp() {
         long bytes = 0;
-        File[] files = new File(baseDir(), "states").listFiles((dir, n) -> Backup.STATE_FILE.matcher(n).matches());
+        File[] files = Folders.states(baseDir()).listFiles((dir, n) -> Backup.STATE_FILE.matcher(n).matches());
         if (files != null) for (File f : files) bytes += f.length();
-        String[] saves = new File(baseDir(), "save/user").list();
+        String[] saves = new File(Folders.save(baseDir()), "user").list();
         boolean[] on = {saves != null && saves.length > 0, bytes > 0, true};
         GameDialog d = new GameDialog(this).title(R.string.opt_export);
         if (on[0]) d.toggle(getString(R.string.backup_save), true, v -> on[0] = v);
@@ -3860,7 +3913,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, "progress").start();
     }
 
-    private void withProgress(int message, java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done) {
+    void withProgress(int message, java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done) {
         GameDialog progress = new GameDialog(this).message(message).cancelable(false);
         progress.show();
         new Thread(() -> {
@@ -3913,7 +3966,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             info(getString(R.string.backup_nothing_files));
             return;
         }
-        String[] mine = new File(baseDir(), "save/user").list();
+        String[] mine = new File(Folders.save(baseDir()), "user").list();
         boolean hasSave = mine != null && mine.length > 0;
         boolean[] on = {!f.saveUser.isEmpty() && (!hasSave || slots.isEmpty() && !f.hasSettings), !slots.isEmpty(), f.hasSettings};
         GameDialog d = new GameDialog(this).title(R.string.backup_import_title);
@@ -3964,6 +4017,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PICK_FOLDER || request == ALLOW_FOLDERS) {
+            folderPage.back(request == PICK_FOLDER, result == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
         if (request == PICK_DRIVER) {
             if (result == RESULT_OK && data != null && data.getData() != null) installDriver(data.getData());
             else driverPickDone();  // cancelled: continue (the start after a GPU hang)
@@ -4048,9 +4105,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // the resolution applies to render targets as the game creates them: start a fresh process
-    private void restartApp() { restartApp(false); }
+    void restartApp() { restartApp(false); }
 
-    private void restartFresh() {
+    void restartFresh() {
         prefs.edit().putBoolean("start_fresh", true).commit();
         restartApp();
     }
@@ -4132,7 +4189,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Backup.Counter c = (done, total) -> p.at(getString(R.string.remove_progress, done, total));
             List<String> failed;
             try {
-                failed = Backup.runRemoval(baseDir(), getFilesDir(), getNoBackupFilesDir(), prefs, c);
+                failed = Backup.runRemoval(this, baseDir(), getFilesDir(), getNoBackupFilesDir(), prefs, c);
             } catch (IOException e) {
                 return "!" + e.getMessage();
             }

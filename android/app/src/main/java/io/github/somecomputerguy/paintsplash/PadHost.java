@@ -678,9 +678,10 @@ final class PadHost {
                 return;
             }
             if (r.kind == PadLink.KIND_GAME) {
-                File game = new File(a.gameDir());
+                File game = Folders.in(Folders.GAME, base);
                 Backup.deleteTree(game);
                 boolean ok = receiveDir.renameTo(game);
+                if (ok && Folders.custom(Folders.GAME) && Folders.use(a, Folders.GAME, game)) Folders.load(a);
                 result(r.kind, ok, false);
                 main.post(() -> a.padGameReceived(ok));
             } else {

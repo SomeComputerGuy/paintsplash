@@ -653,7 +653,7 @@ JNI_FN(void, start)(JNIEnv* env, jclass, jstring gameDir, jstring saveDir, jstri
     if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE_DIR"); e && *e) config::cache_dir = e;
     std::string work = jstr(env, workDir);
     mkdir(config::save_dir.c_str(), 0777);  // umask decides: 0770, like the folders the Java side makes
-    open_save_folders_to_group();
+    if (config::save_dir == work + "/save") open_save_folders_to_group();
     mkdir(config::cache_dir.c_str(), 0755);
     // debug output (captures, dumps, trace files) goes to relative paths
     if (!work.empty()) {

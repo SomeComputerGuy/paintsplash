@@ -10,6 +10,24 @@ final class Native {
     static final int STICK_R = 0x00020000, STICK_L = 0x00040000;
 
     static native String checkGame(String gameDir);
+    static native void foldersStart(String list, String base);
+    static native int folderFit(String list, String base, int kind, String to);
+    static native boolean folderUse(String list, String base, int kind, String to);
+    static native boolean folderCopyLater(String list, String base, int kind, String to);
+    static native long[] folderCopyNow(String list, String base);
+    static native long[] folderProgress();
+    static native void folderStop();
+    static native String[] foldersOld(String list, String base);
+    static native boolean folderDropOld(String list, String base, int kind, String at);
+    static native boolean folderEmpty(String list, String base, int kind);
+    static native boolean folderRemoveGame(String list, String base);
+    static native boolean folderRemove(int kind, String at);
+    static native boolean folderOurs(String list, String base, String game);
+    static native String folderBase(int kind, String chosen);
+    static native boolean folderHolds(int kind, String at);
+    static native long folderSize(int kind, String at);
+    static native long folderChanged(int kind, String at);
+    static native boolean folderWrite(String at, byte[] bytes);
     static native void setCrashInfo(String section, String text);
     static native String reportInfo();
     static native String buildCommit();

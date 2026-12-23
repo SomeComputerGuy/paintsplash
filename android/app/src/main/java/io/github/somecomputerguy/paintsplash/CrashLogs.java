@@ -461,7 +461,7 @@ final class CrashLogs {
             }
             w.flush();
             out.closeEntry();
-            if (saves) addSaves(out, new File(d.getParentFile(), "save"), "save/");
+            if (saves) addSaves(out, Folders.save(d.getParentFile()), "save/");
             return zip;
         } catch (java.io.IOException e) {
             android.util.Log.w("paintsplash", "game log: " + e);
