@@ -478,8 +478,10 @@ void use_game_fonts(const std::string& folder) {
 bool has_game_fonts() { return g_game[0] != nullptr; }
 
 const Font& font(Face face, const std::u32string& text) {
-    if (face == kPlain || !g_game[face - 1] || !g_game[face - 1]->covers(text)) return g_system;
-    return *g_game[face - 1];
+    if (face == kPlain) return g_system;
+    for (const Face f : {face, kText})
+        if (g_game[f - 1] && g_game[f - 1]->covers(text)) return *g_game[f - 1];
+    return g_system;
 }
 
 std::vector<std::u32string> wrap(const Font& f, const std::u32string& text, float size, float room) {
