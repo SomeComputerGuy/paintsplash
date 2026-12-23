@@ -35,7 +35,6 @@ void init() {
     queue::init();
     if (getenv("PAINTSPLASH_NO_AUDIO")) return;
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "512");
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, kRate};
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO) || !(g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, render, nullptr))) {
         LOG("[audio] no sound: %s", SDL_GetError());
