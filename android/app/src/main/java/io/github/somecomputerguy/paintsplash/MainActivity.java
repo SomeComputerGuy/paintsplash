@@ -1843,7 +1843,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static boolean anyWayUp(Activity act) {
         if (!(act instanceof MainActivity) || isTv(act) || Displays.second(act, android.view.Display.DEFAULT_DISPLAY) != null) return false;
         android.graphics.Rect r = act.getWindowManager().getMaximumWindowMetrics().getBounds();
-        return Pictures.square(r.width(), r.height()) && AppDensity.large(act);
+        return (Pictures.roomForBoth(r.width(), r.height()) || Pictures.roomForBoth(r.height(), r.width())) && AppDensity.large(act);
     }
 
     static boolean secondDisplay(android.content.Context c, SharedPreferences p) {
@@ -1889,14 +1889,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return Pictures.wanted(secondDisplay() != null, tvDisplay() != null, tvOutput.elsewhere(), drcDisplay.joined(), tvOut, singleSetting(), tvRole(), below());
     }
 
-    private boolean nearlySquare() {
+    private boolean roomForBoth() {
         android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
-        return Pictures.square(r.width(), r.height()) && AppDensity.large(this);
+        return Pictures.roomForBoth(r.width(), r.height()) && AppDensity.large(this);
     }
 
-    boolean bothOffered() { return !safeStart && !tv && !tvOutput.elsewhere() && tvDisplay() == null && secondDisplay() == null && nearlySquare(); }
+    boolean bothOffered() { return !safeStart && !tv && !tvOutput.elsewhere() && tvDisplay() == null && secondDisplay() == null && roomForBoth(); }
 
-    boolean bothSetting() { return prefs.getBoolean("both_below", true); }
+    boolean bothSetting() {
+        android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+        return prefs.getBoolean("both_below", Pictures.bothAtFirst(r.width(), r.height()));
+    }
 
     void setBoth(boolean on) {
         prefs.edit().putBoolean("both_below", on).apply();
@@ -2016,7 +2019,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             sendCutTop();
         }
         int pad = pictures.padWindow(started, resumed), art = pictures.artWindow(started, resumed);
-        boolean both = wanted.padOn == Pictures.BELOW || pictures.padOn == Pictures.BELOW;
+        boolean both = pictures.padOn == Pictures.BELOW || wanted.padOn == Pictures.BELOW && (split || Pictures.leavesOne(Native.gameState));
         if (both != split) {
             split = both;
             if (gameRoot != null) gameRoot.requestLayout();

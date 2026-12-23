@@ -5,7 +5,8 @@ final class Pictures {
     static final int NO_DISPLAY = 0, SECOND = 1, TV = 2, BELOW = 3;
     static final int SINGLE_ON = 1;
     static final int NEEDS_PAD = 4 | 32 | 64;
-    static final float LEAST_SQUARE = 0.8f, MOST_SQUARE = 1.2f;
+    static final int TITLE = 1, READY = 512, KEEPS_ONE = 4 | 16 | 64;
+    static final float LOWER_WIDEST = 3f, LOWER_TALLEST = 1.14f, LEAST_GAME = 0.7f, GOOD_GAME = 0.8f;
 
     final int own, padOn, tv;
     final boolean padJoined, gameJoined;
@@ -28,9 +29,13 @@ final class Pictures {
 
     static boolean second(boolean builtIn, boolean single, boolean onTv) { return builtIn && !single && !onTv; }
 
-    static boolean square(float w, float h) { return w >= h * LEAST_SQUARE && w <= h * MOST_SQUARE; }
+    static boolean roomForBoth(int w, int h) { return gameWidth(w, h) >= LEAST_GAME && w >= (h - gameLines(w, h)) * LOWER_TALLEST; }
 
-    static int gameLines(int w, int h) { return Math.min(h, Math.round(w * 9 / 16f)); }
+    static boolean bothAtFirst(int w, int h) { return gameWidth(w, h) >= GOOD_GAME; }
+
+    private static float gameWidth(int w, int h) { return gameLines(w, h) * 16f / (w * 9f); }
+
+    static int gameLines(int w, int h) { return Math.min(Math.round(w * 9 / 16f), h - (int) Math.ceil(w / LOWER_WIDEST)); }
 
     static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean padJoined, boolean gameJoined, boolean single, int tvRole) {
         return wanted(builtInSecond, tvThere, onTv, padJoined, gameJoined, single, tvRole, false);
@@ -55,6 +60,8 @@ final class Pictures {
         if (!started || was == null || was.one() == wanted.one() || !wasPossible) return wanted;
         return gameDrawsOne == wanted.one() ? wanted : was;
     }
+
+    static boolean leavesOne(int gameState) { return (gameState & TITLE) != 0 || (gameState & READY) != 0 && (gameState & KEEPS_ONE) == 0; }
 
     int padWindow(boolean started, boolean resumed) { return started && (resumed || padOn == BELOW) ? padOn : NO_DISPLAY; }
 
