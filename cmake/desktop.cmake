@@ -23,7 +23,7 @@ include(cmake/own_shaders.cmake)
 file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
 list(FILTER VK_SOURCES EXCLUDE REGEX "/vk_vsync\\.cpp$")
 file(GLOB DESKTOP_SOURCES CONFIGURE_DEPENDS runtime/src/desktop/*.cpp)
-list(APPEND DESKTOP_SOURCES runtime/src/android/input_android.cpp)
+list(APPEND DESKTOP_SOURCES runtime/src/android/input_android.cpp runtime/src/android/game_check.cpp)
 set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${DESKTOP_SOURCES} ${SHARED_GFX_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 add_executable(paintsplash ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES}
                            ${DESKTOP_SOURCES} ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
@@ -47,3 +47,4 @@ endif()
 set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm-linux/install CACHE PATH "LLVM (tools/linux/build-llvm.sh)")
 include(cmake/device_recomp.cmake)
 include(cmake/ffmpeg.cmake)
+include(cmake/ui_assets.cmake)

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_folder">または、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。その場所のまま遊べます。</string>
+    <string name="pc_choose">ゲームのCemuアーカイブ（.wua）か、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。このウィンドウにドロップすることもできます。</string>
+    <string name="pc_not_found">見つかりません：%1$s</string>
+    <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。アーカイブかフォルダをこのウィンドウにドロップしてください。</string>
+    <string name="pc_folder_bad">このフォルダにゲームはありません。code、content、metaのフォルダか、アーカイブ（.wua）が必要です。</string>
+    <string name="pc_incomplete">ゲームに足りないファイルがあるようです。続けられますが、ゲームが止まることがあります。すべてそろったものを使えば直ります。</string>
+    <string name="pc_wrong_game">Wii U用「ペーパーマリオ カラースプラッシュ」ではないか、Paint Splashで遊べないバージョンです。</string>
+    <string name="pc_not_wua">このファイルはCemuアーカイブ（.wua）ではありません。</string>
+    <string name="pc_cannot_write">ゲームファイルを%1$sに書き込めませんでした。空き容量を確認してください。</string>
+    <string name="pc_wua_bad">このアーカイブは壊れているか、途中までしかありません。もう一度作るかコピーして、ここで選んでください。</string>
+    <string name="pc_extract_info">ゲームをPaint Splash用にこのパソコンへコピーしています。この作業は一度だけです。\n\n待っている間は、ほかのソフトを使えます。このウィンドウを閉じても、次回は続きから再開します。</string>
+    <string name="pc_running">Paint Splashはすでに起動しています。</string>
+    <string name="pc_no_vulkan">Vulkanに対応したグラフィックドライバが見つかりません。グラフィックカードのドライバを入れるか新しくしてから、もう一度Paint Splashを起動してください。</string>
+    <string name="pc_no_code">ゲームのプログラムを読み込めませんでした。</string>
+</resources>

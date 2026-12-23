@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_folder">Oder wähle den Ordner deines Spiels mit den Ordnern code, content und meta. Es wird von dort gespielt.</string>
+    <string name="pc_choose">Wähle ein Cemu-Archiv deines Spiels (.wua) oder den Ordner deines Spiels mit den Ordnern code, content und meta. Du kannst es auch auf dieses Fenster ziehen.</string>
+    <string name="pc_not_found">Nicht gefunden: %1$s</string>
+    <string name="pc_no_chooser">Die Dateiauswahl konnte nicht geöffnet werden. Zieh stattdessen das Archiv oder den Ordner auf dieses Fenster.</string>
+    <string name="pc_folder_bad">In diesem Ordner ist kein Spiel. Nötig sind die Ordner code, content und meta oder ein Archiv (.wua).</string>
+    <string name="pc_incomplete">Das ist wahrscheinlich eine unvollständige Kopie des Spiels. Du kannst fortfahren, aber das Spiel kann abstürzen. Eine vollständige Kopie behebt das.</string>
+    <string name="pc_wrong_game">Das ist nicht Paper Mario: Color Splash für Wii U oder keine Version, die Paint Splash spielen kann.</string>
+    <string name="pc_not_wua">Diese Datei ist kein Cemu-Archiv (.wua).</string>
+    <string name="pc_cannot_write">Die Spieldateien konnten nicht nach %1$s geschrieben werden. Prüfe den freien Speicher.</string>
+    <string name="pc_wua_bad">Dieses Archiv ist beschädigt oder unvollständig. Erstelle oder kopiere es neu und wähle es dann hier aus.</string>
+    <string name="pc_extract_info">Dein Spiel wird für Paint Splash auf diesen Computer kopiert. Das ist nur einmal nötig.\n\nDu kannst solange andere Programme benutzen. Wenn du dieses Fenster schließt, geht es beim nächsten Mal an derselben Stelle weiter.</string>
+    <string name="pc_running">Paint Splash läuft bereits.</string>
+    <string name="pc_no_vulkan">Es wurde kein Grafiktreiber mit Vulkan gefunden. Installiere oder aktualisiere den Treiber deiner Grafikkarte und starte Paint Splash dann erneut.</string>
+    <string name="pc_no_code">Das Programm des Spiels konnte nicht gelesen werden.</string>
+</resources>

@@ -6,7 +6,7 @@ ExternalProject_Add(ffmpeg_build
   URL_HASH SHA256=ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da
   CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=${FFMPEG_DIR} --cc=${CMAKE_C_COMPILER} --enable-shared --disable-static --disable-autodetect
                     --disable-programs --disable-doc --disable-debug --disable-avdevice --disable-avfilter --disable-avformat
-                    --disable-swscale --disable-swresample --disable-everything --enable-decoder=h264
+                    --disable-swscale --disable-swresample --disable-everything --enable-decoder=h264,webp
   BUILD_COMMAND make -j8
   INSTALL_COMMAND make install
   BUILD_BYPRODUCTS ${FFMPEG_LIBS})

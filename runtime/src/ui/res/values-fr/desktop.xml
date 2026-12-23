@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_folder">Ou choisissez le dossier de votre jeu, avec les dossiers code, content et meta. Le jeu est lancé depuis cet endroit.</string>
+    <string name="pc_choose">Choisissez une archive Cemu de votre jeu (.wua) ou le dossier de votre jeu, avec les dossiers code, content et meta. Vous pouvez aussi les déposer sur cette fenêtre.</string>
+    <string name="pc_not_found">Introuvable : %1$s</string>
+    <string name="pc_no_chooser">Impossible d\'ouvrir le sélecteur de fichiers. Déposez plutôt l\'archive ou le dossier sur cette fenêtre.</string>
+    <string name="pc_folder_bad">Ce dossier ne contient aucun jeu. Il faut les dossiers code, content et meta, ou une archive (.wua).</string>
+    <string name="pc_incomplete">C\'est sans doute une copie incomplète du jeu. Vous pouvez continuer, mais le jeu peut planter. Une copie complète règle le problème.</string>
+    <string name="pc_wrong_game">Ce n\'est pas Paper Mario: Color Splash pour Wii U, ou pas une version que Paint Splash peut lancer.</string>
+    <string name="pc_not_wua">Ce fichier n\'est pas une archive Cemu (.wua).</string>
+    <string name="pc_cannot_write">Impossible d\'écrire les fichiers du jeu dans %1$s. Vérifiez l\'espace libre.</string>
+    <string name="pc_wua_bad">Cette archive est endommagée ou incomplète. Recréez-la ou copiez-la à nouveau, puis choisissez-la ici.</string>
+    <string name="pc_extract_info">Votre jeu est copié sur cet ordinateur pour Paint Splash. Cela ne se fait qu\'une seule fois.\n\nVous pouvez utiliser d\'autres programmes en attendant. Si vous fermez cette fenêtre, la copie reprendra la prochaine fois là où elle s\'est arrêtée.</string>
+    <string name="pc_running">Paint Splash est déjà lancé.</string>
+    <string name="pc_no_vulkan">Aucun pilote graphique avec Vulkan n\'a été trouvé. Installez ou mettez à jour le pilote de votre carte graphique, puis relancez Paint Splash.</string>
+    <string name="pc_no_code">Impossible de lire le programme du jeu.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_folder">O elige la carpeta de tu juego, con las carpetas code, content y meta. Se juega desde donde está.</string>
+    <string name="pc_choose">Elige un archivo de Cemu de tu juego (.wua) o la carpeta de tu juego, con las carpetas code, content y meta. También puedes soltarlo en esta ventana.</string>
+    <string name="pc_not_found">No se ha encontrado: %1$s</string>
+    <string name="pc_no_chooser">No se pudo abrir el selector de archivos. Suelta el archivo o la carpeta en esta ventana.</string>
+    <string name="pc_folder_bad">En esta carpeta no hay ningún juego. Necesita las carpetas code, content y meta, o un archivo .wua.</string>
+    <string name="pc_incomplete">Probablemente es una copia incompleta del juego. Puedes continuar, pero el juego puede cerrarse. Una copia completa lo soluciona.</string>
+    <string name="pc_wrong_game">Esto no es Paper Mario: Color Splash para Wii U, o no es una versión que Paint Splash pueda ejecutar.</string>
+    <string name="pc_not_wua">Este archivo no es un archivo de Cemu (.wua).</string>
+    <string name="pc_cannot_write">No se pudieron escribir los archivos del juego en %1$s. Comprueba el espacio libre.</string>
+    <string name="pc_wua_bad">Este archivo está dañado o incompleto. Créalo o cópialo de nuevo y elígelo aquí.</string>
+    <string name="pc_extract_info">Estamos copiando tu juego en este ordenador para Paint Splash. Solo hay que hacerlo una vez.\n\nMientras tanto, puedes usar otros programas. Si cierras esta ventana, la próxima vez seguirá donde se quedó.</string>
+    <string name="pc_running">Paint Splash ya se está ejecutando.</string>
+    <string name="pc_no_vulkan">No se encontró ningún controlador gráfico con Vulkan. Instala o actualiza el controlador de tu tarjeta gráfica y vuelve a iniciar Paint Splash.</string>
+    <string name="pc_no_code">No se pudo leer el programa del juego.</string>
+</resources>

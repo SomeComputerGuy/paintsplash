@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_folder">Или выберите папку игры с папками code, content и meta. Игра запускается прямо оттуда.</string>
+    <string name="pc_choose">Выберите архив Cemu вашей игры (.wua) или папку игры с папками code, content и meta. Их также можно перетащить в это окно.</string>
+    <string name="pc_not_found">Не найдено: %1$s</string>
+    <string name="pc_no_chooser">Не удалось открыть выбор файлов. Перетащите архив или папку в это окно.</string>
+    <string name="pc_folder_bad">В этой папке нет игры. Нужны папки code, content и meta или архив (.wua).</string>
+    <string name="pc_incomplete">Вероятно, это неполная копия игры. Можно продолжить, но игра может закрываться со сбоем. Полная копия это исправит.</string>
+    <string name="pc_wrong_game">Это не Paper Mario: Color Splash для Wii U или версия, которую Paint Splash не поддерживает.</string>
+    <string name="pc_not_wua">Этот файл не является архивом Cemu (.wua).</string>
+    <string name="pc_cannot_write">Не удалось записать файлы игры в %1$s. Проверьте свободное место.</string>
+    <string name="pc_wua_bad">Этот архив повреждён или неполный. Создайте или скопируйте его заново и выберите здесь.</string>
+    <string name="pc_extract_info">Ваша игра копируется на этот компьютер для Paint Splash. Это нужно сделать только один раз.\n\nПока можно пользоваться другими программами. Если закрыть это окно, в следующий раз копирование продолжится с того же места.</string>
+    <string name="pc_running">Paint Splash уже запущен.</string>
+    <string name="pc_no_vulkan">Не найден графический драйвер с поддержкой Vulkan. Установите или обновите драйвер видеокарты и снова запустите Paint Splash.</string>
+    <string name="pc_no_code">Не удалось прочитать программу игры.</string>
+</resources>

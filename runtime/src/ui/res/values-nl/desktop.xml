@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld.</string>
+    <string name="pc_choose">Kies een Cemu-archief van je spel (.wua) of de map van je spel, met de mappen code, content en meta. Je kunt het ook op dit venster slepen.</string>
+    <string name="pc_not_found">Niet gevonden: %1$s</string>
+    <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend. Sleep in plaats daarvan het archief of de map op dit venster.</string>
+    <string name="pc_folder_bad">In deze map staat geen spel. Nodig zijn de mappen code, content en meta, of een archief (.wua).</string>
+    <string name="pc_incomplete">Dit is waarschijnlijk een onvolledige kopie van het spel. Je kunt doorgaan, maar het spel kan crashen. Een volledige kopie lost dit op.</string>
+    <string name="pc_wrong_game">Dit is niet Paper Mario: Color Splash voor Wii U, of geen versie die Paint Splash kan spelen.</string>
+    <string name="pc_not_wua">Dit bestand is geen Cemu-archief (.wua).</string>
+    <string name="pc_cannot_write">De spelbestanden konden niet naar %1$s worden geschreven. Controleer de vrije opslag.</string>
+    <string name="pc_wua_bad">Dit archief is beschadigd of onvolledig. Maak of kopieer het opnieuw en kies het dan hier.</string>
+    <string name="pc_extract_info">Je spel wordt voor Paint Splash naar deze computer gekopieerd. Dat hoeft maar één keer.\n\nJe kunt intussen andere programma\'s gebruiken. Als je dit venster sluit, gaat het de volgende keer verder waar het was gebleven.</string>
+    <string name="pc_running">Paint Splash is al gestart.</string>
+    <string name="pc_no_vulkan">Er is geen grafisch stuurprogramma met Vulkan gevonden. Installeer of vernieuw het stuurprogramma van je grafische kaart en start Paint Splash dan opnieuw.</string>
+    <string name="pc_no_code">Het programma van het spel kon niet worden gelezen.</string>
+</resources>
