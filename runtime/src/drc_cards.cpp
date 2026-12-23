@@ -79,6 +79,7 @@ enum class Kind { Other, Parts, TopBar, Cursor, Whole, Shapes, Page };
 Kind kind_of(uint32_t layout) {
     static const struct { const char* file; Kind kind; } kFiles[] = {
         {"Fld/PanelLayoutDRC.bfres", Kind::Parts}, {"Fld/Tab.bfres", Kind::TopBar}, {"Btl/CurPnl.bfres", Kind::Cursor},
+        {"Town/ShopLayoutDrc.bfres", Kind::Parts}, {"Town/CurSell.bfres", Kind::Cursor},
         {"Btl/LayoutDrc.bfres", Kind::Parts}, {"Btl/AC.bfres", Kind::Shapes},
         {"Btl/WarningEff.bfres", Kind::Shapes}, {"Btl/WarningKMK.bfres", Kind::Shapes}, {"Btl/WarningSand.bfres", Kind::Shapes},
         {"Fld/StatusBg.bfres", Kind::Page}, {"Fld/ItemBg.bfres", Kind::Page}, {"Fld/BtnItemList.bfres", Kind::Page},
@@ -167,7 +168,7 @@ float on_swap(bool on, float width, float height) {
     const bool in_menu = field.shown && (cards || width < height * card_layout::kGameAspect);
     const bool in_list = drc_lists::shown() && !drc_screen::other_now() && width < height * card_layout::kGameAspect;
     const bool wanted = sized && (in_menu || in_list || drc_screen::battle_now());
-    if (wanted) g_view = in_menu ? View::Menu : View::Battle;
+    if (wanted) g_view = in_menu || in_list ? View::Menu : View::Battle;
     g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
     set_row(wanted ? g_view : View::Battle);
@@ -185,7 +186,7 @@ bool whole() { return g_whole; }
 HLE(drc_cards, Layout) {
     Kind kind = kind_of(c->r[29]);
     if (kind == Kind::Shapes) drc_shapes::fit(c->r[3], g_part, g_backdrop);
-    if (kind == Kind::Other) drc_lists::place(c->r[29], c->r[3], c->r[1] + 0x40, g_active ? g_part : Scale{});
+    if (kind == Kind::Other || kind == Kind::Parts) drc_lists::place(c->r[29], c->r[3], c->r[1] + 0x40, g_active ? g_part : Scale{});
     if (kind == Kind::Page) place_page(c->r[1] + 0x40, c->r[29], c->r[3]);
     if (!g_active) return;
     if (kind == Kind::Cursor || kind == Kind::Whole) scale_rows(c->r[1] + 0x40, kind == Kind::Cursor ? g_card : g_part);

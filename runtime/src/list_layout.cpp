@@ -47,6 +47,13 @@ std::vector<Piece> button(Scale part) {
 
 std::vector<Piece> shop_paper(Scale part) { return longer({}, 200, part); }
 
+std::vector<Piece> selling_paper(Scale part) {
+    std::vector<Piece> pieces = shop_paper(part);
+    for (Piece& p : pieces)
+        for (card_layout::Corner& c : p) c.at = card_layout::place_in_top_bar({1, part.y}, c.at);
+    return pieces;
+}
+
 std::vector<Piece> shop_board(Scale part) { return longer({.half_height = kBoard / 2, .pattern = 40, .periods = 3}, 145, part); }
 
 std::vector<Piece> gallery_paper(Scale part) { return longer({.pattern = 62}, 200, part); }

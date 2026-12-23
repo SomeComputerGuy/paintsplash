@@ -23,8 +23,10 @@ constexpr Drawing kButton[] = {{"pBtn__MtBtn", list_layout::button}, {"Sdw__MtSd
 constexpr Pose kThing[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_Icon", {19, 3}, {1.5f, 1.5f}},
                            {"InfoGrop", {-20, 18}}, {"l_Price", {0, 0}, {1.4f, 1.4f}}, {"SRTBar", {44, -14}}, {"pTxt", {34, 2}, {1.12f, 1.12f}}};
 
+constexpr Drawing kSellingSheets[] = {{"PnlBg__MtBg", list_layout::selling_paper}};
+
 enum Slot { kPageSlots = 0, kRowSlots = 4, kCoverSlots = 8 };
-enum class Kind { Page, Row, Cursor, Guide, Cover };
+enum class Kind { Page, Row, Cursor, Guide, Cover, Backdrop };
 
 struct File {
     const char* name;
@@ -36,6 +38,7 @@ struct File {
 };
 constexpr File kFiles[] = {
     {"Town/TwistLayoutDRC.", Kind::Page, 0, kPageSlots, kShopSheets, kMiddle},
+    {"Town/ShopLayoutDrc.", Kind::Backdrop, 0, kPageSlots, kSellingSheets, {}},
     {"Town/BtnTwistList.", Kind::Row, list_layout::kShopList, kRowSlots, kButton, kThing},
     {"Town/WarpCur.", Kind::Cursor, 0, 0, {}, {}},
     {"Cmn/TxtLookGuide.", Kind::Guide, 0, 0, {}, {}},
@@ -68,11 +71,12 @@ float grown(Scale part) { return (list_layout::size(part) - 1) / (list_layout::k
 void place(uint32_t layout, uint32_t model, uint32_t matrix, Scale part) {
     const File* file = file_of(layout);
     if (!file) return;
-    if (file->kind == Kind::Page) g_shown = true;
+    if (file->kind == Kind::Page || file->kind == Kind::Backdrop) g_shown = true;
     if (!(part.y < 1)) part = {};
     const bool row = file->kind == Kind::Row;
     const float amount = row ? grown(part) : list_layout::extra(part);
     drc_shapes::draw(model, file->slot, file->drawings, part);
+    if (file->kind == Kind::Backdrop) return;
     if (row) {
         const uint32_t kind = drc_shapes::file_of(model);
         auto known = std::find_if(g_rows.begin(), g_rows.end(), [&](const Posed& r) { return r.file == file; });

@@ -14,6 +14,7 @@ float place(float list, card_layout::Scale part, float y);
 
 std::vector<card_layout::Piece> button(card_layout::Scale part);
 std::vector<card_layout::Piece> shop_paper(card_layout::Scale part);
+std::vector<card_layout::Piece> selling_paper(card_layout::Scale part);
 std::vector<card_layout::Piece> shop_board(card_layout::Scale part);
 std::vector<card_layout::Piece> gallery_paper(card_layout::Scale part);
 std::vector<card_layout::Piece> gallery_board(card_layout::Scale part);
