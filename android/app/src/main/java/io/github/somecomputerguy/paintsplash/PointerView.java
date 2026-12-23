@@ -14,7 +14,7 @@ final class PointerView extends View {
     private final RectF picture = new RectF();
     private boolean shown, down;
     private float u, v;
-    private float[] choice;
+    private float[] choice, place;
 
     PointerView(Context c) { super(c); }
 
@@ -27,6 +27,8 @@ final class PointerView extends View {
         invalidate();
     }
 
+    void setPlace(float[] at) { place = at; }
+
     void setChoice(float[] box) {
         if (box == null && choice == null) return;
         choice = box;
@@ -36,8 +38,11 @@ final class PointerView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (!shown && choice == null) return;
-        picture.set(0, 0, getWidth(), getHeight());
-        ControlsView.fitPicture(picture);
+        if (place != null) picture.set(place[0], place[1], place[0] + place[2], place[1] + place[3]);
+        else {
+            picture.set(0, 0, getWidth(), getHeight());
+            ControlsView.fitPicture(picture);
+        }
         if (choice != null) corners(canvas, picture, choice);
         if (shown) mark(canvas, picture, down, u, v);
     }

@@ -1832,8 +1832,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.settingsWanted();
         updateDrcDisplay();
         updateLayout();
-        if (controls != null) cutLine((Native.gameState & Native.STATE_CUT_LINE) != 0);
-        if (controls != null && controls.touchPage(touchPage())) applyControlsAppearance();
+        if (controls != null) {
+            boolean line = (Native.gameState & Native.STATE_CUT_LINE) != 0;
+            cutLine(line);
+            if (controls.touchPage(touchPage())) applyControlsAppearance();
+        }
     }
 
     int drcShape() { return shapeHere(SafeStart.used("drc_shape", drcShapeSetting())); }
@@ -2015,20 +2018,31 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pointerX = mapper.rx + mapper.keyRX() + (padHost != null ? padAxis(padHost.rx) : 0);
         pointerY = mapper.ry + mapper.keyRY() + (padHost != null ? padAxis(padHost.ry) : 0);
         pointerDown = (b & Native.A) != 0;
-        pointerWalk = StickPointer.moves(lx, ly) || (b & (Native.UP | Native.DOWN | Native.LEFT | Native.RIGHT)) != 0;
-        if (pointer.line && Math.hypot(lx, ly) > Math.hypot(pointerX, pointerY)) {
+        int dirs = b & (Native.UP | Native.DOWN | Native.LEFT | Native.RIGHT);
+        pointerWalk = StickPointer.moves(lx, ly) || dirs != 0;
+        pointer.pad = pointer.line && dirs != 0;
+        if (pointer.pad) {
+            pointerX = ((dirs & Native.RIGHT) != 0 ? 1 : 0) - ((dirs & Native.LEFT) != 0 ? 1 : 0);
+            pointerY = ((dirs & Native.UP) != 0 ? 1 : 0) - ((dirs & Native.DOWN) != 0 ? 1 : 0);
+        } else if (pointer.line && Math.hypot(lx, ly) > Math.hypot(pointerX, pointerY)) {
             pointerX = lx;
             pointerY = ly;
         }
-        if (StickPointer.moves(pointerX, pointerY) && pointerAllowed()) runPointer();
+        if ((StickPointer.moves(pointerX, pointerY) || pointer.line && pointerDown) && pointerAllowed()) runPointer();
+        if (pointer.steers(pointerWalk)) {
+            b &= ~dirs;
+            lx = ly = 0;
+        }
         Native.setPad(pointer.buttons(b), lx, ly, rx, ry);
     }
 
     private final StickPointer pointer = new StickPointer();
     private float pointerX, pointerY;
-    private boolean pointerDown, pointerWalk, pointerRuns;
+    private boolean pointerDown, pointerWalk, pointerRuns, fingerBelow;
 
-    private boolean pointerAllowed() { return started && resumed && padShown && !screenRemote() && !micHint.shown() && topDialog() == null; }
+    private boolean lineBelow() { return pointer.line && !padShown && drcOnOwnDisplay(); }
+
+    private boolean pointerAllowed() { return started && resumed && (padShown || lineBelow()) && !screenRemote() && !micHint.shown() && topDialog() == null; }
 
     private void runPointer() {
         if (pointerRuns) return;
@@ -2038,20 +2052,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void cutLine(boolean on) {
         if (on == pointer.line) return;
-        pointer.line(on, on && controllerConnected() && !controls.controlsVisible() ? Native.cutStart() : null);
+        pointer.auto = on && (controllerConnected() || padHost != null && padHost.connected()) && !controls.controlsVisible();
+        pointer.line(on, pointer.auto ? Native.cutStart() : null);
+        pushInput();
         runPointer();
     }
 
     private void pointerFrame(long nanos) {
         boolean shown = pointer.visible, was = pointer.down;
+        float x = pointer.x, y = pointer.y;
+        if (pointer.line) pointer.home(fingerBelow ? null : Native.cutStart());
         if (pointerAllowed()) pointer.step(nanos / 1000000, pointerX, pointerY, pointerDown, pointerWalk);
         else pointer.hide();
-        float[] start = was && !pointer.down && pointer.line ? Native.cutStart() : null;
-        if (start != null) pointer.put(start);
-        if (pointer.down || was) Native.setDrcTouch(pointer.down, pointer.x, pointer.y);
-        boolean there = tvShows() && putDown();
-        controls.setPointer(pointer.visible && !there, pointer.down, pointer.x, pointer.y);
-        tvOutput.setPointer(pointer.visible && there, pointer.down, pointer.x, pointer.y);
+        if (pointer.down || was) Native.setDrcTouch(pointer.down, pointer.down ? pointer.x : x, pointer.down ? pointer.y : y);
+        boolean there = tvShows() && putDown(), below = lineBelow();
+        controls.setPointer(pointer.visible && !there && !below, pointer.down, pointer.x, pointer.y);
+        tvOutput.setPointer(pointer.visible && there && !below, pointer.down, pointer.x, pointer.y);
+        if (drcDisplay != null) drcDisplay.setPointer(pointer.visible && below && !fingerBelow, pointer.down, pointer.x, pointer.y);
         pointerRuns = resumed && pointer.runs();
         if (pointer.visible != shown || pointer.down != was) pushInput();
         if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
@@ -2059,6 +2076,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void touchBelow(boolean down, float x, float y) {
         if (controls == null) return;
+        fingerBelow = down;
         boolean cut = cutOnTop();
         if (cut) {
             float[] start = down || !pointer.line ? null : Native.cutStart();

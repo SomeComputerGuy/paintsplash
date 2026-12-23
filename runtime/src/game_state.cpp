@@ -72,7 +72,7 @@ uint32_t read() {
         else if ((s & kOffTv) && ok(ui, 0x2000) && (ld32(ui + 0x1F34) & 0x10000) && drc_screen::cards_now()) s |= kCardsLeaving;
     }
     if (ld32(kCutoutOn) & ~ld32(kCutoutOff) & 0x100) s |= kCutout;
-    if ((s & (kCutout | kOffTv)) == (kCutout | kOffTv) && cut_step()) s |= kCutLine;
+    if ((s & kCutout) && cut_step()) s |= kCutLine;
     return s;
 }
 
@@ -80,7 +80,7 @@ void on_swap() {
     g_frames.fetch_add(1, std::memory_order_relaxed);
     uint32_t s = read();
     if (settings_button::on_swap(s)) s |= kSettings;
-    if (cut_top::next().parts & cut_top::kTop) s |= cut_step() ? kCutTop | kCutLine : kCutTop;
+    if (cut_top::next().parts & cut_top::kTop) s |= kCutTop;
     if (drc_fade::next()) s |= kFading;
     if (settings_button::scene() == 'C') s |= kWorldMap;
     uint32_t before = g_now.exchange(s, std::memory_order_relaxed);
