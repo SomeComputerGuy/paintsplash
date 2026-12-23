@@ -35,13 +35,15 @@ class SettingsView {
 public:
     std::vector<Tab> tabs;
     std::string quit, back;
-    std::function<void()> on_quit, on_close;
+    std::function<void()> on_quit, on_close, on_info;
+    std::vector<Peeker> peekers;
     float text_scale = 1;
     bool bare = false;
 
     void start(int tab);
     int tab() const { return tab_; }
     void refill();
+    void peek();
     void open(Rows page);
     void ask(SetupPage question, std::function<void(int)> answer);
     void say(SetupPage message);
@@ -67,6 +69,8 @@ private:
     float row_height(const Row& row, float width) const;
     void draw_row(Canvas& c, const GameArt& art, const Row& row, const Place& at, bool focused, float seconds) const;
     void draw_value(Canvas& c, const GameArt& art, Rect at, const std::string& text, bool left, bool right, bool focused, bool down, float dim = 1) const;
+    float top_of(int row) const;
+    void draw_peekers(Canvas& c, Rect page, float unit) const;
     void draw_tabs(Canvas& c, const GameArt& art, Rect page, float height);
     void draw_foot(Canvas& c, const GameArt& art, Rect page, float height, float cell);
     float px(float v) const { return v * px_; }
@@ -83,11 +87,17 @@ private:
     std::vector<Row> rows_;
     std::vector<Place> places_;
     std::vector<Rect> tab_at_;
-    Rect foot_at_[2], view_;
+    std::vector<float> heights_;
+    Rect foot_at_[2], view_, info_at_;
+    struct Peek {
+        size_t who = 0;
+        float at = 0;
+    } peek_[2];
+    float peek_from_ = 0, heights_for_ = 0;
     float px_ = 1, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
     float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
     int slide_way_ = 0;
-    bool held_ = false, dragged_ = false, asking_ = false, reveal_ = false;
+    bool on_info_ = false, held_ = false, dragged_ = false, asking_ = false, reveal_ = false;
     SetupPage question_;
     SetupView dialog_;
     std::function<void(int)> answer_;

@@ -80,6 +80,17 @@ void Canvas::image(ImagePtr image, Rect from, Rect to, Color tint) {
     quad(image, {from.x / w, from.y / h, from.w / w, from.h / h}, to, tint, tint);
 }
 
+void Canvas::turned(ImagePtr image, float x, float y, float w, float h, float degrees, bool mirrored) {
+    if (!image) return;
+    while (image->w >= 2 * w && image->smaller()) image = image->smaller();
+    const float angle = degrees * 3.14159265f / 180, cs = std::cos(angle), sn = std::sin(angle);
+    std::vector<Vertex>& out = batch(image, clips_.back());
+    for (const int i : {0, 1, 2, 1, 3, 2}) {
+        const float u = (float)(i & 1), v = (float)(i >> 1), dx = (u - 0.5f) * w, dy = (v - 0.5f) * h;
+        out.push_back({x + dx * cs - dy * sn, y + dx * sn + dy * cs, mirrored ? 1 - u : u, v, kWhite});
+    }
+}
+
 void Canvas::nine(const NinePatch& p, Rect to, float scale, Color tint) {
     if (!p.image) return;
     const float w = (float)p.image->w, h = (float)p.image->h;

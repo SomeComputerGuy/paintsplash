@@ -11,6 +11,7 @@
 #include <mutex>
 
 #include "../android/game_check.h"
+#include "../build_info.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -25,6 +26,8 @@
 #include "rows.h"
 #include "sdl_painter.h"
 #include "text_entry.h"
+
+extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
 
 namespace desktop::menu {
 
@@ -55,6 +58,7 @@ struct Check {
 
 std::string g_game, g_folder, g_languages, g_pending;
 std::future<std::shared_ptr<const ui::GameArt>> g_loading;
+std::future<std::vector<ui::Peeker>> g_peekers;
 std::shared_ptr<const ui::GameArt> g_art;
 ui::Canvas g_canvas;
 SDL_Window* g_window = nullptr;
@@ -116,6 +120,15 @@ std::vector<Row> states() {
     for (int n = 1; n <= ss::kAllSlots; n++)
         if (n <= ss::kSlots || ss::slot_info(n).used) rows.push_back(slot(n));
     return rows;
+}
+
+Row reset_settings() {
+    return {.kind = Row::Delete, .label = text("opt_reset_settings"), .hint = text("opt_reset_settings_hint"), .values = {text("reset_settings_go")}, .act = [](int) {
+                sure("reset_settings_title", text("reset_settings_text"), "reset_settings_go", [] {
+                    options::clear();
+                    g_wish = Wish::Restart;
+                });
+            }};
 }
 
 std::vector<Row> saves() {
@@ -239,13 +252,32 @@ std::vector<Row> game() {
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
     return {heading("opt_group_text"), language, heading("opt_group_sound"), boost, heading("opt_group_files"),
-            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, heading("opt_group_delete"),
-            {.kind = Row::Delete, .label = text("opt_reset_settings"), .hint = text("opt_reset_settings_hint"), .values = {text("reset_settings_go")}, .act = [](int) {
-                 sure("reset_settings_title", text("reset_settings_text"), "reset_settings_go", [] {
-                     options::clear();
-                     g_wish = Wish::Restart;
-                 });
-             }}};
+            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, heading("opt_group_delete"), reset_settings()};
+}
+
+std::vector<Row> notes(const char* head, std::string_view words) {
+    std::vector<Row> rows = {title(head)};
+    for (size_t from = 0; from < words.size();) {
+        const size_t end = std::min(words.find("\n\n", from), words.size());
+        if (end > from) rows.push_back({.kind = Row::Note, .label = std::string(words.substr(from, end - from))});
+        from = end + 2;
+    }
+    return rows;
+}
+
+std::vector<Row> about() {
+    constexpr std::string_view kMark = "\n\n==== ", kEnd = " ====\n\n";
+    const std::string_view all(paintsplash_licenses, (size_t)(paintsplash_licenses_end - paintsplash_licenses));
+    size_t at = std::min(all.find(kMark), all.size());
+    std::vector<Row> rows = notes("menu_about", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")\n\n" + std::string(all.substr(0, at)));
+    while (at < all.size()) {
+        const size_t name = at + kMark.size(), end = all.find(kEnd, name);
+        if (end == all.npos) break;
+        at = std::min(all.find(kMark, end), all.size());
+        const std::string_view words = all.substr(end + kEnd.size(), at - end - kEnd.size());
+        rows.push_back({.kind = Row::Open, .label = std::string(all.substr(name, end - name)), .act = [words](int) { g_view.open([words] { return notes("menu_about", words); }); }});
+    }
+    return rows;
 }
 
 void leave_menu() {
@@ -274,6 +306,7 @@ void show(bool bare = false) {
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
+    g_view.on_info = [] { g_view.open(about); };
     g_view.bare = bare;
     g_view.start(g_tab);
     g_start = SDL_GetTicks();
@@ -350,10 +383,16 @@ void prepare(const std::string& game, const std::string& folder, const std::stri
     g_game = game;
     g_folder = folder;
     g_languages = languages;
+    srand((unsigned)SDL_GetTicksNS());
     g_loading = std::async(std::launch::async, [game, folder] {
         platform::set_thread_name("menu art");
         platform::set_background_priority(platform::thread_id(), true);
         return ui::load_game_art(game, folder);
+    });
+    g_peekers = std::async(std::launch::async, [game, folder] {
+        platform::set_thread_name("menu figures");
+        platform::set_background_priority(platform::thread_id(), true);
+        return ui::load_peekers(game, folder + "-figures");
     });
 }
 
@@ -425,6 +464,10 @@ Wish tick() {
     if (!g_art && g_loading.valid() && g_loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         g_art = g_loading.get();
         ui::use_game_fonts(g_folder);
+    }
+    if (g_peekers.valid() && g_peekers.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        g_view.peekers = g_peekers.get();
+        g_view.peek();
     }
     if (!is_open()) {
         watch_results();

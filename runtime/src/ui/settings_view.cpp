@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #include "assets.h"
 
@@ -11,7 +12,7 @@ namespace {
 
 constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kLabel = 0xFF3D3D3D, kStripEdge = 0xFF0D1A3A, kWash = 0x78FFFFFF, kDim = 0x99000000;
 constexpr float kTitleSize = 22, kHintSize = 17, kHeadSize = 24, kHeadBig = 26, kRowGap = 8, kSectionGap = 16, kIndent = 28, kGutter = 25, kLine = 1.19f;
-constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kRest = 0.94f, kSlide = 0.8f, kCursorSize = 0.42f, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
+constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kRest = 0.94f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSize = 0.42f, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
 constexpr float kPi = 3.14159265f;
 
 struct Look {
@@ -93,13 +94,23 @@ Color faded(Color c, float a) { return (c & 0xFFFFFF) | (Color)std::lround((c >>
 
 void SettingsView::start(int tab) {
     pages_.clear();
-    asking_ = held_ = false;
+    asking_ = held_ = on_info_ = false;
     tab_ = std::clamp(tab, 0, (int)tabs.size() - 1);
     zone_ = kTabs;
     row_ = -1;
     scroll_ = 0;
     slide_from_ = -10;
+    peek();
     refill();
+}
+
+void SettingsView::peek() {
+    peek_from_ = -1;
+    if (peekers.empty()) return;
+    const size_t n = peekers.size();
+    peek_[0].who = (size_t)rand() % n;
+    peek_[1].who = n > 1 ? (peek_[0].who + 1 + (size_t)rand() % (n - 1)) % n : 0;
+    for (Peek& p : peek_) p.at = (float)rand() / (float)RAND_MAX;
 }
 
 bool SettingsView::can(int i) const {
@@ -110,6 +121,7 @@ bool SettingsView::can(int i) const {
 
 void SettingsView::refill() {
     rows_ = pages_.empty() ? tabs[tab_].rows() : pages_.back().rows();
+    heights_.clear();
     if (row_ >= (int)rows_.size()) row_ = (int)rows_.size() - 1;
     while (row_ >= 0 && !can(row_)) row_--;
     if (row_ >= 0 && rows_[row_].kind == Row::Slot && !(sub_ ? rows_[row_].second : rows_[row_].first)) sub_ = !sub_;
@@ -142,6 +154,7 @@ void SettingsView::go_back() {
 void SettingsView::choose_tab(int t) {
     const int n = (int)tabs.size();
     t = (t + n) % n;
+    on_info_ = false;
     if (t == tab_ && pages_.empty()) return;
     slide_way_ = t > tab_ ? 1 : t < tab_ ? -1 : 0;
     slide_from_ = seconds_;
@@ -151,6 +164,7 @@ void SettingsView::choose_tab(int t) {
     row_ = -1;
     scroll_ = 0;
     poses_.clear();
+    peek();
     refill();
 }
 
@@ -194,7 +208,27 @@ void SettingsView::press(const Row& pressed, int sub, int way) {
     refill();
 }
 
+float SettingsView::top_of(int row) const {
+    float y = px(10);
+    for (int i = 0; i <= row && i < (int)heights_.size(); i++) {
+        if (i && rows_[i].kind == Row::Heading) y += px(kSectionGap);
+        if (i < row) y += heights_[i] + px(kRowGap);
+    }
+    return y;
+}
+
 void SettingsView::move(int way) {
+    if (zone_ == kRows && heights_.size() == rows_.size() && !rows_.empty()) {
+        int to = row_ + way;
+        while (to >= 0 && to < (int)rows_.size() && !can(to)) to += way;
+        const bool last = to >= (int)rows_.size();
+        const float end = scroll_ + view_.h;
+        if (way > 0 ? (last ? content_ - 1 : top_of(to) + heights_[to] - view_.h) > end : scroll_ > 0 && (to < 0 || top_of(to) + view_.h < scroll_)) {
+            scroll_ += way * view_.h * kPageStep;
+            return;
+        }
+    }
+    on_info_ = false;
     if (zone_ == kTabs) {
         if (way > 0) {
             for (int i = 0; i < (int)rows_.size(); i++)
@@ -249,7 +283,14 @@ void SettingsView::input(Input key) {
     case Input::Left:
     case Input::Right: {
         const int way = key == Input::Right ? 1 : -1;
-        if (zone_ == kTabs) return choose_tab(tab_ + way);
+        if (zone_ == kTabs) {
+            if (on_info && !on_info_ && tab_ + way == (way > 0 ? (int)tabs.size() : -1)) {
+                on_info_ = true;
+                return;
+            }
+            if (std::exchange(on_info_, false)) return choose_tab(way > 0 ? 0 : (int)tabs.size() - 1);
+            return choose_tab(tab_ + way);
+        }
         if (zone_ == kFoot) {
             foot_ = way > 0;
             return;
@@ -263,7 +304,7 @@ void SettingsView::input(Input key) {
         return;
     }
     case Input::Ok:
-        if (zone_ == kTabs) return move(1);
+        if (zone_ == kTabs) return on_info_ ? on_info() : move(1);
         if (zone_ == kFoot) return foot_ ? go_back() : on_quit();
         if (row_ >= 0 && row_ < (int)rows_.size()) press(rows_[row_], sub_, 1);
     }
@@ -324,6 +365,7 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
     const bool click = !dragged_;
     held_ = dragged_ = false;
     if (!click) return;
+    if (on_info && info_at_.contains(x, y)) return on_info();
     if (tab >= 0) return choose_tab(tab);
     if (foot >= 0) return foot ? go_back() : on_quit();
     if (row < 0 || sub < 0) return;
@@ -430,7 +472,7 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         const Font& f = font(kTitle, names.back());
         w.push_back(f.width(names.back(), 1) / f.height(1));
     }
-    const float margin = tall * 0.3f, gap = tall * 0.12f, avail = page.w - (n - 1) * gap;
+    const float margin = tall * 0.3f, gap = tall * 0.12f, side = on_info ? tall + gap : 0, avail = page.w - (n - 1) * gap - side;
     cell_ = tall * 0.58f;
     for (int chosen = 0; chosen < n; chosen++) {
         float sum = 0, margins = 0;
@@ -450,13 +492,45 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         capped(c, art.get(on ? look.on : look.off), at, on ? 0xFFF0A630 : 0xFF2FC0F2);
         const Color dark = on ? look.dark : muted(look.dark);
         centred(c, names[i], kTitle, {at.x, at.y, at.w, h * 0.9f}, text, on ? dark : kWhite, on ? kWhite : dark);
-        if (on && zone_ == kTabs) {
+        if (on && zone_ == kTabs && !on_info_) {
             const float size = h * kCursorSize * 0.8f;
             static const char* const corners[] = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
             for (int k = 2; k < 4; k++) c.image(art.get(corners[k]), {k % 2 ? at.right() - size : at.x, at.bottom() - size, size, size});
         }
         tab_at_.push_back(at);
         x += width + gap;
+    }
+    if (!on_info) return;
+    info_at_ = {page.right() - tall, page.y, tall, tall};
+    const Rect at = scaled(info_at_, on_info_ && zone_ == kTabs ? 1 : 0.9f);
+    const ImagePtr plate = art.get("Manual.01"), mark = art.get("lg_UI_Fld_Tab_ManualQ.00");
+    const auto fit = [&](const ImagePtr& i, float size) {
+        const float k = size / (float)std::max(i->w, i->h);
+        c.image(i, {at.cx() - i->w * k / 2, at.cy() - i->h * k / 2, i->w * k, i->h * k});
+    };
+    if (plate && mark) {
+        fit(plate, at.h);
+        fit(mark, at.h * 0.62f);
+    } else {
+        c.round(at.inset(at.h * 0.1f, at.h * 0.1f), at.h, 0xFF2FC0F2);
+        centred(c, U"?", kTitle, at, at.h * 0.7f, kWhite, kDark);
+    }
+    if (!on_info_ || zone_ != kTabs) return;
+    const float size = tall * kCursorSize * 0.8f;
+    static const char* const corners[] = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
+    for (int k = 0; k < 4; k++) c.image(art.get(corners[k]), {k % 2 ? info_at_.right() - size : info_at_.x, k < 2 ? info_at_.y : info_at_.bottom() - size, size, size});
+}
+
+void SettingsView::draw_peekers(Canvas& c, Rect page, float unit) const {
+    if (peekers.empty() || peek_from_ < 0) return;
+    const float t = std::max(0.0f, seconds_ - peek_from_), in = std::min(1.0f, t / kPeekIn), out = in * in * (3 - 2 * in);
+    for (int side = 0; side < 2; side++) {
+        const Peeker& p = peekers[peek_[side].who % peekers.size()];
+        const float s = std::min(page.x / (0.6f * p.wide), 150 * unit / p.tall), w = p.wide * s, h = p.tall * s;
+        const float x = -w / 2 + 0.6f * w * out, y = page.y + h + (page.h - 2 * h) * peek_[side].at;
+        const ImagePtr& i = p.at(t * kPeekFps);
+        const float lean = side ? -kLean : kLean, down = (h - i->h * s) / 2;
+        c.turned(i, (side ? c.width() - x : x) - down * std::sin(lean * kPi / 180), y + down * std::cos(lean * kPi / 180), i->w * s, i->h * s, lean, side == 0);
     }
 }
 
@@ -510,6 +584,8 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
     }
     const float left = 64 * unit + px(8), top = std::max(0.0f, h / 2 - 360 * unit), tall = 92 * unit;
     const Rect page{left, top, w - 2 * left, std::min(h, h / 2 + 360 * unit) - 12 * unit - px(4) - top};
+    if (peek_from_ < 0) peek_from_ = seconds;
+    draw_peekers(c, page, unit);
     draw_tabs(c, art, page, tall);
     draw_foot(c, art, page, tall, cell_);
 
@@ -543,19 +619,20 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
         }
     }
     value_width_ = std::min(value_width_, std::min(px(300), width * 0.45f));
-    std::vector<float> heights;
+    if (heights_for_ != width) heights_.clear();
+    heights_for_ = width;
+    const bool measured = heights_.size() == rows_.size();
     content_ = px(20);
     for (size_t i = 0; i < rows_.size(); i++) {
         const Row& r = rows_[i];
-        heights.push_back(row_height(r, width - (r.indent ? px(kIndent) : 0)));
-        content_ += heights.back() + px(kRowGap) + (i && r.kind == Row::Heading ? px(kSectionGap) : 0);
+        if (!measured) heights_.push_back(row_height(r, width - (r.indent ? px(kIndent) : 0)));
+        content_ += heights_[i] + px(kRowGap) + (i && r.kind == Row::Heading ? px(kSectionGap) : 0);
     }
     if (reveal_ && zone_ == kRows && row_ >= 0) {
-        float y = px(10);
-        for (int i = 0; i < row_; i++) y += heights[i] + px(kRowGap) + (i && rows_[i].kind == Row::Heading ? px(kSectionGap) : 0);
+        const float y = top_of(row_);
         const float space = px(12);
         if (y - space < scroll_ || row_ <= 1) scroll_ = row_ <= 1 ? 0 : y - space;
-        if (y + heights[row_] + space > scroll_ + view_.h) scroll_ = y + heights[row_] + space - view_.h;
+        if (y + heights_[row_] + space > scroll_ + view_.h) scroll_ = y + heights_[row_] + space - view_.h;
     }
     reveal_ = false;
     scroll_ = std::clamp(scroll_, 0.0f, std::max(0.0f, content_ - view_.h));
@@ -569,7 +646,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
         if (i && r.kind == Row::Heading) y += px(kSectionGap);
         const float in = r.indent ? px(kIndent) : 0;
         Place& p = places_[i];
-        p.all = {view_.x + inset + in + slide, y, width - in, heights[i]};
+        p.all = {view_.x + inset + in + slide, y, width - in, heights_[i]};
         const float right = p.all.right() - px(16), by = p.all.cy() - button / 2;
         if (r.kind == Row::Slot) {
             p.second = {right - slot_width_, by, slot_width_, button};
@@ -579,7 +656,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
             p.button = {right - bw, by, bw, button};
         }
         if (p.all.bottom() > view_.y && p.all.y < view_.bottom()) draw_row(c, art, r, p, zone_ == kRows && row_ == (int)i, seconds);
-        y += heights[i] + px(kRowGap);
+        y += heights_[i] + px(kRowGap);
     }
     c.pop_clip();
     if (content_ > view_.h) {

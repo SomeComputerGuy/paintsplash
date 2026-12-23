@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "canvas.h"
@@ -29,6 +30,15 @@ struct GameArt {
     void draw_space(Canvas& canvas, float seconds) const;
 };
 
+struct Peeker {
+    int frames = 1;
+    std::vector<std::pair<int, int>> keys;
+    std::vector<ImagePtr> images;
+    float wide = 0, tall = 0;
+    const ImagePtr& at(float frame) const;
+};
+
+std::vector<Peeker> load_peekers(const std::string& game, const std::string& folder);
 std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder);
 
 }  // namespace ui

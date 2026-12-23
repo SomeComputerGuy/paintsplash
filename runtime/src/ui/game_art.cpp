@@ -17,7 +17,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr int kVersion = 1, kCast = 5, kMaxSide = 4096;
+constexpr int kVersion = 2, kPeekerVersion = 1, kPeekerRow = 5, kCast = 5, kMaxSide = 4096;
 constexpr float kHold = 1.5f, kFade = 0.5f, kFps = 60;
 constexpr const char* kStars[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
 constexpr const char* kFonts[] = {"mario", "pop", "popL", "popO", "jp"};
@@ -28,8 +28,20 @@ const std::vector<ui_icons::Request>& wanted() {
         {"Graphics/UI/Fld/TabPanel", "Panel.03"}, {"Graphics/UI/Fld/TabStatus", "Status.00"}, {"Graphics/UI/Fld/TabStatus", "Status.03"},
         {"Graphics/UI/Cmn/SelectCur", "Cur_LT"}, {"Graphics/UI/Cmn/SelectCur", "Cur_RT"}, {"Graphics/UI/Cmn/SelectCur", "Cur_LB"},
         {"Graphics/UI/Cmn/SelectCur", "Cur_RB"}, {"Graphics/UI/Fld/BtnOrg", "BtnOrg.0"}, {"Graphics/UI/Fld/BtnOrg", "BtnOrg.1"},
-        {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.0"}, {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.1"}, {"Graphics/UI/Cmn/InfoBar", "InfoBar"}};
+        {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.0"}, {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.1"}, {"Graphics/UI/Cmn/InfoBar", "InfoBar"},
+        {"Graphics/UI/Fld/TabManual", "Manual.01"}, {"Graphics/UI/Fld/TabManual", "lg_UI_Fld_Tab_ManualQ.00"}};
     return all;
+}
+
+std::string peeker_key(const std::string& game) {
+    std::ostringstream key;
+    key << kPeekerVersion << "\n" << game << "\n";
+    for (const char* f : {"UI/Bg", "UI/Title", "UI/Fld", "UI/Eyecatch", "Character/Enemy", "Character/Npc", "Character/Player"}) {
+        struct stat st{};
+        stat((game + "/content/Graphics/" + f).c_str(), &st);
+        key << f << " " << (long long)st.st_mtime << "\n";
+    }
+    return key.str();
 }
 
 std::string source_key(const std::string& game) {
@@ -164,6 +176,64 @@ void GameArt::draw_space(Canvas& canvas, float seconds) const {
     for (const auto& [layer, tint] : {std::pair{space, colour(c)}, std::pair{space_mask, colour(c + 3)}})
         for (float y = y0; y < canvas.height(); y += th)
             for (float x = x0; x < canvas.width(); x += tw) canvas.image(layer, {x, y, tw, th}, tint);
+}
+
+const ImagePtr& Peeker::at(float frame) const {
+    const float f = std::fmod(frame, (float)frames);
+    size_t i = 0;
+    while (i + 1 < keys.size() && f >= (float)keys[i + 1].first) i++;
+    return images[keys[i].second];
+}
+
+std::vector<Peeker> load_peekers(const std::string& game, const std::string& folder) {
+    const fs::path dir = folder;
+    std::error_code e;
+    const std::string key = peeker_key(game);
+    if (whole(dir / "done") != key) {
+        fs::remove_all(dir, e);
+        fs::create_directories(dir, e);
+        if (!menu_bg::build_drc_art(game, dir.string())) return {};
+        std::ofstream(dir / "done", std::ios::binary) << key;
+    }
+    std::ifstream in(dir / "drc.txt");
+    std::string line, word;
+    std::getline(in, line);
+    std::vector<Peeker> all;
+    int figure = -1;
+    bool wanted = false, first = false;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        words >> word;
+        if (word == "figure") {
+            int row = 0, stand = 0, images = 0;
+            if (!(words >> row >> stand >> images) || images < 1 || images > 256) return {};
+            figure++;
+            wanted = row == kPeekerRow;
+            first = true;
+            if (!wanted) continue;
+            Peeker p;
+            for (int i = 0; i < images; i++) {
+                int box[4];
+                ImagePtr image = ui::image(dir / ("f" + std::to_string(figure) + "_" + std::to_string(i) + ".img"), box);
+                if (!image) return {};
+                p.wide = std::max(p.wide, (float)image->w);
+                p.tall = std::max(p.tall, (float)(image->h - box[1]));
+                p.images.push_back(std::move(image));
+            }
+            all.push_back(std::move(p));
+        } else if (word == "clip" && wanted && std::exchange(first, false)) {
+            std::string name;
+            int loop = 0, keys = 0;
+            Peeker& p = all.back();
+            if (!(words >> name >> p.frames >> loop >> keys) || p.frames < 1 || keys < 1) return {};
+            for (int i = 0, at = 0, image = 0; i < keys; i++) {
+                if (!(words >> at >> image) || image < 0 || image >= (int)p.images.size()) return {};
+                p.keys.push_back({at, image});
+            }
+        }
+    }
+    if (std::any_of(all.begin(), all.end(), [](const Peeker& p) { return p.keys.empty(); })) return {};
+    return all;
 }
 
 std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder) {
