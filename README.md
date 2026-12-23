@@ -127,8 +127,8 @@ Not tested yet:
   cannot use driver packages.
 - The fallback to the system GPU driver on a real device (tested only on a PC with fake drivers).
 - Two controllers connected at once, and sound over Bluetooth.
-- Dynamic resolution, the touch layout editor, changing single controller buttons, graphic packs, and
-  backing up and restoring settings. These are in the app but have not been checked on a real device.
+- Dynamic resolution, changing single controller buttons, graphic packs, and backing up and restoring
+  settings. These are in the app but have not been checked on a real device.
 
 ## Features
 
@@ -194,7 +194,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Controller setup, offered the first time a controller is used: it asks whether the face buttons work by letter or by position, where that differs, then lets you try them
 - [ ] Changing single controller buttons (in the app, untested)
 - [x] Touch controls
-- [ ] Layout editor for the touch controls (in the app, untested)
+- [x] Layout editor for the touch controls
 - [x] The Game Menu, the card shop, the squeezing shop and cutting out with the D-pad and the sticks
 - [ ] The whole game with a controller alone on one display (preliminary)
 
