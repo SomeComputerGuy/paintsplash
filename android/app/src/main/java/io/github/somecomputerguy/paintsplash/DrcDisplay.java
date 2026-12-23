@@ -257,6 +257,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 p.setOnDismissListener(x -> {
                     if (screen == s) {
                         screen = null;
+                        s.letGo();
                         ++generation;
                         publishNull(s);
                         menuChanged();
