@@ -24,7 +24,7 @@ enum class Op : uint16_t {
     SetViewport, SetScissor, SetBlendConstants, SetDepthBias, SetStencilCompareMask, SetStencilReference,
     SetStencilWriteMask, PushConstants, Draw, DrawIndexed, Dispatch, DispatchIndirect, PipelineBarrier, CopyImage, CopyImage2,
     BlitImage, CopyBufferToImage, CopyImageToBuffer, ClearColorImage, ClearDepthStencilImage, ResetQueryPool,
-    WriteTimestamp, ClearAttachments, SetLineWidth, BeginQuery, EndQuery,
+    WriteTimestamp, ClearAttachments, SetLineWidth, BeginQuery, EndQuery, BindUnfinishedPipeline,
 };
 
 struct Header { Op op; uint16_t reserved; uint32_t size; };
@@ -102,6 +102,7 @@ struct Reader {
 bool deferred(VkCommandBuffer cmd) { return enabled() && cmd == virtual_command_buffer(); }
 
 struct BindPipeline { VkPipelineBindPoint point; VkPipeline pipeline; };
+struct BindUnfinishedPipeline { VkPipeline (*finish)(void*); void* what; };
 struct BindDescriptorSets { VkPipelineBindPoint point; VkPipelineLayout layout; uint32_t first, sets, offsets; };
 struct BindVertexBuffers { uint32_t first, count; };
 struct BindIndexBuffer { VkBuffer buffer; VkDeviceSize offset; VkIndexType type; };
@@ -177,6 +178,9 @@ void CmdEndRenderPass(VkCommandBuffer cmd) {
 void CmdBindPipeline(VkCommandBuffer cmd, VkPipelineBindPoint point, VkPipeline pipeline) {
     if (!deferred(cmd)) return vkCmdBindPipeline(cmd, point, pipeline);
     Writer w(Op::BindPipeline, sizeof(BindPipeline)); w.put(BindPipeline{point, pipeline});
+}
+void bind_unfinished_pipeline(VkPipeline (*finish)(void*), void* what) {
+    Writer w(Op::BindUnfinishedPipeline, sizeof(BindUnfinishedPipeline)); w.put(BindUnfinishedPipeline{finish, what});
 }
 void CmdBindDescriptorSets(VkCommandBuffer cmd, VkPipelineBindPoint point, VkPipelineLayout layout, uint32_t first,
                            uint32_t setCount, const VkDescriptorSet* sets, uint32_t offsetCount, const uint32_t* offsets) {
@@ -501,6 +505,7 @@ void crumbs_report() {
 void replay(const Stream& stream, VkCommandBuffer cmd) {
     const bool crumbs = crumbs_enabled();
     if (crumbs) g_crumb_stream++;
+    bool drawable = true;
     size_t at = 0;
     while (at < stream.data.size()) {
         Header h; memcpy(&h, stream.data.data() + at, sizeof(h));
@@ -511,7 +516,14 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
             if (crumbs) g_crumb_pass = CrumbPass{true, v.renderArea.extent.width, v.renderArea.extent.height, 0, v.renderPass};
             break; }
         case Op::EndRenderPass: vkCmdEndRenderPass(cmd); if (crumbs) crumb_end_pass(cmd); break;
-        case Op::BindPipeline: { auto v = r.get<BindPipeline>(); vkCmdBindPipeline(cmd, v.point, v.pipeline);
+        case Op::BindUnfinishedPipeline:
+        case Op::BindPipeline: {
+            BindPipeline v{VK_PIPELINE_BIND_POINT_GRAPHICS, VK_NULL_HANDLE};
+            if (h.op == Op::BindPipeline) v = r.get<BindPipeline>();
+            else { auto u = r.get<BindUnfinishedPipeline>(); v.pipeline = u.finish(u.what); }
+            drawable = v.pipeline != VK_NULL_HANDLE;
+            if (!drawable) break;
+            vkCmdBindPipeline(cmd, v.point, v.pipeline);
             if (crumbs && g_crumb_pass.open) {
                 CrumbPass& p = g_crumb_pass;
                 bool seen = false;
@@ -533,8 +545,8 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::SetStencilReference: { auto v = r.get<Stencil>(); vkCmdSetStencilReference(cmd, v.face, v.value); break; }
         case Op::SetStencilWriteMask: { auto v = r.get<Stencil>(); vkCmdSetStencilWriteMask(cmd, v.face, v.value); break; }
         case Op::PushConstants: { auto v = r.get<PushConstants>(); vkCmdPushConstants(cmd, v.layout, v.stages, v.offset, v.size, r.bytes(v.size)); break; }
-        case Op::Draw: { auto v = r.get<Draw>(); vkCmdDraw(cmd, v.vertices, v.instances, v.firstVertex, v.firstInstance); g_crumb_pass.draws++; break; }
-        case Op::DrawIndexed: { auto v = r.get<DrawIndexed>(); vkCmdDrawIndexed(cmd, v.indices, v.instances, v.firstIndex, v.vertexOffset, v.firstInstance); g_crumb_pass.draws++; break; }
+        case Op::Draw: { auto v = r.get<Draw>(); if (!drawable) break; vkCmdDraw(cmd, v.vertices, v.instances, v.firstVertex, v.firstInstance); g_crumb_pass.draws++; break; }
+        case Op::DrawIndexed: { auto v = r.get<DrawIndexed>(); if (!drawable) break; vkCmdDrawIndexed(cmd, v.indices, v.instances, v.firstIndex, v.vertexOffset, v.firstInstance); g_crumb_pass.draws++; break; }
         case Op::Dispatch: { auto v = r.get<Dispatch>(); vkCmdDispatch(cmd, v.x, v.y, v.z);
             if (crumbs) crumb_mark(cmd, "dispatch %ux%ux%u", v.x, v.y, v.z);
             break; }

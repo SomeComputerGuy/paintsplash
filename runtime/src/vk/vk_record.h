@@ -24,6 +24,7 @@ void replay(const Stream& stream, VkCommandBuffer cmd);
 void CmdBeginRenderPass(VkCommandBuffer, const VkRenderPassBeginInfo*, VkSubpassContents);
 void CmdEndRenderPass(VkCommandBuffer);
 void CmdBindPipeline(VkCommandBuffer, VkPipelineBindPoint, VkPipeline);
+void bind_unfinished_pipeline(VkPipeline (*finish)(void*), void* what);
 void CmdBindDescriptorSets(VkCommandBuffer, VkPipelineBindPoint, VkPipelineLayout, uint32_t, uint32_t,
                            const VkDescriptorSet*, uint32_t, const uint32_t*);
 void CmdBindVertexBuffers(VkCommandBuffer, uint32_t, uint32_t, const VkBuffer*, const VkDeviceSize*);

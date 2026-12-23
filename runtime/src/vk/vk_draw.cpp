@@ -30,6 +30,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "vk_background_classify.h"
 #include "vk_compile_journal.h"
 #include "vk_pipeline_failure.h"
+#include "vk_slow_pipelines.h"
 #include "vk_spirv_cache.h"
 #include "vk_spirv_precision.h"
 #include "../mem_writes.h"
@@ -293,7 +294,7 @@ namespace {
 class Workers {
 public:
     // urgent: the game's own compile (front of the queue, timed); else background work
-    void push(std::function<void()> fn, bool urgent = false) {
+    void push(std::function<void()> fn, bool urgent = false, bool inOrder = false) {
         static std::once_flag once;
         std::call_once(once, [this] {
             unsigned n = compile_threads();
@@ -307,6 +308,7 @@ public:
                             cv_.wait(lk, [this] { return !q_.empty(); });
                             job = std::move(q_.front());
                             q_.pop_front();
+                            if (urgent_) urgent_--;
                         }
                         job();
                     }
@@ -328,8 +330,10 @@ public:
             };
         }
         std::lock_guard<std::mutex> lk(m_);
-        if (urgent) q_.push_front(std::move(fn));
-        else q_.push_back(std::move(fn));
+        if (!urgent) q_.push_back(std::move(fn));
+        else if (inOrder) q_.insert(q_.begin() + (std::ptrdiff_t)urgent_, std::move(fn));
+        else q_.push_front(std::move(fn));
+        if (urgent) urgent_++;
         cv_.notify_one();
     }
 
@@ -337,6 +341,7 @@ private:
     std::mutex m_;
     std::condition_variable cv_;
     std::deque<std::function<void()>> q_;
+    size_t urgent_ = 0;
 };
 Workers g_workers;
 }  // namespace
@@ -562,6 +567,7 @@ struct Module {
     std::string pending;                      // ... with its source (the only copy kept)
     uint64_t hash = 0, key = 0;
     bool vertex = false;
+    bool ahead = true;
 };
 
 struct Shader {
@@ -804,10 +810,11 @@ static void compile_module(Module* m, uint64_t hash, uint64_t key, bool vertex, 
         return;
     }
     g_compiles_in_flight++;
+    m->ahead = g_cache_replaying;
     g_workers.push([m, hash, key, vertex, src = std::move(src)] {
         compile_now(m, hash, key, vertex, src);
         g_compiles_in_flight--;
-    }, !g_cache_replaying);
+    }, !g_cache_replaying, g_slow_pipelines.on());
 }
 
 static size_t g_modules_freed, g_modules_remade;
@@ -1998,7 +2005,7 @@ static bool wait_compiled(const std::atomic<int>& st) {
         double t0 = now_ms();
         {
             std::unique_lock<std::mutex> lk(g_compile_m);
-            g_compile_cv.wait_for(lk, std::chrono::seconds(2), [&] { return !pending(); });
+            g_compile_cv.wait_for(lk, std::chrono::seconds(g_slow_pipelines.on() ? 10 : 2), [&] { return !pending(); });
         }
         g_waited_ms[g_wait_kind] += now_ms() - t0;
         g_waited_n[g_wait_kind]++;
@@ -2014,6 +2021,33 @@ static bool wait_compiled(const std::atomic<int>& st) {
     }
     spent += now_ms() - t0;
     return st.load(std::memory_order_acquire) == CS_READY;
+}
+
+static bool draw_early() { return g_wait_whole && !g_building_ahead && !g_sync_shaders && g_slow_pipelines.on() && rec::enabled(); }
+static bool unfinished(const Module* m) { return m->state.load(std::memory_order_acquire) == CS_PENDING; }
+static bool module_usable(const Shader* s) {
+    return (s->mod && !s->mod->ahead && unfinished(s->mod) && draw_early()) || wait_compiled(shader_state(s));
+}
+static bool pipeline_usable(const Pipeline* pl) {
+    return (pl->status.load(std::memory_order_acquire) == CS_PENDING && draw_early()) || wait_compiled(pl->status);
+}
+static double g_recording_waited_ms;
+static uint64_t g_recording_waited_n;
+static std::mutex g_recording_waited_m;
+static VkPipeline finished_pipeline(void* what) {
+    Pipeline* pl = (Pipeline*)what;
+    auto pending = [&] { return pl->status.load(std::memory_order_acquire) == CS_PENDING; };
+    if (pending()) {
+        const double t0 = now_ms();
+        {
+            std::unique_lock<std::mutex> lk(g_compile_m);
+            g_compile_cv.wait_for(lk, std::chrono::seconds(10), [&] { return !pending(); });
+        }
+        std::lock_guard<std::mutex> lk(g_recording_waited_m);
+        g_recording_waited_ms += now_ms() - t0;
+        g_recording_waited_n++;
+    }
+    return pl->status.load(std::memory_order_acquire) == CS_READY ? pl->pipeline : VK_NULL_HANDLE;
 }
 
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
@@ -2260,16 +2294,17 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     if (Pipeline** p = g_pipe_hot.find(h)) {
         (*p)->lastUse = R.frame;
         ahead_found(*p);
-        return wait_compiled((*p)->status) ? *p : nullptr;
+        return pipeline_usable(*p) ? *p : nullptr;
     }
     auto it = g_pipelines.find(h);
     if (it != g_pipelines.end()) {
         g_pipe_hot.put(h, it->second);
         it->second->lastUse = R.frame;
         ahead_found(it->second);
-        return wait_compiled(it->second->status) ? it->second : nullptr;
+        return pipeline_usable(it->second) ? it->second : nullptr;
     }
-    if (!ensure_module(vm) || !ensure_module(pm)) return nullptr;  // (freed: made again from the disk cache)
+    const bool early = unfinished(vm) || unfinished(pm);
+    if ((!unfinished(vm) && !ensure_module(vm)) || (!unfinished(pm) && !ensure_module(pm))) return nullptr;  // (freed: made again from the disk cache)
     VkShaderModule gsMod = VK_NULL_HANDLE;
     if (st.topology == 0x11) {
         if (!R.features.geometryShader || g_building_ahead) return nullptr;
@@ -2292,9 +2327,9 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     pl->layout = get_pipeline_layout(vs, ps);
 
     auto d = std::make_shared<PipelineDesc>();
-    d->stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, vm->module, "main", nullptr};
+    d->stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, early ? VK_NULL_HANDLE : vm->module, "main", nullptr};
     d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
-                    hud_cov_slot(st) ? coverage_module(pm).module : pm->module, "main", nullptr};
+                    hud_cov_slot(st) ? coverage_module(pm).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
     if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
     // vertex input: attributes fetched as uint and decoded (byte-swapped) in the shader
     for (auto& g : fs->bufferGroups) {
@@ -2438,7 +2473,20 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->pi.layout = pl->layout;
     d->pi.renderPass = get_render_pass(st.pass);
 
-    auto build = [pl, d, vsKey = vs->key, psKey = ps->key] {
+    auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early] {
+        if (early) {
+            {
+                std::unique_lock<std::mutex> lk(g_compile_m);
+                g_compile_cv.wait(lk, [&] { return !unfinished(vm) && !unfinished(pm); });
+            }
+            if (vm->state.load(std::memory_order_acquire) != CS_READY || pm->state.load(std::memory_order_acquire) != CS_READY) {
+                pl->status.store(CS_FAILED, std::memory_order_release);
+                compile_done();
+                return;
+            }
+            d->stages[0].module = vm->module;
+            if (!d->stages[1].module) d->stages[1].module = pm->module;
+        }
         if (compile_journal::left_out(compile_journal::kPipeline, pl->recipe)) {
             static std::atomic<int> logged{0};
             if (logged++ < 8) LOG("[gfx] pipeline %016llx left out (it crashed while compiling)", (unsigned long long)pl->recipe);
@@ -2452,7 +2500,10 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             compile_journal::Scope journal(compile_journal::kPipeline, pl->recipe);
             r = create_graphics_pipeline(&d->pi, &pl->pipeline);
         }
-        g_t_pipeline_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
+        const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
+        g_t_pipeline_us += (uint64_t)took;
+        if (g_slow_pipelines.add(took / 1000.0f))
+            LOG("[gfx] this driver takes %.0f ms for a new pipeline: draws no longer wait for theirs one by one", g_slow_pipelines.average());
         if (r != VK_SUCCESS) LOG("[gfx] pipeline creation failed: VkResult %d", (int)r);
         if (r != VK_SUCCESS && !recoverable_pipeline_failure(r)) VK_CHECK(r);
         if (r == VK_SUCCESS) {
@@ -2470,8 +2521,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     g_workers.push([build] {
         build();
         g_compiles_in_flight--;
-    }, !g_cache_replaying);
-    return wait_compiled(pl->status) ? pl : nullptr;
+    }, !g_cache_replaying, g_slow_pipelines.on());
+    return pipeline_usable(pl) ? pl : nullptr;
 }
 
 // ---------------------------------------------------------------- samplers and textures
@@ -4628,6 +4679,11 @@ void report_skips() {
         LOG("[gfx] waited for compiles (policy %d): recent targets %llu draws %.0f ms, intermittent %llu draws %.0f ms, "
             "new targets %llu draws %.0f ms", g_wait_policy, (unsigned long long)g_waited_n[0], g_waited_ms[0],
             (unsigned long long)g_waited_n[1], g_waited_ms[1], (unsigned long long)g_waited_n[2], g_waited_ms[2]);
+    if (g_slow_pipelines.on()) {
+        std::lock_guard<std::mutex> lk(g_recording_waited_m);
+        LOG("[gfx] slow pipelines: new ones take %.0f ms; the recording waited for %llu of them, %.0f ms", g_slow_pipelines.average(),
+            (unsigned long long)g_recording_waited_n, g_recording_waited_ms);
+    }
     if (g_bg_exact[kBgFirstFrame] || g_bg_exact[kBgReadBack] || g_bg_exact[kBgCopied])
         LOG("[gfx] exact waits (background classify): first-frame %llu, readback/peek %llu, copied %llu",
             (unsigned long long)g_bg_exact[kBgFirstFrame], (unsigned long long)g_bg_exact[kBgReadBack],
@@ -5092,7 +5148,10 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     memcpy(&pm, &pmr, 4);
     (void)w; (void)h; (void)vs; (void)ps;
     VkCommandBuffer cmd = command_buffer();
-    if (!g_ds.valid || g_ds.pipeline != pipe->pipeline) {
+    if (g_slow_pipelines.on() && pipe->status.load(std::memory_order_acquire) != CS_READY) {
+        rec::bind_unfinished_pipeline(finished_pipeline, pipe);
+        g_ds.pipeline = VK_NULL_HANDLE;
+    } else if (!g_ds.valid || g_ds.pipeline != pipe->pipeline) {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe->pipeline);
         g_ds.pipeline = pipe->pipeline;
     }
@@ -5448,7 +5507,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             if (writes_color(i) && colors[i]->addr) bg_tracker().left_out(colors[i]->addr, R.frame);
         if (writesDepth && depth->addr) bg_tracker().left_out(depth->addr, R.frame);
     };
-    if (!wait_compiled(shader_state(vs)) || !wait_compiled(shader_state(ps))) {
+    if (!module_usable(vs) || !module_usable(ps)) {
         mark_left_out();
         g_wait_whole = false;
         g_skip[SK_COMPILING]++;
