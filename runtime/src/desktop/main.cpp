@@ -424,7 +424,10 @@ int run(int argc, char** argv) {
         boot_runtime();
         gfx::init();
 #ifdef __APPLE__
-        if (getenv("PAINTSPLASH_SELFTEST")) std::thread(run_selftest).detach();
+        if (getenv("PAINTSPLASH_SELFTEST")) {
+            std::thread(run_selftest).detach();
+            std::thread(windows::try_out).detach();
+        }
 #endif
         start_game_thread();
     }));

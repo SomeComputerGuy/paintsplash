@@ -392,6 +392,29 @@ SDL_Renderer* renderer(SDL_Window* window, const char* driver) {
     return r;
 }
 
+#ifdef __APPLE__
+void try_out() {
+    const auto on_main = [](SDL_MainThreadCallback f) { SDL_RunOnMainThread(f, nullptr, true); };
+    while (!g_shown) SDL_Delay(100);
+    SDL_Delay(2000);
+    on_main([](void*) {
+        int w = 0, h = 0;
+        SDL_Renderer* r = renderer(lend(), nullptr);
+        SDL_GetRenderOutputSize(r, &w, &h);
+        SDL_DestroyRenderer(r);
+        LOG("[selftest] settings %dx%d in a window of %dx%d", w, h, g_game.width.load(), g_game.height.load());
+        take_back();
+    });
+    SDL_Delay(1000);
+    on_main([](void*) { SDL_MinimizeWindow(g_game.sdl); });
+    SDL_Delay(2000);
+    const uint64_t before = gfx::frames_finished();
+    SDL_Delay(4000);
+    LOG("[selftest] minimised %d, %d frames in 4 seconds", (int)g_game.covered.load(), (int)(gfx::frames_finished() - before));
+    on_main([](void*) { SDL_RestoreWindow(g_game.sdl); });
+}
+#endif
+
 SDL_Window* lend() {
     release_touch();
     g_lent = true;

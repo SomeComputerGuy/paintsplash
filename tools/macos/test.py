@@ -113,6 +113,15 @@ def drawing(run, home):
             want = (r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2)
             got = at(int(w * (0.525 + 0.45 * (bx + 0.5) / 16)), int(h * (0.9 - 0.8 * (by + 0.5) / 16)))
             ok &= check("packed picture at %d,%d" % (bx, by), near(got, want), "%s, wanted %s" % (got, want))
+        for x, y, want in ((0.02, 0.5, (255, 255, 255)), (0.5, 0.05, (255, 255, 255)), (0.98, 0.5, (255, 255, 255)), (0.27, 0.27, (10, 10, 64))):
+            got = at(int(w * (0.3 + 0.4 * x)), int(h * (0.09 - 0.08 * y)))
+            ok &= check("edge colour at %s,%s" % (x, y), near(got, want, 10), "%s, wanted %s" % (got, want))
+    if MAC:
+        m = run.wait(r"\[selftest\] settings (\d+)x(\d+) in a window of (\d+)x(\d+)", 30)
+        ok &= check("the settings fill the window", bool(m) and int(m[1]) > 1 and m.groups()[:2] == m.groups()[2:], m[0] if m else "silent")
+        m = run.wait(r"\[selftest\] minimised (\d), (\d+) frames in 4 seconds", 60)
+        ok &= check("the game keeps its speed while minimised", bool(m) and m[1] == "1" and int(m[2]) >= 60, m[0] if m else "silent")
+    print("".join(l + "\n" for l in run.text().splitlines() if re.search(r"\[selftest\] frame|\[vk\] (device: |.*swapchain|the window)|\[window\]|\[mvk", l)), end="")
     if not ok:
         run.show()
 

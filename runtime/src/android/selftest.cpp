@@ -87,7 +87,7 @@ void run_selftest() {
         st32(e + 12, 0x00010405);                    // x, y, 0, 1
     }
     // ---- vertex data: per quad 4 vertices of (x, y, u, v), big-endian floats
-    uint32_t vb = alloc(2 * 4 * 16);
+    uint32_t vb = alloc(3 * 4 * 16);
     auto quad = [&](uint32_t base, float x0, float x1) {
         const float v[4][4] = {{x0, -0.8f, 0, 0}, {x1, -0.8f, 1, 0}, {x1, 0.8f, 1, 1}, {x0, 0.8f, 0, 1}};
         for (int i = 0; i < 4; i++)
@@ -95,6 +95,8 @@ void run_selftest() {
     };
     quad(vb, -0.95f, -0.05f);
     quad(vb + 64, 0.05f, 0.95f);
+    const float edge[4][4] = {{-0.4f, 0.82f, -0.5f, -0.5f}, {0.4f, 0.82f, 1.5f, -0.5f}, {0.4f, 0.98f, 1.5f, 1.5f}, {-0.4f, 0.98f, -0.5f, 1.5f}};
+    for (int i = 0; i < 16; i++) stf(vb + 128 + i * 4, edge[i / 4][i % 4]);
     // ---- textures
     uint32_t rgbaPitch, bcPitch;
     uint32_t rgba = make_texture(0x1A, 256, 256, 4, 1, &rgbaPitch, [](uint32_t x, uint32_t y, uint8_t* p) {
@@ -153,9 +155,9 @@ void run_selftest() {
     r[REGADDR::PA_CL_VPORT_ZOFFSET] = gx2::fbits(0.5f);
     r[REGADDR::PA_SC_GENERIC_SCISSOR_TL] = 0x80000000;  // window offset disabled
     r[REGADDR::PA_SC_GENERIC_SCISSOR_BR] = kW | kH << 16;
-    r[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + SAMPLER_BASE_INDEX_PIXEL * 3] = 1u << 9 | 1u << 12;  // bilinear
+    uint32_t& sampler = r[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + SAMPLER_BASE_INDEX_PIXEL * 3];
     r[mmSQ_VTX_ATTRIBUTE_BLOCK_START] = vb;
-    r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 1] = 2 * 4 * 16 - 1;
+    r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 1] = 3 * 4 * 16 - 1;
     r[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 2] = 16 << 11;  // stride
     gfx::set_tv_format(0x1A, true);
     gfx::set_tv_format(0x1A, false);
@@ -165,10 +167,14 @@ void run_selftest() {
         float pulse = 0.5f + 0.5f * sinf(frame * 0.05f);
         const float clear[4] = {0.1f * pulse, 0.15f, 0.3f, 1};
         gfx::clear_color(r, cbStruct, clear);
+        sampler = 1u << 9 | 1u << 12;  // bilinear
         set_texture(rgba, 0x1A, 256, 256, rgbaPitch);
         gfx::draw(r, 0x13, 4, 0, 0, 0, 1);  // quads, 4 vertices from vertex 0
         set_texture(bc1, 0x31, 64, 64, bcPitch);
         gfx::draw(r, 0x13, 4, 0, 0, 4, 1);
+        sampler |= 6u | 6u << 3 | 2u << 22;
+        set_texture(rgba, 0x1A, 256, 256, rgbaPitch);
+        gfx::draw(r, 0x05, 4, 0, 0, 8, 1);
         gfx::copy_to_scan(cbStruct, 1);
         gfx::copy_to_scan(cbStruct, 4);
         gfx::swap();

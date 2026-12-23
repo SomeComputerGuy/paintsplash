@@ -23,6 +23,7 @@ void set_count(int count);
 void show();
 bool shown();
 void look_for_cover();
+void try_out();
 void options_changed();
 void close();
 bool event(const SDL_Event& e);
