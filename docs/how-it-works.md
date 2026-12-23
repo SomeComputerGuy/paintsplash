@@ -146,6 +146,7 @@ side changes:
   window sits at `0x1000000000` instead of `0x200000000000` (`PPC_MEM_BASE` in
   `runtime/include/ppc.h`; the generated code picks it up when compiled for Android).
 - **Platform.** AAudio replaces CoreAudio. A Java activity (`android/`) owns the window and input:
-  it composes the TV and GamePad images into one screen, draws the on-screen GamePad, maps game
+  it shows the TV picture on the main display and the GamePad picture on a second one, or the whole
+  game in one picture on a device with a single display. It also draws the touch buttons, maps game
   controllers and keyboards, and shows the text-entry dialog. It talks to the runtime through a
   few JNI calls (`runtime/src/android/jni_main.cpp`).

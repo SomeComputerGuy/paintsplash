@@ -6,12 +6,13 @@
 [<img src="https://img.shields.io/github/v/release/SomeComputerGuy/paintsplash?style=for-the-badge&label=Latest%20APK" alt="Latest release" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases/latest)
 [<img src="https://img.shields.io/github/downloads/SomeComputerGuy/paintsplash/total?style=for-the-badge&label=Downloads" alt="Total downloads" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases)
 
-Paint Splash is a native Android port of Paper Mario: Color Splash (Wii U) for dual-screen
-handhelds. It is a static recompilation: the game's PowerPC code is recompiled to ARM code, the
-Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan.
+Paint Splash is a native Android port of Paper Mario: Color Splash (Wii U) for handhelds and
+phones with two displays or one. It is a static recompilation: the game's PowerPC code is recompiled
+to ARM code (x86-64 code on Intel and AMD devices), the Wii U system libraries the game uses are
+reimplemented, and the graphics run on Vulkan.
 
-**Beta.** v0.2.0 is the current release. It is playable on the AYN Thor, the only device it has
-been tested on. Expect bugs.
+**Beta.** v0.3.0 is the current release. It is playable on the AYN Thor, the device it is developed
+on, and has been played on Google Pixel phones (Pixel 10 and 11). Expect bugs.
 
 **No game files are included.** You need your own dump of the game. Nothing here helps you get one.
 
@@ -35,31 +36,46 @@ third-party characters or artwork.
 
 You need:
 
-- An Android 11 or newer device with a 64-bit ARM processor. Only the AYN Thor (Adreno 740) has
-  been tested.
+- An Android 11 or newer device with a 64-bit ARM processor. The AYN Thor (Adreno 740) and
+  Google Pixel phones (PowerVR graphics) have been used so far.
+- Or one with a 64-bit Intel or AMD processor. It has its own APK, which has only run in the Android
+  emulator on a PC so far.
 - Your own dump of the game as a decrypted Cemu archive (`.wua`). See [Game files](#game-files).
 
 Steps:
 
 1. Download the APK from the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases)
-   and install it.
+   and install it: `arm64-v8a` for almost every device, `x86_64` only for Intel and AMD processors.
 2. Start the app and choose your `.wua` file, or the folder it is in.
 3. Wait while the app extracts the game and compiles its code on the device. This happens once,
-   and again after an app update that changes the recompiler.
+   and again after some app updates. The update from v0.2.0 to v0.3.0 is one of them; it does not
+   need the `.wua` again.
+4. Play. A device with two displays shows the game on top and the GamePad picture below. A device
+   with one display plays the whole game in one picture (Single-screen mode), with touch buttons
+   or a controller.
 
 ### Known problems
 
-- Save states may have issues: after loading one, some textures can look wrong (for example, Mario grey).
+- Save states from v0.2.0 are not supported. Save inside the game before you update;
+  your game save stays.
+- Foldables: after unfolding, the lower picture can stay covered until Mario can walk again. If you
+  unfold during a battle, one picture stays until the battle ends. The title shows a dark patch at
+  the left edge of the lower picture.
+- With Extend, the museum page where a Toad takes your cards does not fill the bottom display.
 
 ### Recommended settings (AYN Thor)
 
-In the menu under Graphics:
+Graphics > Profile > AYN Thor sets these. It is the default for a new installation on a Thor.
 
 - Rendering resolution: 1080p
 - GamePad rendering resolution: Automatic
 - Dynamic resolution: Off
-- Frame rate: 60 fps built-in, or Lossless
-- With Lossless, under Frame generation: Mode Performance, Motion detail 75%
+- Frame rate: 60 fps built-in
+- Bottom screen shape: Extend, with Level map on
+- Cutouts on the top display: On
+
+For Lossless, choose a Lossless frame rate, then under Lossless Scaling: Mode Performance, Motion
+detail 100%.
 
 Lossless frame generation needs `Lossless.dll` from your own copy of Lossless Scaling. It was
 developed and tested with the DLL from version 3.2.2 (7,521,280 bytes); the app warns about other
@@ -80,11 +96,13 @@ Setup refuses other versions of the game.
 
 ## What works
 
-Checked on the AYN Thor with the USA release:
+Checked on the AYN Thor:
 
 - The game plays, from first setup into gameplay.
-- Rendering at 1080p and 1440p (1440p is slower).
-- 60 fps with the built-in generated frames, and with Lossless frame generation.
+- Rendering at 1080p and 1440p.
+- 60 and 120 pictures a second with built-in frame generation, and with Lossless frame generation.
+- Single-screen mode, cutouts on the top display and the shops.
+- Save states made by this version.
 - GPU drivers: the Qualcomm system driver, the bundled Turnip driver and a Turnip driver installed
   by the user.
 - The Thor's own controls, the controller setup and the performance overlay.
@@ -92,13 +110,25 @@ Checked on the AYN Thor with the USA release:
 - Backing up, restoring and deleting the game save.
 - All three releases, in all their languages. A save from one release loads in the others.
 
+Checked on Google Pixel phones (Pixel 10 and 11, PowerVR graphics) with the USA release and the
+release candidates of v0.3.0:
+
+- The game plays, also in Single-screen mode.
+- Mario is no longer torn when he swings the hammer, the pictures in the Game Menu are in place, and
+  the game runs much more smoothly than in the first release candidate.
+
 Not tested yet:
 
-- Any device other than the AYN Thor, including the AYANEO Pocket DS.
+- Any real device other than the AYN Thor and Google Pixel phones, including the AYANEO Pocket DS and
+  phones with a Mali or Xclipse graphics chip.
+- Both pictures at once on a real Samsung foldable or tablet.
+- A real TV. TV over USB-C has only run with simulated displays.
+- The `x86_64` APK on a real device. It runs on the system's GPU driver: it has no Turnip driver and
+  cannot use driver packages.
 - The fallback to the system GPU driver on a real device (tested only on a PC with fake drivers).
-- Dynamic resolution, touch controls, gyro, changing single controller buttons, graphic packs,
-  and backing up and restoring settings. These are in the app but have not been checked with
-  this game.
+- Two controllers connected at once, and sound over Bluetooth.
+- Dynamic resolution, the touch layout editor, changing single controller buttons, graphic packs, and
+  backing up and restoring settings. These are in the app but have not been checked on a real device.
 
 ## Features
 
@@ -107,23 +137,29 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Game
 
 - [x] Plays the recompiled game
-- [x] Compiles the game code on the device at first setup and after updates
+- [x] Compiles the game code on the device at first setup and after updates that need it
 - [x] USA release
 - [x] Japanese and European releases, with German, Italian, Dutch, Russian and Portuguese from the European release
+- [ ] `x86_64` APK for Intel and AMD processors (untested on a real device)
 
 ### Graphics
 
 - [x] Vulkan renderer
-- [x] Rendering resolution per screen, from 0.5x to 4x
+- [x] Rendering resolution per screen, from 0.5x up to what suits the display (at most 4x)
+- [x] Edge smoothing, depth of field, bloom and distant shadows can be changed
 - [ ] Dynamic resolution (in the app, untested)
-- [ ] Extend: the bottom screen filled with game art around the GamePad picture (only preliminary progress has been made)
+- [ ] Extend: the bottom screen filled with game art around the GamePad picture, with a map of the level (preliminary)
+- [ ] Single-screen mode: the whole game in one picture (preliminary)
+- [ ] Both screens at once on an unfolded foldable: the game above, the GamePad picture below (preliminary)
+- [x] Cutouts on the top display, large and sharp
+- [ ] TV over USB-C, with the device as the GamePad or put down (in the app, untested on a real TV)
 - [ ] FXAA and other post-processing
 
 ### Frame rate
 
-- [x] Built-in 60 fps (generated frames)
+- [x] Built-in frame generation, 60 or 120 pictures a second: the camera and Mario move smoothly, other characters at 30
 - [x] LSFG frame generation with your own `Lossless.dll`
-- [ ] Frame interpolation
+- [ ] Smooth motion for the other characters too
 
 ### GPU drivers
 
@@ -134,7 +170,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Mods
 
 - [x] Built-in performance fix, on by default
-- [ ] Cemu graphic packs (in the app, untested)
+- [ ] Cemu graphic packs (in the app, untested). Before v0.3.0, packs that change game code could be compiled wrongly
 - [ ] Native code mods (mod SDK)
 - [ ] Cheats
 
@@ -142,20 +178,25 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 
 - [x] In-app menu that pauses the game, styled with art built from your game files, with the title music and the game's menu sounds (v0.2.0)
 - [x] Controller navigation of the menu (v0.2.0)
+- [x] Title music while the game is set up, with a Sound button to turn it off
 
 ### Saves and settings
 
-- [x] Back up, restore and delete the game save
-- [x] Save states (v0.1.0; may have issues, see Known problems)
-- [x] Back up and restore settings
+- [x] Back up, restore and delete the game save; a restore keeps the save it replaces
+- [x] Save states (v0.1.0; see Known problems)
+- [x] Back up and Restore also take the save states and the settings
+- [x] Continue where I left off: saves your place when you leave the app and starts there next time
+- [x] Safe mode: starts the plain game once, without frame generation and mods; the app offers it after a crash
 
 ### Controls
 
 - [x] The handheld's built-in controls
-- [x] Controller setup, offered the first time a controller is used: it asks which letters are on the face buttons and whether they work by letter or by position, then lets you try the result
+- [x] Controller setup, offered the first time a controller is used: it asks whether the face buttons work by letter or by position, where that differs, then lets you try them
 - [ ] Changing single controller buttons (in the app, untested)
-- [ ] Touch controls with a layout editor (in the app, untested)
-- [ ] Gyro from the device or a controller (in the app, untested)
+- [x] Touch controls
+- [ ] Layout editor for the touch controls (in the app, untested)
+- [x] The Game Menu, the card shop, the squeezing shop and cutting out with the D-pad and the sticks
+- [ ] The whole game with a controller alone on one display (preliminary)
 
 ### Audio and overlay
 
@@ -166,7 +207,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ## Build
 
 Releases are built by GitHub Actions (`.github/workflows/release.yml`); `android.yml` builds the
-same APK for every push. To build it yourself on Linux you need JDK 25 and the Android SDK with
+same two APKs for every push. To build it yourself on Linux you need JDK 25 and the Android SDK with
 NDK 30.0.16248370.
 
 ```sh
@@ -198,7 +239,7 @@ Paint Splash is licensed under the Mozilla Public License 2.0 (see `LICENSE`). I
 
 - [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp) (MPL-2.0): the recompiler, the runtime and the renderer started from this project.
 - [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port this app started from.
-- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the built-in 60 fps frame generation and several renderer and GPU driver fixes.
+- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the built-in frame generation started from this project, and several renderer and GPU driver fixes.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver, built without changes from commit f702359c6e by `tools/android/build-turnip.sh`. Its notices are in `runtime/third_party/mesa-turnip/LICENSE`.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
