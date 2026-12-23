@@ -16,6 +16,12 @@ std::atomic<bool> g_battle{false}, g_cards{false}, g_other{false};
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
+bool cutout_ends() {
+    static const release::Data kCutouts{0x100B5F20};
+    const uint32_t scene = ld32(kCutouts), steps = ok(scene) ? ld32(scene + 4) : 0, step = ok(steps) ? ld32(steps + 0x4C) : 0;
+    return step >= 13 && step < 18;
+}
+
 Cover read() {
     static const release::Data kFieldMenu{0x100B5F6C}, kScenes{0x100B5EC8};
     Cover c{};
@@ -34,6 +40,7 @@ Cover read() {
         strncpy(n, (const char*)ppc_ptr(name), sizeof n - 1);
         n[sizeof n - 1] = 0;
         if (!strstr(n, "drc") || !strncmp(n, "fade_camera_drc", 15)) continue;
+        if (!strncmp(n, "paperyze_camera_drc", 19) && cutout_ends()) continue;
         bool on = ld8(st + 0x1D) != 0;
         if (!strcmp(n, "camera_menu_drc_2d")) c.menuCamera = on;
         else if (!strcmp(n, "btl_camera_drc_2d")) c.cards = on, c.battleCamera |= on;

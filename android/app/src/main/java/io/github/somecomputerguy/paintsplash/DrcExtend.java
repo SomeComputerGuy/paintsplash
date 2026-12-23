@@ -128,10 +128,12 @@ final class DrcExtend {
         static final int PATIENCE = 1500, REVEAL = 250;
         private long black, until;
         private boolean held;
+        private int rgb;
 
         int veil(int game, boolean loading, long now) {
             if (dark(game) == BLACK) {
                 black = now;
+                rgb = game & 0xFFFFFF;
                 held = false;
                 until = 0;
                 return game;
@@ -139,12 +141,12 @@ final class DrcExtend {
             if (loading && now - black < PATIENCE && (held || now - black < REVEAL)) {
                 held = true;
                 until = now + REVEAL;
-                return BLACK << 24;
+                return BLACK << 24 | rgb;
             }
             if (now >= until) return game;
             held = false;
             int left = Math.round(BLACK * (until - now) / (float) REVEAL);
-            return left > dark(game) ? left << 24 : game;
+            return left > dark(game) ? left << 24 | rgb : game;
         }
     }
 
