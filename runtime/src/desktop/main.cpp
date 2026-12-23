@@ -35,6 +35,7 @@ namespace {
 
 constexpr int kLowMemory = 4608, kAreaHeadstart = 7168;
 constexpr auto kSaveTime = std::chrono::seconds(15), kPauseTime = std::chrono::seconds(2);
+constexpr auto kCloseTime = std::chrono::seconds(5);
 
 struct Arguments {
     std::string game;
@@ -264,6 +265,12 @@ int run(int argc, char** argv) {
     if (windows::shown()) {
         last_session::leave();
         finish_saves();
+        std::thread([] {
+            std::this_thread::sleep_for(kCloseTime);
+            LOG("[exit] the window does not close");
+            log_flush();
+            _exit(0);
+        }).detach();
         gfx::save_caches();
         windows::close();
     }

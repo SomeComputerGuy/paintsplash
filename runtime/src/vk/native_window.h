@@ -19,6 +19,7 @@ inline int32_t ANativeWindow_setFrameRate(ANativeWindow*, float, int8_t) { retur
 namespace gfx::native_window {
 
 #ifdef __ANDROID__
+constexpr bool kHiddenBlocks = false;
 inline const char* vulkan_library() { return "libvulkan.so"; }
 inline std::vector<const char*> instance_extensions() { return {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME}; }
 inline VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
@@ -30,6 +31,7 @@ inline VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR&)
     return {(uint32_t)ANativeWindow_getWidth(window), (uint32_t)ANativeWindow_getHeight(window)};
 }
 #else
+constexpr bool kHiddenBlocks = true;
 const char* vulkan_library();
 std::vector<const char*> instance_extensions();
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface);

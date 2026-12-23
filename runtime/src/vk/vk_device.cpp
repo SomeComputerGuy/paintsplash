@@ -1567,7 +1567,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     // With frame generation the present thread paces the frames and each one must be shown: FIFO.
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
     for (auto m : modes)
-        if (m == VK_PRESENT_MODE_MAILBOX_KHR && !(main && gen_on()) && !g_vsync.load()) mode = m;
+        if (m == VK_PRESENT_MODE_MAILBOX_KHR && !(main && gen_on()) && !(g_vsync.load() && (main || !native_window::kHiddenBlocks))) mode = m;
 
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = sc.surface;
