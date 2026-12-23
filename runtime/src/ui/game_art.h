@@ -38,6 +38,7 @@ struct Peeker {
     const ImagePtr& at(float frame) const;
 };
 
+ImagePtr load_rgba(const std::string& file);
 std::vector<Peeker> load_peekers(const std::string& game, const std::string& folder);
 std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder);
 

@@ -151,6 +151,8 @@ Color colour(const float c[3]) {
 
 }  // namespace
 
+ImagePtr load_rgba(const std::string& file) { return raw(file); }
+
 ImagePtr GameArt::get(const std::string& name) const {
     const auto it = pictures.find(name);
     return it == pictures.end() ? nullptr : it->second;

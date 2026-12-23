@@ -64,7 +64,7 @@ public:
     void gradient(Rect to, Color top, Color bottom);
     void image(ImagePtr image, Rect to, Color tint = kWhite);
     void image(ImagePtr image, Rect from, Rect to, Color tint = kWhite);
-    void turned(ImagePtr image, float x, float y, float w, float h, float degrees, bool mirrored);
+    void turned(ImagePtr image, float x, float y, float w, float h, float degrees, bool mirrored, Color tint = kWhite);
     void nine(const NinePatch& patch, Rect to, float scale, Color tint = kWhite);
     void round(Rect to, float radius, Color color);
     void polygon(const std::vector<std::pair<float, float>>& points, Color color);
