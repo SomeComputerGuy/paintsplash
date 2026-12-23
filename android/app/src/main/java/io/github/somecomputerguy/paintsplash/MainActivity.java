@@ -2145,6 +2145,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private final StickPointer pointer = new StickPointer();
+    private final android.view.Choreographer.FrameCallback pointerCallback = this::pointerFrame;
     private float pointerX, pointerY;
     private boolean pointerDown, pointerWalk, pointerRuns, fingerBelow;
 
@@ -2155,7 +2156,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void runPointer() {
         if (pointerRuns) return;
         pointerRuns = true;
-        android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
+        android.view.Choreographer.getInstance().postFrameCallback(pointerCallback);
     }
 
     private void cutLine(boolean on) {
@@ -2179,7 +2180,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.setPointer(pointer.visible && below && !fingerBelow, pointer.down, pointer.x, pointer.y);
         pointerRuns = resumed && pointer.runs();
         if (pointer.visible != shown || pointer.down != was) pushInput();
-        if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(this::pointerFrame);
+        if (pointerRuns) android.view.Choreographer.getInstance().postFrameCallback(pointerCallback);
     }
 
     void touchBelow(boolean down, float x, float y) {
@@ -2641,10 +2642,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (heldUnseen) releaseMenuPause();
         if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
-        if (tvOutput != null) {
-            tvOutput.release();
-            getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(padWatch);
-        }
+        if (tvOutput != null) tvOutput.release();
+        android.view.Choreographer.getInstance().removeFrameCallback(pointerCallback);
+        getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(padWatch);
         if (instance == this) {
             MenuSounds.release();
             MenuMusic.play(this, false);
