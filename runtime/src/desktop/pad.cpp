@@ -91,7 +91,7 @@ void send() {
         return (key != controls::kNone && down[key] && !(alt && key == SDL_SCANCODE_RETURN)) || (second != controls::kNone && down[second]);
     };
     for (int i = 0; i < controls::kButtons; i++)
-        if (i != controls::kGameMenu && held(i)) bits |= controls::kBits[i];
+        if (i != controls::kGameMenu && i != controls::kPlus && held(i)) bits |= controls::kBits[i];
     g_ignored &= bits;
     const auto keys = [&](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
     further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp)));
@@ -103,6 +103,18 @@ void send() {
 
 void menu_button() {
     if (game_menu::toggle()) tap(input::kB);
+}
+
+void hold_begins(int code, SDL_JoystickID pad) {
+    g_hold_since = SDL_GetTicks();
+    g_hold_code = code;
+    g_hold_pad = pad;
+}
+
+void hold_ends(int slot) {
+    g_hold_code = controls::kNone;
+    if (slot == controls::kGameMenu) menu_button();
+    else if (slot != controls::kNone) tap(controls::kBits[slot]);
 }
 
 void pressed(Open& p, int code, bool down) {
@@ -117,13 +129,9 @@ void pressed(Open& p, int code, bool down) {
     if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
         g_settings |= down;
     } else if (down && waits(p.map, code)) {
-        g_hold_since = SDL_GetTicks();
-        g_hold_code = code;
-        g_hold_pad = p.about.id;
+        hold_begins(code, p.about.id);
     } else if (!down && code == g_hold_code && p.about.id == g_hold_pad) {
-        g_hold_code = controls::kNone;
-        if (code == p.map.code[controls::kGameMenu]) menu_button();
-        else if (const int slot = p.map.slot_of(code); slot != controls::kNone) tap(controls::kBits[slot]);
+        hold_ends(code == p.map.code[controls::kGameMenu] ? controls::kGameMenu : p.map.slot_of(code));
     }
 }
 
@@ -209,9 +217,11 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_KEY_DOWN:
         if (g_held || e.key.repeat) break;
         if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
-        else if (e.key.scancode == g_keys.code[controls::kGameMenu] && !(e.key.mod & SDL_KMOD_ALT)) menu_button();
+        else if (const int slot = g_keys.slot_of(e.key.scancode); (slot == controls::kGameMenu || slot == controls::kPlus) && !(e.key.mod & SDL_KMOD_ALT)) hold_begins(e.key.scancode, 0);
         break;
-    case SDL_EVENT_KEY_UP: break;
+    case SDL_EVENT_KEY_UP:
+        if (!g_held && !g_hold_pad && e.key.scancode == g_hold_code) hold_ends(g_keys.slot_of(e.key.scancode));
+        break;
     default: return;
     }
     send();
