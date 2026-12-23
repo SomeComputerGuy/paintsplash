@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstring>
 
 #include "release.h"
 #include "runtime.h"
@@ -13,12 +14,14 @@ moduleMatches = 0x7467d6cf
 0x024163F4 = bla import.drc_turn.Slide
 0x02416A44 = bla import.drc_turn.Pressing
 0x02416B9C = bla import.drc_turn.Closing
+0x02418DD8 = bla import.drc_turn.Page
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x02416414 = bla import.drc_turn.Slide
 0x024164D0 = bla import.drc_turn.Slide
 0x02416B20 = bla import.drc_turn.Pressing
 0x02416C78 = bla import.drc_turn.Closing
+0x02418EB4 = bla import.drc_turn.Page
 )ASM";
 
 namespace {
@@ -84,5 +87,21 @@ HLE(drc_turn, Pressing) { ret(c, !g_turn.at_once() && ld32(arg(c, 0) + 0x1F0) !=
 HLE(drc_turn, Closing) {
     static const release::Code kSliding{0x02416498};
     ret(c, g_turn.wait_to_close() ? 1 : guest_call(c, kSliding, {arg(c, 0)}));
+}
+
+HLE(drc_turn, Page) {
+    const uint32_t pages = c->r[30] = c->r[3], ends = pages + 4, front = ld32(ends + 4);
+    const char* wanted = (const char*)ppc_ptr(c->r[4]);
+    uint32_t page = ld32(front + 4);
+    while (page != ends && strcmp((const char*)ppc_ptr(ld32(page - 0xC)), wanted)) page = ld32(page + 4);
+    if (page == ends) return;
+    const uint32_t before = ld32(page), after = ld32(page + 4);
+    st32(before + 4, after);
+    st32(after, before);
+    const uint32_t under = ld32(front + 4);
+    st32(page, front);
+    st32(page + 4, under);
+    st32(under, page);
+    st32(front + 4, page);
 }
 }
