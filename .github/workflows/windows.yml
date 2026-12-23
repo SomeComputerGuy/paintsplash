@@ -11,9 +11,11 @@ jobs:
     timeout-minutes: 240
     defaults:
       run:
-        shell: msys2bash {0}
+        shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
     env:
       MSYS2_PATH_TYPE: inherit
+      MSYSTEM: MINGW64
+      CHERE_INVOKING: 1
       VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
     steps:
       - name: Line ends as in the repository
