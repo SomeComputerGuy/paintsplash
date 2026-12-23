@@ -1,0 +1,95 @@
+#pragma once
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "font.h"
+#include "game_art.h"
+#include "setup_page.h"
+
+namespace ui {
+
+struct Row {
+    enum Kind { Heading, Title, Note, Toggle, Choice, Open, Delete, Slot };
+    Kind kind = Note;
+    std::string label, hint;
+    std::vector<std::string> values;
+    int at = 0;
+    std::function<void(int)> act;
+    bool wrap = true, enabled = true, indent = false;
+    ImagePtr picture;
+    bool first = true, second = true;
+};
+
+using Rows = std::function<std::vector<Row>()>;
+
+struct Tab {
+    std::string name;
+    Rows rows;
+};
+
+enum class Input { Left, Right, Up, Down, Ok, Back, PreviousTab, NextTab };
+
+class SettingsView {
+public:
+    std::vector<Tab> tabs;
+    std::string quit, back;
+    std::function<void()> on_quit, on_close;
+    float text_scale = 1;
+
+    void start(int tab);
+    int tab() const { return tab_; }
+    void refill();
+    void open(Rows page);
+    void ask(SetupPage question, std::function<void(int)> answer);
+    void say(SetupPage message);
+    bool asking() const { return asking_; }
+    void dismiss() { asking_ = false; }
+
+    void input(Input key);
+    void pointer(float x, float y, bool down, bool was_down);
+    void wheel(float lines);
+    void draw(Canvas& canvas, const GameArt& art, float seconds);
+
+private:
+    enum Zone { kTabs, kRows, kFoot };
+    struct Place {
+        Rect all, button, second;
+    };
+    void choose_tab(int tab);
+    void go_back();
+    bool can(int row) const;
+    void move(int way);
+    void press(const Row& row, int sub, int way);
+    float row_height(const Row& row, float width) const;
+    void draw_row(Canvas& c, const GameArt& art, const Row& row, const Place& at, bool focused, float seconds) const;
+    void draw_value(Canvas& c, const GameArt& art, Rect at, const std::string& text, bool left, bool right, bool focused, bool down, float dim = 1) const;
+    void draw_tabs(Canvas& c, const GameArt& art, Rect page, float height);
+    void draw_foot(Canvas& c, const GameArt& art, Rect page, float height, float cell);
+    float px(float v) const { return v * px_; }
+    float sp(float v) const { return v * px_ * 0.909f * text_scale; }
+
+    struct Page {
+        Rows rows;
+        int focus;
+        float scroll;
+    };
+    int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1;
+    Zone zone_ = kRows;
+    std::vector<Page> pages_;
+    std::vector<Row> rows_;
+    std::vector<Place> places_;
+    std::vector<Rect> tab_at_;
+    Rect foot_at_[2], view_;
+    float px_ = 1, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
+    float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
+    int slide_way_ = 0;
+    bool held_ = false, dragged_ = false, asking_ = false, reveal_ = false;
+    SetupPage question_;
+    SetupView dialog_;
+    std::function<void(int)> answer_;
+    std::vector<int> poses_;
+};
+
+}  // namespace ui

@@ -14,4 +14,12 @@
     <string name="pc_running">Paint Splash уже запущен.</string>
     <string name="pc_no_vulkan">Не найден графический драйвер с поддержкой Vulkan. Установите или обновите драйвер видеокарты и снова запустите Paint Splash.</string>
     <string name="pc_no_code">Не удалось прочитать программу игры.</string>
+    <string name="pc_fullscreen">Полноэкранный режим</string>
+    <string name="pc_two_windows">Второе окно для GamePad</string>
+    <string name="pc_two_windows_hint">Изображение телевизора и изображение GamePad показываются в отдельных окнах. F10 делает то же самое.</string>
+    <string name="pc_frame_rate_hint">Встроенный добавляет сгенерированные кадры между кадрами игры. Нужно второе окно.</string>
+    <string name="pc_rumble_hint">На геймпаде, который использовался последним</string>
+    <string name="pc_controller_note">Удерживайте Start, чтобы открыть настройки. Нажмите Select, чтобы открыть меню игры.</string>
+    <string name="pc_keyboard">Клавиатура</string>
+    <string name="pc_game_menu">Меню игры</string>
 </resources>

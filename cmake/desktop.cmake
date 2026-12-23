@@ -23,7 +23,8 @@ include(cmake/own_shaders.cmake)
 file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
 list(FILTER VK_SOURCES EXCLUDE REGEX "/vk_vsync\\.cpp$")
 file(GLOB DESKTOP_SOURCES CONFIGURE_DEPENDS runtime/src/desktop/*.cpp)
-list(APPEND DESKTOP_SOURCES runtime/src/android/input_android.cpp runtime/src/android/game_check.cpp)
+list(APPEND DESKTOP_SOURCES runtime/src/android/input_android.cpp runtime/src/android/game_check.cpp runtime/src/android/game_archive.cpp runtime/src/android/menu_bg.cpp
+     runtime/src/android/ui_icons.cpp)
 set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${DESKTOP_SOURCES} ${SHARED_GFX_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 add_executable(paintsplash ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES}
                            ${DESKTOP_SOURCES} ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}

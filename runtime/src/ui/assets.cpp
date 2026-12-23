@@ -112,4 +112,13 @@ NinePatch nine_patch(const std::string& name) {
     return p;
 }
 
+ImagePtr picture_file(const std::string& path, int width) {
+    size_t size = 0;
+    void* data = SDL_LoadFile(path.c_str(), &size);
+    ImagePtr p = data ? png({(const char*)data, size}, nullptr, nullptr) : nullptr;
+    SDL_free(data);
+    while (p && p->w >= 2 * width) p = std::make_shared<Image>(*p->smaller());
+    return p;
+}
+
 }  // namespace ui

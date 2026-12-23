@@ -1,7 +1,8 @@
 set(UI_RES ${CMAKE_SOURCE_DIR}/android/app/src/main/res)
 set(UI_ASSET_FILES
   setup_background.webp setup_box.9.png setup_btn_main.9.png setup_btn_normal.9.png setup_btn_pressed.9.png setup_btn_selected.9.png
-  setup_btn_red.9.png setup_btn_red_pressed.9.png progress_track.png progress_fill.png progress_head.png)
+  setup_btn_red.9.png setup_btn_red_pressed.9.png progress_track.png progress_fill.png progress_head.png
+  scroll_track.png scroll_thumb.png)
 list(TRANSFORM UI_ASSET_FILES PREPEND ${UI_RES}/drawable-nodpi/)
 file(GLOB UI_TEXT_FILES CONFIGURE_DEPENDS ${UI_RES}/values*/strings.xml ${UI_RES}/values*/strings_more.xml ${CMAKE_SOURCE_DIR}/runtime/src/ui/res/values*/desktop.xml)
 set(UI_ASSETS_C "__asm__(\n#if defined(__APPLE__)\n\".const_data\\n\"\n#elif defined(_WIN32)\n\".section .rdata,\\\"dr\\\"\\n\"\n#else\n\".section .rodata\\n\"\n#endif\n")

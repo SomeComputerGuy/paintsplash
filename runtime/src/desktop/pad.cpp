@@ -7,6 +7,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../android/jni_bridge.h"
@@ -24,13 +25,14 @@ constexpr int kTriggerDown = 16384;
 constexpr Uint64 kTap = 100;
 constexpr size_t kPatterns = 5;
 constexpr Uint16 kMotor = 0x8000;
-constexpr Uint32 kHold = 5000;
+constexpr Uint32 kHold = 5000, kTest = 400;
+constexpr Uint64 kSettings = 600;
 
 struct Button { SDL_GamepadButton pad; uint32_t bit; };
 constexpr Button kButtons[] = {
     {SDL_GAMEPAD_BUTTON_EAST, input::kA}, {SDL_GAMEPAD_BUTTON_SOUTH, input::kB}, {SDL_GAMEPAD_BUTTON_NORTH, input::kX},
     {SDL_GAMEPAD_BUTTON_WEST, input::kY}, {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, input::kL}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, input::kR},
-    {SDL_GAMEPAD_BUTTON_START, input::kPlus}, {SDL_GAMEPAD_BUTTON_LEFT_STICK, input::kStickL}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, input::kStickR},
+    {SDL_GAMEPAD_BUTTON_LEFT_STICK, input::kStickL}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, input::kStickR},
     {SDL_GAMEPAD_BUTTON_DPAD_UP, input::kUp}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, input::kDown}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, input::kLeft},
     {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, input::kRight},
 };
@@ -53,7 +55,9 @@ SDL_JoystickID g_last = 0;
 std::deque<std::vector<bool>> g_patterns;
 bool g_stop_pattern = false, g_closed = false;
 std::thread g_player;
-Uint64 g_tap_until = 0;
+Uint64 g_tap_until = 0, g_start_since = 0;
+uint32_t g_tap = 0, g_sent = 0, g_ignored = 0;
+bool g_held = false, g_settings = false, g_rumble = true;
 
 Stick scaled(float x, float y) {
     const float length = std::hypot(x, y);
@@ -71,7 +75,8 @@ void further(Stick& s, const Stick& other) {
 }
 
 void send() {
-    uint32_t bits = SDL_GetTicks() < g_tap_until ? input::kB : 0;
+    if (g_held) return;
+    uint32_t bits = SDL_GetTicks() < g_tap_until ? g_tap : 0;
     Stick left, right;
     for (SDL_Gamepad* p : g_pads) {
         for (const Button& b : kButtons)
@@ -85,14 +90,21 @@ void send() {
     const bool alt = SDL_GetModState() & SDL_KMOD_ALT;
     for (const Key& k : kKeys)
         if (down[k.key] && !(alt && k.key == SDL_SCANCODE_RETURN)) bits |= k.bit;
+    g_ignored &= bits;
+    g_sent = bits & ~g_ignored;
     auto keys = [&](SDL_Scancode minus, SDL_Scancode plus) { return (float)down[plus] - (float)down[minus]; };
     further(left, scaled(keys(SDL_SCANCODE_A, SDL_SCANCODE_D), keys(SDL_SCANCODE_S, SDL_SCANCODE_W)));
     further(right, scaled(keys(SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT), keys(SDL_SCANCODE_DOWN, SDL_SCANCODE_UP)));
-    input::set_pad(bits, left.x, left.y, right.x, right.y);
+    input::set_pad(g_sent, left.x, left.y, right.x, right.y);
+}
+
+void tap(uint32_t button) {
+    g_tap = button;
+    g_tap_until = SDL_GetTicks() + kTap;
 }
 
 void menu_button() {
-    if (game_menu::toggle()) g_tap_until = SDL_GetTicks() + kTap;
+    if (game_menu::toggle()) tap(input::kB);
 }
 
 void motor(Uint16 strength, Uint32 ms) {
@@ -154,13 +166,20 @@ void event(const SDL_Event& e) {
             std::lock_guard<std::mutex> lk(g_mutex);
             g_last = e.gbutton.which;
         }
+        if (g_held) break;
         if (e.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) menu_button();
+        else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_START) g_start_since = SDL_GetTicks();
+        else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) g_settings = true;
         break;
     case SDL_EVENT_KEY_DOWN:
+        if (g_held) break;
+        if (e.key.scancode == SDL_SCANCODE_ESCAPE && !e.key.repeat) g_settings = true;
         if (e.key.scancode == SDL_SCANCODE_TAB && !e.key.repeat && !(e.key.mod & SDL_KMOD_ALT)) menu_button();
         break;
-    case SDL_EVENT_KEY_UP:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_START && std::exchange(g_start_since, 0)) tap(input::kPlus);
+        break;
+    case SDL_EVENT_KEY_UP:
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: break;
     default: return;
     }
@@ -168,10 +187,58 @@ void event(const SDL_Event& e) {
 }
 
 void tick() {
+    if (g_start_since && SDL_GetTicks() - g_start_since >= kSettings) {
+        g_start_since = 0;
+        g_settings = true;
+    }
     if (g_tap_until && SDL_GetTicks() >= g_tap_until) {
         g_tap_until = 0;
         send();
     }
+}
+
+void hold(bool on) {
+    g_held = on;
+    g_start_since = g_tap_until = 0;
+    if (on) return input::set_pad(0, 0, 0, 0, 0);
+    g_ignored = ~0u;
+    send();
+}
+
+bool settings_wanted() { return std::exchange(g_settings, false); }
+
+void set_rumble(bool on) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    g_rumble = on;
+    if (!on) motor(0, 0);
+}
+
+bool can_rumble() {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    SDL_Gamepad* p = SDL_GetGamepadFromID(g_last);
+    return p && SDL_GetBooleanProperty(SDL_GetGamepadProperties(p), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+}
+
+void test_rumble() {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    motor(kMotor, kTest);
+}
+
+std::string keys(const std::string& settings, const std::string& game_menu) {
+    const auto name = [](SDL_Scancode s) { return std::string(SDL_GetKeyName(SDL_GetKeyFromScancode(s, SDL_KMOD_NONE, false))); };
+    const auto four = [&](SDL_Scancode a, SDL_Scancode b, SDL_Scancode c, SDL_Scancode d) { return name(a) + " " + name(b) + " " + name(c) + " " + name(d); };
+    static constexpr struct { const char* name; uint32_t bit; } kNames[] = {{"A", input::kA}, {"B", input::kB}, {"X", input::kX}, {"Y", input::kY}, {"L", input::kL},
+        {"R", input::kR}, {"ZL", input::kZL}, {"ZR", input::kZR}, {"+", input::kPlus}};
+    std::string out;
+    for (const auto& n : kNames) {
+        std::string line;
+        for (const Key& k : kKeys)
+            if (k.bit == n.bit) line += (line.empty() ? "" : ", ") + name(k.key);
+        out += std::string(n.name) + ": " + line + (n.bit == input::kY || n.bit == input::kZR ? "\n" : "      ");
+    }
+    out += "\nL-Stick: " + four(SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D) + "      R-Stick: " +
+           four(SDL_SCANCODE_UP, SDL_SCANCODE_LEFT, SDL_SCANCODE_DOWN, SDL_SCANCODE_RIGHT);
+    return out + "\n" + settings + ": " + name(SDL_SCANCODE_ESCAPE) + "      " + game_menu + ": " + name(SDL_SCANCODE_TAB);
 }
 
 void close() {
@@ -197,7 +264,7 @@ void rumble(const uint8_t* pattern, int bits) {
         g_patterns.clear();
         g_stop_pattern = true;
         motor(0, 0);
-    } else if (g_patterns.size() <= kPatterns) {
+    } else if (g_rumble && g_patterns.size() <= kPatterns) {
         std::vector<bool> steps((bits + 1) / 2);
         for (size_t i = 0; i < steps.size(); i++) steps[i] = bit((int)i * 2) || bit((int)i * 2 + 1);
         g_patterns.push_back(std::move(steps));
@@ -208,7 +275,7 @@ void rumble(const uint8_t* pattern, int bits) {
 void rumble_hold(bool on) {
     using namespace desktop::pad;
     std::lock_guard<std::mutex> lk(g_mutex);
-    motor(on ? kMotor : 0, on ? kHold : 0);
+    motor(on && g_rumble ? kMotor : 0, on && g_rumble ? kHold : 0);
 }
 
 bool request_text_input(const std::u16string&, int) { return false; }

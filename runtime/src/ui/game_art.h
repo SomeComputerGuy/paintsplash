@@ -1,0 +1,34 @@
+#pragma once
+#include <array>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "canvas.h"
+
+namespace ui {
+
+struct GameArt {
+    struct Figure {
+        ImagePtr image;
+        Rect seen;
+    };
+    struct Star {
+        int frames = 1;
+        std::vector<std::array<float, 6>> colours;
+    };
+    std::unordered_map<std::string, ImagePtr> pictures;
+    ImagePtr space, space_mask;
+    float scroll_x = 0, scroll_y = 0;
+    int step = 1;
+    std::vector<Star> stars;
+    std::vector<std::vector<Figure>> cast;
+
+    ImagePtr get(const std::string& name) const;
+    void draw_space(Canvas& canvas, float seconds) const;
+};
+
+std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder);
+
+}  // namespace ui

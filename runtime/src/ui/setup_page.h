@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-#include "canvas.h"
+#include "font.h"
 
 namespace ui {
 
@@ -16,11 +16,13 @@ struct SetupPage {
     std::string title, text, problem, status, detail;
     float done = -1;
     std::vector<Button> buttons;
+    Face face = kPlain;
 };
 
 class SetupView {
 public:
     void draw(Canvas& canvas, const SetupPage& page);
+    void card(Canvas& canvas, const SetupPage& page, Rect area, float d);
     int at(float x, float y) const;
     int neighbour(int from, int dx, int dy) const;
 

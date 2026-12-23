@@ -1,0 +1,200 @@
+#include "game_art.h"
+
+#include <sys/stat.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include "../android/menu_bg.h"
+#include "../android/ui_icons.h"
+
+namespace ui {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr int kVersion = 1, kCast = 5, kMaxSide = 4096;
+constexpr float kHold = 1.5f, kFade = 0.5f, kFps = 60;
+constexpr const char* kStars[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
+constexpr const char* kFonts[] = {"mario", "pop", "popL", "popO", "jp"};
+
+const std::vector<ui_icons::Request>& wanted() {
+    static const std::vector<ui_icons::Request> all = {
+        {"Graphics/UI/Fld/TabItem", "Item.00"}, {"Graphics/UI/Fld/TabItem", "Item.03"}, {"Graphics/UI/Fld/TabPanel", "Panel.00"},
+        {"Graphics/UI/Fld/TabPanel", "Panel.03"}, {"Graphics/UI/Fld/TabStatus", "Status.00"}, {"Graphics/UI/Fld/TabStatus", "Status.03"},
+        {"Graphics/UI/Cmn/SelectCur", "Cur_LT"}, {"Graphics/UI/Cmn/SelectCur", "Cur_RT"}, {"Graphics/UI/Cmn/SelectCur", "Cur_LB"},
+        {"Graphics/UI/Cmn/SelectCur", "Cur_RB"}, {"Graphics/UI/Fld/BtnOrg", "BtnOrg.0"}, {"Graphics/UI/Fld/BtnOrg", "BtnOrg.1"},
+        {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.0"}, {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.1"}, {"Graphics/UI/Cmn/InfoBar", "InfoBar"}};
+    return all;
+}
+
+std::string source_key(const std::string& game) {
+    std::ostringstream key;
+    key << kVersion << "\n" << game << "\n";
+    const auto file = [&](const std::string& name) {
+        struct stat st{};
+        stat((game + "/content/" + name).c_str(), &st);
+        key << name << " " << (long long)st.st_size << " " << (long long)st.st_mtime << "\n";
+    };
+    for (const ui_icons::Request& r : wanted()) file(r.file + ".bfres.lz");
+    for (const char* f : {"Graphics/UI/Bg/BigStarSpace.bfres.lz", "Graphics/UI/WorldTran/TN_Bg.bfres.lz", "Graphics/UI/Cmn/BtnMenuDrc.bfres.lz", "arc/COMMON.lzarc",
+                          "arc/COMMON_PLAYER.lzarc", "arc/Fld_TN.lzarc"})
+        file(f);
+    return key.str();
+}
+
+std::string whole(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+
+bool sides(const std::string& head, uint32_t& w, uint32_t& h) {
+    if (head.size() < 8) return false;
+    memcpy(&w, head.data(), 4);
+    memcpy(&h, head.data() + 4, 4);
+    return w > 0 && h > 0 && w <= kMaxSide && h <= kMaxSide;
+}
+
+ImagePtr raw(const fs::path& file) {
+    const std::string s = whole(file);
+    uint32_t w, h;
+    if (!sides(s, w, h) || s.size() != 8 + (size_t)w * h * 4) return nullptr;
+    return Image::straight((int)w, (int)h, {s.begin() + 8, s.end()});
+}
+
+bool packed(const fs::path& file, int& w, int& h, std::vector<uint8_t>& rgba, int box[4]) {
+    std::string head(8, 0);
+    uint32_t sw, sh;
+    std::ifstream in(file, std::ios::binary);
+    if (!in.read(head.data(), 8) || !sides(head, sw, sh)) return false;
+    w = (int)sw;
+    h = (int)sh;
+    rgba.resize((size_t)w * h * 4);
+    return menu_bg::read(file.string(), w, h, rgba.data(), (size_t)w * 4, box);
+}
+
+ImagePtr image(const fs::path& file, int box[4]) {
+    int w, h;
+    std::vector<uint8_t> rgba;
+    return packed(file, w, h, rgba, box) ? Image::straight(w, h, std::move(rgba)) : nullptr;
+}
+
+ImagePtr dark_red(const ImagePtr& from) {
+    if (!from) return nullptr;
+    std::vector<uint8_t> p = from->pixels;
+    for (size_t i = 0; i < p.size(); i += 4) {
+        const float l = 0.3f * p[i] + 0.59f * p[i + 1] + 0.11f * p[i + 2];
+        p[i] = (uint8_t)std::min((float)p[i + 3], l * 1.05f);
+        p[i + 1] = (uint8_t)(l * 0.12f);
+        p[i + 2] = (uint8_t)(l * 0.1f);
+    }
+    return std::make_shared<Image>(from->w, from->h, std::move(p));
+}
+
+bool load_space(const fs::path& dir, GameArt& a) {
+    std::ifstream in(dir / "space.txt");
+    std::string word;
+    if (!(in >> word >> a.scroll_x >> a.scroll_y) || word != "scroll") return false;
+    for (const char* name : kStars) {
+        GameArt::Star star;
+        if (!(in >> word >> star.frames >> a.step) || word != name || star.frames < 1 || a.step < 1) return false;
+        star.colours.resize((star.frames + a.step - 1) / a.step);
+        for (auto& colour : star.colours)
+            for (float& c : colour)
+                if (!(in >> c) || !(c >= 0 && c <= 8)) return false;
+        a.stars.push_back(std::move(star));
+    }
+    int w, h, mw, mh, box[4];
+    std::vector<uint8_t> tint, mask;
+    if (!packed(dir / "tint.img", w, h, tint, box) || !packed(dir / "mask.img", mw, mh, mask, box) || mw != w || mh != h) return false;
+    std::vector<uint8_t> second(tint.size());
+    for (size_t i = 0; i < tint.size(); i += 4) {
+        const int m = mask[i];
+        for (int c = 0; c < 3; c++) second[i + c] = (uint8_t)(tint[i + c] * m / 255);
+        second[i + 3] = (uint8_t)m;
+        tint[i + 3] = 255;
+    }
+    a.space = std::make_shared<Image>(w, h, std::move(tint));
+    a.space_mask = std::make_shared<Image>(w, h, std::move(second));
+    return true;
+}
+
+void build(const std::string& game, const fs::path& dir) {
+    const std::string out = dir.string();
+    ui_icons::extract(game, out, wanted());
+    for (const char* f : kFonts) ui_icons::extract_font(game, out, f);
+    menu_bg::build_art(game, out);
+    menu_bg::build(game, out, menu_bg::W, menu_bg::H);
+}
+
+Color colour(const float c[3]) {
+    Color out = 0xFF;
+    for (int i = 0; i < 3; i++) out = out << 8 | (Color)std::lround(255 * std::pow(std::clamp(c[i], 0.0f, 1.0f), 1 / 2.2f));
+    return out;
+}
+
+}  // namespace
+
+ImagePtr GameArt::get(const std::string& name) const {
+    const auto it = pictures.find(name);
+    return it == pictures.end() ? nullptr : it->second;
+}
+
+void GameArt::draw_space(Canvas& canvas, float seconds) const {
+    if (!space || !space_mask) return;
+    float c[6] = {};
+    const auto add = [&](const Star& s, float weight) {
+        const int n = (int)s.colours.size();
+        const float at = std::fmod(seconds * kFps, (float)s.frames) / (float)step, f = at - std::floor(at);
+        const int i = (int)at % n, j = (i + 1) % n;
+        for (int k = 0; k < 6; k++) c[k] += weight * (s.colours[i][k] + (s.colours[j][k] - s.colours[i][k]) * f);
+    };
+    const int turn = (int)(seconds / kHold), n = (int)stars.size();
+    float w = std::clamp((seconds - turn * kHold - (kHold - kFade)) / kFade, 0.0f, 1.0f);
+    w = w * w * (3 - 2 * w);
+    add(stars[turn % n], 1 - w);
+    add(stars[(turn + 1) % n], w);
+    const float scale = canvas.height() / 1080, tw = space->w * scale, th = space->h * scale, frame = seconds * kFps;
+    const auto part = [](float v) { return v - std::floor(v); };
+    const float x0 = -part(-scroll_x * frame) * tw, y0 = -part(-scroll_y * frame) * th;
+    for (const auto& [layer, tint] : {std::pair{space, colour(c)}, std::pair{space_mask, colour(c + 3)}})
+        for (float y = y0; y < canvas.height(); y += th)
+            for (float x = x0; x < canvas.width(); x += tw) canvas.image(layer, {x, y, tw, th}, tint);
+}
+
+std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder) {
+    const fs::path dir = folder;
+    std::error_code e;
+    const std::string key = source_key(game);
+    if (whole(dir / "done") != key) {
+        fs::remove_all(dir, e);
+        fs::create_directories(dir, e);
+        build(game, dir);
+        std::ofstream(dir / "done", std::ios::binary) << key;
+    }
+    auto a = std::make_shared<GameArt>();
+    int box[4];
+    for (const ui_icons::Request& r : wanted())
+        if (ImagePtr p = raw(dir / (r.texture + ".rgba"))) a->pictures[r.texture] = p;
+    for (const char* name : {"paper", "button", "button_down", "button_shadow"})
+        if (ImagePtr p = image(dir / (std::string(name) + ".img"), box)) a->pictures[name] = p;
+    a->pictures["BtnOrg.0.red"] = dark_red(a->get("BtnOrg.0"));
+    a->pictures["BtnOrg.1.red"] = dark_red(a->get("BtnOrg.1"));
+    if (!load_space(dir, *a)) a->space = a->space_mask = nullptr;
+    for (int i = 0; i < kCast; i++) {
+        std::vector<GameArt::Figure> poses;
+        for (int pose = 0;; pose++) {
+            ImagePtr p = image(dir / ("c" + std::to_string(i) + "_" + std::to_string(pose) + ".img"), box);
+            if (!p) break;
+            poses.push_back({p, {(float)box[0], (float)box[1], (float)(box[2] - box[0]), (float)(box[3] - box[1])}});
+        }
+        a->cast.push_back(std::move(poses));
+    }
+    return a;
+}
+
+}  // namespace ui

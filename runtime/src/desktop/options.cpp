@@ -1,0 +1,101 @@
+#include "options.h"
+
+#include <SDL3/SDL.h>
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+
+#include "../audio_out.h"
+#include "../runtime.h"
+#include "../savestate.h"
+#include "../vk/vk_window.h"
+#include "desktop.h"
+
+namespace gfx {
+void set_aniso(bool v);
+void set_vsync(bool v);
+void set_bloom_strength(int pct);
+void set_distant_shadows(bool v);
+void set_edge_smoothing(bool v);
+void set_depth_of_field(bool v);
+}  // namespace gfx
+
+namespace desktop::options {
+namespace {
+
+std::string g_file;
+std::map<std::string, std::string> g_values;
+
+void save() {
+    const std::string part = g_file + ".new";
+    bool ok = false;
+    {
+        std::ofstream out(part, std::ios::trunc);
+        for (const auto& [name, value] : g_values) out << name << "=" << value << "\n";
+        ok = (bool)out.flush();
+    }
+    std::error_code e;
+    if (ok) std::filesystem::rename(part, g_file, e);
+    if (!ok || e) LOG("[settings] not written: %s", g_file.c_str());
+}
+
+void apply(const std::string& name) {
+    const auto on = [&](bool usual) { return number(name, usual) != 0; };
+    if (name == "res_scale") gfx::set_resolution_scale(number(name, 0) / 100.0f);
+    else if (name == "res_scale_drc") gfx::set_drc_resolution_scale(number(name, 0) / 100.0f);
+    else if (name == "dyn_res") gfx::set_dynamic_resolution_min(on(false) ? 0.75f : 0);
+    else if (name == "edge_smoothing") gfx::set_edge_smoothing(on(true));
+    else if (name == "depth_of_field") gfx::set_depth_of_field(on(true));
+    else if (name == "bloom_strength") gfx::set_bloom_strength(number(name, 100));
+    else if (name == "distant_shadows") gfx::set_distant_shadows(on(true));
+    else if (name == "aniso") gfx::set_aniso(on(false));
+    else if (name == "vsync") gfx::set_vsync(on(false));
+    else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
+    else if (name == "frame_rate") gfx::request_builtin_frame_generation(number(name, 0));
+    else if (name == "auto_state") ss::set_auto_interval(number(name, 0));
+    else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
+    else if (name == "rumble") pad::set_rumble(on(true));
+}
+
+}  // namespace
+
+void load(const std::string& file) {
+    g_file = file;
+    g_values.clear();
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);)
+        if (const size_t at = line.find('='); at != line.npos) g_values[line.substr(0, at)] = line.substr(at + 1);
+}
+
+void clear() {
+    g_values.clear();
+    save();
+}
+
+int number(const std::string& name, int otherwise) {
+    const auto it = g_values.find(name);
+    return it == g_values.end() ? otherwise : atoi(it->second.c_str());
+}
+
+std::string word(const std::string& name, const std::string& otherwise) {
+    const auto it = g_values.find(name);
+    return it == g_values.end() ? otherwise : it->second;
+}
+
+void set(const std::string& name, const std::string& value) {
+    g_values[name] = value;
+    save();
+    apply(name);
+}
+
+void set(const std::string& name, int value) { set(name, std::to_string(value)); }
+
+void apply_all() {
+    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "distant_shadows", "aniso", "vsync",
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "rumble"})
+        if (g_values.contains(name)) apply(name);
+}
+
+}  // namespace desktop::options

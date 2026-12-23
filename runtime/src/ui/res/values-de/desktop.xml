@@ -14,4 +14,12 @@
     <string name="pc_running">Paint Splash läuft bereits.</string>
     <string name="pc_no_vulkan">Es wurde kein Grafiktreiber mit Vulkan gefunden. Installiere oder aktualisiere den Treiber deiner Grafikkarte und starte Paint Splash dann erneut.</string>
     <string name="pc_no_code">Das Programm des Spiels konnte nicht gelesen werden.</string>
+    <string name="pc_fullscreen">Vollbild</string>
+    <string name="pc_two_windows">Zweites Fenster für das GamePad</string>
+    <string name="pc_two_windows_hint">TV-Bild und GamePad-Bild bekommen je ein eigenes Fenster. F10 macht dasselbe.</string>
+    <string name="pc_frame_rate_hint">Integriert fügt zwischen den Bildern des Spiels generierte Bilder ein. Braucht das zweite Fenster.</string>
+    <string name="pc_rumble_hint">Am zuletzt benutzten Controller</string>
+    <string name="pc_controller_note">Halte Start für die Einstellungen. Drücke Select für das Spielmenü.</string>
+    <string name="pc_keyboard">Tastatur</string>
+    <string name="pc_game_menu">Spielmenü</string>
 </resources>

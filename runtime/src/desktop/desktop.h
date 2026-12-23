@@ -20,6 +20,12 @@ bool shown();
 void close();
 bool event(const SDL_Event& e);
 void tick();
+int count();
+bool fullscreen();
+void set_fullscreen(bool on);
+float refresh_rate();
+SDL_Window* lend();
+void take_back();
 }  // namespace windows
 
 namespace pad {
@@ -27,6 +33,12 @@ void init();
 void event(const SDL_Event& e);
 void tick();
 void close();
+void hold(bool on);
+bool settings_wanted();
+void set_rumble(bool on);
+bool can_rumble();
+void test_rumble();
+std::string keys(const std::string& settings, const std::string& game_menu);
 }  // namespace pad
 
 class Stage;

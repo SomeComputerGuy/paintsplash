@@ -37,15 +37,17 @@ struct Line {
     Color color;
     float size;
     bool centred;
+    const Font* font;
 };
 
 std::vector<Line> lines(const SetupPage& p, float d, float shrink, float room) {
     std::vector<Line> out;
     const auto add = [&](const std::string& s, Color c, float size, bool centred) {
         if (s.empty()) return;
-        if (!out.empty()) out.push_back({U"", c, size * d * shrink * 0.6f, false});
         const std::u32string text = wide(s);
-        for (const std::u32string& l : wrap(font(kPlain, text), text, size * d * shrink, room)) out.push_back({l, c, size * d * shrink * (l.empty() ? 0.6f : 1), centred});
+        const Font& f = font(p.face, text);
+        if (!out.empty()) out.push_back({U"", c, size * d * shrink * 0.6f, false, &f});
+        for (const std::u32string& l : wrap(f, text, size * d * shrink, room)) out.push_back({l, c, size * d * shrink * (l.empty() ? 0.6f : 1), centred, &f});
     };
     add(p.title, kInk, kTitleSize, true);
     add(p.problem, kProblem, kTextSize, false);
@@ -55,13 +57,13 @@ std::vector<Line> lines(const SetupPage& p, float d, float shrink, float room) {
 
 float height(const std::vector<Line>& all) {
     float h = 0;
-    for (const Line& l : all) h += font(kPlain, l.text).height(l.size);
+    for (const Line& l : all) h += l.font->height(l.size);
     return h;
 }
 
-void text(Canvas& c, const std::string& s, Rect in, float size, Color color, float align) {
+void text(Canvas& c, const std::string& s, Rect in, float size, Color color, float align, Face face) {
     const std::u32string t = wide(s);
-    const Font& f = font(kPlain, t);
+    const Font& f = font(face, t);
     const float w = f.width(t, size);
     if (w > in.w) size *= in.w / w;
     f.draw(c, t, in.x + (in.w - f.width(t, size)) * align, in.y + (in.h - f.height(size)) / 2, size, color, color, 0);
@@ -95,7 +97,11 @@ void SetupView::draw(Canvas& c, const SetupPage& p) {
     c.fill({0, 0, w, h}, 0xFF000000);
     c.image(picture("setup_background.webp"), {b.x, b.y, kImageW * b.scale, kImageH * b.scale});
     const float m = kEdge * d, l = std::max(m, kFreeL * b.scale + b.x), r = std::min(w - m, kFreeR * b.scale + b.x), top = std::max(m, kTitleB * b.scale + b.y);
-    const float width = std::min(r - l, kCard * d), room = h - m - top;
+    card(c, p, {l, top, r - l, h - m - top}, d);
+}
+
+void SetupView::card(Canvas& c, const SetupPage& p, Rect area, float d) {
+    const float width = std::min(area.w, kCard * d), room = area.h;
     const NinePatch box = nine_patch("setup_box.9.png");
     if (!box.image) return;
     const float art = kCardArt * d;
@@ -109,21 +115,21 @@ void SetupView::draw(Canvas& c, const SetupPage& p) {
     float shrink = 1;
     std::vector<Line> all = lines(p, d, shrink, inner);
     while (shrink > kSmallest && fixed + height(all) > room) all = lines(p, d, shrink -= 0.03f, inner);
-    const float text_h = height(all), card = std::min(room, fixed + text_h);
-    const Rect at{(l + r - width) / 2, std::max(top, h - m - card), width, card};
+    const float tall = std::min(room, fixed + height(all));
+    const Rect at{area.cx() - width / 2, area.bottom() - tall, width, tall};
     c.nine(box, at, art);
     float y = at.y + it;
     for (const Line& line : all) {
-        const Font& f = font(kPlain, line.text);
+        const Font& f = *line.font;
         const float x = at.x + il + (line.centred ? (inner - f.width(line.text, line.size)) / 2 : 0);
         f.draw(c, line.text, x, y, line.size, line.color, line.color, 0);
         y += f.height(line.size);
     }
     if (status > 0) {
         const std::u32string detail = wide(p.detail);
-        const float dw = p.detail.empty() ? 0 : font(kPlain, detail).width(detail, kTextSize * d) + kGap * d;
-        text(c, p.status, {at.x + il, y, inner - dw, status}, kTextSize * d, kInk, 0);
-        text(c, p.detail, {at.x + il + inner - dw, y, dw, status}, kTextSize * d, kInk, 1);
+        const float dw = p.detail.empty() ? 0 : font(p.face, detail).width(detail, kTextSize * d) + kGap * d;
+        text(c, p.status, {at.x + il, y, inner - dw, status}, kTextSize * d, kInk, 0, p.face);
+        text(c, p.detail, {at.x + il + inner - dw, y, dw, status}, kTextSize * d, kInk, 1, p.face);
         y += status;
     }
     if (work > 0) {
@@ -141,7 +147,7 @@ void SetupView::draw(Canvas& c, const SetupPage& p) {
         const float x = at.x + il + (alone ? (inner - bw) / 2 : (i % columns) * (one + gap));
         at_[i] = {x, y + (i / columns) * (bh + gap), bw, bh};
         const std::u32string t = wide(p.buttons[i].text);
-        const float tw = font(kPlain, t).width(t, size), free = bw - bh * 0.7f;
+        const float tw = font(p.face, t).width(t, size), free = bw - bh * 0.7f;
         if (tw > free) size *= free / tw;
     }
     for (int i = 0; i < n; i++) {
@@ -156,7 +162,7 @@ void SetupView::draw(Canvas& c, const SetupPage& p) {
         if (button.look == Button::Red && chosen && !down) c.nine(nine_patch("setup_btn_selected.9.png"), at_[i].inset(-3 * d, -3 * d), (bh + 6 * d) / patch.image->h);
         c.nine(patch, at_[i], bh / patch.image->h);
         const Color ink = button.look != Button::Red && (chosen || button.look == Button::Main) ? kOnMain : kWhite;
-        text(c, button.text, at_[i].inset(bh * 0.35f, 0), size, ink, 0.5f);
+        text(c, button.text, at_[i].inset(bh * 0.35f, 0), size, ink, 0.5f, p.face);
     }
 }
 

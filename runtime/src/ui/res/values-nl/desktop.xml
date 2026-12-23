@@ -14,4 +14,12 @@
     <string name="pc_running">Paint Splash is al gestart.</string>
     <string name="pc_no_vulkan">Er is geen grafisch stuurprogramma met Vulkan gevonden. Installeer of vernieuw het stuurprogramma van je grafische kaart en start Paint Splash dan opnieuw.</string>
     <string name="pc_no_code">Het programma van het spel kon niet worden gelezen.</string>
+    <string name="pc_fullscreen">Volledig scherm</string>
+    <string name="pc_two_windows">Tweede venster voor de GamePad</string>
+    <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. F10 doet hetzelfde.</string>
+    <string name="pc_frame_rate_hint">Ingebouwd voegt gegenereerde frames toe tussen de frames van het spel. Heeft het tweede venster nodig.</string>
+    <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
+    <string name="pc_controller_note">Houd Start ingedrukt voor de instellingen. Druk op Select voor het spelmenu.</string>
+    <string name="pc_keyboard">Toetsenbord</string>
+    <string name="pc_game_menu">Spelmenu</string>
 </resources>

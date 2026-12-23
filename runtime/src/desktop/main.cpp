@@ -21,6 +21,9 @@
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "last_session.h"
+#include "menu.h"
+#include "options.h"
 #include "stage.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
@@ -36,7 +39,7 @@ constexpr auto kSaveTime = std::chrono::seconds(15), kPauseTime = std::chrono::s
 struct Arguments {
     std::string game;
     windows::Options windows;
-    bool ok = true;
+    bool chose_count = false, ok = true;
 };
 
 int fail(const std::string& why) {
@@ -57,7 +60,7 @@ Arguments read(int argc, char** argv) {
         const std::string s = argv[i];
         const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
         if (s == "--fullscreen") a.windows.fullscreen = true;
-        else if (s == "--windows" && value) a.ok &= (a.windows.count = atoi(argv[++i])) == 1 || a.windows.count == 2;
+        else if (s == "--windows" && value) a.ok &= (a.chose_count = true) && ((a.windows.count = atoi(argv[++i])) == 1 || a.windows.count == 2);
         else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
         else if (s[0] != '-' && a.game.empty()) a.game = s;
         else a.ok = false;
@@ -79,7 +82,8 @@ const gameid::Build* build_of(const std::string& game) {
 std::string offered(const std::string& release) { return release == "CS-JPN" ? "ja" : release == "CS-EUR" ? "en fr de it es nl pt ru" : "en fr es"; }
 
 std::string language(const std::string& release) {
-    const std::string offered = desktop::offered(release);
+    const std::string offered = desktop::offered(release), chosen = options::word("language");
+    if (chosen.size() == 2 && offered.find(chosen) != std::string::npos) return chosen;
     std::string found;
     if (SDL_Locale** all = SDL_GetPreferredLocales(nullptr)) {
         if (all[0] && strlen(all[0]->language) == 2 && offered.find(all[0]->language) != std::string::npos) found = all[0]->language;
@@ -157,7 +161,7 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
 bool of_game(const std::string& folder) { return build_of(folder) != nullptr; }
 
 int run(int argc, char** argv) {
-    const Arguments a = read(argc, argv);
+    Arguments a = read(argc, argv);
     if (!a.ok) return fail("usage: paintsplash [GAME] [--windows 1|2] [--size WIDTHxHEIGHT] [--fullscreen]");
     const fs::path data = folder("XDG_DATA_HOME", ".local/share"), cache = folder("XDG_CACHE_HOME", ".cache"),
                    state = folder("XDG_STATE_HOME", ".local/state");
@@ -172,6 +176,14 @@ int run(int argc, char** argv) {
         if (e) return say(stage, a.windows, ui::text("pc_cannot_write", {p.string()}));
     }
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_running"));
+    options::load((data / "settings").string());
+    if (options::number("forget_shaders", 0)) {
+        fs::remove_all(cache / "shaders", e);
+        fs::create_directories(cache / "shaders", e);
+        options::set("forget_shaders", 0);
+    }
+    if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
+    a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     if (!windows::vulkan()) return say(stage, a.windows, ui::text("pc_no_vulkan"));
 
     std::string game = a.game.empty() ? kept_game(data) : fs::absolute(a.game, e).lexically_normal().string();
@@ -211,6 +223,8 @@ int run(int argc, char** argv) {
     refresh_rate();
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     pad::init();
+    options::apply_all();
+    last_session::prepare(config::save_dir);
     std::thread([] {
         platform::set_thread_name("boot");
         LOG("[boot] game %s, saves %s, caches %s", config::game_dir.c_str(), config::save_dir.c_str(), config::cache_dir.c_str());
@@ -219,30 +233,47 @@ int run(int argc, char** argv) {
         start_game_thread();
     }).detach();
 
-    for (bool open = true; open;) {
+    using menu::Wish;
+    Wish wish = Wish::None;
+    for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
-        if (SDL_WaitEventTimeout(&event, windows::shown() ? 50 : 16)) {
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() ? 50 : 16)) {
             do {
                 pad::event(event);
+                if (menu::is_open()) menu::event(event);
                 open &= windows::event(event) && stage.pass(event);
             } while (SDL_PollEvent(&event));
         }
         pad::tick();
         windows::tick();
+        last_session::tick();
+        if (windows::shown() && pad::settings_wanted()) menu::open();
+        wish = menu::tick();
         if (windows::shown()) continue;
         if (gfx::game_shown()) {
             windows::show();
             platform::shown_again();
             stage.close();
+            menu::prepare(game, (cache / "menu").string(), offered(release));
         } else if (stage.is_open()) {
             stage.again();
         }
     }
+    menu::close(false);
     pad::close();
     if (windows::shown()) {
+        last_session::leave();
         finish_saves();
         gfx::save_caches();
         windows::close();
+    }
+    if (wish == Wish::Restart) {
+        LOG("[exit] starting again");
+        log_flush();
+        unsetenv("PAINTSPLASH_RELEASE");
+        unsetenv("PAINTSPLASH_LANGUAGE");
+        platform::unlock_file();
+        return platform::start_again(again.data(), nullptr);
     }
     leave();
 }

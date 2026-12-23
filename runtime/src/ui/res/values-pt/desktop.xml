@@ -14,4 +14,12 @@
     <string name="pc_running">O Paint Splash já está a ser executado.</string>
     <string name="pc_no_vulkan">Não foi encontrado nenhum controlador gráfico com Vulkan. Instala ou atualiza o controlador da tua placa gráfica e inicia o Paint Splash de novo.</string>
     <string name="pc_no_code">Não foi possível ler o programa do jogo.</string>
+    <string name="pc_fullscreen">Ecrã inteiro</string>
+    <string name="pc_two_windows">Segunda janela para o GamePad</string>
+    <string name="pc_two_windows_hint">A imagem da TV e a do GamePad têm cada uma a sua janela. F10 faz o mesmo.</string>
+    <string name="pc_frame_rate_hint">Integrado acrescenta fotogramas gerados entre os do jogo. Precisa da segunda janela.</string>
+    <string name="pc_rumble_hint">No último comando que usaste</string>
+    <string name="pc_controller_note">Mantém Start premido para abrir as definições. Prime Select para o menu do jogo.</string>
+    <string name="pc_keyboard">Teclado</string>
+    <string name="pc_game_menu">Menu do jogo</string>
 </resources>

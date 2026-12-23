@@ -14,4 +14,12 @@
     <string name="pc_running">Paint Splashはすでに起動しています。</string>
     <string name="pc_no_vulkan">Vulkanに対応したグラフィックドライバが見つかりません。グラフィックカードのドライバを入れるか新しくしてから、もう一度Paint Splashを起動してください。</string>
     <string name="pc_no_code">ゲームのプログラムを読み込めませんでした。</string>
+    <string name="pc_fullscreen">全画面表示</string>
+    <string name="pc_two_windows">GamePad用の2つ目のウィンドウ</string>
+    <string name="pc_two_windows_hint">テレビ画面とGamePad画面を別々のウィンドウに表示します。F10でも切り替えられます。</string>
+    <string name="pc_frame_rate_hint">「内蔵」はアプリ側でフレームを補います。2つ目のウィンドウが必要です。</string>
+    <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>
+    <string name="pc_controller_note">Startを長押しすると設定、Selectを押すとゲームメニューが開きます。</string>
+    <string name="pc_keyboard">キーボード</string>
+    <string name="pc_game_menu">ゲームメニュー</string>
 </resources>

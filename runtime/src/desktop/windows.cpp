@@ -14,6 +14,7 @@
 #include "../vk/native_window.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "options.h"
 
 struct ANativeWindow {
     SDL_Window* sdl = nullptr;
@@ -55,7 +56,7 @@ constexpr int kPadWidth = 854, kPadHeight = 480;
 
 ANativeWindow g_game, g_pad;
 Options g_options;
-bool g_shown = false, g_pad_picture = false;
+bool g_shown = false, g_pad_picture = false, g_lent = false;
 std::atomic<uint32_t> g_state{0};
 Uint32 g_state_event = 0;
 Uint64 g_resized = 0, g_pointer_moved = 0;
@@ -128,8 +129,11 @@ void send_physical() {
 void resized(ANativeWindow& w) {
     read_size(w);
     g_resized = SDL_GetTicks();
-    if (&w == &g_game) gfx::set_window(&w);
-    else gfx::set_drc_window(&w);
+    if (&w == &g_game) {
+        if (!g_lent) gfx::set_window(&w);
+    } else {
+        gfx::set_drc_window(&w);
+    }
     layout();
 }
 
@@ -169,7 +173,11 @@ void mouse(SDL_WindowID id, float x, float y, int down) {
 }
 
 void toggle_fullscreen(SDL_WindowID id) {
-    if (ANativeWindow* w = window_of(id)) SDL_SetWindowFullscreen(w->sdl, !(SDL_GetWindowFlags(w->sdl) & SDL_WINDOW_FULLSCREEN));
+    ANativeWindow* w = window_of(id);
+    if (!w) return;
+    const bool on = !(SDL_GetWindowFlags(w->sdl) & SDL_WINDOW_FULLSCREEN);
+    SDL_SetWindowFullscreen(w->sdl, on);
+    if (w == &g_game) options::set("fullscreen", on);
 }
 
 void open_pad_window() {
@@ -178,6 +186,11 @@ void open_pad_window() {
         return;
     }
     gfx::set_drc_window(&g_pad);
+}
+
+void choose_count(int count) {
+    options::set("two_windows", count == 2);
+    if (!g_lent) set_count(count);
 }
 
 void options_for_count() {
@@ -238,6 +251,33 @@ void show() {
 }
 
 bool shown() { return g_shown; }
+int count() { return g_options.count; }
+bool fullscreen() { return SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN; }
+
+void set_fullscreen(bool on) {
+    SDL_SetWindowFullscreen(g_game.sdl, on);
+    options::set("fullscreen", on);
+}
+
+float refresh_rate() {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay());
+    return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
+}
+
+SDL_Window* lend() {
+    release_touch();
+    g_lent = true;
+    gfx::set_window(nullptr);
+    SDL_ShowCursor();
+    return g_game.sdl;
+}
+
+void take_back() {
+    g_lent = false;
+    read_size(g_game);
+    gfx::set_window(&g_game);
+    g_pointer_moved = SDL_GetTicks();
+}
 
 void close() {
     game_state::set_listener(nullptr);
@@ -257,7 +297,7 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_QUIT: return false;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         if (window_of(e.window.windowID) == &g_pad) {
-            set_count(1);
+            choose_count(1);
             return true;
         }
         return window_of(e.window.windowID) != &g_game;
@@ -277,7 +317,7 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_KEY_DOWN:
         if (e.key.repeat) return true;
         if (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) toggle_fullscreen(e.key.windowID);
-        else if (e.key.scancode == SDL_SCANCODE_F10) set_count(g_options.count == 1 ? 2 : 1);
+        else if (e.key.scancode == SDL_SCANCODE_F10 && !g_lent) choose_count(g_options.count == 1 ? 2 : 1);
         return true;
     default: return true;
     }
@@ -289,7 +329,7 @@ void tick() {
         g_resized = 0;
         send_physical();
     }
-    if (g_shown && now - g_pointer_moved >= kPointerRests && !g_touching) SDL_HideCursor();
+    if (g_shown && !g_lent && now - g_pointer_moved >= kPointerRests && !g_touching) SDL_HideCursor();
 }
 
 }  // namespace desktop::windows
