@@ -271,6 +271,25 @@ void pose(uint32_t model, std::span<const Pose> poses, float amount) {
     }
 }
 
+void lower(uint32_t model, const char* bone, float closed, float extra) {
+    static struct { uint32_t at; float game, ours; } last{};
+    const uint32_t file = file_of(model), holder = file ? ld32(model + 0x7C) : 0, skeleton = ok(holder) ? ld32(holder + 24) : 0;
+    if (!ok(skeleton)) return;
+    const uint32_t bones = follow(follow(file + 0xC) + 0x14), count = ld16(skeleton + 44), local = ld32(skeleton + 12);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t from = bones + 0x40 * i, at = local + 64 * i;
+        if (strcmp((const char*)ppc_ptr(follow(from)), bone)) continue;
+        const float open = ldf32(from + 0x34), now = ldf32(at + kLocalY);
+        const float game = at == last.at && now == last.ours ? last.game : now;
+        last = {at, game, game - extra * std::clamp((open - game) / (open - closed), 0.0f, 1.0f)};
+        if (now == last.ours) return;
+        stf32(at + kLocalY, last.ours);
+        st32(at, ld32(at) & ~kUnmoved);
+        st16(skeleton + 4, ld16(skeleton + 4) | 4);
+        return;
+    }
+}
+
 void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part) {
     const uint32_t file = file_of(model);
     if (!file) return;
