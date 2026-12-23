@@ -11,7 +11,7 @@ phones with two displays or one. It is a static recompilation: the game's PowerP
 to ARM code (x86-64 code on Intel and AMD devices), the Wii U system libraries the game uses are
 reimplemented, and the graphics run on Vulkan.
 
-**Beta.** v0.3.0 is the current release. It is playable on the AYN Thor, the device it is developed
+**Beta.** v0.3.1 is the current release. It is playable on the AYN Thor, the device it is developed
 on, and has been played on Google Pixel phones (Pixel 10 and 11). Expect bugs.
 
 **No game files are included.** You need your own dump of the game. Nothing here helps you get one.
@@ -48,8 +48,8 @@ Steps:
    and install it: `arm64-v8a` for almost every device, `x86_64` only for Intel and AMD processors.
 2. Start the app and choose your `.wua` file, or the folder it is in.
 3. Wait while the app extracts the game and compiles its code on the device. This happens once,
-   and again after some app updates. The update from v0.2.0 to v0.3.0 is one of them; it does not
-   need the `.wua` again.
+   and again after some app updates. An update from v0.2.0 is one of them; it does not need
+   the `.wua` again.
 4. Play. A device with two displays shows the game on top and the GamePad picture below. A device
    with one display plays the whole game in one picture (Single-screen mode), with touch buttons
    or a controller.
@@ -61,7 +61,8 @@ Steps:
 - Foldables: after unfolding, the lower picture can stay covered until Mario can walk again. If you
   unfold during a battle, one picture stays until the battle ends. The title shows a dark patch at
   the left edge of the lower picture.
-- With Extend, the museum page where a Toad takes your cards does not fill the bottom display.
+- Built-in frame generation: when Mario turns around, single pictures can show a thin strip beside
+  him, or he is missing for one picture.
 
 ### Recommended settings (AYN Thor)
 
@@ -121,6 +122,9 @@ Not tested yet:
 
 - Any real device other than the AYN Thor and Google Pixel phones, including the AYANEO Pocket DS and
   phones with a Mali or Xclipse graphics chip.
+- The v0.3.1 fixes in the bundled Turnip driver for coloured lines or stripes on newer Snapdragon
+  phones, such as the Galaxy S25+ and S23. Nobody has confirmed them on such a phone yet.
+- Built-in frame generation with one display on a real phone.
 - Both pictures at once on a real Samsung foldable or tablet.
 - A real TV. TV over USB-C has only run with simulated displays.
 - The `x86_64` APK on a real device. It runs on the system's GPU driver: it has no Turnip driver and
