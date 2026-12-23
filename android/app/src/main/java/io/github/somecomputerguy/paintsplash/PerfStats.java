@@ -166,12 +166,18 @@ final class PerfStats {
                 if (i > 0 && readLine("/sys/class/thermal/thermal_zone" + (i + 1) + "/type") == null) break;
                 continue;
             }
-            String t = type.trim().toLowerCase();
+            String t = type.trim().toLowerCase(java.util.Locale.ROOT);
             String path = "/sys/class/thermal/thermal_zone" + i + "/temp";
-            if (t.startsWith("cpu") || t.contains("cpu-") || t.startsWith("cpuss") || t.contains("cluster")) cpuZones.add(path);
-            else if (t.startsWith("gpu") || t.contains("gpuss") || t.contains("mali") || t.contains("g3d")) gpuZones.add(path);
+            if (cpuZone(t)) cpuZones.add(path);
+            else if (gpuZone(t)) gpuZones.add(path);
         }
     }
+
+    static boolean cpuZone(String t) {
+        return t.startsWith("cpu") || t.contains("cpu-") || t.contains("cluster") || t.equals("big") || t.equals("mid") || t.equals("little");
+    }
+
+    static boolean gpuZone(String t) { return t.startsWith("gpu") || t.contains("gpuss") || t.contains("mali") || t.contains("g3d"); }
 
     // hottest sensor of a group, °C (zones report millidegrees, a few report degrees)
     private static float maxTemp(List<String> zones) {
