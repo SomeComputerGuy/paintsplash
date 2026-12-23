@@ -2,14 +2,14 @@ package io.github.somecomputerguy.paintsplash;
 
 final class StickPointer {
     static final long HIDE_MS = 10000;
-    private static final float DEAD = 0.15f, FAST = 0.75f, SLOW = 0.4f, ASPECT = 16f / 9f, PAD_FROM = 0.12f, PAD_TO = 0.36f, PAD_MS = 400, REACH = 70 / 720f;
+    private static final float DEAD = 0.15f, FAST = 0.75f, SLOW = 0.4f, ASPECT = 16f / 9f, PAD_FROM = 0.12f, PAD_TO = 0.36f, PAD_MS = 400, REACH = 70 / 720f, TURN_FROM = 42 / 720f, TURN_TO = 49 / 720f;
 
     float x = 0.5f, y = 0.5f;
     boolean visible, down;
     boolean line, pad, auto;
     private boolean fingerWas, swallow, over, starts, steering;
     private float padX, padY;
-    private float[] home;
+    private float[] home, start;
     private long last, used, padSince;
 
     static boolean moves(float sx, float sy) { return Math.hypot(sx, sy) > DEAD; }
@@ -18,6 +18,7 @@ final class StickPointer {
         line = on;
         over = !on;
         starts = on && start != null;
+        this.start = start;
         if (starts) put(start);
     }
 
@@ -54,7 +55,19 @@ final class StickPointer {
             put(home);
             return;
         }
-        if (!visible || !moving) return;
+        float before = away();
+        if (visible && moving) move(now, dt, sx, sy, held);
+        if (held && start != null) passTurn(before);
+    }
+
+    private float away() { return start == null ? 0 : (float) Math.hypot((x - start[0]) * ASPECT, y - start[1]); }
+
+    private void passTurn(float before) {
+        float at = away(), to = before < TURN_TO ? TURN_TO : TURN_FROM;
+        if (at > TURN_FROM && at < TURN_TO) put(new float[] {start[0] + (x - start[0]) * to / at, start[1] + (y - start[1]) * to / at});
+    }
+
+    private void move(long now, float dt, float sx, float sy, boolean held) {
         float len = (float) Math.hypot(sx, sy);
         if (!pad) len = Math.min(1, len);
         float k = (len - DEAD) / (1 - DEAD);
