@@ -370,8 +370,8 @@
     <string name="backup_states">Speicherstände 1 bis 5 (%1$d MB)</string>
     <string name="backup_save_file">Als Datei speichern</string>
     <string name="backup_scanning">Suche nach Spielständen...</string>
-    <string name="backup_exporting">Wird exportiert...</string>
-    <string name="backup_exported">Exportiert nach „%1$s“.</string>
+    <string name="backup_exporting">Wird gesichert...</string>
+    <string name="backup_exported">Sicherung gespeichert: „%1$s“</string>
     <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash...zip). Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin) oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="backup_choose_files">Dateien auswählen</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
@@ -384,10 +384,10 @@
     <string name="backup_import_go">Wiederherstellen</string>
     <string name="backup_importing">Wird wiederhergestellt...</string>
     <string name="backup_imported_states">Speicherstände wiederhergestellt.</string>
-    <string name="backup_states_other_edition">Einige Speicherstände stammen von einer anderen Ausgabe oder Version des Spiels und wurden nicht importiert.</string>
-    <string name="backup_states_older_app">Einige Speicherstände stammen aus einer älteren Version der App, können nicht geladen werden und wurden nicht importiert.</string>
-    <string name="backup_states_newer_app">Einige Speicherstände stammen aus einer neueren Version der App und wurden nicht importiert.</string>
-    <string name="backup_states_damaged">Einige Speicherstand-Dateien sind beschädigt und wurden nicht importiert.</string>
+    <string name="backup_states_other_edition">Einige Speicherstände stammen von einer anderen Ausgabe oder Version des Spiels und wurden nicht wiederhergestellt.</string>
+    <string name="backup_states_older_app">Einige Speicherstände stammen aus einer älteren Version der App, können nicht geladen werden und wurden nicht wiederhergestellt.</string>
+    <string name="backup_states_newer_app">Einige Speicherstände stammen aus einer neueren Version der App und wurden nicht wiederhergestellt.</string>
+    <string name="backup_states_damaged">Einige Speicherstand-Dateien sind beschädigt und wurden nicht wiederhergestellt.</string>
     <string name="backup_imported_save">Spielstand wiederhergestellt. Den vorigen findest du weiter unter „Wiederherstellen“.</string>
     <string name="backup_imported_settings">Einstellungen wiederhergestellt.</string>
     <string name="backup_restarts">Das Spiel startet jetzt neu.</string>

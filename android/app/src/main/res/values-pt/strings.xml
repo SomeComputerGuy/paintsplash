@@ -365,8 +365,8 @@
     <string name="backup_states">Estados guardados 1 a 5 (%1$d MB)</string>
     <string name="backup_save_file">Guardar como ficheiro</string>
     <string name="backup_scanning">A procurar guardados...</string>
-    <string name="backup_exporting">A exportar...</string>
-    <string name="backup_exported">Exportado para “%1$s”.</string>
+    <string name="backup_exporting">A fazer a cópia...</string>
+    <string name="backup_exported">Cópia guardada: “%1$s”</string>
     <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (Paint Splash...zip). Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin), ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros. Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
     <string name="backup_choose_files">Escolher ficheiros</string>
     <string name="backup_picked_files">os ficheiros escolhidos</string>
@@ -379,10 +379,10 @@
     <string name="backup_import_go">Repor</string>
     <string name="backup_importing">A repor...</string>
     <string name="backup_imported_states">Estados guardados repostos.</string>
-    <string name="backup_states_other_edition">Alguns estados guardados são de outra edição ou versão do jogo e não foram importados.</string>
-    <string name="backup_states_older_app">Alguns estados guardados são de uma versão mais antiga da aplicação, não podem ser carregados e não foram importados.</string>
-    <string name="backup_states_newer_app">Alguns estados guardados são de uma versão mais recente da aplicação e não foram importados.</string>
-    <string name="backup_states_damaged">Alguns ficheiros de estados guardados estão danificados e não foram importados.</string>
+    <string name="backup_states_other_edition">Alguns estados guardados são de outra edição ou versão do jogo e não foram repostos.</string>
+    <string name="backup_states_older_app">Alguns estados guardados são de uma versão mais antiga da aplicação, não podem ser carregados e não foram repostos.</string>
+    <string name="backup_states_newer_app">Alguns estados guardados são de uma versão mais recente da aplicação e não foram repostos.</string>
+    <string name="backup_states_damaged">Alguns ficheiros de estados guardados estão danificados e não foram repostos.</string>
     <string name="backup_imported_save">Jogo guardado reposto. O anterior continua disponível em Repor.</string>
     <string name="backup_imported_settings">Definições repostas.</string>
     <string name="backup_restarts">O jogo reinicia agora.</string>

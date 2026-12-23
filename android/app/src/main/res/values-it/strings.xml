@@ -370,8 +370,8 @@
     <string name="backup_states">Stati da 1 a 5 (%1$d MB)</string>
     <string name="backup_save_file">Salva come file</string>
     <string name="backup_scanning">Ricerca dei salvataggi...</string>
-    <string name="backup_exporting">Esportazione...</string>
-    <string name="backup_exported">Esportato in «%1$s».</string>
+    <string name="backup_exporting">Backup in corso...</string>
+    <string name="backup_exported">Backup salvato: «%1$s»</string>
     <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash...zip). Vanno bene anche file singoli: quelli di un salvataggio (data00.bin, pr.bin) o slot1–5.bin e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
     <string name="backup_choose_files">Scegli i file</string>
     <string name="backup_picked_files">i file scelti</string>
@@ -384,10 +384,10 @@
     <string name="backup_import_go">Ripristina</string>
     <string name="backup_importing">Ripristino...</string>
     <string name="backup_imported_states">Stati ripristinati.</string>
-    <string name="backup_states_other_edition">Alcuni stati sono di un\'altra edizione o versione del gioco e non sono stati importati.</string>
-    <string name="backup_states_older_app">Alcuni stati sono di una versione precedente dell\'app, non si possono caricare e non sono stati importati.</string>
-    <string name="backup_states_newer_app">Alcuni stati sono di una versione più recente dell\'app e non sono stati importati.</string>
-    <string name="backup_states_damaged">Alcuni file di stato sono danneggiati e non sono stati importati.</string>
+    <string name="backup_states_other_edition">Alcuni stati sono di un\'altra edizione o versione del gioco e non sono stati ripristinati.</string>
+    <string name="backup_states_older_app">Alcuni stati sono di una versione precedente dell\'app, non si possono caricare e non sono stati ripristinati.</string>
+    <string name="backup_states_newer_app">Alcuni stati sono di una versione più recente dell\'app e non sono stati ripristinati.</string>
+    <string name="backup_states_damaged">Alcuni file di stato sono danneggiati e non sono stati ripristinati.</string>
     <string name="backup_imported_save">Salvataggio ripristinato. Quello di prima resta disponibile in Ripristina.</string>
     <string name="backup_imported_settings">Impostazioni ripristinate.</string>
     <string name="backup_restarts">Il gioco ora si riavvia.</string>

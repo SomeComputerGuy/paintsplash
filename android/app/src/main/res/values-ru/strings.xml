@@ -356,8 +356,8 @@
     <string name="backup_states">Слоты 1–5 (%1$d МБ)</string>
     <string name="backup_save_file">Сохранить как файл</string>
     <string name="backup_scanning">Поиск сохранений...</string>
-    <string name="backup_exporting">Экспорт...</string>
-    <string name="backup_exported">Экспортировано в «%1$s».</string>
+    <string name="backup_exporting">Создание копии...</string>
+    <string name="backup_exported">Копия сохранена: «%1$s»</string>
     <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash...zip). Подойдут и отдельные файлы: файлы сохранения игры (data00.bin, pr.bin) или slot1–5.bin и .png слотов. Выбирайте их вместе: долгое нажатие на первый, затем коснитесь остальных. Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
     <string name="backup_choose_files">Выбрать файлы</string>
     <string name="backup_picked_files">выбранные файлы</string>
@@ -370,10 +370,10 @@
     <string name="backup_import_go">Восстановить</string>
     <string name="backup_importing">Восстановление...</string>
     <string name="backup_imported_states">Сохранения состояния восстановлены.</string>
-    <string name="backup_states_other_edition">Некоторые сохранения состояния сделаны в другом издании или версии игры и не импортированы.</string>
-    <string name="backup_states_older_app">Некоторые сохранения состояния сделаны в более старой версии приложения, их нельзя загрузить, и они не импортированы.</string>
-    <string name="backup_states_newer_app">Некоторые сохранения состояния сделаны в более новой версии приложения и не импортированы.</string>
-    <string name="backup_states_damaged">Некоторые файлы сохранений состояния повреждены и не импортированы.</string>
+    <string name="backup_states_other_edition">Некоторые сохранения состояния сделаны в другом издании или версии игры и не восстановлены.</string>
+    <string name="backup_states_older_app">Некоторые сохранения состояния сделаны в более старой версии приложения, их нельзя загрузить, и они не восстановлены.</string>
+    <string name="backup_states_newer_app">Некоторые сохранения состояния сделаны в более новой версии приложения и не восстановлены.</string>
+    <string name="backup_states_damaged">Некоторые файлы сохранений состояния повреждены и не восстановлены.</string>
     <string name="backup_imported_save">Сохранение игры восстановлено. Прежнее осталось в разделе «Восстановить».</string>
     <string name="backup_imported_settings">Настройки восстановлены.</string>
     <string name="backup_restarts">Игра сейчас перезапустится.</string>

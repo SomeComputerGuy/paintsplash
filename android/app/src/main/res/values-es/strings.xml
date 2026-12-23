@@ -370,8 +370,8 @@
     <string name="backup_states">Estados 1 a 5 (%1$d MB)</string>
     <string name="backup_save_file">Guardar como archivo</string>
     <string name="backup_scanning">Buscando partidas...</string>
-    <string name="backup_exporting">Exportando...</string>
-    <string name="backup_exported">Exportado a «%1$s».</string>
+    <string name="backup_exporting">Creando la copia...</string>
+    <string name="backup_exported">Copia guardada: «%1$s»</string>
     <string name="backup_import_how">Elige una copia hecha aquí (Paint Splash...zip). También valen archivos sueltos: los de una partida (data00.bin, pr.bin) o slot1–5.bin y .png de los estados. Elígelos juntos: mantén pulsado el primero y toca los demás. Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
     <string name="backup_choose_files">Elegir archivos</string>
     <string name="backup_picked_files">los archivos elegidos</string>
@@ -384,10 +384,10 @@
     <string name="backup_import_go">Restaurar</string>
     <string name="backup_importing">Restaurando...</string>
     <string name="backup_imported_states">Estados restaurados.</string>
-    <string name="backup_states_other_edition">Algunos estados son de otra edición o versión del juego y no se han importado.</string>
-    <string name="backup_states_older_app">Algunos estados son de una versión anterior de la app, no se pueden cargar y no se han importado.</string>
-    <string name="backup_states_newer_app">Algunos estados son de una versión más reciente de la app y no se han importado.</string>
-    <string name="backup_states_damaged">Algunos archivos de estado están dañados y no se han importado.</string>
+    <string name="backup_states_other_edition">Algunos estados son de otra edición o versión del juego y no se han restaurado.</string>
+    <string name="backup_states_older_app">Algunos estados son de una versión anterior de la app, no se pueden cargar y no se han restaurado.</string>
+    <string name="backup_states_newer_app">Algunos estados son de una versión más reciente de la app y no se han restaurado.</string>
+    <string name="backup_states_damaged">Algunos archivos de estado están dañados y no se han restaurado.</string>
     <string name="backup_imported_save">Partida restaurada. La anterior sigue disponible en Restaurar.</string>
     <string name="backup_imported_settings">Ajustes restaurados.</string>
     <string name="backup_restarts">El juego se reinicia ahora.</string>

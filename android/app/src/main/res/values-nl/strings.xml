@@ -365,8 +365,8 @@
     <string name="backup_states">Save states 1 tot 5 (%1$d MB)</string>
     <string name="backup_save_file">Als bestand opslaan</string>
     <string name="backup_scanning">Naar saves zoeken...</string>
-    <string name="backup_exporting">Exporteren...</string>
-    <string name="backup_exported">Geëxporteerd naar “%1$s”.</string>
+    <string name="backup_exporting">Back-up maken...</string>
+    <string name="backup_exported">Back-up opgeslagen: “%1$s”</string>
     <string name="backup_import_how">Kies een hier gemaakte back-up (Paint Splash...zip). Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin), of slot1–5.bin en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere. Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
     <string name="backup_choose_files">Bestanden kiezen</string>
     <string name="backup_picked_files">de gekozen bestanden</string>
@@ -379,10 +379,10 @@
     <string name="backup_import_go">Herstellen</string>
     <string name="backup_importing">Herstellen...</string>
     <string name="backup_imported_states">Save states hersteld.</string>
-    <string name="backup_states_other_edition">Sommige save states zijn van een andere editie of versie van het spel en zijn niet geïmporteerd.</string>
-    <string name="backup_states_older_app">Sommige save states zijn gemaakt met een oudere versie van de app, kunnen niet worden geladen en zijn niet geïmporteerd.</string>
-    <string name="backup_states_newer_app">Sommige save states zijn gemaakt met een nieuwere versie van de app en zijn niet geïmporteerd.</string>
-    <string name="backup_states_damaged">Sommige save state-bestanden zijn beschadigd en zijn niet geïmporteerd.</string>
+    <string name="backup_states_other_edition">Sommige save states zijn van een andere editie of versie van het spel en zijn niet hersteld.</string>
+    <string name="backup_states_older_app">Sommige save states zijn gemaakt met een oudere versie van de app, kunnen niet worden geladen en zijn niet hersteld.</string>
+    <string name="backup_states_newer_app">Sommige save states zijn gemaakt met een nieuwere versie van de app en zijn niet hersteld.</string>
+    <string name="backup_states_damaged">Sommige save state-bestanden zijn beschadigd en zijn niet hersteld.</string>
     <string name="backup_imported_save">Spel-save hersteld. De vorige blijft beschikbaar onder Herstellen.</string>
     <string name="backup_imported_settings">Instellingen hersteld.</string>
     <string name="backup_restarts">Het spel herstart nu.</string>
