@@ -557,7 +557,11 @@ final class DrcExtend {
         private final float[] pic = new float[4], uv = new float[2], colours = new float[6];
         private final Motion motion = new Motion();
         private final LevelColour.Ease level = new LevelColour.Ease();
-        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::invalidate);
+        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::pace);
+        private final CanvasLook looks = new CanvasLook();
+        private long drawn;
+        private boolean compared, asked;
+        private int unlooked, unshown;
         private final Touch touch;
         private final Settings settings;
         private boolean settingsHere, settingsSlide, settingsDown, buttonBelow;
@@ -890,8 +894,39 @@ final class DrcExtend {
             return true;
         }
 
+        private static final int CHANGING = 3, MOVING = 14;
+        private static final float EDGELESS = 0.05f;
+
+        private boolean shows() {
+            android.view.Display on = getDisplay();
+            return isShown() && getWindowVisibility() == VISIBLE && getWidth() > 0 && getHeight() > 0 && on != null && on.getState() != android.view.Display.STATE_OFF;
+        }
+
+        private void pace() {
+            if (!shows() || changed()) invalidate();
+        }
+
+        boolean changed() {
+            if (unlooked > 0) {
+                unlooked--;
+                return true;
+            }
+            looks.begin(getWidth(), getHeight());
+            onDraw(looks);
+            if (looks.known() && compared && looks.seen() == drawn) return false;
+            unlooked = !looks.known() ? MOVING : compared ? CHANGING : 0;
+            compared = false;
+            asked = looks.known();
+            drawn = looks.seen();
+            return true;
+        }
+
         @Override
         protected void onDraw(Canvas c) {
+            if (c != looks) {
+                compared = asked;
+                asked = false;
+            }
             if (waits()) {
                 c.drawColor(0xFF000000);
                 pacer.next();
@@ -908,7 +943,10 @@ final class DrcExtend {
             cutSheet = sheet;
             if (sheet) read = -1;
             else if ((cut & CUT_BEFORE) != 0) read = cover(screen) ? 0 : screen;
-            int passed = settings.passed(), fade = passed != 0 && now - last < PASSED_MS ? passed : Native.drcFade();
+            int passed = settings.passed();
+            if (c != looks && passed == 0) passed = unshown;
+            unshown = c == looks ? passed : 0;
+            int fade = passed != 0 && now - last < PASSED_MS ? passed : Native.drcFade();
             boolean entered = levelEntry.active();
             levelEntry.step();
             boolean entering = levelEntry.active();
@@ -950,11 +988,13 @@ final class DrcExtend {
                 DrcShape.pictureRect(DrcShape.FIT, lastAspect == 0 || Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
                 lastAspect = aspect;
                 float top = pic[1] - Native.drcTitleLift() * pic[3];
-                int layer = motion.bands < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.bands)) : c.save();
-                c.clipOutRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
-                drawSpace(c);
-                c.drawColor(veil);
-                c.restoreToCount(layer);
+                if (pic[0] > EDGELESS || top > EDGELESS || pic[0] + pic[2] < w - EDGELESS || top + pic[3] < h - EDGELESS) {
+                    int layer = motion.bands < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.bands)) : c.save();
+                    c.clipOutRect(pic[0], top, pic[0] + pic[2], top + pic[3]);
+                    drawSpace(c);
+                    c.drawColor(veil);
+                    c.restoreToCount(layer);
+                }
                 if (curtained > 0) drawCurtain(c, curtained, top, veil);
             }
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
