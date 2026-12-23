@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mleo2003 <mleo2003>
+Date: Wed, 11 Nov 2026 19:50:06 +0000
+Subject: [PATCH] tu: write the RB registers from the BR thread only on a7xx
+
+The registers at 0x8e00 to 0x8eff (RB_CCU_CNTL, RB_RBP_CNTL,
+RB_DBG_ECO_CNTL, RB_CCU_DBG_ECO_CNTL, RB_UNKNOWN_8E79) exist only in the
+BR pipe. Turnip writes them while both threads run, so each command
+buffer makes the BV thread fail: "CP: AHB bus error" in the kernel log.
+RB_UNKNOWN_8E09 is already written from the BR thread only.
+
+Attached to Mesa issue 16843, where Rob Clark confirms that these
+registers exist only in the BR pipe. No merge request yet. Unchanged.
+---
+ src/freedreno/vulkan/tu_cmd_buffer.cc | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index febf0fa2..82dfe043 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -2356,14 +2356,19 @@ tu6_init_static_regs(struct tu_device *dev, struct tu_cs *cs)
+       if (TU_DEBUG(NO_CONCURRENT_UNRESOLVES))
+          unresolve_mode = CONCURRENT_UNRESOLVE_MODE_DISABLED;
+ 
++      tu_cond_exec_start(cs, CP_COND_REG_EXEC_0_MODE(THREAD_MODE) |
++                           CP_COND_REG_EXEC_0_BR);
+       tu_cs_emit_regs(cs, RB_CCU_CNTL(A7XX,
+          .gmem_fast_clear_disable =
+            !dev->physical_device->info->props.has_gmem_fast_clear,
+          .concurrent_resolve_mode = resolve_mode,
+          .concurrent_unresolve_mode = unresolve_mode,
+       ));
++      tu_cond_exec_end(cs);
+    }
+ 
++   bool br_only = false;
++
+    for (size_t i = 0; i < ARRAY_SIZE(phys_dev->info->magic_raw); i++) {
+       auto magic_reg = phys_dev->info->magic_raw[i];
+       if (!magic_reg.reg)
+@@ -2396,8 +2401,19 @@ tu6_init_static_regs(struct tu_device *dev, struct tu_cs *cs)
+             break;
+       }
+ 
++      bool rb_nonctx = CHIP == A7XX && (magic_reg.reg & ~0xffu) == 0x8e00;
++      if (rb_nonctx != br_only) {
++         if (rb_nonctx)
++            tu_cond_exec_start(cs, CP_COND_REG_EXEC_0_MODE(THREAD_MODE) |
++                                 CP_COND_REG_EXEC_0_BR);
++         else
++            tu_cond_exec_end(cs);
++         br_only = rb_nonctx;
++      }
+       tu_cs_emit_write_reg(cs, magic_reg.reg, value);
+    }
++   if (br_only)
++      tu_cond_exec_end(cs);
+ 
+    if (dev->physical_device->info->props.has_attachment_shading_rate) {
+       tu_cs_emit_regs(cs, GRAS_LRZ_QUALITY_LOOKUP_TABLE_REG(CHIP, 0,
+-- 
+2.55.0

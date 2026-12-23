@@ -5,8 +5,8 @@ Copyright (c) 2015 Intel Corporation
 and the other Mesa authors.
 
 The bundled libvulkan_freedreno.so is built from Mesa commit
-f702359c6e4e87c84475586d2998e388f16e3e2e
-(https://gitlab.freedesktop.org/mesa/mesa) with the four patches in
+7f2a03c1b5e7a8bc1105d189f12743e265f60ac1
+(https://gitlab.freedesktop.org/mesa/mesa) with the three patches in
 tools/android/turnip/patches, by tools/android/build-turnip.sh in the
 Paint Splash source repository. All are under the MIT License below:
 - 0001: detect UBWC on SnapAlloc buffer handles, by Artem Peshkov (Hugo223),
@@ -14,8 +14,8 @@ Paint Splash source repository. All are under the MIT License below:
   Copyright (c) 2025, Google Inc.
 - 0002: take window buffers of unknown layout as linear, by Paint Splash.
   The size test is after the idea of Mesa merge request 43659 by JunHao Yin.
-- 0003, 0004: Mesa commits 65dba12a48e and b374f8b6 (merge request 47662)
-  by Artem Peshkov, unchanged: fixes for the Adreno 710, 720 and 722.
+- 0003: write registers of the BR pipe from the BR thread only, by mleo2003.
+  Attached to Mesa issue 16843, not merged yet, unchanged.
 It also contains xxHash (BSD 2-Clause), functions from Berkeley SoftFloat
 Release 3e (BSD 3-Clause), both reproduced below, and a static copy of libc++
 (Apache-2.0 with LLVM Exceptions). It is compiled against Android and Khronos
