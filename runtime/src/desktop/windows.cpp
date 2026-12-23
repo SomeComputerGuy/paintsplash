@@ -365,6 +365,16 @@ bool pad_size(int& width, int& height) {
     return width > 0 && height > 0;
 }
 
+SDL_Renderer* renderer(SDL_Window* window, const char* driver) {
+    const SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
+    SDL_SetStringProperty(p, SDL_PROP_RENDERER_CREATE_NAME_STRING, driver);
+    if (gfx::native_window::mailbox_never_tears()) SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_VULKAN_INSTANCE_POINTER, gfx::R.instance);
+    SDL_Renderer* r = SDL_CreateRendererWithProperties(p);
+    SDL_DestroyProperties(p);
+    return r;
+}
+
 SDL_Window* lend() {
     release_touch();
     g_lent = true;

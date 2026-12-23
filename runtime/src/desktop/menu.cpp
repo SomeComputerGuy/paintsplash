@@ -342,9 +342,9 @@ void show(bool bare = false) {
     ss::set_pause(ss::kPauseMenu, true);
     pad::hold(true);
 #ifndef __APPLE__
-    g_renderer = SDL_CreateRenderer(g_window, "vulkan");
+    g_renderer = windows::renderer(g_window, "vulkan");
 #endif
-    if (!g_renderer) g_renderer = SDL_CreateRenderer(g_window, nullptr);
+    if (!g_renderer) g_renderer = windows::renderer(g_window, nullptr);
     if (!g_renderer) {
         LOG("[menu] no renderer: %s", SDL_GetError());
         return close();

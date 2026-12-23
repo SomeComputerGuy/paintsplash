@@ -32,6 +32,7 @@ void set_fullscreen(bool on);
 float refresh_rate();
 SDL_Window* game();
 bool pad_size(int& width, int& height);
+SDL_Renderer* renderer(SDL_Window* window, const char* driver);
 SDL_Window* lend();
 void take_back();
 }  // namespace windows
