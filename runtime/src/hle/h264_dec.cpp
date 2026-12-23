@@ -23,6 +23,8 @@
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaError.h>
 #include <media/NdkMediaFormat.h>
+#elif defined(PAINTSPLASH_FFMPEG)
+#include "movie_decoder.h"
 #endif
 
 namespace {
@@ -99,6 +101,8 @@ struct Session {
     size_t decoder = 0;
     bool broken = false;
     int waits = 0;  // of kWaitUs, since the decoder last gave a picture
+#elif defined(PAINTSPLASH_FFMPEG)
+    std::unique_ptr<MovieDecoder> movie;
 #endif
 };
 
@@ -222,7 +226,7 @@ void emitBlackFrame(Cpu* c, Session& s, uint32_t imageOutput, double timestamp) 
     doCallback(c, s, frame);
 }
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(PAINTSPLASH_FFMPEG)
 int64_t ptsFromTimestamp(double ts) {
     if (std::isfinite(ts) && ts > 0.0 && ts < 100000.0) return static_cast<int64_t>(std::llround(ts * 1000000.0));
     if (std::isfinite(ts) && ts >= 100000.0 && ts < 1.0e15) return static_cast<int64_t>(std::llround(ts));
@@ -278,6 +282,10 @@ void noteStream([[maybe_unused]] Cpu* c, Session& s, const uint8_t* data, size_t
 #if defined(__ANDROID__)
                     while (emitBlackFront(c, s)) {}
                     if (s.codec) destroyCodec(s);
+                    s.units.clear();
+#elif defined(PAINTSPLASH_FFMPEG)
+                    while (emitBlackFront(c, s)) {}
+                    s.movie.reset();
                     s.units.clear();
 #endif
                 }
@@ -547,6 +555,9 @@ bool decode(Cpu* c, Session& s, size_t framesToBuffer) {
     return true;
 }
 
+#endif
+
+#if defined(__ANDROID__) || defined(PAINTSPLASH_FFMPEG)
 void keepUnit(Session& s, int64_t ptsUs, std::vector<uint8_t>&& data) {
     bool key = false;
     size_t pos = 0, segStart = 0, segEnd = 0;
@@ -572,6 +583,9 @@ void stopMovie(Cpu* c, Session& s) {
     guest_call(c, kStopPlayer, {ld32(s.userParam + 0xAC)});
 }
 
+#endif
+
+#if defined(__ANDROID__)
 bool queueEos(Cpu* c, Session& s) {
     if (!s.codec || !s.codecStarted) return false;
     AMediaCodec* codec = s.codec;
@@ -591,6 +605,57 @@ bool queueEos(Cpu* c, Session& s) {
         drainOne(c, s, 0, true);
     }
     return false;
+}
+#elif defined(PAINTSPLASH_FFMPEG)
+bool feedMovie(Session& s) {
+    size_t next = s.units.size() - 1;
+    if (!s.movie) {
+        std::vector<uint8_t> head = s.cachedSps;
+        head.insert(head.end(), s.cachedPps.begin(), s.cachedPps.end());
+        s.movie = MovieDecoder::open(head);
+        next = 0;
+    }
+    BlockingScope blockingScope;
+    for (; s.movie && next < s.units.size(); next++)
+        if (!s.movie->feed(s.units[next].data, s.units[next].ptsUs)) return false;
+    return s.movie != nullptr;
+}
+
+void copyMoviePicture(const MoviePicture& p, uint32_t guestAddr) {
+    const uint32_t stride = guestStrideFor(p.width);
+    uint8_t* dst = mem::ptr(guestAddr);
+    for (uint32_t row = 0; row < p.height; row++) std::memcpy(dst + size_t(row) * stride, p.planes[0] + ptrdiff_t(row) * p.strides[0], p.width);
+    dst += size_t(stride) * p.height;
+    for (uint32_t row = 0; row < p.height / 2; row++, dst += stride) {
+        const uint8_t *u = p.planes[1] + ptrdiff_t(row) * p.strides[1], *v = p.planes[2] + ptrdiff_t(row) * p.strides[2];
+        for (uint32_t x = 0; x < p.width / 2; x++) {
+            dst[2 * x] = u[x];
+            dst[2 * x + 1] = v[x];
+        }
+    }
+}
+
+bool showMoviePicture(Cpu* c, Session& s, bool afterCallback = false) {
+    MoviePicture picture;
+    if (!s.movie || !s.movie->next(picture)) return false;
+    const auto it = std::find_if(s.pending.begin(), s.pending.end(), [&](const Pending& p) { return p.ptsUs == picture.pts; });
+    if (it == s.pending.end()) return true;
+    const Pending pending = *it;
+    if (picture.width != pending.width || picture.height != pending.height) {
+        fillBlack(pending.imageOutput, pending.width, pending.height);
+    } else {
+        BlockingScope blockingScope;
+        copyMoviePicture(picture, pending.imageOutput);
+    }
+    const auto done = [&] {
+        std::erase_if(s.pending, [&](const Pending& p) { return p.seq == pending.seq; });
+        syncInFlight(s);
+    };
+    if (!afterCallback) done();
+    doCallback(c, s, {pending.width, pending.height, guestStrideFor(pending.width), pending.cropEnable, pending.cropTop, pending.cropBottom, pending.cropLeft,
+                      pending.cropRight, pending.timestamp, pending.imageOutput});
+    if (afterCallback) done();
+    return true;
 }
 #endif
 
@@ -640,6 +705,8 @@ void h264_ss_load(ss::Reader r) {
     auto bytes = [&] { std::string v = r.str(); return std::vector<uint8_t>(v.begin(), v.end()); };
 #if defined(__ANDROID__)
     for (auto& [work, p] : g_sessions) releaseCodec(*p);
+#elif defined(PAINTSPLASH_FFMPEG)
+    for (auto& [work, p] : g_sessions) p->movie.reset();
 #endif
     std::unordered_map<uint32_t, SessionPtr> loaded;
     for (uint32_t i = 0, n = r.u32(); i < n && r.ok; i++) {
@@ -736,6 +803,8 @@ HLE(h264, H264DECInitParam) {
     }
 #if defined(__ANDROID__)
     if (oldGuard.session) destroyCodec(*oldGuard.session);
+#elif defined(PAINTSPLASH_FFMPEG)
+    if (oldGuard.session) oldGuard.session->movie.reset();
 #endif
     std::memset(mem::ptr(work), 0, size);
     SessionGuard guard(fresh);
@@ -755,6 +824,8 @@ HLE(h264, H264DECOpen) {
 #if defined(__ANDROID__)
     destroyCodec(s);
     s.decoder = 0;
+#elif defined(PAINTSPLASH_FFMPEG)
+    s.movie.reset();
 #endif
     s.id = g_nextId.fetch_add(1);
     s.opened = true;
@@ -772,6 +843,8 @@ HLE(h264, H264DECClose) {
         guard.session->pending.clear();
 #if defined(__ANDROID__)
         destroyCodec(*guard.session);
+#elif defined(PAINTSPLASH_FFMPEG)
+        guard.session->movie.reset();
 #endif
         std::lock_guard<std::mutex> lock(g_mutex);
         g_sessions.erase(arg(c, 0));
@@ -808,6 +881,10 @@ HLE(h264, H264DECEnd) {
             s.fmtValid = false;
             s.eosSeen = false;
         }
+#elif defined(PAINTSPLASH_FFMPEG)
+        if (s.movie) s.movie->finish();
+        while (!s.pending.empty() && showMoviePicture(c, s, true)) {}
+        s.movie.reset();
 #endif
         while (emitBlackFront(c, s, true)) {}
         s.pending.clear();
@@ -930,6 +1007,21 @@ HLE(h264, H264DECExecute) {
         }
         if (!emitted) emitBlackFront(c, s);
     }
+    ret(c, kExecOk);
+#elif defined(PAINTSPLASH_FFMPEG)
+    int64_t ptsUs = ptsFromTimestamp(s.timestamp);
+    while (std::any_of(s.pending.begin(), s.pending.end(), [&](const Pending& p) { return p.ptsUs == ptsUs; })) ptsUs++;
+    s.pending.push_back(Pending{s.nextSeq++, imageOutput, s.timestamp, ptsUs, s.width, s.height, s.cropLeft, s.cropRight, s.cropTop, s.cropBottom, s.cropEnable});
+    syncInFlight(s);
+    if (!oversize) {
+        keepUnit(s, ptsUs, std::move(input));
+        if (!feedMovie(s)) {
+            stopMovie(c, s);
+            ret(c, kOk);
+            return;
+        }
+    }
+    while (s.pending.size() > framesToBuffer && showMoviePicture(c, s)) {}
     ret(c, kExecOk);
 #else
     s.pending.push_back(Pending{s.nextSeq++, imageOutput, s.timestamp, 0, s.width, s.height, s.cropLeft, s.cropRight, s.cropTop, s.cropBottom, s.cropEnable});
