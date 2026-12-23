@@ -142,6 +142,8 @@
     <string name="opt_last_slot">Last session</string>
     <string name="opt_single">Single-screen mode</string>
     <string name="opt_single_hint">The whole game in one picture, like the game\'s Off-TV Play. The other screen is not used. While playing, it changes once Mario can walk.</string>
+    <string name="opt_both">Both screens at once</string>
+    <string name="opt_both_hint">The TV screen above, the GamePad screen below it. While playing, it changes once Mario can walk.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Go to the world map</string>
     <string name="opt_world_map_hint">Leaves this level; the game asks first. Pressing Start does the same.</string>

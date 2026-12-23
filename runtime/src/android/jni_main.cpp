@@ -212,7 +212,10 @@ void mic_listening(bool on) {
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
+static std::atomic<uint32_t> g_told_state{0};
+
 static void game_state_changed(uint32_t state) {
+    g_told_state = state;
     JNIEnv* env = env_for_thread();
     if (!env || !g_game_state) return;
     env->CallStaticVoidMethod(g_native_class, g_game_state, (jint)state);
@@ -757,7 +760,7 @@ JNI_FN(void, setLayout)(JNIEnv* env, jclass, jfloatArray tv, jfloatArray drc, jb
     gfx::ScreenRect t, d;
     if (tv && env->GetArrayLength(tv) >= 4) env->GetFloatArrayRegion(tv, 0, 4, &t.x);
     if (drc && env->GetArrayLength(drc) >= 4) env->GetFloatArrayRegion(drc, 0, 4, &d.x);
-    gfx::set_layout(t, d, drcVisible);
+    gfx::set_layout(t, d, drcVisible, jni::g_told_state & game_state::kOffTv);
 }
 
 JNI_FN(void, setBackdropTv)(JNIEnv*, jclass, jboolean on) { gfx::set_backdrop_tv(on); }

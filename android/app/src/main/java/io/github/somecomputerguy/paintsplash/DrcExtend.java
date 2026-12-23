@@ -748,6 +748,8 @@ final class DrcExtend {
 
         boolean covered() { return a != null && motion.shown > 0.5f; }
 
+        boolean settled() { return a != null && !waiting && (over() ? motion.shown >= 1 && (hud == null || map >= 1 && !hud.loading(getWidth(), getHeight())) : cards(screen) || Native.drcTitle() != 0); }
+
         void settingsHere(boolean on, boolean slide, float[] topSpot, boolean below) {
             if (topSpot != null) top.set(topSpot[0], topSpot[1], topSpot[2], topSpot[3]);
             if (settingsHere == (on || slide) && settingsSlide == slide && buttonBelow == below) return;

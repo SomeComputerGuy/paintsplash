@@ -1801,6 +1801,17 @@ std::atomic<uint64_t> g_presents{0};
 void count_present() { g_presents.fetch_add(1, std::memory_order_relaxed); }
 std::atomic<bool> g_present_outdated{false}, g_drc_present_outdated{false};
 
+bool g_off_tv_drawn = false, g_off_tv_layout = false;
+
+bool keep_last_picture() {
+    constexpr int kPatience = 30;
+    static int kept = 0;
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (g_off_tv_drawn == g_off_tv_layout) kept = 0;
+    else if (kept < kPatience) return ++kept;
+    return false;
+}
+
 // record the window image and submit the frame; false if there is no window to present to
 bool present_frame() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
@@ -2760,11 +2771,14 @@ int drc_shape() { return g_drc_shape.load(); }
 
 void set_backdrop_tv(bool on) { g_backdrop_tv = on; }
 
-void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible) {
+void set_off_tv_drawn(bool offTv) { g_off_tv_drawn = offTv; }
+
+void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     g_tv_rect = tv;
     g_drc_rect = drc;
     g_drc_visible = drcVisible;
+    g_off_tv_layout = offTv;
 }
 
 // ---------------------------------------------------------------- init
@@ -3455,7 +3469,7 @@ void swap() {
     const bool whole = g_draws_left_out == leftOut;
     leftOut = g_draws_left_out;
     const unsigned window = g_first_picture.window();
-    if (!(gen_on() ? present_frame_fg() : present_frame())) submit();
+    if (keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
     else {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);

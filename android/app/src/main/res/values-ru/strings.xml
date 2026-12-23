@@ -140,6 +140,8 @@
     <string name="opt_last_slot">Последний сеанс</string>
     <string name="opt_single">Режим одного экрана</string>
     <string name="opt_single_hint">Вся игра на одной картинке, как «Только GamePad» в игре. Второй экран не используется. Во время игры меняется, когда Марио может ходить.</string>
+    <string name="opt_both">Оба экрана сразу</string>
+    <string name="opt_both_hint">Сверху экран телевизора, под ним экран GamePad. Во время игры меняется, когда Марио может ходить.</string>
     <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
     <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка Start делает то же самое.</string>

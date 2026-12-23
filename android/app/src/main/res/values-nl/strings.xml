@@ -136,6 +136,8 @@
     <string name="opt_last_slot">Laatste sessie</string>
     <string name="opt_single">Eén-schermmodus</string>
     <string name="opt_single_hint">Het hele spel in één beeld, zoals „Speel op de GamePad” in het spel. Het andere scherm wordt niet gebruikt. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
+    <string name="opt_both">Beide schermen tegelijk</string>
+    <string name="opt_both_hint">Boven het tv-scherm, daaronder het scherm van de GamePad. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op Start drukken doet hetzelfde.</string>

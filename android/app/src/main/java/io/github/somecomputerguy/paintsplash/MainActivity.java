@@ -1338,22 +1338,47 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pageBefore = screenRoot instanceof SetupPage p ? p : null;
         screenRoot = null;
         SetupArt.drop();
-        FrameLayout root = new FrameLayout(this);
+        FrameLayout root = gameRoot = new GameRoot(this);
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
         bufScale = bufRequested = 1;
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
         controls.realTouch = pointer::hide;
+        padPlace = new FrameLayout(this);
         frontHandler.post(frontPoll);
         root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT,
-                Gravity.CENTER));
+                Gravity.TOP));
+        root.addView(padPlace, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
         darkCover = new DarkCover(this);
         root.addView(darkCover, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         applyControlsAppearance();
         hideSystemBars();
     }
+
+    private FrameLayout gameRoot, padPlace;
+    private boolean split;
+
+    private final class GameRoot extends FrameLayout {
+        GameRoot(android.content.Context c) { super(c); }
+
+        @Override
+        protected void onMeasure(int wide, int tall) {
+            int w = MeasureSpec.getSize(wide), h = MeasureSpec.getSize(tall), game = split ? Pictures.gameLines(w, h) : LayoutParams.MATCH_PARENT;
+            surface.getLayoutParams().height = controls.getLayoutParams().height = game;
+            padPlace.getLayoutParams().height = split ? h - game : 0;
+            super.onMeasure(wide, tall);
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            post(MainActivity.this::windowChanged);
+        }
+    }
+
+    private boolean onPadPlace(MotionEvent e) { return split && padPlace != null && e.getY() >= padPlace.getTop(); }
 
     interface NameDone { void done(String name); }
 
@@ -1719,7 +1744,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         boolean moved = shownOn != null && !shownOn.equals(shownOn());
-        if (!moved && AppDensity.dpi(this) == dpi) return;
+        if (!moved && AppDensity.dpi(this) == dpi) {
+            windowChanged();
+            return;
+        }
         recreate();
     }
 
@@ -1850,7 +1878,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private android.view.Display tvDisplay() { return Displays.tv(this, hereId()); }
 
     private Pictures wantedPictures() {
-        return Pictures.wanted(secondDisplay() != null, tvDisplay() != null, tvOutput.elsewhere(), drcDisplay.joined(), tvOut, singleSetting(), tvRole());
+        return Pictures.wanted(secondDisplay() != null, tvDisplay() != null, tvOutput.elsewhere(), drcDisplay.joined(), tvOut, singleSetting(), tvRole(), below());
+    }
+
+    private boolean nearlySquare() {
+        android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+        return Pictures.square(r.width(), r.height()) && AppDensity.large(this);
+    }
+
+    boolean bothOffered() { return !safeStart && !tv && !tvOutput.elsewhere() && tvDisplay() == null && secondDisplay() == null && nearlySquare(); }
+
+    boolean bothSetting() { return prefs.getBoolean("both_below", true); }
+
+    void setBoth(boolean on) {
+        prefs.edit().putBoolean("both_below", on).apply();
+        updateDrcDisplay();
+    }
+
+    private boolean below() { return bothOffered() && SafeStart.used("both_below", bothSetting()); }
+
+    private void windowChanged() {
+        if (drcDisplay != null && !isDestroyed() && split != below()) updateDrcDisplay();
     }
 
     boolean singleMode() { return drcDisplay != null && wantedPictures().one(); }
@@ -1950,7 +1998,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         android.view.Display second = secondDisplay(), tv = tvDisplay();
         Pictures was = pictures, wanted = wantedPictures();
-        pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null, drcDisplay.joined(), tvOut),
+        if (was == null && started && wanted.padOn == Pictures.BELOW && (Native.gameState & Native.STATE_OFF_TV_OURS) != 0) was = Pictures.whole();
+        pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null, drcDisplay.joined(), tvOut) && (was.padOn != Pictures.BELOW || bothOffered()),
                 (Native.gameState & (wanted.one() ? Native.STATE_OFF_TV : Native.STATE_OFF_TV_OURS)) != 0);
         if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
         tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
@@ -1959,7 +2008,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             sendCutTop();
         }
         int pad = pictures.padWindow(started, resumed), art = pictures.artWindow(started, resumed);
-        drcDisplay.show(pad == Pictures.SECOND ? second : pad == Pictures.TV ? tv : null, art == Pictures.SECOND ? second : art == Pictures.TV ? tv : null);
+        boolean both = wanted.padOn == Pictures.BELOW || pictures.padOn == Pictures.BELOW;
+        if (both != split) {
+            split = both;
+            if (gameRoot != null) gameRoot.requestLayout();
+        }
+        drcDisplay.show(pad == Pictures.SECOND ? second : pad == Pictures.TV ? tv : null, art == Pictures.SECOND ? second : art == Pictures.TV ? tv : null,
+                split ? padPlace : null, pad == Pictures.BELOW);
         if (!pictures.equals(was)) tvShown();
     }
 
@@ -2306,7 +2361,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
         // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
         // are the GamePad screen's)
-        if (autoHidden && e.getActionMasked() == MotionEvent.ACTION_DOWN && !(screenRemote() && controllerConnected())) {
+        if (autoHidden && e.getActionMasked() == MotionEvent.ACTION_DOWN && !(screenRemote() && controllerConnected()) && !onPadPlace(e)) {
             autoHidden = false;
             applyControlsAppearance();
         }
@@ -2944,6 +2999,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean there = second != null;
         android.view.Display.Mode m = (there ? second : !gamePad && gameOnTv() ? tvOutput.display() : getWindowManager().getDefaultDisplay()).getMode();
         int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
+        if (gamePad && pictures != null && pictures.padOn == Pictures.BELOW) return h - Pictures.gameLines(w, h);
         boolean whole = gamePad ? there && drcShape() == DrcShape.STRETCH : prefs.getInt("tv_aspect", 0) != 0;
         return whole ? h : Math.min(h, w * 9 / 16);
     }

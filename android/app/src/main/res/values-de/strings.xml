@@ -140,6 +140,8 @@
     <string name="opt_last_slot">Letzte Sitzung</string>
     <string name="opt_single">Ein-Bildschirm-Modus</string>
     <string name="opt_single_hint">Das ganze Spiel in einem Bild, wie der Ohne-TV-Modus des Spiels. Der andere Bildschirm wird nicht benutzt. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
+    <string name="opt_both">Beide Bildschirme zugleich</string>
+    <string name="opt_both_hint">Oben der TV-Bildschirm, darunter der GamePad-Bildschirm. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
     <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit Start geht es auch.</string>

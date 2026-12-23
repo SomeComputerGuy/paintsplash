@@ -140,6 +140,8 @@
     <string name="opt_last_slot">前回の続き</string>
     <string name="opt_single">1画面モード</string>
     <string name="opt_single_hint">ゲームの「GamePadのみであそぶ」と同じく、ゲーム全体を1つの画面に表示します。もう1つの画面は使いません。ゲーム中は、マリオが歩けるときに切り替わります。</string>
+    <string name="opt_both">2つの画面を同時に表示</string>
+    <string name="opt_both_hint">上にテレビの画面、下にGamePadの画面を表示します。ゲーム中は、マリオが歩けるときに切り替わります。</string>
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
     <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。Startを押しても同じです。</string>

@@ -136,6 +136,8 @@
     <string name="opt_last_slot">Última sessão</string>
     <string name="opt_single">Modo de ecrã único</string>
     <string name="opt_single_hint">O jogo todo numa só imagem, como o modo sem TV do jogo. O outro ecrã não é usado. Durante o jogo, muda quando o Mario puder andar.</string>
+    <string name="opt_both">Os dois ecrãs ao mesmo tempo</string>
+    <string name="opt_both_hint">O ecrã da TV em cima e o do GamePad por baixo. Durante o jogo, muda quando o Mario puder andar.</string>
     <string name="opt_group_level">Nível</string>
     <string name="opt_world_map">Voltar ao mapa do mundo</string>
     <string name="opt_world_map_hint">Sai deste nível; o jogo pergunta antes. Premir Start faz o mesmo.</string>

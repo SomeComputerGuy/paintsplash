@@ -140,6 +140,8 @@
     <string name="opt_last_slot">Ultima sessione</string>
     <string name="opt_single">Modalità schermo unico</string>
     <string name="opt_single_hint">Tutto il gioco in una sola immagine, come la modalità senza TV del gioco. L\'altro schermo non viene usato. Durante il gioco, cambia quando Mario può camminare.</string>
+    <string name="opt_both">Entrambi gli schermi insieme</string>
+    <string name="opt_both_hint">In alto lo schermo della TV, sotto quello del GamePad. Durante il gioco, cambia quando Mario può camminare.</string>
     <string name="opt_group_level">Livello</string>
     <string name="opt_world_map">Vai alla mappa del mondo</string>
     <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Premere Start fa lo stesso.</string>

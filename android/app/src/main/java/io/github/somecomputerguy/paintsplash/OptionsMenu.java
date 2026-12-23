@@ -1362,6 +1362,11 @@ final class OptionsMenu extends Dialog {
                 a.setSingle(on);
                 fill();
             });
+        if (a.bothOffered())
+            toggle(R.string.opt_both, R.string.opt_both_hint, a.bothSetting(), on -> {
+                a.setBoth(on);
+                fill();
+            });
         boolean bottom = a.padWindowWanted();
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), i -> {

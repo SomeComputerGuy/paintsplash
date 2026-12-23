@@ -77,24 +77,29 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     boolean remote() { return remote != null; }
 
     /** the second display's window while the GamePad picture is on it, else null */
-    FrameLayout pictureWindow() { return screen != null ? screen.findViewById(android.R.id.content) : null; }
+    FrameLayout pictureWindow() { return screen != null ? screen.root : null; }
 
     private boolean keepOn = true;
 
     void setKeepScreenOn(boolean on) {
         keepOn = on;
-        if (screen != null) screen.getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (screen != null && screen.window != null) screen.window.getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private Display padDisplay, artDisplay;
+    private FrameLayout below;
+    private Cover cover;
 
     private static int id(Display d) { return d == null ? -1 : d.getDisplayId(); }
 
-    void show(Display pad, Display art) {
-        boolean w = pad != null;
+    void show(Display pad, Display art, FrameLayout under, boolean there) {
+        if (cover != null && cover.getParent() != under) dropCover();
+        if (under != null && !there && cover == null) under.addView(cover = new Cover(activity), new FrameLayout.LayoutParams(-1, -1));
+        boolean w = pad != null || there;
         if (w != wanted || id(pad) != id(padDisplay) || (w && invalidShows >= 4)) clearFailure();
         wanted = w;
         padDisplay = pad;
+        below = there ? under : null;
         artDisplay = art;
         update();
         if (!w && screen == null && activity.inFront()) dropArt();
@@ -186,11 +191,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private Presentation leaving;
 
     private void leave(Presentation old) {
-        if (screen == null || screen.getDisplay().getDisplayId() != old.getDisplay().getDisplayId()) {
+        if (screen == null || screen.displayId() != old.getDisplay().getDisplayId()) {
             left(old);
             return;
         }
-        screen.getWindow().getDecorView().getViewTreeObserver().registerFrameCommitCallback(() -> handler.post(() -> left(old)));
+        screen.root.getViewTreeObserver().registerFrameCommitCallback(() -> handler.post(() -> left(old)));
         handler.postDelayed(() -> left(old), 1000);
     }
 
@@ -202,8 +207,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     void release() {
         wanted = false;
         padDisplay = artDisplay = null;
+        below = null;
         clearFailure();
         update();
+        dropCover();
         displays.unregisterDisplayListener(this);
         if (!activity.isChangingConfigurations()) dropArt();
     }
@@ -229,17 +236,25 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     private void update() {
         updateBanner();
         Display d = remote == null ? padDisplay : null;
-        if (screen != null && (d == null || screen.getDisplay().getDisplayId() != d.getDisplayId())) {
+        FrameLayout under = remote == null && d == null ? below : null;
+        if (screen != null && (screen.below != under || screen.displayId() != id(d))) {
             dismissScreen(screen);
             listener.onDrcDisplayChanged(false);
+        }
+        if (screen == null && under != null) {
+            if (cover == null) under.addView(cover = new Cover(activity), new FrameLayout.LayoutParams(-1, -1));
+            screen = new Screen(activity, null, under, () -> remote != null, generation);
+            screen.show();
+            listener.onDrcDisplayChanged(true);
         }
         if (screen == null && d != null && remote == null) {
             if (failedDisplay == d.getDisplayId() && (invalidRetryPending || invalidShows >= 4)) return;
             if (failedDisplay != d.getDisplayId()) invalidShows = 0;
             final long token = generation;
             try {
-                Screen s = new Screen(activity, d, () -> remote != null, token);
-                s.setOnDismissListener(x -> {
+                SecondWindow p = new SecondWindow(activity, d);
+                Screen s = new Screen(p.getContext(), p, null, () -> remote != null, token);
+                p.setOnDismissListener(x -> {
                     if (screen == s) {
                         screen = null;
                         ++generation;
@@ -259,7 +274,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 if (d.isValid() && invalidShows < 4) { scheduleRecovery(generation, invalidShows * 500L); invalidRetryPending = true; }
             }
         }
-        boolean off = screen != null && screen.getDisplay().getState() == Display.STATE_OFF;
+        boolean off = screen != null && screen.window != null && screen.window.getDisplay().getState() == Display.STATE_OFF;
         if (off != asleep) Native.setOption("drc_asleep", (asleep = off) ? 1 : 0);
     }
 
@@ -329,8 +344,67 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
     }
 
+    private void dropCover() {
+        if (cover == null) return;
+        ((android.view.ViewGroup) cover.getParent()).removeView(cover);
+        cover = null;
+    }
+
+    private final class Cover extends View {
+        private static final int LOOK_MS = 30, LEAST_MS = 100, PATIENCE_MS = 5000, FADE_MS = 200;
+        private long since;
+        private boolean lifting;
+
+        Cover(Context c) {
+            super(c);
+            setBackgroundColor(Color.BLACK);
+            setClickable(true);
+            MenuArt.prepare(activity, () -> {
+                MenuArt.Art art = MenuArt.get();
+                if (MenuArt.canDraw(art)) setBackground(new MenuArt.SpaceDrawable(art.space));
+            });
+            handler.postDelayed(this::look, LOOK_MS);
+        }
+
+        private void look() {
+            if (cover != this || lifting) return;
+            handler.postDelayed(this::look, LOOK_MS);
+            if (screen == null || screen.below == null || !Native.gameShown()) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (since == 0) since = now;
+            if (now - since < LEAST_MS || now - since < PATIENCE_MS && !screen.settled()) return;
+            lifting = true;
+            animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> { if (cover == this) dropCover(); });
+        }
+    }
+
+    private final class SecondWindow extends Presentation {
+        private Screen content;
+
+        SecondWindow(Context outer, Display d) { super(outer, d); }
+
+        @Override
+        protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            // touches only: keys and controllers stay with the game's window (a dialog would also
+            // take a controller's B as Back and close itself)
+            setCancelable(false);
+            getWindow().addFlags((keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0) | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            setContentView(content.root);
+            getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }
+    }
+
     /** the presentation: a black window with the picture surface over the whole display */
-    private final class Screen extends Presentation implements SurfaceHolder.Callback {
+    private final class Screen implements SurfaceHolder.Callback {
+        private final Context context;
+        private final SecondWindow window;
+        private final FrameLayout below, root;
         private int w, h, backing = -1;
         private android.view.Surface surface;
         private final java.util.function.BooleanSupplier remoteActive;
@@ -348,24 +422,38 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         private float touchDown;
         private float lastX, lastY;
 
-        Screen(Context outer, Display d, java.util.function.BooleanSupplier remoteActive, long token) {
-            super(outer, d);
+        Screen(Context context, SecondWindow window, FrameLayout below, java.util.function.BooleanSupplier remoteActive, long token) {
+            this.context = context;
+            this.window = window;
+            this.below = below;
             this.remoteActive = remoteActive; this.token = token;
+            root = new FrameLayout(context);
+            if (window != null) window.content = this;
         }
 
-        @Override
-        protected void onCreate(Bundle state) {
-            super.onCreate(state);
-            // touches only: keys and controllers stay with the game's window (a dialog would also
-            // take a controller's B as Back and close itself)
-            setCancelable(false);
-            getWindow().addFlags((keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0) | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        private Context getContext() { return context; }
+
+        boolean settled() { return Native.drcReady() >= 0 && (!extendWanted || extendView.settled()); }
+
+        int displayId() { return window == null ? -1 : id(window.getDisplay()); }
+
+        void show() {
+            fill();
+            if (window != null) window.show();
+            else below.addView(root, 0, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        void dismiss() {
+            if (window != null) window.dismiss();
+            else below.removeView(root);
+        }
+
+        private void fill() {
             SurfaceView v = new SurfaceView(getContext());
             v.setBackgroundColor(Color.TRANSPARENT);
             v.getHolder().addCallback(this);
             v.setOnTouchListener((view, e) -> touch(e));
             latch = new DrcLatch(then -> DrcLatch.next(v, then));
-            FrameLayout root = new FrameLayout(getContext());
             root.addView(v, new FrameLayout.LayoutParams(-1, -1));
             Context inGameLanguage = AppLanguage.context(getContext());
             extendView = new DrcExtend.View(inGameLanguage, this::sendTouch, new DrcExtend.Settings() {
@@ -401,18 +489,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 @Override public boolean onTouchEvent(MotionEvent e) { return menuTouch(e); }
             };
             root.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
-            if (leaving instanceof Banner b && b.getDisplay().getDisplayId() == getDisplay().getDisplayId() && b.look != null && extended()) {
+            if (leaving instanceof Banner b && b.getDisplay().getDisplayId() == displayId() && b.look != null && extended()) {
                 MenuLineup.View before = new MenuLineup.View(getContext());
                 before.show(b.look.lineup, b.look.space, b.look.since);
                 root.addView(before, new FrameLayout.LayoutParams(-1, -1));
                 extendView.whenThere(() -> root.removeView(before));
-            }
-            setContentView(root);
-            getWindow().getDecorView().setBackgroundColor(Color.BLACK);
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                c.hide(WindowInsets.Type.systemBars());
-                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             }
         }
 
@@ -539,7 +620,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
         private boolean openBefore = activity.menuOpen();
 
-        private boolean lineWanted() { return screen == Screen.this && activity.menuOpen() && !remoteActive.getAsBoolean() && lineView != null; }
+        private boolean lineWanted() { return window != null && screen == Screen.this && activity.menuOpen() && !remoteActive.getAsBoolean() && lineView != null; }
 
         private void lineChanged() {
             if (!lineWanted()) {

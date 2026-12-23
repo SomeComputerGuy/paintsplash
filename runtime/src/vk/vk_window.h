@@ -16,7 +16,8 @@ struct ScreenRect {
     float x = 0, y = 0, w = 0, h = 0;
 };
 // tv.w < 0: the TV picture is not drawn (the app's "GamePad on demand" shows only the GamePad)
-void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible);
+void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv);
+void set_off_tv_drawn(bool offTv);
 void set_backdrop_tv(bool on);  // the TV picture in the GamePad picture's place (controller view)
 
 // The GamePad picture on its own display (the second screen of dual-screen devices): its window
