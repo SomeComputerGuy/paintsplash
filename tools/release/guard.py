@@ -28,14 +28,22 @@ KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\bf_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
-DESKTOP = {"linux-x86_64": ("paintsplash", "libavcodec.so.", "libavutil.so."), "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-")}
+DESKTOP = {"linux-x86_64": ("paintsplash", "libavcodec.so.", "libavutil.so."), "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-")}
+MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
 PROGRAM = (b"\x7fELF", b"MZ")
 LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")
 CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
 
 
-def check(name, data, problems):
+def machine(data):
+    at = struct.unpack_from("<I", data, 60)[0] if data.startswith(b"MZ") and len(data) > 64 else len(data)
+    return struct.unpack_from("<H", data, at + 4)[0] if data[at:at + 4] == b"PE\0\0" else 0
+
+
+def check(name, data, problems, abi=None):
     n = name.replace("\\", "/")
+    if abi in MACHINE and data.startswith(b"MZ") and machine(data) != MACHINE[abi]:
+        problems.append(name + ": made for another processor than " + abi)
     for pat, why in BAD_NAME:
         if pat.search(n):
             problems.append(name + ": " + why)
@@ -77,7 +85,7 @@ def main(paths):
     if paths[:1] == ["--abi"]:
         abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
     if not paths or abi == "":
-        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|windows-x86_64] ARTIFACT...")
+        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|windows-x86_64|windows-aarch64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:
@@ -86,7 +94,7 @@ def main(paths):
                 names = z.namelist()
                 check_library(path, names, abi, problems)
                 for name in names:
-                    check(name, z.read(name), problems)
+                    check(name, z.read(name), problems, abi)
         elif os.path.isdir(path):
             rels = []
             for root, dirs, files in os.walk(path):
@@ -95,7 +103,7 @@ def main(paths):
                     rel = os.path.relpath(full, path)
                     rels.append(rel)
                     with open(full, "rb") as fh:
-                        check(rel, fh.read(), problems)
+                        check(rel, fh.read(), problems, abi)
             check_library(path, rels, abi, problems)
         else:
             problems.append(path + ": not a zip or directory")
