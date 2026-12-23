@@ -27,6 +27,7 @@
 #include "controls_menu.h"
 #include "desktop.h"
 #include "files_menu.h"
+#include "level_page.h"
 #include "manual.h"
 #include "mods.h"
 #include "mods_menu.h"
@@ -213,6 +214,14 @@ std::vector<Row> advanced() {
              }}};
 }
 
+Row refilling(Row r) {
+    r.act = [act = std::move(r.act)](int on) {
+        act(on);
+        g_view.refill();
+    };
+    return r;
+}
+
 std::vector<Row> graphics() {
     static const int kNone[] = {0}, kSixty[] = {0, 1}, kAll[] = {0, 1, 4};
     const char *label = "opt_interp", *hint = "pc_frame_rate_hint";
@@ -222,10 +231,16 @@ std::vector<Row> graphics() {
                : hz < kFastDisplay ? choice(label, hint, "frame_rate", kSixty, {off, sixty}, 0)
                                    : choice(label, hint, "frame_rate", kAll, {off, sixty, fast}, 0);
     static const int kAspects[] = {0, 1, 2};
-    return {heading("opt_group_picture"), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality), rate,
+    std::vector<Row> rows = {heading("opt_group_picture"), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality), rate,
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = "F11", .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
-            toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2), page("opt_page_advanced", text("opt_page_advanced_hint"), advanced)};
+            refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2))};
+    if (options::number("two_windows", windows::count() == 2)) {
+        rows.push_back(refilling(toggle("opt_level_map", "pc_level_map_hint", "level_map", true)));
+        if (level_page::wanted()) rows.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
+    }
+    rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
+    return rows;
 }
 
 void start_check() {
@@ -513,6 +528,8 @@ Wish tick() {
     if (!g_art && g_loading.valid() && g_loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         g_art = g_loading.get();
         ui::use_game_fonts(g_folder);
+        const char* language = getenv("PAINTSPLASH_LANGUAGE");
+        level_page::start(g_game, g_folder + "-levels", language ? language : "en", g_art);
     }
     if (g_peekers.valid() && g_peekers.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         g_view.peekers = g_peekers.get();

@@ -1,0 +1,123 @@
+#include "level_page.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <memory>
+
+#include "../game_menu.h"
+#include "../ui/level_hud.h"
+#include "desktop.h"
+#include "menu.h"
+#include "options.h"
+#include "page_painter.h"
+
+namespace desktop::level_page {
+namespace {
+
+constexpr Uint64 kFrame = 15;
+
+std::unique_ptr<ui::LevelHud> g_hud;
+std::shared_ptr<const ui::Canvas> g_page;
+PagePainter g_painter;
+std::string g_game, g_folder, g_language;
+std::shared_ptr<const ui::GameArt> g_art;
+Uint64 g_last = 0;
+bool g_all = false, g_touching = false;
+
+std::string rooms_option(const std::string& course) { return "level_rooms_" + course; }
+
+std::set<std::string> seen(const std::string& course) {
+    std::set<std::string> rooms;
+    const std::string all = options::word(rooms_option(course));
+    for (size_t from = 0; from < all.size();) {
+        const size_t end = std::min(all.find(',', from), all.size());
+        if (end > from) rooms.insert(all.substr(from, end - from));
+        from = end + 1;
+    }
+    return rooms;
+}
+
+void remember(const std::string& course, const std::set<std::string>& rooms) {
+    std::string all;
+    for (const std::string& r : rooms) all += (all.empty() ? "" : ",") + r;
+    options::set(rooms_option(course), all);
+}
+
+bool same(const ui::Rect& a, const ui::Rect& b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; }
+
+bool same(const ui::Canvas& a, const ui::Canvas& b) {
+    return a.width() == b.width() && a.height() == b.height() &&
+           std::equal(a.batches().begin(), a.batches().end(), b.batches().begin(), b.batches().end(), [](const ui::Batch& p, const ui::Batch& q) {
+               return p.image == q.image && same(p.clip, q.clip) &&
+                      std::equal(p.vertices.begin(), p.vertices.end(), q.vertices.begin(), q.vertices.end(),
+                                 [](const ui::Vertex& v, const ui::Vertex& u) { return v.x == u.x && v.y == u.y && v.u == u.u && v.v == u.v && v.color == u.color; });
+           });
+}
+
+}  // namespace
+
+bool wanted() { return options::number("level_map", 1) != 0; }
+
+void start(const std::string& game, const std::string& folder, const std::string& language, std::shared_ptr<const ui::GameArt> art) {
+    g_game = game;
+    g_folder = folder;
+    g_language = language;
+    g_art = std::move(art);
+}
+
+void tick() {
+    int w = 0, h = 0;
+    const bool on = g_art && wanted() && windows::pad_size(w, h);
+    const bool all = options::number("level_map_all", 0) != 0;
+    if (g_hud && (!on || all != g_all)) {
+        g_painter.set(nullptr, false, false);
+        g_hud.reset();
+        g_touching = false;
+    }
+    if (!on) return;
+    if (!g_hud) {
+        g_all = all;
+        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, seen, remember});
+        gfx::set_drc_page(&g_painter);
+    }
+    const Uint64 now = SDL_GetTicks();
+    if (now - g_last < kFrame) return;
+    const float dt = std::min(0.1f, (now - g_last) / 1000.0f);
+    g_last = now;
+    const float wide = std::min((float)w, h * 16 / 9.0f);
+    const int width = std::max(1, (int)SDL_roundf(wide)), height = std::max(1, (int)SDL_roundf(wide * 9 / 16));
+    const bool ready = g_hud->ready(width, height);
+    if (ready) {
+        auto next = std::make_shared<ui::Canvas>();
+        g_hud->draw(*next, dt);
+        if (!g_page || !same(*g_page, *next)) g_page = std::move(next);
+    }
+    g_painter.set(ready ? g_page : nullptr, ready, g_hud->loading());
+}
+
+bool shown() { return g_hud != nullptr; }
+
+bool touch(float x, float y, int down) {
+    using Hit = ui::LevelHud::Hit;
+    if (!g_hud || (down > 0 && !g_painter.visible()) || (down <= 0 && !g_touching)) return false;
+    if (down > 0) {
+        if (menu::is_open() || g_hud->press(x, y) == Hit::None) return false;
+        g_touching = true;
+    } else if (down == 0) {
+        g_touching = false;
+        const Hit hit = x < 0 || menu::is_open() ? (g_hud->drop(), Hit::None) : g_hud->release(x, y);
+        if (hit == Hit::Game) game_menu::toggle();
+        else if (hit == Hit::Settings) menu::open();
+    }
+    return true;
+}
+
+void stop() {
+    gfx::set_drc_page(nullptr);
+    g_painter.set(nullptr, false, false);
+    g_hud.reset();
+    g_art.reset();
+}
+
+}  // namespace desktop::level_page

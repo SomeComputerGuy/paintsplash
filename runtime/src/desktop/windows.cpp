@@ -14,6 +14,7 @@
 #include "../vk/native_window.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "level_page.h"
 #include "options.h"
 
 struct ANativeWindow {
@@ -143,8 +144,8 @@ ANativeWindow* window_of(SDL_WindowID id) {
     return nullptr;
 }
 
-bool pad_point(const ANativeWindow& w, float x, float y, float& u, float& v) {
-    const float density = SDL_GetWindowPixelDensity(w.sdl), W = w.width, H = w.height, a = gfx::drc_picture_aspect();
+bool point_in(const ANativeWindow& w, float a, float x, float y, float& u, float& v) {
+    const float density = SDL_GetWindowPixelDensity(w.sdl), W = w.width, H = w.height;
     if (W <= 0 || H <= 0 || a <= 0) return false;
     const float width = std::min(W, H * a), height = width / a;
     u = (x * density - (W - width) / 2) / width;
@@ -156,6 +157,7 @@ bool pad_point(const ANativeWindow& w, float x, float y, float& u, float& v) {
 }
 
 void release_touch() {
+    level_page::touch(-1, -1, 0);
     if (!g_touching) return;
     g_touching = nullptr;
     input::set_touch(false, 0, 0);
@@ -165,7 +167,11 @@ void mouse(SDL_WindowID id, float x, float y, int down) {
     ANativeWindow* w = window_of(id);
     if (!w || (w == &g_game && !g_pad_picture)) return release_touch();
     float u, v;
-    const bool inside = pad_point(*w, x, y, u, v);
+    if (w == &g_pad) {
+        const bool on_page = point_in(*w, 16 / 9.0f, x, y, u, v);
+        if ((on_page || down <= 0) && level_page::touch(u, v, down)) return;
+    }
+    const bool inside = point_in(*w, gfx::drc_picture_aspect(), x, y, u, v);
     if (down > 0 && inside) g_touching = w->sdl;
     if (g_touching != w->sdl) return;
     if (down == 0) g_touching = nullptr;
@@ -279,6 +285,13 @@ float refresh_rate() {
 }
 
 SDL_Window* game() { return g_game.sdl; }
+
+bool pad_size(int& width, int& height) {
+    if (!g_pad.sdl) return false;
+    width = g_pad.width;
+    height = g_pad.height;
+    return width > 0 && height > 0;
+}
 
 SDL_Window* lend() {
     release_touch();

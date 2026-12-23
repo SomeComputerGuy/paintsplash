@@ -17,6 +17,7 @@
     <string name="pc_fullscreen">Volledig scherm</string>
     <string name="pc_two_windows">Tweede venster voor de GamePad</string>
     <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. F10 doet hetzelfde.</string>
+    <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>
     <string name="pc_frame_rate_hint">Ingebouwd voegt gegenereerde frames toe tussen de frames van het spel.</string>
     <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
     <string name="pc_controller_note">Houd Start ingedrukt voor de instellingen. Druk op Select voor het spelmenu.</string>

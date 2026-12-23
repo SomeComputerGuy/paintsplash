@@ -23,6 +23,7 @@
 #include "backup.h"
 #include "desktop.h"
 #include "last_session.h"
+#include "level_page.h"
 #include "menu.h"
 #include "mods.h"
 #include "options.h"
@@ -203,7 +204,7 @@ int run(int argc, char** argv) {
     };
     std::string news;
     if (const std::string task = options::word("at_start"); !task.empty()) {
-        const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game({(cache / "code").string(), (cache / "menu").string(), (cache / "menu-figures").string()});
+        const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game({(cache / "code").string(), (cache / "menu").string(), (cache / "menu-figures").string(), (cache / "menu-levels").string()});
         news = !done ? ui::text("pc_not_deleted") : save ? "" : ui::text("remove_game_done");
         if (!done && save) menu::tell(news);
         if (!save) forget_argument();
@@ -281,7 +282,7 @@ int run(int argc, char** argv) {
     uint64_t covered = 0;
     for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
-        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() ? 50 : 16)) {
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() && !level_page::shown() ? 50 : 15)) {
             do {
                 pad::event(event);
                 if (menu::is_open()) menu::event(event);
@@ -293,6 +294,7 @@ int run(int argc, char** argv) {
         last_session::tick();
         if (windows::shown() && pad::settings_wanted()) menu::open();
         wish = menu::tick();
+        if (windows::shown()) level_page::tick();
         if (windows::shown() && !covered && !menu::is_open()) overlay::tick(windows::game());
         if (covered && gfx::frames_finished() >= covered) {
             covered = 0;
@@ -313,6 +315,7 @@ int run(int argc, char** argv) {
     }
     menu::close(false);
     overlay::hide();
+    level_page::stop();
     pad::close();
     if (windows::shown()) {
         last_session::leave();

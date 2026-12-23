@@ -17,6 +17,7 @@
     <string name="pc_fullscreen">全画面表示</string>
     <string name="pc_two_windows">GamePad用の2つ目のウィンドウ</string>
     <string name="pc_two_windows_hint">テレビ画面とGamePad画面を別々のウィンドウに表示します。F10でも切り替えられます。</string>
+    <string name="pc_level_map_hint">プレイ中、GamePadのウィンドウにステージのマップを表示します。オフ：ゲームのGamePad画面。</string>
     <string name="pc_frame_rate_hint">「内蔵」はアプリ側でフレームを補います。</string>
     <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>
     <string name="pc_controller_note">Startを長押しすると設定、Selectを押すとゲームメニューが開きます。</string>

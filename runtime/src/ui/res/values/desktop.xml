@@ -17,6 +17,7 @@
     <string name="pc_fullscreen">Full screen</string>
     <string name="pc_two_windows">Second window for the GamePad</string>
     <string name="pc_two_windows_hint">The TV picture and the GamePad picture each get a window. F10 does the same.</string>
+    <string name="pc_level_map_hint">Shows a map of the level in the GamePad window while you play. Off: the GamePad picture of the game.</string>
     <string name="pc_frame_rate_hint">Built-in adds generated frames between the game\'s own frames.</string>
     <string name="pc_rumble_hint">On the controller you used last</string>
     <string name="pc_controller_note">Hold Start for the settings. Press Select for the Game Menu.</string>
