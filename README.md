@@ -54,6 +54,10 @@ Steps:
    with one display plays the whole game in one picture (Single-screen mode), with touch buttons
    or a controller.
 
+Windows: `paintsplash-windows-x86_64` is for PCs with an Intel or AMD processor,
+`paintsplash-windows-aarch64` for Windows 11 PCs with an ARM processor; the ARM one has not been
+tested on a real device yet.
+
 ### Known problems
 
 - Save states from v0.2.0 are not supported. Save inside the game before you update;
