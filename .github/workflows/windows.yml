@@ -6,20 +6,31 @@ permissions:
   contents: read
 jobs:
   windows:
-    name: windows (x86_64)
-    runs-on: windows-2025
+    name: windows (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+            shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
+          - arch: aarch64
+            runner: windows-11-arm
+            shell: C:\sh\bin\sh.exe -eo pipefail {0}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     defaults:
       run:
-        shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
+        shell: ${{ matrix.shell }}
     env:
       MSYS2_PATH_TYPE: inherit
       MSYSTEM: MINGW64
       CHERE_INVOKING: 1
+      WINDOWS_ARCH: ${{ matrix.arch }}
       VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
     steps:
       - name: Line ends as in the repository
-        shell: bash
+        shell: pwsh
         run: git config --global core.autocrlf false
 
       - uses: actions/checkout@v5
@@ -27,40 +38,100 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Tools
+      - name: Folders
+        shell: pwsh
         run: |
-          pacman -Sy --noconfirm --needed make nasm python diffutils unzip
-          bash tools/windows/get-tools.sh build/llvm-mingw
-          echo "LLVM_MINGW=$(cygpath -m "$PWD/build/llvm-mingw")" >> "$(cygpath -u "$GITHUB_ENV")"
-          echo "GLSLC=$(cygpath -m "$ANDROID_NDK_LATEST_HOME")/shader-tools/windows-x86_64/glslc.exe" >> "$(cygpath -u "$GITHUB_ENV")"
-          cygpath -w "$PWD/build/llvm-mingw/bin" >> "$(cygpath -u "$GITHUB_PATH")"
+          $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
+          $glslc = "$root/build/glslc-windows/glslc.exe"
+          if ($env:WINDOWS_ARCH -eq 'x86_64') { $glslc = "$env:ANDROID_NDK_LATEST_HOME/shader-tools/windows-x86_64/glslc.exe".Replace('\', '/') }
+          "ROOT=$root", "LLVM_MINGW=$root/build/llvm-mingw", "GLSLC=$glslc" >> $env:GITHUB_ENV
+          "$env:GITHUB_WORKSPACE\build\llvm-mingw\bin" >> $env:GITHUB_PATH
 
-      - name: Versions
+      - name: Tools (x86_64)
+        if: matrix.arch == 'x86_64'
+        run: pacman -Sy --noconfirm --needed make nasm python diffutils unzip
+
+      - name: Tools (aarch64)
+        if: matrix.arch == 'aarch64'
+        shell: pwsh
         run: |
-          for tool in x86_64-w64-mingw32-clang cmake ninja magick nasm make python3 git "$GLSLC"; do command -v "$tool"; "$tool" --version | head -2; done
+          ./tools/windows/get-arm-tools.ps1 C:\sh
+          'C:\sh\magick', 'C:\sh\bin' >> $env:GITHUB_PATH
+
+      - name: Compiler
+        run: |
+          sh tools/windows/get-tools.sh build/llvm-mingw
+          [ "$WINDOWS_ARCH" = x86_64 ] || cp build/llvm-mingw/bin/mingw32-make.exe C:/sh/bin/make.exe
 
       - id: llvm
         uses: actions/cache@v5
         with:
           path: build/llvm-windows/install
-          key: windows-llvm-v1-x86_64-${{ hashFiles('tools/windows/build-llvm.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
+          key: windows-llvm-v1-${{ matrix.arch }}-${{ hashFiles('tools/windows/build-llvm.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
 
       - name: LLVM
         if: steps.llvm.outputs.cache-hit != 'true'
-        run: bash tools/windows/build-llvm.sh
+        run: sh tools/windows/build-llvm.sh
+
+      - id: glslc
+        if: matrix.arch == 'aarch64'
+        uses: actions/cache@v5
+        with:
+          path: build/glslc-windows/glslc.exe
+          key: windows-glslc-v1-${{ matrix.arch }}-${{ hashFiles('tools/windows/build-glslc.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
+
+      - name: Shader compiler
+        if: matrix.arch == 'aarch64' && steps.glslc.outputs.cache-hit != 'true'
+        run: sh tools/windows/build-glslc.sh
+
+      - name: Versions
+        shell: pwsh
+        run: |
+          foreach ($tool in "$env:WINDOWS_ARCH-w64-mingw32-clang", 'cmake', 'ninja', 'git', 'magick', $env:GLSLC) { (Get-Command $tool -Type Application)[0].Source; @(& $tool --version)[0..1] }
+
+      - name: Every tool is an ARM64 program
+        if: matrix.arch == 'aarch64'
+        shell: pwsh
+        run: |
+          $wrong = 0
+          foreach ($tool in 'aarch64-w64-mingw32-clang', 'clang', 'ld.lld', 'cmake', 'ninja', 'git', 'magick', 'make', 'sh', 'cp', 'python3', $env:GLSLC) {
+            $file = (Get-Command $tool -Type Application)[0].Source
+            $bytes = [IO.File]::ReadAllBytes($file)
+            $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4)
+            '{0:x4} {1}' -f $machine, $file
+            if ($machine -ne 0xaa64) { $wrong++ }
+          }
+          exit $wrong
 
       - name: Program
         run: |
-          cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$(cygpath -m "$PWD/cmake/mingw.cmake")" \
-            -DPAINTSPLASH_LLVM_DIR="$(cygpath -m "$PWD/build/llvm-windows/install")" -DPAINTSPLASH_PUBLIC_RELEASE=ON -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
+          cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/mingw.cmake" \
+            -DPAINTSPLASH_LLVM_DIR="$ROOT/build/llvm-windows/install" -DPAINTSPLASH_PUBLIC_RELEASE=ON -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
           ninja -C build/windows paintsplash
 
       - name: Package and legal check
-        run: tools/windows/package.sh build/windows out "$VERSION"
+        run: sh tools/windows/package.sh build/windows out "$VERSION"
 
       - uses: actions/upload-artifact@v5
         with:
-          name: paintsplash-windows-x86_64-${{ env.VERSION }}
+          name: paintsplash-windows-${{ matrix.arch }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
+
+      - name: Self-test without a game
+        run: |
+          ninja -C build/windows windows_test
+          build/windows/windows_test.exe build/windows-test
+
+      - name: The program starts
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-ChildItem out/*.zip)[0] build/start
+          $program = Start-Process (Get-ChildItem build/start/*/PaintSplash.exe)[0] -PassThru
+          Start-Sleep 20
+          $program.Refresh()
+          $ended = $program.HasExited
+          if ($ended) { "ended with $($program.ExitCode)" } else { "running: $($program.MainWindowTitle)"; Stop-Process -Id $program.Id }
+          Get-Content "$env:LOCALAPPDATA\Paint Splash\state\log.txt"
+          exit [int]$ended
