@@ -1743,6 +1743,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
+        applyOrientation(this, prefs);
         boolean moved = shownOn != null && !shownOn.equals(shownOn());
         if (!moved && AppDensity.dpi(this) == dpi) {
             windowChanged();
@@ -1833,9 +1834,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static void applyOrientation(Activity act, android.content.SharedPreferences p) {
         int o = MenuRules.orientation(p.getInt("screen_orientation", -1), secondDisplay(act, p));
-        act.setRequestedOrientation(o == MenuRules.ORIENT_LANDSCAPE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        act.setRequestedOrientation(o == MenuRules.ORIENT_AUTO && anyWayUp(act) ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                : o == MenuRules.ORIENT_LANDSCAPE ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : o == MenuRules.ORIENT_UPSIDE_DOWN ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
+    private static boolean anyWayUp(Activity act) {
+        if (!(act instanceof MainActivity) || isTv(act) || Displays.second(act, android.view.Display.DEFAULT_DISPLAY) != null) return false;
+        android.graphics.Rect r = act.getWindowManager().getMaximumWindowMetrics().getBounds();
+        return Pictures.square(r.width(), r.height()) && AppDensity.large(act);
     }
 
     static boolean secondDisplay(android.content.Context c, SharedPreferences p) {

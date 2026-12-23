@@ -351,7 +351,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     private final class Cover extends View {
-        private static final int LOOK_MS = 30, LEAST_MS = 100, PATIENCE_MS = 5000, FADE_MS = 200;
+        private static final int LOOK_MS = 30, LEAST_MS = 100, PATIENCE_MS = 10000, FADE_MS = 200;
         private long since;
         private boolean lifting;
 
