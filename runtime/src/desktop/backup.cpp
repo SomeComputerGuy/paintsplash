@@ -137,6 +137,13 @@ struct Closed {
     void operator()(archive_entry* a) const { archive_entry_free(a); }
 };
 
+struct Opened {
+    int fd;
+    ~Opened() {
+        if (fd >= 0) ::close(fd);
+    }
+};
+
 bool add(archive* zip, const fs::path& file, const std::string& name, bool pack) {
     std::error_code e;
     const uint64_t size = fs::file_size(file, e);
@@ -260,10 +267,12 @@ std::string write(const std::string& file, const Parts& parts) {
     const std::string part = file + ".part";
     bool readable = true;
     {
+        const Opened out{::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666)};
+        if (out.fd < 0) return text("files_not_written");
         const std::unique_ptr<archive, Closed> zip(archive_write_new());
         archive_write_set_format_zip(zip.get());
         archive_write_zip_set_compression_deflate(zip.get());
-        if (archive_write_open_filename(zip.get(), part.c_str()) != ARCHIVE_OK) return text("files_not_written");
+        if (archive_write_open_fd(zip.get(), out.fd) != ARCHIVE_OK) return text("files_not_written");
         if (parts.save)
             for (const fs::path& f : save_files(g_data / "save")) readable = readable && add(zip.get(), g_data / "save" / f, "save/" + f.generic_string(), true);
         if (parts.states)
