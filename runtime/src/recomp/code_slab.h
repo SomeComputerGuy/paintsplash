@@ -1,5 +1,9 @@
 #pragma once
+#ifdef __aarch64__
+#include "coff_arm64.h"
+#else
 #include <llvm/ExecutionEngine/JITLink/x86_64.h>
+#endif
 #include <llvm/ExecutionEngine/Orc/MemoryMapper.h>
 #include <llvm/ExecutionEngine/Orc/ObjectLinkingLayer.h>
 
@@ -70,6 +74,12 @@ public:
     explicit Plugin(Slab& slab) : slab_(slab) {}
     void modifyPassConfig(llvm::orc::MaterializationResponsibility&, llvm::jitlink::LinkGraph&, llvm::jitlink::PassConfiguration& cfg) override {
         namespace jl = llvm::jitlink;
+#ifdef __aarch64__
+        cfg.PreFixupPasses.push_back([this](jl::LinkGraph& g) {
+            coff_arm64::place(g, slab_.base());
+            return llvm::Error::success();
+        });
+#else
         cfg.PostPrunePasses.push_back([](jl::LinkGraph& g) {
             constexpr auto kCoffPCRel32 = jl::x86_64::FirstPlatformRelocation;
             for (jl::Block* b : g.blocks()) {
@@ -87,6 +97,7 @@ public:
             return llvm::Error::success();
         });
         cfg.PreFixupPasses.push_back(jl::x86_64::optimizeGOTAndStubAccesses);
+#endif
         cfg.PostFixupPasses.push_back([this](jl::LinkGraph& g) {
             if (jl::Section* s = g.findSectionByName(".pdata"))
                 for (jl::Block* b : s->blocks()) {

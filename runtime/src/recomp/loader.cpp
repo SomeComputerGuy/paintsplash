@@ -61,7 +61,13 @@ uint32_t g_recomp_entry_point = 0;
 
 void hle_unimplemented(Cpu* c, const char* lib, const char* name);
 #ifdef _WIN32
+#ifdef __aarch64__
+void __chkstk();
+#define STACK_PROBE "__chkstk", (void*)__chkstk
+#else
 void ___chkstk_ms();
+#define STACK_PROBE "___chkstk_ms", (void*)___chkstk_ms
+#endif
 #endif
 }
 
@@ -404,7 +410,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     jd.addGenerator(std::make_unique<SelfGenerator>(res));
 #ifdef _WIN32
     llvm::orc::SymbolMap own;
-    for (auto [name, at] : {std::pair<const char*, void*>{"__ImageBase", (void*)slab.base()}, {"___chkstk_ms", (void*)___chkstk_ms}})
+    for (auto [name, at] : {std::pair<const char*, void*>{"__ImageBase", (void*)slab.base()}, {STACK_PROBE}})
         own[keep->getExecutionSession().intern(name)] = {llvm::orc::ExecutorAddr::fromPtr(at), llvm::JITSymbolFlags::Exported};
     if (auto e = jd.define(llvm::orc::absoluteSymbols(std::move(own)))) {
         err = llvm::toString(std::move(e));
@@ -425,7 +431,12 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
             err = "missing " + name;
             return false;
         }
+#if defined(_WIN32) && defined(__aarch64__)
+        auto graph = coff_arm64::read((*buf)->getMemBufferRef(), keep->getExecutionSession().getSymbolStringPool());
+        if (auto e = graph ? static_cast<llvm::orc::ObjectLinkingLayer&>(keep->getObjLinkingLayer()).add(jd, std::move(*graph)) : graph.takeError()) {
+#else
         if (auto e = keep->addObjectFile(std::move(*buf))) {
+#endif
             err = name + ": " + llvm::toString(std::move(e));
             unlink((dir + "/" + name).c_str());
             return false;

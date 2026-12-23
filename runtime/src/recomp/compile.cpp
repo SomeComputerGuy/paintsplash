@@ -11,7 +11,9 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <sys/statvfs.h>
 #endif
@@ -72,6 +74,11 @@ std::string host_features() {
         if (!f.empty()) f += ",";
         f += (have.lookup(name) ? "+" : "-") + std::string(name);
     }
+#elif defined(__aarch64__) && defined(_WIN32)
+    if (IsProcessorFeaturePresent(PF_ARM_V81_ATOMIC_INSTRUCTIONS_AVAILABLE)) f += "+lse,";
+    if (IsProcessorFeaturePresent(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)) f += "+dotprod,";
+    if (IsProcessorFeaturePresent(PF_ARM_V83_LRCPC_INSTRUCTIONS_AVAILABLE)) f += "+rcpc,";
+    f += "-sve,-sve2,-sme";
 #else
     f += "-sve,-sve2,-sme";
 #endif

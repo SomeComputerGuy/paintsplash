@@ -17,7 +17,11 @@ static inline void init_target() {
 }
 static inline void init_asm_printer() { LLVMInitializeX86AsmPrinter(); }
 #else
+#ifdef _WIN32
+constexpr const char* kTargetTriple = "aarch64-w64-windows-gnu";
+#else
 constexpr const char* kTargetTriple = "aarch64-unknown-linux-android30";
+#endif
 constexpr const char* kTargetCpu = "generic";
 static inline void init_target() {
     LLVMInitializeAArch64TargetInfo();
