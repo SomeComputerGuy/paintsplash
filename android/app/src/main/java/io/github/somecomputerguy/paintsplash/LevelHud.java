@@ -170,11 +170,13 @@ final class LevelHud {
     private static final class Round {
         final Bitmap ring, picture;
         final Rect solid;
+        final float share;
 
-        Round(Bitmap ring, Bitmap picture) {
+        Round(Bitmap ring, Bitmap picture, boolean full) {
             this.ring = ring;
             this.picture = picture;
-            solid = solid(picture, 200);
+            share = full ? (float) solid(ring, 200).height() / ring.getHeight() : 0;
+            solid = full ? new Rect(0, 0, picture.getWidth(), picture.getHeight()) : solid(picture, 200);
         }
     }
 
@@ -562,9 +564,9 @@ final class LevelHud {
         float x = at.centerX(), y = at.centerY(), tall = at.height() * (down ? .92f : 1), wide = tall * b.ring.getWidth() / b.ring.getHeight();
         spot.set(x - wide / 2, y - tall / 2, x + wide / 2, y + tall / 2);
         c.drawBitmap(b.ring, null, spot, p);
-        float k = Math.min(.52f * tall / b.solid.height(), .54f * tall / b.solid.width());
+        float k = b.share > 0 ? b.share * tall / b.solid.height() : Math.min(.52f * tall / b.solid.height(), .54f * tall / b.solid.width());
         x -= b.solid.exactCenterX() * k;
-        y -= b.solid.exactCenterY() * k + tall / 90;
+        y -= b.solid.exactCenterY() * k + (b.share > 0 ? 0 : tall / 90);
         spot.set(x, y, x + b.picture.getWidth() * k, y + b.picture.getHeight() * k);
         c.drawBitmap(b.picture, null, spot, p);
         return true;
@@ -776,13 +778,14 @@ final class LevelHud {
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
-                if (b == null && (t.startsWith("Pera_Albedo") || t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
+                if (b == null && (t.startsWith("Pera_Albedo") || t.equals(CARD) || t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
                 if (b == null) return null;
                 s.art.put(t, trim(t.equals(HEART) ? heart(b) : b));
             }
-        if (s.art.containsKey(NOTE) && s.art.containsKey(BOOK)) {
-            s.note = new Round(s.art.get(FRAME), s.art.get(NOTE));
-            s.book = new Round(s.art.get(FRAME), s.art.get(BOOK));
+        boolean cards = s.art.containsKey(CARD);
+        if ((cards || s.art.containsKey(NOTE)) && s.art.containsKey(BOOK)) {
+            s.note = new Round(s.art.get(FRAME), cards ? shaded(fan(s.art.get(CARD), 3)) : s.art.get(NOTE), cards);
+            s.book = new Round(s.art.get(FRAME), s.art.get(BOOK), false);
         }
         s.back = back(s, dir, code, paper, pattern(DrcExtend.space(new File(files), gameDir), course, u), w, h, u);
         return s;
@@ -803,6 +806,50 @@ final class LevelHud {
                 if (any.endsWith("_" + language)) return any;
             }
         return any;
+    }
+
+    private static Bitmap fan(Bitmap card, int n) {
+        float k = card.getHeight() / 96f;
+        int size = Math.round(110 * k) - 2 * (int) Math.ceil(2.5f * k);
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888), clear = Bitmap.createBitmap(card.getWidth() + 2, card.getHeight() + 2, Bitmap.Config.ARGB_8888);
+        new Canvas(clear).drawBitmap(card, 1, 1, null);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        RectF at = new RectF();
+        for (int i = 0; i < n; i++) {
+            float t = i - (n - 1) / 2f, x = size / 2f + 13 * t * k, y = size / 2f + (4 * Math.abs(t) - 2) * k;
+            c.save();
+            c.rotate(20 * t, x, y);
+            image(c, clear, x, y, clear.getHeight() / 2f, .5f, .5f, p, at);
+            c.restore();
+        }
+        return edged(b, 2.5f * k);
+    }
+
+    private static Bitmap shaded(Bitmap b) {
+        int size = b.getWidth(), few = size * 32 / 110;
+        float k = size / 110f;
+        Bitmap small = Bitmap.createBitmap(few, few, Bitmap.Config.ARGB_8888), out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF000000, android.graphics.PorterDuff.Mode.SRC_ATOP));
+        new Canvas(small).drawBitmap(b, null, new RectF(0, 0, few, few), p);
+        Canvas c = new Canvas(out);
+        p.setAlpha(102);
+        c.drawBitmap(small, null, new RectF(1.5f * k, 2 * k, size + 1.5f * k, size + 2 * k), p);
+        c.drawBitmap(b, 0, 0, null);
+        return out;
+    }
+
+    private static Bitmap edged(Bitmap b, float edge) {
+        int pad = (int) Math.ceil(edge);
+        Bitmap out = Bitmap.createBitmap(b.getWidth() + 2 * pad, b.getHeight() + 2 * pad, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        p.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_ATOP));
+        for (int i = 0; i < 9; i++) c.drawBitmap(b, pad + (i % 3 - 1) * edge, pad + (i / 3 - 1) * edge, p);
+        p.setColorFilter(null);
+        c.drawBitmap(b, pad, pad, p);
+        return out;
     }
 
     private static Bitmap heart(Bitmap sheet) {
