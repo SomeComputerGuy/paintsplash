@@ -20,7 +20,6 @@
     <string name="pc_level_map_hint">Shows a map of the level in the GamePad window while you play. Off: the GamePad picture of the game.</string>
     <string name="pc_cut_top">Cutouts in the game window</string>
     <string name="pc_cut_top_hint">While cutting out, the picture you draw on is in the game window. Off: it stays in the GamePad window.</string>
-    <string name="pc_frame_rate_hint">Built-in adds generated frames between the game\'s own frames.</string>
     <string name="pc_rumble_hint">On the controller you used last</string>
     <string name="pc_controller_note">Hold Start for the settings. Press Select for the Game Menu.</string>
     <string name="pc_keyboard">Keyboard</string>

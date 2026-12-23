@@ -12,6 +12,7 @@
 #include "../savestate.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "lossless.h"
 #include "menu_audio.h"
 
 namespace gfx {
@@ -60,7 +61,7 @@ void apply(const std::string& name) {
     else if (name == "aniso") gfx::set_aniso(on(false));
     else if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
-    else if (name == "frame_rate") gfx::request_builtin_frame_generation(number(name, 0));
+    else if (name == "frame_rate" || name.starts_with("fg_")) lossless::apply();
     else if (name == "auto_state") ss::set_auto_interval(number(name, 0));
     else if (name == "audio_boost_db") {
         audio::set_boost_db(number(name, 0));

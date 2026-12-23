@@ -29,6 +29,7 @@
 #include "desktop.h"
 #include "last_session.h"
 #include "level_page.h"
+#include "lossless.h"
 #include "menu.h"
 #include "mods.h"
 #include "options.h"
@@ -302,6 +303,7 @@ int run(int argc, char** argv) {
     if (prepared == Prepared::Failed) return say(stage, a.windows, ui::text("compile_failed", {error}));
     if (prepared == Prepared::Stopped) leave();
     refresh_rate();
+    lossless::use(data.string());
     mods::use((data / "packs").generic_string(), game);
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.hand_over(starting());

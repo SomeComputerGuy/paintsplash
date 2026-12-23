@@ -28,6 +28,7 @@
 #include "desktop.h"
 #include "files_menu.h"
 #include "level_page.h"
+#include "lossless.h"
 #include "manual.h"
 #include "menu_audio.h"
 #include "mods.h"
@@ -224,15 +225,20 @@ Row refilling(Row r) {
 }
 
 std::vector<Row> graphics() {
-    static const int kNone[] = {0}, kSixty[] = {0, 1}, kAll[] = {0, 1, 4};
-    const char *label = "opt_interp", *hint = "pc_frame_rate_hint";
-    const std::string off = text("interp_off"), sixty = text("fps_builtin"), fast = text("fps_builtin_120");
+    std::vector<int> rates = {0, 1, 4};
+    std::vector<std::string> names = {text("interp_off"), text("fps_builtin"), text("fps_builtin_120")};
     const float hz = windows::refresh_rate();
-    Row rate = hz < kSlowDisplay  ? choice(label, hint, "frame_rate", kNone, {off}, 0)
-               : hz < kFastDisplay ? choice(label, hint, "frame_rate", kSixty, {off, sixty}, 0)
-                                   : choice(label, hint, "frame_rate", kAll, {off, sixty, fast}, 0);
+    if (hz < kFastDisplay) rates.pop_back(), names.pop_back();
+    if (hz < kSlowDisplay) rates.pop_back(), names.pop_back();
+    for (int m = 2; m <= 4 && lossless::there() && 30 * m <= hz * 1.1f; m++) {
+        rates.push_back(lossless::kRate + m);
+        names.push_back(text("fps_lossless", {std::to_string(30 * m)}));
+    }
+    const auto at = std::find(rates.begin(), rates.end(), options::number("frame_rate", 0));
+    Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
+             .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
     static const int kAspects[] = {0, 1, 2};
-    std::vector<Row> rows = {heading("opt_group_picture"), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality), rate,
+    std::vector<Row> rows = {heading("opt_group_picture"), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality), rate, lossless::row(),
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = "F11", .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
             refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2))};
@@ -498,8 +504,9 @@ Wish event(const SDL_Event& e) {
         break;
     case SDL_EVENT_DROP_COMPLETE:
         if (g_dropped.empty()) break;
-        if (g_view.tab() == kModsTab) mods_menu::dropped(std::exchange(g_dropped, {}));
-        else files_menu::dropped(std::exchange(g_dropped, {}));
+        if (g_view.tab() == kModsTab) mods_menu::dropped(g_dropped);
+        else if (!lossless::dropped(g_dropped)) files_menu::dropped(g_dropped);
+        g_dropped.clear();
         break;
     case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
     case SDL_EVENT_KEY_DOWN:

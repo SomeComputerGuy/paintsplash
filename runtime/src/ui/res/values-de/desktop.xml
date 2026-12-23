@@ -20,7 +20,6 @@
     <string name="pc_level_map_hint">Zeigt beim Spielen eine Karte des Levels im GamePad-Fenster. Aus: das GamePad-Bild des Spiels.</string>
     <string name="pc_cut_top">Ausschneiden im Spielfenster</string>
     <string name="pc_cut_top_hint">Beim Ausschneiden liegt das Bild, auf dem du zeichnest, im Spielfenster. Aus: Es bleibt im GamePad-Fenster.</string>
-    <string name="pc_frame_rate_hint">Integriert fügt zwischen den Bildern des Spiels generierte Bilder ein.</string>
     <string name="pc_rumble_hint">Am zuletzt benutzten Controller</string>
     <string name="pc_controller_note">Halte Start für die Einstellungen. Drücke Select für das Spielmenü.</string>
     <string name="pc_keyboard">Tastatur</string>
