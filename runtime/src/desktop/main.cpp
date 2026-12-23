@@ -463,8 +463,11 @@ int run(int argc, char** argv) {
             log_flush();
             _exit(0);
         }).detach();
+        const Uint64 stopped = SDL_GetTicks();
         gfx::save_caches();
+        const Uint64 written = SDL_GetTicks();
         windows::close();
+        LOG("[exit] caches written in %llu ms, windows closed in %llu ms", (unsigned long long)(written - stopped), (unsigned long long)(SDL_GetTicks() - written));
     }
     if (wish == Wish::Restart || wish == Wish::Plain) {
         if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
