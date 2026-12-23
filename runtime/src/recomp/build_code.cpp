@@ -19,8 +19,7 @@ std::atomic<size_t> g_compile_done{0}, g_compile_total{0};
 std::atomic<unsigned> g_compile_progress{0};
 std::atomic<bool> g_compile_cancel{false};
 
-std::string compile_code(const std::string& gameDir, const std::string& outDir, std::vector<std::string>& objects,
-                         const std::string& features, const std::string& tune) {
+static CompileOptions options_for(const std::string& gameDir, const std::string& outDir, const std::string& features, const std::string& tune) {
     CompileOptions opt;
     opt.rpxPath = gameid::game_rpx_path(gameDir);
     opt.opsBitcode.assign(paintsplash_ops_bc, paintsplash_ops_bc_end);
@@ -28,12 +27,27 @@ std::string compile_code(const std::string& gameDir, const std::string& outDir, 
     opt.baseKey = code_base_key(opt.rpxPath, features);
     opt.features = features;
     opt.tune = tune;
+    if (const char* o = getenv("PAINTSPLASH_RECOMPILE_OPT")) opt.optLevel = atoi(o);
+    return opt;
+}
+
+#ifdef _WIN32
+bool compile_part(const std::string& gameDir, const std::string& outDir, const std::string& memory, size_t index) {
+    return compile_part(options_for(gameDir, outDir, "", ""), index, memory);
+}
+#endif
+
+std::string compile_code(const std::string& gameDir, const std::string& outDir, std::vector<std::string>& objects,
+                         const std::string& features, const std::string& tune) {
+    CompileOptions opt = options_for(gameDir, outDir, features, tune);
+#ifdef _WIN32
+    opt.worker = {"--prepare-part", config::packs_dir, gameDir, outDir};
+#endif
     opt.jobs = choose_jobs(std::thread::hardware_concurrency());
     if (const char* j = getenv("PAINTSPLASH_RECOMPILE_JOBS")) {
         long jn = strtol(j, nullptr, 10);
         if (jn > 0) opt.jobs = (unsigned)(jn > INT_MAX ? INT_MAX : jn);
     }
-    if (const char* o = getenv("PAINTSPLASH_RECOMPILE_OPT")) opt.optLevel = atoi(o);
     g_compile_done = 0;
     g_compile_total = 0;
     g_compile_progress = 0;

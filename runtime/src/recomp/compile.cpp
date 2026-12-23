@@ -11,8 +11,10 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <signal.h>
+#ifndef _WIN32
 #include <sys/mman.h>
 #include <sys/statvfs.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 #if defined(__linux__)
@@ -36,6 +38,7 @@
 
 #include "../disc/crypto.h"
 #include "../gameid.h"
+#include "../platform.h"
 #include "../release.h"
 #include "codegen.h"
 #include "emit.h"
@@ -75,6 +78,7 @@ std::string host_features() {
     return f;
 }
 
+#ifndef _WIN32
 static unsigned long long meminfo_bytes(const char* field) {
 #if defined(__linux__)
     std::ifstream f("/proc/meminfo");
@@ -86,10 +90,16 @@ static unsigned long long meminfo_bytes(const char* field) {
     (void)field;
     return 0;
 }
+#endif
 
+#ifdef _WIN32
+unsigned long long available_memory_bytes() { return platform::available_memory(); }
+unsigned long long total_memory_bytes() { return platform::total_memory(); }
+#else
 unsigned long long available_memory_bytes() { return meminfo_bytes("MemAvailable"); }
 
 unsigned long long total_memory_bytes() { return meminfo_bytes("MemTotal"); }
+#endif
 
 namespace {
 size_t work_of(const Program& prog, uint32_t f) {
@@ -103,6 +113,12 @@ size_t work_of(const Program& prog, uint32_t f) {
 
 unsigned long long memory_of(size_t work) { return (kModuleKB + work * kWorkKB) << 10; }
 
+#ifdef _WIN32
+long proc_kb(pid_t pid, const char*) { return (long)(platform::child_memory(pid) >> 10); }
+double cpu_seconds(pid_t pid) { return platform::child_seconds(pid); }
+double memory_stall_percent() { return 0; }
+bool storage_full(const std::string& dir) { return platform::free_space(dir) < kFullBytes; }
+#else
 long proc_kb(pid_t pid, const char* field) {
     std::ifstream f("/proc/" + std::to_string(pid) + "/status");
     std::string line, want = std::string(field) + ":";
@@ -128,6 +144,7 @@ bool storage_full(const std::string& dir) {
     struct statvfs v;
     return statvfs(dir.c_str(), &v) == 0 && (unsigned long long)v.f_bavail * v.f_frsize < kFullBytes;
 }
+#endif
 
 struct ModuleSlot {
     EmitStats st;
@@ -135,24 +152,29 @@ struct ModuleSlot {
     ModuleProgress progress;
     char err[1024] = {};
 };
+
+struct Plan {
+    Program prog;
+    Hooks hooks;
+    std::string cpu, features, tune;
+    std::vector<std::vector<uint32_t>> modules;
+    std::vector<std::string> names;
+    bool make(const CompileOptions& opt, std::string& err);
+    bool compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const;
+};
 }
 
-bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
-    auto t0 = std::chrono::steady_clock::now();
-    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency());
-    res.jobs = jobs;
-    Program prog;
+bool Plan::make(const CompileOptions& opt, std::string& err) {
     if (!prog.load(opt.rpxPath, err)) return false;
     if (!gameid::select(prog.sha256, prog.entry)) {
         err = "this game version is not supported (RPX sha256 " + prog.sha256 + ")";
         return false;
     }
-    Hooks hooks;
     if (!hooks.parse(opt.hooksText, err)) return false;
 
-    std::string cpu = opt.cpu.empty() ? kTargetCpu : opt.cpu;
-    std::string features = !opt.features.empty() ? opt.features : opt.cpu.empty() ? host_features() : "";
-    std::string tune = !opt.features.empty() ? opt.tune : opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
+    cpu = opt.cpu.empty() ? kTargetCpu : opt.cpu;
+    features = !opt.features.empty() ? opt.features : opt.cpu.empty() ? host_features() : "";
+    tune = !opt.features.empty() ? opt.tune : opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
 
     // Modules are cut in the unpatched executable, so mod pack patches (CodePatch) change only the
     // modules that hold patched code; code caves get modules of their own.
@@ -173,7 +195,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             size += n;
         }
     }
-    std::vector<std::vector<uint32_t>> modules(cuts.size());
+    modules.resize(cuts.size());
     size_t caveSize = 0;
     for (uint32_t a : prog.entries) {
         if (a >= prog.caveLo && a < prog.caveHi) {
@@ -187,7 +209,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         modules[(it == cuts.begin() ? 0 : it - cuts.begin() - 1)].push_back(a);
     }
     modules.erase(std::remove_if(modules.begin(), modules.end(), [](auto& m) { return m.empty(); }), modules.end());
-    std::vector<std::string> names(modules.size());
+    names.resize(modules.size());
     for (size_t i = 0; i < modules.size(); i++) {
         std::string d = opt.baseKey + "\ncpu " + cpu + " " + features + " " + tune + " -O" + std::to_string(opt.optLevel) + "\n";
         auto put = [&](uint32_t v) { d.append((const char*)&v, 4); };
@@ -215,6 +237,43 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         for (int k = 0; k < 20; k++) snprintf(hex + 2 + 2 * k, 3, "%02x", h[k]);
         names[i] = hex;
     }
+    return true;
+}
+
+bool Plan::compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const {
+    s.progress.share = 0;
+    s.progress.generateFrom = 0;
+    std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
+    bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, s.progress, e);
+    const int fd = ok ? open(tmp.c_str(), O_RDWR | O_CLOEXEC) : -1;
+    ok = ok && fd >= 0 && fsync(fd) == 0;
+    if (fd >= 0) close(fd);
+    if (e.empty() && (!ok || llvm::sys::fs::rename(tmp, path))) ok = false, e = "cannot write " + path;
+    snprintf(s.err, sizeof s.err, "%s", e.c_str());
+    return ok;
+}
+
+#ifdef _WIN32
+bool compile_part(const CompileOptions& opt, size_t index, const std::string& memory) {
+    auto* slots = (ModuleSlot*)platform::shared_memory(memory);
+    if (!slots) return false;
+    Plan plan;
+    std::string err;
+    if (plan.make(opt, err) && index < plan.modules.size()) return plan.compile(opt, index, slots[index]);
+    snprintf(slots[index].err, sizeof slots[index].err, "%s", err.c_str());
+    return false;
+}
+#endif
+
+bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
+    auto t0 = std::chrono::steady_clock::now();
+    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency());
+    res.jobs = jobs;
+    Plan plan;
+    if (!plan.make(opt, err)) return false;
+    const Program& prog = plan.prog;
+    const auto& modules = plan.modules;
+    const auto& names = plan.names;
     llvm::sys::fs::create_directories(opt.outDir);
     std::vector<size_t> todo;
     for (size_t i = 0; i < modules.size(); i++)
@@ -234,9 +293,17 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (size_t i : todo) doneWork -= works[i];
     std::stable_sort(todo.begin(), todo.end(), [&](size_t x, size_t y) { return est[x] > est[y]; });
     ModuleSlot* slots = nullptr;
+#ifdef _WIN32
+    std::string memory;
+#endif
     if (!todo.empty()) {
+#ifdef _WIN32
+        void* m = platform::share_memory(sizeof(ModuleSlot) * modules.size(), memory);
+        if (!m) {
+#else
         void* m = mmap(nullptr, sizeof(ModuleSlot) * modules.size(), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
         if (m == MAP_FAILED) {
+#endif
             err = "cannot start the compile processes";
             return false;
         }
@@ -254,24 +321,26 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     size_t written = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0;
     bool failed = false;
     unsigned cap = std::max(1u, jobs), most = 0;
+#ifdef _WIN32
+    const pid_t self = 0;
+#else
     const pid_t self = getpid();
+#endif
     auto start = [&](size_t i) {
+#ifdef _WIN32
+        std::vector<std::string> arguments = opt.worker;
+        arguments.insert(arguments.end(), {memory, std::to_string(i)});
+        pid_t pid = platform::start_child(arguments, memory);
+#else
         pid_t pid = fork();
         if (pid == 0) {
 #if defined(__linux__)
             prctl(PR_SET_PDEATHSIG, SIGKILL);
 #endif
             if (getppid() != self) _exit(2);
-            ModuleSlot& s = slots[i];
-            s.progress.share = 0;
-            s.progress.generateFrom = 0;
-            std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
-            bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, s.progress, e);
-            const int fd = ok ? open(tmp.c_str(), O_RDONLY | O_CLOEXEC) : -1;
-            if (ok && (fd < 0 || fsync(fd) != 0 || llvm::sys::fs::rename(tmp, path))) ok = false, e = "cannot write " + path;
-            snprintf(s.err, sizeof s.err, "%s", e.c_str());
-            _exit(ok ? 0 : 1);
+            _exit(plan.compile(opt, i, slots[i]) ? 0 : 1);
         }
+#endif
         if (pid < 0) return false;
         running.push_back({pid, i, false});
         most = std::max(most, (unsigned)running.size());
@@ -322,6 +391,9 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
             }
         }
+#ifdef _WIN32
+        if (opt.cancel && *opt.cancel) failed = true, err = "cancelled";
+#endif
         if (!running.empty() && storage_full(opt.outDir)) {
             failed = true;
             err = kStorageFull;
@@ -355,7 +427,11 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     }
     for (auto& w : running) kill(w.pid, SIGKILL);
     for (auto& w : running) waitpid(w.pid, nullptr, 0);
+#ifdef _WIN32
+    if (slots) platform::end_shared_memory(slots, memory);
+#else
     if (slots) munmap(slots, sizeof(ModuleSlot) * modules.size());
+#endif
     res.jobs = most;
     res.functions = prog.entries.size();
     res.modules = modules.size();
@@ -370,6 +446,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 }
 
 namespace {
+#ifndef _WIN32
 struct ChildResult {
     std::atomic<size_t> done{0}, total{0};
     std::atomic<unsigned> progress{0};
@@ -380,6 +457,7 @@ struct ChildResult {
     char err[2048] = {};
     char objects[65536] = {};
 };
+#endif
 
 void remove_partial_files(const std::string& dir) {
     if (DIR* d = opendir(dir.c_str())) {
@@ -392,6 +470,13 @@ void remove_partial_files(const std::string& dir) {
 }
 }
 
+#ifdef _WIN32
+bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err) {
+    const bool ok = compile_game(opt, res, err);
+    remove_partial_files(opt.outDir);
+    return ok;
+}
+#else
 bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err) {
     void* mem = mmap(nullptr, sizeof(ChildResult), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (mem == MAP_FAILED) {
@@ -475,5 +560,6 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
     munmap(mem, sizeof(ChildResult));
     return ok;
 }
+#endif
 
 }  // namespace recomp

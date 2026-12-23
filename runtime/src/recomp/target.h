@@ -4,7 +4,11 @@
 namespace recomp {
 
 #if defined(PAINTSPLASH_TARGET_X86_64)
+#ifdef _WIN32
+constexpr const char* kTargetTriple = "x86_64-w64-windows-gnu";
+#else
 constexpr const char* kTargetTriple = "x86_64-unknown-linux-android30";
+#endif
 constexpr const char* kTargetCpu = "x86-64-v2";
 static inline void init_target() {
     LLVMInitializeX86TargetInfo();

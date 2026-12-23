@@ -28,6 +28,7 @@ struct CompileOptions {
     std::atomic<unsigned>* progress = nullptr;
     std::atomic<bool>* cancel = nullptr;
     std::atomic<long>* peakKB = nullptr;
+    std::vector<std::string> worker;
 };
 
 struct CompileResult {
@@ -52,6 +53,10 @@ unsigned long long total_memory_bytes();
 
 // true and `res` when all object files were written; else false and `err`
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err);
+
+#ifdef _WIN32
+bool compile_part(const CompileOptions& opt, size_t index, const std::string& memory);
+#endif
 
 bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::string& err);
 
