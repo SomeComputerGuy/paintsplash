@@ -38,15 +38,31 @@ final class BannerFit {
 
     static float cardTop(float slot, float card) { return Math.max(0, slot - card); }
 
-    static float cornerTop(float l, float r, float top, float size, float gap, java.util.List<float[]> cuts) {
-        for (float[] c : cuts)
-            if (c[0] < r && c[2] > l && c[1] < top + size) top = Math.max(top, c[3] + gap);
+    static int[] corner(int w, int size, int gap, int barL, int barT, int barR, boolean left, java.util.List<float[]> cuts) {
+        int top = gap + barT, l = beside(w, size, gap, gap + barL, top, true, cuts), r = beside(w, size, gap, gap + barR, top, false, cuts);
+        if (Math.max(l, r) + size > w / 3) {
+            l = gap + barL;
+            r = gap + barR;
+            top = Math.max(below(l, l + size, top, size, gap, cuts), below(w - r - size, w - r, top, size, gap, cuts));
+        }
+        int side = left ? l : r;
+        return new int[] {left ? side : w - side - size, top, side};
+    }
+
+    private static int below(float l, float r, int top, int size, int gap, java.util.List<float[]> cuts) {
+        for (int again = 0; again < cuts.size(); again++)
+            for (float[] c : cuts)
+                if (c[0] < r && c[2] > l && c[1] < top + size && c[3] > top) top = (int) Math.ceil(c[3]) + gap;
         return top;
     }
 
-    static int[] corner(int w, int size, int gap, int barL, int barT, int barR, boolean left, java.util.List<float[]> cuts) {
-        int side = gap + (left ? barL : barR), x = left ? side : w - side - size;
-        return new int[] {x, (int) cornerTop(x, x + size, gap + barT, size, gap, cuts), side};
+    private static int beside(int w, int size, int gap, int side, int top, boolean left, java.util.List<float[]> cuts) {
+        for (int again = 0; again < cuts.size(); again++)
+            for (float[] c : cuts) {
+                float from = left ? c[0] : w - c[2], to = left ? c[2] : w - c[0];
+                if (from < side + size && to > side && c[1] < top + size && c[3] > top) side = (int) Math.ceil(to) + gap;
+            }
+        return side;
     }
 
     static int cornerSize(int side) { return Math.round(side * 100f / 1080f); }
