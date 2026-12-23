@@ -1360,6 +1360,8 @@ struct Swapchain {
     VkPipeline pipelineNoClear = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> fbsNoClear;
     uint64_t generation = 0;
+    uint64_t hiddenGeneration = 0;
+    uint32_t hiddenBack = 0;
     bool stale = false;  // out of date: recreate before the next present
     bool fifo = false, covered = false;
     uint64_t shownId = 0;
@@ -2009,6 +2011,10 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     Screen& shown = tvPicture || tvInDrc ? R.tv : R.drc;
     if (!sc.window || !shown.img.image || !ensure_swapchain(sc, false)) return;
     (void)freeSems;
+    const bool covered = !tvPicture && !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
+    const uint32_t back = covered ? g_drc_back.load(std::memory_order_relaxed) : 0;
+    if (covered && !page && sc.hiddenGeneration == sc.generation && sc.hiddenBack == back && !(g_unshown & kDrcWindow) &&
+        look_for_drc_picture() == drc_arrival::kShown) return;
     if (!sc.acquireFence) {
         VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         VK_CHECK(vkCreateFence(R.device, &fi, nullptr, &sc.acquireFence));
@@ -2057,8 +2063,6 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     if (page) page->prepare();
     end_pass();
     VkCommandBuffer cmd = command_buffer();
-    const bool covered = !tvPicture && !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
-    const uint32_t back = covered ? g_drc_back.load(std::memory_order_relaxed) : 0;
     const float made = g_drc_spread_aspect.load(std::memory_order_relaxed);
     const bool right = tvPicture || tvInDrc || card_layout::made_for(made, g_drc_spread_whole.load(std::memory_order_relaxed), (float)sc.extent.width, (float)sc.extent.height);
     uint32_t timingId = 0;
@@ -2128,6 +2132,8 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         }
         if (r == VK_ERROR_OUT_OF_DATE_KHR) sc.stale = true;
     }
+    sc.hiddenGeneration = covered ? sc.generation : 0;
+    sc.hiddenBack = back;
     if (&sc == &g_sc_drc) g_unshown &= ~kDrcWindow;
     g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t1).count(),
                                  std::memory_order_relaxed);
