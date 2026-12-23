@@ -214,6 +214,7 @@ struct RecordJob {
     VkSemaphore wait = VK_NULL_HANDLE, signal = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
     uint32_t imageIndex = 0, timingId = 0;
+    uint64_t shownId = 0;
     std::atomic<bool>* presentOutdated = nullptr;
     VkFence frameEnd = VK_NULL_HANDLE;
     std::vector<Chunk*> chunks;
@@ -276,6 +277,8 @@ void record_thread_main() {
             VkPresentTimeGOOGLE when{job.timingId, 0};
             VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
             if (job.timingId) pi.pNext = &times;
+            VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &job.shownId};
+            if (job.shownId) pi.pNext = &shown;
             VkResult r;
             {
                 std::lock_guard<std::mutex> sl(R.swapchainMutex);
@@ -412,7 +415,7 @@ uint64_t enqueue_record(RecordJob job) {
 }
 
 void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t imageIndex,
-                            std::atomic<bool>* outdated, bool count, uint32_t timingId = 0) {
+                            std::atomic<bool>* outdated, bool count, uint64_t shownId, uint32_t timingId = 0) {
     start_record_thread();
     RecordJob job;
     job.present = true;
@@ -422,6 +425,7 @@ void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t
     job.imageIndex = imageIndex;
     job.presentOutdated = outdated;
     job.timingId = timingId;
+    job.shownId = shownId;
     {
         std::lock_guard<std::mutex> lk(g_record_mutex);
         job.presentId = ++g_record_present_next;
@@ -1057,7 +1061,7 @@ static bool custom_driver_failed(const char* step, const std::string& cause) {
 
 static std::string vk_result_text(VkResult r) { return "VkResult " + std::to_string((int)r); }
 
-static bool g_display_timing = false;
+static bool g_display_timing = false, g_present_wait = false;
 static bool open_device() {
     load_vulkan();
     uint32_t apiVersion = VK_API_VERSION_1_0;
@@ -1094,6 +1098,11 @@ static bool open_device() {
     if (!n) fatal("no Vulkan device");
     std::vector<VkPhysicalDevice> pds(n);
     vkEnumeratePhysicalDevices(R.instance, &n, pds.data());
+    std::stable_partition(pds.begin(), pds.end(), [](VkPhysicalDevice pd) {
+        VkPhysicalDeviceProperties pr{};
+        vkGetPhysicalDeviceProperties(pd, &pr);
+        return pr.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU;
+    });
     VkSurfaceKHR probeSurface = VK_NULL_HANDLE;
     if (ANativeWindow* presentWindow = present_window_snapshot()) {
         if (native_window::create_surface(R.instance, presentWindow, &probeSurface) != VK_SUCCESS) {
@@ -1235,6 +1244,15 @@ static bool open_device() {
         }
     }
 
+    VkPhysicalDevicePresentIdFeaturesKHR presentId{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
+    VkPhysicalDevicePresentWaitFeaturesKHR presentWait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, &presentId};
+    if (native_window::kHiddenBlocks && has_ext(exts, VK_KHR_PRESENT_ID_EXTENSION_NAME) && has_ext(exts, VK_KHR_PRESENT_WAIT_EXTENSION_NAME)) {
+        VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &presentWait};
+        vkGetPhysicalDeviceFeatures2(R.pd, &f2);
+        g_present_wait = presentId.presentId && presentWait.presentWait;
+    }
+    if (g_present_wait) devExts.insert(devExts.end(), {VK_KHR_PRESENT_ID_EXTENSION_NAME, VK_KHR_PRESENT_WAIT_EXTENSION_NAME});
+
     float prio[2] = {1.0f, 0.5f};
     VkDeviceQueueCreateInfo qis[2]{{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}, {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}};
     qis[0].queueFamilyIndex = R.queueFamily; uint32_t queueInfoCount = 1;
@@ -1252,6 +1270,10 @@ static bool open_device() {
     di.ppEnabledExtensionNames = devExts.data();
     di.pEnabledFeatures = &en;
     if (R.shaderFloat16) di.pNext = &f16;
+    if (g_present_wait) {
+        presentId.pNext = (void*)di.pNext;
+        di.pNext = &presentWait;
+    }
     VkResult dr = vkCreateDevice(R.pd, &di, nullptr, &R.device);
     if (dr != VK_SUCCESS && custom_driver_runs()) return custom_driver_failed("vkCreateDevice", vk_result_text(dr));
     if (dr == VK_ERROR_DEVICE_LOST) vk_note_device_lost();
@@ -1339,6 +1361,8 @@ struct Swapchain {
     std::vector<VkFramebuffer> fbsNoClear;
     uint64_t generation = 0;
     bool stale = false;  // out of date: recreate before the next present
+    bool fifo = false, covered = false;
+    uint64_t shownId = 0;
     // the extra windows: an image acquired with a fence, drawn into only once the fence says it is free (a video
     // encoder may still read it: the GPU waiting on it held up the game's own frames, Tegra X1 21 instead of 29 fps)
     VkFence acquireFence = VK_NULL_HANDLE;
@@ -1653,11 +1677,25 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         VK_CHECK(vkCreateSemaphore(R.device, &si, nullptr, &s));
         sc.renderDone.push_back(s);
     }
-    sc.stale = false;
+    sc.stale = sc.covered = false;
+    sc.fifo = mode == VK_PRESENT_MODE_FIFO_KHR;
+    sc.shownId = 0;
     LOG("[vk] %sswapchain %ux%u, %u images, format %d, %s, display transform %d, generation %llu", main ? "" : "GamePad display ", ext.width, ext.height, n, (int)fmt.format,
         mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : "fifo", (int)caps.currentTransform, (unsigned long long)sc.generation);
     return true;
 }
+
+constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
+bool takes_picture(Swapchain& sc, uint64_t waitNs) {
+    if (!g_present_wait || !sc.fifo || !sc.shownId) return true;
+    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId, sc.covered ? 0 : waitNs);
+    if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
+        sc.covered = r == VK_TIMEOUT;
+        LOG("[vk] the window %s", sc.covered ? "is covered: the game goes on without it" : "is seen again");
+    }
+    return r != VK_TIMEOUT;
+}
+uint64_t next_shown_id(Swapchain& sc) { return g_present_wait ? ++sc.shownId : 0; }
 
 // letterboxed rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
 // how the TV picture fills its rect (the app's setting): 0 keeps its aspect ratio with bars,
@@ -1818,6 +1856,7 @@ bool present_frame() {
     if (g_present_outdated.exchange(false, std::memory_order_acquire)) g_sc.stale = true;
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
+    if (!takes_picture(g_sc, kCoveredAfter)) return false;
     VkSemaphore acquire;
     if (!g_acquire_free.empty()) {
         acquire = g_acquire_free.back();
@@ -1884,7 +1923,8 @@ bool present_frame() {
     vkCmdEndRenderPass(cmd);
     on_complete([acquire] { g_acquire_free.push_back(acquire); });
     uint64_t submitId = submit(acquire, g_sc.renderDone[idx]);
-    if (rec::enabled()) enqueue_record_present(g_sc.renderDone[idx], g_sc.sc, idx, &g_present_outdated, true);
+    const uint64_t shownId = next_shown_id(g_sc);
+    if (rec::enabled()) enqueue_record_present(g_sc.renderDone[idx], g_sc.sc, idx, &g_present_outdated, true, shownId);
     else {
         wait_record_submitted(submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -1893,6 +1933,8 @@ bool present_frame() {
         pi.swapchainCount = 1;
         pi.pSwapchains = &g_sc.sc;
         pi.pImageIndices = &idx;
+        VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1, &shownId};
+        if (shownId) pi.pNext = &shown;
         {
             std::lock_guard<std::mutex> sl(R.swapchainMutex);
             std::lock_guard<std::mutex> lk(R.queueMutex);
@@ -1970,6 +2012,10 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     VkResult r;
     auto t0 = std::chrono::steady_clock::now();
     if (!sc.acquirePending) {
+        if (!takes_picture(sc, 0)) {
+            g_extra_skipped.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
         // no waiting: without a free image this picture is skipped
         {
             std::lock_guard<std::mutex> sl(R.swapchainMutex);
@@ -2053,7 +2099,8 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     }
     vkCmdEndRenderPass(cmd);
     uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
-    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &outdated, false, timingId);
+    const uint64_t shownId = next_shown_id(sc);
+    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &outdated, false, shownId, timingId);
     else {
         wait_record_submitted(submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -2065,6 +2112,8 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         VkPresentTimeGOOGLE when{timingId, 0};
         VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
         if (timingId) pi.pNext = &times;
+        VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
+        if (shownId) pi.pNext = &shown;
         {
             std::lock_guard<std::mutex> sl(R.swapchainMutex);
             std::lock_guard<std::mutex> lk(R.queueMutex);
@@ -2194,6 +2243,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     PresentSlot& ps = g_fg_slots[g_fg_next];
     if (paced && vkGetFenceStatus(R.device, ps.fence) == VK_NOT_READY) return FgShow::BUSY;
     wait_fence(ps.fence);
+    if (!takes_picture(g_sc, kCoveredAfter)) return FgShow::BUSY;
     uint32_t idx = 0;
     VkResult r;
     {
@@ -2281,6 +2331,9 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     VkPresentTimeGOOGLE when{++g_fg_present_id, (uint64_t)desired};
     VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
     if (paced && g_display_timing) pi.pNext = &times;
+    const uint64_t shownId = next_shown_id(g_sc);
+    VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
+    if (shownId) pi.pNext = &shown;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
         std::lock_guard<std::mutex> lk(R.queueMutex);
