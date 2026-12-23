@@ -172,35 +172,7 @@ elseif(ANDROID)
     FetchContent_MakeAvailable(adrenotools)
     set(ADRENOTOOLS adrenotools)
   endif()
-  # liblzma for 7z archives (LZMA/LZMA2) in the mod pack import: library only
-  FetchContent_Declare(xz URL https://github.com/tukaani-project/xz/archive/refs/tags/v5.8.1.tar.gz
-                       URL_HASH SHA256=bdbc23fbf9098843357e71e49685724fda2c320c29cb1b25fd90505f14bb0b3d)
-  foreach(opt XZ_NLS XZ_DOC XZ_TOOL_XZ XZ_TOOL_XZDEC XZ_TOOL_LZMADEC XZ_TOOL_LZMAINFO XZ_TOOL_SCRIPTS XZ_DOXYGEN)
-    set(${opt} OFF CACHE BOOL "" FORCE)
-  endforeach()
-  set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-  FetchContent_MakeAvailable(xz)
-  # libarchive's find_package(LibLZMA) takes these as found (no library file exists at configure time;
-  # its try-compile checks then fail quietly: LZMA_API_STATIC is a Windows matter, the MT encoder unused)
-  set(LIBLZMA_INCLUDE_DIR ${xz_SOURCE_DIR}/src/liblzma/api CACHE PATH "" FORCE)
-  set(LIBLZMA_LIBRARY liblzma CACHE STRING "" FORCE)
-  foreach(v LIBLZMA_HAS_AUTO_DECODER LIBLZMA_HAS_EASY_ENCODER LIBLZMA_HAS_LZMA_PRESET)
-    set(${v} 1 CACHE INTERNAL "")
-  endforeach()
-  # mod pack import (runtime/src/android/archive.cpp): zip, RAR 4/5 and 7z archives, read only, no crypto
-  FetchContent_Declare(libarchive URL https://github.com/libarchive/libarchive/archive/refs/tags/v3.7.7.tar.gz
-                       URL_HASH SHA256=fa62384995e8aa4f5a901c184fb5c91e56a29e24c05b6881a7f8fd5bbea694d2)
-  foreach(opt ENABLE_MBEDTLS ENABLE_NETTLE ENABLE_OPENSSL ENABLE_LIBB2 ENABLE_LZ4 ENABLE_LZO ENABLE_ZSTD ENABLE_BZip2
-              ENABLE_LIBXML2 ENABLE_EXPAT ENABLE_PCREPOSIX ENABLE_PCRE2POSIX ENABLE_LIBGCC ENABLE_CNG ENABLE_TAR ENABLE_CPIO ENABLE_CAT
-              ENABLE_UNZIP ENABLE_XATTR ENABLE_ACL ENABLE_ICONV ENABLE_TEST ENABLE_INSTALL ENABLE_COVERAGE ENABLE_WERROR)
-    set(${opt} OFF CACHE BOOL "" FORCE)
-  endforeach()
-  set(ENABLE_ZLIB ON CACHE BOOL "" FORCE)
-  set(ENABLE_LZMA ON CACHE BOOL "" FORCE)
-  set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-  set(CMAKE_POLICY_VERSION_MINIMUM 3.5)  # libarchive 3.7 declares an older minimum, which CMake 4 refuses
-  FetchContent_MakeAvailable(libarchive)
-  unset(CMAKE_POLICY_VERSION_MINIMUM)
+  include(cmake/archives.cmake NO_POLICY_SCOPE)
 
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
   file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
@@ -284,41 +256,7 @@ elseif(ANDROID)
     message(FATAL_ERROR "PAINTSPLASH_DEVICE_RECOMP needs LLVM in ${PAINTSPLASH_LLVM_DIR} (tools/android/build-llvm.sh)")
   endif()
 
-  set(lic "Paint Splash: an unofficial fan project, not affiliated with or endorsed by Nintendo.\n")
-  if(PAINTSPLASH_DEVICE_RECOMP)
-    string(APPEND lic "This app contains no code or data from the game; it works with your own copy, from which it extracts the files and builds the game code on this device.\n")
-  endif()
-  string(APPEND lic "Source code: https://github.com/SomeComputerGuy/paintsplash (based on https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp and https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid)\n\nThis app contains:\n")
-  foreach(part ${LIC_PARTS})
-    string(REPLACE "|" ";" f "${part}")
-    list(GET f 0 what)
-    list(GET f 1 license)
-    string(APPEND lic "- ${what}: ${license}\n")
-  endforeach()
-  foreach(part ${LIC_PARTS})
-    string(REPLACE "|" ";" f "${part}")
-    list(GET f 0 what)
-    list(LENGTH f n)
-    if(n GREATER 2)
-      list(GET f 2 file)
-      if(file)
-        if(NOT EXISTS ${file})
-          message(FATAL_ERROR "license file missing: ${file}")
-        endif()
-        file(READ ${file} text)
-        string(APPEND lic "\n\n==== ${what} ====\n\n${text}")
-      endif()
-    endif()
-  endforeach()
-  file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/licenses.txt CONTENT "${lic}" @ONLY)
-  file(WRITE ${CMAKE_BINARY_DIR}/licenses.S
-"    .section .rodata
-    .global paintsplash_licenses, paintsplash_licenses_end
-paintsplash_licenses: .incbin \"${CMAKE_BINARY_DIR}/licenses.txt\"
-paintsplash_licenses_end:
-")
-  set_source_files_properties(${CMAKE_BINARY_DIR}/licenses.S PROPERTIES OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/licenses.txt)
-  target_sources(paintsplash PRIVATE ${CMAKE_BINARY_DIR}/licenses.S)
+  include(cmake/licenses.cmake)
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PAINTSPLASH_DESKTOP)
   include(cmake/desktop.cmake NO_POLICY_SCOPE)
