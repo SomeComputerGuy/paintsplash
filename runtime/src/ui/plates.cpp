@@ -124,12 +124,13 @@ int Targets::neighbour(int from, int dx, int dy) const {
         return -1;
     }
     int best = from;
+    const float aside = dx ? 4 : 2;
     float nearest = 1e9f;
     for (size_t i = 0; i < at_.size(); i++) {
         if (at_[i].w <= 0) continue;
         const float x = at_[i].cx() - at_[from].cx(), y = at_[i].cy() - at_[from].cy(), along = x * dx + y * dy, across = std::abs(x * dy) + std::abs(y * dx);
-        if (along > 1 && along + 2 * across < nearest) {
-            nearest = along + 2 * across;
+        if (along > 1 && along + aside * across < nearest) {
+            nearest = along + aside * across;
             best = (int)i;
         }
     }
