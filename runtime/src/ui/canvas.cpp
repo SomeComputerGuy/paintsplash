@@ -45,16 +45,21 @@ void Canvas::begin(float width, float height) {
     batches_.clear();
 }
 
+std::vector<Vertex>& Canvas::batch(const ImagePtr& image, const Rect& clip) {
+    if (batches_.empty() || batches_.back().image != image || batches_.back().clip.x != clip.x || batches_.back().clip.y != clip.y ||
+        batches_.back().clip.w != clip.w || batches_.back().clip.h != clip.h)
+        batches_.push_back({image, clip, {}});
+    return batches_.back().vertices;
+}
+
 void Canvas::quad(const ImagePtr& image, Rect uv, Rect to, Color top, Color bottom) {
     const Rect& clip = clips_.back();
     const Rect seen = to.both(clip);
     if (seen.w <= 0 || seen.h <= 0) return;
-    if (batches_.empty() || batches_.back().image != image || batches_.back().clip.x != clip.x || batches_.back().clip.y != clip.y ||
-        batches_.back().clip.w != clip.w || batches_.back().clip.h != clip.h)
-        batches_.push_back({image, clip, {}});
     const Vertex a{to.x, to.y, uv.x, uv.y, top}, b{to.right(), to.y, uv.right(), uv.y, top}, c{to.right(), to.bottom(), uv.right(), uv.bottom(), bottom},
         d{to.x, to.bottom(), uv.x, uv.bottom(), bottom};
-    batches_.back().vertices.insert(batches_.back().vertices.end(), {a, b, c, a, c, d});
+    std::vector<Vertex>& out = batch(image, clip);
+    out.insert(out.end(), {a, b, c, a, c, d});
 }
 
 void Canvas::gradient(Rect to, Color top, Color bottom) { quad(nullptr, {}, to, top, bottom); }
@@ -89,6 +94,27 @@ void Canvas::nine(const NinePatch& p, Rect to, float scale, Color tint) {
     for (int y = 0; y < 3; y++)
         for (int x = 0; x < 3; x++)
             quad(art, {fx[x] / w, fy[y] / h, (fx[x + 1] - fx[x]) / w, (fy[y + 1] - fy[y]) / h}, {tx[x], ty[y], tx[x + 1] - tx[x], ty[y + 1] - ty[y]}, tint, tint);
+}
+
+void Canvas::round(Rect to, float radius, Color color) {
+    static const ImagePtr disc = [] {
+        constexpr int kSize = 128;
+        std::vector<uint8_t> out((size_t)kSize * kSize * 4);
+        for (int y = 0; y < kSize; y++)
+            for (int x = 0; x < kSize; x++) {
+                const float away = std::hypot(x + 0.5f - kSize / 2, y + 0.5f - kSize / 2);
+                std::fill_n(&out[((size_t)y * kSize + x) * 4], 4, (uint8_t)std::lround(std::clamp(kSize / 2 - away, 0.0f, 1.0f) * 255));
+            }
+        return std::make_shared<Image>(kSize, kSize, std::move(out));
+    }();
+    const float half = disc->w / 2.0f, r = std::min({radius, to.w / 2, to.h / 2});
+    if (r > 0) nine({disc, half, half, half, half, {}}, to, r / half, color);
+}
+
+void Canvas::polygon(const std::vector<std::pair<float, float>>& points, Color color) {
+    std::vector<Vertex>& out = batch(nullptr, clips_.back());
+    for (size_t i = 2; i < points.size(); i++)
+        for (const auto& [x, y] : {points[0], points[i - 1], points[i]}) out.push_back({x, y, 0, 0, color});
 }
 
 void Canvas::push_clip(Rect clip) { clips_.push_back(clips_.back().both(clip)); }

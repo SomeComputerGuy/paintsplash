@@ -1,0 +1,58 @@
+#pragma once
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace desktop::controls {
+
+constexpr int kNone = -1, kLeftTrigger = 100, kRightTrigger = 101;
+constexpr int kButtons = 16, kKeys = 24, kGameMenu = 8, kPlus = 9;
+extern const uint32_t kBits[kButtons];
+
+enum Stick { kLeftUp = kButtons, kLeftDown, kLeftLeft, kLeftRight, kRightUp, kRightDown, kRightLeft, kRightRight };
+
+template <int N>
+struct Map {
+    std::array<int, N> code;
+    void assign(int slot, int to, const Map& usual);
+    int slot_of(int code) const;
+    bool operator==(const Map&) const = default;
+};
+using ButtonMap = Map<kButtons>;
+using KeyMap = Map<kKeys>;
+
+struct Pad {
+    SDL_JoystickID id = 0;
+    std::string key, name;
+    SDL_GamepadType type = SDL_GAMEPAD_TYPE_UNKNOWN;
+    SDL_GamepadButtonLabel face[4] = {};
+};
+Pad describe(SDL_Gamepad* pad);
+
+ButtonMap usual_buttons();
+ButtonMap by_letters(const Pad& pad);
+bool letters_differ(const Pad& pad);
+bool is_sony(const Pad& pad);
+ButtonMap buttons(const Pad& pad);
+void keep(const Pad& pad, const ButtonMap& map);
+bool asked(const Pad& pad);
+void set_asked(const Pad& pad);
+bool selects(const ButtonMap& map, int code);
+bool goes_back(const ButtonMap& map, int code);
+bool assignable(int code);
+
+KeyMap usual_keys();
+KeyMap keys();
+void keep(const KeyMap& map);
+bool key_assignable(int code);
+int second_key(const KeyMap& map, int slot);
+
+std::vector<std::string> names();
+std::string mark(const Pad& pad, int code);
+std::string place(const Pad& pad, int code);
+std::string key_name(int code);
+
+}  // namespace desktop::controls

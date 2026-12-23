@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ui {
@@ -64,10 +65,13 @@ public:
     void image(ImagePtr image, Rect to, Color tint = kWhite);
     void image(ImagePtr image, Rect from, Rect to, Color tint = kWhite);
     void nine(const NinePatch& patch, Rect to, float scale, Color tint = kWhite);
+    void round(Rect to, float radius, Color color);
+    void polygon(const std::vector<std::pair<float, float>>& points, Color color);
     void push_clip(Rect clip);
     void pop_clip();
 
 private:
+    std::vector<Vertex>& batch(const ImagePtr& image, const Rect& clip);
     void quad(const ImagePtr& image, Rect uv, Rect to, Color top, Color bottom);
 
     float width_ = 0, height_ = 0;

@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">一部のパソコンで起きる強いカクつきをおさえますが、反応が少しおくれます。フレーム生成中は常にオンです。</string>
     <string name="state_no_memory">%1$s：メモリ不足で保存できませんでした。ほかのソフトを閉じてやり直してください。</string>
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
+    <string name="pc_left_stick">Lスティック %1$s</string>
+    <string name="pc_right_stick">Rスティック %1$s</string>
+    <string name="pc_menu_tag">メニュー</string>
+    <string name="pc_keys">キー</string>
+    <string name="pc_keys_hint">キーとWii Uボタンの対応</string>
+    <string name="pc_keys_note">Wii Uボタンを選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わるため、すべての操作にキーが残ります。Escは常に設定、F10は2つ目のウィンドウ、F11は全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
+    <string name="pc_keys_press">%1$sに割り当てるキーを押してください（現在：%2$s）。\n\nEscかキャンセルでそのままにします。</string>
 </resources>

@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos ordenadores, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
     <string name="state_no_memory">%1$s: no guardado, falta memoria libre. Cierra otros programas e inténtalo de nuevo.</string>
     <string name="opt_slot_incompatible">%1$s · de otra versión de Paint Splash, no se puede cargar</string>
+    <string name="pc_left_stick">Stick izquierdo %1$s</string>
+    <string name="pc_right_stick">Stick derecho %1$s</string>
+    <string name="pc_menu_tag">Menú</string>
+    <string name="pc_keys">Teclas</string>
+    <string name="pc_keys_hint">Qué tecla pulsa cada botón de Wii U</string>
+    <string name="pc_keys_note">Elige un botón de Wii U y pulsa la tecla que quieras para él. Si esa tecla ya se usa, las dos se intercambian, así cada botón conserva una tecla. Esc abre siempre los ajustes, F10 la segunda ventana y F11 la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
+    <string name="pc_keys_press">Pulsa la tecla para %1$s (ahora: %2$s).\n\nEsc o Cancelar la deja como está.</string>
 </resources>

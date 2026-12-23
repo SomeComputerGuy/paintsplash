@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni computer, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
     <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altri programmi e riprova.</string>
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione di Paint Splash, non si può caricare</string>
+    <string name="pc_left_stick">Stick sinistro %1$s</string>
+    <string name="pc_right_stick">Stick destro %1$s</string>
+    <string name="pc_menu_tag">Menu</string>
+    <string name="pc_keys">Tasti</string>
+    <string name="pc_keys_hint">Quale tasto preme quale pulsante Wii U</string>
+    <string name="pc_keys_note">Scegli un pulsante Wii U, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano, così ogni pulsante mantiene un tasto. Esc apre sempre le impostazioni, F10 la seconda finestra, F11 lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
+    <string name="pc_keys_press">Premi il tasto per %1$s (ora: %2$s).\n\nEsc o Annulla lo lascia com\'è.</string>
 </resources>

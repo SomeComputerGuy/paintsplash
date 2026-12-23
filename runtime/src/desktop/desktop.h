@@ -4,6 +4,7 @@
 #include <string>
 
 #include "../ui/setup_page.h"
+#include "controls.h"
 
 namespace desktop {
 
@@ -41,7 +42,16 @@ bool settings_wanted();
 void set_rumble(bool on);
 bool can_rumble();
 void test_rumble();
-std::string keys(const std::string& settings, const std::string& game_menu);
+struct Press {
+    SDL_JoystickID pad;
+    int code;
+    bool down;
+};
+bool next(Press& press);
+controls::Pad last();
+controls::ButtonMap map_of(SDL_JoystickID id);
+void maps_changed();
+bool take_new(controls::Pad& pad);
 }  // namespace pad
 
 class Stage;

@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <set>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "../input.h"
 #include "../platform.h"
 #include "../runtime.h"
+#include "controls.h"
 #include "desktop.h"
 
 namespace desktop::pad {
@@ -28,35 +30,28 @@ constexpr Uint16 kMotor = 0x8000;
 constexpr Uint32 kHold = 5000, kTest = 400;
 constexpr Uint64 kSettings = 600;
 
-struct Button { SDL_GamepadButton pad; uint32_t bit; };
-constexpr Button kButtons[] = {
-    {SDL_GAMEPAD_BUTTON_EAST, input::kA}, {SDL_GAMEPAD_BUTTON_SOUTH, input::kB}, {SDL_GAMEPAD_BUTTON_NORTH, input::kX},
-    {SDL_GAMEPAD_BUTTON_WEST, input::kY}, {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, input::kL}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, input::kR},
-    {SDL_GAMEPAD_BUTTON_LEFT_STICK, input::kStickL}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, input::kStickR},
-    {SDL_GAMEPAD_BUTTON_DPAD_UP, input::kUp}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, input::kDown}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, input::kLeft},
-    {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, input::kRight},
-};
-
-struct Key { SDL_Scancode key; uint32_t bit; };
-constexpr Key kKeys[] = {
-    {SDL_SCANCODE_K, input::kA}, {SDL_SCANCODE_SPACE, input::kA}, {SDL_SCANCODE_J, input::kB}, {SDL_SCANCODE_L, input::kX},
-    {SDL_SCANCODE_I, input::kY}, {SDL_SCANCODE_Q, input::kL}, {SDL_SCANCODE_E, input::kR}, {SDL_SCANCODE_LSHIFT, input::kZL},
-    {SDL_SCANCODE_C, input::kZR}, {SDL_SCANCODE_RETURN, input::kPlus}, {SDL_SCANCODE_H, input::kHome}, {SDL_SCANCODE_1, input::kUp},
-    {SDL_SCANCODE_2, input::kDown}, {SDL_SCANCODE_3, input::kLeft}, {SDL_SCANCODE_4, input::kRight}, {SDL_SCANCODE_X, input::kStickL},
-    {SDL_SCANCODE_V, input::kStickR},
+struct Open {
+    SDL_Gamepad* sdl;
+    controls::Pad about;
+    controls::ButtonMap map;
+    std::set<int> down;
 };
 
 struct Stick { float x = 0, y = 0; };
 
-std::vector<SDL_Gamepad*> g_pads;
+std::vector<Open> g_pads;
+controls::KeyMap g_keys = controls::usual_keys();
+std::deque<Press> g_presses;
 std::mutex g_mutex;
 std::condition_variable g_wake;
 SDL_JoystickID g_last = 0;
 std::deque<std::vector<bool>> g_patterns;
 bool g_stop_pattern = false, g_closed = false;
 std::thread g_player;
-Uint64 g_tap_until = 0, g_start_since = 0;
-uint32_t g_tap = 0, g_sent = 0, g_ignored = 0;
+Uint64 g_tap_until = 0, g_hold_since = 0;
+uint32_t g_tap = 0, g_ignored = 0;
+int g_hold_code = controls::kNone;
+SDL_JoystickID g_hold_pad = 0, g_used = 0;
 bool g_held = false, g_settings = false, g_rumble = true;
 
 Stick scaled(float x, float y) {
@@ -74,28 +69,33 @@ void further(Stick& s, const Stick& other) {
     if (std::hypot(other.x, other.y) > std::hypot(s.x, s.y)) s = other;
 }
 
+bool waits(const controls::ButtonMap& map, int code) {
+    return code == SDL_GAMEPAD_BUTTON_BACK || code == map.code[controls::kGameMenu] || code == map.code[controls::kPlus];
+}
+
 void send() {
     if (g_held) return;
     uint32_t bits = SDL_GetTicks() < g_tap_until ? g_tap : 0;
     Stick left, right;
-    for (SDL_Gamepad* p : g_pads) {
-        for (const Button& b : kButtons)
-            if (SDL_GetGamepadButton(p, b.pad)) bits |= b.bit;
-        if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kTriggerDown) bits |= input::kZL;
-        if (SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kTriggerDown) bits |= input::kZR;
-        further(left, stick(p, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY));
-        further(right, stick(p, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY));
+    for (const Open& p : g_pads) {
+        for (int i = 0; i < controls::kButtons; i++)
+            if (p.down.contains(p.map.code[i]) && !waits(p.map, p.map.code[i])) bits |= controls::kBits[i];
+        further(left, stick(p.sdl, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY));
+        further(right, stick(p.sdl, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY));
     }
     const bool* down = SDL_GetKeyboardState(nullptr);
     const bool alt = SDL_GetModState() & SDL_KMOD_ALT;
-    for (const Key& k : kKeys)
-        if (down[k.key] && !(alt && k.key == SDL_SCANCODE_RETURN)) bits |= k.bit;
+    const auto held = [&](int slot) {
+        const int key = g_keys.code[slot], second = controls::second_key(g_keys, slot);
+        return (key != controls::kNone && down[key] && !(alt && key == SDL_SCANCODE_RETURN)) || (second != controls::kNone && down[second]);
+    };
+    for (int i = 0; i < controls::kButtons; i++)
+        if (i != controls::kGameMenu && held(i)) bits |= controls::kBits[i];
     g_ignored &= bits;
-    g_sent = bits & ~g_ignored;
-    auto keys = [&](SDL_Scancode minus, SDL_Scancode plus) { return (float)down[plus] - (float)down[minus]; };
-    further(left, scaled(keys(SDL_SCANCODE_A, SDL_SCANCODE_D), keys(SDL_SCANCODE_S, SDL_SCANCODE_W)));
-    further(right, scaled(keys(SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT), keys(SDL_SCANCODE_DOWN, SDL_SCANCODE_UP)));
-    input::set_pad(g_sent, left.x, left.y, right.x, right.y);
+    const auto keys = [&](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
+    further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp)));
+    further(right, scaled(keys(controls::kRightLeft, controls::kRightRight), keys(controls::kRightDown, controls::kRightUp)));
+    input::set_pad(bits & ~g_ignored, left.x, left.y, right.x, right.y);
 }
 
 void tap(uint32_t button) {
@@ -105,6 +105,33 @@ void tap(uint32_t button) {
 
 void menu_button() {
     if (game_menu::toggle()) tap(input::kB);
+}
+
+void pressed(Open& p, int code, bool down) {
+    if (down == p.down.contains(code)) return;
+    if (down) {
+        p.down.insert(code);
+        std::lock_guard<std::mutex> lk(g_mutex);
+        g_last = p.about.id;
+    } else p.down.erase(code);
+    if (g_held) return g_presses.push_back({p.about.id, code, down});
+    if (down) g_used = p.about.id;
+    if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
+        g_settings |= down;
+    } else if (down && waits(p.map, code)) {
+        g_hold_since = SDL_GetTicks();
+        g_hold_code = code;
+        g_hold_pad = p.about.id;
+    } else if (!down && code == g_hold_code && p.about.id == g_hold_pad) {
+        g_hold_code = controls::kNone;
+        if (code == p.map.code[controls::kGameMenu]) menu_button();
+        else if (const int slot = p.map.slot_of(code); slot != controls::kNone) tap(controls::kBits[slot]);
+    }
+}
+
+Open* find(SDL_JoystickID id) {
+    const auto at = std::find_if(g_pads.begin(), g_pads.end(), [id](const Open& p) { return p.about.id == id; });
+    return at == g_pads.end() ? nullptr : &*at;
 }
 
 void motor(Uint16 strength, Uint32 ms) {
@@ -135,25 +162,29 @@ void play() {
 
 void add(SDL_JoystickID id) {
     if (SDL_Gamepad* p = SDL_OpenGamepad(id)) {
-        g_pads.push_back(p);
+        const controls::Pad about = controls::describe(p);
+        g_pads.push_back({p, about, controls::buttons(about), {}});
         std::lock_guard<std::mutex> lk(g_mutex);
         g_last = id;
-        LOG("[input] controller: %s", SDL_GetGamepadName(p) ? SDL_GetGamepadName(p) : "?");
+        LOG("[input] controller: %s", about.name.c_str());
     }
 }
 
 void remove(SDL_JoystickID id) {
     std::lock_guard<std::mutex> lk(g_mutex);
-    std::erase_if(g_pads, [id](SDL_Gamepad* p) {
-        if (SDL_GetGamepadID(p) != id) return false;
-        SDL_CloseGamepad(p);
+    std::erase_if(g_pads, [id](const Open& p) {
+        if (p.about.id != id) return false;
+        SDL_CloseGamepad(p.sdl);
         return true;
     });
+    if (g_hold_pad == id) g_hold_code = controls::kNone;
+    if (g_last == id) g_last = g_pads.empty() ? 0 : g_pads.back().about.id;
 }
 
 }  // namespace
 
 void init() {
+    g_keys = controls::keys();
     g_player = std::thread(play);
 }
 
@@ -162,33 +193,29 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_ADDED: add(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_REMOVED: remove(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        {
-            std::lock_guard<std::mutex> lk(g_mutex);
-            g_last = e.gbutton.which;
-        }
-        if (g_held) break;
-        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) menu_button();
-        else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_START) g_start_since = SDL_GetTicks();
-        else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) g_settings = true;
-        break;
-    case SDL_EVENT_KEY_DOWN:
-        if (g_held) break;
-        if (e.key.scancode == SDL_SCANCODE_ESCAPE && !e.key.repeat) g_settings = true;
-        if (e.key.scancode == SDL_SCANCODE_TAB && !e.key.repeat && !(e.key.mod & SDL_KMOD_ALT)) menu_button();
-        break;
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
-        if (e.gbutton.button == SDL_GAMEPAD_BUTTON_START && std::exchange(g_start_since, 0)) tap(input::kPlus);
+        if (Open* p = find(e.gbutton.which)) pressed(*p, e.gbutton.button, e.gbutton.down);
         break;
-    case SDL_EVENT_KEY_UP:
-    case SDL_EVENT_GAMEPAD_AXIS_MOTION: break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        const int axis = e.gaxis.axis;
+        Open* p = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? find(e.gaxis.which) : nullptr;
+        if (p) pressed(*p, axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? controls::kLeftTrigger : controls::kRightTrigger, e.gaxis.value > kTriggerDown);
+        break;
+    }
+    case SDL_EVENT_KEY_DOWN:
+        if (g_held || e.key.repeat) break;
+        if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
+        else if (e.key.scancode == g_keys.code[controls::kGameMenu] && !(e.key.mod & SDL_KMOD_ALT)) menu_button();
+        break;
+    case SDL_EVENT_KEY_UP: break;
     default: return;
     }
     send();
 }
 
 void tick() {
-    if (g_start_since && SDL_GetTicks() - g_start_since >= kSettings) {
-        g_start_since = 0;
+    if (g_hold_code != controls::kNone && SDL_GetTicks() - g_hold_since >= kSettings) {
+        g_hold_code = controls::kNone;
         g_settings = true;
     }
     if (g_tap_until && SDL_GetTicks() >= g_tap_until) {
@@ -199,7 +226,9 @@ void tick() {
 
 void hold(bool on) {
     g_held = on;
-    g_start_since = g_tap_until = 0;
+    g_tap_until = 0;
+    g_hold_code = controls::kNone;
+    g_presses.clear();
     if (on) return input::set_pad(0, 0, 0, 0, 0);
     g_ignored = ~0u;
     send();
@@ -224,21 +253,34 @@ void test_rumble() {
     motor(kMotor, kTest);
 }
 
-std::string keys(const std::string& settings, const std::string& game_menu) {
-    const auto name = [](SDL_Scancode s) { return std::string(SDL_GetKeyName(SDL_GetKeyFromScancode(s, SDL_KMOD_NONE, false))); };
-    const auto four = [&](SDL_Scancode a, SDL_Scancode b, SDL_Scancode c, SDL_Scancode d) { return name(a) + " " + name(b) + " " + name(c) + " " + name(d); };
-    static constexpr struct { const char* name; uint32_t bit; } kNames[] = {{"A", input::kA}, {"B", input::kB}, {"X", input::kX}, {"Y", input::kY}, {"L", input::kL},
-        {"R", input::kR}, {"ZL", input::kZL}, {"ZR", input::kZR}, {"+", input::kPlus}};
-    std::string out;
-    for (const auto& n : kNames) {
-        std::string line;
-        for (const Key& k : kKeys)
-            if (k.bit == n.bit) line += (line.empty() ? "" : ", ") + name(k.key);
-        out += std::string(n.name) + ": " + line + (n.bit == input::kY || n.bit == input::kZR ? "\n" : "      ");
-    }
-    out += "\nL-Stick: " + four(SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D) + "      R-Stick: " +
-           four(SDL_SCANCODE_UP, SDL_SCANCODE_LEFT, SDL_SCANCODE_DOWN, SDL_SCANCODE_RIGHT);
-    return out + "\n" + settings + ": " + name(SDL_SCANCODE_ESCAPE) + "      " + game_menu + ": " + name(SDL_SCANCODE_TAB);
+bool next(Press& p) {
+    if (g_presses.empty()) return false;
+    p = g_presses.front();
+    g_presses.pop_front();
+    return true;
+}
+
+controls::Pad last() {
+    const Open* p = find(g_last);
+    return p ? p->about : controls::Pad{};
+}
+
+controls::ButtonMap map_of(SDL_JoystickID id) {
+    const Open* p = find(id);
+    return p ? p->map : controls::usual_buttons();
+}
+
+void maps_changed() {
+    g_keys = controls::keys();
+    for (Open& p : g_pads) p.map = controls::buttons(p.about);
+}
+
+bool take_new(controls::Pad& pad) {
+    static std::set<std::string> offered;
+    const Open* p = find(std::exchange(g_used, 0));
+    if (!p || controls::asked(p->about) || !offered.insert(p->about.key).second) return false;
+    pad = p->about;
+    return true;
 }
 
 void close() {
@@ -277,6 +319,7 @@ void rumble_hold(bool on) {
     std::lock_guard<std::mutex> lk(g_mutex);
     motor(on && g_rumble ? kMotor : 0, on && g_rumble ? kHold : 0);
 }
+
 
 bool request_text_input(const std::u16string&, int) { return false; }
 void open_manual(const std::string&) {}

@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige computers, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
     <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere programma\'s en probeer opnieuw.</string>
     <string name="opt_slot_incompatible">%1$s · van een andere versie van Paint Splash, kan niet worden geladen</string>
+    <string name="pc_left_stick">Linkerstick %1$s</string>
+    <string name="pc_right_stick">Rechterstick %1$s</string>
+    <string name="pc_menu_tag">Menu</string>
+    <string name="pc_keys">Toetsen</string>
+    <string name="pc_keys_hint">Welke toets welke Wii U-knop indrukt</string>
+    <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen, F10 het tweede venster, F11 het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
+    <string name="pc_keys_press">Druk op de toets voor %1$s (nu: %2$s).\n\nMet Esc of Annuleren blijft het zoals het is.</string>
 </resources>

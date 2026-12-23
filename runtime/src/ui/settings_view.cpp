@@ -159,13 +159,13 @@ void SettingsView::ask(SetupPage question, std::function<void(int)> answer) {
     answer_ = std::move(answer);
     asking_ = true;
     question_.face = kText;
-    dialog_.focus = question_.buttons.empty() ? -1 : 0;
+    dialog_.focus = question_.buttons.empty() ? -1 : question_.first;
     dialog_.pressed = -1;
 }
 
 void SettingsView::say(SetupPage message) {
     if (!asking_) return ask(std::move(message), nullptr);
-    if (message.buttons.size() != question_.buttons.size()) dialog_.focus = message.buttons.empty() ? -1 : 0;
+    if (message.buttons.size() != question_.buttons.size()) dialog_.focus = message.buttons.empty() ? -1 : message.first;
     question_ = std::move(message);
     question_.face = kText;
 }
@@ -236,7 +236,7 @@ void SettingsView::input(Input key) {
         else if (question_.buttons.empty()) return;
         else if (key == Input::Ok || key == Input::Back) {
             asking_ = false;
-            if (answer_) answer_(key == Input::Ok ? dialog_.focus : 0);
+            if (answer_) answer_(key == Input::Ok ? dialog_.focus : question_.cancel);
         }
         return;
     }
@@ -340,7 +340,7 @@ float SettingsView::row_height(const Row& r, float width) const {
     if (r.kind == Row::Heading) return sp(kHeadSize) * 1.3f + px(18);
     if (r.kind == Row::Title) return sp(kHeadBig) * 1.3f + px(18);
     if (r.kind == Row::Note) return tall(r.label, kText, kHintSize, width - px(24)) + px(18);
-    const float button = r.kind == Row::Slot ? 2 * slot_width_ + px(10) + px(48) : r.kind == Row::Open ? px(48) * 1.3f : value_width_;
+    const float button = r.kind == Row::Slot ? 2 * slot_width_ + px(10) + px(48) : r.kind == Row::Open && r.values.empty() ? px(48) * 1.3f : value_width_;
     const float room = width - px(32) - px(17) - button - (r.kind == Row::Slot ? px(128) : 0);
     return std::max(px(r.kind == Row::Slot ? 83 : 58), tall(r.label, kTextLight, kTitleSize, room) + tall(r.hint, kText, kHintSize, room) + px(20));
 }
@@ -411,7 +411,7 @@ void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const P
     const bool down = focused && held_ && !dragged_;
     if (r.kind == Row::Toggle) draw_value(c, art, at.button, r.values[r.at], false, false, focused, down, dim);
     else if (r.kind == Row::Choice) draw_value(c, art, at.button, r.values[r.at], true, true, focused, down, dim);
-    else if (r.kind == Row::Open) draw_value(c, art, at.button, "", false, true, focused, down, dim);
+    else if (r.kind == Row::Open) draw_value(c, art, at.button, r.values.empty() ? "" : r.values[0], false, r.values.empty(), focused, down, dim);
     else if (r.kind == Row::Delete) {
         capped(c, art.get("InfoBar"), at.button, 0xFF16295A);
         centred(c, wide(r.values[0]), kTitle, at.button.inset(px(26), 0), at.button.h * 0.5f, kWhite, kStripEdge);
@@ -503,6 +503,11 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
     px_ = unit * 1.309f;
     c.fill({0, 0, w, h}, 0xFFE64BC8);
     art.draw_space(c, seconds);
+    const auto dialog = [&] { dialog_.card(c, question_, {w * 0.15f, 0, w * 0.7f, h * (question_.art ? 0.96f : 0.72f)}, std::min(w / 832, h / 468)); };
+    if (bare) {
+        if (asking_) dialog();
+        return;
+    }
     const float left = 64 * unit + px(8), top = std::max(0.0f, h / 2 - 360 * unit), tall = 92 * unit;
     const Rect page{left, top, w - 2 * left, std::min(h, h / 2 + 360 * unit) - 12 * unit - px(4) - top};
     draw_tabs(c, art, page, tall);
@@ -525,7 +530,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
     value_width_ = px(150);
     slot_width_ = px(112);
     for (const Row& r : rows_) {
-        if (r.kind != Row::Toggle && r.kind != Row::Choice && r.kind != Row::Delete && r.kind != Row::Slot) continue;
+        if (r.kind != Row::Toggle && r.kind != Row::Choice && r.kind != Row::Delete && r.kind != Row::Slot && r.kind != Row::Open) continue;
         for (const std::string& v : r.values) {
             const std::u32string t = wide(v);
             const Font& f = font(kTitle, t);
@@ -570,7 +575,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
             p.second = {right - slot_width_, by, slot_width_, button};
             p.button = {p.second.x - px(10) - slot_width_, by, slot_width_, button};
         } else {
-            const float bw = r.kind == Row::Open ? button * 1.3f : value_width_;
+            const float bw = r.kind == Row::Open && r.values.empty() ? button * 1.3f : value_width_;
             p.button = {right - bw, by, bw, button};
         }
         if (p.all.bottom() > view_.y && p.all.y < view_.bottom()) draw_row(c, art, r, p, zone_ == kRows && row_ == (int)i, seconds);
@@ -586,8 +591,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
     }
     if (!asking_) return;
     c.fill({0, 0, w, h}, kDim);
-    const float d = std::min(w / 832, h / 468);
-    dialog_.card(c, question_, {w * 0.15f, 0, w * 0.7f, h * 0.72f}, d);
+    dialog();
 }
 
 }  // namespace ui

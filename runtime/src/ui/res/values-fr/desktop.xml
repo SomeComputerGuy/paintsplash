@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains ordinateurs, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
     <string name="state_no_memory">%1$s : non enregistré, mémoire libre insuffisante. Fermez d\'autres programmes et réessayez.</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de Paint Splash, ne peut pas être chargé</string>
+    <string name="pc_left_stick">Stick gauche %1$s</string>
+    <string name="pc_right_stick">Stick droit %1$s</string>
+    <string name="pc_menu_tag">Menu</string>
+    <string name="pc_keys">Touches</string>
+    <string name="pc_keys_hint">Quelle touche correspond à quel bouton de la Wii U</string>
+    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les paramètres, F10 la deuxième fenêtre, F11 le plein écran. Dans les paramètres, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
+    <string name="pc_keys_press">Appuyez sur la touche pour %1$s (actuellement : %2$s).\n\nÉchap ou Annuler ne change rien.</string>
 </resources>

@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">Fixes bad stutter on some computers, with slightly more input lag. Frame generation always uses it.</string>
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other programs and try again.</string>
     <string name="opt_slot_incompatible">%1$s · from another version of Paint Splash, can\'t be loaded</string>
+    <string name="pc_left_stick">Left stick %1$s</string>
+    <string name="pc_right_stick">Right stick %1$s</string>
+    <string name="pc_menu_tag">Menu</string>
+    <string name="pc_keys">Keys</string>
+    <string name="pc_keys_hint">Which key presses which Wii U button</string>
+    <string name="pc_keys_note">Choose a Wii U button, then press the key for it. If that key is already in use, the two swap, so every Wii U button keeps a key. Esc always opens the settings, F10 the second window, F11 full screen. In the settings, the arrow keys, Enter and Esc always work, and so do the keys chosen here.</string>
+    <string name="pc_keys_press">Press the key for %1$s (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
 </resources>

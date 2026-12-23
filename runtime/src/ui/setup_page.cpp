@@ -11,7 +11,7 @@ namespace {
 
 constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 514, kTitleT = 56, kTitleR = 1610, kTitleB = 287, kFreeL = 460, kFreeR = 1440, kMargin = 0.04f;
 constexpr float kReferenceW = 832, kReferenceH = 468;
-constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCardArt = kReferenceH / 1080, kTextSize = 13, kTitleSize = 16, kButtonText = 14.5f, kSmallest = 0.6f;
+constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCardArt = kReferenceH / 1080, kTextSize = 13, kTitleSize = 16, kButtonText = 14.5f, kSmallest = 0.6f, kField = 34, kFieldText = 18;
 constexpr Color kInk = 0xFF2E3D47, kProblem = 0xFFB3261E, kOnMain = 0xFF0B1A0B;
 
 struct Banner {
@@ -89,6 +89,24 @@ void bar(Canvas& c, Rect to, float done) {
     c.image(picture("progress_head.png"), rect(edge - kHead / 2, middle - kHead / 2, edge + kHead / 2, middle + kHead / 2));
 }
 
+void entry(Canvas& c, const SetupPage::Field& field, Rect to, float size, float d, Face face) {
+    constexpr Color kWood = 0xFF8B5A2B, kPaper = 0xFFFFFBF0;
+    c.fill(to, kWood);
+    const Rect in = to.inset(2 * d, 2 * d), room = in.inset(6 * d, 0);
+    c.fill(in, kPaper);
+    const std::u32string before = wide(field.before), composing = wide(field.composing), after = wide(field.after);
+    const Font& f = font(face, before + composing + after);
+    const float w0 = f.width(before, size), w1 = f.width(composing, size), all = w0 + w1 + f.width(after, size);
+    const float x = room.x - std::clamp(w0 + w1 - room.w * 0.8f, 0.0f, std::max(0.0f, all + 2 * d - room.w)), y = to.cy() - f.height(size) / 2;
+    c.push_clip(in);
+    f.draw(c, before, x, y, size, kInk, kInk, 0);
+    f.draw(c, composing, x + w0, y, size, kInk, kInk, 0);
+    if (w1 > 0) c.fill({x + w0, to.bottom() - 7 * d, w1, 1.5f * d}, kWood);
+    f.draw(c, after, x + w0 + w1, y, size, kInk, kInk, 0);
+    c.fill({x + w0 + w1, y, 1.5f * d, f.height(size)}, kWood);
+    c.pop_clip();
+}
+
 }  // namespace
 
 void SetupView::draw(Canvas& c, const SetupPage& p) {
@@ -111,7 +129,8 @@ void SetupView::card(Canvas& c, const SetupPage& p, Rect area, float d) {
     const float buttons = rows ? rows * (kButton + kGap) * d - kGap * d + kRowGap * d : 0;
     const float barWidth = std::min(inner, 380 * d), barHeight = barWidth * 530 / 4016;
     const float status = p.status.empty() ? 0 : kTextSize * 1.5f * d, work = p.done < 0 ? 0 : barHeight + kGap * d;
-    const float fixed = it + ib + buttons + status + work;
+    const float field = p.field ? (kField + kGap) * d : 0, art_height = p.art ? p.art_height * d + kGap * d : 0;
+    const float fixed = it + ib + buttons + status + work + field + art_height;
     float shrink = 1;
     std::vector<Line> all = lines(p, d, shrink, inner);
     while (shrink > kSmallest && fixed + height(all) > room) all = lines(p, d, shrink -= 0.03f, inner);
@@ -135,6 +154,15 @@ void SetupView::card(Canvas& c, const SetupPage& p, Rect area, float d) {
     if (work > 0) {
         bar(c, {at.x + il + (inner - barWidth) / 2, y, barWidth, barHeight}, p.done);
         y += work;
+    }
+    if (p.field) {
+        field_ = {at.x + il, y + kGap * d, inner, kField * d};
+        entry(c, *p.field, field_, kFieldText * d, d, p.face);
+        y += field;
+    }
+    if (p.art) {
+        p.art(c, {at.x + il, y + kGap * d, inner, p.art_height * d});
+        y += art_height;
     }
     at_.assign(n, {});
     if (!n) return;

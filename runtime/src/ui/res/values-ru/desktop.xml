@@ -37,4 +37,11 @@
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых компьютерах, немного увеличивая задержку ввода. Генерация кадров всегда её использует.</string>
     <string name="state_no_memory">%1$s: не сохранено, мало свободной памяти. Закройте другие программы и повторите.</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии Paint Splash, загрузить нельзя</string>
+    <string name="pc_left_stick">Левый стик %1$s</string>
+    <string name="pc_right_stick">Правый стик %1$s</string>
+    <string name="pc_menu_tag">Меню</string>
+    <string name="pc_keys">Клавиши</string>
+    <string name="pc_keys_hint">Какая клавиша нажимает какую кнопку Wii U</string>
+    <string name="pc_keys_note">Выберите кнопку Wii U, затем нажмите клавишу для неё. Если клавиша уже занята, они меняются местами, и у каждой кнопки остаётся клавиша. Esc всегда открывает настройки, F10 — второе окно, F11 — полный экран. В настройках всегда работают стрелки, Enter и Esc, а также выбранные здесь клавиши.</string>
+    <string name="pc_keys_press">Нажмите клавишу для %1$s (сейчас: %2$s).\n\nEsc или «Отмена» — оставить как есть.</string>
 </resources>

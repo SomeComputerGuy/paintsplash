@@ -118,9 +118,10 @@ int Stage::event(const SDL_Event& e, size_t buttons) {
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: move(1, 0); break;
         case SDL_GAMEPAD_BUTTON_DPAD_UP: move(0, -1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
-        case SDL_GAMEPAD_BUTTON_EAST:
         case SDL_GAMEPAD_BUTTON_START: return press();
-        default: break;
+        default:
+            if (controls::selects(controls::buttons(controls::describe(SDL_GetGamepadFromID(e.gbutton.which))), e.gbutton.button)) return press();
+            break;
         }
         break;
     case SDL_EVENT_DROP_FILE:

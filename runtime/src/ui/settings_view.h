@@ -37,6 +37,7 @@ public:
     std::string quit, back;
     std::function<void()> on_quit, on_close;
     float text_scale = 1;
+    bool bare = false;
 
     void start(int tab);
     int tab() const { return tab_; }
@@ -46,6 +47,7 @@ public:
     void say(SetupPage message);
     bool asking() const { return asking_; }
     void dismiss() { asking_ = false; }
+    Rect field_at() const { return dialog_.field_at(); }
 
     void input(Input key);
     void pointer(float x, float y, bool down, bool was_down);

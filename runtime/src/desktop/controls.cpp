@@ -1,0 +1,201 @@
+#include "controls.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+#include "../input.h"
+#include "../ui/texts.h"
+#include "options.h"
+
+namespace desktop::controls {
+namespace {
+
+using ui::text;
+
+constexpr const char *kAnyPad = "pad_map", *kKeyMap = "key_map";
+constexpr int kFace[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
+
+template <int N>
+Map<N> read(const std::string& name, const Map<N>& usual) {
+    const std::string s = options::word(name);
+    Map<N> m;
+    const char* at = s.c_str();
+    for (int& code : m.code) {
+        char* end = nullptr;
+        code = (int)strtol(at, &end, 10);
+        if (end == at || code < kNone) return usual;
+        at = *end == ',' ? end + 1 : end;
+    }
+    return *at ? usual : m;
+}
+
+template <int N>
+void write(const std::string& name, const Map<N>& m) {
+    std::string s;
+    for (int code : m.code) s += (s.empty() ? "" : ",") + std::to_string(code);
+    options::set(name, s);
+}
+
+const char* letter(SDL_GamepadButtonLabel l) {
+    switch (l) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A: return "A";
+    case SDL_GAMEPAD_BUTTON_LABEL_B: return "B";
+    case SDL_GAMEPAD_BUTTON_LABEL_X: return "X";
+    case SDL_GAMEPAD_BUTTON_LABEL_Y: return "Y";
+    default: return nullptr;
+    }
+}
+
+}  // namespace
+
+const uint32_t kBits[kButtons] = {input::kA,      input::kB,    input::kX,      input::kY,      input::kL,  input::kR,    input::kZL,   input::kZR,
+                                  input::kMinus, input::kPlus, input::kStickL, input::kStickR, input::kUp, input::kDown, input::kLeft, input::kRight};
+
+template <int N>
+int Map<N>::slot_of(int wanted) const {
+    const auto at = wanted == kNone ? code.end() : std::find(code.begin(), code.end(), wanted);
+    return at == code.end() ? kNone : (int)(at - code.begin());
+}
+
+template <int N>
+void Map<N>::assign(int slot, int to, const Map& usual) {
+    int old = code[slot];
+    if (old == kNone)
+        for (int c : usual.code)
+            if (c != to && slot_of(c) == kNone) {
+                old = c;
+                break;
+            }
+    if (const int other = slot_of(to); other != kNone && other != slot) code[other] = old;
+    code[slot] = to;
+}
+
+template struct Map<kButtons>;
+template struct Map<kKeys>;
+
+Pad describe(SDL_Gamepad* p) {
+    Pad d;
+    if (!p) return d;
+    char guid[33];
+    SDL_GUIDToString(SDL_GetJoystickGUID(SDL_GetGamepadJoystick(p)), guid, sizeof guid);
+    const char* name = SDL_GetGamepadName(p);
+    d.id = SDL_GetGamepadID(p);
+    d.key = guid;
+    d.name = name ? name : "?";
+    d.type = SDL_GetGamepadType(p);
+    for (int i = 0; i < 4; i++) d.face[i] = SDL_GetGamepadButtonLabel(p, (SDL_GamepadButton)kFace[i]);
+    return d;
+}
+
+ButtonMap usual_buttons() {
+    return {{SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+             SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
+             SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT}};
+}
+
+ButtonMap by_letters(const Pad& pad) {
+    ButtonMap m = usual_buttons();
+    constexpr SDL_GamepadButtonLabel wanted[] = {SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_LABEL_Y};
+    for (int i = 0; i < 4; i++)
+        for (int f = 0; f < 4; f++)
+            if (pad.face[f] == wanted[i]) m.code[i] = kFace[f];
+    return m;
+}
+
+bool letters_differ(const Pad& pad) { return by_letters(pad) != usual_buttons(); }
+
+bool is_sony(const Pad& pad) { return pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_CROSS; }
+
+ButtonMap buttons(const Pad& pad) {
+    const ButtonMap any = read(kAnyPad, usual_buttons());
+    return pad.key.empty() ? any : read(kAnyPad + ("@" + pad.key), any);
+}
+
+void keep(const Pad& pad, const ButtonMap& map) { write(pad.key.empty() ? kAnyPad : kAnyPad + ("@" + pad.key), map); }
+
+bool asked(const Pad& pad) { return options::number("pad_asked@" + pad.key, 0) != 0; }
+void set_asked(const Pad& pad) { options::set("pad_asked@" + pad.key, 1); }
+
+bool selects(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST); }
+bool goes_back(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH); }
+bool assignable(int code) { return code != SDL_GAMEPAD_BUTTON_GUIDE; }
+
+KeyMap usual_keys() {
+    return {{SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,
+             SDL_SCANCODE_TAB, SDL_SCANCODE_RETURN, SDL_SCANCODE_X, SDL_SCANCODE_V, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4,
+             SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT}};
+}
+
+KeyMap keys() {
+    const KeyMap m = read(kKeyMap, usual_keys());
+    return std::all_of(m.code.begin(), m.code.end(), [](int c) { return c < SDL_SCANCODE_COUNT; }) ? m : usual_keys();
+}
+
+void keep(const KeyMap& map) { write(kKeyMap, map); }
+
+bool key_assignable(int code) {
+    return code != SDL_SCANCODE_UNKNOWN && code != SDL_SCANCODE_ESCAPE && code != SDL_SCANCODE_F10 && code != SDL_SCANCODE_F11 && code != SDL_SCANCODE_LALT &&
+           code != SDL_SCANCODE_LGUI && code != SDL_SCANCODE_RGUI;
+}
+
+int second_key(const KeyMap& map, int slot) { return slot == 0 && map.slot_of(SDL_SCANCODE_SPACE) == kNone ? SDL_SCANCODE_SPACE : kNone; }
+
+std::vector<std::string> names() {
+    std::vector<std::string> n = ui::text_list("wiiu_buttons");
+    n.resize(kButtons);
+    n[kGameMenu] = text("drc_open_menu");
+    for (const char* stick : {"pc_left_stick", "pc_right_stick"})
+        for (const char* way : {"\u2191", "\u2193", "\u2190", "\u2192"}) n.push_back(text(stick, {way}));
+    return n;
+}
+
+std::string mark(const Pad& pad, int code) {
+    static constexpr struct {
+        const char *text, *shape;
+    } kOther[] = {{"A", "btn_cross"}, {"B", "btn_circle"}, {"X", "btn_square"}, {"Y", "btn_triangle"}};
+    for (int i = 0; i < 4; i++)
+        if (code == kFace[i]) {
+            if (pad.key.empty()) return std::string(kOther[i].text) + " / " + text(kOther[i].shape);
+            if (const char* l = letter(pad.face[i])) return l;
+            return is_sony(pad) ? text(kOther[i].shape) : kOther[i].text;
+        }
+    switch (code) {
+    case kNone: return "\u2014";
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return "L1 / LB";
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return "R1 / RB";
+    case kLeftTrigger: return "L2 / LT";
+    case kRightTrigger: return "R2 / RT";
+    case SDL_GAMEPAD_BUTTON_BACK: return is_sony(pad) ? "Create / Share" : "Select / View";
+    case SDL_GAMEPAD_BUTTON_START: return is_sony(pad) ? "Options" : "Start / Menu";
+    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return "L3";
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return "R3";
+    case SDL_GAMEPAD_BUTTON_DPAD_UP:
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return ui::text_list("wiiu_buttons").at(12 + code - SDL_GAMEPAD_BUTTON_DPAD_UP);
+    default: {
+        const char* s = SDL_GetGamepadStringForButton((SDL_GamepadButton)code);
+        return s ? s : std::to_string(code);
+    }
+    }
+}
+
+std::string place(const Pad& pad, int code) {
+    static constexpr const char* kPlaces[] = {"btn_bottom", "btn_right", "btn_left", "btn_top"};
+    for (int i = 0; i < 4; i++)
+        if (code == kFace[i]) return text(kPlaces[i], {mark(pad, code)});
+    return mark(pad, code);
+}
+
+std::string key_name(int code) {
+    switch (code) {
+    case kNone: return "\u2014";
+    case SDL_SCANCODE_UP: return "\u2191";
+    case SDL_SCANCODE_DOWN: return "\u2193";
+    case SDL_SCANCODE_LEFT: return "\u2190";
+    case SDL_SCANCODE_RIGHT: return "\u2192";
+    default: return SDL_GetKeyName(SDL_GetKeyFromScancode((SDL_Scancode)code, SDL_KMOD_NONE, false));
+    }
+}
+
+}  // namespace desktop::controls
