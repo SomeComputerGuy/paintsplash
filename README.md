@@ -60,7 +60,7 @@ tested on a real device yet.
 
 Linux (Ubuntu 22.04 or another system of that age or newer): `paintsplash-linux-x86_64` is for PCs
 with an Intel or AMD processor, `paintsplash-linux-aarch64` for computers with a 64-bit ARM
-processor; the ARM one has only run on an ARM server with an NVIDIA card so far.
+processor. Both were tested with NVIDIA graphics, the first one with Intel graphics as well.
 
 ### Known problems
 
