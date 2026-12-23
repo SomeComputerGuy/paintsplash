@@ -27,9 +27,9 @@ endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/licenses.txt CONTENT "${lic}" @ONLY)
 file(WRITE ${CMAKE_BINARY_DIR}/licenses.S
 "    .section ${RODATA_SECTION}
-  .global paintsplash_licenses, paintsplash_licenses_end
-paintsplash_licenses: .incbin \"${CMAKE_BINARY_DIR}/licenses.txt\"
-paintsplash_licenses_end:
+  .global ${SYMBOL_PREFIX}paintsplash_licenses, ${SYMBOL_PREFIX}paintsplash_licenses_end
+${SYMBOL_PREFIX}paintsplash_licenses: .incbin \"${CMAKE_BINARY_DIR}/licenses.txt\"
+${SYMBOL_PREFIX}paintsplash_licenses_end:
 ")
 set_source_files_properties(${CMAKE_BINARY_DIR}/licenses.S PROPERTIES OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/licenses.txt)
 target_sources(paintsplash PRIVATE ${CMAKE_BINARY_DIR}/licenses.S)

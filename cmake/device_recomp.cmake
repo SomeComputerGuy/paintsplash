@@ -4,7 +4,10 @@ if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
 endif()
 message(STATUS "on-device recompiler: LLVM ${LLVM_PACKAGE_VERSION} from ${PAINTSPLASH_LLVM_DIR}")
 include(cmake/recomp_inputs.cmake)
-if(NOT ANDROID)
+set(OPS_CLANG ${CMAKE_C_COMPILER})
+if(APPLE)
+  paintsplash_macos_recomp()
+elseif(NOT ANDROID)
   if(WIN32)
     set(RECOMP_SYSTEM "w64-windows-gnu")
   else()
@@ -27,18 +30,18 @@ list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 wit
 set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
 add_custom_command(OUTPUT ${OPS_BC}
   # relative paths: the bitcode records the source file name as given (embedded in the APK)
-  COMMAND ${CMAKE_C_COMPILER} ${RECOMP_OPS_FLAGS} -emit-llvm
+  COMMAND ${OPS_CLANG} ${RECOMP_OPS_FLAGS} -emit-llvm
           -c runtime/src/recomp/ops.c -Iruntime/include -o ${OPS_BC}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
 set(recomp_data_s
 "    .section ${RODATA_SECTION}
     .balign 16
-    .global paintsplash_ops_bc, paintsplash_ops_bc_end, paintsplash_release_cs_eur, paintsplash_release_cs_eur_end
-paintsplash_release_cs_eur: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt\"
-paintsplash_release_cs_eur_end:
-paintsplash_ops_bc: .incbin \"${OPS_BC}\"
-paintsplash_ops_bc_end:
+    .global ${SYMBOL_PREFIX}paintsplash_ops_bc, ${SYMBOL_PREFIX}paintsplash_ops_bc_end, ${SYMBOL_PREFIX}paintsplash_release_cs_eur, ${SYMBOL_PREFIX}paintsplash_release_cs_eur_end
+${SYMBOL_PREFIX}paintsplash_release_cs_eur: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt\"
+${SYMBOL_PREFIX}paintsplash_release_cs_eur_end:
+${SYMBOL_PREFIX}paintsplash_ops_bc: .incbin \"${OPS_BC}\"
+${SYMBOL_PREFIX}paintsplash_ops_bc_end:
 ")
 file(WRITE ${CMAKE_BINARY_DIR}/recomp_data.S "${recomp_data_s}")
 set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_DEPENDS

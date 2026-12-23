@@ -1,5 +1,10 @@
-if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 18)
-  message(FATAL_ERROR "clang 18 or newer is needed: older ones break functions that return a value with preserve_most (threads.cpp, ppc_entry)")
+if(APPLE)
+  set(OLDEST_CLANG 17)
+else()
+  set(OLDEST_CLANG 18)
+endif()
+if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS OLDEST_CLANG)
+  message(FATAL_ERROR "clang ${OLDEST_CLANG} or newer is needed: older ones break functions that return a value with preserve_most (threads.cpp, ppc_entry)")
 endif()
 include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
 FetchContent_Declare(vulkan_headers URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.335.0.tar.gz
@@ -52,6 +57,9 @@ target_compile_options(paintsplash PRIVATE -Wall -Wno-unused-function -Wno-unuse
                        -Wno-mismatched-tags -ffp-contract=off)
 if(WIN32)
   paintsplash_windows(paintsplash)
+elseif(APPLE)
+  include(cmake/macos.cmake)
+  paintsplash_macos(paintsplash)
 else()
   target_link_options(paintsplash PRIVATE "-Wl,--dynamic-list=${CMAKE_SOURCE_DIR}/cmake/desktop_exports.txt" "-Wl,--exclude-libs,ALL" "-Wl,-z,noexecstack")
   set_target_properties(paintsplash PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/desktop_exports.txt)
@@ -77,6 +85,7 @@ set(LIC_PARTS
   "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
   "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
   "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
+  ${MOLTENVK_LICENSE}
   "stb_truetype|MIT or Public domain (notice in stb_truetype.h)|"
   "libarchive (backups, mod pack archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
   ${ZLIB_LICENSE}
@@ -84,6 +93,8 @@ set(LIC_PARTS
   "Color Splash Improve Performance graphic pack (built in)|CC0-1.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-CC0.txt")
 if(WIN32)
   set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm-windows/install CACHE PATH "LLVM (tools/windows/build-llvm.sh)")
+elseif(APPLE)
+  set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm-macos/install CACHE PATH "LLVM (tools/linux/build-llvm.sh)")
 else()
   set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm-linux/install CACHE PATH "LLVM (tools/linux/build-llvm.sh)")
 endif()
