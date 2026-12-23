@@ -113,7 +113,10 @@ final class PerfStats {
             else for (String p : PERCENT_FILES)
                 if (!Float.isNaN(firstNumber(readLine(p)))) { gpuFile = p; break; }
         }
-        if (gpuFile.isEmpty()) return;
+        if (gpuFile.isEmpty()) {
+            readHeadroom();
+            return;
+        }
         String s = readLine(gpuFile);
         if (s == null) return;
         if (gpuFile.equals(KGSL)) {
@@ -124,6 +127,27 @@ final class PerfStats {
         } else {
             float v = firstNumber(s);
             if (v >= 0 && v <= 100) gpuPercent = v;
+        }
+    }
+
+    private boolean headroom = android.os.Build.VERSION.SDK_INT >= 36;
+    private long headroomMs, headroomWait;
+
+    @android.annotation.TargetApi(36)
+    private void readHeadroom() {
+        long now = SystemClock.elapsedRealtime();
+        if (!headroom || now - headroomMs < headroomWait) return;
+        headroomMs = now;
+        try {
+            android.os.health.SystemHealthManager m = context.getSystemService(android.os.health.SystemHealthManager.class);
+            headroomWait = m.getGpuHeadroomMinIntervalMillis();
+            float left = m.getGpuHeadroom(new android.os.GpuHeadroomParams.Builder()
+                    .setCalculationType(android.os.GpuHeadroomParams.GPU_HEADROOM_CALCULATION_TYPE_AVERAGE).build());
+            gpuPercent = left >= 0 && left <= 100 ? 100 - left : -1;
+        } catch (RuntimeException e) {
+            headroom = false;
+            gpuPercent = -1;
+            android.util.Log.i("paintsplash", "no GPU headroom: " + e);
         }
     }
 
