@@ -8,14 +8,16 @@
 #include <compression.h>
 #include <mach-o/ldsyms.h>
 #include <mach-o/loader.h>
-#else
+#elif !defined(_WIN32)
 #include <elf.h>
 #include <dlfcn.h>
 #include <link.h>
 #endif
 #include <zstd.h>
 #include <fcntl.h>
+#ifndef _WIN32
 #include <sys/mman.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -34,6 +36,7 @@
 
 #include "audio_out.h"
 #include "packs.h"
+#include "platform.h"
 #include "runtime.h"
 
 #include "hle/os_time.h"
@@ -274,6 +277,8 @@ void build_uuid(uint8_t out[16]) {
         if (lc->cmd == LC_UUID) { memcpy(out, ((const uuid_command*)lc)->uuid, 16); return; }
         p += lc->cmdsize;
     }
+#elif defined(_WIN32)
+    platform::image_id(out);
 #else
     // the GNU build id of the image containing this function
     dl_iterate_phdr(
@@ -319,6 +324,8 @@ bool ever_touched(const void* p, size_t n) {
     for (size_t i = 0; i < n / (size_t)getpagesize(); i++)
         if (vec[i]) return true;
     return false;  // (macOS: compressed pages count as resident)
+#elif defined(_WIN32)
+    return platform::ever_touched(p, n);
 #else
     static const int fd = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
     if (fd < 0) return true;  // unknown: read it
@@ -372,6 +379,8 @@ void restore_memory(const Snapshot& s) {
             const uint64_t* q = (const uint64_t*)p;
             for (size_t i = 0; i < kChunk / 8; i++)
                 if (q[i]) { memset(p, 0, kChunk); break; }
+#elif defined(_WIN32)
+            platform::give_back(p, kChunk);
 #else
             madvise(p, kChunk, MADV_DONTNEED);  // zero, and its memory given back
 #endif

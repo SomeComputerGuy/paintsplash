@@ -949,7 +949,9 @@ static void* thread_main(void* p) {
 static void start_host_thread(HostThread* ht) {
     pthread_attr_t attr;
     pthread_attr_init(&attr);
+#ifndef _WIN32
     pthread_attr_setstacksize(&attr, 64 << 20);  // deep guest call chains recurse on the host stack
+#endif
     ht->pt_joinable = true;
     if (pthread_create(&ht->pt, &attr, thread_main, ht) != 0) ht->pt_joinable = false;
     pthread_attr_destroy(&attr);

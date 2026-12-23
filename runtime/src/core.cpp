@@ -2,7 +2,6 @@
 #ifdef __APPLE__
 #include <mach-o/ldsyms.h>  // _mh_execute_header
 #endif
-#include <sys/mman.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -147,23 +146,20 @@ static std::atomic<uint32_t> g_runtime_top{kRuntimeStart};
 void init() {
     if (!platform::map_fixed(PPC_MEM_BASE, 0x100000000ull)) fatal("cannot reserve guest address space at %p", PPC_MEM_BASE);
     // null page guard: catches guest null-pointer accesses
-    mprotect(PPC_MEM_BASE, 0x10000, PROT_NONE);
+    platform::no_access(PPC_MEM_BASE, 0x10000);
     // guard ranges around the window: an access that runs past either end faults
-#ifndef MAP_FIXED_NOREPLACE
-#define MAP_FIXED_NOREPLACE 0x100000
-#endif
     for (uint8_t* g : {PPC_MEM_BASE - 0x10000, PPC_MEM_BASE + 0x100000000ull}) {
-        void* p = mmap(g, 0x10000, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-        if (p != (void*)g) {
-            if (p != MAP_FAILED) munmap(p, 0x10000);
+        if (!platform::guard(g, 0x10000))
             LOG("[mem] no guard range at %p (taken): an access wrapping past the guest window isn't caught", g);
-        }
     }
 }
 
 // start of the loaded executable (macOS) or shared library (Android)
 #ifdef __APPLE__
 static const void* image_base() { return &_mh_execute_header; }
+#elif defined(_WIN32)
+extern "C" char __ImageBase;
+static const void* image_base() { return &__ImageBase; }
 #else
 extern "C" char __ehdr_start;  // ELF header of this image, provided by the linker
 static const void* image_base() { return &__ehdr_start; }

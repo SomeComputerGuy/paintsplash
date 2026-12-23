@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace platform {
 
@@ -37,6 +38,29 @@ uint64_t thread_cpu_us(pthread_t t);
 
 // reserve `size` bytes of zero-filled read/write memory at exactly `addr`; false if that range is taken
 bool map_fixed(void* addr, size_t size);
+void no_access(void* addr, size_t size);
+bool guard(void* addr, size_t size);
+#ifdef _WIN32
+void touch(const void* addr, size_t size);
+bool ever_touched(const void* addr, size_t size);
+void give_back(void* addr, size_t size);
+void image_id(uint8_t out[16]);
+void on_fault(void (*report)(int signal, void* address, uintptr_t pc));
+void* share_memory(size_t size, std::string& name);
+void* shared_memory(const std::string& name);
+void end_shared_memory(void* memory, const std::string& name);
+int start_child(const std::vector<std::string>& arguments, const std::string& memory);
+uint64_t child_memory(int process);
+double child_seconds(int process);
+uint64_t available_memory();
+uint64_t total_memory();
+uint64_t free_space(const std::string& folder);
+std::string local_folder();
+std::string font_folder();
+void log_to(const std::string& file);
+#else
+inline void touch(const void*, size_t) {}
+#endif
 
 // write a line to the platform log (stderr; Android: logcat as well)
 void log_line(const char* line);

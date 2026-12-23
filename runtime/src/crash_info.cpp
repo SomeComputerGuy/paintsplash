@@ -12,7 +12,9 @@
 #include <map>
 #include <mutex>
 
+#ifndef _WIN32
 extern char** environ;
+#endif
 
 namespace crash_info {
 namespace {

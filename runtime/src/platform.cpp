@@ -41,6 +41,10 @@
 #include "big_cores.h"
 #endif
 
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
+
 namespace platform {
 
 #ifdef __ANDROID__
@@ -335,9 +339,6 @@ bool map_fixed(void* addr, size_t size) {
 #else
     // MAP_FIXED_NOREPLACE fails instead of clobbering an existing mapping; kernels older than 4.17
     // treat it as a hint, so the result is checked as well. NORESERVE: only touched pages count.
-#ifndef MAP_FIXED_NOREPLACE
-#define MAP_FIXED_NOREPLACE 0x100000
-#endif
     void* p = mmap(addr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
     if (p == MAP_FAILED) return false;
     if (p != addr) {
@@ -346,6 +347,15 @@ bool map_fixed(void* addr, size_t size) {
     }
     return true;
 #endif
+}
+
+void no_access(void* addr, size_t size) { mprotect(addr, size, PROT_NONE); }
+
+bool guard(void* addr, size_t size) {
+    void* p = mmap(addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == addr) return true;
+    if (p != MAP_FAILED) munmap(p, size);
+    return false;
 }
 
 namespace {

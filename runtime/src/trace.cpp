@@ -83,7 +83,7 @@ void trace_dump(FILE* f, unsigned last) {
     fflush(f);
 }
 
-static void on_usr1(int) {
+[[maybe_unused]] static void on_usr1(int) {
     FILE* f = fopen("trace_dump.txt", "w");
     if (f) { trace_dump(f, 4000); fclose(f); }
     write(2, "[trace] wrote trace_dump.txt\n", 29);
@@ -103,7 +103,9 @@ __attribute__((constructor)) static void trace_init() {
     if (getenv("PAINTSPLASH_NAN_PROBE")) g_ppc_trace = 1;
     if (getenv("PAINTSPLASH_TRACE_FUNCS")) {
         g_ppc_trace = 1;
+#ifdef SIGUSR1
         signal(SIGUSR1, on_usr1);
+#endif
     }
     // the recompiled code's entry check reads only these (ppc_entry traces); the scheduler keeps them set
     if (g_ppc_trace)

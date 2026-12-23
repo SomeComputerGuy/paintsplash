@@ -23,6 +23,7 @@
 #include "../mem_writes.h"
 #include "../one_picture.h"
 #include "../packs.h"
+#include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
 #include "os_time.h"
@@ -565,6 +566,7 @@ uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
     size_t n;
     {
         BlockingScope b;  // the calling thread waits for the disc; others on its core run
+        platform::touch(mem::ptr(dst), bytes);
         n = fread(mem::ptr(dst), 1, bytes, f);
         one_picture::after_read(guest_path(handle), mem::ptr(dst), n);
         memw::mark(dst, (uint32_t)n);  // DMA on the console: no flush follows
@@ -628,6 +630,7 @@ HLE(coreinit, FSWriteFile) {
         BlockingScope b;
         if (src) {
             std::vector<uint8_t> own = one_picture::for_file(guest_path(arg(c, 5)), mem::ptr(src), total);
+            platform::touch(mem::ptr(src), total);
             n = fwrite(own.empty() ? mem::ptr(src) : own.data(), 1, total, f);
         } else {
             static const char zeros[8192] = {};

@@ -2,7 +2,9 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <ucontext.h>
+#endif
 #include <unistd.h>
 
 #include <algorithm>
@@ -34,7 +36,11 @@ const char* gpu_name();
 #include "crash_info.h"
 #include "gameid.h"
 #include "release.h"
+#ifdef _WIN32
+#include <pthread.h>
+#else
 #include <sys/prctl.h>
+#endif
 #ifdef PAINTSPLASH_DEVICE_RECOMP
 #include "recomp/loader.h"
 #endif
@@ -43,11 +49,15 @@ void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end);
 void trace_dump(FILE* f, unsigned last);
 void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t free_slot);
 
+#ifndef _WIN32
 static struct sigaction g_prev_action[NSIG];  // handlers before ours (Android: ART/debuggerd)
+#endif
 static int g_crash_fd = -1;
 static timespec g_boot_time;     // for the time since start in a crash log
 static char g_crash_name[64] = "captures/paintsplash_%Y%m%d-%H%M%S.log";
+#ifndef _WIN32
 static std::atomic<int> g_crashing{0};
+#endif
 #ifdef __ANDROID__
 static std::atomic<pid_t> g_crash_tid{0};
 #endif
@@ -121,7 +131,11 @@ void crash_log_details() {
     {
         // the thread, how long the game ran, and where in the game it was
         char tname[17] = {};
+#ifdef _WIN32
+        pthread_getname_np(pthread_self(), tname, sizeof tname);
+#else
         prctl(PR_GET_NAME, tname);
+#endif
         n = snprintf(buf, sizeof buf, "  thread \"%s\", ", tname);
         n += run_place(buf + n, (int)sizeof buf - n);
         if (n > (int)sizeof buf - 2) n = sizeof buf - 2;
@@ -134,6 +148,9 @@ void crash_log_details() {
 
 extern "C" void paintsplash_compile_journal_on_crash() __attribute__((weak));
 
+static void crash_report(int sig, void* address, uintptr_t pc);
+
+#ifndef _WIN32
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     if (g_crashing.exchange(1) != 0) {
 #ifdef __ANDROID__
@@ -150,10 +167,29 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 #ifdef __ANDROID__
     g_crash_tid = gettid();
 #endif
+    uintptr_t pc = 0;
+#if defined(__aarch64__)
+    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.pc;
+#elif defined(__x86_64__) && defined(__linux__)
+    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.gregs[REG_RIP];
+#endif
+    crash_report(sig, si->si_addr, pc);
+#ifdef __ANDROID__
+    // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
+    // the faulting instruction
+    sigaction(sig, &g_prev_action[sig], nullptr);
+    return;
+#else
+    _exit(128 + sig);
+#endif
+}
+#endif
+
+static void crash_report(int sig, void* address, uintptr_t pc) {
     log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
     if (paintsplash_compile_journal_on_crash) paintsplash_compile_journal_on_crash();
-    uintptr_t a = (uintptr_t)si->si_addr;
+    uintptr_t a = (uintptr_t)address;
     uintptr_t base = (uintptr_t)PPC_MEM_BASE;
     crash_log_open();
     char buf[512];
@@ -163,7 +199,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     else if (a >= base && a < base + 0x100000000ull)
         n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at guest address %08X\n", sig, (unsigned)(a - base));
     else
-        n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at host address %p\n", sig, si->si_addr);
+        n = snprintf(buf, sizeof buf, "\nCRASH: signal %d at host address %p\n", sig, address);
     crash_write(buf, n);
     crash_log_details();
     {
@@ -174,12 +210,6 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
         crash_write("\n", 1);
     }
     // the faulting instruction and the module holding it (a GPU driver, a Vulkan layer, the game code)
-    uintptr_t pc = 0;
-#if defined(__aarch64__)
-    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.pc;
-#elif defined(__x86_64__) && defined(__linux__)
-    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.gregs[REG_RIP];
-#endif
     char where[384];
     if (pc) {
         where[describe_host(where, sizeof where, pc)] = 0;
@@ -187,7 +217,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
         crash_write(buf, std::min<int>(n, sizeof buf - 1));
     }
     if (sig != SIGABRT && !(a >= base && a < base + 0x100000000ull) && describe_host(where, sizeof where, a)) {
-        n = snprintf(buf, sizeof buf, "  fault address %p%s\n", si->si_addr, where);
+        n = snprintf(buf, sizeof buf, "  fault address %p%s\n", address, where);
         crash_write(buf, std::min<int>(n, sizeof buf - 1));
     }
     Cpu* c = threads::current();
@@ -243,14 +273,6 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
         FILE* f = fopen("trace_dump.txt", "w");
         if (f) { trace_dump(f, 3000); fclose(f); crash_write("[trace] wrote trace_dump.txt\n", 29); }
     }
-#ifdef __ANDROID__
-    // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
-    // the faulting instruction
-    sigaction(sig, &g_prev_action[sig], nullptr);
-    return;
-#else
-    _exit(128 + sig);
-#endif
 }
 
 static void install_crash_handler() {
@@ -260,6 +282,9 @@ static void install_crash_handler() {
             if (isalnum((unsigned char)*p) || *p == '.' || *p == '-') s += *p;
         if (!s.empty()) snprintf(g_crash_name, sizeof g_crash_name, "captures/paintsplash_%s_%%Y%%m%%d-%%H%%M%%S.log", s.c_str());
     }
+#ifdef _WIN32
+    platform::on_fault(crash_report);
+#else
     static char altstack[1 << 16];
     stack_t ss{};
     ss.ss_sp = altstack;
@@ -271,6 +296,7 @@ static void install_crash_handler() {
     // SIGABRT too: aborts in a GPU driver (issue #30) or fatal() get a log of their own (then the previous
     // handler, debuggerd, as for the others)
     for (int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) sigaction(sig, &sa, &g_prev_action[sig]);
+#endif
 }
 
 static void init_data_imports() {

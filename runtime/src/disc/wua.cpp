@@ -3,7 +3,9 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <sys/syscall.h>
+#endif
 #include <unistd.h>
 
 #include <algorithm>
@@ -95,7 +97,11 @@ void pace(size_t n) {
 
 void drop_cache(int fd, uint64_t offset, uint64_t size, bool written) {
     if (size == 0) return;
+#ifdef _WIN32
+    if (written) fsync_later(fd);
+#else
     if (written) syscall(SYS_sync_file_range, fd, (off_t)offset, (off_t)size, SYNC_FILE_RANGE_WRITE | SYNC_FILE_RANGE_WAIT_AFTER);
+#endif
     posix_fadvise(fd, (off_t)offset, (off_t)size, POSIX_FADV_DONTNEED);
 }
 

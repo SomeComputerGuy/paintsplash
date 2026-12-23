@@ -56,6 +56,9 @@ void set_memory_threshold(int mb) { g_mem_threshold = mb; }
 namespace {
 // /proc/meminfo's field in MB, -1 when not readable
 int meminfo_mb(const char* field) {
+#ifdef _WIN32
+    return (int)((strcmp(field, "MemTotal") ? platform::available_memory() : platform::total_memory()) >> 20);
+#else
     FILE* f = fopen("/proc/meminfo", "r");
     if (!f) return -1;
     char line[128];
@@ -68,6 +71,7 @@ int meminfo_mb(const char* field) {
         }
     fclose(f);
     return mb;
+#endif
 }
 // devices with little memory (under 4 GB; Tegra X1 3 GB) start at 1x at most (2x went over the line in the
 // first area load, 1x played fine) and have a lower line: they play with ~150 MB of room at the title (Tegra X1

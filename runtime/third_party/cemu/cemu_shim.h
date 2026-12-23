@@ -51,7 +51,11 @@ inline sint32 _swapEndianS32(sint32 v) { return (sint32)__builtin_bswap32((uint3
 
 #include "Common/betype.h"
 #include "Common/enumFlags.h"
+#ifdef _WIN32
+using DWORD = unsigned long;
+#else
 using DWORD = uint32_t;
+#endif
 
 #define DEFINE_ENUM_FLAG_OPERATORS(T)                                                                                          \
     inline T operator~(T a) { return static_cast<T>(~static_cast<std::underlying_type_t<T>>(a)); }                              \
