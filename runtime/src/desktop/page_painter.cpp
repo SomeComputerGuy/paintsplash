@@ -114,18 +114,11 @@ void PagePainter::prepare() {
     bi.pClearValues = &clear;
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
     bind(cmd, pass_, kFormat, size);
-    paint(cmd, page);
+    paint(cmd, page, size);
     vkCmdEndRenderPass(cmd);
     gfx::prepare(target_.image, gfx::Use::SAMPLED);
     painted_ = now_.page;
-    for (auto it = textures_.begin(); it != textures_.end();) {
-        if (count_ - it->second.used <= kKept) {
-            ++it;
-            continue;
-        }
-        retire(it->second);
-        it = textures_.erase(it);
-    }
+    forget(kKept);
 }
 
 void PagePainter::draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) {

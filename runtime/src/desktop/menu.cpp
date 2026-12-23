@@ -30,13 +30,13 @@
 #include "level_page.h"
 #include "lossless.h"
 #include "manual.h"
+#include "menu_painter.h"
 #include "menu_audio.h"
 #include "mods.h"
 #include "mods_menu.h"
 #include "options.h"
 #include "overlay.h"
 #include "rows.h"
-#include "sdl_painter.h"
 #include "text_entry.h"
 
 
@@ -49,7 +49,7 @@ namespace {
 using Button = ui::Button;
 namespace fs = std::filesystem;
 
-constexpr int kFrame = 16, kStick = 20000, kRest = 8000, kPictureWidth = 336;
+constexpr int kFrame = 8, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
@@ -72,10 +72,8 @@ std::string g_game, g_folder, g_languages, g_pending;
 std::future<std::shared_ptr<const ui::GameArt>> g_loading;
 std::future<std::vector<ui::Peeker>> g_peekers;
 std::shared_ptr<const ui::GameArt> g_art;
-ui::Canvas g_canvas;
 SDL_Window* g_window = nullptr;
-SDL_Renderer* g_renderer = nullptr;
-std::unique_ptr<SdlPainter> g_painter;
+MenuPainter g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<Check> g_check;
 Wish g_wish = Wish::None;
@@ -344,15 +342,6 @@ void show(bool bare = false) {
     g_window = windows::lend();
     ss::set_pause(ss::kPauseMenu, true);
     pad::hold(true);
-#ifndef __APPLE__
-    g_renderer = windows::renderer(g_window, "vulkan");
-#endif
-    if (!g_renderer) g_renderer = windows::renderer(g_window, nullptr);
-    if (!g_renderer) {
-        LOG("[menu] no renderer: %s", SDL_GetError());
-        return close();
-    }
-    g_painter = std::make_unique<SdlPainter>(g_renderer);
     g_view.tabs = {{text("opt_saves"), saves}, {text("opt_graphics"), graphics}, {text("opt_controls"), controls_menu::rows}, {text("opt_game"), game}, {text("opt_mods"), mods_menu::rows}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
@@ -374,11 +363,12 @@ void show(bool bare = false) {
 
 void draw() {
     int w = 0, h = 0;
-    SDL_GetRenderOutputSize(g_renderer, &w, &h);
+    SDL_GetWindowSizeInPixels(g_window, &w, &h);
     if (w <= 0 || h <= 0) return;
-    g_canvas.begin((float)w, (float)h);
-    g_view.draw(g_canvas, *g_art, (SDL_GetTicks() - g_start) / 1000.0f);
-    g_painter->paint(g_canvas);
+    auto page = std::make_shared<ui::Canvas>();
+    page->begin((float)w, (float)h);
+    g_view.draw(*page, *g_art, (SDL_GetTicks() - g_start) / 1000.0f);
+    g_painter.show(std::move(page));
     text_entry::drawn();
 }
 
@@ -575,7 +565,7 @@ Wish tick() {
         g_view.refill();
     }
     if (g_leaving) close();
-    else if (g_wish == Wish::None && now - g_drawn >= kFrame / 2) {
+    else if (g_wish == Wish::None && g_painter.taken() && now - g_drawn >= (Uint64)std::max(kFrame, (int)std::ceil(1000 / windows::refresh_rate()))) {
         g_drawn = now;
         if (!(SDL_GetWindowFlags(g_window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) draw();
     }
@@ -595,13 +585,11 @@ void close(bool back_to_game) {
     controls_menu::reset();
     files_menu::reset();
     g_dropped.clear();
-    g_painter.reset();
-    if (g_renderer) SDL_DestroyRenderer(g_renderer);
-    g_renderer = nullptr;
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);
     if (!back_to_game) return;
+    g_painter.show(nullptr);
     windows::take_back();
     windows::set_count(options::number("two_windows", windows::count() == 2) ? 2 : 1);
     pad::hold(false);

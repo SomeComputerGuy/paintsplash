@@ -136,6 +136,7 @@ struct DrcPage {
     virtual void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) = 0;
 };
 void set_drc_page(DrcPage* page);
+void set_page(DrcPage* page);
 
 struct DrcMarks {
     virtual ~DrcMarks() = default;

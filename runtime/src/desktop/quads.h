@@ -17,8 +17,9 @@ protected:
     void objects();
     VkRenderPass pass(VkFormat format, bool clear);
     Texture& texture(const ui::ImagePtr& image);
-    void paint(VkCommandBuffer cmd, const ui::Canvas& canvas);
-    void bind(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size);
+    void forget(uint64_t kept);
+    void paint(VkCommandBuffer cmd, const ui::Canvas& canvas, VkExtent2D size);
+    void bind(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size, const ui::Canvas* canvas = nullptr);
     void quads(VkCommandBuffer cmd, VkImageView view, const std::vector<ui::Vertex>& vertices);
     static void retire(Texture& t, VkFramebuffer frame = VK_NULL_HANDLE);
 

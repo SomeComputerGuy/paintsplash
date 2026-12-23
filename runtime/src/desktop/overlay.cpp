@@ -62,7 +62,7 @@ public:
         if (!window_ || over != over_) {
             hide();
             window_ = SDL_CreatePopupWindow(over, x, y, wide, high, SDL_WINDOW_TOOLTIP | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY | kGraphics);
-            renderer_ = window_ ? windows::renderer(window_, nullptr) : nullptr;
+            renderer_ = window_ ? windows::renderer(window_) : nullptr;
             if (!renderer_) return hide();
             painter_ = std::make_unique<SdlPainter>(renderer_, true);
         } else {

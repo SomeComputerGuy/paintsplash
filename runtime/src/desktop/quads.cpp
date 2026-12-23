@@ -155,11 +155,11 @@ Quads::Texture& Quads::texture(const ui::ImagePtr& image) {
     return t;
 }
 
-void Quads::bind(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) {
+void Quads::bind(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size, const ui::Canvas* canvas) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline(pass, format));
     const VkViewport vp{0, 0, (float)size.width, (float)size.height, 0, 1};
     const VkRect2D all{{0, 0}, size};
-    const float scale[] = {(float)size.width, (float)size.height};
+    const float scale[] = {canvas ? canvas->width() : (float)size.width, canvas ? canvas->height() : (float)size.height};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &all);
     vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof scale, scale);
@@ -181,10 +181,19 @@ void Quads::quads(VkCommandBuffer cmd, VkImageView view, const std::vector<ui::V
     vkCmdDraw(cmd, (uint32_t)vertices.size(), 1, 0, 0);
 }
 
-void Quads::paint(VkCommandBuffer cmd, const ui::Canvas& canvas) {
+void Quads::forget(uint64_t kept) {
+    std::erase_if(textures_, [&](auto& t) {
+        if (count_ - t.second.used <= kept) return false;
+        retire(t.second);
+        return true;
+    });
+}
+
+void Quads::paint(VkCommandBuffer cmd, const ui::Canvas& canvas, VkExtent2D size) {
+    const float kx = (float)size.width / canvas.width(), ky = (float)size.height / canvas.height();
     for (const ui::Batch& b : canvas.batches()) {
-        const int x = (int)b.clip.x, y = (int)b.clip.y;
-        const VkRect2D clip{{x, y}, {(uint32_t)std::max(0, (int)std::ceil(b.clip.right()) - x), (uint32_t)std::max(0, (int)std::ceil(b.clip.bottom()) - y)}};
+        const int x = (int)(b.clip.x * kx), y = (int)(b.clip.y * ky);
+        const VkRect2D clip{{x, y}, {(uint32_t)std::max(0, (int)std::ceil(b.clip.right() * kx) - x), (uint32_t)std::max(0, (int)std::ceil(b.clip.bottom() * ky) - y)}};
         vkCmdSetScissor(cmd, 0, 1, &clip);
         quads(cmd, texture(b.image).view, b.vertices);
     }

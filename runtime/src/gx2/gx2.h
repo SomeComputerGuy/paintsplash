@@ -43,6 +43,7 @@ void set_tv_shape(float wide, float up, float down);
 void tv_shape(float& wide, float& up, float& down);
 void swap();                     // present the TV scan buffer
 void show_again();
+void show_page();
 bool picture_wanted();
 void cache_warm_held();          // the game holds without frames: more of the shader cache warming at once
 // a render target of the TV picture's shape (not the GamePad's 854x480)

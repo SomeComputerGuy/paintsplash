@@ -109,7 +109,7 @@ public:
         bi.renderArea = {{0, 0}, size};
         vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
         bind(cmd, on, format, size);
-        paint(cmd, c);
+        paint(cmd, c, size);
         vkCmdEndRenderPass(cmd);
         gfx::on_complete([view, frame] {
             vkDestroyFramebuffer(R.device, frame, nullptr);

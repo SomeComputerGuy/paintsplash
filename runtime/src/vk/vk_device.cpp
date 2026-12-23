@@ -1868,8 +1868,16 @@ bool keep_last_picture() {
     return false;
 }
 
+std::atomic<DrcPage*> g_page{nullptr};
+DrcPage* page_over_game() {
+    DrcPage* const page = g_page.load(std::memory_order_acquire);
+    if (!page) return nullptr;
+    page->changed();
+    return page->covers() ? page : nullptr;
+}
+
 // record the window image and submit the frame; false if there is no window to present to
-bool present_frame() {
+bool present_frame(DrcPage* page = nullptr) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (g_present_outdated.exchange(false, std::memory_order_acquire)) g_sc.stale = true;
     if (!ensure_swapchain(g_sc)) return false;
@@ -1903,6 +1911,7 @@ bool present_frame() {
         g_sc.stale = true;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    if (page) page->prepare();
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -1919,7 +1928,7 @@ bool present_frame() {
     const bool hideTv = !cut && tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true));
     std::vector<TrimRect> drawnPx;
     if (tvDrawn) drawnPx.push_back(tvPx); if (secondDrawn) drawnPx.push_back(secondPx);
-    const bool covered = g_sc.passNoClear && trim_covers(drawnPx, TrimRect{0, 0, (int)g_sc.extent.width, (int)g_sc.extent.height});
+    const bool covered = !page && g_sc.passNoClear && trim_covers(drawnPx, TrimRect{0, 0, (int)g_sc.extent.width, (int)g_sc.extent.height});
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = covered ? g_sc.passNoClear : g_sc.pass;
     bi.framebuffer = covered ? g_sc.fbsNoClear[idx] : g_sc.fbs[idx];
@@ -1931,7 +1940,8 @@ bool present_frame() {
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
+    if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
+    else if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
         if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
@@ -2784,6 +2794,7 @@ bool present_frame_fg() {
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
 void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
+void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
 void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order_release); }
 
 void set_drc_window_fps(int fps) { g_drc_window_fps.store(fps, std::memory_order_relaxed); }
@@ -3595,8 +3606,16 @@ void perf_stats(float out[kPerfStats]) {
 
 bool picture_wanted() { return g_unshown.load() && g_show_tries.load() > 0; }
 
+void show_page() {
+    DrcPage* const page = page_over_game();
+    if (!page) return;
+    if (gen_on()) fg_wait_present(true);
+    if (!present_frame(page)) submit();
+}
+
 void show_again() {
     g_show_tries--;
+    if (page_over_game()) g_unshown &= ~kMainWindow;
     if (g_unshown & kMainWindow) {
         const unsigned window = g_first_picture.window();
         if (keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
@@ -3649,7 +3668,7 @@ void swap() {
     const bool whole = g_draws_left_out == leftOut;
     leftOut = g_draws_left_out;
     const unsigned window = g_first_picture.window();
-    if (keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
+    if (page_over_game() || keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
     else {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);

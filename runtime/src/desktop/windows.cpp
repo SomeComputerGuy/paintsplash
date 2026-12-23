@@ -1,9 +1,7 @@
 #include <SDL3/SDL.h>
 #ifdef __APPLE__
-#include <CoreGraphics/CGGeometry.h>
 #include <SDL3/SDL_metal.h>
 #include <dlfcn.h>
-#include <objc/message.h>
 #else
 #include <SDL3/SDL_vulkan.h>
 #endif
@@ -16,6 +14,7 @@
 
 #include "../cut_top.h"
 #include "../game_state.h"
+#include "../gx2/gx2.h"
 #include "../input.h"
 #include "../one_picture.h"
 #include "../runtime.h"
@@ -200,7 +199,7 @@ void resized(ANativeWindow& w) {
     read_size(w);
     g_resized = SDL_GetTicks();
     if (&w == &g_game) {
-        if (!g_lent) gfx::set_window(&w);
+        gfx::set_window(&w);
     } else {
         gfx::set_drc_window(&w);
     }
@@ -382,10 +381,9 @@ bool pad_size(int& width, int& height) {
     return width > 0 && height > 0;
 }
 
-SDL_Renderer* renderer(SDL_Window* window, const char* driver) {
+SDL_Renderer* renderer(SDL_Window* window) {
     const SDL_PropertiesID p = SDL_CreateProperties();
     SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
-    SDL_SetStringProperty(p, SDL_PROP_RENDERER_CREATE_NAME_STRING, driver);
     if (gfx::native_window::mailbox_never_tears()) SDL_SetPointerProperty(p, SDL_PROP_RENDERER_CREATE_VULKAN_INSTANCE_POINTER, gfx::R.instance);
     SDL_Renderer* r = SDL_CreateRendererWithProperties(p);
     SDL_DestroyProperties(p);
@@ -394,15 +392,33 @@ SDL_Renderer* renderer(SDL_Window* window, const char* driver) {
 
 #ifdef __APPLE__
 void try_out() {
+    static struct : gfx::DrcPage {
+        std::atomic<bool> asked{false};
+        std::atomic<int> width{0}, height{0};
+        bool changed() override {
+            if (!asked.exchange(true)) gfx::show_page();
+            return true;
+        }
+        void prepare() override {}
+        bool covers() const override { return true; }
+        void draw(VkCommandBuffer, VkRenderPass, VkFormat, VkExtent2D size) override {
+            width = (int)size.width;
+            height = (int)size.height;
+        }
+    } page;
     const auto on_main = [](SDL_MainThreadCallback f) { SDL_RunOnMainThread(f, nullptr, true); };
     while (!g_shown) SDL_Delay(100);
     SDL_Delay(2000);
     on_main([](void*) {
+        lend();
+        gfx::set_page(&page);
+    });
+    SDL_Delay(1000);
+    on_main([](void*) {
         int w = 0, h = 0;
-        SDL_Renderer* r = renderer(lend(), nullptr);
-        SDL_GetRenderOutputSize(r, &w, &h);
-        SDL_DestroyRenderer(r);
-        LOG("[selftest] settings %dx%d in a window of %dx%d", w, h, g_game.width.load(), g_game.height.load());
+        SDL_GetWindowSizeInPixels(g_game.sdl, &w, &h);
+        LOG("[selftest] settings %dx%d in a window of %dx%d", page.width.load(), page.height.load(), w, h);
+        gfx::set_page(nullptr);
         take_back();
     });
     SDL_Delay(1000);
@@ -418,18 +434,12 @@ void try_out() {
 SDL_Window* lend() {
     release_touch();
     g_lent = true;
-    gfx::set_window(nullptr);
-#ifdef __APPLE__
-    ((void (*)(id, SEL, CGSize))objc_msgSend)((id)SDL_Metal_GetLayer(g_game.view), sel_registerName("setDrawableSize:"), CGSizeMake(g_game.width, g_game.height));
-#endif
     SDL_ShowCursor();
     return g_game.sdl;
 }
 
 void take_back() {
     g_lent = false;
-    read_size(g_game);
-    gfx::set_window(&g_game);
     g_pointer_moved = SDL_GetTicks();
 }
 
