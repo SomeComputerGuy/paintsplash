@@ -23,25 +23,27 @@ final class LevelEntry {
 
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF at = new RectF();
-    private final float[] read = new float[4];
+    private final float[] read = new float[5];
     private volatile Scene loaded;
     private Scene scene;
     private int level, asked;
     private float circle = 2, travel;
+    private boolean shown;
 
     LevelEntry() {
         ring.setColor(Color.BLACK);
         ring.setStyle(Paint.Style.STROKE);
     }
 
-    void step() { step(MainActivity.instance.gameDir(), Native.levelEntry(read), read[0], read[1], read[2], read[3]); }
+    void step() { step(MainActivity.instance.gameDir(), Native.levelEntry(read), read[0], read[1], read[2], read[3], read[4] != 0); }
 
-    void step(String gameDir, int now, float hole, float fold, float tear, float far) {
+    void step(String gameDir, int now, float hole, float fold, float tear, float far, boolean game) {
         level = now;
         circle = hole;
         read[1] = fold;
         read[2] = tear;
         travel = far;
+        shown = game;
         if (level == 0) {
             asked = 0;
             scene = loaded = null;
@@ -67,31 +69,40 @@ final class LevelEntry {
 
     boolean active() { return level != 0 || circle <= 1; }
 
-    boolean covers() { return circle <= 0 || (scene != null && read[2] == 0); }
+    boolean shown() { return shown; }
+
+    boolean covers() { return circle <= 0 || ((shown || scene != null) && read[2] == 0); }
+
+    float game(int w, int h) { return !shown || (scene == null && read[2] > 0) ? 0 : read[2] == 0 ? w : Math.max(0, Math.min(w, edge(w, h))); }
+
+    private static float scale(int w, int h) { return Math.max(h / TALL, w / WIDE); }
+
+    private float edge(int w, int h) { return w / 2f + (WIDE / 2 - read[2]) * scale(w, h); }
 
     void draw(Canvas c, int w, int h) {
         if (scene != null && circle > 0) scene(c, w, h);
-        float corner = (float) Math.hypot(w / 2f, h / 2f) + 1;
+        float middle = level != 0 ? h - TALL / 2 * scale(w, h) : h / 2f, corner = (float) Math.hypot(w / 2f, Math.max(middle, h - middle)) + 1;
         if (circle <= 0) {
             c.drawColor(Color.BLACK);
         } else if (circle < 1) {
             ring.setStrokeWidth(corner);
-            c.drawCircle(w / 2f, h / 2f, circle * corner + corner / 2, ring);
+            c.drawCircle(w / 2f, middle, circle * corner + corner / 2, ring);
         }
     }
 
     private void scene(Canvas c, int w, int h) {
-        float k = Math.max(h / TALL, w / WIDE), left = (w - WIDE * k) / 2, up = (h - TALL * k) / 2, tear = read[2];
-        float edge = tear < WIDE ? w * (1 - tear / WIDE) : (WIDE - tear) * k, torn = scene.torn.getWidth() * k;
-        if (edge > 0) {
+        float k = scale(w, h), left = (w - WIDE * k) / 2, up = h - TALL * k, tear = read[2], from = game(w, h);
+        float edge = Math.min(w, edge(w, h)), torn = scene.torn.getWidth() * k;
+        if (edge > from) {
             c.save();
-            c.clipRect(0, 0, edge, h);
-            tile(c, scene.layers[0], left - travel * scene.speed[0] * k - (w - edge), up, k, w);
+            c.clipRect(from, 0, edge, h);
+            tile(c, scene.layers[0], left - (travel * scene.speed[0] + tear) * k, up, k, w);
             for (int i = 1; i < scene.layers.length; i++)
                 if (read[1] < FOLDED) tile(c, scene.layers[i], left - travel * scene.speed[i] * k, up + (scene.top[i] + scene.fold[i] * read[1]) * k, k, w);
             c.restore();
         }
         if (tear > 0) {
+            edge = edge(w, h);
             at.set(edge, up, edge + torn, up + TALL * k);
             c.drawBitmap(scene.torn, null, at, paint);
         }

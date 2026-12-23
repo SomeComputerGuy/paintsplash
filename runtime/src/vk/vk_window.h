@@ -72,6 +72,7 @@ void set_drc_spread(float aspect, bool whole);
 void set_cut(uint32_t parts, float missingLeft, float missingRight, float white);
 bool cut_full();
 void set_drc_hidden(bool hidden);
+void set_drc_entry(bool on, float paper);
 void set_drc_asleep(bool asleep);
 bool drc_asleep();
 void set_drc_unseen(bool unseen);

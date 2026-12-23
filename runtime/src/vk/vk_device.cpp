@@ -1914,7 +1914,8 @@ std::atomic<int> g_drc_window_fps{0};
 std::atomic<int> g_tvout_window_fps{0};  // the same for the TV picture's window (a device as the screen)
 // the GamePad's window shows the TV picture instead (fit, with bars): a phone as the GamePad in its controller view
 // with the TV picture behind the buttons (PadActivity asks, PadHost sets it)
-std::atomic<bool> g_drc_window_tv{false};
+std::atomic<bool> g_drc_window_tv{false}, g_drc_entry{false};
+float g_drc_entry_paper = 1;
 std::chrono::steady_clock::time_point g_drc_last_present;
 // a second extra window: the TV picture for another device as the screen while the GamePad's window has the
 // GamePad picture for a third (PadHost: three devices)
@@ -1954,7 +1955,8 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     if (outdated.exchange(false, std::memory_order_acquire)) sc.stale = true;
     const uint32_t cut = tvPicture || !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
     const bool paper = cut & cut_top::kTop;
-    bool tvInDrc = paper || (!tvPicture && g_drc_window_tv.load(std::memory_order_relaxed));
+    const bool entry = !tvPicture && !paper && R.tv.img.image && g_drc_entry.load(std::memory_order_relaxed);
+    bool tvInDrc = paper || entry || (!tvPicture && g_drc_window_tv.load(std::memory_order_relaxed));
     const bool around = (cut & cut_top::kSheet) && !tvInDrc && g_drc_shape.load(std::memory_order_relaxed) == 2 && g_drc_spread_aspect.load(std::memory_order_relaxed) <= 0;
     Screen& shown = tvPicture || tvInDrc ? R.tv : R.drc;
     if (!sc.window || !shown.img.image || !ensure_swapchain(sc, false)) return;
@@ -2030,6 +2032,16 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
     if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
+    } else if (entry) {
+        const float w = (float)sc.extent.width, h = (float)sc.extent.height, k = std::max(w / 16, h / 9);
+        const ScreenRect all{(w - 16 * k) / 2, h - 9 * k, 16 * k, 9 * k};
+        draw_screen(cmd, shown, all, sc.extent);
+        if (const float edge = std::floor(all.x + all.w * g_drc_entry_paper); g_drc_entry_paper < 1 && edge < w) {
+            const int32_t x = (int32_t)std::max(0.0f, edge);
+            scissor = {{x, 0}, {sc.extent.width - x, sc.extent.height}};
+            vkCmdSetScissor(cmd, 0, 1, &scissor);
+            draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1);
+        }
     } else if (!right && !covered) {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true);
     } else if (!covered) {
@@ -2933,6 +2945,10 @@ void set_cut(uint32_t parts, float missingLeft, float missingRight, float white)
     g_cut_white = white;
 }
 bool cut_full() { return g_cut.load(std::memory_order_relaxed) & cut_top::kFull; }
+void set_drc_entry(bool on, float paper) {
+    g_drc_entry_paper = paper;
+    g_drc_entry.store(on, std::memory_order_relaxed);
+}
 void set_drc_hidden(bool hidden) { g_drc_hidden.store(hidden, std::memory_order_relaxed); }
 void set_drc_asleep(bool asleep) { g_drc_asleep.store(asleep, std::memory_order_relaxed); }
 bool drc_asleep() { return g_drc_asleep.load(std::memory_order_relaxed); }
@@ -2955,7 +2971,7 @@ static std::atomic<bool> g_tv_shown_last{true};
 
 static bool tv_shown_now() {
     return !R.tv.img.image || g_tv_rect.w >= 0 || backdrop_tv(g_tv_rect, g_drc_visible) || g_sc_tvout.window ||
-           (g_sc_drc.window && g_drc_window_tv.load(std::memory_order_relaxed));
+           (g_sc_drc.window && (g_drc_window_tv.load(std::memory_order_relaxed) || g_drc_entry.load(std::memory_order_relaxed)));
 }
 
 static bool hidden_tv_on() {

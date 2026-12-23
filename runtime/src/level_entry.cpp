@@ -10,7 +10,7 @@
 namespace level_entry {
 namespace {
 constexpr int kChannels = 5;
-constexpr float kHole = 750, kHalfW = 640, kHalfH = 360, kFold = 740, kSlide = 1500, kUncover = 100;
+constexpr float kHole = 750, kHalfW = 640, kHalfH = 360, kFold = 740, kSlide = 1500, kUncover = 100, kNameW = 624;
 const release::Data kFades{0x100B5F64}, kPicture{0x10028784};
 const release::Code kFrame{0x02630874}, kFrames{0x026321D4};
 State g_next, g_drawing;
@@ -52,6 +52,8 @@ void add(State& s, const Part& p) {
     }
 }
 
+bool fits(float w, float h) { return h > 0 && w / h * 2 * kHalfH >= kNameW; }
+
 float Travel::step(bool shown, float frame) {
     if (!shown) {
         last_ = step_ = sum_ = 0;
@@ -79,7 +81,9 @@ void on_swap(Cpu* c) {
         add(s, p);
     }
     s.travel = travel.step(s.level != 0, s.travel);
+    const float gone = g_next.tear;
     g_next = g_drawing;
+    g_next.paper = std::max(0.0f, 1 - gone / (2 * kHalfW));
     g_drawing = s;
 }
 

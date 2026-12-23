@@ -14,6 +14,8 @@ constexpr float kNone = 2;
 struct State {
     uint32_t level = 0;
     float circle = kNone, fold = 0, tear = 0, travel = 0;
+    bool shown = false;
+    float paper = 1;
 };
 
 void add(State& s, const Part& p);
@@ -25,6 +27,7 @@ private:
     float last_ = 0, step_ = 0, sum_ = 0;
 };
 
+bool fits(float w, float h);
 void on_swap(Cpu* c);
 const State& next();
 }

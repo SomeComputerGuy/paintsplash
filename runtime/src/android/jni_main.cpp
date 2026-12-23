@@ -782,8 +782,8 @@ JNI_FN(jint, drcCut)(JNIEnv*, jclass) { return (jint)drc_shown::at(gfx::frames_f
 JNI_FN(jint, drcCovered)(JNIEnv*, jclass) { return (jint)drc_shown::covered(); }
 JNI_FN(jint, levelEntry)(JNIEnv* env, jclass, jfloatArray out) {
     const level_entry::State s = drc_shown::at(gfx::frames_finished()).entry;
-    const jfloat v[4] = {s.circle, s.fold, s.tear, s.travel};
-    env->SetFloatArrayRegion(out, 0, 4, v);
+    const jfloat v[5] = {s.circle, s.fold, s.tear, s.travel, s.shown ? 1.0f : 0.0f};
+    env->SetFloatArrayRegion(out, 0, 5, v);
     return (jint)s.level;
 }
 JNI_FN(jint, drcReady)(JNIEnv*, jclass) { return gfx::drc_ready(); }

@@ -944,8 +944,8 @@ final class DrcExtend {
             scrollY = (v - (float) Math.floor(v)) * a.space.tint.getHeight();
             uniforms(shader, scrollX, scrollY);
             float curtained = curtain.step(curtain.down() && settings.drawn(), now);
-            if (motion.shown < 1 && motion.bands == 0 && curtained > 0 && !sheet) drawCurtain(c, curtained, 0, veil);
-            if (motion.shown < 1 && motion.bands > 0 && !sheet) {
+            if (motion.shown < 1 && motion.bands == 0 && curtained > 0 && !sheet && !levelEntry.shown()) drawCurtain(c, curtained, 0, veil);
+            if (motion.shown < 1 && motion.bands > 0 && !sheet && !levelEntry.shown()) {
                 float aspect = Native.drcPictureAspect(), wide = 16f / 9f;
                 DrcShape.pictureRect(DrcShape.FIT, lastAspect == 0 || Math.abs(aspect - wide) < Math.abs(lastAspect - wide) ? aspect : lastAspect, w, h, pic);
                 lastAspect = aspect;
@@ -958,6 +958,9 @@ final class DrcExtend {
                 if (curtained > 0) drawCurtain(c, curtained, top, veil);
             }
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
+            float game = levelEntry.game(w, h);
+            c.save();
+            if (game > 0) c.clipRect(game, 0, w, h);
             if (motion.shown > 0) {
                 int layer = motion.shown < 1 ? c.saveLayerAlpha(0, 0, w, h, Math.round(255 * motion.shown)) : -1;
                 if (newMap && hud.loading(w, h)) map = 1;
@@ -984,6 +987,7 @@ final class DrcExtend {
                 if (layer >= 0) c.restoreToCount(layer);
             }
             if (motion.shown <= 0 || map <= 0 || hidden || black || !hud.whole()) hang.rest();
+            c.restore();
             if (entering) levelEntry.draw(c, w, h);
             if (motion.shown >= 1 && over()) settings.covered(backing(colours, light, map > 0.5f, entering ? BLACK << 24 : veil));
             report(motion.shown >= 1 && over() ? WHOLE : FADING);
