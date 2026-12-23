@@ -83,12 +83,12 @@ int fail(const std::string& why) {
 }
 
 #ifdef _WIN32
-std::string folder(const char* name) { return ((places::portable().empty() ? fs::path(platform::local_folder()) / "Paint Splash" : places::portable()) / name).string(); }
+std::string folder(const char* name) { return ((places::portable().empty() ? fs::path(platform::local_folder()) / "PaintSplash" : places::portable()) / name).string(); }
 #elif defined(__APPLE__)
 fs::path folder(const char* in_library, const char* name) {
     if (!places::portable().empty()) return places::portable() / name;
     const char* home = getenv("HOME");
-    return fs::path(home && *home ? home : ".") / "Library" / in_library / "Paint Splash";
+    return fs::path(home && *home ? home : ".") / "Library" / in_library / "PaintSplash";
 }
 
 void log_to(const fs::path& file) {

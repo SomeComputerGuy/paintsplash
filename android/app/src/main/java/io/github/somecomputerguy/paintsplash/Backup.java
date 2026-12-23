@@ -107,9 +107,9 @@ final class Backup {
 
     static String exportName(Context c, boolean save, boolean states, boolean settings) {
         String what = (save ? 1 : 0) + (states ? 1 : 0) + (settings ? 1 : 0) > 1 ? ""
-                : c.getString(save ? R.string.backup_name_save : states ? R.string.backup_name_states : R.string.backup_name_settings) + " ";
-        return ("Paint Splash " + what + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()) + ".zip")
-                .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "");
+                : c.getString(save ? R.string.backup_name_save : states ? R.string.backup_name_states : R.string.backup_name_settings) + "-";
+        return ("PaintSplash-" + what + new SimpleDateFormat("yyyy-MM-dd-HH.mm", Locale.ROOT).format(new Date()) + ".zip")
+                .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").replace(' ', '-');
     }
 
     static final class Unreadable extends IOException {

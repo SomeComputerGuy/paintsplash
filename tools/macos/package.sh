@@ -10,7 +10,7 @@ OUT=$(cd "$2" && pwd -P)
 NAME=paintsplash-macos-arm64-$VERSION
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-APP="$WORK/app/Paint Splash.app"
+APP="$WORK/app/PaintSplash.app"
 IN="$APP/Contents"
 umask 022
 mkdir -p "$IN/MacOS" "$IN/Frameworks" "$IN/Resources" "$WORK/paintsplash.iconset"

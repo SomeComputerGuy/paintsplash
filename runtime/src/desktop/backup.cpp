@@ -281,8 +281,10 @@ int states_megabytes() {
 }
 
 std::string name(const Parts& p) {
-    const std::string only = p.save + p.states + p.settings > 1 ? "" : text(p.save ? "backup_name_save" : p.states ? "backup_name_states" : "backup_name_settings") + " ";
-    return "Paint Splash " + only + stamp("%Y-%m-%d %H.%M", time(nullptr)) + ".zip";
+    const std::string only = p.save + p.states + p.settings > 1 ? "" : text(p.save ? "backup_name_save" : p.states ? "backup_name_states" : "backup_name_settings") + "-";
+    std::string name = "PaintSplash-" + only + stamp("%Y-%m-%d-%H.%M", time(nullptr)) + ".zip";
+    std::replace(name.begin(), name.end(), ' ', '-');
+    return name;
 }
 
 std::string write(const std::string& file, const Parts& parts) {

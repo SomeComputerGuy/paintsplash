@@ -30,7 +30,7 @@ GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("paintsplash", "libavcodec.so.", "libavutil.so.")
 DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-"),
-           "macos-arm64": ("Paint Splash.app/Contents/MacOS/paintsplash",) + tuple("Paint Splash.app/Contents/Frameworks/lib" + n for n in ("avcodec.", "avutil.", "MoltenVK."))}
+           "macos-arm64": ("PaintSplash.app/Contents/MacOS/paintsplash",) + tuple("PaintSplash.app/Contents/Frameworks/lib" + n for n in ("avcodec.", "avutil.", "MoltenVK."))}
 MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
 PROGRAM = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe")
 LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")

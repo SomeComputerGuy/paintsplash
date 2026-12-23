@@ -63,7 +63,7 @@ with an Intel or AMD processor, `paintsplash-linux-aarch64` for computers with a
 processor. Both were tested with NVIDIA graphics, the first one with Intel graphics as well.
 
 Mac: `paintsplash-macos-arm64` is only for Macs with Apple silicon (M1 or newer) and needs macOS 13.3
-or newer. Unpack it and open `Paint Splash`; the app is not notarized by Apple, so macOS refuses the
+or newer. Unpack it and open `PaintSplash`; the app is not notarized by Apple, so macOS refuses the
 first time: choose Done, then Open Anyway in System Settings, Privacy & Security. GitHub's machines
 built and tested the app on macOS 26 without the game; the game itself has not been played on a Mac yet.
 
@@ -112,7 +112,7 @@ Setup refuses other versions of the game.
 
 | | Android | Linux | Windows | Mac |
 | --- | --- | --- | --- | --- |
-| Game files | `Android/data/io.github.somecomputerguy.paintsplash/files/game` | `~/.local/share/paintsplash/game` | `%LOCALAPPDATA%\Paint Splash\data\game` | `~/Library/Application Support/Paint Splash/game` |
+| Game files | `Android/data/io.github.somecomputerguy.paintsplash/files/game` | `~/.local/share/paintsplash/game` | `%LOCALAPPDATA%\PaintSplash\data\game` | `~/Library/Application Support/PaintSplash/game` |
 | Game save | `.../files/save` | `.../save` | `...\data\save` | `.../save` |
 | Save states | `.../files/states` | `.../states` | `...\data\states` | `.../states` |
 | Settings | inside the app | `.../settings` (a file) | `...\data\settings` (a file) | `.../settings` (a file) |
@@ -121,7 +121,7 @@ On a computer, each of the four can be moved to a folder of your own: Settings >
 compared first; the old ones stay until you delete them there. On Linux, `XDG_DATA_HOME` is followed if it is set.
 
 On a computer, a folder named `portable` beside the program (the .AppImage, `PaintSplash.exe`,
-`Paint Splash.app`) holds everything instead: game, save, save states, settings, mod packs and caches. Make it
+`PaintSplash.app`) holds everything instead: game, save, save states, settings, mod packs and caches. Make it
 yourself, empty, to keep Paint Splash on a USB drive; nothing is moved into it for you.
 
 ## What works

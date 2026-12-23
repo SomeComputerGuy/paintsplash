@@ -128,5 +128,5 @@ jobs:
           $program.Refresh()
           $ended = $program.HasExited
           if ($ended) { "ended with $($program.ExitCode)" } else { "running: $($program.MainWindowTitle)"; Stop-Process -Id $program.Id }
-          Get-Content "$env:LOCALAPPDATA\Paint Splash\state\log.txt"
+          Get-Content "$env:LOCALAPPDATA\PaintSplash\state\log.txt"
           exit [int]$ended

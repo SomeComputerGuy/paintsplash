@@ -99,7 +99,7 @@ def game_code(program, work, graphics):
 
 def drawing(run, home):
     ok = check("the renderer runs", bool(run.wait(r"\[selftest\] frame 300", 90)))
-    state = home + ("/Library/Logs/Paint Splash" if MAC else "/state/paintsplash")
+    state = home + ("/Library/Logs/PaintSplash" if MAC else "/state/paintsplash")
     file = state + "/frame_90.png"
     if check("a frame is written", os.path.exists(file)):
         w, h, at = picture(file)
@@ -141,7 +141,7 @@ def main(given):
     program = os.path.abspath(given)
     if given.endswith(".zip"):
         subprocess.run(["ditto", "-x", "-k", given, work + "/app"], check=True)
-        app = work + "/app/Paint Splash.app"
+        app = work + "/app/PaintSplash.app"
         subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app], check=True)
         info = plistlib.load(open(app + "/Contents/Info.plist", "rb"))
         check("the app names its program", info["CFBundleExecutable"] == "paintsplash" and os.path.exists(app + "/Contents/Resources/paintsplash.icns"))
