@@ -37,6 +37,7 @@
     <string name="opt_resolution_hint">Automatisch past bij het venster. Hoger is scherper en zwaarder.</string>
     <string name="opt_distant_shadows_hint">Schaduwen ver van de camera. Uit: minder werk voor tragere computers.</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige computers, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
+    <string name="pc_vsync_off_hint">Uit: minder input-lag, maar het beeld kan scheuren. Framegeneratie gebruikt VSync altijd.</string>
     <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere programma\'s en probeer opnieuw.</string>
     <string name="opt_slot_incompatible">%1$s · van een andere versie van Paint Splash, kan niet worden geladen</string>
     <string name="pc_left_stick">Linkerstick %1$s</string>

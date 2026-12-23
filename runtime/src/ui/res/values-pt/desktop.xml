@@ -37,6 +37,7 @@
     <string name="opt_resolution_hint">Automática adapta-se à janela. Mais alta é mais nítida e mais exigente.</string>
     <string name="opt_distant_shadows_hint">Sombras longe da câmara. Desligado: menos trabalho para computadores mais fracos.</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns computadores, com um pouco mais de atraso de entrada. A geração de fotogramas usa-o sempre.</string>
+    <string name="pc_vsync_off_hint">Desligado: menos atraso de entrada, mas a imagem pode cortar-se. A geração de fotogramas usa sempre o VSync.</string>
     <string name="state_no_memory">%1$s: não guardado, pouca memória livre. Fecha outros programas e tenta de novo.</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão do Paint Splash, não pode ser carregado</string>
     <string name="pc_left_stick">Stick esquerdo %1$s</string>

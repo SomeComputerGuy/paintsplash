@@ -37,6 +37,7 @@
     <string name="opt_resolution_hint">Automatico si adatta alla finestra. Più alto è più nitido e più impegnativo.</string>
     <string name="opt_distant_shadows_hint">Ombre lontane dalla telecamera. Disattivato: meno lavoro per i computer meno potenti.</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni computer, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
+    <string name="pc_vsync_off_hint">No: meno ritardo dei comandi, ma l\'immagine può spezzarsi. La generazione di fotogrammi usa sempre il VSync.</string>
     <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altri programmi e riprova.</string>
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione di Paint Splash, non si può caricare</string>
     <string name="pc_left_stick">Stick sinistro %1$s</string>

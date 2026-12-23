@@ -37,6 +37,7 @@
     <string name="opt_resolution_hint">Automatisch passt zum Fenster. Höher ist schärfer und anspruchsvoller.</string>
     <string name="opt_distant_shadows_hint">Schatten weit weg von der Kamera. Aus: weniger Arbeit für langsamere Computer.</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Computern, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
+    <string name="pc_vsync_off_hint">Aus: weniger Eingabeverzögerung, aber das Bild kann reißen. Die Bildgenerierung nutzt VSync immer.</string>
     <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Programme und versuch es noch einmal.</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen Version von Paint Splash, kann nicht geladen werden</string>
     <string name="pc_left_stick">Linker Stick %1$s</string>

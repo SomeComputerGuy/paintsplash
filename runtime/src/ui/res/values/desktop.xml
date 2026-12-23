@@ -37,6 +37,7 @@
     <string name="opt_resolution_hint">Automatic fits the window. Higher is sharper and more demanding.</string>
     <string name="opt_distant_shadows_hint">Shadows far from the camera. Off: less work for slower computers.</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some computers, with slightly more input lag. Frame generation always uses it.</string>
+    <string name="pc_vsync_off_hint">Off: less input lag, but the picture can tear. Frame generation always uses VSync.</string>
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other programs and try again.</string>
     <string name="opt_slot_incompatible">%1$s · from another version of Paint Splash, can\'t be loaded</string>
     <string name="pc_left_stick">Left stick %1$s</string>

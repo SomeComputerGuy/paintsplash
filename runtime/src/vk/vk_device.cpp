@@ -1343,7 +1343,7 @@ static void create_device() {
 namespace {
 // Graphics > Advanced > VSync on: FIFO always (frames wait for the display's refresh), for devices whose
 // mailbox presentation falls out of step with the display (issue #54: a slideshow). Off: mailbox where offered
-std::atomic<bool> g_vsync{false};
+std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_has_mailbox{true}, g_has_immediate{false};
 // runtime/shaders/present.vert and .frag, compiled to SPIR-V at build time
 const uint32_t kPresentVS[] = {
 #include "present.vert.inc"
@@ -1599,7 +1599,13 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     vkGetPhysicalDeviceSurfacePresentModesKHR(R.pd, sc.surface, &n, modes.data());
     // the game paces itself (GX2 flips are timed in gx2_core.cpp): don't let presentation block it.
     // With frame generation the present thread paces the frames and each one must be shown: FIFO.
+    const auto offers = [&](VkPresentModeKHR m) { return std::find(modes.begin(), modes.end(), m) != modes.end(); };
+    if (main) {
+        g_has_mailbox = offers(VK_PRESENT_MODE_MAILBOX_KHR);
+        g_has_immediate = offers(VK_PRESENT_MODE_IMMEDIATE_KHR);
+    }
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
+    if (native_window::kCanTear && g_vsync_chosen.load() && !g_vsync.load() && !(main && gen_on()) && offers(VK_PRESENT_MODE_IMMEDIATE_KHR)) mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
     for (auto m : modes)
         if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || !(main && gen_on()) && !(g_vsync.load() && (main || !native_window::kHiddenBlocks)))) mode = m;
 
@@ -1691,7 +1697,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     sc.fifo = mode == VK_PRESENT_MODE_FIFO_KHR;
     sc.shownId = 0;
     LOG("[vk] %sswapchain %ux%u, %u images, format %d, %s, display transform %d, generation %llu", main ? "" : "GamePad display ", ext.width, ext.height, n, (int)fmt.format,
-        mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : "fifo", (int)caps.currentTransform, (unsigned long long)sc.generation);
+        mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo", (int)caps.currentTransform, (unsigned long long)sc.generation);
     return true;
 }
 
@@ -2780,8 +2786,11 @@ void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order
 void set_drc_window_fps(int fps) { g_drc_window_fps.store(fps, std::memory_order_relaxed); }
 void set_tvout_window_fps(int fps) { g_tvout_window_fps.store(fps, std::memory_order_relaxed); }
 void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_relaxed); }
+bool vsync_usual() { return native_window::kCanTear && !g_has_mailbox.load(); }
+bool vsync_matters() { return g_has_mailbox.load() ? !native_window::mailbox_never_tears() : native_window::kCanTear && g_has_immediate.load(); }
 void set_vsync(bool v) {
-    if (g_vsync.exchange(v) == v) return;
+    const bool chosen = g_vsync_chosen.exchange(true);
+    if (g_vsync.exchange(v) == v && (chosen || v || !vsync_usual())) return;
     LOG("[vk] VSync %s", v ? "on" : "automatic");
     g_present_outdated = true;  // the swapchains are made again with the new mode
     g_drc_present_outdated = true;

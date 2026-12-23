@@ -205,13 +205,15 @@ Row task_perf() {
 }
 
 std::vector<Row> advanced() {
-    return {title("opt_page_advanced"), toggle("opt_vsync", "opt_vsync_hint", "vsync", false), task_perf(), overlay::row(), heading("opt_group_delete"),
+    std::vector<Row> rows = {title("opt_page_advanced"), toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()), task_perf(), overlay::row(), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
                      g_wish = Wish::Restart;
                  });
              }}};
+    if (!gfx::vsync_matters()) rows.erase(rows.begin() + 1);
+    return rows;
 }
 
 Row refilling(Row r) {
