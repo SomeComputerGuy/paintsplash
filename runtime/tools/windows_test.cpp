@@ -1,5 +1,8 @@
 #include <windows.h>
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <cerrno>
 #include <cstdarg>
 #include <cstdio>
@@ -289,6 +292,9 @@ void file_tests(const std::string& folder) {
     const ULONGLONG start = GetTickCount64();
     fs::rename(in, out, e);
     check("a missing file is reported at once", e && rename(part.c_str(), saved.c_str()) != 0 && errno == ENOENT && GetTickCount64() - start < 1000);
+    const int fd = open(saved.c_str(), O_RDONLY);
+    check("a file open for reading is flushed", fsync(fd) == 0);
+    close(fd);
 }
 
 int tests(const char* self, const std::string& folder) {

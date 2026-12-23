@@ -115,7 +115,17 @@ int setenv(const char* name, const char* value, int overwrite) {
 }
 int unsetenv(const char* name) { return _putenv_s(name, "") == 0 ? 0 : -1; }
 
-int fsync(int fd) { return FlushFileBuffers((HANDLE)_get_osfhandle(fd)) ? 0 : failed(); }
+int fsync(int fd) {
+    const HANDLE h = (HANDLE)_get_osfhandle(fd);
+    if (FlushFileBuffers(h)) return 0;
+    const DWORD e = GetLastError();
+    const HANDLE writes = e == ERROR_ACCESS_DENIED ? ReOpenFile(h, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0) : INVALID_HANDLE_VALUE;
+    if (writes == INVALID_HANDLE_VALUE) return failed(e);
+    const bool done = FlushFileBuffers(writes);
+    const DWORD again = GetLastError();
+    CloseHandle(writes);
+    return done ? 0 : failed(again);
+}
 
 namespace {
 std::mutex g_flush_m;
