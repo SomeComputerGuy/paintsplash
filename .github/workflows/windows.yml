@@ -16,7 +16,7 @@ jobs:
             shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
           - arch: aarch64
             runner: windows-11-arm
-            shell: C:\sh\bin\sh.exe -eo pipefail {0}
+            shell: C:\msys64\usr\bin\env.exe PROCESSOR_ARCHITECTURE=ARM64 /usr/bin/bash -leo pipefail {0}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     defaults:
@@ -47,21 +47,18 @@ jobs:
           "ROOT=$root", "LLVM_MINGW=$root/build/llvm-mingw", "GLSLC=$glslc" >> $env:GITHUB_ENV
           "$env:GITHUB_WORKSPACE\build\llvm-mingw\bin" >> $env:GITHUB_PATH
 
-      - name: Tools (x86_64)
-        if: matrix.arch == 'x86_64'
-        run: pacman -Sy --noconfirm --needed make nasm python diffutils unzip
+      - name: Tools
+        run: pacman -Sy --noconfirm --needed make diffutils unzip ${{ matrix.arch == 'x86_64' && 'nasm python' || '' }}
 
-      - name: Tools (aarch64)
+      - name: ImageMagick (aarch64)
         if: matrix.arch == 'aarch64'
         shell: pwsh
         run: |
-          ./tools/windows/get-arm-tools.ps1 C:\sh
-          'C:\sh\magick', 'C:\sh\bin' >> $env:GITHUB_PATH
+          ./tools/windows/get-arm-tools.ps1 C:\arm-tools
+          'C:\arm-tools\magick' >> $env:GITHUB_PATH
 
       - name: Compiler
-        run: |
-          sh tools/windows/get-tools.sh build/llvm-mingw
-          [ "$WINDOWS_ARCH" = x86_64 ] || cp build/llvm-mingw/bin/mingw32-make.exe C:/sh/bin/make.exe
+        run: sh tools/windows/get-tools.sh build/llvm-mingw
 
       - id: llvm
         uses: actions/cache@v5
@@ -89,18 +86,16 @@ jobs:
         run: |
           foreach ($tool in "$env:WINDOWS_ARCH-w64-mingw32-clang", 'cmake', 'ninja', 'git', 'magick', $env:GLSLC) { (Get-Command $tool -Type Application)[0].Source; @(& $tool --version)[0..1] }
 
-      - name: Every tool is an ARM64 program
+      - name: Compilers and build tools are ARM64 programs
         if: matrix.arch == 'aarch64'
-        shell: pwsh
         run: |
-          $wrong = 0
-          foreach ($tool in 'aarch64-w64-mingw32-clang', 'clang', 'ld.lld', 'cmake', 'ninja', 'git', 'magick', 'make', 'sh', 'cp', 'python3', $env:GLSLC) {
-            $file = (Get-Command $tool -Type Application)[0].Source
-            $bytes = [IO.File]::ReadAllBytes($file)
-            $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4)
-            '{0:x4} {1}' -f $machine, $file
-            if ($machine -ne 0xaa64) { $wrong++ }
-          }
+          wrong=0
+          for tool in aarch64-w64-mingw32-clang clang ld.lld cmake ninja magick "$GLSLC"; do
+            file=$(command -v "$tool")
+            machine=$(od -An -tx2 -j $(($(od -An -tu4 -j 60 -N 4 "$file") + 4)) -N 2 "$file")
+            echo "$machine $file"
+            [ $machine = aa64 ] || wrong=1
+          done
           exit $wrong
 
       - name: Program
