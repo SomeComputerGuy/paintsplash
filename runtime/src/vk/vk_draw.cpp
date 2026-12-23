@@ -2285,6 +2285,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     if (st.depthClamp && !R.features.depthClamp && vs->clampMod) {
         start_module(vs->clampMod);
         if (vs->clampMod->state != CS_FAILED) {
+            if (unfinished(vs->clampMod)) needed_now(vs->clampMod->ahead, vs->clampMod);
             if (!wait_compiled(vs->clampMod->state)) return nullptr;
             vm = vs->clampMod;
         }
@@ -5477,6 +5478,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         bool alone = true;
         for (int i = 1; i < 8; i++) alone = alone && !colors[i];
         if (alone && ps->mod && g_slow_pipelines.on() && unfinished(ps->mod)) {
+            needed_now(ps->mod->ahead, ps->mod);
             g_wait_whole = true;
             wait_compiled(ps->mod->state);
             g_wait_whole = false;
