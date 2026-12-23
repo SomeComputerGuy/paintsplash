@@ -130,9 +130,9 @@ meta = {
   "name": "Turnip for Paint Splash",
   "description": "Mesa Turnip built from source by Paint Splash (freedreno/kgsl, android-stub)",
   "author": "Mesa, Paint Splash",
-  "packageVersion": "ps2",
+  "packageVersion": "ps3",
   "vendor": "Mesa",
-  "driverVersion": f"{version}-{short}-psplash2",
+  "driverVersion": f"{version}-{short}-psplash3",
   "minApi": api,
   "libraryName": "libvulkan_freedreno.so",
 }
