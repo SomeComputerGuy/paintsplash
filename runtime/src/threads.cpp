@@ -934,7 +934,7 @@ static void* thread_main(void* p) {
         }
     }
     core_release(ht);
-    if (ht->pending_exit) std::exit((int)ht->exit_value);
+    if (ht->pending_exit) end_process((int)ht->exit_value);
     {
         std::lock_guard<std::mutex> lk(ht->m);
         st32(ht->guest + osthread::kExitValue, ht->exit_value);
@@ -1101,7 +1101,7 @@ HLE(coreinit, OSResumeThread) {
         throw GuestExit{{}, (uint32_t)status};
     }
     ghs_run_exit_cleanup(c, status);
-    std::exit(status);
+    end_process(status);
 }
 
 HLE(coreinit, OSExitThread) {

@@ -375,7 +375,7 @@ void start_game_thread() {
     std::thread([] {
         threads::run_main(g_module, 1, g_argv);
         LOG("[boot] game main thread returned");
-        std::exit(0);
+        end_process(0);
     }).detach();
 }
 

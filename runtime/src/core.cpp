@@ -6,12 +6,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <mutex>
 #include <shared_mutex>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -96,6 +98,17 @@ void log_msg(const char* fmt, ...) {
 bool log_flush() {
     if (log_sync()) return true;
     return log_queue().flush();
+}
+
+void (*g_before_end)() = nullptr;
+
+void end_process(int status) {
+    static std::atomic<bool> ending{false};
+    if (ending.exchange(true))
+        for (;;) std::this_thread::sleep_for(std::chrono::hours(1));
+    if (g_before_end) g_before_end();
+    log_flush();
+    _exit(status);
 }
 void log_crash_flush() {
     if (log_sync()) return;

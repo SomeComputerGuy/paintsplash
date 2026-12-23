@@ -404,8 +404,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
         err = "JIT: " + llvm::toString(jit.takeError());
         return false;
     }
-    static std::unique_ptr<llvm::orc::LLJIT> keep;  // the code lives as long as the process
-    keep = std::move(*jit);
+    llvm::orc::LLJIT* const keep = jit->release();  // the code lives as long as the process
     llvm::orc::JITDylib& jd = keep->getMainJITDylib();
     jd.addGenerator(std::make_unique<SelfGenerator>(res));
 #ifdef _WIN32

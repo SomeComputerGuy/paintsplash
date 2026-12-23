@@ -1,6 +1,11 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#ifdef __linux__
+#include <dlfcn.h>
+#include <signal.h>
+#endif
+
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -148,6 +153,20 @@ void finish_saves() {
         fs_save_busy(clock::now()) ? ", a save was still being written" : "");
 }
 
+#ifdef __linux__
+int display_gone(void*) {
+    LOG("[exit] the X server is gone");
+    end_process(1);
+}
+
+void watch_display() {
+    signal(SIGPIPE, SIG_IGN);
+    void* x11 = dlopen("libX11.so.6", RTLD_LAZY | RTLD_NOLOAD);
+    using Handler = int (*)(void*);
+    if (const auto set = x11 ? (Handler (*)(Handler))dlsym(x11, "XSetIOErrorHandler") : nullptr) set(display_gone);
+}
+#endif
+
 [[noreturn]] void leave() {
     log_flush();
     menu_audio::end();
@@ -232,6 +251,9 @@ int run(int argc, char** argv) {
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
 #endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
+#ifdef __linux__
+    watch_display();
+#endif
     use_texts("en fr de it es nl pt ru ja", "");
     const std::string art = (cache / "menu").generic_string();
     Stage stage(art);
@@ -340,6 +362,7 @@ int run(int argc, char** argv) {
     options::apply_all();
     crash_info::set("app", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")");
     last_session::prepare(config::save_dir);
+    g_before_end = finish_saves;
     std::thread([] {
         platform::set_thread_name("boot");
         LOG("[boot] game %s, saves %s, caches %s", config::game_dir.c_str(), config::save_dir.c_str(), config::cache_dir.c_str());
