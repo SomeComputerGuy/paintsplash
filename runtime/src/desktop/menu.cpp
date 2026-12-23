@@ -239,10 +239,12 @@ std::vector<Row> graphics() {
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
              .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
     static const int kAspects[] = {0, 1, 2};
+    Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
+    two.hint = text("pc_two_windows_hint", {second_window_key()});
     std::vector<Row> rows = {heading("opt_group_picture"), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality), rate, lossless::row(),
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
-            {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = "F11", .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
-            refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2))};
+            {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
+            two};
     if (options::number("two_windows", windows::count() == 2)) {
         rows.push_back(refilling(toggle("opt_level_map", "pc_level_map_hint", "level_map", true)));
         if (level_page::wanted()) rows.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));

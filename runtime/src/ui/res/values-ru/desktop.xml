@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">Не найден графический драйвер с поддержкой Vulkan. Установите или обновите драйвер видеокарты и снова запустите Paint Splash.</string>
     <string name="pc_no_code">Не удалось прочитать программу игры.</string>
     <string name="pc_fullscreen">Полноэкранный режим</string>
+    <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_two_windows">Второе окно для GamePad</string>
-    <string name="pc_two_windows_hint">Изображение телевизора и изображение GamePad показываются в отдельных окнах. F10 делает то же самое.</string>
+    <string name="pc_two_windows_hint">Изображение телевизора и изображение GamePad показываются в отдельных окнах. %1$s делает то же самое.</string>
     <string name="pc_level_map_hint">Во время игры показывает карту уровня в окне GamePad. Выкл.: изображение GamePad из игры.</string>
     <string name="pc_cut_top">Вырезание в окне игры</string>
     <string name="pc_cut_top_hint">При вырезании картинка, на которой вы рисуете, находится в окне игры. Выкл.: она остаётся в окне GamePad.</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">Меню</string>
     <string name="pc_keys">Клавиши</string>
     <string name="pc_keys_hint">Какая клавиша нажимает какую кнопку Wii U</string>
-    <string name="pc_keys_note">Выберите кнопку Wii U, затем нажмите клавишу для неё. Если клавиша уже занята, они меняются местами, и у каждой кнопки остаётся клавиша. Esc всегда открывает настройки, F10 — второе окно, F11 — полный экран. В настройках всегда работают стрелки, Enter и Esc, а также выбранные здесь клавиши.</string>
+    <string name="pc_keys_note">Выберите кнопку Wii U, затем нажмите клавишу для неё. Если клавиша уже занята, они меняются местами, и у каждой кнопки остаётся клавиша. Esc всегда открывает настройки, %1$s — второе окно, %2$s — полный экран. В настройках всегда работают стрелки, Enter и Esc, а также выбранные здесь клавиши.</string>
     <string name="pc_keys_press">Нажмите клавишу для %1$s (сейчас: %2$s).\n\nEsc или «Отмена» — оставить как есть.</string>
     <string name="pc_drop_file">Не удалось открыть окно выбора файлов. Перетащите файл в это окно.</string>
     <string name="pc_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>

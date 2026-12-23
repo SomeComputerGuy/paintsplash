@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">Aucun pilote graphique avec Vulkan n\'a été trouvé. Installez ou mettez à jour le pilote de votre carte graphique, puis relancez Paint Splash.</string>
     <string name="pc_no_code">Impossible de lire le programme du jeu.</string>
     <string name="pc_fullscreen">Plein écran</string>
+    <string name="pc_fullscreen_mac">Option+Retour</string>
     <string name="pc_two_windows">Deuxième fenêtre pour le GamePad</string>
-    <string name="pc_two_windows_hint">L\'image du téléviseur et celle du GamePad ont chacune leur fenêtre. F10 fait la même chose.</string>
+    <string name="pc_two_windows_hint">L\'image du téléviseur et celle du GamePad ont chacune leur fenêtre. %1$s fait la même chose.</string>
     <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. Désactivé : l\'image du GamePad du jeu.</string>
     <string name="pc_cut_top">Découpage dans la fenêtre du jeu</string>
     <string name="pc_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est dans la fenêtre du jeu. Désactivé : elle reste dans la fenêtre du GamePad.</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Touches</string>
     <string name="pc_keys_hint">Quelle touche correspond à quel bouton de la Wii U</string>
-    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les paramètres, F10 la deuxième fenêtre, F11 le plein écran. Dans les paramètres, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
+    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les paramètres, %1$s la deuxième fenêtre, %2$s le plein écran. Dans les paramètres, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
     <string name="pc_keys_press">Appuyez sur la touche pour %1$s (actuellement : %2$s).\n\nÉchap ou Annuler ne change rien.</string>
     <string name="pc_drop_file">Le sélecteur de fichiers n\'a pas pu s\'ouvrir. Déposez plutôt le fichier sur cette fenêtre.</string>
     <string name="pc_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>

@@ -73,7 +73,7 @@ std::vector<Row> buttons_page() {
 
 std::vector<Row> keys_page() {
     const controls::KeyMap map = controls::keys();
-    std::vector<Row> rows = {title("pc_keyboard"), {.kind = Row::Note, .label = text("pc_keys_note")}};
+    std::vector<Row> rows = {title("pc_keyboard"), {.kind = Row::Note, .label = text("pc_keys_note", {second_window_key(), fullscreen_key()})}};
     const std::vector<std::string> names = controls::names();
     for (int i = 0; i < controls::kKeys; i++) {
         std::string key = controls::key_name(map.code[i]);

@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">No se encontró ningún controlador gráfico con Vulkan. Instala o actualiza el controlador de tu tarjeta gráfica y vuelve a iniciar Paint Splash.</string>
     <string name="pc_no_code">No se pudo leer el programa del juego.</string>
     <string name="pc_fullscreen">Pantalla completa</string>
+    <string name="pc_fullscreen_mac">Opción+Retorno</string>
     <string name="pc_two_windows">Segunda ventana para el GamePad</string>
-    <string name="pc_two_windows_hint">La imagen del televisor y la del GamePad tienen cada una su ventana. F10 hace lo mismo.</string>
+    <string name="pc_two_windows_hint">La imagen del televisor y la del GamePad tienen cada una su ventana. %1$s hace lo mismo.</string>
     <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. Desactivado: la imagen del GamePad del juego.</string>
     <string name="pc_cut_top">Recortes en la ventana del juego</string>
     <string name="pc_cut_top_hint">Al recortar, la imagen sobre la que dibujas está en la ventana del juego. Desactivado: se queda en la ventana del GamePad.</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">Menú</string>
     <string name="pc_keys">Teclas</string>
     <string name="pc_keys_hint">Qué tecla pulsa cada botón de Wii U</string>
-    <string name="pc_keys_note">Elige un botón de Wii U y pulsa la tecla que quieras para él. Si esa tecla ya se usa, las dos se intercambian, así cada botón conserva una tecla. Esc abre siempre los ajustes, F10 la segunda ventana y F11 la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
+    <string name="pc_keys_note">Elige un botón de Wii U y pulsa la tecla que quieras para él. Si esa tecla ya se usa, las dos se intercambian, así cada botón conserva una tecla. Esc abre siempre los ajustes, %1$s la segunda ventana y %2$s la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
     <string name="pc_keys_press">Pulsa la tecla para %1$s (ahora: %2$s).\n\nEsc o Cancelar la deja como está.</string>
     <string name="pc_drop_file">No se pudo abrir el selector de archivos. Suelta el archivo en esta ventana.</string>
     <string name="pc_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>

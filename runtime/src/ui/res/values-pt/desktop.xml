@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">Não foi encontrado nenhum controlador gráfico com Vulkan. Instala ou atualiza o controlador da tua placa gráfica e inicia o Paint Splash de novo.</string>
     <string name="pc_no_code">Não foi possível ler o programa do jogo.</string>
     <string name="pc_fullscreen">Ecrã inteiro</string>
+    <string name="pc_fullscreen_mac">Opção+Return</string>
     <string name="pc_two_windows">Segunda janela para o GamePad</string>
-    <string name="pc_two_windows_hint">A imagem da TV e a do GamePad têm cada uma a sua janela. F10 faz o mesmo.</string>
+    <string name="pc_two_windows_hint">A imagem da TV e a do GamePad têm cada uma a sua janela. %1$s faz o mesmo.</string>
     <string name="pc_level_map_hint">Mostra um mapa do nível na janela do GamePad enquanto jogas. Desligado: a imagem do GamePad do jogo.</string>
     <string name="pc_cut_top">Recortes na janela do jogo</string>
     <string name="pc_cut_top_hint">Ao recortar, a imagem em que desenhas fica na janela do jogo. Desligado: fica na janela do GamePad.</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Teclas</string>
     <string name="pc_keys_hint">Que tecla prime cada botão da Wii U</string>
-    <string name="pc_keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam, e assim cada botão fica com uma tecla. Esc abre sempre as definições, F10 a segunda janela, F11 o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
+    <string name="pc_keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam, e assim cada botão fica com uma tecla. Esc abre sempre as definições, %1$s a segunda janela, %2$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
     <string name="pc_keys_press">Prime a tecla para %1$s (agora: %2$s).\n\nEsc ou Cancelar deixa como está.</string>
     <string name="pc_drop_file">Não foi possível abrir o seletor de ficheiros. Larga antes o ficheiro nesta janela.</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>

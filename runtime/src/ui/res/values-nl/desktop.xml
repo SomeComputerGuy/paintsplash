@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">Er is geen grafisch stuurprogramma met Vulkan gevonden. Installeer of vernieuw het stuurprogramma van je grafische kaart en start Paint Splash dan opnieuw.</string>
     <string name="pc_no_code">Het programma van het spel kon niet worden gelezen.</string>
     <string name="pc_fullscreen">Volledig scherm</string>
+    <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_two_windows">Tweede venster voor de GamePad</string>
-    <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. F10 doet hetzelfde.</string>
+    <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. %1$s doet hetzelfde.</string>
     <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>
     <string name="pc_cut_top">Uitknippen in het spelvenster</string>
     <string name="pc_cut_top_hint">Tijdens het uitknippen staat het beeld waarop je tekent in het spelvenster. Uit: het blijft in het GamePad-venster.</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Toetsen</string>
     <string name="pc_keys_hint">Welke toets welke Wii U-knop indrukt</string>
-    <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen, F10 het tweede venster, F11 het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
+    <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen, %1$s het tweede venster, %2$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
     <string name="pc_keys_press">Druk op de toets voor %1$s (nu: %2$s).\n\nMet Esc of Annuleren blijft het zoals het is.</string>
     <string name="pc_drop_file">De bestandskiezer kon niet worden geopend. Sleep het bestand in plaats daarvan naar dit venster.</string>
     <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>

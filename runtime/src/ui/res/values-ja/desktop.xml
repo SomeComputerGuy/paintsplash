@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">Vulkanに対応したグラフィックドライバが見つかりません。グラフィックカードのドライバを入れるか新しくしてから、もう一度Paint Splashを起動してください。</string>
     <string name="pc_no_code">ゲームのプログラムを読み込めませんでした。</string>
     <string name="pc_fullscreen">全画面表示</string>
+    <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_two_windows">GamePad用の2つ目のウィンドウ</string>
-    <string name="pc_two_windows_hint">テレビ画面とGamePad画面を別々のウィンドウに表示します。F10でも切り替えられます。</string>
+    <string name="pc_two_windows_hint">テレビ画面とGamePad画面を別々のウィンドウに表示します。%1$sでも切り替えられます。</string>
     <string name="pc_level_map_hint">プレイ中、GamePadのウィンドウにステージのマップを表示します。オフ：ゲームのGamePad画面。</string>
     <string name="pc_cut_top">切り抜きをゲームのウィンドウに表示</string>
     <string name="pc_cut_top_hint">切り抜き中、線を描く画面をゲームのウィンドウに表示します。オフ：GamePadのウィンドウのままです。</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">メニュー</string>
     <string name="pc_keys">キー</string>
     <string name="pc_keys_hint">キーとWii Uボタンの対応</string>
-    <string name="pc_keys_note">Wii Uボタンを選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わるため、すべての操作にキーが残ります。Escは常に設定、F10は2つ目のウィンドウ、F11は全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
+    <string name="pc_keys_note">Wii Uボタンを選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わるため、すべての操作にキーが残ります。Escは常に設定、%1$sは2つ目のウィンドウ、%2$sは全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
     <string name="pc_keys_press">%1$sに割り当てるキーを押してください（現在：%2$s）。\n\nEscかキャンセルでそのままにします。</string>
     <string name="pc_drop_file">ファイル選択画面を開けませんでした。代わりに、ファイルをこのウィンドウにドロップしてください。</string>
     <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>

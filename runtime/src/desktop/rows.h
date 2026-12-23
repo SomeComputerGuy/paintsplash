@@ -21,6 +21,14 @@ void want(Wish wish);
 
 inline std::vector<std::string> on_off() { return {text("opt_off"), text("opt_on")}; }
 
+#ifdef __APPLE__
+inline std::string second_window_key() { return "fn+F10"; }
+inline std::string fullscreen_key() { return text("pc_fullscreen_mac"); }
+#else
+inline std::string second_window_key() { return "F10"; }
+inline std::string fullscreen_key() { return "F11"; }
+#endif
+
 inline Row heading(const char* name) { return {.kind = Row::Heading, .label = text(name)}; }
 inline Row title(const char* name) { return {.kind = Row::Title, .label = text(name)}; }
 

@@ -15,8 +15,9 @@
     <string name="pc_no_vulkan">Nessun driver grafico con Vulkan trovato. Installa o aggiorna il driver della tua scheda grafica, poi avvia di nuovo Paint Splash.</string>
     <string name="pc_no_code">Impossibile leggere il programma del gioco.</string>
     <string name="pc_fullscreen">Schermo intero</string>
+    <string name="pc_fullscreen_mac">Opzione+Invio</string>
     <string name="pc_two_windows">Seconda finestra per il GamePad</string>
-    <string name="pc_two_windows_hint">L\'immagine della TV e quella del GamePad hanno ciascuna una finestra. F10 fa lo stesso.</string>
+    <string name="pc_two_windows_hint">L\'immagine della TV e quella del GamePad hanno ciascuna una finestra. %1$s fa lo stesso.</string>
     <string name="pc_level_map_hint">Mostra una mappa del livello nella finestra del GamePad mentre giochi. Disattivato: l\'immagine del GamePad del gioco.</string>
     <string name="pc_cut_top">Ritagli nella finestra del gioco</string>
     <string name="pc_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è nella finestra del gioco. Disattivato: resta nella finestra del GamePad.</string>
@@ -45,7 +46,7 @@
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Tasti</string>
     <string name="pc_keys_hint">Quale tasto preme quale pulsante Wii U</string>
-    <string name="pc_keys_note">Scegli un pulsante Wii U, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano, così ogni pulsante mantiene un tasto. Esc apre sempre le impostazioni, F10 la seconda finestra, F11 lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
+    <string name="pc_keys_note">Scegli un pulsante Wii U, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano, così ogni pulsante mantiene un tasto. Esc apre sempre le impostazioni, %1$s la seconda finestra, %2$s lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
     <string name="pc_keys_press">Premi il tasto per %1$s (ora: %2$s).\n\nEsc o Annulla lo lascia com\'è.</string>
     <string name="pc_drop_file">Impossibile aprire il selettore dei file. Trascina invece il file su questa finestra.</string>
     <string name="pc_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
