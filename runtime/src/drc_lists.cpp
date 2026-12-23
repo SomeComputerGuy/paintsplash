@@ -25,9 +25,9 @@ constexpr Pose kThing[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f
                            {"InfoGrop", {-20, 18}}, {"l_Price", {0, 0}, {1.4f, 1.4f}}, {"SRTBar", {44, -14}}, {"pTxt", {38, 2}}};
 
 constexpr Pose kPlainRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_GalleryNew", {0, 22}}};
-constexpr Pose kCardRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_GalleryNew", {0, 22}}, {"l_ThmbCard", {8, 2}, {1.2f, 1.2f}}, {"l_ThmbEnemyCard", {8, 2}, {1.2f, 1.2f}}, {"pTxt", {26, 0}}};
+constexpr Pose kCardRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_GalleryNew", {0, 22}}, {"l_ThmbCard", {4, 2}, {1.15f, 1.15f}}, {"l_ThmbEnemyCard", {4, 2}, {1.15f, 1.15f}}, {"pTxt", {14, 0}, {0.96f, 0.96f}}};
 constexpr Pose kSongsRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_GalleryNew", {0, 22}}, {"l_ThmbSnd", {2, 0}, {1.1f, 1.1f}}, {"pTxt", {12, 0}}, {"pTxtSdw", {12, 0}}};
-constexpr Pose kArtRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_GalleryNew", {0, 22}}, {"l_ThmbArt", {6, 2}, {1.2f, 1.2f}}, {"pTxt", {22, 0}}};
+constexpr Pose kArtRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_GalleryNew", {0, 22}}, {"l_ThmbArt", {2, 2}, {1.15f, 1.15f}}, {"pTxt", {12, 0}, {0.96f, 0.96f}}};
 
 constexpr Drawing kSellingSheets[] = {{"PnlBg__MtBg", list_layout::selling_paper}};
 
