@@ -455,6 +455,7 @@ int run(int argc, char** argv) {
         }
         if (windows::shown()) {
             if (covered) stage.again();
+            else windows::look_for_cover();
             continue;
         }
         if (gfx::game_shown()) {

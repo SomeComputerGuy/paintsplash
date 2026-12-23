@@ -29,6 +29,7 @@ struct ANativeWindow {
     SDL_Window* sdl = nullptr;
 #ifdef __APPLE__
     SDL_MetalView view = nullptr;
+    std::atomic<bool> covered{false};
 #endif
     std::atomic<int> width{0}, height{0};
 };
@@ -55,6 +56,7 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
 }
 
 bool mailbox_never_tears() { return false; }
+bool covered(ANativeWindow* window) { return window->covered; }
 #else
 const char* vulkan_library() {
 #ifdef _WIN32
@@ -72,6 +74,7 @@ std::vector<const char*> instance_extensions() {
 }
 
 bool mailbox_never_tears() { return !strcmp(SDL_GetCurrentVideoDriver(), "wayland"); }
+bool covered(ANativeWindow*) { return false; }
 
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
     if (SDL_Vulkan_CreateSurface(window->sdl, instance, nullptr, surface)) return VK_SUCCESS;
@@ -356,6 +359,15 @@ void set_fullscreen(bool on) {
 float refresh_rate() {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay());
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
+}
+
+void look_for_cover() {
+#ifdef __APPLE__
+    for (ANativeWindow* w : {&g_game, &g_pad}) {
+        const bool covered = w->sdl && (SDL_GetWindowFlags(w->sdl) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED));
+        if (w->covered.exchange(covered) != covered && w == &g_game) LOG("[window] %s", covered ? "covered: the game goes on without it" : "seen again");
+    }
+#endif
 }
 
 SDL_Window* game() { return g_game.sdl; }

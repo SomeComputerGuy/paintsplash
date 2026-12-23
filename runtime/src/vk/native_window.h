@@ -21,6 +21,7 @@ namespace gfx::native_window {
 #ifdef __ANDROID__
 constexpr bool kHiddenBlocks = false, kCanTear = false;
 inline bool mailbox_never_tears() { return false; }
+inline bool covered(ANativeWindow*) { return false; }
 inline const char* vulkan_library() { return "libvulkan.so"; }
 inline std::vector<const char*> instance_extensions() { return {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME}; }
 inline VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
@@ -34,6 +35,7 @@ inline VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR&)
 #else
 constexpr bool kHiddenBlocks = true, kCanTear = true;
 bool mailbox_never_tears();
+bool covered(ANativeWindow* window);
 const char* vulkan_library();
 std::vector<const char*> instance_extensions();
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface);

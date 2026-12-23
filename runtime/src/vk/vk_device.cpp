@@ -1703,6 +1703,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 
 constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
 bool takes_picture(Swapchain& sc, uint64_t waitNs) {
+    if (native_window::covered(sc.window)) return false;
     if (!g_present_wait || !sc.fifo || !sc.shownId) return true;
     const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId, sc.covered ? 0 : waitNs);
     if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
