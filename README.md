@@ -11,7 +11,7 @@ phones with two displays or one. It is a static recompilation: the game's PowerP
 to ARM code (x86-64 code on Intel and AMD devices), the Wii U system libraries the game uses are
 reimplemented, and the graphics run on Vulkan.
 
-**Beta.** v0.3.1 is the current release. It is playable on the AYN Thor, the device it is developed
+**Beta.** v0.3.2 is the current release. It is playable on the AYN Thor, the device it is developed
 on, and has been played on Google Pixel phones (Pixel 10 and 11). Expect bugs.
 
 **No game files are included.** You need your own dump of the game. Nothing here helps you get one.
