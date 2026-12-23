@@ -69,6 +69,14 @@ void load(const std::string& file) {
         if (const size_t at = line.find('='); at != line.npos) g_values[line.substr(0, at)] = line.substr(at + 1);
 }
 
+void replace(const std::string& file) {
+    const std::string own = g_file;
+    load(file);
+    g_file = own;
+    std::erase_if(g_values, [](const auto& v) { return v.first.starts_with("start_") || v.first == "at_start" || v.first == "forget_shaders"; });
+    save();
+}
+
 void clear() {
     g_values.clear();
     save();

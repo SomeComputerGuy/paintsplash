@@ -44,4 +44,11 @@
     <string name="pc_keys_hint">Welche Taste welche Wii-U-Taste drückt</string>
     <string name="pc_keys_note">Wähle eine Wii-U-Taste und drücke dann die Taste dafür. Ist diese Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Esc öffnet immer die Einstellungen, F10 das zweite Fenster, F11 das Vollbild. In den Einstellungen gehen immer die Pfeiltasten, Enter und Esc, dazu die hier gewählten Tasten.</string>
     <string name="pc_keys_press">Drücke die Taste für %1$s (jetzt: %2$s).\n\nEsc oder Abbrechen lässt sie, wie sie ist.</string>
+    <string name="pc_drop_file">Die Dateiauswahl konnte nicht geöffnet werden. Ziehe die Datei stattdessen auf dieses Fenster.</string>
+    <string name="pc_not_deleted">Einige Dateien konnten nicht gelöscht werden. Versuche es noch einmal.</string>
+    <string name="backup_import_how">Wähle eine Sicherung (Paint Splash...zip), die hier oder mit Paint Splash auf Android erstellt wurde, oder ziehe sie auf dieses Fenster. Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin), auch aus Cemu, oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen.</string>
+    <string name="opt_remove_game_hint">Löscht, was Paint Splash aus deinem Spiel erstellt hat, und gibt den Platz frei. Dein Spielstand bleibt, und du kannst das Spiel wieder einrichten.</string>
+    <string name="remove_game_text">Das löscht, was Paint Splash aus deinem Spiel erstellt hat: die kopierten Spieldateien, den vorbereiteten Spielcode, deine Speicherstände und die Menügrafiken und Schriften aus dem Spiel.\n\nDein eigenes Archiv oder dein Spielordner wird nicht angerührt. Bleibt auch: dein Spielstand, Sicherungen, Einstellungen, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten.</string>
+    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ändere die Nummer, um ein Paket zu verschieben.</string>
+    <string name="packs_delete_confirm">Dieses Paket vom Computer löschen?</string>
 </resources>

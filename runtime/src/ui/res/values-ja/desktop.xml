@@ -44,4 +44,11 @@
     <string name="pc_keys_hint">キーとWii Uボタンの対応</string>
     <string name="pc_keys_note">Wii Uボタンを選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わるため、すべての操作にキーが残ります。Escは常に設定、F10は2つ目のウィンドウ、F11は全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
     <string name="pc_keys_press">%1$sに割り当てるキーを押してください（現在：%2$s）。\n\nEscかキャンセルでそのままにします。</string>
+    <string name="pc_drop_file">ファイル選択画面を開けませんでした。代わりに、ファイルをこのウィンドウにドロップしてください。</string>
+    <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
+    <string name="backup_import_how">ここやAndroid版Paint Splashで作ったバックアップ（Paint Splashで始まる.zip）を選ぶか、このウィンドウにドロップしてください。セーブデータ（data00.bin、pr.bin。Cemuのものも可）や途中セーブ（slot1–5.binと.png）のファイルも使えます。まとめて選んでください。</string>
+    <string name="opt_remove_game_hint">Paint Splashがゲームから作ったファイルを消して空き容量を増やします。セーブデータは残り、いつでも再セットアップできます。</string>
+    <string name="remove_game_text">Paint Splashがゲームから作ったデータ（コピーしたゲームファイル、準備したゲームコード、途中セーブ、ゲームから取り出したメニューの絵・フォント）を削除します。\n\nお手持ちのアーカイブやゲームのフォルダーはそのままです。ほかに残るもの：セーブデータ、バックアップ、設定、Modパック、シェーダーキャッシュ。\n\nゲームを終了してセットアップ画面に戻ります。あとから再びセットアップできます。</string>
+    <string name="packs_order_note">上から順に読み込み、同じ部分を変えるパックは下にある方が優先されます。番号を変えると並べ替えられます。</string>
+    <string name="packs_delete_confirm">このパックをパソコンから削除しますか？</string>
 </resources>

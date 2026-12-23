@@ -7,6 +7,7 @@
 
 #include "../ui/settings_view.h"
 #include "../ui/texts.h"
+#include "menu.h"
 #include "options.h"
 
 namespace desktop::menu {
@@ -15,6 +16,8 @@ using ui::Row;
 using ui::text;
 
 extern ui::SettingsView g_view;
+SDL_Window* window();
+void want(Wish wish);
 
 inline std::vector<std::string> on_off() { return {text("opt_off"), text("opt_on")}; }
 

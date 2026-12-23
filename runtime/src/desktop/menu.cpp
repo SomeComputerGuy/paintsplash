@@ -20,8 +20,10 @@
 #include "../ui/settings_view.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
+#include "chooser.h"
 #include "controls_menu.h"
 #include "desktop.h"
+#include "files_menu.h"
 #include "options.h"
 #include "rows.h"
 #include "sdl_painter.h"
@@ -56,6 +58,7 @@ struct Check {
     game_check::Result result;
 };
 
+std::vector<std::string> g_dropped;
 std::string g_game, g_folder, g_languages, g_pending;
 std::future<std::shared_ptr<const ui::GameArt>> g_loading;
 std::future<std::vector<ui::Peeker>> g_peekers;
@@ -134,7 +137,8 @@ Row reset_settings() {
 std::vector<Row> saves() {
     return {heading("opt_group_saving"), page("opt_page_states", "", states),
             choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
-            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false)};
+            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
+            files_menu::delete_save(), reset_settings()};
 }
 
 std::string scale_name(int percent, int lines) {
@@ -252,7 +256,8 @@ std::vector<Row> game() {
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
     return {heading("opt_group_text"), language, heading("opt_group_sound"), boost, heading("opt_group_files"),
-            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, heading("opt_group_delete"), reset_settings()};
+            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, heading("opt_group_delete"),
+            files_menu::remove_game()};
 }
 
 std::vector<Row> notes(const char* head, std::string_view words) {
@@ -405,6 +410,10 @@ void tell(const std::string& words) {
 
 bool is_open() { return g_window != nullptr; }
 
+SDL_Window* window() { return g_window; }
+
+void want(Wish wish) { g_wish = wish; }
+
 Wish event(const SDL_Event& e) {
     if (text_entry::event(e) || controls_menu::event(e)) return g_wish;
     const auto point = [&](float x, float y, bool down) {
@@ -419,6 +428,12 @@ Wish event(const SDL_Event& e) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (e.button.windowID == own && e.button.button == SDL_BUTTON_LEFT) point(e.button.x, e.button.y, e.button.down);
+        break;
+    case SDL_EVENT_DROP_FILE:
+        if (e.drop.windowID == own) g_dropped.push_back(e.drop.data);
+        break;
+    case SDL_EVENT_DROP_COMPLETE:
+        if (!g_dropped.empty()) files_menu::dropped(std::exchange(g_dropped, {}));
         break;
     case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
     case SDL_EVENT_KEY_DOWN:
@@ -492,6 +507,7 @@ Wish tick() {
     watch_results();
     show_check();
     controls_menu::tick();
+    files_menu::tick();
     if (g_view.bare && !g_view.asking()) g_leaving = true;
     if (g_pictures_open && std::all_of(g_pictures.begin(), g_pictures.end(), [](const auto& p) { return p.second.wait_for(std::chrono::seconds(0)) == std::future_status::ready; })) {
         g_pictures_open = false;
@@ -520,6 +536,8 @@ void close(bool back_to_game) {
     g_leaving = false;
     text_entry::close();
     controls_menu::reset();
+    files_menu::reset();
+    g_dropped.clear();
     g_painter.reset();
     if (g_renderer) SDL_DestroyRenderer(g_renderer);
     g_renderer = nullptr;

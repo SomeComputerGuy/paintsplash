@@ -44,4 +44,11 @@
     <string name="pc_keys_hint">Welke toets welke Wii U-knop indrukt</string>
     <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen, F10 het tweede venster, F11 het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
     <string name="pc_keys_press">Druk op de toets voor %1$s (nu: %2$s).\n\nMet Esc of Annuleren blijft het zoals het is.</string>
+    <string name="pc_drop_file">De bestandskiezer kon niet worden geopend. Sleep het bestand in plaats daarvan naar dit venster.</string>
+    <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
+    <string name="backup_import_how">Kies een back-up (Paint Splash...zip) die hier of met Paint Splash op Android is gemaakt, of sleep hem naar dit venster. Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin), ook uit Cemu, of slot1–5.bin en .png van save states. Kies ze samen.</string>
+    <string name="opt_remove_game_hint">Verwijdert wat Paint Splash van je spel heeft gemaakt en maakt die ruimte vrij. Je spel-save blijft en je kunt het spel opnieuw instellen.</string>
+    <string name="remove_game_text">Dit verwijdert wat Paint Splash van je spel heeft gemaakt: de gekopieerde spelbestanden, de voorbereide spelcode, je save states en de menuplaatjes en lettertypen uit het spel.\n\nJe eigen archief of spelmap blijft onaangeroerd. Blijft ook: je spel-save, back-ups, instellingen, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen.</string>
+    <string name="packs_order_note">Pakketten laden van boven naar beneden. Als twee pakketten hetzelfde veranderen, wint de onderste. Verander het nummer om een pakket te verplaatsen.</string>
+    <string name="packs_delete_confirm">Dit pakket van je computer verwijderen?</string>
 </resources>

@@ -75,6 +75,8 @@ struct SlotInfo {
     uint64_t bytes = 0;
     uint64_t save_key = 0, order = 0;
 };
+enum class Fit { Fits, OlderApp, NewerApp, OtherGame, Damaged };
+Fit fit(const std::string& file);
 SlotInfo slot_info(int slot);           // 1..kAllSlots
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
 void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);

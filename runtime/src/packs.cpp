@@ -447,7 +447,7 @@ uint64_t game_title(const std::string& gameDir, uint32_t crc) {
 
 void init(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
-    const std::string dir = parent(gameDir) + "/packs";
+    const std::string dir = config::packs_dir.empty() ? parent(gameDir) + "/packs" : config::packs_dir;
     std::string cfg = read_file(dir + "/enabled.txt");
     const bool taskPerf = task_perf_on(), skipFade = skip_fade_on();
     const std::string key = cfg + (taskPerf ? "\ncs-task-perf" : "") + (skipFade ? "\ncs-skip-fade" : "");

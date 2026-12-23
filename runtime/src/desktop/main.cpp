@@ -20,6 +20,7 @@
 #include "../savestate.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
+#include "backup.h"
 #include "desktop.h"
 #include "last_session.h"
 #include "menu.h"
@@ -191,6 +192,26 @@ int run(int argc, char** argv) {
         fs::create_directories(cache / "shaders", e);
         options::set("forget_shaders", 0);
     }
+    backup::use(data.string());
+    backup::finish();
+    std::vector<char*> again(argv, argv + argc + 1);
+    const auto forget_argument = [&] {
+        std::erase_if(again, [&](const char* s) { return s && !a.game.empty() && a.game == s; });
+        a.game.clear();
+    };
+    std::string news;
+    if (const std::string task = options::word("at_start"); !task.empty()) {
+        const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game({(cache / "code").string(), (cache / "menu").string(), (cache / "menu-figures").string()});
+        news = !done ? ui::text("pc_not_deleted") : save ? "" : ui::text("remove_game_done");
+        if (!done && save) menu::tell(news);
+        if (!save) forget_argument();
+        options::set("at_start", "");
+    }
+    fs::create_directories(data / "save", e);
+    fs::create_directories(cache / "code", e);
+    config::packs_dir = (data / "packs").string();
+    setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
+    setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
     if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     std::string software;
@@ -198,12 +219,11 @@ int run(int argc, char** argv) {
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
     std::string game = a.game.empty() ? kept_game(data) : fs::absolute(a.game, e).lexically_normal().string();
-    std::vector<char*> again(argv, argv + argc + 1);
     if (!of_game(game)) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
-        const std::string lost = a.game.empty() && game != (data / "game").string() ? ui::text("pc_not_found", {game}) : "";
+        const std::string lost = a.game.empty() && game != (data / "game").string() ? ui::text("pc_not_found", {game}) : news;
         if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
-        std::erase_if(again, [&](const char* s) { return s && !a.game.empty() && a.game == s; });
+        forget_argument();
     }
     const gameid::Build* build = build_of(game);
     const std::string release = release::name_of(gameid::dump_release(build->releaseId, gameid::title_id(game)));

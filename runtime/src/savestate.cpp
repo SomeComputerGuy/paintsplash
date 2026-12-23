@@ -1051,6 +1051,17 @@ void set_save_path(SavePath path) {
     g_save_path_setting = int(path);
 }
 
+Fit fit(const std::string& file) {
+    FullStateHeader h{};
+    FILE* f = fopen(file.c_str(), "rb");
+    if (!f) return Fit::Damaged;
+    const bool whole = fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, kPsMagic, 8);
+    fclose(f);
+    if (!whole) return Fit::Damaged;
+    if (h.version != kStreamVersion) return h.version < kStreamVersion ? Fit::OlderApp : Fit::NewerApp;
+    return h.game_id == game_id() ? Fit::Fits : Fit::OtherGame;
+}
+
 SlotInfo slot_info(int slot) {
     SlotInfo info;
     if (slot < 1 || slot > kAllSlots) return info;

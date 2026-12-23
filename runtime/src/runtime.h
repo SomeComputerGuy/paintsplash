@@ -202,6 +202,7 @@ extern std::string game_dir;   // extracted game root (contains code/, content/,
 extern std::string save_dir;   // host directory for save data
 extern std::string cache_dir;  // host directory for shader caches ("" = platform default)
 extern std::string code_dir;
+extern std::string packs_dir;
 }
 
 // ---- boot (main.cpp) ----

@@ -1,0 +1,19 @@
+#pragma once
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "../ui/settings_view.h"
+
+namespace desktop::files_menu {
+
+ui::Row back_up();
+ui::Row restore();
+ui::Row delete_save();
+ui::Row remove_game();
+void dropped(const std::vector<std::string>& files);
+void work(const char* status, std::function<std::function<void()>()> job);
+void tick();
+void reset();
+
+}  // namespace desktop::files_menu
