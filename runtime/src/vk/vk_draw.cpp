@@ -5479,7 +5479,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // a HUD draw into the TV picture: its coverage too (hud_coverage_begin)
     bool hudCov = false;
     uint32_t covSlot = 0;
-    if (g_cov_frame == R.frame && g_cov_valid && colors[0] == g_cov_target) {
+    if (g_cov_frame == R.frame && g_cov_valid && g_cov_target && colors[0] == g_cov_target) {
         bool alone = true;
         for (int i = 1; i < 8 && !off_tv_drawn(); i++) alone = alone && !colors[i];
         if (alone && ps->mod && g_slow_pipelines.on() && unfinished(ps->mod)) {
