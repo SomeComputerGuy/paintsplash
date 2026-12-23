@@ -2033,6 +2033,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         drcDisplay.show(pad == Pictures.SECOND ? second : pad == Pictures.TV ? tv : null, art == Pictures.SECOND ? second : art == Pictures.TV ? tv : null,
                 split ? padPlace : null, pad == Pictures.BELOW);
         if (!pictures.equals(was)) tvShown();
+        watchFaceDown();
     }
 
     private boolean oneDisplay, offTv, padShown;
@@ -2485,7 +2486,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void keepScreenOn() {
-        boolean on = resumed && menusOpen == 0;
+        boolean lying = faceDown != null && faceDown.down(), on = lying || resumed && menusOpen == 0;
+        for (android.app.Dialog d : openDialogs)
+            if (d.getWindow() != null) d.getWindow().setFlags(lying ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (drcDisplay != null) drcDisplay.setKeepScreenOn(on);
         if (tvOutput != null) tvOutput.setKeepScreenOn(on);
@@ -2563,9 +2566,40 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         userLeaves = true;
     }
 
+    private boolean atFront;
+    private FaceDown faceDown;
+
+    boolean faceDownOffered() {
+        if (faceDown == null) faceDown = new FaceDown(this, down -> {
+            if (!atFront) return;
+            if (down) leaveGame();
+            else backToGame();
+        });
+        return faceDown.possible();
+    }
+
+    void setFaceDown(boolean on) {
+        prefs.edit().putBoolean("face_down", on).apply();
+        watchFaceDown();
+    }
+
+    private void watchFaceDown() {
+        boolean here = atFront && started && !tv && !tvOut && prefs.getBoolean("face_down", false) && secondDisplay() == null && tvDisplay() == null
+                && !tvOutput.elsewhere() && (padHost == null || !padHost.connected() && !padHost.screenConnected());
+        if (faceDown == null && !here) return;
+        faceDownOffered();
+        faceDown.run(here);
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        atFront = false;
+        watchFaceDown();
+        leaveGame();
+    }
+
+    private void leaveGame() {
         resumed = false;
         keyHandler.removeCallbacks(awayCheck);
         setAway(false);
@@ -2579,7 +2613,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!isChangingConfigurations()) SetupMusic.stop(this, false);
         if (started) Native.setPaused(true);
         if (started && (Native.saveWriting() || Native.stateWritesPending() != 0)) WorkService.keepForLastSession(this);
-        if (userLeaves || !getSystemService(android.os.PowerManager.class).isInteractive()) settingsForReturn();
+        if (userLeaves || !getSystemService(android.os.PowerManager.class).isInteractive() || atFront) settingsForReturn();
         userLeaves = false;
         if (rumble != null) rumble.stop();
     }
@@ -2619,6 +2653,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onResume() {
         super.onResume();
+        atFront = true;
+        backToGame();
+        watchFaceDown();
+    }
+
+    private void backToGame() {
         resumed = true;
         if (pointer.runs()) runPointer();
         leaveSaved = false;

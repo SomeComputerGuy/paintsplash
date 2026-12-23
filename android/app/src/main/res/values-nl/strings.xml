@@ -153,6 +153,8 @@
     <string name="opt_on">AAN</string>
     <string name="opt_page_touch">Aanraking</string>
     <string name="opt_page_touch_hint">Indeling, grootte, sticks</string>
+    <string name="opt_face_down">Ondersteboven = pauze</string>
+    <string name="opt_face_down_hint">Ligt het apparaat met het scherm naar beneden, dan pauzeert het spel en gaat het scherm uit. Pak het op om verder te gaan. Doet niets zolang er een tv of ander scherm is aangesloten.</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Instellen, knoppen</string>
     <string name="opt_page_res">Resolutie</string>

@@ -153,6 +153,8 @@
     <string name="opt_on">LIGADO</string>
     <string name="opt_page_touch">Toque</string>
     <string name="opt_page_touch_hint">Disposição, tamanho, sticks</string>
+    <string name="opt_face_down">Virado para baixo = pausa</string>
+    <string name="opt_face_down_hint">Com o dispositivo pousado de ecrã para baixo, o jogo fica em pausa e o ecrã desliga-se. Pega nele para continuar. Não faz nada enquanto houver uma TV ou outro ecrã ligado.</string>
     <string name="opt_page_controller">Comando</string>
     <string name="opt_page_controller_hint">Configurar, botões</string>
     <string name="opt_page_res">Resolução</string>

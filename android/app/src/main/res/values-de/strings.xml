@@ -157,6 +157,8 @@
     <string name="opt_on">AN</string>
     <string name="opt_page_touch">Touch</string>
     <string name="opt_page_touch_hint">Layout, Größe, Sticks</string>
+    <string name="opt_face_down">Umgedreht hinlegen = Pause</string>
+    <string name="opt_face_down_hint">Liegt das Gerät mit dem Bildschirm nach unten, pausiert das Spiel und der Bildschirm geht aus. Heb es auf, um weiterzuspielen. Ohne Wirkung, solange ein Fernseher oder ein anderer Bildschirm verbunden ist.</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Einrichten, Tasten</string>
     <string name="opt_page_res">Auflösung</string>

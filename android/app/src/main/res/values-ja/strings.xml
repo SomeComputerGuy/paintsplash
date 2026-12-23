@@ -157,6 +157,8 @@
     <string name="opt_on">オン</string>
     <string name="opt_page_touch">タッチ</string>
     <string name="opt_page_touch_hint">配置、大きさ、スティック</string>
+    <string name="opt_face_down">裏返すとポーズ</string>
+    <string name="opt_face_down_hint">画面を下にして置くと、ゲームがポーズして画面が消えます。持ち上げると続きから遊べます。テレビや別の画面をつないでいる間は働きません。</string>
     <string name="opt_page_controller">コントローラー</string>
     <string name="opt_page_controller_hint">設定、ボタン割り当て</string>
     <string name="opt_page_res">解像度</string>

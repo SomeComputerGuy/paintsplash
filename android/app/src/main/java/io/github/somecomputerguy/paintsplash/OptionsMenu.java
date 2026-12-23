@@ -1718,6 +1718,7 @@ final class OptionsMenu extends Dialog {
             if (!touchLive()) dimLast();
         }
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
+        if (!a.tv && a.faceDownOffered()) toggle(R.string.opt_face_down, R.string.opt_face_down_hint, a.prefs.getBoolean("face_down", false), a::setFaceDown);
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }

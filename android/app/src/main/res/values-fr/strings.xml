@@ -157,6 +157,8 @@
     <string name="opt_on">OUI</string>
     <string name="opt_page_touch">Tactile</string>
     <string name="opt_page_touch_hint">Disposition, taille, sticks</string>
+    <string name="opt_face_down">Face contre table = pause</string>
+    <string name="opt_face_down_hint">Quand l\'appareil est posé écran vers le bas, le jeu se met en pause et l\'écran s\'éteint. Soulevez-le pour continuer. Sans effet tant qu\'une télé ou un autre écran est connecté.</string>
     <string name="opt_page_controller">Manette</string>
     <string name="opt_page_controller_hint">Configuration, boutons</string>
     <string name="opt_page_res">Résolution</string>
