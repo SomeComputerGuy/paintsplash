@@ -35,6 +35,37 @@ bl import.drc_talk.Speaker
 mtlr r12
 lwz r11, 0x84(r31)
 blr
+_CardViewsRowScrolls:
+mflr r9
+bl import.drc_cards.RowCards
+mtlr r9
+cmpw r6, r5
+blr
+_CardViewsRowPiles:
+mflr r9
+bl import.drc_cards.RowCards
+mtlr r9
+addi r5, r5, 1
+cmpw r8, r5
+blr
+_CardViewsRowMiddle:
+mflr r9
+bl import.drc_cards.RowCards
+mtlr r9
+cmpw r27, r5
+blr
+_CardViewsRowDealt:
+mflr r9
+bl import.drc_cards.RowCards
+mtlr r9
+cmpw r0, r5
+blr
+_CardViewsRowAdded:
+mflr r9
+bl import.drc_cards.RowCards
+mtlr r9
+cmpw r3, r5
+blr
 [ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02630E08 = bla _CardViewsLayout
@@ -42,6 +73,11 @@ moduleMatches = 0x7467d6cf
 0x02424874 = bla _CardViewsCard
 0x02162724 = bla _CardViewsActor
 0x0225D1E4 = bla _CardViewsSpeaker
+0x024274B0 = bla _CardViewsRowScrolls
+0x02427A54 = bla _CardViewsRowPiles
+0x02426D5C = bla _CardViewsRowMiddle
+0x0242CA68 = bla _CardViewsRowDealt
+0x0242CBA8 = bla _CardViewsRowAdded
 0x0242115C = bla import.drc_cards.StatusFloor
 0x024200A8 = bla import.drc_cards.StatusRows
 0x024201CC = li r4, 15
@@ -66,6 +102,11 @@ moduleMatches = 0xca6b9a52
 0x02424950 = bla _CardViewsCard
 0x02162738 = bla _CardViewsActor
 0x0225D270 = bla _CardViewsSpeaker
+0x0242758C = bla _CardViewsRowScrolls
+0x02427B30 = bla _CardViewsRowPiles
+0x02426E38 = bla _CardViewsRowMiddle
+0x0242CB44 = bla _CardViewsRowDealt
+0x0242CC84 = bla _CardViewsRowAdded
 0x02421238 = bla import.drc_cards.StatusFloor
 0x02420184 = bla import.drc_cards.StatusRows
 0x024202A8 = li r4, 15

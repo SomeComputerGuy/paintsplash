@@ -32,6 +32,7 @@ float g_opened = 0, g_width = 0, g_height = 0;
 View g_view = View::Menu;
 bool g_active = false, g_whole = false;
 Scale g_part, g_card, g_backdrop;
+int g_row_cards = 7;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 const char* text(uint32_t p) { return ok(p) ? (const char*)ppc_ptr(p) : ""; }
@@ -50,6 +51,16 @@ Menu menu() {
     if (!ok(front)) return {true};
     const bool cards = ld32(front + 8) == kCardPage && !ld8(pages + 0x24);
     return {true, front - 0xC, cards ? front - 0xC : 0};
+}
+
+void set_row(View view) {
+    static const release::Data kStep{0x10130FE8}, kLeft{0x10046598}, kRight{0x100465A0};
+    const Scale card = card_layout::card(view, g_width, g_height), part = card_layout::part(g_width, g_height);
+    const card_layout::Row row = card_layout::row(view == View::Menu ? card.x / part.x : 1);
+    stf32(kStep, row.step);
+    stf32(kLeft, -row.edge);
+    stf32(kRight, row.edge);
+    g_row_cards = row.cards;
 }
 
 float extra() { return g_active && g_part.y < 1 ? card_layout::extra_height(g_part) : 0; }
@@ -157,6 +168,7 @@ float on_swap(bool on, float width, float height) {
     if (wanted) g_view = in_menu ? View::Menu : View::Battle;
     g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
+    set_row(wanted ? g_view : View::Battle);
     if (cards) {
         const Point bin = card_layout::below_top_bar(g_part, kBin);
         stf32(cards + kBinAt, bin.x);
@@ -211,6 +223,8 @@ HLE(drc_cards, Drag) {
     stf32(c->r[4], ldf32(drag + 0xC));
     stf32(c->r[5], y);
 }
+
+HLE(drc_cards, RowCards) { c->r[5] = g_row_cards; }
 
 HLE(drc_cards, Window) {
     c->r[6] = 3;

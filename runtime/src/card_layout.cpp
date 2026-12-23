@@ -8,7 +8,7 @@ namespace card_layout {
 namespace {
 constexpr float kTableHalfHeight = 240 * 1.04f, kTableBelow = 8;
 constexpr int kPatternRows = 51;
-constexpr float kLargestCard = 1.2f, kCardGrowth = 0.35f;
+constexpr float kLargestCard = 1.54f, kCardStep = 159.72f, kHalfCard = 82.36f, kRowEdge = 500, kBeside = 16;
 
 Scale room(float width, float height) {
     if (!(width > 0) || !(height > 0)) return {};
@@ -62,8 +62,13 @@ Scale window(Scale part, float largest) {
 
 Scale card(View view, float width, float height) {
     Scale r = room(width, height);
-    float size = view == View::Menu ? std::min(1 + kCardGrowth * (r.y - 1), kLargestCard) : 1;
+    float size = view == View::Menu ? std::min(r.y, kLargestCard) : 1;
     return {size / r.x, size / r.y};
+}
+
+Row row(float size) {
+    const float step = kCardStep * size, edge = std::min(kRowEdge, kHalfWidth - kBeside - kHalfCard * size);
+    return {step, edge, 1 + (int)(2 * edge / step)};
 }
 
 Scale backdrop(float width, float height) {

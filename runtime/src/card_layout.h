@@ -23,6 +23,11 @@ inline constexpr float kGameAspect = 16.0f / 9.0f;
 Scale part(float width, float height);
 Scale window(Scale part, float largest);
 Scale card(View view, float width, float height);
+struct Row {
+    float step, edge;
+    int cards;
+};
+Row row(float size);
 Scale backdrop(float width, float height);
 Point place(Scale part, Point p);
 Point place_in_top_bar(Scale part, Point p);
