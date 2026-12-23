@@ -2275,7 +2275,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     VkResult r;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        r = vkAcquireNextImageKHR(R.device, g_sc.sc, paced ? 0 : 100 * 1000000ull,
+        r = vkAcquireNextImageKHR(R.device, g_sc.sc, !paced ? 100 * 1000000ull : native_window::mailbox_never_tears() ? 2 * 1000000ull : 0,
                                   ps.acquire, VK_NULL_HANDLE, &idx);  // (Fast Forward: as present_frame)
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_TIMEOUT || r == VK_NOT_READY || r < 0) {
