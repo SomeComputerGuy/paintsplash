@@ -79,11 +79,11 @@ void want(bool on) {
 
 void on_swap() {
     static unsigned loads = 0;
-    static bool started = false;
+    static bool started = false, loaded = false;
     static int seen = -1;
     if (unsigned n = ss::load_count(); n != loads) {
         loads = n;
-        started = true;
+        started = loaded = true;
     }
     const bool on = g_want.load(std::memory_order_relaxed);
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0, scenes = ld32(kScenes);
@@ -103,8 +103,12 @@ void on_swap() {
         return;
     }
     const bool half = on && now == kOurs && (state & game_state::kTitle) && ld32(scenes + 0x108) == drawing(scenes, "simple");
-    if (!half && (on ? now : now != kOurs)) return;
-    if (!can_switch(state, on) || std::chrono::steady_clock::now() - g_changed.load() < kSettle) return;
+    if (!half && (on ? now : now != kOurs)) {
+        loaded = false;
+        return;
+    }
+    if ((state & game_state::kBattle) && !can_switch(state, on)) loaded = false;
+    if (!loaded && (!can_switch(state, on) || std::chrono::steady_clock::now() - g_changed.load() < kSettle)) return;
     const uint8_t next = on ? kOurs : players_choice();
     const uint32_t to = drawing(scenes, next ? "drc" : "simple");
     if (!to) return;
@@ -113,6 +117,7 @@ void on_swap() {
     if (!next && (state & game_state::kTitle)) st8(to + kTvOnGamePad, 1);
     st32(scenes + 0x108, to);
     seen = next;
+    loaded = false;
     LOG("[one picture] %s", on ? "on" : next ? "off, the game's own setting stays on" : "off");
 }
 
