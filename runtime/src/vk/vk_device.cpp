@@ -2,10 +2,9 @@
 // Android window, clears, copies and debug image dumps. Counterpart of gfx/metal_main.mm.
 #include "vk.h"
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) && defined(__ANDROID__)
 #include <adrenotools/driver.h>
 #endif
-#include <android/native_window.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
 #include <zlib.h>
@@ -28,6 +27,7 @@
 #include "card_layout.h"
 #include "cut_top.h"
 #include "drc_arrival.h"
+#include "native_window.h"
 #include "first_picture.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
@@ -999,7 +999,7 @@ namespace { ANativeWindow* present_window_snapshot(); ANativeWindow* drc_window_
 
 static void load_vulkan() {
     void* lib = nullptr;
-#if defined(__aarch64__)
+#if defined(__aarch64__) && defined(__ANDROID__)
     const char* dir = getenv("PAINTSPLASH_GPU_DRIVER_DIR");
     const char* name = getenv("PAINTSPLASH_GPU_DRIVER_LIB");
     const char* hooks = getenv("PAINTSPLASH_GPU_HOOK_DIR");
@@ -1010,7 +1010,7 @@ static void load_vulkan() {
         LOG("[vk] GPU driver %s%s: %s", dir, name, lib ? "loading" : "could not be loaded, using the system driver");
     }
 #endif
-    if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) lib = dlopen(native_window::vulkan_library(), RTLD_NOW | RTLD_LOCAL);
     auto gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : nullptr;
     if (!gipa) fatal("Vulkan is not available");
     volkInitializeCustom(gipa);
@@ -1070,11 +1070,11 @@ static bool open_device() {
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "Paint Splash";
     app.apiVersion = VK_API_VERSION_1_1;
-    const char* instExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+    const std::vector<const char*> instExts = native_window::instance_extensions();
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
-    ici.enabledExtensionCount = 2;
-    ici.ppEnabledExtensionNames = instExts;
+    ici.enabledExtensionCount = (uint32_t)instExts.size();
+    ici.ppEnabledExtensionNames = instExts.data();
     const char* layer = "VK_LAYER_KHRONOS_validation";
     if (getenv("PAINTSPLASH_VK_VALIDATION")) {
         ici.enabledLayerCount = 1;
@@ -1096,9 +1096,7 @@ static bool open_device() {
     vkEnumeratePhysicalDevices(R.instance, &n, pds.data());
     VkSurfaceKHR probeSurface = VK_NULL_HANDLE;
     if (ANativeWindow* presentWindow = present_window_snapshot()) {
-        VkAndroidSurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-        sci.window = presentWindow;
-        if (vkCreateAndroidSurfaceKHR(R.instance, &sci, nullptr, &probeSurface) != VK_SUCCESS) {
+        if (native_window::create_surface(R.instance, presentWindow, &probeSurface) != VK_SUCCESS) {
             probeSurface = VK_NULL_HANDLE;
             LOG("[vk] probe surface creation failed: present support untested, the first graphics queue is accepted");
         }
@@ -1106,9 +1104,7 @@ static bool open_device() {
     }
     VkSurfaceKHR drcProbeSurface = VK_NULL_HANDLE;
     if (ANativeWindow* drcWindow = drc_window_snapshot()) {
-        VkAndroidSurfaceCreateInfoKHR dsci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-        dsci.window = drcWindow;
-        if (vkCreateAndroidSurfaceKHR(R.instance, &dsci, nullptr, &drcProbeSurface) != VK_SUCCESS) {
+        if (native_window::create_surface(R.instance, drcWindow, &drcProbeSurface) != VK_SUCCESS) {
             drcProbeSurface = VK_NULL_HANDLE;
             LOG("[vk] GamePad probe surface creation failed: its present support is untested");
         }
@@ -1541,9 +1537,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         sc.sc = VK_NULL_HANDLE;
     }
     if (!sc.surface) {
-        VkAndroidSurfaceCreateInfoKHR si{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
-        si.window = sc.window;
-        if (vkCreateAndroidSurfaceKHR(R.instance, &si, nullptr, &sc.surface) != VK_SUCCESS) { retireOld(); return false; }
+        if (native_window::create_surface(R.instance, sc.window, &sc.surface) != VK_SUCCESS) { retireOld(); return false; }
         VkBool32 ok = VK_FALSE;
         vkGetPhysicalDeviceSurfaceSupportKHR(R.pd, R.queueFamily, sc.surface, &ok);
         if (!ok) LOG("[vk] warning: queue family %u reports no present support", R.queueFamily);
@@ -1564,7 +1558,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             break;
         }
     // the window's size in its current orientation; the compositor applies any rotation
-    VkExtent2D ext{(uint32_t)ANativeWindow_getWidth(sc.window), (uint32_t)ANativeWindow_getHeight(sc.window)};
+    VkExtent2D ext = native_window::extent(sc.window, caps);
     if (!ext.width || !ext.height) { retireOld(); return false; }
     vkGetPhysicalDeviceSurfacePresentModesKHR(R.pd, sc.surface, &n, nullptr);
     std::vector<VkPresentModeKHR> modes(n);

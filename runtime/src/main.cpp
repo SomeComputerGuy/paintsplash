@@ -16,6 +16,8 @@
 
 #ifdef __ANDROID__
 #include <android/log.h>
+#endif
+#ifdef ENABLE_VULKAN
 namespace gfx {
 const char* driver_info();  // vk/vk_window.h
 const char* gpu_name();
@@ -111,7 +113,7 @@ int run_place(char* buf, int cap) {
 void crash_log_details() {
     char buf[512];
     int n;
-#ifdef __ANDROID__
+#ifdef ENABLE_VULKAN
     // the GPU and its driver: many crashes are in a driver
     n = snprintf(buf, sizeof buf, "  GPU %s, driver %s\n", gfx::gpu_name(), gfx::driver_info());
     crash_write(buf, std::min<int>(n, sizeof buf - 1));
@@ -351,7 +353,7 @@ void start_game_thread() {
     }).detach();
 }
 
-#ifndef __ANDROID__
+#ifdef __APPLE__
 int main(int argc, char** argv) {
     bool warm_shaders = false;
     for (int i = 1; i < argc; i++) {

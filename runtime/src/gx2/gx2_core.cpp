@@ -40,7 +40,7 @@
 
 using namespace Latte;
 
-#ifdef __ANDROID__
+#ifdef ENABLE_VULKAN
 #include "../vk/vk_window.h"
 namespace gfx::rp {  // 60 fps (generated), vk/reproj.cpp
 bool enabled();
@@ -522,7 +522,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         }
         break;
     }
-#ifdef __ANDROID__
+#ifdef ENABLE_VULKAN
     case OP_FRAMEGEN_CAMERA:
         if (n * 4 == sizeof(scene_camera::View)) {
             scene_camera::View v;
@@ -532,7 +532,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
 #endif
     case OP_SWAP:
-#ifdef __ANDROID__
+#ifdef ENABLE_VULKAN
         gfx::set_drc_spread(n ? u32_as_f32(p[0]) : 0, n > 4 && p[4]);
         if (n > 3) {
             const float cover = u32_as_f32(p[1]);
@@ -990,7 +990,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     cut_top::on_swap(c);
     game_state::on_swap();
     one_picture::on_swap();
-#ifdef __ANDROID__
+#ifdef ENABLE_VULKAN
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();

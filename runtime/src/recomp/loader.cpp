@@ -339,8 +339,12 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     long tAnalyze = ms();
 
     static Resolver res;
+#ifdef __ANDROID__
     Dl_info info;
     if (!dladdr((void*)&load_game_code, &info) || !(res.self = dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD))) {
+#else
+    if (!(res.self = dlopen(nullptr, RTLD_NOW))) {
+#endif
         err = "cannot find the runtime library";
         return false;
     }
