@@ -28,9 +28,10 @@ final class LevelHud {
     private static final int VERSION = 1, STEPS = 9, KEPT = 3;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
-    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", SAVE = "SavePin_Head", BONUS = "Bln.19";
-    private static final String FIGURE_KINDS = "gyspwm";
-    private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0013"}};
+    private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", CARDS = "Cards", CUTTER = "CutTool", MUSHROOM = "PnlImgC_Knk2", SAVE = "SavePin_Head", BONUS = "Bln.19";
+    private static final String FIGURE_KINDS = "gyspwmlridoxb";
+    private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0013"},
+            {"Character/Npc/LUG_Drive.Default", "Pera_Albedo.0005"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0006"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0046"}, {"Character/Npc/KNP_Town.Violet", "Pera_Albedo.0001"}, {"Character/Npc/LTKNP.Default", "Pera_Albedo.0027"}, {"Paperyze/PeraCutTool", CUTTER}, {"Panel/panel_tex", MUSHROOM}};
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -760,7 +761,7 @@ final class LevelHud {
         want.add(new String[] {"Cmn/IconInfo", FRAME});
         for (String t : new String[] {NOTE, BOOK}) want.add(new String[] {"ItemIcon/ItemIcon", t});
         want.add(new String[] {"Pnl/PNL_Fld", CARD});
-        want.add(new String[] {"Fld/" + newIcon(gameDir, language), NEW});
+        want.add(new String[] {"Fld/" + spoken(gameDir, UI + "Fld", "CheckIcon", language), NEW});
         for (String l : LAYERS) want.add(new String[] {"WorldTran/" + code + "_" + l, code + "_" + l});
         Set<String[]> figures = new LinkedHashSet<>();
         for (LevelMap.Room r : s.map.rooms) {
@@ -772,23 +773,25 @@ final class LevelHud {
         want.add(new String[] {"WorldTran/" + paper, paper});
         String[] file = new String[want.size()], texture = new String[file.length], paths = new String[file.length];
         for (int i = 0; i < file.length; i++) {
-            file[i] = (want.get(i)[0].startsWith("Character/") ? "Graphics/" : UI) + want.get(i)[0];
-            texture[i] = want.get(i)[1];
+            String f = want.get(i)[0];
+            file[i] = f.startsWith("Panel/") ? "Graphics/Panel/" + spoken(gameDir, "Graphics/Panel", f.substring(6), language) : (f.startsWith("Character/") ? "Graphics/" : UI) + f;
+            texture[i] = named(want.get(i));
             paths[i] = gameDir + "/content/" + file[i] + ".bfres.lz";
         }
         String source = GameIcons.sourceKey(paths);
         if (!source.equals(GameIcons.marker(dir)) || !whole(dir, paths, texture)) {
             Backup.deleteTree(dir);
-            if (!dir.mkdirs() || Native.extractUiTextures(gameDir, dir.getAbsolutePath(), file, texture) == 0) return null;
+            if (!dir.mkdirs() || !extract(gameDir, dir, file, texture)) return null;
             if (whole(dir, paths, texture)) GameIcons.mark(dir, source);
         }
         for (String t : texture)
             if (!t.startsWith(code + "_") && !t.equals(paper)) {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
-                if (b == null && (t.startsWith("Pera_Albedo") || t.equals(CARD) || t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
+                if (b == null && (t.contains("/") || t.equals(CUTTER) || t.equals(MUSHROOM) || t.equals(CARD) || t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
                 if (b == null) return null;
-                s.art.put(t, trim(t.equals(HEART) ? heart(b) : b));
+                s.art.put(t, trim(t.equals(HEART) ? heart(b) : t.equals(CUTTER) ? edged(cutter(b), b.getWidth() / 20f) : t.equals(MUSHROOM) ? edged(b, b.getHeight() / 22f) : b));
             }
+        if (s.art.containsKey(CARD)) s.art.put(CARDS, trim(fan(s.art.get(CARD), 2)));
         boolean cards = s.art.containsKey(CARD);
         if ((cards || s.art.containsKey(NOTE)) && s.art.containsKey(BOOK)) {
             s.note = new Round(s.art.get(FRAME), cards ? shaded(fan(s.art.get(CARD), 3)) : s.art.get(NOTE), cards);
@@ -803,12 +806,33 @@ final class LevelHud {
         return true;
     }
 
-    private static String newIcon(String gameDir, String language) {
-        String[] all = new File(gameDir, "content/" + UI + "Fld").list();
-        String any = "CheckIcon";
+    private static String named(String[] figure) {
+        String file = figure[0];
+        return file.startsWith("Character/") ? file.substring(file.lastIndexOf('/') + 1) + "/" + figure[1] : figure[1];
+    }
+
+    private static boolean extract(String gameDir, File dir, String[] file, String[] texture) {
+        Map<File, List<Integer>> folders = new LinkedHashMap<>();
+        for (int i = 0; i < file.length; i++) folders.computeIfAbsent(new File(dir, texture[i]).getParentFile(), k -> new ArrayList<>()).add(i);
+        int n = 0;
+        for (Map.Entry<File, List<Integer>> f : folders.entrySet()) {
+            f.getKey().mkdirs();
+            List<String> from = new ArrayList<>(), name = new ArrayList<>();
+            for (int i : f.getValue()) {
+                from.add(file[i]);
+                name.add(texture[i].substring(texture[i].indexOf('/') + 1));
+            }
+            n += Native.extractUiTextures(gameDir, f.getKey().getAbsolutePath(), from.toArray(new String[0]), name.toArray(new String[0]));
+        }
+        return n > 0;
+    }
+
+    private static String spoken(String gameDir, String folder, String name, String language) {
+        String[] all = new File(gameDir, "content/" + folder).list();
+        String any = name;
         if (all != null)
             for (String f : all) {
-                if (!f.startsWith("CheckIcon.")) continue;
+                if (!f.startsWith(name + ".")) continue;
                 any = f.substring(0, f.length() - ".bfres.lz".length());
                 if (any.endsWith("_" + language)) return any;
             }
@@ -845,6 +869,21 @@ final class LevelHud {
         c.drawBitmap(small, null, new RectF(1.5f * k, 2 * k, size + 1.5f * k, size + 2 * k), p);
         c.drawBitmap(b, 0, 0, null);
         return out;
+    }
+
+    private static Bitmap cutter(Bitmap halves) {
+        int w = halves.getWidth(), h = halves.getHeight() / 2, size = 3 * w / 2;
+        float k = w / 128f, m = size / 2f;
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        for (int i = 1; i >= 0; i--) {
+            c.save();
+            c.rotate(i == 1 ? -85 : -45, m, m);
+            c.drawBitmap(halves, new Rect(0, h * i, w, h * (i + 1)), new RectF(m - 76 * k, m + (18 * i - 41) * k, m + 52 * k, m + (18 * i + 23) * k), p);
+            c.restore();
+        }
+        return b;
     }
 
     private static Bitmap edged(Bitmap b, float edge) {
@@ -2030,7 +2069,8 @@ final class LevelHud {
 
     private String sign(char kind) {
         String[] figure = figure(kind);
-        return figure == null ? toad(kind) : scene.art.containsKey(figure[1]) ? figure[1] : null;
+        String icon = kind == 'c' ? CARDS : figure == null ? toad(kind) : named(figure);
+        return scene.art.containsKey(icon) ? icon : null;
     }
 
     private boolean sought(LevelMap.Room r) {

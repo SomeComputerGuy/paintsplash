@@ -520,10 +520,20 @@ constexpr Key kKeyPeople[] = {
     {"Fld_TN_BlueArea", "KNP08", "!gf_ext_tn_checkbreakbridge !gf_tn_checkbluestar !gf_ext_rb_bridgekinopio_movetown !gf_tn_postofficeknp_flg"},
     {"Fld_TN_YellowArea", "KNP02", "!gf_tn_clerkknp_flg"},
     {"Fld_TN_YellowArea", "TN_S_KNP", "gf_ext_g2_finished_minikinopio !gf_ext_tn_chibiredrescuecomplete"},
+    {"Fld_TN_YellowArea", "TN_RCKGrandCaptain", "gf_wm_t1_to_r1 !gf_ext_gb_finished_redrescue", 'r'},
+    {"Fld_TN_YellowArea", "TN_KiritoriKNP", "gs_tn_kiritoriknpstate=1", 'x'},
+    {"Fld_TN_Shop", "Clerk_KNP", "gf_tn_clerkknp_flg", 'c'},
+    {"Fld_TN_StoreRoom", "Director_KNP", "gf_tn_directorknp_flg !gf_tn_galleryopen_flg"},
+    {"Fld_TN_StoreRoom", "Instructor_KNP", "gs_tn_openingseq_flg=8-255", 'i'},
+    {"Fld_TN_GalleryHall", "Director_KNP", "gf_tn_galleryopen_flg", 'd'},
     {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=1"},
     {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=2-255", 'w'},
+    {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_postofficeknp_flg", 'o'},
     {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg"},
     {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
+    {"Fld_RB_TowerGate", "KKNP_R", "gs_rb_kknp_rd_status_flg=2"},
+    {"Fld_RB_TowerGate", "KKNP_Y", "gs_rb_kknp_yl_status_flg=2"},
+    {"Fld_RB_TowerGate", "KKNP_B", "gs_rb_kknp_bl_status_flg=2"},
     {"Fld_R1_RollGround", "KNP_01", "gf_r1_heistamp_flg gf_ext_tn_cafekinopio_talk !gf_ext_tn_r1_cafekinopio_swap"},
     {"Fld_R1_StairsKinopio", "RescueRCKPinkCaptain", "@pink0 | @pink* !gf_r1_stairskinopio_flg"},
     {"Fld_R2_KinopioPants", "KNP_RED_Nude_KP", "gs_r2_rescuekinopio_flg=0"},
@@ -543,6 +553,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_Y4_ParasolKinopio", "CafeKinopio", "gs_y4_cafekinopiostate=1"},
     {"Fld_Y4_SilentZone", "CafeKinopio", "gs_y4_cafekinopiopartystate=2"},
     {"Fld_B2_SeaFestival", "KNP_MC", "gs_b2_knp_searchout_game_flg=0-1 | gs_b2_knp_searchout_game_flg=2 gs_b2_knp01_searchout_state_flg=3 gs_b2_knp02_searchout_state_flg=3 gs_b2_knp03_searchout_state_flg=3 gs_b2_knp04_searchout_state_flg=3 gs_b2_knp05_searchout_state_flg=3 | gs_b2_knp_searchout_game_flg=3 gs_b2_knp_shuffle_game_flg=0-4"},
+    {"Fld_B2_SeaFestival", "KNP_14", "gs_b2_knp_shuffle_game_flg=5 !#20361"},
     {"Fld_B2_BigWave", "KNP_B", "gs_b2_kknp_stranding_flg=2 gf_ext_kknp_gate !gf_ext_kknp_bl_inrbmap"},
     {"Fld_B3_DiningRoom", "KNP_manager", "gf_b3_ghostcollected_flg !gf_b3_attainghost_flg !gf_b3_teapotnothing_flg !gf_b3_askteapot_flg"},
     {"Fld_B3_Front", "KNP_front", "gf_b3_ghostcollected_flg gf_b3_askteapot_flg !gf_b3_teapotnothing_flg !gf_b3_attainghost_flg"},
@@ -556,6 +567,8 @@ constexpr Key kKeyPeople[] = {
     {"Fld_O3_CraneArea", "EKNP_MGR", "!gf_ext_o2_locomotivedeparture gs_o3_eknp_manager_flg=0 | gf_ext_o2_locomotivedeparture gs_o3_eknp_manager_flg=0-1 | gs_o3_repairstate_flg=1 !gf_ext_o3_locomotivedeparture"},
     {"Fld_O3_CraneArea", "EKNP_CRN", "gf_ext_o2_locomotivedeparture gs_o3_craneknp_flg=1 gs_o3_trainboilerback_flg=5"},
     {"Fld_O4_Hall", "Garcon_KNP", "gf_ext_o3_locomotivedeparture !gf_o4_garcon_move_door_flg | gf_o4_clear_hall_flg !gf_o4_first_enter_viproom_flg"},
+    {"Fld_O4_Hall", "Peddler_KNP", "gf_o4_meatbattle_checked_flg !gf_o4_clear_viproom_flg"},
+    {"Fld_O4_Kitchen", "Peddler_KNP", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_bake_challenge_flg=2-255 gs_o4_cook_progress_flg=0-14 | gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_bake_challenge_flg=2-255 gs_o4_cook_progress_flg=16-255"},
     {"Fld_O4_Kitchen", "KNP_01", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=0 | gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=2 | gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=6"},
     {"Fld_O4_Kitchen", "KNP_02", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=0-1"},
     {"Fld_O4_Kitchen", "KNP_03", "gf_o4_can_play_minigame_flg !gf_o4_clear_hall_flg gs_o4_cook_progress_flg=2-3"},
@@ -573,6 +586,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_V3_KinopioRoom", "KNP_w01", "gs_v3_whirlingwave_flg=0-1", 'V'},
     {"Fld_V3_UzuPort", "KNP_CAP_E", "gs_v3_whirlingwave_flg=4"},
     {"Fld_V3_UzuPort", "KNP_CREW", "gs_v3_whirlingwave_flg=6-7"},
+    {"Fld_V4_ToudaiInside", "KNP01", "", 'b'},
     {"Fld_V4_ToudaiInside", "RescueRCKBlue22", "@blue17 gf_v4_ti_breakrsqbox_flg"},
     {"Fld_V4_ToudaiPort", "KNP00", "gs_v4_eventphase=11-13 !gf_wm_v4_to_vb"},
     {"Fld_V4_ToudaiPort", "PKNP00", "gs_v4_eventphase=0-2"},
@@ -624,7 +638,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_GB_CircusTent", "HEI_Usher", "gf_gb_joinallrescue_flg !gf_gb_circustent_isopened", 'g'},
     {"Fld_YB_ReceptionDesk", "ReceptHEI", "!gf_yb_rece1_flg !gf_yb_bossbattlewin_flg !gf_ext_gety_penkistar", 'y'},
     {"Fld_YB_ElevatorHall", "ElvHEI", "gf_yb_rece1_flg !cf_yb_elevator_flg !gf_yb_bossbattlewin_flg !gf_ext_gety_penkistar", 'y'},
-    {"Fld_B4_BaseGate", "ShopMUC", "!gf_b4_quizfirstclear_flg cs_b4_makecardsetforquiz_flg=0-1 | !gf_b4_quizfirstclear_flg cs_b4_makecardsetforquiz_flg=7 | !gf_b4_quizfirstclear_flg cs_b4_makecardsetforquiz_flg=10", 's'},
+    {"Fld_B4_BaseGate", "ShopMUC", "cs_b4_makecardsetforquiz_flg=0-1 | cs_b4_makecardsetforquiz_flg=7 | cs_b4_makecardsetforquiz_flg=10", 's'},
 };
 
 struct Hider {
@@ -651,6 +665,8 @@ constexpr Heals kHeals[] = {
     {"Fld_R1_RollGround", "KNP_01", "gf_ext_tn_r1_cafekinopio_swap", {}},
     {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=6", {}},
     {"Fld_BB_CafeSpace", "Cafe_KNP", "", {}},
+    {"Fld_B3_Front", "KNP_front", "gf_b3_attainghost_flg !cf_b3_stayhotel_flg", {}},
+    {"Fld_B2_PrivateBeach", "", "gs_b2_knp_shuffle_game_flg=5", {48.2f, -2, -15.8f}},
     {"Fld_R4_HotSpa", "", "", {60, -2.5f, -21}},
     {"Fld_R4_StarRoom", "", "", {-17, -2.5f, 3}},
     {"Fld_V1_TrainingSpaceA", "", "gf_v1_purifiywater_flg", {20, -2.5f, 0}},
@@ -1688,7 +1704,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (as.empty()) as.push_back(std::move(who));
                 for (Person& o : as) {
                     if (o.when.empty()) continue;
-                    if (int team = o.when[0][0].what - kRescue; team >= 0) o.kind = kTeamKind[team / 64];
+                    if (int team = o.when[0].empty() ? -1 : o.when[0][0].what - kRescue; team >= 0) o.kind = kTeamKind[team / 64];
                     if (!o.kind) o.kind = 'N';
                     room.people.push_back(std::move(o));
                 }
@@ -1848,6 +1864,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         if (id == "Fld_B2_SeaFestival")
             for (const Hider& k : kHiders) mark(Hiding, k.at, -1, 0, k.colour, rules(k.when, flag, score));
         if (id == "Fld_TN_PortArea") mark(Standing, {-18, -10, 7}, -1, 0, 'm', rules("gs_tn_twistknp_flg=2-255", flag, score));
+        if (id == "Fld_TN_RedArea") mark(Standing, {-17.7f, 1.8f, -11.4f}, -1, 0, 'l', rules("gf_tn_cart", flag, score));
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         const bool dotted = starts(id, "Fld_G3_") && dots(room);
         if (dotted) {
