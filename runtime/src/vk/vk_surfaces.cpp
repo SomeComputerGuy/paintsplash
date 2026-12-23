@@ -1651,9 +1651,11 @@ static bool can_write_back(const Surface* s) {
     return ok;
 }
 
-static void blit_layer(Image& src, uint32_t srcLayer, Image& dst, uint32_t dstLayer) {
+static bool blit_layer(Image& src, uint32_t srcLayer, Image& dst, uint32_t dstLayer) {
     VkFormatProperties fp;
     vkGetPhysicalDeviceFormatProperties(R.pd, src.format, &fp);
+    const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+    if ((fp.optimalTilingFeatures & need) != need) return false;
     const bool linear = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
     prepare(src, Use::COPY_SRC);
     prepare(dst, Use::COPY_DST);
@@ -1664,6 +1666,7 @@ static void blit_layer(Image& src, uint32_t srcLayer, Image& dst, uint32_t dstLa
     b.dstOffsets[1] = {(int32_t)dst.width, (int32_t)dst.height, 1};
     vkCmdBlitImage(command_buffer(), src.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b,
                    linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+    return true;
 }
 
 static bool guest_size_image(const Surface* s, uint32_t w, uint32_t h, Image& temp) {
@@ -1712,7 +1715,10 @@ static bool start_readback(Surface* s, uint32_t layer, uint32_t w, uint32_t h, R
     uint32_t srcLayer = layer;
     if (s->img.width != w || s->img.height != h) {  // drawn at the internal resolution: filter it down first
         if (!guest_size_image(s, w, h, rb.temp)) return false;
-        blit_layer(s->img, layer, rb.temp, 0);
+        if (!blit_layer(s->img, layer, rb.temp, 0)) {
+            retire_image(rb.temp);
+            return false;
+        }
         src = &rb.temp;
         srcLayer = 0;
     }
@@ -1906,23 +1912,24 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
             // Adreno reports no BLIT_SRC/DST for D32_SFLOAT and D16_UNORM: a blit there is invalid
             // (original project ac81cff/81e57e0 draws such copies instead). The copy is left out; the
             // game clears depth before it renders into it again.
-            static std::unordered_map<VkFormat, bool> blittable;
-            auto bl = blittable.find(src->img.format);
-            if (bl == blittable.end()) {
+            static std::unordered_map<VkFormat, VkFormatFeatureFlags> features;
+            const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+            auto bl = features.find(src->img.format);
+            if (bl == features.end()) {
                 VkFormatProperties fp;
                 vkGetPhysicalDeviceFormatProperties(R.pd, src->img.format, &fp);
-                const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
-                bl = blittable.emplace(src->img.format, (fp.optimalTilingFeatures & need) == need).first;
-                if (!bl->second) LOG("[vk] format %d cannot be blitted: scaled surface copies of it are skipped", (int)src->img.format);
+                bl = features.emplace(src->img.format, fp.optimalTilingFeatures).first;
+                if ((bl->second & need) != need) LOG("[vk] format %d cannot be blitted: scaled surface copies of it are skipped", (int)src->img.format);
             }
-            if (!bl->second) return;
+            if ((bl->second & need) != need) return;
+            const bool linear = !src->isDepth && (bl->second & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
             VkImageBlit b{};
             b.srcSubresource = {src->img.aspect, 0, srcSlice, 1};
             b.dstSubresource = {dst->img.aspect, 0, dstSlice, 1};
             b.srcOffsets[1] = {(int32_t)src->img.width, (int32_t)src->img.height, 1};
             b.dstOffsets[1] = {(int32_t)dst->img.width, (int32_t)dst->img.height, 1};
             vkCmdBlitImage(command_buffer(), src->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->img.image,
-                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, src->isDepth ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
         }
         if (src->addr) bg_tracker().copied(src->addr, R.frame);
         mark_gpu_written(dst);
