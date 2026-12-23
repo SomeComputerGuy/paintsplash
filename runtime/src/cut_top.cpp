@@ -8,6 +8,7 @@
 #include "game_state.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 #include "vk/vk_window.h"
 
 namespace cut_top {
@@ -80,6 +81,11 @@ Now now(const Seen& s, bool wanted, bool extend) {
 void want(bool on) { g_want.store(on, std::memory_order_relaxed); }
 
 void on_swap(Cpu* c) {
+    static unsigned loads = 0;
+    if (const unsigned n = ss::load_count(); n != loads) {
+        loads = n;
+        g_message = {};
+    }
     g_next = now(read(), g_want.load(std::memory_order_relaxed), gfx::drc_shape() == 2);
     if (g_next.parts & kSheet) same_time();
     if (!g_message[0] || g_next.missing[0] > 0) return;
