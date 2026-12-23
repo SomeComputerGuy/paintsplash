@@ -159,6 +159,7 @@ void play() {
 }
 
 void add(SDL_JoystickID id) {
+    if (find(id)) return;
     if (SDL_Gamepad* p = SDL_OpenGamepad(id)) {
         const controls::Pad about = controls::describe(p);
         g_pads.push_back({p, about, controls::buttons(about), {}});
@@ -183,6 +184,11 @@ void remove(SDL_JoystickID id) {
 
 void init() {
     g_keys = controls::keys();
+    int n = 0;
+    if (SDL_JoystickID* ids = SDL_GetGamepads(&n)) {
+        for (int i = 0; i < n; i++) add(ids[i]);
+        SDL_free(ids);
+    }
     g_player = std::thread(play);
 }
 
