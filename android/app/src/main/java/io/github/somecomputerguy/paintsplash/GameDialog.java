@@ -390,6 +390,7 @@ final class GameDialog extends Dialog {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
             if (bare || game) lp.gravity = Gravity.CENTER_HORIZONTAL;
+            if (info != null) t.setMaxWidth((within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - px(68));
             t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
             int room = (within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - t.getMeasuredWidth() - px(20)
                     - (info == null ? 0 : px(68));
@@ -484,6 +485,7 @@ final class GameDialog extends Dialog {
             else card.addView(r);
         }
 
+        View buttonRows = null;
         if (!buttons.isEmpty()) {
             // right-aligned like before; buttons that don't fit go on to a second row (never cut off)
             GameUi.ButtonRows row = game ? null : new GameUi.ButtonRows(c, px(12));
@@ -539,7 +541,7 @@ final class GameDialog extends Dialog {
             toggled();
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
             rowLp.topMargin = px(18);
-            card.addView(game ? gameButtons(maxW - card.getPaddingLeft() - card.getPaddingRight()) : row, rowLp);
+            card.addView(buttonRows = game ? gameButtons(maxW - card.getPaddingLeft() - card.getPaddingRight()) : row, rowLp);
         }
         if (within == null) {
             int inner = 0;
@@ -564,6 +566,7 @@ final class GameDialog extends Dialog {
             if (scroll.getMeasuredWidth() < READER_EMS * m.getTextSize() || body.getMeasuredHeight() > scroll.getMeasuredHeight()
                     || figure.getMeasuredHeight() > ((View) figure.getParent()).getMeasuredHeight()) figure.setVisibility(View.GONE);
         }
+        if (game && buttonRows != null && scrolls) moreRoom(root, card, clp, buttonRows, body, m, maxW, screenW, screenH);
         setContentView(root);
         MainActivity.checkButtons("dialog " + title, root);
         preselect(body, rows);
@@ -574,9 +577,32 @@ final class GameDialog extends Dialog {
         }
     }
 
-    private static final int READER_GAP = 16, READER_EMS = 14;
+    private static final int READER_GAP = 16, READER_EMS = 14, LEAST_LINES = 4;
 
     private int buttonH() { return px(56); }
+
+    private void moreRoom(View root, LinearLayout card, FrameLayout.LayoutParams clp, View rows, View body, TextView m, int maxW, int screenW, int screenH) {
+        Runnable measure = () -> root.measure(View.MeasureSpec.makeMeasureSpec(screenW, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(screenH, View.MeasureSpec.EXACTLY));
+        measure.run();
+        int seen = scroll.getMeasuredHeight(), all = body.getMeasuredHeight();
+        if (m == null || seen >= Math.min(all, LEAST_LINES * m.getLineHeight())) return;
+        List<TextView> list = new ArrayList<>();
+        for (View v : buttonViews) {
+            ((ViewGroup) v.getParent()).removeView(v);
+            list.add((TextView) v);
+        }
+        ButtonGrid grid = new ButtonGrid(getContext(), list, 3, buttonH(), px(10));
+        int at = card.indexOfChild(rows);
+        ViewGroup.LayoutParams lp = rows.getLayoutParams();
+        card.removeView(rows);
+        card.addView(grid, at, lp);
+        clp.width = maxW;
+        for (int h = 56; h >= 44; h -= 4) {
+            grid.tall(px(h));
+            measure.run();
+            if (scroll.getMeasuredHeight() >= body.getMeasuredHeight()) break;
+        }
+    }
 
     private View gameButtons(int room) {
         Context c = getContext();
@@ -593,7 +619,7 @@ final class GameDialog extends Dialog {
         for (int i = 0; i < natural.length; i++) {
             View v = buttonViews.get(i);
             if (buttons.get(i).length > 3) {
-                fixed[i] = Math.min(v.getMinimumWidth(), Math.max(1, room));
+                fixed[i] = Math.min(((TextView) v).getMinWidth(), Math.max(1, room));
                 natural[i] = fixed[i];
             } else {
                 v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));

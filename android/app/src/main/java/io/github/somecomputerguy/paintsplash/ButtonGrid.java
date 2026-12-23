@@ -13,7 +13,8 @@ import java.util.List;
 
 final class ButtonGrid extends ViewGroup {
     static final float READABLE = 0.8f;
-    private final int gap, tall, most;
+    private final int gap, most, first;
+    private int tall;
     private final List<TextView> buttons;
     private final float[] size;
     private int[][] at = {};
@@ -22,7 +23,7 @@ final class ButtonGrid extends ViewGroup {
         super(c);
         this.buttons = buttons;
         this.most = most;
-        this.tall = tall;
+        this.tall = first = tall;
         this.gap = gap;
         size = new float[buttons.size()];
         for (int i = 0; i < size.length; i++) {
@@ -35,6 +36,19 @@ final class ButtonGrid extends ViewGroup {
             addView(b);
         }
     }
+
+    void tall(int px) {
+        for (TextView b : buttons) {
+            int side = Math.round(b.getPaddingLeft() * (float) px / tall);
+            b.setPadding(side, 0, side, 0);
+        }
+        tall = px;
+        requestLayout();
+    }
+
+    private static boolean picture(TextView b) { return b.getText().length() == 0 && b.getBackground() != null && b.getBackground().getIntrinsicHeight() > 0; }
+
+    private int pictureWidth(TextView b) { return tall * b.getBackground().getIntrinsicWidth() / b.getBackground().getIntrinsicHeight(); }
 
     static int[][] rows(float[] text, float[] pad, int most, float room, float gap) {
         List<int[]> rows = new ArrayList<>();
@@ -84,9 +98,13 @@ final class ButtonGrid extends ViewGroup {
             TextView b = buttons.get(i);
             String s = b.getText().toString();
             TextPaint p = new TextPaint(b.getPaint());
-            p.setTextSize(size[i]);
+            p.setTextSize(size[i] * tall / first);
             text[i] = 2 + (gameFont(b) ? ((GameUi.OutlinedText) b).textWidth(s, tall) : p.measureText(s));
             pad[i] = b.getCompoundPaddingLeft() + b.getCompoundPaddingRight();
+            if (picture(b)) {
+                text[i] = 0;
+                pad[i] = pictureWidth(b);
+            }
         }
         int free = MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE / 4 : MeasureSpec.getSize(wSpec);
         float widest = 0;
@@ -105,16 +123,21 @@ final class ButtonGrid extends ViewGroup {
             for (int j = 0; j < w.length; j++) {
                 int i = rows[k][0] + j;
                 at[i] = new int[] {Math.round(x), k * (tall + gap), Math.round(x + w[j]) - Math.round(x)};
-                scale = Math.min(scale, (at[i][2] - pad[i]) / text[i]);
+                if (text[i] > 0) scale = Math.min(scale, (at[i][2] - pad[i]) / text[i]);
+                else {
+                    int wide = Math.min(at[i][2], (int) pad[i]);
+                    at[i][0] += (at[i][2] - wide) / 2;
+                    at[i][2] = wide;
+                }
                 x += w[j] + gap;
             }
         }
         for (int i = 0; i < n; i++)
-            while (!gameFont(buttons.get(i)) && scale > 0.4f && !fits(buttons.get(i), size[i] * scale, at[i][2])) scale -= 0.02f;
+            while (!gameFont(buttons.get(i)) && scale > 0.4f && !fits(buttons.get(i), size[i] * tall / first * scale, at[i][2])) scale -= 0.02f;
         for (int i = 0; i < n; i++) {
             TextView b = buttons.get(i);
-            if (gameFont(b)) ((GameUi.OutlinedText) b).gameFontScale = scale * tall * ((GameUi.OutlinedText) b).fit / GameFont.cellHeight();
-            else b.setTextSize(TypedValue.COMPLEX_UNIT_PX, size[i] * scale);
+            if (gameFont(b) && !picture(b)) ((GameUi.OutlinedText) b).gameFontScale = scale * tall * ((GameUi.OutlinedText) b).fit / GameFont.cellHeight();
+            else b.setTextSize(TypedValue.COMPLEX_UNIT_PX, size[i] * tall / first * scale);
             b.measure(MeasureSpec.makeMeasureSpec(at[i][2], MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tall, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(room, resolveSize(rows.length * (tall + gap) - gap, hSpec));

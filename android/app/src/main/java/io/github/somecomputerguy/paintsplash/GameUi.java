@@ -1144,7 +1144,7 @@ final class GameUi {
             float k = fitScale(getMeasuredHeight());
             if (k <= 0 || MeasureSpec.getMode(wSpec) == MeasureSpec.EXACTLY) return;
             int want = Math.round(GameFont.width(getText().toString()) * k) + getCompoundPaddingLeft() + getCompoundPaddingRight();
-            setMeasuredDimension(resolveSize(Math.max(want, getSuggestedMinimumWidth()), wSpec), getMeasuredHeight());
+            setMeasuredDimension(resolveSize(Math.min(getMaxWidth(), Math.max(want, getSuggestedMinimumWidth())), wSpec), getMeasuredHeight());
         }
 
         float textWidth(String s, int h) {
