@@ -78,3 +78,16 @@ END
 
   target_link_options(${target} PRIVATE ${exports}.def "-Wl,--build-id")
 endfunction()
+
+function(paintsplash_windows_test)
+  set(recomp runtime/src/recomp)
+  add_executable(windows_test EXCLUDE_FROM_ALL runtime/tools/windows_test.cpp ${recomp}/program.cpp ${recomp}/decode.cpp ${recomp}/emit.cpp ${recomp}/locals.cpp
+                 ${recomp}/compile.cpp ${recomp}/codegen.cpp ${recomp}/build_code.cpp ${recomp}/loader.cpp runtime/src/platform_windows.cpp runtime/src/crash_info.cpp
+                 runtime/src/release.cpp runtime/src/disc/crypto.cpp runtime/src/gameid.cpp runtime/src/sha256.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
+  windows_program(windows_test)
+  target_include_directories(windows_test PRIVATE runtime/include runtime/src ${LLVM_INCLUDE_DIRS} ${CMAKE_BINARY_DIR})
+  target_compile_definitions(windows_test PRIVATE PAINTSPLASH_DEVICE_RECOMP=1 PAINTSPLASH_RELEASE_MAPS=1 ${RECOMP_TARGET_DEFINE})
+  target_compile_options(windows_test PRIVATE -ffp-contract=off)
+  target_link_options(windows_test PRIVATE "-Wl,--export-all-symbols")
+  target_link_libraries(windows_test PRIVATE ${PAINTSPLASH_LLVM_LIBS} ZLIB::ZLIB)
+endfunction()
