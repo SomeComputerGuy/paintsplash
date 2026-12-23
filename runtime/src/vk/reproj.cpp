@@ -63,10 +63,11 @@ vec3 along(float turn) {
  return side * cos(turn) + cross(p.up.xyz, side) * sin(turn);
 }
 bool isMario(vec2 q, float w) {
- vec3 d = vec3((q.x * 2.0 - 1.0) * p.lens.x, (1.0 - q.y * 2.0) * p.lens.y, -1.0) / w - p.who.xyz, flat_ = along(p.who.w);
- float h = dot(d, p.up.xyz);
+ vec3 d = vec3((q.x * 2.0 - 1.0) * p.lens.x, (1.0 - q.y * 2.0) * p.lens.y, -1.0) / w - p.who.xyz, flat_ = along(p.who.w), front = cross(p.up.xyz, flat_);
+ float h = dot(d, p.up.xyz), lean = 0.045 * h - 0.13;
  bool low = h < 0.035;
- return h > -1.0 && h < 5.6 && abs(dot(d, flat_)) < (low ? 1.3 : 1.7) && abs(dot(d, cross(p.up.xyz, flat_))) < (low ? 0.05 : 0.15 + p.up.w * h);
+ return h > -1.0 && h < 5.6 && abs(dot(d, flat_)) < (low ? 1.3 : 1.7) &&
+        abs(dot(d, dot(front, p.who.xyz) > 0.0 ? -front : front) - lean) < (low ? 0.06 : 0.18 + p.up.w * h);
 }
 )glsl"
 
@@ -195,22 +196,32 @@ void main() {
 
 const char* kBehind = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D layerImg;
+layout(set=0,binding=1) uniform sampler2D nearImg;
 layout(location=0) out vec4 result;
 void main() {
- ivec2 c = ivec2(gl_FragCoord.xy), sz = textureSize(layerImg, 0);
+ ivec2 c = ivec2(gl_FragCoord.xy), sz = textureSize(layerImg, 0), half_ = textureSize(nearImg, 0) - 1;
  vec4 own = texelFetch(layerImg, c, 0);
  if (own.a > 0.03) {
-  int hop = 2 * max(1, sz.y / 720);
-  bool found = false;
-  for (int k = 2; k <= 17 && !found; k++)
-   for (int w = 0; w < 4 && !found; w++) {
-    ivec2 at = c + k * hop * (w < 2 ? ivec2(2 * w - 1, 0) : ivec2(0, 2 * w - 5));
-    if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, sz))) continue;
+  int hop = max(1, sz.y / 720);
+  vec4 sum = vec4(0.0);
+  for (int w = 0; w < 4 && (w < 2 || sum.a == 0.0); w++) {
+   ivec2 way = w < 2 ? ivec2(2 * w - 1, 0) : ivec2(0, 2 * w - 5), across = way.yx * hop;
+   for (int k = 1; k <= 34; k++) {
+    ivec2 at = c + k * hop * way;
+    if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, sz))) break;
     vec4 t = texelFetch(layerImg, at, 0);
     if (t.a > 0.03) continue;
-    own = t;
-    found = true;
+    vec4 from = vec4(t.rgb, 1.0);
+    for (int n = -2; n <= 2; n++) {
+     vec4 b = texelFetch(layerImg, clamp(at + n * across + hop * way, ivec2(0), sz - 1), 0);
+     if (b.a <= 0.03) from += vec4(b.rgb, 1.0);
+    }
+    float far = 1.0 / (max(texelFetch(nearImg, min(at / 2, half_), 0).r, 1e-4) * 40.0);
+    sum += vec4(from.rgb / from.a, 1.0) * pow(far, 12.0) / float(k * k);
+    break;
    }
+  }
+  if (sum.a > 0.0) own = sum / sum.a;
  }
  result = vec4(own.rgb, 1.0);
 }
@@ -1150,14 +1161,16 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     }
     float way[3];
     mario_side(way, up, turn);
+    const float front[3] = {up[1] * way[2] - up[2] * way[1], up[2] * way[0] - up[0] * way[2], up[0] * way[1] - up[1] * way[0]};
+    const bool edgeOn = std::abs(front[0] * mario[0] + front[1] * mario[1] + front[2] * mario[2]) < 0.2f * std::sqrt(mario[0] * mario[0] + mario[1] * mario[1] + mario[2] * mario[2]);
     bool withMario = false;
     Box his;
-    for (int k = 0; k < made; k++) withMario |= wanted[k] && (time_of(k) < 0 ? back : ahead).marioOn;
+    for (int k = 0; k < made; k++) withMario |= wanted[k] && !edgeOn && (time_of(k) < 0 ? back : ahead).marioOn;
     for (int k = 0; k < 8; k++) {
         const float at[3] = {mario[0] + (k & 1 ? 2.1f : -2.1f), mario[1] + (k & 2 ? 6.1f : -1.6f), mario[2] + (k & 4 ? 2.1f : -2.1f)};
         take_in(his, at, tanX, tanY);
     }
-    const float rise = std::max(std::abs(ahead.rise), std::abs(back.rise)) > 1e-3f ? 0.35f : 0.15f;
+    const float rise = std::max(std::abs(ahead.rise), std::abs(back.rise)) > 1e-3f ? 0.2f : 0.02f;
     const Push once{{{mario[0], mario[1], mario[2], turn}, {up[0], up[1], up[2], rise}, {tanX, tanY, znear, zfar}, {R.tv.srgb ? 1.0f : 0.0f, withMario ? 1.0f : 0.0f}}};
     std::vector<Moving> drops;
     DropPlaces places{};
@@ -1203,7 +1216,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         draws.push_back({layerPipe, m.copy, &once});
     }
     if (!draws.empty()) run_pass(cmd, S.pass, S.layer.fb, tw, th, copied, dropsAt, {depthIn, sceneIn}, draws, !drops.empty());
-    if (withMario) run_pass(cmd, S.pass, S.behind.fb, tw, th, inside, dropsAt, {layerIn}, {{behindPipe, inside, &once}});
+    if (withMario) run_pass(cmd, S.pass, S.behind.fb, tw, th, inside, dropsAt, {layerIn, nearIn}, {{behindPipe, inside, &once}});
     if (!drops.empty()) {
         VkFramebuffer fb = VK_NULL_HANDLE;
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
