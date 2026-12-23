@@ -1,3 +1,6 @@
+if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 18)
+  message(FATAL_ERROR "clang 18 or newer is needed: older ones break functions that return a value with preserve_most (threads.cpp, ppc_entry)")
+endif()
 include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
 FetchContent_Declare(vulkan_headers URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.335.0.tar.gz
                      URL_HASH SHA256=269e95cc5138ea0a0d52fcb0ee19102add2560fedf5a43b1b5c17780c2775764 SOURCE_SUBDIR none)
