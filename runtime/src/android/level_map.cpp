@@ -1770,7 +1770,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         std::vector<const Placed*> hidden;
         for (const Placed& p : solids[id])
-            if (p.id.find("_HTA_") == 1 || p.id.find("_HTB_") == 1) hidden.push_back(&p);
+            if (auto f = objects[id].find(p.name); (p.id.find("_HTA_") == 1 || p.id.find("_HTB_") == 1) && f != objects[id].end() && f->second >= 0) hidden.push_back(&p);
         auto uncover = [&](const Ground& before, const When& when) {
             for (uint32_t set = 1u << hidden.size(); --set;) {
                 Ground now = before;
@@ -1789,7 +1789,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                             for (int k = 0; k < 3; k++) now.floor.push_back(at[k]), now.lo[k] = std::min(now.lo[k], at[k]), now.hi[k] = std::max(now.hi[k], at[k]);
                         }
                     }
-                    for (auto& all : room.changes.back()) all.push_back(rules("#" + std::to_string(objects[id].count(p.name) ? objects[id][p.name] : -1), flag, score)[0][0]);
+                    for (auto& all : room.changes.back()) all.push_back(rules("#" + std::to_string(objects[id][p.name]), flag, score)[0][0]);
                 }
                 room.changed.push_back(std::move(now));
             }
