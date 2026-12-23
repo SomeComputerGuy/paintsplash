@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Paint Splash
+Exec=paintsplash %f
+Icon=io.github.somecomputerguy.paintsplash
+Categories=Game;AdventureGame;
+StartupWMClass=io.github.somecomputerguy.paintsplash
+Terminal=false

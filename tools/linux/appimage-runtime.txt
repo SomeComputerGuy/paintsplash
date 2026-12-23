@@ -1,0 +1,12 @@
+The start of the .AppImage file is the AppImage runtime, version 20251108:
+https://github.com/AppImage/type2-runtime (source and build files, MIT license)
+
+It is a separate program that opens the file's contents and starts Paint Splash. It contains:
+- libfuse 3: LGPL-2.1, https://github.com/libfuse/libfuse
+- squashfuse: BSD-2-Clause, https://github.com/vasi/squashfuse
+- musl: MIT, https://musl.libc.org
+- mimalloc: MIT, https://github.com/microsoft/mimalloc
+- zstd: BSD-3-Clause, https://github.com/facebook/zstd
+- zlib: Zlib, https://zlib.net
+
+The text of the LGPL is in licenses.txt.
