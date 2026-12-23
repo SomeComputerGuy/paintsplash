@@ -1,7 +1,6 @@
 #pragma once
 #include <string>
 
-#include "../ui/setup_page.h"
 #include "../ui/settings_view.h"
 
 namespace desktop::menu_audio {
@@ -12,8 +11,10 @@ void set_boost(int db);
 void music(bool on);
 void end();
 bool has_music(const std::string& game);
-ui::Button setup_button();
-void setup_music(const std::string& game);
+bool is_music(const std::string& file);
+bool setup_music_on();
+int setup_music_at();
+void setup_music(const std::string& game, int from = 0);
 void toggle_setup_music(const std::string& game);
 
 }  // namespace desktop::menu_audio

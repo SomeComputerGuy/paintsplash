@@ -11,9 +11,9 @@
 namespace ui {
 namespace {
 
-constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kLabel = 0xFF3D3D3D, kStripEdge = 0xFF0D1A3A, kWash = 0x78FFFFFF, kDim = 0x99000000;
+constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kWash = 0x78FFFFFF, kDim = 0x99203448;
 constexpr float kTitleSize = 22, kHintSize = 17, kHeadSize = 24, kHeadBig = 26, kRowGap = 8, kSectionGap = 16, kIndent = 28, kGutter = 25, kLine = 1.19f;
-constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kRest = 0.94f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSize = 0.42f, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
+constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSize = 0.42f, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
 constexpr float kPi = 3.14159265f;
 
 struct Look {
@@ -37,59 +37,6 @@ std::u32string upper(const std::string& s) {
         else if (c >= 0x450 && c <= 0x45F) c -= 0x50;
     return w;
 }
-
-Rect opaque(const Image& i) {
-    int l = i.w, t = i.h, r = 0, b = 0;
-    for (int y = 0; y < i.h; y++)
-        for (int x = 0; x < i.w; x++)
-            if (i.pixels[((size_t)y * i.w + x) * 4 + 3] >= 64) {
-                l = std::min(l, x);
-                t = std::min(t, y);
-                r = std::max(r, x + 1);
-                b = std::max(b, y + 1);
-            }
-    return r > l ? Rect{(float)l, (float)t, (float)(r - l), (float)(b - t)} : Rect{0, 0, (float)i.w, (float)i.h};
-}
-
-void three(Canvas& c, const ImagePtr& i, Rect o, float cap, Rect to, float side, Color tint = kWhite) {
-    c.image(i, {o.x, o.y, cap, o.h}, {to.x, to.y, side, to.h}, tint);
-    c.image(i, {o.x + cap, o.y, o.w - 2 * cap, o.h}, {to.x + side, to.y, to.w - 2 * side, to.h}, tint);
-    c.image(i, {o.right() - cap, o.y, cap, o.h}, {to.right() - side, to.y, side, to.h}, tint);
-}
-
-void pill(Canvas& c, const ImagePtr& i, Rect to, Color tint = kWhite) {
-    if (!i) return;
-    static std::unordered_map<uint64_t, Rect> kept;
-    auto it = kept.find(i->id);
-    if (it == kept.end()) it = kept.emplace(i->id, opaque(*i)).first;
-    three(c, i, it->second, std::min(it->second.h, it->second.w) / 2, to, std::min(to.h, to.w) / 2, tint);
-}
-
-void capped(Canvas& c, const ImagePtr& i, Rect to, Color plain) {
-    if (!i) return c.fill(to, plain);
-    const float cap = i->h / 4.0f;
-    three(c, i, {0, 0, (float)i->w, (float)i->h}, cap, to, std::min(cap * to.h / i->h, to.w / 2));
-}
-
-void upright(Canvas& c, const ImagePtr& i, Rect to) {
-    if (!i) return;
-    const float w = (float)i->w, h = (float)i->h, cap = w * 180 / 364, end = std::min(cap * to.w / w, to.h / 2);
-    c.image(i, {0, 0, w, cap}, {to.x, to.y, to.w, end});
-    c.image(i, {0, cap, w, h - 2 * cap}, {to.x, to.y + end, to.w, to.h - 2 * end});
-    c.image(i, {0, h - cap, w, cap}, {to.x, to.bottom() - end, to.w, end});
-}
-
-Rect scaled(Rect r, float k) { return {r.cx() - r.w * k / 2, r.cy() - r.h * k / 2, r.w * k, r.h * k}; }
-
-void centred(Canvas& c, const std::u32string& t, Face face, Rect in, float cell, Color fill, Color edge, int style = 0) {
-    const Font& f = font(face, t);
-    float size = cell / f.height(1);
-    const float w = f.width(t, size);
-    if (w > in.w && w > 0) size *= in.w / w;
-    f.draw(c, t, in.cx() - f.width(t, size) / 2, in.cy() - f.height(size) / 2, size, fill, edge, style);
-}
-
-Color faded(Color c, float a) { return (c & 0xFFFFFF) | (Color)std::lround((c >> 24) * a) << 24; }
 
 }  // namespace
 
@@ -145,9 +92,10 @@ void SettingsView::play(Sound sound) {
 }
 
 void SettingsView::answer(int button) {
+    if (question_.flip(button)) return play(Sound::Decide);
     play(button == question_.cancel ? Sound::Cancel : Sound::Decide);
     asking_ = false;
-    if (answer_) answer_(button);
+    if (const auto act = std::exchange(answer_, nullptr)) act(button);
 }
 
 void SettingsView::quit_asked() {
@@ -193,20 +141,18 @@ void SettingsView::choose_tab(int t) {
     refill();
 }
 
-void SettingsView::ask(SetupPage question, std::function<void(int)> answer) {
+void SettingsView::ask(Dialog question, std::function<void(int)> answer) {
     question_ = std::move(question);
     answer_ = std::move(answer);
     asking_ = true;
-    question_.face = kText;
-    dialog_.focus = question_.buttons.empty() ? -1 : question_.first;
-    dialog_.pressed = -1;
+    dialog_.open(question_);
 }
 
-void SettingsView::say(SetupPage message) {
+void SettingsView::say(Dialog message) {
     if (!asking_) return ask(std::move(message), nullptr);
-    if (message.buttons.size() != question_.buttons.size()) dialog_.focus = message.buttons.empty() ? -1 : message.first;
+    if (message.buttons.size() != question_.buttons.size()) dialog_.open(message);
+    if (message.to_end && !question_.to_end) dialog_.glide();
     question_ = std::move(message);
-    question_.face = kText;
 }
 
 void SettingsView::press(const Row& pressed, int sub, int way) {
@@ -302,13 +248,16 @@ void SettingsView::input(Input key) {
 
 void SettingsView::handle(Input key) {
     if (asking_) {
-        const auto go = [&](int dx, int dy) { dialog_.focus = dialog_.neighbour(dialog_.focus, dx, dy); };
+        const auto go = [&](int dx, int dy) {
+            const int was = std::exchange(dialog_.focus, dialog_.neighbour(dialog_.focus, dx, dy));
+            if (dialog_.focus == was && dy) dialog_.scroll(3 * (float)dy);
+        };
         if (key == Input::Left) go(-1, 0);
         else if (key == Input::Right) go(1, 0);
         else if (key == Input::Up) go(0, -1);
         else if (key == Input::Down) go(0, 1);
         else if (question_.buttons.empty()) return;
-        else if (key == Input::Ok || key == Input::Back) answer(key == Input::Ok ? dialog_.focus : question_.cancel);
+        else if (key == Input::Ok ? dialog_.focus >= 0 : key == Input::Back) answer(key == Input::Ok ? dialog_.focus : question_.cancel);
         return;
     }
     switch (key) {
@@ -348,7 +297,8 @@ void SettingsView::handle(Input key) {
 }
 
 void SettingsView::wheel(float lines) {
-    if (!asking_) scroll_ -= lines * px(60);
+    if (asking_) dialog_.scroll(-3 * lines);
+    else scroll_ -= lines * px(60);
 }
 
 void SettingsView::pointer(float x, float y, bool down, bool was_down) {
@@ -422,19 +372,15 @@ float SettingsView::row_height(const Row& r, float width) const {
 }
 
 void SettingsView::draw_value(Canvas& c, const GameArt& art, Rect at, const std::string& text, bool left, bool right, bool focused, bool down, float dim) const {
-    const Color label = faded(kLabel, dim), plate = faded(kWhite, dim);
-    const Rect b = scaled(at, focused ? 1 : kRest);
-    if (art.get("button")) {
-        pill(c, art.get("button_shadow"), b, plate);
-        pill(c, art.get(down ? "button_down" : "button"), b, plate);
-    } else c.fill(b, faded(focused ? 0xFFFFD84A : 0xFFF2C21C, dim));
+    const Color label = faded(kLabelEdge, dim), white = faded(kWhite, dim);
+    yellow_pill(c, art, at, focused, down, dim);
     const float h = at.h, side = h * 0.35f, arrow = h * 0.5f, pad = h * 0.45f;
     const Rect l{at.x + side, at.cy() - arrow / 2, arrow, arrow}, r{at.right() - side - arrow, at.cy() - arrow / 2, arrow, arrow};
     if (text.empty()) return centred(c, right ? U"\u2192" : U"\u2190", kText, {at.x, l.y, at.w, arrow}, arrow, label, label);
     if (left) centred(c, U"\u2190", kText, l, arrow, label, label);
     if (right) centred(c, U"\u2192", kText, r, arrow, label, label);
     const float x0 = left ? l.right() : at.x + pad, x1 = right ? r.x : at.right() - pad;
-    centred(c, wide(text), kTitle, {x0, at.y, x1 - x0, h}, h * 0.62f, plate, label);
+    centred(c, wide(text), kTitle, {x0, at.y, x1 - x0, h}, h * 0.62f, white, label);
 }
 
 void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const Place& at, bool focused, float seconds) const {
@@ -451,8 +397,7 @@ void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const P
     if (focused && r.kind != Row::Note) {
         const Rect b = r.kind != Row::Slot ? at.all : (sub_ ? at.second : at.button).inset(-px(10), -px(6));
         const float size = std::min(b.h, b.w / 3) * kCursorSize, swing = size * kCursorSwing, in = swing - swing * (0.5f + 0.5f * std::sin(seconds * 2 * kPi / kCursorPeriod));
-        static const char* const corners[] = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
-        for (int i = 0; i < 4; i++) c.image(art.get(corners[i]), {i % 2 ? b.right() - size - in : b.x + in, i < 2 ? b.y + in : b.bottom() - size - in, size, size});
+        cursor(c, art, b, size, in);
     }
     const auto text = [&](const std::string& s, Face face, float size, float x, float y, float room, int style) {
         const std::u32string t = wide(s);
@@ -527,9 +472,7 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         const Color dark = on ? look.dark : muted(look.dark);
         centred(c, names[i], kTitle, {at.x, at.y, at.w, h * 0.9f}, text, on ? dark : kWhite, on ? kWhite : dark);
         if (on && zone_ == kTabs && !on_info_) {
-            const float size = h * kCursorSize * 0.8f;
-            static const char* const corners[] = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
-            for (int k = 2; k < 4; k++) c.image(art.get(corners[k]), {k % 2 ? at.right() - size : at.x, at.bottom() - size, size, size});
+            cursor(c, art, at, h * kCursorSize * 0.8f, 0, 2);
         }
         tab_at_.push_back(at);
         x += width + gap;
@@ -538,21 +481,15 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
     info_at_ = {page.right() - tall, page.y, tall, tall};
     const Rect at = scaled(info_at_, on_info_ && zone_ == kTabs ? 1 : 0.9f);
     const ImagePtr plate = art.get("Manual.01"), mark = art.get("lg_UI_Fld_Tab_ManualQ.00");
-    const auto fit = [&](const ImagePtr& i, float size) {
-        const float k = size / (float)std::max(i->w, i->h);
-        c.image(i, {at.cx() - i->w * k / 2, at.cy() - i->h * k / 2, i->w * k, i->h * k});
-    };
     if (plate && mark) {
-        fit(plate, at.h);
-        fit(mark, at.h * 0.62f);
+        fitted(c, plate, at, 1);
+        fitted(c, mark, at, 0.62f);
     } else {
         c.round(at.inset(at.h * 0.1f, at.h * 0.1f), at.h, 0xFF2FC0F2);
         centred(c, U"?", kTitle, at, at.h * 0.7f, kWhite, kDark);
     }
     if (!on_info_ || zone_ != kTabs) return;
-    const float size = tall * kCursorSize * 0.8f;
-    static const char* const corners[] = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
-    for (int k = 0; k < 4; k++) c.image(art.get(corners[k]), {k % 2 ? info_at_.right() - size : info_at_.x, k < 2 ? info_at_.y : info_at_.bottom() - size, size, size});
+    cursor(c, art, info_at_, tall * kCursorSize * 0.8f);
 }
 
 void SettingsView::draw_peekers(Canvas& c, Rect page, float unit) const {
@@ -611,7 +548,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
     px_ = unit * 1.309f;
     c.fill({0, 0, w, h}, 0xFFE64BC8);
     art.draw_space(c, seconds);
-    const auto dialog = [&] { dialog_.card(c, question_, {w * 0.15f, 0, w * 0.7f, h * (question_.art ? 0.96f : 0.72f)}, std::min(w / 832, h / 468)); };
+    const auto dialog = [&] { dialog_.draw(c, question_, &art, std::min(w / 832, h / 468), seconds, text_scale); };
     if (bare) {
         if (asking_) dialog();
         return;
@@ -693,13 +630,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
         y += heights_[i] + px(kRowGap);
     }
     c.pop_clip();
-    if (content_ > view_.h) {
-        const float bar = px(7), long_side = view_.h - px(4);
-        const Rect track{view_.right() - bar - px(2), view_.y + px(2), bar, long_side};
-        upright(c, picture("scroll_track.png"), track);
-        const float thumb = std::max(px(40), long_side * view_.h / content_);
-        upright(c, picture("scroll_thumb.png"), {track.x, track.y + (long_side - thumb) * scroll_ / (content_ - view_.h), bar, thumb});
-    }
+    scroll_bar(c, view_, content_, scroll_, px_);
     if (!asking_) return;
     c.fill({0, 0, w, h}, kDim);
     dialog();

@@ -3,6 +3,7 @@
 
 #include <string>
 
+#include "../ui/dialog.h"
 #include "../ui/setup_page.h"
 #include "controls.h"
 
@@ -62,9 +63,10 @@ bool take_new(controls::Pad& pad);
 class Stage;
 bool of_game(const std::string& folder);
 bool setup(Stage& stage, const std::string& data, const std::string& first, const std::string& problem, std::string& game);
-enum class Prepared { Ready, Stopped, Failed };
-Prepared prepare(Stage& stage, const windows::Options& options, const std::string& game_dir, const std::string& code_dir, std::string& error);
+enum class Prepared { Ready, Quit, Remove };
+Prepared prepare(Stage& stage, const windows::Options& options, const std::string& game_dir, const std::string& code_dir);
 bool prepared(const std::string& game_dir, const std::string& code_dir);
-ui::SetupPage preparing(const std::string& game_dir);
+ui::SetupPage preparing();
+ui::Dialog about();
 
 }  // namespace desktop

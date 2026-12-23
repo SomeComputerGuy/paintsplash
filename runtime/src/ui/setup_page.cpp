@@ -10,9 +10,10 @@ namespace ui {
 namespace {
 
 constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 514, kTitleT = 56, kTitleR = 1610, kTitleB = 287, kFreeL = 460, kFreeR = 1440, kMargin = 0.04f;
-constexpr float kReferenceW = 832, kReferenceH = 468;
-constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCardArt = kReferenceH / 1080, kTextSize = 13, kTitleSize = 16, kButtonText = 14.5f, kSmallest = 0.6f, kField = 34, kFieldText = 18;
-constexpr Color kInk = 0xFF2E3D47, kProblem = 0xFFB3261E, kOnMain = 0xFF0B1A0B;
+constexpr float kReferenceW = 832, kReferenceH = 468, kSp = 0.85f;
+constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCancel = 46, kLeastCancel = 130, kLeastCard = 360, kCardArt = kReferenceH / 1080, kSmallest = 0.6f, kBar = 380;
+constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f;
+constexpr Color kInk = 0xFF2E3D47, kPaperInk = 0xFF2B2E24, kProblem = 0xFFB3261E;
 
 struct Banner {
     float scale, x, y;
@@ -32,40 +33,24 @@ Banner place(float w, float h) {
     return at(std::min((fr - fl) / (kTitleR - kTitleL), (fb - ft) / (kTitleB - kTitleT)), fl, ft, fr, fb, w, h);
 }
 
-struct Line {
-    std::u32string text;
-    Color color;
-    float size;
-    bool centred;
-    const Font* font;
-};
-
-std::vector<Line> lines(const SetupPage& p, float d, float shrink, float room) {
-    std::vector<Line> out;
-    const auto add = [&](const std::string& s, Color c, float size, bool centred) {
-        if (s.empty()) return;
-        const std::u32string text = wide(s);
-        const Font& f = font(p.face, text);
-        if (!out.empty()) out.push_back({U"", c, size * d * shrink * 0.6f, false, &f});
-        for (const std::u32string& l : wrap(f, text, size * d * shrink, room)) out.push_back({l, c, size * d * shrink * (l.empty() ? 0.6f : 1), centred, &f});
-    };
-    add(p.title, kInk, kTitleSize, true);
-    add(p.problem, kProblem, kTextSize, false);
-    add(p.text, kInk, kTextSize, false);
+std::vector<std::u32string> fit(const std::string& s, Face face, float& size, float room, float tall) {
+    const std::u32string text = wide(s);
+    const Font& f = font(face, text);
+    const float full = size;
+    std::vector<std::u32string> out = wrap(f, text, size, room);
+    while (size > full * kSmallest && (float)out.size() * f.height(size) > tall) out = wrap(f, text, size -= full * 0.03f, room);
     return out;
 }
 
-float height(const std::vector<Line>& all) {
-    float h = 0;
-    for (const Line& l : all) h += l.font->height(l.size);
-    return h;
+float width_of(const std::string& s, Face face, float size) {
+    const std::u32string t = wide(s);
+    return font(face, t).width(t, size);
 }
 
-void text(Canvas& c, const std::string& s, Rect in, float size, Color color, float align, Face face) {
-    const std::u32string t = wide(s);
+void line(Canvas& c, const std::u32string& t, Face face, Rect in, float size, Color color, float align) {
     const Font& f = font(face, t);
     const float w = f.width(t, size);
-    if (w > in.w) size *= in.w / w;
+    if (w > in.w && w > 0) size *= in.w / w;
     f.draw(c, t, in.x + (in.w - f.width(t, size)) * align, in.y + (in.h - f.height(size)) / 2, size, color, color, 0);
 }
 
@@ -89,130 +74,185 @@ void bar(Canvas& c, Rect to, float done) {
     c.image(picture("progress_head.png"), rect(edge - kHead / 2, middle - kHead / 2, edge + kHead / 2, middle + kHead / 2));
 }
 
-void entry(Canvas& c, const SetupPage::Field& field, Rect to, float size, float d, Face face) {
-    constexpr Color kWood = 0xFF8B5A2B, kPaper = 0xFFFFFBF0;
-    c.fill(to, kWood);
-    const Rect in = to.inset(2 * d, 2 * d), room = in.inset(6 * d, 0);
-    c.fill(in, kPaper);
-    const std::u32string before = wide(field.before), composing = wide(field.composing), after = wide(field.after);
-    const Font& f = font(face, before + composing + after);
-    const float w0 = f.width(before, size), w1 = f.width(composing, size), all = w0 + w1 + f.width(after, size);
-    const float x = room.x - std::clamp(w0 + w1 - room.w * 0.8f, 0.0f, std::max(0.0f, all + 2 * d - room.w)), y = to.cy() - f.height(size) / 2;
-    c.push_clip(in);
-    f.draw(c, before, x, y, size, kInk, kInk, 0);
-    f.draw(c, composing, x + w0, y, size, kInk, kInk, 0);
-    if (w1 > 0) c.fill({x + w0, to.bottom() - 7 * d, w1, 1.5f * d}, kWood);
-    f.draw(c, after, x + w0 + w1, y, size, kInk, kInk, 0);
-    c.fill({x + w0 + w1, y, 1.5f * d, f.height(size)}, kWood);
-    c.pop_clip();
-}
-
 }  // namespace
 
-void SetupView::draw(Canvas& c, const SetupPage& p) {
-    const float w = c.width(), h = c.height(), d = std::max(0.25f, std::min(w / kReferenceW, h / kReferenceH));
+SetupView::Icon SetupView::icon(int target) const { return target < (int)buttons_ || target - buttons_ >= icons_.size() ? None : icons_[target - buttons_]; }
+
+void SetupView::corner(Canvas& c, Icon icon, Rect to, const SetupPage& p, const GameArt* art) {
+    constexpr Color kDown = 0xFF9A9A9A, kChosen = 0xFFB4B4B4;
+    const int target = (int)at_.size();
+    const Color tint = target != focus ? kWhite : target == pressed ? kDown : kChosen;
+    if (!art) fitted(c, picture(icon == About ? "setup_help.png" : "setup_info.png"), to, 1, tint);
+    else if (icon == Music) {
+        fitted(c, art->get(p.music_on ? "Manual.01" : "Manual.02"), to, 1, tint);
+        fitted(c, art->get(p.music_on ? "ThmbSnd.02" : "ThmbSnd.07"), to, 0.85f, tint);
+    } else {
+        fitted(c, art->get("Manual.01"), to, 1, tint);
+        fitted(c, art->get("lg_UI_Fld_Tab_ManualQ.00"), to, 0.62f, tint);
+    }
+    at_.push_back(to);
+    icons_.push_back(icon);
+}
+
+void SetupView::draw(Canvas& c, const SetupPage& p, const SetupLook* look, float seconds) {
+    const float d = std::max(0.25f, std::min(c.width() / kReferenceW, c.height() / kReferenceH)), size = kIcon * d, m = kEdge * d;
+    at_.assign(p.buttons.size(), {});
+    buttons_ = at_.size();
+    icons_.clear();
+    const Rect left{m, m, size, size}, right{c.width() - m - size, m, size, size};
+    if (look) {
+        const bool music = !p.music.empty() && look->art->get("Manual.02") && look->art->get("ThmbSnd.02") && look->art->get("ThmbSnd.07"), info = !p.info.empty();
+        box_ = {};
+        scene(c, p, *look, d, seconds, music ? left : Rect{}, info ? right : Rect{});
+        if (music) corner(c, Music, left, p, look->art.get());
+        if (info) corner(c, Info, right, p, look->art.get());
+    } else {
+        banner(c, p, d);
+        if (!p.info.empty()) corner(c, Info, p.about ? left : right, p, nullptr);
+        if (p.about) corner(c, About, right, p, nullptr);
+    }
+    wide_ = c.width();
+    high_ = c.height();
+}
+
+void SetupView::banner(Canvas& c, const SetupPage& p, float d) {
+    const float w = c.width(), h = c.height();
     const Banner b = place(w, h);
-    c.fill({0, 0, w, h}, 0xFF000000);
+    c.fill({0, 0, w, h}, 0xFFC9A57C);
     c.image(picture("setup_background.webp"), {b.x, b.y, kImageW * b.scale, kImageH * b.scale});
     const float m = kEdge * d, l = std::max(m, kFreeL * b.scale + b.x), r = std::min(w - m, kFreeR * b.scale + b.x), top = std::max(m, kTitleB * b.scale + b.y);
-    card(c, p, {l, top, r - l, h - m - top}, d);
+    const float slot = std::min(r - l, kCard * d);
+    box_ = {(l + r - slot) / 2, m, slot, h - 2 * m};
+    if (!p.empty()) banner_card(c, p, {box_.x, top, slot, h - m - top}, d);
 }
 
-void SetupView::card(Canvas& c, const SetupPage& p, Rect area, float d) {
-    const float width = std::min(area.w, kCard * d), room = area.h;
+void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d) {
     const NinePatch box = nine_patch("setup_box.9.png");
     if (!box.image) return;
-    const float art = kCardArt * d;
+    const float art = kCardArt * d, sp = d * kSp;
     const float il = box.content.x * art, it = box.content.y * art, ir = (box.image->w - box.content.right()) * art, ib = (box.image->h - box.content.bottom()) * art;
-    const float inner = width - il - ir;
-    const int n = (int)p.buttons.size(), columns = p.status.empty() ? std::min(n, 2) : 1, rows = columns ? (n + columns - 1) / columns : 0;
-    const float buttons = rows ? rows * (kButton + kGap) * d - kGap * d + kRowGap * d : 0;
-    const float barWidth = std::min(inner, 380 * d), barHeight = barWidth * 530 / 4016;
-    const float status = p.status.empty() ? 0 : kTextSize * 1.5f * d, work = p.done < 0 ? 0 : barHeight + kGap * d;
-    const float field = p.field ? (kField + kGap) * d : 0, art_height = p.art ? p.art_height * d + kGap * d : 0;
-    const float fixed = it + ib + buttons + status + work + field + art_height;
-    float shrink = 1;
-    std::vector<Line> all = lines(p, d, shrink, inner);
-    while (shrink > kSmallest && fixed + height(all) > room) all = lines(p, d, shrink -= 0.03f, inner);
-    const float tall = std::min(room, fixed + height(all));
-    const Rect at{area.cx() - width / 2, area.bottom() - tall, width, tall};
+    const int n = (int)p.buttons.size();
+    const bool works = p.done >= 0;
+    const float room = area.w - il - ir;
+    std::vector<float> texts, pads;
+    float natural = 0;
+    for (const Button& b : p.buttons) {
+        texts.push_back(width_of(b.text, kPlain, 17 * sp));
+        pads.push_back(28 * d);
+        natural = std::max(natural, texts.back() + pads.back());
+    }
+    float inner = room, text = 15 * sp;
+    if (!works) inner = std::clamp(std::max((float)n * natural + kGap * d * (float)(n - 1), width_of(p.words, kPlain, text) + 1), std::min(room, kLeastCard * d - il - ir), room);
+    const ButtonGrid grid = works ? ButtonGrid{} : button_grid(texts, pads, std::max(1, n), inner, kButton * d, kGap * d);
+    const float bar_wide = std::min(inner, kBar * d), bar_tall = bar_wide * 530 / 4016, status = p.status.empty() ? 0 : text * 1.6f;
+    const float work = works ? bar_tall + (n || p.stopping ? (4 + kCancel) * d : 0) : 0;
+    const float fixed = it + ib + status + work + grid.height + (n && !works && !p.words.empty() ? kRowGap * d : 0);
+    const std::vector<std::u32string> words = p.words.empty() ? std::vector<std::u32string>() : fit(p.words, kPlain, text, inner, area.h - fixed);
+    const float line_tall = p.words.empty() ? 0 : font(kPlain, words[0]).height(text), tall = std::min(area.h, fixed + line_tall * (float)words.size());
+    const Rect at{area.cx() - (inner + il + ir) / 2, area.bottom() - tall, inner + il + ir, tall};
     c.nine(box, at, art);
-    float y = at.y + it;
-    for (const Line& line : all) {
-        const Font& f = *line.font;
-        const float x = at.x + il + (line.centred ? (inner - f.width(line.text, line.size)) / 2 : 0);
-        f.draw(c, line.text, x, y, line.size, line.color, line.color, 0);
-        y += f.height(line.size);
+    const Rect in{at.x + il, at.y + it, inner, tall - it - ib};
+    float y = in.y;
+    for (const std::u32string& l : words) {
+        line(c, l, kPlain, {in.x, y, in.w, line_tall}, text, p.problem ? kProblem : kInk, 0.5f);
+        y += line_tall;
     }
     if (status > 0) {
-        const std::u32string detail = wide(p.detail);
-        const float dw = p.detail.empty() ? 0 : font(p.face, detail).width(detail, kTextSize * d) + kGap * d;
-        text(c, p.status, {at.x + il, y, inner - dw, status}, kTextSize * d, kInk, 0, p.face);
-        text(c, p.detail, {at.x + il + inner - dw, y, dw, status}, kTextSize * d, kInk, 1, p.face);
+        const float right = p.detail.empty() ? 0 : width_of(p.detail, kPlain, text) + 12 * d;
+        line(c, wide(p.status), kPlain, {in.x, y, in.w - right, text * 1.5f}, text, kInk, 0);
+        line(c, wide(p.detail), kPlain, {in.right() - right, y, right, text * 1.5f}, text, kInk, 1);
         y += status;
     }
-    if (work > 0) {
-        bar(c, {at.x + il + (inner - barWidth) / 2, y, barWidth, barHeight}, p.done);
-        y += work;
+    if (works) {
+        bar(c, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, p.done);
+        if (p.buttons.empty()) return;
+        const float wide = std::min(in.w, std::max(kLeastCancel * d, texts[0] * 15 / 17 + pads[0]));
+        const Rect stop{in.cx() - wide / 2, y + bar_tall + 4 * d, wide, kCancel * d};
+        if (!p.stopping) at_[0] = stop;
+        return art_button(c, p.buttons[0], stop, 15 * sp, d, focus == 0, focus == 0 && pressed == 0, p.stopping ? 0.5f : 1);
     }
-    if (p.field) {
-        field_ = {at.x + il, y + kGap * d, inner, kField * d};
-        entry(c, *p.field, field_, kFieldText * d, d, p.face);
-        y += field;
-    }
-    if (p.art) {
-        p.art(c, {at.x + il, y + kGap * d, inner, p.art_height * d});
-        y += art_height;
-    }
-    at_.assign(n, {});
-    if (!n) return;
-    y += kRowGap * d;
-    const float gap = kGap * d, bh = kButton * d, one = (inner - gap * (columns - 1)) / columns;
-    float size = kButtonText * d;
+    if (!words.empty()) y += kRowGap * d;
     for (int i = 0; i < n; i++) {
-        const bool alone = columns == 1 || (i == n - 1 && n % columns);
-        const float bw = columns == 1 ? std::min(inner, 260 * d) : one;
-        const float x = at.x + il + (alone ? (inner - bw) / 2 : (i % columns) * (one + gap));
-        at_[i] = {x, y + (i / columns) * (bh + gap), bw, bh};
-        const std::u32string t = wide(p.buttons[i].text);
-        const float tw = font(p.face, t).width(t, size), free = bw - bh * 0.7f;
-        if (tw > free) size *= free / tw;
-    }
-    for (int i = 0; i < n; i++) {
-        const Button& button = p.buttons[i];
-        const bool down = i == pressed && i == focus, chosen = i == focus;
-        const char* name = button.look == Button::Red ? (down ? "setup_btn_red_pressed.9.png" : "setup_btn_red.9.png")
-                           : down                     ? "setup_btn_pressed.9.png"
-                           : chosen                   ? "setup_btn_selected.9.png"
-                           : button.look == Button::Main ? "setup_btn_main.9.png" : "setup_btn_normal.9.png";
-        const NinePatch patch = nine_patch(name);
-        if (!patch.image) continue;
-        if (button.look == Button::Red && chosen && !down) c.nine(nine_patch("setup_btn_selected.9.png"), at_[i].inset(-3 * d, -3 * d), (bh + 6 * d) / patch.image->h);
-        c.nine(patch, at_[i], bh / patch.image->h);
-        const Color ink = button.look != Button::Red && (chosen || button.look == Button::Main) ? kOnMain : kWhite;
-        text(c, button.text, at_[i].inset(bh * 0.35f, 0), size, ink, 0.5f, p.face);
+        at_[i] = {in.x + grid.at[i].x, y + grid.at[i].y, grid.at[i].w, grid.at[i].h};
+        art_button(c, p.buttons[i], at_[i], 17 * sp * grid.scale, d, focus == i, focus == i && pressed == i);
     }
 }
 
-int SetupView::at(float x, float y) const {
-    for (size_t i = 0; i < at_.size(); i++)
-        if (at_[i].contains(x, y)) return (int)i;
-    return -1;
-}
-
-int SetupView::neighbour(int from, int dx, int dy) const {
-    if (at_.empty()) return -1;
-    if (from < 0 || from >= (int)at_.size()) return 0;
-    int best = from;
-    float nearest = 1e9f;
-    for (size_t i = 0; i < at_.size(); i++) {
-        const float x = at_[i].cx() - at_[from].cx(), y = at_[i].cy() - at_[from].cy(), along = x * dx + y * dy, across = std::abs(x * dy) + std::abs(y * dx);
-        if (along > 1 && along + 2 * across < nearest) {
-            nearest = along + 2 * across;
-            best = (int)i;
+void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, float d, float seconds, Rect left, Rect right) {
+    const GameArt& art = *look.art;
+    const float wide_card = std::min(kCard * d, c.width() - 2 * kEdge * d), inner = wide_card - 2 * kPadX * d, sp = d * kSp;
+    const bool works = p.done >= 0 || !p.status.empty();
+    const int n = (int)p.buttons.size();
+    float text = kPaperText * sp, tall = 2 * kPadY * d;
+    std::vector<std::u32string> words;
+    ButtonGrid grid;
+    const float bar_wide = std::min(inner, kBar * d), bar_tall = bar_wide * kMeterTall / kMeterWide, line_tall = font(kText, U"0").height(text);
+    if (works) {
+        if (p.sentence) words = fit(p.status, kText, text, inner, c.height() / 3);
+        tall += std::max(kStrip * d, (float)words.size() * line_tall);
+        if (p.done >= 0) tall += 6 * d + line_tall + 2 * d + bar_tall;
+        if (n) tall += (2 + kStop) * d;
+    } else if (!p.empty()) {
+        std::vector<float> texts, pads;
+        for (const Button& b : p.buttons) {
+            const std::u32string t = wide(b.text);
+            const Font& f = font(kTitle, t);
+            texts.push_back(2 + f.width(t, kButton * d * 0.62f / f.height(1)));
+            pads.push_back(36 * d);
         }
+        grid = button_grid(texts, pads, std::max(1, n), inner, kButton * d, 10 * d);
+        words = fit(p.words, kText, text, inner, c.height() * 0.8f - tall - 14 * d - grid.height);
+        tall += (float)words.size() * line_tall + 14 * d + grid.height;
     }
-    return best;
+    if (p.keep && wide_ == c.width() && high_ == c.height()) tall = std::max(tall, tall_);
+    tall_ = tall;
+    scene_.place(c.width(), c.height(), left, right, look, tall, wide_card);
+    scene_.draw(c, look, seconds);
+    if (p.empty()) return;
+    const Rect card{(c.width() - wide_card) / 2, scene_.card_top(), wide_card, tall}, in = card.inset(kPadX * d, kPadY * d);
+    paper_.draw(c, card, d);
+    float y = in.y;
+    const auto lines = [&](float room) {
+        float at = y + std::max(0.0f, room - (float)words.size() * line_tall) / 2;
+        for (const std::u32string& l : words) {
+            line(c, l, kText, {in.x, at, in.w, line_tall}, text, kPaperInk, 0.5f);
+            at += line_tall;
+        }
+        y += std::max(room, (float)words.size() * line_tall);
+    };
+    if (!works) {
+        lines(0);
+        y += 14 * d;
+        for (int i = 0; i < n; i++) {
+            at_[i] = {in.x + grid.at[i].x, y + grid.at[i].y, grid.at[i].w, grid.at[i].h};
+            game_button(c, art, p.buttons[i], p.buttons[i].look == Button::Cancel, at_[i], kButton * d * 0.62f * grid.scale, focus == i, focus == i && pressed == i);
+        }
+        return;
+    }
+    if (p.sentence) lines(kStrip * d);
+    else {
+        const std::u32string t = wide(p.status);
+        const Font& f = font(kTitle, t);
+        const float cell = kStrip * d * 0.5f, w = std::min(inner, f.width(t, cell / f.height(1)) + 2 * kStripPad * d);
+        const Rect strip{in.cx() - w / 2, y, w, kStrip * d};
+        capped(c, art.get("InfoBar"), strip, 0xFF16295A);
+        centred(c, t, kTitle, strip.inset(std::min(kStripPad * d, w * 0.1f), 0), cell, kWhite, kStripEdge);
+        y += kStrip * d;
+    }
+    if (p.done >= 0) {
+        y += 6 * d;
+        line(c, wide(p.detail), kText, {in.x, y, in.w, line_tall}, text, kPaperInk, 0.5f);
+        y += line_tall + 2 * d;
+        if (level_ < 0 || p.done < level_) level_ = p.done;
+        else level_ = p.done - (p.done - level_) * std::exp(-std::max(0.0f, seconds - level_at_) / kGlide);
+        level_at_ = seconds;
+        draw_meter(c, art, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, level_);
+        y += bar_tall;
+    }
+    if (!n) return;
+    const Rect stop{in.cx() - kStopWide * d / 2, y + 2 * d, kStopWide * d, kStop * d};
+    if (!p.stopping) at_[0] = stop;
+    game_button(c, art, p.buttons[0], false, stop, kStop * d * 0.62f, focus == 0 && !p.stopping, focus == 0 && pressed == 0, p.stopping ? 0.5f : 1);
 }
 
 }  // namespace ui

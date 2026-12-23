@@ -25,7 +25,7 @@ void bring_in(const std::vector<std::string>& files) {
         return [good, bad] {
             g_view.refill();
             ask("opt_packs", (good.empty() ? "" : text("packs_imported") + good) + (good.empty() || bad.empty() ? "" : "\n\n") + (bad.empty() ? "" : text("packs_import_failed") + bad),
-                {{text("opt_ok"), ui::Button::Main}}, nullptr);
+                {{text("opt_ok"), ui::Button::Close}}, nullptr);
         };
     });
 }
@@ -47,7 +47,7 @@ std::vector<Row> details(const std::string& folder) {
         rows.push_back({.kind = Row::Note, .label = words});
         rows.push_back(heading("opt_group_delete"));
         rows.push_back({.kind = Row::Delete, .label = text("packs_delete"), .values = {text("delete_save_go")}, .act = [folder, name = a.name](int) {
-                            ask(nullptr, name + "\n\n" + text("packs_delete_confirm"), {{text("opt_cancel"), ui::Button::Normal}, {text("packs_delete"), ui::Button::Red}}, [folder](int i) {
+                            ask_titled(name, text("packs_delete_confirm"), {{text("opt_cancel"), ui::Button::Cancel}, {text("packs_delete"), ui::Button::Red}}, [folder](int i) {
                                 if (i != 1) return;
                                 mods::remove(folder);
                                 g_view.input(ui::Input::Back);

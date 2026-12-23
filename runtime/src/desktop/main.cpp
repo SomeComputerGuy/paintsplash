@@ -173,8 +173,22 @@ std::string kept_game(const fs::path& data) {
 }
 
 ui::SetupPage starting() {
+    constexpr uint64_t kLoads = 1, kFinds = 3;
+    uint64_t now[4];
+    gfx::cache_progress(now);
+    const bool finds = now[0] == kFinds;
     ui::SetupPage page;
-    page.text = ui::text("pc_starting");
+    page.keep = true;
+    page.done = 0;
+    if ((now[0] != kLoads && !finds) || !now[2]) {
+        page.status = ui::text("pc_starting");
+        page.done = now[0] ? 1 : 0;
+        return page;
+    }
+    page.status = ui::text(finds ? "headstart_building" : "cache_loading");
+    page.detail = ui::text(finds ? "headstart_building_detail" : "cache_loading_detail", {std::to_string(now[3])});
+    page.sentence = finds;
+    page.done = std::min(1.0f, (float)((double)now[1] / (double)now[2]));
     return page;
 }
 
@@ -182,7 +196,8 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
     fprintf(stderr, "paintsplash: %s\n", problem.c_str());
     if (!stage.open(options)) return 1;
     ui::SetupPage page;
-    page.problem = problem;
+    page.words = problem;
+    page.problem = true;
     page.buttons = {{ui::text("opt_quit"), ui::Button::Main}};
     while (stage.ask(page) == Stage::kDropped) {}
     return 1;
@@ -218,7 +233,8 @@ int run(int argc, char** argv) {
 #endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
     use_texts("en fr de it es nl pt ru ja", "");
-    Stage stage;
+    const std::string art = (cache / "menu").generic_string();
+    Stage stage(art);
     std::error_code e;
     for (const fs::path& p : {data / "save", cache / "shaders", cache / "code", state}) {
         fs::create_directories(p, e);
@@ -241,7 +257,9 @@ int run(int argc, char** argv) {
     };
     std::string news;
     if (const std::string task = options::word("at_start"); !task.empty()) {
-        const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game({(cache / "code").string(), (cache / "menu").string(), (cache / "menu-figures").string(), (cache / "menu-levels").string()});
+        std::vector<std::string> made = ui::setup_look_folders(art);
+        for (const char* f : {"code", "menu-figures", "menu-levels"}) made.push_back((cache / f).string());
+        const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game(made);
         news = !done ? ui::text("pc_not_deleted") : save ? "" : ui::text("remove_game_done");
         if (!done && save) menu::tell(news);
         if (!save) forget_argument();
@@ -265,7 +283,7 @@ int run(int argc, char** argv) {
         if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
         forget_argument();
     }
-    if (const AfterCrash next = ask_after_crash(stage, a.windows, (state / "captures").string()); next == AfterCrash::Leave) leave();
+    if (const AfterCrash next = ask_after_crash(stage, a.windows, game, (state / "captures").string()); next == AfterCrash::Leave) leave();
     else if (next == AfterCrash::Safe) {
         setenv(kSafeMode, "1", 1);
         unsetenv("PAINTSPLASH_RELEASE");
@@ -277,7 +295,7 @@ int run(int argc, char** argv) {
         environment(release);
         platform::unlock_file();
         if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
-        stage.hand_over(prepared(game, (cache / "code").generic_string()) ? starting() : preparing(game));
+        stage.hand_over(prepared(game, (cache / "code").generic_string()) ? starting() : preparing());
         const windows::Options place = stage.place(a.windows);
         std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
         std::string words[] = {"--size", size, "--at", at, "--fullscreen"};
@@ -300,10 +318,19 @@ int run(int argc, char** argv) {
     shader_template(cache / "shaders");
     fs::current_path(state, e);
 
-    std::string error;
-    const Prepared prepared = prepare(stage, a.windows, config::game_dir, config::code_dir, error);
-    if (prepared == Prepared::Failed) return say(stage, a.windows, ui::text("compile_failed", {error}));
-    if (prepared == Prepared::Stopped) leave();
+    const auto start_new = [&] {
+        log_flush();
+        unsetenv("PAINTSPLASH_RELEASE");
+        unsetenv("PAINTSPLASH_LANGUAGE");
+        platform::unlock_file();
+        return platform::start_again(again.data(), nullptr);
+    };
+    const Prepared prepared = prepare(stage, a.windows, config::game_dir, config::code_dir);
+    if (prepared == Prepared::Quit) leave();
+    if (prepared == Prepared::Remove) {
+        options::set("at_start", "remove_game");
+        return start_new();
+    }
     refresh_rate();
     lossless::use(data.string());
     mods::use((data / "packs").generic_string(), game);
@@ -353,9 +380,9 @@ int run(int argc, char** argv) {
         if (gfx::game_shown()) {
             windows::show();
             covered = gfx::frames_finished() + kCovered;
-            menu::prepare(game, (cache / "menu").string(), offered(release));
+            menu::prepare(game, art, offered(release));
         } else if (stage.is_open()) {
-            stage.again();
+            stage.show(starting());
         }
     }
     menu::close(false);
@@ -378,11 +405,7 @@ int run(int argc, char** argv) {
         if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
         else unsetenv(kSafeMode);
         LOG("[exit] starting again");
-        log_flush();
-        unsetenv("PAINTSPLASH_RELEASE");
-        unsetenv("PAINTSPLASH_LANGUAGE");
-        platform::unlock_file();
-        return platform::start_again(again.data(), nullptr);
+        return start_new();
     }
     leave();
 }

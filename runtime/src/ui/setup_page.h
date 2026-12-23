@@ -1,46 +1,41 @@
 #pragma once
-#include <functional>
-#include <optional>
 #include <string>
 #include <vector>
 
-#include "font.h"
+#include "plates.h"
+#include "setup_art.h"
 
 namespace ui {
 
-struct Button {
-    enum Look { Main, Normal, Red };
-    std::string text;
-    Look look = Normal;
-};
-
 struct SetupPage {
-    std::string title, text, problem, status, detail;
-    float done = -1;
+    std::string words, status, detail, info, music;
     std::vector<Button> buttons;
-    Face face = kPlain;
-    std::function<void(Canvas&, Rect)> art;
-    float art_height = 0;
-    struct Field {
-        std::string before, composing, after;
-    };
-    std::optional<Field> field;
-    int first = 0, cancel = 0;
+    float done = -1;
+    bool problem = false, sentence = false, stopping = false, about = false, music_on = false, keep = false;
+
+    bool empty() const { return words.empty() && status.empty() && buttons.empty(); }
 };
 
-class SetupView {
+class SetupView : public Targets {
 public:
-    void draw(Canvas& canvas, const SetupPage& page);
-    void card(Canvas& canvas, const SetupPage& page, Rect area, float d);
-    Rect field_at() const { return field_; }
-    int at(float x, float y) const;
-    int neighbour(int from, int dx, int dy) const;
+    enum Icon { None, Info, Music, About };
 
-    int focus = -1, pressed = -1;
+    void draw(Canvas& canvas, const SetupPage& page, const SetupLook* look, float seconds);
+    Icon icon(int target) const;
+    Rect dialog_box() const { return box_; }
 
 private:
-    std::vector<Rect> at_;
-    Rect field_;
+    void banner(Canvas& c, const SetupPage& page, float d);
+    void banner_card(Canvas& c, const SetupPage& page, Rect area, float d);
+    void scene(Canvas& c, const SetupPage& page, const SetupLook& look, float d, float seconds, Rect left, Rect right);
+    void corner(Canvas& c, Icon icon, Rect to, const SetupPage& page, const GameArt* art);
+
+    std::vector<Icon> icons_;
+    size_t buttons_ = 0;
+    SetupScene scene_;
+    Parchment paper_;
+    Rect box_;
+    float tall_ = 0, wide_ = 0, high_ = 0, level_ = -1, level_at_ = 0;
 };
 
 }  // namespace ui

@@ -19,7 +19,6 @@ extern "C" {
 
 #include "../platform.h"
 #include "../runtime.h"
-#include "../ui/texts.h"
 #include "game_sounds.h"
 #include "options.h"
 
@@ -48,19 +47,24 @@ Stream stream(const SDL_AudioSpec& spec) {
     return s;
 }
 
-std::string track(const std::string& game) { return game + "/content/sound/stream/BGM_SYS_Title_aac.aac"; }
+constexpr const char* kTrack = "content/sound/stream/BGM_SYS_Title_aac.aac";
+
+std::string track(const std::string& game) { return game + "/" + kTrack; }
 
 class Music {
 public:
-    Music(const std::string& file, float fade_in) : fade_in_(fade_in), thread_([this, file](std::stop_token stop) { run(file, stop); }) {}
+    Music(const std::string& file, float fade_in, int from) : fade_in_(fade_in), frames_(from), thread_([this, file](std::stop_token stop) { run(file, stop); }) {}
     void fade_out(int ms) { fade_out_ = ms; }
     bool leaves() const { return fade_out_ > 0; }
+    int at() const { return frames_; }
 
 private:
     void run(const std::string& file, const std::stop_token& stop) {
         platform::set_thread_name("menu music");
-        std::ifstream in(file, std::ios::binary);
-        const std::vector<char> all((std::istreambuf_iterator<char>(in)), {});
+        const std::vector<char> all = [&] {
+            std::ifstream in(file, std::ios::binary);
+            return std::vector<char>((std::istreambuf_iterator<char>(in)), {});
+        }();
         const auto* const data = (const uint8_t*)all.data();
         const AVCodec* codec = avcodec_find_decoder(AV_CODEC_ID_AAC);
         const std::unique_ptr<AVCodecContext, FreeContext> context(codec ? avcodec_alloc_context3(codec) : nullptr);
@@ -70,10 +74,12 @@ private:
         Stream out;
         std::vector<float> samples;
         bool heard = false;
+        int skip = frames_;
         for (size_t at = 0; !stop.stop_requested();) {
             if (at + kHeader > all.size()) {
                 if (!std::exchange(heard, false)) return;
                 at = 0;
+                frames_ = 0;
             }
             const uint8_t* h = data + at;
             const size_t size = (size_t)(h[3] & 3) << 11 | (size_t)h[4] << 3 | h[5] >> 5;
@@ -81,6 +87,13 @@ private:
                 at = all.size();
                 continue;
             }
+            if (skip > 0) {
+                skip--;
+                at += size;
+                heard = true;
+                continue;
+            }
+            frames_++;
             if (av_new_packet(packet.get(), (int)size) < 0) return;
             std::copy_n(h, size, packet->data);
             at += size;
@@ -119,7 +132,7 @@ private:
 
     const float fade_in_;
     float level_ = 0, limit_ = 1;
-    std::atomic<int> fade_out_{0};
+    std::atomic<int> fade_out_{0}, frames_;
     std::jthread thread_;
 };
 
@@ -129,10 +142,10 @@ std::future<std::vector<game_sounds::Wave>> g_loading;
 std::vector<game_sounds::Wave> g_waves;
 std::vector<Stream> g_streams;
 
-void start(const std::string& game) {
+void start(const std::string& game, int from = 0) {
     if (g_music && !g_music->leaves()) return;
     g_music.reset();
-    if (has_music(game)) g_music = std::make_unique<Music>(track(game), (float)kFade);
+    if (has_music(game)) g_music = std::make_unique<Music>(track(game), (float)kFade, from);
 }
 
 }  // namespace
@@ -172,27 +185,29 @@ void music(bool on) {
     else if (g_music) g_music->fade_out(kCloses);
 }
 
-void end() {
-    g_music.reset();
-    g_streams.clear();
-}
-
 bool has_music(const std::string& game) {
     std::error_code e;
     return std::filesystem::is_regular_file(track(game), e);
 }
 
-ui::Button setup_button() {
-    return {ui::text("opt_group_sound") + ": " + ui::text(options::number("setup_music", 1) ? "opt_on" : "opt_off"), ui::Button::Normal};
+void end() {
+    g_music.reset();
+    g_streams.clear();
 }
 
-void setup_music(const std::string& game) {
-    if (!game.empty() && options::number("setup_music", 1)) start(game);
+bool is_music(const std::string& file) { return file == kTrack; }
+
+bool setup_music_on() { return options::number("setup_music", 1) != 0; }
+
+int setup_music_at() { return g_music && !g_music->leaves() ? g_music->at() : 0; }
+
+void setup_music(const std::string& game, int from) {
+    if (!game.empty() && setup_music_on()) start(game, from);
     else if (g_music) g_music->fade_out(kFade);
 }
 
 void toggle_setup_music(const std::string& game) {
-    options::set("setup_music", !options::number("setup_music", 1));
+    options::set("setup_music", !setup_music_on());
     setup_music(game);
 }
 

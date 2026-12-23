@@ -2,9 +2,12 @@
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <future>
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "../ui/dialog.h"
 #include "../ui/setup_page.h"
 #include "desktop.h"
 #include "sdl_painter.h"
@@ -13,14 +16,15 @@ namespace desktop {
 
 class Stage {
 public:
-    static constexpr int kNothing = -1, kClosed = -2, kDropped = -3;
+    static constexpr int kNothing = -1, kClosed = -2, kDropped = -3, kBack = -4;
 
+    explicit Stage(std::string art);
     ~Stage() { close(); }
     bool open(const windows::Options& options);
     bool is_open() const { return window_ != nullptr; }
     void close();
-    int frame(const ui::SetupPage& page);
     int ask(const ui::SetupPage& page);
+    int ask(ui::Dialog dialog);
     std::string choose(const ui::SetupPage& page, bool folder, bool& failed);
     const std::string& dropped() const { return dropped_; }
 
@@ -29,27 +33,45 @@ public:
         std::string info, stop_title, stop_text;
         std::function<float()> progress;
         std::function<void()> work, cancel;
-        std::string music;
     };
     Work work(ui::SetupPage page, const Job& job);
     bool pass(const SDL_Event& e);
-    void again() { draw(last_); }
-    void hand_over(ui::SetupPage page);
+    void again() { draw(); }
+    void show(const ui::SetupPage& page);
+    void hand_over(const ui::SetupPage& page);
     windows::Options place(windows::Options options) const;
 
+    void use_look(const std::string& game);
+    void drop_look();
+    void keep_look(const std::string& game);
+
 private:
-    int event(const SDL_Event& e, size_t buttons);
-    void draw(const ui::SetupPage& page);
-    void focus(const ui::SetupPage& page);
+    int frame(const ui::SetupPage& page, int wait);
+    int event(const SDL_Event& e);
+    int icon(ui::SetupView::Icon icon);
+    void tell(ui::Dialog dialog);
+    void draw();
+    void turn_to(const ui::SetupPage& page);
+    void wait_for_look();
+    void take_look(std::shared_ptr<const ui::SetupLook> look);
+    float seconds() const;
 
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
     std::unique_ptr<SdlPainter> painter_;
     ui::Canvas canvas_;
     ui::SetupView view_;
-    ui::SetupPage last_;
-    std::string shown_, dropped_;
-    bool visible_ = false, axis_ = false;
+    ui::DialogView over_;
+    ui::SetupPage page_;
+    std::optional<ui::Dialog> dialog_;
+    std::string shown_, dropped_, game_;
+    const std::string art_;
+    std::shared_ptr<const ui::SetupLook> look_;
+    std::future<std::shared_ptr<const ui::SetupLook>> loading_;
+    Uint64 fades_ = 0;
+    long long started_ = 0;
+    int music_ = 0;
+    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false;
 };
 
 void use_texts(const std::string& offered, const std::string& wanted);

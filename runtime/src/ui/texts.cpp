@@ -138,6 +138,8 @@ std::string text(const std::string& name, const std::vector<std::string>& values
         const std::string width = dollar == spec.npos ? spec : spec.substr(dollar + 1);
         if (width.size() == 2 && width[0] == '0')
             while (v.size() < (size_t)(width[1] - '0')) v.insert(0, "0");
+        if (width == ",")
+            for (int at = (int)v.size() - 3; at > 0; at -= 3) v.insert((size_t)at, g_language == "en" || g_language == "ja" ? "," : g_language == "fr" || g_language == "ru" ? "\u00A0" : ".");
         out += v;
         i = end;
     }

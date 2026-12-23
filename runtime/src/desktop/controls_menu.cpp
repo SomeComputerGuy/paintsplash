@@ -15,7 +15,7 @@ using namespace menu;
 using Button = ui::Button;
 
 constexpr Uint64 kHold = 800;
-constexpr float kPicture = 236;
+constexpr float kPicture = 184;
 
 enum class Mode { None, Button, Key, Try } g_mode = Mode::None;
 int g_slot = 0, g_captured = controls::kNone, g_holding = controls::kNone;
@@ -35,10 +35,10 @@ void forget_presses() {
 }
 
 void capture(Mode mode, int slot, const std::string& words) {
-    ui::SetupPage p;
+    ui::Dialog p;
     p.title = controls::names()[slot];
     p.text = words;
-    p.buttons = {{text("opt_cancel"), Button::Normal}};
+    p.buttons = {{text("opt_cancel"), Button::Cancel}};
     g_mode = mode;
     g_slot = slot;
     g_captured = controls::kNone;
@@ -119,14 +119,15 @@ std::string use(int code) {
     return s;
 }
 
-ui::SetupPage try_page() {
+ui::Dialog try_page() {
     const bool change = controls::letters_differ(g_pad);
     const std::string done = controls::mark(g_pad, SDL_GAMEPAD_BUTTON_START), again = controls::mark(g_pad, SDL_GAMEPAD_BUTTON_BACK);
-    ui::SetupPage p;
+    ui::Dialog p;
     p.title = text("cs_try_title");
     p.text = change ? text("cs_try_text", {done, again}) : text("cs_try_only", {done});
     p.art = [now = picture(g_captured == controls::kNone ? "" : use(g_captured))](ui::Canvas& c, ui::Rect to) { now.draw(c, to); };
     p.art_height = kPicture;
+    p.to_end = g_captured != controls::kNone;
     if (change) p.buttons = {{text("cs_change"), Button::Normal}};
     p.buttons.push_back({text("cs_done"), Button::Main});
     p.first = p.cancel = (int)p.buttons.size() - 1;
@@ -140,7 +141,7 @@ void try_it() {
     g_captured = g_holding = controls::kNone;
     g_down.clear();
     forget_presses();
-    ui::SetupPage p = try_page();
+    ui::Dialog p = try_page();
     const int done = p.first;
     g_view.ask(std::move(p), [done](int i) { i == done ? end() : layout(); });
 }
@@ -148,7 +149,7 @@ void try_it() {
 void layout() {
     g_mode = Mode::None;
     if (!controls::letters_differ(g_pad)) return try_it();
-    ui::SetupPage p;
+    ui::Dialog p;
     p.title = text("cs_title");
     p.text = g_pad.name + "\n\n" + text("cs_face_text");
     p.buttons = {{text("cs_face_letters"), Button::Normal}, {text("cs_face_position"), Button::Normal}};
@@ -170,7 +171,7 @@ std::vector<Row> controller_page() {
     return {title("opt_page_controller"),
             {.kind = Row::Open, .label = text("cs_title"), .hint = text("cs_menu_hint"), .act = [](int) {
                  g_pad = pad::last();
-                 if (g_pad.key.empty()) return ask("cs_title", text("cs_no_controller"), {{text("opt_ok"), Button::Main}}, nullptr);
+                 if (g_pad.key.empty()) return ask("cs_title", text("cs_no_controller"), {{text("opt_ok"), Button::Close}}, nullptr);
                  controls::set_asked(g_pad);
                  layout();
              }},
@@ -208,7 +209,7 @@ std::vector<Row> rows() {
 void offer(const controls::Pad& pad, std::function<void()> then) {
     g_pad = pad;
     g_end = std::move(then);
-    ui::SetupPage p;
+    ui::Dialog p;
     p.title = text("cs_offer_title");
     p.text = text("cs_offer_text", {pad.name});
     p.buttons = {{text("cs_offer_never"), Button::Normal}, {text("cs_offer_later"), Button::Normal}, {text("cs_offer_yes"), Button::Main}};

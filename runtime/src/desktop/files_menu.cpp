@@ -21,34 +21,36 @@ std::future<std::function<void()>> g_job;
 Parts g_parts, g_has;
 Found g_found;
 
-Row part(const char* name, bool Parts::*which, std::string label = "") {
-    return {.kind = Row::Toggle, .label = label.empty() ? text(name) : label, .values = on_off(), .at = g_has.*which && g_parts.*which, .act = [which](int on) { g_parts.*which = on; },
-            .enabled = g_has.*which};
+void part(ui::Dialog& d, const std::string& label, bool Parts::*which) {
+    if (g_has.*which) d.toggles.push_back({label, g_parts.*which, [which](bool on) { g_parts.*which = on; }});
+}
+
+void choose_parts(ui::Dialog d, const char* go, std::function<void()> then) {
+    if (d.toggles.empty()) return;
+    d.buttons = {{text("opt_cancel"), ui::Button::Cancel}, {text(go), ui::Button::Normal}};
+    g_view.ask(std::move(d), [then](int i) {
+        if (i == 1) then();
+    });
 }
 
 void write(const std::string& file) {
     work("backup_exporting", [file, parts = g_parts]() -> std::function<void()> {
         const std::string error = backup::write(file, parts);
         return [error, file] {
-            g_view.start(g_view.tab());
-            tell_now(error.empty() ? text("backup_exported", {file}) : text("backup_failed", {error}));
+            tell_now(error.empty() ? text("backup_exported", {file}) : text("backup_failed", {error}), "backup_title");
         };
     });
 }
 
-std::vector<Row> back_up_page() {
-    return {title("opt_export"), part("backup_save", &Parts::save), part("backup_states", &Parts::states, text("backup_states", {std::to_string(backup::states_megabytes())})),
-            part("backup_import_settings", &Parts::settings),
-            {.kind = Row::Open, .label = text("backup_save_file"), .act = [](int) {
-                 const std::string name = backup::name(g_parts);
-                 chooser::save(window(), kZip, name, [name](bool opened, const std::vector<std::string>& files) {
-                     namespace fs = std::filesystem;
-                     if (opened && files.empty()) return;
-                     fs::path to = opened ? fs::path(files[0]) : fs::path(SDL_GetUserFolder(SDL_FOLDER_HOME)) / name;
-                     if (to.extension() != ".zip") to += ".zip";
-                     write(to.string());
-                 });
-             }, .enabled = g_parts.any()}};
+void choose_file() {
+    const std::string name = backup::name(g_parts);
+    chooser::save(window(), kZip, name, [name](bool opened, const std::vector<std::string>& files) {
+        namespace fs = std::filesystem;
+        if (opened && files.empty()) return;
+        fs::path to = opened ? fs::path(files[0]) : fs::path(SDL_GetUserFolder(SDL_FOLDER_HOME)) / name;
+        if (to.extension() != ".zip") to += ".zip";
+        write(to.string());
+    });
 }
 
 void put_back() {
@@ -68,59 +70,53 @@ void put_back() {
             }
             for (int i = 1; i < 5 && i < (int)refused.size(); i++)
                 if (refused[i]) line(text(why[i]));
-            g_view.start(g_view.tab());
-            if (!error.empty() || !(parts.save || parts.settings)) return tell_now(said);
-            ask("opt_import", said + "\n\n" + text("backup_restarts"), {{text("opt_ok"), ui::Button::Main}}, [](int) { want(Wish::Restart); });
+            if (!error.empty() || !(parts.save || parts.settings)) return tell_now(said, "backup_title");
+            ask("backup_title", said + "\n" + text("backup_restarts"), {{text("res_restart_now"), ui::Button::Main}}, [](int) { want(Wish::Restart); });
         };
     });
 }
 
-std::vector<Row> found_page() {
-    std::string slots;
-    for (int n : g_found.slots) slots += (slots.empty() ? "" : ", ") + std::to_string(n);
-    std::vector<Row> rows = {title("backup_import_title")};
-    if (g_has.save) rows.push_back(part("backup_import_save", &Parts::save));
-    if (g_has.states) rows.push_back(part("", &Parts::states, text("backup_import_states", {slots})));
-    if (g_has.settings) rows.push_back(part("backup_import_settings", &Parts::settings));
-    rows.push_back({.kind = Row::Note, .label = text("backup_import_note")});
-    rows.push_back({.kind = Row::Open, .label = text("backup_import_go"), .act = [](int) { put_back(); }, .enabled = g_parts.any()});
-    return rows;
-}
-
-void show_found(const Found& found) {
-    if (!found.error.empty()) return tell_now(found.error);
+void show_found(const Found& found, bool save) {
+    if (!found.error.empty()) return tell_now(found.error, "backup_title");
     g_found = found;
     g_has = g_parts = found.parts;
-    g_parts.save = found.parts.save && (!backup::there().save || !(found.parts.states || found.parts.settings));
-    g_view.open(found_page);
+    const bool mine = backup::there().save;
+    g_parts.save = found.parts.save && (save || !mine || !(found.parts.states || found.parts.settings));
+    std::string slots;
+    for (int n : g_found.slots) slots += (slots.empty() ? "" : ", ") + std::to_string(n);
+    ui::Dialog d;
+    d.title = text("backup_import_title");
+    if (g_has.save || g_has.settings) d.text = text("backup_import_note");
+    part(d, text(mine ? "backup_import_save" : "backup_save"), &Parts::save);
+    part(d, text("backup_import_states", {slots}), &Parts::states);
+    part(d, text("backup_import_settings"), &Parts::settings);
+    choose_parts(std::move(d), "backup_import_go", put_back);
 }
 
 void look_at(const std::vector<std::string>& files) {
     work("backup_scanning", [files]() -> std::function<void()> {
         const Found found = backup::read(files);
-        return [found] { show_found(found); };
+        return [found] { show_found(found, false); };
+    });
+}
+
+void ask_files() {
+    ask("opt_import", text("backup_import_how"), {{text("opt_cancel"), ui::Button::Cancel}, {text("backup_choose_files")}}, [](int i) {
+        if (i != 1) return;
+        chooser::open(window(), kBackup, true, [](bool opened, const std::vector<std::string>& files) {
+            if (!opened) tell_now(text("pc_drop_file"));
+            else if (!files.empty()) look_at(files);
+        });
     });
 }
 
 std::vector<Row> restore_page() {
-    std::vector<Row> rows = {title("opt_import"), {.kind = Row::Note, .label = text("backup_import_how")},
-                             {.kind = Row::Open, .label = text("backup_choose_files"), .act = [](int) {
-                                  chooser::open(window(), kBackup, true, [](bool opened, const std::vector<std::string>& files) {
-                                      if (!opened) tell_now(text("pc_drop_file"));
-                                      else if (!files.empty()) look_at(files);
-                                  });
-                              }}};
-    const auto kept = backup::kept();
-    if (!kept.empty()) rows.push_back(heading("opt_import_aside"));
-    for (const auto& k : kept)
-        rows.push_back({.kind = Row::Open, .label = k.when.empty() ? text("backup_name_save") : k.when, .act = [folder = k.folder](int) {
+    std::vector<Row> rows = {title("opt_import"), {.kind = Row::Open, .label = text("backup_choose_files"), .act = [](int) { ask_files(); }}};
+    for (const auto& k : backup::kept())
+        rows.push_back({.kind = Row::Open, .label = text("opt_import_aside"), .hint = k.when, .act = [folder = k.folder](int) {
                             work("backup_scanning", [folder]() -> std::function<void()> {
                                 const Found found = backup::read_kept(folder);
-                                return [found] {
-                                    show_found(found);
-                                    g_parts.save = true;
-                                    g_view.refill();
-                                };
+                                return [found] { show_found(found, true); };
                             });
                         }});
     return rows;
@@ -131,11 +127,18 @@ std::vector<Row> restore_page() {
 ui::Row back_up() {
     return {.kind = Row::Open, .label = text("opt_export"), .hint = text("opt_export_hint"), .act = [](int) {
                 g_has = g_parts = backup::there();
-                g_view.open(back_up_page);
+                ui::Dialog d;
+                d.title = text("opt_export");
+                part(d, text("backup_save"), &Parts::save);
+                part(d, text("backup_states", {std::to_string(backup::states_megabytes())}), &Parts::states);
+                part(d, text("backup_import_settings"), &Parts::settings);
+                choose_parts(std::move(d), "backup_save_file", choose_file);
             }};
 }
 
-ui::Row restore() { return page("opt_import", text("opt_import_hint"), restore_page); }
+ui::Row restore() {
+    return {.kind = Row::Open, .label = text("opt_import"), .hint = text("opt_import_hint"), .act = [](int) { backup::kept().empty() ? ask_files() : g_view.open(restore_page); }};
+}
 
 ui::Row delete_save() {
     return {.kind = Row::Delete, .label = text("opt_delete_save"), .hint = text("opt_delete_save_hint"), .values = {text("delete_save_go")}, .act = [](int) {

@@ -41,20 +41,24 @@ inline Row page(const char* label, const std::string& hint, ui::Rows rows) {
     return {.kind = Row::Open, .label = text(label), .hint = hint, .act = [rows](int) { g_view.open(rows); }};
 }
 
+inline void ask_titled(const std::string& head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer) {
+    ui::Dialog q;
+    q.title = head;
+    q.text = words;
+    q.buttons = std::move(buttons);
+    g_view.ask(std::move(q), std::move(answer));
+}
+
 inline void ask(const char* head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer) {
-    ui::SetupPage p;
-    p.title = head ? text(head) : "";
-    p.text = words;
-    p.buttons = std::move(buttons);
-    g_view.ask(std::move(p), std::move(answer));
+    ask_titled(head ? text(head) : "", words, std::move(buttons), std::move(answer));
 }
 
 inline void sure(const char* head, const std::string& words, const char* go, std::function<void()> then) {
-    ask(head, words, {{text("opt_cancel"), ui::Button::Normal}, {text(go), ui::Button::Red}}, [then](int i) {
+    ask(head, words, {{text("opt_cancel"), ui::Button::Cancel}, {text(go), ui::Button::Red}}, [then](int i) {
         if (i == 1) then();
     });
 }
 
-inline void tell_now(const std::string& words) { ask(nullptr, words, {{text("opt_back"), ui::Button::Main}}, nullptr); }
+inline void tell_now(const std::string& words, const char* head = nullptr) { ask(head, words, {{text("opt_ok"), ui::Button::Close}}, nullptr); }
 
 }  // namespace desktop::menu

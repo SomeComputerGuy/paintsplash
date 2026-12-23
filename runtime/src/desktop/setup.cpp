@@ -12,6 +12,7 @@
 #include "../disc/wua.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
+#include "menu_audio.h"
 #include "stage.h"
 
 namespace desktop {
@@ -103,8 +104,10 @@ private:
 
     Next welcome() {
         ui::SetupPage p;
-        p.problem = problem_;
-        p.text = problem_.empty() ? text("setup_welcome") + "\n\n" + text("pc_folder") : text("pc_choose");
+        p.words = problem_;
+        p.problem = true;
+        p.info = text("setup_welcome") + "\n\n" + text("pc_folder");
+        p.about = true;
         p.buttons = {{text("setup_extract_files"), Button::Main}, {text("setup_extract_folder"), Button::Normal}};
         const int pressed = stage_.ask(p);
         if (pressed == Stage::kClosed) return Next::Closed;
@@ -131,14 +134,11 @@ private:
         std::string found = r.list ? "" : text("check_no_list");
         if (r.list && r.missing) found = text("check_missing", {std::to_string(r.missing), std::to_string(r.listed)});
         if (r.list && r.damaged) found += (found.empty() ? "" : "\n") + text("check_damaged", {std::to_string(r.damaged)});
-        ui::SetupPage p;
-        p.title = text("check_incomplete");
-        p.problem = found;
-        p.text = text("pc_incomplete");
-        p.buttons = {{text("check_other_file"), Button::Main}, {text("check_continue"), Button::Normal}};
-        int pressed;
-        do pressed = stage_.ask(p);
-        while (pressed == Stage::kDropped);
+        ui::Dialog q;
+        q.title = text("check_incomplete");
+        q.text = found + "\n\n" + text("pc_incomplete");
+        q.buttons = {{text("check_other_file"), Button::Main}, {text("check_continue"), Button::Normal}};
+        const int pressed = stage_.ask(q);
         next = pressed == Stage::kClosed ? Next::Closed : Next::Ask;
         return pressed == 1;
     }
@@ -160,8 +160,10 @@ private:
         return text("pc_wua_bad");
     }
 
+    fs::path looking() const { return data_ / "game-looking"; }
+
     bool right_game(const disc::Archive& archive) const {
-        const fs::path look = data_ / "game-looking";
+        const fs::path look = looking();
         std::error_code e;
         fs::remove_all(look, e);
         fs::create_directories(look, e);
@@ -195,6 +197,15 @@ private:
         fs::create_directories(work(), e);
         std::ofstream(pending()) << fs::absolute(path, e).string() << "\n";
 
+        const std::string look = looking().generic_string();
+        fs::create_directories(look, e);
+        const bool pictures = archive.extract_some(look, [](const std::string& f) { return ui::setup_file(f) || menu_audio::is_music(f); }, [] { return false; });
+        if (pictures) stage_.use_look(look);
+        const auto forget_looks = [&] {
+            stage_.drop_look();
+            fs::remove_all(look, e);
+        };
+
         std::atomic<float> done{0};
         std::atomic<bool> cancel{false};
         bool ok = false;
@@ -209,12 +220,14 @@ private:
             }, [&] { cancel = true; }});
         if (!ok) {
             LOG("[setup] %s", error.c_str());
+            forget_looks();
             if (result == Stage::Work::Closed) return Next::Closed;
             forget();
             return result == Stage::Work::Cancelled ? Next::Ask : refuse(said(error, path));
         }
         Next next;
         if (!complete(work(), next)) {
+            forget_looks();
             if (next == Next::Ask) forget();
             return next;
         }
@@ -224,12 +237,15 @@ private:
         fs::rename(work(), game, e);
         if (e) {
             fs::rename(before, game, e);
+            forget_looks();
             return refuse(text("pc_cannot_write", {data_.string()}));
         }
         fs::remove_all(before, e);
         fs::remove(data_ / "game-folder", e);
         forget();
         game_ = game.generic_string();
+        if (pictures) stage_.keep_look(game_);
+        fs::remove_all(look, e);
         return Next::Ready;
     }
 

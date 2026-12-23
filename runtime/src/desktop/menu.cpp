@@ -12,7 +12,6 @@
 
 #include "../android/game_check.h"
 #include "../android/jni_bridge.h"
-#include "../build_info.h"
 #include "../platform.h"
 #include "../game_state.h"
 #include "../input.h"
@@ -39,7 +38,6 @@
 #include "sdl_painter.h"
 #include "text_entry.h"
 
-extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
 
 namespace desktop::menu {
 
@@ -64,7 +62,7 @@ constexpr Language kLanguages[] = {{"en", "English"}, {"fr", "Français"}, {"de"
 struct Check {
     std::thread thread;
     std::atomic<bool> stop{false}, finished{false};
-    std::atomic<float> done{0};
+    std::atomic<uint64_t> done{0}, total{0};
     game_check::Result result;
 };
 
@@ -121,7 +119,7 @@ Row slot(int n) {
                     ss::request_load(n);
                     g_leaving = true;
                 } else if (!used) ss::request_save(n);
-                else ask("opt_page_states", text("state_overwrite", {std::to_string(n)}), {{text("opt_cancel"), Button::Normal}, {text("opt_slot_save"), Button::Main}}, [n](int i) {
+                else ask_titled(slot_name(n), text("state_overwrite", {std::to_string(n)}), {{text("opt_cancel"), Button::Cancel}, {text("opt_slot_save"), Button::Main}}, [n](int i) {
                     if (i == 1) ss::request_save(n);
                 });
             },
@@ -197,7 +195,7 @@ Row task_perf() {
     r.act = [](int on) {
         options::set("cs_task_perf", on);
         if (!mods::states_lost()) return;
-        ask("opt_cs_task_perf", text("cs_task_perf_ask"), {{text("opt_cancel"), Button::Normal}, {text("opt_ok"), Button::Main}}, [on](int i) {
+        ask("opt_cs_task_perf", text("cs_task_perf_ask"), {{text("opt_cancel"), Button::Cancel}, {text("opt_ok"), Button::Close}}, [on](int i) {
             if (i == 1) return;
             options::set("cs_task_perf", !on);
             g_view.refill();
@@ -251,34 +249,35 @@ std::vector<Row> graphics() {
     return rows;
 }
 
+ui::Dialog checking() {
+    ui::Dialog q;
+    q.title = text("opt_check_files");
+    q.text = text("check_running");
+    if (const uint64_t total = g_check->total) q.text += "\n\n" + text("extract_detail_short", {std::to_string(g_check->done >> 20), std::to_string(total >> 20)});
+    q.buttons = {{text("work_stop"), Button::Red}};
+    return q;
+}
+
 void start_check() {
-    ui::SetupPage p;
-    p.text = text("check_running");
-    p.buttons = {{text("opt_cancel"), Button::Normal}};
     g_check = std::make_unique<Check>();
     Check* c = g_check.get();
     c->thread = std::thread([c] {
         platform::set_thread_name("check");
         c->result = game_check::check(g_game, true, [c](uint64_t done, uint64_t total) {
-            c->done = total ? (float)((double)done / (double)total) : 0;
+            c->done = done;
+            c->total = total;
             return !c->stop;
         });
         c->finished = true;
     });
-    p.done = 0;
-    g_view.ask(p, [](int) { g_check->stop = true; });
+    g_view.ask(checking(), [](int) { g_check->stop = true; });
 }
 
 void show_check() {
     if (!g_check) return;
     if (!g_check->finished) {
-        if (!g_view.asking()) return;
-        ui::SetupPage p;
-        p.text = text("check_running");
-        p.done = g_check->done;
-        p.status = std::to_string((int)(p.done * 100)) + " %";
-        p.buttons = {{text("opt_cancel"), Button::Normal}};
-        return g_view.say(p);
+        if (g_view.asking()) g_view.say(checking());
+        return;
     }
     g_check->thread.join();
     const game_check::Result r = g_check->result;
@@ -286,18 +285,18 @@ void show_check() {
     if (r.cancelled) return;
     g_view.dismiss();
     const std::string listed = std::to_string(r.listed);
-    if (r.complete()) return tell_now(text(r.known || r.same ? "check_ok" : "check_changed", {listed}));
+    if (r.complete()) return tell_now(text(r.known || r.same ? "check_ok" : "check_changed", {listed}), "opt_check_files");
     std::string words = !r.list ? text("check_no_list") : "";
     if (r.missing) words += text("check_missing", {std::to_string(r.missing), listed});
     if (r.damaged) words += (words.empty() ? "" : "\n") + text("check_damaged", {std::to_string(r.damaged)});
-    ask("check_incomplete", words, {{text("opt_back"), Button::Main}}, nullptr);
+    tell_now(words, "check_incomplete");
 }
 
 Row safe_mode() {
     const bool on = options::is_plain();
     return {.kind = Row::Open, .label = text(on ? "opt_normal_restart" : "opt_safe_restart"), .hint = text(on ? "opt_normal_restart_hint" : "pc_safe_restart_hint"), .act = [on](int) {
                 ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "pc_safe_restart_hint") + "\n\n" + text("safe_restart_text"),
-                    {{text("opt_cancel"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [on](int i) {
+                    {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [on](int i) {
                         if (i == 1) g_wish = on ? Wish::Restart : Wish::Plain;
                     });
             }};
@@ -322,31 +321,6 @@ std::vector<Row> game() {
     return {heading("opt_group_text"), language, heading("opt_group_sound"), boost, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, safe_mode(), heading("opt_group_delete"),
             files_menu::remove_game()};
-}
-
-std::vector<Row> notes(const char* head, std::string_view words) {
-    std::vector<Row> rows = {title(head)};
-    for (size_t from = 0; from < words.size();) {
-        const size_t end = std::min(words.find("\n\n", from), words.size());
-        if (end > from) rows.push_back({.kind = Row::Note, .label = std::string(words.substr(from, end - from))});
-        from = end + 2;
-    }
-    return rows;
-}
-
-std::vector<Row> about() {
-    constexpr std::string_view kMark = "\n\n==== ", kEnd = " ====\n\n";
-    const std::string_view all(paintsplash_licenses, (size_t)(paintsplash_licenses_end - paintsplash_licenses));
-    size_t at = std::min(all.find(kMark), all.size());
-    std::vector<Row> rows = notes("menu_about", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")\n\n" + std::string(all.substr(0, at)));
-    while (at < all.size()) {
-        const size_t name = at + kMark.size(), end = all.find(kEnd, name);
-        if (end == all.npos) break;
-        at = std::min(all.find(kMark, end), all.size());
-        const std::string_view words = all.substr(end + kEnd.size(), at - end - kEnd.size());
-        rows.push_back({.kind = Row::Open, .label = std::string(all.substr(name, end - name)), .act = [words](int) { g_view.open([words] { return notes("menu_about", words); }); }});
-    }
-    return rows;
 }
 
 void leave_menu() {
@@ -378,7 +352,7 @@ void show(bool bare = false) {
     g_view.on_close = leave_menu;
     g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
-    g_view.on_info = [] { g_view.open(about); };
+    g_view.on_info = [] { g_view.ask(about(), nullptr); };
     g_view.bare = bare;
     g_view.start(g_tab);
     g_start = SDL_GetTicks();
@@ -462,7 +436,7 @@ void prepare(const std::string& game, const std::string& folder, const std::stri
     g_loading = std::async(std::launch::async, [game, folder] {
         platform::set_thread_name("menu art");
         platform::set_background_priority(platform::thread_id(), true);
-        return ui::load_game_art(game, folder);
+        return ui::load_game_art(game, folder, true);
     });
     g_peekers = std::async(std::launch::async, [game, folder] {
         platform::set_thread_name("menu figures");

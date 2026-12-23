@@ -1,20 +1,53 @@
 #include "stage.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <mutex>
 #include <thread>
+#include <utility>
 
+#include "../build_info.h"
 #include "../platform.h"
+#include "../runtime.h"
 #include "../ui/texts.h"
 #include "menu_audio.h"
+
+extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
 
 namespace desktop {
 namespace {
 
-constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000;
+constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kFade = 400, kWheel = 3;
+constexpr ui::Color kDim = 0x99203448;
+constexpr const char *kStarted = "PAINTSPLASH_SETUP_START", *kMusic = "PAINTSPLASH_SETUP_MUSIC";
+
+long long now() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+long long taken(const char* name) {
+    const char* v = getenv(name);
+    const long long n = v ? atoll(v) : 0;
+    unsetenv(name);
+    return n;
+}
 
 }  // namespace
+
+ui::Dialog about() {
+    ui::Dialog d;
+    d.title = ui::text("menu_about");
+    d.text = "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")\n\n" + std::string(paintsplash_licenses, (size_t)(paintsplash_licenses_end - paintsplash_licenses));
+    d.buttons = {{ui::text("opt_ok"), ui::Button::Close}};
+    d.small = true;
+    return d;
+}
+
+Stage::Stage(std::string art) : art_(std::move(art)), started_(taken(kStarted)), music_((int)taken(kMusic)) {
+    if (started_ <= 0 || started_ > now()) started_ = now();
+}
+
+float Stage::seconds() const { return (float)(now() - started_) / 1000; }
 
 bool Stage::open(const windows::Options& o) {
     if (window_) return true;
@@ -31,6 +64,7 @@ bool Stage::open(const windows::Options& o) {
 }
 
 void Stage::close() {
+    if (loading_.valid()) loading_.wait();
     painter_.reset();
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (window_) SDL_DestroyWindow(window_);
@@ -39,15 +73,73 @@ void Stage::close() {
     visible_ = false;
 }
 
-void Stage::draw(const ui::SetupPage& page) {
+void Stage::take_look(std::shared_ptr<const ui::SetupLook> look) {
+    if (!look) return;
+    look_ = std::move(look);
+    ui::use_game_fonts(art_);
+    if (!visible_ || canvas_.width() <= 0) return;
+    painter_->keep(canvas_);
+    fades_ = SDL_GetTicks();
+}
+
+void Stage::use_look(const std::string& game) {
+    wait_for_look();
+    if (look_) return;
+    game_ = game;
+    if (ui::has_setup_look(game, art_)) return take_look(ui::load_setup_look(game, art_));
+    loading_ = std::async(std::launch::async, [game, folder = art_] {
+        platform::set_thread_name("setup art");
+        platform::set_background_priority(platform::thread_id(), true);
+        return ui::load_setup_look(game, folder);
+    });
+}
+
+void Stage::wait_for_look() {
+    if (loading_.valid()) take_look(loading_.get());
+}
+
+void Stage::drop_look() {
+    if (loading_.valid()) loading_.get();
+    menu_audio::setup_music("");
+    game_.clear();
+    if (!look_) return;
+    painter_->keep(canvas_);
+    fades_ = SDL_GetTicks();
+    look_.reset();
+    view_ = {};
+    shown_.clear();
+}
+
+void Stage::keep_look(const std::string& game) {
+    wait_for_look();
+    if (!game_.empty()) ui::keep_setup_look(game_, game, art_);
+    game_ = game;
+}
+
+void Stage::draw() {
     if (!window_) return;
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
+    if (!dialog_ && loading_.valid() && loading_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) take_look(loading_.get());
+    if (page_.done >= 0 && !page_.info.empty() && look_ && menu_audio::has_music(game_)) {
+        page_.music = game_;
+        page_.music_on = menu_audio::setup_music_on();
+        if (page_.music_on && !quiet_) menu_audio::setup_music(game_, std::exchange(music_, 0));
+    }
+    const float t = seconds();
     canvas_.begin((float)w, (float)h);
-    view_.draw(canvas_, page);
+    view_.draw(canvas_, page_, look_.get(), t);
+    if (dialog_) {
+        canvas_.fill({0, 0, (float)w, (float)h}, kDim);
+        over_.draw(canvas_, *dialog_, look_ ? look_->art.get() : nullptr, std::min((float)w / 832, (float)h / 468), t, 1, view_.dialog_box());
+    }
+    if (fades_) {
+        const float left = 1 - (float)(SDL_GetTicks() - fades_) / kFade;
+        painter_->cover(std::max(0.0f, left));
+        if (left <= 0) fades_ = 0;
+    }
     painter_->paint(canvas_);
-    if (&page != &last_) last_ = page;
     if (visible_) return;
     visible_ = true;
     SDL_ShowWindow(window_);
@@ -58,28 +150,35 @@ void Stage::draw(const ui::SetupPage& page) {
     platform::shown_again();
 }
 
-int Stage::event(const SDL_Event& e, size_t buttons) {
+int Stage::event(const SDL_Event& e) {
+    ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
     const auto point = [&](float x, float y) {
         const float density = SDL_GetWindowPixelDensity(window_);
-        return view_.at(x * density, y * density);
+        return on.at(x * density, y * density);
     };
-    const auto move = [&](int dx, int dy) { view_.focus = view_.neighbour(view_.focus, dx, dy); };
-    const auto press = [&] { return view_.focus >= 0 && view_.focus < (int)buttons ? view_.focus : kNothing; };
+    const auto move = [&](int dx, int dy) {
+        const int was = std::exchange(on.focus, on.neighbour(on.focus, dx, dy));
+        if (dialog_ && dy && on.focus == was) over_.scroll(kWheel * (float)dy);
+    };
+    const auto press = [&] { return on.focus >= 0 ? on.focus : kNothing; };
     switch (e.type) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED: return kClosed;
     case SDL_EVENT_MOUSE_MOTION:
-        if (const int i = point(e.motion.x, e.motion.y); i >= 0 && view_.pressed < 0) view_.focus = i;
+        if (const int i = point(e.motion.x, e.motion.y); i >= 0 && on.pressed < 0) on.focus = i;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        if (e.button.button == SDL_BUTTON_LEFT && (view_.pressed = point(e.button.x, e.button.y)) >= 0) view_.focus = view_.pressed;
+        if (e.button.button == SDL_BUTTON_LEFT && (on.pressed = point(e.button.x, e.button.y)) >= 0) on.focus = on.pressed;
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP: {
-        const int was = view_.pressed;
-        if (e.button.button == SDL_BUTTON_LEFT) view_.pressed = -1;
+        const int was = on.pressed;
+        if (e.button.button == SDL_BUTTON_LEFT) on.pressed = -1;
         if (e.button.button == SDL_BUTTON_LEFT && was >= 0 && point(e.button.x, e.button.y) == was) return was;
         break;
     }
+    case SDL_EVENT_MOUSE_WHEEL:
+        if (dialog_) over_.scroll(-kWheel * e.wheel.y);
+        break;
     case SDL_EVENT_KEY_DOWN:
         switch (e.key.key) {
         case SDLK_LEFT: move(-1, 0); break;
@@ -87,7 +186,10 @@ int Stage::event(const SDL_Event& e, size_t buttons) {
         case SDLK_UP: move(0, -1); break;
         case SDLK_DOWN: move(0, 1); break;
         case SDLK_TAB:
-            if (buttons) view_.focus = (view_.focus + (e.key.mod & SDL_KMOD_SHIFT ? (int)buttons - 1 : 1)) % (int)buttons;
+            on.focus = on.next(on.focus, e.key.mod & SDL_KMOD_SHIFT ? -1 : 1);
+            break;
+        case SDLK_ESCAPE:
+            if (!e.key.repeat) return kBack;
             break;
         case SDLK_F11: SDL_SetWindowFullscreen(window_, !(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN)); break;
         case SDLK_RETURN:
@@ -120,9 +222,12 @@ int Stage::event(const SDL_Event& e, size_t buttons) {
         case SDL_GAMEPAD_BUTTON_DPAD_UP: move(0, -1); break;
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
-        default:
-            if (controls::selects(controls::buttons(controls::describe(SDL_GetGamepadFromID(e.gbutton.which))), e.gbutton.button)) return press();
+        default: {
+            const controls::ButtonMap map = controls::buttons(controls::describe(SDL_GetGamepadFromID(e.gbutton.which)));
+            if (controls::selects(map, e.gbutton.button)) return press();
+            if (controls::goes_back(map, e.gbutton.button)) return kBack;
             break;
+        }
         }
         break;
     case SDL_EVENT_DROP_FILE:
@@ -133,37 +238,78 @@ int Stage::event(const SDL_Event& e, size_t buttons) {
     return kNothing;
 }
 
-void Stage::focus(const ui::SetupPage& page) {
-    std::string now = page.title + page.text + page.problem;
+void Stage::turn_to(const ui::SetupPage& page) {
+    page_ = page;
+    std::string now = page.words;
     for (const ui::Button& b : page.buttons) now += "\n" + b.text;
     if (now == shown_) return;
     shown_ = now;
-    view_.focus = page.buttons.empty() || page.buttons[0].look == ui::Button::Red ? -1 : 0;
     view_.pressed = -1;
+    view_.focus = page.buttons.empty() || page.buttons[0].look == ui::Button::Red ? -1 : 0;
+    for (size_t i = 0; i < page.buttons.size(); i++)
+        if (page.buttons[i].look == ui::Button::Main) view_.focus = (int)i;
 }
 
-int Stage::frame(const ui::SetupPage& page) {
-    focus(page);
+void Stage::tell(ui::Dialog dialog) {
+    dialog.within = true;
+    over_.open(dialog);
+    dialog_ = std::move(dialog);
+    told_ = true;
+}
+
+int Stage::icon(ui::SetupView::Icon icon) {
+    ui::Dialog d;
+    switch (icon) {
+    case ui::SetupView::Music: menu_audio::toggle_setup_music(game_); break;
+    case ui::SetupView::Info:
+        d.text = page_.info;
+        d.buttons = {{ui::text("opt_ok"), ui::Button::Close}};
+        d.reader = true;
+        tell(std::move(d));
+        break;
+    case ui::SetupView::About: tell(about()); break;
+    default: break;
+    }
+    return kNothing;
+}
+
+int Stage::frame(const ui::SetupPage& page, int wait) {
+    turn_to(page);
     int result = kNothing;
     SDL_Event e;
-    while (result == kNothing && SDL_PollEvent(&e)) result = event(e, page.buttons.size());
-    draw(page);
-    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) SDL_WaitEventTimeout(nullptr, kFrame);
+    while (result == kNothing && SDL_PollEvent(&e)) {
+        result = event(e);
+        if (dialog_) {
+            if (result == kBack) result = dialog_->cancel;
+            if (result == kNothing || !told_) continue;
+            dialog_.reset();
+            told_ = false;
+            if (result >= 0) result = kNothing;
+        } else if (result == kBack) result = kNothing;
+        else if (result >= (int)page.buttons.size()) result = icon(view_.icon(result));
+    }
+    draw();
+    if (result != kNothing) return result;
+    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) SDL_WaitEventTimeout(nullptr, look_ || fades_ ? kFrame : wait);
     else SDL_Delay(100);
-    return result;
+    return kNothing;
 }
 
 int Stage::ask(const ui::SetupPage& page) {
-    focus(page);
-    draw(page);
-    for (;;) {
-        SDL_Event e;
-        if (!SDL_WaitEvent(&e)) continue;
-        int result = event(e, page.buttons.size());
-        while (result == kNothing && SDL_PollEvent(&e)) result = event(e, page.buttons.size());
-        if (result != kNothing) return result;
-        draw(page);
-    }
+    menu_audio::setup_music("");
+    for (;;)
+        if (const int result = frame(page, kIdle); result != kNothing) return result;
+}
+
+int Stage::ask(ui::Dialog dialog) {
+    dialog.within = true;
+    over_.open(dialog);
+    dialog_ = std::move(dialog);
+    told_ = false;
+    int result = kNothing;
+    while (result == kNothing || result == kDropped) result = frame(page_, kIdle);
+    dialog_.reset();
+    return result;
 }
 
 std::string Stage::choose(const ui::SetupPage& page, bool folder, bool& failed) {
@@ -187,9 +333,8 @@ std::string Stage::choose(const ui::SetupPage& page, bool folder, bool& failed) 
     static const SDL_DialogFileFilter kinds[] = {{"Cemu .wua", "wua"}, {"*", "*"}};
     if (folder) SDL_ShowOpenFolderDialog(chosen, shared, window_, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
     else SDL_ShowOpenFileDialog(chosen, shared, window_, kinds, 2, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
-    ui::SetupPage still = page;
     for (;;) {
-        const int result = frame(still);
+        const int result = frame(page, kFrame);
         std::lock_guard lock(choice->mutex);
         if (result == kClosed || choice->done) {
             failed = choice->failed;
@@ -206,45 +351,60 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         finished = true;
     });
     const Uint64 start = SDL_GetTicks();
-    const bool sounds = menu_audio::has_music(job.music);
-    if (sounds) menu_audio::setup_music(job.music);
     Work result = Work::Done;
-    bool asking = false;
-    page.text = job.info;
+    page.info = job.info;
+    quiet_ = false;
+    page.buttons = {{ui::text("opt_cancel"), Button::Red}};
     while (!finished) {
-        const float done = job.progress();
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
-        page.done = done;
-        page.detail = ui::text("work_detail", {std::to_string((int)(done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
-        page.buttons = result == Work::Done ? std::vector<Button>{{ui::text("opt_cancel"), Button::Red}} : std::vector<Button>{};
-        if (sounds && result == Work::Done) page.buttons.push_back(menu_audio::setup_button());
-        ui::SetupPage question;
-        question.title = job.stop_title;
-        question.text = job.stop_text;
-        question.buttons = {{ui::text("work_keep_going"), Button::Main}, {ui::text("work_stop"), Button::Red}};
-        const int pressed = frame(asking ? question : page);
-        if (result != Work::Done) continue;
+        page.done = job.progress();
+        page.detail = ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
+        const bool asking = dialog_ && !told_;
+        const int pressed = frame(page, kFrame);
+        if (result != Work::Done || pressed == kNothing || pressed == kDropped) continue;
+        if (asking) dialog_.reset();
         if (pressed == kClosed || (asking && pressed == 1)) {
             result = pressed == kClosed ? Work::Closed : Work::Cancelled;
-            page.status = ui::text("compile_stopping");
-            asking = false;
+            dialog_.reset();
+            told_ = false;
+            page.buttons[0].text = ui::text("compile_stopping");
+            page.stopping = true;
             job.cancel();
-        } else if (pressed == 0) asking = !asking;
-        else if (pressed == 1) menu_audio::toggle_setup_music(job.music);
+        } else if (!asking && pressed == 0) {
+            ui::Dialog question;
+            question.title = job.stop_title;
+            question.text = job.stop_text;
+            question.buttons = {{ui::text("work_keep_going"), Button::Main}, {ui::text("work_stop"), Button::Red}};
+            question.within = true;
+            over_.open(question);
+            dialog_ = std::move(question);
+        }
     }
     thread.join();
-    menu_audio::setup_music("");
+    dialog_.reset();
+    told_ = false;
     return result;
 }
 
-void Stage::hand_over(ui::SetupPage page) {
+void Stage::show(const ui::SetupPage& page) {
+    turn_to(page);
+    draw();
+}
+
+void Stage::hand_over(const ui::SetupPage& page) {
     if (!window_) return;
+    wait_for_look();
+    setenv(kStarted, std::to_string(started_).c_str(), 1);
+    if (const int at = menu_audio::setup_music_at(); at > 0) setenv(kMusic, std::to_string(at).c_str(), 1);
+    turn_to(page);
     view_.focus = -1;
-    draw(page);
+    draw();
+    quiet_ = true;
+    menu_audio::setup_music("");
     SDL_SetWindowAlwaysOnTop(window_, true);
 }
 
-bool Stage::pass(const SDL_Event& e) { return !window_ || event(e, 0) != kClosed; }
+bool Stage::pass(const SDL_Event& e) { return !window_ || event(e) != kClosed; }
 
 windows::Options Stage::place(windows::Options o) const {
     if (!window_) return o;

@@ -64,13 +64,13 @@ void answer(bool ok) {
     input::prompt_finished(ok, ok ? narrow(g_text) : u"");
 }
 
-ui::SetupPage page() {
-    ui::SetupPage p;
+ui::Dialog page() {
+    ui::Dialog p;
     p.title = text("text_title");
     if (g_limit > 0) p.text = text("text_message", {std::to_string(g_limit)});
     p.field = {utf8(g_text.substr(0, g_caret)), g_composing, utf8(g_text.substr(g_caret))};
-    p.buttons = {{text("opt_cancel"), ui::Button::Normal}, {text("opt_ok"), ui::Button::Main}};
-    p.first = 1;
+    p.buttons = {{text("opt_cancel"), ui::Button::Cancel}, {text("opt_ok"), ui::Button::Close}};
+    p.top = true;
     return p;
 }
 

@@ -40,14 +40,14 @@ void take(const std::string& file) {
         if (e) {
             std::error_code ignored;
             fs::remove(part, ignored);
-            return tell_now(text("files_not_written"));
+            return tell_now(text("files_not_written"), "fg_title");
         }
     }
-    if (!problem.empty()) return ask("fg_title", text("fg_bad_dll", {problem}), {{text("opt_ok"), ui::Button::Main}}, nullptr);
+    if (!problem.empty()) return ask("fg_title", text("fg_bad_dll", {problem}), {{text("opt_ok"), ui::Button::Close}}, nullptr);
     g_tested = tested;
     if (windows::refresh_rate() * 1.1f >= 60) options::set("frame_rate", on() ? rate() : kRate + 2);
     g_view.refill();
-    ask("fg_title", text(tested ? "fg_dll_ok" : "fg_dll_untested"), {{text("opt_ok"), ui::Button::Main}}, nullptr);
+    ask("fg_title", text(tested ? "fg_dll_ok" : "fg_dll_untested"), {{text("opt_ok"), ui::Button::Close}}, nullptr);
 }
 
 Row choose() {
@@ -78,7 +78,7 @@ std::vector<Row> rows() {
     }
     rows.push_back(choose());
     rows.push_back({.kind = Row::Delete, .label = text("opt_fg_remove_dll"), .values = {text("delete_save_go")}, .act = [](int) {
-                        sure("opt_fg_remove_dll", text("opt_fg_remove_confirm"), "delete_save_go", [] {
+                        sure("opt_fg_remove_dll", text("opt_fg_remove_confirm"), "opt_fg_remove_dll", [] {
                             if (rate() > kRate) options::set("frame_rate", 0);
                             std::error_code e;
                             fs::remove(g_dll, e);

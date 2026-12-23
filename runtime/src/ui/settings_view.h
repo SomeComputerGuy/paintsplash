@@ -4,9 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "font.h"
-#include "game_art.h"
-#include "setup_page.h"
+#include "dialog.h"
 
 namespace ui {
 
@@ -51,8 +49,8 @@ public:
         reveal_ = true;
     }
     void open(Rows page);
-    void ask(SetupPage question, std::function<void(int)> answer);
-    void say(SetupPage message);
+    void ask(Dialog question, std::function<void(int)> answer);
+    void say(Dialog message);
     bool asking() const { return asking_; }
     void dismiss() { asking_ = false; }
     Rect field_at() const { return dialog_.field_at(); }
@@ -109,8 +107,8 @@ private:
     float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
     int slide_way_ = 0;
     bool on_info_ = false, held_ = false, dragged_ = false, asking_ = false, reveal_ = false, played_ = false;
-    SetupPage question_;
-    SetupView dialog_;
+    Dialog question_;
+    DialogView dialog_;
     std::function<void(int)> answer_;
     std::vector<int> poses_;
 };

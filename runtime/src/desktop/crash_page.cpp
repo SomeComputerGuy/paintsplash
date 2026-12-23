@@ -26,22 +26,25 @@ std::string newest_log(const std::string& folder) {
 
 }  // namespace
 
-AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const std::string& logs) {
+AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const std::string& game, const std::string& logs) {
     const std::string log = newest_log(logs);
-    if (log.empty() || (!stage.is_open() && !stage.open(options))) return AfterCrash::Start;
-    ui::SetupPage page;
-    page.title = ui::text("crash_title");
-    page.text = ui::text("pc_crash_text", {log});
-    page.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_github")}};
+    if (log.empty() ) return AfterCrash::Start;
+    stage.use_look(game);
+    if (!stage.is_open() && !stage.open(options)) return AfterCrash::Start;
+    ui::Dialog question;
+    question.title = ui::text("crash_title");
+    question.text = ui::text("pc_crash_text", {log});
+    question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_github"), ui::Button::Normal, "crash_github.png"}};
+    question.cancel = -1;
     for (;;) {
-        const int chosen = stage.ask(page);
+        const int chosen = stage.ask(question);
         if (chosen == Stage::kClosed) return AfterCrash::Leave;
         if (chosen == 0) return AfterCrash::Start;
         if (chosen == 1) return AfterCrash::Safe;
         if (chosen != 2) continue;
         const std::string address = "https://github.com/SomeComputerGuy/paintsplash/issues/new?title=Crash%20on%20" + std::string(SDL_GetPlatform()) + "%20(" + build::version() + ")";
         SDL_OpenURL(address.c_str());
-        page.first = 2;
+        question.first = 2;
     }
 }
 

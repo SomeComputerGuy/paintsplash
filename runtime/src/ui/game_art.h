@@ -39,7 +39,11 @@ struct Peeker {
 };
 
 ImagePtr load_rgba(const std::string& file);
+ImagePtr load_packed(const std::string& file, int box[4]);
+std::vector<std::string> game_art_files();
+bool has_game_art(const std::string& game, const std::string& folder);
+void keep_game_art(const std::string& from, const std::string& game, const std::string& folder);
 std::vector<Peeker> load_peekers(const std::string& game, const std::string& folder);
-std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder);
+std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder, bool cast);
 
 }  // namespace ui

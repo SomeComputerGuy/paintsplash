@@ -17,7 +17,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr int kVersion = 2, kPeekerVersion = 1, kPeekerRow = 5, kCast = 5, kMaxSide = 4096;
+constexpr int kVersion = 3, kPeekerVersion = 1, kPeekerRow = 5, kCast = 5, kMaxSide = 4096;
 constexpr float kHold = 1.5f, kFade = 0.5f, kFps = 60;
 constexpr const char* kStars[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
 constexpr const char* kFonts[] = {"mario", "pop", "popL", "popO", "jp"};
@@ -29,7 +29,14 @@ const std::vector<ui_icons::Request>& wanted() {
         {"Graphics/UI/Cmn/SelectCur", "Cur_LT"}, {"Graphics/UI/Cmn/SelectCur", "Cur_RT"}, {"Graphics/UI/Cmn/SelectCur", "Cur_LB"},
         {"Graphics/UI/Cmn/SelectCur", "Cur_RB"}, {"Graphics/UI/Fld/BtnOrg", "BtnOrg.0"}, {"Graphics/UI/Fld/BtnOrg", "BtnOrg.1"},
         {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.0"}, {"Graphics/UI/Town/BtnShopBack", "BtnShopBack.1"}, {"Graphics/UI/Cmn/InfoBar", "InfoBar"},
-        {"Graphics/UI/Fld/TabManual", "Manual.01"}, {"Graphics/UI/Fld/TabManual", "lg_UI_Fld_Tab_ManualQ.00"}};
+        {"Graphics/UI/Fld/TabManual", "Manual.01"}, {"Graphics/UI/Fld/TabManual", "lg_UI_Fld_Tab_ManualQ.00"}, {"Graphics/UI/Fld/TabManual", "Manual.02"},
+        {"Graphics/UI/Town/ThmbSnd", "ThmbSnd.02"}, {"Graphics/UI/Town/ThmbSnd", "ThmbSnd.07"}, {"Graphics/UI/Fld/BtnSort", "BtnSort.00"},
+        {"Graphics/UI/Cmn/PaintMeter", "PaintMeterBG.000"}, {"Graphics/UI/Cmn/PaintMeter", "PaintMeterFrame.000"}, {"Graphics/UI/Cmn/PaintMeter", "PaintMeterScale"},
+        {"Graphics/UI/Cmn/PaintMeter", "PaintMeterSpc"}, {"Graphics/UI/Cmn/PaintMeter", "PaintMeterPenk.000"}, {"Graphics/UI/Cmn/PaintMeter", "PaintMeterPenk.001"},
+        {"Graphics/UI/Cmn/PaintMeter", "PaintMeterPenk.002"}, {"Graphics/UI/Fld/StatusPaintStar", "PaintStar.00"}, {"Graphics/UI/Fld/StatusPaintStar", "PaintStar.01"},
+        {"Graphics/UI/Fld/StatusPaintStar", "PaintStar.02"}, {"Graphics/UI/Fld/StatusPaintStar", "PaintStar.03"}, {"Graphics/UI/Fld/StatusPaintStar", "PaintStar.04"},
+        {"Graphics/UI/Fld/StatusPaintStar", "PaintStar.05"}, {"Graphics/Character/Npc/PCH.Default", "Pera_Albedo.0044"},
+        {"Graphics/Character/Npc/PCH.Default", "Pera_Albedo.0045"}, {"Graphics/Character/Npc/PCH.Default", "Pera_Albedo.0046"}};
     return all;
 }
 
@@ -44,20 +51,20 @@ std::string peeker_key(const std::string& game) {
     return key.str();
 }
 
-std::string source_key(const std::string& game) {
+std::string files_key(const std::string& game, const std::vector<std::string>& files) {
     std::ostringstream key;
     key << kVersion << "\n" << game << "\n";
-    const auto file = [&](const std::string& name) {
+    for (const std::string& f : files) {
         struct stat st{};
-        stat((game + "/content/" + name).c_str(), &st);
-        key << name << " " << (long long)st.st_size << " " << (long long)st.st_mtime << "\n";
-    };
-    for (const ui_icons::Request& r : wanted()) file(r.file + ".bfres.lz");
-    for (const char* f : {"Graphics/UI/Bg/BigStarSpace.bfres.lz", "Graphics/UI/WorldTran/TN_Bg.bfres.lz", "Graphics/UI/Cmn/BtnMenuDrc.bfres.lz", "arc/COMMON.lzarc",
-                          "arc/COMMON_PLAYER.lzarc", "arc/Fld_TN.lzarc"})
-        file(f);
+        stat((game + "/" + f).c_str(), &st);
+        key << f << " " << (long long)st.st_size << " " << (long long)st.st_mtime << "\n";
+    }
     return key.str();
 }
+
+std::string source_key(const std::string& game) { return files_key(game, game_art_files()); }
+
+std::string cast_key(const std::string& game) { return files_key(game, {"content/arc/COMMON.lzarc", "content/arc/COMMON_PLAYER.lzarc", "content/arc/Fld_TN.lzarc"}); }
 
 std::string whole(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -140,7 +147,6 @@ void build(const std::string& game, const fs::path& dir) {
     ui_icons::extract(game, out, wanted());
     for (const char* f : kFonts) ui_icons::extract_font(game, out, f);
     menu_bg::build_art(game, out);
-    menu_bg::build(game, out, menu_bg::W, menu_bg::H);
 }
 
 Color colour(const float c[3]) {
@@ -152,6 +158,23 @@ Color colour(const float c[3]) {
 }  // namespace
 
 ImagePtr load_rgba(const std::string& file) { return raw(file); }
+ImagePtr load_packed(const std::string& file, int box[4]) { return image(file, box); }
+
+std::vector<std::string> game_art_files() {
+    std::vector<std::string> all;
+    for (const ui_icons::Request& r : wanted())
+        if (const std::string f = "content/" + r.file + ".bfres.lz"; std::find(all.begin(), all.end(), f) == all.end()) all.push_back(f);
+    for (const char* f : {"UI/Bg/BigStarSpace", "UI/WorldTran/TN_Bg", "UI/Cmn/BtnMenuDrc"}) all.push_back("content/Graphics/" + std::string(f) + ".bfres.lz");
+    for (const char* f : kFonts) all.push_back("content/fonts/" + std::string(f) + ".bffnt.lz");
+    return all;
+}
+
+bool has_game_art(const std::string& game, const std::string& folder) { return whole(fs::path(folder) / "done") == source_key(game); }
+
+void keep_game_art(const std::string& from, const std::string& game, const std::string& folder) {
+    const fs::path mark = fs::path(folder) / "done";
+    if (whole(mark).starts_with(std::to_string(kVersion) + "\n" + from + "\n")) std::ofstream(mark, std::ios::binary) << source_key(game);
+}
 
 ImagePtr GameArt::get(const std::string& name) const {
     const auto it = pictures.find(name);
@@ -238,7 +261,7 @@ std::vector<Peeker> load_peekers(const std::string& game, const std::string& fol
     return all;
 }
 
-std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder) {
+std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder, bool cast) {
     const fs::path dir = folder;
     std::error_code e;
     const std::string key = source_key(game);
@@ -257,6 +280,11 @@ std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std:
     a->pictures["BtnOrg.0.red"] = dark_red(a->get("BtnOrg.0"));
     a->pictures["BtnOrg.1.red"] = dark_red(a->get("BtnOrg.1"));
     if (!load_space(dir, *a)) a->space = a->space_mask = nullptr;
+    if (!cast) return a;
+    if (const std::string key = cast_key(game); whole(dir / "cast") != key) {
+        menu_bg::build(game, dir.string(), menu_bg::W, menu_bg::H);
+        std::ofstream(dir / "cast", std::ios::binary) << key;
+    }
     for (int i = 0; i < kCast; i++) {
         std::vector<GameArt::Figure> poses;
         for (int pose = 0;; pose++) {
