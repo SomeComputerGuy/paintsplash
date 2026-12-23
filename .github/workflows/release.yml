@@ -127,12 +127,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          APK="paintsplash-arm64-v8a-$TAG.apk"; X64="paintsplash-x86_64-$TAG.apk"; APPIMAGE="paintsplash-linux-x86_64-$TAG.AppImage"; TAR="paintsplash-linux-x86_64-$TAG.tar.gz"; ZIP="paintsplash-windows-x86_64-$TAG.zip"; ls -la "$APK" "$X64" "$APPIMAGE" "$TAR" "$ZIP"
+          APK="paintsplash-arm64-v8a-$TAG.apk"; X64="paintsplash-x86_64-$TAG.apk"; APPIMAGE="paintsplash-linux-x86_64-$TAG.AppImage"; TAR="paintsplash-linux-x86_64-$TAG.tar.gz"; ZIP="paintsplash-windows-x86_64-$TAG.zip"; ARMZIP="paintsplash-windows-aarch64-$TAG.zip"; ls -la "$APK" "$X64" "$APPIMAGE" "$TAR" "$ZIP" "$ARMZIP"
           NOTES="Bring your own decrypted copy of Paper Mario: Color Splash as a .wua archive. Install the APK, pick your game, and the app prepares it on your device.
 
           Almost every device needs $APK. $X64 is only for devices with an Intel or AMD processor.
 
           Linux (x86_64, Ubuntu 22.04 or newer and others of that age): $APPIMAGE. Make it executable and start it. $TAR holds the same program as a folder.
 
-          Windows 10 or 11 (64 bit): $ZIP. Unpack the folder and start PaintSplash.exe."
-          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ZIP" --title "Paint Splash $TAG" $PRE --notes "$NOTES" || gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ZIP" --clobber
+          Windows 10 or 11 (64 bit): $ZIP. Unpack the folder and start PaintSplash.exe. $ARMZIP is only for Windows 11 PCs with an ARM processor (Snapdragon) and has not been tested on a real device yet."
+          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ZIP" "$ARMZIP" --title "Paint Splash $TAG" $PRE --notes "$NOTES" || gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ZIP" "$ARMZIP" --clobber
