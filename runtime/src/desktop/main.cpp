@@ -77,7 +77,7 @@ struct Arguments {
 
 int fail(const std::string& why) {
     fprintf(stderr, "paintsplash: %s\n", why.c_str());
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Paint Splash", why.c_str(), nullptr);
 #endif
     return 1;
