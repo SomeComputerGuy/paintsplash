@@ -51,4 +51,5 @@
     <string name="remove_game_text">This deletes what Paint Splash made from your game: the copied game files, the prepared game code, your save states and the menu art and fonts taken from the game.\n\nYour own archive or game folder isn\'t touched. Also kept: your game save, backups, settings, mod packs and the shader cache.\n\nThe game stops and the setup opens, where you can set up the game again.</string>
     <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Change its number to move a pack.</string>
     <string name="packs_delete_confirm">Delete this pack from your computer?</string>
+    <string name="perf_settings">Settings (resolution, effects)</string>
 </resources>

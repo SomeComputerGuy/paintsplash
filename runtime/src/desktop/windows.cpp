@@ -278,6 +278,8 @@ float refresh_rate() {
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
 }
 
+SDL_Window* game() { return g_game.sdl; }
+
 SDL_Window* lend() {
     release_touch();
     g_lent = true;

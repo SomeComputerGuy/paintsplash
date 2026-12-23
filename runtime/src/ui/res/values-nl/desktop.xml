@@ -51,4 +51,5 @@
     <string name="remove_game_text">Dit verwijdert wat Paint Splash van je spel heeft gemaakt: de gekopieerde spelbestanden, de voorbereide spelcode, je save states en de menuplaatjes en lettertypen uit het spel.\n\nJe eigen archief of spelmap blijft onaangeroerd. Blijft ook: je spel-save, back-ups, instellingen, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen.</string>
     <string name="packs_order_note">Pakketten laden van boven naar beneden. Als twee pakketten hetzelfde veranderen, wint de onderste. Verander het nummer om een pakket te verplaatsen.</string>
     <string name="packs_delete_confirm">Dit pakket van je computer verwijderen?</string>
+    <string name="perf_settings">Instellingen (resolutie, effecten)</string>
 </resources>

@@ -36,7 +36,7 @@ SDL_Texture* SdlPainter::texture(const ui::ImagePtr& image) {
 
 void SdlPainter::paint(const ui::Canvas& canvas) {
     frame_++;
-    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, see_through_ ? 0 : 255);
     SDL_SetRenderClipRect(renderer_, nullptr);
     SDL_RenderClear(renderer_);
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND_PREMULTIPLIED);

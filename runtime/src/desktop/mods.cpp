@@ -27,7 +27,7 @@ using ui::text;
 
 struct Loaded {
     std::string packs, code;
-    bool task_perf = true, skip_fade = true;
+    bool task_perf = true;
 };
 
 fs::path g_packs;
@@ -89,7 +89,6 @@ Loaded now() {
         if (about(p).groups) l.code += one;
     }
     l.task_perf = options::number("cs_task_perf", 1);
-    l.skip_fade = options::number("skip_fade", 1);
     return l;
 }
 
@@ -334,9 +333,8 @@ int same_files(const std::string& folder, const std::string& other) {
 }
 
 std::string pending() {
-    const auto key = [](const Loaded& l) { return l.packs + (l.task_perf ? "1" : "0") + (l.skip_fade ? "1" : "0"); };
-    const std::string is = key(now());
-    return is == key(g_loaded) ? "" : is;
+    const std::string is = now().packs;
+    return is == g_loaded.packs ? "" : is.empty() ? "-" : is;
 }
 
 bool states_lost() {

@@ -28,6 +28,7 @@ int count();
 bool fullscreen();
 void set_fullscreen(bool on);
 float refresh_rate();
+SDL_Window* game();
 SDL_Window* lend();
 void take_back();
 }  // namespace windows

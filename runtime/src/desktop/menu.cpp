@@ -27,6 +27,7 @@
 #include "mods.h"
 #include "mods_menu.h"
 #include "options.h"
+#include "overlay.h"
 #include "rows.h"
 #include "sdl_painter.h"
 #include "text_entry.h"
@@ -174,8 +175,22 @@ std::vector<Row> quality() {
             toggle("opt_distant_shadows", "opt_distant_shadows_hint", "distant_shadows", true), toggle("opt_aniso", "opt_aniso_hint", "aniso", false)};
 }
 
+Row task_perf() {
+    Row r = toggle("opt_cs_task_perf", "opt_cs_task_perf_hint", "cs_task_perf", true);
+    r.act = [](int on) {
+        options::set("cs_task_perf", on);
+        if (!mods::states_lost()) return;
+        ask("opt_cs_task_perf", text("cs_task_perf_ask"), {{text("opt_cancel"), Button::Normal}, {text("opt_ok"), Button::Main}}, [on](int i) {
+            if (i == 1) return;
+            options::set("cs_task_perf", !on);
+            g_view.refill();
+        });
+    };
+    return r;
+}
+
 std::vector<Row> advanced() {
-    return {title("opt_page_advanced"), toggle("opt_vsync", "opt_vsync_hint", "vsync", false), toggle("opt_cs_task_perf", "opt_cs_task_perf_hint", "cs_task_perf", true), heading("opt_group_delete"),
+    return {title("opt_page_advanced"), toggle("opt_vsync", "opt_vsync_hint", "vsync", false), task_perf(), overlay::row(), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
@@ -299,6 +314,7 @@ void leave_menu() {
 }
 
 void show(bool bare = false) {
+    overlay::hide();
     g_window = windows::lend();
     ss::set_pause(ss::kPauseMenu, true);
     pad::hold(true);

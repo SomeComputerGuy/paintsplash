@@ -26,6 +26,7 @@
 #include "menu.h"
 #include "mods.h"
 #include "options.h"
+#include "overlay.h"
 #include "stage.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
@@ -292,6 +293,7 @@ int run(int argc, char** argv) {
         last_session::tick();
         if (windows::shown() && pad::settings_wanted()) menu::open();
         wish = menu::tick();
+        if (windows::shown() && !covered && !menu::is_open()) overlay::tick(windows::game());
         if (covered && gfx::frames_finished() >= covered) {
             covered = 0;
             platform::shown_again();
@@ -310,6 +312,7 @@ int run(int argc, char** argv) {
         }
     }
     menu::close(false);
+    overlay::hide();
     pad::close();
     if (windows::shown()) {
         last_session::leave();

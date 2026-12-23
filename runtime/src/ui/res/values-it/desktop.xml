@@ -51,4 +51,5 @@
     <string name="remove_game_text">Questo elimina ciò che Paint Splash ha ricavato dal tuo gioco: i file del gioco copiati, il codice del gioco preparato, i tuoi stati e la grafica e i caratteri dei menu presi dal gioco.\n\nIl tuo archivio o la tua cartella del gioco non viene toccata. Restano anche: il salvataggio, i backup, le impostazioni, i pacchetti mod e la cache degli shader.\n\nIl gioco si ferma e si apre la configurazione, dove puoi configurare di nuovo il gioco.</string>
     <string name="packs_order_note">I pacchetti si caricano dall\'alto in basso. Se due pacchetti cambiano la stessa cosa, vince quello più in basso. Cambia il numero per spostare un pacchetto.</string>
     <string name="packs_delete_confirm">Eliminare questo pacchetto dal computer?</string>
+    <string name="perf_settings">Impostazioni (risoluzione, effetti)</string>
 </resources>

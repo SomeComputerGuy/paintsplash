@@ -51,4 +51,5 @@
     <string name="remove_game_text">Paint Splashがゲームから作ったデータ（コピーしたゲームファイル、準備したゲームコード、途中セーブ、ゲームから取り出したメニューの絵・フォント）を削除します。\n\nお手持ちのアーカイブやゲームのフォルダーはそのままです。ほかに残るもの：セーブデータ、バックアップ、設定、Modパック、シェーダーキャッシュ。\n\nゲームを終了してセットアップ画面に戻ります。あとから再びセットアップできます。</string>
     <string name="packs_order_note">上から順に読み込み、同じ部分を変えるパックは下にある方が優先されます。番号を変えると並べ替えられます。</string>
     <string name="packs_delete_confirm">このパックをパソコンから削除しますか？</string>
+    <string name="perf_settings">設定（解像度、効果）</string>
 </resources>

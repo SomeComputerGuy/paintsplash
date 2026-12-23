@@ -322,6 +322,5 @@ void rumble_hold(bool on) {
 
 
 void open_manual(const std::string&) {}
-void mic_listening(bool) {}
 
 }  // namespace jni
