@@ -172,6 +172,11 @@ void music(bool on) {
     else if (g_music) g_music->fade_out(kCloses);
 }
 
+void end() {
+    g_music.reset();
+    g_streams.clear();
+}
+
 bool has_music(const std::string& game) {
     std::error_code e;
     return std::filesystem::is_regular_file(track(game), e);

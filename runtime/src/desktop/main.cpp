@@ -31,6 +31,7 @@
 #include "level_page.h"
 #include "lossless.h"
 #include "menu.h"
+#include "menu_audio.h"
 #include "mods.h"
 #include "options.h"
 #include "overlay.h"
@@ -149,6 +150,7 @@ void finish_saves() {
 
 [[noreturn]] void leave() {
     log_flush();
+    menu_audio::end();
     SDL_Quit();
     _exit(0);
 }
