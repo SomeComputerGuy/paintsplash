@@ -297,22 +297,7 @@ public:
     void push(std::function<void()> fn, bool urgent = false, bool inOrder = false) {
         static std::once_flag once;
         std::call_once(once, [this] {
-            unsigned n = compile_threads();
-            for (unsigned i = 0; i < n; i++)
-                std::thread([this] {
-                    platform::set_thread_name("shader compile");
-                    for (;;) {
-                        std::function<void()> job;
-                        {
-                            std::unique_lock<std::mutex> lk(m_);
-                            cv_.wait(lk, [this] { return !q_.empty(); });
-                            job = std::move(q_.front());
-                            q_.pop_front();
-                            if (urgent_) urgent_--;
-                        }
-                        job();
-                    }
-                }).detach();
+            start(compile_threads());
         });
         if (urgent) {
             auto queued = std::chrono::steady_clock::now();
@@ -336,8 +321,29 @@ public:
         if (urgent) urgent_++;
         cv_.notify_one();
     }
+    void more() {
+        const unsigned cores = std::thread::hardware_concurrency(), want = std::min(cores > 2 ? cores - 2 : 0, 6u);
+        if (want > compile_threads()) start(want - compile_threads());
+    }
 
 private:
+    void start(unsigned n) {
+        for (unsigned i = 0; i < n; i++)
+            std::thread([this] {
+                platform::set_thread_name("shader compile");
+                for (;;) {
+                    std::function<void()> job;
+                    {
+                        std::unique_lock<std::mutex> lk(m_);
+                        cv_.wait(lk, [this] { return !q_.empty(); });
+                        job = std::move(q_.front());
+                        q_.pop_front();
+                        if (urgent_) urgent_--;
+                    }
+                    job();
+                }
+            }).detach();
+    }
     std::mutex m_;
     std::condition_variable cv_;
     std::deque<std::function<void()>> q_;
@@ -2543,8 +2549,10 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         }
         const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
         g_t_pipeline_us += (uint64_t)took;
-        if (g_slow_pipelines.add(took / 1000.0f))
+        if (g_slow_pipelines.add(took / 1000.0f)) {
+            g_workers.more();
             LOG("[gfx] this driver takes %.0f ms for a new pipeline: draws no longer wait for theirs one by one", g_slow_pipelines.average());
+        }
         if (r != VK_SUCCESS) LOG("[gfx] pipeline creation failed: VkResult %d", (int)r);
         if (r != VK_SUCCESS && !recoverable_pipeline_failure(r)) VK_CHECK(r);
         if (r == VK_SUCCESS) {
