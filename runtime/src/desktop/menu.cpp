@@ -11,6 +11,7 @@
 #include <mutex>
 
 #include "../android/game_check.h"
+#include "../android/jni_bridge.h"
 #include "../build_info.h"
 #include "../platform.h"
 #include "../game_state.h"
@@ -26,6 +27,7 @@
 #include "controls_menu.h"
 #include "desktop.h"
 #include "files_menu.h"
+#include "manual.h"
 #include "mods.h"
 #include "mods_menu.h"
 #include "options.h"
@@ -350,7 +352,6 @@ void show(bool bare = false) {
     g_repeat_at = g_refill_at = 0;
     g_result = ss::last_result().serial;
     g_leaving = g_mouse_down = g_world_map = false;
-    if (!bare && !g_pending.empty()) tell_now(std::exchange(g_pending, ""));
 }
 
 void draw() {
@@ -525,7 +526,8 @@ Wish tick() {
             if (is_open()) text_entry::open(g_window);
         } else if (g_wanted) {
             g_wanted = false;
-            show();
+            show(!g_pending.empty());
+            if (is_open() && !g_pending.empty()) tell_now(std::exchange(g_pending, ""));
         } else if (controls::Pad pad; pad::take_new(pad)) {
             show(true);
             if (is_open()) controls_menu::offer(pad, [] { g_leaving = true; });
@@ -584,3 +586,15 @@ void close(bool back_to_game) {
 }
 
 }  // namespace desktop::menu
+
+void jni::open_manual(const std::string& link) {
+    constexpr std::string_view kLink = ":manual:";
+    if (!link.starts_with(kLink)) return;
+    auto* page = new std::string(link.substr(kLink.size()));
+    const auto show = [](void* p) {
+        const std::unique_ptr<std::string> page((std::string*)p);
+        const std::string address = desktop::manual::open(*page);
+        desktop::menu::tell(!address.empty() && SDL_OpenURL(address.c_str()) ? ui::text("pc_manual", {address}) : ui::text("manual_missing"));
+    };
+    if (!SDL_RunOnMainThread(show, page, false)) delete page;
+}

@@ -321,6 +321,4 @@ void rumble_hold(bool on) {
     motor(on && g_rumble ? kMotor : 0, on && g_rumble ? kHold : 0);
 }
 
-void open_manual(const std::string&) {}
-
 }  // namespace jni

@@ -51,5 +51,7 @@
     <string name="remove_game_text">Isto apaga o que o Paint Splash fez a partir do teu jogo: os ficheiros do jogo copiados, o código do jogo preparado, os teus estados e as imagens e letras de menu tiradas do jogo.\n\nO teu próprio arquivo ou a tua pasta do jogo não é alterado. Ficam também: o teu jogo guardado, as cópias de segurança, as definições, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se a configuração, onde podes configurar o jogo de novo.</string>
     <string name="packs_order_note">Os pacotes carregam de cima para baixo. Quando dois pacotes mudam a mesma coisa, ganha o de baixo. Muda o número para mover um pacote.</string>
     <string name="packs_delete_confirm">Apagar este pacote do computador?</string>
+    <string name="pc_manual">O manual abre no teu navegador web. Se não abrir, abre lá este endereço enquanto o Paint Splash está a funcionar:\n\n%1$s</string>
+    <string name="manual_missing">Não é possível abrir o manual: falta na tua cópia do jogo ou este computador não tem navegador web.</string>
     <string name="perf_settings">Definições (resolução, efeitos)</string>
 </resources>
