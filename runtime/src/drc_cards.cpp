@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "card_layout.h"
+#include "drc_lists.h"
 #include "drc_screen.h"
 #include "drc_shapes.h"
 #include "drc_talk.h"
@@ -164,7 +165,8 @@ float on_swap(bool on, float width, float height) {
     const Menu field = menu();
     const uint32_t cards = field.cards;
     const bool in_menu = field.shown && (cards || width < height * card_layout::kGameAspect);
-    const bool wanted = sized && (in_menu || drc_screen::battle_now());
+    const bool in_list = drc_lists::shown() && !drc_screen::other_now() && width < height * card_layout::kGameAspect;
+    const bool wanted = sized && (in_menu || in_list || drc_screen::battle_now());
     if (wanted) g_view = in_menu ? View::Menu : View::Battle;
     g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
@@ -183,6 +185,7 @@ bool whole() { return g_whole; }
 HLE(drc_cards, Layout) {
     Kind kind = kind_of(c->r[29]);
     if (kind == Kind::Shapes) drc_shapes::fit(c->r[3], g_part, g_backdrop);
+    if (kind == Kind::Other) drc_lists::place(c->r[29], c->r[3], c->r[1] + 0x40, g_active ? g_part : Scale{});
     if (kind == Kind::Page) place_page(c->r[1] + 0x40, c->r[29], c->r[3]);
     if (!g_active) return;
     if (kind == Kind::Cursor || kind == Kind::Whole) scale_rows(c->r[1] + 0x40, kind == Kind::Cursor ? g_card : g_part);
@@ -202,6 +205,11 @@ HLE(drc_cards, Part) {
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);
+}
+
+HLE(drc_cards, Pose) {
+    c->r[3] = ld32(c->r[31] + 0x7C);
+    drc_lists::pose(c->r[31]);
 }
 
 HLE(drc_cards, StatusFloor) {

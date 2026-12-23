@@ -86,7 +86,8 @@ constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layou
     kPage{0, card_layout::kMostPagePieces * 4};
 constexpr uint32_t kFrameMemory = (kFrame.size() + 0x3F) & ~0x3Fu, kHoleMemory = (kHole.size() + 0x3F) & ~0x3Fu, kMostHoles = 12;
 constexpr uint32_t kPages = kFrameMemory + kMostHoles * kHoleMemory, kPageMemory = (kPage.size() + 0x3F) & ~0x3Fu, kMostPages = 4;
-constexpr uint32_t kUnmoved = 0x08000000, kLocalY = 44, kMostBones = 48;
+constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 11;
+constexpr uint32_t kUnmoved = 0x08000000, kUnscaled = 0x03000000, kPosed = 1, kLocalX = 28, kLocalY = 44, kMostBones = 48;
 constexpr float kShadowHalf = 320, kShadeWidth = 1.3f;
 
 template <class Make>
@@ -174,11 +175,6 @@ void edge_shadow(Shape shape, float extra) {
     }
 }
 
-uint32_t file_of(uint32_t model) {
-    const uint32_t file = ok(model) ? ld32(model + 0x30) : 0;
-    return ok(file) && !memcmp(ppc_ptr(file), "FMDL", 4) ? file : 0;
-}
-
 template <class Each>
 void each_shape(uint32_t file, Each each) {
     const uint32_t shapes = follow(file + 0x14);
@@ -209,9 +205,14 @@ void move_bones(uint32_t model, uint32_t file, card_layout::Gaps gaps, float ext
 }
 }
 
+uint32_t file_of(uint32_t model) {
+    const uint32_t file = ok(model) ? ld32(model + 0x30) : 0;
+    return ok(file) && !memcmp(ppc_ptr(file), "FMDL", 4) ? file : 0;
+}
+
 uint32_t reserve(uint32_t from) {
     g_memory = (from + 0x7FFF) & ~0x7FFFu;
-    return g_memory + kPages + kMostPages * kPageMemory;
+    return g_memory + kLists + kMostLists * kPageMemory;
 }
 
 void fit(uint32_t model, Scale part, Scale backdrop) {
@@ -236,6 +237,38 @@ void fit_shade(uint32_t model, Scale window) {
         each_shape(file, [&](uint32_t, const char* name, Shape shape) {
             if (!strcmp(name, "Sdw__MtSdw")) backdrop_shape(shape, {(window.x > 1 ? kShadeWidth : 1) / window.x, 1 / window.y});
         });
+}
+
+void draw(uint32_t model, int slot, std::span<const Drawing> drawings, Scale part) {
+    const uint32_t file = drawings.empty() ? 0 : file_of(model);
+    if (!file) return;
+    each_shape(file, [&](uint32_t, const char* name, Shape shape) {
+        for (size_t i = 0; i < drawings.size(); i++)
+            if (!strcmp(name, drawings[i].shape))
+                redraw(shape, {g_memory + kLists + (slot + (uint32_t)i) * kPageMemory, kPage.vertices}, 0, part, drawings[i].make);
+    });
+}
+
+void pose(uint32_t model, std::span<const Pose> poses, float amount) {
+    const uint32_t file = poses.empty() ? 0 : file_of(model), holder = file ? ld32(model + 0x7C) : 0, skeleton = ok(holder) ? ld32(holder + 24) : 0;
+    if (!ok(skeleton)) return;
+    const uint32_t bones = follow(follow(file + 0xC) + 0x14), count = ld16(skeleton + 44), local = ld32(skeleton + 12);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t bone = bones + 0x40 * i, at = local + 64 * i;
+        const char* name = (const char*)ppc_ptr(follow(bone));
+        const auto p = std::find_if(poses.begin(), poses.end(), [&](const Pose& q) { return !strcmp(name, q.bone); });
+        if (p == poses.end() || (amount == 0 && !(ld32(at) & kPosed))) continue;
+        const float grown = std::min(amount, 1.0f);
+        const struct { uint32_t at; float to; uint32_t flag; } values[] = {
+            {kLocalX, (float)ldf32(bone + 0x30) + p->move.x * amount, kUnmoved}, {kLocalY, (float)ldf32(bone + 0x34) + p->move.y * amount, kUnmoved},
+            {4, (float)ldf32(bone + 0x14) * (1 + (p->grow.x - 1) * grown), kUnscaled}, {8, (float)ldf32(bone + 0x18) * (1 + (p->grow.y - 1) * grown), kUnscaled}};
+        for (const auto& v : values) {
+            stf32(at + v.at, v.to);
+            st32(at, ld32(at) & ~v.flag);
+        }
+        st32(at, amount == 0 ? ld32(at) & ~kPosed : ld32(at) | kPosed);
+        st16(skeleton + 4, ld16(skeleton + 4) | 4);
+    }
 }
 
 void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part) {

@@ -51,7 +51,14 @@ using Gaps = std::span<const Gap>;
 inline constexpr int kMostPagePieces = 48;
 float extra_height(Scale part);
 float drop(Gaps gaps, float extra, float y);
-std::vector<Piece> tall_picture(Gaps gaps, float extra);
+struct Sheet {
+    float half_width = kHalfWidth, half_height = kHalfHeight;
+    int pattern = 51, periods = 2;
+
+    constexpr float unit() const { return 2 * half_height / 255; }
+    constexpr float at(int row) const { return half_height - row * unit(); }
+};
+std::vector<Piece> tall_picture(Gaps gaps, float extra, Sheet sheet = {});
 
 float picture_aspect(float opened, float width, float height);
 float shown_aspect(float made, bool whole, float width, float height);

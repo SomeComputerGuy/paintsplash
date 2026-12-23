@@ -7,7 +7,6 @@
 namespace card_layout {
 namespace {
 constexpr float kTableHalfHeight = 240 * 1.04f, kTableBelow = 8;
-constexpr int kPatternRows = 51;
 constexpr float kLargestCard = 1.54f, kCardStep = 159.72f, kHalfCard = 82.36f, kRowEdge = 500, kBeside = 16;
 
 Scale room(float width, float height) {
@@ -137,31 +136,31 @@ float drop(Gaps gaps, float extra, float y) {
     return share * extra;
 }
 
-std::vector<Piece> tall_picture(Gaps gaps, float extra) {
-    const float unit = 2 * kHalfHeight / kPicture;
+std::vector<Piece> tall_picture(Gaps gaps, float extra, Sheet sheet) {
+    const float unit = sheet.unit(), half = sheet.half_width;
     std::vector<Piece> pieces;
-    float at = kHalfHeight;
+    float at = sheet.half_height;
     auto add = [&](int from, int to, float height) {
-        pieces.push_back({{{{-kHalfWidth, at - height}, 0, (uint8_t)to}, {{kHalfWidth, at - height}, 255, (uint8_t)to},
-                           {{kHalfWidth, at}, 255, (uint8_t)from}, {{-kHalfWidth, at}, 0, (uint8_t)from}}});
+        pieces.push_back({{{{-half, at - height}, 0, (uint8_t)to}, {{half, at - height}, 255, (uint8_t)to},
+                           {{half, at}, 255, (uint8_t)from}, {{-half, at}, 0, (uint8_t)from}}});
         at -= height;
     };
-    auto row = [&](float y) { return (int)std::lround((kHalfHeight - y) / unit); };
+    auto row = [&](float y) { return (int)std::lround((sheet.half_height - y) / unit); };
     int from = 0;
     for (const Gap& g : gaps) {
         const int to = row(g.y), plain = row(g.plain);
         add(from, to, (to - from) * unit);
         from = to;
-        const float height = extra * g.share;
+        const float height = extra * g.share, period = sheet.pattern * unit / sheet.periods;
         if (height < 1) continue;
-        const int rows = (int)std::lround(std::max(1.0f, std::round(height / (kPatternRows * unit / 2))) * kPatternRows / 2);
-        for (int done = 0, v = plain + ((to - plain) % kPatternRows + kPatternRows) % kPatternRows; done < rows; v = plain) {
-            const int part = std::min(plain + kPatternRows - v, rows - done);
+        const int rows = (int)std::lround(std::max(1.0f, std::round(height / period)) * sheet.pattern / sheet.periods);
+        for (int done = 0, v = plain + ((to - plain) % sheet.pattern + sheet.pattern) % sheet.pattern; done < rows; v = plain) {
+            const int part = std::min(plain + sheet.pattern - v, rows - done);
             add(v, v + part, height * part / rows);
             done += part;
         }
     }
-    add(from, (int)kPicture, at + kHalfHeight + extra);
+    add(from, (int)kPicture, at + sheet.half_height + extra);
     return pieces;
 }
 

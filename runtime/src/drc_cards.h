@@ -95,6 +95,7 @@ moduleMatches = 0x7467d6cf
 0x025ECFF0 = bla import.drc_cards.Choice
 0x025EDD68 = bla import.drc_cards.ChoiceTouch
 0x0241B5B0 = bla import.drc_cards.Hologram
+0x0238C9B0 = bla import.drc_cards.Pose
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x02630EE4 = bla _CardViewsLayout
@@ -124,6 +125,7 @@ moduleMatches = 0xca6b9a52
 0x025ED0CC = bla import.drc_cards.Choice
 0x025EDE44 = bla import.drc_cards.ChoiceTouch
 0x0241B68C = bla import.drc_cards.Hologram
+0x0238CA8C = bla import.drc_cards.Pose
 )ASM";
 
 float on_swap(bool on, float width, float height);
