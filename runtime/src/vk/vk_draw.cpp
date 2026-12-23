@@ -1951,8 +1951,18 @@ struct Pipeline {
     uint64_t lastUse = 0;                   // the frame a draw last asked for it (evict_pipelines)
     uint64_t recipe = 0;                    // hash of its PipelineRecipe (area tags)
     std::vector<uint64_t> also;             // other recipes built ahead that came out as this pipeline
+    uint64_t content = 0;
+    uint32_t users = 1;
 };
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines;
+static std::unordered_map<uint64_t, Pipeline*> g_pipelines_by_content;
+static size_t g_pipelines_shared;
+static void drop_pipeline(Pipeline* pl) {
+    if (--pl->users) return;
+    if (auto it = g_pipelines_by_content.find(pl->content); it != g_pipelines_by_content.end() && it->second == pl) g_pipelines_by_content.erase(it);
+    vkDestroyPipeline(R.device, pl->pipeline, nullptr);
+    delete pl;
+}
 // the frame's pipelines are found in a small table first (cleared when pipelines are freed)
 static HotCache<Pipeline*, 1024> g_pipe_hot;
 // pipelines freed (evict_pipelines): made again when needed, but not recorded in the cache file again
@@ -2082,6 +2092,20 @@ struct PipelineDesc {
     VkPipelineDynamicStateCreateInfo dy{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
     VkGraphicsPipelineCreateInfo pi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
 };
+
+static uint64_t pipeline_content(const PipelineDesc& d, const Module* vm, const Module* pm) {
+    const uint64_t objects[] = {(uint64_t)(uintptr_t)vm, (uint64_t)(uintptr_t)pm, (uint64_t)d.pi.renderPass, (uint64_t)d.pi.layout};
+    const uint32_t state[] = {(uint32_t)d.ia.topology, d.rs.depthClampEnable, d.rs.cullMode, (uint32_t)d.rs.frontFace,
+                              d.ds.depthTestEnable, d.ds.depthWriteEnable, (uint32_t)d.ds.depthCompareOp, d.ds.stencilTestEnable,
+                              d.cb.logicOpEnable, (uint32_t)d.cb.logicOp, d.cb.attachmentCount, d.pi.stageCount};
+    uint64_t h = hash_bytes(objects, sizeof objects);
+    h = hash_bytes(state, sizeof state, h);
+    h = hash_bytes(&d.ds.front, sizeof d.ds.front, h);
+    h = hash_bytes(&d.ds.back, sizeof d.ds.back, h);
+    h = hash_bytes(d.blend, sizeof d.blend, h);
+    h = hash_bytes(d.bindings.data(), d.bindings.size() * sizeof d.bindings[0], h);
+    return hash_bytes(d.attribs.data(), d.attribs.size() * sizeof d.attribs[0], h);
+}
 
 static VkPrimitiveTopology topology_of(uint32_t t) { return (VkPrimitiveTopology)t; }
 
@@ -2472,6 +2496,23 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->pi.pDynamicState = &d->dy;
     d->pi.layout = pl->layout;
     d->pi.renderPass = get_render_pass(st.pass);
+
+    if (g_slow_pipelines.on() && !gsMod && !hud_cov_slot(st)) {
+        const uint64_t content = pipeline_content(*d, vm, pm);
+        auto [same, isNew] = g_pipelines_by_content.emplace(content, pl);
+        if (!isNew) {
+            Pipeline* made = same->second;
+            made->users++;
+            made->lastUse = R.frame;
+            made->also.push_back(pl->recipe);
+            delete pl;
+            g_pipelines[h] = made;
+            g_pipe_hot.put(h, made);
+            g_pipelines_shared++;
+            return pipeline_usable(made) ? made : nullptr;
+        }
+        pl->content = content;
+    }
 
     auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early] {
         if (early) {
@@ -4681,8 +4722,8 @@ void report_skips() {
             (unsigned long long)g_waited_n[1], g_waited_ms[1], (unsigned long long)g_waited_n[2], g_waited_ms[2]);
     if (g_slow_pipelines.on()) {
         std::lock_guard<std::mutex> lk(g_recording_waited_m);
-        LOG("[gfx] slow pipelines: new ones take %.0f ms; the recording waited for %llu of them, %.0f ms", g_slow_pipelines.average(),
-            (unsigned long long)g_recording_waited_n, g_recording_waited_ms);
+        LOG("[gfx] slow pipelines: new ones take %.0f ms; the recording waited for %llu of them, %.0f ms; %zu not made twice",
+            g_slow_pipelines.average(), (unsigned long long)g_recording_waited_n, g_recording_waited_ms, g_pipelines_shared);
     }
     if (g_bg_exact[kBgFirstFrame] || g_bg_exact[kBgReadBack] || g_bg_exact[kBgCopied])
         LOG("[gfx] exact waits (background classify): first-frame %llu, readback/peek %llu, copied %llu",
@@ -4933,8 +4974,7 @@ static size_t evict_pipelines(size_t keep, uint64_t minAge) {
     std::partial_sort(old.begin(), old.begin() + n, old.end());
     for (size_t i = 0; i < n; i++) {
         auto it = g_pipelines.find(old[i].second);
-        vkDestroyPipeline(R.device, it->second->pipeline, nullptr);
-        delete it->second;
+        drop_pipeline(it->second);
         g_pipelines.erase(it);
         g_pipes_freed.insert(old[i].second);
     }
@@ -4966,8 +5006,7 @@ static size_t area_evict() {
     }
     for (uint64_t h : drop) {
         auto it = g_pipelines.find(h);
-        vkDestroyPipeline(R.device, it->second->pipeline, nullptr);
-        delete it->second;
+        drop_pipeline(it->second);
         g_pipelines.erase(it);
         g_pipes_freed.insert(h);
     }
