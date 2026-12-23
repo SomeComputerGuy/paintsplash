@@ -421,7 +421,7 @@ static void refresh_cpu_preempt(Cpu* c, HostThread* t) {
                             (g_entry_parks.load(std::memory_order_relaxed) != 0 && !(t && t->below_runs)));
 }
 static void core_yield(Cpu* c, uint32_t fn);
-extern "C" __attribute__((preserve_most)) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size) {
+extern "C" PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size) {
     if (__builtin_expect(g_ppc_trace, 0)) ppc_trace_enter(fn);
     HostThread* t = (HostThread*)c->thread;
     if (__builtin_expect(t && t->resuming, 0)) {

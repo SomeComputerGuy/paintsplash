@@ -53,6 +53,11 @@ double ppc_fres(double x);
 double ppc_frsqrte(double x);
 
 #define MUSTTAIL __attribute__((musttail))
+#if defined(_WIN32) && defined(__aarch64__)
+#define PPC_PRESERVE(registers)
+#else
+#define PPC_PRESERVE(registers) __attribute__((registers))
+#endif
 /* compiler barrier at loop heads: guest memory is re-read every iteration, so a guest busy-wait
    sees stores from other threads (no hardware fence; the guest's own sync instructions provide those) */
 #define PPC_LOOP_HEAD() __asm__ __volatile__("" ::: "memory")
@@ -69,7 +74,7 @@ void ppc_yield(Cpu* c);  /* the same inside a function, where a save state could
    in the function to continue at (save states: a thread's call chain rebuilt, threads.cpp) */
 /* preserve_most: the rare slow path saves what it uses, so a function's fast path needs no stack
    frame for it (small functions are called very often) */
-__attribute__((preserve_most)) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size);
+PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size);
 /* the game code's functions by address, (addr - 0x02000000) / 4 over 16 MiB (dispatch, core.cpp):
    indirect calls in the device-recompiled code look up here before falling back to ppc_dispatch */
 extern PpcFunc* g_ppc_text_table;
@@ -103,7 +108,7 @@ static inline float u32_as_f32(uint32_t u) { float f; memcpy(&f, &u, 4); return 
 static inline uint32_t f32_as_u32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 
 #if defined(__clang__) && (defined(__aarch64__) || defined(__x86_64__))
-#define PPC_COLD_PRESERVE __attribute__((noinline, cold, preserve_all))
+#define PPC_COLD_PRESERVE __attribute__((noinline, cold)) PPC_PRESERVE(preserve_all)
 #else
 #define PPC_COLD_PRESERVE __attribute__((noinline, cold))
 #endif

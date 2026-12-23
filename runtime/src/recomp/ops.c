@@ -137,14 +137,14 @@ OP(stfdu) { UNUSED; uint32_t ea = c->r[A] + SIMM; stf64(ea, F0(D)); c->r[A] = ea
    through the shared helpers (ppc.h), which LLVM kept out of line anyway (psq_load was ~5% of the
    game thread on a Helio G85 when every psq_l called it). */
 typedef struct { float ps0, ps1; } Pair;
-__attribute__((noinline, preserve_all)) static Pair psq_load_far(uint32_t gqr, uint32_t ea, int w) {
+__attribute__((noinline)) PPC_PRESERVE(preserve_all) static Pair psq_load_far(uint32_t gqr, uint32_t ea, int w) {
     Cpu c;
     double p0, p1;
     c.gqr[0] = gqr;
     psq_load_l(&c, &p0, &p1, ea, w, 0);
     return (Pair){(float)p0, (float)p1};
 }
-__attribute__((noinline, preserve_all)) static void psq_store_far(uint32_t gqr, double p0, double p1, uint32_t ea, int w) {
+__attribute__((noinline)) PPC_PRESERVE(preserve_all) static void psq_store_far(uint32_t gqr, double p0, double p1, uint32_t ea, int w) {
     Cpu c;
     c.gqr[0] = gqr;
     psq_store_l(&c, p0, p1, ea, w, 0);
@@ -383,7 +383,7 @@ OP(mcrxr) {
 #define INLINE static inline __attribute__((always_inline))
 #define RARE_ARGS double a, double b, double c
 #define RARE_FN(name, expr) \
-    __attribute__((noinline, cold, preserve_all)) static float rare_##name(RARE_ARGS) { (void)a; (void)b; (void)c; return (float)(expr); }
+    __attribute__((noinline, cold)) PPC_PRESERVE(preserve_all) static float rare_##name(RARE_ARGS) { (void)a; (void)b; (void)c; return (float)(expr); }
 RARE_FN(rsp, to_single(a))
 RARE_FN(adds, ppc_adds(a, b))
 RARE_FN(subs, ppc_subs(a, b))
