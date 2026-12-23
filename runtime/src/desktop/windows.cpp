@@ -200,18 +200,32 @@ void options_for_count() {
 
 }  // namespace
 
-bool vulkan() {
-    if (!SDL_Vulkan_LoadLibrary(gfx::native_window::vulkan_library()) && !SDL_Vulkan_LoadLibrary(nullptr)) return false;
+Graphics graphics(std::string& name) {
+    if (!SDL_Vulkan_LoadLibrary(gfx::native_window::vulkan_library()) && !SDL_Vulkan_LoadLibrary(nullptr)) return Graphics::None;
     const auto proc = (PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr();
     const auto create = (PFN_vkCreateInstance)proc(nullptr, "vkCreateInstance");
     const std::vector<const char*> extensions = gfx::native_window::instance_extensions();
     const VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, nullptr, 0, nullptr, (uint32_t)extensions.size(), extensions.data()};
     VkInstance instance = VK_NULL_HANDLE;
-    if (!create || create(&info, nullptr, &instance) != VK_SUCCESS) return false;
+    if (!create || create(&info, nullptr, &instance) != VK_SUCCESS) return Graphics::None;
+    const auto devices = (PFN_vkEnumeratePhysicalDevices)proc(instance, "vkEnumeratePhysicalDevices");
     uint32_t n = 0;
-    ((PFN_vkEnumeratePhysicalDevices)proc(instance, "vkEnumeratePhysicalDevices"))(instance, &n, nullptr);
+    devices(instance, &n, nullptr);
+    std::vector<VkPhysicalDevice> all(n);
+    if (n) devices(instance, &n, all.data());
+    all.resize(n);
+    Graphics found = Graphics::None;
+    for (VkPhysicalDevice d : all) {
+        VkPhysicalDeviceProperties p{};
+        ((PFN_vkGetPhysicalDeviceProperties)proc(instance, "vkGetPhysicalDeviceProperties"))(d, &p);
+        if (p.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU) found = Graphics::Card;
+        else if (found == Graphics::None) {
+            found = Graphics::Software;
+            name = p.deviceName;
+        }
+    }
     ((PFN_vkDestroyInstance)proc(instance, "vkDestroyInstance"))(instance, nullptr);
-    return n > 0;
+    return found;
 }
 
 bool open(const Options& options) {

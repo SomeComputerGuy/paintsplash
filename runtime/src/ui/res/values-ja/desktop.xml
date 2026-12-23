@@ -23,4 +23,5 @@
     <string name="pc_keyboard">キーボード</string>
     <string name="pc_game_menu">ゲームメニュー</string>
     <string name="pc_starting">ゲームを起動しています...</string>
+    <string name="pc_slow_graphics">Paint Splashがグラフィックカードを使えません。遅いソフトウェア描画（%1$s）しか見つかりませんでした。\n\nグラフィックカードのドライバを入れるか新しくしてください。すでに最新の場合は、お使いのユーザーがグラフィックカードを使えるか確認してから、もう一度Paint Splashを起動してください。</string>
 </resources>

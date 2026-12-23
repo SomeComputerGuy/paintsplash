@@ -14,7 +14,8 @@ struct Options {
     int width = 1280, height = 720;
     int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
 };
-bool vulkan();
+enum class Graphics { None, Software, Card };
+Graphics graphics(std::string& name);
 bool open(const Options& options);
 void set_count(int count);
 void show();

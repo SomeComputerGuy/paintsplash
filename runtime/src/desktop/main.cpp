@@ -193,7 +193,9 @@ int run(int argc, char** argv) {
     }
     if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
-    if (!windows::vulkan()) return say(stage, a.windows, ui::text("pc_no_vulkan"));
+    std::string software;
+    if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
+        return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
     std::string game = a.game.empty() ? kept_game(data) : fs::absolute(a.game, e).lexically_normal().string();
     std::vector<char*> again(argv, argv + argc + 1);

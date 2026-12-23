@@ -23,4 +23,5 @@
     <string name="pc_keyboard">Tastatur</string>
     <string name="pc_game_menu">Spielmenü</string>
     <string name="pc_starting">Das Spiel startet ...</string>
+    <string name="pc_slow_graphics">Paint Splash kann deine Grafikkarte nicht benutzen. Es wurde nur langsame Software-Grafik gefunden (%1$s).\n\nInstalliere oder aktualisiere den Treiber deiner Grafikkarte. Ist er aktuell, prüfe, ob dein Benutzerkonto die Grafikkarte benutzen darf, und starte Paint Splash dann erneut.</string>
 </resources>
