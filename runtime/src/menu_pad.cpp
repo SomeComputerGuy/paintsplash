@@ -366,7 +366,7 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
         g_at = {};
         g_repeat = {};
     }
-    if (!page) return show({});
+    if (!page || (shop && !(game_state::now() & game_state::kOffTv))) return show({});
     const Dir held = direction(pad.buttons, pad.lx, pad.ly, g_repeat.last), dir = g_repeat.step(held);
     const bool pick = pressed & input::kA;
 
