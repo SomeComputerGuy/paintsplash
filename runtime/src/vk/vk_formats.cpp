@@ -232,7 +232,9 @@ FormatInfo format_info(uint32_t fmt, bool isDepth) {
 
 FormatInfo comparison_format_info(uint32_t fmt) {
     if (fmt == 0x1A) {
-        FormatInfo f = make(VK_FORMAT_D32_SFLOAT, 4, FormatInfo::FLOAT, Convert::RGBA8_DEPTH);
+        const bool d32 = depth_renderable(VK_FORMAT_D32_SFLOAT);
+        FormatInfo f = d32 ? make(VK_FORMAT_D32_SFLOAT, 4, FormatInfo::FLOAT, Convert::RGBA8_DEPTH)
+                           : make(VK_FORMAT_X8_D24_UNORM_PACK32, 4, FormatInfo::FLOAT, Convert::RGBA8_DEPTH24);
         f.depth = true;
         f.renderable = depth_renderable(f.format);
         return f;
@@ -447,6 +449,12 @@ void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32
         for (uint32_t i = 0; i < n; i++) {
             float depth = float(src[4 * i]) / 255.0f;
             memcpy(dst + 4 * i, &depth, sizeof depth);
+        }
+        break;
+    case Convert::RGBA8_DEPTH24:
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t p = pack_depth24(float(src[4 * i]) / 255.0f);
+            memcpy(dst + 4 * i, &p, sizeof p);
         }
         break;
     case Convert::D24S8:

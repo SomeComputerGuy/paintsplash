@@ -1569,7 +1569,7 @@ void upload_surface(Surface* s) {
                                                                s->dim, s->tileMode, s->swizzle, level);
         uint32_t w, h, slices;
         decode_level(s, level, at, data, w, h, slices, gpuBC);
-        const bool splitDepth = f.depth && f.stencil && !gpuBC && f.hostBytesPerBlock == 8;
+        const bool splitDepth = f.depth && f.stencil && !gpuBC;
         Upload u;
         if (!splitDepth) u = gpuBC ? bc_decode_gpu(f, data, (w + 3) / 4, (h + 3) / 4, slices) : upload(data.data(), data.size(), 16);
         uint32_t layers = is3D ? 1 : std::min(slices, s->img.layers);
@@ -1591,10 +1591,11 @@ void upload_surface(Surface* s) {
         }
         if (splitDepth) {
             const size_t count = (size_t)w * h * slices;
+            const size_t stride = f.hostBytesPerBlock, stencilOff = stride == 8 ? 4 : 3;
             std::vector<uint8_t> packed(count * 5);
             for (size_t i = 0; i < count; i++) {
-                memcpy(packed.data() + i * 4, data.data() + i * 8, 4);
-                packed[count * 4 + i] = data[i * 8 + 4];
+                memcpy(packed.data() + i * 4, data.data() + i * stride, 4);
+                packed[count * 4 + i] = data[i * stride + stencilOff];
             }
             Upload u2 = upload(packed.data(), packed.size(), 16);
             VkBufferImageCopy d{};

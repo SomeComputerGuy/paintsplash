@@ -21,6 +21,7 @@ enum class Convert : uint8_t {
     SNORM8_F16,
     SNORM16_F16,
     RGBA8_DEPTH,
+    RGBA8_DEPTH24,
     D24S8,
     F32S8_D24PACK,
     F32_D24PACK,
