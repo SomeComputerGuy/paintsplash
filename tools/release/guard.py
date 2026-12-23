@@ -28,7 +28,8 @@ KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\bf_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
-DESKTOP = {"linux-x86_64": ("paintsplash", "libavcodec.so.", "libavutil.so."), "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-")}
+LINUX = ("paintsplash", "libavcodec.so.", "libavutil.so.")
+DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-")}
 MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
 PROGRAM = (b"\x7fELF", b"MZ")
 LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")
@@ -85,7 +86,7 @@ def main(paths):
     if paths[:1] == ["--abi"]:
         abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
     if not paths or abi == "":
-        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|windows-x86_64|windows-aarch64] ARTIFACT...")
+        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:
