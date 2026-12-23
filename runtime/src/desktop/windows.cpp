@@ -1,5 +1,10 @@
 #include <SDL3/SDL.h>
+#ifdef __APPLE__
+#include <SDL3/SDL_metal.h>
+#include <dlfcn.h>
+#else
 #include <SDL3/SDL_vulkan.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -20,6 +25,9 @@
 
 struct ANativeWindow {
     SDL_Window* sdl = nullptr;
+#ifdef __APPLE__
+    SDL_MetalView view = nullptr;
+#endif
     std::atomic<int> width{0}, height{0};
 };
 int32_t ANativeWindow_getWidth(ANativeWindow* w) { return w->width; }
@@ -27,6 +35,23 @@ int32_t ANativeWindow_getHeight(ANativeWindow* w) { return w->height; }
 
 namespace gfx::native_window {
 
+#ifdef __APPLE__
+const char* vulkan_library() {
+    static const std::string file = [] {
+        const char* base = SDL_GetBasePath();
+        return std::string(base ? base : "") + "../Frameworks/libMoltenVK.dylib";
+    }();
+    return file.c_str();
+}
+
+std::vector<const char*> instance_extensions() { return {VK_KHR_SURFACE_EXTENSION_NAME, VK_EXT_METAL_SURFACE_EXTENSION_NAME}; }
+
+VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
+    VkMetalSurfaceCreateInfoEXT info{VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT};
+    info.pLayer = SDL_Metal_GetLayer(window->view);
+    return vkCreateMetalSurfaceEXT(instance, &info, nullptr, surface);
+}
+#else
 const char* vulkan_library() {
 #ifdef _WIN32
     return "vulkan-1.dll";
@@ -49,6 +74,7 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
     LOG("[window] no Vulkan surface: %s", SDL_GetError());
     return VK_ERROR_INITIALIZATION_FAILED;
 }
+#endif
 
 VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR& caps) {
     if (caps.currentExtent.width != UINT32_MAX) return caps.currentExtent;
@@ -72,9 +98,15 @@ Uint32 g_state_event = 0;
 Uint64 g_resized = 0, g_pointer_moved = 0;
 SDL_Window* g_touching = nullptr;
 
+#ifdef __APPLE__
+constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_METAL;
+#else
+constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_VULKAN;
+#endif
+
 SDL_WindowFlags flags() {
     const bool hidden = strcmp(SDL_GetCurrentVideoDriver(), "wayland") != 0;
-    return SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden && !g_shown ? SDL_WINDOW_HIDDEN : 0);
+    return kGraphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden && !g_shown ? SDL_WINDOW_HIDDEN : 0);
 }
 
 void read_size(ANativeWindow& w) {
@@ -98,12 +130,28 @@ int displays() {
     return n;
 }
 
+void destroy(ANativeWindow& w) {
+#ifdef __APPLE__
+    if (w.view) SDL_Metal_DestroyView(w.view);
+    w.view = nullptr;
+#endif
+    if (w.sdl) SDL_DestroyWindow(w.sdl);
+    w.sdl = nullptr;
+}
+
 bool create(ANativeWindow& w, const char* title, int width, int height, int number) {
     w.sdl = SDL_CreateWindow(title, width, height, flags());
     if (!w.sdl) {
         LOG("[window] cannot open a window: %s", SDL_GetError());
         return false;
     }
+#ifdef __APPLE__
+    if (!(w.view = SDL_Metal_CreateView(w.sdl))) {
+        LOG("[window] cannot draw in a window: %s", SDL_GetError());
+        destroy(w);
+        return false;
+    }
+#endif
     if (number == 0 && g_options.x != SDL_WINDOWPOS_CENTERED) {
         SDL_SetWindowPosition(w.sdl, g_options.x, g_options.y);
     } else if (number < displays()) {
@@ -220,8 +268,14 @@ void options_for_count() {
 }  // namespace
 
 Graphics graphics(std::string& name) {
+#ifdef __APPLE__
+    void* library = dlopen(gfx::native_window::vulkan_library(), RTLD_NOW | RTLD_LOCAL);
+    const auto proc = library ? (PFN_vkGetInstanceProcAddr)dlsym(library, "vkGetInstanceProcAddr") : nullptr;
+    if (!proc) return Graphics::None;
+#else
     if (!SDL_Vulkan_LoadLibrary(gfx::native_window::vulkan_library()) && !SDL_Vulkan_LoadLibrary(nullptr)) return Graphics::None;
     const auto proc = (PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr();
+#endif
     const auto create = (PFN_vkCreateInstance)proc(nullptr, "vkCreateInstance");
     const std::vector<const char*> extensions = gfx::native_window::instance_extensions();
     const VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, nullptr, 0, nullptr, (uint32_t)extensions.size(), extensions.data()};
@@ -269,8 +323,7 @@ void set_count(int count) {
         open_pad_window();
     } else if (g_pad.sdl) {
         gfx::set_drc_window(nullptr);
-        SDL_DestroyWindow(g_pad.sdl);
-        g_pad.sdl = nullptr;
+        destroy(g_pad);
     }
     options_for_count();
     send_physical();
@@ -329,9 +382,8 @@ void close() {
     pointer::close();
     gfx::set_drc_window(nullptr);
     gfx::set_window(nullptr);
-    if (g_pad.sdl) SDL_DestroyWindow(g_pad.sdl);
-    if (g_game.sdl) SDL_DestroyWindow(g_game.sdl);
-    g_pad.sdl = g_game.sdl = nullptr;
+    destroy(g_pad);
+    destroy(g_game);
 }
 
 bool event(const SDL_Event& e) {
