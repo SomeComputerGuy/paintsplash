@@ -595,15 +595,19 @@ final class CrashLogs {
         }
     }
 
+    static String versionAndBuild(Context c) {
+        try {
+            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return pi.versionName + " (" + pi.getLongVersionCode() + ")";
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
     // what a bug report needs besides the log (which names the GPU and driver): the app version and
     // the device
     private static String about(Context c) {
-        String version = "?";
-        try {
-            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            version = pi.versionName + " (" + pi.getLongVersionCode() + ")";
-        } catch (Exception ignored) {
-        }
+        String version = versionAndBuild(c);
         if ((c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) version += " debug";
         String soc = Build.VERSION.SDK_INT >= 31 ? ", " + Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL : "";
         return "App " + version + ", Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + "), " + Build.MANUFACTURER + " "

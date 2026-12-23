@@ -3358,7 +3358,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         t.setTextColor(GameUi.INK);
         t.setLinkTextColor(0xFF1F5FA8);
         t.setTextIsSelectable(true);
-        t.setText(Native.licenses());
+        t.setText(getString(R.string.app_name) + " " + CrashLogs.versionAndBuild(this) + "\n\n" + Native.licenses());
         android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
         GameDialog d = new GameDialog(this).title(R.string.menu_about).content(t).within(screenRoot != null ? bannerDialogBox : null);
         java.util.List<File> logs = CrashLogs.list(this, prefs);
