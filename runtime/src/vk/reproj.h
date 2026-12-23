@@ -12,12 +12,12 @@ int multiplier();
 int real_slot(int steps);
 void note_camera(const scene_camera::View& v);
 void scene_done(const uint32_t* regs, Surface* depth);
-void tv_picture(uint32_t addr);
+void picture_from(uint32_t addr, bool tv);
 // window-sized pictures, as fg::resize / fg::record / fg::view_of (vk_device.cpp present_frame_fg):
 // record() returns `steps` pictures in the order they are shown: the real one (a copy of `comp`) at
 // real_slot(steps), generated ones around it; the real one alone when none could be generated
 bool resize(uint32_t w, uint32_t h);
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], const VkRect2D& window, float upscale, bool generate, int steps);
+std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, Screen& pic, const float picRect[4], const VkRect2D& window, float upscale, bool generate, int steps);
 VkImageView view_of(const Image* img);
 void destroy();
 }  // namespace gfx::rp

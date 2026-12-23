@@ -283,7 +283,9 @@ int memory_headroom();  // MB above Android's low-memory line (set_memory_headro
 // 60 fps (generated, reproj.cpp): from the first layout on the TV picture each HUD draw also writes how
 // much it covers (vk_draw.cpp); the coverage of `frame`'s HUD if every HUD draw wrote it, else null
 void hud_coverage_begin(Surface* tv);
+void hud_coverage_end(Surface* picture);
 Image* hud_coverage(uint64_t frame);
+bool off_tv_drawn();
 
 // ---- shaders (vk_shader.cpp)
 void shader_compiler_init();

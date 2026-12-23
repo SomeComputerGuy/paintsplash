@@ -1839,7 +1839,7 @@ constexpr uint32_t kMainWindow = 1, kDrcWindow = 2;
 std::atomic<uint32_t> g_unshown{0};
 std::atomic<int> g_show_tries{0};
 
-bool g_off_tv_drawn = false, g_off_tv_layout = false;
+bool g_off_tv_drawn = false, g_off_tv_layout = false, g_page_drawn = false;
 
 bool keep_last_picture() {
     constexpr int kPatience = 30;
@@ -2697,10 +2697,12 @@ bool present_frame_fg() {
     refresh_clock::want(job.paced);
     if (job.paced || !rp::enabled()) fg_wait_images();
     if (rp::enabled()) {
+        const bool padOnly = tvRect.w < 0 && secondDrawn && !backdrop;
+        Screen& shown = padOnly ? R.drc : R.tv;
         float rect[4];
-        fit(tvRect, (float)R.tv.img.width / std::max(1u, R.tv.img.height), rect, {w, h}, g_tv_aspect.load(std::memory_order_relaxed));
+        fit(padOnly ? drcRect : tvRect, (float)shown.img.width / std::max(1u, shown.img.height), rect, {w, h}, padOnly ? 0 : tvMode);
         VkRect2D window{};
-        if (secondDrawn) {
+        if (secondDrawn && !padOnly) {
             const TrimRect r = quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, 0, true);
             window = {{r.x0, r.y0}, {(uint32_t)(r.x1 - r.x0), (uint32_t)(r.y1 - r.y0)}};
         }
@@ -2709,7 +2711,7 @@ bool present_frame_fg() {
             steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
             generate = steps > 1;
         }
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, rect, window, kUpscaleSharpness, generate && R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut, steps);
+        job.images = rp::record(cmd, g_comp.img, g_comp.view, shown, rect, window, kUpscaleSharpness, generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : (R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut)), steps);
         job.real = rp::real_slot((int)job.images.size());
         if (job.paced && !job.images.empty()) {
             const Image* real = job.images[job.images.size() > 1 ? job.real : 0];
@@ -2856,6 +2858,8 @@ int drc_shape() { return g_drc_shape.load(); }
 void set_backdrop_tv(bool on) { g_backdrop_tv = on; }
 
 void set_off_tv_drawn(bool offTv) { g_off_tv_drawn = offTv; }
+bool off_tv_drawn() { return g_off_tv_drawn; }
+void set_page_drawn(bool page) { g_page_drawn = page; }
 
 void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv) {
     {
@@ -3098,7 +3102,8 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     Surface* s = surface_from_color_buffer(cb);
     if (log_this_frame()) LOG("[scan] copy %08X (%ux%u) to %s", cb, s ? s->img.width : 0, s ? s->img.height : 0, (target & 1) ? "TV" : "DRC");
     if (!s || !s->img.image) return;
-    if (target & 1) rp::tv_picture(s->addr);
+    rp::picture_from(s->addr, target & 1);
+    hud_coverage_end(s);
     if ((target & 1) && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed)) {
         g_pending_tv_s = s;
         g_pending_tv_addr = s->addr;

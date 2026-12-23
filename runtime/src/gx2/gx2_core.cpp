@@ -543,6 +543,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
             n > 15 ? gfx::set_cut(p[12], u32_as_f32(p[13]), u32_as_f32(p[14]), u32_as_f32(p[15])) : gfx::set_cut(0, 0, 0, 0);
             gfx::set_drc_unseen(n > 10 && p[10]);
             gfx::set_off_tv_drawn(n > 16 && p[16]);
+            gfx::set_page_drawn(n > 19 && p[19]);
         }
         gfx::set_game_drawn(n > 11 && p[11]);
 #endif
@@ -995,7 +996,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();
     const bool shown = entry.level && gfx::drc_shape() == 2 && drc_turn::cover() == drc_turn::kWhole && level_entry::fits((float)(size >> 16), (float)(size & 0xFFFF));
-    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), cut_top::veil(drc_fade::next()), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel), title_view::unseen(), title_view::drawn(settings_button::scene()), cut_top::next().parts, f32_as_u32(cut_top::next().missing[0]), f32_as_u32(cut_top::next().missing[1]), f32_as_u32(cut_top::next().white), game_state::now() & game_state::kOffTv, shown, f32_as_u32(entry.paper)});
+    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), cut_top::veil(drc_fade::next()), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel), title_view::unseen(), title_view::drawn(settings_button::scene()), cut_top::next().parts, f32_as_u32(cut_top::next().missing[0]), f32_as_u32(cut_top::next().missing[1]), f32_as_u32(cut_top::next().white), game_state::now() & game_state::kOffTv, shown, f32_as_u32(entry.paper), game_state::now() & (game_state::kChoosing | game_state::kCardsLeaving | game_state::kMenu)});
 #else
     emit_host(OP_SWAP, {});
 #endif

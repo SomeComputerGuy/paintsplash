@@ -452,7 +452,7 @@ struct State {
     uint32_t w = 0, h = 0;
     Image scene, depth;
     uint64_t sceneFrame = ~0ull;
-    uint32_t sceneAddr = 0, tvAddr = 0;
+    uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
     VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE;
     VkFormat sceneFormat = VK_FORMAT_UNDEFINED;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
@@ -787,7 +787,7 @@ void note_camera(const scene_camera::View& v) {
     S.after = {v, R.frame + 1, true};
 }
 
-void tv_picture(uint32_t addr) { S.tvAddr = addr; }
+void picture_from(uint32_t addr, bool tv) { (tv ? S.tvAddr : S.drcAddr) = addr; }
 
 void scene_done(const uint32_t* regs, Surface* depth) {
     if (!S.enabled || S.sceneFrame == R.frame) return;
@@ -1037,12 +1037,12 @@ void hold(VkCommandBuffer cmd, const Image& from, const Image& to, const VkRect2
                   VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, const float tvRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
+std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, Screen& pic, const float picRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
     std::vector<const Image*> out;
     if (!S.w) return out;
     static uint64_t recorded = 0;
     if (++recorded % 600 == 599)
-        LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage); shown as the real one: %llu nothing moves, %llu a cut, %llu no camera, %llu no 3D scene, %llu other picture on the TV",
+        LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage); shown as the real one: %llu nothing moves, %llu a cut, %llu no camera, %llu no 3D scene, %llu another picture shown",
             (unsigned long long)S.generated, (unsigned long long)S.withCoverage, (unsigned long long)S.skipped[STILL], (unsigned long long)S.skipped[CUT],
             (unsigned long long)S.skipped[NO_CAMERA], (unsigned long long)S.skipped[NO_SCENE], (unsigned long long)S.skipped[OTHER_PICTURE]);
     const int i = S.next;
@@ -1078,13 +1078,14 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         const int slot = k < realAt ? k : k + 1;
         return (float)(slot - realAt) / (float)(made + 1);
     };
-    const bool scene = S.sceneFrame + 1 == R.frame && S.scene.image && S.depth.image && R.tv.img.image;
+    const uint32_t picAddr = &pic == &R.tv ? S.tvAddr : S.drcAddr;
+    const bool scene = S.sceneFrame + 1 == R.frame && S.scene.image && S.depth.image && pic.img.image;
     bool wanted[3] = {}, any = false;
     for (int k = 0; k < made; k++) {
         const Motion& m = time_of(k) < 0 ? back : ahead;
-        wanted[k] = scene && S.sceneAddr == S.tvAddr && m.on;
+        wanted[k] = scene && S.sceneAddr == picAddr && m.on;
         any |= wanted[k];
-        if (!wanted[k]) S.skipped[!scene ? NO_SCENE : S.sceneAddr != S.tvAddr ? OTHER_PICTURE : m.why]++;
+        if (!wanted[k]) S.skipped[!scene ? NO_SCENE : S.sceneAddr != picAddr ? OTHER_PICTURE : m.why]++;
     }
     if (!any) return out;
     const float tanX = now.view.tanX, tanY = now.view.tanY, znear = now.view.znear, zfar = now.view.zfar;
@@ -1098,7 +1099,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
     static const bool tint = getenv("PAINTSPLASH_FRAMEGEN_TINT") != nullptr;
     const uint32_t tw = S.scene.width, th = S.scene.height, nw = (tw + 1) / 2, nh = (th + 1) / 2;
-    const uint32_t mw = std::max(1u, (R.tv.img.width + 3) / 4), mh = std::max(1u, (R.tv.img.height + 3) / 4);
+    const uint32_t mw = std::max(1u, (pic.img.width + 3) / 4), mh = std::max(1u, (pic.img.height + 3) / 4);
     const uint32_t bw = (nw + 7) / 8, bh = (nh + 7) / 8;
     Image* cov = hud_coverage(S.sceneFrame);
     if (S.sceneFormat != S.scene.format) {
@@ -1126,11 +1127,11 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
     prepare(S.depth, Use::SAMPLED);
-    prepare(R.tv.img, Use::SAMPLED);
+    prepare(pic.img, Use::SAMPLED);
     prepare(S.scene, Use::SAMPLED);
     // views made per frame (the depth surface may be recreated); released once the frame is done
     VkImageView depthView = make_view(S.depth, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
-    VkImageView scanView = make_view(R.tv.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    VkImageView scanView = make_view(pic.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkImageView sceneView = make_view(S.scene, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     on_complete([depthView, scanView, sceneView] {
         vkDestroyImageView(R.device, depthView, nullptr);
@@ -1182,7 +1183,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         take_in(his, at, tanX, tanY);
     }
     const float rise = std::max(std::abs(ahead.rise), std::abs(back.rise)) > 1e-3f ? 0.2f : 0.02f;
-    const Push once{{{mario[0], mario[1], mario[2], turn}, {up[0], up[1], up[2], rise}, {tanX, tanY, znear, zfar}, {R.tv.srgb ? 1.0f : 0.0f, withMario ? 1.0f : 0.0f}}};
+    const Push once{{{mario[0], mario[1], mario[2], turn}, {up[0], up[1], up[2], rise}, {tanX, tanY, znear, zfar}, {pic.srgb ? 1.0f : 0.0f, withMario ? 1.0f : 0.0f}}};
     std::vector<Moving> drops;
     DropPlaces places{};
     for (uint32_t k = 0; k < now.view.drops; k++) {
@@ -1249,7 +1250,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         run_pass(cmd, S.scenePass, fb, tw, th, all, dropsAt, {layerIn}, draws);
         prepare(S.scene, Use::SAMPLED);
     }
-    const float size = tvRect[2] * (float)S.w / (float)tw;
+    const float size = picRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
     const std::vector<Input> in = {{compView, R.linearClamp, general}, {cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general}, sceneIn, nearIn,
                                    {S.tilesAround.view, S.nearest, general},
@@ -1265,8 +1266,8 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                                {t * x * y + si * z, t * y * y + co, t * y * z - si * x},
                                {t * x * z - si * y, t * y * z + si * x, t * z * z + co}};
         const float go[3] = {step.move[0] * time, step.move[1] * time, step.move[2] * time};
-        Push p{{{m[0][0], m[0][1], m[0][2], go[0]}, {m[1][0], m[1][1], m[1][2], go[1]}, {tanX, tanY, go[2], how + (R.tv.srgb ? 4.0f : 0.0f) + (tint ? 8.0f : 0.0f)},
-                {tvRect[0], tvRect[1], tvRect[2], tvRect[3]}}};
+        Push p{{{m[0][0], m[0][1], m[0][2], go[0]}, {m[1][0], m[1][1], m[1][2], go[1]}, {tanX, tanY, go[2], how + (pic.srgb ? 4.0f : 0.0f) + (tint ? 8.0f : 0.0f)},
+                {picRect[0], picRect[1], picRect[2], picRect[3]}}};
         auto turned = [&](const float v[3], float g[3]) {
             for (int c = 0; c < 3; c++) g[c] = m[0][c] * v[0] + m[1][c] * v[1] + m[2][c] * v[2];
         };
@@ -1298,7 +1299,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                 }
             const float box[4] = {his.x0, his.y0, his.x1, his.y1};
             std::memcpy(p.v[7], box, sizeof box);
-            area = pixels(both, tvRect[0] * (float)S.w, tvRect[1] * (float)S.h, tvRect[2] * (float)S.w, tvRect[3] * (float)S.h, 24 * std::max(1.0f, (float)S.h / 720), S.w, S.h);
+            area = pixels(both, picRect[0] * (float)S.w, picRect[1] * (float)S.h, picRect[2] * (float)S.w, picRect[3] * (float)S.h, 24 * std::max(1.0f, (float)S.h / 720), S.w, S.h);
         }
         draws = {{genPipe, whole(S.w, S.h), &p}, {genMario, area, &p}};
         struct Shown { float z; Push push; VkRect2D area; };
@@ -1313,14 +1314,14 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             if (to[2] > -0.2f || still[2] > -0.2f || d.middle[2] > -0.2f) continue;
             auto x_of = [&](const float v[3]) { return v[0] / tanX / -v[2] * 0.5f + 0.5f; };
             auto y_of = [&](const float v[3]) { return -v[1] / tanY / -v[2] * 0.5f + 0.5f; };
-            Shown one{to[2], {{{tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
+            Shown one{to[2], {{{picRect[0], picRect[1], picRect[2], picRect[3]},
                                {x_of(d.middle), y_of(d.middle), x_of(d.middle) - x_of(still), y_of(d.middle) - y_of(still)},
                                {x_of(to), y_of(to), to[2] / d.middle[2], (float)(16 + n)},
                                {-to[2], d.r, tanX, tanY},
                                {}, {}, {},
                                {withMario ? 1.0f : 0.0f, how, tint ? 1.0f : 0.0f}}}, {}};
             std::copy_n(&p.v[4][0], 12, &one.push.v[4][0]);
-            one.area = pixels(around_drop(to, up, d.r, tanX, tanY), tvRect[0] * (float)S.w, tvRect[1] * (float)S.h, tvRect[2] * (float)S.w, tvRect[3] * (float)S.h, 4, S.w, S.h);
+            one.area = pixels(around_drop(to, up, d.r, tanX, tanY), picRect[0] * (float)S.w, picRect[1] * (float)S.h, picRect[2] * (float)S.w, picRect[3] * (float)S.h, 4, S.w, S.h);
             shown.push_back(one);
         }
         std::sort(shown.begin(), shown.end(), [](const Shown& a, const Shown& b) { return a.z < b.z; });
