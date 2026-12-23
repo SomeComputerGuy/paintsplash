@@ -13,6 +13,9 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "game_effects.h"
 #include "texture_swizzle.h"
 #include "hud_coverage.h"
+#include "moving.h"
+#include "moving_draws.h"
+#include "reproj.h"
 #include "../../third_party/paintsplash_vk/sampler_filtering.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteCachedFBO.h"
@@ -703,20 +706,25 @@ static void start_module(Module* m) {
 static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer);
 static bool depth_clamp_variant(const std::string& src, bool vertex, std::string& out);
 
+static bool split_attributes(const Shader* sh, std::string& src) {
+    for (auto& sa : sh->splitAttrs) {
+        std::string name = "attrDataSem" + std::to_string(sa.semantic);
+        if (rewrite_vertex_split(src, name.c_str(), sa.location, sa.tailLocation)) continue;
+        LOG("[gfx] vertex shader: split attribute %s not rewritten", name.c_str());
+        return false;
+    }
+    return true;
+}
+
 // attach the shader to the module for its translation, compiling that module if it is new; with
 // defer (the cache replay) a new module is only created, keeping the source, and compiled later
 static void compile_shader(Shader* sh, bool defer = false) {
     std::string src = sh->dec->strBuf_shaderSource->c_str();
-    if (sh->vertex)
-        for (auto& sa : sh->splitAttrs) {
-            std::string name = "attrDataSem" + std::to_string(sa.semantic);
-            if (!rewrite_vertex_split(src, name.c_str(), sa.location, sa.tailLocation)) {
-                LOG("[gfx] vertex shader: split attribute %s not rewritten", name.c_str());
-                sh->state = CS_FAILED;
-                free_source(sh);
-                return;
-            }
-        }
+    if (sh->vertex && !split_attributes(sh, src)) {
+        sh->state = CS_FAILED;
+        free_source(sh);
+        return;
+    }
     // Depth-only and shaded variants of the same geometry must rasterize identical positions:
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
@@ -1219,6 +1227,16 @@ static PsLink ps_link(const uint32_t* regs, const Shader* vs) {
     return ps_link_mask(regs, vs->dec->outputParameterMask);
 }
 
+static LatteDecompilerOptions translate_options() {
+    LatteDecompilerOptions opt;
+    static const bool strictMul = !getenv("PAINTSPLASH_STRICT_MUL") || strcmp(getenv("PAINTSPLASH_STRICT_MUL"), "0");
+    opt.strictMul = strictMul;
+    static const bool nanGuard = !getenv("PAINTSPLASH_NAN_GUARD") || strcmp(getenv("PAINTSPLASH_NAN_GUARD"), "0");
+    opt.finiteColorOutputs = nanGuard;
+    swaps_bytes();
+    return opt;
+}
+
 static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey,
                                    const PsLink& link = PsLink{});
 
@@ -1651,12 +1669,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     mark_used(s);
     double t0 = now_ms();
     LatteShader_UpdatePSInputs((uint32*)regs);
-    LatteDecompilerOptions opt;
-    static const bool strictMul = !getenv("PAINTSPLASH_STRICT_MUL") || strcmp(getenv("PAINTSPLASH_STRICT_MUL"), "0");
-    opt.strictMul = strictMul;
-    static const bool nanGuard = !getenv("PAINTSPLASH_NAN_GUARD") || strcmp(getenv("PAINTSPLASH_NAN_GUARD"), "0");
-    opt.finiteColorOutputs = nanGuard;
-    swaps_bytes();
+    LatteDecompilerOptions opt = translate_options();
     if (!vertex && link.linked) {
         opt.linkPSInputsToVS = true;
         opt.vsOutputSemantics = link.exports;
@@ -2292,6 +2305,43 @@ static void log_vertex_layout(const PipelineDesc& d, bool wide) {
     if (seen.insert(line).second) LOG("[gfx] vertex layout:%s", line.c_str());
 }
 
+static void describe_vertex_input(PipelineDesc& d) {
+    d.vi.vertexBindingDescriptionCount = (uint32_t)d.bindings.size();
+    d.vi.pVertexBindingDescriptions = d.bindings.data();
+    d.vi.vertexAttributeDescriptionCount = (uint32_t)d.attribs.size();
+    d.vi.pVertexAttributeDescriptions = d.attribs.data();
+}
+
+static void add_vertex_input(PipelineDesc& d, const uint32_t* regs, const Shader* vs, const LatteFetchShader* fs) {
+    // vertex input: attributes fetched as uint and decoded (byte-swapped) in the shader
+    for (auto& g : fs->bufferGroups) {
+        bool instanced = false, any = false;
+        for (sint32 j = 0; j < g.attribCount; j++) {
+            auto& a = g.attrib[j];
+            sint32 loc = vs->dec->resourceMapping.attributeMapping[a.semanticId];
+            if (loc < 0) continue;
+            VkFormat vf = vertex_format((uint32_t)a.format);
+            if (vf == VK_FORMAT_UNDEFINED) continue;
+            if (a.words) vf = vf == VK_FORMAT_R16G16B16A16_UINT ? VK_FORMAT_R32G32_UINT : VK_FORMAT_R32_UINT;
+            d.attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
+            const VkFormat raw = vertex_format_raw((uint32_t)a.format);
+            if (vertex_format_splits(raw)) {
+                uint32_t tailLoc = 0;
+                for (auto& sa : vs->splitAttrs)
+                    if (sa.semantic == (uint32_t)a.semanticId) { tailLoc = sa.tailLocation; break; }
+                d.attribs.push_back({tailLoc, (uint32_t)g.attributeBufferIndex, vertex_tail_format(raw), (uint32_t)(a.offset + vertex_tail_offset(raw))});
+            }
+            if (a.fetchType == LatteConst::VertexFetchType2::INSTANCE_DATA) instanced = true;
+            any = true;
+        }
+        if (!any) continue;
+        uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 2] >> 11) & 0xFFFF;
+        if (g.wide) stride = g.wide->wideStride;
+        d.bindings.push_back({(uint32_t)g.attributeBufferIndex, stride,
+                               instanced && stride ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
+    }
+}
+
 static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs, uint64_t fsKey, const PipelineState& st) {
     if (hud_cov_slot(st) && !coverage_module(ps->mod).module) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
@@ -2352,38 +2402,9 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
                     hud_cov_slot(st) ? coverage_module(pm).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
     if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
-    // vertex input: attributes fetched as uint and decoded (byte-swapped) in the shader
-    for (auto& g : fs->bufferGroups) {
-        bool instanced = false, any = false;
-        for (sint32 j = 0; j < g.attribCount; j++) {
-            auto& a = g.attrib[j];
-            sint32 loc = vs->dec->resourceMapping.attributeMapping[a.semanticId];
-            if (loc < 0) continue;
-            VkFormat vf = vertex_format((uint32_t)a.format);
-            if (vf == VK_FORMAT_UNDEFINED) continue;
-            if (a.words) vf = vf == VK_FORMAT_R16G16B16A16_UINT ? VK_FORMAT_R32G32_UINT : VK_FORMAT_R32_UINT;
-            d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
-            const VkFormat raw = vertex_format_raw((uint32_t)a.format);
-            if (vertex_format_splits(raw)) {
-                uint32_t tailLoc = 0;
-                for (auto& sa : vs->splitAttrs)
-                    if (sa.semantic == (uint32_t)a.semanticId) { tailLoc = sa.tailLocation; break; }
-                d->attribs.push_back({tailLoc, (uint32_t)g.attributeBufferIndex, vertex_tail_format(raw), (uint32_t)(a.offset + vertex_tail_offset(raw))});
-            }
-            if (a.fetchType == LatteConst::VertexFetchType2::INSTANCE_DATA) instanced = true;
-            any = true;
-        }
-        if (!any) continue;
-        uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 2] >> 11) & 0xFFFF;
-        if (g.wide) stride = g.wide->wideStride;
-        d->bindings.push_back({(uint32_t)g.attributeBufferIndex, stride,
-                               instanced && stride ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
-    }
+    add_vertex_input(*d, regs, vs, fs);
     log_vertex_layout(*d, std::any_of(fs->bufferGroups.begin(), fs->bufferGroups.end(), [](auto& g) { return g.wide; }));
-    d->vi.vertexBindingDescriptionCount = (uint32_t)d->bindings.size();
-    d->vi.pVertexBindingDescriptions = d->bindings.data();
-    d->vi.vertexAttributeDescriptionCount = (uint32_t)d->attribs.size();
-    d->vi.pVertexAttributeDescriptions = d->attribs.data();
+    describe_vertex_input(*d);
     d->ia.topology = st.topology == 0x11 ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : topology_of(st.topology);
     d->vp.viewportCount = d->vp.scissorCount = 1;
     d->rs.depthClampEnable = st.depthClamp && R.features.depthClamp;
@@ -3198,6 +3219,14 @@ static void bind_draw_set(VkCommandBuffer cmd, VkPipelineLayout layout, uint32_t
     if (dynCount) memcpy(g_ds.dsDynOffsets[stage], dynOffsets, dynCount * sizeof(uint32_t));
 }
 
+struct LastVars {
+    uint64_t serial = ~0ull;
+    uint32_t size = 0;
+    Upload u{};
+    std::vector<uint8_t> data;
+};
+static LastVars g_last_vars[2];
+
 // binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
 static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
@@ -3307,14 +3336,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
             at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
             at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
         }
-        struct LastVars {
-            uint64_t serial = ~0ull;
-            uint32_t size = 0;
-            Upload u{};
-            std::vector<uint8_t> data;
-        };
-        static LastVars lastVars[2];
-        LastVars& last = lastVars[vertex ? 0 : 1];
+        LastVars& last = g_last_vars[vertex ? 0 : 1];
         if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
             last.u = upload_alloc(size, uboAlign);
             memcpy(last.u.ptr, vars.data(), size);
@@ -5177,6 +5199,431 @@ static void note_title_text(const uint32_t* regs, const Shader* ps, const StageT
     d.gpu = s && s->gpuWritten;
 }
 
+namespace moving {
+namespace {
+constexpr uint32_t kMost = 250;
+constexpr float kFar = 4;
+constexpr Box kSheet{{-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f}};
+
+struct Maker {
+    std::atomic<int> state{CS_PENDING};
+    const Shader* vs = nullptr;
+    std::string ids, picture;
+    PipelineDesc desc;
+    VkDescriptorSetLayout set = VK_NULL_HANDLE;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    VkPipeline idPipe = VK_NULL_HANDLE, picturePipe = VK_NULL_HANDLE;
+};
+
+struct Thing {
+    struct Vertices { uint32_t slot, addr, size, stride; };
+    const LatteFetchShader* fs = nullptr;
+    Maker* maker = nullptr;
+    uint64_t mesh = 0;
+    uint32_t prim = 0, count = 0, indexType = 0, indexAddr = 0, baseVertex = 0, instances = 0, depth = 0;
+    uint32_t vars = 0, varsSize = 0, blocks = 0, vertexBuffers = 0;
+    VkViewport view{};
+    float away = 0;
+    bool slow = false;
+    Block block[LATTE_NUM_MAX_UNIFORM_BUFFERS];
+    uint8_t slot[LATTE_NUM_MAX_UNIFORM_BUFFERS]{};
+    Vertices vertices[8];
+    VkDescriptorSet sets[2]{};
+};
+
+Passes g_passes;
+std::unordered_map<uint64_t, Maker*> g_makers;
+Held g_now, g_before;
+std::vector<Thing> g_things;
+std::vector<Thing*> g_found;
+std::unordered_map<uint64_t, uint32_t> g_kept;
+size_t g_done = 0;
+uint32_t g_done_depth = 0;
+
+std::string source_again(const uint32_t* regs, const Shader* vs, LatteFetchShader* fs) {
+    LatteShader_UpdatePSInputs((uint32*)regs);
+    LatteDecompilerOutput_t out{};
+    LatteDecompilerOptions opt = translate_options();
+    LatteDecompiler_DecompileVertexShader(vs->key, (uint32*)regs, mem::ptr(regs[mmSQ_PGM_START_VS] << 8), regs[mmSQ_PGM_START_VS + 1] << 3, fs, opt, &out);
+    if (!out.shader || out.shader->hasError || !out.shader->strBuf_shaderSource) return {};
+    LatteDecompilerShader* dec = FinishDecompiledShader(out);
+    if (vs->spareBones) spare_bones(dec->strBuf_shaderSource, fs);
+    std::string src = dec->strBuf_shaderSource->c_str();
+    delete dec->strBuf_shaderSource;
+    delete dec;
+    return split_attributes(vs, src) ? src : std::string();
+}
+
+VkShaderModule compiled(const std::string& src, bool vertex) {
+    const uint64_t hash = hash_bytes(src.data(), src.size(), vertex ? 0x4D56ull : 0x4D50ull) ^ src.size();
+    if (compile_journal::left_out(compile_journal::kModule, hash)) return VK_NULL_HANDLE;
+    std::vector<uint32_t> spirv;
+    if (!spirv_cache_read(hash, spirv)) {
+        std::string log;
+        spirv.clear();
+        if (!compile_glsl(src.c_str(), vertex, spirv, log)) {
+            report_compile_error(src, hash, log);
+            return VK_NULL_HANDLE;
+        }
+        spirv_cache_store(hash, vertex, spirv);
+    }
+    VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    ci.codeSize = spirv.size() * 4;
+    ci.pCode = spirv.data();
+    VkShaderModule m = VK_NULL_HANDLE;
+    compile_journal::Scope journal(compile_journal::kModule, hash);
+    return vkCreateShaderModule(R.device, &ci, nullptr, &m) == VK_SUCCESS ? m : VK_NULL_HANDLE;
+}
+
+VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRenderPass pass, bool picture) {
+    VkShaderModule mods[2] = {compiled(vertex, true), compiled(fragment, false)};
+    VkPipeline pipe = VK_NULL_HANDLE;
+    if (mods[0] && mods[1]) {
+        PipelineDesc& d = k.desc;
+        for (int i = 0; i < 2; i++) d.stages[i] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT, mods[i], "main", nullptr};
+        describe_vertex_input(d);
+        d.vp.viewportCount = d.vp.scissorCount = 1;
+        d.rs.polygonMode = VK_POLYGON_MODE_FILL;
+        d.rs.lineWidth = 1;
+        d.ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        d.ds.depthTestEnable = d.ds.depthWriteEnable = picture;
+        d.ds.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+        d.blend[0] = {picture, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD, 15};
+        d.cb.attachmentCount = 1;
+        d.cb.pAttachments = d.blend;
+        d.dyn[0] = VK_DYNAMIC_STATE_VIEWPORT;
+        d.dyn[1] = VK_DYNAMIC_STATE_SCISSOR;
+        d.dy.dynamicStateCount = 2;
+        d.dy.pDynamicStates = d.dyn;
+        d.pi.stageCount = 2;
+        d.pi.pStages = d.stages;
+        d.pi.pVertexInputState = &d.vi;
+        d.pi.pInputAssemblyState = &d.ia;
+        d.pi.pViewportState = &d.vp;
+        d.pi.pRasterizationState = &d.rs;
+        d.pi.pMultisampleState = &d.ms;
+        d.pi.pDepthStencilState = &d.ds;
+        d.pi.pColorBlendState = &d.cb;
+        d.pi.pDynamicState = &d.dy;
+        d.pi.layout = k.layout;
+        d.pi.renderPass = pass;
+        const uint64_t ids[2] = {hash_bytes(vertex.data(), vertex.size()), (uint64_t)picture};
+        const uint64_t journalId = compile_journal::pipeline_id(ids, 2);
+        if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
+            compile_journal::Scope journal(compile_journal::kPipeline, journalId);
+            if (create_graphics_pipeline(&d.pi, &pipe) != VK_SUCCESS) pipe = VK_NULL_HANDLE;
+        }
+    }
+    for (VkShaderModule m : mods)
+        if (m) vkDestroyShaderModule(R.device, m, nullptr);
+    return pipe;
+}
+
+Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology) {
+    const uint32_t sides = P.vs->dec->resourceMapping.uniformBuffersBindingPoint[kBones] >= 0 ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
+    const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 8 + sides;
+    if (auto it = g_makers.find(key); it != g_makers.end()) return it->second;
+    static uint64_t last = ~0ull;
+    if (last == R.frame) return nullptr;
+    last = R.frame;
+    Maker* k = g_makers[key] = new Maker();
+    const auto& rm = P.vs->dec->resourceMapping;
+    const std::string src = prim == 0x11 ? std::string() : source_again(regs, P.vs, P.fs);
+    const int bones = rm.uniformBuffersBindingPoint[kBones], shape = rm.uniformBuffersBindingPoint[kShape];
+    if (src.empty() || !two_places(src, bones, shape, rm.uniformVarsBufferBindingPoint, false, k->ids) ||
+        !two_places(src, bones, shape, rm.uniformVarsBufferBindingPoint, true, k->picture)) {
+        k->state = CS_FAILED;
+        return k;
+    }
+    k->vs = P.vs;
+    std::vector<VkDescriptorSetLayoutBinding> b;
+    auto add = [&](int at, bool twice) {
+        if (at < 0) return;
+        b.push_back({(uint32_t)at, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr});
+        if (twice) b.push_back({(uint32_t)at + kOther, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr});
+    };
+    add(rm.uniformVarsBufferBindingPoint, true);
+    for (uint32_t i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++) add(rm.uniformBuffersBindingPoint[i], i == kBones || i == kShape);
+    VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    dci.bindingCount = (uint32_t)b.size();
+    dci.pBindings = b.data();
+    VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &k->set));
+    const VkDescriptorSetLayout sets[2] = {k->set, g_passes.inputs};
+    const VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
+    VkPipelineLayoutCreateInfo lci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    lci.setLayoutCount = 2;
+    lci.pSetLayouts = sets;
+    lci.pushConstantRangeCount = 1;
+    lci.pPushConstantRanges = &push;
+    VK_CHECK(vkCreatePipelineLayout(R.device, &lci, nullptr, &k->layout));
+    add_vertex_input(k->desc, regs, P.vs, P.fs);
+    k->desc.ia.topology = topology;
+    k->desc.rs.cullMode = sides & 3;
+    k->desc.rs.frontFace = sides & 4 ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    g_compiles_in_flight++;
+    push_job([k, passes = g_passes] {
+        k->idPipe = make(*k, k->ids, passes.idShader, passes.ids, false);
+        k->picturePipe = make(*k, k->picture, passes.pictureShader, passes.picture, true);
+        k->ids = k->picture = std::string();
+        k->state.store(k->idPipe && k->picturePipe ? CS_READY : CS_FAILED, std::memory_order_release);
+        g_compiles_in_flight--;
+        compile_done();
+    }, k, false, false);
+    return k;
+}
+
+uint32_t keep_shared(uint32_t addr, uint32_t size) {
+    const uint64_t key = (uint64_t)addr << 32 | size;
+    auto it = g_kept.find(key);
+    if (it != g_kept.end() && !std::memcmp(g_now.bytes.data() + it->second, mem::ptr(addr), size)) return it->second;
+    return g_kept[key] = g_now.keep(mem::ptr(addr), size);
+}
+
+void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
+          uint32_t instances, VkPrimitiveTopology topology, const VkViewport& view, const std::vector<uint8_t>& vars) {
+    if (!g_passes.ids || !P.depth || P.depth->addr != R.mainDepthAddr || !P.colors[0] || (P.depthControl & 6) != 6 || P.w != P.depth->img.width || P.h != P.depth->img.height || g_things.size() >= 4096) return;
+    if (g_now.frame != R.frame) {
+        std::swap(g_now, g_before);
+        g_now.begin(R.frame);
+        g_kept.clear();
+        g_things.clear();
+        g_done = 0;
+    }
+    if (g_done) return;
+    Shader* vs = P.vs;
+    const auto& rm = vs->dec->resourceMapping;
+    Thing t;
+    bool own = false;
+    auto take = [&](uint32_t i) {
+        for (uint32_t k = 0; k < t.blocks; k++)
+            if (t.slot[k] == i) return;
+        const uint32_t addr = regs[mmSQ_VTX_UNIFORM_BLOCK_START + i * 7], game = regs[mmSQ_VTX_UNIFORM_BLOCK_START + i * 7 + 1] + 1;
+        const bool moving = i == kBones || i == kShape;
+        uint32_t size = vs->blockRange[i];
+        if (rm.uniformBuffersBindingPoint[i] < 0 || moving) size = game;
+        else if (game > 16 && game < size) size = std::min(size, std::bit_ceil(std::max(game, 256u)));
+        if (!addr || !size || size > 0x10000 || addr + (uint64_t)size > 0x100000000ull) return;
+        t.slot[t.blocks] = (uint8_t)i;
+        t.block[t.blocks++] = {addr, size, moving ? 0 : keep_shared(addr, size)};
+        own |= moving;
+    };
+    for (uint32_t i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++)
+        if (rm.uniformBuffersBindingPoint[i] >= 0) take(i);
+    for (auto& g : vs->dec->list_remappedUniformEntries_bufferGroups)
+        if (uint32_t i = g.kcacheBankIdOffset / 28; i == kBones || i == kShape) take(i);
+    if (!own) return;
+    t.fs = P.fs;
+    t.maker = maker_for(regs, P, prim, topology);
+    if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
+    t.mesh = ((uint64_t)indexAddr << 32 | count) * 0x9E3779B97F4A7C15ull;
+    for (auto& g : P.fs->bufferGroups) {
+        const uint32_t slot = (uint32_t)g.attributeBufferIndex, addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7], size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 1] + 1;
+        if (!addr || addr + (uint64_t)size > 0x100000000ull || t.vertexBuffers == std::size(t.vertices)) return;
+        if (!t.vertexBuffers) t.mesh = (t.mesh ^ addr) * 0x9E3779B97F4A7C15ull;
+        t.vertices[t.vertexBuffers++] = {slot, addr, size, (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 2] >> 11) & 0xFFFF};
+    }
+    for (uint32_t k = 0; k < t.blocks; k++) {
+        Block& b = t.block[k];
+        if (t.slot[k] != kBones && t.slot[k] != kShape) continue;
+        const auto [it, fresh] = g_now.at.emplace(Held::key(t.mesh + t.slot[k], b.addr), Kept{});
+        if (fresh) it->second = {g_now.keep(mem::ptr(b.addr), b.size), b.size};
+        if (it->second.size != b.size) return;
+        b.at = it->second.at;
+    }
+    t.varsSize = rm.uniformVarsBufferBindingPoint >= 0 ? vs->varsRange : 0;
+    if (t.varsSize) t.vars = g_now.keep(vars.data(), t.varsSize);
+    t.prim = prim, t.count = count, t.indexType = indexType, t.indexAddr = indexAddr, t.baseVertex = baseVertex, t.instances = instances;
+    t.depth = P.depth->addr;
+    t.view = view;
+    g_things.push_back(t);
+}
+
+void write(VkWriteDescriptorSet* w, VkDescriptorBufferInfo* infos, uint32_t& n, VkDescriptorSet set, uint32_t at, const Upload& u, uint32_t size) {
+    infos[n] = {u.buf, u.offset, size};
+    w[n] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, at, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &infos[n], nullptr};
+    n++;
+}
+}
+
+void use(const Passes& p) { g_passes = p; }
+
+void scene_done(uint32_t depth) {
+    if (g_now.frame != R.frame) return;
+    g_done = g_things.size();
+    g_done_depth = depth;
+}
+
+const Box& box_of(const Thing& t) {
+    static std::unordered_map<uint64_t, Box> boxes;
+    if (boxes.size() > 4096) boxes.clear();
+    const auto [it, fresh] = boxes.emplace(t.mesh, Box{{-12, -12, -12}, {12, 12, 12}});
+    if (!fresh || !t.vertexBuffers) return it->second;
+    const auto& v = t.vertices[0];
+    const LatteParsedFetchShaderAttribute* place = nullptr;
+    for (auto& g : t.fs->bufferGroups)
+        for (int j = 0; j < g.attribCount && (uint32_t)g.attributeBufferIndex == v.slot; j++)
+            if (g.attrib[j].offset == 0) place = &g.attrib[j];
+    if (!place || place->format != Latte::E_HWFMT::HWFMT_32_32_32_FLOAT || place->endianSwap != LatteConst::VertexFetchEndianMode::SWAP_U32 || v.stride < 12) return it->second;
+    Box b{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    const uint32_t count = v.size / v.stride, every = count / 4096 + 1;
+    for (uint32_t n = 0; n < count; n += every)
+        for (int c = 0; c < 3; c++) {
+            const float at = gx2::bitsf(ld32(v.addr + n * v.stride + 4 * c));
+            if (!std::isfinite(at) || std::abs(at) > 1e4f) return it->second;
+            b.low[c] = std::min(b.low[c], at);
+            b.high[c] = std::max(b.high[c], at);
+        }
+    if (count) it->second = b;
+    return it->second;
+}
+
+Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
+    Found f;
+    g_found.clear();
+    if (g_now.frame != frame || g_before.frame + 1 != frame) return f;
+    std::unordered_map<uint32_t, Upload> uploads;
+    std::vector<uint8_t> other[2][2], vars;
+    for (size_t n = 0; n < g_done && g_found.size() < kMost; n++) {
+        Thing& t = g_things[n];
+        if (t.depth != g_done_depth || t.maker->state.load(std::memory_order_acquire) != CS_READY) continue;
+        bool moves[2] = {false, false}, known[2] = {true, true};
+        float gone[2] = {};
+        int block[2] = {-1, -1};
+        for (uint32_t k = 0; k < t.blocks; k++) {
+            const int which = t.slot[k] == kBones ? 0 : t.slot[k] == kShape ? 1 : -1;
+            if (which < 0) continue;
+            block[which] = (int)k;
+            const Block& b = t.block[k];
+            const uint8_t* now = g_now.bytes.data() + b.at;
+            const uint32_t addr = twin(g_before, g_now, t.mesh + t.slot[k], b), matrices = which ? 1 : b.size / kMatrix;
+            for (int way = 0; way < ways; way++) other[way][which].assign(now, now + b.size);
+            if (!addr) {
+                known[AHEAD] = known[BACK] = false;
+                break;
+            }
+            const uint8_t *was = g_before.bytes.data() + g_before.at[Held::key(t.mesh + t.slot[k], addr)].at, *next = mem::ptr(addr);
+            if (ways > BACK) std::memcpy(other[BACK][which].data(), was, b.size);
+            std::memcpy(other[AHEAD][which].data(), next, b.size);
+            const bool stale = !std::memcmp(other[AHEAD][which].data(), was, matrices * kMatrix);
+            for (int way = 0; way < ways; way++) {
+                const Step s = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), matrices, kFar, which ? nullptr : eye);
+                known[way] = known[way] && s != UNKNOWN;
+                moves[way] = moves[way] || s == MOVES;
+                if (s == MOVES) gone[way] = std::max(gone[way], reach(now, other[way][which].data(), matrices, which ? box_of(t) : kSheet));
+            }
+        }
+        for (int way = 0; way < ways; way++) moves[way] = moves[way] && known[way];
+        if (!moves[AHEAD] && !moves[BACK]) continue;
+        Matrix at;
+        std::memcpy(&at, g_now.bytes.data() + t.block[block[0] >= 0 ? block[0] : block[1]].at, kMatrix);
+        t.away = std::hypot(at.m[3] - eye[0], at.m[7] - eye[1], at.m[11] - eye[2]);
+        const float most = std::max(moves[AHEAD] ? gone[AHEAD] : 0, moves[BACK] ? gone[BACK] : 0) / (pixel * t.away);
+        if (most < 0.75f) continue;
+        t.slow = most < 4;
+        f.ahead |= moves[AHEAD];
+        f.back |= moves[BACK];
+        const VkDeviceSize align = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
+        const auto& rm = t.maker->vs->dec->resourceMapping;
+        auto kept = [&](uint32_t at, uint32_t size) {
+            auto [it, fresh] = uploads.emplace(at, Upload{});
+            if (fresh) it->second = upload(g_now.bytes.data() + at, size, align);
+            return it->second;
+        };
+        for (int way = 0; way < ways; way++) {
+            VkWriteDescriptorSet w[2 * LATTE_NUM_MAX_UNIFORM_BUFFERS + 2];
+            VkDescriptorBufferInfo infos[2 * LATTE_NUM_MAX_UNIFORM_BUFFERS + 2];
+            uint32_t count = 0;
+            VkDescriptorSet set = t.sets[way] = alloc_descriptor_set(t.maker->set);
+            for (uint32_t k = 0; k < t.blocks; k++) {
+                const int at = rm.uniformBuffersBindingPoint[t.slot[k]];
+                if (at < 0) continue;
+                const Upload now = kept(t.block[k].at, t.block[k].size);
+                write(w, infos, count, set, (uint32_t)at, now, t.block[k].size);
+                for (int which = 0; which < 2; which++)
+                    if (block[which] == (int)k)
+                        write(w, infos, count, set, (uint32_t)at + kOther, moves[way] ? upload(other[way][which].data(), t.block[k].size, align) : now, t.block[k].size);
+            }
+            if (t.varsSize) {
+                const Upload now = kept(t.vars, t.varsSize);
+                write(w, infos, count, set, (uint32_t)rm.uniformVarsBufferBindingPoint, now, t.varsSize);
+                const auto* dec = t.maker->vs->dec;
+                Upload to = now;
+                if (dec->uniform.loc_remapped >= 0) {
+                    vars.assign(g_now.bytes.data() + t.vars + dec->uniform.loc_remapped, g_now.bytes.data() + t.vars + t.varsSize);
+                    for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+                        const uint32_t i = g.kcacheBankIdOffset / 28;
+                        const int which = i == kBones ? 0 : i == kShape ? 1 : -1;
+                        if (which < 0 || block[which] < 0 || !moves[way]) continue;
+                        for (auto& e : g.entries)
+                            if (e.indexOffset + 16u <= other[way][which].size() && e.mappedIndexOffset + 16u <= vars.size())
+                                std::memcpy(vars.data() + e.mappedIndexOffset, other[way][which].data() + e.indexOffset, 16);
+                    }
+                    to = upload(vars.data(), vars.size(), align);
+                }
+                write(w, infos, count, set, (uint32_t)rm.uniformVarsBufferBindingPoint + kOther, to, dec->uniform.loc_remapped >= 0 ? (uint32_t)vars.size() : t.varsSize);
+            }
+            vkUpdateDescriptorSets(R.device, count, w, 0, nullptr);
+        }
+        g_found.push_back(&t);
+    }
+    std::sort(g_found.begin(), g_found.end(), [](const Thing* a, const Thing* b) { return a->away > b->away; });
+    f.count = (uint32_t)g_found.size();
+    return f;
+}
+
+static void draw_all(VkCommandBuffer cmd, VkDescriptorSet inputs, Push& push, bool picture, Way way, bool figures) {
+    for (size_t k = 0; k < g_found.size(); k++) {
+        const size_t n = picture && !figures ? g_found.size() - 1 - k : k;
+        const Thing& t = *g_found[n];
+        const bool figure = std::count(t.slot, t.slot + t.blocks, kBones);
+        if (picture && figure != figures) continue;
+        DrawIndices indices;
+        if (!draw_indices(t.prim, t.count, t.indexType, t.indexAddr, indices)) continue;
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, picture ? t.maker->picturePipe : t.maker->idPipe);
+        const VkDescriptorSet sets[2] = {t.sets[way], inputs};
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t.maker->layout, 0, 2, sets, 0, nullptr);
+        push.v[5][1] = (float)(n + 1) / 255;
+        push.v[5][3] = figure ? 1 : t.slow ? 0 : 0.5f;
+        vkCmdPushConstants(cmd, t.maker->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
+        for (uint32_t k = 0; k < t.vertexBuffers; k++) {
+            const LatteParsedFetchShaderBufferGroup* group = nullptr;
+            for (auto& g : t.fs->bufferGroups)
+                if ((uint32_t)g.attributeBufferIndex == t.vertices[k].slot) group = &g;
+            const Upload u = group && group->wide ? wide_vertex_buffer(*group->wide, t.vertices[k].addr, t.vertices[k].size, t.maker->vs->spareBones) : vertex_buffer(t.vertices[k].addr, t.vertices[k].size);
+            vkCmdBindVertexBuffers(cmd, t.vertices[k].slot, 1, &u.buf, &u.offset);
+        }
+        if (indices.n) {
+            vkCmdBindIndexBuffer(cmd, indices.u.buf, 0, indices.indexType);
+            vkCmdDrawIndexed(cmd, indices.n, t.instances, (uint32_t)(indices.u.offset / indices.elem), (int32_t)t.baseVertex, 0);
+        } else {
+            vkCmdDraw(cmd, t.count, t.instances, t.baseVertex, 0);
+        }
+    }
+}
+
+void draw_ids(VkCommandBuffer cmd, VkDescriptorSet inputs, uint32_t w, uint32_t h) {
+    if (g_found.empty()) return;
+    const VkRect2D all{{0, 0}, {w, h}};
+    vkCmdSetViewport(cmd, 0, 1, &g_found[0]->view);
+    vkCmdSetScissor(cmd, 0, 1, &all);
+    Push push{};
+    draw_all(cmd, inputs, push, false, AHEAD, false);
+}
+
+void draw_picture(VkCommandBuffer cmd, VkDescriptorSet inputs, Push push, Way way, float time, float w, float h, const VkViewport& shown, bool figures) {
+    if (g_found.empty()) return;
+    const VkViewport& v = g_found[0]->view;
+    const float at[4] = {v.x / w, v.y / h, v.width / w, v.height / h};
+    std::copy_n(at, 4, push.v[4]);
+    const VkViewport to{shown.x + at[0] * shown.width, shown.y + at[1] * shown.height, at[2] * shown.width, at[3] * shown.height, 0, 1};
+    vkCmdSetViewport(cmd, 0, 1, &to);
+    const VkRect2D inside{{std::max(0, (int)shown.x), std::max(0, (int)shown.y)}, {(uint32_t)std::max(0.0f, std::ceil(shown.width)), (uint32_t)std::max(0.0f, std::ceil(shown.height))}};
+    vkCmdSetScissor(cmd, 0, 1, &inside);
+    push.v[5][0] = std::abs(time);
+    draw_all(cmd, inputs, push, true, way, figures);
+}
+}
+
 // Records a draw whose state is resolved (Prepared): dynamic state, vertex buffers, descriptors and
 // the draw itself, inside the current render pass.
 static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType,
@@ -5296,6 +5743,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         }
         vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
+    if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0].data);
     if (title_texts::watching()) note_title_text(regs, ps, ptex);
     static uint64_t dumpFrame = ~0ull;
     static std::set<uint64_t> dumpDraws = [] {
