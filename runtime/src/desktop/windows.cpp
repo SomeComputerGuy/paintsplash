@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <ctime>
+#include <future>
 
 #include "../cut_top.h"
 #include "../game_state.h"
@@ -178,7 +180,8 @@ void layout() {
     const bool off_tv = state & game_state::kOffTv;
     g_pad_picture = off_tv || (g_options.count == 1 && (state & (game_state::kMenu | game_state::kChoosing | game_state::kCutout)));
     const gfx::ScreenRect whole{0, 0, (float)g_game.width, (float)g_game.height}, none{0, 0, -1, -1};
-    gfx::set_layout(g_pad_picture ? none : whole, g_pad_picture ? whole : gfx::ScreenRect{}, g_pad_picture, off_tv);
+    const bool pad = g_pad_picture;
+    keep_answering([=] { gfx::set_layout(pad ? none : whole, pad ? whole : gfx::ScreenRect{}, pad, off_tv); });
     pointer::place(state, g_pad_picture || (state & game_state::kCutTop) || (g_options.count == 2 && (state & game_state::kCutLine)));
 }
 
@@ -198,11 +201,7 @@ void send_physical() {
 void resized(ANativeWindow& w) {
     read_size(w);
     g_resized = SDL_GetTicks();
-    if (&w == &g_game) {
-        gfx::set_window(&w);
-    } else {
-        gfx::set_drc_window(&w);
-    }
+    keep_answering([&w] { &w == &g_game ? gfx::set_window(&w) : gfx::set_drc_window(&w); });
     layout();
 }
 
@@ -262,7 +261,7 @@ void open_pad_window() {
         g_options.count = 1;
         return;
     }
-    gfx::set_drc_window(&g_pad);
+    keep_answering([] { gfx::set_drc_window(&g_pad); });
 }
 
 void choose_count(int count) {
@@ -276,6 +275,11 @@ void options_for_count() {
 }
 
 }  // namespace
+
+void keep_answering(const std::function<void()>& change) {
+    const auto done = std::async(std::launch::async, change);
+    while (done.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready) SDL_PumpEvents();
+}
 
 Graphics graphics(std::string& name) {
 #ifdef __APPLE__
@@ -332,7 +336,7 @@ void set_count(int count) {
     if (count == 2 && g_shown) {
         open_pad_window();
     } else if (g_pad.sdl) {
-        gfx::set_drc_window(nullptr);
+        keep_answering([] { gfx::set_drc_window(nullptr); });
         destroy(g_pad);
     }
     options_for_count();
@@ -451,8 +455,10 @@ void take_back() {
 void close() {
     game_state::set_listener(nullptr);
     pointer::close();
-    gfx::set_drc_window(nullptr);
-    gfx::set_window(nullptr);
+    keep_answering([] {
+        gfx::set_drc_window(nullptr);
+        gfx::set_window(nullptr);
+    });
     destroy(g_pad);
     destroy(g_game);
 }

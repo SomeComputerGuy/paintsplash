@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <functional>
 #include <string>
 
 #include "../ui/dialog.h"
@@ -26,6 +27,7 @@ void look_for_cover();
 void try_out();
 void options_changed();
 void close();
+void keep_answering(const std::function<void()>& change);
 bool event(const SDL_Event& e);
 void tick();
 int count();

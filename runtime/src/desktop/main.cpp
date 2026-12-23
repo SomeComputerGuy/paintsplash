@@ -464,7 +464,7 @@ int run(int argc, char** argv) {
     pad::close();
     if (windows::shown()) {
         last_session::leave();
-        finish_saves();
+        windows::keep_answering(finish_saves);
         std::thread([] {
             std::this_thread::sleep_for(kCloseTime);
             LOG("[exit] the window does not close");
