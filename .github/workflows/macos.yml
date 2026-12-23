@@ -1,0 +1,141 @@
+name: macos
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release that gets the package (for example v0.4.0); empty: build and test only"
+        default: ""
+permissions:
+  contents: read
+env:
+  VERSION: ${{ inputs.tag || startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
+  MACOSX_DEPLOYMENT_TARGET: "13.3"
+jobs:
+  macos:
+    name: macos (arm64)
+    runs-on: macos-26
+    timeout-minutes: 180
+    continue-on-error: true
+    outputs:
+      passed: ${{ steps.passed.outputs.passed }}
+    steps:
+      - name: Version
+        run: '[[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "not a version: $VERSION"; exit 1; }'
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compiler
+        id: compiler
+        run: |
+          GLSLC=$(ls "$ANDROID_HOME"/ndk/*/shader-tools/darwin-x86_64/glslc | sort -V | tail -1)
+          echo "GLSLC=$GLSLC" >> "$GITHUB_ENV"
+          echo "version=$(clang --version | sed -n 's/.*clang-\([0-9.]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+          clang --version
+          "$GLSLC" --version
+          if ! cmake --version; then ls -d "$ANDROID_HOME"/cmake/4*/bin | sort -V | tail -1 >> "$GITHUB_PATH"; fi
+
+      - name: Compiler of the instruction code
+        env:
+          NAME: LLVM-20.1.8-macOS-ARM64
+          SHA256: a9a22f450d35f1f73cd61ab6a17c6f27d8f6051d56197395c1eb397f0c9bbec4
+        run: |
+          OPS_CLANG=/opt/homebrew/opt/llvm@20/bin/clang
+          if [ ! -x "$OPS_CLANG" ]; then
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$NAME.tar.xz" "https://github.com/llvm/llvm-project/releases/download/llvmorg-20.1.8/$NAME.tar.xz"
+            echo "$SHA256  $RUNNER_TEMP/$NAME.tar.xz" | shasum -a 256 -c -
+            tar -xf "$RUNNER_TEMP/$NAME.tar.xz" -C "$RUNNER_TEMP" "$NAME/bin/clang" "$NAME/bin/clang-20" "$NAME/lib/clang/20/include"
+            rm "$RUNNER_TEMP/$NAME.tar.xz"
+            OPS_CLANG=$RUNNER_TEMP/$NAME/bin/clang
+          fi
+          "$OPS_CLANG" --version
+          echo "OPS_CLANG=$OPS_CLANG" >> "$GITHUB_ENV"
+
+      - id: llvm
+        uses: actions/cache/restore@v5
+        with:
+          path: build/llvm-macos/install
+          key: macos-llvm-v1-arm64-13.3-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
+
+      - name: LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: LLVM_BUILD_DIR="$PWD/build/llvm-macos" bash tools/linux/build-llvm.sh
+
+      - if: steps.llvm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: build/llvm-macos/install
+          key: ${{ steps.llvm.outputs.cache-primary-key }}
+
+      - name: Program
+        run: |
+          cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON -DPAINTSPLASH_PUBLIC_RELEASE=ON \
+            -DGLSLC="$GLSLC" -DPAINTSPLASH_OPS_CLANG="$OPS_CLANG" "-DPAINTSPLASH_VERSION=${VERSION#v}"
+          ninja -C build/macos -k 0 paintsplash
+
+      - name: Package and legal check
+        run: tools/macos/package.sh build/macos out "$VERSION"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: paintsplash-macos-arm64-${{ env.VERSION }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Tests without game files
+        run: python3 tools/macos/test.py out/*.zip
+
+      - id: passed
+        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
+
+  result:
+    name: result
+    needs: macos
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Built and tested, or no free Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PASSED: ${{ needs.macos.outputs.passed }}
+        run: |
+          if [ "$PASSED" = yes ]; then exit 0; fi
+          MAC=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" -q '.jobs[]|select(.name=="macos (arm64)")|"found \(.runner_name // "")"')
+          case "$MAC" in
+            "found ") echo "::warning::GitHub had no free Mac, nothing was built. Run this workflow again later.";;
+            *) echo "the build or a test failed on the Mac"; exit 1;;
+          esac
+
+  release:
+    name: add to the release
+    needs: [macos, result]
+    if: ${{ needs.macos.outputs.passed == 'yes' && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: paintsplash-macos-arm64-${{ env.VERSION }}
+
+      - name: Package and note
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          MAC="paintsplash-macos-arm64-$VERSION.zip"; ls -la "$MAC"
+          until gh release view "$VERSION" --json body -q .body > notes.txt; do sleep 60; done
+          gh release upload "$VERSION" "$MAC" --clobber
+          if ! grep -qF "$MAC" notes.txt; then
+            printf '\n%s\n' "Mac (Apple silicon, macOS 13.3 or newer): $MAC, built from commit ${GITHUB_SHA::8}. The game has not been played on a Mac yet. The first time, macOS refuses to open the app: choose Done, then Open Anyway in System Settings, Privacy & Security." >> notes.txt
+            gh release edit "$VERSION" --notes-file notes.txt
+          fi

@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")/../.."
 case "$(uname -m)" in
   x86_64) TARGET=X86 ;;
-  aarch64) TARGET=AArch64 ;;
+  aarch64|arm64) TARGET=AArch64 ;;
   *) echo "unsupported processor: $(uname -m)" >&2; exit 1 ;;
 esac
 LLVM_BUILD_DIR=${LLVM_BUILD_DIR:-$PWD/build/llvm-linux}
