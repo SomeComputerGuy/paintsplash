@@ -1,0 +1,23 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "../folders.h"
+#include "stage.h"
+
+namespace desktop::places {
+
+folders::Places& all();
+std::string shown(const std::filesystem::path& path);
+std::string label(folders::Kind kind);
+std::string day(int64_t time);
+
+void load(const std::filesystem::path& data, const std::vector<std::filesystem::path>& closed);
+bool lock();
+bool reachable(Stage& stage, const windows::Options& options);
+bool change(Stage& stage, const windows::Options& options);
+
+void later(const std::string& task);
+std::string task();
+
+}  // namespace desktop::places

@@ -85,7 +85,7 @@ void replace(const std::string& file) {
     const std::string own = g_file;
     load(file);
     g_file = own;
-    std::erase_if(g_values, [](const auto& v) { return v.first.starts_with("start_") || v.first == "at_start" || v.first == "forget_shaders"; });
+    std::erase_if(g_values, [](const auto& v) { return v.first.starts_with("start_") || v.first == "forget_shaders"; });
     save();
 }
 

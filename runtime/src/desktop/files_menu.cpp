@@ -6,6 +6,7 @@
 
 #include "backup.h"
 #include "chooser.h"
+#include "places.h"
 #include "rows.h"
 
 namespace desktop::files_menu {
@@ -143,7 +144,7 @@ ui::Row restore() {
 ui::Row delete_save() {
     return {.kind = Row::Delete, .label = text("opt_delete_save"), .hint = text("opt_delete_save_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                 sure("delete_save_title", text("delete_save_text"), "delete_save_go", [] {
-                    options::set("at_start", "delete_save");
+                    places::later("delete_save");
                     want(Wish::Restart);
                 });
             }, .enabled = backup::there().save || !backup::kept().empty()};
@@ -152,7 +153,7 @@ ui::Row delete_save() {
 ui::Row remove_game() {
     return {.kind = Row::Delete, .label = text("opt_remove_game"), .hint = text("opt_remove_game_hint"), .values = {text("remove_game_go")}, .act = [](int) {
                 sure("remove_game_title", text("remove_game_text"), "remove_game_go", [] {
-                    options::set("at_start", "remove_game");
+                    places::later("remove_game");
                     want(Wish::Restart);
                 });
             }};

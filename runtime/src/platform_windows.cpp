@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
@@ -677,17 +678,19 @@ void shown_again() {
     unsetenv(kShownEvent);
 }
 
-static HANDLE g_lock = INVALID_HANDLE_VALUE;
+static std::map<std::string, HANDLE> g_locks;
 
-bool lock_file(const std::string& path) {
-    if (g_lock != INVALID_HANDLE_VALUE) return true;
-    g_lock = CreateFileW(wide(path.c_str()).c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    return g_lock != INVALID_HANDLE_VALUE;
+bool lock_file(const std::string& path, bool must) {
+    if (g_locks.contains(path)) return true;
+    const HANDLE file = CreateFileW(wide(path.c_str()).c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return !must && GetLastError() != ERROR_SHARING_VIOLATION;
+    g_locks[path] = file;
+    return true;
 }
 
 void unlock_file() {
-    if (g_lock != INVALID_HANDLE_VALUE) CloseHandle(g_lock);
-    g_lock = INVALID_HANDLE_VALUE;
+    for (const auto& [path, file] : g_locks) CloseHandle(file);
+    g_locks.clear();
 }
 
 void* share_memory(size_t size, std::string& name) {

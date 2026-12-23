@@ -43,6 +43,10 @@ void open(SDL_Window* window, const std::vector<SDL_DialogFileFilter>& kinds, bo
     if (auto* c = start(kinds, SDL_FOLDER_DOWNLOADS, "", std::move(then))) SDL_ShowOpenFileDialog(chosen, c, window, (*c)->kinds.data(), (int)kinds.size(), (*c)->at.c_str(), many);
 }
 
+void folder(SDL_Window* window, Chosen then) {
+    if (auto* c = start({}, SDL_FOLDER_DOCUMENTS, "", std::move(then))) SDL_ShowOpenFolderDialog(chosen, c, window, (*c)->at.c_str(), false);
+}
+
 void save(SDL_Window* window, const std::vector<SDL_DialogFileFilter>& kinds, const std::string& name, Chosen then) {
     if (auto* c = start(kinds, SDL_FOLDER_DOCUMENTS, name, std::move(then))) SDL_ShowSaveFileDialog(chosen, c, window, (*c)->kinds.data(), (int)kinds.size(), (*c)->at.c_str());
 }

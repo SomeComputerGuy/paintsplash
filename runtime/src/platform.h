@@ -81,7 +81,7 @@ void print_backtrace(int fd = -1);  // also into fd (a crash log) when >= 0
 #ifndef __ANDROID__
 int start_again(char** argv, const std::function<void(bool)>& wait);
 void shown_again();
-bool lock_file(const std::string& path);
+bool lock_file(const std::string& path, bool must = true);
 void unlock_file();
 #endif
 

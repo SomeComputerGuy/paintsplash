@@ -59,4 +59,7 @@
     <string name="perf_settings">Definições (resolução, efeitos)</string>
     <string name="pc_crash_text">Foi guardado um registo de falha. Se relatar o problema no GitHub, anexe-o:\n%1$s\n\n«Modo seguro» arranca o jogo original sem os nossos acréscimos; as suas definições voltam no arranque seguinte.</string>
     <string name="pc_safe_restart_hint">Arranca desta vez o jogo original, sem geração de fotogramas nem mods. As definições próprias voltam no arranque seguinte.</string>
+    <string name="folder_open">Abrir pasta</string>
+    <string name="folder_no_chooser">Não foi possível abrir o seletor de pastas do sistema.</string>
+    <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
 </resources>

@@ -45,6 +45,7 @@
 #include "mods.h"
 #include "options.h"
 #include "overlay.h"
+#include "places.h"
 #include "pointer.h"
 #include "stage.h"
 
@@ -57,6 +58,8 @@ namespace fs = std::filesystem;
 
 namespace desktop {
 namespace {
+
+using folders::Kind;
 
 constexpr const char* kSafeMode = "PAINTSPLASH_SAFE_MODE";
 constexpr uint64_t kCovered = 4;
@@ -211,12 +214,6 @@ bool has_desktop_files() {
 }
 #endif
 
-std::string kept_game(const fs::path& data) {
-    std::ifstream in(data / "game-folder");
-    std::string folder;
-    return std::getline(in, folder) && !folder.empty() ? folder : (data / "game").generic_string();
-}
-
 ui::SetupPage starting() {
     constexpr uint64_t kLoads = 1, kFinds = 3;
     uint64_t now[4];
@@ -273,13 +270,16 @@ int run(int argc, char** argv) {
     log_to(state / "log.txt");
     setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
     setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
-    if (!getenv("PAINTSPLASH_RELEASE")) {
-        options::load((data / "settings").string());
-        const std::string game = a.game.empty() ? kept_game(data) : a.game;
-        if (const gameid::Build* build = build_of(game)) {
-            environment(release_of(*build, game));
-            return platform::start_again(argv, nullptr);
-        }
+    std::error_code made;
+    fs::create_directories(data, made);
+    if (!getenv("PAINTSPLASH_RELEASE") && platform::lock_file((data / "lock").string())) {
+        places::load(data, {});
+        options::load(places::all().at(Kind::Settings).string());
+        const std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : a.game;
+        const gameid::Build* build = build_of(game);
+        if (build) environment(release_of(*build, game));
+        platform::unlock_file();
+        if (build) return platform::start_again(argv, nullptr);
     }
 #else
     const fs::path data = folder("XDG_DATA_HOME", ".local/share"), cache = folder("XDG_CACHE_HOME", ".cache"),
@@ -297,36 +297,44 @@ int run(int argc, char** argv) {
     const std::string art = (cache / "menu").generic_string();
     Stage stage(art);
     std::error_code e;
-    for (const fs::path& p : {data / "save", cache / "shaders", cache / "code", state}) {
+    for (const fs::path& p : {data, cache / "shaders", cache / "code", state}) {
         fs::create_directories(p, e);
         if (e) return say(stage, a.windows, ui::text("pc_cannot_write", {p.string()}));
     }
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_running"));
-    options::load((data / "settings").string());
+    std::vector<fs::path> closed = {data / "packs", cache, state};
+    for (const char* own : {"game-extracting", "game-before-extract", "game-looking", "restoring", "save-restored"}) closed.push_back(data / own);
+    places::load(data, closed);
+    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    backup::use(data.string());
+    const bool restored = backup::finish();
+    if (!places::reachable(stage, a.windows)) leave();
+    if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    if (!places::change(stage, a.windows)) leave();
+    options::load(places::all().at(Kind::Settings).string());
     if (getenv(kSafeMode)) options::plain();
     if (options::number("forget_shaders", 0)) {
         fs::remove_all(cache / "shaders", e);
         fs::create_directories(cache / "shaders", e);
         options::set("forget_shaders", 0);
     }
-    backup::use(data.string());
-    backup::finish();
+    if (!restored) menu::tell(ui::text("backup_failed", {ui::text("files_not_written")}));
     std::vector<char*> again(argv, argv + argc + 1);
     const auto forget_argument = [&] {
         std::erase_if(again, [&](const char* s) { return s && !a.game.empty() && a.game == s; });
         a.game.clear();
     };
     std::string news;
-    if (const std::string task = options::word("at_start"); !task.empty()) {
+    if (const std::string task = places::task(); !task.empty()) {
         std::vector<std::string> made = ui::setup_look_folders(art);
         for (const char* f : {"code", "menu-figures", "menu-levels"}) made.push_back((cache / f).string());
         const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game(made);
         news = !done ? ui::text("pc_not_deleted") : save ? "" : ui::text("remove_game_done");
         if (!done && save) menu::tell(news);
         if (!save) forget_argument();
-        options::set("at_start", "");
     }
-    fs::create_directories(data / "save", e);
+    for (const Kind kind : {Kind::Save, Kind::States})
+        if (!places::all().custom(kind)) fs::create_directories(places::all().at(kind), e);
     fs::create_directories(cache / "code", e);
     config::packs_dir = (data / (options::is_plain() ? "packs/.none" : "packs")).generic_string();
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
@@ -337,7 +345,7 @@ int run(int argc, char** argv) {
     if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
-    std::string game = a.game.empty() ? kept_game(data) : fs::absolute(a.game, e).lexically_normal().generic_string();
+    std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : fs::absolute(a.game, e).lexically_normal().generic_string();
     if (!of_game(game)) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && game != (data / "game").generic_string() ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
@@ -373,7 +381,8 @@ int run(int argc, char** argv) {
     }
     use_texts(offered(release), getenv("PAINTSPLASH_LANGUAGE"));
     config::game_dir = game;
-    config::save_dir = (data / "save").generic_string();
+    config::save_dir = places::all().at(Kind::Save).generic_string();
+    setenv("PAINTSPLASH_STATE_DIR", places::all().at(Kind::States).generic_string().c_str(), 1);
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = (cache / "code").generic_string();
     shader_template(cache / "shaders");
@@ -389,7 +398,7 @@ int run(int argc, char** argv) {
     const Prepared prepared = prepare(stage, a.windows, config::game_dir, config::code_dir);
     if (prepared == Prepared::Quit) leave();
     if (prepared == Prepared::Remove) {
-        options::set("at_start", "remove_game");
+        places::later("remove_game");
         return start_new();
     }
     refresh_rate();

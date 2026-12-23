@@ -59,4 +59,7 @@
     <string name="perf_settings">Instellingen (resolutie, effecten)</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s\n\n“Veilige modus” start het gewone spel zonder onze toevoegingen; bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="pc_safe_restart_hint">Start deze ene keer het gewone spel, zonder framegeneratie en mods. Bij de volgende start gelden je eigen instellingen weer.</string>
+    <string name="folder_open">Map openen</string>
+    <string name="folder_no_chooser">De mapkiezer van je systeem kon niet worden geopend.</string>
+    <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
 </resources>

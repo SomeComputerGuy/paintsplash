@@ -13,6 +13,7 @@
 #include "../runtime.h"
 #include "../ui/texts.h"
 #include "menu_audio.h"
+#include "places.h"
 #include "stage.h"
 
 namespace desktop {
@@ -147,7 +148,7 @@ private:
         if (!of_game(game.string())) return refuse(text("pc_wrong_game"));
         Next next;
         if (!complete(game, next)) return next;
-        std::ofstream(data_ / "game-folder") << game.generic_string() << "\n";
+        if (!places::all().set(folders::Kind::Game, game)) return refuse(text("pc_cannot_write", {data_.string()}));
         forget();
         game_ = game.generic_string();
         return Next::Ready;
@@ -241,7 +242,7 @@ private:
             return refuse(text("pc_cannot_write", {data_.string()}));
         }
         fs::remove_all(before, e);
-        fs::remove(data_ / "game-folder", e);
+        places::all().set(folders::Kind::Game, game);
         forget();
         game_ = game.generic_string();
         if (pictures) stage_.keep_look(game_);

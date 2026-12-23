@@ -16,10 +16,12 @@
 #include <set>
 #include <thread>
 
+#include "../folders.h"
 #include "../runtime.h"
 #include "../savestate.h"
 #include "../ui/texts.h"
 #include "options.h"
+#include "places.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
 
@@ -27,6 +29,7 @@ namespace desktop::backup {
 namespace {
 
 namespace fs = std::filesystem;
+using folders::Kind;
 using ui::text;
 
 constexpr uint64_t kSaveFile = 16ull << 20, kSaveAll = 128ull << 20, kState = 512ull << 20, kAll = 5 * kState + kSaveAll;
@@ -35,6 +38,8 @@ constexpr const char *kSettings = "desktop-settings.txt", *kIncoming = "restorin
 constexpr auto kSaveTime = std::chrono::seconds(15);
 
 fs::path g_data;
+
+fs::path at(Kind kind) { return places::all().at(kind); }
 
 bool holds_save(const fs::path& dir) {
     std::error_code e;
@@ -112,12 +117,31 @@ bool same(const fs::path& a, const fs::path& b) {
 }
 
 std::vector<fs::path> kept_folders() {
-    std::vector<fs::path> out;
-    std::error_code e;
-    for (fs::directory_iterator it(g_data, e), end; !e && it != end; it.increment(e))
-        if (it->path().filename().string().starts_with(kKept) && !it->path().string().ends_with(kRemoving) && holds_save(it->path())) out.push_back(it->path());
-    std::sort(out.rbegin(), out.rend());
+    std::vector<fs::path> out, in = {g_data};
+    if (places::all().custom(Kind::Save)) in.push_back(at(Kind::Save).parent_path());
+    for (const fs::path& folder : in) {
+        std::error_code e;
+        for (fs::directory_iterator it(folder, e), end; !e && it != end; it.increment(e))
+            if (it->path().filename().string().starts_with(kKept) && !it->path().string().ends_with(kRemoving) && holds_save(it->path())) out.push_back(it->path());
+    }
+    std::sort(out.begin(), out.end(), [](const fs::path& a, const fs::path& b) { return a.filename() > b.filename(); });
     return out;
+}
+
+bool move_file(const fs::path& from, const fs::path& to) {
+    std::error_code e;
+    fs::rename(from, to, e);
+    if (!e) return true;
+    fs::path part = to;
+    part += ".tmp";
+    fs::copy_file(from, part, fs::copy_options::overwrite_existing, e);
+    if (!e) {
+        sync(part);
+        fs::rename(part, to, e);
+    }
+    std::error_code ignored;
+    fs::remove(part, ignored);
+    return !e;
 }
 
 bool keep(const fs::path& save) {
@@ -241,16 +265,17 @@ void use(const std::string& data) { g_data = data; }
 
 Parts there() {
     std::error_code e;
-    Parts p{holds_save(g_data / "save"), false, fs::exists(g_data / "settings", e)};
-    for (int n = 1; n <= ss::kSlots; n++) p.states |= fs::is_regular_file(g_data / "states" / ("slot" + std::to_string(n) + ".bin"), e);
+    Parts p{holds_save(at(Kind::Save)), false, fs::exists(at(Kind::Settings), e)};
+    for (int n = 1; n <= ss::kSlots; n++) p.states |= fs::is_regular_file(at(Kind::States) / ("slot" + std::to_string(n) + ".bin"), e);
     return p;
 }
 
 int states_megabytes() {
     uint64_t all = 0;
-    for (const fs::path& f : files_in(g_data / "states")) {
+    const fs::path states = at(Kind::States);
+    for (const fs::path& f : files_in(states)) {
         std::error_code e;
-        if (slot_of(f.string())) all += fs::file_size(g_data / "states" / f, e);
+        if (slot_of(f.string())) all += fs::file_size(states / f, e);
     }
     return (int)((all + (1 << 20) - 1) >> 20);
 }
@@ -265,6 +290,7 @@ std::string write(const std::string& file, const Parts& parts) {
     while (std::chrono::steady_clock::now() - start < kSaveTime && (fs_save_busy(std::chrono::steady_clock::now()) || ss::writes_pending()))
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     const std::string part = file + ".part";
+    const fs::path save = at(Kind::Save), states = at(Kind::States);
     bool readable = true;
     {
         const Opened out{::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666)};
@@ -274,11 +300,11 @@ std::string write(const std::string& file, const Parts& parts) {
         archive_write_zip_set_compression_deflate(zip.get());
         if (archive_write_open_fd(zip.get(), out.fd) != ARCHIVE_OK) return text("files_not_written");
         if (parts.save)
-            for (const fs::path& f : save_files(g_data / "save")) readable = readable && add(zip.get(), g_data / "save" / f, "save/" + f.generic_string(), true);
+            for (const fs::path& f : save_files(save)) readable = readable && add(zip.get(), save / f, "save/" + f.generic_string(), true);
         if (parts.states)
-            for (const fs::path& f : files_in(g_data / "states"))
-                if (slot_of(f.string())) readable = readable && add(zip.get(), g_data / "states" / f, "states/" + f.string(), false);
-        if (parts.settings) readable = readable && add(zip.get(), g_data / "settings", kSettings, true);
+            for (const fs::path& f : files_in(states))
+                if (slot_of(f.string())) readable = readable && add(zip.get(), states / f, "states/" + f.string(), false);
+        if (parts.settings) readable = readable && add(zip.get(), at(Kind::Settings), kSettings, true);
         const bool written = archive_write_close(zip.get()) == ARCHIVE_OK;
         if (!readable || !written) LOG("[backup] %s", archive_error_string(zip.get()) ? archive_error_string(zip.get()) : "cannot read");
         if (!written) readable = false;
@@ -331,7 +357,8 @@ std::string restore(const Parts& parts, std::vector<int>& refused) {
     refused.assign(5, 0);
     sync_all(in);
     if (parts.states) {
-        fs::create_directories(g_data / "states", e);
+        const fs::path states = at(Kind::States);
+        if (!places::all().custom(Kind::States)) fs::create_directories(states, e);
         for (int n : look().slots) {
             const std::string slot = "slot" + std::to_string(n);
             const ss::Fit fit = ss::fit((in / "states" / (slot + ".bin")).string());
@@ -339,12 +366,11 @@ std::string restore(const Parts& parts, std::vector<int>& refused) {
                 refused[(int)fit]++;
                 continue;
             }
-            fs::rename(in / "states" / (slot + ".bin"), g_data / "states" / (slot + ".bin"), e);
-            if (e) return text("backup_failed", {text("files_not_written")});
-            fs::remove(g_data / "states" / (slot + ".png"), e);
-            fs::rename(in / "states" / (slot + ".png"), g_data / "states" / (slot + ".png"), e);
+            if (!move_file(in / "states" / (slot + ".bin"), states / (slot + ".bin"))) return text("backup_failed", {text("files_not_written")});
+            fs::remove(states / (slot + ".png"), e);
+            move_file(in / "states" / (slot + ".png"), states / (slot + ".png"));
         }
-        sync(g_data / "states");
+        sync(states);
         e.clear();
     }
     if (parts.settings) options::replace((in / kSettings).string());
@@ -376,12 +402,19 @@ std::vector<Kept> kept() {
     return out;
 }
 
-void finish() {
+bool finish() {
     std::error_code e;
+    bool ok = true;
     forget();
-    if (holds_save(g_data / kReady)) {
-        if (keep(g_data / "save")) fs::rename(g_data / kReady, g_data / "save", e);
+    const fs::path save = at(Kind::Save), ready = g_data / kReady;
+    if (holds_save(ready) && fs::exists(save.parent_path(), e)) {
+        if (places::all().custom(Kind::Save)) {
+            folders::Copy job{Kind::Save, ready, save, nullptr, "", 0, 0};
+            if (same(ready, save) || folders::copy(job) == folders::Result::Done) drop(ready);
+            else e = std::make_error_code(std::errc::io_error);
+        } else if (keep(save)) fs::rename(ready, save, e);
         else e = std::make_error_code(std::errc::io_error);
+        ok = !e;
         LOG("[backup] the restored save %s", e ? "could not be put in place" : "is in place");
         sync(g_data);
     }
@@ -389,18 +422,17 @@ void finish() {
     for (fs::directory_iterator it(g_data, e), end; !e && it != end; it.increment(e))
         if (it->path().string().ends_with(kRemoving)) left.push_back(it->path());
     for (const fs::path& f : left) fs::remove_all(f, e);
+    return ok;
 }
 
 bool delete_save() {
-    bool ok = drop(g_data / "save");
-    for (const fs::path& f : kept_folders()) ok &= drop(f);
+    bool ok = places::all().empty(Kind::Save);
+    for (const fs::path& f : kept_folders()) ok &= folders::remove(Kind::Save, f);
     return ok;
 }
 
 bool remove_game(const std::vector<std::string>& made) {
-    std::error_code e;
-    fs::remove(g_data / "game-folder", e);
-    bool ok = true;
+    bool ok = places::all().remove_game();
     for (const char* name : {"game", "game-extracting", "game-before-extract", "states"}) ok &= drop(g_data / name);
     for (const std::string& f : made) ok &= drop(f);
     return ok;

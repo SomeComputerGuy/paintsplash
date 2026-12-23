@@ -1,0 +1,159 @@
+#include "places.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <ctime>
+#include <fstream>
+#include <future>
+#include <thread>
+
+#include "../platform.h"
+#include "../ui/texts.h"
+
+namespace desktop::places {
+namespace {
+
+namespace fs = std::filesystem;
+using folders::Kind;
+using ui::Button;
+using ui::text;
+
+constexpr uint64_t kMegabyte = 1 << 20;
+constexpr auto kQuick = std::chrono::milliseconds(1000), kShown = std::chrono::milliseconds(1500);
+constexpr Kind kWritten[] = {Kind::Save, Kind::States, Kind::Settings};
+
+fs::path g_data;
+
+int ask(Stage& stage, const char* title, const std::string& words, std::vector<Button> buttons, int first = -1) {
+    ui::Dialog q;
+    q.title = text(title);
+    q.text = words;
+    q.buttons = std::move(buttons);
+    q.first = first;
+    q.cancel = -1;
+    return stage.ask(std::move(q));
+}
+
+std::string megabytes(uint64_t bytes) { return std::to_string((bytes + kMegabyte - 1) / kMegabyte); }
+
+}  // namespace
+
+folders::Places& all() {
+    static folders::Places places;
+    return places;
+}
+
+std::string shown(const fs::path& path) { return fs::path(path).make_preferred().string(); }
+
+std::string label(Kind kind) {
+    static const char* const names[] = {"opt_group_files", "folder_save", "opt_page_states", "backup_import_settings"};
+    return text(names[(int)kind]);
+}
+
+std::string day(int64_t at) {
+    const time_t time = (time_t)at;
+    struct tm t;
+    char out[32];
+    localtime_r(&time, &t);
+    strftime(out, sizeof out, "%Y-%m-%d %H:%M", &t);
+    return out;
+}
+
+void load(const fs::path& data, const std::vector<fs::path>& closed) {
+    g_data = data;
+    all().load(data / "folders", data, closed);
+    const fs::path before = data / "game-folder";
+    std::error_code e;
+    if (!fs::exists(before, e)) return;
+    std::string game;
+    {
+        std::ifstream in(before);
+        std::getline(in, game);
+    }
+    if (game.empty() || all().set(Kind::Game, game)) fs::remove(before, e);
+}
+
+bool lock() {
+    for (const Kind kind : {Kind::Save, Kind::States}) {
+        if (!all().custom(kind) || all().missing(kind)) continue;
+        std::error_code e;
+        const fs::path base = all().at(kind).parent_path(), found = fs::canonical(base, e);
+        if (!platform::lock_file(((e ? base : found) / ".paintsplash.lock").string(), false)) return false;
+    }
+    return true;
+}
+
+bool reachable(Stage& stage, const windows::Options& options) {
+    for (;;) {
+        std::vector<Kind> gone;
+        std::string where;
+        for (const Kind kind : kWritten)
+            if (all().missing(kind)) {
+                gone.push_back(kind);
+                where += (where.empty() ? "" : "\n") + label(kind) + ": " + shown(all().at(kind));
+            }
+        if (gone.empty()) return true;
+        if (!stage.is_open() && !stage.open(options)) return false;
+        const int i = ask(stage, "folder_missing_title", text("folder_missing_text", {where}),
+                          {{text("opt_quit"), Button::Cancel}, {text("folder_usual"), Button::Normal}, {text("folder_try_again"), Button::Main}}, 2);
+        if (i == Stage::kClosed || i == 0) return false;
+        if (i != 1) continue;
+        std::string words;
+        if (std::find(gone.begin(), gone.end(), Kind::Save) != gone.end()) {
+            const fs::path usual = all().standard(Kind::Save);
+            words = (folders::holds(Kind::Save, usual) ? text("folder_missing_save", {day(folders::changed(Kind::Save, usual))}) : text("folder_missing_no_save")) + "\n\n";
+        }
+        const int sure = ask(stage, "folder_missing_sure", words + text("folder_missing_back"), {{text("opt_back"), Button::Cancel}, {text("folder_usual"), Button::Normal}}, 0);
+        if (sure == Stage::kClosed) return false;
+        if (sure != 1) continue;
+        for (const Kind kind : gone) all().set(kind, all().standard(kind));
+    }
+}
+
+bool change(Stage& stage, const windows::Options& options) {
+    folders::Job job;
+    if (!all().take(job)) return true;
+    const fs::path from = all().at(job.kind);
+    folders::Copy copy;
+    std::atomic<float> done{0};
+    std::atomic<bool> stop{false};
+    copy.progress = [&](uint64_t at, uint64_t total) {
+        done = total ? (float)((double)at / (double)total) : 0;
+        return !stop;
+    };
+    std::future<folders::Result> running = std::async(std::launch::async, [&] { return all().run(job, copy); });
+    if (running.wait_for(kQuick) != std::future_status::ready) {
+        if (!stage.is_open() && !stage.open(options)) return stop = true, false;
+        ui::SetupPage page;
+        page.status = text("folder_copying");
+        const Stage::Work end = stage.work(page, {text("folder_copy_info"), text("folder_stop_title"), text("folder_stop_text"), [&] { return done.load(); },
+            [&] {
+                std::this_thread::sleep_for(kShown);
+                running.wait();
+            }, [&] { stop = true; }});
+        if (end == Stage::Work::Closed) return false;
+    }
+    const folders::Result result = running.get();
+    if (result == folders::Result::Done || result == folders::Result::Stopped) return true;
+    if (!stage.is_open() && !stage.open(options)) return false;
+    const std::string why = result == folders::Result::NoSpace ? text("space_text", {megabytes(copy.need), megabytes(copy.free), megabytes(copy.need - std::min(copy.need, copy.free))})
+                            : text(result == folders::Result::Different ? "folder_different" : "folder_not_written");
+    return ask(stage, "folder_failed_title", why + "\n\n" + text("folder_failed_text", {shown(from)}), {{text("opt_ok"), Button::Main}}) != Stage::kClosed;
+}
+
+void later(const std::string& task) { folders::write_whole(g_data / "at-start", task + "\n"); }
+
+std::string task() {
+    const fs::path file = g_data / "at-start";
+    std::string found;
+    {
+        std::ifstream in(file);
+        std::getline(in, found);
+    }
+    std::error_code e;
+    fs::remove(file, e);
+    return e ? "" : found;
+}
+
+}  // namespace desktop::places

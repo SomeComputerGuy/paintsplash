@@ -59,4 +59,7 @@
     <string name="perf_settings">Ajustes (resolución, efectos)</string>
     <string name="pc_crash_text">Se guardó un registro del fallo. Adjúntalo si informas del problema en GitHub:\n%1$s\n\n«Modo seguro» inicia el juego original sin nuestros añadidos; tus ajustes vuelven en el siguiente inicio.</string>
     <string name="pc_safe_restart_hint">Inicia esta vez el juego original, sin generación de fotogramas ni mods. Tus ajustes vuelven en el siguiente inicio.</string>
+    <string name="folder_open">Abrir carpeta</string>
+    <string name="folder_no_chooser">No se pudo abrir el selector de carpetas del sistema.</string>
+    <string name="folder_not_opened">No se pudo abrir la carpeta. Ábrela en tu gestor de archivos.</string>
 </resources>

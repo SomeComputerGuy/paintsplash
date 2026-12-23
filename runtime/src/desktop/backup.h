@@ -32,7 +32,7 @@ std::string restore(const Parts& parts, std::vector<int>& refused);
 void forget();
 std::vector<Kept> kept();
 
-void finish();
+bool finish();
 bool delete_save();
 bool remove_game(const std::vector<std::string>& made);
 

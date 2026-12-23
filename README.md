@@ -108,6 +108,18 @@ Setup accepts one format: a decrypted Cemu archive (`.wua`) of your own dump.
 Archives made by different tools differ byte for byte, so compare the executable, not the archive.
 Setup refuses other versions of the game.
 
+### Where files are kept
+
+| | Android | Linux | Windows | Mac |
+| --- | --- | --- | --- | --- |
+| Game files | `Android/data/io.github.somecomputerguy.paintsplash/files/game` | `~/.local/share/paintsplash/game` | `%LOCALAPPDATA%\Paint Splash\data\game` | `~/Library/Application Support/Paint Splash/game` |
+| Game save | `.../files/save` | `.../save` | `...\data\save` | `.../save` |
+| Save states | `.../files/states` | `.../states` | `...\data\states` | `.../states` |
+| Settings | inside the app | `.../settings` (a file) | `...\data\settings` (a file) | `.../settings` (a file) |
+
+On a computer, each of the four can be moved to a folder of your own: Settings > Game > Folders. The files are copied and
+compared first; the old ones stay until you delete them there. On Linux, `XDG_DATA_HOME` is followed if it is set.
+
 ## What works
 
 Checked on the AYN Thor:
@@ -202,6 +214,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Back up, restore and delete the game save; a restore keeps the save it replaces
 - [x] Save states (v0.1.0; see Known problems)
 - [x] Back up and Restore also take the save states and the settings
+- [x] Computers: your own folders for the game files, the game save, the save states and the settings
 - [x] Continue where I left off: saves your place when you leave the app and starts there next time
 - [x] Safe mode: starts the plain game once, without frame generation and mods; the app offers it after a crash
 

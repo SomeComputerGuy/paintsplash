@@ -59,4 +59,7 @@
     <string name="perf_settings">Settings (resolution, effects)</string>
     <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s\n\n“Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
     <string name="pc_safe_restart_hint">Starts the plain game this one time, without frame generation and mods. Your own settings come back at the next start.</string>
+    <string name="folder_open">Open folder</string>
+    <string name="folder_no_chooser">The folder chooser of your system could not be opened.</string>
+    <string name="folder_not_opened">The folder could not be opened. Open it in your file manager.</string>
 </resources>

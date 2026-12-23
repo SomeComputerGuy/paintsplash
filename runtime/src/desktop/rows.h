@@ -41,16 +41,17 @@ inline Row page(const char* label, const std::string& hint, ui::Rows rows) {
     return {.kind = Row::Open, .label = text(label), .hint = hint, .act = [rows](int) { g_view.open(rows); }};
 }
 
-inline void ask_titled(const std::string& head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer) {
+inline void ask_titled(const std::string& head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer, int first = -1) {
     ui::Dialog q;
     q.title = head;
     q.text = words;
     q.buttons = std::move(buttons);
+    q.first = first;
     g_view.ask(std::move(q), std::move(answer));
 }
 
-inline void ask(const char* head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer) {
-    ask_titled(head ? text(head) : "", words, std::move(buttons), std::move(answer));
+inline void ask(const char* head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer, int first = -1) {
+    ask_titled(head ? text(head) : "", words, std::move(buttons), std::move(answer), first);
 }
 
 inline void sure(const char* head, const std::string& words, const char* go, std::function<void()> then) {

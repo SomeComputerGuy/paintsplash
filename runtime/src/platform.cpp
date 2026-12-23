@@ -16,6 +16,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <map>
+#include <string>
 #include <utility>
 
 #ifdef __APPLE__
@@ -591,16 +593,24 @@ void shown_again() {
 #endif
 
 #ifndef __ANDROID__
-static int g_lock = -1;
+static std::map<std::string, int> g_locks;
 
-bool lock_file(const std::string& path) {
-    if (g_lock < 0) g_lock = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-    return g_lock >= 0 && flock(g_lock, LOCK_EX | LOCK_NB) == 0;
+bool lock_file(const std::string& path, bool must) {
+    if (g_locks.contains(path)) return true;
+    const int fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    if (fd < 0) return !must;
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        const bool held = errno == EWOULDBLOCK;
+        close(fd);
+        return !must && !held;
+    }
+    g_locks[path] = fd;
+    return true;
 }
 
 void unlock_file() {
-    if (g_lock >= 0) close(g_lock);
-    g_lock = -1;
+    for (const auto& [path, fd] : g_locks) close(fd);
+    g_locks.clear();
 }
 #endif
 

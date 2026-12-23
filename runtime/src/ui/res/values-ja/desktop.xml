@@ -59,4 +59,7 @@
     <string name="perf_settings">設定（解像度、効果）</string>
     <string name="pc_crash_text">クラッシュログを保存しました。GitHubで報告するときは、このファイルを添付してください。\n%1$s\n\n「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
     <string name="pc_safe_restart_hint">今回だけ、フレーム生成やModなしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
+    <string name="folder_open">フォルダを開く</string>
+    <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
+    <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>
 </resources>
