@@ -236,7 +236,7 @@ std::mutex g_record_mutex;
 std::condition_variable g_record_cv;
 std::deque<RecordJob> g_record_jobs;
 std::deque<RecordDone> g_record_done;
-uint64_t g_record_next_id = 0, g_record_submitted_id = 0, g_record_complete_id = 0;
+uint64_t g_record_next_id = 0, g_record_submitted_id = 0, g_record_finished_id = 0, g_record_complete_id = 0;
 uint64_t g_record_present_next = 0, g_record_present_done = 0;
 std::atomic<uint64_t> g_record_cpu_ns{0}, g_record_stream_bytes{0}, g_record_streams{0};
 
@@ -247,6 +247,8 @@ uint64_t thread_cpu_ns() {
 }
 
 void submit_frame_end(VkFence f);
+void wait_for_gpu(VkFence f, uint64_t record);
+void start_frame_waiter();
 
 void record_thread_main() {
     platform::set_thread_name("GX2 record");
@@ -259,8 +261,9 @@ void record_thread_main() {
         {
             std::unique_lock<std::mutex> lk(g_record_mutex);
             if (g_record_jobs.empty()) {
-                if (flights.empty()) g_record_cv.wait(lk, [] { return !g_record_jobs.empty(); });
-                else g_record_cv.wait_for(lk, std::chrono::milliseconds(1));
+                g_record_cv.wait(lk, [&] {
+                    return !g_record_jobs.empty() || (!flights.empty() && g_record_finished_id >= flights.front().job.id);
+                });
             }
             if (!g_record_jobs.empty()) {
                 job = std::move(g_record_jobs.front());
@@ -356,13 +359,15 @@ void record_thread_main() {
                 g_record_submitted_id = id;
             }
             g_record_cv.notify_all();
+            wait_for_gpu(fence, id);
         }
         while (!flights.empty()) {
             RecordFlight& f = flights.front();
-            if (flights.size() > 16)
-                wait_fence(f.fence);
-            else if (vkGetFenceStatus(R.device, f.fence) != VK_SUCCESS)
-                break;
+            {
+                std::unique_lock<std::mutex> lk(g_record_mutex);
+                if (flights.size() > 16) g_record_cv.wait(lk, [&] { return g_record_finished_id >= f.job.id; });
+                else if (g_record_finished_id < f.job.id) break;
+            }
             RecordDone done;
             done.id = f.job.id;
             done.chunks = std::move(f.job.chunks);
@@ -386,7 +391,10 @@ void record_thread_main() {
 
 void start_record_thread() {
     static std::once_flag once;
-    std::call_once(once, [] { std::thread(record_thread_main).detach(); });
+    std::call_once(once, [] {
+        start_frame_waiter();
+        std::thread(record_thread_main).detach();
+    });
 }
 
 void drain_record_done() {
@@ -3377,26 +3385,48 @@ uint64_t frames_completed() {
 namespace {
 std::mutex g_fw_mutex;
 std::condition_variable g_fw_cv;
-std::deque<VkFence> g_fw_pending;
+struct GpuWait { VkFence fence; uint64_t record; };
+std::deque<GpuWait> g_fw_pending;
 std::vector<VkFence> g_fw_free;
 
 void frame_waiter_thread() {
     platform::set_thread_name("GX2 frame wait");
     for (;;) {
         VkFence f;
+        uint64_t record;
         {
             std::unique_lock<std::mutex> lk(g_fw_mutex);
             g_fw_cv.wait(lk, [] { return !g_fw_pending.empty(); });
-            f = g_fw_pending.front();
+            f = g_fw_pending.front().fence;
+            record = g_fw_pending.front().record;
+            g_fw_pending.pop_front();
         }
         wait_fence(f);
+        if (record) {
+            {
+                std::lock_guard<std::mutex> lk(g_record_mutex);
+                g_record_finished_id = record;
+            }
+            g_record_cv.notify_all();
+            continue;
+        }
         vkResetFences(R.device, 1, &f);
         g_frame_done_ns[g_frames_completed.load() % 16] = ns_of(Clock::now());
         g_frames_completed++;
         std::lock_guard<std::mutex> lk(g_fw_mutex);
-        g_fw_pending.pop_front();
         g_fw_free.push_back(f);
     }
+}
+
+void start_frame_waiter() {
+    static std::once_flag once;
+    std::call_once(once, [] { std::thread(frame_waiter_thread).detach(); });
+}
+
+void wait_for_gpu(VkFence f, uint64_t record) {
+    std::lock_guard<std::mutex> lk(g_fw_mutex);
+    g_fw_pending.push_back({f, record});
+    g_fw_cv.notify_one();
 }
 
 void submit_frame_end(VkFence f) {
@@ -3404,15 +3434,12 @@ void submit_frame_end(VkFence f) {
         std::lock_guard<std::mutex> lk(R.queueMutex);
         VK_CHECK(vkQueueSubmit(R.queue, 0, nullptr, f));
     }
-    std::lock_guard<std::mutex> lk(g_fw_mutex);
-    g_fw_pending.push_back(f);
-    g_fw_cv.notify_one();
+    wait_for_gpu(f, 0);
 }
 
 // after the frame's work has been submitted: queue order makes this fence signal once it is done
 void signal_frame_end() {
-    static std::once_flag once;
-    std::call_once(once, [] { std::thread(frame_waiter_thread).detach(); });
+    start_frame_waiter();
     VkFence f = VK_NULL_HANDLE;
     {
         std::lock_guard<std::mutex> lk(g_fw_mutex);
