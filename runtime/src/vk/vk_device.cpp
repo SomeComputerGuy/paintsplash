@@ -2250,9 +2250,10 @@ void fg_read_shown() {
         if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
     }
     const bool clock = refresh_clock::read(v);
+    const int64_t slept = native_window::slept();
     for (uint32_t i = 0; i < n; i++) {
-        const int64_t at = (int64_t)t[i].actualPresentTime;
-        if (at <= 0) continue;
+        if (!t[i].actualPresentTime) continue;
+        const int64_t at = (int64_t)t[i].actualPresentTime + slept;
         if (clock && g_fg_generated_near[t[i].presentID % 64] && t[i].presentID == g_fg_shown.id + 1 && at > g_fg_shown.at) {
             const int64_t d = (at - g_fg_shown.at + v.period / 2) / v.period;
             g_fg_shown.count++;
@@ -2357,7 +2358,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     pi.swapchainCount = 1;
     pi.pSwapchains = &g_sc.sc;
     pi.pImageIndices = &idx;
-    VkPresentTimeGOOGLE when{++g_fg_present_id, (uint64_t)desired};
+    VkPresentTimeGOOGLE when{++g_fg_present_id, (uint64_t)(desired ? desired - native_window::slept() : 0)};
     VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
     if (paced && g_display_timing) pi.pNext = &times;
     const uint64_t shownId = next_shown_id(g_sc);

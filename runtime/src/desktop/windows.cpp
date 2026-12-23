@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 
 #include "../cut_top.h"
 #include "../game_state.h"
@@ -57,6 +58,7 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
 
 bool mailbox_never_tears() { return false; }
 bool covered(ANativeWindow* window) { return window->covered; }
+int64_t slept() { return (int64_t)(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - clock_gettime_nsec_np(CLOCK_UPTIME_RAW)); }
 #else
 const char* vulkan_library() {
 #ifdef _WIN32
@@ -75,6 +77,7 @@ std::vector<const char*> instance_extensions() {
 
 bool mailbox_never_tears() { return !strcmp(SDL_GetCurrentVideoDriver(), "wayland"); }
 bool covered(ANativeWindow*) { return false; }
+int64_t slept() { return 0; }
 
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
     if (SDL_Vulkan_CreateSurface(window->sdl, instance, nullptr, surface)) return VK_SUCCESS;
