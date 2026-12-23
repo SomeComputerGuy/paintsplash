@@ -14,7 +14,7 @@ namespace menu_pad {
 namespace {
 constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220;
 constexpr int kTouchFrames = 5, kMissingFrames = 20;
-constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBack = 2, kShopNext = 3, kCardName = 23, kDonate = 0x19A;
+constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBuy = 0, kShopBack = 2, kShopNext = 3, kShopChosen = 0xFA, kCardName = 23, kDonate = 0x19A;
 constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
@@ -46,7 +46,7 @@ Finger g_finger;
 Target g_at{};
 uint32_t g_page = 0, g_buttons = 0;
 int g_tabs_due = 0, g_missing = 0;
-bool g_touch_used = false, g_on_card = true, g_on_bin = false;
+bool g_touch_used = false, g_on_card = true, g_on_bin = false, g_shared_a = false, g_kept_a = false, g_by_finger = false;
 
 bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 && !(p & 3); }
 
@@ -102,7 +102,7 @@ std::vector<Target> targets() {
     std::vector<Target> all;
     each_body([&](uint32_t b, uint32_t layout) {
         const uint32_t node = ld32(b + 0x8C);
-        if (!(ld32(b + 0x70) & 0x33) || ld32(b + 0x84)) return;
+        if (!(ld32(b + 0x70) & 0x33) || (ld32(b + 0x84) && !(g_shared_a && layout == g_at.layout))) return;
         if (ok(node) && (ld8(node + 0x84) & 0x7C) && !(ld32(node + 0x88) >> 26 & 1)) return;
         const uint32_t entry = entry_of(layout, b);
         Target t{layout, entry ? ld32(entry + 0x10) : ~0u, {}, false, ld32(b + 0x1C)};
@@ -365,8 +365,10 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
         g_page = page;
         g_at = {};
         g_repeat = {};
+        g_by_finger = false;
     }
-    if (!page || (shop && !(game_state::now() & game_state::kOffTv))) return show({});
+    g_shared_a = shop && !(game_state::now() & game_state::kOffTv);
+    if (!page) return show({});
     const Dir held = direction(pad.buttons, pad.lx, pad.ly, g_repeat.last), dir = g_repeat.step(held);
     const bool pick = pressed & input::kA;
 
@@ -384,12 +386,24 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
     if (pressed & kShoulders)
         if (const Target* t = shop ? find(all, shop, back ? kShopBack : kShopNext) : find(all, ld32(object + 0x54), back ? kPageBack : kPageNext); t && t->enabled && seen(t->box, 0)) touch(t->box, t->box);
     keep(all, [](const Target& t) { return t.enabled && seen(t.box, 0); });
+    const bool buys = g_shared_a && !(ld32(shop + 0xE0) >> kShopBuy & 1);
+    auto chosen_thing = [&](const Target& t) { return t.layout != shop && ld8(t.layout + kShopChosen); };
+    bool press = pick;
+    if (g_shared_a && g_by_finger) {
+        if (const auto t = std::find_if(all.begin(), all.end(), chosen_thing); t != all.end()) g_at = *t;
+        if (dir == kNone && (!pick || buys)) return show({});
+        g_by_finger = press = false;
+        g_kept_a = pick;
+    }
     const Target* at = chosen(all, 0);
     if (!at) return show({});
     if (const Target* to = dir != kNone ? step(all, at->box, dir) : nullptr) at = to;
     g_at = *at;
-    if (pick) touch(at->box, at->box);
-    pad.buttons &= ~(kDirs | input::kA);
+    if (press && !(buys && chosen_thing(*at))) {
+        touch(at->box, at->box);
+        g_kept_a = g_shared_a;
+    }
+    pad.buttons &= ~(kDirs | (g_shared_a && !g_kept_a ? 0 : input::kA));
     pad.lx = pad.ly = 0;
     show({!g_touch_used, at->box});
 }
@@ -398,16 +412,19 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
 void read(Cpu* c, input::PadState& pad) {
     const uint32_t pressed = pad.buttons & ~g_buttons;
     g_buttons = pad.buttons;
+    if (!(pad.buttons & input::kA)) g_kept_a = false;
+    if (g_kept_a) pad.buttons &= ~input::kA;
     const uint32_t menu = ld32(kMenu), state = game_state::now();
     const bool in_menu = ok(menu) && ld32(menu) == 2;
     if ((state & (game_state::kBattle | game_state::kTitle)) || (!in_menu && (state & game_state::kReady))) {
         g_page = 0;
         g_tabs_due = 0;
+        g_shared_a = false;
         g_finger = {};
         return show({});
     }
     if (pad.touch) {
-        g_touch_used = true;
+        g_touch_used = g_by_finger = true;
         g_finger = {};
         return show({});
     }
@@ -415,6 +432,7 @@ void read(Cpu* c, input::PadState& pad) {
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
     if (in_menu && (pressed & kShoulders)) g_tabs_due = std::clamp(g_tabs_due + (pressed & (input::kL | input::kZL) ? -1 : 1), -3, 3);
     if (move_finger(pad)) {
+        if (g_shared_a && (pressed & input::kA)) g_kept_a = true;
         pad.buttons &= ~(kDirs | kShoulders | input::kA);
         pad.lx = pad.ly = 0;
         return;
