@@ -13,7 +13,7 @@ final class Profiles {
     static final Object[][] THOR = {
             {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", true}, {"depth_of_field", true}, {"distant_shadows", true}, {"bloom_strength", 100}, {"aniso", true},
-            {"fps_generated", true}, {"fg_enabled", false},
+            {"fps_generated", true}, {"fg_enabled", false}, {"fg_flow_scale", "1"},
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
             {LevelHud.MAP, true}, {LevelHud.ALL, false},
             {"screen_orientation", MenuRules.ORIENT_LANDSCAPE},
@@ -22,6 +22,7 @@ final class Profiles {
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
         switch (key) {
             case "res_scale": case "res_scale_drc": return "auto";
+            case "fg_flow_scale": return "0.5";
             case "bloom_strength": return live.applyAsInt(key);
             case "edge_smoothing": case "depth_of_field": case "distant_shadows": case "aniso": return live.applyAsInt(key) != 0;
             case LevelHud.MAP: case "cut_top": return true;
@@ -93,6 +94,7 @@ final class Profiles {
 
     static boolean firstStart(SharedPreferences p, boolean existing) {
         boolean known = p.contains(KEY);
+        if (known && current(p) == AYN_THOR && !p.contains("fg_flow_scale")) p.edit().putString("fg_flow_scale", "1").commit();
         if (known && p.contains(NEW_LOOK)) return false;
         int profile = existing ? CUSTOM : byDefault(thisDevice());
         SharedPreferences.Editor e = p.edit();
@@ -128,6 +130,7 @@ final class Profiles {
                     if ((Boolean) v && a.hasFrameGenDll()) a.enableFrameGen(null);
                     else if (a.prefs.getBoolean("fg_enabled", false)) a.setFrameGen("fg_enabled", false);
                     break;
+                case "fg_flow_scale": a.setFrameGenFlow((String) v); break;
                 case "drc_shape": a.setDrcShape((Integer) v); break;
                 case LevelHud.MAP: case LevelHud.ALL: a.setLevelMap((String) kv[0], (Boolean) v); break;
                 case "cut_top": a.setCutTop((Boolean) v); break;
