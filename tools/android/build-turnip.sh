@@ -60,10 +60,17 @@ if [ ! -d "$WORK/mesa/.git" ]; then
 fi
 if [ "$(git -C "$WORK/mesa" rev-parse HEAD 2>/dev/null || true)" != "$MESA_COMMIT" ]; then
   git -C "$WORK/mesa" fetch -q --depth 1 origin "$MESA_COMMIT"
-  git -C "$WORK/mesa" checkout -q --detach FETCH_HEAD
+  git -C "$WORK/mesa" checkout -q -f --detach FETCH_HEAD
 fi
 git -C "$WORK/mesa" rev-parse HEAD
+git -C "$WORK/mesa" reset -q --hard
+git -C "$WORK/mesa" clean -fdq src
 cd "$WORK/mesa"
+for PATCH in "$TURNIP_DIR"/patches/*.patch; do
+  [ -f "$PATCH" ] || continue
+  echo "patch: $(basename "$PATCH")"
+  git apply --whitespace=nowarn "$PATCH"
+done
 export CC=clang CXX=clang++ AR=llvm-ar RANLIB=llvm-ranlib STRIP=llvm-strip OBJDUMP=llvm-objdump
 export LDFLAGS="-fuse-ld=lld -Wl,-z,max-page-size=16384 -Wl,--pack-dyn-relocs=android"
 export CFLAGS="-D__ANDROID__ -Wno-error -Wno-error=gnu-empty-initializer -Wno-deprecated-declarations -Wno-incompatible-pointer-types-discards-qualifiers -Wno-incompatible-pointer-types"
@@ -123,9 +130,9 @@ meta = {
   "name": "Turnip for Paint Splash",
   "description": "Mesa Turnip built from source by Paint Splash (freedreno/kgsl, android-stub)",
   "author": "Mesa, Paint Splash",
-  "packageVersion": "ps1",
+  "packageVersion": "ps2",
   "vendor": "Mesa",
-  "driverVersion": f"{version}-{short}-psplash1",
+  "driverVersion": f"{version}-{short}-psplash2",
   "minApi": api,
   "libraryName": "libvulkan_freedreno.so",
 }
