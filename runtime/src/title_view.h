@@ -23,6 +23,13 @@ inline View view(float w, float h) {
     return v;
 }
 
+inline View scene(const View& v) {
+    constexpr float kSky = 1.18f;
+    if (v.wide <= kSky) return v;
+    const float k = kSky / v.wide;
+    return {kSky, v.up * k, v.down * k};
+}
+
 inline View whole_rows(const View& v) {
     auto part = [](float side, float half) { return 1 + std::round((side - 1) * half / 4) * 4 / half; };
     return {part(v.wide, 640), part(v.up, 360), part(v.down, 360)};

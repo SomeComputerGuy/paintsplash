@@ -232,7 +232,8 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         for (Part& p : title)
             if (p.was) st8(p.at, p.now = !p.backdrop && (p.logo ? logo : p.icon ? icon : others) ? p.was : 0);
     };
-    const float seen[3] = {v.wide, v.up, v.down};
+    const View near = scene(v);
+    const float seen[3] = {near.wide, near.up, near.down};
     for (uint32_t cam : cams) {
         const uint32_t p = ld32(cam + 0x160), matrices = ld32(cam + 0x1A4);
         if (drawn && ld8(p + 0x28)) continue;
@@ -242,7 +243,7 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         rest.emplace_back(matrices, 0x1B0);
         rest.emplace_back(ld32(matrices + 0x20), 0x400);
         if (ld8(p + 0x28) || boot(cam)) {
-            widen(p, v);
+            widen(p, ld8(p + 0x28) ? near : v);
             project(c, p);
         }
         if (!boot(cam)) {
@@ -300,8 +301,8 @@ void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
     gfx::drc_physical(w, h);
     if (!w || !h || std::none_of(cams.begin(), cams.end(), boot)) return;
     const View v = whole_rows(view((float)w, (float)h));
-    auto scene = [](uint32_t cam) { return ld8(ld32(cam + 0x160) + 0x28) != 0; };
-    if (!v.on() || !scene(cams[0]) || std::count_if(cams.begin(), cams.end(), scene) != 1) return;
+    auto deep = [](uint32_t cam) { return ld8(ld32(cam + 0x160) + 0x28) != 0; };
+    if (!v.on() || scene(v).wide < v.wide || !deep(cams[0]) || std::count_if(cams.begin(), cams.end(), deep) != 1) return;
     gx2::sync_render();
     const uint32_t p = ld32(cams[0] + 0x160);
     g_kept.emplace_back(p, 0xAC);
