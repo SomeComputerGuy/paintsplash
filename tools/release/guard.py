@@ -27,8 +27,9 @@ TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".
 KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\bf_[0-9A-F]{8}\b")
-BUILD_PATH = re.compile(rb"/(home|Users|root|__w|work|tmp/tmp\.)/")
-LINUX = ("paintsplash", "libavcodec.so.", "libavutil.so.")
+BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
+DESKTOP = {"linux-x86_64": ("paintsplash", "libavcodec.so.", "libavutil.so."), "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-")}
+PROGRAM = (b"\x7fELF", b"MZ")
 LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")
 CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
 
@@ -48,17 +49,17 @@ def check(name, data, problems):
             problems.append(name + ": local shader recipe stream")
     if GEN_CODE.search(data):
         problems.append(name + ": generated game code")
-    if (n.endswith(".so") or data.startswith(b"\x7fELF")) and GAME_SYMBOL.search(data):
+    if (n.endswith(".so") or data.startswith(PROGRAM)) and GAME_SYMBOL.search(data):
         problems.append(name + ": compiled game code (f_XXXXXXXX symbols)")
-    if data.startswith(b"\x7fELF") and "/" not in n and BUILD_PATH.search(data):
+    if data.startswith(PROGRAM) and "/" not in n and BUILD_PATH.search(data):
         problems.append(name + ": path of the build machine")
     if os.path.splitext(n)[1].lower() in TEXT_EXT and b"\0" not in data[:8192] and KEYLIKE.search(data):
         problems.append(name + ": key-like string")
 
 
 def check_library(path, names, abi, problems):
-    if abi == "linux-x86_64":
-        for start in LINUX:
+    if abi in DESKTOP:
+        for start in DESKTOP[abi]:
             if len([n for n in names if n.startswith(start)]) != 1:
                 problems.append(path + ": needs exactly one " + start)
         return
@@ -76,7 +77,7 @@ def main(paths):
     if paths[:1] == ["--abi"]:
         abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
     if not paths or abi == "":
-        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64] ARTIFACT...")
+        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|windows-x86_64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:
