@@ -14,7 +14,9 @@
 
 #include "../gameid.h"
 #include "../gx2/gx2.h"
+#include "../packs.h"
 #include "../platform.h"
+#include "../recomp/build_code.h"
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -50,15 +52,22 @@ struct Arguments {
 
 int fail(const std::string& why) {
     fprintf(stderr, "paintsplash: %s\n", why.c_str());
+#ifdef _WIN32
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Paint Splash", why.c_str(), nullptr);
+#endif
     return 1;
 }
 
+#ifdef _WIN32
+std::string folder(const char* name) { return (fs::path(platform::local_folder()) / "Paint Splash" / name).string(); }
+#else
 std::string folder(const char* variable, const char* below_home) {
     const char* set = getenv(variable);
     const char* home = getenv("HOME");
     const fs::path base = set && *set == '/' ? fs::path(set) : fs::path(home && *home ? home : ".") / below_home;
     return (base / "paintsplash").string();
 }
+#endif
 
 Arguments read(int argc, char** argv) {
     Arguments a;
@@ -138,6 +147,7 @@ void finish_saves() {
     _exit(0);
 }
 
+#ifndef _WIN32
 bool has_desktop_files() {
     const char* set = getenv("XDG_DATA_DIRS");
     std::istringstream folders(set && *set ? set : "/usr/local/share:/usr/share");
@@ -146,11 +156,12 @@ bool has_desktop_files() {
         if (fs::exists(fs::path(f) / "mime/mime.cache", e)) return true;
     return false;
 }
+#endif
 
 std::string kept_game(const fs::path& data) {
     std::ifstream in(data / "game-folder");
     std::string folder;
-    return std::getline(in, folder) && !folder.empty() ? folder : (data / "game").string();
+    return std::getline(in, folder) && !folder.empty() ? folder : (data / "game").generic_string();
 }
 
 ui::SetupPage starting() {
@@ -174,12 +185,29 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
 bool of_game(const std::string& folder) { return build_of(folder) != nullptr; }
 
 int run(int argc, char** argv) {
+#ifdef _WIN32
+    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) {
+        (void)freopen("NUL", "w", stderr);
+        config::packs_dir = argv[2];
+        packs::init(argv[3]);
+        return recomp::compile_part(argv[3], argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
+    }
+#endif
     Arguments a = read(argc, argv);
     if (!a.ok) return fail("usage: paintsplash [GAME] [--windows 1|2] [--size WIDTHxHEIGHT] [--fullscreen]");
+#ifdef _WIN32
+    const fs::path data = folder("data"), cache = folder("cache"), state = folder("state");
+    std::error_code made;
+    fs::create_directories(state, made);
+    platform::log_to((state / "log.txt").string());
+#else
     const fs::path data = folder("XDG_DATA_HOME", ".local/share"), cache = folder("XDG_CACHE_HOME", ".cache"),
                    state = folder("XDG_STATE_HOME", ".local/state");
+#endif
     SDL_SetAppMetadata("Paint Splash", nullptr, "io.github.somecomputerguy.paintsplash");
+#ifndef _WIN32
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
     use_texts("en fr de it es nl pt ru ja", "");
     Stage stage;
@@ -212,7 +240,7 @@ int run(int argc, char** argv) {
     }
     fs::create_directories(data / "save", e);
     fs::create_directories(cache / "code", e);
-    config::packs_dir = (data / "packs").string();
+    config::packs_dir = (data / "packs").generic_string();
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
     setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
     if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
@@ -221,10 +249,10 @@ int run(int argc, char** argv) {
     if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
-    std::string game = a.game.empty() ? kept_game(data) : fs::absolute(a.game, e).lexically_normal().string();
+    std::string game = a.game.empty() ? kept_game(data) : fs::absolute(a.game, e).lexically_normal().generic_string();
     if (!of_game(game)) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
-        const std::string lost = a.game.empty() && game != (data / "game").string() ? ui::text("pc_not_found", {game}) : news;
+        const std::string lost = a.game.empty() && game != (data / "game").generic_string() ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
         if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
         forget_argument();
     }
@@ -252,9 +280,9 @@ int run(int argc, char** argv) {
     }
     use_texts(offered(release), getenv("PAINTSPLASH_LANGUAGE"));
     config::game_dir = game;
-    config::save_dir = (data / "save").string();
-    config::cache_dir = (cache / "shaders").string();
-    config::code_dir = (cache / "code").string();
+    config::save_dir = (data / "save").generic_string();
+    config::cache_dir = (cache / "shaders").generic_string();
+    config::code_dir = (cache / "code").generic_string();
     shader_template(cache / "shaders");
     fs::current_path(state, e);
 

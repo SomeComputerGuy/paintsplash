@@ -26,7 +26,13 @@ int32_t ANativeWindow_getHeight(ANativeWindow* w) { return w->height; }
 
 namespace gfx::native_window {
 
-const char* vulkan_library() { return "libvulkan.so.1"; }
+const char* vulkan_library() {
+#ifdef _WIN32
+    return "vulkan-1.dll";
+#else
+    return "libvulkan.so.1";
+#endif
+}
 
 std::vector<const char*> instance_extensions() {
     Uint32 n = 0;

@@ -147,9 +147,9 @@ private:
         if (!of_game(game.string())) return refuse(text("pc_wrong_game"));
         Next next;
         if (!complete(game, next)) return next;
-        std::ofstream(data_ / "game-folder") << game.string() << "\n";
+        std::ofstream(data_ / "game-folder") << game.generic_string() << "\n";
         forget();
-        game_ = game.string();
+        game_ = game.generic_string();
         return Next::Ready;
     }
 
@@ -229,7 +229,7 @@ private:
         fs::remove_all(before, e);
         fs::remove(data_ / "game-folder", e);
         forget();
-        game_ = game.string();
+        game_ = game.generic_string();
         return Next::Ready;
     }
 

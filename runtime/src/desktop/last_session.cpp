@@ -28,7 +28,7 @@ int64_t newest_file(const std::string& folder) {
     std::error_code e;
     for (std::filesystem::recursive_directory_iterator it(folder, e), end; !e && it != end; it.increment(e)) {
         struct stat st{};
-        if (it->is_regular_file(e) && !stat(it->path().c_str(), &st)) newest = std::max<int64_t>(newest, st.st_mtime);
+        if (it->is_regular_file(e) && !stat(it->path().string().c_str(), &st)) newest = std::max<int64_t>(newest, st.st_mtime);
     }
     return newest;
 }

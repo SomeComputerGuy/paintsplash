@@ -97,7 +97,7 @@ ui::ImagePtr slot_picture(const std::string& state) {
     const fs::path file = fs::path(state).replace_extension("png");
     const auto time = fs::last_write_time(file, e);
     if (e) return nullptr;
-    const std::string key = file.string() + "@" + std::to_string(time.time_since_epoch().count());
+    const std::string key = file.string() + "@" + std::to_string((long long)time.time_since_epoch().count());
     auto it = g_pictures.find(key);
     if (it == g_pictures.end()) {
         std::erase_if(g_pictures, [&](const auto& p) { return p.first.starts_with(file.string() + "@"); });

@@ -2,7 +2,9 @@
 #include <dlfcn.h>
 
 #include <cstring>
+#include <filesystem>
 
+#include "../platform.h"
 #include "../ui/font.h"
 #include "../ui/texts.h"
 #include "stage.h"
@@ -15,6 +17,14 @@ struct FontFile {
     int index = 0;
 };
 
+#ifdef _WIN32
+FontFile font_file(const std::string& language) {
+    std::error_code e;
+    for (const char* name : {language == "ja" ? "YuGothM.ttc" : "segoeui.ttf", language == "ja" ? "meiryo.ttc" : "arial.ttf", language == "ja" ? "msgothic.ttc" : "tahoma.ttf"})
+        if (const std::string file = platform::font_folder() + "/" + name; std::filesystem::exists(file, e)) return {file};
+    return {};
+}
+#else
 FontFile font_file(const std::string& language) {
     FontFile found;
     void* lib = dlopen("libfontconfig.so.1", RTLD_NOW | RTLD_LOCAL);
@@ -41,6 +51,7 @@ FontFile font_file(const std::string& language) {
     destroy(wanted);
     return found;
 }
+#endif
 
 bool ready(const std::string& language) {
     const FontFile f = font_file(language);

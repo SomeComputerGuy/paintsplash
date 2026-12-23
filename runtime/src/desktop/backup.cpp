@@ -60,7 +60,7 @@ std::string stamp(const char* format, time_t at) {
 }
 
 void sync(const fs::path& path) {
-    if (const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC); fd >= 0) {
+    if (const int fd = ::open(path.string().c_str(), O_RDONLY | O_CLOEXEC); fd >= 0) {
         fsync(fd);
         ::close(fd);
     }
@@ -174,7 +174,7 @@ std::string unzip(const fs::path& file) {
     const std::string damaged = text("backup_damaged"), full = text("files_not_written");
     const std::unique_ptr<archive, Closed> zip(archive_read_new());
     archive_read_support_format_zip_seekable(zip.get());
-    if (archive_read_open_filename(zip.get(), file.c_str(), 1 << 16) != ARCHIVE_OK) return damaged;
+    if (archive_read_open_filename(zip.get(), file.string().c_str(), 1 << 16) != ARCHIVE_OK) return damaged;
     std::set<std::string> names;
     std::vector<char> part(1 << 20);
     uint64_t all = 0, saves = 0;
@@ -325,7 +325,7 @@ std::string restore(const Parts& parts, std::vector<int>& refused) {
         fs::create_directories(g_data / "states", e);
         for (int n : look().slots) {
             const std::string slot = "slot" + std::to_string(n);
-            const ss::Fit fit = ss::fit(in / "states" / (slot + ".bin"));
+            const ss::Fit fit = ss::fit((in / "states" / (slot + ".bin")).string());
             if (fit != ss::Fit::Fits) {
                 refused[(int)fit]++;
                 continue;
@@ -358,7 +358,9 @@ std::vector<Kept> kept() {
     for (const fs::path& f : kept_folders()) {
         struct tm t{};
         const std::string at = f.filename().string().substr(strlen(kKept));
-        const bool dated = strptime(at.c_str(), "-%Y%m%d-%H%M%S", &t) != nullptr;
+        const bool dated = sscanf(at.c_str(), "-%4d%2d%2d-%2d%2d%2d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) == 6;
+        t.tm_year -= 1900;
+        t.tm_mon--;
         t.tm_isdst = -1;
         out.push_back({f.string(), dated ? stamp("%b %d %H:%M:%S", mktime(&t)) : ""});
     }

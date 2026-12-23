@@ -125,17 +125,14 @@ const Sources& sources() {
 }
 
 float cpu_load() {
-    static float last = -1, load = -1;
+    static double last = -1;
+    static float load = -1;
     static Uint64 then = 0;
-    std::ifstream in("/proc/self/stat");
-    std::string all((std::istreambuf_iterator<char>(in)), {}), skip;
-    std::istringstream fields(all.substr(std::min(all.rfind(')') + 1, all.size())));
-    for (int i = 0; i < 11; i++) fields >> skip;
-    float user = 0, system = 0;
-    fields >> user >> system;
-    const float seconds = (user + system) / (float)sysconf(_SC_CLK_TCK);
+    timespec used{};
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &used);
+    const double seconds = (double)used.tv_sec + (double)used.tv_nsec / 1e9;
     const Uint64 now = SDL_GetTicks();
-    if (last >= 0 && now > then) load = 100000 * (seconds - last) / (float)(now - then) / (float)std::max(1u, std::thread::hardware_concurrency());
+    if (last >= 0 && now > then) load = 100000 * (float)(seconds - last) / (float)(now - then) / (float)std::max(1u, std::thread::hardware_concurrency());
     last = seconds;
     then = now;
     return load;

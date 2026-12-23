@@ -85,7 +85,7 @@ Loaded now() {
         if (!p.on) continue;
         std::error_code e;
         const std::string one = p.folder + "\n" + selection(p);
-        l.packs += one + std::to_string(fs::last_write_time(g_packs / p.folder, e).time_since_epoch().count()) + "\n";
+        l.packs += one + std::to_string((long long)fs::last_write_time(g_packs / p.folder, e).time_since_epoch().count()) + "\n";
         if (about(p).groups) l.code += one;
     }
     l.task_perf = options::number("cs_task_perf", 1);
@@ -213,7 +213,7 @@ std::vector<Pack> all() {
 
 About about(const Pack& pack) {
     std::error_code e;
-    const std::string key = pack.folder + "\n" + selection(pack) + std::to_string(fs::last_write_time(g_packs / pack.folder, e).time_since_epoch().count());
+    const std::string key = pack.folder + "\n" + selection(pack) + std::to_string((long long)fs::last_write_time(g_packs / pack.folder, e).time_since_epoch().count());
     if (const auto known = g_about.find(key); known != g_about.end()) return known->second;
     About a;
     std::istringstream in(packs::describe((g_packs / pack.folder).string(), selection(pack), g_game));

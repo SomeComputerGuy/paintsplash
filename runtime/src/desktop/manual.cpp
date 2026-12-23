@@ -2,11 +2,16 @@
 
 #include <archive.h>
 #include <archive_entry.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#endif
 
 #include <cstdint>
 #include <cstdlib>
@@ -44,6 +49,33 @@ book.onload = () => {
 fit();
 book.src = location.hash.slice(1);
 </script>)";
+
+#ifdef _WIN32
+using Socket = SOCKET;
+constexpr int SOCK_CLOEXEC = 0, MSG_NOSIGNAL = 0;
+bool start() {
+    WSADATA data;
+    return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+}
+void set_wait(Socket s) {
+    const DWORD wait = 10000;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&wait, sizeof wait);
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char*)&wait, sizeof wait);
+}
+Socket accept4(Socket s, sockaddr*, socklen_t*, int) { return accept(s, nullptr, nullptr); }
+void end(Socket s) { closesocket(s); }
+bool good(Socket s) { return s != INVALID_SOCKET; }
+#else
+using Socket = int;
+bool start() { return true; }
+void set_wait(Socket s) {
+    const timeval wait{10, 0};
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &wait, sizeof wait);
+}
+void end(Socket s) { ::close(s); }
+bool good(Socket s) { return s >= 0; }
+#endif
 
 std::map<std::string, std::string> g_files;
 int g_port = 0;
@@ -109,10 +141,8 @@ const char* type(const std::string& path) {
     return "application/octet-stream";
 }
 
-void answer(int s) {
-    const timeval wait{10, 0};
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &wait, sizeof wait);
+void answer(Socket s) {
+    set_wait(s);
     std::string request;
     char part[2048];
     while (request.find("\r\n\r\n") == request.npos && request.size() < kMaxRequest) {
@@ -133,24 +163,25 @@ void answer(int s) {
             at += (size_t)n;
         }
     }
-    ::close(s);
+    end(s);
 }
 
 int serve() {
-    const int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (!start()) return 0;
+    const Socket s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     sockaddr_in at{};
     at.sin_family = AF_INET;
     at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     socklen_t size = sizeof at;
-    if (s < 0 || bind(s, (sockaddr*)&at, size) || listen(s, 16) || getsockname(s, (sockaddr*)&at, &size)) {
-        if (s >= 0) ::close(s);
+    if (!good(s) || bind(s, (sockaddr*)&at, size) || listen(s, 16) || getsockname(s, (sockaddr*)&at, &size)) {
+        if (good(s)) end(s);
         return 0;
     }
     std::thread([s] {
         platform::set_thread_name("manual");
         for (;;) {
-            const int one = accept4(s, nullptr, nullptr, SOCK_CLOEXEC);
-            if (one >= 0) std::thread(answer, one).detach();
+            const Socket one = accept4(s, nullptr, nullptr, SOCK_CLOEXEC);
+            if (good(one)) std::thread(answer, one).detach();
             else std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }).detach();
