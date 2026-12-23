@@ -679,4 +679,7 @@
     <string name="manual_missing">Impossibile aprire il manuale: manca nella tua copia del gioco oppure questo dispositivo non ha WebView.</string>
     <string name="mic_hold">Tieni premuto A per gridare!</string>
     <string name="away_touch">Tocca questo schermo per continuare.</string>
+    <string name="game_copy_usa">Gioco: versione americana</string>
+    <string name="game_copy_eur">Gioco: versione europea</string>
+    <string name="game_copy_jpn">Gioco: versione giapponese</string>
 </resources>

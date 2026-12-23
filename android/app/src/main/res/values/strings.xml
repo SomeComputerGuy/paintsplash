@@ -665,4 +665,7 @@
     <string name="manual_missing">The manual can\'t be opened: your game copy has none, or this device has no WebView.</string>
     <string name="mic_hold">Hold A to shout!</string>
     <string name="away_touch">Touch this screen to continue.</string>
+    <string name="game_copy_usa">Game: USA version</string>
+    <string name="game_copy_eur">Game: European version</string>
+    <string name="game_copy_jpn">Game: Japanese version</string>
 </resources>

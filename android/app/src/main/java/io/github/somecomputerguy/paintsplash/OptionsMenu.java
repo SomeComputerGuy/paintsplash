@@ -912,8 +912,10 @@ final class OptionsMenu extends Dialog {
         b.setAlpha(0.4f);
     }
 
-    private void deleteRow(int label, int hint, int go, Runnable ask) {
-        LinearLayout r = row(label, hint);
+    private void deleteRow(int label, int hint, int go, Runnable ask) { deleteRow(label, hint != 0 ? a.getString(hint) : null, go, ask); }
+
+    private void deleteRow(int label, String hint, int go, Runnable ask) {
+        LinearLayout r = rowText(a.getString(label), hint);
         GameUi.OutlinedText b = new GameUi.OutlinedText(getContext());
         b.setText(a.getString(go));
         GameUi.stripButton(b);
@@ -1499,7 +1501,8 @@ final class OptionsMenu extends Dialog {
         if (MainActivity.safeStart) submenu(R.string.opt_normal_restart, R.string.opt_normal_restart_hint, "", a::askSwitchSafe);
         else submenu(R.string.opt_safe_restart, R.string.opt_safe_restart_hint, "", a::askSwitchSafe);
         group(R.string.opt_group_delete);
-        deleteRow(R.string.opt_remove_game, R.string.opt_remove_game_hint, R.string.remove_game_go, a::askRemoveGame);
+        String copy = a.gameCopy();
+        deleteRow(R.string.opt_remove_game, (copy.isEmpty() ? "" : copy + "\n") + a.getString(R.string.opt_remove_game_hint), R.string.remove_game_go, a::askRemoveGame);
     }
 
     private void mods() {

@@ -669,4 +669,7 @@
     <string name="manual_missing">De handleiding kan niet worden geopend: ze ontbreekt in je spelkopie of dit apparaat heeft geen WebView.</string>
     <string name="mic_hold">Houd A ingedrukt om te roepen!</string>
     <string name="away_touch">Raak dit scherm aan om verder te spelen.</string>
+    <string name="game_copy_usa">Spel: VS-versie</string>
+    <string name="game_copy_eur">Spel: Europese versie</string>
+    <string name="game_copy_jpn">Spel: Japanse versie</string>
 </resources>

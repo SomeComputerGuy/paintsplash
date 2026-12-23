@@ -679,4 +679,7 @@
     <string name="manual_missing">Impossible d\'ouvrir le mode d\'emploi : il manque dans votre copie du jeu, ou cet appareil n\'a pas de WebView.</string>
     <string name="mic_hold">Maintenez A pour crier !</string>
     <string name="away_touch">Touchez cet écran pour continuer.</string>
+    <string name="game_copy_usa">Jeu : version américaine</string>
+    <string name="game_copy_eur">Jeu : version européenne</string>
+    <string name="game_copy_jpn">Jeu : version japonaise</string>
 </resources>

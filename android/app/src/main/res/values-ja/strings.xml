@@ -673,4 +673,7 @@
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、この端末にWebViewがありません。</string>
     <string name="mic_hold">Aを押し続けて大声を出そう！</string>
     <string name="away_touch">この画面をタッチすると続きます。</string>
+    <string name="game_copy_usa">ゲーム：アメリカ版</string>
+    <string name="game_copy_eur">ゲーム：ヨーロッパ版</string>
+    <string name="game_copy_jpn">ゲーム：日本版</string>
 </resources>

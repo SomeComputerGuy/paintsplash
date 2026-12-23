@@ -666,4 +666,7 @@
     <string name="manual_missing">Не удалось открыть руководство: его нет в вашей копии игры или на устройстве нет WebView.</string>
     <string name="mic_hold">Удерживайте A, чтобы крикнуть!</string>
     <string name="away_touch">Коснитесь этого экрана, чтобы продолжить.</string>
+    <string name="game_copy_usa">Игра: версия для США</string>
+    <string name="game_copy_eur">Игра: европейская версия</string>
+    <string name="game_copy_jpn">Игра: японская версия</string>
 </resources>
