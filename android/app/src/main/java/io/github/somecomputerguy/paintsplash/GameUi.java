@@ -329,10 +329,9 @@ final class GameUi {
                 canvas.drawText(text, b.centerX(), b.centerY() - (plain.descent() + plain.ascent()) / 2, plain);
                 return;
             }
-            android.graphics.Bitmap t = GameFont.label(f, text, fill, edge, 0);
-            float k = Math.min(b.height() / t.getHeight(), b.width() / t.getWidth()), w = t.getWidth() * k, h = t.getHeight() * k;
-            float x = b.centerX() - inkCentre(f, text) * k;
-            canvas.drawBitmap(t, null, new RectF(x, b.centerY() - h / 2, x + w, b.centerY() + h / 2), ART);
+            int[] box = GameFont.box(f, text, 0);
+            float k = Math.min(b.height() / box[1], b.width() / box[0]);
+            if (k > 0) GameFont.draw(canvas, GameFont.label(f, text, fill, edge, 0, k), b.centerX() - inkCentre(f, text) * k, b.centerY() - box[1] * k / 2, ART);
         }
 
         static float inkCentre(GameFont.Font f, String text) {
@@ -1215,10 +1214,7 @@ final class GameUi {
             Layout layout = getLayout();
             if (scale > 0) {
                 String text = shown();
-                android.graphics.Bitmap b = GameFont.label(text, getCurrentTextColor(), edge);
-                float w = b.getWidth() * scale, h = b.getHeight() * scale;
-                float x = p[1].left - GameFont.labelLeft(text) * scale, y = p[1].centerY() - h / 2;
-                canvas.drawBitmap(b, null, new RectF(x, y, x + w, y + h), ART);
+                GameFont.draw(canvas, GameFont.label(text, getCurrentTextColor(), edge, scale), p[1].left - GameFont.labelLeft(text) * scale, p[1].top, ART);
             } else if (layout != null) {
                 TextPaint tp = getPaint();
                 canvas.translate(getCompoundPaddingLeft(), textTop(layout));

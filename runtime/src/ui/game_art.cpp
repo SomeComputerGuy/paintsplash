@@ -17,7 +17,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr int kVersion = 3, kPeekerVersion = 1, kPeekerRow = 5, kCast = 5, kMaxSide = 4096;
+constexpr int kVersion = 4, kPeekerVersion = 1, kPeekerRow = 5, kCast = 5, kMaxSide = 4096;
 constexpr float kHold = 1.5f, kFade = 0.5f, kFps = 60;
 constexpr const char* kStars[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Violet"};
 constexpr const char* kFonts[] = {"mario", "pop", "popL", "popO", "jp"};

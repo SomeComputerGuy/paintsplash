@@ -354,6 +354,60 @@ int extract(const std::string& gameDir, const std::string& outDir, const std::ve
     return 0;
 }
 
+namespace {
+void doubled(const std::vector<float>& in, int w, int h, std::vector<float>& mid, std::vector<float>& out) {
+    constexpr float kNear[4] = {-0.0703125f, 0.8671875f, 0.2265625f, -0.0234375f};
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float before = 0, after = 0;
+            for (int d = -2; d <= 2; d++) {
+                if (x + d < 0 || x + d >= w) continue;
+                const float v = in[(size_t)y * w + x + d];
+                if (d < 2) before += v * kNear[1 - d];
+                if (d > -2) after += v * kNear[1 + d];
+            }
+            mid[((size_t)y * w + x) * 2] = before;
+            mid[((size_t)y * w + x) * 2 + 1] = after;
+        }
+    const int wide = 2 * w;
+    std::fill(out.begin(), out.end(), 0.f);
+    for (int y = 0; y < h; y++)
+        for (int d = -2; d <= 2; d++) {
+            if (y + d < 0 || y + d >= h) continue;
+            const float *from = &mid[(size_t)(y + d) * wide], up = d < 2 ? kNear[1 - d] : 0, down = d > -2 ? kNear[1 + d] : 0;
+            float *before = &out[(size_t)y * 2 * wide], *after = before + wide;
+            for (int x = 0; x < wide; x++) before[x] += from[x] * up, after[x] += from[x] * down;
+        }
+}
+
+void enlarge(const uint8_t* cell, int w, int h, uint8_t* out) {
+    int x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            if (cell[y * w + x]) x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = y;
+    if (x1 < 0) return;
+    x0 = std::max(0, x0 - 2), y0 = std::max(0, y0 - 2), x1 = std::min(w - 1, x1 + 2), y1 = std::min(h - 1, y1 + 2);
+    const int bw = x1 + 1 - x0, bh = y1 + 1 - y0, wide = 2 * bw;
+    const size_t n = (size_t)bw * bh;
+    std::vector<float> small(n), left(n), mid(2 * n), more(4 * n), big(4 * n);
+    for (int y = 0; y < bh; y++)
+        for (int x = 0; x < bw; x++) left[(size_t)y * bw + x] = small[(size_t)y * bw + x] = cell[(y0 + y) * w + x0 + x] / 255.f;
+    const auto step = [](float v) { return std::clamp(2 * v - 0.5f, 0.f, 1.f); };
+    for (int pass = 0; pass < 4; pass++) {
+        if (pass)
+            for (int y = 0; y < bh; y++)
+                for (int x = 0; x < bw; x++) {
+                    const float *a = &big[(size_t)(2 * y * wide + 2 * x)], *b = a + wide;
+                    left[(size_t)y * bw + x] = small[(size_t)y * bw + x] - (step(a[0]) + step(a[1]) + step(b[0]) + step(b[1])) / 4;
+                }
+        doubled(left, bw, bh, mid, more);
+        for (size_t i = 0; i < big.size(); i++) big[i] = std::clamp(big[i] + more[i], 0.f, 1.f);
+    }
+    for (int y = 0; y < 2 * bh; y++)
+        for (int x = 0; x < wide; x++) out[(size_t)(2 * y0 + y) * 2 * w + 2 * x0 + x] = (uint8_t)std::lround(255 * big[(size_t)y * wide + x]);
+}
+}
+
 bool extract_font(const std::string& gameDir, const std::string& outDir, const std::string& font) try {
     Bytes f;
     if (!read_lz(gameDir + "/content/fonts/" + font + ".bffnt.lz", f) || f.size() < 0x40 || memcmp(f.data(), "FFNT", 4) != 0) return false;
@@ -375,13 +429,13 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
     uint32_t format = be16(tglp + 18) & 0x7FFF, cols = be16(tglp + 20), rows = be16(tglp + 22), sw = be16(tglp + 24), sh = be16(tglp + 26);
     uint32_t data = be32(tglp + 28);
     if (format != 12 && format != 13) return false;
+    if (!cw || !chh || !sheets || !cols || !rows || cols * (cw + 1) > sw || rows * (chh + 1) > sh || !baseline || baseline > chh) return false;
+    const uint32_t planes = format == 12 ? 1 : 2, per = cols * rows, cell = cw * chh;
+    std::vector<Bytes> sheet(sheets);
     for (uint32_t i = 0; i < sheets; i++) {
         if (data > f.size() || (uint64_t)(i + 1) * sheetSize > f.size() - data) return false;
-        Bytes raw, rgba;
         uint32_t ch;
-        if (!decode_surface(&f[data], (i + 1) * sheetSize, sw, sh, format == 12 ? 0x34 : 0x35, 4, 0, raw, ch, i)) return false;
-        to_rgba(raw, ch, rgba);
-        if (!write_rgba(outDir + "/" + font + "_" + std::to_string(i) + ".rgba", sw, sh, rgba)) return false;
+        if (!decode_surface(&f[data], (i + 1) * sheetSize, sw, sh, format == 12 ? 0x34 : 0x35, 4, 0, sheet[i], ch, i)) return false;
     }
     const std::array<int, 3> def = {(int8_t)finf[16], finf[17], finf[18]};
     std::vector<std::array<int, 3>> widths;
@@ -394,16 +448,44 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
             widths[g] = {(int8_t)e[0], e[1], e[2]};
         }
     }
+    struct Ink {
+        int from = -1, to = -1;
+    };
+    std::vector<Bytes> cells(per * sheets);
+    std::vector<Ink> ink(cells.size());
+    size_t used = 0;
+    const auto fetch = [&](uint32_t index) {
+        if (!cells[index].empty()) return;
+        used = std::max<size_t>(used, index + 1);
+        Bytes& c = cells[index];
+        c.resize((size_t)cell * planes);
+        const uint32_t x0 = index % per % cols * (cw + 1) + 1, y0 = index % per / cols * (chh + 1) + 1;
+        for (uint32_t p = 0; p < planes; p++)
+            for (uint32_t y = 0; y < chh; y++)
+                for (uint32_t x = 0; x < cw; x++) c[(p * chh + y) * cw + x] = sheet[index / per][((size_t)(sh - 1 - y0 - y) * sw + x0 + x) * planes + p];
+        const uint8_t* edge = &c[(size_t)cell * (planes - 1)];
+        for (uint32_t i = 0; i < cell; i++)
+            if (const int x = (int)(i % cw); edge[i]) ink[index].from = ink[index].from < 0 ? x : std::min(ink[index].from, x), ink[index].to = std::max(ink[index].to, x);
+    };
+    int top = -1, end = 0, outer = -1;
     std::string out;
     char line[96];
-    snprintf(line, sizeof line, "cell %u %u %u %u %u %u %u %u\n", cw, chh, baseline, cols, rows, sw, sh, sheets);
-    out += line;
     std::vector<bool> seen(0x10000);
     auto put = [&](uint32_t code, uint32_t index) {
         if (index == 0xFFFF || code > 0xFFFF || seen[code]) return;
         seen[code] = true;
         const std::array<int, 3>& w = index < widths.size() ? widths[index] : def;
-        snprintf(line, sizeof line, "%u %u %d %d %d\n", code, index, w[0], w[1], w[2]);
+        if (index >= cells.size() || w[1] > (int)cw || w[2] > 4 * (int)cw) return;
+        fetch(index);
+        if (code == 'H')
+            for (uint32_t i = 0; i < cell; i++) {
+                const int y = (int)(i / cw), edge = cells[index][cell * (planes - 1) + i];
+                if (edge > 127 && outer < 0) outer = y;
+                if (std::min(edge, (int)cells[index][i]) <= 127) continue;
+                if (top < 0) top = y;
+                end = y + 1;
+            }
+        snprintf(line, sizeof line, "%u %u %d %d %d %d\n", code, index, w[0], w[2], ink[index].from, ink[index].to);
         out += line;
     };
     for (const uint8_t* m : cmap) {
@@ -420,10 +502,18 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
             for (uint32_t k = 0; k < n; k++) put(be16(d + 2 + k * 4), be16(d + 4 + k * 4));
         }
     }
-    FILE* o = fopen((outDir + "/" + font + ".txt").c_str(), "wb");
-    if (!o) return false;
-    bool ok = fwrite(out.data(), 1, out.size(), o) == out.size();
-    return fclose(o) == 0 && ok;
+    snprintf(line, sizeof line, "cell %u %u %u %zu %u %d %d %d\n", cw, chh, baseline, used, planes, top, end, outer);
+    out.insert(0, line);
+    Bytes big(used * planes * cell * 4);
+    for (size_t i = 0; i < used; i++)
+        for (uint32_t p = 0; p < planes && !cells[i].empty(); p++) enlarge(&cells[i][(size_t)p * cell], (int)cw, (int)chh, &big[(i * planes + p) * cell * 4]);
+    const auto write = [&](const char* end, const void* from, size_t size) {
+        FILE* o = fopen((outDir + "/" + font + end).c_str(), "wb");
+        if (!o) return false;
+        const bool ok = fwrite(from, 1, size, o) == size;
+        return fclose(o) == 0 && ok;
+    };
+    return write(".cells", big.data(), big.size()) && write(".txt", out.data(), out.size());
 } catch (const std::exception&) {
     return false;
 }

@@ -1027,12 +1027,12 @@ final class LevelHud {
     }
 
     private static void name(Canvas c, GameFont.Font f, String name, float x, float y, float room, float u, Paint p) {
-        Bitmap whole = GameFont.render(f, name, BROWN, BROWN, 0), first = null, second = null;
-        float one = tall(62 * u, room, whole), two = one * 1.15f;
+        String first = null, second = null;
+        float one = tall(62 * u, room, f, name), two = one * 1.15f;
         for (int i = 1; i < name.length() - 1; i++) {
             if (name.charAt(i) != ' ' && name.charAt(i) != '\u3000') continue;
-            Bitmap a = GameFont.render(f, name.substring(0, i), BROWN, BROWN, 0), b = GameFont.render(f, name.substring(i + 1), BROWN, BROWN, 0);
-            float t = tall(50 * u, room, a, b);
+            String a = name.substring(0, i), b = name.substring(i + 1);
+            float t = tall(50 * u, room, f, a, b);
             if (t <= two) continue;
             two = t;
             first = a;
@@ -1040,11 +1040,21 @@ final class LevelHud {
         }
         float inset = GameFont.box(f, name, 0)[2] / 2f / f.cellH;
         if (first == null) {
-            image(c, whole, x - inset * one, y, one, .5f, .5f, p);
+            words(c, f, name, x - inset * one, y, one, p);
             return;
         }
-        image(c, first, x - inset * two, y - two * .42f, two, .5f, .5f, p);
-        image(c, second, x - inset * two, y + two * .42f, two, .5f, .5f, p);
+        words(c, f, first, x - inset * two, y - two * .42f, two, p);
+        words(c, f, second, x - inset * two, y + two * .42f, two, p);
+    }
+
+    private static float tall(float most, float room, GameFont.Font f, String... lines) {
+        for (String s : lines) most = Math.min(most, room * f.cellH / GameFont.box(f, s, 0)[0]);
+        return most;
+    }
+
+    private static void words(Canvas c, GameFont.Font f, String s, float x, float y, float tall, Paint p) {
+        Bitmap b = GameFont.render(f, s, BROWN, BROWN, 0, tall / f.cellH);
+        GameFont.draw(c, b, x - b.getWidth() / 2f, y - tall / 2, p);
     }
 
     private static final int[] EDGE = {70, 70, 70, 100};
@@ -1714,7 +1724,7 @@ final class LevelHud {
             float x = middleX(m, r, w, u), y = middleY(m, r, h, u);
             Bitmap b = images.get(r);
             if (b == null) {
-                if (hinted.contains(r) && GameFont.covers("?")) image(c, GameFont.label("?", 0xFFFFFF, 0), x, y, 44 * u, .5f, .5f, q);
+                if (hinted.contains(r) && GameFont.covers("?")) image(c, text("?", 44 * u, 0xFFFFFF, 0), x, y, 44 * u, .5f, .5f, q);
                 continue;
             }
             if (r == current) {
@@ -1728,7 +1738,7 @@ final class LevelHud {
             boolean seen = spoilers || known.contains(pipe[1].id);
             int[] far = {mix(own[0], PAPER, .6f), mix(own[1], PAPER, .5f), mix(own[2], PAPER, .5f)};
             if (seen) beyond(p, c, plan(pipe[1], s.extent.get(pipe[1]), far, cw * .5f, ch * .55f, 5 * u, 5 * u, 0, u, 5, u, s.usual, null, 0).image, true, images.get(pipe[0]), pixels.get(pipe[0]), middleX(m, pipe[0], w, u), middleY(m, pipe[0], h, u), u, dot, q);
-            else if (GameFont.covers("?")) beyond(p, c, GameFont.label("?", 0xFFFFFF, 0), false, images.get(pipe[0]), pixels.get(pipe[0]), middleX(m, pipe[0], w, u), middleY(m, pipe[0], h, u), u, dot, q);
+            else if (GameFont.covers("?")) beyond(p, c, text("?", 40 * u, 0xFFFFFF, 0), false, images.get(pipe[0]), pixels.get(pipe[0]), middleX(m, pipe[0], w, u), middleY(m, pipe[0], h, u), u, dot, q);
         }
         return p;
     }
@@ -2037,7 +2047,7 @@ final class LevelHud {
             }
             if (k.spot && k.n > 1) {
                 k.tall *= 1.25f;
-                k.count = text(Integer.toString(k.n), NIGHT, 0xFFFFFF);
+                k.count = text(Integer.toString(k.n), k.tall * .85f, NIGHT, 0xFFFFFF);
             }
         }
         signs(s, p, u);
@@ -2096,7 +2106,7 @@ final class LevelHud {
             boolean find = m.kind == LevelMap.FIND && spoilers && shown[m.colour == 'S' ? 1 : 2] && !state.flag(m.flag);
             if (!find && m.kind != LevelMap.SITE || m.y <= LOST || !m.matters(state) || sign(m.colour) == null) continue;
             Marker k = marker(s.art.get(sign(m.colour)), p.px(m.x), p.py(m.z), m.colour == 'S' ? PIN * u : tall, .5f, .5f);
-            if (find && again(k)) continue;
+            if (find && again(k, u)) continue;
             float least = Float.MAX_VALUE, x = Math.max(tall / 2, Math.min(p.image.getWidth() - tall / 2, k.x)), y = Math.max(tall / 2, Math.min(p.image.getHeight() - tall / 2, k.y));
             for (int turn = 0; turn < 5; turn++) {
                 float tryX = x + (turn == 3 ? -tall : turn == 4 ? tall : 0), tryY = y + (turn == 1 ? -tall : turn == 2 ? tall : 0), cost = turn;
@@ -2112,10 +2122,10 @@ final class LevelHud {
         }
     }
 
-    private boolean again(Marker k) {
+    private boolean again(Marker k, float u) {
         for (Marker o : markers)
             if (o.icon == k.icon && Math.hypot(o.x - k.x, o.y - k.y) < k.tall) {
-                o.count = text(Integer.toString(++o.n), 0xFFFFFF, 0);
+                o.count = text(Integer.toString(++o.n), 34 * u, 0xFFFFFF, 0);
                 return true;
             }
         return false;
@@ -2211,7 +2221,7 @@ final class LevelHud {
         for (LevelMap.Healing h : here.healing) if (h.fixed() && h.matters(state)) heal(s, p, g, h.x, h.y, h.z, was, u);
         for (int i = 0; i < crowd; i++) {
             Marker k = people.get(i);
-            k.count = k.n > 1 ? text(Integer.toString(k.n), 0xFFFFFF, 0) : null;
+            k.count = k.n > 1 ? text(Integer.toString(k.n), 34 * u, 0xFFFFFF, 0) : null;
         }
     }
 
@@ -2336,7 +2346,7 @@ final class LevelHud {
 
     private static Bitmap star(Scene s, LevelMap.Mark m, boolean got) { return s.art.get("GoalStar.0" + (got ? Math.max(0, STARS.indexOf(m.colour)) : 6)); }
 
-    private static Bitmap text(String text, int fill, int edge) { return GameFont.covers(text) ? GameFont.label(text, fill, edge) : null; }
+    private static Bitmap text(String text, float tall, int fill, int edge) { return GameFont.covers(text) ? GameFont.label(text, fill, edge, tall / GameFont.cellHeight()) : null; }
 
     private Stamp stamp(Bitmap b, float x, float y, float tall, float ax, Paint p) {
         Stamp t = new Stamp();
@@ -2461,8 +2471,13 @@ final class LevelHud {
             int[] n = k.getValue();
             if (n == spots) stampSpot(s, (left + 48) * u, y * u, gap * .62f * u);
             else stamp(s.art.get(k.getKey()), (left + 48) * u, y * u, gap * .95f * u, .5f, paint);
-            Bitmap b = text(n[0] + "/" + n[1], 0xFFFFFF, 0);
-            if (b != null) stamp(b, (left + 82) * u, y * u, tall(Math.min(50, .95f * gap) * u, wide * u, b), 0, paint);
+            String words = n[0] + "/" + n[1];
+            float most = Math.min(50, .95f * gap) * u;
+            Bitmap b = text(words, most, 0xFFFFFF, 0);
+            if (b != null) {
+                float high = tall(most, wide * u, b);
+                stamp(text(words, high, 0xFFFFFF, 0), (left + 82) * u, y * u, high, 0, paint);
+            }
             y += gap;
         }
         if (!card) return;

@@ -56,11 +56,12 @@ struct Label {
     float inset = 0;
 };
 
-Label label(const std::string& words, uint32_t fill, uint32_t edge, Face face = kTitle) {
+Label label(const std::string& words, float high, uint32_t fill, uint32_t edge, Face face = kTitle) {
     static Canvas scratch;
     const std::u32string s = wide(words);
     scratch.begin(4096, 4096);
-    font(face, s).draw(scratch, s, 512, 512, 64, 0xFF000000 | fill, 0xFF000000 | edge, 0);
+    const Font& f = font(face, s);
+    f.draw(scratch, s, 512, 512, high / f.height(1), 0xFF000000 | fill, 0xFF000000 | edge, 0);
     if (scratch.batches().empty() || scratch.batches()[0].vertices.empty()) return {};
     const Batch& b = scratch.batches()[0];
     return {b.image, (512 - b.vertices[0].x) / (b.vertices[2].y - b.vertices[0].y)};
@@ -354,29 +355,32 @@ void Page::enter(std::shared_ptr<Scene> s) {
         hud.seen_of = course;
         hud.seen = hud.state.flag(scene->map.visited) ? hud.source.seen(course) : std::set<std::string>{};
     }
-    const Label whole = label(scene->map.name, kBrown, kBrown, kTextLight);
+    const auto words = [&](const std::string& part, float high) { return label(part, high, kBrown, kBrown, kTextLight); };
+    const Label whole = words(scene->map.name, 62 * unit);
     if (whole.image) {
         const float x = (kMargin + at.title() / 2) * unit, y = (kMargin + kTitleTall / 2 - 9) * unit, space = (at.title() - 74) * unit;
         const auto tall = [&](float most, const Label& l) { return l.image ? std::min(most, space * l.image->h / l.image->w) : 0; };
         const float one = tall(62 * unit, whole);
         float two = one * 1.15f;
-        Label first, second;
+        std::string first, second;
         const std::string& n = scene->map.name;
         for (size_t i = 1; i + 1 < n.size(); i++) {
             const size_t skip = n[i] == ' ' ? 1 : n.compare(i, 3, "\u3000") == 0 ? 3 : 0;
             if (!skip || i + skip >= n.size()) continue;
-            const Label a = label(n.substr(0, i), kBrown, kBrown, kTextLight), b = label(n.substr(i + skip), kBrown, kBrown, kTextLight);
-            const float t = std::min(tall(50 * unit, a), tall(50 * unit, b));
+            const std::string a = n.substr(0, i), b = n.substr(i + skip);
+            const float t = std::min(tall(50 * unit, words(a, 50 * unit)), tall(50 * unit, words(b, 50 * unit)));
             if (t <= two) continue;
             two = t;
             first = a;
             second = b;
         }
-        const auto put = [&](const Label& l, float high, float cy) {
+        const auto put = [&](const std::string& part, float high, float cy) {
+            const Label l = words(part, high);
+            if (!l.image) return;
             const float wide = high * l.image->w / l.image->h;
             name.push_back({l.image, {}, {x - whole.inset / 2 * high - wide / 2, cy - high / 2, wide, high}});
         };
-        if (!first.image) put(whole, one, y);
+        if (first.empty()) put(n, one, y);
         else {
             put(first, two, y - two * .42f);
             put(second, two, y + two * .42f);
@@ -488,7 +492,7 @@ void Page::plans() {
     const auto self = shared_from_this();
     hud.run(
         self,
-        [self, s = scene, from = overview(), r = here, seen, all = hud.source.all, mark = label("?", 0xFFFFFF, 0).image, k]() -> std::function<void()> {
+        [self, s = scene, from = overview(), r = here, seen, all = hud.source.all, mark = label("?", 44 * unit, 0xFFFFFF, 0).image, k]() -> std::function<void()> {
             auto p = std::make_shared<const Plan>(level_plan::overview(from, r, seen, all, mark));
             return [self, p, k] {
                 if (k == self->level_key) self->level = p;
@@ -614,6 +618,8 @@ ImagePtr Page::looking(const ImagePtr& b, Look look) const {
     return made;
 }
 
+float count_tall(const Marker& k, float unit) { return k.spot ? k.tall * .85f : 34 * unit; }
+
 Marker marker(const ImagePtr& icon, float x, float y, float tall, float ax = .5f, float ay = .5f) {
     Marker k;
     k.icon = icon;
@@ -721,7 +727,7 @@ void Page::mark() {
         }
         if (k.spot && k.n > 1) {
             k.tall *= 1.25f;
-            k.count = label(std::to_string(k.n), kNight, 0xFFFFFF).image;
+            k.count = label(std::to_string(k.n), count_tall(k, unit), kNight, 0xFFFFFF).image;
         }
     }
     signs(p);
@@ -807,7 +813,7 @@ void Page::signs(const Plan& p) {
 bool Page::again(const Marker& k) {
     for (Marker& o : markers)
         if (o.icon == k.icon && std::hypot(o.x - k.x, o.y - k.y) < k.tall) {
-            o.count = label(std::to_string(++o.n), 0xFFFFFF, 0).image;
+            o.count = label(std::to_string(++o.n), count_tall(o, unit), 0xFFFFFF, 0).image;
             return true;
         }
     return false;
@@ -844,7 +850,7 @@ void Page::crowd() {
     }
     for (const lm::Healing& h : here->map->healing)
         if (h.at[1] > kNowhere && always(now, h.when)) heal(h.at[0], h.at[1], h.at[2]);
-    for (size_t i = 0; i < people_shown; i++) people[i].count = people[i].n > 1 ? label(std::to_string(people[i].n), 0xFFFFFF, 0).image : nullptr;
+    for (size_t i = 0; i < people_shown; i++) people[i].count = people[i].n > 1 ? label(std::to_string(people[i].n), count_tall(people[i], unit), 0xFFFFFF, 0).image : nullptr;
 }
 
 void Page::stand_there(const Plan& p, const Storeys& g, const ImagePtr& b, float wx, float wy, float wz, float tall, float left, float up, int was) {
@@ -938,7 +944,7 @@ void Page::show(Canvas& c, const Marker& k, float ox, float oy) const {
     }
     put(b, x, y, k.tall, k.strength);
     if (!k.count) return;
-    const float tall = k.spot ? k.tall * .85f : 34 * unit, wide = tall * k.count->w / k.count->h, cx = k.spot ? x : x + 20 * unit, cy = k.spot ? y : y + 17 * unit;
+    const float tall = count_tall(k, unit), wide = tall * k.count->w / k.count->h, cx = k.spot ? x : x + 20 * unit, cy = k.spot ? y : y + 17 * unit;
     c.image(k.count, {cx - wide / 2, cy - tall / 2, wide, tall}, faded(k.strength));
 }
 
@@ -1139,8 +1145,12 @@ void Page::stamp_counters() {
     for (const Count& n : rows) {
         if (n.icon == kSpot) stamp_rimmed(icon(kSpot), (left + 48) * u, y * u, gap * .62f * u);
         else stamp(icon(n.icon), (left + 48) * u, y * u, gap * .95f * u);
-        if (const ImagePtr b = label(std::to_string(n.got) + "/" + std::to_string(n.all), 0xFFFFFF, 0).image)
-            stamp(b, (left + 82) * u, y * u, std::min(std::min(50.0f, .95f * gap) * u, wide * u * b->h / b->w), 0);
+        const auto words = [&](float high) { return label(std::to_string(n.got) + "/" + std::to_string(n.all), high, 0xFFFFFF, 0).image; };
+        const float most = std::min(50.0f, .95f * gap) * u;
+        if (const ImagePtr b = words(most)) {
+            const float high = std::min(most, wide * u * b->h / b->w);
+            stamp(words(high), (left + 82) * u, y * u, high, 0);
+        }
         y += gap;
     }
     if (!card) return;

@@ -1,6 +1,7 @@
 #include "font.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -22,7 +23,7 @@
 namespace ui {
 namespace {
 
-constexpr size_t kKeptLines = 256;
+constexpr size_t kKeptLines = 256, kKeptPixels = 16 << 20;
 constexpr int kShadowPad = 5;
 constexpr const char* kGameFonts[] = {"mario", "pop", "popL", "popO"};
 constexpr const char* kJapanese = "jp";
@@ -31,7 +32,7 @@ using Pixels = std::vector<uint8_t>;
 
 struct Mask {
     int w = 0, h = 0, left = 0, pad = 0;
-    Pixels letter, edge;
+    Pixels letter, edge, shade;
 };
 
 struct Drawn {
@@ -60,26 +61,27 @@ Pixels shadow(const Pixels& alpha, int w, int h) {
     return s;
 }
 
-Drawn coloured(const Mask& m, Color fill, Color edge, int style) {
-    const Pixels shade = style & kShadow ? shadow(m.edge, m.w, m.h) : Pixels(m.edge.size());
+Drawn coloured(const Mask& m, Color fill, Color edge) {
     Pixels out(m.edge.size() * 4);
     for (size_t i = 0; i < m.edge.size(); i++) {
         const int t = m.letter[i], a = m.edge[i];
+        if (!a && (m.shade.empty() || !m.shade[i])) continue;
         for (int c = 0; c < 3; c++) {
             const int o = edge >> (16 - 8 * c) & 0xFF, f = fill >> (16 - 8 * c) & 0xFF;
             out[i * 4 + c] = (uint8_t)((o + (f - o) * t / 255) * a / 255);
         }
-        out[i * 4 + 3] = (uint8_t)(a + shade[i] * (255 - a) / 255);
+        out[i * 4 + 3] = (uint8_t)(m.shade.empty() ? a : a + m.shade[i] * (255 - a) / 255);
     }
     return {std::make_shared<Image>(m.w, m.h, std::move(out)), m.left, m.pad};
 }
 
-Pixels grown(const Pixels& ink, int w, int h, int r) {
+Pixels grown(const Pixels& ink, int w, int h, float reach) {
     Pixels edge = ink;
-    if (r <= 0) return edge;
+    if (reach <= 0) return edge;
+    const int r = (int)std::ceil(reach);
     const int side = 2 * r + 1;
     std::vector<int> near((size_t)side * side);
-    for (int i = 0; i < side * side; i++) near[i] = (int)std::lround(256 * std::clamp(r + 0.5f - std::hypot((float)(i % side - r), (float)(i / side - r)), 0.0f, 1.0f));
+    for (int i = 0; i < side * side; i++) near[i] = (int)std::lround(256 * std::clamp(reach + 0.5f - std::hypot((float)(i % side - r), (float)(i / side - r)), 0.0f, 1.0f));
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
             const int v = ink[y * w + x];
@@ -98,17 +100,23 @@ Pixels grown(const Pixels& ink, int w, int h, int r) {
 class Lines {
 public:
     template <class Make>
-    const Drawn& get(const std::u32string& s, int size, Color fill, Color edge, int style, Make make) const {
+    const Drawn& get(const std::u32string& s, float size, Color fill, Color edge, int style, Make make) const {
         std::string key((const char*)s.data(), s.size() * sizeof(char32_t));
-        for (uint32_t v : {(uint32_t)size, fill, edge, (uint32_t)style}) key.append((const char*)&v, sizeof v);
+        for (uint32_t v : {std::bit_cast<uint32_t>(size), fill, edge, (uint32_t)style}) key.append((const char*)&v, sizeof v);
         const auto it = kept_.find(key);
         if (it != kept_.end()) return it->second;
-        if (kept_.size() >= kKeptLines) kept_.clear();
-        return kept_[key] = coloured(make(), fill, edge, style);
+        if (kept_.size() >= kKeptLines || pixels_ >= kKeptPixels) {
+            kept_.clear();
+            pixels_ = 0;
+        }
+        const Drawn& d = kept_[key] = coloured(make(), fill, edge);
+        pixels_ += (size_t)d.image->w * d.image->h;
+        return d;
     }
 
 private:
     mutable std::unordered_map<std::string, Drawn> kept_;
+    mutable size_t pixels_ = 0;
 };
 
 class SystemFont final : public Font {
@@ -139,8 +147,12 @@ public:
 
     void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge, int style) const override {
         if (!ready() || s.empty()) return;
-        const int px = std::max(1, (int)std::lround(size * 4));
-        const Drawn& d = lines_.get(s, px, fill, edge, style, [&] { return mask(s, px / 4.0f, fill != edge); });
+        const float px = std::max(1.0f, std::round(size * 4)) / 4;
+        const Drawn& d = lines_.get(s, px, fill, edge, style, [&] {
+            Mask m = mask(s, px, fill != edge);
+            if (style & kShadow) m.shade = shadow(m.edge, m.w, m.h);
+            return m;
+        });
         canvas.image(d.image, {std::round(x) - d.left, std::round(y) - d.pad, (float)d.image->w, (float)d.image->h}, 0xFFFFFF | (fill & 0xFF000000));
     }
 
@@ -184,7 +196,7 @@ private:
             }
             at += advance(c) * k;
         }
-        m.edge = grown(ink, m.w, m.h, r);
+        m.edge = grown(ink, m.w, m.h, (float)r);
         m.letter = outlined ? std::move(ink) : Pixels(m.edge.size(), 255);
         return m;
     }
@@ -196,58 +208,33 @@ private:
     Lines lines_;
 };
 
-struct Sheets {
+struct Tile {
+    int x = 0, y = 0, w = 0, h = 0;
+    Pixels letter, edge;
+};
+
+struct Cells {
     struct Glyph {
-        int sheet = 0, x = 0, y = 0, left = 0, w = 0, advance = 0, ink0 = -1, ink1 = -1;
+        int index = 0, left = 0, advance = 0, ink0 = -1, ink1 = -1;
     };
-    int cell_w = 0, cell_h = 0, baseline = 0, sheet_w = 0, sheet_h = 0;
-    std::vector<Pixels> letter, edge;
+    int cell_w = 0, cell_h = 0, baseline = 0, planes = 0, top = 0, end = 0, outer = 0;
+    std::string data;
     std::unordered_map<char32_t, Glyph> glyphs;
 
-    bool sheet(const std::string& file, int i) {
-        std::ifstream in(file, std::ios::binary);
-        uint32_t size[2] = {};
-        Pixels px((size_t)sheet_w * sheet_h * 4);
-        if (!in.read((char*)size, 8) || (int)size[0] != sheet_w || (int)size[1] != sheet_h || !in.read((char*)px.data(), (std::streamsize)px.size())) return false;
-        letter[i].resize((size_t)sheet_w * sheet_h);
-        edge[i].resize((size_t)sheet_w * sheet_h);
-        for (int y = 0; y < sheet_h; y++)
-            for (int x = 0; x < sheet_w; x++) {
-                const size_t s = ((size_t)(sheet_h - 1 - y) * sheet_w + x) * 4, d = (size_t)y * sheet_w + x;
-                letter[i][d] = px[s];
-                edge[i][d] = px[s + 3];
-            }
-        return true;
-    }
+    size_t plane() const { return (size_t)cell_w * cell_h * 4; }
 
     bool load(const std::string& folder, const std::string& name) {
-        std::ifstream in(folder + "/" + name + ".txt");
+        std::ifstream in(folder + "/" + name + ".txt"), big(folder + "/" + name + ".cells", std::ios::binary);
         std::string word;
-        int cols = 0, rows = 0, n = 0;
-        if (!(in >> word >> cell_w >> cell_h >> baseline >> cols >> rows >> sheet_w >> sheet_h >> n) || cell_w < 1 || cell_h < 1 || cols < 1 || rows < 1 || n < 1 || n > 255 ||
-            sheet_w > 4096 || sheet_h > 4096 || cols * (cell_w + 1) > sheet_w || rows * (cell_h + 1) > sheet_h || baseline < 1 || baseline > cell_h)
+        int n = 0;
+        if (!(in >> word >> cell_w >> cell_h >> baseline >> n >> planes >> top >> end >> outer) || cell_w < 1 || cell_h < 1 || cell_w > 255 || cell_h > 255 || n < 1 || n > 0xFFFF || planes < 1 ||
+            planes > 2 || baseline < 1 || baseline > cell_h)
             return false;
-        letter.resize(n);
-        edge.resize(n);
-        for (int i = 0; i < n; i++)
-            if (!sheet(folder + "/" + name + "_" + std::to_string(i) + ".rgba", i)) return false;
+        data.assign(std::istreambuf_iterator<char>(big), {});
+        if (data.size() != plane() * planes * n) return false;
         uint32_t code;
-        int index;
-        for (Glyph g; in >> code >> index >> g.left >> g.w >> g.advance; g = {}) {
-            const int per = cols * rows, k = index % per;
-            g.sheet = index / per;
-            g.x = k % cols * (cell_w + 1) + 1;
-            g.y = k / cols * (cell_h + 1) + 1;
-            if (index < 0 || g.sheet >= n || g.w < 0 || g.w > cell_w || g.advance < 0 || g.advance > 4 * cell_w || g.y + cell_h > sheet_h || g.x + cell_w > sheet_w) continue;
-            for (int x = 0; x < cell_w; x++)
-                for (int y = 0; y < cell_h; y++)
-                    if (edge[g.sheet][(size_t)(g.y + y) * sheet_w + g.x + x]) {
-                        if (g.ink0 < 0) g.ink0 = x;
-                        g.ink1 = x;
-                        break;
-                    }
-            glyphs[code] = g;
-        }
+        for (Glyph g; in >> code >> g.index >> g.left >> g.advance >> g.ink0 >> g.ink1;)
+            if (g.index >= 0 && g.index < n && g.advance >= 0 && g.ink1 < cell_w) glyphs[code] = g;
         if (const auto space = glyphs.find(U' '); space != glyphs.end() && name != kJapanese) {
             const Glyph g = space->second;
             glyphs.emplace(U'\u00A0', g);
@@ -258,51 +245,83 @@ struct Sheets {
 
     bool has(char32_t c) const { return glyphs.count(c) != 0; }
 
-    struct Rows { int top = -1, end = 0, edge = -1; };
-    Rows rows() const {
-        const Glyph& g = glyphs.at(U'H');
-        Rows r;
-        for (int y = 0; y < cell_h; y++)
-            for (int x = 0; x < cell_w; x++) {
-                const size_t i = (size_t)(g.y + y) * sheet_w + g.x + x;
-                if (edge[g.sheet][i] > 127 && r.edge < 0) r.edge = y;
-                if (std::min(edge[g.sheet][i], letter[g.sheet][i]) <= 127) continue;
-                if (r.top < 0) r.top = y;
-                r.end = y + 1;
+    Tile tile(const Glyph& g, float left, float up, float k, float spare = 0) const {
+        Tile t;
+        if (g.ink0 < 0) return t;
+        const int around = (int)std::ceil(spare);
+        t.x = (int)std::floor(left + (g.ink0 - 1) * k) - around;
+        t.y = (int)std::floor(up - k) - around;
+        t.w = (int)std::ceil(left + (g.ink1 + 2) * k) + around - t.x;
+        t.h = (int)std::ceil(up + (cell_h + 1) * k) + around - t.y;
+        const int parts = k < 1 ? 2 : 1, w = 2 * cell_w, h = 2 * cell_h;
+        const float gain = std::max(1.0f, k * parts);
+        struct Near {
+            int at;
+            float part;
+        };
+        const auto near = [&](int from, int count, float origin) {
+            std::vector<Near> all((size_t)count * parts);
+            for (size_t i = 0; i < all.size(); i++) {
+                const float v = (from + (i + 0.5f) / parts - origin) / k * 2 - 0.5f;
+                all[i] = {(int)std::floor(v), v - std::floor(v)};
             }
-        return r;
-    }
-
-    float sample(const Glyph& g, float x, float y) const {
-        const int x0 = (int)std::floor(x), y0 = (int)std::floor(y);
-        float v = 0;
-        for (int j = 0; j < 2; j++)
-            for (int i = 0; i < 2; i++) {
-                const int px = x0 + i, py = y0 + j;
-                if (px < 0 || px >= cell_w || py < 0 || py >= cell_h) continue;
-                v += (i ? x - x0 : x0 + 1 - x) * (j ? y - y0 : y0 + 1 - y) * edge[g.sheet][(size_t)(g.y + py) * sheet_w + g.x + px];
+            return all;
+        };
+        const std::vector<Near> across = near(t.x, t.w, left), down = near(t.y, t.h, up);
+        const size_t wide = across.size();
+        std::vector<float> rows(3 * wide), sum(t.w);
+        for (int p = 0; p < planes; p++) {
+            const uint8_t* from = (const uint8_t*)data.data() + (g.index * (size_t)planes + p) * plane();
+            Pixels& to = p + 1 < planes ? t.letter : t.edge;
+            to.resize((size_t)t.w * t.h);
+            int held[2] = {-2, -2};
+            const auto row = [&](int y) {
+                if (y < 0 || y >= h) return &rows[2 * wide];
+                float* out = &rows[(y & 1) * wide];
+                if (held[y & 1] == y) return out;
+                held[y & 1] = y;
+                const uint8_t* line = from + (size_t)y * w;
+                for (size_t i = 0; i < wide; i++) {
+                    const Near& n = across[i];
+                    out[i] = (n.at >= 0 && n.at < w ? line[n.at] * (1 - n.part) : 0) + (n.at >= -1 && n.at + 1 < w ? line[n.at + 1] * n.part : 0);
+                }
+                return out;
+            };
+            for (int y = 0; y < t.h; y++) {
+                std::fill(sum.begin(), sum.end(), 0.0f);
+                for (int j = y * parts; j < (y + 1) * parts; j++) {
+                    if (down[j].at < -1 || down[j].at >= h) continue;
+                    const float *a = row(down[j].at), *b = row(down[j].at + 1), part = down[j].part;
+                    for (int i = 0; i < parts; i++)
+                        for (int x = 0; x < t.w; x++) {
+                            const float v = a[x * parts + i] + (b[x * parts + i] - a[x * parts + i]) * part;
+                            sum[x] += std::min(255.0f, std::max(0.0f, (v - 127.5f) * gain + 127.5f));
+                        }
+                }
+                uint8_t* out = &to[(size_t)y * t.w];
+                for (int x = 0; x < t.w; x++) out[x] = (uint8_t)(sum[x] / (float)(parts * parts) + 0.5f);
             }
-        return v;
+        }
+        if (planes == 1) t.letter.assign(t.edge.size(), 255);
+        return t;
     }
 };
 
 class GameFont final : public Font {
 public:
-    explicit GameFont(Sheets own) : own_(std::move(own)) {}
+    explicit GameFont(std::shared_ptr<const Cells> own) : own_(std::move(own)) {}
 
-    void japanese(const std::shared_ptr<const Sheets>& jp, const Sheets& pop) {
-        if (!own_.has(U'H') || !jp || !jp->has(U'H') || !pop.has(U'H')) return;
-        const Sheets::Rows h = own_.rows(), j = jp->rows(), base = pop.rows();
-        if (base.end <= base.top) return;
+    void japanese(const std::shared_ptr<const Cells>& jp, const Cells& pop) {
+        if (!own_->has(U'H') || !jp->has(U'H') || !pop.has(U'H') || pop.end <= pop.top) return;
         jp_ = jp;
-        zoom_ = (float)(h.end - h.top) / (float)(base.end - base.top);
-        rim_ = std::max(0, h.top - h.edge);
-        shift_ = h.end - (int)std::lround(j.end * zoom_);
+        zoom_ = (float)(own_->end - own_->top) / (float)(pop.end - pop.top);
+        rim_ = std::max(0, own_->top - own_->outer);
+        shift_ = own_->end - (int)std::lround(jp->end * zoom_);
     }
 
     bool covers(const std::u32string& s) const override {
-        return std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || own_.has(c); }) ||
-               (jp_ && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || jp_->has(c) || own_.has(c); }));
+        return std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || own_->has(c); }) ||
+               (jp_ && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || jp_->has(c) || own_->has(c); }));
     }
 
     float width(const std::u32string& s, float size) const override {
@@ -312,64 +331,58 @@ public:
         return w * scale(size);
     }
 
-    float height(float size) const override { return own_.cell_h * scale(size); }
+    float height(float size) const override { return own_->cell_h * scale(size); }
 
     void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge, int style) const override {
-        if (s.empty()) return;
         const float k = scale(size);
-        const Drawn& d = lines_.get(s, 0, fill, edge, style, [&] { return mask(s, style); });
-        canvas.image(d.image, {x - d.left * k, y - d.pad * k, d.image->w * k, d.image->h * k}, 0xFFFFFF | (fill & 0xFF000000));
+        if (s.empty() || !(k > 0)) return;
+        const Drawn& d = lines_.get(s, k, fill, edge, style, [&] { return mask(s, style, k); });
+        canvas.image(d.image, {std::round(x - d.left * k), std::round(y - d.pad * k), (float)d.image->w, (float)d.image->h}, 0xFFFFFF | (fill & 0xFF000000));
     }
 
 private:
     struct Placed {
-        int left = 0, w = 0, advance = 0, ink0 = -1, ink1 = -1;
-        const Sheets::Glyph* from = nullptr;
+        int left = 0, advance = 0, ink0 = -1, ink1 = -1;
+        const Cells::Glyph* from = nullptr;
         bool jp = false;
     };
 
-    float scale(float size) const { return size * 0.95f / own_.baseline; }
+    float scale(float size) const { return size * 0.95f / own_->baseline; }
 
     bool mixed(const std::u32string& s) const {
-        return jp_ && !std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || own_.has(c); });
+        return jp_ && !std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || own_->has(c); });
     }
 
     Placed glyph(char32_t c, bool jp) const {
         Placed p;
         if (jp && jp_->has(c)) {
-            const Sheets::Glyph& g = jp_->glyphs.at(c);
+            const Cells::Glyph& g = jp_->glyphs.at(c);
             p.from = &g;
             p.jp = true;
             p.advance = (int)std::lround(g.advance * zoom_);
             if (g.ink0 >= 0) {
                 p.left = (int)std::lround((g.left + g.ink0) * zoom_) - rim_;
-                p.w = (int)std::ceil((g.ink1 + 1 - g.ink0) * zoom_) + 2 * rim_;
                 p.ink0 = 0;
-                p.ink1 = p.w - 1;
+                p.ink1 = (int)std::ceil((g.ink1 + 1 - g.ink0) * zoom_) + 2 * rim_ - 1;
             }
             return p;
         }
-        const auto it = own_.glyphs.find(c);
-        if (it == own_.glyphs.end()) return p;
-        const Sheets::Glyph& g = it->second;
-        p = {g.left, own_.cell_w, g.advance, g.ink0, g.ink1, &g, false};
-        return p;
+        const auto it = own_->glyphs.find(c);
+        if (it == own_->glyphs.end()) return p;
+        const Cells::Glyph& g = it->second;
+        return {g.left, g.advance, g.ink0, g.ink1, &g, false};
     }
 
-    std::pair<Pixels, Pixels> zoomed(const Placed& p) const {
-        const int w = p.w, h = own_.cell_h;
-        Pixels ink((size_t)w * h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                const float v = jp_->sample(*p.from, p.from->ink0 + (x - rim_ + 0.5f) / zoom_ - 0.5f, (y - shift_ + 0.5f) / zoom_ - 0.5f);
-                ink[(size_t)y * w + x] = (uint8_t)std::lround(std::clamp((v - 110) * zoom_ + 110, 0.0f, 255.0f));
-            }
-        Pixels edge = grown(ink, w, h, rim_);
-        if (!rim_) std::fill(ink.begin(), ink.end(), 255);
-        return {std::move(ink), std::move(edge)};
+    Tile tile(const Placed& p, int x, int pad, float k) const {
+        if (!p.jp) return own_->tile(*p.from, (float)(x + p.left) * k, (float)pad * k, k);
+        Tile t = jp_->tile(*p.from, ((float)(x + p.left + rim_) - p.from->ink0 * zoom_) * k, (float)(pad + shift_) * k, k * zoom_, rim_ * k);
+        if (!rim_) return t;
+        t.letter = t.edge;
+        t.edge = grown(t.letter, t.w, t.h, (rim_ - 0.5f) * k + 0.5f);
+        return t;
     }
 
-    Mask mask(const std::u32string& s, int style) const {
+    Mask mask(const std::u32string& s, int style, float k) const {
         const bool jp = mixed(s);
         const int pad = style & kShadow ? kShadowPad : 0, bold = style & kBold ? 1 : 0;
         int x = 0, lo = 0, hi = 0;
@@ -382,37 +395,49 @@ private:
             x += g.advance;
         }
         Mask m;
-        m.left = std::max(own_.cell_w / 3 + 2, 2 - lo) + pad;
+        m.left = std::max(own_->cell_w / 3 + 2, 2 - lo) + pad;
         m.pad = pad;
-        m.w = std::max(m.left + x, m.left + hi + 3) + pad;
-        m.h = own_.cell_h + 2 * pad;
+        const int wide = std::max(m.left + x, m.left + hi + 3) + pad, high = own_->cell_h + 2 * pad, thick = bold ? std::max(1, (int)std::lround(k)) : 0;
+        m.w = std::max(1, (int)std::ceil(wide * k));
+        m.h = std::max(1, (int)std::ceil(high * k));
         m.letter.resize((size_t)m.w * m.h);
         m.edge.resize((size_t)m.w * m.h);
         x = m.left;
         for (char32_t c : s) {
             const Placed g = glyph(c, jp);
-            if (g.from && g.w > 0) {
-                std::pair<Pixels, Pixels> own;
-                if (g.jp) own = zoomed(g);
-                const Pixels &letter = g.jp ? own.first : own_.letter[g.from->sheet], &edge = g.jp ? own.second : own_.edge[g.from->sheet];
-                const size_t row = g.jp ? g.w : own_.sheet_w, at = g.jp ? 0 : g.from->y * row + g.from->x;
-                for (int y = 0; y < own_.cell_h; y++)
-                    for (int gx = 0; gx < g.w; gx++)
-                        for (int b = 0; b <= bold; b++) {
-                            const int dx = x + g.left + gx + b;
-                            if (dx < 0 || dx >= m.w) continue;
-                            const size_t src = at + y * row + gx, dst = (size_t)(pad + y) * m.w + dx;
-                            m.letter[dst] = std::max(m.letter[dst], letter[src]);
-                            m.edge[dst] = std::max(m.edge[dst], edge[src]);
-                        }
+            if (g.ink0 >= 0) {
+                const Tile t = tile(g, x, pad, k);
+                for (int b = 0; b <= thick; b++)
+                    for (int ty = std::max(0, -t.y); ty < t.h && ty + t.y < m.h; ty++) {
+                        const int from = std::max(0, -t.x - b), to = std::min(t.w, m.w - t.x - b);
+                        const ptrdiff_t src = (ptrdiff_t)ty * t.w, dst = (ptrdiff_t)(ty + t.y) * m.w + t.x + b;
+                        const auto lay = [&](Pixels& all, const Pixels& one) {
+                            for (int tx = from; tx < to; tx++) all[dst + tx] = std::max(all[dst + tx], one[src + tx]);
+                        };
+                        lay(m.letter, t.letter);
+                        lay(m.edge, t.edge);
+                    }
             }
             x += g.advance;
         }
+        if (pad) m.shade = shade(k == 1 ? m : mask(s, style, 1), m.w, m.h, k);
         return m;
     }
 
-    Sheets own_;
-    std::shared_ptr<const Sheets> jp_;
+    static Pixels shade(const Mask& one, int w, int h, float k) {
+        const Pixels soft = shadow(one.edge, one.w, one.h);
+        Pixels out((size_t)w * h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const float fx = std::clamp((x + 0.5f) / k - 0.5f, 0.0f, one.w - 1.0f), fy = std::clamp((y + 0.5f) / k - 0.5f, 0.0f, one.h - 1.0f);
+                const int x0 = (int)fx, y0 = (int)fy, x1 = std::min(x0 + 1, one.w - 1), y1 = std::min(y0 + 1, one.h - 1);
+                const float a = soft[(size_t)y0 * one.w + x0] * (1 - fx + x0) + soft[(size_t)y0 * one.w + x1] * (fx - x0), b = soft[(size_t)y1 * one.w + x0] * (1 - fx + x0) + soft[(size_t)y1 * one.w + x1] * (fx - x0);
+                out[(size_t)y * w + x] = (uint8_t)std::lround(a + (b - a) * (fy - y0));
+            }
+        return out;
+    }
+
+    std::shared_ptr<const Cells> own_, jp_;
     float zoom_ = 1;
     int rim_ = 0, shift_ = 0;
     Lines lines_;
@@ -463,15 +488,14 @@ bool use_system_font(const std::string& file, int index, const std::u32string& n
 
 void use_game_fonts(const std::string& folder) {
     for (auto& f : g_game) f.reset();
-    std::vector<Sheets> all(std::size(kGameFonts));
-    auto jp = std::make_shared<Sheets>();
+    std::shared_ptr<Cells> all[std::size(kGameFonts)];
+    for (size_t i = 0; i < std::size(all); i++)
+        if (!(all[i] = std::make_shared<Cells>())->load(folder, kGameFonts[i])) return;
+    const auto jp = std::make_shared<Cells>();
     const bool japanese = jp->load(folder, kJapanese);
-    for (size_t i = 0; i < all.size(); i++)
-        if (!all[i].load(folder, kGameFonts[i])) return;
-    const Sheets pop = all[1];
-    for (size_t i = 0; i < all.size(); i++) {
-        g_game[i] = std::make_unique<GameFont>(std::move(all[i]));
-        if (japanese) g_game[i]->japanese(jp, pop);
+    for (size_t i = 0; i < std::size(all); i++) {
+        g_game[i] = std::make_unique<GameFont>(all[i]);
+        if (japanese) g_game[i]->japanese(jp, *all[1]);
     }
 }
 

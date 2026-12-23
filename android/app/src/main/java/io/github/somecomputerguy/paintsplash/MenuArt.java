@@ -372,10 +372,9 @@ final class MenuArt {
         int layer = alpha < 255 ? canvas.saveLayerAlpha(box.left, box.top, box.right, box.bottom, alpha) : canvas.save();
         art.setAlpha(255);
         GameUi.drawPill(canvas, plate, box);
-        Bitmap t = GameFont.label(text, 0xFFFFFFFF, GameUi.STRIP_EDGE);
         float s = Math.min(box.height() * 0.62f / GameFont.cellHeight(), (box.width() - box.height() * 0.6f) / GameFont.width(text));
-        float x = box.centerX() - (GameFont.width(text) / 2 + GameFont.labelLeft(text)) * s, y = box.centerY() - t.getHeight() * s / 2;
-        canvas.drawBitmap(t, null, new RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
+        float x = box.centerX() - (GameFont.width(text) / 2 + GameFont.labelLeft(text)) * s, y = box.centerY() - GameFont.cellHeight() * s / 2;
+        GameFont.draw(canvas, GameFont.label(text, 0xFFFFFFFF, GameUi.STRIP_EDGE, s), x, y, art);
         canvas.restoreToCount(layer);
     }
 
@@ -392,13 +391,12 @@ final class MenuArt {
         GameFont.Font f = usable(GameFont.get(GameFont.POP), text);
         float th = at.height() * 0.42f;
         if (f != null) {
-            Bitmap t = GameFont.label(f, text, LABEL, LABEL, 0);
             int[] tb = GameFont.box(f, text, 0);
             float s = th / f.cellH, tw = (tb[0] - tb[2]) * s;
-            float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - t.getHeight() * s / 2;
+            float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - th / 2;
             int was = art.getAlpha();
             art.setAlpha(alpha);
-            canvas.drawBitmap(t, null, new RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
+            GameFont.draw(canvas, GameFont.label(f, text, LABEL, LABEL, 0, s), x, y, art);
             art.setAlpha(was);
             return;
         }

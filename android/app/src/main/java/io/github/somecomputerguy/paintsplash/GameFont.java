@@ -1,17 +1,19 @@
 package io.github.somecomputerguy.paintsplash;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 
 import java.io.BufferedReader;
-import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,20 +25,25 @@ final class GameFont {
     static final String FONT = "mario", POP = "pop", POP_L = "popL", POP_O = "popO", JP = "jp";
     static final String[] FONTS = {FONT, POP, POP_L, POP_O, JP};
     static final int SHADOW = 1, BOLD = 2;
-    private static final int VERSION = 4, PAD = 5;
+    private static final int VERSION = 5, PAD = 5;
 
     static final class Glyph {
-        int sheet, x, y, left, w, advance, ink0 = -1, ink1 = -1;
+        int index, left, advance, ink0 = -1, ink1 = -1;
         Glyph jp;
     }
 
     static final class Font {
-        int cellW, cellH, baseline, sheetW, sheetH;
-        byte[][] letter, edge;
+        int cellW, cellH, baseline, planes, top, end, outer;
+        ByteBuffer cells;
         final Map<Character, Glyph> glyphs = new HashMap<>();
         Font japanese, jp;
         float zoom;
         int rim, shift;
+    }
+
+    private static final class Tile {
+        int x, y, w, h;
+        byte[] letter, edge;
     }
 
     private static Font font;
@@ -125,31 +132,26 @@ final class GameFont {
             f.cellW = Integer.parseInt(cell[1]);
             f.cellH = Integer.parseInt(cell[2]);
             f.baseline = Integer.parseInt(cell[3]);
-            int cols = Integer.parseInt(cell[4]), rows = Integer.parseInt(cell[5]), n = Integer.parseInt(cell[8]);
-            f.sheetW = Integer.parseInt(cell[6]);
-            f.sheetH = Integer.parseInt(cell[7]);
-            if (f.cellW < 1 || f.cellH < 1 || cols < 1 || rows < 1 || n < 1 || n > 255 || f.sheetW > 4096 || f.sheetH > 4096
-                    || cols * (f.cellW + 1) > f.sheetW || rows * (f.cellH + 1) > f.sheetH) return null;
-            f.letter = new byte[n][];
-            f.edge = new byte[n][];
-            for (int i = 0; i < n; i++)
-                if (!loadSheet(f, i, new File(dir, name + "_" + i + ".rgba"))) return null;
+            int n = Integer.parseInt(cell[4]);
+            f.planes = Integer.parseInt(cell[5]);
+            f.top = Integer.parseInt(cell[6]);
+            f.end = Integer.parseInt(cell[7]);
+            f.outer = Integer.parseInt(cell[8]);
+            if (f.cellW < 1 || f.cellH < 1 || f.cellW > 255 || f.cellH > 255 || n < 1 || n > 0xFFFF || f.planes < 1 || f.planes > 2) return null;
+            try (FileInputStream in = new FileInputStream(new File(dir, name + ".cells")); FileChannel c = in.getChannel()) {
+                if (c.size() != (long) plane(f) * f.planes * n) return null;
+                f.cells = c.map(FileChannel.MapMode.READ_ONLY, 0, c.size());
+            }
             String line;
             while ((line = r.readLine()) != null) {
                 String[] v = line.split(" ");
-                int index = Integer.parseInt(v[1]), per = cols * rows, k = index % per;
                 Glyph g = new Glyph();
-                g.sheet = index / per;
-                g.x = (k % cols) * (f.cellW + 1) + 1;
-                g.y = (k / cols) * (f.cellH + 1) + 1;
+                g.index = Integer.parseInt(v[1]);
                 g.left = Integer.parseInt(v[2]);
-                g.w = Integer.parseInt(v[3]);
-                g.advance = Integer.parseInt(v[4]);
-                if (index >= 0 && g.sheet < n && g.w >= 0 && g.w <= f.cellW && g.advance >= 0 && g.advance <= 4 * f.cellW
-                        && g.y + f.cellH <= f.sheetH && g.x + f.cellW <= f.sheetW) {
-                    ink(f, g);
-                    f.glyphs.put((char) Integer.parseInt(v[0]), g);
-                }
+                g.advance = Integer.parseInt(v[3]);
+                g.ink0 = Integer.parseInt(v[4]);
+                g.ink1 = Integer.parseInt(v[5]);
+                if (g.index >= 0 && g.index < n && g.advance >= 0 && g.ink1 < f.cellW) f.glyphs.put((char) Integer.parseInt(v[0]), g);
             }
             Glyph space = f.glyphs.get(' ');
             if (space != null && !name.equals(JP)) for (char c : new char[] {'\u00a0', '\u202f'}) f.glyphs.putIfAbsent(c, space);
@@ -159,31 +161,20 @@ final class GameFont {
         }
     }
 
-    private static void ink(Font f, Glyph g) {
-        for (int x = 0; x < f.cellW; x++)
-            for (int y = 0; y < f.cellH; y++)
-                if (f.edge[g.sheet][(g.y + y) * f.sheetW + g.x + x] != 0) {
-                    if (g.ink0 < 0) g.ink0 = x;
-                    g.ink1 = x;
-                    break;
-                }
-    }
+    private static int plane(Font f) { return f.cellW * f.cellH * 4; }
 
     static Font japanese(Font f, Font jp, Font pop) {
-        if (jp == null || pop == null || !covers(f, "H") || !covers(jp, "H") || !covers(pop, "H")) return null;
-        int[] h = rows(f), own = rows(jp), base = rows(pop);
+        if (jp == null || pop == null || !covers(f, "H") || !covers(jp, "H") || !covers(pop, "H") || pop.end <= pop.top) return null;
         Font j = new Font();
         j.cellW = f.cellW;
         j.cellH = f.cellH;
         j.baseline = f.baseline;
-        j.sheetW = f.sheetW;
-        j.sheetH = f.sheetH;
-        j.letter = f.letter;
-        j.edge = f.edge;
+        j.planes = f.planes;
+        j.cells = f.cells;
         j.jp = jp;
-        j.zoom = (h[1] - h[0]) / (float) (base[1] - base[0]);
-        j.rim = h[0] - h[2];
-        j.shift = h[1] - Math.round(own[1] * j.zoom);
+        j.zoom = (f.end - f.top) / (float) (pop.end - pop.top);
+        j.rim = f.top - f.outer;
+        j.shift = f.end - Math.round(jp.end * j.zoom);
         j.glyphs.putAll(f.glyphs);
         for (Map.Entry<Character, Glyph> e : jp.glyphs.entrySet()) {
             Glyph from = e.getValue(), g = new Glyph();
@@ -191,43 +182,87 @@ final class GameFont {
             g.advance = Math.round(from.advance * j.zoom);
             if (from.ink0 >= 0) {
                 g.left = Math.round((from.left + from.ink0) * j.zoom) - j.rim;
-                g.w = (int) Math.ceil((from.ink1 + 1 - from.ink0) * j.zoom) + 2 * j.rim;
                 g.ink0 = 0;
-                g.ink1 = g.w - 1;
+                g.ink1 = (int) Math.ceil((from.ink1 + 1 - from.ink0) * j.zoom) + 2 * j.rim - 1;
             }
             j.glyphs.put(e.getKey(), g);
         }
         return j;
     }
 
-    private static int[] rows(Font f) {
-        Glyph g = f.glyphs.get('H');
-        int top = -1, end = 0, edge = -1;
-        for (int y = 0; y < f.cellH; y++)
-            for (int x = 0; x < f.cellW; x++) {
-                int i = (g.y + y) * f.sheetW + g.x + x, e = f.edge[g.sheet][i] & 0xFF;
-                if (e > 127 && edge < 0) edge = y;
-                if (Math.min(e, f.letter[g.sheet][i] & 0xFF) <= 127) continue;
-                if (top < 0) top = y;
-                end = y + 1;
-            }
-        return new int[] {top, end, edge};
+    private static Tile tile(Font f, Glyph g, int x, int pad, float k) {
+        if (g.jp == null) return tile(f, g, (x + g.left) * k, pad * k, k, 0);
+        Tile t = tile(f.jp, g.jp, (x + g.left + f.rim - g.jp.ink0 * f.zoom) * k, (pad + f.shift) * k, k * f.zoom, f.rim * k);
+        if (f.rim == 0) return t;
+        t.letter = t.edge;
+        t.edge = grown(t.letter, t.w, t.h, (f.rim - 0.5f) * k + 0.5f);
+        return t;
     }
 
-    private static byte[][] zoomed(Font f, Glyph g) {
-        int w = g.w, h = f.cellH, r = f.rim;
-        byte[] ink = new byte[w * h];
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-                ink[y * w + x] = (byte) crisp(f.zoom, sample(f.jp, g.jp, g.jp.ink0 + (x - r + 0.5f) / f.zoom - 0.5f, (y - f.shift + 0.5f) / f.zoom - 0.5f));
-        byte[] edge = ink.clone();
-        if (r == 0) {
-            java.util.Arrays.fill(ink, (byte) 255);
-            return new byte[][] {ink, edge};
+    private static Tile tile(Font f, Glyph g, float left, float up, float k, float spare) {
+        Tile t = new Tile();
+        int around = (int) Math.ceil(spare), parts = k < 1 ? 2 : 1, w = 2 * f.cellW, h = 2 * f.cellH;
+        t.x = (int) Math.floor(left + (g.ink0 - 1) * k) - around;
+        t.y = (int) Math.floor(up - k) - around;
+        t.w = (int) Math.ceil(left + (g.ink1 + 2) * k) + around - t.x;
+        t.h = (int) Math.ceil(up + (f.cellH + 1) * k) + around - t.y;
+        float gain = Math.max(1, k * parts);
+        float[] across = near(t.x, t.w, left, k, parts), down = near(t.y, t.h, up, k, parts);
+        byte[] from = new byte[w * h];
+        float[] sum = new float[t.w];
+        float[][] rows = new float[3][across.length];
+        ByteBuffer cells = f.cells.duplicate();
+        cells.position((g.index * f.planes) * plane(f));
+        for (int p = 0; p < f.planes; p++) {
+            cells.get(from);
+            byte[] to = new byte[t.w * t.h];
+            int[] held = {-2, -2};
+            for (int y = 0; y < t.h; y++) {
+                java.util.Arrays.fill(sum, 0);
+                for (int j = y * parts; j < (y + 1) * parts; j++) {
+                    int sy = (int) Math.floor(down[j]);
+                    if (sy < -1 || sy >= h) continue;
+                    float part = down[j] - sy;
+                    float[] a = row(from, w, h, sy, across, rows, held), b = row(from, w, h, sy + 1, across, rows, held);
+                    for (int i = 0; i < across.length; i++) sum[i / parts] += Math.max(0, Math.min(255, (a[i] + (b[i] - a[i]) * part - 127.5f) * gain + 127.5f));
+                }
+                for (int x = 0; x < t.w; x++) to[y * t.w + x] = (byte) (sum[x] / (parts * parts) + 0.5f);
+            }
+            if (p + 1 < f.planes) t.letter = to;
+            else t.edge = to;
         }
+        if (f.planes == 1) {
+            t.letter = new byte[t.w * t.h];
+            java.util.Arrays.fill(t.letter, (byte) 255);
+        }
+        return t;
+    }
+
+    private static float[] row(byte[] from, int w, int h, int y, float[] across, float[][] rows, int[] held) {
+        if (y < 0 || y >= h) return rows[2];
+        float[] out = rows[y & 1];
+        if (held[y & 1] == y) return out;
+        held[y & 1] = y;
+        for (int i = 0; i < across.length; i++) {
+            int x = (int) Math.floor(across[i]), at = y * w + x;
+            float part = across[i] - x;
+            out[i] = (x >= 0 && x < w ? (from[at] & 0xFF) * (1 - part) : 0) + (x >= -1 && x + 1 < w ? (from[at + 1] & 0xFF) * part : 0);
+        }
+        return out;
+    }
+
+    private static float[] near(int from, int count, float origin, float k, int parts) {
+        float[] at = new float[count * parts];
+        for (int i = 0; i < at.length; i++) at[i] = (from + (i + 0.5f) / parts - origin) / k * 2 - 0.5f;
+        return at;
+    }
+
+    private static byte[] grown(byte[] ink, int w, int h, float reach) {
+        byte[] edge = ink.clone();
+        int r = (int) Math.ceil(reach);
         int[] near = new int[(2 * r + 1) * (2 * r + 1)];
         for (int i = 0; i < near.length; i++)
-            near[i] = Math.round(256 * Math.max(0, Math.min(1, r + 0.5f - (float) Math.hypot(i % (2 * r + 1) - r, i / (2 * r + 1) - r))));
+            near[i] = Math.round(256 * Math.max(0, Math.min(1, reach + 0.5f - (float) Math.hypot(i % (2 * r + 1) - r, i / (2 * r + 1) - r))));
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {
                 int v = ink[y * w + x] & 0xFF;
@@ -239,41 +274,7 @@ final class GameFont {
                         if (a > (edge[i] & 0xFF)) edge[i] = (byte) a;
                     }
             }
-        return new byte[][] {ink, edge};
-    }
-
-    private static int crisp(float k, float v) { return Math.round(Math.max(0, Math.min(255, (v - 110) * k + 110))); }
-
-    private static float sample(Font f, Glyph g, float x, float y) {
-        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
-        float v = 0;
-        for (int j = 0; j < 2; j++)
-            for (int i = 0; i < 2; i++) {
-                int px = x0 + i, py = y0 + j;
-                if (px < 0 || px >= f.cellW || py < 0 || py >= f.cellH) continue;
-                v += (i == 0 ? x0 + 1 - x : x - x0) * (j == 0 ? y0 + 1 - y : y - y0) * (f.edge[g.sheet][(g.y + py) * f.sheetW + g.x + px] & 0xFF);
-            }
-        return v;
-    }
-
-    private static boolean loadSheet(Font f, int i, File file) throws IOException {
-        try (DataInputStream in = new DataInputStream(new FileInputStream(file))) {
-            byte[] hdr = new byte[8];
-            in.readFully(hdr);
-            ByteBuffer h = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN);
-            if (h.getInt() != f.sheetW || h.getInt() != f.sheetH) return false;
-            byte[] px = new byte[f.sheetW * f.sheetH * 4];
-            in.readFully(px);
-            f.letter[i] = new byte[f.sheetW * f.sheetH];
-            f.edge[i] = new byte[f.sheetW * f.sheetH];
-            for (int y = 0; y < f.sheetH; y++)
-                for (int x = 0; x < f.sheetW; x++) {
-                    int s = ((f.sheetH - 1 - y) * f.sheetW + x) * 4, d = y * f.sheetW + x;
-                    f.letter[i][d] = px[s];
-                    f.edge[i][d] = px[s + 3];
-                }
-            return true;
-        }
+        return edge;
     }
 
     static synchronized boolean covers(String s) { return pick(font, s) != null; }
@@ -357,24 +358,31 @@ final class GameFont {
         return out;
     }
 
-    static synchronized Bitmap label(String s, int fill, int outline) { return label(pick(font, s), s, fill, outline, 0); }
+    static synchronized Bitmap label(String s, int fill, int outline, float k) { return label(pick(font, s), s, fill, outline, 0, k); }
 
     static synchronized int labelLeft(String s) { return box(pick(font, s), s, 0)[2]; }
 
-    static synchronized Bitmap label(Font f, String s, int fill, int outline, int style) {
-        String key = System.identityHashCode(f) + "|" + style + "|" + s + "|" + fill + "|" + outline;
+    static synchronized Bitmap label(Font f, String s, int fill, int outline, int style, float k) {
+        String key = System.identityHashCode(f) + "|" + style + "|" + s + "|" + fill + "|" + outline + "|" + k;
         Bitmap b = labels.get(key);
         if (b != null) return b;
-        b = render(f, s, fill, outline, style);
+        b = render(f, s, fill, outline, style, k);
         if (labels.size() > 64) labels.clear();
         labels.put(key, b);
         return b;
     }
 
-    static Bitmap render(Font f, String s, int fill, int outline, int style) {
+    static Bitmap render(Font f, String s, int fill, int outline, int style, float k) {
         int[] box = box(f, s, style);
-        return Bitmap.createBitmap(labelPixels(f, s, fill, outline, style), box[0], box[1], Bitmap.Config.ARGB_8888);
+        return Bitmap.createBitmap(labelPixels(f, s, fill, outline, style, k), pixels(box[0], k), pixels(box[1], k), Bitmap.Config.ARGB_8888);
     }
+
+    static void draw(Canvas c, Bitmap b, float x, float y, Paint p) {
+        float left = Math.round(x), top = Math.round(y);
+        c.drawBitmap(b, null, new RectF(left, top, left + b.getWidth(), top + b.getHeight()), p);
+    }
+
+    static int pixels(int units, float k) { return Math.max(1, (int) Math.ceil(units * k)); }
 
     static int[] box(Font f, String s, int style) {
         int pad = (style & SHADOW) != 0 ? PAD : 0, bold = (style & BOLD) != 0 ? 1 : 0, x = 0, lo = 0, hi = 0;
@@ -390,38 +398,59 @@ final class GameFont {
         return new int[] {Math.max(left + x, left + hi + 3) + pad, f.cellH + 2 * pad, left, pad};
     }
 
-    static int[] labelPixels(Font f, String s, int fill, int outline, int style) {
+    static int[] labelPixels(Font f, String s, int fill, int outline, int style, float k) {
         int[] box = box(f, s, style);
-        int w = box[0], h = box[1], bold = (style & BOLD) != 0 ? 1 : 0;
+        int w = pixels(box[0], k), h = pixels(box[1], k);
         int[] lum = new int[w * h], alpha = new int[w * h];
-        int x = box[2];
-        for (int i = 0; i < s.length(); i++) {
-            Glyph g = f.glyphs.get(s.charAt(i));
-            byte[][] own = g.jp == null ? null : zoomed(f, g);
-            byte[] letter = own == null ? f.letter[g.sheet] : own[0], edge = own == null ? f.edge[g.sheet] : own[1];
-            int cols = own == null ? f.cellW : g.w, row = own == null ? f.sheetW : cols, at = own == null ? g.y * row + g.x : 0;
-            for (int y = 0; y < f.cellH; y++)
-                for (int gx = 0; gx < cols; gx++)
-                    for (int b = 0; b <= bold; b++) {
-                        int dx = x + g.left + gx + b;
-                        if (dx < 0 || dx >= w) continue;
-                        int src = at + y * row + gx, dst = (box[3] + y) * w + dx;
-                        lum[dst] = Math.max(lum[dst], letter[src] & 0xFF);
-                        alpha[dst] = Math.max(alpha[dst], edge[src] & 0xFF);
-                    }
-            x += g.advance;
-        }
-        int[] shade = (style & SHADOW) != 0 ? shadow(alpha, w, h) : null;
+        lay(f, s, style, k, box, w, h, lum, alpha);
+        int[] shade = (style & SHADOW) != 0 ? shade(f, s, style, k, box, w, h) : null;
         int[] argb = new int[w * h];
         for (int i = 0; i < argb.length; i++) {
             int t = lum[i], c = 0, a = alpha[i], out = shade == null ? a : a + shade[i] * (255 - a) / 255;
-            for (int k = 0; k < 24; k += 8) {
-                int o = (outline >> k) & 0xFF, fl = (fill >> k) & 0xFF, v = o + (fl - o) * t / 255;
-                c |= (out == 0 ? 0 : v * a / out) << k;
+            if (out == 0) continue;
+            for (int b = 0; b < 24; b += 8) {
+                int o = (outline >> b) & 0xFF, fl = (fill >> b) & 0xFF, v = o + (fl - o) * t / 255;
+                c |= v * a / out << b;
             }
             argb[i] = out << 24 | c;
         }
         return argb;
+    }
+
+    private static void lay(Font f, String s, int style, float k, int[] box, int w, int h, int[] lum, int[] alpha) {
+        int thick = (style & BOLD) != 0 ? Math.max(1, Math.round(k)) : 0, x = box[2];
+        for (int i = 0; i < s.length(); i++) {
+            Glyph g = f.glyphs.get(s.charAt(i));
+            if (g.ink0 >= 0) {
+                Tile t = tile(f, g, x, box[3], k);
+                for (int b = 0; b <= thick; b++)
+                    for (int ty = Math.max(0, -t.y); ty < t.h && ty + t.y < h; ty++)
+                        for (int tx = Math.max(0, -t.x - b); tx < t.w && tx + t.x + b < w; tx++) {
+                            int src = ty * t.w + tx, dst = (ty + t.y) * w + tx + t.x + b;
+                            lum[dst] = Math.max(lum[dst], t.letter[src] & 0xFF);
+                            alpha[dst] = Math.max(alpha[dst], t.edge[src] & 0xFF);
+                        }
+            }
+            x += g.advance;
+        }
+    }
+
+    private static int[] shade(Font f, String s, int style, float k, int[] box, int w, int h) {
+        int sw = box[0], sh = box[1];
+        int[] alpha = new int[sw * sh];
+        lay(f, s, style, 1, box, sw, sh, new int[sw * sh], alpha);
+        int[] soft = shadow(alpha, sw, sh), out = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            float fy = Math.max(0, Math.min(sh - 1, (y + 0.5f) / k - 0.5f));
+            int y0 = (int) fy, y1 = Math.min(y0 + 1, sh - 1);
+            for (int x = 0; x < w; x++) {
+                float fx = Math.max(0, Math.min(sw - 1, (x + 0.5f) / k - 0.5f));
+                int x0 = (int) fx, x1 = Math.min(x0 + 1, sw - 1);
+                float a = soft[y0 * sw + x0] + (soft[y0 * sw + x1] - soft[y0 * sw + x0]) * (fx - x0), b = soft[y1 * sw + x0] + (soft[y1 * sw + x1] - soft[y1 * sw + x0]) * (fx - x0);
+                out[y * w + x] = Math.round(a + (b - a) * (fy - y0));
+            }
+        }
+        return out;
     }
 
     private static int[] shadow(int[] alpha, int w, int h) {

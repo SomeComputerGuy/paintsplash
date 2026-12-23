@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.widget.TextView;
 
@@ -15,7 +14,7 @@ final class MenuText extends TextView {
     private static final Paint ART = new Paint(Paint.FILTER_BITMAP_FLAG);
     private GameFont.Font font;
     private int fill, edge, style;
-    private float shrink = 1;
+    private float shrink = 1, drawnAt;
     private List<String> lines = new ArrayList<>();
     private final List<Bitmap> drawn = new ArrayList<>();
 
@@ -85,9 +84,10 @@ final class MenuText extends TextView {
             d.draw(canvas);
             canvas.restore();
         }
-        if (drawn.size() != lines.size()) {
+        if (drawn.size() != lines.size() || drawnAt != k) {
             drawn.clear();
-            for (String s : lines) drawn.add(s.isEmpty() ? null : GameFont.render(f, s, fill, edge, style));
+            drawnAt = k;
+            for (String s : lines) drawn.add(s.isEmpty() ? null : GameFont.render(f, s, fill, edge, style, k));
         }
         for (int i = 0; i < lines.size(); i++) {
             String s = lines.get(i);
@@ -97,7 +97,7 @@ final class MenuText extends TextView {
             float room = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight(), ink = (box[0] - box[2] - box[3]) * k;
             float x = getCompoundPaddingLeft() - box[2] * k + ((getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.CENTER_HORIZONTAL ? Math.max(0, room - ink) / 2 : 0);
             float y = top + i * line - box[3] * k;
-            canvas.drawBitmap(b, null, new RectF(x, y, x + b.getWidth() * k, y + b.getHeight() * k), ART);
+            GameFont.draw(canvas, b, x, y, ART);
         }
     }
 }
