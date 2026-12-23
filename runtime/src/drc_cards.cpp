@@ -22,7 +22,7 @@ constexpr float kOpenFrames = 10;
 constexpr uint32_t kMenuOpening = 1, kMenuOpen = 2, kMenuClosing = 4, kBinAt = 0x29C;
 constexpr Point kBin{570, 140};
 constexpr float kStatusRow = 96, kItemRow = 107;
-constexpr uint32_t kStatusDrag = 0x138, kItemsDrag = 0x174, kItemCount = 0x14C;
+constexpr uint32_t kStatusDrag = 0x138, kItemsDrag = 0x174, kItemCount = 0x14C, kChoiceMarker = 1236;
 constexpr card_layout::Gap kStatusGaps[] = {{255, 0.3f, 200}, {-97, 0.35f, 200}, {-349, 0.35f, 200}};
 constexpr card_layout::Gap kHelpGaps[] = {{215, 0.5f, -198}, {-195, 0.5f, -198}};
 constexpr card_layout::Gap kSettingGaps[] = {{247, 0.1f, 240}, {72, 0.35f, 220}, {-10, 0.1f, -20}, {-192, 0.3f, -40}, {-270, 0.15f, -110}};
@@ -80,10 +80,17 @@ Kind kind_of(uint32_t layout) {
     return Kind::Other;
 }
 
+struct Window {
+    float size, right;
+};
+constexpr Window kWindow{1.4f, 435}, kPortraitLetter{1.25f, 572};
+constexpr char kLetter[] = "WdwLetter";
+
 Scale part_scale(uint32_t node) {
     const char* name = text(ld32(ld32(node + 0xC) + 0xE0));
     if (!strcmp(name, "l_Bg")) return g_backdrop;
     if (!strcmp(name, "l_PnlSpace")) return g_card;
+    if (!strcmp(name, "l_PnlWdw")) return card_layout::window(g_part, kWindow.size);
     if (!strcmp(name, "l_PnlSetSpace")) return {1, g_card.y};
     return g_part;
 }
@@ -104,21 +111,23 @@ const card_layout::Gaps* gaps_of(uint32_t layout, int& page) {
     return nullptr;
 }
 
-struct Window {
-    const char* name;
-    float size, right;
-};
-constexpr Window kWindows[] = {{"WdwKeyItem", 1.4f, 405}, {"WdwLetter", 1.4f, 435}};
-constexpr Window kPortraitLetter{"WdwLetter", 1.25f, 572};
+const Window* window_of(uint32_t model) {
+    const uint32_t scene = ok(model) ? ld32(model + 8) : 0;
+    const char* name = scene && ok(scene) && strstr(text(scene + 0x14), "_drc") ? drc_shapes::name(model) : "";
+    if (strncmp(name, "Wdw", 3) || !strncmp(name, "WdwBln", 6)) return nullptr;
+    return !strncmp(name, kLetter, strlen(kLetter)) && strcmp(name, kLetter) ? &kPortraitLetter : &kWindow;
+}
 
-const Window* window_of(const char* name) {
-    for (const Window& w : kWindows)
-        if (!strcmp(name, w.name)) return &w;
-    return strncmp(name, kPortraitLetter.name, strlen(kPortraitLetter.name)) ? nullptr : &kPortraitLetter;
+Scale size_of(const Window& w) { return g_active ? card_layout::window(g_part, w.size) : Scale{}; }
+
+void set(uint32_t node, uint32_t at, float v) {
+    if ((float)ldf32(node + at) == v) return;
+    stf32(node + at, v);
+    st8(ld32(node + 0x10), 1);
 }
 
 Scale fit_window(uint32_t matrix, const Window& w) {
-    const Scale size = g_active ? card_layout::window(g_part, w.size) : Scale{};
+    const Scale size = size_of(w);
     scale_rows(matrix, size);
     stf32(matrix + 0xC, ldf32(matrix + 0xC) * size.x + std::min(0.0f, card_layout::kHalfWidth - w.right * size.x));
     stf32(matrix + 0x1C, ldf32(matrix + 0x1C) * size.y);
@@ -204,11 +213,31 @@ HLE(drc_cards, Drag) {
 }
 
 HLE(drc_cards, Window) {
-    const uint32_t model = c->r[12], scene = ld32(model + 8), matrix = c->r[1] + 8;
     c->r[6] = 3;
     c->lr = c->r[9];
-    if (!ok(scene) || !strstr(text(scene + 0x14), "_drc")) return;
-    if (const Window* w = window_of(drc_shapes::name(model))) drc_shapes::fit_shade(model, fit_window(matrix, *w));
+    if (const Window* w = window_of(c->r[12])) drc_shapes::fit_shade(c->r[12], fit_window(c->r[1] + 8, *w));
+}
+
+HLE(drc_cards, Choice) {
+    const uint32_t choice = c->r[30], window = ld32(choice + 8), marker = ld32(choice + kChoiceMarker + 4);
+    c->r[31] = ld32(c->r[1] + 12);
+    const Window* w = window_of(window);
+    if (!w) return;
+    const Scale size = size_of(*w);
+    for (uint32_t model : {window, marker}) {
+        if (!ok(model)) continue;
+        const uint32_t place = ld32(model + 0x70), scale = ld32(model + 0x74);
+        set(place, 0x24, ldf32(place + 0x24) * size.y);
+        set(scale, 0x20, size.x);
+        set(scale, 0x34, size.y);
+    }
+}
+
+HLE(drc_cards, ChoiceTouch) {
+    const Window* w = window_of(ld32(c->r[31] + 8));
+    const float size = w ? size_of(*w).y : 1;
+    c->f[9].ps0 = (c->f[13].ps0 - c->f[9].ps0) / size;
+    c->f[31].ps0 /= size;
 }
 
 HLE(drc_cards, Hologram) {

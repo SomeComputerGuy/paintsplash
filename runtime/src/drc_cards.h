@@ -56,6 +56,8 @@ moduleMatches = 0x7467d6cf
 0x025E9EA0 = mflr r9
 0x025E9EA4 = b 0x025E9EE0
 0x025E9F30 = bla import.drc_cards.Window
+0x025ECFF0 = bla import.drc_cards.Choice
+0x025EDD68 = bla import.drc_cards.ChoiceTouch
 0x0241B5B0 = bla import.drc_cards.Hologram
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
@@ -78,6 +80,8 @@ moduleMatches = 0xca6b9a52
 0x025E9F7C = mflr r9
 0x025E9F80 = b 0x025E9FBC
 0x025EA00C = bla import.drc_cards.Window
+0x025ED0CC = bla import.drc_cards.Choice
+0x025EDE44 = bla import.drc_cards.ChoiceTouch
 0x0241B68C = bla import.drc_cards.Hologram
 )ASM";
 
