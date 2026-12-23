@@ -1,7 +1,9 @@
 #include <SDL3/SDL.h>
 #ifdef __APPLE__
+#include <CoreGraphics/CGGeometry.h>
 #include <SDL3/SDL_metal.h>
 #include <dlfcn.h>
+#include <objc/message.h>
 #else
 #include <SDL3/SDL_vulkan.h>
 #endif
@@ -379,6 +381,9 @@ SDL_Window* lend() {
     release_touch();
     g_lent = true;
     gfx::set_window(nullptr);
+#ifdef __APPLE__
+    ((void (*)(id, SEL, CGSize))objc_msgSend)((id)SDL_Metal_GetLayer(g_game.view), sel_registerName("setDrawableSize:"), CGSizeMake(g_game.width, g_game.height));
+#endif
     SDL_ShowCursor();
     return g_game.sdl;
 }
