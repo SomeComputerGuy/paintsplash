@@ -2824,6 +2824,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         m.show();
     }
 
+    void menuAgain(OptionsMenu m) {
+        if (openMenu != m || !m.isShowing() || isFinishing() || isDestroyed()) return;
+        showMenu(new OptionsMenu(this).inPlaceOf(m));
+    }
+
     // ---- actions of the in-game menu (OptionsMenu)
     static final float[] CONTROL_SIZES = {0.75f, 0.9f, 1f, 1.15f, 1.3f};
 

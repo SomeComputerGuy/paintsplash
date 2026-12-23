@@ -270,6 +270,7 @@ final class OptionsMenu extends Dialog {
         fill();
         root.setVisibility(View.VISIBLE);
         if (root.getTranslationX() != 0) slideIn();
+        shownInstead();
         checkMenu();
     }
 
@@ -451,6 +452,7 @@ final class OptionsMenu extends Dialog {
         }
         if (hasFocus && lostFocus) fill();
         if (!hasFocus) lostFocus = true;
+        if (hasFocus) fitShape();
     }
 
     private boolean lostFocus;
@@ -736,6 +738,29 @@ final class OptionsMenu extends Dialog {
     private boolean pausedGame;
     private boolean onlyOnGamePad;
 
+    private boolean otherShape;
+    private OptionsMenu before;
+
+    OptionsMenu inPlaceOf(OptionsMenu m) {
+        before = m;
+        return this;
+    }
+
+    private void dropBefore() {
+        if (before != null) before.dismiss();
+        before = null;
+    }
+
+    private void shownInstead() {
+        if (before == null) return;
+        root.getViewTreeObserver().registerFrameCommitCallback(() -> root.post(this::dropBefore));
+        root.invalidate();
+    }
+
+    private void fitShape() {
+        if (otherShape && !closing && getWindow().getDecorView().hasWindowFocus()) a.menuAgain(this);
+    }
+
     void onlyOnGamePad(boolean on) {
         onlyOnGamePad = on;
         if (getWindow() == null) return;
@@ -750,7 +775,7 @@ final class OptionsMenu extends Dialog {
         if (onlyOnGamePad) onlyOnGamePad(true);
         MainActivity.dialogShown(this);
         a.menuPace();
-        boolean fx = a.inFront();
+        boolean fx = a.inFront() && before == null;
         if (fx) slideSide = MenuRules.side(SIDES);
         pausedGame = true;
         a.menuShown(true, pausedGame);
@@ -759,11 +784,13 @@ final class OptionsMenu extends Dialog {
             root.setTranslationX(slideSide * windowWidth());
             if (root.getVisibility() == View.VISIBLE) slideIn();
         }
+        if (root.getVisibility() == View.VISIBLE) shownInstead();
         ((android.hardware.input.InputManager) a.getSystemService(Context.INPUT_SERVICE)).registerInputDeviceListener(devices, null);
     }
 
     @Override
     protected void onStop() {
+        dropBefore();
         if (rows != null) rows.removeCallbacks(reloadSounds);
         if (screens != null) screens.stop();
         MainActivity.dialogGone(this);
@@ -780,6 +807,8 @@ final class OptionsMenu extends Dialog {
         parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l <= 0 || b - t <= 0) return;
             float fx = (r - l) / (float) win.width(), fy = (b - t) / (float) win.height();
+            otherShape = Math.abs(fx - fy) > 0.01f;
+            if (otherShape) v.post(this::fitShape);
             boolean same = Math.abs(fx - 1) < 0.01f && Math.abs(fy - 1) < 0.01f || Math.abs(fx - fy) > 0.01f;
             float sx = same ? 1 : fx, sy = same ? 1 : fy;
             if (Math.abs(sx - content.getScaleX()) < 0.005f && Math.abs(sy - content.getScaleY()) < 0.005f) return;
