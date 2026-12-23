@@ -18,7 +18,8 @@ using card_layout::Scale;
 using card_layout::View;
 
 constexpr float kOpenFrames = 10;
-constexpr uint32_t kMenuOpen = 2;
+constexpr uint32_t kMenuOpen = 2, kBinAt = 0x29C;
+constexpr Point kBin{570, 140};
 
 float g_opened = 0, g_width = 0, g_height = 0;
 View g_view = View::Menu;
@@ -28,12 +29,12 @@ Scale g_part, g_card, g_backdrop;
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 const char* text(uint32_t p) { return ok(p) ? (const char*)ppc_ptr(p) : ""; }
 
-bool menu_cards() {
+uint32_t menu_cards() {
     static const release::Data kFieldMenu{0x100B5F6C}, kCardPage{0x100458F0};
     uint32_t field = ld32(kFieldMenu);
-    if (!ok(field) || ld32(field) != kMenuOpen) return false;
+    if (!ok(field) || ld32(field) != kMenuOpen) return 0;
     uint32_t pages = ld32(field + 0x1C), front = ok(pages) ? ld32(pages + 8) : 0;
-    return ok(front) && ld32(front + 8) == kCardPage && !ld8(pages + 0x24);
+    return ok(front) && ld32(front + 8) == kCardPage && !ld8(pages + 0x24) ? front - 0xC : 0;
 }
 
 void set_scales() {
@@ -82,10 +83,16 @@ float on_swap(bool on, float width, float height) {
     bool sized = on && width > 0 && height > 0;
     if (sized) g_width = width, g_height = height;
     else g_opened = 0;
-    const bool menu = menu_cards(), wanted = sized && (menu || drc_screen::battle_now());
+    const uint32_t menu = menu_cards();
+    const bool wanted = sized && (menu || drc_screen::battle_now());
     if (wanted) g_view = menu ? View::Menu : View::Battle;
     g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
+    if (menu) {
+        const Point bin = card_layout::below_top_bar(g_part, kBin);
+        stf32(menu + kBinAt, bin.x);
+        stf32(menu + kBinAt + 4, bin.y);
+    }
     drc_talk::on_swap(g_part);
     return shown;
 }
@@ -106,8 +113,10 @@ HLE(drc_cards, Part) {
     const uint32_t matrix = c->r[1] + 0x10;
     Scale scale = part_scale(c->r[30]);
     const Point from{(float)ldf32(matrix + 0xC), (float)ldf32(matrix + 0x1C)};
-    Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from) : card_layout::place(scale, from);
-    if (!strcmp(text(ld32(ld32(c->r[30] + 0xC) + 0xE0)), "l_PnlSpace")) scale = card_layout::table(scale, to);
+    const char* name = text(ld32(ld32(c->r[30] + 0xC) + 0xE0));
+    Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from)
+             : !strcmp(name, "l_DeleteIcon") ? card_layout::below_top_bar(scale, from) : card_layout::place(scale, from);
+    if (!strcmp(name, "l_PnlSpace")) scale = card_layout::table(scale, to);
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);

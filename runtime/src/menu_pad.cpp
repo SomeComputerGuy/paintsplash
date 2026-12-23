@@ -12,10 +12,10 @@
 
 namespace menu_pad {
 namespace {
-constexpr float kWidth = 1280, kHeight = 720, kHeader = 100;
+constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220;
 constexpr int kTouchFrames = 5, kMissingFrames = 20;
 constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBack = 2, kShopNext = 3, kCardName = 23, kDonate = 0x19A;
-constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2;
+constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 enum Page { kStatus, kCards, kItems, kHelp };
@@ -278,7 +278,8 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
         const bool details = ld8(page + 0x42C), bin = has_card && !details && !ld8(page + 0x298);
         if (!has_card) g_on_card = g_on_bin = false;
         if (g_on_bin && !bin) g_on_bin = false, g_on_card = true;
-        const Box basket{1158, 146, 1262, 258};
+        const float down = (kHeight / 2 - f32(page + kBinAt)) / kBinDown;
+        const Box basket{1158, 146 * down, 1262, 258 * down};
         if (g_on_bin) {
             if (pick) touch(card, basket);
             if (dir == kDown || dir == kLeft) g_on_bin = false, g_on_card = true;

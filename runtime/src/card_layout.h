@@ -24,6 +24,7 @@ Scale card(View view, float width, float height);
 Scale backdrop(float width, float height);
 Point place(Scale part, Point p);
 Point place_in_top_bar(Scale part, Point p);
+Point below_top_bar(Scale part, Point p);
 Point keep_to_edges(Scale part, Point p);
 Point touch_border(Scale part, Point p);
 Scale table(Scale card, Point& centre);

@@ -73,6 +73,8 @@ Point place(Scale part, Point p) {
 
 Point place_in_top_bar(Scale part, Point p) { return {p.x * part.x, kHalfHeight - (kHalfHeight - p.y) * part.y}; }
 
+Point below_top_bar(Scale part, Point p) { return {place(part, p).x, place_in_top_bar(part, p).y}; }
+
 Point keep_to_edges(Scale part, Point p) { return {keep_to_edge(part.x, kHalfWidth, p.x), keep_to_edge(part.y, kHalfHeight, p.y)}; }
 
 Scale table(Scale card, Point& centre) {
