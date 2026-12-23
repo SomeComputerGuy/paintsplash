@@ -1129,7 +1129,28 @@ HLE(coreinit, OSYieldThread) {
     BlockingScope b;
     sched_yield();
 }
+static NoDestroy<std::mutex> g_builder_m_store;
+static std::mutex& g_builder_m = g_builder_m_store.value;
+static NoDestroy<std::condition_variable> g_builder_cv_store;
+static std::condition_variable& g_builder_cv = g_builder_cv_store.value;
+constexpr uint32_t kBuilderSleeps = 0x0211A014, kBuilderStop = 0x130, kBuilderWork = 0x132;
+
+HLE(builder, Asked) {
+    { std::lock_guard<std::mutex> lk(g_builder_m); }
+    g_builder_cv.notify_all();
+}
+
 HLE(coreinit, OSSleepTicks) {
+    if (c->lr == kBuilderSleeps && !game_clock::shifted()) {
+        const uint32_t builder = c->r[31];
+        const auto asked = [&] { return ld8(builder + kBuilderWork) || ld8(builder + kBuilderStop); };
+        std::unique_lock<std::mutex> lk(g_builder_m);
+        if (!asked()) {
+            const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(10);
+            park_wait(lk, g_builder_cv, asked, W_SLEEP, 0, &until);
+            return;
+        }
+    }
     if (!game_clock::shifted()) {
         threads::park_sleep_until(std::chrono::steady_clock::now() + ticks_to_ns(arg64(c, 3)));
         return;

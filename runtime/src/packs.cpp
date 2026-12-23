@@ -324,6 +324,26 @@ moduleMatches = 0xca6b9a52
 0x023BE534 = bla import.paintsplash.TitleTop
 0x023BE584 = bla import.paintsplash.TitleView
 )ASM";
+const char* kCsBuilderAsm = R"ASM([BuilderCode]
+moduleMatches = 0xca6b9a52, 0x7467d6cf
+.origin = codecave
+_BuilderAsked:
+stb r0, 0x132(r12)
+mflr r9
+bl import.builder.Asked
+mtlr r9
+li r3, 1
+blr
+_BuilderStops:
+stb r0, 0x130(r31)
+mflr r9
+bl import.builder.Asked
+mtlr r9
+blr
+0x0211AA94 = b _BuilderAsked
+0x021175FC = bla _BuilderStops
+)ASM";
+
 const char* kCsFilmEndAsm = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02434D48 = li r3, 1
@@ -568,6 +588,7 @@ void init(const std::string& gameDir) {
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
+    builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;
