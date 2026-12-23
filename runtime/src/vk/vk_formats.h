@@ -94,25 +94,6 @@ inline bool rewrite_vertex_split(std::string& source, const char* name, int loca
     return true;
 }
 
-struct VertexWord {
-    VkFormat format = VK_FORMAT_UNDEFINED;
-    uint32_t offset = 0, first = 0;
-};
-inline VertexWord vertex_word(VkFormat raw, uint32_t offset) {
-    const uint32_t at = offset & 3, base = offset & ~3u;
-    if (at && (raw == VK_FORMAT_R8_UINT || (raw == VK_FORMAT_R8G8_UINT && at <= 2))) return {VK_FORMAT_R8G8B8A8_UINT, base, at};
-    if (at == 2 && raw == VK_FORMAT_R16_UINT) return {VK_FORMAT_R16G16_UINT, base, 1};
-    return {};
-}
-inline bool rewrite_vertex_word(std::string& source, const std::string& name, uint32_t first) {
-    static const char* const from[4] = {"xyzw", "yzwx", "zwxy", "wxyz"};
-    const std::string decl = "in uvec4 " + name + ";";
-    const size_t pos = source.find(decl);
-    if (pos == std::string::npos) return false;
-    source.replace(pos, decl.size(), "in uvec4 " + name + "Word;\n#define " + name + " " + name + "Word." + from[first & 3]);
-    return true;
-}
-
 // convert one row of `count` texels (or blocks, for compressed guest data) from guest layout to
 // host layout. For decoded BC formats `dst` receives 4 texel rows: `dstPitch` bytes apart.
 void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t count, uint32_t dstPitch = 0);

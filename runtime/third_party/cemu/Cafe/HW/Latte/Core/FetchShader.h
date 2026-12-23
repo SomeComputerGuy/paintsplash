@@ -1,6 +1,8 @@
 #pragma once
 #include "Cafe/HW/Latte/Core/LatteConst.h"
 
+namespace gfx { struct WideVertices; }
+
 struct LatteParsedFetchShaderAttribute
 {
 	uint8								attributeBufferIndex;
@@ -24,6 +26,7 @@ struct LatteParsedFetchShaderBufferGroup
 	uint32 minOffset{};
 	uint32 totalAttribRangeSize{}; // max attribOffset+attribSize
 	LatteParsedFetchShaderAttribute* attrib{}; // attributes for this buffer
+	gfx::WideVertices* wide{};
 
 	uint32 getCurrentBufferStride(uint32* contextRegister) const;
 };

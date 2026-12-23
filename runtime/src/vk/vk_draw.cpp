@@ -344,6 +344,68 @@ Workers g_workers;
 // ---------------------------------------------------------------- fetch shaders
 static std::unordered_map<uint64_t, LatteFetchShader*> g_fetch;
 
+struct WideVertices {
+    struct Byte { uint32_t from; uint8_t from_byte[4], fixed[4]; };
+    uint32_t stride = 0, wideStride = 0;
+    std::vector<Byte> bytes;
+    std::vector<uint32_t> pairs;
+    SubmissionCopies copies[2];
+
+    void convert(const uint8_t* in, uint32_t size, uint8_t* out, bool spare) const {
+        std::vector<uint8_t> vertex(wideStride);
+        const uint32_t added = wideStride - (uint32_t)bytes.size() * 4;
+        for (uint32_t at = 0; at < size; at += stride, out += wideStride) {
+            std::fill(vertex.begin(), vertex.end(), 0);
+            memcpy(vertex.data(), in + at, std::min(stride, size - at));
+            for (size_t i = 0; i < bytes.size(); i++)
+                for (int k = 0; k < 4; k++) vertex[added + i * 4 + k] = bytes[i].from_byte[k] ? vertex[bytes[i].from] : spare ? 0 : bytes[i].fixed[k];
+            for (uint32_t p : pairs) std::swap(vertex[p], vertex[p + 1]), std::swap(vertex[p + 2], vertex[p + 3]);
+            memcpy(out, vertex.data(), wideStride);
+        }
+    }
+};
+
+static void widen_vertices(LatteFetchShader* fs, const uint32_t* strides) {
+    auto lone = [](const LatteParsedFetchShaderAttribute& a) {
+        return a.format == Latte::E_HWFMT::HWFMT_8 && a.nfa <= 1 && !a.isSigned &&
+               std::all_of(a.ds, a.ds + 4, [](uint8 d) { return d == 0 || d == 4 || d == 5; });
+    };
+    auto pair = [](const LatteParsedFetchShaderAttribute& a) {
+        return a.format == Latte::E_HWFMT::HWFMT_16_16 && a.nfa == 0 && !a.isSigned && a.endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16;
+    };
+    for (auto& g : fs->bufferGroups) {
+        const uint32_t stride = strides[g.attributeBufferIndex];
+        LatteParsedFetchShaderAttribute* const end = g.attrib + g.attribCount;
+        if (!stride || !std::any_of(g.attrib, end, lone)) continue;
+        if (std::any_of(g.attrib, end, [&](auto& a) { return a.fetchType != LatteConst::VertexFetchType2::VERTEX_DATA || a.offset >= stride; })) continue;
+        auto* w = new WideVertices;
+        w->stride = stride;
+        w->wideStride = (stride + 3) & ~3u;
+        for (auto* a = g.attrib; a != end; a++)
+            if (pair(*a) && a->offset + 4 <= stride && std::none_of(g.attrib, end, [&](auto& b) { return &b != a && b.offset >= a->offset && b.offset < a->offset + 4; }))
+                w->pairs.push_back(a->offset);
+        for (auto* a = g.attrib; a != end; a++) {
+            if (pair(*a) && std::count(w->pairs.begin(), w->pairs.end(), a->offset)) {
+                a->endianSwap = LatteConst::VertexFetchEndianMode::SWAP_NONE;
+                continue;
+            }
+            if (!lone(*a)) continue;
+            WideVertices::Byte b{a->offset, {}, {}};
+            for (int k = 0; k < 4; k++) {
+                b.from_byte[k] = a->ds[k] == 0;
+                b.fixed[k] = a->ds[k] == 5 ? (a->nfa ? 1 : 255) : 0;
+                a->ds[k] = (uint8)k;
+            }
+            a->format = Latte::E_HWFMT::HWFMT_8_8_8_8;
+            a->endianSwap = LatteConst::VertexFetchEndianMode::SWAP_NONE;
+            a->offset = w->wideStride;
+            w->wideStride += 4;
+            w->bytes.push_back(b);
+        }
+        g.wide = w;
+    }
+}
+
 constexpr uint32_t kFetchOurs = 0x57574653, kFetchCodeFree = 0x57574650;
 
 static std::vector<uint8_t> fetch_code_free(const LatteFetchShader* fs, uint64_t programHash) {
@@ -451,6 +513,7 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
         fs = ours       ? gx2::build_fetch_shader(prog)
              : codeFree ? fetch_from_code_free(prog, h)
                         : LatteShaderRecompiler_createFetchShader(h, (uint32*)regs, (uint32*)mem::ptr(prog), size);
+        if (fs) widen_vertices(fs, strides);
         g_fetch[h] = fs;
     }
     L.frame = R.frame;
@@ -504,7 +567,7 @@ struct Shader {
         uint32_t tailLocation;
     };
     std::vector<SplitAttr> splitAttrs;
-    std::vector<std::pair<uint32_t, uint32_t>> wordAttrs;
+    bool spareBones = false;
     bool discards = true;
     bool positionTraced = false;
     ShaderPosition position{};
@@ -641,14 +704,6 @@ static void compile_shader(Shader* sh, bool defer = false) {
                 return;
             }
         }
-    if (sh->vertex)
-        for (auto& [semantic, first] : sh->wordAttrs)
-            if (!rewrite_vertex_word(src, "attrDataSem" + std::to_string(semantic), first)) {
-                LOG("[gfx] vertex shader: attribute %u not rewritten", semantic);
-                sh->state = CS_FAILED;
-                free_source(sh);
-                return;
-            }
     // Depth-only and shaded variants of the same geometry must rasterize identical positions:
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
@@ -1293,17 +1348,31 @@ static std::vector<Shader::SplitAttr> split_attrs_for(LatteFetchShader* fs, cons
     return out;
 }
 
-static std::vector<std::pair<uint32_t, uint32_t>> word_attrs_for(const LatteFetchShader* fs, const LatteDecompilerShader* dec) {
-    std::vector<std::pair<uint32_t, uint32_t>> out;
-    if (!fs || !dec) return out;
+static bool spare_bones(StringBuf*& source, const LatteFetchShader* fs) {
+    if (std::none_of(fs->bufferGroups.begin(), fs->bufferGroups.end(), [](auto& g) { return g.wide; })) return false;
+    std::string src = source->c_str();
+    auto count = [&](const std::string& what) {
+        size_t n = 0;
+        for (size_t at = 0; (at = src.find(what, at)) != std::string::npos; at += what.size()) n++;
+        return n;
+    };
+    size_t groups = 0;
     for (auto& g : fs->bufferGroups)
-        for (sint32 j = 0; j < g.attribCount; j++) {
-            auto& a = g.attrib[j];
-            if (dec->resourceMapping.attributeMapping[a.semanticId] < 0) continue;
-            const VertexWord w = vertex_word(vertex_format_raw((uint32_t)a.format), a.offset);
-            if (w.format != VK_FORMAT_UNDEFINED) out.push_back({a.semanticId, w.first});
-        }
-    return out;
+        if (g.wide)
+            for (int i = 0; i < g.attribCount; i++) {
+                if (g.attrib[i].offset < g.wide->stride) continue;
+                size_t at = src.find("attrDataSem" + std::to_string(g.attrib[i].semanticId) + ".xyzw");
+                if (at == std::string::npos || (at = src.find("\nR", at)) == std::string::npos) return false;
+                if (count(src.substr(at + 1, src.find(' ', at + 1) - at - 1) + ".w") != 1) return false;
+                groups++;
+            }
+    const std::string five = "(0x5 > R";
+    if (groups != 2 || count(five) != 1) return false;
+    src.replace(src.find(five), five.size(), "(0x8 > R");
+    delete source;
+    source = new StringBuf((uint32)src.size() + 16);
+    source->add(src);
+    return true;
 }
 
 // a vertex shader (LatteSHRC_UpdateVSBaseHash, LatteSHRC_CalcVSAuxHash): the program, the fetch shader,
@@ -1339,7 +1408,7 @@ static void pack_vertex_shader(Shader* s, const uint32_t* regs, uint32_t addr, u
             (unsigned long long)LatteSHRC_GetPSInputTable()->key, regs[REGADDR::PA_CL_VTE_CNTL], prim, regs[mmVGT_STRMOUT_EN],
             regs[REGADDR::PA_CL_CLIP_CNTL]);
     s->splitAttrs = split_attrs_for(fs, s->dec);
-    s->wordAttrs = word_attrs_for(fs, s->dec);
+    s->spareBones = spare_bones(s->dec->strBuf_shaderSource, fs);
     use_pack_shader(s, base, aux + auxTex, 'v', addr);
 }
 
@@ -1400,7 +1469,7 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
                         uint32_t slot = 0xFF;
                         for (uint32_t f = 0; f < 32; f++)
                             if (regs[mmSQ_VTX_SEMANTIC_0 + f] == g.attrib[a].semanticId) { slot = f; break; }
-                        buf[n++] = slot | (g.attrib[a].offset & 3) << 8;
+                        buf[n++] = slot;
                     }
         P.mark("attribute slots");
         for (uint32_t i = 0; i < 32; i++) {
@@ -1549,7 +1618,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->discards = twin->discards;
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
-            a->wordAttrs = twin->wordAttrs;
+            a->spareBones = twin->spareBones;
             g_shaders[key] = a;
             hot = {key, a};
             mark_used(a);
@@ -2139,6 +2208,18 @@ static VkShaderModule rect_gs_module(const uint32_t* regs, Shader* vs) {
     return mod;
 }
 
+static void log_vertex_layout(const PipelineDesc& d, bool wide) {
+    static std::set<std::string> seen;
+    if (!wide && (seen.size() >= 40 || std::none_of(d.attribs.begin(), d.attribs.end(), [](auto& a) {
+            return a.format == VK_FORMAT_R8_UINT || a.format == VK_FORMAT_R8G8_UINT || a.format == VK_FORMAT_R16_UINT;
+        }))) return;
+    std::string line = wide ? " widened," : "";
+    for (auto& b : d.bindings) line += " stride " + std::to_string(b.stride);
+    for (auto& a : d.attribs)
+        line += ", location " + std::to_string(a.location) + " format " + std::to_string(a.format) + " offset " + std::to_string(a.offset);
+    if (seen.insert(line).second) LOG("[gfx] vertex layout:%s", line.c_str());
+}
+
 static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs, uint64_t fsKey, const PipelineState& st) {
     if (hud_cov_slot(st) && !coverage_module(ps->mod).module) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
@@ -2206,12 +2287,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             if (loc < 0) continue;
             VkFormat vf = vertex_format((uint32_t)a.format);
             if (vf == VK_FORMAT_UNDEFINED) continue;
+            d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
             const VkFormat raw = vertex_format_raw((uint32_t)a.format);
-            const VertexWord word = vertex_word(raw, a.offset);
-            if (word.format != VK_FORMAT_UNDEFINED)
-                d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, word.format, word.offset});
-            else
-                d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
             if (vertex_format_splits(raw)) {
                 uint32_t tailLoc = 0;
                 for (auto& sa : vs->splitAttrs)
@@ -2223,9 +2300,11 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         }
         if (!any) continue;
         uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 2] >> 11) & 0xFFFF;
+        if (g.wide) stride = g.wide->wideStride;
         d->bindings.push_back({(uint32_t)g.attributeBufferIndex, stride,
                                instanced && stride ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX});
     }
+    log_vertex_layout(*d, std::any_of(fs->bufferGroups.begin(), fs->bufferGroups.end(), [](auto& g) { return g.wide; }));
     d->vi.vertexBindingDescriptionCount = (uint32_t)d->bindings.size();
     d->vi.pVertexBindingDescriptions = d->bindings.data();
     d->vi.vertexAttributeDescriptionCount = (uint32_t)d->attribs.size();
@@ -4670,7 +4749,7 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     // unchanged since an earlier copy: keep this one
     Kept n{};
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = (size + 3) & ~3u;
+    bi.size = size;
     bi.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
@@ -4690,6 +4769,23 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     seen.erase(s);
     handled = true;
     return Upload{n.buf, 0, n.ptr};
+}
+
+static Upload wide_vertex_buffer(WideVertices& w, uint32_t addr, uint32_t size, bool spare) {
+    command_buffer();
+    SubmissionCopies& copies = w.copies[spare];
+    if (R.cmdSerial != copies.serial) {
+        copies.map.clear();
+        copies.serial = R.cmdSerial;
+    }
+    const uint64_t key = (uint64_t)addr << 32 | size;
+    SubmissionCopies::Copy* it = copies.map.find(key);
+    if (g_track_writes && it && memw::unchanged_since(addr, size, it->gen)) return it->u;
+    const uint64_t gen = memw::now();
+    Upload u = upload_alloc((uint64_t)(size + w.stride - 1) / w.stride * w.wideStride, 16);
+    w.convert(mem::ptr(addr), size, (uint8_t*)u.ptr, spare);
+    copies.map[key] = {u, gen};
+    return u;
 }
 
 static Upload vertex_buffer(uint32_t addr, uint32_t size) {
@@ -5039,7 +5135,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         uint32_t addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7];
         uint32_t size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 1] + 1;
         if (!addr || addr + (uint64_t)size > 0x100000000ull) continue;
-        Upload u = vertex_buffer(addr, size);
+        Upload u = g.wide ? wide_vertex_buffer(*g.wide, addr, size, vs->spareBones) : vertex_buffer(addr, size);
         VkDeviceSize off = u.offset;
         uint32_t slot = (uint32_t)g.attributeBufferIndex;
         if (slot < 16 && g_ds.valid && g_ds.vb[slot] == u.buf && g_ds.vbOffset[slot] == off) continue;

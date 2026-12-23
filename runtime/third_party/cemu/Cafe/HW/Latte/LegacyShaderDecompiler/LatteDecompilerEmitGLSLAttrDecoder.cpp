@@ -281,6 +281,11 @@ void LatteDecompiler_emitAttributeDecodeGLSL(LatteDecompilerShader* shaderContex
 			src->add("attrDecoder.x = floatBitsToUint(max(float(int(attrDecoder.x))/32767.0,-1.0));" _CRLF);
 			src->add("attrDecoder.y = floatBitsToUint(max(float(int(attrDecoder.y))/32767.0,-1.0));" _CRLF);
 		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16 && attrib->nfa == 0 && attrib->isSigned == 0)
+		{
+			src->addFmt("attrDecoder.xy = floatBitsToUint(vec2(attrDataSem{}.xy)/65535.0);" _CRLF, attributeInputIndex);
+			src->add("attrDecoder.zw = uvec2(0);" _CRLF);
+		}
 		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16_FLOAT && attrib->nfa == 2)
 		{
 			// seen in Giana Sisters: Twisted Dreams
