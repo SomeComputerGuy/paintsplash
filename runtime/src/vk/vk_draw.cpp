@@ -504,6 +504,7 @@ struct Shader {
         uint32_t tailLocation;
     };
     std::vector<SplitAttr> splitAttrs;
+    std::vector<std::pair<uint32_t, uint32_t>> wordAttrs;
     bool discards = true;
     bool positionTraced = false;
     ShaderPosition position{};
@@ -640,6 +641,14 @@ static void compile_shader(Shader* sh, bool defer = false) {
                 return;
             }
         }
+    if (sh->vertex)
+        for (auto& [semantic, first] : sh->wordAttrs)
+            if (!rewrite_vertex_word(src, "attrDataSem" + std::to_string(semantic), first)) {
+                LOG("[gfx] vertex shader: attribute %u not rewritten", semantic);
+                sh->state = CS_FAILED;
+                free_source(sh);
+                return;
+            }
     // Depth-only and shaded variants of the same geometry must rasterize identical positions:
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
@@ -1284,6 +1293,19 @@ static std::vector<Shader::SplitAttr> split_attrs_for(LatteFetchShader* fs, cons
     return out;
 }
 
+static std::vector<std::pair<uint32_t, uint32_t>> word_attrs_for(const LatteFetchShader* fs, const LatteDecompilerShader* dec) {
+    std::vector<std::pair<uint32_t, uint32_t>> out;
+    if (!fs || !dec) return out;
+    for (auto& g : fs->bufferGroups)
+        for (sint32 j = 0; j < g.attribCount; j++) {
+            auto& a = g.attrib[j];
+            if (dec->resourceMapping.attributeMapping[a.semanticId] < 0) continue;
+            const VertexWord w = vertex_word(vertex_format_raw((uint32_t)a.format), a.offset);
+            if (w.format != VK_FORMAT_UNDEFINED) out.push_back({a.semanticId, w.first});
+        }
+    return out;
+}
+
 // a vertex shader (LatteSHRC_UpdateVSBaseHash, LatteSHRC_CalcVSAuxHash): the program, the fetch shader,
 // the PS input table, PA_CL_VTE_CNTL, rects / points, stream out, the clip space; aux: stream-out
 // strides and integer-format textures
@@ -1317,6 +1339,7 @@ static void pack_vertex_shader(Shader* s, const uint32_t* regs, uint32_t addr, u
             (unsigned long long)LatteSHRC_GetPSInputTable()->key, regs[REGADDR::PA_CL_VTE_CNTL], prim, regs[mmVGT_STRMOUT_EN],
             regs[REGADDR::PA_CL_CLIP_CNTL]);
     s->splitAttrs = split_attrs_for(fs, s->dec);
+    s->wordAttrs = word_attrs_for(fs, s->dec);
     use_pack_shader(s, base, aux + auxTex, 'v', addr);
 }
 
@@ -1377,7 +1400,7 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
                         uint32_t slot = 0xFF;
                         for (uint32_t f = 0; f < 32; f++)
                             if (regs[mmSQ_VTX_SEMANTIC_0 + f] == g.attrib[a].semanticId) { slot = f; break; }
-                        buf[n++] = slot;
+                        buf[n++] = slot | (g.attrib[a].offset & 3) << 8;
                     }
         P.mark("attribute slots");
         for (uint32_t i = 0; i < 32; i++) {
@@ -1526,6 +1549,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->discards = twin->discards;
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
+            a->wordAttrs = twin->wordAttrs;
             g_shaders[key] = a;
             hot = {key, a};
             mark_used(a);
@@ -2182,8 +2206,12 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             if (loc < 0) continue;
             VkFormat vf = vertex_format((uint32_t)a.format);
             if (vf == VK_FORMAT_UNDEFINED) continue;
-            d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
             const VkFormat raw = vertex_format_raw((uint32_t)a.format);
+            const VertexWord word = vertex_word(raw, a.offset);
+            if (word.format != VK_FORMAT_UNDEFINED)
+                d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, word.format, word.offset});
+            else
+                d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
             if (vertex_format_splits(raw)) {
                 uint32_t tailLoc = 0;
                 for (auto& sa : vs->splitAttrs)
@@ -4642,7 +4670,7 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     // unchanged since an earlier copy: keep this one
     Kept n{};
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = size;
+    bi.size = (size + 3) & ~3u;
     bi.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
