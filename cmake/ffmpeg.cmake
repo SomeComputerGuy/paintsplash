@@ -1,6 +1,23 @@
 include(ExternalProject)
 set(FFMPEG_DIR ${CMAKE_BINARY_DIR}/ffmpeg)
-set(FFMPEG_LIBS ${FFMPEG_DIR}/lib/libavcodec.so ${FFMPEG_DIR}/lib/libavutil.so)
+if(WIN32)
+  set(FFMPEG_LIBS ${FFMPEG_DIR}/lib/libavcodec.dll.a ${FFMPEG_DIR}/lib/libavutil.dll.a)
+  set(FFMPEG_CROSS --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang)
+  if(CMAKE_HOST_WIN32)
+    list(APPEND FFMPEG_CROSS --host-cc=x86_64-w64-mingw32-clang)
+  else()
+    set(FFMPEG_PATH ${CMAKE_COMMAND} -E env "PATH=${LLVM_MINGW}/bin:$ENV{PATH}")
+  endif()
+  set(FFMPEG_CROSS_SHOWN "--enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- ")
+else()
+  set(FFMPEG_LIBS ${FFMPEG_DIR}/lib/libavcodec.so ${FFMPEG_DIR}/lib/libavutil.so)
+  set(FFMPEG_CROSS --cc=${CMAKE_C_COMPILER})
+endif()
+if(CMAKE_HOST_WIN32)
+  set(FFMPEG_CONFIGURE BUILD_IN_SOURCE ON CONFIGURE_COMMAND sh ./configure)
+else()
+  set(FFMPEG_CONFIGURE CONFIGURE_COMMAND ${FFMPEG_PATH} <SOURCE_DIR>/configure)
+endif()
 set(FFMPEG_URL https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz)
 set(FFMPEG_SHA256 ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da)
 set(FFMPEG_OPTIONS --enable-shared --disable-static --disable-autodetect --disable-programs --disable-doc --disable-debug --disable-avdevice
@@ -8,9 +25,9 @@ set(FFMPEG_OPTIONS --enable-shared --disable-static --disable-autodetect --disab
 ExternalProject_Add(ffmpeg_build
   URL ${FFMPEG_URL}
   URL_HASH SHA256=${FFMPEG_SHA256}
-  CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=/ --cc=${CMAKE_C_COMPILER} ${FFMPEG_OPTIONS}
-  BUILD_COMMAND make -j8
-  INSTALL_COMMAND make install DESTDIR=${FFMPEG_DIR}
+  ${FFMPEG_CONFIGURE} --prefix=/ ${FFMPEG_CROSS} ${FFMPEG_OPTIONS}
+  BUILD_COMMAND ${FFMPEG_PATH} make -j8
+  INSTALL_COMMAND ${FFMPEG_PATH} make install DESTDIR=${FFMPEG_DIR}
   BUILD_BYPRODUCTS ${FFMPEG_LIBS})
 list(JOIN FFMPEG_OPTIONS " " ffmpeg_options)
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/ffmpeg-source.txt @ONLY CONTENT
@@ -19,7 +36,7 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/ffmpeg-source.txt @ONLY CONTENT
 Source:  ${FFMPEG_URL}
 SHA-256: ${FFMPEG_SHA256}
 Built with clang from that source:
-  ./configure ${ffmpeg_options}
+  ./configure ${FFMPEG_CROSS_SHOWN}${ffmpeg_options}
   make install
 
 They are separate files so that you can put your own build of the same version in their place.
@@ -28,6 +45,10 @@ add_dependencies(paintsplash ffmpeg_build)
 target_include_directories(paintsplash PRIVATE ${FFMPEG_DIR}/include)
 target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_FFMPEG=1)
 target_link_libraries(paintsplash PRIVATE ${FFMPEG_LIBS})
-target_link_options(paintsplash PRIVATE -Wl,--disable-new-dtags)
-set_target_properties(paintsplash PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "\$ORIGIN")
-add_custom_command(TARGET paintsplash POST_BUILD COMMAND sh -c "cp -L '${FFMPEG_DIR}'/lib/lib*.so.[0-9][0-9] '$<TARGET_FILE_DIR:paintsplash>'" VERBATIM)
+if(WIN32)
+  add_custom_command(TARGET paintsplash POST_BUILD COMMAND sh -c "cp '${FFMPEG_DIR}'/bin/av*.dll '$<TARGET_FILE_DIR:paintsplash>'" VERBATIM)
+else()
+  target_link_options(paintsplash PRIVATE -Wl,--disable-new-dtags)
+  set_target_properties(paintsplash PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "\$ORIGIN")
+  add_custom_command(TARGET paintsplash POST_BUILD COMMAND sh -c "cp -L '${FFMPEG_DIR}'/lib/lib*.so.[0-9][0-9] '$<TARGET_FILE_DIR:paintsplash>'" VERBATIM)
+endif()

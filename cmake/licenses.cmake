@@ -26,7 +26,7 @@ foreach(part ${LIC_PARTS})
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/licenses.txt CONTENT "${lic}" @ONLY)
 file(WRITE ${CMAKE_BINARY_DIR}/licenses.S
-"    .section .rodata
+"    .section ${RODATA_SECTION}
   .global paintsplash_licenses, paintsplash_licenses_end
 paintsplash_licenses: .incbin \"${CMAKE_BINARY_DIR}/licenses.txt\"
 paintsplash_licenses_end:

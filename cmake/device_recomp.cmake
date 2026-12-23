@@ -5,8 +5,13 @@ endif()
 message(STATUS "on-device recompiler: LLVM ${LLVM_PACKAGE_VERSION} from ${PAINTSPLASH_LLVM_DIR}")
 include(cmake/recomp_inputs.cmake)
 if(NOT ANDROID)
-  string(REPLACE "linux-android30" "linux-gnu" RECOMP_OPS_FLAGS "${RECOMP_OPS_FLAGS}")
-  string(REPLACE "linux-android30" "linux-gnu" RECOMP_VERSION_EXTRA "${RECOMP_VERSION_EXTRA}")
+  if(WIN32)
+    set(RECOMP_SYSTEM "w64-windows-gnu")
+  else()
+    set(RECOMP_SYSTEM "linux-gnu")
+  endif()
+  string(REPLACE "linux-android30" "${RECOMP_SYSTEM}" RECOMP_OPS_FLAGS "${RECOMP_OPS_FLAGS}")
+  string(REPLACE "linux-android30" "${RECOMP_SYSTEM}" RECOMP_VERSION_EXTRA "${RECOMP_VERSION_EXTRA}")
 endif()
 set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes ${RECOMP_LLVM_TARGET} target mc
     orcjit jitlink orcshared orctargetprocess executionengine)
@@ -27,7 +32,7 @@ add_custom_command(OUTPUT ${OPS_BC}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
 set(recomp_data_s
-"    .section .rodata
+"    .section ${RODATA_SECTION}
     .balign 16
     .global paintsplash_ops_bc, paintsplash_ops_bc_end, paintsplash_release_cs_eur, paintsplash_release_cs_eur_end
 paintsplash_release_cs_eur: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt\"
