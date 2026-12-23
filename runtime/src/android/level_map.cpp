@@ -1372,6 +1372,35 @@ constexpr Opens kOpens[] = {
     {"Fld_Y4_SilentZone", "Dokan_02A", "white01 white08"},
 };
 
+struct Sign {
+    const char *room, *exit;
+    char kind;
+    const char* when;
+    Point at = {0, kNowhere, 0};
+};
+constexpr Sign kSigns[] = {
+    {"Fld_TN_BlueArea", "Door_N01", 'c', "gf_tn_clerkknp_flg"},
+    {"Fld_TN_BlueArea", "Door_N02", 't', "gf_tn_enterpostoffice_flg"},
+    {"Fld_TN_BlueArea", "", 'x', "gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar !gf_tn_paperyzesuccessblue", {-60, 12, -22}},
+    {"Fld_TN_YellowArea", "Door_N01", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
+    {"Fld_TN_YellowArea", "Door_N01", 'h', "gf_tn_firstguesthouse_flg gf_ext_getr_penkistar"},
+    {"Fld_TN_YellowArea", "Door_N02", 'i', "gs_tn_openingseq_flg=8-255"},
+    {"Fld_TN_YellowArea", "Door_N02", 'd', "gf_tn_galleryopen_flg"},
+    {"Fld_TN_StoreRoom", "Elevator", 'd', "gf_tn_galleryopen_flg"},
+    {"Fld_TN_GalleryHall", "Door_N01", 'k', ""},
+    {"Fld_TN_GalleryHall", "Door_N02", 'e', ""},
+    {"Fld_TN_GalleryHall", "Door_N03", 'f', ""},
+    {"Fld_TN_GalleryHall", "Door_W01", 'a', ""},
+    {"Fld_TN_GalleryHall", "Door_E01", 'u', ""},
+    {"Fld_TN_PortArea", "", 'w', "gs_tn_twistknp_flg=2-255"},
+    {"Fld_TN_Shop", "", 'c', "gf_tn_clerkknp_flg"},
+    {"Fld_TN_PostOffice", "", 't', "gf_tn_enterpostoffice_flg"},
+    {"Fld_TN_StoreRoom", "", 'i', "gs_tn_openingseq_flg=8-255"},
+    {"Fld_TN_GalleryHall", "", 'd', "gf_tn_galleryopen_flg"},
+    {"Fld_TN_GuestHouse", "", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
+    {"Fld_TN_GuestHouse", "", 'h', "gf_tn_firstguesthouse_flg gf_ext_getr_penkistar"},
+};
+
 constexpr const char *kEvent = "\u30A4", *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A", *kUpright = "\u571F\u7BA1\uFF1A\u4E0B";
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
     {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
@@ -1563,7 +1592,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const char* end : kVersions)
             if (auto f = signs.find(id + end); f != signs.end()) room.signs.insert(room.signs.end(), f->second.begin(), f->second.end());
         auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0, When when = When(1)) {
-            if (p.y > -500 || kind == Spot) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
+            if (p.y > -500 || kind == Spot || kind == Site) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
         };
         if (!spots[id].empty() && ui_icons::lzarc_file(arc, file + ".wht", b)) {
             Elf e(std::move(b));
@@ -1674,6 +1703,11 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         }
         for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
+        for (const Sign& k : kSigns) {
+            if (id != k.room) continue;
+            if (!*k.exit) mark(Site, k.at, -1, 0, k.kind, rules(k.when, flag, score));
+            else if (auto p = at.find(k.exit); p != at.end()) mark(Door, p->second, -1, 0, k.kind, rules(k.when, flag, score));
+        }
         for (const char* end : kVersions)
             for (const Placed& p : solids[id + end])
                 if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
