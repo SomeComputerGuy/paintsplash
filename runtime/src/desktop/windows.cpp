@@ -156,6 +156,7 @@ bool create(ANativeWindow& w, const char* title, int width, int height, int numb
 #endif
     if (number == 0 && g_options.x != SDL_WINDOWPOS_CENTERED) {
         SDL_SetWindowPosition(w.sdl, g_options.x, g_options.y);
+        if (g_options.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
     } else if (number < displays()) {
         const int at = SDL_WINDOWPOS_CENTERED_DISPLAY(display_for(number));
         SDL_SetWindowPosition(w.sdl, at, at);

@@ -49,6 +49,7 @@ private:
     int frame(const ui::SetupPage& page, int wait);
     int event(const SDL_Event& e);
     int icon(ui::SetupView::Icon icon);
+    void toggle_fullscreen();
     void tell(ui::Dialog dialog);
     void draw();
     void turn_to(const ui::SetupPage& page);

@@ -13,6 +13,7 @@
 #include "../runtime.h"
 #include "../ui/texts.h"
 #include "menu_audio.h"
+#include "options.h"
 
 extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
 
@@ -61,6 +62,12 @@ bool Stage::open(const windows::Options& o) {
     if (o.fullscreen) SDL_SetWindowFullscreen(window_, true);
     painter_ = std::make_unique<SdlPainter>(renderer_);
     return true;
+}
+
+void Stage::toggle_fullscreen() {
+    const bool on = !(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN);
+    SDL_SetWindowFullscreen(window_, on);
+    options::set("fullscreen", on);
 }
 
 void Stage::close() {
@@ -191,10 +198,10 @@ int Stage::event(const SDL_Event& e) {
         case SDLK_ESCAPE:
             if (!e.key.repeat) return kBack;
             break;
-        case SDLK_F11: SDL_SetWindowFullscreen(window_, !(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN)); break;
+        case SDLK_F11: toggle_fullscreen(); break;
         case SDLK_RETURN:
             if (e.key.mod & SDL_KMOD_ALT) {
-                SDL_SetWindowFullscreen(window_, !(SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN));
+                toggle_fullscreen();
                 break;
             }
             [[fallthrough]];
