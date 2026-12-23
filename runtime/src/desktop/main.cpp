@@ -24,6 +24,7 @@
 #include "desktop.h"
 #include "last_session.h"
 #include "menu.h"
+#include "mods.h"
 #include "options.h"
 #include "stage.h"
 
@@ -260,6 +261,7 @@ int run(int argc, char** argv) {
     if (prepared == Prepared::Failed) return say(stage, a.windows, ui::text("compile_failed", {error}));
     if (prepared == Prepared::Stopped) leave();
     refresh_rate();
+    mods::use(config::packs_dir, game);
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.hand_over(starting());
     pad::init();

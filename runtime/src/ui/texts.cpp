@@ -84,6 +84,13 @@ void read(const std::string& file) {
     };
     std::string_view head, body;
     for (size_t at = 0; element("<string ", at, x.size(), head, body);) g_texts[name(head)] = {plain(body)};
+    for (size_t at = 0; element("<plurals ", at, x.size(), head, body);) {
+        std::string_view h, item;
+        for (size_t in = (size_t)(body.data() - x.data()), end = in + body.size(); element("<item ", in, end, h, item);) {
+            const size_t from = h.find("quantity=\"") + 10;
+            g_texts[name(head) + "#" + std::string(h.substr(from, h.find('"', from) - from))] = {plain(item)};
+        }
+    }
     for (size_t at = 0; element("<string-array ", at, x.size(), head, body);) {
         std::vector<std::string>& list = g_texts[name(head)];
         list.clear();
@@ -135,6 +142,14 @@ std::string text(const std::string& name, const std::vector<std::string>& values
         i = end;
     }
     return out;
+}
+
+std::string count_text(const std::string& name, int n, const std::vector<std::string>& values) {
+    const char* form = "other";
+    if (g_language == "ru") form = n % 10 == 1 && n % 100 != 11 ? "one" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "few" : "many";
+    else if (g_language != "ja" && (n == 1 || (!n && (g_language == "fr" || g_language == "pt")))) form = "one";
+    const std::string key = name + "#" + form;
+    return text(g_texts.contains(key) ? key : name + "#other", values.empty() ? std::vector<std::string>{std::to_string(n)} : values);
 }
 
 std::vector<std::string> text_list(const std::string& name) {

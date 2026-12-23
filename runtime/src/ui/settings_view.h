@@ -44,6 +44,10 @@ public:
     int tab() const { return tab_; }
     void refill();
     void peek();
+    void shift(int rows) {
+        row_ += rows;
+        reveal_ = true;
+    }
     void open(Rows page);
     void ask(SetupPage question, std::function<void(int)> answer);
     void say(SetupPage message);

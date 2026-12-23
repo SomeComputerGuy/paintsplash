@@ -24,6 +24,8 @@
 #include "controls_menu.h"
 #include "desktop.h"
 #include "files_menu.h"
+#include "mods.h"
+#include "mods_menu.h"
 #include "options.h"
 #include "rows.h"
 #include "sdl_painter.h"
@@ -43,7 +45,7 @@ namespace fs = std::filesystem;
 constexpr int kFrame = 16, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
-constexpr int kBoosts = 15;
+constexpr int kBoosts = 15, kModsTab = 4;
 constexpr float kSlowDisplay = 45, kFastDisplay = 109;
 struct Language {
     const char *code, *name;
@@ -173,7 +175,7 @@ std::vector<Row> quality() {
 }
 
 std::vector<Row> advanced() {
-    return {title("opt_page_advanced"), toggle("opt_vsync", "opt_vsync_hint", "vsync", false), heading("opt_group_delete"),
+    return {title("opt_page_advanced"), toggle("opt_vsync", "opt_vsync_hint", "vsync", false), toggle("opt_cs_task_perf", "opt_cs_task_perf_hint", "cs_task_perf", true), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
@@ -292,6 +294,7 @@ void leave_menu() {
             if (i == 1) g_wish = Wish::Restart;
             else g_leaving = true;
         });
+    if (mods_menu::ask_restart([] { g_leaving = true; })) return;
     g_leaving = true;
 }
 
@@ -306,7 +309,7 @@ void show(bool bare = false) {
         return close();
     }
     g_painter = std::make_unique<SdlPainter>(g_renderer);
-    g_view.tabs = {{text("opt_saves"), saves}, {text("opt_graphics"), graphics}, {text("opt_controls"), controls_menu::rows}, {text("opt_game"), game}};
+    g_view.tabs = {{text("opt_saves"), saves}, {text("opt_graphics"), graphics}, {text("opt_controls"), controls_menu::rows}, {text("opt_game"), game}, {text("opt_mods"), mods_menu::rows}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;
@@ -433,7 +436,9 @@ Wish event(const SDL_Event& e) {
         if (e.drop.windowID == own) g_dropped.push_back(e.drop.data);
         break;
     case SDL_EVENT_DROP_COMPLETE:
-        if (!g_dropped.empty()) files_menu::dropped(std::exchange(g_dropped, {}));
+        if (g_dropped.empty()) break;
+        if (g_view.tab() == kModsTab) mods_menu::dropped(std::exchange(g_dropped, {}));
+        else files_menu::dropped(std::exchange(g_dropped, {}));
         break;
     case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
     case SDL_EVENT_KEY_DOWN:

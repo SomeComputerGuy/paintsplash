@@ -1,0 +1,140 @@
+#include "mods_menu.h"
+
+#include <filesystem>
+
+#include "chooser.h"
+#include "files_menu.h"
+#include "mods.h"
+#include "rows.h"
+
+namespace desktop::mods_menu {
+namespace {
+
+using namespace menu;
+
+const std::vector<SDL_DialogFileFilter> kArchives = {{".zip, .rar, .7z", "zip;rar;7z"}, {"*", "*"}};
+
+void bring_in(const std::vector<std::string>& files) {
+    files_menu::work("packs_importing", [files]() -> std::function<void()> {
+        std::string good, bad;
+        for (const std::string& f : files) {
+            std::string error;
+            for (const std::string& name : mods::import(f, error)) good += "\n• " + name;
+            if (!error.empty()) bad += "\n• " + std::filesystem::path(f).filename().string() + ": " + error;
+        }
+        return [good, bad] {
+            g_view.refill();
+            ask("opt_packs", (good.empty() ? "" : text("packs_imported") + good) + (good.empty() || bad.empty() ? "" : "\n\n") + (bad.empty() ? "" : text("packs_import_failed") + bad),
+                {{text("opt_ok"), ui::Button::Main}}, nullptr);
+        };
+    });
+}
+
+std::vector<Row> details(const std::string& folder) {
+    for (const mods::Pack& p : mods::all()) {
+        if (p.folder != folder) continue;
+        const mods::About a = mods::about(p);
+        std::vector<Row> rows = {{.kind = Row::Title, .label = a.name}};
+        if (!a.description.empty()) rows.push_back({.kind = Row::Note, .label = a.description});
+        std::string words = a.summary();
+        if (a.patches) words += "\n" + text("packs_groups", {std::to_string(a.groups), std::to_string(a.other_groups)});
+        if (!a.versions.empty()) words += "\n" + text("packs_versions", {a.versions});
+        if (a.added) words += "\n" + ui::count_text("packs_added", a.added);
+        for (const std::string& f : a.added_files) words += "\n   " + f;
+        for (const std::string& u : a.unsupported) words += "\n" + text("packs_unsupported", {u});
+        for (const std::string& n : a.notes) words += "\n" + n;
+        words += "\n" + text("packs_folder", {folder});
+        rows.push_back({.kind = Row::Note, .label = words});
+        rows.push_back(heading("opt_group_delete"));
+        rows.push_back({.kind = Row::Delete, .label = text("packs_delete"), .values = {text("delete_save_go")}, .act = [folder, name = a.name](int) {
+                            ask(nullptr, name + "\n\n" + text("packs_delete_confirm"), {{text("opt_cancel"), ui::Button::Normal}, {text("packs_delete"), ui::Button::Red}}, [folder](int i) {
+                                if (i != 1) return;
+                                mods::remove(folder);
+                                g_view.input(ui::Input::Back);
+                            });
+                        }});
+        return rows;
+    }
+    return {title("opt_packs")};
+}
+
+void order(std::vector<Row>& rows, const std::vector<mods::Pack>& packs, const std::map<std::string, std::string>& names) {
+    std::vector<std::string> numbers;
+    for (size_t i = 0; i < packs.size(); i++) numbers.push_back(std::to_string(i + 1));
+    rows.push_back(heading("packs_order"));
+    rows.push_back({.kind = Row::Note, .label = text("packs_order_note")});
+    for (int i = 0; i < (int)packs.size(); i++) {
+        std::string over;
+        for (int j = 0; j < i; j++)
+            if (const int n = mods::same_files(packs[i].folder, packs[j].folder))
+                over += (over.empty() ? "" : ", ") + ui::count_text("packs_order_files", n, {names.at(packs[j].folder), std::to_string(n)});
+        rows.push_back({.kind = Row::Choice, .label = names.at(packs[i].folder), .hint = over.empty() ? "" : text("packs_order_over", {over}), .values = numbers, .at = i,
+                        .act = [folder = packs[i].folder, i](int to) {
+                            mods::move(folder, to);
+                            g_view.shift(to - i);
+                        }, .wrap = false});
+    }
+}
+
+std::vector<Row> packs_page() {
+    std::vector<Row> rows = {title("opt_packs"), {.kind = Row::Note, .label = text("packs_about")},
+                             {.kind = Row::Open, .label = text("packs_import"), .hint = text("packs_import_hint"), .act = [](int) {
+                                  chooser::open(window(), kArchives, true, [](bool opened, const std::vector<std::string>& files) {
+                                      if (!opened) tell_now(text("pc_drop_file"));
+                                      else if (!files.empty()) bring_in(files);
+                                  });
+                              }}};
+    std::vector<mods::Pack> packs = mods::all();
+    std::vector<mods::Pack> listed = packs;
+    std::sort(listed.begin(), listed.end(), [](const mods::Pack& a, const mods::Pack& b) { return a.folder < b.folder; });
+    if (packs.empty()) rows.push_back({.kind = Row::Note, .label = text("packs_none")});
+    std::map<std::string, std::string> names;
+    for (const mods::Pack& p : listed) {
+        const mods::About a = mods::about(p);
+        names[p.folder] = a.name;
+        rows.push_back({.kind = Row::Toggle, .label = a.name, .hint = a.summary(), .values = on_off(), .at = p.on, .act = [f = p.folder](int on) { mods::set_on(f, on); }});
+        for (const mods::Category& c : a.categories) {
+            const auto at = std::find(c.presets.begin(), c.presets.end(), c.active);
+            if (p.on) rows.push_back({.kind = Row::Choice, .label = c.name.empty() ? text("packs_preset") : c.name, .values = c.presets, .at = at == c.presets.end() ? 0 : (int)(at - c.presets.begin()),
+                                      .act = [f = p.folder, c](int i) { mods::choose(f, c.name, c.presets[i]); }, .indent = true});
+        }
+        rows.push_back({.kind = Row::Open, .label = text("packs_details"), .act = [f = p.folder](int) { g_view.open([f] { return details(f); }); }, .indent = true});
+    }
+    std::erase_if(packs, [](const mods::Pack& p) { return !p.on; });
+    if (packs.size() >= 2) order(rows, packs, names);
+    if (mods::pending().empty()) return rows;
+    rows.push_back({.kind = Row::Note, .label = text("packs_restart_note") + (mods::states_lost() ? "\n\n" + text("packs_states_note") : "")});
+    rows.push_back({.kind = Row::Open, .label = text("packs_restart"), .act = [](int) { want(Wish::Restart); }});
+    return rows;
+}
+
+}  // namespace
+
+std::vector<Row> rows() {
+    const auto packs = mods::all();
+    const int on = (int)std::count_if(packs.begin(), packs.end(), [](const mods::Pack& p) { return p.on; });
+    Row open = page("opt_packs", text("opt_packs_hint"), packs_page);
+    if (on) open.values = {text("packs_on_count", {std::to_string(on)})};
+    return {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), heading("opt_group_third_party"), open};
+}
+
+bool dropped(const std::vector<std::string>& files) {
+    if (g_view.asking()) return false;
+    bring_in(files);
+    return true;
+}
+
+bool ask_restart(std::function<void()> later) {
+    static std::string asked;
+    const std::string pending = mods::pending();
+    if (pending.empty() || pending == asked) return false;
+    asked = pending;
+    ask("opt_packs", text("packs_restart_ask") + (mods::states_lost() ? "\n\n" + text("packs_states_note") : ""),
+        {{text("res_restart_later"), ui::Button::Normal}, {text("packs_restart"), ui::Button::Main}}, [later](int i) {
+            if (i == 1) want(Wish::Restart);
+            else later();
+        });
+    return true;
+}
+
+}  // namespace desktop::mods_menu
