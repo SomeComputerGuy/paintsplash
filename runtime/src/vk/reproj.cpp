@@ -338,7 +338,7 @@ vec3 scene(vec2 tv) {
  ivec2 b = ivec2(floor(e));
  vec4 s = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y), sum = vec4(0.0);
  for (int k = 0; k < 4; k++) {
-  vec4 l = texelFetch(layerImg, b + ivec2(k & 1, k >> 1), 0);
+  vec4 l = texelFetch(layerImg, clamp(b + ivec2(k & 1, k >> 1), ivec2(0), textureSize(layerImg, 0) - 1), 0);
   if (l.a > 0.75) sum += vec4(l.rgb, 1.0) * s[k];
  }
  if (sum.a < 0.004) return c;
@@ -462,6 +462,7 @@ struct State {
     Target hudMask, nearer, tiles, tilesAround, layer, behind;
     uint64_t generated = 0, withCoverage = 0, skipped[SKIPS] = {};
     VkQueryPool queries = VK_NULL_HANDLE;
+    uint64_t timeMask = ~0ull;
     bool timed[3] = {};
     uint64_t asked = 0;
     double gpuMs = 0;
@@ -719,7 +720,7 @@ void run_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t
     }
     const VkDescriptorBufferInfo bufferInfo{drops.buf, drops.offset, sizeof(DropPlaces)};
     wr[kInputs] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, kInputs, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &bufferInfo, nullptr};
-    vkUpdateDescriptorSets(R.device, kInputs + 1, wr, 0, nullptr);
+    vkUpdateDescriptorSets(R.device, drops.buf ? kInputs + 1 : kInputs, wr, 0, nullptr);
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = pass;
     bi.framebuffer = fb;
@@ -984,7 +985,14 @@ VkRect2D pixels(const Box& b, float x, float y, float w, float h, float more, ui
 }
 
 bool make_queries() {
-    if (S.queries || !R.props.limits.timestampComputeAndGraphics) return S.queries;
+    if (S.queries || R.props.limits.timestampPeriod <= 0) return S.queries;
+    uint32_t n = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &n, nullptr);
+    std::vector<VkQueueFamilyProperties> qf(n);
+    vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &n, qf.data());
+    const uint32_t bits = R.queueFamily < n ? qf[R.queueFamily].timestampValidBits : 0;
+    if (!bits) return false;
+    S.timeMask = bits >= 64 ? ~0ull : (1ull << bits) - 1;
     VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
     qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
     qi.queryCount = 6;
@@ -997,7 +1005,7 @@ int time_begin(VkCommandBuffer cmd, int made) {
     const int slot = (int)(S.asked++ % 3);
     uint64_t t[2];
     if (S.timed[slot] && vkGetQueryPoolResults(R.device, S.queries, 2 * slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
-        S.gpuMs += (t[1] - t[0]) * R.props.limits.timestampPeriod * 1e-6;
+        S.gpuMs += ((t[1] - t[0]) & S.timeMask) * R.props.limits.timestampPeriod * 1e-6;
         if (++S.gpuSamples == 300) {
             LOG("[framegen] built-in GPU time %.2f ms per game frame (%d generated)", S.gpuMs / S.gpuSamples, made);
             S.gpuMs = 0;
@@ -1241,7 +1249,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     const float size = tvRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
     const std::vector<Input> in = {{compView, R.linearClamp, general}, {cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general}, sceneIn, nearIn,
-                                   {S.tilesAround.view, S.nearest, general}, {S.layer.view, R.linearClamp, general}, {S.behind.view, R.linearClamp, general}};
+                                   {S.tilesAround.view, S.nearest, general},
+                                   withMario || !drops.empty() ? Input{S.layer.view, R.linearClamp, general} : sceneIn,
+                                   withMario ? Input{S.behind.view, R.linearClamp, general} : sceneIn};
     for (int k = 0; k < made; k++) {
         if (!wanted[k]) continue;
         const float time = time_of(k);
