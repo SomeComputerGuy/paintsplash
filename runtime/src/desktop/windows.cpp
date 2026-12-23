@@ -42,6 +42,8 @@ std::vector<const char*> instance_extensions() {
     return {names, names + n};
 }
 
+bool mailbox_never_tears() { return !strcmp(SDL_GetCurrentVideoDriver(), "wayland"); }
+
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
     if (SDL_Vulkan_CreateSurface(window->sdl, instance, nullptr, surface)) return VK_SUCCESS;
     LOG("[window] no Vulkan surface: %s", SDL_GetError());

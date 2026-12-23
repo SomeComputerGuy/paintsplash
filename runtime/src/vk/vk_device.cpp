@@ -1521,7 +1521,7 @@ static bool no_60hz_request() {
 }
 static bool gen_on() { return fg::loaded() || rp::enabled(); }
 static int gen_multiplier() { return rp::enabled() ? rp::multiplier() : fg::config().multiplier; }
-static bool gen_paced() { return gen_on() && gen_multiplier() > 2; }
+static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_window::mailbox_never_tears()); }
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
@@ -1591,11 +1591,11 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     // With frame generation the present thread paces the frames and each one must be shown: FIFO.
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
     for (auto m : modes)
-        if (m == VK_PRESENT_MODE_MAILBOX_KHR && !(main && gen_on()) && !(g_vsync.load() && (main || !native_window::kHiddenBlocks))) mode = m;
+        if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || !(main && gen_on()) && !(g_vsync.load() && (main || !native_window::kHiddenBlocks)))) mode = m;
 
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = sc.surface;
-    ci.minImageCount = std::max(caps.minImageCount, main && gen_paced() ? 10u : 3u);
+    ci.minImageCount = std::max(caps.minImageCount, main && gen_paced() && mode == VK_PRESENT_MODE_FIFO_KHR ? 10u : 3u);
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = fmt.format;
     ci.imageColorSpace = fmt.colorSpace;
@@ -2440,12 +2440,20 @@ bool fg_present_paced(FgPaced& s, const FgJob& job) {
     return true;
 }
 
+void fg_learn_refresh(int& rest) {
+    if (!g_present_wait || !native_window::mailbox_never_tears() || rest-- > 0) return;
+    rest = 30;
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (g_sc.sc && g_sc.shownId && vkWaitForPresentKHR(R.device, g_sc.sc, g_sc.shownId, 40'000'000) == VK_SUCCESS) refresh_clock::shown_at(ns_of(Clock::now()));
+}
+
 void fg_present_thread() {
     platform::set_thread_name("paintsplash-present");
     platform::set_thread_high_priority();
     double interval = 1.0 / 30;  // the game's frame interval, smoothed
     Clock::time_point last{};
     FgPaced paced;
+    int rest = 0;
     for (;;) {
         FgJob job;
         {
@@ -2471,6 +2479,7 @@ void fg_present_thread() {
                 if (fg_present(job.images[k]) == FgShow::SHOWN) fg_count_present(job.images[k] != real);
             }
         }
+        if (job.paced) fg_learn_refresh(rest);
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
         g_fg_busy = false;
         g_fgq_cv.notify_all();
