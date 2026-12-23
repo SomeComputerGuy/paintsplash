@@ -880,7 +880,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
             }
         }
         vkCmdResetQueryPool(cmd, g.queries, 2 * s, 2);
-        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g.queries, 2 * s);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g.queries, 2 * s);
     }
     std::vector<const Tex*> written, read;
     generate = generate && g.frame > 0;

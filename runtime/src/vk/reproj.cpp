@@ -1017,7 +1017,7 @@ int time_begin(VkCommandBuffer cmd, int made) {
     }
     S.timed[slot] = true;
     vkCmdResetQueryPool(cmd, S.queries, 2 * slot, 2);
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, S.queries, 2 * slot);
+    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, S.queries, 2 * slot);
     return slot;
 }
 
