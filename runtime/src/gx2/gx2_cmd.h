@@ -49,6 +49,7 @@ enum Op : uint32_t {
     OP_TITLE_SHOW,
     OP_TITLE_PICTURE,
     OP_TITLE_SHAPE,
+    OP_SHOW_AGAIN,
     OP_COUNT
 };
 
@@ -66,6 +67,7 @@ void set_regs(uint32_t first, const uint32_t* values, uint32_t count);
 // while the game thread holds without drawing (the save state picker at the start): the renderer
 // builds cached shaders and pipelines meanwhile, as it does a few per frame in play
 void warm_while_held();
+void show_again();
 void drain_render();
 void sync_render();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]);

@@ -36,6 +36,7 @@
 #include "reproj.h"
 #include "platform.h"
 #include "runtime.h"
+#include "savestate.h"
 #include "vk.h"
 #include "vk_window.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
@@ -1802,6 +1803,10 @@ std::atomic<uint64_t> g_presents{0};
 void count_present() { g_presents.fetch_add(1, std::memory_order_relaxed); }
 std::atomic<bool> g_present_outdated{false}, g_drc_present_outdated{false};
 
+constexpr uint32_t kMainWindow = 1, kDrcWindow = 2;
+std::atomic<uint32_t> g_unshown{0};
+std::atomic<int> g_show_tries{0};
+
 bool g_off_tv_drawn = false, g_off_tv_layout = false;
 
 bool keep_last_picture() {
@@ -1902,6 +1907,7 @@ bool present_frame() {
         if (r == VK_ERROR_OUT_OF_DATE_KHR) g_sc.stale = true;
         count_present();
     }
+    g_unshown &= ~kMainWindow;
     return true;
 }
 
@@ -2072,6 +2078,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         }
         if (r == VK_ERROR_OUT_OF_DATE_KHR) sc.stale = true;
     }
+    if (&sc == &g_sc_drc) g_unshown &= ~kDrcWindow;
     g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t1).count(),
                                  std::memory_order_relaxed);
 }
@@ -2288,6 +2295,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR) g_sc.stale = true;
     count_present();
+    g_unshown &= ~kMainWindow;
     return FgShow::SHOWN;
 }
 
@@ -2700,7 +2708,13 @@ void set_vsync(bool v) {
 
 
 static first_picture::First g_first_picture;
-void set_window(ANativeWindow* w) {
+static void show_soon(uint32_t window) {
+    g_unshown |= window;
+    g_show_tries = 100;
+    ss::look_again();
+}
+
+static void replace_window(ANativeWindow* w) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (w == g_sc.window) {
         g_sc.stale = true;  // same window, new size
@@ -2716,6 +2730,12 @@ void set_window(ANativeWindow* w) {
     g_sc.window = w;
     g_first_picture.again();
     if (w) ANativeWindow_acquire(w);
+}
+
+void set_window(ANativeWindow* w) {
+    replace_window(w);
+    if (w) show_soon(kMainWindow);
+    else g_unshown &= ~kMainWindow;
 }
 
 void set_extra_window(Swapchain& sc, ANativeWindow* w, const char* what) {
@@ -2740,7 +2760,11 @@ void set_extra_window(Swapchain& sc, ANativeWindow* w, const char* what) {
     if (w) g_present_outdated = true;
 }
 
-void set_drc_window(ANativeWindow* w) { set_extra_window(g_sc_drc, w, "GamePad display"); }
+void set_drc_window(ANativeWindow* w) {
+    set_extra_window(g_sc_drc, w, "GamePad display");
+    if (w) show_soon(kDrcWindow);
+    else g_unshown &= ~kDrcWindow;
+}
 
 // the TV picture for another device as the screen, besides the GamePad window (three devices)
 void set_tv_out_window(ANativeWindow* w) { set_extra_window(g_sc_tvout, w, "TV picture output"); }
@@ -2787,11 +2811,17 @@ void set_backdrop_tv(bool on) { g_backdrop_tv = on; }
 void set_off_tv_drawn(bool offTv) { g_off_tv_drawn = offTv; }
 
 void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv) {
-    std::lock_guard<std::mutex> wl(g_window_mutex);
-    g_tv_rect = tv;
-    g_drc_rect = drc;
-    g_drc_visible = drcVisible;
-    g_off_tv_layout = offTv;
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        auto same = [](const ScreenRect& a, const ScreenRect& b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; };
+        if (same(tv, g_tv_rect) && same(drc, g_drc_rect) && drcVisible == g_drc_visible && offTv == g_off_tv_layout) return;
+        g_tv_rect = tv;
+        g_drc_rect = drc;
+        g_drc_visible = drcVisible;
+        g_off_tv_layout = offTv;
+        if (!g_sc.window) return;
+    }
+    show_soon(kMainWindow);
 }
 
 // ---------------------------------------------------------------- init
@@ -3443,6 +3473,21 @@ void perf_stats(float out[kPerfStats]) {
     resolution_shown(out + 7);  // live, not per second
     out[10] = dynamic_resolution_on() ? dynamic_resolution_min() : 0.0f;
     out[11] = dynamic_resolution_busy();
+}
+
+bool picture_wanted() { return g_unshown.load() && g_show_tries.load() > 0; }
+
+void show_again() {
+    g_show_tries--;
+    if (g_unshown & kMainWindow) {
+        const unsigned window = g_first_picture.window();
+        if (keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
+        else {
+            std::lock_guard<std::mutex> wl(g_window_mutex);
+            g_first_picture.presented(frames_submitted(), g_game_drawn, true, window);
+        }
+    }
+    if (g_unshown & kDrcWindow) present_drc_window();
 }
 
 void swap() {

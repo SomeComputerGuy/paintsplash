@@ -79,6 +79,7 @@ void h264_ss_load(ss::Reader r);
 void mic_ss_save(ss::Writer& w);
 void mic_ss_load(ss::Reader r);
 namespace gfx {
+bool picture_wanted();
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_dump(const std::string& path, int frames_ahead);
@@ -1168,6 +1169,10 @@ void set_pause(int reason, bool on) {
     if (!was != !now) audio::set_paused(now != 0);
     g_hold_cv.notify_all();
 }
+void look_again() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_hold_cv.notify_all();
+}
 bool paused() { return g_paused.load(); }
 bool wait_while_paused() {
     std::unique_lock<std::mutex> lk(g_mu);
@@ -1282,12 +1287,13 @@ static void stand_still() {
     bool retry = false;
     while (g_pause.load()) {
         if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
-        else g_hold_cv.wait(lk, [] { return !g_pause.load() || g_save_req.load() || g_load_ready; });
+        else g_hold_cv.wait(lk, [] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted(); });
         lk.unlock();
+        if (g_pause.load() && gfx::picture_wanted()) gx2::show_again();
         take_requests();
         lk.lock();
         if (g_load_ready) break;
-        retry = g_save_req.load() != 0;
+        retry = g_save_req.load() != 0 || gfx::picture_wanted();
     }
     g_paused = false;
     g_hold_cv.notify_all();
