@@ -31,7 +31,10 @@
 #include <atomic>
 #include <cerrno>
 #include <mutex>
+#include <optional>
 #include <vector>
+
+#include "big_cores.h"
 #endif
 
 namespace platform {
@@ -62,11 +65,9 @@ struct Adpf {
     APerformanceHintSession* (*createSession)(APerformanceHintManager*, const int32_t*, size_t, int64_t);
     int (*reportActual)(APerformanceHintSession*, int64_t);
     int (*setThreads)(APerformanceHintSession*, const int32_t*, size_t);  // Android 14+, may be null
-    int (*updateTarget)(APerformanceHintSession*, int64_t);
     APerformanceHintSession* session = nullptr;
     bool ok = false, failed = false;
     int64_t targetNs = 26000000;  // per game frame at 30 fps
-    int64_t currentNs = 0;        // the session's target: per frame shown (frame interpolation divides it)
 };
 Adpf g_adpf;
 std::mutex g_hint_mu;
@@ -83,14 +84,19 @@ int big_cores_mode() {
     return m;
 }
 std::atomic<bool> g_pinned_any{false};  // a thread's affinity was set (new threads drop what they inherit)
-int32_t g_game_tid = 0;
-bool g_game_fast = false;
-// the cores above the slowest cluster (by maximum clock), or only the fastest; false on
-// single-cluster devices
-bool find_big_cores(cpu_set_t& set, char* desc, size_t descSize, bool fastest = false) {
-    long maxf[CPU_SETSIZE] = {};
-    long lo = 0, hi = 0;
-    int n = 0;
+const cpu_set_t& first_cores() {
+    static const cpu_set_t set = [] {
+        cpu_set_t s;
+        CPU_ZERO(&s);
+        if (sched_getaffinity(0, sizeof s, &s) != 0)
+            for (int c = 0, n = (int)sysconf(_SC_NPROCESSORS_CONF); c < n && c < CPU_SETSIZE; c++) CPU_SET(c, &s);
+        return s;
+    }();
+    return set;
+}
+// the cores above the slowest cluster (by maximum clock) that the app may use; false if there are fewer than two
+bool find_big_cores(cpu_set_t& set, char* desc, size_t descSize) {
+    long maxf[64] = {};
     for (int c = 0; c < 64; c++) {
         char path[96];
         snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", c);
@@ -98,19 +104,17 @@ bool find_big_cores(cpu_set_t& set, char* desc, size_t descSize, bool fastest = 
         if (!f) continue;
         if (fscanf(f, "%ld", &maxf[c]) != 1) maxf[c] = 0;
         fclose(f);
-        if (maxf[c] > 0 && (!lo || maxf[c] < lo)) lo = maxf[c];
-        hi = std::max(hi, maxf[c]);
-        n = c + 1;
     }
+    const uint64_t big = big_cores::pick(maxf, [](int c) { return CPU_ISSET(c, &first_cores()) != 0; });
     CPU_ZERO(&set);
     size_t at = 0;
     desc[0] = 0;
-    for (int c = 0; c < n; c++)
-        if (fastest ? maxf[c] == hi && hi > lo : maxf[c] > lo) {
+    for (int c = 0; c < 64; c++)
+        if (big >> c & 1) {
             CPU_SET(c, &set);
             at += snprintf(desc + at, at < descSize ? descSize - at : 0, "%s%d", at ? "," : "", c);
         }
-    return CPU_COUNT(&set) > 0;
+    return big != 0;
 }
 void big_cores_apply(int32_t tid) {
     g_pinned_any = true;
@@ -130,8 +134,7 @@ void big_cores_decide(bool session) {
         return;
     }
     g_big_state = 1;
-    for (int32_t t : g_big_tids)
-        if (t != g_game_tid || !g_game_fast) big_cores_apply(t);  // (interpolation: the fastest cores already)
+    for (int32_t t : g_big_tids) big_cores_apply(t);
     char msg[192];
     snprintf(msg, sizeof msg, "[perf] big cores: game and render thread kept on cores %s (%s)", desc,
              session ? "PAINTSPLASH_BIG_CORES=2" : "no performance hint session");
@@ -153,7 +156,6 @@ bool adpf_load() {
     g_adpf.createSession = (decltype(g_adpf.createSession))dlsym(lib, "APerformanceHint_createSession");
     g_adpf.reportActual = (decltype(g_adpf.reportActual))dlsym(lib, "APerformanceHint_reportActualWorkDuration");
     g_adpf.setThreads = (decltype(g_adpf.setThreads))dlsym(lib, "APerformanceHint_setThreads");
-    g_adpf.updateTarget = (decltype(g_adpf.updateTarget))dlsym(lib, "APerformanceHint_updateTargetWorkDuration");
     if (!g_adpf.getManager || !g_adpf.createSession || !g_adpf.reportActual) {
         log_line("[perf] performance hints unavailable (Android 12 or older)");
         return false;
@@ -163,45 +165,17 @@ bool adpf_load() {
     return true;
 }
 
-uint64_t tid_cpu_ns(int32_t tid) {
+std::optional<uint64_t> tid_cpu_ns(int32_t tid) {
     // the kernel's per-thread CPU clock (CPUCLOCK_SCHED | per-thread); fails once the thread is gone
     clockid_t cid = (clockid_t)(((unsigned)~tid << 3) | 6);
     timespec ts;
-    if (clock_gettime(cid, &ts) != 0) return 0;
+    if (clock_gettime(cid, &ts) != 0) return std::nullopt;
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 }  // namespace
 
-// Frame interpolation needs the game thread's logic pass within one vsync tick. The scheduler places it
-// by load, which is lower at 30 fps: on a Snapdragon 7+ Gen 3 it then stayed on the 2.6 GHz cores (logic pass 15
-// ms CPU) instead of the 2.8 GHz prime core (11 ms), and paced interpolation left out every in-between
-// frame for good. So while interpolation is on, the game thread is kept on the fastest cores (Snapdragon
-// 7+ Gen 3 and 855: the prime core; Helio G85: the two big ones): Snapdragon 7+ Gen 3 60 fps, 100% of the in-between frames.
-void game_fast_cores(bool on) {
-    static const bool allowed = !getenv("PAINTSPLASH_FAST_CORE") || atoi(getenv("PAINTSPLASH_FAST_CORE")) != 0;
-    if (!allowed || !g_game_tid || on == g_game_fast) return;
-    cpu_set_t set;
-    char desc[128];
-    if (on && !find_big_cores(set, desc, sizeof desc, true)) return;
-    if (!on) {
-        if (g_big_state == 1) set = g_big_set;
-        else {
-            CPU_ZERO(&set);
-            for (int c = 0, n = (int)sysconf(_SC_NPROCESSORS_CONF); c < n && c < CPU_SETSIZE; c++) CPU_SET(c, &set);
-        }
-    }
-    g_pinned_any = true;
-    g_game_fast = on;
-    if (sched_setaffinity(g_game_tid, sizeof set, &set) != 0) return;
-    char msg[160];
-    if (on) snprintf(msg, sizeof msg, "[perf] frame interpolation: game thread kept on the fastest cores (%s)", desc);
-    else snprintf(msg, sizeof msg, "[perf] frame interpolation off: game thread placed as before");
-    log_line(msg);
-}
-
-void perf_hint_frame(int framesPerStep) {
+void perf_hint_frame() {
     std::lock_guard<std::mutex> lk(g_hint_mu);
-    game_fast_cores(framesPerStep > 1);
     if (!adpf_load()) {
         big_cores_decide(false);
         return;
@@ -210,20 +184,19 @@ void perf_hint_frame(int framesPerStep) {
     // CPU time of each thread since the last frame; drop threads that have exited
     int64_t busiest = 0;
     for (size_t i = 0; i < g_hint_tids.size();) {
-        uint64_t now = tid_cpu_ns(g_hint_tids[i]);
+        const std::optional<uint64_t> now = tid_cpu_ns(g_hint_tids[i]);
         if (!now) {
             g_hint_tids.erase(g_hint_tids.begin() + i);
             g_hint_cpu.erase(g_hint_cpu.begin() + i);
             g_hint_changed = true;
             continue;
         }
-        if (g_hint_cpu[i]) busiest = std::max<int64_t>(busiest, (int64_t)(now - g_hint_cpu[i]));
-        g_hint_cpu[i] = now;
+        if (g_hint_cpu[i]) busiest = std::max<int64_t>(busiest, (int64_t)(*now - g_hint_cpu[i]));
+        g_hint_cpu[i] = *now;
         i++;
     }
     if (!g_adpf.session) {
         APerformanceHintManager* m = g_adpf.getManager();
-        g_adpf.currentNs = g_adpf.targetNs;
         g_adpf.session = m ? g_adpf.createSession(m, g_hint_tids.data(), g_hint_tids.size(), g_adpf.targetNs) : nullptr;
         if (!g_adpf.session) {
             log_line("[perf] performance hint session refused");
@@ -241,17 +214,6 @@ void perf_hint_frame(int framesPerStep) {
         return;
     }
     if (g_hint_changed && g_adpf.setThreads) g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size());
-    // Frame interpolation shows framesPerStep frames per 30 Hz step: the target per frame is that much
-    // shorter. With the 30 fps target, a Snapdragon 7+ Gen 3 lowered its clocks once paced interpolation left out
-    // the in-between frames, and they never fit again (logic pass 11 -> 15 ms CPU).
-    const int64_t target = g_adpf.targetNs / std::max(1, framesPerStep);
-    if (target != g_adpf.currentNs) {
-        int r = g_adpf.updateTarget ? g_adpf.updateTarget(g_adpf.session, target) : -1;
-        char msg[96];
-        snprintf(msg, sizeof msg, "[perf] performance hint target %.1f ms%s (%d)", target / 1e6, r == 0 ? "" : " refused", r);
-        log_line(msg);
-        g_adpf.currentNs = target;  // (refused: not asked again)
-    }
     g_hint_changed = false;
     if (busiest > 0) g_adpf.reportActual(g_adpf.session, busiest);
     static const bool logIt = getenv("PAINTSPLASH_PERF_LOG") != nullptr;
@@ -276,22 +238,18 @@ static void perf_hint_add_thread() {
 // threads, shader compiles, the frame generation present thread) would crowd the big cores.
 static void drop_inherited_big_cores() {
     if (!g_pinned_any.load(std::memory_order_relaxed)) return;
-    cpu_set_t all;
-    CPU_ZERO(&all);
-    for (int c = 0, n = (int)sysconf(_SC_NPROCESSORS_CONF); c < n && c < CPU_SETSIZE; c++) CPU_SET(c, &all);
-    sched_setaffinity(0, sizeof all, &all);
+    sched_setaffinity(0, sizeof first_cores(), &first_cores());
 }
 
-void prefer_big_cores(bool game) {
+void prefer_big_cores() {
     std::lock_guard<std::mutex> lk(g_hint_mu);
     const int32_t tid = (int32_t)syscall(SYS_gettid);
-    if (game) g_game_tid = tid;
     g_big_tids.push_back(tid);
     if (g_big_state == 1) big_cores_apply(tid);
 }
 #else
-void perf_hint_frame(int) {}
-void prefer_big_cores(bool) {}
+void perf_hint_frame() {}
+void prefer_big_cores() {}
 #endif
 
 void set_thread_high_priority() {

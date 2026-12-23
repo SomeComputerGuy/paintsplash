@@ -11,7 +11,7 @@ namespace platform {
 // name of the calling thread, as shown by debuggers and profilers (truncated to 15 characters on Linux)
 void set_thread_name(const char* name);
 void set_thread_high_priority();
-void prefer_big_cores(bool game);
+void prefer_big_cores();
 int thread_id();
 void set_background_priority(int thread, bool background);
 void set_game_priority();
@@ -28,10 +28,9 @@ private:
     int before_ = 0;
     bool lowered_ = false;
 };
-// once per frame shown (render thread): reports the frame's CPU work of the game, render and present
-// threads to Android's performance hint session (no-op elsewhere); framesPerStep: frames shown per
-// 30 Hz game step (frame interpolation: 2 at 60 fps), which divides the target
-void perf_hint_frame(int framesPerStep = 1);
+// once per frame of the game (render thread): reports the frame's CPU work of the game, render and present
+// threads to Android's performance hint session (no-op elsewhere)
+void perf_hint_frame();
 // CPU time consumed by a thread so far, in microseconds (0 if unavailable)
 uint64_t thread_cpu_us(pthread_t t);
 

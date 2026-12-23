@@ -3450,7 +3450,7 @@ void swap() {
     evict_unused_textures();
     trim_upload_chunks();
     perf_frame();
-    platform::perf_hint_frame(1);
+    platform::perf_hint_frame();
     prof_frame();
     latch_resolution_scale();
     apply_frame_generation();

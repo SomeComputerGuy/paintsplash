@@ -850,13 +850,13 @@ static void* thread_main(void* p) {
     ht->self = pthread_self();
     ht->has_self = true;
     platform::set_thread_high_priority();
-    if (name.empty()) platform::prefer_big_cores(true);  // the game's main thread
+    if (ht->is_main) platform::prefer_big_cores();  // the game's main thread
     else if (const char* bt = getenv("PAINTSPLASH_BIG_THREADS")) {
         for (const char* e = bt; *e;) {
             const char* comma = strchr(e, ',');
             std::string part(e, comma ? comma - e : strlen(e));
             if (!part.empty() && name.find(part) != std::string::npos) {
-                platform::prefer_big_cores(false);
+                platform::prefer_big_cores();
                 break;
             }
             if (!comma) break;
