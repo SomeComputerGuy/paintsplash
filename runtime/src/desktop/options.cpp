@@ -56,6 +56,7 @@ void apply(const std::string& name) {
     else if (name == "frame_rate") gfx::request_builtin_frame_generation(number(name, 0));
     else if (name == "auto_state") ss::set_auto_interval(number(name, 0));
     else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
+    else if (name == "cut_top") windows::options_changed();
     else if (name == "rumble") pad::set_rumble(on(true));
 }
 

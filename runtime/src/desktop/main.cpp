@@ -30,6 +30,7 @@
 #include "mods.h"
 #include "options.h"
 #include "overlay.h"
+#include "pointer.h"
 #include "stage.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
@@ -310,7 +311,7 @@ int run(int argc, char** argv) {
     uint64_t covered = 0;
     for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
-        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() && !level_page::shown() ? 50 : 15)) {
+        if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : pointer::runs() ? 5 : windows::shown() && !level_page::shown() ? 50 : 15)) {
             do {
                 pad::event(event);
                 if (menu::is_open()) menu::event(event);
@@ -318,6 +319,7 @@ int run(int argc, char** argv) {
             } while (SDL_PollEvent(&event));
         }
         pad::tick();
+        pointer::tick();
         windows::tick();
         last_session::tick();
         if (windows::shown() && pad::settings_wanted()) menu::open();

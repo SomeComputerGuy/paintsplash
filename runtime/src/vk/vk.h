@@ -137,6 +137,12 @@ struct DrcPage {
 };
 void set_drc_page(DrcPage* page);
 
+struct DrcMarks {
+    virtual ~DrcMarks() = default;
+    virtual void draw(Image& picture, bool linear) = 0;
+};
+void set_drc_marks(DrcMarks* marks);
+
 uint64_t next_write_seq();
 uint64_t write_seq();  // the latest; changes whenever a surface is written, uploaded or invalidated
 

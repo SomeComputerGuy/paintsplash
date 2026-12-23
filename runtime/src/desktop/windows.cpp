@@ -16,6 +16,7 @@
 #include "desktop.h"
 #include "level_page.h"
 #include "options.h"
+#include "pointer.h"
 
 struct ANativeWindow {
     SDL_Window* sdl = nullptr;
@@ -118,6 +119,7 @@ void layout() {
     g_pad_picture = off_tv || (g_options.count == 1 && (state & (game_state::kMenu | game_state::kChoosing | game_state::kCutout)));
     const gfx::ScreenRect whole{0, 0, (float)g_game.width, (float)g_game.height}, none{0, 0, -1, -1};
     gfx::set_layout(g_pad_picture ? none : whole, g_pad_picture ? whole : gfx::ScreenRect{}, g_pad_picture, off_tv);
+    pointer::place(state, g_pad_picture || (state & game_state::kCutTop) || (g_options.count == 2 && (state & game_state::kCutLine)));
 }
 
 void state_changed(uint32_t state) {
@@ -166,12 +168,14 @@ void release_touch() {
     level_page::touch(-1, -1, 0);
     if (!g_touching) return;
     g_touching = nullptr;
+    pointer::finger(false);
     input::set_touch(false, 0, 0);
 }
 
 void mouse(SDL_WindowID id, float x, float y, int down) {
     ANativeWindow* w = window_of(id);
-    if (!w || (w == &g_game && !g_pad_picture)) return release_touch();
+    const bool cut = (g_state & game_state::kCutLine) && (g_state & game_state::kCutTop);
+    if (!w || (w == &g_game && !g_pad_picture && !cut)) return release_touch();
     float u, v;
     if (w == &g_pad) {
         const bool on_page = point_in(*w, 16 / 9.0f, x, y, u, v);
@@ -181,6 +185,7 @@ void mouse(SDL_WindowID id, float x, float y, int down) {
     if (down > 0 && inside) g_touching = w->sdl;
     if (g_touching != w->sdl) return;
     if (down == 0) g_touching = nullptr;
+    pointer::finger(down != 0);
     input::set_touch(down != 0, u, v);
 }
 
@@ -207,7 +212,7 @@ void choose_count(int count) {
 
 void options_for_count() {
     one_picture::want(g_options.count == 1);
-    cut_top::want(g_options.count == 2);
+    cut_top::want(g_options.count == 2 && options::number("cut_top", 1));
 }
 
 }  // namespace
@@ -243,12 +248,14 @@ Graphics graphics(std::string& name) {
 bool open(const Options& options) {
     g_options = options;
     g_state_event = SDL_RegisterEvents(1);
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     if (!create(g_game, "Paint Splash", options.width, options.height, 0)) return false;
     gfx::set_window(&g_game);
     options_for_count();
     send_physical();
     layout();
     game_state::set_listener(state_changed);
+    pointer::open();
     return true;
 }
 
@@ -277,6 +284,7 @@ void show() {
 }
 
 bool shown() { return g_shown; }
+void options_changed() { options_for_count(); }
 int count() { return g_options.count; }
 bool fullscreen() { return SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN; }
 
@@ -316,6 +324,7 @@ void take_back() {
 
 void close() {
     game_state::set_listener(nullptr);
+    pointer::close();
     gfx::set_drc_window(nullptr);
     gfx::set_window(nullptr);
     if (g_pad.sdl) SDL_DestroyWindow(g_pad.sdl);
@@ -339,7 +348,9 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         if (ANativeWindow* w = window_of(e.window.windowID)) resized(*w);
         return true;
-    case SDL_EVENT_WINDOW_FOCUS_LOST: release_touch(); return true;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        if (!g_touching || SDL_GetWindowID(g_touching) == e.window.windowID) release_touch();
+        return true;
     case SDL_EVENT_MOUSE_MOTION:
         g_pointer_moved = SDL_GetTicks();
         SDL_ShowCursor();

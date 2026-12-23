@@ -18,6 +18,8 @@
     <string name="pc_two_windows">Segunda janela para o GamePad</string>
     <string name="pc_two_windows_hint">A imagem da TV e a do GamePad têm cada uma a sua janela. F10 faz o mesmo.</string>
     <string name="pc_level_map_hint">Mostra um mapa do nível na janela do GamePad enquanto jogas. Desligado: a imagem do GamePad do jogo.</string>
+    <string name="pc_cut_top">Recortes na janela do jogo</string>
+    <string name="pc_cut_top_hint">Ao recortar, a imagem em que desenhas fica na janela do jogo. Desligado: fica na janela do GamePad.</string>
     <string name="pc_frame_rate_hint">Integrado acrescenta fotogramas gerados entre os do jogo.</string>
     <string name="pc_rumble_hint">No último comando que usaste</string>
     <string name="pc_controller_note">Mantém Start premido para abrir as definições. Prime Select para o menu do jogo.</string>

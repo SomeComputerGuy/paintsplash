@@ -18,6 +18,7 @@
 #include "../runtime.h"
 #include "controls.h"
 #include "desktop.h"
+#include "pointer.h"
 
 namespace desktop::pad {
 namespace {
@@ -95,7 +96,9 @@ void send() {
     const auto keys = [&](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
     further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp)));
     further(right, scaled(keys(controls::kRightLeft, controls::kRightRight), keys(controls::kRightDown, controls::kRightUp)));
-    input::set_pad((bits & ~g_ignored) | (SDL_GetTicks() < g_tap_until ? g_tap : 0), left.x, left.y, right.x, right.y);
+    bits &= ~g_ignored;
+    pointer::steer(bits, left.x, left.y, right.x, right.y);
+    input::set_pad(bits | (SDL_GetTicks() < g_tap_until ? g_tap : 0), left.x, left.y, right.x, right.y);
 }
 
 void menu_button() {
@@ -234,6 +237,8 @@ void hold(bool on) {
     g_ignored = ~0u;
     send();
 }
+
+void refresh() { send(); }
 
 bool settings_wanted() { return std::exchange(g_settings, false); }
 

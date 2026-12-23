@@ -18,6 +18,8 @@
     <string name="pc_two_windows">Второе окно для GamePad</string>
     <string name="pc_two_windows_hint">Изображение телевизора и изображение GamePad показываются в отдельных окнах. F10 делает то же самое.</string>
     <string name="pc_level_map_hint">Во время игры показывает карту уровня в окне GamePad. Выкл.: изображение GamePad из игры.</string>
+    <string name="pc_cut_top">Вырезание в окне игры</string>
+    <string name="pc_cut_top_hint">При вырезании картинка, на которой вы рисуете, находится в окне игры. Выкл.: она остаётся в окне GamePad.</string>
     <string name="pc_frame_rate_hint">Встроенный добавляет сгенерированные кадры между кадрами игры.</string>
     <string name="pc_rumble_hint">На геймпаде, который использовался последним</string>
     <string name="pc_controller_note">Удерживайте Start, чтобы открыть настройки. Нажмите Select, чтобы открыть меню игры.</string>

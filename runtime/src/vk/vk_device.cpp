@@ -1984,6 +1984,7 @@ drc_arrival::State look_for_drc_picture() {
 }
 
 std::atomic<DrcPage*> g_drc_page{nullptr};
+std::atomic<DrcMarks*> g_drc_marks{nullptr};
 
 void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vector<VkSemaphore>& freeSems,
                           std::chrono::steady_clock::time_point& last, bool tvPicture) {
@@ -2751,6 +2752,7 @@ bool present_frame_fg() {
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
 void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
+void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order_release); }
 
 void set_drc_window_fps(int fps) { g_drc_window_fps.store(fps, std::memory_order_relaxed); }
 void set_tvout_window_fps(int fps) { g_tvout_window_fps.store(fps, std::memory_order_relaxed); }
@@ -3076,6 +3078,7 @@ void drc_fill_next(float light) {
 
 static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
+    DrcMarks* const marks = target & 1 ? nullptr : g_drc_marks.load(std::memory_order_acquire);
     scr.fill = std::exchange(scr.fillNext, false);
     scr.dark = std::exchange(scr.darkNext, 0.0f);
     if (!(target & 1)) g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
@@ -3092,7 +3095,7 @@ static void record_scan_copy(Surface* s, uint32_t target) {
         scr.img = Image{};
         scr.view = VK_NULL_HANDLE;
         if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, s->img.height, 1, 1, 1,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false,
+                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | (marks ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0), false,
                           false, false))
             return;
     }
@@ -3104,6 +3107,7 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     c.extent = {s->img.width, s->img.height, 1};
     vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    if (marks) marks->draw(scr.img, scr.srgb);
 }
 
 void copy_to_scan(uint32_t cb, uint32_t target) {

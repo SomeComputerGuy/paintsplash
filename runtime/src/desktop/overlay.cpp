@@ -250,6 +250,8 @@ void hide() {
     g_frames = -1;
 }
 
+bool listening() { return g_listening; }
+
 }  // namespace desktop::overlay
 
 void jni::mic_listening(bool on) { desktop::overlay::g_listening = on; }
