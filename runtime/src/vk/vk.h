@@ -128,6 +128,15 @@ struct Screen {
     float dark = 0, darkNext = 0;
 };
 
+struct DrcPage {
+    virtual ~DrcPage() = default;
+    virtual bool changed() = 0;
+    virtual void prepare() = 0;
+    virtual bool covers() const = 0;
+    virtual void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) = 0;
+};
+void set_drc_page(DrcPage* page);
+
 uint64_t next_write_seq();
 uint64_t write_seq();  // the latest; changes whenever a surface is written, uploaded or invalidated
 

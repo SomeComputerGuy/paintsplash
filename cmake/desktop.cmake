@@ -22,6 +22,7 @@ find_package(ZLIB REQUIRED)
 include(cmake/archives.cmake NO_POLICY_SCOPE)
 target_link_libraries(cemu_latte PUBLIC ZLIB::ZLIB)
 find_program(GLSLC glslc REQUIRED)
+set(PAGE_SHADERS page.vert page.frag)
 include(cmake/own_shaders.cmake)
 
 file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)

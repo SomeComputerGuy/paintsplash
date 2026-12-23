@@ -1983,6 +1983,8 @@ drc_arrival::State look_for_drc_picture() {
     return g_drc_arrival.look(frames_finished(), std::chrono::steady_clock::now(), drc_physical(), g_sc_drc.generation);
 }
 
+std::atomic<DrcPage*> g_drc_page{nullptr};
+
 void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vector<VkSemaphore>& freeSems,
                           std::chrono::steady_clock::time_point& last, bool tvPicture) {
     if (!tvPicture && g_drc_unseen.load(std::memory_order_relaxed)) return;
@@ -1996,6 +1998,8 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         last = now - last > period * 2 ? now : last + period;
     }
     if (outdated.exchange(false, std::memory_order_acquire)) sc.stale = true;
+    DrcPage* const page = tvPicture ? nullptr : g_drc_page.load(std::memory_order_acquire);
+    if (page && !page->changed() && !sc.stale && !(g_unshown & kDrcWindow)) return;
     const uint32_t cut = tvPicture || !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
     const bool paper = cut & cut_top::kTop;
     const bool entry = !tvPicture && !paper && R.tv.img.image && g_drc_entry.load(std::memory_order_relaxed);
@@ -2049,6 +2053,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     g_extra_shown.fetch_add(1, std::memory_order_relaxed);
     prepare(shown.img, Use::SAMPLED);
     if (around) prepare(R.tv.img, Use::SAMPLED);
+    if (page) page->prepare();
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     const bool covered = !tvPicture && !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
@@ -2075,7 +2080,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     VkRect2D scissor{{0, 0}, sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    if (sc.pipeline) {
+    if (sc.pipeline && !(page && page->covers())) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
     if (tvPicture) {
         draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
@@ -2097,6 +2102,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
                     tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{});
     }
     }
+    if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
     uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
     const uint64_t shownId = next_shown_id(sc);
@@ -2744,6 +2750,8 @@ bool present_frame_fg() {
 }  // namespace
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
+void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
+
 void set_drc_window_fps(int fps) { g_drc_window_fps.store(fps, std::memory_order_relaxed); }
 void set_tvout_window_fps(int fps) { g_tvout_window_fps.store(fps, std::memory_order_relaxed); }
 void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_relaxed); }
