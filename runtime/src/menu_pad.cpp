@@ -95,9 +95,11 @@ bool box_of(uint32_t body, Box& out) {
 struct Frame {
     uint32_t panel = 0;
     int card = -1;
+    bool still = false;
 };
 Frame g_frame;
-constexpr uint32_t kAt = 0x5C, kMode = 0x68, kFramed = 0x268;
+constexpr uint32_t kAt = 0x5C, kMode = 0x68, kModels = 0x190, kFramed = 0x268;
+constexpr unsigned kPulse = 15;
 struct Moved {
     uint32_t panel = 0, at = 0, mode = 0;
     uint8_t framed = 0;
@@ -220,7 +222,7 @@ bool seen(const Box& b, float top = kHeader) { return b.x() > 0 && b.x() < kWidt
 void show(const Shown& now) {
     const Box &a = now.box, &b = g_shown.box;
     const float moved = std::max({std::fabs(a.x0 - b.x0), std::fabs(a.y0 - b.y0), std::fabs(a.x1 - b.x1), std::fabs(a.y1 - b.y1)});
-    if (now.on == g_shown.on && (!now.on || moved < 3)) return;
+    if (now.on == g_shown.on && (!now.on || moved < (g_on_bin ? 0.5f : 3.0f))) return;
     g_shown = now;
     if (auto f = g_listener.load()) f({now.on, {a.x0 / kWidth, a.y0 / kHeight, a.x1 / kWidth, a.y1 / kHeight}});
 }
@@ -295,7 +297,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     const bool has_card = tab == kCards && active && card_box(panel, card);
     const auto mark = [&](const Box& box) {
         const bool on = !g_touch_used && !g_on_card;
-        if (on && tab == kCards) g_frame = {panel, -1};
+        if (on && tab == kCards) g_frame = {panel, -1, g_on_bin};
         show({on, box});
     };
     if (tab == kCards) {
@@ -311,7 +313,9 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
             if (dir == kDown || dir == kLeft) g_on_bin = false, g_on_card = true;
             pad.buttons &= ~(kDirs | input::kA);
             pad.lx = pad.ly = 0;
-            return mark(basket);
+            static unsigned loops = 0;
+            const float out = 3 + 3 * std::sin(++loops % kPulse * 6.2831853f / kPulse);
+            return mark({basket.x0 - out, basket.y0 - out, basket.x1 + out, basket.y1 + out});
         }
         if (g_on_card) {
             const Target* below = step(all, card, kDown);
@@ -568,8 +572,14 @@ void read(Cpu* c, input::PadState& pad) {
     lists(c, pad, pressed);
 }
 
+static void hold_pulse(uint32_t panel) {
+    const uint32_t models = ld32(panel + kModels), model = ok(models) ? ld32(models) : 0, list = ok(model) ? ld32(model + 0x78) : 0, pulse = ok(list) ? ld32(list) : 0;
+    if (ok(pulse)) st8(pulse + 0xC0, 1);
+}
+
 void move_frame(uint32_t panel) {
     if (panel != g_frame.panel) return;
+    if (g_frame.still) return hold_pulse(panel);
     g_moved = {panel, ld32(panel + kAt), ld32(panel + kMode), ld8(panel + kFramed)};
     if (g_frame.card < 0) return st8(panel + kFramed, 0);
     st32(panel + kAt, g_frame.card);
