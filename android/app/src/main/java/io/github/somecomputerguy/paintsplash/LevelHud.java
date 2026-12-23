@@ -29,10 +29,13 @@ final class LevelHud {
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", CARDS = "Cards", CUTTER = "CutTool", MUSHROOM = "PnlImgC_Knk2", SAVE = "SavePin_Head", BONUS = "Bln.19";
-    private static final String FIGURE_KINDS = "gyspwmlridoxbtqhaukef";
+    private static final String FIGURE_KINDS = "gyspwmlridoxbtqhaukefjvznSP";
     private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0013"},
             {"Character/Npc/LUG_Drive.Default", "Pera_Albedo.0005"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0006"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0046"}, {"Character/Npc/KNP_Town.Violet", "Pera_Albedo.0001"}, {"Character/Npc/LTKNP.Default", "Pera_Albedo.0027"}, {"Paperyze/PeraCutTool", CUTTER}, {"Panel/panel_tex", MUSHROOM},
-            {"WorldMap/Bln_TN", "Bln.7"}, {"WorldMap/Bln_TN", "Bln.23"}, {"Town/ThmbArt", "ThmbArt.04"}, {"Town/ThmbArt", "ThmbArt.20"}, {"Town/ThmbSnd", "ThmbSnd.03"}, {"Panel/panel_tex", "PnlImgC_Hmm1"}, {"Panel/panel_tex", "PnlImgC_KUR"}, {"Town/IconROBJ", "lg_UI_Town_Twist_IconROBJ.09"}};
+            {"WorldMap/Bln_TN", "Bln.7"}, {"WorldMap/Bln_TN", "Bln.23"}, {"Town/ThmbArt", "ThmbArt.04"}, {"Town/ThmbArt", "ThmbArt.20"}, {"Town/ThmbSnd", "ThmbSnd.03"}, {"Panel/panel_tex", "PnlImgC_Hmm1"}, {"Panel/panel_tex", "PnlImgC_KUR"}, {"Town/IconROBJ", "lg_UI_Town_Twist_IconROBJ.09"},
+            {"DisposObject/MOBJ/MOBJ_Cmn_Block_Tenkai", "Block_Lightmap.01"}, {"DisposObject/MOBJ/MOBJ_Cmn_Block_Tenkai", "Block_Lightmap.01"}, {"DisposObject/MOBJ/MOBJ_Cmn_Block_KakureB", "HatenaBlock_Lightmap.01"}, {"DisposObject/ITEM/ITEM_Super_Star", "Star_Lightmap"}, {"Cmn/WdwStar", SPOT}, {"Fld/StatusPaintStar", "PaintStar.07"}};
+    private static final String[][] ITEMS = new String[59][];
+    static { for (int i = 0; i < ITEMS.length; i++) ITEMS[i] = new String[] {"ItemIcon/ItemIcon", String.format(java.util.Locale.ROOT, "ItemIcon.%02d", i)}; }
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -509,7 +512,7 @@ final class LevelHud {
     private static boolean counts(LevelMap m, LevelMap.State now, boolean spoilers) {
         if (m.toads.length > 0) return true;
         for (LevelMap.Room r : m.rooms)
-            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.SPOT || k.kind == LevelMap.THING && spoilers) return true;
+            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.SPOT && k.colour != 'S' || k.kind == LevelMap.THING && spoilers) return true;
         for (int f : m.cards) if (spoilers && !now.flag(f)) return true;
         return false;
     }
@@ -531,8 +534,8 @@ final class LevelHud {
             for (LevelMap.Mark k : r.marks) {
                 if (state.flag(k.flag)) continue;
                 offered[0] |= (k.kind == LevelMap.HIDING && spoilers || k.kind == LevelMap.STANDING && sign(k.colour) != null) && k.matters(state);
-                offered[1] |= k.kind == LevelMap.SPOT;
-                offered[2] |= k.kind == LevelMap.THING && spoilers;
+                offered[1] |= k.kind == LevelMap.SPOT || k.kind == LevelMap.FIND && k.colour == 'S' && spoilers;
+                offered[2] |= (k.kind == LevelMap.THING || k.kind == LevelMap.FIND && k.colour != 'S' && k.matters(state)) && spoilers;
             }
         }
         boolean narrow = narrow(scene.w / unit);
@@ -770,7 +773,7 @@ final class LevelHud {
         Set<String[]> figures = new LinkedHashSet<>();
         for (LevelMap.Room r : s.map.rooms) {
             for (LevelMap.Person p : r.people.values()) for (; p != null; p = p.next) figures.add(figure(p.kind));
-            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.STANDING || k.kind == LevelMap.DOOR || k.kind == LevelMap.SITE) figures.add(figure(k.colour));
+            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.STANDING || k.kind == LevelMap.DOOR || k.kind == LevelMap.SITE || k.kind == LevelMap.FIND && spoilers) figures.add(figure(k.colour));
         }
         figures.remove(null);
         want.addAll(figures);
@@ -781,7 +784,7 @@ final class LevelHud {
         for (int i = 0; i < file.length; i++) {
             String f = want.get(i)[0];
             int cut = f.lastIndexOf('/');
-            file[i] = f.startsWith("Panel/") ? "Graphics/Panel/" + spoken(gameDir, "Graphics/Panel", f.substring(6), language) : f.endsWith("/IconROBJ") ? UI + f.substring(0, cut + 1) + spoken(gameDir, UI + f.substring(0, cut), f.substring(cut + 1), language) : (f.startsWith("Character/") ? "Graphics/" : UI) + f;
+            file[i] = f.startsWith("Panel/") ? "Graphics/Panel/" + spoken(gameDir, "Graphics/Panel", f.substring(6), language) : f.endsWith("/IconROBJ") ? UI + f.substring(0, cut + 1) + spoken(gameDir, UI + f.substring(0, cut), f.substring(cut + 1), language) : (f.startsWith("Character/") || f.startsWith("DisposObject/") ? "Graphics/" : UI) + f;
             texture[i] = named(want.get(i));
             paths[i] = gameDir + "/content/" + file[i] + ".bfres.lz";
         }
@@ -796,8 +799,10 @@ final class LevelHud {
                 Bitmap b = GameIcons.loadRgba(new File(dir, t + ".rgba"));
                 if (b == null && (places.contains(t) || t.equals(CARD) || t.equals(NOTE) || t.equals(BOOK) || t.equals(HEART) || t.equals(SAVE) || t.equals(BONUS))) continue;
                 if (b == null) return null;
-                s.art.put(t, trim(t.equals(HEART) ? heart(b) : t.equals(CUTTER) ? edged(cutter(b), b.getWidth() / 20f) : t.startsWith("PnlImg") || t.startsWith("Thmb") ? edged(b, b.getHeight() / 22f) : b));
+                s.art.put(t, t.contains("_Lightmap") ? b : trim(t.equals(HEART) ? heart(b) : t.equals(CUTTER) ? edged(cutter(b), b.getWidth() / 20f) : t.startsWith("PnlImg") || t.startsWith("Thmb") ? edged(b, b.getHeight() / 22f) : b));
             }
+        for (char kind : "jvzn".toCharArray())
+            if (s.art.containsKey(named(figure(kind)))) s.art.put("" + kind, painted(kind, s.art.get(named(figure(kind)))));
         if (s.art.containsKey(CARD)) s.art.put(CARDS, trim(fan(s.art.get(CARD), 2)));
         boolean cards = s.art.containsKey(CARD);
         if ((cards || s.art.containsKey(NOTE)) && s.art.containsKey(BOOK)) {
@@ -891,6 +896,23 @@ final class LevelHud {
             c.restore();
         }
         return b;
+    }
+
+    private static Bitmap painted(char kind, Bitmap sheet) {
+        float k = sheet.getWidth() / (kind == 'n' ? 256f : kind == 'z' ? 307f : 514f);
+        int left = Math.round((kind == 'n' ? 0 : kind == 'z' ? 5 : 8) * k), top = Math.round((kind == 'n' ? 171 : kind == 'z' ? 23 : 40) * k), w = Math.round((kind == 'n' ? 88 : kind == 'z' ? 68 : 113) * k), h = Math.round((kind == 'n' ? 85 : kind == 'z' ? 66 : 111) * k);
+        int light = kind == 'n' ? 0xFFC23C : kind == 'z' ? 0xE8A21C : kind == 'j' ? 0xE2242A : 0xFFFFFF, dark = kind == 'n' ? 0x2A1A00 : kind == 'v' ? 0xD8141C : 0xFFFFFF;
+        int[] px = new int[w * h], out = new int[w * h];
+        sheet.getPixels(px, 0, w, left, top, w, h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int p = px[y * w + x], g = (p >>> 24) * (p & 255) / 255, c = 0;
+                for (int i = 0; i < 24; i += 8) c |= ((light >> i & 255) * g + (dark >> i & 255) * (255 - g)) / 255 << i;
+                if (kind == 'n') out[y * w + x] = g < 30 || x > 52 * k && y < 28 * k ? 0 : c | 0xFF000000;
+                else out[(w - 1 - x) * h + y] = c | (kind == 'z' ? 255 - g * 2 / 5 : 255) << 24;
+            }
+        Bitmap b = kind == 'n' ? Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888) : Bitmap.createBitmap(out, h, w, Bitmap.Config.ARGB_8888);
+        return kind == 'z' ? b : edged(b, w / 20f);
     }
 
     private static Bitmap edged(Bitmap b, float edge) {
@@ -1851,7 +1873,7 @@ final class LevelHud {
 
     private static String[] figure(char kind) {
         int i = FIGURE_KINDS.indexOf(kind);
-        return i < 0 ? null : FIGURES[i];
+        return i >= 0 ? FIGURES[i] : kind > 0 && kind <= ITEMS.length ? ITEMS[kind - 1] : null;
     }
 
     private void drawRoom(Canvas c, Scene s, float u, float dt) {
@@ -2071,9 +2093,11 @@ final class LevelHud {
             markers.addAll(row);
         }
         for (LevelMap.Mark m : p.of.marks) {
-            if (m.kind != LevelMap.SITE || m.y <= LOST || !m.matters(state) || sign(m.colour) == null) continue;
-            Marker k = marker(s.art.get(sign(m.colour)), p.px(m.x), p.py(m.z), tall, .5f, .5f);
-            float least = Float.MAX_VALUE, x = k.x, y = k.y;
+            boolean find = m.kind == LevelMap.FIND && spoilers && shown[m.colour == 'S' ? 1 : 2] && !state.flag(m.flag);
+            if (!find && m.kind != LevelMap.SITE || m.y <= LOST || !m.matters(state) || sign(m.colour) == null) continue;
+            Marker k = marker(s.art.get(sign(m.colour)), p.px(m.x), p.py(m.z), m.colour == 'S' ? PIN * u : tall, .5f, .5f);
+            if (find && again(k)) continue;
+            float least = Float.MAX_VALUE, x = Math.max(tall / 2, Math.min(p.image.getWidth() - tall / 2, k.x)), y = Math.max(tall / 2, Math.min(p.image.getHeight() - tall / 2, k.y));
             for (int turn = 0; turn < 5; turn++) {
                 float tryX = x + (turn == 3 ? -tall : turn == 4 ? tall : 0), tryY = y + (turn == 1 ? -tall : turn == 2 ? tall : 0), cost = turn;
                 if (tryX < tall / 2 || tryY < tall / 2 || tryX > p.image.getWidth() - tall / 2 || tryY > p.image.getHeight() - tall / 2) continue;
@@ -2086,6 +2110,15 @@ final class LevelHud {
             k.faint = s.storeys.get(p.of).hides(p, m.x, m.y, m.z);
             markers.add(k);
         }
+    }
+
+    private boolean again(Marker k) {
+        for (Marker o : markers)
+            if (o.icon == k.icon && Math.hypot(o.x - k.x, o.y - k.y) < k.tall) {
+                o.count = text(Integer.toString(++o.n), 0xFFFFFF, 0);
+                return true;
+            }
+        return false;
     }
 
     private static float covered(Marker o, float x, float y, float wide, float tall) {
@@ -2142,7 +2175,7 @@ final class LevelHud {
 
     private String sign(char kind) {
         String[] figure = figure(kind);
-        String icon = kind == 'c' ? CARDS : figure == null ? toad(kind) : named(figure);
+        String icon = kind == 'c' ? CARDS : figure == null ? toad(kind) : figure[0].startsWith("DisposObject/") ? "" + kind : named(figure);
         return scene.art.containsKey(icon) ? icon : null;
     }
 
@@ -2332,7 +2365,7 @@ final class LevelHud {
             float x = panel.left + middleX(s.map, r, w, u), y = panel.top + middleY(s.map, r, h, u), apart = r == here ? 32 * u : Math.max(12 * u, stampSites(s, r, x, y, u) / 2 + 12 * u);
             float spotX = Math.max(x + apart, panel.left + corner[0]), spotY = Math.max(panel.top + 14 * u, panel.top + corner[1]);
             boolean left = false;
-            for (LevelMap.Mark m : r.marks) left |= m.kind == LevelMap.SPOT && !state.flag(m.flag);
+            for (LevelMap.Mark m : r.marks) left |= m.kind == LevelMap.SPOT && m.colour != 'S' && !state.flag(m.flag);
             if (r == here) {
                 Bitmap b = s.art.get(MARIO);
                 Stamp t = stamp(b, x, y + 2 * u, 38 * u, .5f, paint);
@@ -2354,7 +2387,7 @@ final class LevelHud {
         if (level.beyond == null || !shown[1]) return;
         boolean left = false;
         for (LevelMap.Room r : s.map.rooms)
-            for (LevelMap.Mark m : r.marks) left |= behind(r) != behind(here) && open(r) && m.kind == LevelMap.SPOT && !state.flag(m.flag);
+            for (LevelMap.Mark m : r.marks) left |= behind(r) != behind(here) && open(r) && m.kind == LevelMap.SPOT && m.colour != 'S' && !state.flag(m.flag);
         if (left) stampSpot(s, panel.left + level.beyond[0], Math.max(panel.top + 14 * u, panel.top + level.beyond[1]), 20 * u);
     }
 
@@ -2364,6 +2397,7 @@ final class LevelHud {
         for (LevelMap.Mark m : r.marks) {
             String icon = m.kind == LevelMap.SITE && m.matters(state) ? sign(m.colour) : null;
             if (icon == null) continue;
+            if (row.contains(s.art.get(icon))) continue;
             row.add(s.art.get(icon));
             wide += tall * s.art.get(icon).getWidth() / s.art.get(icon).getHeight() + SIGN_GAP * u;
         }
@@ -2406,7 +2440,7 @@ final class LevelHud {
         all.put(SPOT, spots);
         for (LevelMap.Room r : s.map.rooms) {
             for (LevelMap.Mark m : r.marks) {
-                int[] n = m.kind == LevelMap.SPOT ? spots : m.kind == LevelMap.THING ? things : null;
+                int[] n = m.kind == LevelMap.SPOT && m.colour != 'S' ? spots : m.kind == LevelMap.THING ? things : null;
                 if (n == null || n == things && !spoilers) continue;
                 n[1]++;
                 if (state.flag(m.flag)) n[0]++;

@@ -6,7 +6,7 @@
 #include "level_room.h"
 
 namespace level_map {
-enum Kind : uint8_t { Spot, Exit, Star, Thing, Save, Bonus, Hiding, Standing, Door, Site };
+enum Kind : uint8_t { Spot, Exit, Star, Thing, Save, Bonus, Hiding, Standing, Door, Site, Find };
 struct Rule {
     int32_t what, least, most;
 };

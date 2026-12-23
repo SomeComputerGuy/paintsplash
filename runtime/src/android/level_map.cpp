@@ -1378,10 +1378,11 @@ struct Sign {
     const char* when;
     Point at = {0, kNowhere, 0};
 };
+constexpr char item(int n) { return n + 1; }
 constexpr Sign kSigns[] = {
     {"Fld_TN_BlueArea", "Door_N01", 'c', "gf_tn_clerkknp_flg"},
     {"Fld_TN_BlueArea", "Door_N02", 't', "gf_tn_enterpostoffice_flg"},
-    {"Fld_TN_BlueArea", "", 'x', "gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar !gf_tn_paperyzesuccessblue", {-60, 12, -22}},
+    {"Fld_TN_BlueArea", "", 'x', "gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar !gf_tn_paperyzesuccessblue", {-54.1f, 0, -3}},
     {"Fld_TN_YellowArea", "Door_N01", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
     {"Fld_TN_YellowArea", "Door_N01", 'h', "gf_tn_firstguesthouse_flg gf_ext_getr_penkistar"},
     {"Fld_TN_YellowArea", "Door_N02", 'i', "gs_tn_openingseq_flg=8-255"},
@@ -1399,6 +1400,147 @@ constexpr Sign kSigns[] = {
     {"Fld_TN_GalleryHall", "", 'd', "gf_tn_galleryopen_flg"},
     {"Fld_TN_GuestHouse", "", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
     {"Fld_TN_GuestHouse", "", 'h', "gf_tn_firstguesthouse_flg gf_ext_getr_penkistar"},
+    {"Fld_TN_YellowArea", "Sprout_Pot", item(57), "gs_ext_substory_progress=2 | gs_ext_substory_progress=4 | gs_ext_substory_progress=6 | gs_ext_substory_progress=8 | gs_ext_substory_progress=14 | gs_ext_substory_progress=16"},
+    {"Fld_RB_TowerGate", "", item(57), "gs_ext_substory_progress=18", {0, 12.5f, -27}},
+    {"Fld_O1_DigSite", "", item(57), "gs_ext_substory_progress=12", {194.6f, 92.1f, -46.5f}},
+    {"Fld_B1_CaveEntrance", "", 'x', "gf_ext_r2_paperyze_ok gs_b1_dokanevent_flg=1 !gf_paperyze_b1_caveentrance_caveentrance", {48, -10, 0}},
+    {"Fld_B1_RollingLemon", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_b1_rollinglemon_ck_rollinglemon", {108, 12.6f, -6}},
+    {"Fld_B1_SlopingRoad", "", 'x', "gf_ext_r2_paperyze_ok !gf_b1_paperyzewaterfall_flg", {44.4f, 0.3f, 7.9f}},
+    {"Fld_B2_BigWave", "", 'x', "gf_ext_r2_paperyze_ok gs_b2_kknp_stranding_flg=1", {55.6f, 0, -98.4f}},
+    {"Fld_B2_PrivateBeach", "", 'x', "gf_ext_r2_paperyze_ok", {103, -2, -3}},
+    {"Fld_B2_SeaFestival", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_b", {79, 0, -52.7f}},
+    {"Fld_B3_DiningRoom", "", 'x', "gf_ext_r2_paperyze_ok gf_b3_ghostcollected_flg !gf_b3_attainghost_flg", {-9.5f, 0, -18.6f}},
+    {"Fld_B3_SecondFloor", "", 'x', "gf_ext_r2_paperyze_ok !gf_b3_ghostcollected_flg !cf_b3_cut201_flg", {-55, 0, 24}},
+    {"Fld_BB_CafeSpace", "", 'x', "gf_ext_r2_paperyze_ok !gf_bb_cafespace_paperyzeok_flg", {10.1f, 5, -11.4f}},
+    {"Fld_BB_ShuffleFence", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_bb_shufflefence_shufflefence", {0.2f, -50, -88.8f}},
+    {"Fld_G2_AntsLine", "", 'x', "gf_ext_r2_paperyze_ok !gf_g2_minidokan_flg", {96, -2, 18.4f}},
+    {"Fld_G3_LabOutside", "", 'x', "gf_ext_r2_paperyze_ok gs_g3_event_state_flg=1-3", {17.5f, 40.5f, -53.4f}},
+    {"Fld_G3_LabOutside", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_g", {72.5f, 0, -16}},
+    {"Fld_G3_LabRoom", "Evt0201", 'x', "gf_ext_r2_paperyze_ok gs_g3_event_state_flg=6-255 | gf_ext_r2_paperyze_ok gs_g3_event_state_flg=4-5 gf_g3_resucuepainky_flg | gf_ext_r2_paperyze_ok gs_g3_event_state_flg=0-3"},
+    {"Fld_GB_BackStage", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_gb_backstage_backstage", {28.8f, 0, -8.7f}},
+    {"Fld_O1_DigSite", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_o", {190, 24, 37.5f}},
+    {"Fld_O3_TruckArea", "", 'x', "gf_ext_r2_paperyze_ok gf_ext_o3_locomotivedeparture !gf_paperyze_o3_truckarea_casual", {-95, 10, -9}},
+    {"Fld_O4_Kitchen", "", 'x', "gf_ext_r2_paperyze_ok !gf_o4_freezer_use_dryer_flg", {19.5f, 0, -27.5f}},
+    {"Fld_OB_PassingTrain", "", 'x', "gf_ext_r2_paperyze_ok gs_ob_forceevent_flg=0-3", {94, 0, 0}},
+    {"Fld_OB_Train", "", 'x', "gf_ext_r2_paperyze_ok", {197, 5.3f, 6.3f}},
+    {"Fld_R2_BrokenWaterWheel", "", 'x', "gf_ext_r2_paperyze_ok", {69.8f, 0, 28.5f}},
+    {"Fld_R2_KinopioBoots", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_r2_kinopioboots_r2_casual", {89, 5, 3.5f}},
+    {"Fld_R2_KinopioPants", "", 'x', "gf_ext_r2_paperyze_ok", {192, 2.5f, 0}},
+    {"Fld_R2_LakeGate", "", 'x', "gf_r2_gatecloseeventfirst_flg !gf_r2_gate_open_flg", {22, 0, 0}},
+    {"Fld_R3_Magma2D", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_r3_magma2d_r3_casual", {160, -27.5f, -0.4f}},
+    {"Fld_R3_MagmaEntrance", "", 'x', "gf_ext_r2_paperyze_ok gf_ext_geto_penkistar !gf_r3_dragodonbequiet_flg", {68.5f, -3, 0}},
+    {"Fld_R3_MagmaPond", "", 'x', "gf_ext_r2_paperyze_ok !gf_r3_useopener_flg", {103.5f, 1, -11}},
+    {"Fld_R4_HotSpa", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_r", {53.6f, 0, -11.6f}},
+    {"Fld_R4_MagmaFall", "", 'x', "gf_ext_r2_paperyze_ok", {54.5f, 1, 5.5f}},
+    {"Fld_RB_BridgeBreak", "", 'x', "gf_ext_r2_paperyze_ok", {14.6f, 32.7f, 38}},
+    {"Fld_RB_LongStairs", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_rb_longstairs_bigpillar", {12.5f, 43, 0}},
+    {"Fld_V1_Theater", "", 'x', "gf_ext_r2_paperyze_ok !gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {6.5f, 2.5f, 1.8f}},
+    {"Fld_V1_Theater", "", 'x', "gf_ext_r2_paperyze_ok gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {24.5f, 0, 1.2f}},
+    {"Fld_V2_HeavyFog", "", 'x', "gf_ext_r2_paperyze_ok !gf_v2_heavyfoghasusedcompass_flg", {34.4f, 7.5f, 0}},
+    {"Fld_V2_VioletPort", "", 'x', "gf_ext_r2_paperyze_ok gs_v2_violetportwhite_flg=4-255 gs_v2_violetport_flg=0-4", {165, 7.5f, -78.5f}},
+    {"Fld_V4_ToudaiTop", "", 'x', "gf_ext_r2_paperyze_ok gs_v4_eventphase=0-7", {-2.5f, 0, 25}},
+    {"Fld_VB_OtakaraPort", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_vb_otakaraport_vb_casual", {25.4f, 12.9f, -40.8f}},
+    {"Fld_VB_SmokeCrater", "", 'x', "gf_ext_r2_paperyze_ok gf_vb_smoke_flg !gf_paperyze_vb_smokecrater_vb_casual02", {-13.5f, 0, -24.8f}},
+    {"Fld_Y2_Pitfall", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_y2_pitfall_y2_goal", {45.5f, 2.5f, -22}},
+    {"Fld_Y2_WoodSlope", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_y2_woodslope_y2_coin_woodlow", {-95, 12.6f, -36.2f}},
+    {"Fld_Y3_KinopioHouse", "", 'x', "gf_ext_r2_paperyze_ok gs_y3_ochibi_flg=0", {94, 0.1f, -80}},
+    {"Fld_Y3_KinopioHouse", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_y3_kinopiohouse_y3_goal", {42.5f, 0, -85}},
+    {"Fld_Y4_PainkyLost", "", 'x', "gf_ext_r2_paperyze_ok !gf_y4_cutrock_flg", {37.2f, 0, -9.9f}},
+    {"Fld_Y4_SilentZone", "", 'x', "gf_ext_r2_paperyze_ok", {-67.8f, 0, 3}},
+    {"Fld_YB_BattleStage", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_y", {32.5f, 0, 13.8f}},
+    {"Fld_YB_WaitingRoom3", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_yb_waitingroom3_yb_casual", {80, 0, 1}},
+    {"Fld_Y1_KinopioRoom", "BLT01", 'j', "gs_y1_repairevent_flg=0-1"},
+    {"Fld_Y1_KinopioRoom", "Y1_KR_Chair01", 'v', "gs_y1_repairevent_flg=0-1"},
+    {"Fld_Y1_ExtendPipe", "BLT02", 'j', "gf_extendpipe_tenkaiblock_show_flg !extendpipe"},
+    {"Fld_Y1_ExtendPipe", "ExtendPipe", 'v', "!extendpipe"},
+    {"Fld_Y1_DepthPipe", "BLT03", 'j', "!depthpipe"},
+    {"Fld_Y1_DepthPipe", "DepthPipe", 'v', "!depthpipe"},
+    {"Fld_Y2_FallTree", "BLT_00", 'j', "!y2ft_log_tenkaia_00"},
+    {"Fld_Y2_FallTree", "Y2FT_Log_TenkaiA_00", 'v', "!y2ft_log_tenkaia_00"},
+    {"Fld_Y2_WoodSlope", "BLT_00", 'j', "gf_y2_woodslopefoundtenkaiblock_flg !y2ws_log_tenkaia_00"},
+    {"Fld_Y2_WoodSlope", "Y2WS_Log_TenkaiA_00", 'v', "!y2ws_log_tenkaia_00"},
+    {"Fld_Y2_LogFactory", "BLT_00", 'j', "gs_y2_logfactory=7-255 !log_tenkai_00"},
+    {"Fld_Y2_LogFactory", "Log_Tenkai_00", 'v', "!log_tenkai_00"},
+    {"Fld_Y2_Pitfall", "BLT_01", 'j', "!signboard_00"},
+    {"Fld_Y2_Pitfall", "Signboard_00", 'v', "!signboard_00"},
+    {"Fld_YB_Concourse", "Fld_YB_Tenkai", 'j', "!gf_yb_concoursetenkai_flg"},
+    {"Fld_YB_Concourse", "Pillar_Tenkai", 'v', "!gf_yb_concoursetenkai_flg"},
+    {"Fld_O3_CraneArea", "Fld_O3_Tenkai", 'j', "!gf_ext_o3_locomotivedeparture gs_o3_tender_flg=0-1 !box_tenkai"},
+    {"Fld_O3_CraneArea", "Box_Tenkai", 'v', "!box_tenkai"},
+    {"Fld_O3_TruckArea", "Fld_O3_Tenkai", 'j', "!gf_ext_o3_locomotivedeparture gs_o3_tender_flg=0-1"},
+    {"Fld_OB_StartingStation", "BLT01", 'j', "!container_tenkai"},
+    {"Fld_OB_StartingStation", "Container_Tenkai", 'v', "!container_tenkai"},
+    {"Fld_OB_Train", "BLT01", 'j', "!sl_train5drum"},
+    {"Fld_OB_Train", "SL_Train5Drum", 'v', "!sl_train5drum"},
+    {"Fld_V4_WaterfallR", "BLT_00", 'j', "!tenkai_barrel"},
+    {"Fld_V4_WaterfallR", "Tenkai_Barrel", 'v', "!tenkai_barrel"},
+    {"Fld_VB_DokuroInside", "Fld_VB_Tenkai", 'j', "!gf_vb_tenkaibarrel_flg"},
+    {"Fld_VB_DokuroInside", "Tenkai_Barrel", 'v', "!gf_vb_tenkaibarrel_flg"},
+    {"Fld_B4_BaseGate", "", 'c', "", {123.5f, 0, -16.3f}},
+};
+constexpr Sign kFinds[] = {
+    {"Fld_B2_SeaFestival", "", item(52), "!gf_ext_luigi_b", {79, 0, -52.7f}},
+    {"Fld_O1_DigSite", "", item(52), "!gf_ext_luigi_o", {190, 24, 37.5f}},
+    {"Fld_YB_BattleStage", "", item(52), "!gf_ext_luigi_y", {32.5f, 0, 13.8f}},
+    {"Fld_R4_HotSpa", "", item(52), "!gf_ext_luigi_r", {53.6f, 0, -11.6f}},
+    {"Fld_G3_LabOutside", "", item(52), "!gf_ext_luigi_g", {72.5f, 0, -16}},
+    {"Fld_V1_Theater", "", item(52), "!gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {6.5f, 2.5f, 1.8f}},
+    {"Fld_V1_Theater", "", item(52), "gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {24.5f, 0, 1.2f}},
+    {"Fld_TN_RedArea", "LETTER_PEACH_02", item(51), "gs_ext_peachletter_02=1"},
+    {"Fld_R3_MagmaEntrance", "PeachLetter", item(51), "gs_ext_peachletter_03=1"},
+    {"Fld_Y4_DesertCafe", "PeachLetter", item(51), "gs_ext_peachletter_04=1"},
+    {"Fld_V4_ToudaiPort", "letter", item(51), "gs_ext_peachletter_05=1"},
+    {"Fld_O4_TheRestaurant", "Letter", item(51), "gs_ext_peachletter_06=1"},
+    {"Fld_TN_YellowArea", "LETTER_PEACH_07", item(51), "gs_ext_peachletter_07=1"},
+    {"Fld_TN_RedArea", "LETTER_PEACH_08", item(51), "gs_ext_peachletter_08=1"},
+    {"Fld_TN_BlueArea", "KNP09", item(57), "!gf_ext_substory_meetknpp"},
+    {"Fld_R1_StairsKinopio", "KNP01", item(53), "!gf_ext_substory_meetknpr"},
+    {"Fld_G2_BigTurnip", "KNP01", item(55), "!gf_ext_substory_meetknpg"},
+    {"Fld_B3_OutSide", "KNP01", item(54), "!gf_ext_substory_meetknpb"},
+    {"Fld_Y4_DesertCafe", "KNP01", item(56), "!gf_ext_substory_meetknpy"},
+    {"Fld_Y3_KinopioRoom", "ItemTogezoKey", item(6), "!gf_y3_togezokey_flg"},
+    {"Fld_Y4_DesertPrison", "CAFE_KEY_01", item(16), "gs_y4_keystatesub=0-1"},
+    {"Fld_Y4_DesertPrison", "CARD_KEY", item(17), "!gf_y4_desertprison_cardkeybattle_flg"},
+    {"Fld_B3_Room302", "Book_302", item(11), "!cf_b3_getbook_flg !gf_b3_ghostcollected_flg"},
+    {"Fld_B3_LinenRoom", "Item_Sheets", item(8), "!cf_b3_301gknpshow_flg !gf_b3_ghostcollected_flg | cf_b3_301gknpshow_flg !cf_b3_sheetspull_flg !gf_b3_ghostcollected_flg"},
+    {"Fld_B3_Room303", "Torikago", item(9), "!cf_b3_getbirdcage_flg !gf_b3_ghostcollected_flg"},
+    {"Fld_B3_OutSide", "Are", item(12), "!cf_b3_getare_flg !gf_b3_ghostcollected_flg"},
+    {"Fld_G2_HolyTree", "StarPiecePukupuku", item(19), "gs_g2_starpiecepukupuku_flg=0-2"},
+    {"Fld_G2_HolyTree", "StarPieceFiveKuribo", item(20), "gs_g2_starpiecefivekuribo_flg=0-3"},
+    {"Fld_G2_HolyTree", "StarPieceHolyTree", item(21), "gs_g2_starpieceholytreekuribo_flg=0-2"},
+    {"Fld_G2_ThousandEnemy", "StarPieceThousandEnemy", item(22), "gs_g2_starpiecethousandenemy_flg=0-2"},
+    {"Fld_G2_AntsNest", "StarPieceMet", item(23), "gs_g2_starpiecemet_flg=0-2"},
+    {"Fld_V2_Cabin", "", item(24), "gf_ext_getb_penkistar !gf_v2_violetportseamemo1_flg", {-14.5f, 2.6f, -9.6f}},
+    {"Fld_V2_Cabin", "SeaMemo2", item(25), "gf_ext_getb_penkistar !gf_v2_violetportseamemo2_flg"},
+    {"Fld_V2_Cabin", "SeaMemo3", item(26), "gf_ext_getb_penkistar !gf_v2_violetportseamemo3_flg"},
+    {"Fld_V2_Cabin", "SeaMemo4", item(27), "gf_ext_getb_penkistar !gf_v2_violetportseamemo4_flg"},
+    {"Fld_V2_Cabin", "Desk", item(28), "gf_ext_getb_penkistar !gf_v2_violetportseamemo5_flg"},
+    {"Fld_V3_TreasureRoom", "TBOX", 'c', "!tbox"},
+    {"Fld_RB_TowerTop", "R_PenkiStar", 'P', "!gf_ext_getr_penkistar"},
+    {"Fld_YB_BattleStage", "Y_PenkiStar", 'P', "!gf_ext_gety_penkistar"},
+    {"Fld_BB_Dockyard", "B_PenkiStar", 'P', "!gf_ext_getb_penkistar"},
+    {"Fld_OB_TerminalStation", "O_PenkiStar", 'P', "!gf_ext_geto_penkistar"},
+    {"Fld_VB_BossRoom", "V_PenkiStar", 'P', "!gf_ext_getv_penkistar"},
+    {"Fld_GB_CircusTent", "G_PenkiStar", 'P', "!gf_ext_getg_penkistar"},
+    {"Fld_R2_KinopioBoots", "", 'c', "!gf_r2_rescue_hei_end_flg", {87.2f, 5, 2.2f}},
+    {"Fld_BB_CafeSpace", "Locker_01", 'c', "!locker_01"},
+    {"Fld_BB_TrainingRoom", "Locker_01", 'c', "!locker_01"},
+    {"Fld_BB_TrainingRoom", "Locker_02", 'c', "!locker_02"},
+    {"Fld_BB_TrainingRoom", "Locker_03", 'c', "!locker_03"},
+    {"Fld_O3_StorageRoom", "Locker01", 'c', "!locker01"},
+    {"Fld_O3_StorageRoom", "Locker02", 'c', "!locker02"},
+    {"Fld_KP_PaintPlant", "KP_BoxB01", 'c', "!kp_boxb01"},
+    {"Fld_KP_PaintPlant", "KP_BoxB02", 'c', "!kp_boxb02"},
+    {"Fld_KP_PaintPlant", "KP_BoxB03", 'c', "!kp_boxb03"},
+    {"Fld_KP_PaintPlant", "KP_BoxB04", 'c', "!kp_boxb04"},
+    {"Fld_KP_PaintPlant", "KP_BoxB05", 'c', "!kp_boxb05"},
+    {"Fld_KP_PaintPlant", "KP_BoxB06", 'c', "!kp_boxb06"},
+    {"Fld_KP_PaintPlant", "KP_BoxB07", 'c', "!kp_boxb07"},
+    {"Fld_KP_PaintPlant", "KP_BoxB08", 'c', "!kp_boxb08"},
+};
+constexpr std::pair<const char*, char> kPicked[] = {
+    {"PNL_", 'c'}, {"IC_SUPER_STAR", 'n'}, {"KEY_R2_KINOPIO_TUNIC", item(0)}, {"KEY_R2_KINOPIO_PANTS", item(1)}, {"KEY_R2_KINOPIO_SHOES", item(2)}, {"KEY_R2_KINOPIO_BOOK", item(3)},
+    {"KEY_PERMIT", item(4)}, {"KEY_CHB_CHAIN", item(15)}, {"KEY_OB_TRUNK_KEY", item(18)}, {"KEY_VB_MUC_LETTER", item(29)},
 };
 
 constexpr const char *kEvent = "\u30A4", *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A", *kUpright = "\u571F\u7BA1\uFF1A\u4E0B";
@@ -1503,7 +1645,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         if (flag >= 0 && flag < kKeptFlags) signs[room].push_back(flag);
     };
     for (auto [room, name] : kBeenThere) sign(room, flag(name));
-    std::map<std::string, std::map<std::string, int32_t>> spots, things, objects, own;
+    std::map<std::string, std::map<std::string, int32_t>> spots, extra, things, objects, own;
     {
         Elf e(unpacked(data + "fld/data_dispos.elf.lz"));
         const char* table = "all_commonDataTbl__Q2_4data10DisposData";
@@ -1516,6 +1658,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             colourless.insert(r);
             own[r][lower(name)] = (int32_t)e.word(a + 0x30);
             if (int32_t share = (int32_t)e.word(a + 0x1c); share > 0 || (share < 0 && (counted.empty() || counted.count(r + ' ' + name)))) spots[r][name] = (int32_t)e.word(a + 0x30);
+            else if (share < 0) extra[r][name] = (int32_t)e.word(a + 0x30);
         });
     }
     struct Placed {
@@ -1594,16 +1737,20 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0, When when = When(1)) {
             if (p.y > -500 || kind == Spot || kind == Site) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
         };
-        if (!spots[id].empty() && ui_icons::lzarc_file(arc, file + ".wht", b)) {
+        std::vector<std::pair<Point, int32_t>> uncounted;
+        if (!(spots[id].empty() && extra[id].empty()) && ui_icons::lzarc_file(arc, file + ".wht", b)) {
             Elf e(std::move(b));
             Elf::Symbol s = e.symbol("dataList__Q3_4data3fld5white");
-            for (uint32_t i = 0; i + 48 <= s.size; i += 48)
+            for (uint32_t i = 0; i + 48 <= s.size; i += 48) {
+                if (auto f = extra[id].find(e.string(s.at + i)); f != extra[id].end())
+                    if (Point p = point(e, s.at + i + 4); p.x || p.y || p.z) uncounted.push_back({p, f->second});
                 if (auto f = spots[id].find(e.string(s.at + i)); f != spots[id].end())
                     if (Point p = point(e, s.at + i + 4); p.y > -500) {
                         auto by = std::find_if(std::begin(kCarried), std::end(kCarried), [&](const Carried& k) { return id == k.room && f->first == k.spot; });
                         if (by != std::end(kCarried)) mark(Spot, by->at, f->second, 0, 0, rules(by->when, flag, score));
                         else mark(Spot, p.x || p.y || p.z ? p : Point{0, kNowhere, 0}, f->second);
                     }
+            }
         }
         auto star = [&](const std::string& name, Point p, float angle) {
             size_t c = name.find_first_not_of('_', 8);
@@ -1703,11 +1850,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         }
         for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
-        for (const Sign& k : kSigns) {
-            if (id != k.room) continue;
-            if (!*k.exit) mark(Site, k.at, -1, 0, k.kind, rules(k.when, flag, score));
-            else if (auto p = at.find(k.exit); p != at.end()) mark(Door, p->second, -1, 0, k.kind, rules(k.when, flag, score));
-        }
         for (const char* end : kVersions)
             for (const Placed& p : solids[id + end])
                 if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
@@ -1746,6 +1888,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         auto heals = [&](const std::string& person, Point p, const std::string& when) { room.healing.push_back({person, {p.x, p.y, p.z}, rules(when, flag, score)}); };
         for (const Heals& h : kHeals)
             if (id == h.room) heals(h.what, *h.what ? Point{0, kNowhere, 0} : h.at, h.when);
+        if (id.size() > 7 && id[4] == 'J' && id.compare(6, 8, "_OutSide") == 0) heals("KNP_Clerk", {0, kNowhere, 0}, "");
         for (const char* end : kVersions)
             for (const Placed& p : items[id + end]) {
                 if (!starts(p.id, "IC_HEART")) continue;
@@ -1897,6 +2040,34 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             } else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
         if (id == "Fld_B2_SeaFestival")
             for (const Hider& k : kHiders) mark(Hiding, k.at, -1, 0, k.colour, rules(k.when, flag, score));
+        auto place = [&](const std::string& name) {
+            for (const char* end : kVersions)
+                for (const auto* all : {&solids[id + end], &items[id + end], &people[id + end]})
+                    for (const Placed& p : *all)
+                        if (p.name == name) return p.at;
+            return Point{0, kNowhere, 0};
+        };
+        for (const Sign& k : kSigns) {
+            if (id != k.room) continue;
+            const auto p = at.find(k.exit);
+            const bool door = p != at.end() && std::any_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name == k.exit; });
+            mark(door ? Door : Site, !*k.exit ? k.at : door ? p->second : place(k.exit), -1, 0, k.kind, rules(k.when, here, score));
+        }
+        for (auto [p, taken] : uncounted) mark(Spot, p, taken, 0, 'S');
+        for (const auto& [name, taken] : extra[id])
+            if (starts(name, "WhiteKNP") && std::none_of(std::begin(kFinds), std::end(kFinds), [&](const Sign& k) { return id == k.room && k.kind >= item(53) && k.kind <= item(57) && "White" + std::string(k.exit) == name; }))
+                for (const char* end : kVersions)
+                    for (const Placed& p : people[id + end])
+                        if ("White" + p.name == name && (p.at.x || p.at.z)) mark(Find, p.at, taken, 0, 'S');
+        for (const Sign& k : kFinds)
+            if (id == k.room) mark(Find, *k.exit ? place(k.exit) : k.at, -1, 0, k.kind, rules(k.when, here, score));
+        for (const char* end : kVersions) {
+            for (const Placed& p : items[id + end])
+                for (auto [what, kind] : kPicked)
+                    if (starts(p.id, what) && p.flag >= 0 && id != "Fld_V2_GetCoins") mark(Find, p.at, p.flag, 0, kind);
+            for (const Placed& p : solids[id + end])
+                if (p.id.find("BLOCK_KAKURE") != std::string::npos) mark(Find, p.at, objects[id + end].count(p.name) ? objects[id + end][p.name] : -1, 0, 'z');
+        }
         if (id == "Fld_TN_PortArea") mark(Standing, {-18, -10, 7}, -1, 0, 'm', rules("gs_tn_twistknp_flg=2-255", flag, score));
         if (id == "Fld_TN_RedArea") mark(Standing, {-17.7f, 1.8f, -11.4f}, -1, 0, 'l', rules("gf_tn_cart", flag, score));
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
