@@ -159,28 +159,7 @@ if(APPLE)
   target_include_directories(input_map_test PRIVATE runtime/src)
 
 elseif(ANDROID)
-  include(FetchContent)
-  if(POLICY CMP0135)
-    cmake_policy(SET CMP0135 NEW)
-  endif()
-  # GLSL -> SPIR-V for the decompiled shaders
-  set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
-  set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
-  set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
-  set(ENABLE_SPVREMAPPER OFF CACHE BOOL "" FORCE)
-  set(ENABLE_CTEST OFF CACHE BOOL "" FORCE)
-  set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
-  set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
-  set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
-  FetchContent_Declare(glslang URL https://github.com/KhronosGroup/glslang/archive/refs/tags/15.4.0.tar.gz
-                       URL_HASH SHA256=b16c78e7604b9be9f546ee35ad8b6db6f39bbbbfb19e8d038b6fe2ea5bba4ff4)
-  # Vulkan Memory Allocator (header only; its CMake project isn't needed)
-  FetchContent_Declare(vma URL https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v3.3.0.tar.gz
-                       URL_HASH SHA256=c4f6bbe6b5a45c2eb610ca9d231158e313086d5b1a40c9922cb42b597419b14e SOURCE_SUBDIR none)
-  # volk: Vulkan entry points loaded at run time, from the system's libvulkan or (libadrenotools)
-  # one that loads a GPU driver the user installed; tag matching the NDK's Vulkan headers
-  FetchContent_Declare(volk URL https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.335.0.tar.gz
-                       URL_HASH SHA256=ca2beb1ab9bf272895bc0152ef29b437d178d837bae4a76d0022b7bbafb3c483 SOURCE_SUBDIR none)
+  include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
   FetchContent_Declare(adrenotools GIT_REPOSITORY https://github.com/bylaws/libadrenotools.git
                        GIT_TAG 8fae8ce254dfc1344527e05301e43f37dea2df80 GIT_SUBMODULES_RECURSE TRUE
                        PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/patch_adrenotools.cmake)
@@ -230,15 +209,7 @@ elseif(ANDROID)
   # sources include the words as numbers ("<name>.inc"), so no shader is compiled at start
   file(GLOB GLSLC_DIRS LIST_DIRECTORIES true "${ANDROID_NDK}/shader-tools/*")
   find_program(GLSLC glslc HINTS ${GLSLC_DIRS} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
-  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/shaders)
-  set(SPV_INCS)
-  foreach(sh bc_decode.comp present.vert present.frag)
-    set(out ${CMAKE_BINARY_DIR}/shaders/${sh}.inc)
-    add_custom_command(OUTPUT ${out}
-      COMMAND ${GLSLC} --target-env=vulkan1.1 --target-spv=spv1.3 -mfmt=num -o ${out} ${CMAKE_SOURCE_DIR}/runtime/shaders/${sh}
-      DEPENDS runtime/shaders/${sh} VERBATIM)
-    list(APPEND SPV_INCS ${out})
-  endforeach()
+  include(cmake/own_shaders.cmake)
 
   add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES}
                           ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
@@ -307,55 +278,7 @@ elseif(ANDROID)
   endif()
   set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/${LLVM_BUILD}/install CACHE PATH "LLVM built for Android (tools/android/build-llvm.sh)")
   if(PAINTSPLASH_DEVICE_RECOMP AND EXISTS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm/LLVMConfig.cmake)
-    find_package(LLVM REQUIRED CONFIG PATHS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
-    if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
-      message(FATAL_ERROR "on-device recompiler needs LLVM 20.1.8 (tools/android/build-llvm.sh), found ${LLVM_PACKAGE_VERSION}")
-    endif()
-    message(STATUS "on-device recompiler: LLVM ${LLVM_PACKAGE_VERSION} from ${PAINTSPLASH_LLVM_DIR}")
-    include(cmake/recomp_inputs.cmake)
-    set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes ${RECOMP_LLVM_TARGET} target mc
-        orcjit jitlink orcshared orctargetprocess executionengine)
-    llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
-    target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                                runtime/src/recomp/codegen.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
-    set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                                runtime/src/recomp/codegen.cpp PROPERTIES
-                                INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
-    target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RELEASE_MAPS=1 ${RECOMP_TARGET_DEFINE})
-    target_link_libraries(paintsplash PRIVATE ${PAINTSPLASH_LLVM_LIBS})
-    list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 with LLVM Exceptions|${PAINTSPLASH_LLVM_DIR}/LICENSE.TXT")
-    set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
-    add_custom_command(OUTPUT ${OPS_BC}
-      # relative paths: the bitcode records the source file name as given (embedded in the APK)
-      COMMAND ${CMAKE_C_COMPILER} ${RECOMP_OPS_FLAGS} -emit-llvm
-              -c runtime/src/recomp/ops.c -Iruntime/include -o ${OPS_BC}
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-      DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
-    set(recomp_data_s
-"    .section .rodata
-    .balign 16
-    .global paintsplash_ops_bc, paintsplash_ops_bc_end, paintsplash_release_cs_eur, paintsplash_release_cs_eur_end
-paintsplash_release_cs_eur: .incbin \"${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt\"
-paintsplash_release_cs_eur_end:
-paintsplash_ops_bc: .incbin \"${OPS_BC}\"
-paintsplash_ops_bc_end:
-")
-    file(WRITE ${CMAKE_BINARY_DIR}/recomp_data.S "${recomp_data_s}")
-    set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_DEPENDS
-      "${OPS_BC};${CMAKE_SOURCE_DIR}/tools/recomp/release_cs_eur.txt")
-
-      target_sources(paintsplash PRIVATE runtime/src/recomp/loader.cpp)
-      # the code cache's version: the recompiler's sources, the instruction semantics (ops.c, the
-      # Cpu layout in ppc.h) and LLVM; the hook lists are hashed at runtime (loader.cpp)
-      set(RECOMP_VERSION_DEPENDS ${RECOMP_VERSION_FILES})
-      list(TRANSFORM RECOMP_VERSION_DEPENDS PREPEND ${CMAKE_SOURCE_DIR}/)
-      add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/recomp_version.h
-        COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/recomp_version.h -DSRC=${CMAKE_SOURCE_DIR} "-DEXTRA=${RECOMP_VERSION_EXTRA}"
-                -P ${CMAKE_SOURCE_DIR}/cmake/recomp_version.cmake
-        DEPENDS ${RECOMP_VERSION_DEPENDS} ${CMAKE_SOURCE_DIR}/cmake/recomp_version.cmake ${CMAKE_SOURCE_DIR}/cmake/recomp_inputs.cmake VERBATIM)
-      set_source_files_properties(runtime/src/recomp/loader.cpp PROPERTIES
-        INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS};${CMAKE_BINARY_DIR}" OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/recomp_version.h)
-      target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_DEVICE_RECOMP=1)
+    include(cmake/device_recomp.cmake)
   elseif(PAINTSPLASH_DEVICE_RECOMP)
     message(FATAL_ERROR "PAINTSPLASH_DEVICE_RECOMP needs LLVM in ${PAINTSPLASH_LLVM_DIR} (tools/android/build-llvm.sh)")
   endif()
