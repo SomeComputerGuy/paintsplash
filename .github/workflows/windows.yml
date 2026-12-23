@@ -75,7 +75,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: build/glslc-windows/glslc.exe
-          key: windows-glslc-v1-${{ matrix.arch }}-${{ hashFiles('tools/windows/build-glslc.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
+          key: windows-glslc-v1-${{ matrix.arch }}-${{ hashFiles('tools/build-glslc.sh', 'tools/windows/build-glslc.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
 
       - name: Shader compiler
         if: matrix.arch == 'aarch64' && steps.glslc.outputs.cache-hit != 'true'

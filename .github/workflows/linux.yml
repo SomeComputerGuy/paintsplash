@@ -6,8 +6,16 @@ permissions:
   contents: read
 jobs:
   linux:
-    name: linux (x86_64)
-    runs-on: ubuntu-24.04
+    name: linux (${{ matrix.cpu }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cpu: x86_64
+            runner: ubuntu-24.04
+          - cpu: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     container:
       image: ubuntu:22.04
       volumes:
@@ -38,6 +46,18 @@ jobs:
       - name: Compiler
         id: compiler
         run: |
+          if [ "${{ matrix.cpu }}" = aarch64 ]; then
+            curl -sSfL --retry 3 -o /etc/apt/trusted.gpg.d/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key
+            echo 'deb https://apt.llvm.org/jammy/ llvm-toolchain-jammy-20 main' > /etc/apt/sources.list.d/llvm.list
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang-20
+            echo "CC=clang-20" >> "$GITHUB_ENV"
+            echo "CXX=clang++-20" >> "$GITHUB_ENV"
+            echo "GLSLC=$PWD/build/glslc-linux/glslc" >> "$GITHUB_ENV"
+            echo "version=$(clang-20 --version | sed -n 's/.*clang version \([0-9.]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+            clang-20 --version
+            exit
+          fi
           ndk=$(printf '%s\n' /ndk/*/shader-tools | sort -V | tail -1)
           ndk=${ndk%/shader-tools}
           bin=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
@@ -51,11 +71,22 @@ jobs:
         uses: actions/cache@v5
         with:
           path: build/llvm-linux/install
-          key: linux-llvm-v1-x86_64-ubuntu-22.04-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
+          key: linux-llvm-v1-${{ matrix.cpu }}-ubuntu-22.04-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
 
       - name: LLVM
         if: steps.llvm.outputs.cache-hit != 'true'
         run: bash tools/linux/build-llvm.sh
+
+      - id: glslc
+        if: matrix.cpu == 'aarch64'
+        uses: actions/cache@v5
+        with:
+          path: build/glslc-linux/glslc
+          key: linux-glslc-v1-aarch64-ubuntu-22.04-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/build-glslc.sh', 'tools/linux/build-glslc.sh') }}
+
+      - name: Shader compiler
+        if: matrix.cpu == 'aarch64' && steps.glslc.outputs.cache-hit != 'true'
+        run: bash tools/linux/build-glslc.sh
 
       - name: Program
         run: |
@@ -69,7 +100,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: paintsplash-linux-x86_64-${{ env.VERSION }}
+          name: paintsplash-linux-${{ matrix.cpu }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
