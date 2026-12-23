@@ -15,6 +15,7 @@ struct LatteParsedFetchShaderAttribute
 	uint8								ds[4]; // destination component select
 	sint32								aluDivisor;
 	uint32								offset;
+	bool								words{};
 };
 
 struct LatteParsedFetchShaderBufferGroup

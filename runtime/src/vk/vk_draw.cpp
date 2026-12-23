@@ -365,6 +365,27 @@ struct WideVertices {
     }
 };
 
+static bool swaps_bytes() {
+    static const bool on = [] {
+        const char* e = getenv("PAINTSPLASH_VTX_SWAP32");
+        g_latteSwap32Bytes = e ? strcmp(e, "0") != 0 : R.props.vendorID == 0x1010;  // Imagination
+        LOG("[gfx] vertex byte swap: %s", g_latteSwap32Bytes ? "bytes (PowerVR)" : "shifts");
+        return g_latteSwap32Bytes;
+    }();
+    return on;
+}
+
+static void fetch_words(LatteFetchShader* fs, const uint32_t* strides) {
+    for (auto& g : fs->bufferGroups)
+        for (int i = 0; i < g.attribCount; i++) {
+            auto& a = g.attrib[i];
+            const bool half = a.nfa == 2 && (a.format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT || a.format == Latte::E_HWFMT::HWFMT_16_16_FLOAT);
+            const bool unorm = a.nfa == 0 && !a.isSigned && a.format == Latte::E_HWFMT::HWFMT_16_16;
+            const uint32_t stride = g.wide ? g.wide->wideStride : strides[g.attributeBufferIndex];
+            a.words = swaps_bytes() && a.endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16 && (half || unorm) && a.offset % 4 == 0 && stride % 4 == 0;
+        }
+}
+
 static void widen_vertices(LatteFetchShader* fs, const uint32_t* strides) {
     auto lone = [](const LatteParsedFetchShaderAttribute& a) {
         return a.format == Latte::E_HWFMT::HWFMT_8 && a.nfa <= 1 && !a.isSigned &&
@@ -513,7 +534,10 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
         fs = ours       ? gx2::build_fetch_shader(prog)
              : codeFree ? fetch_from_code_free(prog, h)
                         : LatteShaderRecompiler_createFetchShader(h, (uint32*)regs, (uint32*)mem::ptr(prog), size);
-        if (fs) widen_vertices(fs, strides);
+        if (fs) {
+            widen_vertices(fs, strides);
+            fetch_words(fs, strides);
+        }
         g_fetch[h] = fs;
     }
     L.frame = R.frame;
@@ -1642,13 +1666,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     opt.strictMul = strictMul;
     static const bool nanGuard = !getenv("PAINTSPLASH_NAN_GUARD") || strcmp(getenv("PAINTSPLASH_NAN_GUARD"), "0");
     opt.finiteColorOutputs = nanGuard;
-    static const bool swap32Bytes = [] {
-        const char* e = getenv("PAINTSPLASH_VTX_SWAP32");
-        g_latteSwap32Bytes = e ? strcmp(e, "0") != 0 : R.props.vendorID == 0x1010;  // Imagination
-        LOG("[gfx] 32-bit vertex byte swap: %s", g_latteSwap32Bytes ? "bytes (PowerVR)" : "shifts");
-        return g_latteSwap32Bytes;
-    }();
-    (void)swap32Bytes;
+    swaps_bytes();
     if (!vertex && link.linked) {
         opt.linkPSInputsToVS = true;
         opt.vsOutputSemantics = link.exports;
@@ -2287,6 +2305,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             if (loc < 0) continue;
             VkFormat vf = vertex_format((uint32_t)a.format);
             if (vf == VK_FORMAT_UNDEFINED) continue;
+            if (a.words) vf = vf == VK_FORMAT_R16G16B16A16_UINT ? VK_FORMAT_R32G32_UINT : VK_FORMAT_R32_UINT;
             d->attribs.push_back({(uint32_t)loc, (uint32_t)g.attributeBufferIndex, vf, (uint32_t)a.offset});
             const VkFormat raw = vertex_format_raw((uint32_t)a.format);
             if (vertex_format_splits(raw)) {

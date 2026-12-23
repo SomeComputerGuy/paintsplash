@@ -55,6 +55,13 @@ static void _emitSwap32(StringBuf* src, const char* v)
 		src->addFmt("attrDecoder.{0} = packUnorm4x8(unpackUnorm4x8(attrDecoder.{0}).wzyx);" _CRLF, *p);
 }
 
+static void _readSwappedHalfWords(StringBuf* src, uint32 attributeInputIndex, bool four)
+{
+	src->addFmt("attrDecoder.x = packUnorm4x8(unpackUnorm4x8(attrDataSem{}.x).yxwz);" _CRLF, attributeInputIndex);
+	if (four)
+		src->addFmt("attrDecoder.y = packUnorm4x8(unpackUnorm4x8(attrDataSem{}.y).yxwz);" _CRLF, attributeInputIndex);
+}
+
 void _readBigEndianAttributeU32x4(LatteDecompilerShader* shaderContext, StringBuf* src, uint32 attributeInputIndex)
 {
 	src->addFmt("attrDecoder = attrDataSem{};" _CRLF, attributeInputIndex);
@@ -117,7 +124,19 @@ void LatteDecompiler_emitAttributeDecodeGLSL(LatteDecompilerShader* shaderContex
 	}
 
 	uint32 attributeInputIndex = attrib->semanticId;
-	if( attrib->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U32 )
+	if (attrib->words && attrib->nfa == 2 && (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT || attrib->format == Latte::E_HWFMT::HWFMT_16_16_FLOAT))
+	{
+		const bool four = attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT;
+		_readSwappedHalfWords(src, attributeInputIndex, four);
+		src->add(four ? "attrDecoder.xyzw = floatBitsToUint(vec4(unpackHalf2x16(attrDecoder.x),unpackHalf2x16(attrDecoder.y)));" _CRLF
+		              : "attrDecoder.xyzw = uvec4(floatBitsToUint(unpackHalf2x16(attrDecoder.x)),0,0);" _CRLF);
+	}
+	else if (attrib->words && attrib->nfa == 0 && attrib->isSigned == 0 && attrib->format == Latte::E_HWFMT::HWFMT_16_16)
+	{
+		_readSwappedHalfWords(src, attributeInputIndex, false);
+		src->add("attrDecoder.xyzw = uvec4(floatBitsToUint(unpackUnorm2x16(attrDecoder.x)),0,0);" _CRLF);
+	}
+	else if( attrib->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U32 )
 	{
 		if( attrib->format == Latte::E_HWFMT::HWFMT_32_32_32_32_FLOAT && attrib->nfa == 2 )
 		{

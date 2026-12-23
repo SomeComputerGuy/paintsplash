@@ -242,6 +242,7 @@ void _fetchShaderDecompiler_parseInstruction_VTX_SEMANTIC(LatteFetchShader* pars
 	attribGroup->attrib[groupAttribIndex].nfa = (uint8)nfa;
 	attribGroup->attrib[groupAttribIndex].isSigned = isSigned;
 	attribGroup->attrib[groupAttribIndex].offset = offset;
+	attribGroup->attrib[groupAttribIndex].words = false;
 	attribGroup->attrib[groupAttribIndex].ds[0] = (uint8)dsx;
 	attribGroup->attrib[groupAttribIndex].ds[1] = (uint8)dsy;
 	attribGroup->attrib[groupAttribIndex].ds[2] = (uint8)dsz;
