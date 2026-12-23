@@ -722,7 +722,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             if (rows != null) ControlsView.drawPerfRows(c, rows, perfBlockBox, perfBlockBox[4], perfText, perfBg);
         }
 
-        private final MenuArt.Pacer menuPacer = new MenuArt.Pacer(() -> { if (menuView != null) menuView.invalidate(); });
+        private final MenuArt.Pacer menuPacer = new MenuArt.Pacer(() -> { if (menuView != null) menuView.invalidate(); }, true);
 
         private final DrcMenu.Lift lift = new DrcMenu.Lift();
         private final DrcMenu.Lift seen = new DrcMenu.Lift();

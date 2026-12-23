@@ -557,7 +557,7 @@ final class DrcExtend {
         private final float[] pic = new float[4], uv = new float[2], colours = new float[6];
         private final Motion motion = new Motion();
         private final LevelColour.Ease level = new LevelColour.Ease();
-        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::pace);
+        private final MenuArt.Pacer pacer = new MenuArt.Pacer(this::pace, true);
         private final CanvasLook looks = new CanvasLook();
         private long drawn;
         private boolean compared, asked;
