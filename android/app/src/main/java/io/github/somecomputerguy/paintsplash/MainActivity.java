@@ -1834,6 +1834,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateLayout();
         if (controls != null) {
             boolean line = (Native.gameState & Native.STATE_CUT_LINE) != 0;
+            controls.cutting = padShown && (line || cutOnTop());
             cutLine(line);
             if (controls.touchPage(touchPage())) applyControlsAppearance();
         }

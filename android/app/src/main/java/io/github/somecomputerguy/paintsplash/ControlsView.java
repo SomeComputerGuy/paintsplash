@@ -566,8 +566,10 @@ final class ControlsView extends View {
         perfRedraw();
     }
 
+    boolean cutting;
+
     private boolean perfTouchDown(int id, float x, float y) {
-        if (perf == null || perfDragPointer >= 0) return false;
+        if (cutting || perf == null || perfDragPointer >= 0) return false;
         boolean onOverlay = perfRect.contains(x, y);
         if (onOverlay && (perfMoveMode || controlAt(x, y) == null)) {
             perfDragPointer = id;
