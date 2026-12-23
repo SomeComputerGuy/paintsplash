@@ -1,0 +1,64 @@
+name: windows
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: windows (x86_64)
+    runs-on: windows-2025
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: msys2bash {0}
+    env:
+      MSYS2_PATH_TYPE: inherit
+      VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.0-{0}', github.run_number) }}
+    steps:
+      - name: Line ends as in the repository
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tools
+        run: |
+          pacman -Sy --noconfirm --needed make nasm python diffutils unzip
+          bash tools/windows/get-tools.sh build/llvm-mingw
+          echo "LLVM_MINGW=$(cygpath -m "$PWD/build/llvm-mingw")" >> "$(cygpath -u "$GITHUB_ENV")"
+          echo "GLSLC=$(cygpath -m "$ANDROID_NDK_LATEST_HOME")/shader-tools/windows-x86_64/glslc.exe" >> "$(cygpath -u "$GITHUB_ENV")"
+          cygpath -w "$PWD/build/llvm-mingw/bin" >> "$(cygpath -u "$GITHUB_PATH")"
+
+      - name: Versions
+        run: |
+          for tool in x86_64-w64-mingw32-clang cmake ninja magick nasm make python3 git "$GLSLC"; do command -v "$tool"; "$tool" --version | head -2; done
+
+      - id: llvm
+        uses: actions/cache@v5
+        with:
+          path: build/llvm-windows/install
+          key: windows-llvm-v1-x86_64-${{ hashFiles('tools/windows/build-llvm.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
+
+      - name: LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: bash tools/windows/build-llvm.sh
+
+      - name: Program
+        run: |
+          cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$(cygpath -m "$PWD/cmake/mingw.cmake")" \
+            -DPAINTSPLASH_LLVM_DIR="$(cygpath -m "$PWD/build/llvm-windows/install")" -DPAINTSPLASH_PUBLIC_RELEASE=ON -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
+          ninja -C build/windows paintsplash
+
+      - name: Package and legal check
+        run: tools/windows/package.sh build/windows out "$VERSION"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: paintsplash-windows-x86_64-${{ env.VERSION }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
