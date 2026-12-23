@@ -21,7 +21,7 @@ final class GameIcons {
     static final String SHEET = "SettingDlg";
     static final String[] CURSOR = {"Cur_LT", "Cur_RT", "Cur_LB", "Cur_RB"};
     static final String VALUE = "BtnOpe.1", VALUE_FOCUS = "BtnSort.00", VALUE_PRESSED = "BtnSort.01";
-    static final String ORANGE = "BtnOrg.0", ORANGE_DOWN = "BtnOrg.1", QUIT = "BtnOrg.0.red", QUIT_DOWN = "BtnOrg.1.red", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
+    static final String ORANGE = "BtnOrg.0", ORANGE_DOWN = "BtnOrg.1", QUIT = "BtnOrg.0.red", QUIT_DOWN = "BtnOrg.1.red", GAME = "BtnOrg.0.blue", GAME_DOWN = "BtnOrg.1.blue", BACK = "BtnShopBack.0", BACK_DOWN = "BtnShopBack.1";
     static final String HEADER = "InfoBar", WINDOW = "System", INFO = "Manual.01", INFO_MARK = "lg_UI_Fld_Tab_ManualQ.00";
     static final String METER_BACK = "PaintMeterBG.000", METER_FRAME = "PaintMeterFrame.000", METER_SCALE = "PaintMeterScale", METER_SHINE = "PaintMeterSpc";
     static final String METER_RED = "PaintMeterPenk.000", METER_YELLOW = "PaintMeterPenk.001", METER_BLUE = "PaintMeterPenk.002";
@@ -107,8 +107,10 @@ final class GameIcons {
                 Bitmap b = loadRgba(new File(dir, w[1] + ".rgba"));
                 if (b != null) got.put(w[1], b);
             }
-            tint(got, ORANGE, QUIT);
-            tint(got, ORANGE_DOWN, QUIT_DOWN);
+            tint(got, ORANGE, QUIT, GameIcons::darkRed);
+            tint(got, ORANGE_DOWN, QUIT_DOWN, GameIcons::darkRed);
+            tint(got, ORANGE, GAME, GameIcons::blue);
+            tint(got, ORANGE_DOWN, GAME_DOWN, GameIcons::blue);
             finish(got);
         }, "game-icons").start();
     }
@@ -125,18 +127,23 @@ final class GameIcons {
         for (Runnable r : run) h.post(r);
     }
 
-    private static void tint(Map<String, Bitmap> got, String from, String to) {
+    private static void tint(Map<String, Bitmap> got, String from, String to, java.util.function.IntUnaryOperator colour) {
         Bitmap b = got.get(from);
         if (b == null) return;
         int[] px = new int[b.getWidth() * b.getHeight()];
         b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
-        for (int i = 0; i < px.length; i++) px[i] = darkRed(px[i]);
+        for (int i = 0; i < px.length; i++) px[i] = colour.applyAsInt(px[i]);
         got.put(to, Bitmap.createBitmap(px, b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888));
     }
 
     static int darkRed(int argb) {
         float l = 0.3f * (argb >> 16 & 0xFF) + 0.59f * (argb >> 8 & 0xFF) + 0.11f * (argb & 0xFF);
         return argb & 0xFF000000 | Math.min(255, Math.round(l * 1.05f)) << 16 | Math.round(l * 0.12f) << 8 | Math.round(l * 0.1f);
+    }
+
+    static int blue(int argb) {
+        float l = 0.3f * (argb >> 16 & 0xFF) + 0.59f * (argb >> 8 & 0xFF) + 0.11f * (argb & 0xFF);
+        return argb & 0xFF000000 | Math.min(255, Math.round(l * 0.13f)) << 16 | Math.min(255, Math.round(l * 0.41f)) << 8 | Math.min(255, Math.round(l * 0.92f));
     }
 
     static String sourceKey(String... paths) {

@@ -345,12 +345,29 @@ final class MenuArt {
         canvas.save();
         canvas.translate(0, -idle[0] * box.height());
         canvas.rotate((float) Math.toDegrees(-idle[1]), box.centerX(), box.centerY());
-        RectF at = drawPlate(canvas, box, look, down, art);
         int alpha = art.getAlpha();
-        if (mix < 1) drawLabel(canvas, at, text, Math.round(alpha * (1 - mix)), art, label);
-        if (mix > 0) drawLabel(canvas, at, other, Math.round(alpha * mix), art, label);
+        Bitmap back = mix > 0 ? GameIcons.get(down ? GameIcons.GAME_DOWN : GameIcons.GAME) : null;
+        String caps = other.toUpperCase(java.util.Locale.ROOT);
+        boolean likeTop = back != null && GameFont.covers(caps);
+        if (mix < 1 || !likeTop) {
+            RectF at = drawPlate(canvas, box, look, down, art);
+            if (mix < 1) drawLabel(canvas, at, text, Math.round(alpha * (1 - mix)), art, label);
+            if (mix > 0 && !likeTop) drawLabel(canvas, at, other, Math.round(alpha * mix), art, label);
+        }
+        if (likeTop) drawBack(canvas, box, back, caps, Math.round(alpha * mix), art);
         art.setAlpha(alpha);
         canvas.restore();
+    }
+
+    private static void drawBack(Canvas canvas, RectF box, Bitmap plate, String text, int alpha, Paint art) {
+        int layer = alpha < 255 ? canvas.saveLayerAlpha(box.left, box.top, box.right, box.bottom, alpha) : canvas.save();
+        art.setAlpha(255);
+        GameUi.drawPill(canvas, plate, box);
+        Bitmap t = GameFont.label(text, 0xFFFFFFFF, GameUi.STRIP_EDGE);
+        float s = Math.min(box.height() * 0.62f / GameFont.cellHeight(), (box.width() - box.height() * 0.6f) / GameFont.width(text));
+        float x = box.centerX() - (GameFont.width(text) / 2 + GameFont.labelLeft(text)) * s, y = box.centerY() - t.getHeight() * s / 2;
+        canvas.drawBitmap(t, null, new RectF(x, y, x + t.getWidth() * s, y + t.getHeight() * s), art);
+        canvas.restoreToCount(layer);
     }
 
     private static RectF drawPlate(Canvas canvas, RectF box, Art look, boolean down, Paint art) {
