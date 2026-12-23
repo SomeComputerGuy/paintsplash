@@ -17,7 +17,7 @@
     <string name="pc_fullscreen">Vollbild</string>
     <string name="pc_two_windows">Zweites Fenster für das GamePad</string>
     <string name="pc_two_windows_hint">TV-Bild und GamePad-Bild bekommen je ein eigenes Fenster. F10 macht dasselbe.</string>
-    <string name="pc_frame_rate_hint">Integriert fügt zwischen den Bildern des Spiels generierte Bilder ein. Braucht das zweite Fenster.</string>
+    <string name="pc_frame_rate_hint">Integriert fügt zwischen den Bildern des Spiels generierte Bilder ein.</string>
     <string name="pc_rumble_hint">Am zuletzt benutzten Controller</string>
     <string name="pc_controller_note">Halte Start für die Einstellungen. Drücke Select für das Spielmenü.</string>
     <string name="pc_keyboard">Tastatur</string>
