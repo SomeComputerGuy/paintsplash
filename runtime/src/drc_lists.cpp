@@ -53,7 +53,7 @@ struct Posed {
 constexpr int kOld = 3;
 std::array<Posed, 2> g_rows{};
 size_t g_next = 0;
-bool g_shown = false;
+bool g_shown = false, g_open = false;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -97,11 +97,13 @@ void pose(uint32_t model) {
 }
 
 bool shown() {
-    const bool was = g_shown;
+    g_open = g_shown;
     g_shown = false;
     for (Posed& r : g_rows)
         if (++r.age > kOld) r = {};
-    return was;
+    return g_open;
 }
+
+bool open() { return g_open; }
 
 }

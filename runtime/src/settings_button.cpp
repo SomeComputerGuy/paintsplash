@@ -2,6 +2,7 @@
 
 #include <chrono>
 
+#include "drc_lists.h"
 #include "drc_screen.h"
 #include "game_state.h"
 #include "release.h"
@@ -19,7 +20,7 @@ bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 
 uint32_t follow(uint32_t p, uint32_t at) { return ok(p) ? ld32(p + at) : 0; }
 
 Seen read(uint32_t state) {
-    Seen s{.scene = scene(), .state = state, .otherCamera = drc_screen::other_now()};
+    Seen s{.scene = scene(), .state = state, .otherCamera = drc_screen::other_now() || drc_lists::open()};
     if (s.scene == 'C') s.map = follow(follow(follow(follow(follow(ld32(kScenes), 0x4C), 0x48), 0x10), 0x48), 4);
     return s;
 }
