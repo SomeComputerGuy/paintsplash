@@ -17,8 +17,9 @@ public:
     };
     const std::vector<File>& files() const { return files_; }
     uint64_t space() const;
+    bool matches(const std::string& checkpoint) const;
 
-    bool extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err);
+    bool extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err, const std::string& checkpoint = "");
     bool extract_some(const std::string& outDir, const std::function<bool(const std::string&)>& want, const std::function<bool()>& stop) const;
 
 private:

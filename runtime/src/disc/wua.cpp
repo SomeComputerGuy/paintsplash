@@ -29,7 +29,36 @@ constexpr uint32_t kFooterSize = 0x90, kMagic = 0x169F52D6, kVersion = 0x61BF3A0
 constexpr uint64_t kDropStride = 64u << 20;
 constexpr uint64_t kPage = 4096;
 constexpr uint64_t kSomeBytes = 128u << 20;
+#ifdef __ANDROID__
 constexpr double kReadBytesPerSecond = 40.0 * (1 << 20);
+#endif
+constexpr uint64_t kCheckpointStride = 512u << 20;
+
+struct Checkpoint {
+    uint64_t version, archiveSize;
+    uint8_t archiveHash[32];
+    uint64_t pos, nextBlock, nextFile, shaLen;
+    uint32_t shaState[8];
+    uint8_t shaBuffer[64];
+};
+constexpr uint64_t kCheckpointVersion = 1;
+
+bool write_checkpoint(const std::string& path, const Checkpoint& c) {
+    const std::string part = path + ".part";
+    FILE* f = fopen(part.c_str(), "wb");
+    if (!f) return false;
+    bool ok = fwrite(&c, sizeof c, 1, f) == 1 && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    ok = fclose(f) == 0 && ok;
+    return ok && rename(part.c_str(), path.c_str()) == 0;
+}
+
+bool read_checkpoint(const std::string& path, Checkpoint& c) {
+    FILE* f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
+    if (!f) return false;
+    const bool ok = fread(&c, sizeof c, 1, f) == 1;
+    fclose(f);
+    return ok;
+}
 
 uint64_t be64(const uint8_t* p) {
     uint64_t v = 0;
@@ -50,6 +79,7 @@ bool mkdirs(const std::string& path, std::vector<std::string>& made) {
 }
 
 void pace(size_t n) {
+#ifdef __ANDROID__
     using clock = std::chrono::steady_clock;
     static std::mutex mu;
     static clock::time_point next;
@@ -60,6 +90,7 @@ void pace(size_t n) {
         next = start + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(n / kReadBytesPerSecond));
     }
     std::this_thread::sleep_until(start);
+#endif
 }
 
 void drop_cache(int fd, uint64_t offset, uint64_t size, bool written) {
@@ -258,7 +289,12 @@ uint64_t Archive::space() const {
     return n;
 }
 
-bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err) {
+bool Archive::matches(const std::string& checkpoint) const {
+    Checkpoint c{};
+    return read_checkpoint(checkpoint, c) && c.version == kCheckpointVersion && c.archiveSize == fileSize_ && memcmp(c.archiveHash, hash_, 32) == 0;
+}
+
+bool Archive::extract(const std::string& outDir, const std::function<bool(uint64_t, uint64_t)>& progress, std::string& err, const std::string& checkpoint) {
     struct Out {
         const File* f;
         FILE* file;
@@ -330,9 +366,56 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
     auto read_ahead = [&](uint64_t pos) {
         return std::async(std::launch::async, [this, p = next.data(), pos, n = chunk(pos)] { return read(pos, p, n); });
     };
-    if (progress) progress(0, fileSize_);
-    std::future<bool> ahead = read_ahead(0);
-    for (uint64_t pos = 0; pos < fileSize_ && ferr.empty();) {
+    auto save = [&](uint64_t pos) {
+        for (Out& o : active)
+            if (fflush(o.file) != 0) return;
+        sync();
+        Checkpoint c{kCheckpointVersion, fileSize_, {}, pos, nextBlock, nextFile, sha.len, {}, {}};
+        memcpy(c.archiveHash, hash_, sizeof c.archiveHash);
+        memcpy(c.shaState, sha.h, sizeof c.shaState);
+        memcpy(c.shaBuffer, sha.buf, sizeof c.shaBuffer);
+        write_checkpoint(checkpoint, c);
+    };
+    auto go_on = [&](const Checkpoint& c) {
+        if (c.pos == 0 || c.pos > fileSize_ || c.nextBlock == 0 || c.nextBlock > blocks_.size() || c.nextFile > files_.size()) return false;
+        const uint64_t done = (blocks_[c.nextBlock - 1] + 1) * kBlock;
+        for (size_t i = 0; i < c.nextFile; i++) {
+            const File& f = files_[i];
+            const std::string dst = outDir + "/" + f.path, part = dst + ".part";
+            const uint64_t have = std::min(f.size, done - std::min(done, f.offset));
+            struct stat st{};
+            if (stat(part.c_str(), &st) != 0 || (uint64_t)st.st_size < have || truncate(part.c_str(), (off_t)have) != 0) return false;
+            parts.push_back(dst);
+            if (have == f.size) continue;
+            FILE* file = fopen(part.c_str(), "ab");
+            if (!file) return false;
+            active.push_back({&f, file, f.offset + have, f.offset + have});
+        }
+        nextFile = c.nextFile;
+        nextBlock = c.nextBlock;
+        winAt = nextBlock < blocks_.size() ? std::min(stored_at(nextBlock).first, c.pos) : c.pos;
+        win.resize(c.pos - winAt);
+        if (!read(winAt, win.data(), win.size())) return false;
+        sha.len = c.shaLen;
+        memcpy(sha.h, c.shaState, sizeof sha.h);
+        memcpy(sha.buf, c.shaBuffer, sizeof sha.buf);
+        return true;
+    };
+    uint64_t from = 0, saved = 0;
+    if (Checkpoint c{}; matches(checkpoint) && read_checkpoint(checkpoint, c)) {
+        if (go_on(c)) {
+            from = saved = c.pos;
+        } else {
+            for (Out& o : active) fclose(o.file);
+            active.clear();
+            parts.clear();
+            win.clear();
+            nextFile = nextBlock = winAt = 0;
+        }
+    }
+    if (progress) progress(from, fileSize_);
+    std::future<bool> ahead = read_ahead(from);
+    for (uint64_t pos = from; pos < fileSize_ && ferr.empty();) {
         size_t n = chunk(pos);
         if (!ahead.get()) {
             ferr = "the archive can't be read";
@@ -366,6 +449,11 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
         drop_cache(fd_, pos, n, false);
         pos += n;
         if (progress && !progress(pos, fileSize_)) ferr = "cancelled";
+        const bool stopped = ferr == "cancelled", due = ferr.empty() && pos - saved >= kCheckpointStride;
+        if (!checkpoint.empty() && !damaged && nextBlock > 0 && (stopped || due)) {
+            save(pos);
+            saved = pos;
+        }
     }
     if (ferr.empty() && !damaged && start_files(UINT64_MAX) && (nextBlock < blocks_.size() || !active.empty()))
         ferr = "the archive is damaged";
@@ -385,6 +473,7 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
     drop_cache(fd_, 0, fileSize_, false);
     if (ferr.empty()) return true;
     for (Out& o : active) fclose(o.file);
+    if (!checkpoint.empty()) return err = ferr, false;
     for (size_t k = 0; k < parts.size(); k++) remove((parts[k] + (k < renamed ? "" : ".part")).c_str());
     for (auto d = made.rbegin(); d != made.rend(); ++d) rmdir(d->c_str());
     err = ferr;
