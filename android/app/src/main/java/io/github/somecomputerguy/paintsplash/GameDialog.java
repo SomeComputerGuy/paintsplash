@@ -390,8 +390,13 @@ final class GameDialog extends Dialog {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.bottomMargin = px(14);
             if (bare || game) lp.gravity = Gravity.CENTER_HORIZONTAL;
-            if (info != null) t.setMaxWidth((within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - px(68));
+            int most = (within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - (info == null ? 0 : px(68));
             t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            if (game && t.getMeasuredWidth() > most) t.setPadding(px(20), t.getPaddingTop(), px(20), t.getPaddingBottom());
+            if (info != null) {
+                t.setMaxWidth(most);
+                t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            }
             int room = (within != null ? within.width() : maxW) - card.getPaddingLeft() - card.getPaddingRight() - t.getMeasuredWidth() - px(20)
                     - (info == null ? 0 : px(68));
             int lines = 0;
