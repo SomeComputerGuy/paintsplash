@@ -26,12 +26,13 @@ TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".
             ".cfg", ".ini", ".xml", ".plist", ".toml", ".yml", ".yaml", ".rsp", ""}
 KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
-GAME_SYMBOL = re.compile(rb"\bf_[0-9A-F]{8}\b")
+GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("paintsplash", "libavcodec.so.", "libavutil.so.")
-DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-")}
+DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-"),
+           "macos-arm64": ("Paint Splash.app/Contents/MacOS/paintsplash",) + tuple("Paint Splash.app/Contents/Frameworks/lib" + n for n in ("avcodec.", "avutil.", "MoltenVK."))}
 MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
-PROGRAM = (b"\x7fELF", b"MZ")
+PROGRAM = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe")
 LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")
 CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
 
@@ -60,7 +61,7 @@ def check(name, data, problems, abi=None):
         problems.append(name + ": generated game code")
     if (n.endswith(".so") or data.startswith(PROGRAM)) and GAME_SYMBOL.search(data):
         problems.append(name + ": compiled game code (f_XXXXXXXX symbols)")
-    if data.startswith(PROGRAM) and "/" not in n and BUILD_PATH.search(data):
+    if data.startswith(PROGRAM) and ("/" not in n or ".app/" in n) and BUILD_PATH.search(data):
         problems.append(name + ": path of the build machine")
     if os.path.splitext(n)[1].lower() in TEXT_EXT and b"\0" not in data[:8192] and KEYLIKE.search(data):
         problems.append(name + ": key-like string")
@@ -86,7 +87,7 @@ def main(paths):
     if paths[:1] == ["--abi"]:
         abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
     if not paths or abi == "":
-        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64] ARTIFACT...")
+        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64|macos-arm64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:
