@@ -107,7 +107,7 @@ Checked on the AYN Thor:
   by the user.
 - The Thor's own controls, the controller setup and the performance overlay.
 - GamePad-only sounds play through the device speakers.
-- Backing up, restoring and deleting the game save.
+- Backing up, restoring and deleting the game save; backing up and restoring the settings.
 - All three releases, in all their languages. A save from one release loads in the others.
 
 Checked on Google Pixel phones (Pixel 10 and 11, PowerVR graphics) with the USA release and the
@@ -127,8 +127,8 @@ Not tested yet:
   cannot use driver packages.
 - The fallback to the system GPU driver on a real device (tested only on a PC with fake drivers).
 - Two controllers connected at once, and sound over Bluetooth.
-- Dynamic resolution, changing single controller buttons, graphic packs, and backing up and restoring
-  settings. These are in the app but have not been checked on a real device.
+- Dynamic resolution, changing single controller buttons, and graphic packs. These are in the app but
+  have not been checked on a real device.
 
 ## Features
 
