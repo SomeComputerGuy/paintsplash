@@ -5,7 +5,7 @@
 
 namespace desktop::menu {
 
-enum class Wish { None, Quit, Restart };
+enum class Wish { None, Quit, Restart, Plain };
 
 void prepare(const std::string& game, const std::string& folder, const std::string& languages);
 void open();

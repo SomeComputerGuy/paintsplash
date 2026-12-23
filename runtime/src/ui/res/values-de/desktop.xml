@@ -57,4 +57,6 @@
     <string name="pc_manual">Die Anleitung öffnet sich in deinem Webbrowser. Falls nicht, öffne dort diese Adresse, während Paint Splash läuft:\n\n%1$s</string>
     <string name="manual_missing">Die Anleitung lässt sich nicht öffnen: Sie fehlt in deiner Spielkopie, oder dieser Computer hat keinen Webbrowser.</string>
     <string name="perf_settings">Einstellungen (Auflösung, Effekte)</string>
+    <string name="pc_crash_text">Ein Absturzprotokoll wurde gespeichert. Bitte hänge es an, wenn du das Problem auf GitHub meldest:\n%1$s\n\n„Sicherer Modus“ startet das reine Spiel ohne unsere Zusätze; beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
+    <string name="pc_safe_restart_hint">Startet dieses eine Mal das reine Spiel, ohne Bildgenerierung und Mods. Beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
 </resources>

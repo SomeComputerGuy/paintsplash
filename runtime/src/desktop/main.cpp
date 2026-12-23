@@ -12,6 +12,8 @@
 #include <thread>
 #include <vector>
 
+#include "../build_info.h"
+#include "../crash_info.h"
 #include "../gameid.h"
 #include "../gx2/gx2.h"
 #include "../packs.h"
@@ -23,6 +25,7 @@
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
 #include "backup.h"
+#include "crash_page.h"
 #include "desktop.h"
 #include "last_session.h"
 #include "level_page.h"
@@ -40,6 +43,7 @@ namespace fs = std::filesystem;
 namespace desktop {
 namespace {
 
+constexpr const char* kSafeMode = "PAINTSPLASH_SAFE_MODE";
 constexpr uint64_t kCovered = 4;
 constexpr int kLowMemory = 4608, kAreaHeadstart = 7168;
 constexpr auto kSaveTime = std::chrono::seconds(15), kPauseTime = std::chrono::seconds(2);
@@ -219,6 +223,7 @@ int run(int argc, char** argv) {
     }
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_running"));
     options::load((data / "settings").string());
+    if (getenv(kSafeMode)) options::plain();
     if (options::number("forget_shaders", 0)) {
         fs::remove_all(cache / "shaders", e);
         fs::create_directories(cache / "shaders", e);
@@ -241,7 +246,7 @@ int run(int argc, char** argv) {
     }
     fs::create_directories(data / "save", e);
     fs::create_directories(cache / "code", e);
-    config::packs_dir = (data / "packs").generic_string();
+    config::packs_dir = (data / (options::is_plain() ? "packs/.none" : "packs")).generic_string();
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
     setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
     if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
@@ -257,6 +262,11 @@ int run(int argc, char** argv) {
         if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
         forget_argument();
     }
+    if (const AfterCrash next = ask_after_crash(stage, a.windows, (state / "captures").string()); next == AfterCrash::Leave) leave();
+    else if (next == AfterCrash::Safe) {
+        setenv(kSafeMode, "1", 1);
+        unsetenv("PAINTSPLASH_RELEASE");
+    }
     const gameid::Build* build = build_of(game);
     const std::string release = release::name_of(gameid::dump_release(build->releaseId, gameid::title_id(game)));
     const char* now = getenv("PAINTSPLASH_RELEASE");
@@ -264,7 +274,7 @@ int run(int argc, char** argv) {
         environment(release);
         platform::unlock_file();
         if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
-        stage.hand_over(prepared(game, (cache / "code").string()) ? starting() : preparing(game));
+        stage.hand_over(prepared(game, (cache / "code").generic_string()) ? starting() : preparing(game));
         const windows::Options place = stage.place(a.windows);
         std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
         std::string words[] = {"--size", size, "--at", at, "--fullscreen"};
@@ -292,11 +302,12 @@ int run(int argc, char** argv) {
     if (prepared == Prepared::Failed) return say(stage, a.windows, ui::text("compile_failed", {error}));
     if (prepared == Prepared::Stopped) leave();
     refresh_rate();
-    mods::use(config::packs_dir, game);
+    mods::use((data / "packs").generic_string(), game);
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.hand_over(starting());
     pad::init();
     options::apply_all();
+    crash_info::set("app", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")");
     last_session::prepare(config::save_dir);
     std::thread([] {
         platform::set_thread_name("boot");
@@ -359,7 +370,9 @@ int run(int argc, char** argv) {
         gfx::save_caches();
         windows::close();
     }
-    if (wish == Wish::Restart) {
+    if (wish == Wish::Restart || wish == Wish::Plain) {
+        if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
+        else unsetenv(kSafeMode);
         LOG("[exit] starting again");
         log_flush();
         unsetenv("PAINTSPLASH_RELEASE");

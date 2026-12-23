@@ -57,4 +57,6 @@
     <string name="pc_manual">Il manuale si apre nel tuo browser web. Se non si apre, apri lì questo indirizzo mentre Paint Splash è in funzione:\n\n%1$s</string>
     <string name="manual_missing">Impossibile aprire il manuale: manca nella tua copia del gioco oppure questo computer non ha un browser web.</string>
     <string name="perf_settings">Impostazioni (risoluzione, effetti)</string>
+    <string name="pc_crash_text">È stato salvato un registro dell\'arresto anomalo. Allegalo se segnali il problema su GitHub:\n%1$s\n\n«Modalità sicura» avvia il gioco originale senza le nostre aggiunte; le tue impostazioni tornano al prossimo avvio.</string>
+    <string name="pc_safe_restart_hint">Avvia questa volta il gioco originale, senza generazione di fotogrammi e senza mod. Le tue impostazioni tornano al prossimo avvio.</string>
 </resources>

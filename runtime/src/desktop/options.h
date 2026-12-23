@@ -11,5 +11,7 @@ std::string word(const std::string& name, const std::string& otherwise = "");
 void set(const std::string& name, const std::string& value);
 void set(const std::string& name, int value);
 void apply_all();
+void plain();
+bool is_plain();
 
 }  // namespace desktop::options

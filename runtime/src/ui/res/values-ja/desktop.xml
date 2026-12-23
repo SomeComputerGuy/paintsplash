@@ -57,4 +57,6 @@
     <string name="pc_manual">説明書がウェブブラウザで開きます。開かないときは、Paint Splashの実行中にブラウザで次のアドレスを開いてください。\n\n%1$s</string>
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、このパソコンにウェブブラウザがありません。</string>
     <string name="perf_settings">設定（解像度、効果）</string>
+    <string name="pc_crash_text">クラッシュログを保存しました。GitHubで報告するときは、このファイルを添付してください。\n%1$s\n\n「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
+    <string name="pc_safe_restart_hint">今回だけ、フレーム生成やModなしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
 </resources>

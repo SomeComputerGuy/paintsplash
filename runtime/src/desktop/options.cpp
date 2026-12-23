@@ -29,6 +29,12 @@ namespace {
 std::string g_file;
 std::map<std::string, std::string> g_values;
 
+const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
+                                           {"distant_shadows", 1}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}};
+std::map<std::string, int> g_plain;
+bool g_is_plain = false;
+
 void save() {
     const std::string part = g_file + ".new";
     bool ok = false;
@@ -88,6 +94,7 @@ void clear() {
 }
 
 int number(const std::string& name, int otherwise) {
+    if (const auto it = g_plain.find(name); it != g_plain.end()) return it->second;
     const auto it = g_values.find(name);
     return it == g_values.end() ? otherwise : atoi(it->second.c_str());
 }
@@ -98,6 +105,7 @@ std::string word(const std::string& name, const std::string& otherwise) {
 }
 
 void set(const std::string& name, const std::string& value) {
+    g_plain.erase(name);
     g_values[name] = value;
     save();
     apply(name);
@@ -108,7 +116,14 @@ void set(const std::string& name, int value) { set(name, std::to_string(value));
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "distant_shadows", "aniso", "vsync",
                              "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "rumble"})
-        if (g_values.contains(name)) apply(name);
+        if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
+
+void plain() {
+    g_plain = kPlain;
+    g_is_plain = true;
+}
+
+bool is_plain() { return g_is_plain; }
 
 }  // namespace desktop::options

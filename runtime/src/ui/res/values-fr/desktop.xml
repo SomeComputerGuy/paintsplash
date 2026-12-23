@@ -57,4 +57,6 @@
     <string name="pc_manual">Le mode d\'emploi s\'ouvre dans votre navigateur web. Sinon, ouvrez-y cette adresse pendant que Paint Splash est lancé :\n\n%1$s</string>
     <string name="manual_missing">Impossible d\'ouvrir le mode d\'emploi : il manque dans votre copie du jeu, ou cet ordinateur n\'a pas de navigateur web.</string>
     <string name="perf_settings">Réglages (résolution, effets)</string>
+    <string name="pc_crash_text">Un journal de plantage a été enregistré. Joignez-le si vous signalez le problème sur GitHub :\n%1$s\n\n« Mode sans échec » lance le jeu d\'origine sans nos ajouts ; vos réglages reviennent au prochain lancement.</string>
+    <string name="pc_safe_restart_hint">Lance cette fois le jeu d\'origine, sans génération d\'images ni mods. Vos réglages reviennent au prochain lancement.</string>
 </resources>

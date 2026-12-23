@@ -57,4 +57,6 @@
     <string name="pc_manual">The manual opens in your web browser. If it does not, open this address there while Paint Splash is running:\n\n%1$s</string>
     <string name="manual_missing">The manual can\'t be opened: your game copy has none, or this computer has no web browser.</string>
     <string name="perf_settings">Settings (resolution, effects)</string>
+    <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s\n\n“Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
+    <string name="pc_safe_restart_hint">Starts the plain game this one time, without frame generation and mods. Your own settings come back at the next start.</string>
 </resources>

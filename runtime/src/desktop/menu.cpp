@@ -287,6 +287,16 @@ void show_check() {
     ask("check_incomplete", words, {{text("opt_back"), Button::Main}}, nullptr);
 }
 
+Row safe_mode() {
+    const bool on = options::is_plain();
+    return {.kind = Row::Open, .label = text(on ? "opt_normal_restart" : "opt_safe_restart"), .hint = text(on ? "opt_normal_restart_hint" : "pc_safe_restart_hint"), .act = [on](int) {
+                ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "pc_safe_restart_hint") + "\n\n" + text("safe_restart_text"),
+                    {{text("opt_cancel"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [on](int i) {
+                        if (i == 1) g_wish = on ? Wish::Restart : Wish::Plain;
+                    });
+            }};
+}
+
 std::vector<Row> game() {
     std::vector<const Language*> offered;
     for (const Language& l : kLanguages)
@@ -304,7 +314,7 @@ std::vector<Row> game() {
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
     return {heading("opt_group_text"), language, heading("opt_group_sound"), boost, heading("opt_group_files"),
-            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, heading("opt_group_delete"),
+            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, safe_mode(), heading("opt_group_delete"),
             files_menu::remove_game()};
 }
 
