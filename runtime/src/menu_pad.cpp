@@ -12,17 +12,18 @@
 
 namespace menu_pad {
 namespace {
-constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220;
+constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220, kSellRow = 528, kSellRows = 265;
 constexpr int kTouchFrames = 5, kMissingFrames = 20;
 constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBuy = 0, kShopBack = 2, kShopNext = 3, kShopChosen = 0xFA, kCardName = 23, kDonate = 0x19A;
 constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
+constexpr uint32_t kSelling = 13, kSellReady = 14, kSellName = 6, kSellCard = 32, kPanelTouch = 5;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 enum Page { kStatus, kCards, kItems, kHelp };
 
 const release::Data kMenu{0x100B5F6C}, kWindows{0x100B5F74}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
 const release::Data kItemRow{0x10130FC8}, kStatusRow{0x10130FD8};
-const release::Data kGallery{0x1008BE8C};
+const release::Data kGallery{0x1008BE8C}, kTasks{0x100B5EC4}, kCardShopName{0x10091490};
 const release::Code kCardButtons{0x0242C0BC}, kStatusRows{0x02420098}, kItemRows{0x0241A0F8}, kGalleryPages{0x025FEC48}, kShopPages{0x0262C1F4};
 
 struct Target {
@@ -168,7 +169,7 @@ const Target* find(const std::vector<Target>& all, uint32_t layout, uint32_t id)
 void cards(Cpu* c, uint32_t panel) {
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0;
     const uint32_t state = ld32(panel + 0x68), type = ok(live) ? ld32(live + 8) : 0;
-    if (!ok(live) || (state != 3 && state != 4)) return;
+    if (!ok(live) || (state != 3 && state != 4 && state != kPanelTouch)) return;
     st32(live + 8, 1);
     st32(panel + 0x68, 1);
     guest_call(c, kCardButtons, {panel});
@@ -184,14 +185,21 @@ void move_card(Cpu* c, uint32_t panel, input::PadState& pad, Dir dir) {
     cards(c, panel);
 }
 
-bool card_box(uint32_t panel, Box& out) {
+uint32_t card_at(uint32_t panel, uint32_t at) {
     const uint32_t first = ld32(panel + 4), end = ld32(panel + 8);
-    const uint32_t n = ok(first) && ok(end) && end >= first ? (end - first) / 4 : 0, at = ld32(panel + 0x5C);
-    const uint32_t card = at < n ? ld32(first + 4 * at) : 0;
-    if (!ok(card)) return false;
+    const uint32_t n = ok(first) && ok(end) && end >= first ? (end - first) / 4 : 0, card = at < n ? ld32(first + 4 * at) : 0;
+    return ok(card) ? card : 0;
+}
+
+Box box_of_card(uint32_t card) {
     const float x = f32(card + 0x10) + kWidth / 2, y = kHeight / 2 - f32(card + 0x28);
-    out = {x - 78, y - 108, x + 78, y + 108};
-    return true;
+    return {x - 78, y - 108, x + 78, y + 108};
+}
+
+bool card_box(uint32_t panel, Box& out) {
+    const uint32_t card = card_at(panel, ld32(panel + 0x5C));
+    if (card) out = box_of_card(card);
+    return card;
 }
 
 bool seen(const Box& b, float top = kHeader) { return b.x() > 0 && b.x() < kWidth && b.y() > top && b.y() < kHeight; }
@@ -358,7 +366,90 @@ void cutout(Cpu* c, input::PadState& pad, uint32_t pressed) {
     move_card(c, panel, pad, dir);
 }
 
+uint32_t card_shop() {
+    const uint32_t tasks = ld32(kTasks), list = tasks ? ld32(tasks + 0x32C) : 0;
+    uint32_t task = list ? ld32(list) : 0;
+    for (int n = 0; n < 512 && ok(task); n++, task = ld32(task + 0x1C))
+        if (ld32(task) == kCardShopName) return task;
+    return 0;
+}
+
+void sell(Cpu* c, uint32_t shop, input::PadState& pad, uint32_t pressed) {
+    const uint32_t state = ld32(shop + 0x38), layout = ld32(shop + 0x54), panel = ld32(shop + 0x58);
+    if ((state != kSelling && state != kSellReady) || !ok(layout) || !ok(panel)) {
+        g_page = 0;
+        g_shared_a = false;
+        return show({});
+    }
+    const bool opens = g_page != shop;
+    if (opens || g_by_finger) {
+        g_page = shop;
+        g_at = {};
+        g_on_card = true;
+        g_repeat = {};
+        g_by_finger = false;
+    }
+    if (opens) {
+        pad.buttons &= ~(kDirs | input::kA);
+        return show({});
+    }
+    const Dir held = direction(pad.buttons, pad.lx, pad.ly, g_repeat.last);
+    const bool ready = state == kSellReady, pick = ready && (pressed & input::kA);
+    const Dir dir = ready ? g_repeat.step(held) : kNone;
+    std::vector<Target> all = targets();
+    const Target* name = find(all, layout, kSellName);
+    if (ld8(shop + 0x3C)) {
+        if (name && name->enabled && (pick || (ready && (pressed & input::kX)))) touch(name->box, name->box);
+        g_on_card = true;
+        g_shared_a = false;
+        move_card(c, panel, pad, dir);
+        return show({});
+    }
+
+    Box hand;
+    bool has_hand = false;
+    std::vector<Target> picked, under;
+    for (uint32_t i = 0, card; (card = card_at(panel, i)); i++) {
+        if (ld32(card + 0x120)) picked.push_back({card, kSellCard, box_of_card(card), true, 0});
+        else if (i == ld32(panel + 0x5C)) hand = box_of_card(card), has_hand = true;
+    }
+    const float row = has_hand ? hand.y() : kSellRow;
+    std::vector<Target> over = picked;
+    for (const Target& t : all)
+        if (t.layout == layout && seen(t.box, 0)) (t.box.y() < row ? over : under).push_back(t);
+    if (name && name->enabled && has_hand && ready && (pressed & input::kX)) touch(name->box, name->box);
+
+    const Target* at = find(over, g_at.layout, g_at.id);
+    const bool below = !at && (at = find(under, g_at.layout, g_at.id));
+    const auto nearest = [&](float x) {
+        const auto it = std::min_element(picked.begin(), picked.end(), [&](const Target& a, const Target& b) { return std::fabs(a.box.x() - x) < std::fabs(b.box.x() - x); });
+        return it == picked.end() ? nullptr : &*it;
+    };
+    if (!at && (!has_hand || (!g_on_card && g_at.id == kSellCard))) at = nearest(g_at.id == kSellCard ? g_at.box.x() : kWidth / 2);
+    g_on_card = has_hand && (g_on_card || !at);
+    g_shared_a = !g_on_card;
+    if (g_on_card) {
+        const Target* to = dir == kUp ? picked.empty() ? step(over, hand, dir) : nearest(hand.x()) : dir == kDown ? step(under, hand, dir) : nullptr;
+        if (to) g_at = *to, g_on_card = false;
+        else if (pick) touch(hand, {hand.x0, hand.y0 - kSellRows, hand.x1, hand.y1 - kSellRows});
+        move_card(c, panel, pad, dir);
+        return show({!g_touch_used && to, to ? to->box : Box{}});
+    }
+    pad.buttons &= ~(kDirs | input::kA);
+    pad.lx = pad.ly = 0;
+    if (!at) return show({});
+    if (dir != kNone) {
+        if (const Target* to = step(below ? under : over, at->box, dir)) at = to;
+        else if (dir == (below ? kUp : kDown) && has_hand) g_on_card = true;
+        else if (dir == (below ? kUp : kDown) && (to = step(below ? over : under, at->box, dir))) at = to;
+    }
+    g_at = *at;
+    if (pick && !g_on_card && at->enabled) touch(at->box, at->id == kSellCard ? Box{at->box.x0, at->box.y0 + kSellRows, at->box.x1, at->box.y1 + kSellRows} : at->box);
+    show({!g_touch_used && !g_on_card, at->box});
+}
+
 void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
+    if (const uint32_t shop = card_shop()) return sell(c, shop, pad, pressed);
     std::vector<Target> all = targets();
     const bool open = std::any_of(all.begin(), all.end(), [](const Target& t) { return t.group == kGallery; });
     const uint32_t object = open ? gallery() : 0, shop = open ? 0 : calls(kShopPages).layout, page = open ? object : shop;
