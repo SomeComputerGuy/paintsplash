@@ -62,6 +62,11 @@ Linux (Ubuntu 22.04 or another system of that age or newer): `paintsplash-linux-
 with an Intel or AMD processor, `paintsplash-linux-aarch64` for computers with a 64-bit ARM
 processor. Both were tested with NVIDIA graphics, the first one with Intel graphics as well.
 
+Mac: `paintsplash-macos-arm64` is only for Macs with Apple silicon (M1 or newer) and needs macOS 13.3
+or newer. Unpack it and open `Paint Splash`; the app is not notarized by Apple, so macOS refuses the
+first time: choose Done, then Open Anyway in System Settings, Privacy & Security. GitHub's machines
+built and tested the app on macOS 26 without the game; the game itself has not been played on a Mac yet.
+
 ### Known problems
 
 - Save states from v0.2.0 are not supported. Save inside the game before you update;
