@@ -71,7 +71,8 @@ bool PagePainter::changed() {
     if (screen != drc_turn::kHold && !leaving_) screen_ = screen;
     const bool on = page && screen_ >= 0 && (ready || (leaving_ && now_.shown > 0));
     const float step = black || now < until_ ? 1 : dt / kFade;
-    now_.shown = std::clamp(now_.shown + (on ? step : -step), 0.0f, 1.0f);
+    if (on || now_.shown < 1 || !gfx::pad_old()) now_.shown = std::clamp(now_.shown + (on ? step : -step), 0.0f, 1.0f);
+    stays_ = on && now_.shown >= 1;
     now_.veil = now_.shown > 0 || held_ || now < until_ ? veil : 0;
     now_.page = now_.shown > 0 ? page : nullptr;
     visible_.store(on && now_.shown > 0.5f && dark(veil) < 128, std::memory_order_relaxed);

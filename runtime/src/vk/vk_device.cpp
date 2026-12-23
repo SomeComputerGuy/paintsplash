@@ -3078,6 +3078,7 @@ void drc_fill_next(float light) {
 
 static uint64_t guest_place(const Surface* s) { return (uint64_t)s->addr << 32 | s->width << 16 | s->height; }
 bool pad_left_out(const Surface* target) { return g_pad_left_out && target && guest_place(target) == g_pad_from; }
+bool pad_old() { return g_pad_old; }
 
 static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
@@ -3637,7 +3638,8 @@ void swap() {
     signal_frame_end();
     {
         std::lock_guard<std::mutex> wl(g_window_mutex);
-        g_pad_left_out = g_drc_hidden.load(std::memory_order_relaxed) && !g_drc_visible && !g_off_tv_drawn && g_pad_from != g_tv_from &&
+        const DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
+        g_pad_left_out = (g_drc_hidden.load(std::memory_order_relaxed) || (page && page->stays())) && !g_drc_visible && !g_off_tv_drawn && g_pad_from != g_tv_from &&
                          !g_cut.load(std::memory_order_relaxed) && !g_drc_entry.load(std::memory_order_relaxed) && pendingCapture.empty();
     }
     g_pending_tv_s = nullptr;

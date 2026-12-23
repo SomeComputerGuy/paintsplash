@@ -132,6 +132,7 @@ struct DrcPage {
     virtual bool changed() = 0;
     virtual void prepare() = 0;
     virtual bool covers() const = 0;
+    virtual bool stays() const { return false; }
     virtual void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) = 0;
 };
 void set_drc_page(DrcPage* page);
@@ -303,6 +304,7 @@ void hud_coverage_end(Surface* picture);
 Image* hud_coverage(uint64_t frame);
 bool off_tv_drawn();
 bool pad_left_out(const Surface* target);
+bool pad_old();
 
 // ---- shaders (vk_shader.cpp)
 void shader_compiler_init();

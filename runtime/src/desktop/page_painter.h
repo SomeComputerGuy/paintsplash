@@ -15,6 +15,7 @@ public:
     bool changed() override;
     void prepare() override;
     bool covers() const override { return now_.shown >= 1 || now_.veil >> 24 == 255; }
+    bool stays() const override { return stays_; }
     void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) override;
 
 private:
@@ -35,7 +36,7 @@ private:
     Shown now_, drawn_;
     float screen_ = -1;
     uint32_t last_veil_ = 0;
-    bool leaving_ = false, held_ = false;
+    bool leaving_ = false, held_ = false, stays_ = false;
     uint32_t black_colour_ = 0;
     Clock::time_point last_{}, black_{}, until_{};
 
