@@ -75,7 +75,7 @@ bool waits(const controls::ButtonMap& map, int code) {
 
 void send() {
     if (g_held) return;
-    uint32_t bits = SDL_GetTicks() < g_tap_until ? g_tap : 0;
+    uint32_t bits = 0;
     Stick left, right;
     for (const Open& p : g_pads) {
         for (int i = 0; i < controls::kButtons; i++)
@@ -95,12 +95,7 @@ void send() {
     const auto keys = [&](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
     further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp)));
     further(right, scaled(keys(controls::kRightLeft, controls::kRightRight), keys(controls::kRightDown, controls::kRightUp)));
-    input::set_pad(bits & ~g_ignored, left.x, left.y, right.x, right.y);
-}
-
-void tap(uint32_t button) {
-    g_tap = button;
-    g_tap_until = SDL_GetTicks() + kTap;
+    input::set_pad((bits & ~g_ignored) | (SDL_GetTicks() < g_tap_until ? g_tap : 0), left.x, left.y, right.x, right.y);
 }
 
 void menu_button() {
@@ -224,6 +219,12 @@ void tick() {
     }
 }
 
+void tap(uint32_t button) {
+    g_tap = button;
+    g_tap_until = SDL_GetTicks() + kTap;
+    send();
+}
+
 void hold(bool on) {
     g_held = on;
     g_tap_until = 0;
@@ -319,7 +320,6 @@ void rumble_hold(bool on) {
     std::lock_guard<std::mutex> lk(g_mutex);
     motor(on && g_rumble ? kMotor : 0, on && g_rumble ? kHold : 0);
 }
-
 
 void open_manual(const std::string&) {}
 

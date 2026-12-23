@@ -39,6 +39,7 @@ void event(const SDL_Event& e);
 void tick();
 void close();
 void hold(bool on);
+void tap(uint32_t button);
 bool settings_wanted();
 void set_rumble(bool on);
 bool can_rumble();

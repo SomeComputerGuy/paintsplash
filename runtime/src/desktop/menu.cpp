@@ -13,6 +13,8 @@
 #include "../android/game_check.h"
 #include "../build_info.h"
 #include "../platform.h"
+#include "../game_state.h"
+#include "../input.h"
 #include "../runtime.h"
 #include "../savestate.h"
 #include "../ui/assets.h"
@@ -73,7 +75,7 @@ std::unique_ptr<SdlPainter> g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<Check> g_check;
 Wish g_wish = Wish::None;
-bool g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false;
+bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false;
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0;
 ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0;
@@ -128,6 +130,8 @@ std::vector<Row> states() {
     return rows;
 }
 
+void leave_menu();
+
 Row reset_settings() {
     return {.kind = Row::Delete, .label = text("opt_reset_settings"), .hint = text("opt_reset_settings_hint"), .values = {text("reset_settings_go")}, .act = [](int) {
                 sure("reset_settings_title", text("reset_settings_text"), "reset_settings_go", [] {
@@ -138,10 +142,18 @@ Row reset_settings() {
 }
 
 std::vector<Row> saves() {
-    return {heading("opt_group_saving"), page("opt_page_states", "", states),
+    std::vector<Row> rows;
+    if (windows::count() == 1 && (game_state::now() & game_state::kCanLeave))
+        rows = {heading("opt_group_level"), {.kind = Row::Open, .label = text("opt_world_map"), .hint = text("opt_world_map_hint"), .act = [](int) {
+                    g_world_map = true;
+                    leave_menu();
+                }}};
+    std::vector<Row> usual = {heading("opt_group_saving"), page("opt_page_states", "", states),
             choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
             toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
             files_menu::delete_save(), reset_settings()};
+    rows.insert(rows.end(), usual.begin(), usual.end());
+    return rows;
 }
 
 std::string scale_name(int percent, int lines) {
@@ -337,7 +349,7 @@ void show(bool bare = false) {
     g_axis = 0;
     g_repeat_at = g_refill_at = 0;
     g_result = ss::last_result().serial;
-    g_leaving = g_mouse_down = false;
+    g_leaving = g_mouse_down = g_world_map = false;
     if (!bare && !g_pending.empty()) tell_now(std::exchange(g_pending, ""));
 }
 
@@ -568,6 +580,7 @@ void close(bool back_to_game) {
     windows::set_count(options::number("two_windows", windows::count() == 2) ? 2 : 1);
     pad::hold(false);
     ss::set_pause(ss::kPauseMenu, false);
+    if (std::exchange(g_world_map, false)) pad::tap(input::kPlus);
 }
 
 }  // namespace desktop::menu
