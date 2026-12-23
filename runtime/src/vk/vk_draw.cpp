@@ -57,6 +57,11 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #if defined(__aarch64__) && defined(__linux__)
 #include <arm_acle.h>
 #include <sys/auxv.h>
+#define HAS_CRC32 (getauxval(AT_HWCAP) & (1UL << 7))
+#elif defined(__aarch64__) && defined(_WIN32)
+#include <arm_acle.h>
+#include <windows.h>
+#define HAS_CRC32 IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE)
 #endif
 
 LatteDecompilerShader* FinishDecompiledShader(LatteDecompilerOutput_t& decompilerOutput);
@@ -929,7 +934,7 @@ static uint64_t state_digest_mul(const uint32_t* buf, uint32_t n, uint64_t h, ui
     uint64_t digest = (a ^ (b << 21 | b >> 43)) * 0x9E3779B97F4A7C15ull ^ (c ^ (d << 42 | d >> 22)) * 0xFF51AFD7ED558CCDull ^ n;
     return digest ^ digest >> 31;
 }
-#if defined(__aarch64__) && defined(__linux__)
+#ifdef HAS_CRC32
 // the same with the CRC32 instructions (four lanes, 128 bits folded to 64): about a third of the
 // multiply chain's time (the digest only finds the memo entry; it is never stored anywhere)
 __attribute__((target("crc"))) static uint64_t state_digest_crc(const uint32_t* buf, uint32_t n, uint64_t h, uint32_t texBase) {
@@ -948,12 +953,12 @@ __attribute__((target("crc"))) static uint64_t state_digest_crc(const uint32_t* 
     uint64_t digest = lo * 0x9E3779B97F4A7C15ull ^ (hi << 29 | hi >> 35) * 0xFF51AFD7ED558CCDull;
     return digest ^ digest >> 31;
 }
-static const bool g_has_crc = (getauxval(AT_HWCAP) & (1UL << 7)) != 0;  // HWCAP_CRC32
+static const bool g_has_crc = HAS_CRC32 != 0;
 #endif
 static uint64_t stage_state_hash(const uint32_t* regs, uint64_t h, uint32_t texBase) {
     uint32_t buf[400];
     const uint32_t n = stage_state_words(regs, texBase, buf);
-#if defined(__aarch64__) && defined(__linux__)
+#ifdef HAS_CRC32
     const uint64_t digest = g_has_crc ? state_digest_crc(buf, n, h, texBase) : state_digest_mul(buf, n, h, texBase);
 #else
     const uint64_t digest = state_digest_mul(buf, n, h, texBase);

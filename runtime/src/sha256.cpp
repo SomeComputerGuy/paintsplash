@@ -7,6 +7,11 @@
 #if defined(__aarch64__) && defined(__linux__)
 #include <arm_neon.h>
 #include <sys/auxv.h>
+#define HAS_SHA2 (getauxval(AT_HWCAP) & HWCAP_SHA2)
+#elif defined(__aarch64__) && defined(_WIN32)
+#include <arm_neon.h>
+#include <windows.h>
+#define HAS_SHA2 IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE)
 #endif
 
 namespace shasum {
@@ -84,7 +89,7 @@ void blocks_soft(uint32_t h[8], const uint8_t* p, size_t n) {
     for (; n; --n, p += 64) block(h, p);
 }
 
-#if defined(__aarch64__) && defined(__linux__)
+#ifdef HAS_SHA2
 __attribute__((target("sha2"))) void blocks_arm(uint32_t h[8], const uint8_t* p, size_t n) {
     const uint32_t* k = tables().k;
     uint32x4_t s0 = vld1q_u32(h), s1 = vld1q_u32(h + 4);
@@ -109,8 +114,8 @@ __attribute__((target("sha2"))) void blocks_arm(uint32_t h[8], const uint8_t* p,
 
 using BlocksFn = void (*)(uint32_t*, const uint8_t*, size_t);
 BlocksFn pick_blocks() {
-#if defined(__aarch64__) && defined(__linux__)
-    if (getauxval(AT_HWCAP) & HWCAP_SHA2) return blocks_arm;
+#ifdef HAS_SHA2
+    if (HAS_SHA2) return blocks_arm;
 #endif
     return blocks_soft;
 }

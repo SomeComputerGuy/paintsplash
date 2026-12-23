@@ -28,6 +28,12 @@
 #include "crash_info.h"
 #include "platform.h"
 
+#ifdef __aarch64__
+#define PC_OF(c) (c).Pc
+#else
+#define PC_OF(c) (c).Rip
+#endif
+
 namespace {
 
 std::wstring wide(const char* s, int n = -1) {
@@ -532,26 +538,38 @@ void print_backtrace(int fd) {
     CONTEXT c;
     if (g_fault_context && g_fault_thread == GetCurrentThreadId()) c = *g_fault_context;
     else RtlCaptureContext(&c);
-    for (int i = 0; i < 64 && c.Rip; i++) {
+    for (int i = 0; i < 64 && PC_OF(c); i++) {
+        const DWORD64 pc = PC_OF(c);
         char buf[512];
         Dl_info info{};
         uint32_t gf, off;
         int len;
-        if (crash_info::guest_function(c.Rip, &gf, &off)) len = snprintf(buf, sizeof buf, "  #%02d %p game function %08X+%#x\n", i, (void*)c.Rip, gf, off);
-        else if (dladdr((void*)c.Rip, &info)) len = snprintf(buf, sizeof buf, "  #%02d %p %s+%#llx\n", i, (void*)c.Rip, info.dli_fname, (unsigned long long)(c.Rip - (uintptr_t)info.dli_fbase));
-        else len = snprintf(buf, sizeof buf, "  #%02d %p\n", i, (void*)c.Rip);
+        if (crash_info::guest_function(pc, &gf, &off)) len = snprintf(buf, sizeof buf, "  #%02d %p game function %08X+%#x\n", i, (void*)pc, gf, off);
+        else if (dladdr((void*)pc, &info)) len = snprintf(buf, sizeof buf, "  #%02d %p %s+%#llx\n", i, (void*)pc, info.dli_fname, (unsigned long long)(pc - (uintptr_t)info.dli_fbase));
+        else len = snprintf(buf, sizeof buf, "  #%02d %p\n", i, (void*)pc);
         len = std::clamp(len, 0, (int)sizeof buf - 1);
         (void)!write(2, buf, len);
         if (fd >= 0) (void)!write(fd, buf, len);
         DWORD64 base = 0, frame = 0;
         void* handler = nullptr;
-        if (RUNTIME_FUNCTION* f = RtlLookupFunctionEntry(c.Rip, &base, nullptr)) {
-            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, f, &c, &handler, &frame, nullptr);
+#ifdef __aarch64__
+        const DWORD64 inside = c.ContextFlags & CONTEXT_UNWOUND_TO_CALL ? pc - 4 : pc;
+#else
+        const DWORD64 inside = pc;
+#endif
+        if (RUNTIME_FUNCTION* f = RtlLookupFunctionEntry(inside, &base, nullptr)) {
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, inside, f, &c, &handler, &frame, nullptr);
         } else {
+#ifdef __aarch64__
+            if (c.ContextFlags & CONTEXT_UNWOUND_TO_CALL || c.Lr == pc) return;
+            c.Pc = c.Lr;
+            c.ContextFlags |= CONTEXT_UNWOUND_TO_CALL;
+#else
             MEMORY_BASIC_INFORMATION m;
             if (!VirtualQuery((void*)c.Rsp, &m, sizeof m) || m.State != MEM_COMMIT || (m.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return;
             c.Rip = *(DWORD64*)c.Rsp;
             c.Rsp += 8;
+#endif
         }
     }
 }
