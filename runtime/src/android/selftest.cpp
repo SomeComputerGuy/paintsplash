@@ -10,7 +10,7 @@
 #include "gx2_texture_regs.h"
 #include "runtime.h"
 
-extern "C" uint64_t g_shader_state_gen;
+extern "C" uint64_t g_shader_state_gen, g_draw_state_gen;
 
 using namespace Latte;
 
@@ -58,6 +58,7 @@ void set_texture(uint32_t addr, uint32_t fmt, uint32_t w, uint32_t h, uint32_t p
     t[4] = w4.getRawValue();
     t[5] = 0;
     t[6] = 0;
+    g_draw_state_gen++;
     g_shader_state_gen++;  // as gx2_core.cpp does for shader-relevant register writes
 }
 
