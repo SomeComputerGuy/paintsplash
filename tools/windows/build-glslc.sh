@@ -12,10 +12,9 @@ get() {
   git -C "$1" fetch -q --depth 1 "$2" "$3"
   git -C "$1" checkout -q -f "$3"
 }
-AOSP=https://android.googlesource.com/platform/external/shaderc
-get shaderc $AOSP/shaderc 8045a61b8c6b79c9fdaa86f36653a824880bab4d
-get spirv-tools $AOSP/spirv-tools 12f5c853ee9e06ba6565006d8d36ee261a140d91
-get glslang $AOSP/glslang 2222fa5818324771ceb99fd8802e54a50a2fb1a4
+get shaderc https://github.com/google/shaderc 1701a27b31c911a9895c4052dba101a991dde64e
+get spirv-tools https://github.com/KhronosGroup/SPIRV-Tools eb0a36633d2acf4de82588504f951ad0f2cecacb
+get glslang https://github.com/KhronosGroup/glslang 89db4e1caa273a057ea46deba709c6e50001b314
 get spirv-headers https://github.com/KhronosGroup/SPIRV-Headers "$(sed -nE "s/.*'spirv_headers_revision': *'([0-9a-f]{40})'.*/\1/p" spirv-tools/DEPS)"
 cmake -S shaderc -B ../lib -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$SRC/cmake/mingw.cmake" \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "-DCMAKE_CXX_FLAGS=-include cstdint" -DCMAKE_EXE_LINKER_FLAGS=-static \
