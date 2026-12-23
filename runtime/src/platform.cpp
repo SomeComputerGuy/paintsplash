@@ -20,9 +20,13 @@
 
 #ifdef __APPLE__
 #include <execinfo.h>
+#include <libproc.h>
+#include <mach-o/dyld.h>
 #include <mach/mach.h>
+#include <mach/mach_time.h>
 #include <mach/mach_vm.h>
 #include <pthread/qos.h>
+#include <sys/sysctl.h>
 #else
 #include <sys/resource.h>
 #include <sys/syscall.h>
@@ -353,12 +357,68 @@ bool map_fixed(void* addr, size_t size) {
 void no_access(void* addr, size_t size) { mprotect(addr, size, PROT_NONE); }
 
 bool guard(void* addr, size_t size) {
+#ifdef __APPLE__
+    return map_fixed(addr, size) && mprotect(addr, size, PROT_NONE) == 0;
+#else
     void* p = mmap(addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
     if (p == addr) return true;
     if (p != MAP_FAILED) munmap(p, size);
     return false;
+#endif
 }
 
+#ifdef __APPLE__
+namespace {
+bool usage(int process, rusage_info_v4& info) { return proc_pid_rusage(process, RUSAGE_INFO_V4, (rusage_info_t*)&info) == 0; }
+}
+
+uint64_t child_memory(int process) {
+    rusage_info_v4 info{};
+    return usage(process, info) ? info.ri_phys_footprint : 0;
+}
+
+double child_seconds(int process) {
+    static const double tick = [] {
+        mach_timebase_info_data_t t{};
+        return mach_timebase_info(&t) == KERN_SUCCESS && t.denom ? (double)t.numer / t.denom / 1e9 : 1e-9;
+    }();
+    rusage_info_v4 info{};
+    return usage(process, info) ? (double)(info.ri_user_time + info.ri_system_time) * tick : 0;
+}
+
+uint64_t available_memory() {
+    vm_statistics64_data_t vm{};
+    mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
+    const mach_port_t host = mach_host_self();
+    const bool ok = host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm, &n) == KERN_SUCCESS;
+    mach_port_deallocate(mach_task_self(), host);
+    return ok ? ((uint64_t)vm.free_count + vm.inactive_count + vm.purgeable_count) * (uint64_t)getpagesize() : 0;
+}
+
+uint64_t total_memory() {
+    uint64_t bytes = 0;
+    size_t size = sizeof bytes;
+    return sysctlbyname("hw.memsize", &bytes, &size, nullptr, 0) == 0 ? bytes : 0;
+}
+
+bool memory_short() {
+    constexpr int kCritical = 4;
+    int level = 0;
+    size_t size = sizeof level;
+    return sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nullptr, 0) == 0 && level >= kCritical;
+}
+
+int process_numbers(char* buf, int size) {
+    mach_task_basic_info_data_t task{};
+    mach_msg_type_number_t n = MACH_TASK_BASIC_INFO_COUNT;
+    task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&task, &n);
+    proc_taskinfo process{};
+    proc_pidinfo(getpid(), PROC_PIDTASKINFO, 0, &process, sizeof process);
+    const int length = snprintf(buf, size, "%d threads, RSS %llu MB, footprint %llu MB", process.pti_threadnum, (unsigned long long)task.resident_size >> 20,
+                                (unsigned long long)child_memory(getpid()) >> 20);
+    return length < 0 ? 0 : std::min(length, size - 1);
+}
+#else
 namespace {
 // lines of a /proc file, and the number after a "Key:" in it (-1 if missing); no allocation
 long proc_lines(const char* path) {
@@ -403,6 +463,7 @@ int process_numbers(char* buf, int size) {
                      rss < 0 ? -1 : rss / 1024, vsz < 0 ? -1 : vsz / 1024);
     return n < 0 ? 0 : std::min(n, size - 1);
 }
+#endif
 
 void log_line(const char* line) {
 #ifdef __ANDROID__
@@ -432,6 +493,7 @@ void print_backtrace(int fd) {
 #ifdef __APPLE__
     int nf = backtrace(frames, 64);
     backtrace_symbols_fd(frames, nf, 2);
+    if (fd >= 0) backtrace_symbols_fd(frames, nf, fd);
 #else
     UnwindState s{frames, 0, 64};
     _Unwind_Backtrace(unwind_cb, &s);
@@ -462,9 +524,22 @@ void print_backtrace(int fd) {
 #endif
 }
 
-#if !defined(__ANDROID__) && !defined(__APPLE__)
+#ifndef __ANDROID__
 constexpr const char* kShownPipe = "PAINTSPLASH_SHOWN_PIPE";
 
+#ifdef __APPLE__
+static void run_again(char** argv) {
+    char own[PROC_PIDPATHINFO_MAXSIZE];
+    uint32_t size = sizeof own;
+    if (_NSGetExecutablePath(own, &size) == 0) execv(own, argv);
+}
+
+static int pipe2(int ends[2], int) {
+    if (pipe(ends) != 0) return -1;
+    for (int i = 0; i < 2; i++) fcntl(ends[i], F_SETFD, FD_CLOEXEC);
+    return 0;
+}
+#else
 static void run_again(char** argv) {
     char own[PATH_MAX];
     const ssize_t n = readlink("/proc/self/exe", own, sizeof own - 1);
@@ -474,6 +549,7 @@ static void run_again(char** argv) {
     }
     execv("/proc/self/exe", argv);
 }
+#endif
 
 int start_again(char** argv, const std::function<void(bool)>& wait) {
     if (!wait) {
@@ -485,6 +561,9 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
     setenv(kShownPipe, std::to_string(ends[1]).c_str(), 1);
     const pid_t child = fork();
     if (child == 0) {
+#ifdef __APPLE__
+        setsid();
+#endif
         fcntl(ends[1], F_SETFD, 0);
         run_again(argv);
         _exit(1);
@@ -494,6 +573,9 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
     for (pollfd p{ends[0], POLLIN, 0}; poll(&p, 1, 0) == 0;) wait(false);
     ::close(ends[0]);
     wait(true);
+#ifdef __APPLE__
+    return 0;
+#endif
     int status = 0;
     while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;

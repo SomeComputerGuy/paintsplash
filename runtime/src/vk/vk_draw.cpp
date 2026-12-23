@@ -42,7 +42,9 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 
 #include <climits>
 #include <fcntl.h>
+#ifndef __APPLE__
 #include <malloc.h>
+#endif
 #include <condition_variable>
 #include <cstdarg>
 #include <ctime>
@@ -62,6 +64,9 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include <arm_acle.h>
 #include <windows.h>
 #define HAS_CRC32 IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE)
+#elif defined(__aarch64__) && defined(__APPLE__)
+#include <arm_acle.h>
+#define HAS_CRC32 1
 #endif
 
 LatteDecompilerShader* FinishDecompiledShader(LatteDecompilerOutput_t& decompilerOutput);
@@ -4348,6 +4353,14 @@ static void shader_use_save() {
         cache_keep_sessions());
 }
 
+static size_t heap_used() {
+#ifdef __APPLE__
+    return 0;
+#else
+    return (size_t)mallinfo().uordblks;
+#endif
+}
+
 static void cache_load() {
     struct Done { ~Done() { g_cache_state = 2; } } done;  // on every way out
     g_cache_state = 1;
@@ -4355,7 +4368,7 @@ static void cache_load() {
     if (path == "0") { g_cache_disabled = true; return; }
     size_t slash = path.find_last_of('/');
     spirv_cache_open_local(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
-    const size_t heap0 = (size_t)mallinfo().uordblks;
+    const size_t heap0 = heap_used();
     double t0 = now_ms();
     g_use_saved_at = g_use_loaded_at = t0;
     g_use_path = path + ".use";
@@ -4522,7 +4535,7 @@ static void cache_load() {
         }
         LOG("[mem] shader cache replay: native heap +%zu MB; %zu shaders (%zu B each, bindings %zu MB), %zu translations "
             "(LatteDecompilerShader %zu B each), %zu modules, g_shaders buckets %zu",
-            ((size_t)mallinfo().uordblks - heap0) >> 20, g_shaders.size(), sizeof(Shader), bindings >> 20, decs.size(),
+            (heap_used() - heap0) >> 20, g_shaders.size(), sizeof(Shader), bindings >> 20, decs.size(),
             sizeof(LatteDecompilerShader), g_modules.size(), g_shaders.bucket_count());
     }
 }

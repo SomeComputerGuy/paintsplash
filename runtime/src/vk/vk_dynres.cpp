@@ -56,7 +56,7 @@ void set_memory_threshold(int mb) { g_mem_threshold = mb; }
 namespace {
 // /proc/meminfo's field in MB, -1 when not readable
 int meminfo_mb(const char* field) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
     return (int)((strcmp(field, "MemTotal") ? platform::available_memory() : platform::total_memory()) >> 20);
 #else
     FILE* f = fopen("/proc/meminfo", "r");

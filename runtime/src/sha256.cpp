@@ -12,6 +12,9 @@
 #include <arm_neon.h>
 #include <windows.h>
 #define HAS_SHA2 IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE)
+#elif defined(__aarch64__) && defined(__APPLE__)
+#include <arm_neon.h>
+#define HAS_SHA2 1
 #endif
 
 namespace shasum {

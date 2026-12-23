@@ -27,6 +27,11 @@ enum Item { kFps = 1, kFrame = 2, kCpu = 4, kGpu = 8, kCpuHeat = 16, kGpuHeat = 
 constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kFiguresAt = 0.01f, kHintAt = 0.12f;
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
 constexpr Uint64 kEvery = 1000, kGameFirst = 400;
+#ifdef __APPLE__
+constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_METAL;
+#else
+constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_VULKAN;
+#endif
 const std::string kBetween = " · ";
 
 std::atomic<bool> g_listening{false};
@@ -55,7 +60,7 @@ public:
         const int x = (int)((float)w / density - (float)wide) / 2, y = (int)((float)h * at / density);
         if (!window_ || over != over_) {
             hide();
-            window_ = SDL_CreatePopupWindow(over, x, y, wide, high, SDL_WINDOW_TOOLTIP | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_VULKAN);
+            window_ = SDL_CreatePopupWindow(over, x, y, wide, high, SDL_WINDOW_TOOLTIP | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY | kGraphics);
             renderer_ = window_ ? SDL_CreateRenderer(window_, nullptr) : nullptr;
             if (!renderer_) return hide();
             painter_ = std::make_unique<SdlPainter>(renderer_, true);

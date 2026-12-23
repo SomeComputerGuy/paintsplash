@@ -5,7 +5,6 @@
 #include "state_save_mark.h"
 
 #ifdef __APPLE__
-#include <compression.h>
 #include <mach-o/ldsyms.h>
 #include <mach-o/loader.h>
 #elif !defined(_WIN32)
@@ -243,7 +242,7 @@ std::string state_dir() {
     static const std::string dir = [] {
         std::string d;
         if (const char* e = getenv("PAINTSPLASH_STATE_DIR")) d = e;
-#ifdef __APPLE__
+#ifdef ENABLE_METAL
         else d = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/Library/Application Support/paintsplash/states";
 #else
         else d = config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states";  // next to save/

@@ -67,6 +67,10 @@ void end(Socket s) { closesocket(s); }
 bool good(Socket s) { return s != INVALID_SOCKET; }
 #else
 using Socket = int;
+#ifdef __APPLE__
+constexpr int SOCK_CLOEXEC = 0;
+Socket accept4(Socket s, sockaddr* from, socklen_t* size, int) { return accept(s, from, size); }
+#endif
 bool start() { return true; }
 void set_wait(Socket s) {
     const timeval wait{10, 0};

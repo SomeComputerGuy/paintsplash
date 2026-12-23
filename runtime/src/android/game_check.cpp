@@ -151,12 +151,18 @@ bool whole(const Item& it, const std::vector<uint8_t>& d) {
     return d.size() >= it.size;
 }
 
+void drop_cache(int fd) {
+#ifdef POSIX_FADV_DONTNEED
+    posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
+#endif
+}
+
 bool load(const std::string& path, uint64_t size, std::vector<uint8_t>& d) {
     File f(path);
     if (f.fd < 0 || size > (1u << 30)) return false;
     d.resize((size_t)size);
     bool ok = f.at(0, d.data(), d.size());
-    posix_fadvise(f.fd, 0, 0, POSIX_FADV_DONTNEED);
+    drop_cache(f.fd);
     return ok;
 }
 
@@ -236,7 +242,7 @@ void read_all(Run& r, const Progress& progress) {
             at += n;
             if (!r.advance(n, progress)) return;
         }
-        if (f.fd >= 0) posix_fadvise(f.fd, 0, 0, POSIX_FADV_DONTNEED);
+        if (f.fd >= 0) drop_cache(f.fd);
         std::lock_guard<std::mutex> lk(r.mu);
         if (ok) r.sums.content[it.bucket] += XXH64_digest(&h);
         else r.state[i] = 2;

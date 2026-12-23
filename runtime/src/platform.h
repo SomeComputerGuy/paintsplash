@@ -50,16 +50,21 @@ void* share_memory(size_t size, std::string& name);
 void* shared_memory(const std::string& name);
 void end_shared_memory(void* memory, const std::string& name);
 int start_child(const std::vector<std::string>& arguments, const std::string& memory);
-uint64_t child_memory(int process);
-double child_seconds(int process);
-uint64_t available_memory();
-uint64_t total_memory();
 uint64_t free_space(const std::string& folder);
 std::string local_folder();
 std::string font_folder();
 void log_to(const std::string& file);
 #else
 inline void touch(const void*, size_t) {}
+#endif
+#if defined(_WIN32) || defined(__APPLE__)
+uint64_t child_memory(int process);
+double child_seconds(int process);
+uint64_t available_memory();
+uint64_t total_memory();
+#endif
+#ifdef __APPLE__
+bool memory_short();
 #endif
 
 // write a line to the platform log (stderr; Android: logcat as well)

@@ -2,7 +2,9 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
-#ifndef _WIN32
+#ifdef __APPLE__
+#include <sys/ucontext.h>
+#elif !defined(_WIN32)
 #include <ucontext.h>
 #endif
 #include <unistd.h>
@@ -36,7 +38,7 @@ const char* gpu_name();
 #include "crash_info.h"
 #include "gameid.h"
 #include "release.h"
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 #include <pthread.h>
 #else
 #include <sys/prctl.h>
@@ -131,7 +133,7 @@ void crash_log_details() {
     {
         // the thread, how long the game ran, and where in the game it was
         char tname[17] = {};
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
         pthread_getname_np(pthread_self(), tname, sizeof tname);
 #else
         prctl(PR_GET_NAME, tname);
@@ -168,7 +170,9 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     g_crash_tid = gettid();
 #endif
     uintptr_t pc = 0;
-#if defined(__aarch64__)
+#if defined(__aarch64__) && defined(__APPLE__)
+    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext->__ss.__pc;
+#elif defined(__aarch64__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.pc;
 #elif defined(__x86_64__) && defined(__linux__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.gregs[REG_RIP];
@@ -379,7 +383,7 @@ void start_game_thread() {
     }).detach();
 }
 
-#ifdef __APPLE__
+#ifdef ENABLE_METAL
 int main(int argc, char** argv) {
     bool warm_shaders = false;
     for (int i = 1; i < argc; i++) {
