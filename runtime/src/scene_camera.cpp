@@ -29,8 +29,9 @@ uint32_t find() {
 }
 
 uint32_t mario() {
-    static const release::Data kPlayers{0x100B5F2C};
-    const uint32_t players = ld32(kPlayers), who = ok(players) ? ld32(players + 0x2A0) : 0;
+    static const release::Data kPlayers{0x100B5EF0};
+    uint32_t who = ld32(kPlayers);
+    for (uint32_t step : {0xCu, 0u, 4u}) who = ok(who) ? ld32(who + step) : 0;
     return ok(who) ? who : 0;
 }
 }
@@ -46,7 +47,8 @@ bool read(View& v) {
     v.distance = std::hypot(ldf32(view + 0xC) - ldf32(view), ldf32(view + 0x10) - ldf32(view + 4), ldf32(view + 0x14) - ldf32(view + 8));
     const uint32_t who = mario();
     v.marioHere = who != 0;
-    for (uint32_t k = 0; k < 3; k++) v.mario[k] = who ? ldf32(who + 0x40 + 4 * k) : 0;
+    for (uint32_t k = 0; k < 3; k++) v.mario[k] = who ? ldf32(who + 0x288 + 4 * k) : 0;
+    v.marioTurn = who ? ldf32(who + 0x2EC) * 3.14159265f / 180 : 0;
     const float x = ldf32(matrix), y = ldf32(matrix + 0x14);
     v.znear = ldf32(projection);
     v.zfar = ldf32(projection + 4);

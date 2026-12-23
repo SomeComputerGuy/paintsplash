@@ -5,7 +5,7 @@ struct View {
     float axes[9], eye[3];
     float distance;
     float tanX, tanY, znear, zfar;
-    float mario[3], marioHere;
+    float mario[3], marioTurn, marioHere;
 };
 bool read(View& v);
 }

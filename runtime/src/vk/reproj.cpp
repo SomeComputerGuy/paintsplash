@@ -43,11 +43,39 @@ void main() {
 }
 )glsl";
 
-const char* kGridVertex = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D depthImg;
+#define RP_MARIO R"glsl(layout(set=0,binding=0) uniform sampler2D depthImg;
 layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; vec4 who; } p;
+float reach(float d) {
+ float n = p.z.x, f = p.z.y;
+ return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
+}
+float reachAt(ivec2 c) { return reach(texelFetch(depthImg, clamp(c, ivec2(0), textureSize(depthImg, 0) - 1), 0).r); }
+vec3 view(vec2 q, float z) { return vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) * z; }
+vec3 upward() { return vec3(p.t.zw, p.a.y); }
+vec3 along(float turn) {
+ vec3 up = upward(), side = normalize(vec3(1.0, 0.0, 0.0) - up.x * up);
+ return side * cos(turn) + cross(up, side) * sin(turn);
+}
+bool hasMario() { return p.who.w > -9.0; }
+bool isMario(vec3 at) {
+ vec3 up = upward(), flat_ = along(p.who.w), d = at - p.who.xyz;
+ float h = dot(d, up);
+ bool low = h < 0.035;
+ return h > -1.0 && h < 5.6 && abs(dot(d, flat_)) < (low ? 1.3 : 1.7) && abs(dot(d, cross(up, flat_))) < (low ? 0.05 : 0.15 + p.rect.z * h);
+}
+bool marioAt(ivec2 c) { return isMario(view((vec2(c) + 0.5) / vec2(textureSize(depthImg, 0)), reachAt(c))); }
+vec3 toGen(vec3 at) {
+ vec3 P = at - vec3(p.r0.w, p.r1.w, p.r2.w);
+ return p.r0.xyz * P.x + p.r1.xyz * P.y + p.r2.xyz * P.z;
+}
+float far(float z) { return clamp(log(max(z, p.z.x) / p.z.x) / log(p.z.y / p.z.x), 0.0, 1.0) * 0.99; }
+)glsl"
+
+const char* kGridVertex = R"glsl(#version 450
+)glsl" RP_MARIO R"glsl(
 layout(location=0) out vec2 src;
 layout(location=1) out float away;
+layout(location=2) out float mario;
 // the 2x2 depth texels around q, as textureGather would return them, read one by one: a gather on
 // the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
 // stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
@@ -59,50 +87,55 @@ vec4 gatherDepth(vec2 q) {
 }
 float viewDepth(vec2 q) {
  vec4 m = gatherDepth(q);
- float d = min(min(m.x, m.y), min(m.z, m.w)), n = p.z.x, f = p.z.y;
- return 2.0 * n * f / max((f + n) - (d * 2.0 - 1.0) * (f - n), 1e-6);
-}
-vec3 view(vec2 q, float z) { return vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) * z; }
-vec2 toGen(vec2 q, vec3 at) {
- vec3 P = at - vec3(p.r0.w, p.r1.w, p.r2.w);
- vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + p.r2.xyz * P.z;
- if (g.z > -1e-4) return q;
- return vec2(g.x / (-g.z) / p.t.x * 0.5 + 0.5, 0.5 - g.y / (-g.z) / p.t.y * 0.5);
-}
-bool isMario(vec3 at) {
- if (p.who.w < 0.5) return false;
- vec3 up = vec3(p.t.zw, p.a.y), d = at - p.who.xyz;
- float h = dot(d, up);
- vec3 ahead = normalize(vec3(0.0, 0.0, -1.0) + up.z * up);
- return h > 0.035 && h < 4.4 && abs(d.x) < 1.6 && abs(dot(d, ahead)) < 0.35;
+ return reach(min(min(m.x, m.y), min(m.z, m.w)));
 }
 void main() {
  // (unsigned: a signed division by a variable is what some mobile shader compilers get wrong)
  uint cols = uint(p.rect.x), rows = uint(p.rect.y), vi = uint(gl_VertexIndex);
  vec2 g = vec2(vi % cols, vi / cols) / vec2(cols - 1u, rows - 1u);
- float m = p.rect.z;
+ const float m = 0.08;
  vec2 q = g * (1.0 + 2.0 * m) - m;
  vec2 qc = clamp(q, vec2(0.0), vec2(1.0));
  float z = viewDepth(qc);
- vec2 d = toGen(q, view(q, z) + (isMario(view(qc, z)) ? vec3(p.z.zw, p.a.x) : vec3(0.0)));
+ vec3 beside = view(qc, -p.who.z) - p.who.xyz;
+ mario = hasMario() && abs(beside.x) < 2.1 && abs(beside.y - 2.3) < 3.8 ? 1.0 : 0.0;
+ if (mario > 0.0 && isMario(view(qc, z))) {
+  float hop = 0.1 / (z * p.t.x);
+  for (float k = 1.0; k < 20.0; k += 1.0) {
+   vec2 l = vec2(qc.x - k * hop, qc.y), r = vec2(qc.x + k * hop, qc.y);
+   float zl = l.x > 0.0 ? viewDepth(l) : 0.0, zr = r.x < 1.0 ? viewDepth(r) : 0.0;
+   bool ol = l.x > 0.0 && !isMario(view(l, zl)), or_ = r.x < 1.0 && !isMario(view(r, zr));
+   if (ol || or_) { z = max(z, max(ol ? zl : 0.0, or_ ? zr : 0.0)); break; }
+  }
+ }
+ vec3 at = toGen(view(q, z));
+ vec2 d = at.z > -1e-4 ? q : vec2(at.x / p.t.x, -at.y / p.t.y) / -at.z * 0.5 + 0.5;
  src = qc;
  away = log(max(z, p.z.x));
- gl_Position = vec4(d * 2.0 - 1.0, clamp(log(max(z, p.z.x) / p.z.x) / log(p.z.y / p.z.x), 0.0, 1.0) * 0.99, 1.0);
+ gl_Position = vec4(d * 2.0 - 1.0, far(z), 1.0);
 }
 )glsl";
 
 // the scene's pixel the mesh brings here (display encoded, as the window picture); a.z: sRGB scan buffer
-const char* kGridFragment = R"glsl(#version 450
-layout(set=0,binding=1) uniform sampler2D sceneImg;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; vec4 t; vec4 z; vec4 rect; vec4 a; } p;
-layout(location=0) in vec2 src;
-layout(location=1) in float away;
-layout(location=0) out vec4 result;
-layout(depth_greater) out float gl_FragDepth;
+#define RP_SCENE R"glsl(layout(set=0,binding=1) uniform sampler2D sceneImg;
 vec3 enc(vec3 c) {
  return p.a.z > 0.5 ? mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)) : c;
 }
-)glsl" RP_CUBIC R"glsl(void main() {
+)glsl" RP_CUBIC
+
+const char* kGridFragment = R"glsl(#version 450
+)glsl" RP_MARIO RP_SCENE R"glsl(
+layout(location=0) in vec2 src;
+layout(location=1) in float away;
+layout(location=2) in float mario;
+layout(location=0) out vec4 result;
+layout(depth_greater) out float gl_FragDepth;
+bool near(ivec2 c) {
+ for (int k = 0; k < 9; k++)
+  if (marioAt(c + 2 * ivec2(k % 3 - 1, k / 3 - 1))) return true;
+ return false;
+}
+void main() {
  vec2 ds = vec2(textureSize(sceneImg, 0));
  vec2 dx = dFdx(src) * ds, dy = dFdy(src) * ds;
  float det = dx.x * dy.y - dx.y * dy.x;
@@ -112,7 +145,56 @@ vec3 enc(vec3 c) {
  vec2 sub = fract(src * ds - 0.5);
  sub = 4.0 * sub * (1.0 - sub);
  gl_FragDepth = gap ? 0.995 : gl_FragCoord.z;
+ ivec2 c = ivec2(src * ds);
+ if (mario > 0.0 && near(c)) {
+  int hop = 2 * max(1, int(ds.y) / 720);
+  ivec2 side = ivec2(0);
+  for (int k = 1; k <= 16 && side == ivec2(0); k++)
+   for (int w = 0; w < 4 && side == ivec2(0); w++) {
+    ivec2 way = hop * (w < 2 ? ivec2(2 * w - 1, 0) : ivec2(0, 2 * w - 5));
+    if (!marioAt(c + k * way) && !marioAt(c + (k + 1) * way) && !near(c + (k + 1) * way)) side = (k + 1) * way;
+   }
+  result = vec4(enc(textureLod(sceneImg, src + vec2(near(c + 2 * side) ? side : 2 * side) / ds, 0.0).rgb), 1.0);
+  return;
+ }
  result = vec4(enc(gap ? textureLod(sceneImg, behind, 0.0).rgb : cubic(sceneImg, src, max(sub.x, sub.y))), 1.0);
+}
+)glsl";
+
+const char* kMarioVertex = R"glsl(#version 450
+)glsl" RP_MARIO R"glsl(
+layout(location=0) out vec2 at;
+void main() {
+ at = vec2((gl_VertexIndex & 1) == 0 ? -1.7 : 1.7, (gl_VertexIndex & 2) == 0 ? -1.0 : 5.6);
+ vec3 g = toGen(p.who.xyz + vec3(p.z.zw, p.a.x) + along(p.rect.w) * at.x + upward() * at.y);
+ gl_Position = vec4(g.x / p.t.x, -g.y / p.t.y, 0.0, -g.z);
+}
+)glsl";
+
+const char* kMarioFragment = R"glsl(#version 450
+)glsl" RP_MARIO RP_SCENE R"glsl(
+layout(location=0) in vec2 at;
+layout(location=0) out vec4 result;
+void main() {
+ vec3 from = p.who.xyz + along(p.who.w) * at.x + upward() * at.y;
+ if (from.z > -p.z.x) discard;
+ vec2 ds = vec2(textureSize(depthImg, 0)), q = vec2(from.x / p.t.x, -from.y / p.t.y) / -from.z * 0.5 + 0.5;
+ vec2 e = q * ds - 0.5, f = fract(e);
+ ivec2 b = ivec2(floor(e));
+ vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+ vec3 sum = vec3(0.0);
+ float part = 0.0, z = 0.0;
+ for (int k = 0; k < 4; k++) {
+  ivec2 c = b + ivec2(k & 1, k >> 1);
+  if (w[k] < 0.002 || any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, ivec2(ds))) || !marioAt(c)) continue;
+  sum += texelFetch(sceneImg, c, 0).rgb * w[k];
+  z += reachAt(c) * w[k];
+  part += w[k];
+ }
+ if (part < 0.004) discard;
+ vec2 sub = 4.0 * f * (1.0 - f);
+ result = vec4(enc(part > 0.99 ? cubic(sceneImg, q, max(sub.x, sub.y)) : sum / part), part);
+ gl_FragDepth = far(1.0 / gl_FragCoord.w + z / part + from.z);
 }
 )glsl";
 
@@ -170,6 +252,7 @@ struct Target {
     VkFramebuffer fb = VK_NULL_HANDLE;
 };
 
+constexpr float kNoMario = -10;
 struct Push { float r0[4], r1[4], r2[4], t[4], z[4], rect[4], a[4], who[4]; };
 
 struct Cam {
@@ -178,10 +261,18 @@ struct Cam {
     bool valid = false;
 };
 
+enum Skip { STILL, CUT, NO_CAMERA, NO_SCENE, OTHER_PICTURE, SKIPS };
+
+struct Motion {
+    float axis[3] = {}, angle = 0, move[3] = {}, mario[3] = {}, turn = 0, rise = 0;
+    bool on = false, marioOn = false;
+    Skip why = NO_CAMERA;
+};
+
 struct State {
     std::atomic<bool> enabled{false};
     std::mutex mu;
-    Cam cur, prev;
+    Cam after, now, before;
     // the window-sized pictures handed to the present thread: real copies and generated ones (3 sets:
     // record()'s images stay unchanged until it was called twice more)
     Image real[3], gen[3][3];
@@ -198,12 +289,12 @@ struct State {
     std::vector<std::pair<const char*, VkPipeline>> pipelines;
     VkSampler nearest = VK_NULL_HANDLE;
     Target hudMask;
-    uint64_t generated = 0, skipped = 0, withCoverage = 0;
+    uint64_t generated = 0, withCoverage = 0, skipped[SKIPS] = {};
     // the warped mesh: its pass (colour + depth), layout, pipeline, index buffer and targets
     VkRenderPass gridPass = VK_NULL_HANDLE;
     VkDescriptorSetLayout gridDsl = VK_NULL_HANDLE;
     VkPipelineLayout gridLayout = VK_NULL_HANDLE;
-    VkPipeline gridPipe = VK_NULL_HANDLE;
+    VkPipeline gridPipe = VK_NULL_HANDLE, marioPipe = VK_NULL_HANDLE;
     bool gridFailed = false;
     VkBuffer gridIndex = VK_NULL_HANDLE;
     VmaAllocation gridIndexAlloc = nullptr;
@@ -464,8 +555,83 @@ void run_pass(VkCommandBuffer cmd, VkPipeline pipe, VkFramebuffer fb, uint32_t w
 
 
 // ---- the warped mesh (kGridVertex / kGridFragment) ----
+VkPipeline create_grid_pipeline(const char* vertex, const char* fragment, bool soft) {
+    uint64_t vsId, fsId;
+    VkShaderModule vs = module(vertex, true, &vsId), fs = module(fragment, false, &fsId);
+    if (!vs || !fs) {
+        if (vs) vkDestroyShaderModule(R.device, vs, nullptr);
+        if (fs) vkDestroyShaderModule(R.device, fs, nullptr);
+        return VK_NULL_HANDLE;
+    }
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    for (int i = 0; i < 2; i++) {
+        stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        stages[i].stage = i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT;
+        stages[i].module = i ? fs : vs;
+        stages[i].pName = "main";
+    }
+    VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    ia.primitiveRestartEnable = VK_TRUE;
+    VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+    vp.viewportCount = vp.scissorCount = 1;
+    VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+    rs.polygonMode = VK_POLYGON_MODE_FILL;
+    rs.cullMode = VK_CULL_MODE_NONE;
+    rs.lineWidth = 1;
+    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineDepthStencilStateCreateInfo dss{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+    dss.depthTestEnable = VK_TRUE;
+    dss.depthWriteEnable = VK_TRUE;
+    dss.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+    VkPipelineColorBlendAttachmentState blend{};
+    blend.colorWriteMask = 15;
+    blend.blendEnable = soft;
+    blend.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+    bs.attachmentCount = 1;
+    bs.pAttachments = &blend;
+    VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDynamicStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+    ds.dynamicStateCount = 2;
+    ds.pDynamicStates = dyn;
+    VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+    ci.stageCount = 2;
+    ci.pStages = stages;
+    ci.pVertexInputState = &vi;
+    ci.pInputAssemblyState = &ia;
+    ci.pViewportState = &vp;
+    ci.pRasterizationState = &rs;
+    ci.pMultisampleState = &ms;
+    ci.pDepthStencilState = &dss;
+    ci.pColorBlendState = &bs;
+    ci.pDynamicState = &ds;
+    ci.layout = S.gridLayout;
+    ci.renderPass = S.gridPass;
+    const uint64_t stageIds[2]{vsId, fsId};
+    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
+    VkPipeline pipe = VK_NULL_HANDLE;
+    VkResult r = VK_ERROR_UNKNOWN;
+    if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
+        compile_journal::Scope journal(compile_journal::kPipeline, journalId);
+        r = create_graphics_pipeline(&ci, &pipe);
+    }
+    vkDestroyShaderModule(R.device, vs, nullptr);
+    vkDestroyShaderModule(R.device, fs, nullptr);
+    if (r != VK_SUCCESS) {
+        LOG("[framegen] warped mesh pipeline failed (%d): no in-between frames", (int)r);
+        return VK_NULL_HANDLE;
+    }
+    return pipe;
+}
+
 bool make_grid_pipeline() {
-    if (S.gridPipe) return true;
+    if (S.marioPipe) return true;
     if (S.gridFailed) return false;
     S.gridFailed = true;  // until it is made
     VkAttachmentDescription a[2]{};
@@ -517,72 +683,9 @@ bool make_grid_pipeline() {
     lci.pushConstantRangeCount = 1;
     lci.pPushConstantRanges = &push;
     if (vkCreatePipelineLayout(R.device, &lci, nullptr, &S.gridLayout) != VK_SUCCESS) return false;
-    uint64_t vsId, fsId;
-    VkShaderModule vs = module(kGridVertex, true, &vsId), fs = module(kGridFragment, false, &fsId);
-    if (!vs || !fs) {
-        if (vs) vkDestroyShaderModule(R.device, vs, nullptr);
-        if (fs) vkDestroyShaderModule(R.device, fs, nullptr);
-        return false;
-    }
-    VkPipelineShaderStageCreateInfo stages[2]{};
-    for (int i = 0; i < 2; i++) {
-        stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stages[i].stage = i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT;
-        stages[i].module = i ? fs : vs;
-        stages[i].pName = "main";
-    }
-    VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-    ia.primitiveRestartEnable = VK_TRUE;
-    VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
-    vp.viewportCount = vp.scissorCount = 1;
-    VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
-    rs.polygonMode = VK_POLYGON_MODE_FILL;
-    rs.cullMode = VK_CULL_MODE_NONE;
-    rs.lineWidth = 1;
-    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-    VkPipelineDepthStencilStateCreateInfo dss{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
-    dss.depthTestEnable = VK_TRUE;
-    dss.depthWriteEnable = VK_TRUE;
-    dss.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
-    VkPipelineColorBlendAttachmentState blend{};
-    blend.colorWriteMask = 15;
-    VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
-    bs.attachmentCount = 1;
-    bs.pAttachments = &blend;
-    VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
-    VkPipelineDynamicStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    ds.dynamicStateCount = 2;
-    ds.pDynamicStates = dyn;
-    VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
-    ci.stageCount = 2;
-    ci.pStages = stages;
-    ci.pVertexInputState = &vi;
-    ci.pInputAssemblyState = &ia;
-    ci.pViewportState = &vp;
-    ci.pRasterizationState = &rs;
-    ci.pMultisampleState = &ms;
-    ci.pDepthStencilState = &dss;
-    ci.pColorBlendState = &bs;
-    ci.pDynamicState = &ds;
-    ci.layout = S.gridLayout;
-    ci.renderPass = S.gridPass;
-    const uint64_t stageIds[2]{vsId, fsId};
-    const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
-    VkResult r = VK_ERROR_UNKNOWN;
-    if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
-        compile_journal::Scope journal(compile_journal::kPipeline, journalId);
-        r = create_graphics_pipeline(&ci, &S.gridPipe);
-    }
-    vkDestroyShaderModule(R.device, vs, nullptr);
-    vkDestroyShaderModule(R.device, fs, nullptr);
-    if (r != VK_SUCCESS) {
-        S.gridPipe = VK_NULL_HANDLE;
-        LOG("[framegen] warped mesh pipeline failed (%d): no in-between frames", (int)r);
-        return false;
-    }
+    S.gridPipe = create_grid_pipeline(kGridVertex, kGridFragment, false);
+    S.marioPipe = S.gridPipe ? create_grid_pipeline(kMarioVertex, kMarioFragment, true) : VK_NULL_HANDLE;
+    if (!S.marioPipe) return false;
     S.gridFailed = false;
     return true;
 }
@@ -713,6 +816,10 @@ void run_grid(VkCommandBuffer cmd, const Input* in, const Push& pc) {
     vkCmdPushConstants(cmd, S.gridLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, &pc);
     vkCmdBindIndexBuffer(cmd, S.gridIndex, 0, VK_INDEX_TYPE_UINT32);
     vkCmdDrawIndexed(cmd, S.gridIndices, 1, 0, 0, 0);
+    if (pc.who[3] > kNoMario) {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, S.marioPipe);
+        vkCmdDraw(cmd, 4, 1, 0, 0);
+    }
     vkCmdEndRenderPass(cmd);
 }
 
@@ -749,8 +856,11 @@ void set_enabled(bool on, int multiplier) {
 
 void note_camera(const scene_camera::View& v) {
     std::lock_guard<std::mutex> lk(S.mu);
-    if (S.cur.frame != R.frame) S.prev = S.cur;
-    S.cur = {v, R.frame, true};
+    if (S.after.frame != R.frame + 1) {
+        S.before = S.now;
+        S.now = S.after;
+    }
+    S.after = {v, R.frame + 1, true};
 }
 
 void tv_picture(uint32_t addr) { S.tvAddr = addr; }
@@ -801,6 +911,46 @@ bool same_lens(const scene_camera::View& a, const scene_camera::View& b) {
     return a.znear == b.znear && a.zfar == b.zfar && std::abs(a.tanX - b.tanX) < 1e-3f * b.tanX && std::abs(a.tanY - b.tanY) < 1e-3f * b.tanY;
 }
 
+Motion motion(const Cam& from, const Cam& to, const Cam& at) {
+    Motion m;
+    if (!from.valid || !to.valid || from.frame + 1 != to.frame) return m;
+    const scene_camera::View &a = from.view, &b = to.view, &c = at.view;
+    m.why = CUT;
+    if (!same_lens(a, b)) return m;
+    float step[3], dist = 0, d[9], far = 0;
+    for (int k = 0; k < 3; k++) {
+        step[k] = b.eye[k] - a.eye[k];
+        dist += step[k] * step[k];
+    }
+    if (std::sqrt(dist) >= 0.25f * c.distance) return m;
+    for (int j = 0; j < 3; j++)
+        for (int k = 0; k < 3; k++) {
+            m.move[j] += c.axes[k * 3 + j] * step[k];
+            m.mario[j] += c.axes[k * 3 + j] * (b.mario[k] - a.mario[k]);
+        }
+    for (int i = 0; i < 3; i++) {
+        far += m.mario[i] * m.mario[i];
+        for (int j = 0; j < 3; j++) {
+            d[i * 3 + j] = 0;
+            for (int k = 0; k < 3; k++) d[i * 3 + j] += a.axes[k * 3 + i] * b.axes[k * 3 + j];
+        }
+    }
+    m.rise = b.mario[1] - a.mario[1];
+    m.turn = std::remainder(b.marioTurn - a.marioTurn, 3.1415927f);
+    m.marioOn = a.marioHere && b.marioHere && far < 4 && (far > 1e-6f || std::abs(m.turn) > 1e-3f);
+    const float ax[3] = {d[7] - d[5], d[2] - d[6], d[3] - d[1]};
+    const float l = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+    const float angle = std::atan2(l * 0.5f, (d[0] + d[4] + d[8] - 1) * 0.5f);
+    if (angle >= 0.5f) return m;
+    if (angle > 1e-5f) {
+        for (int j = 0; j < 3; j++) m.axis[j] = ax[j] / l;
+        m.angle = angle;
+    }
+    m.why = STILL;
+    m.on = m.angle > 0 || std::sqrt(dist) >= 1e-4f * c.distance || m.marioOn;
+    return m;
+}
+
 void hold(VkCommandBuffer cmd, const Image& from, const Image& to, const VkRect2D& area) {
     image_barrier(cmd, to.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                   VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
@@ -818,8 +968,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     if (!S.w) return out;
     static uint64_t recorded = 0;
     if (++recorded % 600 == 599)
-        LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage), %llu shown as the real one (no 3D scene, a cut, nothing moves)",
-            (unsigned long long)S.generated, (unsigned long long)S.withCoverage, (unsigned long long)S.skipped);
+        LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage); shown as the real one: %llu nothing moves, %llu a cut, %llu no camera, %llu no 3D scene, %llu other picture on the TV",
+            (unsigned long long)S.generated, (unsigned long long)S.withCoverage, (unsigned long long)S.skipped[STILL], (unsigned long long)S.skipped[CUT],
+            (unsigned long long)S.skipped[NO_CAMERA], (unsigned long long)S.skipped[NO_SCENE], (unsigned long long)S.skipped[OTHER_PICTURE]);
     const int i = S.next;
     S.next = (S.next + 1) % S.sets;
     // the real picture: a copy of the window picture (the composite is drawn again next frame)
@@ -837,69 +988,39 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     const int made = std::clamp(steps, 2, S.multiplier) - 1, realAt = real_slot(made + 1);
     out.assign(made + 1, &S.real[i]);
 
-    // the generated cameras: a share of the last rotation (D = Cprev^T Ccur, D^share) and of the last
-    // movement, in the real camera's space; none across a cut or without a camera of the last two frames
-    float axis[3] = {0, 0, 0}, angle = 0, move[3] = {0, 0, 0};
-    float mario[3] = {0, 0, 0}, marioStep[3] = {0, 0, 0}, up[3];
-    bool moved = false, marioMoves = false;
-    float tanX, tanY, znear, zfar;
+    Cam now;
+    Motion ahead, back;
     {
         std::lock_guard<std::mutex> lk(S.mu);
-        tanX = S.cur.view.tanX;
-        tanY = S.cur.view.tanY;
-        znear = S.cur.view.znear;
-        zfar = S.cur.view.zfar;
-        // the camera the scene was drawn with and the one of the frame before (R.frame has moved on by
-        // the time the frame is presented)
-        const bool both = S.cur.valid && S.prev.valid && S.cur.frame == S.sceneFrame && S.prev.frame + 1 == S.cur.frame && S.sceneFrame + 1 == R.frame &&
-                          same_lens(S.cur.view, S.prev.view);
-        float step[3] = {0, 0, 0}, dist = 0;
-        if (both)
-            for (int k = 0; k < 3; k++) {
-                step[k] = S.cur.view.eye[k] - S.prev.view.eye[k];
-                dist += step[k] * step[k];
-            }
-        if (both && std::sqrt(dist) < 0.25f * S.cur.view.distance) {
-            for (int j = 0; j < 3; j++) {
-                float v = 0;
-                for (int k = 0; k < 3; k++) v += S.cur.view.axes[k * 3 + j] * step[k];
-                move[j] = v;
-            }
-            float d[9];
-            for (int a = 0; a < 3; a++)
-                for (int b = 0; b < 3; b++) {
-                    float s = 0;
-                    for (int k = 0; k < 3; k++) s += S.prev.view.axes[k * 3 + a] * S.cur.view.axes[k * 3 + b];
-                    d[a * 3 + b] = s;
-                }
-            moved = true;
-            float far = 0;
-            for (int j = 0; j < 3; j++) {
-                up[j] = S.cur.view.axes[3 + j];
-                for (int k = 0; k < 3; k++) {
-                    mario[j] += S.cur.view.axes[k * 3 + j] * (S.cur.view.mario[k] - S.cur.view.eye[k]);
-                    marioStep[j] += S.cur.view.axes[k * 3 + j] * (S.cur.view.mario[k] - S.prev.view.mario[k]);
-                }
-                far += marioStep[j] * marioStep[j];
-            }
-            marioMoves = S.cur.view.marioHere && S.prev.view.marioHere && far < 4;
-            const bool still = std::sqrt(dist) < 1e-4f * S.cur.view.distance && !(marioMoves && far > 1e-6f);
-            const float tr = d[0] + d[4] + d[8];
-            const float ax[3] = {d[7] - d[5], d[2] - d[6], d[3] - d[1]};
-            const float l = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
-            const float ang = std::atan2(l * 0.5f, (tr - 1) * 0.5f);
-            if (ang > 1e-5f && ang < 0.5f) {
-                for (int j = 0; j < 3; j++) axis[j] = ax[j] / l;
-                angle = ang;
-            } else if (ang >= 0.5f || still) {
-                moved = false;
-            }
-        }
+        const Cam none;
+        const Cam& next = S.after.frame == S.sceneFrame + 1 ? S.after : none;
+        now = next.valid ? S.now : S.after;
+        const Cam& before = next.valid ? S.before : S.now;
+        if (now.frame != S.sceneFrame) now = none;
+        ahead = motion(now, next, now);
+        back = motion(before, now, now);
     }
-    if (!moved || S.sceneFrame + 1 != R.frame || S.sceneAddr != S.tvAddr || !S.scene.image || !S.depth.image || !R.tv.img.image) {
-        S.skipped++;
-        return out;
+    auto time_of = [&](int k) {
+        const int slot = k < realAt ? k : k + 1;
+        return (float)(slot - realAt) / (float)(made + 1);
+    };
+    const bool scene = S.sceneFrame + 1 == R.frame && S.scene.image && S.depth.image && R.tv.img.image;
+    bool wanted[3] = {}, any = false;
+    for (int k = 0; k < made; k++) {
+        const Motion& m = time_of(k) < 0 ? back : ahead;
+        wanted[k] = scene && S.sceneAddr == S.tvAddr && m.on;
+        any |= wanted[k];
+        if (!wanted[k]) S.skipped[!scene ? NO_SCENE : S.sceneAddr != S.tvAddr ? OTHER_PICTURE : m.why]++;
     }
+    if (!any) return out;
+    const float tanX = now.view.tanX, tanY = now.view.tanY, znear = now.view.znear, zfar = now.view.zfar;
+    float mario[3] = {}, up[3], flat[3];
+    for (int j = 0; j < 3; j++) {
+        up[j] = now.view.axes[3 + j];
+        flat[j] = std::cos(now.view.marioTurn) * now.view.axes[j] - std::sin(now.view.marioTurn) * now.view.axes[6 + j];
+        for (int k = 0; k < 3; k++) mario[j] += now.view.axes[k * 3 + j] * (now.view.mario[k] - now.view.eye[k]);
+    }
+    const float turn = std::atan2(flat[1] * up[2] - flat[2] * up[1], flat[0]);
     static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
     Push pc{{}, {}, {}, {tanX, tanY, hudThreshold, getenv("PAINTSPLASH_FRAMEGEN_TINT") ? 1.0f : 0.0f}, {znear, zfar, 1, 0}, {tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
             {}};
@@ -917,26 +1038,25 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         vkDestroyImageView(R.device, scanView, nullptr);
         vkDestroyImageView(R.device, sceneView, nullptr);
     });
-    auto time_of = [&](int k) {
-        const int slot = k < realAt ? k : k + 1;
-        return (float)(slot - realAt) / (float)(made + 1);
-    };
     auto camera_at = [&](Push& p, float time) {
-        const float a = angle * time, co = std::cos(a), si = std::sin(a), t = 1 - co;
-        const float x = axis[0], y = axis[1], z = axis[2];
+        const Motion& step = time < 0 ? back : ahead;
+        const float a = step.angle * time, co = std::cos(a), si = std::sin(a), t = 1 - co;
+        const float x = step.axis[0], y = step.axis[1], z = step.axis[2];
         const float m[9] = {t * x * x + co,     t * x * y - si * z, t * x * z + si * y, t * x * y + si * z, t * y * y + co,
                             t * y * z - si * x, t * x * z - si * y, t * y * z + si * x, t * z * z + co};
         float* rows[3] = {p.r0, p.r1, p.r2};
         for (int j = 0; j < 3; j++) {
             for (int c = 0; c < 3; c++) rows[j][c] = m[j * 3 + c];
-            rows[j][3] = move[j] * time;
+            rows[j][3] = step.move[j] * time;
         }
-        p.z[2] = marioStep[0] * time;
-        p.z[3] = marioStep[1] * time;
-        p.a[0] = marioStep[2] * time;
+        p.z[2] = step.mario[0] * time;
+        p.z[3] = step.mario[1] * time;
+        p.a[0] = step.mario[2] * time;
+        p.who[3] = step.marioOn ? turn : kNoMario;
+        p.rect[3] = turn + step.turn * time;
     };
     for (int k = 0; k < made; k++) {
-        if (S.genFb[i][k]) continue;
+        if (S.genFb[i][k] || !wanted[k]) continue;
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
         fi.renderPass = S.pass;
         fi.attachmentCount = 1;
@@ -947,11 +1067,13 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &S.genFb[i][k]));
     }
     auto finish = [&](bool withCov) {
-        for (int k = 0; k < made; k++) out[k < realAt ? k : k + 1] = &S.gen[i][k];
-        if (window.extent.width && window.extent.height)
-            for (int k = 0; k < made; k++) hold(cmd, comp, S.gen[i][k], window);
-        S.generated += made;
-        if (withCov) S.withCoverage += made;
+        for (int k = 0; k < made; k++) {
+            if (!wanted[k]) continue;
+            out[k < realAt ? k : k + 1] = &S.gen[i][k];
+            if (window.extent.width && window.extent.height) hold(cmd, comp, S.gen[i][k], window);
+            S.generated++;
+            if (withCov) S.withCoverage++;
+        }
     };
     VkPipeline composePipe = pipeline_for(kCompose);
     Image* cov = hud_coverage(S.sceneFrame);
@@ -976,13 +1098,12 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         Push gp = pc;
         gp.rect[0] = (float)cols;
         gp.rect[1] = (float)rows;
-        gp.rect[2] = margin;
+        gp.rect[2] = std::max(std::abs(ahead.rise), std::abs(back.rise)) > 1e-3f ? 0.35f : 0.15f;
         gp.a[2] = R.tv.srgb ? 1.0f : 0.0f;
         gp.a[1] = up[2];
         gp.t[2] = up[0];
         gp.t[3] = up[1];
         for (int k = 0; k < 3; k++) gp.who[k] = mario[k];
-        gp.who[3] = marioMoves ? 1.0f : 0.0f;
         Input gin[2] = {{depthView, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                         {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
         Push cp = pc;
@@ -993,6 +1114,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                         {cov ? covView : S.hudMask.view, R.linearClamp, cov ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL},
                         {sceneView, R.linearClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
         for (int k = 0; k < made; k++) {
+            if (!wanted[k]) continue;
             camera_at(gp, time_of(k));
             run_grid(cmd, gin, gp);
             run_pass(cmd, composePipe, S.genFb[i][k], S.w, S.h, cin, 4, cp);

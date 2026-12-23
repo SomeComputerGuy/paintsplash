@@ -2267,6 +2267,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     return FgShow::SHOWN;
 }
 
+uint64_t g_fg_dropped = 0;
 void fg_count_present(bool generatedFrame) {
     static Clock::time_point statStart = Clock::now(), prev{};
     static int count = 0, generated = 0;
@@ -2283,8 +2284,9 @@ void fg_count_present(bool generatedFrame) {
     double el = std::chrono::duration<double>(t - statStart).count();
     if (el >= 10) {
         double mean = sum / std::max(count - 1, 1);
-        LOG("[fg] presented %.1f fps (%.1f generated), interval %.1f ms +- %.1f", count / el, generated / el, mean,
-            std::sqrt(std::max(0.0, sumSq / std::max(count - 1, 1) - mean * mean)));
+        LOG("[fg] presented %.1f fps (%.1f generated), %llu left out late, interval %.1f ms +- %.1f", count / el, generated / el,
+            (unsigned long long)g_fg_dropped, mean, std::sqrt(std::max(0.0, sumSq / std::max(count - 1, 1) - mean * mean)));
+        g_fg_dropped = 0;
         if (g_fg_shown.count)
             LOG("[fg] on the display: %llu measured, %llu one refresh after the one before, %llu two, %llu three or more",
                 (unsigned long long)g_fg_shown.count, (unsigned long long)g_fg_shown.one, (unsigned long long)g_fg_shown.two,
@@ -2301,7 +2303,6 @@ struct FgPaced {
     FgLatency latency;
     FgInterval interval;
     std::deque<std::pair<uint64_t, int64_t>> waiting;
-    uint64_t dropped = 0;
 };
 
 void fg_measure_latency(FgPaced& s) {
@@ -2330,7 +2331,7 @@ bool fg_present_paced(FgPaced& s, const FgJob& job) {
     for (int k = 0; k < n; k++) {
         if (!have[k]) continue;
         if (at[k] == FgPacer::kDrop) {
-            s.dropped++;
+            g_fg_dropped++;
             continue;
         }
         if (!g_display_timing)
@@ -2344,7 +2345,7 @@ bool fg_present_paced(FgPaced& s, const FgJob& job) {
             }
             if (r != FgShow::BUSY) break;
             if (ns_of(Clock::now()) >= giveUp) {
-                s.dropped++;
+                g_fg_dropped++;
                 break;
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
