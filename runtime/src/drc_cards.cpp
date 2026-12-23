@@ -124,9 +124,13 @@ const card_layout::Gaps* gaps_of(uint32_t layout, int& page) {
     return nullptr;
 }
 
-const Window* window_of(uint32_t model) {
+bool on_gamepad(uint32_t model) {
     const uint32_t scene = ok(model) ? ld32(model + 8) : 0;
-    const char* name = scene && ok(scene) && strstr(text(scene + 0x14), "_drc") ? drc_shapes::name(model) : "";
+    return ok(scene) && strstr(text(scene + 0x14), "_drc");
+}
+
+const Window* window_of(uint32_t model) {
+    const char* name = on_gamepad(model) ? drc_shapes::name(model) : "";
     if (strncmp(name, "Wdw", 3) || !strncmp(name, "WdwBln", 6)) return nullptr;
     return !strncmp(name, kLetter, strlen(kLetter)) && strcmp(name, kLetter) ? &kPortraitLetter : &kWindow;
 }
@@ -189,7 +193,8 @@ HLE(drc_cards, Layout) {
     if (kind == Kind::Other || kind == Kind::Parts) drc_lists::place(c->r[29], c->r[3], c->r[1] + 0x40, g_active ? g_part : Scale{});
     if (kind == Kind::Page) place_page(c->r[1] + 0x40, c->r[29], c->r[3]);
     if (!g_active) return;
-    if (kind == Kind::Cursor || kind == Kind::Whole) scale_rows(c->r[1] + 0x40, kind == Kind::Cursor ? g_card : g_part);
+    if (kind == Kind::Cursor) scale_rows(c->r[1] + 0x40, g_card);
+    if (kind == Kind::Whole && on_gamepad(c->r[3])) scale_rows(c->r[1] + 0x40, g_part);
 }
 
 HLE(drc_cards, Part) {
