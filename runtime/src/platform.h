@@ -48,4 +48,9 @@ int process_numbers(char* buf, int size);
 // print a host backtrace of the calling thread to stderr (async-signal-safe enough for the crash handler)
 void print_backtrace(int fd = -1);  // also into fd (a crash log) when >= 0
 
+#ifndef __ANDROID__
+void start_again(char** argv);
+bool lock_file(const std::string& path);
+#endif
+
 }  // namespace platform

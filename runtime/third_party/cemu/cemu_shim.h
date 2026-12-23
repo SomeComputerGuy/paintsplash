@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
+#include <variant>
 #include <vector>
 #include <atomic>
 #include <bitset>

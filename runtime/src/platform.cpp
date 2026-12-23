@@ -3,6 +3,7 @@
 #include "crash_info.h"
 
 #include <fcntl.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
@@ -446,5 +447,16 @@ void print_backtrace(int fd) {
     }
 #endif
 }
+
+#if !defined(__ANDROID__) && !defined(__APPLE__)
+void start_again(char** argv) { execv("/proc/self/exe", argv); }
+#endif
+
+#ifndef __ANDROID__
+bool lock_file(const std::string& path) {
+    const int fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    return fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) == 0;
+}
+#endif
 
 }  // namespace platform

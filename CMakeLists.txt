@@ -15,7 +15,7 @@ add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map
 # arm64, where the runtime was written and tested (original project 2a54901)
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
   add_compile_options(-fsigned-char)
-elseif(ANDROID_ABI STREQUAL "x86_64")
+elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_compile_options(-fno-strict-float-cast-overflow)
 endif()
 
@@ -29,6 +29,7 @@ endif()
 # The game code: either recompiled on the PC (tools/recomp/recomp.py -> build/gen, linked in), or,
 # for an APK without game code, recompiled on the device and loaded at startup (runtime/src/recomp)
 option(PAINTSPLASH_DEVICE_RECOMP "Android: no build/gen; the app recompiles the game from the user's .wua archive" OFF)
+option(PAINTSPLASH_DESKTOP "Linux: the program (else only the tool recomp_llvm)" OFF)
 option(PAINTSPLASH_PUBLIC_RELEASE "A published release: developer exports (shader template) off" OFF)
 set(GEN_DIR ${CMAKE_SOURCE_DIR}/build/gen CACHE PATH "recompiler output")
 option(PAINTSPLASH_PPC_TRACE "game code checks the function-entry trace switch" ON)
@@ -319,6 +320,9 @@ paintsplash_licenses_end:
   set_source_files_properties(${CMAKE_BINARY_DIR}/licenses.S PROPERTIES OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/licenses.txt)
   target_sources(paintsplash PRIVATE ${CMAKE_BINARY_DIR}/licenses.S)
 
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PAINTSPLASH_DESKTOP)
+  include(cmake/desktop.cmake NO_POLICY_SCOPE)
+
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(LLVM REQUIRED CONFIG)
   if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
@@ -344,7 +348,7 @@ paintsplash_release_cs_eur_end:
   target_link_libraries(recomp_llvm PRIVATE ${PAINTSPLASH_LLVM_LIBS} ZLIB::ZLIB)
 
 else()
-  message(FATAL_ERROR "supported targets: macOS (Metal) and Android (Vulkan); see README.md")
+  message(FATAL_ERROR "supported targets: macOS (Metal), Android and Linux (Vulkan); see README.md")
 endif()
 if(TARGET paintsplash)
   target_link_libraries(paintsplash PRIVATE zstd_dec lzma920_dec)
