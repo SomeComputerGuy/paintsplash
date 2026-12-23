@@ -34,6 +34,7 @@
 #include "fg_pace.h"
 #include "lsfg.h"
 #include "reproj.h"
+#include "deep_thread.h"
 #include "platform.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -393,7 +394,7 @@ void start_record_thread() {
     static std::once_flag once;
     std::call_once(once, [] {
         start_frame_waiter();
-        std::thread(record_thread_main).detach();
+        pthread_detach(platform::deep_thread(record_thread_main));
     });
 }
 
@@ -2647,7 +2648,7 @@ bool present_frame_fg() {
     static std::once_flag once;
     std::call_once(once, [] {
         fg_present_init();
-        std::thread(fg_present_thread).detach();
+        pthread_detach(platform::deep_thread(fg_present_thread));
     });
     uint32_t w, h;
     {

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "../deep_thread.h"
 #include "../platform.h"
 
 namespace gfx {
@@ -17,11 +18,11 @@ namespace gfx {
 class CompileWorkers {
 public:
     void start(unsigned threads) {
-        for (unsigned i = 0; i < threads; i++) std::thread([this] { run(false); }).detach();
-        for (unsigned i = 0; i < threads; i++) std::thread([this] { run(true); }).detach();
+        for (unsigned i = 0; i < threads; i++) pthread_detach(platform::deep_thread([this] { run(false); }));
+        for (unsigned i = 0; i < threads; i++) pthread_detach(platform::deep_thread([this] { run(true); }));
     }
     void more(unsigned threads) {
-        for (unsigned i = 0; i < threads; i++) std::thread([this] { run(false); }).detach();
+        for (unsigned i = 0; i < threads; i++) pthread_detach(platform::deep_thread([this] { run(false); }));
     }
     void push(std::function<void()> fn, const void* what, bool urgent, bool inOrder) {
         std::lock_guard<std::mutex> lk(m_);

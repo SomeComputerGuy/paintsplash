@@ -24,6 +24,7 @@
 
 #include "../build_info.h"
 #include "../crash_info.h"
+#include "../deep_thread.h"
 #include "../gameid.h"
 #include "../gx2/gx2.h"
 #include "../packs.h"
@@ -417,7 +418,7 @@ int run(int argc, char** argv) {
     crash_info::set("app", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")");
     last_session::prepare(config::save_dir);
     g_before_end = finish_saves;
-    std::thread([] {
+    pthread_detach(platform::deep_thread([] {
         platform::set_thread_name("boot");
         LOG("[boot] game %s, saves %s, caches %s", config::game_dir.c_str(), config::save_dir.c_str(), config::cache_dir.c_str());
         boot_runtime();
@@ -426,7 +427,7 @@ int run(int argc, char** argv) {
         if (getenv("PAINTSPLASH_SELFTEST")) std::thread(run_selftest).detach();
 #endif
         start_game_thread();
-    }).detach();
+    }));
 
     using menu::Wish;
     Wish wish = Wish::None;

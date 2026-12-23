@@ -15,6 +15,7 @@
 #include "gx2_cmd.h"
 #include "gx2_regs.h"
 #include "gx2_texture_regs.h"
+#include "deep_thread.h"
 #include "platform.h"
 #include "runtime.h"
 #include "../no_destroy.h"
@@ -294,7 +295,7 @@ static bool reads_guest(Op op) {
 }
 static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, uint32 n) {
     static std::once_flag once;
-    std::call_once(once, [] { std::thread(render_thread_main).detach(); });
+    std::call_once(once, [] { pthread_detach(platform::deep_thread(render_thread_main)); });
     uint32 total = n + (hasHead ? 1 : 0);
     std::lock_guard<std::mutex> lk(g_q_mutex);
     if (reads_guest(op)) {

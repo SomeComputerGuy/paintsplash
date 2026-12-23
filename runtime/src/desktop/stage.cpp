@@ -5,10 +5,10 @@
 #include <chrono>
 #include <cstdlib>
 #include <mutex>
-#include <thread>
 #include <utility>
 
 #include "../build_info.h"
+#include "../deep_thread.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
@@ -353,7 +353,7 @@ std::string Stage::choose(const ui::SetupPage& page, bool folder, bool& failed) 
 Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     using ui::Button;
     std::atomic<bool> finished{false};
-    std::thread thread([&] {
+    const pthread_t thread = platform::deep_thread([&] {
         job.work();
         finished = true;
     });
@@ -387,7 +387,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             dialog_ = std::move(question);
         }
     }
-    thread.join();
+    pthread_join(thread, nullptr);
     dialog_.reset();
     told_ = false;
     return result;
