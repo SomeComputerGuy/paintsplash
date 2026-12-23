@@ -68,6 +68,8 @@ std::string host_features() {
     f += sve ? "+sve," : "-sve,";
     f += sve2 ? "+sve2," : "-sve2,";
     f += "-sme";
+#elif defined(__APPLE__)
+    f += "+lse,+fullfp16,+dotprod,+rcpc,+rdm,-sve,-sve2,-sme";
 #elif defined(PAINTSPLASH_TARGET_X86_64)
     const auto have = llvm::sys::getHostCPUFeatures();
     for (const char* name : {"avx", "avx2", "bmi", "bmi2", "f16c", "fma", "lzcnt", "movbe"}) {
@@ -85,7 +87,7 @@ std::string host_features() {
     return f;
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 static unsigned long long meminfo_bytes(const char* field) {
 #if defined(__linux__)
     std::ifstream f("/proc/meminfo");
@@ -99,7 +101,7 @@ static unsigned long long meminfo_bytes(const char* field) {
 }
 #endif
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 unsigned long long available_memory_bytes() { return platform::available_memory(); }
 unsigned long long total_memory_bytes() { return platform::total_memory(); }
 #else
@@ -120,11 +122,14 @@ size_t work_of(const Program& prog, uint32_t f) {
 
 unsigned long long memory_of(size_t work) { return (kModuleKB + work * kWorkKB) << 10; }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 long proc_kb(pid_t pid, const char*) { return (long)(platform::child_memory(pid) >> 10); }
 double cpu_seconds(pid_t pid) { return platform::child_seconds(pid); }
+#ifdef __APPLE__
+double memory_stall_percent() { return platform::memory_short() ? 100 : 0; }
+#else
 double memory_stall_percent() { return 0; }
-bool storage_full(const std::string& dir) { return platform::free_space(dir) < kFullBytes; }
+#endif
 #else
 long proc_kb(pid_t pid, const char* field) {
     std::ifstream f("/proc/" + std::to_string(pid) + "/status");
@@ -146,7 +151,11 @@ double memory_stall_percent() {
     double v = 0;
     return std::getline(f, line) && sscanf(line.c_str(), "some avg10=%lf", &v) == 1 ? v : 0;
 }
+#endif
 
+#ifdef _WIN32
+bool storage_full(const std::string& dir) { return platform::free_space(dir) < kFullBytes; }
+#else
 bool storage_full(const std::string& dir) {
     struct statvfs v;
     return statvfs(dir.c_str(), &v) == 0 && (unsigned long long)v.f_bavail * v.f_frsize < kFullBytes;
@@ -333,6 +342,9 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
 #else
     const pid_t self = getpid();
 #endif
+#ifdef __APPLE__
+    const pid_t parent = getppid();
+#endif
     auto start = [&](size_t i) {
 #ifdef _WIN32
         std::vector<std::string> arguments = opt.worker;
@@ -365,6 +377,9 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                use + (long long)more <= (long long)(total / 4);
     };
     while (!failed && (!queue.empty() || !running.empty())) {
+#ifdef __APPLE__
+        if (getppid() != parent) kill(0, SIGKILL);
+#endif
         for (size_t k = 0; k < running.size();) {
             int status = 0;
             pid_t w = waitpid(running[k].pid, &status, WNOHANG);

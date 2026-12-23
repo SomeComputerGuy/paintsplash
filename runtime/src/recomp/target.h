@@ -19,6 +19,8 @@ static inline void init_asm_printer() { LLVMInitializeX86AsmPrinter(); }
 #else
 #ifdef _WIN32
 constexpr const char* kTargetTriple = "aarch64-w64-windows-gnu";
+#elif defined(PAINTSPLASH_TARGET_MACOS)
+constexpr const char* kTargetTriple = "arm64-apple-macosx" PAINTSPLASH_TARGET_MACOS;
 #else
 constexpr const char* kTargetTriple = "aarch64-unknown-linux-android30";
 #endif

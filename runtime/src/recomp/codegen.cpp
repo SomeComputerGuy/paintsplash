@@ -187,6 +187,9 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     m->setTargetTriple(triple);
     llvm::TargetOptions to;
     to.AllowFPOpFusion = llvm::FPOpFusion::Strict;
+#ifdef PAINTSPLASH_TARGET_MACOS
+    to.MCOptions.EmitDwarfUnwind = llvm::EmitDwarfUnwindType::Always;
+#endif
     std::unique_ptr<llvm::TargetMachine> tm(target->createTargetMachine(
         triple, cpu, features, to, llvm::Reloc::PIC_, std::nullopt,
         optLevel >= 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default));

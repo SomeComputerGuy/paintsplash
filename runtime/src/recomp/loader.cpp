@@ -82,6 +82,12 @@ namespace arch = llvm::jitlink::aarch64;
 constexpr auto kStubToGot = arch::Page21;
 #endif
 
+#ifdef PAINTSPLASH_TARGET_MACOS
+constexpr const char* kPrefix = "_";
+#else
+constexpr const char* kPrefix = "";
+#endif
+
 // imported functions without an HLE implementation: one stub each, so the log can name them
 constexpr size_t kStubs = 1024;
 const char* g_stub_lib[kStubs];
@@ -121,7 +127,7 @@ public:
                               llvm::orc::JITDylibLookupFlags, const llvm::orc::SymbolLookupSet& syms) override {
         llvm::orc::SymbolMap found;
         for (auto& [name, flags] : syms)
-            if (void* p = r_.resolve((*name).str()))
+            if (void* p = (*name).starts_with(kPrefix) ? r_.resolve((*name).drop_front(strlen(kPrefix)).str()) : nullptr)
                 found[name] = {llvm::orc::ExecutorAddr::fromPtr(p), llvm::JITSymbolFlags::Exported | llvm::JITSymbolFlags::Callable};
         if (found.empty()) return llvm::Error::success();
         return jd.define(llvm::orc::absoluteSymbols(std::move(found)));
@@ -454,7 +460,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     char buf[32];
     for (uint32_t a : prog.entries) {  // named by their USA address (emit.cpp, sym)
         uint32_t u = release::usa_code(a);
-        snprintf(buf, sizeof buf, u ? "f_%08X" : "f_E%08X", u ? u : a);
+        snprintf(buf, sizeof buf, u ? "%sf_%08X" : "%sf_E%08X", kPrefix, u ? u : a);
         names.push_back(es.intern(buf));
     }
     for (auto& n : names) want.add(n);
