@@ -66,7 +66,8 @@ final class GpuDrivers {
     }
 
     static boolean needsUbwcHint(Context c, android.content.SharedPreferences prefs) {
-        if (!gpuModel().startsWith("Adreno740")) return false;
+        String gpu = gpuModel();
+        if (!gpu.startsWith("Adreno740") && !gpu.contains("A32")) return false;
         return "samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) || phoneDriverVersion(prefs) >= 700;
     }
 
