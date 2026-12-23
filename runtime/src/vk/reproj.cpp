@@ -507,20 +507,23 @@ VkRenderPass create_pass(VkFormat format, VkImageLayout kept = VK_IMAGE_LAYOUT_U
     sp.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     sp.colorAttachmentCount = 1;
     sp.pColorAttachments = &ref;
-    VkSubpassDependency deps[2] = {
+    VkSubpassDependency deps[3] = {
         // the present thread's earlier read of the image, before it is written again
         {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0},
         // the sampled images were written by earlier passes and copies
         {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-         VK_ACCESS_SHADER_READ_BIT, 0}};
+         VK_ACCESS_SHADER_READ_BIT, 0},
+        {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+         VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0}};
     VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
     rp.attachmentCount = 1;
     rp.pAttachments = &a;
     rp.subpassCount = 1;
     rp.pSubpasses = &sp;
-    rp.dependencyCount = 2;
+    rp.dependencyCount = 3;
     rp.pDependencies = deps;
     VkRenderPass pass = VK_NULL_HANDLE;
     VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
