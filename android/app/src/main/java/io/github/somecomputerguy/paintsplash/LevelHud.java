@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,8 +29,8 @@ final class LevelHud {
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
     private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", SAVE = "SavePin_Head", BONUS = "Bln.19";
-    private static final String FIGURE_KINDS = "gysp";
-    private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}};
+    private static final String FIGURE_KINDS = "gyspwm";
+    private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0013"}};
     private static final String[] LAYERS = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
     private static final int[][] FLOOR = {
             {0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
@@ -524,7 +525,7 @@ final class LevelHud {
             offered[0] |= sought(r);
             for (LevelMap.Mark k : r.marks) {
                 if (state.flag(k.flag)) continue;
-                offered[0] |= k.kind == LevelMap.HIDING && spoilers && k.matters(state);
+                offered[0] |= (k.kind == LevelMap.HIDING && spoilers || k.kind == LevelMap.STANDING && sign(k.colour) != null) && k.matters(state);
                 offered[1] |= k.kind == LevelMap.SPOT;
                 offered[2] |= k.kind == LevelMap.THING && spoilers;
             }
@@ -761,7 +762,13 @@ final class LevelHud {
         want.add(new String[] {"Pnl/PNL_Fld", CARD});
         want.add(new String[] {"Fld/" + newIcon(gameDir, language), NEW});
         for (String l : LAYERS) want.add(new String[] {"WorldTran/" + code + "_" + l, code + "_" + l});
-        for (LevelMap.Room r : s.map.rooms) for (LevelMap.Person p : r.people.values()) if (figure(p.kind) != null && !want.contains(figure(p.kind))) want.add(figure(p.kind));
+        Set<String[]> figures = new LinkedHashSet<>();
+        for (LevelMap.Room r : s.map.rooms) {
+            for (LevelMap.Person p : r.people.values()) for (; p != null; p = p.next) figures.add(figure(p.kind));
+            for (LevelMap.Mark k : r.marks) if (k.kind == LevelMap.STANDING) figures.add(figure(k.colour));
+        }
+        figures.remove(null);
+        want.addAll(figures);
         want.add(new String[] {"WorldTran/" + paper, paper});
         String[] file = new String[want.size()], texture = new String[file.length], paths = new String[file.length];
         for (int i = 0; i < file.length; i++) {
@@ -2017,9 +2024,13 @@ final class LevelHud {
     }
 
     private String sign(LevelMap.Person who) {
-        if (who == null || !who.matters(state)) return null;
-        String[] figure = figure(who.kind);
-        return figure == null ? toad(who.kind) : scene.art.containsKey(figure[1]) ? figure[1] : null;
+        while (who != null && !who.matters(state)) who = who.next;
+        return who == null ? null : sign(who.kind);
+    }
+
+    private String sign(char kind) {
+        String[] figure = figure(kind);
+        return figure == null ? toad(kind) : scene.art.containsKey(figure[1]) ? figure[1] : null;
     }
 
     private boolean sought(LevelMap.Room r) {
@@ -2046,6 +2057,10 @@ final class LevelHud {
             String icon = shown[0] ? sign(here.people.get(state.person(i))) : null;
             if (icon != null && y > LOST) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
             if (healer(i)) heal(s, p, g, x, y, z, was, u);
+        }
+        for (LevelMap.Mark m : here.marks) {
+            String icon = shown[0] && m.kind == LevelMap.STANDING && m.matters(state) ? sign(m.colour) : null;
+            if (icon != null) stand(p, g, s.art.get(icon), m.x, m.y, m.z, 60 * u, .1f, .45f, was, u);
         }
         for (LevelMap.Healing h : here.healing) if (h.fixed() && h.matters(state)) heal(s, p, g, h.x, h.y, h.z, was, u);
         for (int i = 0; i < crowd; i++) {

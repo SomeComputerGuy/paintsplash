@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 final class LevelMap {
-    static final int SPOT = 0, EXIT = 1, STAR = 2, THING = 3, SAVE = 4, BONUS = 5, HIDING = 6;
+    static final int SPOT = 0, EXIT = 1, STAR = 2, THING = 3, SAVE = 4, BONUS = 5, HIDING = 6, STANDING = 7;
     static final int FLOOR = 0, OBSTACLE = 1, PATH = 2, WATER = 3, GRASS = 4, STAIRS = 5, BRIDGE = 6, LAVA = 7, POISON = 8, SPIKES = 9, DROP = 10, DEEP_SAND = 11;
     private static final float NOWHERE = -1000, REACH = 6;
     private static final String[] VARIANTS = {"", "_A_PM", "_PM", "_A"};
@@ -29,7 +29,10 @@ final class LevelMap {
 
     static final class Pipe extends Rules { final float[] from = new float[3], to = new float[3]; }
 
-    static final class Person extends Rules { char kind; }
+    static final class Person extends Rules {
+        char kind;
+        Person next;
+    }
 
     static final class Toad extends Rules {
         char kind;
@@ -189,7 +192,7 @@ final class LevelMap {
         }
         for (int n = b.getInt(); n > 0; n--) {
             Person p = new Person();
-            r.people.put(text(b), p);
+            p.next = r.people.put(text(b), p);
             p.kind = (char) b.getInt();
             p.when = rules(b);
         }

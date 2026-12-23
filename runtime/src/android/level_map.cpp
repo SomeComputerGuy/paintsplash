@@ -521,6 +521,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_TN_YellowArea", "KNP02", "!gf_tn_clerkknp_flg"},
     {"Fld_TN_YellowArea", "TN_S_KNP", "gf_ext_g2_finished_minikinopio !gf_ext_tn_chibiredrescuecomplete"},
     {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=1"},
+    {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=2-255", 'w'},
     {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg"},
     {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
     {"Fld_R1_RollGround", "KNP_01", "gf_r1_heistamp_flg gf_ext_tn_cafekinopio_talk !gf_ext_tn_r1_cafekinopio_swap"},
@@ -1681,12 +1682,16 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (id == "Fld_OB_StartingStation" && rescued(p.name) >= 0) continue;
                 Person who{p.name, person(p.id), {}};
                 if (int n = rescued(p.name); n >= 0 && (!together || (n - kRescue) % 64 == 0)) who.when = {{Rule{n, 0, 0}}};
+                std::vector<Person> as;
                 for (const Key& k : kKeyPeople)
-                    if (id == k.room && p.name == k.name) who.when = k.when ? rules(k.when, flag, score) : When{}, who.kind = k.kind ? k.kind : who.kind;
-                if (who.when.empty()) continue;
-                if (int team = who.when[0][0].what - kRescue; team >= 0) who.kind = kTeamKind[team / 64];
-                if (!who.kind) who.kind = 'N';
-                room.people.push_back(std::move(who));
+                    if (id == k.room && p.name == k.name) as.push_back({who.name, k.kind ? k.kind : who.kind, k.when ? rules(k.when, flag, score) : When{}});
+                if (as.empty()) as.push_back(std::move(who));
+                for (Person& o : as) {
+                    if (o.when.empty()) continue;
+                    if (int team = o.when[0][0].what - kRescue; team >= 0) o.kind = kTeamKind[team / 64];
+                    if (!o.kind) o.kind = 'N';
+                    room.people.push_back(std::move(o));
+                }
             }
         auto heals = [&](const std::string& person, Point p, const std::string& when) { room.healing.push_back({person, {p.x, p.y, p.z}, rules(when, flag, score)}); };
         for (const Heals& h : kHeals)
@@ -1842,6 +1847,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             } else if (starts(p.id, "Cmn_Door_Bonus")) mark(Bonus, p.at, objects[id].count(p.name) ? objects[id][p.name] : -1);
         if (id == "Fld_B2_SeaFestival")
             for (const Hider& k : kHiders) mark(Hiding, k.at, -1, 0, k.colour, rules(k.when, flag, score));
+        if (id == "Fld_TN_PortArea") mark(Standing, {-18, -10, 7}, -1, 0, 'm', rules("gs_tn_twistknp_flg=2-255", flag, score));
         if (room.marks.empty() && room.floor.empty() && !colourless.count(id)) continue;
         const bool dotted = starts(id, "Fld_G3_") && dots(room);
         if (dotted) {
