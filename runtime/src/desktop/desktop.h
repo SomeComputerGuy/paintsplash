@@ -10,7 +10,9 @@ struct Options {
     int count = 1;
     bool fullscreen = false;
     int width = 1280, height = 720;
+    int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
 };
+bool vulkan();
 bool open(const Options& options);
 void set_count(int count);
 void show();
@@ -27,8 +29,10 @@ void tick();
 void close();
 }  // namespace pad
 
+class Stage;
+bool of_game(const std::string& folder);
+bool setup(Stage& stage, const std::string& data, const std::string& first, const std::string& problem, std::string& game);
 enum class Prepared { Ready, Stopped, Failed };
-Prepared prepare(const std::string& game_dir, const std::string& code_dir, std::string& error);
-void close_prepare();
+Prepared prepare(Stage& stage, const windows::Options& options, const std::string& game_dir, const std::string& code_dir, std::string& error);
 
 }  // namespace desktop

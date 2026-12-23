@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace platform {
@@ -49,8 +50,10 @@ int process_numbers(char* buf, int size);
 void print_backtrace(int fd = -1);  // also into fd (a crash log) when >= 0
 
 #ifndef __ANDROID__
-void start_again(char** argv);
+int start_again(char** argv, const std::function<void(bool)>& wait);
+void shown_again();
 bool lock_file(const std::string& path);
+void unlock_file();
 #endif
 
 }  // namespace platform

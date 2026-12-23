@@ -93,7 +93,9 @@ bool create(ANativeWindow& w, const char* title, int width, int height, int numb
         LOG("[window] cannot open a window: %s", SDL_GetError());
         return false;
     }
-    if (number < displays()) {
+    if (number == 0 && g_options.x != SDL_WINDOWPOS_CENTERED) {
+        SDL_SetWindowPosition(w.sdl, g_options.x, g_options.y);
+    } else if (number < displays()) {
         const int at = SDL_WINDOWPOS_CENTERED_DISPLAY(display_for(number));
         SDL_SetWindowPosition(w.sdl, at, at);
         if (g_options.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
@@ -184,6 +186,20 @@ void options_for_count() {
 }
 
 }  // namespace
+
+bool vulkan() {
+    if (!SDL_Vulkan_LoadLibrary(gfx::native_window::vulkan_library()) && !SDL_Vulkan_LoadLibrary(nullptr)) return false;
+    const auto proc = (PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr();
+    const auto create = (PFN_vkCreateInstance)proc(nullptr, "vkCreateInstance");
+    const std::vector<const char*> extensions = gfx::native_window::instance_extensions();
+    const VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, nullptr, 0, nullptr, (uint32_t)extensions.size(), extensions.data()};
+    VkInstance instance = VK_NULL_HANDLE;
+    if (!create || create(&info, nullptr, &instance) != VK_SUCCESS) return false;
+    uint32_t n = 0;
+    ((PFN_vkEnumeratePhysicalDevices)proc(instance, "vkEnumeratePhysicalDevices"))(instance, &n, nullptr);
+    ((PFN_vkDestroyInstance)proc(instance, "vkDestroyInstance"))(instance, nullptr);
+    return n > 0;
+}
 
 bool open(const Options& options) {
     g_options = options;

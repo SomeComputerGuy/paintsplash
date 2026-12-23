@@ -3,11 +3,14 @@
 #include "crash_info.h"
 
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/file.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -449,13 +452,51 @@ void print_backtrace(int fd) {
 }
 
 #if !defined(__ANDROID__) && !defined(__APPLE__)
-void start_again(char** argv) { execv("/proc/self/exe", argv); }
+constexpr const char* kShownPipe = "PAINTSPLASH_SHOWN_PIPE";
+
+int start_again(char** argv, const std::function<void(bool)>& wait) {
+    if (!wait) {
+        execv("/proc/self/exe", argv);
+        return 1;
+    }
+    int ends[2];
+    if (pipe2(ends, O_CLOEXEC) != 0) return 1;
+    setenv(kShownPipe, std::to_string(ends[1]).c_str(), 1);
+    const pid_t child = fork();
+    if (child == 0) {
+        fcntl(ends[1], F_SETFD, 0);
+        execv("/proc/self/exe", argv);
+        _exit(1);
+    }
+    ::close(ends[1]);
+    if (child < 0) return 1;
+    for (pollfd p{ends[0], POLLIN, 0}; poll(&p, 1, 0) == 0;) wait(false);
+    ::close(ends[0]);
+    wait(true);
+    int status = 0;
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+void shown_again() {
+    const char* end = getenv(kShownPipe);
+    if (!end) return;
+    ::close(atoi(end));
+    unsetenv(kShownPipe);
+}
 #endif
 
 #ifndef __ANDROID__
+static int g_lock = -1;
+
 bool lock_file(const std::string& path) {
-    const int fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-    return fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) == 0;
+    if (g_lock < 0) g_lock = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    return g_lock >= 0 && flock(g_lock, LOCK_EX | LOCK_NB) == 0;
+}
+
+void unlock_file() {
+    if (g_lock >= 0) close(g_lock);
+    g_lock = -1;
 }
 #endif
 
