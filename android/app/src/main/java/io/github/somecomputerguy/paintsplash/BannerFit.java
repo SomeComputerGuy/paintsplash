@@ -49,7 +49,7 @@ final class BannerFit {
         return new int[] {x, (int) cornerTop(x, x + size, gap + barT, size, gap, cuts), side};
     }
 
-    static int cornerSize(int w, int h) { return Math.round(Math.min(w, h) * 100f / 1080f); }
+    static int cornerSize(int side) { return Math.round(side * 100f / 1080f); }
 
     static float[] dialog(float[] box, float h, float m) { return new float[] {box[0], m, box[2], h - m}; }
 

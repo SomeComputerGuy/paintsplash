@@ -651,7 +651,7 @@ final class ControlsView extends View {
         }
         if (line.isEmpty()) line = getContext().getString(R.string.perf_move_hint);
         int W = getWidth(), H = getHeight();
-        float size = perfLineSize(perfText, line, W, H), textW = perfText.measureText(line), h = size * 1.5f, gap = size / 4;
+        float size = perfLineSize(perfText, line, W, AppDensity.side(getContext(), W, H)), textW = perfText.measureText(line), h = size * 1.5f, gap = size / 4;
         float[] b = perfBox4;
         if (perfFx >= 0) {
             float x = Math.max(0, Math.min(W - textW - size, perfFx * W)), y = Math.max(0, Math.min(H - h, perfFy * H));
@@ -732,7 +732,7 @@ final class ControlsView extends View {
 
     private void layoutControls(int W, int H) {
         if (W == 0 || H == 0) return;
-        float u = Math.min(Math.min(W, H) / 7f * scale, W / 6.6f);
+        float u = Math.min(AppDensity.side(getContext(), W, H) / 7f * scale, W / 6.6f);
         float m = u * 0.25f;
         float colL = m + u * 1.6f, colR = W - m - u * 1.6f;
         set(0, colL, m + u * 0.4f, u * 1.6f, u * 0.65f);

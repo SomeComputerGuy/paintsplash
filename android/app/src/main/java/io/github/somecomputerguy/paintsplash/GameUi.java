@@ -65,7 +65,7 @@ final class GameUi {
 
     private static float side(Context c) {
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
-        return Math.min(m.widthPixels, m.heightPixels) / 1080f;
+        return AppDensity.side(c, m.widthPixels, m.heightPixels) / 1080f;
     }
 
     static int scrollBar(Context c) { return Math.round(16 * side(c)); }

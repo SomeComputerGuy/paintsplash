@@ -1272,7 +1272,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int infoSize() {
         android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-        return BannerFit.cornerSize(m.widthPixels, m.heightPixels);
+        return BannerFit.cornerSize(AppDensity.side(this, m.widthPixels, m.heightPixels));
     }
 
     static int[] placeCorner(View v, android.widget.FrameLayout.LayoutParams lp, WindowInsets in, boolean left, int winW, float density) {

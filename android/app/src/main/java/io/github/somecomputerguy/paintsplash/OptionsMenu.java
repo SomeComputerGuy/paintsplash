@@ -361,7 +361,7 @@ final class OptionsMenu extends Dialog {
         info.setImageTintList(GameUi.pressTint());
         info.setOnClickListener(v -> { sound(MenuSounds.DECIDE); a.showLicenses(); });
         android.util.DisplayMetrics m = getContext().getResources().getDisplayMetrics();
-        int size = BannerFit.cornerSize(m.widthPixels, m.heightPixels), winW = a.getWindowManager().getCurrentWindowMetrics().getBounds().width();
+        int size = BannerFit.cornerSize(AppDensity.side(a, m.widthPixels, m.heightPixels)), winW = a.getWindowManager().getCurrentWindowMetrics().getBounds().width();
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.RIGHT);
         top.addView(infoRoom = new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0));
         infoAt(BannerFit.corner(winW, size, (int) (12 * dp), 0, 0, 0, false, new java.util.ArrayList<>())[0]);

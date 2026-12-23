@@ -27,15 +27,17 @@ final class SetupPage extends FrameLayout {
         boolean upright;
     }
 
-    static Place place(float w, float h, float card, float rowTall) {
+    static Place place(float w, float h, float card, float rowTall) { return place(w, h, h, card, rowTall); }
+
+    static Place place(float w, float h, float side, float card, float rowTall) {
         Place p = new Place();
-        p.k = Math.min(h, 1.5f * w) / 1080;
+        p.k = Math.min(side, 1.5f * w) / 1080;
         p.logoMost = LOGO_WIDE * w;
         float gap = GAP * p.k, least = LEAST * p.k, free = Math.max(0, h - card - 4 * gap);
         float row = Math.min(rowTall * p.k, ROW_SHARE * free);
         if (row < least) row = 0;
         p.rowScale = row / rowTall;
-        p.logoTall = Math.min(LOGO_TALL * h, free - row);
+        p.logoTall = Math.min(LOGO_TALL * side, free - row);
         if (p.logoTall < least) p.logoTall = 0;
         float slack = Math.max(0, h - card - row - p.logoTall - (p.logoTall > 0 ? 3 : 2) * gap - (row > 0 ? gap : 0)) / 3;
         p.logoMid = gap + slack + p.logoTall / 2;
@@ -201,7 +203,7 @@ final class SetupPage extends FrameLayout {
         super.onLayout(changed, l, t, r, b);
         float rowTall = MenuLineup.tallest(look.lineup.bottom);
         at = b - t > UPRIGHT * (r - l) ? upright(r - l, b - t, card.getMeasuredHeight(), rowTall, UPRIGHT_LOGO * card.getMeasuredWidth() / (2 * logoHalf), logoShape(), logoHalf, taken())
-                : place(r - l, b - t, card.getMeasuredHeight(), rowTall);
+                : place(r - l, b - t, r - l < b - t ? b - t : AppDensity.side(getContext(), r - l, b - t), card.getMeasuredHeight(), rowTall);
         slots = MenuLineup.slots(look.lineup.bottom, at.rowScale);
         card.layout(card.getLeft(), Math.round(at.cardTop), card.getRight(), Math.round(at.cardTop) + card.getMeasuredHeight());
         if (corners != null) {
