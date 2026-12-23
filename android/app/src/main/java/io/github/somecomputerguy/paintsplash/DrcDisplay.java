@@ -111,6 +111,10 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         if (screen != null) screen.setPointer(shown, down, u, v);
     }
 
+    void setChoice(float[] box) {
+        if (screen != null) screen.setChoice(box);
+    }
+
     boolean perfHere() { return screen != null && screen.perfPlaced() != null; }
 
     void perfChanged() { if (screen != null && screen.menuView != null) screen.menuView.invalidate(); }
@@ -388,6 +392,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             mapChanged();
             root.addView(extendView, new FrameLayout.LayoutParams(-1, -1));
             root.addView(pointerView = new PointerView(getContext()), new FrameLayout.LayoutParams(-1, -1));
+            pointerView.setPlace(at -> DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), pointerView.getWidth(), pointerView.getHeight(), at));
             lineView = new MenuLineup.View(getContext());
             root.addView(lineView, new FrameLayout.LayoutParams(-1, -1));
             menuView = new View(inGameLanguage) {
@@ -460,13 +465,13 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         private PointerView pointerView;
-        private final float[] pointed = new float[4];
 
         void setPointer(boolean shown, boolean down, float u, float v) {
-            if (pointerView == null) return;
-            if (shown) DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), pointerView.getWidth(), pointerView.getHeight(), pointed);
-            pointerView.setPlace(pointed);
-            pointerView.set(shown, down, u, v);
+            if (pointerView != null) pointerView.set(shown, down, u, v);
+        }
+
+        void setChoice(float[] box) {
+            if (pointerView != null) pointerView.setChoice(box);
         }
 
         void letGo() {
@@ -474,6 +479,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         void menuChanged() {
+            if (pointerView != null) pointerView.settle();
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
             boolean on = false, extend = DrcExtend.applies(activity.drcShape(), false, remoteActive.getAsBoolean());
             if (!remoteActive.getAsBoolean() && vw > 0 && vh > 0) {

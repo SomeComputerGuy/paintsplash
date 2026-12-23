@@ -1991,6 +1991,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.perfChanged = () -> { if (drcDisplay != null) drcDisplay.perfChanged(); };
         if (prefs.contains("perf_x")) prefs.edit().remove("perf_x").remove("perf_y").apply();
         controls.setPerfPosition(prefs.getFloat("perf_line_x", -1), prefs.getFloat("perf_line_y", -1));
+        showMenuChoice();
     }
 
     private boolean plusHeld, minusHeld, remoteMinus;
@@ -2089,9 +2090,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void showMenuChoice() {
         if (controls == null || tvOutput == null) return;
         float[] box = pointer.visible ? null : Native.menuChoice;
-        boolean there = tvShows() && putDown();
-        controls.setChoice(there ? null : box);
-        tvOutput.setChoice(there ? box : null);
+        boolean there = tvShows() && putDown(), below = !padShown && drcOnOwnDisplay();
+        controls.setChoice(there || below ? null : box);
+        tvOutput.setChoice(there && !below ? box : null);
+        if (drcDisplay != null) drcDisplay.setChoice(below ? box : null);
     }
 
     ControlsView controlsView() { return controls; }

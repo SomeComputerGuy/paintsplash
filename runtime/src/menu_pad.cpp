@@ -399,7 +399,7 @@ void read(Cpu* c, input::PadState& pad) {
     g_buttons = pad.buttons;
     const uint32_t menu = ld32(kMenu), state = game_state::now();
     const bool in_menu = ok(menu) && ld32(menu) == 2;
-    if (!(state & game_state::kOffTv) || (state & game_state::kBattle) || (!in_menu && (state & game_state::kReady))) {
+    if ((state & (game_state::kBattle | game_state::kTitle)) || (!in_menu && (state & game_state::kReady))) {
         g_page = 0;
         g_tabs_due = 0;
         g_finger = {};
@@ -410,7 +410,7 @@ void read(Cpu* c, input::PadState& pad) {
         g_finger = {};
         return show({});
     }
-    if (std::hypot(pad.rx, pad.ry) > 0.3f) g_touch_used = true;
+    if ((state & game_state::kOffTv) && std::hypot(pad.rx, pad.ry) > 0.3f) g_touch_used = true;
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
     if (in_menu && (pressed & kShoulders)) g_tabs_due = std::clamp(g_tabs_due + (pressed & (input::kL | input::kZL) ? -1 : 1), -3, 3);
     if (move_finger(pad)) {

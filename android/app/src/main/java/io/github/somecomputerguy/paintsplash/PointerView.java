@@ -5,16 +5,23 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.os.SystemClock;
 import android.view.View;
+
+import java.util.function.Consumer;
 
 final class PointerView extends View {
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Path PATH = new Path();
+    private static final int SETTLE_MS = 700;
 
     private final RectF picture = new RectF();
     private boolean shown, down;
     private float u, v;
-    private float[] choice, place;
+    private float[] choice;
+    private Consumer<float[]> place;
+    private final float[] at = new float[4];
+    private long moves;
 
     PointerView(Context c) { super(c); }
 
@@ -27,19 +34,28 @@ final class PointerView extends View {
         invalidate();
     }
 
-    void setPlace(float[] at) { place = at; }
+    void setPlace(Consumer<float[]> rect) { place = rect; }
+
+    void settle() {
+        moves = SystemClock.uptimeMillis() + SETTLE_MS;
+        if (choice != null) invalidate();
+    }
 
     void setChoice(float[] box) {
         if (box == null && choice == null) return;
         choice = box;
+        if (place != null) settle();
         invalidate();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         if (!shown && choice == null) return;
-        if (place != null) picture.set(place[0], place[1], place[0] + place[2], place[1] + place[3]);
-        else {
+        if (place != null) {
+            place.accept(at);
+            picture.set(at[0], at[1], at[0] + at[2], at[1] + at[3]);
+            if (choice != null && SystemClock.uptimeMillis() < moves) postInvalidateOnAnimation();
+        } else {
             picture.set(0, 0, getWidth(), getHeight());
             ControlsView.fitPicture(picture);
         }
