@@ -367,14 +367,17 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     };
     const unsigned long long total = total_memory_bytes(), reserve = std::min(3ull << 30, total / 5);
     auto fits = [&](unsigned long long more) {
-        long long growth = 0, use = 0;
+        long long growth = 0;
+        [[maybe_unused]] long long use = 0;
         for (auto& w : running) {
             long long rss = (long long)proc_kb(w.pid, "VmRSS") << 10;
             growth += std::max(0ll, (long long)est[w.module] - rss);
             use += std::max((long long)est[w.module], rss);
         }
-        return (long long)available_memory_bytes() - growth - (long long)reserve >= (long long)more &&
-               use + (long long)more <= (long long)(total / 4);
+#ifdef __ANDROID__
+        if (use + (long long)more > (long long)(total / 4)) return false;
+#endif
+        return (long long)available_memory_bytes() - growth - (long long)reserve >= (long long)more;
     };
     while (!failed && (!queue.empty() || !running.empty())) {
 #ifdef __APPLE__
