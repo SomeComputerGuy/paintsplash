@@ -2170,7 +2170,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void pointerFrame(long nanos) {
         boolean shown = pointer.visible, was = pointer.down;
         float x = pointer.x, y = pointer.y;
-        if (pointer.line) pointer.home(fingerBelow ? null : Native.cutStart());
+        if (pointer.line) pointer.home(fingerBelow ? null : Native.cutStart(), Native.cutLine(false), Native.cutLine(true));
         if (pointerAllowed()) pointer.step(nanos / 1000000, pointerX, pointerY, pointerDown, pointerWalk);
         else pointer.hide();
         if (pointer.down || was) Native.setDrcTouch(pointer.down, pointer.down ? pointer.x : x, pointer.down ? pointer.y : y);

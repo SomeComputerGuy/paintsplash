@@ -1,6 +1,7 @@
 #include "game_state.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
@@ -25,6 +26,8 @@ uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
 constexpr uint32_t kFieldPlaying = 0x0B, kCutting = 4, kCutWaits = 2, kCutRuns = 3;
+constexpr uint32_t kCourses = 40, kCourse = 84, kPieceState = 28, kPieceDone = 2, kFrom = 44, kTo = 52;
+constexpr float kTurns = 42, kStartsHere = 8;
 
 bool ok(uint32_t p, uint32_t size = 0x400) { return p >= mem::kMem2Start && p <= mem::kMem2End - size && !(p & 3); }
 
@@ -47,6 +50,23 @@ uint32_t cut_step() {
     if (!ok(step, 0xC50)) return 0;
     const uint32_t at = ld32(step + 0xC);
     return at == kCutWaits || at == kCutRuns ? step : 0;
+}
+
+std::array<float, 2> piece_end(uint32_t piece, bool from) {
+    const uint32_t at = piece + (from ? kFrom : kTo);
+    return {(float)ldf32(at) / 1280, (float)ldf32(at + 4) / 720};
+}
+
+float pixels(std::array<float, 2> a, std::array<float, 2> b) { return std::hypot((a[0] - b[0]) * 1280, (a[1] - b[1]) * 720); }
+
+uint32_t course_at(float x, float y) {
+    if (const uint32_t course = follow(follow(cut_step()) + kCourse); ok(course)) return course;
+    uint32_t course = follow(follow(follow(ld32(kCutouts) + kCourses) + 4));
+    for (int n = 0; ok(course) && n < 32; course = ld32(course + 4), n++) {
+        const uint32_t first = follow(ld32(course + 0x1C));
+        if (ld8(course + 0xC) && ok(first) && pixels(piece_end(first, true), {x, y}) < kStartsHere) return course;
+    }
+    return 0;
 }
 
 const char* map_id() {
@@ -112,5 +132,32 @@ bool cut_start(float& x, float& y) {
     x = std::clamp(x, 0.01f, 0.99f);
     y = std::clamp(y, 0.01f, 0.99f);
     return true;
+}
+
+std::vector<float> cut_line(bool back) {
+    std::vector<float> line(2);
+    if (!cut_start(line[0], line[1])) return {};
+    const uint32_t course = course_at(line[0], line[1]);
+    if (!course) return {};
+    const uint32_t first = follow(ld32(course + 0x1C)), last = follow(ld32(course + 0x20));
+    if (!ok(first) || !ok(last)) return {};
+    uint32_t piece = ld32(course + 0x38);
+    bool turned = piece && ld32(course + 0x3C);
+    if (!piece) piece = first;
+    if (back) {
+        const auto start = piece_end(first, true);
+        if (start != piece_end(last, false) || piece != (turned ? last : first)) return {};
+        if (pixels({line[0], line[1]}, start) > kTurns) return {};
+        line.insert(line.end(), start.begin(), start.end());
+        turned = !turned;
+        piece = turned ? last : first;
+    }
+    for (int n = 0; ok(piece) && n < 256; n++) {
+        if (ld32(piece + kPieceState) >= kPieceDone && line.size() > 2) break;
+        const auto to = piece_end(piece, turned);
+        line.insert(line.end(), to.begin(), to.end());
+        piece = ld32(piece + (turned ? 0 : 4));
+    }
+    return line;
 }
 }

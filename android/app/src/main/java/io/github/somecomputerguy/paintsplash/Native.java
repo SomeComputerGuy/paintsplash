@@ -95,6 +95,7 @@ final class Native {
     static native int drcTitle();
     static native boolean canLeaveLevel();
     static native float[] cutStart();
+    static native float[] cutLine(boolean back);
     static native boolean gameMenu();
     static native boolean levelState(byte[] out);
     static native byte[] levelMap(String gameDir, String language, String course, float aspect);

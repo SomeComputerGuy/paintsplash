@@ -745,6 +745,12 @@ JNI_FN(jfloatArray, cutStart)(JNIEnv* env, jclass) {
     if (a) env->SetFloatArrayRegion(a, 0, 2, at);
     return a;
 }
+JNI_FN(jfloatArray, cutLine)(JNIEnv* env, jclass, jboolean back) {
+    const std::vector<float> line = game_state::cut_line(back);
+    jfloatArray a = line.empty() ? nullptr : env->NewFloatArray((jsize)line.size());
+    if (a) env->SetFloatArrayRegion(a, 0, (jsize)line.size(), line.data());
+    return a;
+}
 JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
 JNI_FN(jboolean, levelState)(JNIEnv* env, jclass, jbyteArray out) {
     uint8_t now[level::kStateSize];
