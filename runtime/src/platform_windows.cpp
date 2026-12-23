@@ -482,14 +482,31 @@ bool guard(void* addr, size_t size) {
     return true;
 }
 
+namespace {
+std::mutex g_touched_m;
+uintptr_t g_touched = 0, g_touched_end = 0;
+
+bool touched(uintptr_t at, uintptr_t& end) {
+    std::lock_guard<std::mutex> lk(g_touched_m);
+    if (at < g_touched || at >= g_touched_end) {
+        MEMORY_BASIC_INFORMATION info;
+        if (!VirtualQuery((void*)at, &info, sizeof info)) return end = UINTPTR_MAX, true;
+        end = (uintptr_t)info.BaseAddress + info.RegionSize;
+        if (info.State != MEM_COMMIT) return false;
+        g_touched = at;
+        g_touched_end = end;
+    }
+    end = g_touched_end;
+    return true;
+}
+}  // namespace
+
 void touch(const void* addr, size_t size) {
     const uintptr_t from = (uintptr_t)addr;
     if (from < g_window || from >= g_window_end) return;
-    for (uintptr_t at = from; at < from + size;) {
-        MEMORY_BASIC_INFORMATION info;
-        if (!VirtualQuery((void*)at, &info, sizeof info)) return;
-        if (info.State == MEM_COMMIT) {
-            at = (uintptr_t)info.BaseAddress + info.RegionSize;
+    for (uintptr_t at = from, end; at < from + size;) {
+        if (touched(at, end)) {
+            at = end;
             continue;
         }
         if (!commit(at)) return;
@@ -498,13 +515,18 @@ void touch(const void* addr, size_t size) {
 }
 
 bool ever_touched(const void* addr, size_t size) {
-    MEMORY_BASIC_INFORMATION info;
-    return !VirtualQuery(addr, &info, sizeof info) || info.State == MEM_COMMIT || (uintptr_t)info.BaseAddress + info.RegionSize < (uintptr_t)addr + size;
+    uintptr_t end;
+    return touched((uintptr_t)addr, end) || end < (uintptr_t)addr + size;
 }
 
 void no_access(void* addr, size_t size) { guard(addr, size); }
 
-void give_back(void* addr, size_t size) { VirtualFree(addr, size, MEM_DECOMMIT); }
+void give_back(void* addr, size_t size) {
+    std::lock_guard<std::mutex> lk(g_touched_m);
+    const uintptr_t from = (uintptr_t)addr;
+    if (from < g_touched_end && from + size > g_touched) g_touched = std::min(from + size, g_touched_end);
+    VirtualFree(addr, size, MEM_DECOMMIT);
+}
 
 void log_line(const char* line) {
     fputs(line, stderr);

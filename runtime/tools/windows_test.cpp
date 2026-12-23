@@ -297,6 +297,26 @@ void file_tests(const std::string& folder) {
     close(fd);
 }
 
+void memory_tests() {
+    constexpr size_t kChunk = 64 << 10, kSize = 640 << 20;
+    uint8_t* const memory = PPC_MEM_BASE + 0x40000000;
+    for (size_t at = 0; at < kSize; at += 1 << 20) memory[at] = 1;
+    const auto count = [&] {
+        size_t n = 0;
+        for (size_t at = 0; at < kSize + (16 << 20); at += kChunk) n += platform::ever_touched(memory + at, kChunk);
+        return n;
+    };
+    const ULONGLONG start = GetTickCount64();
+    const size_t n = count();
+    printf("       %zu parts of the memory looked at in %llu ms\n", n, GetTickCount64() - start);
+    check("used memory is found", n == kSize / kChunk);
+    platform::give_back(memory + 5 * kChunk, kChunk);
+    check("memory given back is not used", count() == n - 1 && !platform::ever_touched(memory + 5 * kChunk, kChunk) && platform::ever_touched(memory + 6 * kChunk, kChunk));
+    platform::touch(memory + 4 * kChunk, 4 * kChunk);
+    check("and is there again when needed", count() == n && memory[5 * kChunk] == 0 && memory[0] == 1);
+    platform::give_back(memory, kSize);
+}
+
 int tests(const char* self, const std::string& folder) {
     check("SHA-256", gameid::sha256_hex((const uint8_t*)"abc", 3) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     fs::create_directories(folder + "/game/code");
@@ -322,6 +342,7 @@ int tests(const char* self, const std::string& folder) {
         check("packed numbers", read32(kData + 40) >> 16 == 0x0507);
     }
     check("the way through the entry check", g_entries > 1000);
+    memory_tests();
     int passed = 0;
     std::string caught;
     try {
