@@ -4,6 +4,7 @@
 #include "../recomp/loader.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
+#include "menu_audio.h"
 #include "stage.h"
 
 namespace desktop {
@@ -14,13 +15,14 @@ bool prepared(const std::string& game_dir, const std::string& code_dir) {
     return !key.empty() && recomp::code_cache_ready(code_dir, key);
 }
 
-ui::SetupPage preparing() {
+ui::SetupPage preparing(const std::string& game_dir) {
     ui::SetupPage page;
     page.text = ui::text("compile_info");
     page.status = ui::text("compile_running");
     page.detail = ui::text("work_detail", {"0", "0", "0"});
     page.done = 0;
     page.buttons = {{ui::text("opt_cancel"), ui::Button::Red}};
+    if (menu_audio::has_music(game_dir)) page.buttons.push_back(menu_audio::setup_button());
     return page;
 }
 
@@ -46,7 +48,7 @@ Prepared prepare(Stage& stage, const windows::Options& options, const std::strin
         [&] {
             error = recomp::compile_code(game_dir, code_dir, objects);
             finished = error.empty() && recomp::finish_code_cache(code_dir, key, objects, error);
-        }, [] { recomp::g_compile_cancel = true; }});
+        }, [] { recomp::g_compile_cancel = true; }, game_dir});
     if (result != Stage::Work::Done) return Prepared::Stopped;
     return finished ? Prepared::Ready : Prepared::Failed;
 }

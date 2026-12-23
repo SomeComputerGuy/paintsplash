@@ -65,6 +65,6 @@ bool setup(Stage& stage, const std::string& data, const std::string& first, cons
 enum class Prepared { Ready, Stopped, Failed };
 Prepared prepare(Stage& stage, const windows::Options& options, const std::string& game_dir, const std::string& code_dir, std::string& error);
 bool prepared(const std::string& game_dir, const std::string& code_dir);
-ui::SetupPage preparing();
+ui::SetupPage preparing(const std::string& game_dir);
 
 }  // namespace desktop

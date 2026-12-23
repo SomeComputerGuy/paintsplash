@@ -7,6 +7,7 @@
 
 #include "../platform.h"
 #include "../ui/texts.h"
+#include "menu_audio.h"
 
 namespace desktop {
 namespace {
@@ -205,7 +206,8 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         finished = true;
     });
     const Uint64 start = SDL_GetTicks();
-    const std::vector<Button> cancel = {{ui::text("opt_cancel"), Button::Red}};
+    const bool sounds = menu_audio::has_music(job.music);
+    if (sounds) menu_audio::setup_music(job.music);
     Work result = Work::Done;
     bool asking = false;
     page.text = job.info;
@@ -214,7 +216,8 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
         page.done = done;
         page.detail = ui::text("work_detail", {std::to_string((int)(done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
-        page.buttons = result == Work::Done ? cancel : std::vector<Button>{};
+        page.buttons = result == Work::Done ? std::vector<Button>{{ui::text("opt_cancel"), Button::Red}} : std::vector<Button>{};
+        if (sounds && result == Work::Done) page.buttons.push_back(menu_audio::setup_button());
         ui::SetupPage question;
         question.title = job.stop_title;
         question.text = job.stop_text;
@@ -227,8 +230,10 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             asking = false;
             job.cancel();
         } else if (pressed == 0) asking = !asking;
+        else if (pressed == 1) menu_audio::toggle_setup_music(job.music);
     }
     thread.join();
+    menu_audio::setup_music("");
     return result;
 }
 

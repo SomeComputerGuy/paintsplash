@@ -12,6 +12,7 @@
 #include "../savestate.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "menu_audio.h"
 
 namespace gfx {
 void set_aniso(bool v);
@@ -55,7 +56,10 @@ void apply(const std::string& name) {
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "frame_rate") gfx::request_builtin_frame_generation(number(name, 0));
     else if (name == "auto_state") ss::set_auto_interval(number(name, 0));
-    else if (name == "audio_boost_db") audio::set_boost_db(number(name, 0));
+    else if (name == "audio_boost_db") {
+        audio::set_boost_db(number(name, 0));
+        menu_audio::set_boost(number(name, 0));
+    }
     else if (name == "cut_top") windows::options_changed();
     else if (name == "rumble") pad::set_rumble(on(true));
 }

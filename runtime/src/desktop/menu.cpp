@@ -29,6 +29,7 @@
 #include "files_menu.h"
 #include "level_page.h"
 #include "manual.h"
+#include "menu_audio.h"
 #include "mods.h"
 #include "mods_menu.h"
 #include "options.h"
@@ -359,6 +360,7 @@ void show(bool bare = false) {
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;
+    g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.open(about); };
     g_view.bare = bare;
@@ -368,6 +370,9 @@ void show(bool bare = false) {
     g_repeat_at = g_refill_at = 0;
     g_result = ss::last_result().serial;
     g_leaving = g_mouse_down = g_world_map = false;
+    if (bare) return;
+    menu_audio::play(ui::Sound::Open);
+    menu_audio::music(true);
 }
 
 void draw() {
@@ -437,6 +442,7 @@ void prepare(const std::string& game, const std::string& folder, const std::stri
     g_folder = folder;
     g_languages = languages;
     srand((unsigned)SDL_GetTicksNS());
+    menu_audio::prepare(game);
     g_loading = std::async(std::launch::async, [game, folder] {
         platform::set_thread_name("menu art");
         platform::set_background_priority(platform::thread_id(), true);
@@ -595,6 +601,8 @@ void close(bool back_to_game) {
     if (g_renderer) SDL_DestroyRenderer(g_renderer);
     g_renderer = nullptr;
     g_window = nullptr;
+    if (!g_view.bare) menu_audio::play(ui::Sound::Close);
+    menu_audio::music(false);
     if (!back_to_game) return;
     windows::take_back();
     windows::set_count(options::number("two_windows", windows::count() == 2) ? 2 : 1);

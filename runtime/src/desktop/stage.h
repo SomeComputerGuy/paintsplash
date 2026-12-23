@@ -29,6 +29,7 @@ public:
         std::string info, stop_title, stop_text;
         std::function<float()> progress;
         std::function<void()> work, cancel;
+        std::string music;
     };
     Work work(ui::SetupPage page, const Job& job);
     bool pass(const SDL_Event& e);

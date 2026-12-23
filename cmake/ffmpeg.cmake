@@ -21,7 +21,7 @@ endif()
 set(FFMPEG_URL https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz)
 set(FFMPEG_SHA256 ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da)
 set(FFMPEG_OPTIONS --enable-shared --disable-static --disable-autodetect --disable-programs --disable-doc --disable-debug --disable-avdevice
-                   --disable-avfilter --disable-avformat --disable-swscale --disable-swresample --disable-everything --enable-decoder=h264,webp)
+                   --disable-avfilter --disable-avformat --disable-swscale --disable-swresample --disable-everything --enable-decoder=h264,webp,aac)
 ExternalProject_Add(ffmpeg_build
   URL ${FFMPEG_URL}
   URL_HASH SHA256=${FFMPEG_SHA256}

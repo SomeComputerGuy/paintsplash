@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <tuple>
 #include <utility>
 
 #include "assets.h"
@@ -138,11 +139,34 @@ void SettingsView::open(Rows page) {
     if (row_ == (int)rows_.size()) row_ = 0;
 }
 
+void SettingsView::play(Sound sound) {
+    played_ = true;
+    if (on_sound) on_sound(sound);
+}
+
+void SettingsView::answer(int button) {
+    play(button == question_.cancel ? Sound::Cancel : Sound::Decide);
+    asking_ = false;
+    if (answer_) answer_(button);
+}
+
+void SettingsView::quit_asked() {
+    play(Sound::Decide);
+    on_quit();
+}
+
+void SettingsView::info_asked() {
+    play(Sound::Decide);
+    on_info();
+}
+
 void SettingsView::go_back() {
+    played_ = true;
     if (pages_.empty()) {
         if (on_close) on_close();
         return;
     }
+    play(Sound::Cancel);
     const Page last = pages_.back();
     pages_.pop_back();
     row_ = last.focus;
@@ -156,6 +180,7 @@ void SettingsView::choose_tab(int t) {
     t = (t + n) % n;
     on_info_ = false;
     if (t == tab_ && pages_.empty()) return;
+    play(Sound::Tab);
     slide_way_ = t > tab_ ? 1 : t < tab_ ? -1 : 0;
     slide_from_ = seconds_;
     pages_.clear();
@@ -190,19 +215,26 @@ void SettingsView::press(const Row& pressed, int sub, int way) {
     const int n = (int)r.values.size();
     switch (r.kind) {
     case Row::Title: return go_back();
-    case Row::Toggle: r.act(!r.at); break;
+    case Row::Toggle:
+        play(Sound::Decide);
+        r.act(!r.at);
+        break;
     case Row::Choice: {
         const int to = r.wrap ? (r.at + way + n) % n : std::clamp(r.at + way, 0, n - 1);
         if (to == r.at) return;
+        play(Sound::Decide);
         r.act(to);
         break;
     }
     case Row::Slot:
         if (!(sub ? r.second : r.first)) return;
+        play(Sound::Decide);
         r.act(sub);
         break;
     case Row::Open:
-    case Row::Delete: return r.act(0);
+    case Row::Delete:
+        play(Sound::Decide);
+        return r.act(0);
     default: return;
     }
     refill();
@@ -261,6 +293,14 @@ void SettingsView::move(int way) {
 }
 
 void SettingsView::input(Input key) {
+    const auto place = [&] { return std::tuple(zone_, zone_ == kFoot ? foot_ : zone_ == kRows ? row_ : 0, sub_, on_info_, asking_, asking_ ? dialog_.focus : 0); };
+    const auto was = place();
+    played_ = false;
+    handle(key);
+    if (!played_ && place() != was) play(Sound::Cursor);
+}
+
+void SettingsView::handle(Input key) {
     if (asking_) {
         const auto go = [&](int dx, int dy) { dialog_.focus = dialog_.neighbour(dialog_.focus, dx, dy); };
         if (key == Input::Left) go(-1, 0);
@@ -268,10 +308,7 @@ void SettingsView::input(Input key) {
         else if (key == Input::Up) go(0, -1);
         else if (key == Input::Down) go(0, 1);
         else if (question_.buttons.empty()) return;
-        else if (key == Input::Ok || key == Input::Back) {
-            asking_ = false;
-            if (answer_) answer_(key == Input::Ok ? dialog_.focus : question_.cancel);
-        }
+        else if (key == Input::Ok || key == Input::Back) answer(key == Input::Ok ? dialog_.focus : question_.cancel);
         return;
     }
     switch (key) {
@@ -304,8 +341,8 @@ void SettingsView::input(Input key) {
         return;
     }
     case Input::Ok:
-        if (zone_ == kTabs) return on_info_ ? on_info() : move(1);
-        if (zone_ == kFoot) return foot_ ? go_back() : on_quit();
+        if (zone_ == kTabs) return on_info_ ? info_asked() : move(1);
+        if (zone_ == kFoot) return foot_ ? go_back() : quit_asked();
         if (row_ >= 0 && row_ < (int)rows_.size()) press(rows_[row_], sub_, 1);
     }
 }
@@ -322,10 +359,7 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
         if (!down && was_down) {
             const bool same = i >= 0 && i == dialog_.pressed;
             dialog_.pressed = -1;
-            if (same) {
-                asking_ = false;
-                if (answer_) answer_(i);
-            }
+            if (same) answer(i);
         }
         return;
     }
@@ -365,9 +399,9 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
     const bool click = !dragged_;
     held_ = dragged_ = false;
     if (!click) return;
-    if (on_info && info_at_.contains(x, y)) return on_info();
+    if (on_info && info_at_.contains(x, y)) return info_asked();
     if (tab >= 0) return choose_tab(tab);
-    if (foot >= 0) return foot ? go_back() : on_quit();
+    if (foot >= 0) return foot ? go_back() : quit_asked();
     if (row < 0 || sub < 0) return;
     const Rect& b = places_[row].button;
     press(rows_[row], sub, rows_[row].kind == Row::Choice && b.contains(x, y) && x < b.cx() ? -1 : 1);

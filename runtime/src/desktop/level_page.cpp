@@ -9,6 +9,7 @@
 #include "../ui/level_hud.h"
 #include "desktop.h"
 #include "menu.h"
+#include "menu_audio.h"
 #include "options.h"
 #include "page_painter.h"
 
@@ -104,9 +105,11 @@ bool touch(float x, float y, int down) {
     if (down > 0) {
         if (menu::is_open() || g_hud->press(x, y) == Hit::None) return false;
         g_touching = true;
+        menu_audio::play(ui::Sound::Touch);
     } else if (down == 0) {
         g_touching = false;
         const Hit hit = x < 0 || menu::is_open() ? (g_hud->drop(), Hit::None) : g_hud->release(x, y);
+        if (hit != Hit::None) menu_audio::play(ui::Sound::Release);
         if (hit == Hit::Game) game_menu::toggle();
         else if (hit == Hit::Settings) menu::open();
     }

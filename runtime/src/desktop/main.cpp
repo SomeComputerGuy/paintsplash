@@ -264,7 +264,7 @@ int run(int argc, char** argv) {
         environment(release);
         platform::unlock_file();
         if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
-        stage.hand_over(prepared(game, (cache / "code").string()) ? starting() : preparing());
+        stage.hand_over(prepared(game, (cache / "code").string()) ? starting() : preparing(game));
         const windows::Options place = stage.place(a.windows);
         std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
         std::string words[] = {"--size", size, "--at", at, "--fullscreen"};

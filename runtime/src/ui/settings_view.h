@@ -29,6 +29,7 @@ struct Tab {
     Rows rows;
 };
 
+enum class Sound { Cursor, Decide, Cancel, Tab, Open, Close, Touch, Release };
 enum class Input { Left, Right, Up, Down, Ok, Back, PreviousTab, NextTab };
 
 class SettingsView {
@@ -36,6 +37,7 @@ public:
     std::vector<Tab> tabs;
     std::string quit, back;
     std::function<void()> on_quit, on_close, on_info;
+    std::function<void(Sound)> on_sound;
     std::vector<Peeker> peekers;
     float text_scale = 1;
     bool bare = false;
@@ -65,6 +67,11 @@ private:
     struct Place {
         Rect all, button, second;
     };
+    void play(Sound sound);
+    void answer(int button);
+    void quit_asked();
+    void info_asked();
+    void handle(Input key);
     void choose_tab(int tab);
     void go_back();
     bool can(int row) const;
@@ -101,7 +108,7 @@ private:
     float px_ = 1, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
     float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
     int slide_way_ = 0;
-    bool on_info_ = false, held_ = false, dragged_ = false, asking_ = false, reveal_ = false;
+    bool on_info_ = false, held_ = false, dragged_ = false, asking_ = false, reveal_ = false, played_ = false;
     SetupPage question_;
     SetupView dialog_;
     std::function<void(int)> answer_;
