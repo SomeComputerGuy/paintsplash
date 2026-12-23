@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -69,6 +70,24 @@ bool isMario(vec2 q, float w) {
 }
 )glsl"
 
+#define RP_DROPS R"glsl(
+layout(set=0,binding=7) uniform Drops { vec4 count; vec4 drop[16]; } u;
+int whose(vec2 q, float w, bool his) {
+ vec3 v = vec3((q.x * 2.0 - 1.0) * p.lens.x, (1.0 - q.y * 2.0) * p.lens.y, -1.0) / w;
+ int best = -1;
+ float least = his ? 0.2 : 1e6;
+ for (int k = 0; k < int(u.count.x); k++) {
+  float r = u.drop[k].w;
+  vec3 d = v - u.drop[k].xyz;
+  float h = dot(d, p.up.xyz), e = length(d - h * p.up.xyz) / r, y = (h - 0.1) / (1.2 * r) - 1.0;
+  if (e > 1.65 || h < 0.06 || y > 1.3) continue;
+  float far = abs(length(vec2(e, y)) - 1.0);
+  if (far < least) { least = far; best = k; }
+ }
+ return best;
+}
+)glsl"
+
 // the depth texels read one by one: a gather on
 // the game's depth-stencil image froze an Adreno 650 (Galaxy S20 FE) until it restarted and gave
 // stray lines on others (LASRecomp-Android-Plus 08bbaef); plain fetches work on every driver
@@ -86,8 +105,11 @@ const char* kNear = R"glsl(#version 450
 )glsl";
 
 const char* kNearMario = R"glsl(#version 450
-)glsl" RP_HALF RP_MARIO R"glsl(
-bool his(ivec2 c, float w) { return isMario((vec2(c) + 0.5) * 2.0 / vec2(textureSize(depthImg, 0)), w); }
+)glsl" RP_HALF RP_MARIO RP_DROPS R"glsl(
+bool his(ivec2 c, float w) {
+ vec2 q = (vec2(c) + 0.5) * 2.0 / vec2(textureSize(depthImg, 0));
+ return isMario(q, w) || whose(q, w, false) >= 0;
+}
 void main() {
  ivec2 c = ivec2(gl_FragCoord.xy), sz = (textureSize(depthImg, 0) + 1) / 2;
  float w = at(c);
@@ -101,6 +123,29 @@ void main() {
    if (min(wl, wr) < 1e5) { w = min(w, min(wl, wr)); break; }
   }
  }
+ result = vec4(w, 0.0, 0.0, 1.0);
+}
+)glsl";
+
+const char* kNearDrops = R"glsl(#version 450
+)glsl" RP_HALF RP_MARIO RP_DROPS R"glsl(
+bool dropped(ivec2 c, float w) {
+ vec2 q = (vec2(c) + 0.5) * 2.0 / vec2(textureSize(depthImg, 0));
+ return whose(q, w, isMario(q, w)) >= 0;
+}
+bool his(ivec2 c, float w) { return p.opt.y > 0.5 && isMario((vec2(c) + 0.5) * 2.0 / vec2(textureSize(depthImg, 0)), w); }
+void main() {
+ ivec2 c = ivec2(gl_FragCoord.xy), sz = (textureSize(depthImg, 0) + 1) / 2;
+ float w = at(c), own = w;
+ if (!dropped(c, w)) discard;
+ int hop = int(p.opt.z);
+ for (int k = 1; k <= 32 && w == own; k++)
+  for (int d = 0; d < 4; d++) {
+   ivec2 to = c + k * hop * (d < 2 ? ivec2(2 * d - 1, 0) : ivec2(0, 2 * d - 5));
+   if (any(lessThan(to, ivec2(0))) || any(greaterThanEqual(to, sz))) continue;
+   float t = at(to);
+   if (!dropped(to, t) && !his(to, t)) w = min(w, t);
+  }
  result = vec4(w, 0.0, 0.0, 1.0);
 }
 )glsl";
@@ -128,18 +173,22 @@ void main() {
 )glsl";
 
 const char* kLayer = R"glsl(#version 450
-)glsl" RP_ONCE RP_MARIO RP_ENC R"glsl(layout(set=0,binding=0) uniform sampler2D depthImg;
+)glsl" RP_ONCE RP_MARIO RP_DROPS RP_ENC R"glsl(layout(set=0,binding=0) uniform sampler2D depthImg;
 layout(set=0,binding=1) uniform sampler2D sceneImg;
-bool his(ivec2 c) {
+float part_of(ivec2 c) {
  ivec2 sz = textureSize(depthImg, 0);
  c = clamp(c, ivec2(0), sz - 1);
- return isMario((vec2(c) + 0.5) / vec2(sz), per(texelFetch(depthImg, c, 0).r));
+ vec2 q = (vec2(c) + 0.5) / vec2(sz);
+ float w = per(texelFetch(depthImg, c, 0).r);
+ bool his = isMario(q, w);
+ int k = whose(q, w, his);
+ return k >= 0 ? float(16 + k) / 255.0 : his ? 1.0 : 0.0;
 }
 void main() {
  ivec2 c = ivec2(gl_FragCoord.xy);
- float part = his(c) ? 1.0 : 0.0;
- for (int k = 0; k < 9 && part == 0.0; k++)
-  if (his(c + 2 * ivec2(k % 3 - 1, k / 3 - 1))) part = 0.5;
+ float part = part_of(c), beside = 0.0;
+ for (int k = 0; k < 9 && part == 0.0; k++) beside = max(beside, part_of(c + 2 * ivec2(k % 3 - 1, k / 3 - 1)));
+ if (part == 0.0 && beside > 0.0) part = beside > 0.25 ? 0.5 : 10.0 / 255.0;
  result = vec4(enc(texelFetch(sceneImg, c, 0).rgb, p.opt.x > 0.5), part);
 }
 )glsl";
@@ -150,7 +199,7 @@ layout(location=0) out vec4 result;
 void main() {
  ivec2 c = ivec2(gl_FragCoord.xy), sz = textureSize(layerImg, 0);
  vec4 own = texelFetch(layerImg, c, 0);
- if (own.a > 0.25) {
+ if (own.a > 0.03) {
   int hop = 2 * max(1, sz.y / 720);
   bool found = false;
   for (int k = 2; k <= 17 && !found; k++)
@@ -158,12 +207,37 @@ void main() {
     ivec2 at = c + k * hop * (w < 2 ? ivec2(2 * w - 1, 0) : ivec2(0, 2 * w - 5));
     if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, sz))) continue;
     vec4 t = texelFetch(layerImg, at, 0);
-    if (t.a > 0.25) continue;
+    if (t.a > 0.03) continue;
     own = t;
     found = true;
    }
  }
  result = vec4(own.rgb, 1.0);
+}
+)glsl";
+
+const char* kWithoutDrops = R"glsl(#version 450
+)glsl" RP_ONCE R"glsl(layout(set=0,binding=0) uniform sampler2D layerImg;
+bool dropped(float a) { return a > 0.03 && a < 0.25; }
+void main() {
+ ivec2 c = ivec2(gl_FragCoord.xy), sz = textureSize(layerImg, 0);
+ vec4 own = texelFetch(layerImg, c, 0);
+ if (!dropped(own.a)) discard;
+ float most = p.opt.y > 0.5 ? 0.03 : 2.0;
+ bool found = false;
+ for (int k = 1; k <= 64 && !found; k++)
+  for (int d = 0; d < 4 && !found; d++) {
+   ivec2 way = d < 2 ? ivec2(2 * d - 1, 0) : ivec2(0, 2 * d - 5), at = c + (k * int(p.opt.z) + 2) * way;
+   if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, sz))) continue;
+   vec4 t = texelFetch(layerImg, at, 0);
+   float nearer = texelFetch(layerImg, at - 2 * way, 0).a;
+   if (dropped(t.a) || t.a > most || dropped(nearer) || nearer > most) continue;
+   own = t;
+   found = true;
+  }
+ vec3 v = own.rgb;
+ if (p.opt.x > 0.5) v = mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), v));
+ result = vec4(v, 1.0);
 }
 )glsl";
 
@@ -261,6 +335,56 @@ vec3 scene(vec2 tv) {
 }
 )glsl" RP_SHOW;
 
+const char* kGenDrop = R"glsl(#version 450
+)glsl" RP_CUBIC R"glsl(
+layout(set=0,binding=1) uniform sampler2D covImg;
+layout(set=0,binding=3) uniform sampler2D nearImg;
+layout(set=0,binding=5) uniform sampler2D layerImg;
+layout(location=0) in vec2 uv;
+layout(location=0) out vec4 result;
+layout(push_constant) uniform P { vec4 rect; vec4 from; vec4 to; vec4 drop; vec4 h0; vec4 h1; vec4 h2; vec4 more; } p;
+void main() {
+ vec2 tv = (uv - p.rect.xy) / p.rect.zw, off = tv - p.to.xy;
+ float cov = any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0))) ? 1.0 : textureLod(covImg, tv, 0.0).r;
+ vec2 size = vec2(textureSize(layerImg, 0)), at = p.from.xy + off * p.to.z, e = at * size - 0.5, f = fract(e);
+ if (cov > 0.996 || any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) discard;
+ ivec2 b = ivec2(floor(e));
+ vec4 s = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y), sum = vec4(0.0);
+ vec2 side = off * 2.0 * p.drop.zw * p.drop.x / p.drop.y;
+ int mine = int(p.to.w);
+ bool whole = true;
+ float inside = dot(side, side);
+ for (int k = 0; k < 4; k++) {
+  vec4 l = texelFetch(layerImg, clamp(b + ivec2(k & 1, k >> 1), ivec2(0), ivec2(size) - 1), 0);
+  if (inside < 0.8 && int(l.a * 255.0 + 0.5) != mine) {
+   whole = false;
+   float hop = max(1.0, p.drop.y / (p.drop.x * p.to.z * p.drop.w) * size.y / 16.0);
+   for (int n = 4; n < 24 && int(l.a * 255.0 + 0.5) != mine; n++) {
+    vec2 way = (n & 2) == 0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    ivec2 to = b + ivec2(k & 1, k >> 1) + ivec2(way * float((n & 1) * 2 - 1) * hop * float(n >> 2));
+    l = texelFetch(layerImg, clamp(to, ivec2(0), ivec2(size) - 1), 0);
+   }
+  }
+  if (int(l.a * 255.0 + 0.5) == mine) sum += vec4(l.rgb, 1.0) * s[k];
+ }
+ if (sum.a < 0.004) discard;
+ float z = p.drop.x - p.drop.y * sqrt(max(0.0, 1.0 - dot(side, side)));
+ if (textureLod(nearImg, tv + p.from.zw, 0.0).r * (z - 0.1) > 1.0) discard;
+ vec3 v = vec3(tv, 1.0), m = vec3(dot(p.h0.xyz, v), dot(p.h1.xyz, v), dot(p.h2.xyz, v));
+ if (p.more.x > 0.5 && m.z > 0.0 && dot(vec3(p.h0.w, p.h1.w, p.h2.w), v) * z > 1.0) {
+  vec2 his = m.xy / m.z;
+  if (all(greaterThan(his, vec2(0.0))) && all(lessThan(his, vec2(1.0))) && texelFetch(layerImg, ivec2(his * size), 0).a > 0.75) discard;
+ }
+ float how = p.more.y;
+ if (sum.a > 0.99 && whole) {
+  vec2 g = 4.0 * f * (1.0 - f);
+  sum = vec4(how > 1.5 ? textureLod(layerImg, at, 0.0).rgb : cubic(layerImg, at, how > 0.0 ? how : max(g.x, g.y)), 1.0);
+ }
+ result = sum * (1.0 - cov);
+ if (p.more.z > 0.5) result.gb *= 0.6;
+}
+)glsl";
+
 const char* kHudMask = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D scanImg;
 layout(set=0,binding=1) uniform sampler2D sceneImg;
@@ -296,8 +420,10 @@ struct Cam {
 
 enum Skip { STILL, CUT, NO_CAMERA, NO_SCENE, OTHER_PICTURE, SKIPS };
 
+constexpr int kDrops = (int)std::size(scene_camera::View{}.drop);
+
 struct Motion {
-    float axis[3] = {}, angle = 0, move[3] = {}, mario[3] = {}, turn = 0, rise = 0;
+    float axis[3] = {}, angle = 0, move[3] = {}, mario[3] = {}, turn = 0, rise = 0, drop[kDrops][3] = {};
     bool on = false, marioOn = false;
     Skip why = NO_CAMERA;
 };
@@ -316,7 +442,8 @@ struct State {
     Image scene, depth;
     uint64_t sceneFrame = ~0ull;
     uint32_t sceneAddr = 0, tvAddr = 0;
-    VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE;
+    VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE;
+    VkFormat sceneFormat = VK_FORMAT_UNDEFINED;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     std::vector<std::pair<const char*, VkPipeline>> pipelines;
@@ -353,16 +480,16 @@ VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
     return m;
 }
 
-VkRenderPass create_pass(VkFormat format) {
+VkRenderPass create_pass(VkFormat format, VkImageLayout kept = VK_IMAGE_LAYOUT_UNDEFINED) {
     VkAttachmentDescription a{};
     a.format = format;
     a.samples = VK_SAMPLE_COUNT_1_BIT;
-    a.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    a.loadOp = kept ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    a.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    a.finalLayout = VK_IMAGE_LAYOUT_GENERAL;  // read by the present thread
+    a.initialLayout = kept;
+    a.finalLayout = kept ? kept : VK_IMAGE_LAYOUT_GENERAL;  // read by the present thread
     VkAttachmentReference ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
     VkSubpassDescription sp{};
     sp.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
@@ -394,10 +521,11 @@ void make_pass() {
     if (S.pass) return;
     S.pass = create_pass(VK_FORMAT_R8G8B8A8_UNORM);
     S.nearPass = create_pass(VK_FORMAT_R16_SFLOAT);
-    VkDescriptorSetLayoutBinding b[kInputs];
+    VkDescriptorSetLayoutBinding b[kInputs + 1];
     for (uint32_t i = 0; i < kInputs; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    b[kInputs] = {kInputs, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    dci.bindingCount = kInputs;
+    dci.bindingCount = kInputs + 1;
     dci.pBindings = b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &S.dsl));
     VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
@@ -416,7 +544,7 @@ void make_pass() {
 }
 
 // a full-screen pass's pipeline (the shared render pass and layout) for fragment shader `src`
-VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
+VkPipeline create_pipeline(const char* src, VkRenderPass pass, bool over) {
     uint64_t vsId, fsId;
     VkShaderModule vs = module(kVertex, true, &vsId), fs = module(src, false, &fsId);
     if (!vs || !fs) {
@@ -444,6 +572,9 @@ VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
     ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState blend{};
     blend.colorWriteMask = 15;
+    blend.blendEnable = over;
+    blend.srcColorBlendFactor = blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     bs.attachmentCount = 1;
     bs.pAttachments = &blend;
@@ -479,10 +610,10 @@ VkPipeline create_pipeline(const char* src, VkRenderPass pass) {
     return pipe;
 }
 
-VkPipeline pipeline_for(const char* src, VkRenderPass pass) {
+VkPipeline pipeline_for(const char* src, VkRenderPass pass, bool over = false) {
     for (auto& [k, v] : S.pipelines)
         if (k == src) return v;
-    VkPipeline pl = create_pipeline(src, pass);
+    VkPipeline pl = create_pipeline(src, pass, over);
     if (pl) S.pipelines.push_back({src, pl});
     return pl;
 }
@@ -549,6 +680,8 @@ bool ensure_target(Target& t, uint32_t w, uint32_t h, VkFormat format = VK_FORMA
     return true;
 }
 
+struct DropPlaces { float count[4], drop[kDrops][4]; };
+
 struct Input {
     VkImageView view;
     VkSampler sampler;
@@ -559,10 +692,10 @@ struct Draw {
     VkRect2D area;
     const Push* push;
 };
-void run_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t w, uint32_t h, const VkRect2D& area, const std::vector<Input>& in, const std::vector<Draw>& draws) {
+void run_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t w, uint32_t h, const VkRect2D& area, const Upload& drops, const std::vector<Input>& in, const std::vector<Draw>& draws, bool cleared = false) {
     VkDescriptorSet set = alloc_descriptor_set(S.dsl);
     VkDescriptorImageInfo ii[kInputs];
-    VkWriteDescriptorSet wr[kInputs]{};
+    VkWriteDescriptorSet wr[kInputs + 1]{};
     for (int k = 0; k < kInputs; k++) {
         const Input& x = in[k < (int)in.size() ? k : 0];  // unused bindings get the first input
         ii[k] = {x.sampler, x.view, x.layout};
@@ -573,12 +706,19 @@ void run_pass(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t
         wr[k].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         wr[k].pImageInfo = &ii[k];
     }
-    vkUpdateDescriptorSets(R.device, kInputs, wr, 0, nullptr);
+    const VkDescriptorBufferInfo bufferInfo{drops.buf, drops.offset, sizeof(DropPlaces)};
+    wr[kInputs] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, kInputs, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &bufferInfo, nullptr};
+    vkUpdateDescriptorSets(R.device, kInputs + 1, wr, 0, nullptr);
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = pass;
     bi.framebuffer = fb;
     bi.renderArea = area;
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    if (cleared) {
+        const VkClearAttachment gone{VK_IMAGE_ASPECT_COLOR_BIT, 0, {{{0, 0, 0, 10 / 255.0f}}}};
+        const VkClearRect rect{area, 0, 1};
+        vkCmdClearAttachments(cmd, 1, &gone, 1, &rect);
+    }
     VkViewport vp{0, 0, (float)w, (float)h, 0, 1};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, S.layout, 0, 1, &set, 0, nullptr);
@@ -599,7 +739,7 @@ bool keep(Image& kept, Image& from, VkImageAspectFlags aspect) {
         kept = Image{};
     }
     if (!kept.image && !create_image(kept, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, from.format, from.width, from.height, 1, 1, 1,
-                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, depth,
+                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (depth ? 0 : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT), false, depth,
                                      (from.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
         kept = Image{};
         return false;
@@ -680,6 +820,27 @@ bool same_lens(const scene_camera::View& a, const scene_camera::View& b) {
     return a.znear == b.znear && a.zfar == b.zfar && std::abs(a.tanX - b.tanX) < 1e-3f * b.tanX && std::abs(a.tanY - b.tanY) < 1e-3f * b.tanY;
 }
 
+const scene_camera::Drop& drop_of(const scene_camera::View& v, uint32_t id) {
+    static const scene_camera::Drop none{};
+    for (uint32_t k = 0; k < v.drops; k++)
+        if (v.drop[k].id == id) return v.drop[k];
+    return none;
+}
+
+void to_eye(const scene_camera::View& v, const float at[3], float out[3]) {
+    for (int j = 0; j < 3; j++) {
+        out[j] = 0;
+        for (int k = 0; k < 3; k++) out[j] += v.axes[k * 3 + j] * (at[k] - v.eye[k]);
+    }
+}
+
+bool insideview(const scene_camera::View& v, const scene_camera::Drop& d) {
+    float at[3];
+    to_eye(v, d.at, at);
+    const float room = 2 + 2 * d.size;
+    return at[2] < -room && at[2] > -200 && std::abs(at[0]) < -at[2] * v.tanX + room && std::abs(at[1]) < -at[2] * v.tanY + room;
+}
+
 Motion motion(const Cam& from, const Cam& to, const Cam& at) {
     Motion m;
     if (!from.valid || !to.valid || from.frame + 1 != to.frame) return m;
@@ -707,6 +868,19 @@ Motion motion(const Cam& from, const Cam& to, const Cam& at) {
     m.rise = b.mario[1] - a.mario[1];
     m.turn = std::remainder(b.marioTurn - a.marioTurn, 3.1415927f);
     m.marioOn = a.marioHere && b.marioHere && far < 4 && (far > 1e-6f || std::abs(m.turn) > 1e-3f);
+    bool dropping = false;
+    for (uint32_t k = 0; k < c.drops; k++) {
+        const scene_camera::Drop &was = drop_of(a, c.drop[k].id), &is = drop_of(b, c.drop[k].id);
+        float go[3] = {}, way = 0;
+        for (int j = 0; j < 3; j++) {
+            go[j] = is.at[j] - was.at[j];
+            way += go[j] * go[j];
+        }
+        if (!was.id || !is.id || way < 1e-5f || way > 6.25f) continue;
+        for (int j = 0; j < 3; j++)
+            for (int i = 0; i < 3; i++) m.drop[k][j] += c.axes[i * 3 + j] * go[i];
+        dropping |= insideview(c, c.drop[k]);
+    }
     const float ax[3] = {d[7] - d[5], d[2] - d[6], d[3] - d[1]};
     const float l = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
     const float angle = std::atan2(l * 0.5f, (d[0] + d[4] + d[8] - 1) * 0.5f);
@@ -716,7 +890,7 @@ Motion motion(const Cam& from, const Cam& to, const Cam& at) {
         m.angle = angle;
     }
     m.why = STILL;
-    m.on = m.angle > 0 || std::sqrt(dist) >= 1e-4f * c.distance || m.marioOn;
+    m.on = m.angle > 0 || std::sqrt(dist) >= 1e-4f * c.distance || m.marioOn || dropping;
     return m;
 }
 
@@ -765,6 +939,32 @@ void take_in(Box& b, const float at[3], float tanX, float tanY) {
     const float x = at[0] / tanX / -at[2] * 0.5f + 0.5f, y = -at[1] / tanY / -at[2] * 0.5f + 0.5f;
     b = {std::clamp(x, 0.0f, b.x0), std::clamp(y, 0.0f, b.y0), std::clamp(x, b.x1, 1.0f), std::clamp(y, b.y1, 1.0f)};
 }
+
+Box around_drop(const float middle[3], const float up[3], float r, float tanX, float tanY) {
+    Box b;
+    float reach[3];
+    for (int j = 0; j < 3; j++) reach[j] = r * (1.65f * std::sqrt(std::max(0.0f, 1 - up[j] * up[j])) + 1.55f * std::abs(up[j]));
+    for (int c = 0; c < 8; c++) {
+        const float at[3] = {middle[0] + (c & 1 ? reach[0] : -reach[0]), middle[1] + (c & 2 ? reach[1] : -reach[1]), middle[2] + (c & 4 ? reach[2] : -reach[2])};
+        take_in(b, at, tanX, tanY);
+    }
+    return b;
+}
+
+VkRect2D joined(const VkRect2D& a, const VkRect2D& b) {
+    if (!a.extent.width || !a.extent.height) return b;
+    if (!b.extent.width || !b.extent.height) return a;
+    const int x0 = std::min(a.offset.x, b.offset.x), y0 = std::min(a.offset.y, b.offset.y);
+    const int x1 = std::max(a.offset.x + (int)a.extent.width, b.offset.x + (int)b.extent.width), y1 = std::max(a.offset.y + (int)a.extent.height, b.offset.y + (int)b.extent.height);
+    return {{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
+}
+
+struct Moving {
+    uint32_t k;
+    float foot[3], middle[3], r;
+    Push once;
+    VkRect2D near, copy, own;
+};
 
 VkRect2D pixels(const Box& b, float x, float y, float w, float h, float more, uint32_t fullW, uint32_t fullH) {
     const int x0 = std::clamp((int)std::floor(x + b.x0 * w - more), 0, (int)fullW), y0 = std::clamp((int)std::floor(y + b.y0 * h - more), 0, (int)fullH);
@@ -879,10 +1079,23 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     const uint32_t mw = std::max(1u, (R.tv.img.width + 3) / 4), mh = std::max(1u, (R.tv.img.height + 3) / 4);
     const uint32_t bw = (nw + 7) / 8, bh = (nh + 7) / 8;
     Image* cov = hud_coverage(S.sceneFrame);
+    if (S.sceneFormat != S.scene.format) {
+        std::erase_if(S.pipelines, [](const auto& p) {
+            if (p.first != kWithoutDrops) return false;
+            on_complete([pipe = p.second, pass = S.scenePass] {
+                vkDestroyPipeline(R.device, pipe, nullptr);
+                vkDestroyRenderPass(R.device, pass, nullptr);
+            });
+            return true;
+        });
+        S.scenePass = create_pass(S.scene.format, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        S.sceneFormat = S.scene.format;
+    }
+    const VkPipeline nearDrops = pipeline_for(kNearDrops, S.nearPass), withoutDrops = pipeline_for(kWithoutDrops, S.scenePass), genDrop = pipeline_for(kGenDrop, S.pass, true);
     const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearMario = pipeline_for(kNearMario, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass),
                      aroundPipe = pipeline_for(kTilesAround, S.nearPass), layerPipe = pipeline_for(kLayer, S.pass), behindPipe = pipeline_for(kBehind, S.pass),
                      genPipe = pipeline_for(kGen, S.pass), genMario = pipeline_for(kGenMario, S.pass), maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.pass);
-    if (!nearPipe || !nearMario || !tilePipe || !aroundPipe || !layerPipe || !behindPipe || !genPipe || !genMario || (!cov && !maskPipe)) return out;
+    if (!nearPipe || !nearMario || !tilePipe || !aroundPipe || !layerPipe || !behindPipe || !genPipe || !genMario || !nearDrops || !withoutDrops || !genDrop || (!cov && !maskPipe)) return out;
     if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16_SFLOAT) || !ensure_target(S.tiles, bw, bh, VK_FORMAT_R16_SFLOAT) ||
         !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16_SFLOAT) || !ensure_target(S.layer, tw, th) || !ensure_target(S.behind, tw, th) ||
         (!cov && !ensure_target(S.hudMask, mw, mh)))
@@ -933,7 +1146,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     auto whole = [](uint32_t w, uint32_t h) { return VkRect2D{{0, 0}, {w, h}}; };
     if (!cov) {
         const Push limit{{{hudThreshold}}};
-        run_pass(cmd, S.pass, S.hudMask.fb, mw, mh, whole(mw, mh), {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {{maskPipe, whole(mw, mh), &limit}});
+        run_pass(cmd, S.pass, S.hudMask.fb, mw, mh, whole(mw, mh), {}, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {{maskPipe, whole(mw, mh), &limit}});
     }
     float way[3];
     mario_side(way, up, turn);
@@ -945,16 +1158,72 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         take_in(his, at, tanX, tanY);
     }
     const float rise = std::max(std::abs(ahead.rise), std::abs(back.rise)) > 1e-3f ? 0.35f : 0.15f;
-    const Push once{{{mario[0], mario[1], mario[2], turn}, {up[0], up[1], up[2], rise}, {tanX, tanY, znear, zfar}, {R.tv.srgb ? 1.0f : 0.0f}}};
-    const VkRect2D nearArea = withMario ? pixels(his, 0, 0, (float)nw, (float)nh, 2, nw, nh) : VkRect2D{};
-    run_pass(cmd, S.nearPass, S.nearer.fb, nw, nh, whole(nw, nh), {depthIn}, {{nearPipe, whole(nw, nh), &once}, {nearMario, nearArea, &once}});
-    run_pass(cmd, S.nearPass, S.tiles.fb, bw, bh, whole(bw, bh), {nearIn}, {{tilePipe, whole(bw, bh), &once}});
-    run_pass(cmd, S.nearPass, S.tilesAround.fb, bw, bh, whole(bw, bh), {{S.tiles.view, S.nearest, general}}, {{aroundPipe, whole(bw, bh), &once}});
+    const Push once{{{mario[0], mario[1], mario[2], turn}, {up[0], up[1], up[2], rise}, {tanX, tanY, znear, zfar}, {R.tv.srgb ? 1.0f : 0.0f, withMario ? 1.0f : 0.0f}}};
+    std::vector<Moving> drops;
+    DropPlaces places{};
+    for (uint32_t k = 0; k < now.view.drops; k++) {
+        const scene_camera::Drop& d = now.view.drop[k];
+        auto moves = [&](const Motion& m) { return m.drop[k][0] != 0 || m.drop[k][1] != 0 || m.drop[k][2] != 0; };
+        if (!insideview(now.view, d) || (!moves(ahead) && !moves(back))) continue;
+        Moving m{k};
+        to_eye(now.view, d.at, m.foot);
+        m.r = 0.14f + 0.56f * d.size;
+        for (int j = 0; j < 3; j++) m.middle[j] = m.foot[j] + up[j] * (0.1f + 1.2f * m.r);
+        const Box b = around_drop(m.middle, up, m.r, tanX, tanY);
+        const float wide = m.r / tanY / std::max(0.05f, -m.middle[2]) * 0.5f * (float)th;
+        m.once = once;
+        m.once.v[3][1] = withMario || (now.view.marioHere && m.middle[2] < mario[2]) ? 1.0f : 0.0f;
+        m.once.v[3][2] = std::ceil(wide / 26);
+        m.near = pixels(b, 0, 0, (float)nw, (float)nh, 2, nw, nh);
+        m.own = pixels(b, 0, 0, (float)tw, (float)th, 4, tw, th);
+        m.copy = pixels(b, 0, 0, (float)tw, (float)th, 8 + 0.6f * wide, tw, th);
+        std::copy_n(m.foot, 3, places.drop[drops.size()]);
+        places.drop[drops.size()][3] = m.r;
+        drops.push_back(m);
+    }
+    places.count[0] = (float)drops.size();
+    const Upload dropsAt = upload(&places, sizeof places);
+    std::vector<Draw> draws = {{nearPipe, whole(nw, nh), &once}};
+    if (withMario) draws.push_back({nearMario, pixels(his, 0, 0, (float)nw, (float)nh, 2, nw, nh), &once});
+    for (const Moving& m : drops) draws.push_back({nearDrops, m.near, &m.once});
+    run_pass(cmd, S.nearPass, S.nearer.fb, nw, nh, whole(nw, nh), dropsAt, {depthIn}, draws);
+    run_pass(cmd, S.nearPass, S.tiles.fb, bw, bh, whole(bw, bh), dropsAt, {nearIn}, {{tilePipe, whole(bw, bh), &once}});
+    run_pass(cmd, S.nearPass, S.tilesAround.fb, bw, bh, whole(bw, bh), dropsAt, {{S.tiles.view, S.nearest, general}}, {{aroundPipe, whole(bw, bh), &once}});
+    const Input layerIn{S.layer.view, S.nearest, general};
+    VkRect2D copied{}, inside{};
+    draws.clear();
     if (withMario) {
         const float px = (float)std::max(1u, th / 720), reach = 34 * px + 8;
-        const VkRect2D around = pixels(his, 0, 0, (float)tw, (float)th, reach, tw, th), inside = pixels(his, 0, 0, (float)tw, (float)th, 4, tw, th);
-        run_pass(cmd, S.pass, S.layer.fb, tw, th, around, {depthIn, sceneIn}, {{layerPipe, around, &once}});
-        run_pass(cmd, S.pass, S.behind.fb, tw, th, inside, {{S.layer.view, S.nearest, general}}, {{behindPipe, inside, &once}});
+        copied = pixels(his, 0, 0, (float)tw, (float)th, reach, tw, th);
+        inside = pixels(his, 0, 0, (float)tw, (float)th, 4, tw, th);
+        draws.push_back({layerPipe, copied, &once});
+    }
+    for (const Moving& m : drops) {
+        copied = joined(copied, m.copy);
+        draws.push_back({layerPipe, m.copy, &once});
+    }
+    if (!draws.empty()) run_pass(cmd, S.pass, S.layer.fb, tw, th, copied, dropsAt, {depthIn, sceneIn}, draws, !drops.empty());
+    if (withMario) run_pass(cmd, S.pass, S.behind.fb, tw, th, inside, dropsAt, {layerIn}, {{behindPipe, inside, &once}});
+    if (!drops.empty()) {
+        VkFramebuffer fb = VK_NULL_HANDLE;
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = S.scenePass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &sceneView;
+        fi.width = tw;
+        fi.height = th;
+        fi.layers = 1;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
+        on_complete([fb] { vkDestroyFramebuffer(R.device, fb, nullptr); });
+        draws.clear();
+        VkRect2D all{};
+        for (const Moving& m : drops) {
+            all = joined(all, m.own);
+            draws.push_back({withoutDrops, m.own, &m.once});
+        }
+        prepare(S.scene, Use::COLOR);
+        run_pass(cmd, S.scenePass, fb, tw, th, all, dropsAt, {layerIn}, draws);
+        prepare(S.scene, Use::SAMPLED);
     }
     const float size = tvRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
@@ -1005,7 +1274,32 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             std::memcpy(p.v[7], box, sizeof box);
             area = pixels(both, tvRect[0] * (float)S.w, tvRect[1] * (float)S.h, tvRect[2] * (float)S.w, tvRect[3] * (float)S.h, 24 * std::max(1.0f, (float)S.h / 720), S.w, S.h);
         }
-        run_pass(cmd, S.pass, S.genFb[i][k], S.w, S.h, whole(S.w, S.h), in, {{genPipe, whole(S.w, S.h), &p}, {genMario, area, &p}});
+        draws = {{genPipe, whole(S.w, S.h), &p}, {genMario, area, &p}};
+        struct Shown { float z; Push push; VkRect2D area; };
+        std::vector<Shown> shown;
+        for (size_t n = 0; n < drops.size(); n++) {
+            const Moving& d = drops[n];
+            float at[3], still[3], to[3];
+            for (int j = 0; j < 3; j++) at[j] = d.middle[j] - go[j];
+            turned(at, still);
+            for (int j = 0; j < 3; j++) at[j] += step.drop[d.k][j] * time;
+            turned(at, to);
+            if (to[2] > -0.2f || still[2] > -0.2f || d.middle[2] > -0.2f) continue;
+            auto x_of = [&](const float v[3]) { return v[0] / tanX / -v[2] * 0.5f + 0.5f; };
+            auto y_of = [&](const float v[3]) { return -v[1] / tanY / -v[2] * 0.5f + 0.5f; };
+            Shown one{to[2], {{{tvRect[0], tvRect[1], tvRect[2], tvRect[3]},
+                               {x_of(d.middle), y_of(d.middle), x_of(d.middle) - x_of(still), y_of(d.middle) - y_of(still)},
+                               {x_of(to), y_of(to), to[2] / d.middle[2], (float)(16 + n)},
+                               {-to[2], d.r, tanX, tanY},
+                               {}, {}, {},
+                               {withMario ? 1.0f : 0.0f, how, tint ? 1.0f : 0.0f}}}, {}};
+            std::copy_n(&p.v[4][0], 12, &one.push.v[4][0]);
+            one.area = pixels(around_drop(to, up, d.r, tanX, tanY), tvRect[0] * (float)S.w, tvRect[1] * (float)S.h, tvRect[2] * (float)S.w, tvRect[3] * (float)S.h, 4, S.w, S.h);
+            shown.push_back(one);
+        }
+        std::sort(shown.begin(), shown.end(), [](const Shown& a, const Shown& b) { return a.z < b.z; });
+        for (const Shown& one : shown) draws.push_back({genDrop, one.area, &one.push});
+        run_pass(cmd, S.pass, S.genFb[i][k], S.w, S.h, whole(S.w, S.h), dropsAt, in, draws);
     }
     finish(cov != nullptr);
     time_end(cmd, timer);
