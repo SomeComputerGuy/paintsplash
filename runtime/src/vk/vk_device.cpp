@@ -220,7 +220,7 @@ struct RecordJob {
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
     uint32_t imageIndex = 0, timingId = 0;
     uint64_t shownId = 0;
-    std::atomic<bool>* presentOutdated = nullptr;
+    std::atomic<VkResult>* presentFailed = nullptr;
     VkFence frameEnd = VK_NULL_HANDLE;
     std::vector<Chunk*> chunks;
     std::vector<VkDescriptorPool> pools;
@@ -293,8 +293,8 @@ void record_thread_main() {
                 std::lock_guard<std::mutex> lk(R.queueMutex);
                 r = vkQueuePresentKHR(R.queue, &pi);
             }
-            if (r == VK_ERROR_OUT_OF_DATE_KHR && job.presentOutdated)
-                job.presentOutdated->store(true, std::memory_order_release);
+            if ((r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) && job.presentFailed)
+                job.presentFailed->store(r, std::memory_order_release);
             if (job.countPresent) count_present();
             {
                 std::lock_guard<std::mutex> lk(g_record_mutex);
@@ -431,7 +431,7 @@ uint64_t enqueue_record(RecordJob job) {
 }
 
 void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t imageIndex,
-                            std::atomic<bool>* outdated, bool count, uint64_t shownId, uint32_t timingId = 0) {
+                            std::atomic<VkResult>* failed, bool count, uint64_t shownId, uint32_t timingId = 0) {
     start_record_thread();
     RecordJob job;
     job.present = true;
@@ -439,7 +439,7 @@ void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t
     job.wait = wait;
     job.swapchain = swapchain;
     job.imageIndex = imageIndex;
-    job.presentOutdated = outdated;
+    job.presentFailed = failed;
     job.timingId = timingId;
     job.shownId = shownId;
     {
@@ -1351,6 +1351,7 @@ struct Swapchain {
     uint64_t hiddenGeneration = 0;
     uint32_t hiddenBack = 0;
     bool stale = false;  // out of date: recreate before the next present
+    bool surfaceLost = false;
     bool fifo = false, covered = false;
     uint64_t shownId = 0;
     // the GamePad's window: an image acquired with a fence, drawn into only once the fence says it is free
@@ -1493,6 +1494,11 @@ void destroy_swapchain_objects(Swapchain& sc) {
     sc.images.clear();
 }
 
+void swapchain_failed(Swapchain& sc, VkResult r) {
+    sc.stale = true;
+    if (r == VK_ERROR_SURFACE_LOST_KHR) sc.surfaceLost = true;
+}
+
 void destroy_swapchain(Swapchain& sc, bool keepSurface) {
     destroy_swapchain_objects(sc);
     if (sc.sc) vkDestroySwapchainKHR(R.device, sc.sc, nullptr);
@@ -1500,6 +1506,7 @@ void destroy_swapchain(Swapchain& sc, bool keepSurface) {
     if (!keepSurface && sc.surface) {
         vkDestroySurfaceKHR(R.instance, sc.surface, nullptr);
         sc.surface = VK_NULL_HANDLE;
+        sc.surfaceLost = false;
     }
 }
 
@@ -1549,6 +1556,12 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         oldSc = sc.sc;
         sc.sc = VK_NULL_HANDLE;
     }
+    if (sc.surfaceLost) {
+        if (oldSc) LOG("[vk] %ssurface lost: made again", main ? "" : "GamePad display ");
+        retireOld();
+        oldSc = VK_NULL_HANDLE;
+        destroy_swapchain(sc, false);
+    }
     if (!sc.surface) {
         if (native_window::create_surface(R.instance, sc.window, &sc.surface) != VK_SUCCESS) { retireOld(); return false; }
         VkBool32 ok = VK_FALSE;
@@ -1557,7 +1570,11 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     }
     if (main) request_display_rate(sc.window, true);
     VkSurfaceCapabilitiesKHR caps{};
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.pd, sc.surface, &caps);
+    if (const VkResult r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.pd, sc.surface, &caps); r == VK_ERROR_SURFACE_LOST_KHR) {
+        swapchain_failed(sc, r);
+        retireOld();
+        return false;
+    }
     uint32_t n = 0;
     vkGetPhysicalDeviceSurfaceFormatsKHR(R.pd, sc.surface, &n, nullptr);
     std::vector<VkSurfaceFormatKHR> fmts(n);
@@ -1610,8 +1627,9 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     ci.presentMode = mode;
     ci.clipped = VK_TRUE;
     ci.oldSwapchain = oldSc;
-    if (vkCreateSwapchainKHR(R.device, &ci, nullptr, &sc.sc) != VK_SUCCESS) {
+    if (const VkResult r = vkCreateSwapchainKHR(R.device, &ci, nullptr, &sc.sc); r != VK_SUCCESS) {
         sc.sc = VK_NULL_HANDLE;
+        swapchain_failed(sc, r);
         retireOld();
         return false;
     }
@@ -1829,7 +1847,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
 // performance overlay: frames presented (game frames, or with frame generation all presented frames)
 std::atomic<uint64_t> g_presents{0};
 void count_present() { g_presents.fetch_add(1, std::memory_order_relaxed); }
-std::atomic<bool> g_present_outdated{false}, g_drc_present_outdated{false};
+std::atomic<VkResult> g_present_failed{VK_SUCCESS}, g_drc_present_failed{VK_SUCCESS};
 
 constexpr uint32_t kMainWindow = 1, kDrcWindow = 2;
 std::atomic<uint32_t> g_unshown{0};
@@ -1857,7 +1875,7 @@ DrcPage* page_over_game() {
 // record the window image and submit the frame; false if there is no window to present to
 bool present_frame(DrcPage* page = nullptr) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
-    if (g_present_outdated.exchange(false, std::memory_order_acquire)) g_sc.stale = true;
+    if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r != VK_SUCCESS) swapchain_failed(g_sc, r);
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
     if (!takes_picture(g_sc, kCoveredAfter)) return false;
@@ -1878,7 +1896,7 @@ bool present_frame(DrcPage* page = nullptr) {
                                   VK_NULL_HANDLE, &idx);
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_TIMEOUT || r == VK_NOT_READY || r < 0) {
-        if (r != VK_TIMEOUT && r != VK_NOT_READY) g_sc.stale = true;
+        if (r != VK_TIMEOUT && r != VK_NOT_READY) swapchain_failed(g_sc, r);
         g_acquire_free.push_back(acquire);  // unsignaled
         return false;
     }
@@ -1930,7 +1948,7 @@ bool present_frame(DrcPage* page = nullptr) {
     on_complete([acquire] { g_acquire_free.push_back(acquire); });
     uint64_t submitId = submit(acquire, g_sc.renderDone[idx]);
     const uint64_t shownId = next_shown_id(g_sc);
-    if (rec::enabled()) enqueue_record_present(g_sc.renderDone[idx], g_sc.sc, idx, &g_present_outdated, true, shownId);
+    if (rec::enabled()) enqueue_record_present(g_sc.renderDone[idx], g_sc.sc, idx, &g_present_failed, true, shownId);
     else {
         wait_record_submitted(submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -1946,7 +1964,7 @@ bool present_frame(DrcPage* page = nullptr) {
             std::lock_guard<std::mutex> lk(R.queueMutex);
             r = vkQueuePresentKHR(R.queue, &pi);
         }
-        if (r == VK_ERROR_OUT_OF_DATE_KHR) g_sc.stale = true;
+        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
         count_present();
     }
     g_unshown &= ~kMainWindow;
@@ -1982,7 +2000,7 @@ void present_drc_window() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     Swapchain& sc = g_sc_drc;
     if (g_drc_unseen.load(std::memory_order_relaxed)) return;
-    if (g_drc_present_outdated.exchange(false, std::memory_order_acquire)) sc.stale = true;
+    if (const VkResult r = g_drc_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r != VK_SUCCESS) swapchain_failed(sc, r);
     DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
     if (page && !page->changed() && !sc.stale && !(g_unshown & kDrcWindow)) return;
     const uint32_t cut = !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
@@ -2019,7 +2037,7 @@ void present_drc_window() {
             return;
         }
         if (r == VK_ERROR_OUT_OF_DATE_KHR || r < 0) {
-            sc.stale = true;
+            swapchain_failed(sc, r);
             return;
         }
         if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(sc.window) != sc.extent.width ||
@@ -2088,7 +2106,7 @@ void present_drc_window() {
     vkCmdEndRenderPass(cmd);
     uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
     const uint64_t shownId = next_shown_id(sc);
-    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &g_drc_present_outdated, false, shownId, timingId);
+    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &g_drc_present_failed, false, shownId, timingId);
     else {
         wait_record_submitted(submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -2107,7 +2125,7 @@ void present_drc_window() {
             std::lock_guard<std::mutex> lk(R.queueMutex);
             r = vkQueuePresentKHR(R.queue, &pi);
         }
-        if (r == VK_ERROR_OUT_OF_DATE_KHR) sc.stale = true;
+        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(sc, r);
     }
     sc.hiddenGeneration = covered ? sc.generation : 0;
     sc.hiddenBack = back;
@@ -2236,7 +2254,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
                                   ps.acquire, VK_NULL_HANDLE, &idx);  // (Fast Forward: as present_frame)
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_TIMEOUT || r == VK_NOT_READY || r < 0) {
-        if (r != VK_TIMEOUT && r != VK_NOT_READY) g_sc.stale = true;
+        if (r != VK_TIMEOUT && r != VK_NOT_READY) swapchain_failed(g_sc, r);
         return r == VK_TIMEOUT || r == VK_NOT_READY ? FgShow::BUSY : FgShow::FAILED;
     }
     if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(g_sc.window) != g_sc.extent.width ||
@@ -2324,7 +2342,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
         VK_CHECK(vkQueueSubmit(R.queue, 1, &si, ps.fence));
         r = vkQueuePresentKHR(R.queue, &pi);
     }
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) g_sc.stale = true;
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
     count_present();
     g_unshown &= ~kMainWindow;
     return FgShow::SHOWN;
@@ -2748,8 +2766,8 @@ void set_vsync(bool v) {
     const bool chosen = g_vsync_chosen.exchange(true);
     if (g_vsync.exchange(v) == v && (chosen || v || !vsync_usual())) return;
     LOG("[vk] VSync %s", v ? "on" : "automatic");
-    g_present_outdated = true;  // the swapchains are made again with the new mode
-    g_drc_present_outdated = true;
+    g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;  // the swapchains are made again with the new mode
+    g_drc_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
 
 
@@ -2804,7 +2822,7 @@ static void attach_drc_window(ANativeWindow* w) {
     // the main window's swapchain made again after it: on a Tegra X1 (Nvidia) one made before an extra window's
     // held the game at 20 fps (vsync off, a GamePad device joining while playing) until it was made again (the
     // VSync switch, a restart: 28-30 fps); not understood, but this is what helped
-    if (w) g_present_outdated = true;
+    if (w) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
 
 void set_drc_window(ANativeWindow* w) {
