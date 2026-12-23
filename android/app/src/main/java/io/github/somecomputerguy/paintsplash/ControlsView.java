@@ -80,9 +80,8 @@ final class ControlsView extends View {
         controls.add(new Control(KIND_BUTTON, Native.B, "B", true));
         controls.add(new Control(KIND_BUTTON, Native.Y, "Y", true));
         controls.add(new Control(KIND_BUTTON, Native.PLUS, "+", true));
-        controls.add(new Control(KIND_BUTTON, Native.STICK_L, "L3", true));
-        controls.add(new Control(KIND_BUTTON, Native.STICK_R, "R3", true));
         controls.add(new Control(KIND_SCREEN, 0, "", false));
+        controls.add(new Control(KIND_BUTTON, Native.MINUS, "−", true));
     }
 
     private boolean drcBackdrop;
@@ -132,7 +131,7 @@ final class ControlsView extends View {
 
     private boolean placeBgButton() {
         if (!controllerView() || editing) return false;
-        Control sc = controls.get(14);
+        Control sc = controls.get(12);
         if (sc.w <= 0 || sc.h <= 0) return false;
         float dy = sc.h * 1.35f * (sc.cy > getHeight() / 2f ? -1 : 1);
         bgButtonRect.set(sc.cx - sc.w / 2, sc.cy + dy - sc.h / 2, sc.cx + sc.w / 2, sc.cy + dy + sc.h / 2);
@@ -752,10 +751,10 @@ final class ControlsView extends View {
         set(8, fx + d, fy, r, r);
         set(9, fx, fy + d, r, r);
         set(10, fx - d, fy, r, r);
-        set(11, W * 0.5f, H - m - u * (W < u * 8 ? 1.2f : 0.35f), u * 0.6f, u * 0.6f);
-        set(12, Math.min(colL + u * 1.55f, W * 0.5f - u * 0.35f), H - m - u * 0.35f, u * 0.55f, u * 0.55f);
-        set(13, Math.max(colR - u * 1.55f, W * 0.5f + u * 0.35f), H - m - u * 0.35f, u * 0.55f, u * 0.55f);
-        set(14, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
+        float apart = u * (W < u * 9 ? 0.35f : 0.45f), startY = H - m - u * 0.35f;
+        set(11, W * 0.5f + apart, startY, u * 0.6f, u * 0.6f);
+        set(12, W * 0.5f, m + u * 0.35f, u * 0.8f, u * 0.55f);
+        set(13, W * 0.5f - apart, startY, u * 0.6f, u * 0.6f);
         applyOwnPlaces(W, H);
         text.setTextSize(u * 0.34f);
         stroke.setStrokeWidth(Math.max(2f, u * 0.04f));

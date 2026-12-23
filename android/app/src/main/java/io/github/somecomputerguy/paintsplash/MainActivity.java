@@ -1994,13 +1994,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showMenuChoice();
     }
 
-    private boolean plusHeld, minusHeld, remoteMinus;
+    private boolean plusHeld, minusHeld, touchMinus, remoteMinus;
     private long remoteMinusAt;
 
     private void pushInput() {
         if (controls == null) return;
         int remote = padButtons(), b = controls.buttons() | mapper.keyButtons;
-        boolean minus = ((b | mapper.padButtons) & Native.MINUS) != 0, far = (remote & Native.MINUS) != 0;
+        boolean minus = ((mapper.keyButtons | mapper.padButtons) & Native.MINUS) != 0, far = (remote & Native.MINUS) != 0;
+        boolean touch = (controls.buttons() & Native.MINUS) != 0;
+        if (touch != touchMinus) {
+            touchMinus = touch;
+            if (touch) selectPressed();
+            else if (selectReleased()) controls.post(this::selectTapped);
+        }
         if (minus && !minusHeld) controls.post(this::selectTapped);
         minusHeld = minus;
         if (far && !remoteMinus) remoteMinusAt = android.os.SystemClock.uptimeMillis();
@@ -2391,18 +2397,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controllerUsed(e.getDevice());
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() > 0) return;
-            selectDown = true;
-            selectOpenedMenu = false;
-            keyHandler.postDelayed(selectHeld, HOLD_MS);
+            selectPressed();
         } else if (e.getAction() == KeyEvent.ACTION_UP) {
-            // the press must have been ours: holding Select also closes the menu, and that release
-            // arrives here after the menu is gone
-            boolean pressedHere = selectDown;
-            selectDown = false;
-            keyHandler.removeCallbacks(selectHeld);
-            if (!pressedHere || selectOpenedMenu) return;
-            tapToGame(mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT));  // the − unless assigned otherwise
+            if (selectReleased()) tapToGame(mapper.bitFor(KeyEvent.KEYCODE_BUTTON_SELECT));  // the − unless assigned otherwise
         }
+    }
+
+    private void selectPressed() {
+        selectDown = true;
+        selectOpenedMenu = false;
+        keyHandler.removeCallbacks(selectHeld);
+        keyHandler.postDelayed(selectHeld, HOLD_MS);
+    }
+
+    private boolean selectReleased() {
+        // the press must have been ours: holding Select also closes the menu, and that release
+        // arrives here after the menu is gone
+        boolean pressedHere = selectDown;
+        selectDown = false;
+        keyHandler.removeCallbacks(selectHeld);
+        return pressedHere && !selectOpenedMenu;
     }
 
     // single-key shortcuts as in the macOS build (debug builds only): N anisotropic filtering, P capture
