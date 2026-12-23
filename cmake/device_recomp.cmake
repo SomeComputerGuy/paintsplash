@@ -8,7 +8,7 @@ set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes ${RECOMP_LLVM_TARGET} targ
     orcjit jitlink orcshared orctargetprocess executionengine)
 llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
 target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                            runtime/src/recomp/codegen.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
+                            runtime/src/recomp/codegen.cpp runtime/src/recomp/build_code.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
 set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                             runtime/src/recomp/codegen.cpp PROPERTIES
                             INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
