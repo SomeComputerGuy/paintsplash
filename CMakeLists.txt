@@ -126,7 +126,7 @@ add_custom_target(paintsplash_build_info
 # GX2 and HLE sources are compiled into the final binary (not a static library) so their strong
 # definitions replace the generated weak import stubs.
 file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/hle/*.cpp runtime/src/disc/*.cpp)
-list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "audio_out_(coreaudio|aaudio)\\.cpp$")
+list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "audio_(out_(coreaudio|aaudio|sdl)|queue)\\.cpp$")
 # the macOS controls window's mapping (macOS key codes); Android maps input in runtime/src/android
 if(NOT APPLE)
   list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/input_map\\.cpp$")
@@ -211,7 +211,7 @@ elseif(ANDROID)
   find_program(GLSLC glslc HINTS ${GLSLC_DIRS} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
   include(cmake/own_shaders.cmake)
 
-  add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES}
+  add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES}
                           ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
   add_dependencies(paintsplash paintsplash_build_info)
