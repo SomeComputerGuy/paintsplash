@@ -321,7 +321,6 @@ void rumble_hold(bool on) {
 }
 
 
-bool request_text_input(const std::u16string&, int) { return false; }
 void open_manual(const std::string&) {}
 void mic_listening(bool) {}
 
