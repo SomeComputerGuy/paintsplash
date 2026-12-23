@@ -1854,12 +1854,14 @@ std::atomic<uint32_t> g_unshown{0};
 std::atomic<int> g_show_tries{0};
 
 bool g_off_tv_drawn = false, g_off_tv_layout = false, g_page_drawn = false;
+uint64_t g_tv_from = 0, g_pad_from = 0;
+bool g_pad_left_out = false, g_pad_old = false;
 
 bool keep_last_picture() {
     constexpr int kPatience = 30;
     static int kept = 0;
     std::lock_guard<std::mutex> wl(g_window_mutex);
-    if (g_off_tv_drawn == g_off_tv_layout) kept = 0;
+    if (g_off_tv_drawn == g_off_tv_layout && !(g_pad_old && (g_drc_visible || (g_cut.load(std::memory_order_relaxed) & cut_top::kTop)))) kept = 0;
     else if (kept < kPatience) return ++kept;
     return false;
 }
@@ -2010,7 +2012,7 @@ void present_drc_window() {
     const bool around = (cut & cut_top::kSheet) && !tvInDrc && g_drc_shape.load(std::memory_order_relaxed) == 2 && g_drc_spread_aspect.load(std::memory_order_relaxed) <= 0;
     Screen& shown = tvInDrc ? R.tv : R.drc;
     if (!sc.window || !shown.img.image || !ensure_swapchain(sc, false)) return;
-    const bool covered = !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
+    const bool covered = !tvInDrc && (g_pad_old || (!(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed)));
     const uint32_t back = covered ? g_drc_back.load(std::memory_order_relaxed) : 0;
     if (covered && !page && sc.hiddenGeneration == sc.generation && sc.hiddenBack == back && !(g_unshown & kDrcWindow) &&
         look_for_drc_picture() == drc_arrival::kShown) return;
@@ -3074,12 +3076,19 @@ void drc_fill_next(float light) {
     R.drc.darkNext = 1 - light;
 }
 
+static uint64_t guest_place(const Surface* s) { return (uint64_t)s->addr << 32 | s->width << 16 | s->height; }
+bool pad_left_out(const Surface* target) { return g_pad_left_out && target && guest_place(target) == g_pad_from; }
+
 static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
     DrcMarks* const marks = target & 1 ? nullptr : g_drc_marks.load(std::memory_order_acquire);
     scr.fill = std::exchange(scr.fillNext, false);
     scr.dark = std::exchange(scr.darkNext, 0.0f);
-    if (!(target & 1)) g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
+    if (!(target & 1)) {
+        g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
+        g_pad_old = pad_left_out(s);
+        if (g_pad_old) return;
+    }
     if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format) {
         if (scr.img.image) {
             // the old image may still be in use by queued presents
@@ -3113,6 +3122,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     if (log_this_frame()) LOG("[scan] copy %08X (%ux%u) to %s", cb, s ? s->img.width : 0, s ? s->img.height : 0, (target & 1) ? "TV" : "DRC");
     if (!s || !s->img.image) return;
     rp::picture_from(s->addr, target & 1);
+    if (target & 1) g_tv_from = guest_place(s);
     hud_coverage_end(s);
     if ((target & 1) && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed)) {
         g_pending_tv_s = s;
@@ -3124,6 +3134,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
         return;
     }
     record_scan_copy(s, target);
+    if (!(target & 1)) g_pad_from = guest_place(s);
 }
 
 static void take_pending_tv(bool force) {
@@ -3624,6 +3635,11 @@ void swap() {
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);
     }
     signal_frame_end();
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        g_pad_left_out = g_drc_hidden.load(std::memory_order_relaxed) && !g_drc_visible && !g_off_tv_drawn && g_pad_from != g_tv_from &&
+                         !g_cut.load(std::memory_order_relaxed) && !g_drc_entry.load(std::memory_order_relaxed) && pendingCapture.empty();
+    }
     g_pending_tv_s = nullptr;
     g_pending_tv_addr = 0;
     g_pending_tv_seq = 0;

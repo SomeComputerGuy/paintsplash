@@ -302,6 +302,7 @@ void hud_coverage_begin(Surface* tv);
 void hud_coverage_end(Surface* picture);
 Image* hud_coverage(uint64_t frame);
 bool off_tv_drawn();
+bool pad_left_out(const Surface* target);
 
 // ---- shaders (vk_shader.cpp)
 void shader_compiler_init();

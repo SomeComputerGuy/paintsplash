@@ -5612,6 +5612,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }();
     for (uint32_t a : skipPS)
         if ((regs[mmSQ_PGM_START_PS] << 8) == a) return;
+    if (pad_left_out(colors[0])) {
+        mark_gpu_written(colors[0]);
+        return;
+    }
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass)) { g_skip[SK_PASS]++; return; }
     g_feedback_swaps.clear();
     P.fs = fs;
