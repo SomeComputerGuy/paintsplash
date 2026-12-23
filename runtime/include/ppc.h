@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || (defined(__linux__) && defined(__aarch64__))
 #define PPC_MEM_BASE ((uint8_t*)0x1000000000ull)
 #else
 #define PPC_MEM_BASE ((uint8_t*)0x200000000000ull)
