@@ -687,7 +687,7 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
         b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         b.image = img.image;
         b.subresourceRange = {img.aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
-        vkCmdPipelineBarrier(command_buffer(), use_stages(img.writtenAs), readStages & ~img.readStages, 0, 0, nullptr, 0, nullptr, 1, &b);
+        vkCmdPipelineBarrier(command_buffer(), use_stages(img.writtenAs) | img.readStages, readStages & ~img.readStages, 0, 0, nullptr, 0, nullptr, 1, &b);
         img.readStages |= readStages;
         return;
     }
