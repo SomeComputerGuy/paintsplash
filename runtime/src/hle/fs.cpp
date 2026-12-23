@@ -55,16 +55,19 @@ void note_save_failure(const std::string& final_host) {
 
 bool hidden(const std::string& n) {
     size_t d = n.find_last_not_of("0123456789") + 1;
-    return n == "." || n == ".." || (d < n.size() && d >= 5 && n.compare(d - 5, 5, ".part") == 0);
+    return n == "." || n == ".." || (n.size() >= 4 && n.compare(n.size() - 4, 4, ".own") == 0) ||
+           (d < n.size() && d >= 5 && n.compare(d - 5, 5, ".part") == 0);
 }
 
 std::string prepare_temp(const std::string& final_host, bool keep_contents) {
     std::error_code ec;
     std::string tmp = final_host + ".part" + std::to_string(++g_parts);
     unlink(tmp.c_str());
-    if (keep_contents && std::filesystem::exists(final_host, ec) && !std::filesystem::copy_file(final_host, tmp, ec)) {
-        unlink(tmp.c_str());
-        tmp.clear();
+    if (keep_contents && std::filesystem::exists(final_host, ec)) {
+        if (!std::filesystem::copy_file(final_host, tmp, ec)) {
+            unlink(tmp.c_str());
+            tmp.clear();
+        } else chmod(tmp.c_str(), 0664);
     }
     return tmp;
 }
@@ -230,9 +233,12 @@ void own_file_for_writing(const std::string& hp) {
     std::string tmp = hp + ".own";
     FILE* out = fopen(tmp.c_str(), "wb");
     if (!out) return;
-    bool ok = fwrite(bytes.data(), 1, bytes.size(), out) == bytes.size();
+    bool ok = fwrite(bytes.data(), 1, bytes.size(), out) == bytes.size() && fflush(out) == 0 && fsync(fileno(out)) == 0;
     ok = fclose(out) == 0 && ok && rename(tmp.c_str(), hp.c_str()) == 0;
-    if (!ok) unlink(tmp.c_str());
+    if (ok) {
+        if (size_t slash = hp.rfind('/'); slash != std::string::npos)
+            if (int d = open(hp.substr(0, slash).c_str(), O_RDONLY | O_DIRECTORY); d >= 0) { fsync(d); close(d); }
+    } else unlink(tmp.c_str());
     LOG("[fs] %s was not writable (another app's file): %s", hp.c_str(), ok ? "replaced by an own copy" : "could not replace it");
 }
 
@@ -249,13 +255,19 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     std::string hp = host_path(gpath);
     struct stat st;
     if (stat(hp.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return FS_NOT_FILE;
-    if (mode.find_first_of("wa+") != std::string::npos) {
+    const bool writable = mode.find_first_of("wa+") != std::string::npos;
+    const bool save = gpath.rfind("/vol/save/", 0) == 0;
+    if (writable) {
         make_parent_dirs(hp);
-        own_file_for_writing(hp);
+        if (!save) own_file_for_writing(hp);
     }
     std::string final_host, part;
-    if (mode.find_first_of("wa+") != std::string::npos && gpath.rfind("/vol/save/", 0) == 0) {
-        if ((part = prepare_temp(final_host = hp, mode[0] != 'w')).empty()) return FS_ACCESS_ERROR;
+    if (writable && save) {
+        unlink((hp + ".own").c_str());
+        if ((part = prepare_temp(final_host = hp, mode[0] != 'w')).empty()) {
+            note_save_failure(final_host);
+            return FS_ACCESS_ERROR;
+        }
         hp = part;
     }
     std::string m = mode;
