@@ -284,7 +284,7 @@
         <item>Encher</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>Desligado</item>
+        <item>@string/opt_off</item>
         <item>A cada 2 min</item>
         <item>A cada 5 min</item>
         <item>A cada 10 min</item>
@@ -470,8 +470,6 @@
     <string name="crash_subject">Registo de falha Paint Splash</string>
     <string name="clear_shaders_text">O jogo reinicia sem a cache de shaders, como no primeiro arranque: a primeira visita a cada cena carrega mais devagar e pode engasgar. Os jogos guardados, os estados guardados e as definições ficam. O progresso não guardado perde-se.</string>
     <string name="clear_shaders_restart">Apagar e reiniciar</string>
-    <string name="on">ligado</string>
-    <string name="off">desligado</string>
     <string name="text_title">Introduzir texto</string>
     <string name="text_message">Até %1$d caracteres.</string>
     <string name="edit_size_minus">Tamanho −</string>
@@ -639,7 +637,6 @@
     <string name="opt_audio_boost">Reforço de volume</string>
     <string name="opt_audio_boost_hint">Aumenta o volume do jogo. Os momentos mais altos são limitados para não estalarem.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
-    <string name="opt_audio_boost_off">Desligado</string>
     <string name="fg_needs_rate">Estas definições aplicam-se quando a taxa de fotogramas está num valor Lossless.</string>
     <string name="opt_rumble_test">Testar vibração</string>
     <string name="quit_confirm">Sair do jogo agora?</string>

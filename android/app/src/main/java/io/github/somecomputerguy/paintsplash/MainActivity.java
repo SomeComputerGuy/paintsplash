@@ -2841,8 +2841,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         System.exit(0);
     }
 
-    String onOff(boolean on) { return getString(on ? R.string.on : R.string.off); }
-
     // ------------------------------------------------------------------ resolution
     static final String[] RES_SCALES = {"auto", "0.5", "0.75", "1", "1.5", "2", "3", "4"};
 
@@ -3388,7 +3386,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     String frameGenLabel() {
         if (!frameGenDll(this).exists()) return getString(R.string.fg_no_dll);
-        if (!frameGenSwitchedOn()) return getString(R.string.off);
+        if (!frameGenSwitchedOn()) return getString(R.string.opt_off);
         if (!Native.frameGenError().isEmpty()) return getString(R.string.fg_not_working);
         return "×" + prefs.getInt("fg_multiplier", 2);
     }

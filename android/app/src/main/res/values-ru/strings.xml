@@ -274,7 +274,7 @@
         <item>Заполнить</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>Выкл.</item>
+        <item>@string/opt_off</item>
         <item>Каждые 2 мин</item>
         <item>Каждые 5 мин</item>
         <item>Каждые 10 мин</item>
@@ -461,8 +461,6 @@
     <string name="crash_subject">Журнал сбоя Paint Splash</string>
     <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры, сохранения состояния и настройки остаются. Несохранённый прогресс теряется.</string>
     <string name="clear_shaders_restart">Удалить и перезапустить</string>
-    <string name="on">вкл</string>
-    <string name="off">выкл</string>
     <string name="text_title">Введите текст</string>
     <string name="text_message">До %1$d символов.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
@@ -636,7 +634,6 @@
     <string name="opt_audio_boost">Усиление громкости</string>
     <string name="opt_audio_boost_hint">Делает игру громче. Громкие моменты сглаживаются, чтобы звук не трещал.</string>
     <string name="opt_audio_boost_db">+%1$d дБ</string>
-    <string name="opt_audio_boost_off">Выкл.</string>
     <string name="fg_needs_rate">Эти настройки действуют, когда в «Частота кадров» выбрана частота Lossless.</string>
     <string name="opt_rumble_test">Проверить вибрацию</string>
     <string name="quit_confirm">Выйти из игры сейчас?</string>

@@ -288,7 +288,7 @@
         <item>Riempi</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>No</item>
+        <item>@string/opt_off</item>
         <item>Ogni 2 min</item>
         <item>Ogni 5 min</item>
         <item>Ogni 10 min</item>
@@ -475,8 +475,6 @@
     <string name="crash_subject">Registro dell\'arresto di Paint Splash</string>
     <string name="clear_shaders_text">Il gioco si riavvia senza la sua cache degli shader, come al primo avvio: la prima visita di ogni scena carica più lentamente e può scattare. Salvataggi del gioco, stati e impostazioni restano. I progressi non salvati vanno persi.</string>
     <string name="clear_shaders_restart">Elimina e riavvia</string>
-    <string name="on">sì</string>
-    <string name="off">no</string>
     <string name="text_title">Inserisci il testo</string>
     <string name="text_message">Fino a %1$d caratteri.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
@@ -649,7 +647,6 @@
     <string name="opt_audio_boost">Amplificazione del volume</string>
     <string name="opt_audio_boost_hint">Alza il volume del gioco. I momenti più forti vengono limitati per evitare crepitii.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
-    <string name="opt_audio_boost_off">No</string>
     <string name="fg_needs_rate">Queste impostazioni valgono quando la frequenza dei fotogrammi è su un valore Lossless.</string>
     <string name="opt_rumble_test">Prova vibrazione</string>
     <string name="quit_confirm">Uscire dal gioco adesso?</string>

@@ -288,7 +288,7 @@
         <item>Llenar</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>No</item>
+        <item>@string/opt_off</item>
         <item>Cada 2 min</item>
         <item>Cada 5 min</item>
         <item>Cada 10 min</item>
@@ -475,8 +475,6 @@
     <string name="crash_subject">Registro de fallo de Paint Splash</string>
     <string name="clear_shaders_text">El juego se reinicia sin su caché de shaders, como en el primer inicio: la primera visita a cada escena carga más lento y puede dar tirones. Las partidas, los estados y los ajustes se mantienen. Se pierde el progreso no guardado.</string>
     <string name="clear_shaders_restart">Borrar y reiniciar</string>
-    <string name="on">sí</string>
-    <string name="off">no</string>
     <string name="text_title">Introduce un texto</string>
     <string name="text_message">Hasta %1$d caracteres.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
@@ -649,7 +647,6 @@
     <string name="opt_audio_boost">Refuerzo de volumen</string>
     <string name="opt_audio_boost_hint">Sube el volumen del juego. Los momentos fuertes se contienen para que no crepiten.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
-    <string name="opt_audio_boost_off">No</string>
     <string name="fg_needs_rate">Estos ajustes se aplican cuando la tasa de fotogramas está en una tasa Lossless.</string>
     <string name="opt_rumble_test">Probar vibración</string>
     <string name="quit_confirm">¿Salir del juego ahora?</string>

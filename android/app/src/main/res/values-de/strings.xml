@@ -288,7 +288,7 @@
         <item>Füllen</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>Aus</item>
+        <item>@string/opt_off</item>
         <item>Alle 2 Min.</item>
         <item>Alle 5 Min.</item>
         <item>Alle 10 Min.</item>
@@ -475,8 +475,6 @@
     <string name="crash_subject">Absturzprotokoll von Paint Splash</string>
     <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände, Speicherstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="clear_shaders_restart">Löschen und neu starten</string>
-    <string name="on">an</string>
-    <string name="off">aus</string>
     <string name="text_title">Text eingeben</string>
     <string name="text_message">Bis zu %1$d Zeichen.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
@@ -649,7 +647,6 @@
     <string name="opt_audio_boost">Lautstärke-Boost</string>
     <string name="opt_audio_boost_hint">Macht das Spiel lauter. Laute Stellen werden abgefangen, damit nichts knistert.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
-    <string name="opt_audio_boost_off">Aus</string>
     <string name="fg_needs_rate">Diese Einstellungen wirken, wenn bei Bildrate eine Lossless-Rate gewählt ist.</string>
     <string name="opt_rumble_test">Vibration testen</string>
     <string name="quit_confirm">Spiel jetzt beenden?</string>

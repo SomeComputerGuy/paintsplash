@@ -284,7 +284,7 @@
         <item>Vullen</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>Uit</item>
+        <item>@string/opt_off</item>
         <item>Elke 2 min</item>
         <item>Elke 5 min</item>
         <item>Elke 10 min</item>
@@ -470,8 +470,6 @@
     <string name="crash_subject">Paint Splash-crashlog</string>
     <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves, save states en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="clear_shaders_restart">Wissen en herstarten</string>
-    <string name="on">aan</string>
-    <string name="off">uit</string>
     <string name="text_title">Tekst invoeren</string>
     <string name="text_message">Tot %1$d tekens.</string>
     <string name="edit_size_minus">Grootte −</string>
@@ -639,7 +637,6 @@
     <string name="opt_audio_boost">Volumeversterking</string>
     <string name="opt_audio_boost_hint">Maakt het spel luider. Harde momenten worden begrensd, zodat het niet kraakt.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
-    <string name="opt_audio_boost_off">Uit</string>
     <string name="fg_needs_rate">Deze instellingen werken als bij Framerate een Lossless-rate is gekozen.</string>
     <string name="opt_rumble_test">Trilfunctie testen</string>
     <string name="quit_confirm">Het spel nu stoppen?</string>

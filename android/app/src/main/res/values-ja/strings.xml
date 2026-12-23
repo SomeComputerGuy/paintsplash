@@ -283,7 +283,7 @@
         <item>全画面</item>
     </string-array>
     <string-array name="auto_state_modes">
-        <item>オフ</item>
+        <item>@string/opt_off</item>
         <item>2分ごと</item>
         <item>5分ごと</item>
         <item>10分ごと</item>
@@ -470,8 +470,6 @@
     <string name="crash_subject">Paint Splash クラッシュログ</string>
     <string name="clear_shaders_text">シェーダーキャッシュを消してゲームを再起動します。初回と同じように、各場面の最初の読み込みがおそくなったりカクついたりします。セーブデータ、途中セーブ、設定は残りますが、セーブ前の進行状況は失われます。</string>
     <string name="clear_shaders_restart">削除して再起動</string>
-    <string name="on">オン</string>
-    <string name="off">オフ</string>
     <string name="text_title">文字を入力</string>
     <string name="text_message">%1$d文字まで入力できます。</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
@@ -643,7 +641,6 @@
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
-    <string name="opt_audio_boost_off">オフ</string>
     <string name="fg_needs_rate">フレームレートで「Lossless」を選んでいるときに有効になります。</string>
     <string name="opt_rumble_test">振動テスト</string>
     <string name="quit_confirm">ゲームを終わりますか？</string>
