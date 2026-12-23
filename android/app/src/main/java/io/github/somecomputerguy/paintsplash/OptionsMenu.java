@@ -432,6 +432,7 @@ final class OptionsMenu extends Dialog {
         if (artPending > 0) {
             root.setVisibility(View.INVISIBLE);
             loading = new android.widget.ProgressBar(getContext());
+            if (before != null) loading.setAlpha(0);
             addContentView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         }
         WindowInsetsController ic = w.getInsetsController();
