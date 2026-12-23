@@ -24,4 +24,17 @@
     <string name="pc_game_menu">Menu du jeu</string>
     <string name="pc_starting">Le jeu démarre...</string>
     <string name="pc_slow_graphics">Paint Splash ne peut pas utiliser votre carte graphique. Seul un rendu logiciel lent a été trouvé (%1$s).\n\nInstallez ou mettez à jour le pilote de votre carte graphique. S\'il est à jour, vérifiez que votre compte utilisateur peut utiliser la carte graphique, puis relancez Paint Splash.</string>
+    <string name="compile_info">Le jeu se prépare pour votre ordinateur. Cela peut prendre plusieurs minutes, et certaines nouvelles versions de Paint Splash le demandent à nouveau.\n\nVous pouvez utiliser d\'autres programmes en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>
+    <string name="setup_welcome">Bienvenue !\n\nPaint Splash ne contient aucun fichier du jeu. Il lance votre propre copie de Paper Mario: Color Splash pour Wii U (version américaine, européenne ou japonaise).\n\nChoisissez une archive Cemu de votre jeu (.wua).\n\nPaint Splash extrait alors les fichiers du jeu et prépare le code du jeu pour cet ordinateur. Cela se fait une seule fois et prend un moment, selon le processeur.</string>
+    <string name="language_restart">Le jeu et Paint Splash utilisent la nouvelle langue après un redémarrage. La progression non sauvegardée est perdue.</string>
+    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit la fenêtre. Remplir coupe les bords.</string>
+    <string name="opt_language_hint">La langue de votre copie du jeu, pour le jeu et Paint Splash ; s\'applique après un redémarrage</string>
+    <string name="opt_leave_state_hint">Retient où vous en êtes quand vous fermez Paint Splash et y reprend la fois suivante. Si le jeu a sauvegardé après, il démarre comme d\'habitude.</string>
+    <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre Paint Splash. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
+    <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les fenêtres, et Paint Splash redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés. La progression non sauvegardée est perdue.</string>
+    <string name="opt_resolution_hint">Automatique s\'adapte à la fenêtre. Plus haut est plus net et plus exigeant.</string>
+    <string name="opt_distant_shadows_hint">Ombres loin de la caméra. Désactivé : moins de travail pour les ordinateurs modestes.</string>
+    <string name="opt_vsync_hint">Corrige les fortes saccades sur certains ordinateurs, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
+    <string name="state_no_memory">%1$s : non enregistré, mémoire libre insuffisante. Fermez d\'autres programmes et réessayez.</string>
+    <string name="opt_slot_incompatible">%1$s · d\'une autre version de Paint Splash, ne peut pas être chargé</string>
 </resources>

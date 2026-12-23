@@ -24,4 +24,17 @@
     <string name="pc_game_menu">Menu di gioco</string>
     <string name="pc_starting">Avvio del gioco...</string>
     <string name="pc_slow_graphics">Paint Splash non può usare la tua scheda grafica. È stata trovata solo la lenta grafica software (%1$s).\n\nInstalla o aggiorna il driver della tua scheda grafica. Se è aggiornato, controlla che il tuo account utente possa usare la scheda grafica, poi avvia di nuovo Paint Splash.</string>
+    <string name="compile_info">Il gioco viene preparato per il tuo computer. Può richiedere diversi minuti, e alcune nuove versioni di Paint Splash lo richiedono di nuovo.\n\nNel frattempo puoi usare altri programmi. In caso di interruzione, riprende da dove era arrivato.</string>
+    <string name="setup_welcome">Benvenuto!\n\nPaint Splash non contiene file del gioco. Avvia la tua copia di Paper Mario: Color Splash per Wii U (versione americana, europea o giapponese).\n\nScegli un archivio Cemu del tuo gioco (.wua).\n\nPaint Splash estrae poi i file del gioco e prepara il codice del gioco per questo computer. Succede una sola volta e richiede un po\' di tempo, a seconda del processore.</string>
+    <string name="language_restart">Il gioco e Paint Splash usano la nuova lingua dopo un riavvio. I progressi non salvati vanno persi.</string>
+    <string name="opt_aspect_hint">16:9 mantiene la forma con bande. Allunga riempie la finestra. Riempi taglia i bordi.</string>
+    <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e Paint Splash; vale dopo un riavvio</string>
+    <string name="opt_leave_state_hint">Memorizza dove sei quando chiudi Paint Splash e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
+    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia Paint Splash. Salvataggi, stati salvati, file del gioco e mod restano.</string>
+    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e finestre, e Paint Splash si riavvia. Salvataggi, stati salvati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
+    <string name="opt_resolution_hint">Automatico si adatta alla finestra. Più alto è più nitido e più impegnativo.</string>
+    <string name="opt_distant_shadows_hint">Ombre lontane dalla telecamera. Disattivato: meno lavoro per i computer meno potenti.</string>
+    <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni computer, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
+    <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altri programmi e riprova.</string>
+    <string name="opt_slot_incompatible">%1$s · da un\'altra versione di Paint Splash, non si può caricare</string>
 </resources>

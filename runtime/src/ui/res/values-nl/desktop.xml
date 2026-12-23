@@ -24,4 +24,17 @@
     <string name="pc_game_menu">Spelmenu</string>
     <string name="pc_starting">Het spel wordt gestart...</string>
     <string name="pc_slow_graphics">Paint Splash kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start Paint Splash opnieuw.</string>
+    <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van Paint Splash opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>
+    <string name="setup_welcome">Welkom!\n\nPaint Splash bevat geen spelbestanden. Het speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS-, Europese of Japanse versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nPaint Splash pakt dan de spelbestanden uit en bereidt de spelcode voor deze computer voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor.</string>
+    <string name="language_restart">Het spel en Paint Splash gebruiken de nieuwe taal na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het venster. Vullen snijdt de randen af.</string>
+    <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en Paint Splash; geldt na een herstart</string>
+    <string name="opt_leave_state_hint">Onthoudt waar je bent als je Paint Splash sluit en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
+    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start Paint Splash opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
+    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en vensters, en Paint Splash start opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="opt_resolution_hint">Automatisch past bij het venster. Hoger is scherper en zwaarder.</string>
+    <string name="opt_distant_shadows_hint">Schaduwen ver van de camera. Uit: minder werk voor tragere computers.</string>
+    <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige computers, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
+    <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere programma\'s en probeer opnieuw.</string>
+    <string name="opt_slot_incompatible">%1$s · van een andere versie van Paint Splash, kan niet worden geladen</string>
 </resources>
