@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Houd Start ingedrukt voor de instellingen. Druk op Select voor het spelmenu.</string>
     <string name="pc_keyboard">Toetsenbord</string>
     <string name="pc_game_menu">Spelmenu</string>
+    <string name="pc_starting">Het spel wordt gestart...</string>
 </resources>

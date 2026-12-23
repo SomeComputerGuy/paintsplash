@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Halte Start für die Einstellungen. Drücke Select für das Spielmenü.</string>
     <string name="pc_keyboard">Tastatur</string>
     <string name="pc_game_menu">Spielmenü</string>
+    <string name="pc_starting">Das Spiel startet ...</string>
 </resources>

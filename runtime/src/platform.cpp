@@ -481,6 +481,7 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
 void shown_again() {
     const char* end = getenv(kShownPipe);
     if (!end) return;
+    (void)!write(atoi(end), "", 1);
     ::close(atoi(end));
     unsetenv(kShownPipe);
 }

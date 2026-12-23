@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Mantén pulsado Start para abrir los ajustes. Pulsa Select para el menú del juego.</string>
     <string name="pc_keyboard">Teclado</string>
     <string name="pc_game_menu">Menú del juego</string>
+    <string name="pc_starting">El juego se está iniciando...</string>
 </resources>

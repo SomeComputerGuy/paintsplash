@@ -8,6 +8,22 @@
 
 namespace desktop {
 
+bool prepared(const std::string& game_dir, const std::string& code_dir) {
+    packs::init(game_dir);
+    const std::string key = recomp::code_cache_key(gameid::game_rpx_path(game_dir));
+    return !key.empty() && recomp::code_cache_ready(code_dir, key);
+}
+
+ui::SetupPage preparing() {
+    ui::SetupPage page;
+    page.text = ui::text("compile_info");
+    page.status = ui::text("compile_running");
+    page.detail = ui::text("work_detail", {"0", "0", "0"});
+    page.done = 0;
+    page.buttons = {{ui::text("opt_cancel"), ui::Button::Red}};
+    return page;
+}
+
 Prepared prepare(Stage& stage, const windows::Options& options, const std::string& game_dir, const std::string& code_dir, std::string& error) {
     packs::init(game_dir);
     const std::string key = recomp::code_cache_key(gameid::game_rpx_path(game_dir));

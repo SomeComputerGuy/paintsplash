@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Удерживайте Start, чтобы открыть настройки. Нажмите Select, чтобы открыть меню игры.</string>
     <string name="pc_keyboard">Клавиатура</string>
     <string name="pc_game_menu">Меню игры</string>
+    <string name="pc_starting">Игра запускается...</string>
 </resources>

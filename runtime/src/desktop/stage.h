@@ -33,6 +33,7 @@ public:
     Work work(ui::SetupPage page, const Job& job);
     bool pass(const SDL_Event& e);
     void again() { draw(last_); }
+    void hand_over(ui::SetupPage page);
     windows::Options place(windows::Options options) const;
 
 private:

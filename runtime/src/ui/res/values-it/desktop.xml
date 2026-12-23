@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Tieni premuto Start per aprire le impostazioni. Premi Select per il menu di gioco.</string>
     <string name="pc_keyboard">Tastiera</string>
     <string name="pc_game_menu">Menu di gioco</string>
+    <string name="pc_starting">Avvio del gioco...</string>
 </resources>

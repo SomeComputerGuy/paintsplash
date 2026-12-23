@@ -33,6 +33,7 @@ namespace fs = std::filesystem;
 namespace desktop {
 namespace {
 
+constexpr uint64_t kCovered = 4;
 constexpr int kLowMemory = 4608, kAreaHeadstart = 7168;
 constexpr auto kSaveTime = std::chrono::seconds(15), kPauseTime = std::chrono::seconds(2);
 constexpr auto kCloseTime = std::chrono::seconds(5);
@@ -63,6 +64,7 @@ Arguments read(int argc, char** argv) {
         if (s == "--fullscreen") a.windows.fullscreen = true;
         else if (s == "--windows" && value) a.ok &= (a.chose_count = true) && ((a.windows.count = atoi(argv[++i])) == 1 || a.windows.count == 2);
         else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
+        else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;
         else if (s[0] != '-' && a.game.empty()) a.game = s;
         else a.ok = false;
     }
@@ -147,6 +149,12 @@ std::string kept_game(const fs::path& data) {
     return std::getline(in, folder) && !folder.empty() ? folder : (data / "game").string();
 }
 
+ui::SetupPage starting() {
+    ui::SetupPage page;
+    page.text = ui::text("pc_starting");
+    return page;
+}
+
 int say(Stage& stage, const windows::Options& options, const std::string& problem) {
     fprintf(stderr, "paintsplash: %s\n", problem.c_str());
     if (!stage.open(options)) return 1;
@@ -202,6 +210,14 @@ int run(int argc, char** argv) {
         environment(release);
         platform::unlock_file();
         if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
+        stage.hand_over(prepared(game, (cache / "code").string()) ? starting() : preparing());
+        const windows::Options place = stage.place(a.windows);
+        std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
+        std::string words[] = {"--size", size, "--at", at, "--fullscreen"};
+        again.pop_back();
+        for (std::string& w : words)
+            if (&w != &words[4] || place.fullscreen) again.push_back(w.data());
+        again.push_back(nullptr);
         return platform::start_again(again.data(), [&](bool shown) {
             if (shown) return stage.close();
             stage.again();
@@ -223,6 +239,7 @@ int run(int argc, char** argv) {
     if (prepared == Prepared::Stopped) leave();
     refresh_rate();
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
+    stage.hand_over(starting());
     pad::init();
     options::apply_all();
     last_session::prepare(config::save_dir);
@@ -236,6 +253,7 @@ int run(int argc, char** argv) {
 
     using menu::Wish;
     Wish wish = Wish::None;
+    uint64_t covered = 0;
     for (bool open = true; open && wish == Wish::None;) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : windows::shown() ? 50 : 16)) {
@@ -250,11 +268,18 @@ int run(int argc, char** argv) {
         last_session::tick();
         if (windows::shown() && pad::settings_wanted()) menu::open();
         wish = menu::tick();
-        if (windows::shown()) continue;
-        if (gfx::game_shown()) {
-            windows::show();
+        if (covered && gfx::frames_finished() >= covered) {
+            covered = 0;
             platform::shown_again();
             stage.close();
+        }
+        if (windows::shown()) {
+            if (covered) stage.again();
+            continue;
+        }
+        if (gfx::game_shown()) {
+            windows::show();
+            covered = gfx::frames_finished() + kCovered;
             menu::prepare(game, (cache / "menu").string(), offered(release));
         } else if (stage.is_open()) {
             stage.again();

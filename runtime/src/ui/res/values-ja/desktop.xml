@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Startを長押しすると設定、Selectを押すとゲームメニューが開きます。</string>
     <string name="pc_keyboard">キーボード</string>
     <string name="pc_game_menu">ゲームメニュー</string>
+    <string name="pc_starting">ゲームを起動しています...</string>
 </resources>

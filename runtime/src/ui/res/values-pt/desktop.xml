@@ -22,4 +22,5 @@
     <string name="pc_controller_note">Mantém Start premido para abrir as definições. Prime Select para o menu do jogo.</string>
     <string name="pc_keyboard">Teclado</string>
     <string name="pc_game_menu">Menu do jogo</string>
+    <string name="pc_starting">O jogo está a iniciar...</string>
 </resources>

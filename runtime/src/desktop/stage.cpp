@@ -11,7 +11,7 @@
 namespace desktop {
 namespace {
 
-constexpr int kFrame = 16, kStick = 20000, kRest = 8000;
+constexpr int kCovers = 4, kFrame = 16, kStick = 20000, kRest = 8000;
 
 }  // namespace
 
@@ -23,7 +23,7 @@ bool Stage::open(const windows::Options& o) {
         close();
         return false;
     }
-    SDL_SetRenderVSync(renderer_, 1);
+    if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(window_, o.x, o.y);
     if (o.fullscreen) SDL_SetWindowFullscreen(window_, true);
     painter_ = std::make_unique<SdlPainter>(renderer_);
     return true;
@@ -39,6 +39,7 @@ void Stage::close() {
 }
 
 void Stage::draw(const ui::SetupPage& page) {
+    if (!window_) return;
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
@@ -49,7 +50,10 @@ void Stage::draw(const ui::SetupPage& page) {
     if (visible_) return;
     visible_ = true;
     SDL_ShowWindow(window_);
-    painter_->paint(canvas_);
+    for (int i = 0; i < kCovers; i++) {
+        SDL_Delay(kFrame);
+        painter_->paint(canvas_);
+    }
     platform::shown_again();
 }
 
@@ -225,6 +229,13 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     }
     thread.join();
     return result;
+}
+
+void Stage::hand_over(ui::SetupPage page) {
+    if (!window_) return;
+    view_.focus = -1;
+    draw(page);
+    SDL_SetWindowAlwaysOnTop(window_, true);
 }
 
 bool Stage::pass(const SDL_Event& e) { return !window_ || event(e, 0) != kClosed; }
