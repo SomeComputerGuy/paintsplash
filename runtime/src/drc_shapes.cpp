@@ -1,5 +1,6 @@
 #include "drc_shapes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -81,8 +82,12 @@ struct Block {
     constexpr uint32_t indices() const { return normals() + vertices * kNormal; }
     constexpr uint32_t size() const { return kVertices + vertices * (kVertex + kNormal) + vertices / 4 * 6 * 2; }
 };
-constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layout::kMostPieces * 4};
+constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layout::kMostPieces * 4},
+    kPage{0, card_layout::kMostPagePieces * 4};
 constexpr uint32_t kFrameMemory = (kFrame.size() + 0x3F) & ~0x3Fu, kHoleMemory = (kHole.size() + 0x3F) & ~0x3Fu, kMostHoles = 12;
+constexpr uint32_t kPages = kFrameMemory + kMostHoles * kHoleMemory, kPageMemory = (kPage.size() + 0x3F) & ~0x3Fu, kMostPages = 4;
+constexpr uint32_t kUnmoved = 0x08000000, kLocalY = 44, kMostBones = 48;
+constexpr float kShadowHalf = 320, kShadeWidth = 1.3f;
 
 template <class Make>
 void redraw(Shape shape, Block block, uint32_t picture, Scale part, Make make) {
@@ -159,27 +164,90 @@ void backdrop_shape(Shape shape, Scale backdrop) {
         v.set(i, {std::copysign(card_layout::kHalfWidth * backdrop.x, p.x), std::copysign(card_layout::kHalfHeight * backdrop.y, p.y)});
     }
 }
+
+void edge_shadow(Shape shape, float extra) {
+    const Vertices v(shape);
+    if (!v.usable()) return;
+    for (uint32_t i = 0; i < v.count; i++) {
+        const Point p = v.get(i);
+        v.set(i, {p.x, std::copysign(kShadowHalf + extra / 2, p.y)});
+    }
+}
+
+uint32_t file_of(uint32_t model) {
+    const uint32_t file = ok(model) ? ld32(model + 0x30) : 0;
+    return ok(file) && !memcmp(ppc_ptr(file), "FMDL", 4) ? file : 0;
+}
+
+template <class Each>
+void each_shape(uint32_t file, Each each) {
+    const uint32_t shapes = follow(file + 0x14);
+    for (uint32_t i = 1; i <= ld32(shapes + 4); i++) {
+        const uint32_t entry = shapes + 8 + 16 * i;
+        each(i, (const char*)ppc_ptr(follow(entry + 8)), Shape{follow(entry + 12)});
+    }
+}
+
+void move_bones(uint32_t model, uint32_t file, card_layout::Gaps gaps, float extra) {
+    const uint32_t holder = ld32(model + 0x7C), skeleton = ok(holder) ? ld32(holder + 24) : 0;
+    const uint32_t bones = follow(follow(file + 0xC) + 0x14), count = ok(skeleton) ? std::min<uint32_t>(ld16(skeleton + 44), kMostBones) : 0;
+    const uint32_t local = count ? ld32(skeleton + 12) : 0;
+    float height[kMostBones], moved[kMostBones];
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t bone = bones + 0x40 * i, at = local + 64 * i, parent = ld16(bone + 6);
+        const char* name = (const char*)ppc_ptr(follow(bone));
+        const float y = ldf32(bone + 0x34), above = parent < i ? height[parent] : 0, above_moved = parent < i ? moved[parent] : 0;
+        height[i] = above + y;
+        moved[i] = !strcmp(name, "List") || !strcmp(name, "SdwL") || !strcmp(name, "SdwR") ? extra / 2
+                 : y != 0 ? card_layout::drop(gaps, extra, height[i]) : above_moved;
+        const float to = y - (moved[i] - above_moved);
+        if (std::fabs(ldf32(at + kLocalY) - to) < 0.01f) continue;
+        stf32(at + kLocalY, to);
+        st32(at, ld32(at) & ~kUnmoved);
+        st16(skeleton + 4, ld16(skeleton + 4) | 4);
+    }
+}
 }
 
 uint32_t reserve(uint32_t from) {
     g_memory = (from + 0x7FFF) & ~0x7FFFu;
-    return g_memory + kFrameMemory + kMostHoles * kHoleMemory;
+    return g_memory + kPages + kMostPages * kPageMemory;
 }
 
 void fit(uint32_t model, Scale part, Scale backdrop) {
-    const uint32_t file = ok(model) ? ld32(model + 0x30) : 0;
-    if (!ok(file) || memcmp(ppc_ptr(file), "FMDL", 4)) return;
-    const uint32_t shapes = follow(file + 0x14);
-    for (uint32_t i = 1; i <= ld32(shapes + 4); i++) {
-        const uint32_t entry = shapes + 8 + 16 * i;
-        const char* name = (const char*)ppc_ptr(follow(entry + 8));
-        const Shape shape{follow(entry + 12)};
+    const uint32_t file = file_of(model);
+    if (!file) return;
+    each_shape(file, [&](uint32_t i, const char* name, Shape shape) {
         if (!strcmp(name, "DotLine__MtDotLine")) redraw(shape, {g_memory, kFrame.vertices}, 0, part, card_layout::dashed_frame);
         else if (!strcmp(name, "Touch__MtTouch")) touch_border(shape, part);
         else if (strstr(name, "__MtWarning") && strcmp(name, "Sand__MtWarning")) corner(shape, name, file, part);
         else if (!strncmp(name, "Tut", 3)) tutorial(shape, name, i - 1, ((const char*)ppc_ptr(follow(file + 4)))[8], part);
         else if (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Sand__MtWarning")) backdrop_shape(shape, backdrop);
-    }
+    });
+}
+
+const char* name(uint32_t model) {
+    const uint32_t file = file_of(model);
+    return file ? (const char*)ppc_ptr(follow(file + 4)) : "";
+}
+
+void fit_shade(uint32_t model, Scale window) {
+    if (const uint32_t file = file_of(model))
+        each_shape(file, [&](uint32_t, const char* name, Shape shape) {
+            if (!strcmp(name, "Sdw__MtSdw")) backdrop_shape(shape, {(window.x > 1 ? kShadeWidth : 1) / window.x, 1 / window.y});
+        });
+}
+
+void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part) {
+    const uint32_t file = file_of(model);
+    if (!file) return;
+    const float extra = card_layout::extra_height(part);
+    move_bones(model, file, gaps, extra);
+    each_shape(file, [&](uint32_t, const char* name, Shape shape) {
+        if (!strcmp(name, "SdwL__MtSdw0") || !strcmp(name, "SdwR__MtSdw0")) edge_shadow(shape, extra);
+        else if (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Manual__MtBg") || !strcmp(name, "Dlg__MtDlg"))
+            redraw(shape, {g_memory + kPages + page * kPageMemory, kPage.vertices}, 0, part, [&](Scale) { return card_layout::tall_picture(gaps, extra); });
+    });
 }
 
 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
 #include "card_layout.h"
 #include "drc_screen.h"
@@ -18,8 +19,14 @@ using card_layout::Scale;
 using card_layout::View;
 
 constexpr float kOpenFrames = 10;
-constexpr uint32_t kMenuOpen = 2, kBinAt = 0x29C;
+constexpr uint32_t kMenuOpening = 1, kMenuOpen = 2, kMenuClosing = 4, kBinAt = 0x29C;
 constexpr Point kBin{570, 140};
+constexpr float kStatusRow = 96, kItemRow = 107;
+constexpr uint32_t kStatusDrag = 0x138, kItemsDrag = 0x174, kItemCount = 0x14C;
+constexpr card_layout::Gap kStatusGaps[] = {{255, 0.3f, 200}, {-97, 0.35f, 200}, {-349, 0.35f, 200}};
+constexpr card_layout::Gap kHelpGaps[] = {{215, 0.5f, -198}, {-195, 0.5f, -198}};
+constexpr card_layout::Gap kSettingGaps[] = {{247, 0.1f, 240}, {72, 0.35f, 220}, {-10, 0.1f, -20}, {-192, 0.3f, -40}, {-270, 0.15f, -110}};
+constexpr card_layout::Gap kItemsGaps[] = {{-349, 1, 200}};
 
 float g_opened = 0, g_width = 0, g_height = 0;
 View g_view = View::Menu;
@@ -29,13 +36,23 @@ Scale g_part, g_card, g_backdrop;
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 const char* text(uint32_t p) { return ok(p) ? (const char*)ppc_ptr(p) : ""; }
 
-uint32_t menu_cards() {
+struct Menu {
+    bool shown = false;
+    uint32_t page = 0, cards = 0;
+};
+
+Menu menu() {
     static const release::Data kFieldMenu{0x100B5F6C}, kCardPage{0x100458F0};
     uint32_t field = ld32(kFieldMenu);
-    if (!ok(field) || ld32(field) != kMenuOpen) return 0;
+    const uint32_t state = ok(field) ? ld32(field) : 0;
+    if (state != kMenuOpen) return {state >= kMenuOpening && state <= kMenuClosing};
     uint32_t pages = ld32(field + 0x1C), front = ok(pages) ? ld32(pages + 8) : 0;
-    return ok(front) && ld32(front + 8) == kCardPage && !ld8(pages + 0x24) ? front - 0xC : 0;
+    if (!ok(front)) return {true};
+    const bool cards = ld32(front + 8) == kCardPage && !ld8(pages + 0x24);
+    return {true, front - 0xC, cards ? front - 0xC : 0};
 }
+
+float extra() { return g_active && g_part.y < 1 ? card_layout::extra_height(g_part) : 0; }
 
 void set_scales() {
     float a = card_layout::picture_aspect(g_opened, g_width, g_height);
@@ -45,18 +62,21 @@ void set_scales() {
     g_active = g_opened > 0 && a != card_layout::kGameAspect;
 }
 
-enum class Kind { Other, Parts, TopBar, Cursor, Whole, Shapes };
+enum class Kind { Other, Parts, TopBar, Cursor, Whole, Shapes, Page };
 
 Kind kind_of(uint32_t layout) {
     static const struct { const char* file; Kind kind; } kFiles[] = {
         {"Fld/PanelLayoutDRC.bfres", Kind::Parts}, {"Fld/Tab.bfres", Kind::TopBar}, {"Btl/CurPnl.bfres", Kind::Cursor},
         {"Btl/LayoutDrc.bfres", Kind::Parts}, {"Btl/AC.bfres", Kind::Shapes},
         {"Btl/WarningEff.bfres", Kind::Shapes}, {"Btl/WarningKMK.bfres", Kind::Shapes}, {"Btl/WarningSand.bfres", Kind::Shapes},
+        {"Fld/StatusBg.bfres", Kind::Page}, {"Fld/ItemBg.bfres", Kind::Page}, {"Fld/BtnItemList.bfres", Kind::Page},
+        {"Fld/Manual.bfres", Kind::Page}, {"Fld/Setting.bfres", Kind::Page},
         {"Cmn/FadeBtlKMK.bfres", Kind::Whole}, {"Cmn/PMeterLayout.bfres", Kind::Whole}};
     const char* path = text(ld32(layout + 8));
     if (strncmp(path, "Graphics/UI/", 12)) return Kind::Other;
     for (const auto& f : kFiles)
         if (!strcmp(path + 12, f.file)) return f.kind;
+    if (!strncmp(path + 12, "Fld/StatusList.", 15)) return Kind::Page;
     return Kind::Other;
 }
 
@@ -75,6 +95,44 @@ void scale_rows(uint32_t matrix, Scale s) {
     }
 }
 
+const card_layout::Gaps* gaps_of(uint32_t layout, int& page) {
+    static const struct { const char* file; card_layout::Gaps gaps; } kPages[] = {
+        {"Fld/StatusBg.", kStatusGaps}, {"Fld/Manual.", kHelpGaps}, {"Fld/Setting.", kSettingGaps}, {"Fld/ItemBg.", kItemsGaps}};
+    const char* file = text(ld32(layout + 8)) + 12;
+    for (page = 0; page < (int)std::size(kPages); page++)
+        if (!strncmp(file, kPages[page].file, strlen(kPages[page].file))) return &kPages[page].gaps;
+    return nullptr;
+}
+
+struct Window {
+    const char* name;
+    float size, right;
+};
+constexpr Window kWindows[] = {{"WdwKeyItem", 1.4f, 405}, {"WdwLetter", 1.4f, 435}};
+constexpr Window kPortraitLetter{"WdwLetter", 1.25f, 572};
+
+const Window* window_of(const char* name) {
+    for (const Window& w : kWindows)
+        if (!strcmp(name, w.name)) return &w;
+    return strncmp(name, kPortraitLetter.name, strlen(kPortraitLetter.name)) ? nullptr : &kPortraitLetter;
+}
+
+Scale fit_window(uint32_t matrix, const Window& w) {
+    const Scale size = g_active ? card_layout::window(g_part, w.size) : Scale{};
+    scale_rows(matrix, size);
+    stf32(matrix + 0xC, ldf32(matrix + 0xC) * size.x + std::min(0.0f, card_layout::kHalfWidth - w.right * size.x));
+    stf32(matrix + 0x1C, ldf32(matrix + 0x1C) * size.y);
+    return size;
+}
+
+void place_page(uint32_t matrix, uint32_t layout, uint32_t model) {
+    int page;
+    const Scale part = g_active && g_part.y < 1 ? g_part : Scale{};
+    if (const card_layout::Gaps* gaps = gaps_of(layout, page)) drc_shapes::fit_page(model, page, *gaps, part);
+    scale_rows(matrix, part);
+    stf32(matrix + 0x1C, card_layout::place_in_top_bar(part, {0, (float)ldf32(matrix + 0x1C)}).y);
+}
+
 }
 
 float on_swap(bool on, float width, float height) {
@@ -83,15 +141,17 @@ float on_swap(bool on, float width, float height) {
     bool sized = on && width > 0 && height > 0;
     if (sized) g_width = width, g_height = height;
     else g_opened = 0;
-    const uint32_t menu = menu_cards();
-    const bool wanted = sized && (menu || drc_screen::battle_now());
-    if (wanted) g_view = menu ? View::Menu : View::Battle;
+    const Menu field = menu();
+    const uint32_t cards = field.cards;
+    const bool in_menu = field.shown && (cards || width < height * card_layout::kGameAspect);
+    const bool wanted = sized && (in_menu || drc_screen::battle_now());
+    if (wanted) g_view = in_menu ? View::Menu : View::Battle;
     g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames);
     set_scales();
-    if (menu) {
+    if (cards) {
         const Point bin = card_layout::below_top_bar(g_part, kBin);
-        stf32(menu + kBinAt, bin.x);
-        stf32(menu + kBinAt + 4, bin.y);
+        stf32(cards + kBinAt, bin.x);
+        stf32(cards + kBinAt + 4, bin.y);
     }
     drc_talk::on_swap(g_part);
     return shown;
@@ -102,6 +162,7 @@ bool whole() { return g_whole; }
 HLE(drc_cards, Layout) {
     Kind kind = kind_of(c->r[29]);
     if (kind == Kind::Shapes) drc_shapes::fit(c->r[3], g_part, g_backdrop);
+    if (kind == Kind::Page) place_page(c->r[1] + 0x40, c->r[29], c->r[3]);
     if (!g_active) return;
     if (kind == Kind::Cursor || kind == Kind::Whole) scale_rows(c->r[1] + 0x40, kind == Kind::Cursor ? g_card : g_part);
 }
@@ -120,6 +181,39 @@ HLE(drc_cards, Part) {
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);
+}
+
+HLE(drc_cards, StatusFloor) {
+    static const release::Data kFloor{0x100460D4};
+    c->f[27].ps0 = c->f[27].ps1 = ldf32(kFloor) - extra();
+}
+
+HLE(drc_cards, StatusRows) { c->r[3] = c->r[4] - 6 - (int)(extra() / kStatusRow); }
+
+HLE(drc_cards, ItemRows) {
+    const int count = (int)ld32(c->r[3] + kItemCount);
+    c->r[3] = std::max(0, (count + 1) / 2 - 5 - (int)(extra() / kItemRow));
+}
+
+HLE(drc_cards, Drag) {
+    const uint32_t drag = c->r[3], page = menu().page;
+    float y = ldf32(drag + 0x10);
+    if (page && (drag == page + kStatusDrag || drag == page + kItemsDrag)) y /= g_active ? std::min(g_part.y, 1.0f) : 1;
+    stf32(c->r[4], ldf32(drag + 0xC));
+    stf32(c->r[5], y);
+}
+
+HLE(drc_cards, Window) {
+    const uint32_t model = c->r[12], scene = ld32(model + 8), matrix = c->r[1] + 8;
+    c->r[6] = 3;
+    c->lr = c->r[9];
+    if (!ok(scene) || !strstr(text(scene + 0x14), "_drc")) return;
+    if (const Window* w = window_of(drc_shapes::name(model))) drc_shapes::fit_shade(model, fit_window(matrix, *w));
+}
+
+HLE(drc_cards, Hologram) {
+    c->r[12] = ld32(c->r[8] + 0x74);
+    fit_window(c->r[1] + 8, kPortraitLetter);
 }
 
 HLE(drc_cards, Actor) {

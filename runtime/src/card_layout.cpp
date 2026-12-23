@@ -3,11 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
-#include <span>
 
 namespace card_layout {
 namespace {
 constexpr float kTableHalfHeight = 240 * 1.04f, kTableBelow = 8;
+constexpr int kPatternRows = 51;
 constexpr float kLargestCard = 1.2f, kCardGrowth = 0.35f;
 
 Scale room(float width, float height) {
@@ -53,6 +53,11 @@ std::vector<Span> dashes(std::span<const uint8_t> gaps, float unit, float extra)
 Scale part(float width, float height) {
     Scale r = room(width, height);
     return {1 / r.x, 1 / r.y};
+}
+
+Scale window(Scale part, float largest) {
+    const float size = std::min(1 / part.y, largest);
+    return {size * part.x, size * part.y};
 }
 
 Scale card(View view, float width, float height) {
@@ -115,6 +120,43 @@ std::vector<Piece> dashed_frame(Scale part) {
     for (const Span& s : dashes(kLowerGaps, unitX, extraX)) add(s.at, far_y(low), s.from, s.to, low, end);
     for (const Span& s : dashes(kLeftGaps, unitY, extraY)) add(0, s.at, 0, kLeftDepth, s.from, s.to);
     for (const Span& s : dashes(kRightGaps, unitY, extraY)) add(far_x(right), s.at, right, end, s.from, s.to);
+    return pieces;
+}
+
+float extra_height(Scale part) { return 2 * kHalfHeight * (1 / part.y - 1); }
+
+float drop(Gaps gaps, float extra, float y) {
+    float share = 0;
+    for (const Gap& g : gaps)
+        if (y < g.y) share += g.share;
+    return share * extra;
+}
+
+std::vector<Piece> tall_picture(Gaps gaps, float extra) {
+    const float unit = 2 * kHalfHeight / kPicture;
+    std::vector<Piece> pieces;
+    float at = kHalfHeight;
+    auto add = [&](int from, int to, float height) {
+        pieces.push_back({{{{-kHalfWidth, at - height}, 0, (uint8_t)to}, {{kHalfWidth, at - height}, 255, (uint8_t)to},
+                           {{kHalfWidth, at}, 255, (uint8_t)from}, {{-kHalfWidth, at}, 0, (uint8_t)from}}});
+        at -= height;
+    };
+    auto row = [&](float y) { return (int)std::lround((kHalfHeight - y) / unit); };
+    int from = 0;
+    for (const Gap& g : gaps) {
+        const int to = row(g.y), plain = row(g.plain);
+        add(from, to, (to - from) * unit);
+        from = to;
+        const float height = extra * g.share;
+        if (height < 1) continue;
+        const int rows = (int)std::lround(std::max(1.0f, std::round(height / (kPatternRows * unit / 2))) * kPatternRows / 2);
+        for (int done = 0, v = plain + ((to - plain) % kPatternRows + kPatternRows) % kPatternRows; done < rows; v = plain) {
+            const int part = std::min(plain + kPatternRows - v, rows - done);
+            add(v, v + part, height * part / rows);
+            done += part;
+        }
+    }
+    add(from, (int)kPicture, at + kHalfHeight + extra);
     return pieces;
 }
 

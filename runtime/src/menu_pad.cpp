@@ -23,7 +23,7 @@ enum Page { kStatus, kCards, kItems, kHelp };
 const release::Data kMenu{0x100B5F6C}, kWindows{0x100B5F74}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
 const release::Data kItemRow{0x10130FC8}, kStatusRow{0x10130FD8};
 const release::Data kGallery{0x1008BE8C};
-const release::Code kCardButtons{0x0242C0BC}, kStatusRows{0x02420098}, kGalleryPages{0x025FEC48}, kShopPages{0x0262C1F4};
+const release::Code kCardButtons{0x0242C0BC}, kStatusRows{0x02420098}, kItemRows{0x0241A0F8}, kGalleryPages{0x025FEC48}, kShopPages{0x0262C1F4};
 
 struct Target {
     uint32_t layout, id;
@@ -325,7 +325,8 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
         if (tab == kItems && at->layout != page + 0x20) {
             const float row = f32(kItemRow);
             const int count = (int)ld32(page + 0x14C), r = (int)((at->layout - 0x10 - ld32(page + 0x148)) / 0x110) / 2, first = row_of(page + 0x15C, row);
-            scroll(page + 0x15C, row, first, std::clamp(first, r - 4, r), (count + 1) / 2 - 5);
+            const int last = (int)guest_call(c, kItemRows, {page}), shown = (count + 1) / 2 - last;
+            scroll(page + 0x15C, row, first, std::clamp(first, r - shown + 1, r), last);
         }
     }
     g_at = *at;
