@@ -6,8 +6,14 @@ and the other Mesa authors.
 
 The bundled libvulkan_freedreno.so is built from Mesa commit
 f702359c6e4e87c84475586d2998e388f16e3e2e
-(https://gitlab.freedesktop.org/mesa/mesa) without changes, by
-tools/android/build-turnip.sh in the Paint Splash source repository.
+(https://gitlab.freedesktop.org/mesa/mesa) with the two patches in
+tools/android/turnip/patches, by tools/android/build-turnip.sh in the
+Paint Splash source repository. Both are under the MIT License below:
+- 0001: detect UBWC on SnapAlloc buffer handles, by Artem Peshkov (Hugo223),
+  with parts by Benau. Mesa merge request 44464, not merged yet, unchanged.
+  Copyright (c) 2025, Google Inc.
+- 0002: take undersized swapchain buffers as linear, by Paint Splash, after
+  the idea of Mesa merge request 43659 by JunHao Yin.
 It also contains xxHash (BSD 2-Clause), functions from Berkeley SoftFloat
 Release 3e (BSD 3-Clause), both reproduced below, and a static copy of libc++
 (Apache-2.0 with LLVM Exceptions). It is compiled against Android and Khronos
