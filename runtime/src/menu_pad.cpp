@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "game_state.h"
@@ -90,6 +91,18 @@ bool box_of(uint32_t body, Box& out) {
     out = {std::min(a[0], a[3]) + kWidth / 2, kHeight / 2 - std::max(a[1], a[4]), std::max(a[0], a[3]) + kWidth / 2, kHeight / 2 - std::min(a[1], a[4])};
     return out.x1 - out.x0 > 8 && out.y1 - out.y0 > 8;
 }
+
+struct Frame {
+    uint32_t panel = 0;
+    int card = -1;
+};
+Frame g_frame;
+constexpr uint32_t kAt = 0x5C, kMode = 0x68, kFramed = 0x268;
+struct Moved {
+    uint32_t panel = 0, at = 0, mode = 0;
+    uint8_t framed = 0;
+};
+Moved g_moved;
 
 template <class F> void each_body(F f) {
     const uint32_t windows = ld32(kWindows);
@@ -280,6 +293,11 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     const uint32_t panel = page + 0x18;
     Box card;
     const bool has_card = tab == kCards && active && card_box(panel, card);
+    const auto mark = [&](const Box& box) {
+        const bool on = !g_touch_used && !g_on_card;
+        if (on && tab == kCards) g_frame = {panel, -1};
+        show({on, box});
+    };
     if (tab == kCards) {
         if (!active) return show({});
         keep(all, [&](const Target& t) { return t.layout == page + 0x2C8; });
@@ -293,7 +311,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
             if (dir == kDown || dir == kLeft) g_on_bin = false, g_on_card = true;
             pad.buttons &= ~(kDirs | input::kA);
             pad.lx = pad.ly = 0;
-            return show({!g_touch_used && g_on_bin, basket});
+            return mark(basket);
         }
         if (g_on_card) {
             const Target* below = step(all, card, kDown);
@@ -341,7 +359,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     if (pick && at->enabled && seen(at->box)) touch(at->box, at->box, true);
     pad.buttons &= ~(kDirs | input::kA);
     pad.lx = pad.ly = 0;
-    show({!g_touch_used && !g_on_card, at->box});
+    mark(at->box);
 }
 
 void cutout(Cpu* c, input::PadState& pad, uint32_t pressed) {
@@ -407,12 +425,26 @@ void sell(Cpu* c, uint32_t shop, input::PadState& pad, uint32_t pressed) {
     }
 
     Box hand;
-    bool has_hand = false;
-    std::vector<Target> picked, under;
+    bool framed = false;
+    std::vector<Target> picked, rest, under;
     for (uint32_t i = 0, card; (card = card_at(panel, i)); i++) {
-        if (ld32(card + 0x120)) picked.push_back({card, kSellCard, box_of_card(card), true, 0});
-        else if (i == ld32(panel + 0x5C)) hand = box_of_card(card), has_hand = true;
+        const bool chosen = ld32(card + 0x120);
+        (chosen ? picked : rest).push_back({card, kSellCard, box_of_card(card), true, 0});
+        if (!chosen && i == ld32(panel + 0x5C)) hand = rest.back().box, framed = true;
     }
+    const auto nearest = [](const std::vector<Target>& cards, float x) {
+        const auto it = std::min_element(cards.begin(), cards.end(), [&](const Target& a, const Target& b) { return std::fabs(a.box.x() - x) < std::fabs(b.box.x() - x); });
+        return it == cards.end() ? nullptr : &*it;
+    };
+    const bool has_hand = !rest.empty();
+    const auto mark = [&](const Target& t) {
+        if (g_touch_used) return show({});
+        g_frame = {panel, -1};
+        for (uint32_t i = 0, card; t.id == kSellCard && (card = card_at(panel, i)); i++)
+            if (card == t.layout) g_frame.card = (int)i;
+        show({t.id != kSellCard, t.box});
+    };
+    if (has_hand && !framed) hand = nearest(rest, kWidth / 2)->box;
     const float row = has_hand ? hand.y() : kSellRow;
     std::vector<Target> over = picked;
     for (const Target& t : all)
@@ -421,19 +453,16 @@ void sell(Cpu* c, uint32_t shop, input::PadState& pad, uint32_t pressed) {
 
     const Target* at = find(over, g_at.layout, g_at.id);
     const bool below = !at && (at = find(under, g_at.layout, g_at.id));
-    const auto nearest = [&](float x) {
-        const auto it = std::min_element(picked.begin(), picked.end(), [&](const Target& a, const Target& b) { return std::fabs(a.box.x() - x) < std::fabs(b.box.x() - x); });
-        return it == picked.end() ? nullptr : &*it;
-    };
-    if (!at && (!has_hand || (!g_on_card && g_at.id == kSellCard))) at = nearest(g_at.id == kSellCard ? g_at.box.x() : kWidth / 2);
+    if (!at && (!has_hand || (!g_on_card && g_at.id == kSellCard))) at = nearest(picked, g_at.id == kSellCard ? g_at.box.x() : kWidth / 2);
     g_on_card = has_hand && (g_on_card || !at);
     g_shared_a = !g_on_card;
     if (g_on_card) {
-        const Target* to = dir == kUp ? picked.empty() ? step(over, hand, dir) : nearest(hand.x()) : dir == kDown ? step(under, hand, dir) : nullptr;
+        const Target* to = dir == kUp ? picked.empty() ? step(over, hand, dir) : nearest(picked, hand.x()) : dir == kDown ? step(under, hand, dir) : nullptr;
         if (to) g_at = *to, g_on_card = false;
+        else if (!framed && (pick || dir != kNone)) touch(hand, hand);
         else if (pick) touch(hand, {hand.x0, hand.y0 - kSellRows, hand.x1, hand.y1 - kSellRows});
-        move_card(c, panel, pad, dir);
-        return show({!g_touch_used && to, to ? to->box : Box{}});
+        move_card(c, panel, pad, framed ? dir : kNone);
+        return to ? mark(*to) : show({});
     }
     pad.buttons &= ~(kDirs | input::kA);
     pad.lx = pad.ly = 0;
@@ -444,8 +473,10 @@ void sell(Cpu* c, uint32_t shop, input::PadState& pad, uint32_t pressed) {
         else if (dir == (below ? kUp : kDown) && (to = step(below ? over : under, at->box, dir))) at = to;
     }
     g_at = *at;
+    if (g_on_card && !framed) touch(hand, hand);
     if (pick && !g_on_card && at->enabled) touch(at->box, at->id == kSellCard ? Box{at->box.x0, at->box.y0 + kSellRows, at->box.x1, at->box.y1 + kSellRows} : at->box);
-    show({!g_touch_used && !g_on_card, at->box});
+    if (g_on_card) return show({});
+    mark(*at);
 }
 
 void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
@@ -503,6 +534,7 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
 
 void read(Cpu* c, input::PadState& pad) {
     const uint32_t pressed = pad.buttons & ~g_buttons;
+    const Frame frame = std::exchange(g_frame, {});
     g_buttons = pad.buttons;
     if (!(pad.buttons & input::kA)) g_kept_a = false;
     if (g_kept_a) pad.buttons &= ~input::kA;
@@ -524,6 +556,7 @@ void read(Cpu* c, input::PadState& pad) {
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
     if (in_menu && (pressed & kShoulders)) g_tabs_due = std::clamp(g_tabs_due + (pressed & (input::kL | input::kZL) ? -1 : 1), -3, 3);
     if (move_finger(pad)) {
+        g_frame = frame;
         if (g_shared_a && (pressed & input::kA)) g_kept_a = true;
         pad.buttons &= ~(kDirs | kShoulders | input::kA);
         pad.lx = pad.ly = 0;
@@ -533,6 +566,22 @@ void read(Cpu* c, input::PadState& pad) {
     g_tabs_due = 0;
     if (state & game_state::kCutout) return cutout(c, pad, pressed);
     lists(c, pad, pressed);
+}
+
+void move_frame(uint32_t panel) {
+    if (panel != g_frame.panel) return;
+    g_moved = {panel, ld32(panel + kAt), ld32(panel + kMode), ld8(panel + kFramed)};
+    if (g_frame.card < 0) return st8(panel + kFramed, 0);
+    st32(panel + kAt, g_frame.card);
+    st32(panel + kMode, 0);
+}
+
+void put_frame_back(uint32_t panel) {
+    const Moved moved = std::exchange(g_moved, {});
+    if (panel != moved.panel) return;
+    st32(panel + kAt, moved.at);
+    st32(panel + kMode, moved.mode);
+    st8(panel + kFramed, moved.framed);
 }
 
 void set_listener(void (*changed)(const Shown& shown)) { g_listener = changed; }

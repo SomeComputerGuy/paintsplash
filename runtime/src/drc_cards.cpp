@@ -10,6 +10,7 @@
 #include "drc_shapes.h"
 #include "drc_talk.h"
 #include "drc_turn.h"
+#include "menu_pad.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -217,6 +218,10 @@ HLE(drc_cards, Pose) {
     c->r[3] = ld32(c->r[31] + 0x7C);
     drc_lists::pose(c->r[31]);
 }
+
+HLE(drc_cards, MoveFrame) { menu_pad::move_frame(c->r[31]); }
+
+HLE(drc_cards, PutFrameBack) { menu_pad::put_frame_back(c->r[31]); }
 
 HLE(drc_cards, StatusFloor) {
     static const release::Data kFloor{0x100460D4};

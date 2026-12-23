@@ -30,5 +30,7 @@ struct Shown {
 };
 
 void read(Cpu* c, input::PadState& pad);
+void move_frame(uint32_t panel);
+void put_frame_back(uint32_t panel);
 void set_listener(void (*changed)(const Shown& shown));
 }

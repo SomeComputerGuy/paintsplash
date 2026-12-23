@@ -66,6 +66,18 @@ bl import.drc_cards.RowCards
 mtlr r9
 cmpw r3, r5
 blr
+_CardViewsMoveFrame:
+mflr r9
+bl import.drc_cards.MoveFrame
+mtlr r9
+lwz r4, 0x5c(r31)
+blr
+_CardViewsPutFrameBack:
+mflr r9
+bl import.drc_cards.PutFrameBack
+mtlr r9
+lfs f31, 0x38(r1)
+blr
 [ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02630E08 = bla _CardViewsLayout
@@ -96,6 +108,8 @@ moduleMatches = 0x7467d6cf
 0x025EDD68 = bla import.drc_cards.ChoiceTouch
 0x0241B5B0 = bla import.drc_cards.Hologram
 0x0238C9B0 = bla import.drc_cards.Pose
+0x0242B5D4 = bla _CardViewsMoveFrame
+0x0242B860 = bla _CardViewsPutFrameBack
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x02630EE4 = bla _CardViewsLayout
@@ -126,6 +140,8 @@ moduleMatches = 0xca6b9a52
 0x025EDE44 = bla import.drc_cards.ChoiceTouch
 0x0241B68C = bla import.drc_cards.Hologram
 0x0238CA8C = bla import.drc_cards.Pose
+0x0242B6B0 = bla _CardViewsMoveFrame
+0x0242B93C = bla _CardViewsPutFrameBack
 )ASM";
 
 float on_swap(bool on, float width, float height);
