@@ -718,6 +718,7 @@ static bool g_scan_copied = false;
 static std::atomic<uint64_t> g_watch_swaps{0};
 static void watchdog_thread() {
     platform::set_thread_name("watchdog");
+    platform::set_background_priority(platform::thread_id(), true);
     uint64_t lastSwaps = g_watch_swaps.load();
     auto lastChange = std::chrono::steady_clock::now();
     auto nextReport = lastChange + std::chrono::seconds(3);

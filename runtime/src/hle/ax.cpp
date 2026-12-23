@@ -531,6 +531,7 @@ void output_frame(Cpu* c) {
 void frame_thread() {
     Cpu* c = threads::make_service_cpu("AX frame", 0x20000);
     platform::set_thread_name("AX frame");
+    platform::set_audio_priority();
     threads::set_service_core(g_ax_core);
     auto next = std::chrono::steady_clock::now();
     while (g_running) {

@@ -6,10 +6,12 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <utility>
 
 #ifdef __APPLE__
 #include <execinfo.h>
@@ -26,7 +28,6 @@
 #include <android/log.h>
 #include <sched.h>
 
-#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <mutex>
@@ -308,6 +309,46 @@ void set_thread_high_priority() {
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), -8);
 #endif
 }
+
+#ifdef __APPLE__
+int thread_id() { return 0; }
+void set_background_priority(int, bool) {}
+void set_game_priority() {}
+void set_audio_priority() {}
+LowPriority::LowPriority() {}
+void LowPriority::end() {}
+#else
+namespace {
+constexpr int kAudioNice = -16, kGameNice = -8, kBackgroundNice = 10;
+bool may_set_nice(int lowest) {
+    static const int least = [] {
+        rlimit limit{};
+        if (getenv("PAINTSPLASH_NO_QOS") || getrlimit(RLIMIT_NICE, &limit) != 0) return 20;
+        return limit.rlim_cur == RLIM_INFINITY ? -20 : 20 - (int)std::min<rlim_t>(limit.rlim_cur, 40);
+    }();
+    return least <= lowest;
+}
+void set_nice(int thread, int nice) { setpriority(PRIO_PROCESS, (id_t)thread, nice); }
+}
+int thread_id() { return (int)syscall(SYS_gettid); }
+void set_background_priority(int thread, bool background) {
+    if (may_set_nice(kGameNice)) set_nice(thread, background ? kBackgroundNice : kGameNice);
+}
+void set_game_priority() {
+    if (!getenv("PAINTSPLASH_NO_QOS")) set_nice(thread_id(), kGameNice);
+}
+void set_audio_priority() {
+    if (may_set_nice(kAudioNice)) set_nice(thread_id(), kAudioNice);
+}
+LowPriority::LowPriority() : before_(getpriority(PRIO_PROCESS, (id_t)thread_id())) {
+    if (before_ >= kBackgroundNice || !may_set_nice(before_)) return;
+    set_nice(thread_id(), kBackgroundNice);
+    lowered_ = true;
+}
+void LowPriority::end() {
+    if (std::exchange(lowered_, false)) set_nice(thread_id(), before_);
+}
+#endif
 
 uint64_t thread_cpu_us(pthread_t t) {
 #ifdef __APPLE__

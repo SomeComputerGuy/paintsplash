@@ -29,6 +29,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "vk_record.h"
 #include "vk_background_classify.h"
 #include "vk_compile_journal.h"
+#include "vk_compile_workers.h"
 #include "vk_pipeline_failure.h"
 #include "vk_slow_pipelines.h"
 #include "vk_spirv_cache.h"
@@ -291,65 +292,31 @@ static void atomic_max(std::atomic<uint64_t>& a, uint64_t v) {
     for (uint64_t cur = a.load(std::memory_order_relaxed); v > cur && !a.compare_exchange_weak(cur, v);) {}
 }
 namespace {
-class Workers {
-public:
-    // urgent: the game's own compile (front of the queue, timed); else background work
-    void push(std::function<void()> fn, bool urgent = false, bool inOrder = false) {
-        static std::once_flag once;
-        std::call_once(once, [this] {
-            start(compile_threads());
-        });
-        if (urgent) {
-            auto queued = std::chrono::steady_clock::now();
-            fn = [fn = std::move(fn), queued] {
-                using namespace std::chrono;
-                auto t0 = steady_clock::now();
-                fn();
-                uint64_t wait = (uint64_t)duration_cast<microseconds>(t0 - queued).count();
-                uint64_t run = (uint64_t)duration_cast<microseconds>(steady_clock::now() - t0).count();
-                g_game_jobs++;
-                g_game_wait_us += wait;
-                g_game_run_us += run;
-                atomic_max(g_game_wait_max_us, wait);
-                atomic_max(g_game_run_max_us, run);
-            };
-        }
-        std::lock_guard<std::mutex> lk(m_);
-        if (!urgent) q_.push_back(std::move(fn));
-        else if (inOrder) q_.insert(q_.begin() + (std::ptrdiff_t)urgent_, std::move(fn));
-        else q_.push_front(std::move(fn));
-        if (urgent) urgent_++;
-        cv_.notify_one();
+CompileWorkers g_workers;
+void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOrder) {
+    static std::once_flag once;
+    std::call_once(once, [] { g_workers.start(compile_threads()); });
+    if (urgent) {
+        auto queued = std::chrono::steady_clock::now();
+        fn = [fn = std::move(fn), queued] {
+            using namespace std::chrono;
+            auto t0 = steady_clock::now();
+            fn();
+            uint64_t wait = (uint64_t)duration_cast<microseconds>(t0 - queued).count();
+            uint64_t run = (uint64_t)duration_cast<microseconds>(steady_clock::now() - t0).count();
+            g_game_jobs++;
+            g_game_wait_us += wait;
+            g_game_run_us += run;
+            atomic_max(g_game_wait_max_us, wait);
+            atomic_max(g_game_run_max_us, run);
+        };
     }
-    void more() {
-        const unsigned cores = std::thread::hardware_concurrency(), want = std::min(cores > 2 ? cores - 2 : 0, 6u);
-        if (want > compile_threads()) start(want - compile_threads());
-    }
-
-private:
-    void start(unsigned n) {
-        for (unsigned i = 0; i < n; i++)
-            std::thread([this] {
-                platform::set_thread_name("shader compile");
-                for (;;) {
-                    std::function<void()> job;
-                    {
-                        std::unique_lock<std::mutex> lk(m_);
-                        cv_.wait(lk, [this] { return !q_.empty(); });
-                        job = std::move(q_.front());
-                        q_.pop_front();
-                        if (urgent_) urgent_--;
-                    }
-                    job();
-                }
-            }).detach();
-    }
-    std::mutex m_;
-    std::condition_variable cv_;
-    std::deque<std::function<void()>> q_;
-    size_t urgent_ = 0;
-};
-Workers g_workers;
+    g_workers.push(std::move(fn), what, urgent, inOrder);
+}
+void more_workers() {
+    const unsigned cores = std::thread::hardware_concurrency(), want = std::min(cores > 2 ? cores - 2 : 0, 6u);
+    if (want > compile_threads()) g_workers.more(want - compile_threads());
+}
 }  // namespace
 
 // ---------------------------------------------------------------- fetch shaders
@@ -817,10 +784,10 @@ static void compile_module(Module* m, uint64_t hash, uint64_t key, bool vertex, 
     }
     g_compiles_in_flight++;
     m->ahead = g_cache_replaying;
-    g_workers.push([m, hash, key, vertex, src = std::move(src)] {
+    push_job([m, hash, key, vertex, src = std::move(src)] {
         compile_now(m, hash, key, vertex, src);
         g_compiles_in_flight--;
-    }, !g_cache_replaying, g_slow_pipelines.on());
+    }, m, !g_cache_replaying, g_slow_pipelines.on());
 }
 
 static size_t g_modules_freed, g_modules_remade;
@@ -1959,6 +1926,7 @@ struct Pipeline {
     std::vector<uint64_t> also;             // other recipes built ahead that came out as this pipeline
     uint64_t content = 0;
     uint32_t users = 1;
+    bool ahead = false;
 };
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines;
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines_by_content;
@@ -2041,10 +2009,17 @@ static bool wait_compiled(const std::atomic<int>& st) {
 
 static bool draw_early() { return g_wait_whole && !g_building_ahead && !g_sync_shaders && g_slow_pipelines.on() && rec::enabled(); }
 static bool unfinished(const Module* m) { return m->state.load(std::memory_order_acquire) == CS_PENDING; }
+static void needed_now(bool& ahead, const void* what) {
+    if (!ahead || g_building_ahead || g_cache_replaying) return;
+    ahead = false;
+    g_workers.needed_now(what);
+}
 static bool module_usable(const Shader* s) {
+    if (s->mod && unfinished(s->mod)) needed_now(s->mod->ahead, s->mod);
     return (s->mod && !s->mod->ahead && unfinished(s->mod) && draw_early()) || wait_compiled(shader_state(s));
 }
-static bool pipeline_usable(const Pipeline* pl) {
+static bool pipeline_usable(Pipeline* pl) {
+    if (pl->status.load(std::memory_order_acquire) == CS_PENDING) needed_now(pl->ahead, pl);
     return (pl->status.load(std::memory_order_acquire) == CS_PENDING && draw_early()) || wait_compiled(pl->status);
 }
 static double g_recording_waited_ms;
@@ -2550,7 +2525,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
         g_t_pipeline_us += (uint64_t)took;
         if (g_slow_pipelines.add(took / 1000.0f)) {
-            g_workers.more();
+            more_workers();
             LOG("[gfx] this driver takes %.0f ms for a new pipeline: draws no longer wait for theirs one by one", g_slow_pipelines.average());
         }
         if (r != VK_SUCCESS) LOG("[gfx] pipeline creation failed: VkResult %d", (int)r);
@@ -2567,10 +2542,11 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         return pl->status == CS_READY ? pl : nullptr;
     }
     g_compiles_in_flight++;
-    g_workers.push([build] {
+    pl->ahead = g_cache_replaying;
+    push_job([build] {
         build();
         g_compiles_in_flight--;
-    }, !g_cache_replaying, g_slow_pipelines.on());
+    }, pl, !g_cache_replaying, g_slow_pipelines.on());
     return pipeline_usable(pl) ? pl : nullptr;
 }
 
@@ -4353,7 +4329,10 @@ static void shader_use_save() {
         at += 12;
     }
     g_use_writing = true;
-    std::thread(shader_use_write, std::move(data), g_use_path).detach();
+    std::thread([](std::vector<uint8_t> file, std::string path) {
+        platform::LowPriority low;
+        shader_use_write(std::move(file), std::move(path));
+    }, std::move(data), g_use_path).detach();
     LOG("[gfx] shader cache: %zu variants used this session, %zu in the last %u sessions", g_used_keys.size(), g_use.size(),
         cache_keep_sessions());
 }

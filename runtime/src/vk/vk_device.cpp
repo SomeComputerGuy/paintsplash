@@ -967,6 +967,7 @@ static void save_pipeline_cache_work() {
         data.resize(n);
         if (!compatible_pipeline_cache(data)) return;
     }
+    platform::LowPriority low;
     std::string path = pipeline_cache_path(), tmp = path + ".tmp";
     std::vector<uint8_t> packed = pack_pipeline_cache(data);
     if (FILE* f = fopen(tmp.c_str(), "wb")) {

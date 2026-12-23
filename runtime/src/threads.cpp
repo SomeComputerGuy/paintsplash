@@ -1058,7 +1058,7 @@ Cpu* make_service_cpu(const char* name, uint32_t stack_size) {
     ht->initialized.store(true, std::memory_order_release);
     ht->wait_kind = W_SERVICE;
     ht->wst.store(kParked);  // idle until service_begin
-    platform::set_thread_high_priority();
+    platform::set_game_priority();
     return &ht->cpu;
 }
 }  // namespace threads

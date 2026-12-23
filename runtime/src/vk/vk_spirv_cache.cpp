@@ -13,6 +13,7 @@
 #include <zlib.h>
 
 #include "runtime.h"
+#include "../platform.h"
 #include "vk_background_checkpoint.h"
 #include "vk_spirv_precision.h"
 
@@ -184,6 +185,7 @@ void save_work() {
         for (auto& [k, v] : g_pending) fresh.push_back({k, v});
     }
     if (fresh.empty()) return;
+    platform::LowPriority low;
     std::vector<std::vector<uint8_t>> packed;
     std::vector<uint32_t> wordCounts;
     std::vector<spirv_cache::Rec> records;
@@ -251,6 +253,7 @@ void save_work() {
     std::vector<spirv_cache::Loc> mods;
     std::vector<spirv_cache::Rec> recs;
     if (!spirv_cache::parse(bytes, g_fp, mods, recs)) return;
+    low.end();
     if (!install_index(std::move(mods), std::move(recs))) return;
     std::lock_guard lk(g_m);
     for (uint64_t key : savedKeys) g_pending.erase(key);

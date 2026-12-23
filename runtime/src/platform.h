@@ -12,6 +12,22 @@ namespace platform {
 void set_thread_name(const char* name);
 void set_thread_high_priority();
 void prefer_big_cores(bool game);
+int thread_id();
+void set_background_priority(int thread, bool background);
+void set_game_priority();
+void set_audio_priority();
+class LowPriority {
+public:
+    LowPriority();
+    ~LowPriority() { end(); }
+    LowPriority(const LowPriority&) = delete;
+    LowPriority& operator=(const LowPriority&) = delete;
+    void end();
+
+private:
+    int before_ = 0;
+    bool lowered_ = false;
+};
 // once per frame shown (render thread): reports the frame's CPU work of the game, render and present
 // threads to Android's performance hint session (no-op elsewhere); framesPerStep: frames shown per
 // 30 Hz game step (frame interpolation: 2 at 60 fps), which divides the target

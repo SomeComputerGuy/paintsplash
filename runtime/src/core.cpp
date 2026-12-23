@@ -46,6 +46,7 @@ static void ring_put(const char* s, size_t n) {
     g_log_next++;
 }
 static void log_write_records(const std::string& rec) {
+    platform::LowPriority low;
     logq::Queue::each(rec, [](const char* s, size_t n) {
         if (n == strlen(s)) platform::log_line(s);
         else platform::log_line(std::string(s, n).c_str());
