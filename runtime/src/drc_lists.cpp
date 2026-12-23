@@ -20,8 +20,8 @@ constexpr Pose kCoverMiddle[] = {{"l_BtnMenu", {0, -0.5f}}};
 constexpr Drawing kShopSheets[] = {{"Bg__MtBg", list_layout::shop_paper}, {"ListBg__MtList", list_layout::shop_board}, {"ListBg2__MtList", list_layout::shop_board}};
 constexpr Drawing kCoverSheets[] = {{"Cover__MtCover", list_layout::cover}, {"Cover1__MtCover1", list_layout::cover_edge}, {"Cover2__MtCover2", list_layout::cover_edge}};
 constexpr Drawing kButton[] = {{"pBtn__MtBtn", list_layout::button}, {"Sdw__MtSdw", list_layout::button}};
-constexpr Pose kThing[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_Icon", {19, 3}, {1.5f, 1.5f}},
-                           {"InfoGrop", {-20, 18}}, {"l_Price", {0, 0}, {1.4f, 1.4f}}, {"SRTBar", {44, -14}}, {"pTxt", {34, 2}, {1.12f, 1.12f}}};
+constexpr Pose kThing[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5f, 1.5f}}, {"l_Icon", {15, 3}, {1.4f, 1.4f}},
+                           {"InfoGrop", {-20, 18}}, {"l_Price", {0, 0}, {1.4f, 1.4f}}, {"SRTBar", {44, -14}}, {"pTxt", {38, 2}}};
 
 constexpr Drawing kSellingSheets[] = {{"PnlBg__MtBg", list_layout::selling_paper}};
 
