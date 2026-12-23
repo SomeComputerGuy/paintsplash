@@ -1,0 +1,279 @@
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+
+#include "../cut_top.h"
+#include "../game_state.h"
+#include "../input.h"
+#include "../one_picture.h"
+#include "../runtime.h"
+#include "../vk/native_window.h"
+#include "../vk/vk_window.h"
+#include "desktop.h"
+
+struct ANativeWindow {
+    SDL_Window* sdl = nullptr;
+    std::atomic<int> width{0}, height{0};
+};
+int32_t ANativeWindow_getWidth(ANativeWindow* w) { return w->width; }
+int32_t ANativeWindow_getHeight(ANativeWindow* w) { return w->height; }
+
+namespace gfx::native_window {
+
+const char* vulkan_library() { return "libvulkan.so.1"; }
+
+std::vector<const char*> instance_extensions() {
+    Uint32 n = 0;
+    const char* const* names = SDL_Vulkan_GetInstanceExtensions(&n);
+    if (!names) fatal("no Vulkan window: %s", SDL_GetError());
+    return {names, names + n};
+}
+
+VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
+    if (SDL_Vulkan_CreateSurface(window->sdl, instance, nullptr, surface)) return VK_SUCCESS;
+    LOG("[window] no Vulkan surface: %s", SDL_GetError());
+    return VK_ERROR_INITIALIZATION_FAILED;
+}
+
+VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR& caps) {
+    if (caps.currentExtent.width != UINT32_MAX) return caps.currentExtent;
+    return {std::clamp((uint32_t)window->width.load(), caps.minImageExtent.width, caps.maxImageExtent.width),
+            std::clamp((uint32_t)window->height.load(), caps.minImageExtent.height, caps.maxImageExtent.height)};
+}
+
+}  // namespace gfx::native_window
+
+namespace desktop::windows {
+namespace {
+
+constexpr Uint64 kSizeSettles = 250, kPointerRests = 3000;
+constexpr int kPadWidth = 854, kPadHeight = 480;
+
+ANativeWindow g_game, g_pad;
+Options g_options;
+bool g_shown = false, g_pad_picture = false;
+std::atomic<uint32_t> g_state{0};
+Uint32 g_state_event = 0;
+Uint64 g_resized = 0, g_pointer_moved = 0;
+SDL_Window* g_touching = nullptr;
+
+SDL_WindowFlags flags() {
+    const bool hidden = strcmp(SDL_GetCurrentVideoDriver(), "wayland") != 0;
+    return SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden && !g_shown ? SDL_WINDOW_HIDDEN : 0);
+}
+
+void read_size(ANativeWindow& w) {
+    int width = 0, height = 0;
+    SDL_GetWindowSizeInPixels(w.sdl, &width, &height);
+    w.width = width;
+    w.height = height;
+}
+
+SDL_DisplayID display_for(int window) {
+    int n = 0;
+    SDL_DisplayID* all = SDL_GetDisplays(&n);
+    const SDL_DisplayID d = all && n > 0 ? all[std::min(window, n - 1)] : 0;
+    SDL_free(all);
+    return d;
+}
+
+int displays() {
+    int n = 0;
+    SDL_free(SDL_GetDisplays(&n));
+    return n;
+}
+
+bool create(ANativeWindow& w, const char* title, int width, int height, int number) {
+    w.sdl = SDL_CreateWindow(title, width, height, flags());
+    if (!w.sdl) {
+        LOG("[window] cannot open a window: %s", SDL_GetError());
+        return false;
+    }
+    if (number < displays()) {
+        const int at = SDL_WINDOWPOS_CENTERED_DISPLAY(display_for(number));
+        SDL_SetWindowPosition(w.sdl, at, at);
+        if (g_options.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
+    }
+    read_size(w);
+    return true;
+}
+
+void layout() {
+    const uint32_t state = g_state;
+    const bool off_tv = state & game_state::kOffTv;
+    g_pad_picture = off_tv || (g_options.count == 1 && (state & (game_state::kMenu | game_state::kChoosing | game_state::kCutout)));
+    const gfx::ScreenRect whole{0, 0, (float)g_game.width, (float)g_game.height}, none{0, 0, -1, -1};
+    gfx::set_layout(g_pad_picture ? none : whole, g_pad_picture ? whole : gfx::ScreenRect{}, g_pad_picture, off_tv);
+}
+
+void state_changed(uint32_t state) {
+    g_state = state;
+    SDL_Event e{};
+    e.type = g_state_event;
+    SDL_PushEvent(&e);
+}
+
+void send_physical() {
+    gfx::set_tv_physical(g_game.width, g_game.height);
+    if (g_options.count == 1) gfx::set_drc_physical(g_game.width, g_game.height);
+    else gfx::set_drc_physical(g_pad.sdl ? g_pad.width.load() : kPadWidth, g_pad.sdl ? g_pad.height.load() : kPadHeight);
+}
+
+void resized(ANativeWindow& w) {
+    read_size(w);
+    g_resized = SDL_GetTicks();
+    if (&w == &g_game) gfx::set_window(&w);
+    else gfx::set_drc_window(&w);
+    layout();
+}
+
+ANativeWindow* window_of(SDL_WindowID id) {
+    if (g_game.sdl && SDL_GetWindowID(g_game.sdl) == id) return &g_game;
+    if (g_pad.sdl && SDL_GetWindowID(g_pad.sdl) == id) return &g_pad;
+    return nullptr;
+}
+
+bool pad_point(const ANativeWindow& w, float x, float y, float& u, float& v) {
+    const float density = SDL_GetWindowPixelDensity(w.sdl), W = w.width, H = w.height, a = gfx::drc_picture_aspect();
+    if (W <= 0 || H <= 0 || a <= 0) return false;
+    const float width = std::min(W, H * a), height = width / a;
+    u = (x * density - (W - width) / 2) / width;
+    v = (y * density - (H - height) / 2) / height;
+    const bool inside = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    u = std::clamp(u, 0.0f, 1.0f);
+    v = std::clamp(v, 0.0f, 1.0f);
+    return inside;
+}
+
+void release_touch() {
+    if (!g_touching) return;
+    g_touching = nullptr;
+    input::set_touch(false, 0, 0);
+}
+
+void mouse(SDL_WindowID id, float x, float y, int down) {
+    ANativeWindow* w = window_of(id);
+    if (!w || (w == &g_game && !g_pad_picture)) return release_touch();
+    float u, v;
+    const bool inside = pad_point(*w, x, y, u, v);
+    if (down > 0 && inside) g_touching = w->sdl;
+    if (g_touching != w->sdl) return;
+    if (down == 0) g_touching = nullptr;
+    input::set_touch(down != 0, u, v);
+}
+
+void toggle_fullscreen(SDL_WindowID id) {
+    if (ANativeWindow* w = window_of(id)) SDL_SetWindowFullscreen(w->sdl, !(SDL_GetWindowFlags(w->sdl) & SDL_WINDOW_FULLSCREEN));
+}
+
+void open_pad_window() {
+    if (!create(g_pad, "Paint Splash - GamePad", kPadWidth, kPadHeight, 1)) {
+        g_options.count = 1;
+        return;
+    }
+    gfx::set_drc_window(&g_pad);
+}
+
+void options_for_count() {
+    one_picture::want(g_options.count == 1);
+    cut_top::want(g_options.count == 2);
+}
+
+}  // namespace
+
+bool open(const Options& options) {
+    g_options = options;
+    g_state_event = SDL_RegisterEvents(1);
+    if (!create(g_game, "Paint Splash", options.width, options.height, 0)) return false;
+    gfx::set_window(&g_game);
+    options_for_count();
+    send_physical();
+    layout();
+    game_state::set_listener(state_changed);
+    return true;
+}
+
+void set_count(int count) {
+    if (count == g_options.count) return;
+    release_touch();
+    g_options.count = count;
+    if (count == 2 && g_shown) {
+        open_pad_window();
+    } else if (g_pad.sdl) {
+        gfx::set_drc_window(nullptr);
+        SDL_DestroyWindow(g_pad.sdl);
+        g_pad.sdl = nullptr;
+    }
+    options_for_count();
+    send_physical();
+    layout();
+}
+
+void show() {
+    g_shown = true;
+    SDL_ShowWindow(g_game.sdl);
+    if (g_options.count == 2) open_pad_window();
+    send_physical();
+    g_pointer_moved = SDL_GetTicks();
+}
+
+bool shown() { return g_shown; }
+
+void close() {
+    game_state::set_listener(nullptr);
+    gfx::set_drc_window(nullptr);
+    gfx::set_window(nullptr);
+    if (g_pad.sdl) SDL_DestroyWindow(g_pad.sdl);
+    if (g_game.sdl) SDL_DestroyWindow(g_game.sdl);
+    g_pad.sdl = g_game.sdl = nullptr;
+}
+
+bool event(const SDL_Event& e) {
+    if (e.type == g_state_event) {
+        layout();
+        return true;
+    }
+    switch (e.type) {
+    case SDL_EVENT_QUIT: return false;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+        if (window_of(e.window.windowID) == &g_pad) {
+            set_count(1);
+            return true;
+        }
+        return window_of(e.window.windowID) != &g_game;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        if (ANativeWindow* w = window_of(e.window.windowID)) resized(*w);
+        return true;
+    case SDL_EVENT_WINDOW_FOCUS_LOST: release_touch(); return true;
+    case SDL_EVENT_MOUSE_MOTION:
+        g_pointer_moved = SDL_GetTicks();
+        SDL_ShowCursor();
+        if (g_touching) mouse(e.motion.windowID, e.motion.x, e.motion.y, -1);
+        return true;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (e.button.button == SDL_BUTTON_LEFT) mouse(e.button.windowID, e.button.x, e.button.y, e.button.down);
+        return true;
+    case SDL_EVENT_KEY_DOWN:
+        if (e.key.repeat) return true;
+        if (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) toggle_fullscreen(e.key.windowID);
+        else if (e.key.scancode == SDL_SCANCODE_F10) set_count(g_options.count == 1 ? 2 : 1);
+        return true;
+    default: return true;
+    }
+}
+
+void tick() {
+    const Uint64 now = SDL_GetTicks();
+    if (g_resized && now - g_resized >= kSizeSettles) {
+        g_resized = 0;
+        send_physical();
+    }
+    if (g_shown && now - g_pointer_moved >= kPointerRests && !g_touching) SDL_HideCursor();
+}
+
+}  // namespace desktop::windows
