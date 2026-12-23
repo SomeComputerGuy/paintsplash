@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
@@ -50,7 +51,7 @@ std::string narrow(const wchar_t* s) {
     return out;
 }
 
-int error_number(DWORD e = GetLastError()) {
+int error_number(DWORD e) {
     switch (e) {
     case ERROR_FILE_NOT_FOUND: case ERROR_PATH_NOT_FOUND: case ERROR_INVALID_NAME: case ERROR_BAD_NETPATH: return ENOENT;
     case ERROR_ALREADY_EXISTS: case ERROR_FILE_EXISTS: return EEXIST;
@@ -61,9 +62,20 @@ int error_number(DWORD e = GetLastError()) {
     }
 }
 
-int failed() {
-    errno = error_number();
+int failed(DWORD e = GetLastError()) {
+    errno = error_number(e);
     return -1;
+}
+
+template <class Try>
+DWORD until_free(bool denied_too, Try attempt) {
+    constexpr DWORD kPatience = 2000;
+    for (DWORD waited = 0, pause = 5;; pause = std::min<DWORD>(pause * 2, 100)) {
+        const DWORD e = attempt();
+        if ((e != ERROR_SHARING_VIOLATION && !(denied_too && e == ERROR_ACCESS_DENIED)) || waited >= kPatience) return e;
+        Sleep(pause);
+        waited += pause;
+    }
 }
 
 uint64_t ticks(FILETIME t) { return (uint64_t)t.dwHighDateTime << 32 | t.dwLowDateTime; }
@@ -191,8 +203,12 @@ int __wrap_open(const char* path, int flags, ...) {
     const DWORD access = kind == O_RDONLY ? GENERIC_READ : kind == O_WRONLY ? GENERIC_WRITE : GENERIC_READ | GENERIC_WRITE;
     const DWORD how = (flags & O_CREAT) ? (flags & O_EXCL) ? CREATE_NEW : (flags & O_TRUNC) ? CREATE_ALWAYS : OPEN_ALWAYS : (flags & O_TRUNC) ? TRUNCATE_EXISTING : OPEN_EXISTING;
     SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, FALSE};
-    const HANDLE h = CreateFileW(wide(path).c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, &inherit, how, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return failed();
+    HANDLE h = INVALID_HANDLE_VALUE;
+    const DWORD e = until_free(false, [&, name = wide(path)] {
+        h = CreateFileW(name.c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, &inherit, how, FILE_ATTRIBUTE_NORMAL, nullptr);
+        return h == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+    });
+    if (e) return failed(e);
     const int fd = _open_osfhandle((intptr_t)h, (flags & (O_APPEND | O_RDONLY)) | _O_BINARY | _O_NOINHERIT);
     if (fd < 0) CloseHandle(h);
     return fd;
@@ -209,12 +225,11 @@ FILE* __wrap_fopen(const char* path, const char* mode) {
     return f;
 }
 
-int __wrap_rename(const char* from, const char* to) {
-    const std::wstring a = wide(from), b = wide(to);
-    const HANDLE h = CreateFileW(a.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return failed();
+static DWORD rename_once(const std::wstring& from, const std::wstring& to) {
+    const HANDLE h = CreateFileW(from.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return GetLastError();
     wchar_t full[32768];
-    const DWORD n = GetFullPathNameW(b.c_str(), 32768, full, nullptr);
+    const DWORD n = GetFullPathNameW(to.c_str(), 32768, full, nullptr);
     std::vector<char> room(sizeof(FILE_RENAME_INFO) + (n + 1) * sizeof(wchar_t));
     auto* info = (FILE_RENAME_INFO*)room.data();
     constexpr DWORD kReplace = 1, kPosix = 2;
@@ -223,7 +238,26 @@ int __wrap_rename(const char* from, const char* to) {
     memcpy(info->FileName, full, (n + 1) * sizeof(wchar_t));
     const bool done = n && SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)22, info, (DWORD)room.size());
     CloseHandle(h);
-    return done || MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : failed();
+    return done || MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : GetLastError();
+}
+
+int __wrap_rename(const char* from, const char* to) {
+    const std::wstring a = wide(from), b = wide(to);
+    const DWORD e = until_free(true, [&] { return rename_once(a, b); });
+    return e ? failed(e) : 0;
+}
+
+void __real__ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code* error);
+
+void __wrap__ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code* error) {
+    std::error_code e;
+    until_free(true, [&] {
+        e.clear();
+        __real__ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE(from, to, &e);
+        return e == std::errc::permission_denied ? ERROR_ACCESS_DENIED : ERROR_SUCCESS;
+    });
+    if (error) *error = e;
+    else if (e) throw std::filesystem::filesystem_error("rename", from, to, e);
 }
 
 int __real__ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec(void** condition, void** mutex, timespec* until);

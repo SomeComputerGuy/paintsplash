@@ -1,5 +1,6 @@
 #include <windows.h>
 
+#include <cerrno>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +10,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "crash_info.h"
@@ -246,9 +248,53 @@ struct Counted {
     ~Counted() { n++; }
 };
 
+std::string read_text(const std::string& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+void write_text(const std::string& file, const char* text) { std::ofstream(file, std::ios::binary) << text; }
+
+template <class Work>
+bool while_held(const std::string& file, DWORD share, Work work) {
+    const HANDLE h = CreateFileA(file.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    std::thread end([h] {
+        Sleep(400);
+        CloseHandle(h);
+    });
+    const bool ok = work();
+    end.join();
+    return ok && h != INVALID_HANDLE_VALUE;
+}
+
+void file_tests(const std::string& folder) {
+    const std::string saved = folder + "/data00.bin", part = saved + ".part1", in = folder + "/held", out = folder + "/moved";
+    const auto put = [&] { return rename(part.c_str(), saved.c_str()) == 0; };
+    write_text(saved, "old"), write_text(part, "new");
+    check("a save replaces one another program holds for a moment", while_held(saved, FILE_SHARE_READ | FILE_SHARE_WRITE, put) && read_text(saved) == "new");
+    write_text(part, "newer");
+    check("a save another program holds for a moment gets its name", while_held(part, FILE_SHARE_READ | FILE_SHARE_WRITE, put) && read_text(saved) == "newer");
+    check("a save another program holds alone for a moment is read", while_held(saved, 0, [&] { return read_text(saved) == "newer"; }));
+    std::error_code e;
+    write_text(part, "newest");
+    check("settings replace a file another program holds for a moment", while_held(saved, FILE_SHARE_READ | FILE_SHARE_WRITE, [&] {
+        fs::rename(part, saved, e);
+        return !e;
+    }) && read_text(saved) == "newest");
+    fs::create_directories(in);
+    write_text(in + "/file", "x");
+    check("a folder with a file another program holds for a moment gets its name", while_held(in + "/file", FILE_SHARE_READ | FILE_SHARE_WRITE, [&] {
+        fs::rename(in, out, e);
+        return !e;
+    }) && read_text(out + "/file") == "x");
+    const ULONGLONG start = GetTickCount64();
+    fs::rename(in, out, e);
+    check("a missing file is reported at once", e && rename(part.c_str(), saved.c_str()) != 0 && errno == ENOENT && GetTickCount64() - start < 1000);
+}
+
 int tests(const char* self, const std::string& folder) {
     check("SHA-256", gameid::sha256_hex((const uint8_t*)"abc", 3) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     fs::create_directories(folder + "/game/code");
+    file_tests(folder);
     std::ofstream(folder + "/game/code/main.rpx", std::ios::binary) << test_program();
     const std::string key = recomp::code_cache_key(folder + "/game/code/main.rpx");
     std::vector<std::string> objects;

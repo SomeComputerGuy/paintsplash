@@ -16,6 +16,7 @@ function(windows_program target)
   target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${src}/posix.h>")
   target_compile_definitions(${target} PRIVATE _FILE_OFFSET_BITS=64 _WIN32_WINNT=0x0A00 _POSIX_THREAD_SAFE_FUNCTIONS=200112L WIN32_LEAN_AND_MEAN NOMINMAX)
   target_link_options(${target} PRIVATE -static "-Wl,--stack,67108864" "-Wl,--wrap=open" "-Wl,--wrap=fopen" "-Wl,--wrap=rename"
+                      "-Wl,--wrap=_ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE"
                       "-Wl,--wrap=_ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec"
                       "-Wl,--wrap=_ZNSt3__111this_thread9sleep_forERKNS_6chrono8durationIxNS_5ratioILx1ELx1000000000EEEEE")
   target_link_libraries(${target} PRIVATE ${LLVM_MINGW}/${WINDOWS_ARCH}-w64-mingw32/lib/binmode.o avrt psapi ws2_32 ntdll winpthread)
