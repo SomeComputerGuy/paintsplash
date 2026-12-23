@@ -10,12 +10,21 @@ set(ZLIB_INCLUDE_DIR ${zlib_SOURCE_DIR} CACHE PATH "" FORCE)
 set(ZLIB_LIBRARY zlib_static CACHE STRING "" FORCE)
 set(POSIX_REGEX_LIB NONE CACHE STRING "" FORCE)
 
-function(paintsplash_windows target)
+function(windows_program target)
   set(src ${CMAKE_SOURCE_DIR}/runtime/src/windows)
-  set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME PaintSplash)
   target_include_directories(${target} PRIVATE ${src})
   target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${src}/posix.h>")
   target_compile_definitions(${target} PRIVATE _FILE_OFFSET_BITS=64 _WIN32_WINNT=0x0A00 _POSIX_THREAD_SAFE_FUNCTIONS=200112L WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_link_options(${target} PRIVATE -static "-Wl,--stack,67108864" "-Wl,--wrap=open" "-Wl,--wrap=fopen" "-Wl,--wrap=rename"
+                      "-Wl,--wrap=_ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec"
+                      "-Wl,--wrap=_ZNSt3__111this_thread9sleep_forERKNS_6chrono8durationIxNS_5ratioILx1ELx1000000000EEEEE")
+  target_link_libraries(${target} PRIVATE ${LLVM_MINGW}/${WINDOWS_ARCH}-w64-mingw32/lib/binmode.o avrt psapi ws2_32 ntdll winpthread)
+endfunction()
+
+function(paintsplash_windows target)
+  windows_program(${target})
+  set(src ${CMAKE_SOURCE_DIR}/runtime/src/windows)
+  set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME PaintSplash)
 
   set(exports ${CMAKE_BINARY_DIR}/exports)
   file(GENERATE OUTPUT ${exports}.rsp CONTENT "$<JOIN:$<TARGET_OBJECTS:${target}>,\n>\n")
@@ -67,8 +76,5 @@ END
   endif()
   target_sources(${target} PRIVATE ${CMAKE_BINARY_DIR}/paintsplash.rc)
 
-  target_link_options(${target} PRIVATE ${exports}.def -static "-Wl,--stack,67108864" "-Wl,--build-id" "-Wl,--wrap=open" "-Wl,--wrap=fopen" "-Wl,--wrap=rename"
-                      "-Wl,--wrap=_ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec"
-                      "-Wl,--wrap=_ZNSt3__111this_thread9sleep_forERKNS_6chrono8durationIxNS_5ratioILx1ELx1000000000EEEEE")
-  target_link_libraries(${target} PRIVATE ${LLVM_MINGW}/x86_64-w64-mingw32/lib/binmode.o avrt psapi ws2_32 ntdll winpthread)
+  target_link_options(${target} PRIVATE ${exports}.def "-Wl,--build-id")
 endfunction()

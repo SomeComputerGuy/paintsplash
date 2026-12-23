@@ -63,7 +63,7 @@ else()
   set(PAINTSPLASH_RECOMP_TARGET aarch64)
 endif()
 if(WIN32)
-  set(ZLIB_LICENSE "zlib|Zlib|${zlib_SOURCE_DIR}/LICENSE" "mingw-w64 runtime (with winpthreads)|MIT and others|${LLVM_MINGW}/x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt")
+  set(ZLIB_LICENSE "zlib|Zlib|${zlib_SOURCE_DIR}/LICENSE" "mingw-w64 runtime (with winpthreads)|MIT and others|${LLVM_MINGW}/${WINDOWS_ARCH}-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt")
 endif()
 set(LIC_PARTS
   "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
