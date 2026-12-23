@@ -80,7 +80,7 @@ enum class Kind { Other, Parts, TopBar, Cursor, Whole, Shapes, Page };
 Kind kind_of(uint32_t layout) {
     static const struct { const char* file; Kind kind; } kFiles[] = {
         {"Fld/PanelLayoutDRC.bfres", Kind::Parts}, {"Fld/Tab.bfres", Kind::TopBar}, {"Btl/CurPnl.bfres", Kind::Cursor},
-        {"Town/ShopLayoutDrc.bfres", Kind::Parts}, {"Town/CurSell.bfres", Kind::Cursor},
+        {"Town/ShopLayoutDrc.bfres", Kind::Parts}, {"Paperyze/PnlLayoutDrc.bfres", Kind::Parts}, {"Town/CurSell.bfres", Kind::Cursor},
         {"Btl/LayoutDrc.bfres", Kind::Parts}, {"Btl/AC.bfres", Kind::Shapes},
         {"Btl/WarningEff.bfres", Kind::Shapes}, {"Btl/WarningKMK.bfres", Kind::Shapes}, {"Btl/WarningSand.bfres", Kind::Shapes},
         {"Fld/StatusBg.bfres", Kind::Page}, {"Fld/ItemBg.bfres", Kind::Page}, {"Fld/BtnItemList.bfres", Kind::Page},
@@ -98,6 +98,7 @@ struct Window {
     float size, right;
 };
 constexpr Window kWindow{1.4f, 435}, kPortraitLetter{1.25f, 572};
+constexpr float kFoldedAway = 0.01f;
 constexpr char kLetter[] = "WdwLetter";
 
 Scale part_scale(uint32_t node) {
@@ -209,6 +210,7 @@ HLE(drc_cards, Part) {
     Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from)
              : !strcmp(name, "l_DeleteIcon") ? card_layout::below_top_bar(scale, from) : card_layout::place(scale, from);
     if (!strcmp(name, "l_PnlSpace")) scale = card_layout::table(scale, to);
+    if (std::hypot(ldf32(matrix + 0x10), ldf32(matrix + 0x14), ldf32(matrix + 0x18)) < kFoldedAway) scale.y = 0;
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);
@@ -217,6 +219,17 @@ HLE(drc_cards, Part) {
 HLE(drc_cards, Pose) {
     c->r[3] = ld32(c->r[31] + 0x7C);
     drc_lists::pose(c->r[31]);
+}
+
+HLE(drc_cards, TvPicture) {
+    stf32(c->r[10] + 16, 1);
+    const uint32_t name = ld32(c->r[31] + 0x17C);
+    if (!g_active || !ok(name) || strcmp(text(name), "camera_menu_drc_2d")) return;
+    for (uint32_t i = 0; i < 4; i++) {
+        const uint32_t at = c->r[27] + 24 * i + 16;
+        stf32(at, 0.5f + (ldf32(at) - 0.5f) * g_part.y);
+        stf32(at + 4, 0.5f + (ldf32(at + 4) - 0.5f) * g_part.x);
+    }
 }
 
 HLE(drc_cards, MoveFrame) { menu_pad::move_frame(c->r[31]); }

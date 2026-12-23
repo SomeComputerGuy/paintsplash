@@ -108,6 +108,7 @@ moduleMatches = 0x7467d6cf
 0x025EDD68 = bla import.drc_cards.ChoiceTouch
 0x0241B5B0 = bla import.drc_cards.Hologram
 0x0238C9B0 = bla import.drc_cards.Pose
+0x02635964 = bla import.drc_cards.TvPicture
 0x0242B5D4 = bla _CardViewsMoveFrame
 0x0242B860 = bla _CardViewsPutFrameBack
 [ColorSplashEUv0]
@@ -140,6 +141,7 @@ moduleMatches = 0xca6b9a52
 0x025EDE44 = bla import.drc_cards.ChoiceTouch
 0x0241B68C = bla import.drc_cards.Hologram
 0x0238CA8C = bla import.drc_cards.Pose
+0x02635A40 = bla import.drc_cards.TvPicture
 0x0242B6B0 = bla _CardViewsMoveFrame
 0x0242B93C = bla _CardViewsPutFrameBack
 )ASM";

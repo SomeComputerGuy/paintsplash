@@ -32,7 +32,7 @@ constexpr Pose kArtRow[] = {{"a_", {0, 3}, {1, 1.5f}}, {"Question", {0, 3}, {1.5
 constexpr Drawing kSellingSheets[] = {{"PnlBg__MtBg", list_layout::selling_paper}};
 
 enum Slot { kPageSlots = 0, kRowSlots = 4, kCoverSlots = 8 };
-enum class Kind { Page, Row, Cursor, Guide, Cover, Backdrop, CardTable };
+enum class Kind { Page, Row, Cursor, Guide, Cover, Backdrop };
 
 struct File {
     const char* name;
@@ -44,10 +44,10 @@ struct File {
     const char* sheet = nullptr;
 };
 constexpr float kSheetClosed = -820;
-constexpr uint32_t kFlags = 0x84, kHidden = 8;
 constexpr File kFiles[] = {
     {"Town/TwistLayoutDRC.", Kind::Page, 0, kPageSlots, kShopSheets, kMiddle},
     {"Town/ShopLayoutDrc.", Kind::Backdrop, 0, kPageSlots, kSellingSheets, {}},
+    {"Paperyze/PnlLayoutDrc.", Kind::Backdrop, 0, kPageSlots, {}, {}},
     {"Town/CardLayout.", Kind::Page, 0, kPageSlots, kGallerySheets, kMiddle},
     {"Town/EnemyCardLayout.", Kind::Page, 0, kPageSlots, kGallerySheets, kMiddle},
     {"Town/ROBJLayout.", Kind::Page, 0, kPageSlots, kGallerySheets, kMiddle},
@@ -58,7 +58,6 @@ constexpr File kFiles[] = {
     {"Town/BtnSndMapList.", Kind::Row, list_layout::kGalleryList, kRowSlots + 2, kButton, kSongsRow},
     {"Town/BtnArtList.", Kind::Row, list_layout::kGalleryList, kRowSlots, kButton, kArtRow},
     {"Town/BtnTwistList.", Kind::Row, list_layout::kShopList, kRowSlots, kButton, kThing},
-    {"Paperyze/PnlLayoutDrc.", Kind::CardTable, 0, 0, {}, {}},
     {"Town/WarpCur.", Kind::Cursor, 0, 0, {}, {}},
     {"Cmn/TxtLookGuide.", Kind::Guide, 0, 0, {}, {}},
     {"Cmn/DrcCover.", Kind::Cover, 0, kCoverSlots, kCoverSheets, kCoverMiddle}};
@@ -72,7 +71,7 @@ struct Posed {
 constexpr int kOld = 3;
 std::array<Posed, 3> g_rows{};
 size_t g_next = 0;
-bool g_shown = false, g_open = false, g_table = false;
+bool g_shown = false, g_open = false;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
@@ -90,10 +89,6 @@ float grown(Scale part) { return (list_layout::size(part) - 1) / (list_layout::k
 void place(uint32_t layout, uint32_t model, uint32_t matrix, Scale part) {
     const File* file = file_of(layout);
     if (!file) return;
-    if (file->kind == Kind::CardTable) {
-        g_table |= !(ld8(model + kFlags) & kHidden);
-        return;
-    }
     if (file->kind == Kind::Page || file->kind == Kind::Backdrop) g_shown = true;
     if (!(part.y < 1)) part = {};
     const bool row = file->kind == Kind::Row;
@@ -122,8 +117,8 @@ void pose(uint32_t model) {
 }
 
 bool shown() {
-    g_open = g_shown && !g_table;
-    g_shown = g_table = false;
+    g_open = g_shown;
+    g_shown = false;
     for (Posed& r : g_rows)
         if (++r.age > kOld) r = {};
     return g_open;
