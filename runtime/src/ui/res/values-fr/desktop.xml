@@ -59,6 +59,8 @@
     <string name="perf_settings">Réglages (résolution, effets)</string>
     <string name="pc_crash_text">Un journal de plantage a été enregistré. Joignez-le si vous signalez le problème sur GitHub :\n%1$s\n\n« Mode sans échec » lance le jeu d\'origine sans nos ajouts ; vos réglages reviennent au prochain lancement.</string>
     <string name="pc_safe_restart_hint">Lance cette fois le jeu d\'origine, sans génération d\'images ni mods. Vos réglages reviennent au prochain lancement.</string>
+    <string name="portable_on">Mode portable : tout est gardé dans le dossier « portable » à côté du programme.\n%1$s</string>
+    <string name="portable_read_only">Paint Splash ne peut pas écrire dans son dossier portable :\n%1$s\n\nAutorisez l\'écriture dans ce dossier ou renommez-le pour utiliser les dossiers standard.</string>
     <string name="folder_open">Ouvrir le dossier</string>
     <string name="folder_no_chooser">Le sélecteur de dossiers de votre système n\'a pas pu s\'ouvrir.</string>
     <string name="folder_not_opened">Le dossier n\'a pas pu s\'ouvrir. Ouvrez-le dans votre gestionnaire de fichiers.</string>

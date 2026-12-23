@@ -76,8 +76,9 @@ public:
             next = take(first);
         } else if (const std::string left = read_line(pending()); !left.empty()) {
             std::error_code e;
-            if (fs::exists(left, e)) next = take(left);
-            else problem_ = text("pc_not_found", {left});
+            const std::string at = places::all().found(left).string();
+            if (fs::exists(at, e)) next = take(at);
+            else problem_ = text("pc_not_found", {at});
         }
         while (next == Next::Ask) next = welcome();
         game = game_;
@@ -196,7 +197,7 @@ private:
         if (!right_game(archive)) return refuse(text("pc_wrong_game"));
         if (!archive.matches(checkpoint().string())) forget();
         fs::create_directories(work(), e);
-        std::ofstream(pending()) << fs::absolute(path, e).string() << "\n";
+        std::ofstream(pending()) << places::all().written(fs::absolute(path, e)) << "\n";
 
         const std::string look = looking().generic_string();
         fs::create_directories(look, e);

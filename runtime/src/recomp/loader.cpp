@@ -159,6 +159,20 @@ std::string hex(const uint8_t* p, size_t n) {
 
 }  // namespace
 
+std::string machine_name() {
+#ifdef _WIN32
+    std::string all = "windows ";
+#elif defined(__APPLE__)
+    std::string all = "mac ";
+#else
+    std::string all = "linux ";
+#endif
+    all += host_features();
+    uint8_t h[20];
+    disc::sha1((const uint8_t*)all.data(), all.size(), h);
+    return hex(h, 6);
+}
+
 std::string code_base_key(const std::string& rpxPath, const std::string& features) {
     std::string rpx = read_file(rpxPath);
     if (rpx.empty()) return "";

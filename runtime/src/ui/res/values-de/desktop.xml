@@ -59,6 +59,8 @@
     <string name="perf_settings">Einstellungen (Auflösung, Effekte)</string>
     <string name="pc_crash_text">Ein Absturzprotokoll wurde gespeichert. Bitte hänge es an, wenn du das Problem auf GitHub meldest:\n%1$s\n\n„Sicherer Modus“ startet das reine Spiel ohne unsere Zusätze; beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
     <string name="pc_safe_restart_hint">Startet dieses eine Mal das reine Spiel, ohne Bildgenerierung und Mods. Beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
+    <string name="portable_on">Portabler Modus: Alles liegt im Ordner „portable“ neben dem Programm.\n%1$s</string>
+    <string name="portable_read_only">Paint Splash kann nicht in seinen portablen Ordner schreiben:\n%1$s\n\nMach den Ordner beschreibbar oder benenne ihn um, um die Standardordner zu benutzen.</string>
     <string name="folder_open">Ordner öffnen</string>
     <string name="folder_no_chooser">Die Ordnerauswahl deines Systems konnte nicht geöffnet werden.</string>
     <string name="folder_not_opened">Der Ordner konnte nicht geöffnet werden. Öffne ihn in deinem Dateimanager.</string>

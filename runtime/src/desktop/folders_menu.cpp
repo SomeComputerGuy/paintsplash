@@ -108,6 +108,7 @@ void show(Kind kind) {
 
 std::vector<Row> page() {
     std::vector<Row> rows = {title("folders_title")};
+    if (!places::portable().empty()) rows.push_back({.kind = Row::Note, .label = text("portable_on", {shown(places::portable())})});
     for (int k = 0; k < folders::kKinds; k++) {
         const Kind kind = (Kind)k;
         const fs::path at = kind == Kind::Game ? fs::path(config::game_dir) : places::all().at(kind);

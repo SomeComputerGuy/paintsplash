@@ -29,6 +29,7 @@
 #include "../packs.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
+#include "../recomp/loader.h"
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -82,9 +83,10 @@ int fail(const std::string& why) {
 }
 
 #ifdef _WIN32
-std::string folder(const char* name) { return (fs::path(platform::local_folder()) / "Paint Splash" / name).string(); }
+std::string folder(const char* name) { return ((places::portable().empty() ? fs::path(platform::local_folder()) / "Paint Splash" : places::portable()) / name).string(); }
 #elif defined(__APPLE__)
-fs::path folder(const char* in_library) {
+fs::path folder(const char* in_library, const char* name) {
+    if (!places::portable().empty()) return places::portable() / name;
     const char* home = getenv("HOME");
     return fs::path(home && *home ? home : ".") / "Library" / in_library / "Paint Splash";
 }
@@ -100,7 +102,8 @@ void log_to(const fs::path& file) {
     ::close(fd);
 }
 #else
-std::string folder(const char* variable, const char* below_home) {
+std::string folder(const char* variable, const char* below_home, const char* name) {
+    if (!places::portable().empty()) return (places::portable() / name).string();
     const char* set = getenv(variable);
     const char* home = getenv("HOME");
     const fs::path base = set && *set == '/' ? fs::path(set) : fs::path(home && *home ? home : ".") / below_home;
@@ -266,7 +269,7 @@ int run(int argc, char** argv) {
     fs::create_directories(state, made);
     platform::log_to((state / "log.txt").string());
 #elif defined(__APPLE__)
-    const fs::path data = folder("Application Support"), cache = folder("Caches"), state = folder("Logs");
+    const fs::path data = folder("Application Support", "data"), cache = folder("Caches", "cache"), state = folder("Logs", "state");
     log_to(state / "log.txt");
     setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
     setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
@@ -282,8 +285,8 @@ int run(int argc, char** argv) {
         if (build) return platform::start_again(argv, nullptr);
     }
 #else
-    const fs::path data = folder("XDG_DATA_HOME", ".local/share"), cache = folder("XDG_CACHE_HOME", ".cache"),
-                   state = folder("XDG_STATE_HOME", ".local/state");
+    const fs::path data = folder("XDG_DATA_HOME", ".local/share", "data"), cache = folder("XDG_CACHE_HOME", ".cache", "cache"),
+                   state = folder("XDG_STATE_HOME", ".local/state", "state");
 #endif
     SDL_SetAppMetadata("Paint Splash", nullptr, "io.github.somecomputerguy.paintsplash");
 #ifndef _WIN32
@@ -297,7 +300,10 @@ int run(int argc, char** argv) {
     const std::string art = (cache / "menu").generic_string();
     Stage stage(art);
     std::error_code e;
-    for (const fs::path& p : {data, cache / "shaders", cache / "code", state}) {
+    if (!places::portable().empty() && !folders::writable(places::portable()))
+        return say(stage, a.windows, ui::text("portable_read_only", {places::shown(places::portable())}));
+    const fs::path code = places::portable().empty() ? cache / "code" : cache / "code" / recomp::machine_name();
+    for (const fs::path& p : {data, cache / "shaders", code, state}) {
         fs::create_directories(p, e);
         if (e) return say(stage, a.windows, ui::text("pc_cannot_write", {p.string()}));
     }
@@ -335,7 +341,7 @@ int run(int argc, char** argv) {
     }
     for (const Kind kind : {Kind::Save, Kind::States})
         if (!places::all().custom(kind)) fs::create_directories(places::all().at(kind), e);
-    fs::create_directories(cache / "code", e);
+    fs::create_directories(code, e);
     config::packs_dir = (data / (options::is_plain() ? "packs/.none" : "packs")).generic_string();
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
     setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
@@ -364,7 +370,7 @@ int run(int argc, char** argv) {
         environment(release);
         platform::unlock_file();
         if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
-        stage.hand_over(prepared(game, (cache / "code").generic_string()) ? starting() : preparing());
+        stage.hand_over(prepared(game, code.generic_string()) ? starting() : preparing());
         const windows::Options place = stage.place(a.windows);
         std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
         std::string words[] = {"--size", size, "--at", at, "--fullscreen"};
@@ -384,7 +390,7 @@ int run(int argc, char** argv) {
     config::save_dir = places::all().at(Kind::Save).generic_string();
     setenv("PAINTSPLASH_STATE_DIR", places::all().at(Kind::States).generic_string().c_str(), 1);
     config::cache_dir = (cache / "shaders").generic_string();
-    config::code_dir = (cache / "code").generic_string();
+    config::code_dir = code.generic_string();
     shader_template(cache / "shaders");
     fs::current_path(state, e);
 

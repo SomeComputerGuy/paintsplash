@@ -31,6 +31,7 @@ struct Copy {
     uint64_t need = 0, free = 0;
 };
 Result copy(Copy& job);
+bool writable(const std::filesystem::path& folder);
 int64_t changed(Kind kind, const std::filesystem::path& at);
 constexpr bool newer(int64_t a, int64_t b) { return a > b + 2; }
 bool make(Kind kind, const std::filesystem::path& at);
@@ -59,7 +60,9 @@ enum class Fit { Good, Same, Inside, NotWritable };
 
 class Places {
 public:
-    void load(const std::filesystem::path& file, const std::filesystem::path& standard, std::vector<std::filesystem::path> closed);
+    void load(const std::filesystem::path& file, const std::filesystem::path& standard, std::vector<std::filesystem::path> closed, bool relative = false);
+    std::string written(const std::filesystem::path& path) const;
+    std::filesystem::path found(const std::string& written) const;
 
     std::filesystem::path at(Kind kind) const;
     std::filesystem::path in(Kind kind, const std::filesystem::path& base) const { return base / name(kind); }
@@ -89,6 +92,7 @@ private:
     std::filesystem::path file_, standard_;
     std::vector<std::filesystem::path> closed_;
     Lines lines_;
+    bool relative_ = false;
 };
 
 }  // namespace folders

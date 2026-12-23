@@ -8,6 +8,7 @@
 
 namespace recomp {
 
+std::string machine_name();
 std::string code_base_key(const std::string& rpxPath, const std::string& features = "");
 std::string code_cache_key(const std::string& rpxPath, const std::string& features = "");
 // true if `dir` holds all code for `key`

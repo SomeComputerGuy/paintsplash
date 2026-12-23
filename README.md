@@ -120,6 +120,10 @@ Setup refuses other versions of the game.
 On a computer, each of the four can be moved to a folder of your own: Settings > Game > Folders. The files are copied and
 compared first; the old ones stay until you delete them there. On Linux, `XDG_DATA_HOME` is followed if it is set.
 
+On a computer, a folder named `portable` beside the program (the .AppImage, `PaintSplash.exe`,
+`Paint Splash.app`) holds everything instead: game, save, save states, settings, mod packs and caches. Make it
+yourself, empty, to keep Paint Splash on a USB drive; nothing is moved into it for you.
+
 ## What works
 
 Checked on the AYN Thor:

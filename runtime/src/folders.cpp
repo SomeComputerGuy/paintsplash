@@ -39,6 +39,13 @@ std::vector<const char*> parts(Kind kind) {
 
 bool is_old(const std::string& key) { return key == kOld || key == kLeft; }
 
+size_t path_of(const std::string& key, const std::string& value) {
+    size_t at = 0;
+    for (int bars = key == kJob ? 2 : key == kPart || is_old(key) ? 1 : 0; bars > 0 && at != value.npos; bars--)
+        if ((at = value.find('|', at)) != value.npos) at++;
+    return std::min(at, value.size());
+}
+
 bool is_tree(Kind kind) { return kind == Kind::Game || kind == Kind::Save; }
 
 fs::path plus(fs::path path, const std::string& ending) {
@@ -276,18 +283,6 @@ bool inside(const fs::path& path, const fs::path& folder) {
     }
 }
 
-bool writable(const fs::path& folder) {
-    std::error_code e;
-    const fs::path probe = folder / ".paintsplash-test";
-    bool ok;
-    {
-        const File f(probe, O_WRONLY | O_CREAT | O_TRUNC);
-        ok = f && f.write("x", 1);
-    }
-    fs::remove(probe, e);
-    return ok;
-}
-
 fs::path base_of(Kind kind, const fs::path& chosen) {
     fs::path at = chosen.lexically_normal();
     if (!at.has_filename() && at.has_parent_path() && at.parent_path() != at) at = at.parent_path();
@@ -304,6 +299,18 @@ uint64_t size_of(Kind kind, const fs::path& at) {
         if (!e) all += size;
     }
     return all;
+}
+
+bool writable(const fs::path& folder) {
+    std::error_code e;
+    const fs::path probe = folder / ".paintsplash-test";
+    bool ok;
+    {
+        const File f(probe, O_WRONLY | O_CREAT | O_TRUNC);
+        ok = f && f.write("x", 1);
+    }
+    fs::remove(probe, e);
+    return ok;
 }
 
 int64_t changed(Kind kind, const fs::path& at) {
@@ -398,14 +405,19 @@ void sync(const fs::path& path) {
     if (f) fsync(f.fd());
 }
 
-void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed) {
+void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {
+    relative_ = relative;
     file_ = file;
     standard_ = standard;
     closed_ = std::move(closed);
     lines_.clear();
     std::ifstream in(file);
     for (std::string line; std::getline(in, line);)
-        if (const size_t at = line.find('='); at != line.npos) lines_.emplace_back(line.substr(0, at), line.substr(at + 1));
+        if (const size_t at = line.find('='); at != line.npos) {
+            const std::string key = line.substr(0, at), value = line.substr(at + 1);
+            const size_t path = path_of(key, value);
+            lines_.emplace_back(key, path == value.size() ? value : value.substr(0, path) + found(value.substr(path)).generic_string());
+        }
     in.close();
     if (const std::string left = find(kPart); !left.empty()) {
         std::error_code e;
@@ -437,9 +449,24 @@ std::string Places::find(const std::string& key) const {
     return "";
 }
 
+std::string Places::written(const fs::path& path) const {
+    const fs::path root = standard_.parent_path();
+    if (!relative_ || !inside(path, root)) return path.generic_string();
+    std::error_code e;
+    return fs::weakly_canonical(path, e).lexically_relative(fs::weakly_canonical(root, e)).generic_string();
+}
+
+fs::path Places::found(const std::string& written) const {
+    const fs::path path = written;
+    return path.is_relative() ? (standard_.parent_path() / path).lexically_normal() : path;
+}
+
 bool Places::store(Lines lines) {
     std::string text;
-    for (const auto& [name, value] : lines) text += name + "=" + value + "\n";
+    for (const auto& [name, value] : lines) {
+        const size_t path = path_of(name, value);
+        text += name + "=" + value.substr(0, path) + (path == value.size() ? "" : written(value.substr(path))) + "\n";
+    }
     if (!write_whole(file_, text)) {
         LOG("[folders] not written: %s", file_.string().c_str());
         return false;

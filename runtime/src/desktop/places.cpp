@@ -1,5 +1,7 @@
 #include "places.h"
 
+#include <SDL3/SDL.h>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -25,6 +27,19 @@ constexpr Kind kWritten[] = {Kind::Save, Kind::States, Kind::Settings};
 
 fs::path g_data;
 
+fs::path beside_program() {
+    const char* base = SDL_GetBasePath();
+    fs::path at = fs::path(base ? base : ".");
+    if (!at.has_filename()) at = at.parent_path();
+#ifdef __linux__
+    const char *image = getenv("APPIMAGE"), *mount = getenv("APPDIR");
+    if (image && mount && *mount && folders::inside(at, mount)) return fs::path(image).parent_path();
+#elif defined(__APPLE__)
+    if (const fs::path bundle = at.parent_path().parent_path(); bundle.extension() == ".app") return bundle.parent_path();
+#endif
+    return at;
+}
+
 int ask(Stage& stage, const char* title, const std::string& words, std::vector<Button> buttons, int first = -1) {
     ui::Dialog q;
     q.title = text(title);
@@ -42,6 +57,15 @@ std::string megabytes(uint64_t bytes) { return std::to_string((bytes + kMegabyte
 folders::Places& all() {
     static folders::Places places;
     return places;
+}
+
+const fs::path& portable() {
+    static const fs::path found = [] {
+        std::error_code e;
+        const fs::path at = beside_program() / "portable";
+        return fs::is_directory(at, e) ? at : fs::path();
+    }();
+    return found;
 }
 
 std::string shown(const fs::path& path) { return fs::path(path).make_preferred().string(); }
@@ -62,7 +86,7 @@ std::string day(int64_t at) {
 
 void load(const fs::path& data, const std::vector<fs::path>& closed) {
     g_data = data;
-    all().load(data / "folders", data, closed);
+    all().load(data / "folders", data, closed, !portable().empty());
     const fs::path before = data / "game-folder";
     std::error_code e;
     if (!fs::exists(before, e)) return;

@@ -59,6 +59,8 @@
     <string name="perf_settings">Impostazioni (risoluzione, effetti)</string>
     <string name="pc_crash_text">È stato salvato un registro dell\'arresto anomalo. Allegalo se segnali il problema su GitHub:\n%1$s\n\n«Modalità sicura» avvia il gioco originale senza le nostre aggiunte; le tue impostazioni tornano al prossimo avvio.</string>
     <string name="pc_safe_restart_hint">Avvia questa volta il gioco originale, senza generazione di fotogrammi e senza mod. Le tue impostazioni tornano al prossimo avvio.</string>
+    <string name="portable_on">Modalità portatile: tutto si trova nella cartella «portable» accanto al programma.\n%1$s</string>
+    <string name="portable_read_only">Paint Splash non può scrivere nella sua cartella portatile:\n%1$s\n\nRendi scrivibile la cartella oppure rinominala per usare le cartelle standard.</string>
     <string name="folder_open">Apri cartella</string>
     <string name="folder_no_chooser">Non è stato possibile aprire la selezione cartelle del sistema.</string>
     <string name="folder_not_opened">Non è stato possibile aprire la cartella. Aprila nel tuo gestore di file.</string>
