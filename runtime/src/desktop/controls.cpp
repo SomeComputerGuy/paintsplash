@@ -186,6 +186,28 @@ std::string place(const Pad& pad, int code) {
     return mark(pad, code);
 }
 
+std::string short_marks(const Pad& pad, const ButtonMap& map) {
+    if (pad.key.empty()) return "";
+    static constexpr const char *kShapes[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kLetters[] = {"A", "B", "X", "Y"};
+    static constexpr struct {
+        int code;
+        const char *nintendo, *sony, *other;
+    } kMarks[] = {{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "L", "L1", "LB"}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "R", "R1", "RB"}, {kLeftTrigger, "ZL", "L2", "LT"},
+                  {kRightTrigger, "ZR", "R2", "RT"}, {SDL_GAMEPAD_BUTTON_BACK, "\u2212", "Create", "Select"}, {SDL_GAMEPAD_BUTTON_START, "+", "Options", "Start"},
+                  {SDL_GAMEPAD_BUTTON_LEFT_STICK, "L3", "L3", "L3"}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, "R3", "R3", "R3"}, {SDL_GAMEPAD_BUTTON_DPAD_UP, "\u2191", "\u2191", "\u2191"},
+                  {SDL_GAMEPAD_BUTTON_DPAD_DOWN, "\u2193", "\u2193", "\u2193"}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, "\u2190", "\u2190", "\u2190"}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, "\u2192", "\u2192", "\u2192"}};
+    const bool sony = is_sony(pad), nintendo = pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_B;
+    std::string all;
+    for (int i = 0; i < kButtons; i++) {
+        if (i) all += ',';
+        for (int f = 0; f < 4; f++)
+            if (map.code[i] == kFace[f]) all += sony ? kShapes[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
+        for (const auto& m : kMarks)
+            if (map.code[i] == m.code) all += nintendo ? m.nintendo : sony ? m.sony : m.other;
+    }
+    return all;
+}
+
 std::string key_name(int code) {
     switch (code) {
     case kNone: return "\u2014";

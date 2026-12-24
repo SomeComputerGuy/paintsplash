@@ -102,6 +102,7 @@ final class Native {
     static native void setDrcTouch(boolean down, float u, float v);
     static native void setPaused(boolean paused);
     static native void setMenuPause(boolean on);
+    static native void setButtonMarks(String marks);
 
     static native void setOption(String name, int value);
 

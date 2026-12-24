@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../android/jni_bridge.h"
+#include "../battle_marks.h"
 #include "../game_menu.h"
 #include "../input.h"
 #include "../platform.h"
@@ -117,12 +118,22 @@ void hold_ends(int slot) {
     else if (slot != controls::kNone) tap(controls::kBits[slot]);
 }
 
+Open* find(SDL_JoystickID id) {
+    const auto at = std::find_if(g_pads.begin(), g_pads.end(), [id](const Open& p) { return p.about.id == id; });
+    return at == g_pads.end() ? nullptr : &*at;
+}
+
+void tell_marks() {
+    const Open* p = find(g_last);
+    battle_marks::set(p ? controls::short_marks(p->about, p->map) : "");
+}
+
 void pressed(Open& p, int code, bool down) {
     if (down == p.down.contains(code)) return;
     if (down) {
         p.down.insert(code);
         std::lock_guard<std::mutex> lk(g_mutex);
-        g_last = p.about.id;
+        if (std::exchange(g_last, p.about.id) != p.about.id) tell_marks();
     } else p.down.erase(code);
     if (g_held) return g_presses.push_back({p.about.id, code, down});
     if (down) g_used = p.about.id;
@@ -133,11 +144,6 @@ void pressed(Open& p, int code, bool down) {
     } else if (!down && code == g_hold_code && p.about.id == g_hold_pad) {
         hold_ends(code == p.map.code[controls::kGameMenu] ? controls::kGameMenu : p.map.slot_of(code));
     }
-}
-
-Open* find(SDL_JoystickID id) {
-    const auto at = std::find_if(g_pads.begin(), g_pads.end(), [id](const Open& p) { return p.about.id == id; });
-    return at == g_pads.end() ? nullptr : &*at;
 }
 
 void motor(Uint16 strength, Uint32 ms) {
@@ -173,6 +179,7 @@ void add(SDL_JoystickID id) {
         g_pads.push_back({p, about, controls::buttons(about), {}});
         std::lock_guard<std::mutex> lk(g_mutex);
         g_last = id;
+        tell_marks();
         LOG("[input] controller: %s", about.name.c_str());
     }
 }
@@ -186,6 +193,7 @@ void remove(SDL_JoystickID id) {
     });
     if (g_hold_pad == id) g_hold_code = controls::kNone;
     if (g_last == id) g_last = g_pads.empty() ? 0 : g_pads.back().about.id;
+    tell_marks();
 }
 
 }  // namespace
@@ -295,6 +303,7 @@ controls::ButtonMap map_of(SDL_JoystickID id) {
 void maps_changed() {
     g_keys = controls::keys();
     for (Open& p : g_pads) p.map = controls::buttons(p.about);
+    tell_marks();
 }
 
 bool take_new(controls::Pad& pad) {

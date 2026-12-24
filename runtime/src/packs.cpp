@@ -20,6 +20,7 @@
 #include <unordered_map>
 
 #include "disc/crypto.h"
+#include "battle_marks.h"
 #include "cut_top.h"
 #include "drc_cards.h"
 #include "drc_shapes.h"
@@ -583,6 +584,7 @@ void init(const std::string& gameDir) {
         g_status.push_back(st);
     }
     builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
+    builtin("patch_battle_marks.asm", battle_marks::kPatch, "button marks in battles");
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");

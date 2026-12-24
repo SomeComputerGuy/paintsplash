@@ -247,16 +247,12 @@ final class ControllerSetup {
     private String markName(int code) {
         if (sony) {
             switch (code) {
-                case KeyEvent.KEYCODE_BUTTON_A: return "✕";
-                case KeyEvent.KEYCODE_BUTTON_B: return "○";
-                case KeyEvent.KEYCODE_BUTTON_X: return "□";
-                case KeyEvent.KEYCODE_BUTTON_Y: return "△";
                 case KeyEvent.KEYCODE_BUTTON_SELECT: return "Create";
                 case KeyEvent.KEYCODE_BUTTON_START: return "Options";
             }
         }
         boolean nintendo = InputMapper.isNintendo(dev);
-        String f = PadPicture.faceLetter(code, nintendo);
+        String f = sony ? InputMapper.faceShape(code) : InputMapper.faceLetter(code, nintendo);
         if (f != null) return f;
         if (nintendo) {
             switch (code) {
@@ -296,17 +292,6 @@ final class ControllerSetup {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         PadPicture(Context c) { super(c); }
-
-        /** a face button's printed letter: Xbox-style (A bottom), Nintendo's (B bottom); null for other buttons */
-        static String faceLetter(int code, boolean nintendo) {
-            switch (code) {
-                case KeyEvent.KEYCODE_BUTTON_A: return nintendo ? "B" : "A";
-                case KeyEvent.KEYCODE_BUTTON_B: return nintendo ? "A" : "B";
-                case KeyEvent.KEYCODE_BUTTON_X: return nintendo ? "Y" : "X";
-                case KeyEvent.KEYCODE_BUTTON_Y: return nintendo ? "X" : "Y";
-                default: return null;
-            }
-        }
 
         private String plate(int code, String other) { return InputMapper.isNintendo(dev) ? markName(code) : other; }
 
@@ -429,7 +414,7 @@ final class ControllerSetup {
             outline();
             c.drawCircle(X(ux), Y(uy), 33 * k, p);
             if (sony) symbol(c, code, X(ux), Y(uy));
-            else text(c, faceLetter(code, InputMapper.isNintendo(dev)), X(ux), Y(uy), 34, 0xFFFFFFFF, true);
+            else text(c, InputMapper.faceLetter(code, InputMapper.isNintendo(dev)), X(ux), Y(uy), 34, 0xFFFFFFFF, true);
             tagAt(c, code, ux + dx * 85, uy + dy * 57);
         }
 

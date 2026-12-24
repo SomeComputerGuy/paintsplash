@@ -2407,7 +2407,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void loadButtonMap() {
         mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
+        tellButtonMarks();
     }
+
+    private void tellButtonMarks() { Native.setButtonMarks(mapper.marks(InputDevice.getDevice(mapper.mapUser))); }
 
     /** the assignment of controller d (null: none connected) in use */
     void usePadMap(InputDevice d) {
@@ -2426,6 +2429,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void savePadMap() {
         prefs.edit().putString(padKey == null ? "pad_map" : "pad_map@" + padKey, mapper.mapString()).apply();
+        tellButtonMarks();
     }
 
     void resetButtons() {

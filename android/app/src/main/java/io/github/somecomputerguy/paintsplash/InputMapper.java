@@ -142,6 +142,54 @@ final class InputMapper {
     /** a Nintendo controller: Android reads it by position, where its letters are the Wii U's */
     static boolean isNintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E; }
 
+    /** a face button's printed letter: Xbox-style (A bottom), Nintendo's (B bottom); null for other buttons */
+    static String faceLetter(int code, boolean nintendo) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return nintendo ? "B" : "A";
+            case KeyEvent.KEYCODE_BUTTON_B: return nintendo ? "A" : "B";
+            case KeyEvent.KEYCODE_BUTTON_X: return nintendo ? "Y" : "X";
+            case KeyEvent.KEYCODE_BUTTON_Y: return nintendo ? "X" : "Y";
+            default: return null;
+        }
+    }
+
+    static String faceShape(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_A: return "✕";
+            case KeyEvent.KEYCODE_BUTTON_B: return "○";
+            case KeyEvent.KEYCODE_BUTTON_X: return "□";
+            case KeyEvent.KEYCODE_BUTTON_Y: return "△";
+            default: return null;
+        }
+    }
+
+    private static String shortMark(int code, boolean sony, boolean nintendo) {
+        String face = sony ? faceShape(code) : faceLetter(code, nintendo);
+        if (face != null) return face;
+        switch (code) {
+            case KeyEvent.KEYCODE_BUTTON_L1: return nintendo ? "L" : sony ? "L1" : "LB";
+            case KeyEvent.KEYCODE_BUTTON_R1: return nintendo ? "R" : sony ? "R1" : "RB";
+            case KeyEvent.KEYCODE_BUTTON_L2: return nintendo ? "ZL" : sony ? "L2" : "LT";
+            case KeyEvent.KEYCODE_BUTTON_R2: return nintendo ? "ZR" : sony ? "R2" : "RT";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return nintendo ? "−" : sony ? "Create" : "Select";
+            case KeyEvent.KEYCODE_BUTTON_START: return nintendo ? "+" : sony ? "Options" : "Start";
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
+            case KeyEvent.KEYCODE_DPAD_UP: return "↑";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "↓";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "←";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "→";
+            default: return "";
+        }
+    }
+
+    String marks(InputDevice d) {
+        if (d == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int code : map) b.append(b.length() == 0 ? "" : ",").append(shortMark(code, isSony(d), isNintendo(d)));
+        return b.toString();
+    }
+
     /** the Wii U buttons the controller button presses */
     int bitFor(int code) {
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;  // some controllers send BACK for View

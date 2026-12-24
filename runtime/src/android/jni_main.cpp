@@ -32,6 +32,7 @@
 #include "../title_view.h"
 #include "../game_menu.h"
 #include "../game_state.h"
+#include "../battle_marks.h"
 #include "../menu_pad.h"
 #include "../one_picture.h"
 #include "../gx2/gx2.h"
@@ -639,6 +640,8 @@ JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean paused) {
     if (paused && g_started) gfx::save_caches();
 }
 JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPauseMenu, on); }
+
+JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring marks) { battle_marks::set(jstr(env, marks)); }
 
 // settings shown in the app's menu
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
