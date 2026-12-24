@@ -969,13 +969,13 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
         const int64_t state_bias = has ? (int64_t)t.u64() : 0;
         os_time::set_bias(os_time::restored_bias(os_time::bias(), has && t.ok, state_bias));
     }
+    memw::mark_all();  // guest memory replaced: the renderer copies everything again
     r = s->section(kSecThreads);
     threads_ss_load(r);  // last: wakes the parked threads (they continue after the thaw)
     threads_ss_rebuild();
     threads::thaw(); thaw.active = false;
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     message(Result::Loaded, s->slot, "Loaded %s", slot_label(s->slot).c_str());
-    memw::mark_all();  // guest memory replaced: the renderer copies everything again
     LOG("[savestate] %s: restored in %.1f ms", slot_label(s->slot).c_str(), ms);
     ok_out = true;
     s->load_result.complete(true, "");
