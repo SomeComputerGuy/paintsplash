@@ -100,8 +100,11 @@ age or newer.
 
 ### Controls
 
-- Controller: press Start (+ on Nintendo controllers) for the Wii U's +, hold it for the settings.
-  Select (−) opens the Game Menu. The first time a controller is used, the app offers to set it up.
+- Controller: Start (+ on Nintendo controllers) opens the settings. Select (−) is the Wii U's +: it
+  leaves a finished level. In a level, D-pad down opens the Game Menu and D-pad up closes it; on the
+  world map, where the D-pad moves Mario, Select opens and closes it. With Settings > Controls >
+  "Easy buttons" off, a short press of Start is the Wii U's +, holding it opens the settings, and
+  Select opens the Game Menu. The first time a controller is used, the app offers to set it up.
 - Battles can be played with a controller alone on one display: every battle button shows the
   controller button that presses it, and the D-pad or the left stick reaches all of them. Battle Spin
   starts when you hold L or R; the button fills up while you hold it.
@@ -341,6 +344,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] The handheld's built-in controls
 - [x] Controller setup, offered the first time a controller is used: it asks whether the face buttons work by letter or by position, where that differs, then lets you try them
 - [ ] Changing single controller buttons (in the app, untested)
+- [ ] Easy buttons: Start for the settings, Select for the Wii U's +, D-pad down and up for the Game Menu (in the app, untested)
 - [x] Touch controls
 - [x] Layout editor for the touch controls
 - [x] Keyboard and mouse on a computer; the keys can be changed

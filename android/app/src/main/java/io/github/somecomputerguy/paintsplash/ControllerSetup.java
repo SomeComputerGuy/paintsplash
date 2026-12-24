@@ -127,9 +127,10 @@ final class ControllerSetup {
             box.addView(r);
         }
         held.clear();
+        boolean easy = a.easyButtons();
         GameDialog d = dialog().title(R.string.cs_try_title)
-                .message(asks ? s(R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT))
-                        : s(R.string.cs_try_only, markName(KeyEvent.KEYCODE_BUTTON_START)))
+                .message(asks ? s(easy ? R.string.cs_try_text_easy : R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT))
+                        : s(easy ? R.string.cs_try_only_easy : R.string.cs_try_only, markName(KeyEvent.KEYCODE_BUTTON_START)))
                 .content(box);
         if (asks) d.button(barLabel(R.string.cs_change, KeyEvent.KEYCODE_BUTTON_SELECT), then(this::layout));
         d.button(barLabel(R.string.cs_done, KeyEvent.KEYCODE_BUTTON_START), InputMapper.odinThor(dev) && Profiles.thisDevice() == Profiles.AYN_THOR && Profiles.current(a.prefs) != Profiles.AYN_THOR ? then(this::profile) : null);
@@ -138,6 +139,10 @@ final class ControllerSetup {
         Hold hold = new Hold(d);
         d.watchKeys((code, down, at) -> {
             boolean change = asks && code == KeyEvent.KEYCODE_BUTTON_SELECT;
+            if (easy && (change || code == KeyEvent.KEYCODE_BUTTON_START)) {
+                if (down) d.press(change || !asks ? 0 : 1);
+                return;
+            }
             if (change || code == KeyEvent.KEYCODE_BUTTON_START || code == InputMapper.menuSelect(dev))
                 if (hold.key(code, down, at, change || !asks ? 0 : 1)) return;
             if (down) held.add(code);
@@ -152,7 +157,7 @@ final class ControllerSetup {
         step(d);
     }
 
-    private String barLabel(int label, int code) { return s(R.string.cs_hold, s(label), markName(code)); }
+    private String barLabel(int label, int code) { return a.easyButtons() ? s(label) + " (" + markName(code) + ")" : s(R.string.cs_hold, s(label), markName(code)); }
 
     private static final class Hold extends Drawable implements Runnable {
         private static final long TIME = 600, FACE = 1200, REST = 150;
@@ -239,7 +244,7 @@ final class ControllerSetup {
             b.append(wiiu[j]);
         }
         if (b.length() == 0) b.append(s(R.string.cs_nothing));
-        if (code == KeyEvent.KEYCODE_BUTTON_SELECT || (m.bitFor(code) & Native.PLUS) != 0) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
+        if (!a.easyButtons() && (code == KeyEvent.KEYCODE_BUTTON_SELECT || (m.bitFor(code) & Native.PLUS) != 0)) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
         return b.toString();
     }
 
@@ -298,6 +303,10 @@ final class ControllerSetup {
         private String tag(int code) {
             InputMapper m = a.inputMapper();
             String[] shortWiiu = {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "−", "+", "L3", "R3", "▲", "▼", "◀", "▶"};
+            if (a.easyButtons()) {
+                shortWiiu[8] = "+";
+                shortWiiu[9] = s(R.string.menu_button_settings);
+            }
             StringBuilder b = new StringBuilder();
             for (int j = 0; j < InputMapper.WIIU.length; j++)
                 if (m.map[j] == code) b.append(b.length() > 0 ? "+" : "").append(shortWiiu[j]);
@@ -456,7 +465,7 @@ final class ControllerSetup {
             outline();
             c.drawRoundRect(r, 16 * k, 16 * k, p);
             text(c, mark, X(ux), Y(uy + 42), mark.length() == 1 ? 40 : 22, GameUi.INK, false);
-            tagAt(c, code, ux, uy - 50);
+            tagAt(c, code, a.easyButtons() && code == KeyEvent.KEYCODE_BUTTON_START ? ux + 30 : ux, uy - 50);
         }
 
         private void stick(Canvas c, int code, float ux, float uy, String mark) {

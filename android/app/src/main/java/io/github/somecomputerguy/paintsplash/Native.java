@@ -7,7 +7,7 @@ final class Native {
     static final int L = 0x0020, R = 0x0010, ZL = 0x0080, ZR = 0x0040;
     static final int PLUS = 0x0008, MINUS = 0x0004, HOME = 0x0002;
     static final int UP = 0x0200, DOWN = 0x0100, LEFT = 0x0800, RIGHT = 0x0400;
-    static final int STICK_R = 0x00020000, STICK_L = 0x00040000;
+    static final int STICK_R = 0x00020000, EASY = 0x00100000, STICK_L = 0x00040000;
 
     static native String checkGame(String gameDir);
     static native void foldersStart(String list, String base);
@@ -97,6 +97,7 @@ final class Native {
     static native float[] cutStart();
     static native float[] cutLine(boolean back);
     static native boolean gameMenu();
+    static native int easySelect();
     static native boolean levelState(byte[] out);
     static native byte[] levelMap(String gameDir, String language, String course, float aspect);
     static native void setDrcTouch(boolean down, float u, float v);

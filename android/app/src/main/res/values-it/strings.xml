@@ -52,6 +52,7 @@
     <string name="opt_buttons_default">Predefiniti</string>
     <string name="opt_buttons_hint">Quale tasto del controller preme quale tasto Wii U</string>
     <string name="opt_buttons_note">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide e tenere premuto Select aprono sempre il menu. Nel menu seleziona il tasto impostato come A della Wii U.</string>
+    <string name="opt_buttons_note_easy">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide apre sempre il menu. Nel menu seleziona il tasto impostato come A della Wii U.</string>
     <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
     <string name="btn_bottom">Tasto in basso (%1$s)</string>
     <string name="btn_right">Tasto a destra (%1$s)</string>
@@ -81,7 +82,9 @@
     <string name="cs_face_position">Per posizione</string>
     <string name="cs_try_title">Prova</string>
     <string name="cs_try_text">Premi un tasto qualsiasi per vedere cosa fa e tieni premuto %1$s quando hai finito, o %2$s per cambiare i tasti.</string>
+    <string name="cs_try_text_easy">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito, o %2$s per cambiare i tasti.</string>
     <string name="cs_try_only">Premi un tasto qualsiasi per vedere cosa fa e tieni premuto %1$s quando hai finito.</string>
+    <string name="cs_try_only_easy">Premi un tasto qualsiasi per vedere cosa fa, poi %1$s quando hai finito.</string>
     <string name="cs_change">Cambia</string>
     <string name="cs_done">Fatto</string>
     <string name="cs_hold">%1$s (tieni premuto %2$s)</string>
@@ -146,7 +149,7 @@
     <string name="opt_both_hint">In alto lo schermo della TV, sotto quello del GamePad. Durante il gioco, cambia quando Mario può camminare.</string>
     <string name="opt_group_level">Livello</string>
     <string name="opt_world_map">Vai alla mappa del mondo</string>
-    <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Premere Start fa lo stesso.</string>
+    <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Premere %1$s fa lo stesso.</string>
     <string name="opt_leave_state">Riprendi da dove ho lasciato</string>
     <string name="opt_leave_state_hint">Memorizza dove sei quando esci dall\'app e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
@@ -163,6 +166,8 @@
     <string name="opt_face_down_hint">Se appoggi il dispositivo con lo schermo verso il basso, il gioco va in pausa e lo schermo si spegne. Sollevalo per continuare. Non fa nulla finché è collegata una TV o un altro schermo.</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Configurazione, tasti</string>
+    <string name="opt_easy_buttons">Tasti facili</string>
+    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni; %2$s esce da un livello completato o, sulla mappa del mondo, apre il menu di gioco. In un livello, croce giù apre il menu di gioco e croce su lo chiude.</string>
     <string name="opt_page_res">Risoluzione</string>
     <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
@@ -176,6 +181,7 @@
     <string name="opt_page_advanced_hint">Impostazioni usate di rado ed eliminazione dei dati</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto Start.</string>
+    <string name="opt_onscreen_hint_easy">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o con Start.</string>
     <string name="plus_hint">Tieni premuto + per aprire le impostazioni.</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>

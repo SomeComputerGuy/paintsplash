@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "game_menu.h"
 #include "game_state.h"
 #include "real60.h"
 #include "release.h"
@@ -50,7 +51,7 @@ Box g_spin_box;
 Repeat g_repeat;
 Finger g_finger;
 Target g_at{};
-uint32_t g_page = 0, g_buttons = 0;
+uint32_t g_page = 0, g_buttons = 0, g_kept_dirs = 0;
 int g_tabs_due = 0, g_missing = 0, g_spin_held = 0;
 bool g_touch_used = false, g_on_card = true, g_on_bin = false, g_shared_a = false, g_kept_a = false, g_kept_way = false, g_by_finger = false, g_spin_waits = false;
 
@@ -263,7 +264,13 @@ template <class F> void keep(std::vector<Target>& all, F f) {
     all.erase(std::remove_if(all.begin(), all.end(), [&](const Target& t) { return !f(t); }), all.end());
 }
 
-void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
+void close_menu(input::PadState& pad) {
+    g_kept_dirs = input::kUp;
+    pad.buttons = (pad.buttons & ~kDirs) | input::kB;
+    show({});
+}
+
+void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed, bool easy) {
     const uint32_t tabs = ld32(menu + 0x18), pages = ld32(menu + 0x1C);
     if (!ok(tabs) || !ok(pages) || ld8(pages + 0x24)) return show({});
     const uint32_t tab = ld32(tabs + 0xF8), front = ld32(pages + 8), page = front - 0xC;
@@ -289,9 +296,10 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     }
     pad.buttons &= ~kShoulders;
     const Dir held = direction(pad.buttons, pad.lx, pad.ly, g_repeat.last), dir = g_repeat.step(held);
-    const bool pick = pressed & input::kA;
+    const bool pick = pressed & input::kA, closes = easy && active && !drop_one && dir == kUp && (pressed & input::kUp);
 
     if (tab == kStatus) {
+        if (closes && (!ld32(page + 0x114) || row_of(page + 0x120, f32(kStatusRow)) <= 0)) return close_menu(pad);
         if (active && ld32(page + 0x114) && (dir == kUp || dir == kDown)) {
             const float row = f32(kStatusRow);
             const int first = row_of(page + 0x120, row);
@@ -303,6 +311,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     const uint32_t panel = page + 0x18;
     Box card;
     const bool has_card = tab == kCards && active && card_box(panel, card);
+    bool window_open = false;
     const auto mark = [&](const Box& box) {
         const bool on = !g_touch_used && !g_on_card;
         if (on && tab == kCards) g_frame = {panel, -1, g_on_bin};
@@ -311,11 +320,12 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
     if (tab == kCards) {
         if (!active) return show({});
         keep(all, [&](const Target& t) { return t.layout == page + 0x2C8; });
-        const bool details = ld8(page + 0x42C), bin = has_card && !details && !ld8(page + 0x298);
+        const bool details = window_open = ld8(page + 0x42C), bin = has_card && !details && !ld8(page + 0x298);
         if (!has_card) g_on_card = g_on_bin = false;
         if (g_on_bin && !bin) g_on_bin = false, g_on_card = true;
         const float down = (kHeight / 2 - f32(page + kBinAt)) / kBinDown;
         const Box basket{1158, 146 * down, 1262, 258 * down};
+        if (closes && !details && (g_on_bin || (g_on_card && !bin) || (!has_card && all.empty()))) return close_menu(pad);
         if (g_on_bin) {
             if (pick) touch(card, basket);
             if (dir == kDown || dir == kLeft) g_on_bin = false, g_on_card = true;
@@ -345,15 +355,17 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed) {
         });
     } else {
         const uint32_t window = page + 0x110;
-        const bool open = std::any_of(all.begin(), all.end(), [&](const Target& t) { return t.layout == window && t.enabled; });
+        const bool open = window_open = std::any_of(all.begin(), all.end(), [&](const Target& t) { return t.layout == window && t.enabled; });
         keep(all, [&](const Target& t) { return open ? t.layout == window : t.layout == page + 0x18 && t.enabled; });
         if (const Target* done = open && (pressed & input::kB) ? find(all, window, kWindowOk) : nullptr) touch(done->box, done->box);
     }
 
     const Target* at = chosen(all);
+    if (closes && !window_open && all.empty()) return close_menu(pad);
     if (!at) return show({});
     if (dir != kNone) {
         const Target* to = step(all, at->box, dir);
+        if (closes && !window_open && !to && !has_card) return close_menu(pad);
         if (tab == kCards && dir == kUp && !to && has_card) {
             g_on_card = true;
             show({});
@@ -650,6 +662,8 @@ static void walk_world_map(input::PadState& pad) {
 }
 
 void read(Cpu* c, input::PadState& pad) {
+    const bool easy = pad.buttons & input::kEasy;
+    pad.buttons &= ~input::kEasy;
     const uint32_t pressed = pad.buttons & ~g_buttons;
     const Frame frame = std::exchange(g_frame, {});
     g_buttons = pad.buttons;
@@ -657,6 +671,12 @@ void read(Cpu* c, input::PadState& pad) {
     if (g_kept_a) pad.buttons &= ~input::kA;
     const uint32_t menu = ld32(kMenu), state = game_state::now();
     const bool in_menu = ok(menu) && ld32(menu) == 2, one = state & game_state::kOffTv, fights = state & game_state::kBattle;
+    g_kept_dirs &= pad.buttons;
+    if (easy && (pressed & input::kDown) && (state & (game_state::kReady | game_state::kMenu | game_state::kBattle | game_state::kCutout | game_state::kWorldMap)) == game_state::kReady) {
+        ::game_menu::toggle();
+        g_kept_dirs = input::kDown;
+    }
+    pad.buttons &= ~g_kept_dirs;
     if ((state & game_state::kWorldMap) && !in_menu) walk_world_map(pad);
     hold_to_spin(pad, pressed, state);
     if (pad.touch || (one && std::hypot(pad.rx, pad.ry) > 0.3f)) g_touch_used = true;
@@ -687,7 +707,7 @@ void read(Cpu* c, input::PadState& pad) {
         g_shared_a = false;
         return battle(pad, pressed, state);
     }
-    if (in_menu) return game_menu(c, menu, pad, pressed);
+    if (in_menu) return game_menu(c, menu, pad, pressed, easy);
     g_tabs_due = 0;
     if (state & game_state::kCutout) return cutout(c, pad, pressed);
     lists(c, pad, pressed);

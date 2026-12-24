@@ -603,6 +603,7 @@ JNI_FN(float, drcTitleLift)(JNIEnv*, jclass) { return title_view::lift(); }
 JNI_FN(float, drcTitleIcon)(JNIEnv*, jclass) { return title_view::icon_up(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
 JNI_FN(jboolean, gameMenu)(JNIEnv*, jclass) { return game_menu::toggle(); }
+JNI_FN(jint, easySelect)(JNIEnv*, jclass) { return (jint)game_menu::select(); }
 JNI_FN(jfloatArray, cutStart)(JNIEnv* env, jclass) {
     float at[2];
     if (!game_state::cut_start(at[0], at[1])) return nullptr;

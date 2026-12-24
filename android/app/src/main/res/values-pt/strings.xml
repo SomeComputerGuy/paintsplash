@@ -49,6 +49,7 @@
     <string name="opt_buttons_default">Predefinição</string>
     <string name="opt_buttons_hint">Que botão do comando prime que botão da Wii U</string>
     <string name="opt_buttons_note">Escolhe um botão da Wii U e depois prime o botão do comando para ele. Se esse botão do comando já estiver em uso, os dois trocam, para cada botão da Wii U manter um botão. Home / Guide e manter Select premido abrem sempre o menu. No menu, seleciona o botão definido como A da Wii U.</string>
+    <string name="opt_buttons_note_easy">Escolhe um botão da Wii U e depois prime o botão do comando para ele. Se esse botão do comando já estiver em uso, os dois trocam, para cada botão da Wii U manter um botão. Home / Guide abre sempre o menu. No menu, seleciona o botão definido como A da Wii U.</string>
     <string name="opt_buttons_press">Prime o botão do comando para %1$s (agora: %2$s).\n\nHome / Guide ou Cancelar mantém-no como está.</string>
     <string name="btn_bottom">Botão de baixo (%1$s)</string>
     <string name="btn_right">Botão da direita (%1$s)</string>
@@ -77,7 +78,9 @@
     <string name="cs_face_position">Por posição</string>
     <string name="cs_try_title">Experimenta</string>
     <string name="cs_try_text">Prime qualquer botão para ver o que faz e mantém %1$s premido quando terminares, ou %2$s para mudar os botões.</string>
+    <string name="cs_try_text_easy">Prime qualquer botão para ver o que faz e depois %1$s quando terminares, ou %2$s para mudar os botões.</string>
     <string name="cs_try_only">Prime qualquer botão para ver o que faz e mantém %1$s premido quando terminares.</string>
+    <string name="cs_try_only_easy">Prime qualquer botão para ver o que faz e depois %1$s quando terminares.</string>
     <string name="cs_change">Mudar</string>
     <string name="cs_done">Concluído</string>
     <string name="cs_hold">%1$s (mantém %2$s)</string>
@@ -142,7 +145,7 @@
     <string name="opt_both_hint">O ecrã da TV em cima e o do GamePad por baixo. Durante o jogo, muda quando o Mario puder andar.</string>
     <string name="opt_group_level">Nível</string>
     <string name="opt_world_map">Voltar ao mapa do mundo</string>
-    <string name="opt_world_map_hint">Sai deste nível; o jogo pergunta antes. Premir Start faz o mesmo.</string>
+    <string name="opt_world_map_hint">Sai deste nível; o jogo pergunta antes. Premir %1$s faz o mesmo.</string>
     <string name="opt_leave_state">Continuar de onde parei</string>
     <string name="opt_leave_state_hint">Guarda onde estás quando sais da aplicação e começa aí da próxima vez. Se o jogo gravou depois disso, começa como sempre.</string>
     <string name="opt_skip_fade">Saltar o desvanecimento inicial</string>
@@ -159,6 +162,8 @@
     <string name="opt_face_down_hint">Com o dispositivo pousado de ecrã para baixo, o jogo fica em pausa e o ecrã desliga-se. Pega nele para continuar. Não faz nada enquanto houver uma TV ou outro ecrã ligado.</string>
     <string name="opt_page_controller">Comando</string>
     <string name="opt_page_controller_hint">Configurar, botões</string>
+    <string name="opt_easy_buttons">Botões fáceis</string>
+    <string name="opt_easy_buttons_hint">%1$s abre as definições; %2$s sai de um nível concluído ou, no mapa do mundo, abre o menu do jogo. Num nível, D-pad para baixo abre o menu do jogo e D-pad para cima fecha-o.</string>
     <string name="opt_page_res">Resolução</string>
     <string name="opt_page_res_hint">Resolução de renderização, resolução dinâmica</string>
     <string name="opt_edge_smoothing">Suavização de contornos</string>
@@ -172,6 +177,7 @@
     <string name="opt_page_advanced_hint">Definições raramente precisas e apagar dados</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou mantendo Start premido.</string>
+    <string name="opt_onscreen_hint_easy">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou com Start.</string>
     <string name="plus_hint">Mantém + premido para abrir as definições.</string>
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>

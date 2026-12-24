@@ -52,6 +52,7 @@
     <string name="opt_buttons_default">Par défaut</string>
     <string name="opt_buttons_hint">Quel bouton de la manette appuie sur quel bouton Wii U</string>
     <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Home / Guide et un appui long sur Select ouvrent toujours le menu. Dans le menu, le bouton réglé comme A de la Wii U sélectionne.</string>
+    <string name="opt_buttons_note_easy">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Home / Guide ouvre toujours le menu. Dans le menu, le bouton réglé comme A de la Wii U sélectionne.</string>
     <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
     <string name="btn_bottom">Bouton du bas (%1$s)</string>
     <string name="btn_right">Bouton de droite (%1$s)</string>
@@ -81,7 +82,9 @@
     <string name="cs_face_position">Par position</string>
     <string name="cs_try_title">Essayer</string>
     <string name="cs_try_text">Appuyez sur un bouton pour voir ce qu\'il fait, puis maintenez %1$s quand vous avez terminé, ou %2$s pour changer les boutons.</string>
+    <string name="cs_try_text_easy">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé, ou sur %2$s pour changer les boutons.</string>
     <string name="cs_try_only">Appuyez sur un bouton pour voir ce qu\'il fait, puis maintenez %1$s quand vous avez terminé.</string>
+    <string name="cs_try_only_easy">Appuyez sur un bouton pour voir ce qu\'il fait, puis sur %1$s quand vous avez terminé.</string>
     <string name="cs_change">Modifier</string>
     <string name="cs_done">Terminé</string>
     <string name="cs_hold">%1$s (maintenir %2$s)</string>
@@ -146,7 +149,7 @@
     <string name="opt_both_hint">L\'écran du téléviseur en haut, celui du GamePad en dessous. En cours de partie, le changement attend que Mario puisse marcher.</string>
     <string name="opt_group_level">Niveau</string>
     <string name="opt_world_map">Retour à la carte du monde</string>
-    <string name="opt_world_map_hint">Quitte ce niveau ; le jeu demande d\'abord. Le bouton Start fait la même chose.</string>
+    <string name="opt_world_map_hint">Quitte ce niveau ; le jeu demande d\'abord. Le bouton %1$s fait la même chose.</string>
     <string name="opt_leave_state">Reprendre où j\'en étais</string>
     <string name="opt_leave_state_hint">Retient où vous en êtes quand vous quittez l\'application et y reprend la fois suivante. Si le jeu a sauvegardé après, il démarre comme d\'habitude.</string>
     <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>
@@ -163,6 +166,8 @@
     <string name="opt_face_down_hint">Quand l\'appareil est posé écran vers le bas, le jeu se met en pause et l\'écran s\'éteint. Soulevez-le pour continuer. Sans effet tant qu\'une télé ou un autre écran est connecté.</string>
     <string name="opt_page_controller">Manette</string>
     <string name="opt_page_controller_hint">Configuration, boutons</string>
+    <string name="opt_easy_buttons">Boutons simplifiés</string>
+    <string name="opt_easy_buttons_hint">%1$s ouvre les paramètres ; %2$s quitte un niveau terminé ou, sur la carte du monde, ouvre le menu du jeu. Dans un niveau, croix bas ouvre le menu du jeu et croix haut le ferme.</string>
     <string name="opt_page_res">Résolution</string>
     <string name="opt_page_res_hint">Résolution de rendu, résolution dynamique</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
@@ -176,6 +181,7 @@
     <string name="opt_page_advanced_hint">Réglages rarement utiles et suppression de données</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou en maintenant Start.</string>
+    <string name="opt_onscreen_hint_easy">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou avec Start.</string>
     <string name="plus_hint">Maintenez + pour ouvrir les paramètres.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>

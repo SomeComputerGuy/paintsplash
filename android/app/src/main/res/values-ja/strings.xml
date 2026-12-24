@@ -52,6 +52,7 @@
     <string name="opt_buttons_default">標準</string>
     <string name="opt_buttons_hint">コントローラーのボタンとWii Uボタンの対応</string>
     <string name="opt_buttons_note">Wii Uボタンを選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / GuideボタンとSelectの長押しは常にメニューを開きます。メニューでは、Wii UのAに割り当てたボタンで決定します。</string>
+    <string name="opt_buttons_note_easy">Wii Uボタンを選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / Guideボタンは常にメニューを開きます。メニューでは、Wii UのAに割り当てたボタンで決定します。</string>
     <string name="opt_buttons_press">%1$sに割り当てるボタンを押してください（現在：%2$s）。\n\nHome / Guideボタンかキャンセルでそのままにします。</string>
     <string name="btn_bottom">下のボタン（%1$s）</string>
     <string name="btn_right">右のボタン（%1$s）</string>
@@ -81,7 +82,9 @@
     <string name="cs_face_position">位置で合わせる</string>
     <string name="cs_try_title">ためし押し</string>
     <string name="cs_try_text">ボタンを押してはたらきを確かめ、終わったら%1$s、ボタンを変えるときは%2$sを長押ししてください。</string>
+    <string name="cs_try_text_easy">ボタンを押してはたらきを確かめ、終わったら%1$s、ボタンを変えるときは%2$sを押してください。</string>
     <string name="cs_try_only">ボタンを押してはたらきを確かめ、終わったら%1$sを長押ししてください。</string>
+    <string name="cs_try_only_easy">ボタンを押してはたらきを確かめ、終わったら%1$sを押してください。</string>
     <string name="cs_change">やり直す</string>
     <string name="cs_done">完了</string>
     <string name="cs_hold">%1$s（%2$s長押し）</string>
@@ -146,7 +149,7 @@
     <string name="opt_both_hint">上にテレビの画面、下にGamePadの画面を表示します。ゲーム中は、マリオが歩けるときに切り替わります。</string>
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
-    <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。Startを押しても同じです。</string>
+    <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。%1$sを押しても同じです。</string>
     <string name="opt_leave_state">前回の続きから始める</string>
     <string name="opt_leave_state_hint">アプリを離れるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_skip_fade">起動フェードを省略</string>
@@ -163,6 +166,8 @@
     <string name="opt_face_down_hint">画面を下にして置くと、ゲームがポーズして画面が消えます。持ち上げると続きから遊べます。テレビや別の画面をつないでいる間は働きません。</string>
     <string name="opt_page_controller">コントローラー</string>
     <string name="opt_page_controller_hint">設定、ボタン割り当て</string>
+    <string name="opt_easy_buttons">かんたんボタン</string>
+    <string name="opt_easy_buttons_hint">%1$sで設定を開きます。%2$sでクリア済みのコースを出ます（ワールドマップではゲームメニューを開きます）。コースでは十字ボタン下でゲームメニューを開き、十字ボタン上で閉じます。</string>
     <string name="opt_page_res">解像度</string>
     <string name="opt_page_res_hint">描画解像度、動的解像度</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>
@@ -176,6 +181,7 @@
     <string name="opt_page_advanced_hint">めったに使わない設定とデータの削除</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartの長押しで設定を開きます。</string>
+    <string name="opt_onscreen_hint_easy">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartで設定を開きます。</string>
     <string name="plus_hint">＋を長押しすると設定が開きます。</string>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>

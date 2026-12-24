@@ -11,7 +11,14 @@ final class PadRules {
 
     static String[] names(MainActivity a) {
         String[] n = a.getResources().getStringArray(R.array.wiiu_buttons);
-        n[8] = a.getString(R.string.drc_open_menu);
+        String menu = a.getString(R.string.drc_open_menu);
+        if (a.easyButtons()) {
+            n[8] = n[9];
+            n[9] = a.getString(R.string.menu_button_settings);
+            n[13] += " (" + menu + ")";
+        } else {
+            n[8] = menu;
+        }
         return n;
     }
 }

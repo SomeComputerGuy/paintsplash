@@ -52,6 +52,7 @@
     <string name="opt_buttons_default">Standard</string>
     <string name="opt_buttons_hint">Welche Controller-Taste welche Wii-U-Taste drückt</string>
     <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide und Select gedrückt halten öffnen immer das Menü. Im Menü wählt die Taste aus, die als A der Wii U eingestellt ist.</string>
+    <string name="opt_buttons_note_easy">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide öffnet immer das Menü. Im Menü wählt die Taste aus, die als A der Wii U eingestellt ist.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
     <string name="btn_bottom">Untere Taste (%1$s)</string>
     <string name="btn_right">Rechte Taste (%1$s)</string>
@@ -81,7 +82,9 @@
     <string name="cs_face_position">Nach Lage</string>
     <string name="cs_try_title">Ausprobieren</string>
     <string name="cs_try_text">Drücke eine beliebige Taste, um zu sehen, was sie tut, und halte %1$s, wenn du fertig bist, oder %2$s, um die Tasten zu ändern.</string>
+    <string name="cs_try_text_easy">Drücke eine beliebige Taste, um zu sehen, was sie tut, dann %1$s, wenn du fertig bist, oder %2$s, um die Tasten zu ändern.</string>
     <string name="cs_try_only">Drücke eine beliebige Taste, um zu sehen, was sie tut, und halte %1$s, wenn du fertig bist.</string>
+    <string name="cs_try_only_easy">Drücke eine beliebige Taste, um zu sehen, was sie tut, dann %1$s, wenn du fertig bist.</string>
     <string name="cs_change">Ändern</string>
     <string name="cs_done">Fertig</string>
     <string name="cs_hold">%1$s (%2$s halten)</string>
@@ -146,7 +149,7 @@
     <string name="opt_both_hint">Oben der TV-Bildschirm, darunter der GamePad-Bildschirm. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
-    <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit Start geht es auch.</string>
+    <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit %1$s geht es auch.</string>
     <string name="opt_leave_state">Da weitermachen, wo ich war</string>
     <string name="opt_leave_state_hint">Merkt sich beim Verlassen der App, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
     <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
@@ -163,6 +166,8 @@
     <string name="opt_face_down_hint">Liegt das Gerät mit dem Bildschirm nach unten, pausiert das Spiel und der Bildschirm geht aus. Heb es auf, um weiterzuspielen. Ohne Wirkung, solange ein Fernseher oder ein anderer Bildschirm verbunden ist.</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Einrichten, Tasten</string>
+    <string name="opt_easy_buttons">Einfache Tasten</string>
+    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen; %2$s verlässt ein geschafftes Level oder öffnet auf der Weltkarte das Spielmenü. In einem Level öffnet Steuerkreuz unten das Spielmenü und Steuerkreuz oben schließt es.</string>
     <string name="opt_page_res">Auflösung</string>
     <string name="opt_page_res_hint">Renderauflösung, dynamische Auflösung</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>
@@ -176,6 +181,7 @@
     <string name="opt_page_advanced_hint">Selten gebrauchte Einstellungen und Daten löschen</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
+    <string name="opt_onscreen_hint_easy">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit Start.</string>
     <string name="plus_hint">Halte + für die Einstellungen.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>

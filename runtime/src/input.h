@@ -10,7 +10,7 @@ enum : uint32_t {
     kL = 0x0020, kR = 0x0010, kZL = 0x0080, kZR = 0x0040,
     kPlus = 0x0008, kMinus = 0x0004, kHome = 0x0002,
     kUp = 0x0200, kDown = 0x0100, kLeft = 0x0800, kRight = 0x0400,
-    kStickR = 0x00020000, kStickL = 0x00040000,
+    kStickR = 0x00020000, kStickL = 0x00040000, kEasy = 0x00100000,
 };
 
 struct PadState {

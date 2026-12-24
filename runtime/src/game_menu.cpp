@@ -3,6 +3,7 @@
 #include <atomic>
 
 #include "game_state.h"
+#include "input.h"
 #include "real60.h"
 #include "release.h"
 #include "runtime.h"
@@ -37,6 +38,12 @@ bool toggle() {
     if (now() & kMenuOpen) return true;
     g_until = frames() + real60::pictures(kFrames);
     return false;
+}
+
+uint32_t select() {
+    using namespace game_state;
+    if (!(now() & (kWorldMap | kMenuOpen))) return input::kPlus;
+    return toggle() ? input::kB : 0;
 }
 
 HLE(paintsplash, GameMenuInLevel) {

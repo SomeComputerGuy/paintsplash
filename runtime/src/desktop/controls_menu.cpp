@@ -36,7 +36,7 @@ void forget_presses() {
 
 void capture(Mode mode, int slot, const std::string& words) {
     ui::Dialog p;
-    p.title = controls::names()[slot];
+    p.title = controls::names(mode == Mode::Button && controls::easy())[slot];
     p.text = words;
     p.buttons = {{text("opt_cancel"), Button::Cancel}};
     g_mode = mode;
@@ -55,12 +55,12 @@ void captured() {
 std::vector<Row> buttons_page() {
     const controls::Pad pad = pad::last();
     const controls::ButtonMap map = controls::buttons(pad);
-    std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = (pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n") + text("opt_buttons_note")}};
-    const std::vector<std::string> names = controls::names();
+    std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = (pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n") + text(controls::easy() ? "opt_buttons_note_easy" : "opt_buttons_note")}};
+    const std::vector<std::string> names = controls::names(controls::easy());
     for (int i = 0; i < controls::kButtons; i++)
         rows.push_back({.kind = Row::Open, .label = names[i], .values = {controls::mark(pad, map.code[i])}, .act = [i](int) {
                             const controls::Pad pad = pad::last();
-                            const std::string name = controls::names()[i];
+                            const std::string name = controls::names(controls::easy())[i];
                             capture(Mode::Button, i, text("opt_buttons_press", {name, controls::place(pad, controls::buttons(pad).code[i])}));
                         }});
     rows.push_back({.kind = Row::Open, .label = text("opt_buttons_reset"), .act = [](int) {
@@ -105,7 +105,7 @@ ui::PadPicture picture(const std::string& note) {
     p.note = note;
     for (int i = 0; i < ui::PadPicture::kPlaces; i++) {
         const int slot = map.slot_of(kPlaces[i]);
-        p.buttons[i] = {i < 4 ? controls::mark(g_pad, kPlaces[i]) : i < 12 ? plain[i] : "", slot == controls::kNone ? "\u2014" : slot == controls::kGameMenu ? text("pc_menu_tag") : kTags[slot],
+        p.buttons[i] = {i < 4 ? controls::mark(g_pad, kPlaces[i]) : i < 12 ? plain[i] : "", slot == controls::kNone ? "\u2014" : controls::easy() && slot == controls::kPlus ? text("menu_button_settings") : slot != controls::kGameMenu ? kTags[slot] : controls::easy() ? "+" : text("pc_menu_tag"),
                         g_down.contains(kPlaces[i])};
     }
     return p;
@@ -114,8 +114,8 @@ ui::PadPicture picture(const std::string& note) {
 std::string use(int code) {
     const controls::ButtonMap map = controls::buttons(g_pad);
     const int slot = map.slot_of(code);
-    std::string s = controls::mark(g_pad, code) + "  \u2192  " + (slot == controls::kNone ? text("cs_nothing") : controls::names()[slot]);
-    if (code == SDL_GAMEPAD_BUTTON_BACK || slot == controls::kPlus || slot == controls::kGameMenu) s += " (" + text("cs_select_hold") + ")";
+    std::string s = controls::mark(g_pad, code) + "  \u2192  " + (slot == controls::kNone ? text("cs_nothing") : controls::names(controls::easy())[slot]);
+    if (!controls::easy() && (code == SDL_GAMEPAD_BUTTON_BACK || slot == controls::kPlus || slot == controls::kGameMenu)) s += " (" + text("cs_select_hold") + ")";
     return s;
 }
 
@@ -124,7 +124,7 @@ ui::Dialog try_page() {
     const std::string done = controls::mark(g_pad, SDL_GAMEPAD_BUTTON_START), again = controls::mark(g_pad, SDL_GAMEPAD_BUTTON_BACK);
     ui::Dialog p;
     p.title = text("cs_try_title");
-    p.text = change ? text("cs_try_text", {done, again}) : text("cs_try_only", {done});
+    p.text = controls::easy() ? change ? text("cs_try_text_easy", {done, again}) : text("cs_try_only_easy", {done}) : change ? text("cs_try_text", {done, again}) : text("cs_try_only", {done});
     p.art = [now = picture(g_captured == controls::kNone ? "" : use(g_captured))](ui::Canvas& c, ui::Rect to) { now.draw(c, to); };
     p.art_height = kPicture;
     p.to_end = g_captured != controls::kNone;
@@ -178,6 +178,18 @@ std::vector<Row> controller_page() {
             buttons};
 }
 
+Row easy_buttons() {
+    const controls::Pad pad = pad::last();
+    const controls::ButtonMap map = controls::buttons(pad);
+    Row row = toggle("opt_easy_buttons", "opt_easy_buttons_hint", "easy_buttons", true);
+    row.hint = text("opt_easy_buttons_hint", {controls::short_mark(pad, map.code[controls::kPlus]), controls::short_mark(pad, map.code[controls::kGameMenu])});
+    row.act = [](int on) {
+        options::set("easy_buttons", on);
+        g_view.refill();
+    };
+    return row;
+}
+
 void try_press(const pad::Press& p) {
     if (p.pad != g_pad.id) return;
     if (p.down) {
@@ -187,7 +199,7 @@ void try_press(const pad::Press& p) {
     const bool change = controls::letters_differ(g_pad);
     if (p.code == SDL_GAMEPAD_BUTTON_START || (change && p.code == SDL_GAMEPAD_BUTTON_BACK)) {
         g_holding = p.down ? p.code : controls::kNone;
-        g_held_since = SDL_GetTicks();
+        g_held_since = controls::easy() ? 0 : SDL_GetTicks();
     }
     g_view.say(try_page());
 }
@@ -195,10 +207,10 @@ void try_press(const pad::Press& p) {
 }  // namespace
 
 std::vector<Row> rows() {
-    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
+    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), easy_buttons(), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
     if (options::number("rumble", 1) && pad::can_rumble())
         rows.push_back({.kind = Row::Open, .label = text("opt_rumble_test"), .act = [](int) { pad::test_rumble(); }});
-    rows.push_back({.kind = Row::Note, .label = text("pc_controller_note")});
+    if (!controls::easy()) rows.push_back({.kind = Row::Note, .label = text("pc_controller_note")});
     rows.push_back(heading("pc_keyboard"));
     Row keys = page("pc_keys", text("pc_keys_hint"), keys_page);
     keys.values = {text(controls::keys() == controls::usual_keys() ? "opt_buttons_default" : "opt_buttons_custom")};

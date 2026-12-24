@@ -49,6 +49,7 @@
     <string name="opt_buttons_default">Standaard</string>
     <string name="opt_buttons_hint">Welke controllerknop welke Wii U-knop indrukt</string>
     <string name="opt_buttons_note">Kies een Wii U-knop en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke Wii U-knop een knop houdt. Home / Guide en Select ingedrukt houden openen altijd het menu. In het menu kiest de knop die als A van de Wii U is ingesteld.</string>
+    <string name="opt_buttons_note_easy">Kies een Wii U-knop en druk daarna de controllerknop ervoor in. Is die controllerknop al in gebruik, dan wisselen de twee, zodat elke Wii U-knop een knop houdt. Home / Guide opent altijd het menu. In het menu kiest de knop die als A van de Wii U is ingesteld.</string>
     <string name="opt_buttons_press">Druk de controllerknop in voor %1$s (nu: %2$s).\n\nHome / Guide of Annuleren houdt het zoals het is.</string>
     <string name="btn_bottom">Onderste knop (%1$s)</string>
     <string name="btn_right">Rechterknop (%1$s)</string>
@@ -77,7 +78,9 @@
     <string name="cs_face_position">Op positie</string>
     <string name="cs_try_title">Probeer het</string>
     <string name="cs_try_text">Druk op een knop om te zien wat hij doet en houd %1$s ingedrukt als je klaar bent, of %2$s om de knoppen te wijzigen.</string>
+    <string name="cs_try_text_easy">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent, of op %2$s om de knoppen te wijzigen.</string>
     <string name="cs_try_only">Druk op een knop om te zien wat hij doet en houd %1$s ingedrukt als je klaar bent.</string>
+    <string name="cs_try_only_easy">Druk op een knop om te zien wat hij doet en daarna op %1$s als je klaar bent.</string>
     <string name="cs_change">Wijzigen</string>
     <string name="cs_done">Klaar</string>
     <string name="cs_hold">%1$s (%2$s ingedrukt houden)</string>
@@ -142,7 +145,7 @@
     <string name="opt_both_hint">Boven het tv-scherm, daaronder het scherm van de GamePad. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
-    <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op Start drukken doet hetzelfde.</string>
+    <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op %1$s drukken doet hetzelfde.</string>
     <string name="opt_leave_state">Verdergaan waar ik was</string>
     <string name="opt_leave_state_hint">Onthoudt waar je bent als je de app verlaat en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
     <string name="opt_skip_fade">Openingsovergang overslaan</string>
@@ -159,6 +162,8 @@
     <string name="opt_face_down_hint">Ligt het apparaat met het scherm naar beneden, dan pauzeert het spel en gaat het scherm uit. Pak het op om verder te gaan. Doet niets zolang er een tv of ander scherm is aangesloten.</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Instellen, knoppen</string>
+    <string name="opt_easy_buttons">Makkelijke knoppen</string>
+    <string name="opt_easy_buttons_hint">%1$s opent de instellingen; %2$s verlaat een voltooid level of opent op de wereldkaart het spelmenu. In een level opent D-pad omlaag het spelmenu en sluit D-pad omhoog het.</string>
     <string name="opt_page_res">Resolutie</string>
     <string name="opt_page_res_hint">Renderresolutie, dynamische resolutie</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>
@@ -172,6 +177,7 @@
     <string name="opt_page_advanced_hint">Zelden nodige instellingen en gegevens wissen</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of door Start ingedrukt te houden.</string>
+    <string name="opt_onscreen_hint_easy">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of met Start.</string>
     <string name="plus_hint">Houd + ingedrukt voor de instellingen.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>

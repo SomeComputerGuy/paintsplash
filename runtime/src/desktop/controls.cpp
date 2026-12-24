@@ -139,10 +139,16 @@ bool key_assignable(int code) {
 
 int second_key(const KeyMap& map, int slot) { return slot == 0 && map.slot_of(SDL_SCANCODE_SPACE) == kNone ? SDL_SCANCODE_SPACE : kNone; }
 
-std::vector<std::string> names() {
+bool easy() { return options::number("easy_buttons", 1) != 0; }
+
+std::vector<std::string> names(bool easy) {
     std::vector<std::string> n = ui::text_list("wiiu_buttons");
     n.resize(kButtons);
-    n[kGameMenu] = text("drc_open_menu");
+    if (easy) {
+        n[kGameMenu] = n[kPlus];
+        n[kPlus] = text("menu_button_settings");
+        n[13] += " (" + text("drc_open_menu") + ")";
+    } else n[kGameMenu] = text("drc_open_menu");
     for (const char* stick : {"pc_left_stick", "pc_right_stick"})
         for (const char* way : {"\u2191", "\u2193", "\u2190", "\u2192"}) n.push_back(text(stick, {way}));
     return n;
@@ -186,8 +192,7 @@ std::string place(const Pad& pad, int code) {
     return mark(pad, code);
 }
 
-std::string short_marks(const Pad& pad, const ButtonMap& map) {
-    if (pad.key.empty()) return "";
+std::string short_mark(const Pad& pad, int code) {
     static constexpr const char *kShapes[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kLetters[] = {"A", "B", "X", "Y"};
     static constexpr struct {
         int code;
@@ -197,14 +202,17 @@ std::string short_marks(const Pad& pad, const ButtonMap& map) {
                   {SDL_GAMEPAD_BUTTON_LEFT_STICK, "L3", "L3", "L3"}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, "R3", "R3", "R3"}, {SDL_GAMEPAD_BUTTON_DPAD_UP, "\u2191", "\u2191", "\u2191"},
                   {SDL_GAMEPAD_BUTTON_DPAD_DOWN, "\u2193", "\u2193", "\u2193"}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, "\u2190", "\u2190", "\u2190"}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, "\u2192", "\u2192", "\u2192"}};
     const bool sony = is_sony(pad), nintendo = pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_B;
+    for (int f = 0; f < 4; f++)
+        if (code == kFace[f]) return sony ? kShapes[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
+    for (const auto& m : kMarks)
+        if (code == m.code) return nintendo ? m.nintendo : sony ? m.sony : m.other;
+    return "";
+}
+
+std::string short_marks(const Pad& pad, const ButtonMap& map) {
+    if (pad.key.empty()) return "";
     std::string all;
-    for (int i = 0; i < kButtons; i++) {
-        if (i) all += ',';
-        for (int f = 0; f < 4; f++)
-            if (map.code[i] == kFace[f]) all += sony ? kShapes[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
-        for (const auto& m : kMarks)
-            if (map.code[i] == m.code) all += nintendo ? m.nintendo : sony ? m.sony : m.other;
-    }
+    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + short_mark(pad, map.code[i]);
     return all;
 }
 

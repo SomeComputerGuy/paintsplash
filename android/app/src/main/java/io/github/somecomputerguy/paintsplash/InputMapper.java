@@ -37,6 +37,7 @@ final class InputMapper {
 
     private Pad pad(int device) { return pads.computeIfAbsent(device, k -> new Pad()); }
 
+    private int held;
     private int pulse;  // Wii U buttons held for a moment by the activity (a short press of Select)
 
     void loadMap(String s) {
@@ -200,6 +201,15 @@ final class InputMapper {
         return bits;
     }
 
+    int held() { return held; }
+
+    int pulsed() { return pulse; }
+
+    String mark(int i) {
+        InputDevice d = InputDevice.getDevice(mapUser);
+        return map[i] == 0 ? "—" : shortMark(map[i], isSony(d), isNintendo(d));
+    }
+
     void pulse(int bits, boolean on) {
         pulse = on ? (pulse | bits) : (pulse & ~bits);
         recompute();
@@ -217,7 +227,7 @@ final class InputMapper {
     }
 
     private void recompute() {
-        int b = pulse;
+        int b = 0;
         float left = 0, right = 0;
         lx = ly = rx = ry = 0;
         for (Pad p : pads.values()) {
@@ -234,7 +244,8 @@ final class InputMapper {
                 ry = p.ry;
             }
         }
-        padButtons = b;
+        held = b;
+        padButtons = b | pulse;
     }
 
     /** a controller button a user can assign (not Home / Guide, which opens the menu) */
@@ -434,7 +445,7 @@ final class InputMapper {
 
     /** Drop everything held (the activity lost focus). */
     void reset() {
-        padButtons = keyButtons = pulse = 0;
+        padButtons = keyButtons = pulse = held = 0;
         pads.clear();
         lx = ly = rx = ry = 0;
         kW = kA = kS = kD = kUp = kDown = kLeft = kRight = false;

@@ -49,9 +49,11 @@ void keep(const KeyMap& map);
 bool key_assignable(int code);
 int second_key(const KeyMap& map, int slot);
 
-std::vector<std::string> names();
+bool easy();
+std::vector<std::string> names(bool easy = false);
 std::string mark(const Pad& pad, int code);
 std::string place(const Pad& pad, int code);
+std::string short_mark(const Pad& pad, int code);
 std::string short_marks(const Pad& pad, const ButtonMap& map);
 std::string key_name(int code);
 

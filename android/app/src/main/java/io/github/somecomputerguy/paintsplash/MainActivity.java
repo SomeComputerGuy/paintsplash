@@ -1809,11 +1809,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean plusHeld, minusHeld, touchMinus;
+    private int easyHeld;
+
+    boolean easyButtons() { return prefs.getBoolean("easy_buttons", true); }
+
+    private int easyInput() {
+        int own = Native.PLUS | Native.MINUS, held = mapper.held(), fresh = held & own & ~easyHeld;
+        easyHeld = held & own;
+        if ((fresh & Native.PLUS) != 0) controls.post(this::openSettings);
+        else if (fresh != 0) controls.post(() -> { if (started) tapToGame(Native.easySelect()); });
+        return held & ~own | mapper.pulsed() | ((held & (Native.UP | Native.DOWN)) != 0 ? Native.EASY : 0);
+    }
+
+    private void openSettings() { if (started && topDialog() == null) onMenu(); }
 
     private void pushInput() {
         if (controls == null) return;
-        int b = controls.buttons() | mapper.keyButtons;
-        boolean minus = ((mapper.keyButtons | mapper.padButtons) & Native.MINUS) != 0;
+        int b = controls.buttons() | mapper.keyButtons, pad = easyButtons() ? easyInput() : mapper.padButtons;
+        boolean minus = ((mapper.keyButtons | pad) & Native.MINUS) != 0;
         boolean touch = (controls.buttons() & Native.MINUS) != 0;
         if (touch != touchMinus) {
             touchMinus = touch;
@@ -1826,7 +1839,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
         plusHeld = plus;
         // − is this app's (selectTapped): never sent
-        b = (b & ~Native.PLUS | mapper.padButtons) & ~Native.MINUS;
+        b = (b & ~Native.PLUS | pad) & ~Native.MINUS;
         float lx = pick(controls.stickX(0), mapper.lx, mapper.keyLX());
         float ly = pick(controls.stickY(0), mapper.ly, mapper.keyLY());
         float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX());
@@ -1980,7 +1993,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void selectAction(boolean held) {
         if (PadRules.select(held) == PadRules.GAME_MENU) gameMenu();
-        else if (started && topDialog() == null) onMenu();
+        else openSettings();
     }
 
     private void gameMenu() { if (started && Native.gameMenu()) tapToGame(Native.B); }
@@ -2119,11 +2132,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return super.dispatchKeyEvent(e);
         if (!controller && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && hotkey(code)) return true;
         if (controller && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) inputSource(e.getDevice());
-        if (controller && (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK)) {
+        boolean select = controller && (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK), easy = easyButtons();
+        if (select && !easy) {
             selectButton(e);
             return true;
         }
-        if (controller && (mapper.bitFor(code) & Native.PLUS) != 0) {
+        if (controller && !easy && (mapper.bitFor(code) & Native.PLUS) != 0) {
             plusButton(e);
             return true;
         }
@@ -2136,7 +2150,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             pushInput();
             return true;
         }
-        return super.dispatchKeyEvent(e);
+        return select || super.dispatchKeyEvent(e);
     }
 
     private boolean workBackDown;
@@ -2161,7 +2175,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void startAction(boolean held) {
         if (PadRules.start(held) == PadRules.GAME) tapToGame(plusBits);
-        else if (started && topDialog() == null) onMenu();
+        else openSettings();
     }
 
     private void plusButton(KeyEvent e) {

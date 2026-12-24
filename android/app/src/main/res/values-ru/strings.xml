@@ -52,6 +52,7 @@
     <string name="opt_buttons_default">По умолчанию</string>
     <string name="opt_buttons_hint">Какая кнопка геймпада нажимает какую кнопку Wii U</string>
     <string name="opt_buttons_note">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide и удержание Select всегда открывают меню. В меню выбирает кнопка, назначенная как A на Wii U.</string>
+    <string name="opt_buttons_note_easy">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide всегда открывает меню. В меню выбирает кнопка, назначенная как A на Wii U.</string>
     <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
     <string name="btn_bottom">Нижняя кнопка (%1$s)</string>
     <string name="btn_right">Правая кнопка (%1$s)</string>
@@ -81,7 +82,9 @@
     <string name="cs_face_position">По положению</string>
     <string name="cs_try_title">Проверка</string>
     <string name="cs_try_text">Нажмите любую кнопку, чтобы увидеть, что она делает; когда закончите, удерживайте %1$s, а чтобы изменить кнопки — %2$s.</string>
+    <string name="cs_try_text_easy">Нажмите любую кнопку, чтобы увидеть, что она делает; когда закончите, нажмите %1$s, а чтобы изменить кнопки — %2$s.</string>
     <string name="cs_try_only">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, удерживайте %1$s.</string>
+    <string name="cs_try_only_easy">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, нажмите %1$s.</string>
     <string name="cs_change">Изменить</string>
     <string name="cs_done">Готово</string>
     <string name="cs_hold">%1$s (удерживать %2$s)</string>
@@ -146,7 +149,7 @@
     <string name="opt_both_hint">Сверху экран телевизора, под ним экран GamePad. Во время игры меняется, когда Марио может ходить.</string>
     <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
-    <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка Start делает то же самое.</string>
+    <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка %1$s делает то же самое.</string>
     <string name="opt_leave_state">Продолжать с того же места</string>
     <string name="opt_leave_state_hint">Запоминает место, когда вы выходите из приложения, и начинает с него в следующий раз. Если игра сохранилась позже, она запустится как обычно.</string>
     <string name="opt_skip_fade">Пропускать плавное появление заставки</string>
@@ -163,6 +166,8 @@
     <string name="opt_face_down_hint">Если положить устройство экраном вниз, игра встаёт на паузу, а экран гаснет. Поднимите его, чтобы продолжить. Не работает, пока подключён телевизор или другой экран.</string>
     <string name="opt_page_controller">Геймпад</string>
     <string name="opt_page_controller_hint">Настройка, кнопки</string>
+    <string name="opt_easy_buttons">Простые кнопки</string>
+    <string name="opt_easy_buttons_hint">%1$s открывает настройки; %2$s выводит из пройденного уровня, а на карте мира открывает меню игры. На уровне крестовина вниз открывает меню игры, крестовина вверх закрывает его.</string>
     <string name="opt_page_res">Разрешение</string>
     <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
@@ -176,6 +181,7 @@
     <string name="opt_page_advanced_hint">Редко нужные настройки и удаление данных</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием Start.</string>
+    <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой Start.</string>
     <string name="plus_hint">Удерживайте +, чтобы открыть настройки.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>

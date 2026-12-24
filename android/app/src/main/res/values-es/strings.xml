@@ -52,6 +52,7 @@
     <string name="opt_buttons_default">Predeterminado</string>
     <string name="opt_buttons_hint">Qué botón del mando pulsa qué botón de Wii U</string>
     <string name="opt_buttons_note">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Home / Guide y mantener Select siempre abren el menú. En el menú, selecciona el botón que hace de A de la Wii U.</string>
+    <string name="opt_buttons_note_easy">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Home / Guide siempre abre el menú. En el menú, selecciona el botón que hace de A de la Wii U.</string>
     <string name="opt_buttons_press">Pulsa el botón del mando para %1$s (ahora: %2$s).\n\nHome / Guide o Cancelar lo deja como está.</string>
     <string name="btn_bottom">Botón inferior (%1$s)</string>
     <string name="btn_right">Botón derecho (%1$s)</string>
@@ -81,7 +82,9 @@
     <string name="cs_face_position">Por posición</string>
     <string name="cs_try_title">Probar</string>
     <string name="cs_try_text">Pulsa cualquier botón para ver qué hace y mantén %1$s cuando termines, o %2$s para cambiar los botones.</string>
+    <string name="cs_try_text_easy">Pulsa cualquier botón para ver qué hace y luego %1$s cuando termines, o %2$s para cambiar los botones.</string>
     <string name="cs_try_only">Pulsa cualquier botón para ver qué hace y mantén %1$s cuando termines.</string>
+    <string name="cs_try_only_easy">Pulsa cualquier botón para ver qué hace y luego %1$s cuando termines.</string>
     <string name="cs_change">Cambiar</string>
     <string name="cs_done">Listo</string>
     <string name="cs_hold">%1$s (mantén %2$s)</string>
@@ -146,7 +149,7 @@
     <string name="opt_both_hint">Arriba, la pantalla del televisor; debajo, la del GamePad. Durante la partida, cambia cuando Mario puede andar.</string>
     <string name="opt_group_level">Nivel</string>
     <string name="opt_world_map">Ir al mapa del mundo</string>
-    <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. También puedes pulsar Start.</string>
+    <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. También puedes pulsar %1$s.</string>
     <string name="opt_leave_state">Continuar donde lo dejé</string>
     <string name="opt_leave_state_hint">Guarda dónde estás al salir de la app y empieza ahí la próxima vez. Si el juego guardó después, empieza como siempre.</string>
     <string name="opt_skip_fade">Saltar el fundido inicial</string>
@@ -163,6 +166,8 @@
     <string name="opt_face_down_hint">Si dejas el dispositivo boca abajo, el juego se pausa y la pantalla se apaga. Levántalo para seguir. No hace nada mientras haya una tele u otra pantalla conectada.</string>
     <string name="opt_page_controller">Mando</string>
     <string name="opt_page_controller_hint">Configurar, botones</string>
+    <string name="opt_easy_buttons">Botones fáciles</string>
+    <string name="opt_easy_buttons_hint">%1$s abre los ajustes; %2$s sale de un nivel superado o, en el mapa del mundo, abre el menú del juego. En un nivel, cruceta abajo abre el menú del juego y cruceta arriba lo cierra.</string>
     <string name="opt_page_res">Resolución</string>
     <string name="opt_page_res_hint">Resolución de renderizado, resolución dinámica</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>
@@ -176,6 +181,7 @@
     <string name="opt_page_advanced_hint">Ajustes poco usados y borrado de datos</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o manteniendo pulsado Start.</string>
+    <string name="opt_onscreen_hint_easy">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o con Start.</string>
     <string name="plus_hint">Mantén pulsado + para abrir los ajustes.</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>

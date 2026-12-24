@@ -152,7 +152,7 @@ Row reset_settings() {
 std::vector<Row> saves() {
     std::vector<Row> rows;
     if (windows::count() == 1 && (game_state::now() & game_state::kCanLeave))
-        rows = {heading("opt_group_level"), {.kind = Row::Open, .label = text("opt_world_map"), .hint = text("opt_world_map_hint"), .act = [](int) {
+        rows = {heading("opt_group_level"), {.kind = Row::Open, .label = text("opt_world_map"), .hint = text("opt_world_map_hint", {controls::easy() ? controls::short_mark(pad::last(), pad::map_of(pad::last().id).code[controls::kGameMenu]) : "Start"}), .act = [](int) {
                     g_world_map = true;
                     leave_menu();
                 }}};

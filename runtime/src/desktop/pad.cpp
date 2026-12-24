@@ -72,7 +72,7 @@ void further(Stick& s, const Stick& other) {
 }
 
 bool waits(const controls::ButtonMap& map, int code) {
-    return code == SDL_GAMEPAD_BUTTON_BACK || code == map.code[controls::kGameMenu] || code == map.code[controls::kPlus];
+    return (code == SDL_GAMEPAD_BUTTON_BACK && !controls::easy()) || code == map.code[controls::kGameMenu] || code == map.code[controls::kPlus];
 }
 
 void send() {
@@ -85,6 +85,7 @@ void send() {
         further(left, stick(p.sdl, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY));
         further(right, stick(p.sdl, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY));
     }
+    if ((bits & (input::kUp | input::kDown)) && controls::easy()) bits |= input::kEasy;
     const bool* down = SDL_GetKeyboardState(nullptr);
     const bool alt = SDL_GetModState() & SDL_KMOD_ALT;
     const auto held = [&](int slot) {
@@ -139,6 +140,9 @@ void pressed(Open& p, int code, bool down) {
     if (down) g_used = p.about.id;
     if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
         g_settings |= down;
+    } else if (controls::easy()) {
+        if (down && code == p.map.code[controls::kPlus]) g_settings = true;
+        else if (down && code == p.map.code[controls::kGameMenu]) tap(game_menu::select());
     } else if (down && waits(p.map, code)) {
         hold_begins(code, p.about.id);
     } else if (!down && code == g_hold_code && p.about.id == g_hold_pad) {

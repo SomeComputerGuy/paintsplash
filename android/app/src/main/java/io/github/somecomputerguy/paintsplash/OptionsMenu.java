@@ -470,7 +470,7 @@ final class OptionsMenu extends Dialog {
             }
             case KeyEvent.KEYCODE_BUTTON_MODE: return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT:
-                if (e.getRepeatCount() == 0) rows.postDelayed(selectHeld, 600);
+                if (e.getRepeatCount() == 0 && !a.easyButtons()) rows.postDelayed(selectHeld, 600);
                 return true;
             default:
                 if ((InputMapper.of(e.getDevice()).bitFor(code) & Native.PLUS) == 0) return super.onKeyDown(code, e);
@@ -1145,7 +1145,7 @@ final class OptionsMenu extends Dialog {
     private void saves() {
         if (a.canGoToWorldMap()) {
             group(R.string.opt_group_level);
-            submenu(R.string.opt_world_map, R.string.opt_world_map_hint, "", a::goToWorldMap);
+            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, a.easyButtons() ? a.inputMapper().mark(8) : "Start"), "", a::goToWorldMap);
         }
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);
@@ -1722,6 +1722,11 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
+        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, a.inputMapper().mark(9), a.inputMapper().mark(8))),
+                a.easyButtons(), on -> {
+                    a.prefs.edit().putBoolean("easy_buttons", on).apply();
+                    fill();
+                });
         InputDevice d = ControllerInfo.firstNotPassedOn();
         LinearLayout r = rowText(a.getString(R.string.opt_rumble),
                 d == null ? a.tv ? null : a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
@@ -1729,7 +1734,7 @@ final class OptionsMenu extends Dialog {
         toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
         if (a.tv) return;
         group(R.string.opt_group_touch);
-        choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
+        choice(R.string.opt_onscreen, a.easyButtons() ? R.string.opt_onscreen_hint_easy : R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
         String[] styles = {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)};
         choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, styles, a.prefs.getInt("controls_style", 0), i -> {
@@ -1837,7 +1842,7 @@ final class OptionsMenu extends Dialog {
     private void buttonsPage() {
         pageTitle(R.string.opt_buttons);
         String pad = a.padName();
-        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + a.getString(R.string.opt_buttons_note));
+        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + a.getString(a.easyButtons() ? R.string.opt_buttons_note_easy : R.string.opt_buttons_note));
         InputMapper m = a.inputMapper();
         String[] names = PadRules.names(a);
         for (int i = 0; i < InputMapper.WIIU.length; i++) {
