@@ -1280,7 +1280,7 @@ static bool open_device() {
     vi.instance = R.instance;
     // 64 MB blocks instead of 256 MB: with textures freed (evict_unused_textures) most blocks stayed
     // partly used, and a block goes back to the system only when empty
-    vi.preferredLargeHeapBlockSize = 64ull << 20;
+    vi.preferredLargeHeapBlockSize = low_memory() ? 8ull << 20 : 64ull << 20;
     VK_CHECK(vmaCreateAllocator(&vi, &R.vma));
 
     VkCommandPoolCreateInfo pi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
