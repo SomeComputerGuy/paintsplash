@@ -523,7 +523,7 @@ void battle(input::PadState& pad, uint32_t pressed, uint32_t state) {
     if (chooses && !all.empty() && !card_box(ui + kBattleCards, card)) all.clear();
     if (g_touch_used) g_on_card = true;
     const Target* at = g_on_card ? nullptr : find(all, ui, g_at.id);
-    const bool waits = !g_on_card && !at && ++g_missing < kMissingFrames;
+    const bool waits = !g_on_card && !at && ++g_missing < real60::pictures(kMissingFrames);
     if (!waits) g_missing = 0;
     if (waits) {
         keep_way();
