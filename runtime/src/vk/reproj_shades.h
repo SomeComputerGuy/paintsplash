@@ -2,37 +2,27 @@
 
 #define RP_SPOTS 32
 
-#define RP_SUN_BLOCK R"glsl(#version 450
+#define RP_SUN R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D depthImg;
-layout(set=0,binding=2) uniform sampler2D nearImg;
-struct Spot { vec4 at[12]; vec4 middle[4]; vec4 how[4]; };
-layout(set=0,binding=13) uniform Sun { vec4 clip[8]; vec4 world[3]; vec4 lens; vec4 dark; vec4 way; vec4 box[2]; vec4 cell[4]; vec4 atlas; uvec4 kept[80]; uvec4 held[16]; Spot spots[32]; } sun;
-layout(push_constant) uniform P { vec4 what; } p;
-layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-)glsl"
-
-#define RP_SUN RP_SUN_BLOCK R"glsl(
 layout(set=0,binding=1) uniform sampler2D idImg;
+layout(set=0,binding=2) uniform sampler2D nearImg;
 layout(set=0,binding=3) uniform sampler2D normalImg;
 layout(set=0,binding=4) uniform sampler2D coverImg;
 layout(set=0,binding=5) uniform sampler2D sceneImg;
 layout(set=0,binding=6) uniform sampler2D lightImg;
 layout(set=0,binding=7) uniform sampler2D bareImg;
 layout(set=0,binding=8) uniform sampler2D spotImg;
-layout(set=0,binding=12) uniform sampler2D needImg;
+struct Spot { vec4 at[12]; vec4 middle[4]; vec4 how[4]; };
+layout(set=0,binding=13) uniform Sun { vec4 clip[8]; vec4 world[3]; vec4 lens; vec4 dark; vec4 way; vec4 box[2]; vec4 cell[4]; vec4 atlas; uvec4 kept[80]; uvec4 held[16]; Spot spots[32]; } sun;
+layout(push_constant) uniform P { vec4 what; } p;
+layout(location=0) in vec2 uv;
+layout(location=0) out vec4 result;
 layout(location=1) out vec4 more;
 ivec2 here = ivec2(gl_FragCoord.xy);
-vec2 id, px;
-bool beside, behind, mover;
-bool needed() { return texelFetch(needImg, here >> 3, 0).r > 0.0; }
-void prep() {
- id = texelFetch(idImg, here, 0).rg;
- px = 1.0 / vec2(textureSize(idImg, 0));
- beside = textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0);
- behind = id.g > 0.0 || (beside && id.r == 0.0);
- mover = id.r > 0.0 && !behind;
-}
+vec2 id = texelFetch(idImg, here, 0).rg;
+vec2 px = 1.0 / vec2(textureSize(idImg, 0));
+bool beside = textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0);
+bool behind = id.g > 0.0 || (beside && id.r == 0.0), mover = id.r > 0.0 && !behind;
 vec4 place() {
  float n = behind ? abs(textureLod(nearImg, uv, 0.0).r) : sun.lens.x + sun.lens.y * texelFetch(depthImg, here, 0).r;
  return vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, n) / max(n, 1e-6);
@@ -67,45 +57,6 @@ void main() {
 }
 )glsl";
 
-const char* kHeld = R"glsl(#version 450
-layout(set=0,binding=0) uniform sampler2D mapImg;
-layout(location=0) out vec4 result;
-void main() {
- ivec2 b = ivec2(gl_FragCoord.xy) * 8, hi = textureSize(mapImg, 0) - 1;
- float low = 1.0;
- for (int k = 0; k < 64; k++) low = min(low, texelFetch(mapImg, min(b + ivec2(k & 7, k >> 3), hi), 0).r);
- result = vec4(low < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
-}
-)glsl";
-
-const char* kNeed = RP_SUN_BLOCK R"glsl(
-layout(set=0,binding=4) uniform sampler2D heldImg;
-void main() {
- ivec2 b = ivec2(gl_FragCoord.xy) * 8, hi = textureSize(depthImg, 0) - 1;
- vec2 px = 1.0 / vec2(textureSize(depthImg, 0)), cells = 1.0 / (8.0 * vec2(textureSize(heldImg, 0)));
- vec4 figures = vec4(0.0);
- for (int k = 0; k < 4; k++) figures += textureGather(nearImg, vec2(b / 2 + 2 * ivec2(k & 1, k >> 1) + 1) / vec2(textureSize(nearImg, 0)), 1);
- float sum = dot(figures, vec4(1.0));
- for (int k = 0; k < 64; k++) {
-  ivec2 c = min(b + ivec2(k & 7, k >> 3), hi);
-  vec2 q = (vec2(c) + 0.5) * px;
-  float n = sun.lens.x + sun.lens.y * texelFetch(depthImg, c, 0).r;
-  vec4 at = vec4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 1.0, n) / max(n, 1e-6);
-  for (int m = 0; m < 2; m++) {
-   vec4 box = sun.box[m];
-   if (box.z <= box.x || at.z >= sun.lens.w * 1.001 || (m == 0 ? at.z > sun.lens.z * 1.001 : at.z < sun.lens.z * 0.999)) continue;
-   vec2 t = vec2(dot(sun.clip[4 * m], at), dot(sun.clip[4 * m + 1], at)) / max(dot(sun.clip[4 * m + 3], at), 1e-6) * (m == 0 ? sun.atlas.z : sun.atlas.w);
-   if (any(lessThan(t, box.xy - 1.0)) || any(greaterThan(t, box.zw + 1.0))) continue;
-   for (int s = 0; s < 4; s++) {
-    vec2 to = m == 0 ? sun.cell[s].xy : sun.cell[s].zw;
-    if (to.x > -1e5) sum += textureLod(heldImg, (t + to) * cells, 0.0).r;
-   }
-  }
- }
- result = vec4(sum > 0.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
-}
-)glsl";
-
 const char* kCover = RP_SUN R"glsl(
 bool held(int m, vec2 at) {
  vec4 box = sun.box[m];
@@ -129,8 +80,6 @@ float under(int m, int k, vec3 at, float slope) {
  return 1.0 - 0.25 * sum;
 }
 void main() {
- if (!needed()) discard;
- prep();
  vec4 at = place();
  vec3 q[2];
  float slope[2];
@@ -163,8 +112,6 @@ float veil(ivec2 at) {
 bool kept(ivec2 at) { return (sun.kept[at.y >> 5][at.x >> 10] >> (at.x >> 5 & 31) & 1u) != 0u; }
 float covered(ivec2 at) { return at == clamp(at, ivec2(p.what.xy), ivec2(p.what.zw)) ? 1.0 - texelFetch(coverImg, at, 0).a : 0.0; }
 void main() {
- if (!needed()) discard;
- prep();
  result = vec4(1.0);
  more = vec4(0.0);
  if (mover || (all(greaterThan(texelFetch(coverImg, here, 0), vec4(0.98))) && all(greaterThan(texelFetch(spotImg, here, 0), vec4(0.99))))) return;
@@ -227,7 +174,6 @@ void main() {
 
 const char* kSpot = RP_SUN R"glsl(
 void main() {
- prep();
  if (mover) discard;
  vec4 at = place();
  Spot s = sun.spots[int(p.what.x)];
