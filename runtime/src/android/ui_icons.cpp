@@ -13,6 +13,7 @@
 
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
+#include "../letters.h"
 #include "../vk/vk_formats.h"
 
 namespace ui_icons {
@@ -354,60 +355,6 @@ int extract(const std::string& gameDir, const std::string& outDir, const std::ve
     return 0;
 }
 
-namespace {
-void doubled(const std::vector<float>& in, int w, int h, std::vector<float>& mid, std::vector<float>& out) {
-    constexpr float kNear[4] = {-0.0703125f, 0.8671875f, 0.2265625f, -0.0234375f};
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            float before = 0, after = 0;
-            for (int d = -2; d <= 2; d++) {
-                if (x + d < 0 || x + d >= w) continue;
-                const float v = in[(size_t)y * w + x + d];
-                if (d < 2) before += v * kNear[1 - d];
-                if (d > -2) after += v * kNear[1 + d];
-            }
-            mid[((size_t)y * w + x) * 2] = before;
-            mid[((size_t)y * w + x) * 2 + 1] = after;
-        }
-    const int wide = 2 * w;
-    std::fill(out.begin(), out.end(), 0.f);
-    for (int y = 0; y < h; y++)
-        for (int d = -2; d <= 2; d++) {
-            if (y + d < 0 || y + d >= h) continue;
-            const float *from = &mid[(size_t)(y + d) * wide], up = d < 2 ? kNear[1 - d] : 0, down = d > -2 ? kNear[1 + d] : 0;
-            float *before = &out[(size_t)y * 2 * wide], *after = before + wide;
-            for (int x = 0; x < wide; x++) before[x] += from[x] * up, after[x] += from[x] * down;
-        }
-}
-
-void enlarge(const uint8_t* cell, int w, int h, uint8_t* out) {
-    int x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-            if (cell[y * w + x]) x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = y;
-    if (x1 < 0) return;
-    x0 = std::max(0, x0 - 2), y0 = std::max(0, y0 - 2), x1 = std::min(w - 1, x1 + 2), y1 = std::min(h - 1, y1 + 2);
-    const int bw = x1 + 1 - x0, bh = y1 + 1 - y0, wide = 2 * bw;
-    const size_t n = (size_t)bw * bh;
-    std::vector<float> small(n), left(n), mid(2 * n), more(4 * n), big(4 * n);
-    for (int y = 0; y < bh; y++)
-        for (int x = 0; x < bw; x++) left[(size_t)y * bw + x] = small[(size_t)y * bw + x] = cell[(y0 + y) * w + x0 + x] / 255.f;
-    const auto step = [](float v) { return std::clamp(2 * v - 0.5f, 0.f, 1.f); };
-    for (int pass = 0; pass < 4; pass++) {
-        if (pass)
-            for (int y = 0; y < bh; y++)
-                for (int x = 0; x < bw; x++) {
-                    const float *a = &big[(size_t)(2 * y * wide + 2 * x)], *b = a + wide;
-                    left[(size_t)y * bw + x] = small[(size_t)y * bw + x] - (step(a[0]) + step(a[1]) + step(b[0]) + step(b[1])) / 4;
-                }
-        doubled(left, bw, bh, mid, more);
-        for (size_t i = 0; i < big.size(); i++) big[i] = std::clamp(big[i] + more[i], 0.f, 1.f);
-    }
-    for (int y = 0; y < 2 * bh; y++)
-        for (int x = 0; x < wide; x++) out[(size_t)(2 * y0 + y) * 2 * w + 2 * x0 + x] = (uint8_t)std::lround(255 * big[(size_t)y * wide + x]);
-}
-}
-
 bool extract_font(const std::string& gameDir, const std::string& outDir, const std::string& font) try {
     Bytes f;
     if (!read_lz(gameDir + "/content/fonts/" + font + ".bffnt.lz", f) || f.size() < 0x40 || memcmp(f.data(), "FFNT", 4) != 0) return false;
@@ -506,7 +453,7 @@ bool extract_font(const std::string& gameDir, const std::string& outDir, const s
     out.insert(0, line);
     Bytes big(used * planes * cell * 4);
     for (size_t i = 0; i < used; i++)
-        for (uint32_t p = 0; p < planes && !cells[i].empty(); p++) enlarge(&cells[i][(size_t)p * cell], (int)cw, (int)chh, &big[(i * planes + p) * cell * 4]);
+        for (uint32_t p = 0; p < planes && !cells[i].empty(); p++) letters::enlarge(&cells[i][(size_t)p * cell], (int)cw, (int)chh, &big[(i * planes + p) * cell * 4], false);
     const auto write = [&](const char* end, const void* from, size_t size) {
         FILE* o = fopen((outDir + "/" + font + end).c_str(), "wb");
         if (!o) return false;

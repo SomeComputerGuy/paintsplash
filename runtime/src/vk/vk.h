@@ -68,6 +68,8 @@ struct Image {
     ImagePass lastPass;
 };
 
+struct LetterSheet;
+
 // A host image backing a guest surface (render target, depth buffer or sampled texture).
 struct Surface {
     Image img;
@@ -96,6 +98,7 @@ struct Surface {
     uint64_t mipChainKey[16] = {};    // per level of mipChain: what it was built from (with_mip_chain)
     uint32_t mipChainLevels = 0;      // ... and how many of its levels are valid
     bool mipsInPlace = false;         // the image itself was given the levels (with_mip_chain)
+    LetterSheet* letters = nullptr;
     Surface* volume = nullptr;        // a render target with slices, as the 3D texture the game samples
     uint64_t volumeSeq = ~0ull;       // writeSeq of the source when volume was last copied
     bool aliased = false;             // another colour surface of the same texel bits shares the address
@@ -269,6 +272,8 @@ void write_back_linear();  // GX2DrawDone: render results the CPU reads, to gues
 bool bg_left_out_in(uint32_t addr);
 void shader_cache_flush();
 void upload_surface(Surface* s);
+LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks);
+Image* sharp_letters(LetterSheet* sheet);
 // a private image like `like` (render targets the game doesn't know about)
 bool create_surface_image(Surface* s, bool forRendering);
 bool create_surface_image_at(Surface* s, bool forRendering, float scale);

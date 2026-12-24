@@ -1551,6 +1551,7 @@ void upload_surface(Surface* s) {
     uint64_t hash = content_hash(mem::ptr(s->addr), (size_t)info.surfSize);
     if (hash == s->contentHash) return;
     s->contentHash = hash;
+    s->letters = nullptr;
     s->writeSeq = next_write_seq();  // fresh CPU data is now the newest version of this memory
     g_stat_uploads++;
 
@@ -1614,6 +1615,7 @@ void upload_surface(Surface* s) {
         regions.push_back(c);
         vkCmdCopyBufferToImage(command_buffer(), u.buf, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, regions.data());
     }
+    s->letters = letter_sheet(s, data, gpuBC || f.hostCompressed);
     if (decoded.empty()) return;
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;

@@ -2614,7 +2614,7 @@ void set_aniso(bool v) { g_aniso = v; LOG("[gfx] anisotropic filtering %s", v ? 
 // blurs the screen-space effects
 // pack: the mod packs' texture rules for the bound texture (packs.h; anisotropy, LOD bias), or null
 static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool integer = false, bool linearSupported = true,
-                             const packs::TextureOverride* pack = nullptr) {
+                             const packs::TextureOverride* pack = nullptr, bool letters = false) {
     LATTE_SQ_TEX_SAMPLER_WORD0_0 w0;
     LATTE_SQ_TEX_SAMPLER_WORD1_0 w1;
     memcpy(&w0, &w[0], 4);
@@ -2623,7 +2623,7 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool in
     const bool nearestOnly = sampler_nearest_only(integer, compare, linearSupported);
     const bool anisoForce = allowAniso && aniso_enabled() && !nearestOnly && !(pack && pack->anisotropy >= 0);
     uint64_t h = hash_bytes(w, 12) ^ (anisoForce ? 0x5A5A5A5A5A5A5A5Aull : 0) ^ (nearestOnly ? 0x4E4E4E4E00000000ull : 0) ^
-                 (integer ? 0x494E544F00000000ull : 0);
+                 (integer ? 0x494E544F00000000ull : 0) ^ (letters ? 0x4C45545445525300ull : 0);
     if (pack) {
         const int32_t f[5] = {pack->anisotropy, pack->hasLodBias, pack->hasRelativeLodBias, pack->lodBias, pack->relativeLodBias};
         h = hash_bytes(f, sizeof f, h);
@@ -2685,6 +2685,12 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool in
         d.compareOp = compare_op(cmp);
     }
     if (integer) d.borderColor = VkBorderColor((uint32_t)d.borderColor + 1);
+    if (letters) {
+        d.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        d.minLod = 0;
+        d.maxLod = 1;
+        d.mipLodBias = -1;
+    }
     restrict_sampler_filtering(d, nearestOnly);
     VkSampler s;
     VK_CHECK(vkCreateSampler(R.device, &d, nullptr, &s));
@@ -2739,7 +2745,7 @@ struct CachedView {
 static std::unordered_map<uint64_t, CachedView> g_views;
 static HotCache<VkImageView, 1024> g_views_hot;  // the frame's views first; cleared with g_views' erasures
 
-static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t* words) {
+static VkImageView texture_view(Surface* s, Image& img, VkImageViewType type, const uint32_t* words) {
     LATTE_SQ_TEX_RESOURCE_WORD1_N w1;
     LATTE_SQ_TEX_RESOURCE_WORD4_N w4;
     memcpy(&w1, &words[1], 4);
@@ -2747,14 +2753,13 @@ static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t
     uint32_t sel[4];
     texture_swizzle::components(LatteTexture_ReconstructGX2Format(w1, w4), words[4], sel);
     if (s->fmt.depth) sel[0] = 0, sel[1] = 1, sel[2] = 2, sel[3] = 3;  // depth: shaders read .x
-    uint64_t key = (uint64_t)(uintptr_t)s->img.image ^ ((uint64_t)type << 56) ^ ((uint64_t)(sel[0] | sel[1] << 4 | sel[2] << 8 | sel[3] << 12) << 40);
+    uint64_t key = (uint64_t)(uintptr_t)img.image ^ ((uint64_t)type << 56) ^ ((uint64_t)(sel[0] | sel[1] << 4 | sel[2] << 8 | sel[3] << 12) << 40);
     if (VkImageView* hv = g_views_hot.find(key)) return *hv;
     auto it = g_views.find(key);
     if (it != g_views.end()) {
         g_views_hot.put(key, it->second.view);
         return it->second.view;
     }
-    const Image& img = s->img;
     uint32_t layers = 0;
     switch (type) {
     case VK_IMAGE_VIEW_TYPE_1D: if (img.type == VK_IMAGE_TYPE_1D) layers = 1; break;
@@ -2777,7 +2782,7 @@ static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t
                                                  VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO};
         VkComponentMapping cm{sw[sel[0] & 7], sw[sel[1] & 7], sw[sel[2] & 7], sw[sel[3] & 7]};
         if (s->fmt.depth) cm = {};
-        v = make_view(s->img, type, 0, layers, cm, s->fmt.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT);
+        v = make_view(img, type, 0, layers, cm, s->fmt.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT);
     }
     if (!v) {
         static int warned = 0;
@@ -2785,7 +2790,7 @@ static VkImageView texture_view(Surface* s, VkImageViewType type, const uint32_t
             LOG("[gfx] texture view failed: %ux%u vk format %d image type %d -> view type %d", s->width, s->height, (int)img.format,
                 (int)img.type, (int)type);
     }
-    g_views[key] = {s->img.image, v};
+    g_views[key] = {img.image, v};
     g_views_hot.put(key, v);
     return v;
 }
@@ -3056,7 +3061,8 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             }
             if (attached) s = feedback_copy(s, !kept);
         }
-        VkImageView v = s && s->img.image ? texture_view(s, type, tw) : VK_NULL_HANDLE;
+        Image* sharp = s ? sharp_letters(s->letters) : nullptr;
+        VkImageView v = s && s->img.image ? texture_view(s, sharp ? *sharp : s->img, type, tw) : VK_NULL_HANDLE;
         uint32_t samplerIdx = dec->textureUnitSamplerAssignment[unit];
         if (samplerIdx >= LATTE_NUM_MAX_TEX_UNITS) samplerIdx = LATTE_NUM_MAX_TEX_UNITS;  // none assigned
         DLOG("[draw]   %s tex%u %08X %ux%u fmt %X gpu=%d view=%d smp %08X %08X %08X", vertex ? "VS" : "PS", unit, tw[2] << 8,
@@ -3065,7 +3071,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3 + 1],
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3 + 2]);
         if (v) {
-            out.sampled[i] = &s->img;  // prepared once the draw's textures are all resolved (prepare_sampled)
+            out.sampled[i] = sharp ? sharp : &s->img;  // prepared once the draw's textures are all resolved (prepare_sampled)
             out.surf[i] = s;
             out.unitScale[unit] = image_scale_x(s);
             out.unitScaleY[unit] = image_scale_y(s);
@@ -3081,7 +3087,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         const bool integer = s && s->fmt.kind != FormatInfo::FLOAT;
         const bool linearSupported = !s || filters_linear(s->img.format);
         const packs::TextureOverride* pack = s ? packs::texture_override(s->format, s->tileMode, s->width, s->height, s->slices, s->addr) : nullptr;
-        out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, pack);
+        out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, pack, sharp != nullptr);
     }
 }
 
