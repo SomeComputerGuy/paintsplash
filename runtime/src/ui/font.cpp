@@ -28,6 +28,8 @@ constexpr int kShadowPad = 5;
 constexpr const char* kGameFonts[] = {"mario", "pop", "popL", "popO"};
 constexpr const char* kJapanese = "jp";
 
+constexpr std::pair<char32_t, char32_t> kStandIns[] = {{U'\u2192', U'\u00BB'}, {U'\u2190', U'\u00AB'}, {U'\u2212', U'\u2013'}, {U'\u2265', U'>'}};
+
 using Pixels = std::vector<uint8_t>;
 
 struct Mask {
@@ -160,12 +162,19 @@ private:
     bool ready() const { return !data_.empty() && up_ > down_; }
     float scale(float size) const { return ready() ? stbtt_ScaleForMappingEmToPixels(&info_, size) : 0; }
 
+    int drawn(char32_t c) const {
+        if (!stbtt_FindGlyphIndex(&info_, (int)c))
+            for (const auto& [missing, instead] : kStandIns)
+                if (c == missing) return (int)instead;
+        return (int)c;
+    }
+
     int advance(char32_t c) const {
         if (!ready()) return 0;
         const auto it = advances_.find(c);
         if (it != advances_.end()) return it->second;
         int a = 0, l = 0;
-        stbtt_GetCodepointHMetrics(&info_, (int)c, &a, &l);
+        stbtt_GetCodepointHMetrics(&info_, drawn(c), &a, &l);
         return advances_[c] = a;
     }
 
@@ -183,11 +192,12 @@ private:
         for (char32_t c : s) {
             int x0, y0, x1, y1;
             const float shift = at - std::floor(at);
-            stbtt_GetCodepointBitmapBoxSubpixel(&info_, (int)c, k, k, shift, 0, &x0, &y0, &x1, &y1);
+            const int code = drawn(c);
+            stbtt_GetCodepointBitmapBoxSubpixel(&info_, code, k, k, shift, 0, &x0, &y0, &x1, &y1);
             const int w = x1 - x0, h = y1 - y0;
             if (w > 0 && h > 0) {
                 Pixels g((size_t)w * h);
-                stbtt_MakeCodepointBitmapSubpixel(&info_, g.data(), w, h, w, k, k, shift, 0, (int)c);
+                stbtt_MakeCodepointBitmapSubpixel(&info_, g.data(), w, h, w, k, k, shift, 0, code);
                 for (int y = 0; y < h; y++)
                     for (int x = 0; x < w; x++) {
                         const int dx = (int)std::floor(at) + x0 + x, dy = base + y0 + y;
