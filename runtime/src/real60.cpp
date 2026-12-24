@@ -43,7 +43,9 @@ const Code kSites[] = {
     {0x02311154, "bla import.paintsplash.Real60Add_1_1_12"}, {0x023111C0, "bla import.paintsplash.Real60Add_1_1_11"},
     {0x02311930, "bla import.paintsplash.Real60Sub_0_1_30"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02311968, "bla import.paintsplash.Real60Sub_1_1_30"},
-    {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7"},
+    {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x02316364, "bla import.paintsplash.Real60Part_1_29"},
+    {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7"},
+    {0x02319244, "bla import.paintsplash.Real60Up_10_10"}, {0x02319F50, "bla import.paintsplash.Real60Part_30_1"},
     {0x0231BE54, "bla import.paintsplash.Real60Down_4_4"}, {0x02326B38, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x0232A2AC, "bla import.paintsplash.Real60Up_12_12"}, {0x0232B390, "bla import.paintsplash.Real60Up_12_12"},
     {0x0232E8FC, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232E978, "bla import.paintsplash.Real60Add_13_13_30"},
@@ -425,6 +427,8 @@ HLE(paintsplash, Real60Letters) {
     HLE(paintsplash, Real60Sub_##to##_##now##_##one) {                                        \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 - c->f[one].ps0 * each());        \
     }
+#define REAL60_PART(to, one)                                                                  \
+    HLE(paintsplash, Real60Part_##to##_##one) { c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[one].ps0 * each()); }
 #define REAL60_COUNT(kind, to, now)                                                           \
     HLE(paintsplash, Real60##kind##_##to##_##now) { c->r[to] = count##kind(c, c->r[now]); }
 #define REAL60_SMOOTH(to, gap, share, now)                                                    \
@@ -497,6 +501,8 @@ REAL60_SUB(0, 1, 30)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(1, 1, 30)
 REAL60_SUB(30, 8, 11)
+REAL60_PART(1, 29)
+REAL60_PART(30, 1)
 REAL60_SMOOTH(0, 13, 29, 0)
 REAL60_SMOOTH(1, 12, 30, 9)
 REAL60_SMOOTH(7, 0, 13, 7)
