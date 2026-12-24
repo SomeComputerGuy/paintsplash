@@ -275,13 +275,13 @@ bool Pace::step(float ticks, int counted) {
     constexpr float kLateTicks = 1.11f, kWait = 180, kLongest = 900, kHeld = 600;
     constexpr float kLongPicture = 4, kFades = 1 / 60.0f, kLate = 0.5f, kLost = 3;
     constexpr int kRow = 3;
+    if (ticks > kLongPicture) return slow_;
     if (slow_) {
         rest_ += ticks;
         if (rest_ >= wait_) slow_ = false, held_ = lost_ = 0, late_ = 0;
         return slow_;
     }
     held_ += ticks;
-    if (ticks > kLongPicture) return false;
     late_ = ticks > kLateTicks ? late_ + 1 : 0;
     lost_ = std::max(0.0f, lost_ * (1 - kFades) + std::max(ticks - counted, ticks > kLateTicks ? kLate : -1.0f));
     if (late_ < kRow && lost_ < kLost) return false;
