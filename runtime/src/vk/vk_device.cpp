@@ -194,6 +194,7 @@ std::vector<std::function<void()>> g_pending_done;
 std::vector<VkFence> g_fence_free;
 std::vector<VkCommandBuffer> g_cmd_free;
 uint32_t g_draws_since_commit_ = 0;
+constexpr uint32_t kDrawsPerSubmit = 1024, kDrawsForIdleGpu = 80;
 
 void retire(InFlight& f) {
     for (auto& fn : f.done) fn();
@@ -573,6 +574,12 @@ uint64_t submit(VkSemaphore wait = VK_NULL_HANDLE, VkSemaphore signal = VK_NULL_
 }
 }  // namespace
 
+static bool gpu_idle() {
+    if (!rec::enabled()) return g_inflight.empty() || vkGetFenceStatus(R.device, g_inflight.back().fence) == VK_SUCCESS;
+    std::lock_guard<std::mutex> lk(g_record_mutex);
+    return g_record_finished_id >= g_record_next_id;
+}
+
 uint32_t& draws_since_commit() { return g_draws_since_commit_; }
 
 VkCommandBuffer command_buffer() {
@@ -615,7 +622,7 @@ void end_pass() {
         // submit work in chunks so the GPU starts while the frame is still being built (like the
         // hardware command processor), instead of all at once on swap
         static const bool chunked = getenv("PAINTSPLASH_NO_CHUNK") == nullptr;
-        if (chunked && g_draws_since_commit_ >= 1024) submit();
+        if (chunked && (g_draws_since_commit_ >= kDrawsPerSubmit || (g_draws_since_commit_ >= kDrawsForIdleGpu && gpu_idle()))) submit();
     }
     for (auto& c : R.passColor) c = nullptr;
     R.passDepth = nullptr;
