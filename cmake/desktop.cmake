@@ -50,9 +50,6 @@ target_include_directories(paintsplash PRIVATE runtime/include runtime/src runti
                            ${volk_SOURCE_DIR} ${vulkan_headers_SOURCE_DIR}/include ${CMAKE_BINARY_DIR}/shaders)
 target_include_directories(paintsplash PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
 target_compile_definitions(paintsplash PRIVATE VK_NO_PROTOTYPES VMA_STATIC_VULKAN_FUNCTIONS=0 VMA_DYNAMIC_VULKAN_FUNCTIONS=1 VMA_VULKAN_VERSION=1001000)
-if(PAINTSPLASH_PUBLIC_RELEASE)
-  target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_PUBLIC_RELEASE=1)
-endif()
 target_compile_options(paintsplash PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-private-field -Wno-nullability-completeness
                        -Wno-mismatched-tags -ffp-contract=off)
 if(WIN32)

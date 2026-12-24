@@ -417,8 +417,6 @@
     <string name="language_restart">The game and the app use the new language after a restart. Unsaved progress is lost.</string>
     <string name="cache_loading">Loading the shader cache...</string>
     <string name="cache_loading_detail">%1$,d shaders loaded</string>
-    <string name="headstart_building">Finding the game\'s shaders in your game files... This happens only once.</string>
-    <string name="headstart_building_detail">%1$,d shaders found</string>
     <string name="record_thread_restart">The setting applies after a restart. Unsaved progress is lost.</string>
     <string name="gpu_driver_installing">Installing the driver package...</string>
     <string name="gpu_driver_install_failed">The driver package couldn\'t be installed: %1$s</string>

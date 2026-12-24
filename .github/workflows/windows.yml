@@ -101,7 +101,7 @@ jobs:
       - name: Program
         run: |
           cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/mingw.cmake" \
-            -DPAINTSPLASH_LLVM_DIR="$ROOT/build/llvm-windows/install" -DPAINTSPLASH_PUBLIC_RELEASE=ON -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
+            -DPAINTSPLASH_LLVM_DIR="$ROOT/build/llvm-windows/install" -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
           ninja -C build/windows paintsplash
 
       - name: Package and legal check

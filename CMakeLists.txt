@@ -26,8 +26,6 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-option(PAINTSPLASH_PUBLIC_RELEASE "A published release: developer exports (shader template) off" OFF)
-
 # ---- vendored Cemu GPU pieces (MPL-2.0): address library + shader decompiler (GLSL for Vulkan)
 set(CEMU_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/cemu)
 file(GLOB_RECURSE CEMU_SOURCES CONFIGURE_DEPENDS ${CEMU_DIR}/*.cpp)
@@ -115,9 +113,6 @@ if(ANDROID)
   # no Vulkan prototypes: every vk* call goes through volk's function pointers
   target_compile_definitions(paintsplash PRIVATE VK_NO_PROTOTYPES VK_USE_PLATFORM_ANDROID_KHR VMA_STATIC_VULKAN_FUNCTIONS=0
                                       VMA_DYNAMIC_VULKAN_FUNCTIONS=1 VMA_VULKAN_VERSION=1001000)  # Vulkan 1.1 entry points only
-  if(PAINTSPLASH_PUBLIC_RELEASE)
-    target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_PUBLIC_RELEASE=1)
-  endif()
   target_compile_options(paintsplash PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-private-field
                                       -Wno-nullability-completeness -Wno-mismatched-tags -ffp-contract=off)
   # 16 KiB page devices (Android 15+); -Bsymbolic: calls between the recompiled functions bind

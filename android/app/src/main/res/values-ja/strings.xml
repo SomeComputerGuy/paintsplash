@@ -426,8 +426,6 @@
     <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
     <string name="cache_loading">シェーダーキャッシュを読み込み中…</string>
     <string name="cache_loading_detail">シェーダーを%1$,d個読み込みました</string>
-    <string name="headstart_building">ゲームファイルからシェーダーを探しています…（最初の一度だけです）</string>
-    <string name="headstart_building_detail">シェーダーが%1$,d個見つかりました</string>
     <string name="record_thread_restart">この設定は再起動後に有効になります。セーブしていない進行状況は失われます。</string>
     <string name="gpu_driver_installing">ドライバーを追加しています…</string>
     <string name="gpu_driver_install_failed">ドライバーを追加できませんでした：%1$s</string>

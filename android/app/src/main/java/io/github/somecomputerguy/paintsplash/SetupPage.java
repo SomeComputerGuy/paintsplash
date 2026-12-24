@@ -81,7 +81,6 @@ final class SetupPage extends FrameLayout {
     private float[] slots;
     private PaintProgressBar bar;
     private GameUi.OutlinedText strip;
-    private TextView sentence;
     private SetupCorners corners;
     private final List<RectF> keptCorners = new ArrayList<>();
     private int keptWide, keptTall, keptCard;
@@ -106,7 +105,7 @@ final class SetupPage extends FrameLayout {
     static SetupPage work(Context c, SetupArt.Look look, String title, TextView detail, PaintProgressBar bar, GameUi.OutlinedText stop) {
         SetupPage p = new SetupPage(c, look);
         p.progress(detail, bar);
-        p.title(title, false);
+        p.title(title);
         stop.setTextSize(BUTTON_TEXT);
         GameUi.gamePill(stop, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
         p.card.addView(stop, p.button(2));
@@ -137,20 +136,13 @@ final class SetupPage extends FrameLayout {
         GameUi.stripButton(strip);
         strip.setPadding(px(40), 0, px(40), 0);
         card.addView(strip, new LinearLayout.LayoutParams(-2, px(STRIP_TALL)));
-        sentence = text(getContext());
-        sentence.setMinimumHeight(px(STRIP_TALL));
-        card.addView(sentence, new LinearLayout.LayoutParams(-1, -2));
         card.addView(detail, below(6));
         bar.useMeter();
         this.bar = bar;
         card.addView(bar, below(2));
     }
 
-    void title(String text, boolean wrap) {
-        strip.setVisibility(wrap ? GONE : VISIBLE);
-        sentence.setVisibility(wrap ? VISIBLE : GONE);
-        (wrap ? sentence : strip).setText(text);
-    }
+    void title(String text) { strip.setText(text); }
 
     static SetupPage message(Context c, SetupArt.Look look, String message, GameUi.OutlinedText... buttons) {
         SetupPage p = new SetupPage(c, look);

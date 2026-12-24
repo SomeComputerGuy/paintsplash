@@ -73,7 +73,7 @@ jobs:
 
       - name: Program
         run: |
-          cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON -DPAINTSPLASH_PUBLIC_RELEASE=ON \
+          cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
             -DGLSLC="$GLSLC" -DPAINTSPLASH_OPS_CLANG="$OPS_CLANG" "-DPAINTSPLASH_VERSION=${VERSION#v}"
           ninja -C build/macos -k 0 paintsplash
 

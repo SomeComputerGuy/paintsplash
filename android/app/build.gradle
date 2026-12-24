@@ -56,9 +56,6 @@ android {
                 arguments '-DANDROID_STL=c++_static'
                 if (bundledTurnip) arguments '-DPAINTSPLASH_BUNDLED_TURNIP=ON'
                 if (project.hasProperty('paintsplashLlvmDir')) arguments "-DPAINTSPLASH_LLVM_DIR=${project.property('paintsplashLlvmDir')}"
-                // published releases (-PpaintsplashPublicRelease=true): developer exports such as
-                // PAINTSPLASH_TEMPLATE_EXPORT are off; every other build (tests) keeps them
-                if (publicRelease) arguments '-DPAINTSPLASH_PUBLIC_RELEASE=ON'
                 if (project.hasProperty('paintsplashVersionName')) arguments "-DPAINTSPLASH_VERSION=${project.property('paintsplashVersionName')}"
             }
         }

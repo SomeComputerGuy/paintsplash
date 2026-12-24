@@ -91,7 +91,7 @@ jobs:
       - name: Program
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON -DPAINTSPLASH_PUBLIC_RELEASE=ON \
+          cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
             -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
           ninja -C build/linux paintsplash
 

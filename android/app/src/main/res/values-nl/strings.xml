@@ -426,8 +426,6 @@
     <string name="language_restart">Het spel en de app gebruiken de nieuwe taal na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="cache_loading">Shadercache laden...</string>
     <string name="cache_loading_detail">%1$,d shaders geladen</string>
-    <string name="headstart_building">De shaders van het spel in je spelbestanden zoeken... Dit gebeurt maar één keer.</string>
-    <string name="headstart_building_detail">%1$,d shaders gevonden</string>
     <string name="record_thread_restart">De instelling wordt toegepast na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="gpu_driver_installing">Driverpakket installeren...</string>
     <string name="gpu_driver_install_failed">Het driverpakket kon niet worden geïnstalleerd: %1$s</string>

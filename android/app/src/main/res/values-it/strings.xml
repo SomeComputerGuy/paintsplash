@@ -431,8 +431,6 @@
     <string name="language_restart">Il gioco e l\'app usano la nuova lingua dopo un riavvio. I progressi non salvati vanno persi.</string>
     <string name="cache_loading">Caricamento della cache degli shader...</string>
     <string name="cache_loading_detail">%1$,d shader caricati</string>
-    <string name="headstart_building">Ricerca degli shader del gioco nei tuoi file... Succede solo una volta.</string>
-    <string name="headstart_building_detail">%1$,d shader trovati</string>
     <string name="record_thread_restart">L\'impostazione si applica dopo un riavvio. I progressi non salvati vanno persi.</string>
     <string name="gpu_driver_installing">Installazione del pacchetto driver...</string>
     <string name="gpu_driver_install_failed">Impossibile installare il pacchetto driver: %1$s</string>

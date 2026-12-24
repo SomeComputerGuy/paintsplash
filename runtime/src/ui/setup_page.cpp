@@ -188,8 +188,7 @@ void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, floa
     ButtonGrid grid;
     const float bar_wide = std::min(inner, kBar * d), bar_tall = bar_wide * kMeterTall / kMeterWide, line_tall = font(kText, U"0").height(text);
     if (works) {
-        if (p.sentence) words = fit(p.status, kText, text, inner, c.height() / 3);
-        tall += std::max(kStrip * d, (float)words.size() * line_tall);
+        tall += kStrip * d;
         if (p.done >= 0) tall += 6 * d + line_tall + 2 * d + bar_tall;
         if (n) tall += (2 + kStop) * d;
     } else if (!p.empty()) {
@@ -212,16 +211,11 @@ void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, floa
     const Rect card{(c.width() - wide_card) / 2, scene_.card_top(), wide_card, tall}, in = card.inset(kPadX * d, kPadY * d);
     paper_.draw(c, card, d);
     float y = in.y;
-    const auto lines = [&](float room) {
-        float at = y + std::max(0.0f, room - (float)words.size() * line_tall) / 2;
-        for (const std::u32string& l : words) {
-            line(c, l, kText, {in.x, at, in.w, line_tall}, text, kPaperInk, 0.5f);
-            at += line_tall;
-        }
-        y += std::max(room, (float)words.size() * line_tall);
-    };
     if (!works) {
-        lines(0);
+        for (const std::u32string& l : words) {
+            line(c, l, kText, {in.x, y, in.w, line_tall}, text, kPaperInk, 0.5f);
+            y += line_tall;
+        }
         y += 14 * d;
         for (int i = 0; i < n; i++) {
             at_[i] = {in.x + grid.at[i].x, y + grid.at[i].y, grid.at[i].w, grid.at[i].h};
@@ -229,16 +223,13 @@ void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, floa
         }
         return;
     }
-    if (p.sentence) lines(kStrip * d);
-    else {
-        const std::u32string t = wide(p.status);
-        const Font& f = font(kTitle, t);
-        const float cell = kStrip * d * 0.5f, w = std::min(inner, f.width(t, cell / f.height(1)) + 2 * kStripPad * d);
-        const Rect strip{in.cx() - w / 2, y, w, kStrip * d};
-        capped(c, art.get("InfoBar"), strip, 0xFF16295A);
-        centred(c, t, kTitle, strip.inset(std::min(kStripPad * d, w * 0.1f), 0), cell, kWhite, kStripEdge);
-        y += kStrip * d;
-    }
+    const std::u32string t = wide(p.status);
+    const Font& f = font(kTitle, t);
+    const float cell = kStrip * d * 0.5f, w = std::min(inner, f.width(t, cell / f.height(1)) + 2 * kStripPad * d);
+    const Rect strip{in.cx() - w / 2, y, w, kStrip * d};
+    capped(c, art.get("InfoBar"), strip, 0xFF16295A);
+    centred(c, t, kTitle, strip.inset(std::min(kStripPad * d, w * 0.1f), 0), cell, kWhite, kStripEdge);
+    y += kStrip * d;
     if (p.done >= 0) {
         y += 6 * d;
         line(c, wide(p.detail), kText, {in.x, y, in.w, line_tall}, text, kPaperInk, 0.5f);

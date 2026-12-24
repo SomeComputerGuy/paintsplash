@@ -65,7 +65,7 @@ using folders::Kind;
 
 constexpr const char* kSafeMode = "PAINTSPLASH_SAFE_MODE";
 constexpr uint64_t kCovered = 4;
-constexpr int kLowMemory = 4608, kAreaHeadstart = 7168;
+constexpr int kLowMemory = 4608;
 constexpr auto kSaveTime = std::chrono::seconds(15), kPauseTime = std::chrono::seconds(2);
 constexpr auto kCloseTime = std::chrono::seconds(5);
 
@@ -157,20 +157,11 @@ void environment(const std::string& release) {
     setenv("PAINTSPLASH_RELEASE", release.c_str(), 1);
     setenv("PAINTSPLASH_LANGUAGE", language(release).c_str(), 0);
     if (SDL_GetSystemRAM() < kLowMemory) setenv("PAINTSPLASH_LOW_MEMORY", "1", 0);
-    if (SDL_GetSystemRAM() < kAreaHeadstart) setenv("PAINTSPLASH_AREA_HEADSTART", "1", 0);
 }
 
 void refresh_rate() {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
     if (mode && mode->refresh_rate > 0) setenv("PAINTSPLASH_DISPLAY_HZ", std::to_string(mode->refresh_rate).c_str(), 0);
-}
-
-void shader_template(const fs::path& cache) {
-    std::error_code e;
-    const char* base = SDL_GetBasePath();
-    const fs::path from = fs::path(base ? base : ".") / "shader_template.bin", to = cache / "headstart-template.bin";
-    if (fs::exists(from, e)) fs::copy_file(from, to, fs::copy_options::update_existing, e);
-    else fs::remove(to, e);
 }
 
 void finish_saves() {
@@ -219,21 +210,19 @@ bool has_desktop_files() {
 #endif
 
 ui::SetupPage starting() {
-    constexpr uint64_t kLoads = 1, kFinds = 3;
+    constexpr uint64_t kLoads = 1;
     uint64_t now[4];
     gfx::cache_progress(now);
-    const bool finds = now[0] == kFinds;
     ui::SetupPage page;
     page.keep = true;
     page.done = 0;
-    if ((now[0] != kLoads && !finds) || !now[2]) {
+    if (now[0] != kLoads || !now[2]) {
         page.status = ui::text("pc_starting");
         page.done = now[0] ? 1 : 0;
         return page;
     }
-    page.status = ui::text(finds ? "headstart_building" : "cache_loading");
-    page.detail = ui::text(finds ? "headstart_building_detail" : "cache_loading_detail", {std::to_string(now[3])});
-    page.sentence = finds;
+    page.status = ui::text("cache_loading");
+    page.detail = ui::text("cache_loading_detail", {std::to_string(now[3])});
     page.done = std::min(1.0f, (float)((double)now[1] / (double)now[2]));
     return page;
 }
@@ -392,7 +381,6 @@ int run(int argc, char** argv) {
     setenv("PAINTSPLASH_STATE_DIR", places::all().at(Kind::States).generic_string().c_str(), 1);
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
-    shader_template(cache / "shaders");
     fs::current_path(state, e);
 
     const auto start_new = [&] {

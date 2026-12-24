@@ -11,7 +11,7 @@ struct SetupPage {
     std::string words, status, detail, info, music;
     std::vector<Button> buttons;
     float done = -1;
-    bool problem = false, sentence = false, stopping = false, about = false, music_on = false, keep = false;
+    bool problem = false, stopping = false, about = false, music_on = false, keep = false;
 
     bool empty() const { return words.empty() && status.empty() && buttons.empty(); }
 };

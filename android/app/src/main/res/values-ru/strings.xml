@@ -417,8 +417,6 @@
     <string name="language_restart">Игра и приложение перейдут на новый язык после перезапуска. Несохранённый прогресс теряется.</string>
     <string name="cache_loading">Загрузка кэша шейдеров...</string>
     <string name="cache_loading_detail">Загружено шейдеров: %1$,d</string>
-    <string name="headstart_building">Поиск шейдеров игры в файлах игры... Это происходит только один раз.</string>
-    <string name="headstart_building_detail">Найдено шейдеров: %1$,d</string>
     <string name="record_thread_restart">Настройка действует после перезапуска. Несохранённый прогресс теряется.</string>
     <string name="gpu_driver_installing">Установка пакета драйвера...</string>
     <string name="gpu_driver_install_failed">Не удалось установить пакет драйвера: %1$s</string>

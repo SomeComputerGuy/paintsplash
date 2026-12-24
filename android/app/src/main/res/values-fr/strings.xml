@@ -431,8 +431,6 @@
     <string name="language_restart">Le jeu et l\'application utilisent la nouvelle langue après un redémarrage. La progression non sauvegardée est perdue.</string>
     <string name="cache_loading">Chargement du cache des shaders...</string>
     <string name="cache_loading_detail">%1$,d shaders chargés</string>
-    <string name="headstart_building">Recherche des shaders du jeu dans vos fichiers... Cela n\'arrive qu\'une fois.</string>
-    <string name="headstart_building_detail">%1$,d shaders trouvés</string>
     <string name="record_thread_restart">Le réglage s\'applique après un redémarrage. La progression non sauvegardée est perdue.</string>
     <string name="gpu_driver_installing">Installation du paquet de pilote...</string>
     <string name="gpu_driver_install_failed">Le paquet de pilote n\'a pas pu être installé : %1$s</string>

@@ -45,7 +45,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     static final long LOW_MEMORY_MB = 4608;
     static final long VERY_LOW_MEMORY_MB = 3584;
-    static final long AREA_HEADSTART_MB = 7168;
 
     // Android low on memory (it no longer tells running apps through onTrimMemory): the renderer frees the
     // pipelines unused lately (made again when needed); checked every 2 s, at most every 30 s
@@ -147,8 +146,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (prefs.getBoolean("low_latency_audio", false)) setenv("PAINTSPLASH_AUDIO_LOW_LATENCY", "1");
             // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
             if (GraphicsPresets.ramMb(this) < LOW_MEMORY_MB) setenv("PAINTSPLASH_LOW_MEMORY", "1");
-            if (GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB) setenv("PAINTSPLASH_HEADSTART", "0");
-            if (GraphicsPresets.ramMb(this) < AREA_HEADSTART_MB) setenv("PAINTSPLASH_AREA_HEADSTART", "1");
             applyEnvironment();
             CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
             ModPacks.writeEnabled(baseDir(), prefs);
@@ -496,7 +493,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         File base = baseDir();
         if (Os.getenv("PAINTSPLASH_CLEAR_SHADERS") != null) Backup.deleteTree(new File(getNoBackupFilesDir(), "shadercache"));
         java.util.concurrent.Future<SetupArt.Look> art = SetupArt.kept(this);
-        installShaderTemplate();
         String failedDriver = applyGpuDriver();
         File play = baseDir();
         setenv("PAINTSPLASH_STATE_DIR", Folders.states(play).getAbsolutePath());
@@ -1072,28 +1068,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean onPadPlace(MotionEvent e) { return split && padPlace != null && e.getY() >= padPlace.getTop(); }
 
-    // The shader head start's template (assets/shader_template.bin, when the build has one) next to the
-    // shader cache, where the runtime reads it (vk_headstart.cpp); a build without one removes an old copy
-    private void installShaderTemplate() {
-        File dir = new File(getNoBackupFilesDir(), "shadercache");
-        File out = new File(dir, "headstart-template.bin");
-        try (java.io.InputStream in = getAssets().open("shader_template.bin")) {
-            long updated = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
-            if (out.exists() && out.lastModified() >= updated) return;
-            dir.mkdirs();
-            File tmp = new File(dir, "headstart-template.tmp");
-            try (java.io.OutputStream o = new java.io.FileOutputStream(tmp)) {
-                byte[] buf = new byte[1 << 16];
-                for (int n; (n = in.read(buf)) > 0;) o.write(buf, 0, n);
-            }
-            if (!tmp.renameTo(out)) Log.w(TAG, "cannot install " + out);
-        } catch (java.io.FileNotFoundException e) {
-            out.delete();
-        } catch (Exception e) {
-            Log.w(TAG, "shader template", e);
-        }
-    }
-
     private LoadingPage loadingPage(SetupArt.Look look) {
         SetupPage before = pageBefore;
         pageBefore = null;
@@ -1139,8 +1113,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         FrameLayout root = (FrameLayout) surface.getParent(), holder = new FrameLayout(this);
         root.addView(holder, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        File cache = new File(getNoBackupFilesDir(), "shadercache");
-        final boolean find = GraphicsPresets.ramMb(this) >= VERY_LOW_MEMORY_MB && new File(cache, "headstart-template.bin").exists() && !new File(cache, "headstart-programs.bin").exists();
         final long t0 = android.os.SystemClock.uptimeMillis();
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         class Loading implements Runnable, android.view.ViewTreeObserver.OnPreDrawListener {
@@ -1151,7 +1123,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (page != null) return true;
                 if (!art.isDone() && android.os.SystemClock.uptimeMillis() - t0 < LoadingPage.ART_MS) return false;
                 page = loadingPage(SetupArt.now(art));
-                page.begin(find);
+                page.begin();
                 holder.addView(page.view);
                 return true;
             }

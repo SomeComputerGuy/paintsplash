@@ -431,8 +431,6 @@
     <string name="language_restart">Das Spiel und die App verwenden die neue Sprache nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="cache_loading">Shader-Cache wird geladen...</string>
     <string name="cache_loading_detail">%1$,d Shader geladen</string>
-    <string name="headstart_building">Die Shader des Spiels werden in deinen Spieldateien gesucht... Das passiert nur einmal.</string>
-    <string name="headstart_building_detail">%1$,d Shader gefunden</string>
     <string name="record_thread_restart">Die Einstellung gilt nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="gpu_driver_installing">Das Treiberpaket wird installiert...</string>
     <string name="gpu_driver_install_failed">Das Treiberpaket konnte nicht installiert werden: %1$s</string>

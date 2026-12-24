@@ -56,7 +56,7 @@ bool dynamic_resolution_possible();
 bool vsync_usual();
 bool vsync_matters();
 void trim_memory();      // Android runs low on memory: pipelines unused lately are freed (any thread; vk_draw.cpp)
-void set_memory_headroom(int mb);  // MB above Android's low-memory line (the area head start frees by it)
+void set_memory_headroom(int mb);  // MB above Android's low-memory line
 void set_memory_threshold(int mb);  // Android's low-memory line itself (dynres reads /proc/meminfo against it)
 
 // frame generation settings (the app's menu); applied from the next frame on (any thread)
