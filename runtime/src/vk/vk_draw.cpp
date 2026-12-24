@@ -4968,7 +4968,14 @@ Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
         if (!moves[AHEAD] && !moves[BACK]) continue;
         Matrix at;
         std::memcpy(&at, g_now.bytes.data() + t.block[block[0] >= 0 ? block[0] : block[1]].at, kMatrix);
-        t.away = std::hypot(at.m[3] - eye[0], at.m[7] - eye[1], at.m[11] - eye[2]);
+        const Box& box = box_of(t);
+        float way[3];
+        for (int r = 0; r < 3; r++) {
+            way[r] = at.m[4 * r + 3] - eye[r];
+            for (int c = 0; c < 3; c++) way[r] += at.m[4 * r + c] * 0.5f * (box.low[c] + box.high[c]);
+        }
+        t.away = std::max(std::hypot(way[0], way[1], way[2]), 0.1f);
+        if (t.figure && t.away < 3) continue;
         const float most = std::max(moves[AHEAD] ? gone[AHEAD] : 0, moves[BACK] ? gone[BACK] : 0) / (pixel * t.away);
         if (most < 0.75f) continue;
         t.slow = most < 4;
