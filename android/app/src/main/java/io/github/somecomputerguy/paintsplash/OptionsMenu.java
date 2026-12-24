@@ -391,7 +391,11 @@ final class OptionsMenu extends Dialog {
         panel.addView(top, topLp);
 
         LinearLayout body = new LinearLayout(getContext());
-        scroll = new ScrollView(getContext());
+        scroll = new ScrollView(getContext()) {
+            @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect r, boolean immediate) {
+                return !isLayoutRequested() && super.requestChildRectangleOnScreen(child, r, immediate);
+            }
+        };
         rows = new LinearLayout(getContext());
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(0, px(10), 0, px(10));
