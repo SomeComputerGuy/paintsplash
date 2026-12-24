@@ -116,7 +116,7 @@
     <string name="opt_level_map_all">Alles auf der Karte zeigen</string>
     <string name="opt_level_map_all_hint">Zeigt auch Orte und Gegenstände, die du noch nicht gefunden hast. Aus: Sie bleiben verborgen.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>
-    <string name="opt_dyn_res_hint">Senkt die Auflösung bis auf 540p, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht</string>
+    <string name="opt_dyn_res_hint">Senkt die Renderauflösung bis auf 540p, wenn das Spiel seine Bildrate nicht hält, und hebt sie wieder an, wenn es geht. Das GamePad-Bild ändert sich nicht.</string>
     <string name="opt_dyn_res_none">Funktioniert mit diesem Grafiktreiber nicht</string>
     <string name="opt_export">Sichern</string>
     <string name="opt_export_hint">Kopiert Spielstand, Speicherstände und Einstellungen in eine Datei</string>
@@ -364,7 +364,12 @@
     <string name="opt_resolution_hint">Automatisch passt zu diesem Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
     <string name="opt_output">Ausgabeauflösung</string>
     <string name="opt_output_hint">Größe des fertigen Bildes; der Bildschirm vergrößert es. Niedriger ist weniger Arbeit und weicher. Nie unter der Renderauflösung.</string>
-    <string name="opt_drc_resolution">Render-Auflösung des GamePads</string>
+    <string name="res_group_tv">TV-Bild</string>
+    <string name="res_group_pad">GamePad-Bild</string>
+    <string name="res_group_top">Oberer Bildschirm</string>
+    <string name="res_group_bottom">Unterer Bildschirm</string>
+    <string name="res_group_here">Dieser Bildschirm</string>
+    <string name="opt_page_res_hint_output">Renderauflösung, Ausgabeauflösung, dynamische Auflösung</string>
     <string name="res_restart_now">Jetzt neu starten</string>
     <string name="res_restart_later">Später</string>
     <string name="backup_title">Sichern und wiederherstellen</string>

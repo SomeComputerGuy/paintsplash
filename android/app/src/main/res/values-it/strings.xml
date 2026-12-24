@@ -116,7 +116,7 @@
     <string name="opt_level_map_all">Mostra tutto sulla mappa</string>
     <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. Disattivato: restano nascosti.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
-    <string name="opt_dyn_res_hint">Abbassa la risoluzione, fino a 540p, quando il gioco non tiene il suo frame rate e la rialza quando può</string>
+    <string name="opt_dyn_res_hint">Abbassa la risoluzione di rendering, fino a 540p, quando il gioco non tiene il suo frame rate e la rialza quando può. Non cambia l\'immagine del GamePad.</string>
     <string name="opt_dyn_res_none">Non funziona con questo driver grafico</string>
     <string name="opt_export">Backup</string>
     <string name="opt_export_hint">Copia salvataggio, stati e impostazioni in un unico file</string>
@@ -364,7 +364,12 @@
     <string name="opt_resolution_hint">Automatico si adatta a questo schermo. Più alto è più nitido e più impegnativo.</string>
     <string name="opt_output">Risoluzione di uscita</string>
     <string name="opt_output_hint">La dimensione dell\'immagine finita; lo schermo la ingrandisce. Più bassa è meno impegnativa e più morbida. Mai sotto la risoluzione di rendering.</string>
-    <string name="opt_drc_resolution">Risoluzione di rendering del GamePad</string>
+    <string name="res_group_tv">Immagine della TV</string>
+    <string name="res_group_pad">Immagine del GamePad</string>
+    <string name="res_group_top">Schermo superiore</string>
+    <string name="res_group_bottom">Schermo inferiore</string>
+    <string name="res_group_here">Questo schermo</string>
+    <string name="opt_page_res_hint_output">Risoluzione di rendering, risoluzione di uscita, risoluzione dinamica</string>
     <string name="res_restart_now">Riavvia ora</string>
     <string name="res_restart_later">Più tardi</string>
     <string name="backup_title">Backup e ripristino</string>

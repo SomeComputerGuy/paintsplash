@@ -112,7 +112,7 @@
     <string name="opt_level_map_all">Mostrar tudo no mapa</string>
     <string name="opt_level_map_all_hint">Mostra também zonas e objetos que ainda não encontraste. Desligado: ficam escondidos.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>
-    <string name="opt_dyn_res_hint">Baixa a resolução, até 540p, quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue</string>
+    <string name="opt_dyn_res_hint">Baixa a resolução de renderização, até 540p, quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue. Não altera a imagem do GamePad.</string>
     <string name="opt_dyn_res_none">Não funciona com este controlador gráfico</string>
     <string name="opt_export">Fazer cópia de segurança</string>
     <string name="opt_export_hint">Copia o jogo guardado, os estados guardados e as definições para um ficheiro</string>
@@ -359,7 +359,12 @@
     <string name="opt_resolution_hint">Automática cabe neste ecrã. Mais alta é mais nítida e mais exigente.</string>
     <string name="opt_output">Resolução de saída</string>
     <string name="opt_output_hint">O tamanho da imagem final; o ecrã amplia-a. Mais baixa é menos exigente e mais suave. Nunca abaixo da resolução de renderização.</string>
-    <string name="opt_drc_resolution">Resolução de renderização do GamePad</string>
+    <string name="res_group_tv">Imagem da TV</string>
+    <string name="res_group_pad">Imagem do GamePad</string>
+    <string name="res_group_top">Ecrã superior</string>
+    <string name="res_group_bottom">Ecrã inferior</string>
+    <string name="res_group_here">Este ecrã</string>
+    <string name="opt_page_res_hint_output">Resolução de renderização, resolução de saída, resolução dinâmica</string>
     <string name="res_restart_now">Reiniciar agora</string>
     <string name="res_restart_later">Mais tarde</string>
     <string name="backup_title">Cópia de segurança e reposição</string>

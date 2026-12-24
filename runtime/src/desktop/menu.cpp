@@ -171,12 +171,13 @@ Row resolution(const char* label, const char* option, int lines) {
 
 std::vector<Row> resolutions() {
     Row dynamic = toggle("opt_dyn_res", "opt_dyn_res_hint", "dyn_res", false);
+    dynamic.indent = true;
     if (!gfx::dynamic_resolution_possible()) {
         dynamic.hint = text("opt_dyn_res_none");
         dynamic.at = 0;
         dynamic.enabled = false;
     }
-    return {title("opt_page_res"), resolution("opt_resolution", "res_scale", 720), resolution("opt_drc_resolution", "res_scale_drc", 480), dynamic};
+    return {title("opt_page_res"), heading("res_group_tv"), resolution("opt_resolution", "res_scale", 720), dynamic, heading("res_group_pad"), resolution("opt_resolution", "res_scale_drc", 480)};
 }
 
 std::vector<Row> quality() {

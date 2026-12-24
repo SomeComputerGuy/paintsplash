@@ -116,7 +116,7 @@
     <string name="opt_level_map_all">Tout afficher sur la carte</string>
     <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Désactivé : ils restent cachés.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
-    <string name="opt_dyn_res_hint">Baisse la résolution, jusqu\'à 540p, quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut</string>
+    <string name="opt_dyn_res_hint">Baisse la résolution de rendu, jusqu\'à 540p, quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut. Ne change pas l\'image du GamePad.</string>
     <string name="opt_dyn_res_none">Ne fonctionne pas avec ce pilote graphique</string>
     <string name="opt_export">Sauvegarder dans un fichier</string>
     <string name="opt_export_hint">Copie la sauvegarde du jeu, les états et les réglages dans un seul fichier</string>
@@ -364,7 +364,12 @@
     <string name="opt_resolution_hint">Automatique s\'adapte à cet écran. Plus haut est plus net et plus exigeant.</string>
     <string name="opt_output">Résolution de sortie</string>
     <string name="opt_output_hint">La taille de l\'image finie ; l\'écran l\'agrandit. Plus bas demande moins de travail et est plus doux. Jamais sous la résolution de rendu.</string>
-    <string name="opt_drc_resolution">Résolution de rendu du GamePad</string>
+    <string name="res_group_tv">Image du téléviseur</string>
+    <string name="res_group_pad">Image du GamePad</string>
+    <string name="res_group_top">Écran du haut</string>
+    <string name="res_group_bottom">Écran du bas</string>
+    <string name="res_group_here">Cet écran</string>
+    <string name="opt_page_res_hint_output">Résolution de rendu, résolution de sortie, résolution dynamique</string>
     <string name="res_restart_now">Redémarrer maintenant</string>
     <string name="res_restart_later">Plus tard</string>
     <string name="backup_title">Sauvegarder et restaurer</string>

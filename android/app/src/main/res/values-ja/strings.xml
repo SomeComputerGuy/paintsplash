@@ -116,7 +116,7 @@
     <string name="opt_level_map_all">マップにすべて表示</string>
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
     <string name="opt_dyn_res">動的解像度</string>
-    <string name="opt_dyn_res_hint">フレームレートが下がりそうなときに自動で解像度を540pまで落とし、余裕ができたら元に戻します。</string>
+    <string name="opt_dyn_res_hint">フレームレートが下がりそうなときに自動で描画解像度を540pまで落とし、余裕ができたら元に戻します。GamePad画面は変わりません。</string>
     <string name="opt_dyn_res_none">このグラフィックドライバーでは使えません。</string>
     <string name="opt_export">バックアップ</string>
     <string name="opt_export_hint">セーブデータ、途中セーブ、設定を1つのファイルに保存します</string>
@@ -359,7 +359,12 @@
     <string name="opt_resolution_hint">「自動」はこの画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
     <string name="opt_output">出力解像度</string>
     <string name="opt_output_hint">完成した映像の大きさです。画面側で拡大されます。低いほど負荷が下がり、やわらかい映像になります。描画解像度より低くはなりません。</string>
-    <string name="opt_drc_resolution">GamePadの描画解像度</string>
+    <string name="res_group_tv">テレビ画面</string>
+    <string name="res_group_pad">GamePad画面</string>
+    <string name="res_group_top">上画面</string>
+    <string name="res_group_bottom">下画面</string>
+    <string name="res_group_here">この画面</string>
+    <string name="opt_page_res_hint_output">描画解像度、出力解像度、動的解像度</string>
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>
     <string name="backup_title">バックアップと復元</string>

@@ -1297,7 +1297,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
-        pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
+        pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         int[] rates = frameRates();
@@ -1327,13 +1327,22 @@ final class OptionsMenu extends Dialog {
 
     private void resolutionPage() {
         pageTitle(R.string.opt_page_res);
-        resolutionRow(R.string.opt_resolution, "res_scale", 720, a.pictureLines(false), a::setResolution);
-        outputRow();
-        resolutionRow(R.string.opt_drc_resolution, "res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
+        boolean two = a.padOnSecond();
+        group(two ? R.string.res_group_top : R.string.res_group_tv);
+        resolutionRow("res_scale", 720, a.pictureLines(false), a::setResolution);
         boolean canDyn = Native.getOption("gpu_timestamps") != 0;
+        indentNext = true;
         toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
         if (!canDyn) dimLast();
+        if (two && outputHere()) outputRow();
+        group(two ? R.string.res_group_bottom : R.string.res_group_pad);
+        resolutionRow("res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
+        if (two || !outputHere()) return;
+        group(R.string.res_group_here);
+        outputRow();
     }
+
+    private boolean outputHere() { return MenuRules.outputs(0, a.fullLines()).length > 1; }
 
     private void outputRow() {
         int full = a.fullLines(), cur = 0;
@@ -1344,9 +1353,10 @@ final class OptionsMenu extends Dialog {
             if (shown[i] == a.outputLines(full)) cur = i;
         }
         choice(R.string.opt_output, R.string.opt_output_hint, names, cur, i -> a.setOutput(shown[i]));
+        if (shown.length == 1) dimLast();
     }
 
-    private void resolutionRow(int label, String key, int guestLines, int pictureLines, IntSetter set) {
+    private void resolutionRow(String key, int guestLines, int pictureLines, IntSetter set) {
         String saved = a.prefs.getString(key, "auto");
         int[] shown = MenuRules.resolutions(MainActivity.RES_SCALES, guestLines, pictureLines, saved);
         String[] names = new String[shown.length];
@@ -1355,7 +1365,7 @@ final class OptionsMenu extends Dialog {
             names[i] = a.resolutionLabel(MainActivity.RES_SCALES[shown[i]], guestLines);
             if (MainActivity.RES_SCALES[shown[i]].equals(saved)) cur = i;
         }
-        choice(label, R.string.opt_resolution_hint, names, cur, i -> set.set(shown[i]));
+        choice(R.string.opt_resolution, R.string.opt_resolution_hint, names, cur, i -> set.set(shown[i]));
     }
 
     private void qualityPage() {

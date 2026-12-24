@@ -1662,6 +1662,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean drcExtendApplies() { return hasSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
 
+    boolean padOnSecond() { return drcDisplay != null && wantedPictures().own == Pictures.GAME && wantedPictures().padOn == Pictures.SECOND; }
+
     boolean padWindowWanted() { return drcDisplay != null && wantedPictures().padOn != Pictures.NO_DISPLAY; }
 
     private void sendDrcShape() {

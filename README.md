@@ -81,8 +81,8 @@ built and tested the app on macOS 26 without the game; the game itself has not b
 
 Graphics > Profile > AYN Thor sets these. It is the default for a new installation on a Thor.
 
-- Rendering resolution: 1080p
-- GamePad rendering resolution: Automatic
+- Rendering resolution, TV picture: 1080p
+- Rendering resolution, GamePad picture: Automatic
 - Dynamic resolution: Off
 - Frame rate: Interpolated 60 (2x 30)
 - Bottom screen shape: Extend, with Level map on
@@ -93,9 +93,9 @@ Graphics > Profile > AYN Thor sets these. It is the default for a new installati
 Graphics > Profile > Shield TV Pro sets these. It is the default for a new installation on a
 Shield TV Pro (2019).
 
-- Rendering resolution: 720p
+- Rendering resolution, TV picture: 720p
 - Output resolution: 720p
-- GamePad rendering resolution: Automatic
+- Rendering resolution, GamePad picture: Automatic
 - Dynamic resolution: Off
 - Edge smoothing, depth of field and sharper textures: On
 - Bloom strength: 100%

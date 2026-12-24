@@ -112,7 +112,7 @@
     <string name="opt_level_map_all">Alles op de kaart tonen</string>
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
-    <string name="opt_dyn_res_hint">Verlaagt de resolutie, tot 540p, als het spel zijn framerate niet haalt, en verhoogt die weer als het kan</string>
+    <string name="opt_dyn_res_hint">Verlaagt de renderresolutie, tot 540p, als het spel zijn framerate niet haalt, en verhoogt die weer als het kan. Het GamePad-beeld verandert niet.</string>
     <string name="opt_dyn_res_none">Werkt niet met dit grafische stuurprogramma</string>
     <string name="opt_export">Back-up maken</string>
     <string name="opt_export_hint">Kopieert je spel-save, save states en instellingen naar één bestand</string>
@@ -359,7 +359,12 @@
     <string name="opt_resolution_hint">Automatisch past op dit scherm. Hoger is scherper en zwaarder.</string>
     <string name="opt_output">Uitvoerresolutie</string>
     <string name="opt_output_hint">De grootte van het voltooide beeld; het scherm vergroot het. Lager is minder werk en zachter. Nooit onder de renderresolutie.</string>
-    <string name="opt_drc_resolution">GamePad-renderresolutie</string>
+    <string name="res_group_tv">Tv-beeld</string>
+    <string name="res_group_pad">GamePad-beeld</string>
+    <string name="res_group_top">Bovenste scherm</string>
+    <string name="res_group_bottom">Onderste scherm</string>
+    <string name="res_group_here">Dit scherm</string>
+    <string name="opt_page_res_hint_output">Renderresolutie, uitvoerresolutie, dynamische resolutie</string>
     <string name="res_restart_now">Nu herstarten</string>
     <string name="res_restart_later">Later</string>
     <string name="backup_title">Back-up en herstel</string>

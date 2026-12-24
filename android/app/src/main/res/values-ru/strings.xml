@@ -116,7 +116,7 @@
     <string name="opt_level_map_all">Показывать на карте всё</string>
     <string name="opt_level_map_all_hint">Показывает также места и предметы, которые вы ещё не нашли. Выкл.: они остаются скрытыми.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
-    <string name="opt_dyn_res_hint">Снижает разрешение, до 540p, когда игра не держит частоту кадров, и поднимает снова, когда может</string>
+    <string name="opt_dyn_res_hint">Снижает разрешение рендера, до 540p, когда игра не держит частоту кадров, и поднимает снова, когда может. Изображение GamePad не меняется.</string>
     <string name="opt_dyn_res_none">Не работает с этим графическим драйвером</string>
     <string name="opt_export">Резервная копия</string>
     <string name="opt_export_hint">Копирует сохранение игры, слоты и настройки в один файл</string>
@@ -350,7 +350,12 @@
     <string name="opt_resolution_hint">Авто подстраивается под этот экран. Выше — чётче, но тяжелее.</string>
     <string name="opt_output">Разрешение вывода</string>
     <string name="opt_output_hint">Размер готового изображения; экран увеличивает его. Ниже — меньше нагрузки, но мягче. Не бывает ниже разрешения рендера.</string>
-    <string name="opt_drc_resolution">Разрешение рендеринга GamePad</string>
+    <string name="res_group_tv">Изображение телевизора</string>
+    <string name="res_group_pad">Изображение GamePad</string>
+    <string name="res_group_top">Верхний экран</string>
+    <string name="res_group_bottom">Нижний экран</string>
+    <string name="res_group_here">Этот экран</string>
+    <string name="opt_page_res_hint_output">Разрешение рендера, разрешение вывода, динамическое разрешение</string>
     <string name="res_restart_now">Перезапустить</string>
     <string name="res_restart_later">Позже</string>
     <string name="backup_title">Резервная копия и восстановление</string>
