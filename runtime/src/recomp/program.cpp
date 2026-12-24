@@ -408,9 +408,9 @@ void Program::discover() {
 }
 
 void Program::forget_code() {
-    words = {};
-    caveWords = {};
-    caveIsCode = {};
+    words = std::vector<uint32_t>();
+    caveWords = std::vector<uint32_t>();
+    caveIsCode = std::vector<bool>();
     importCalls.clear();
     undefCalls.clear();
     immOverride.clear();
