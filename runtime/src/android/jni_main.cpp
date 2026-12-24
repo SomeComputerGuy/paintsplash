@@ -53,8 +53,6 @@ namespace gfx {
 bool aniso_enabled();
 void set_aniso(bool v);
 bool vsync();
-void set_drc_window_fps(int fps);
-void set_tvout_window_fps(int fps);
 void set_drc_window_tv(bool on);
 void set_vsync(bool v);
 int bloom_strength();
@@ -251,11 +249,6 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
 
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_paintsplash_Native_##name
 
-namespace ax {  // hle/ax.cpp
-void set_remote_audio(int bits);
-int take_remote_audio(int stream, int16_t* out, int maxFrames);
-}
-
 // null if `gameDir` holds the executable this build was recompiled from, else a message
 
 JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
@@ -316,17 +309,6 @@ JNI_FN(jstring, reportInfo)(JNIEnv* env, jclass) {
 
 JNI_FN(jstring, buildCommit)(JNIEnv* env, jclass) { return env->NewStringUTF(build::commit()); }
 
-
-// sound for another device (PadHost): stream 1 the TV sound, 2 the GamePad-only sounds; interleaved stereo frames
-// into `out` (at most its length / 2), the number taken
-JNI_FN(jint, takeRemoteAudio)(JNIEnv* env, jclass, jint stream, jshortArray out) {
-    jsize len = env->GetArrayLength(out);
-    jshort* p = env->GetShortArrayElements(out, nullptr);
-    if (!p) return 0;
-    int n = ax::take_remote_audio(stream, p, len / 2);
-    env->ReleaseShortArrayElements(out, p, 0);
-    return n;
-}
 
 // the licenses of everything in the APK (assembled by CMakeLists.txt)
 extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
@@ -596,25 +578,6 @@ JNI_FN(void, compileCancel)(JNIEnv*, jclass) {
     g_compile_cancel = true;
 }
 
-// ---- the game code for another device (PadActivity: a phone prepares it for a TV): that device's CPU features
-// and model, and the compile with them into a code cache of their own (the plain game: no mod packs)
-JNI_FN(jstring, cpuFeatures)(JNIEnv* env, jclass) { return env->NewStringUTF(recomp::host_features().c_str()); }
-
-JNI_FN(jstring, cpuModel)(JNIEnv* env, jclass) { return env->NewStringUTF(recomp::host_cpu_model().c_str()); }
-
-JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir, jstring features, jstring tune) {
-    std::string game = jstr(env, gameDir), dir = jstr(env, codeDir), feat = jstr(env, features);
-    if (feat.empty()) return env->NewStringUTF("no CPU features");
-    std::string key = recomp::code_cache_key(gameid::game_rpx_path(game), feat);
-    if (key.empty()) return env->NewStringUTF("cannot read the game executable");
-    recomp::begin_code_cache(dir);
-    g_compile_cancel = false;
-    std::vector<std::string> objects;
-    LOG("[recomp] for another device: CPU features %s, model %s", feat.c_str(), jstr(env, tune).c_str());
-    std::string err = compile_code(game, dir, objects, feat, jstr(env, tune));
-    if (err.empty()) recomp::finish_code_cache(dir, key, objects, err);
-    return err.empty() ? nullptr : env->NewStringUTF(err.c_str());
-}
 JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return true; }
 #else
 static void compile_early(const std::string&, const std::string&) {}
@@ -623,9 +586,6 @@ JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring, jstring) { return env
 JNI_FN(jlongArray, compileProgress)(JNIEnv* env, jclass) { return env->NewLongArray(2); }
 JNI_FN(void, compileCancel)(JNIEnv*, jclass) {}
 JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return false; }
-JNI_FN(jstring, cpuFeatures)(JNIEnv* env, jclass) { return env->NewStringUTF(""); }  // (game code in the APK: none to prepare)
-JNI_FN(jstring, cpuModel)(JNIEnv* env, jclass) { return env->NewStringUTF(""); }
-JNI_FN(jstring, compileGameFor)(JNIEnv* env, jclass, jstring, jstring, jstring, jstring) { return env->NewStringUTF("not in this build"); }
 #endif
 
 // boots the runtime and starts the game (once per process)
@@ -691,12 +651,6 @@ JNI_FN(void, drcSurfaceChanged)(JNIEnv* env, jclass, jobject surface) {
     ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
     gfx::set_drc_window(w);
     if (w) ANativeWindow_release(w);  // the renderer holds its own reference
-}
-
-JNI_FN(void, tvOutSurfaceChanged)(JNIEnv* env, jclass, jobject surface) {
-    ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
-    gfx::set_tv_out_window(w);
-    if (w) ANativeWindow_release(w);
 }
 
 JNI_FN(void, setLayout)(JNIEnv* env, jclass, jfloatArray tv, jfloatArray drc, jboolean drcVisible) {
@@ -799,8 +753,6 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
-    else if (n == "drc_window_fps") gfx::set_drc_window_fps(value);
-    else if (n == "tvout_window_fps") gfx::set_tvout_window_fps(value);
     else if (n == "drc_window_tv") gfx::set_drc_window_tv(value != 0);
     else if (n == "trim_memory") gfx::trim_memory();
     else if (n == "memory_headroom") {
@@ -821,7 +773,6 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     // 60 fps (generated, vk/reproj.cpp): the game at its own 30, every other frame made on the GPU
     else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
-    else if (n == "remote_audio") ax::set_remote_audio(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
     else if (n == "save_path") ss::set_save_path(ss::SavePath(value));

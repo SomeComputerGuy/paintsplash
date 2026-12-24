@@ -173,7 +173,7 @@ std::string machine_name() {
     return hex(h, 6);
 }
 
-std::string code_base_key(const std::string& rpxPath, const std::string& features) {
+std::string code_base_key(const std::string& rpxPath) {
     std::string rpx = read_file(rpxPath);
     if (rpx.empty()) return "";
     uint32_t entry = rpx.size() >= 0x1C ? gameid::entry_of(rpx.data()) : 0;
@@ -182,7 +182,7 @@ std::string code_base_key(const std::string& rpxPath, const std::string& feature
     const char* optEnv = getenv("PAINTSPLASH_RECOMPILE_OPT");
     int optLevel = optEnv ? atoi(optEnv) : kDefaultOptLevel;
     std::string key = std::string("recompiler ") + PAINTSPLASH_RECOMP_VERSION + "\nrpx " + hex(h, 20) + "\ncpu " +
-                      (features.empty() ? host_features() : features) + "\nopt " + std::to_string(optLevel) + "\n" + code_switches() + "\n";
+                      host_features() + "\nopt " + std::to_string(optLevel) + "\n" + code_switches() + "\n";
     {
         std::string map = release::map_text(entry);
         uint8_t hm[20];
@@ -192,8 +192,8 @@ std::string code_base_key(const std::string& rpxPath, const std::string& feature
     return key;
 }
 
-std::string code_cache_key(const std::string& rpxPath, const std::string& features) {
-    std::string key = code_base_key(rpxPath, features);
+std::string code_cache_key(const std::string& rpxPath) {
+    std::string key = code_base_key(rpxPath);
     if (key.empty()) return key;
     if (const CodePatch* p = code_patch(); p && !p->key.empty()) key += p->key + "\n";  // mod packs (packs.h)
     return key;

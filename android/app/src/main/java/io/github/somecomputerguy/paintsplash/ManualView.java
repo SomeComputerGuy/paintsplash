@@ -76,16 +76,14 @@ final class ManualView {
     private float speed;
     private int hatX, hatY;
 
-    /** Opens over `drc`, the window of the GamePad's own display, else (null) over the main one. `remote`: another
-     *  device shows it (PadUi draws the window's views into its own canvas). `closed` runs once it is gone, also with
-     *  its display. Throws a RuntimeException on a device without a WebView */
-    ManualView(MainActivity a, ManualBook b, String page, FrameLayout drc, boolean remote, Runnable closed) {
+    /** Opens over `drc`, the window of the GamePad's own display, else (null) over the main one. `closed`
+     *  runs once it is gone, also with its display. Throws a RuntimeException on a device without a WebView */
+    ManualView(MainActivity a, ManualBook b, String page, FrameLayout drc, Runnable closed) {
         activity = a;
         book = b;
         Context c = drc != null ? drc.getContext() : a;
         web = new WebView(c);
         setUp();
-        if (remote) web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         root = new FrameLayout(c) {
             @Override public boolean dispatchKeyEvent(KeyEvent e) { return key(e) || super.dispatchKeyEvent(e); }
             @Override public boolean dispatchGenericMotionEvent(MotionEvent e) { return motion(e) || super.dispatchGenericMotionEvent(e); }

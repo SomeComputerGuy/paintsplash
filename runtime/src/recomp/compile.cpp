@@ -50,7 +50,6 @@
 
 namespace recomp {
 
-std::string host_cpu_model() { return llvm::sys::getHostCPUName().str(); }
 
 std::string host_features() {
     std::string f;
@@ -189,8 +188,8 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
     if (!hooks.parse(opt.hooksText, err)) return false;
 
     cpu = opt.cpu.empty() ? kTargetCpu : opt.cpu;
-    features = !opt.features.empty() ? opt.features : opt.cpu.empty() ? host_features() : "";
-    tune = !opt.features.empty() ? opt.tune : opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
+    features = opt.cpu.empty() ? host_features() : "";
+    tune = opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
 
     // Modules are cut in the unpatched executable, so mod pack patches (CodePatch) change only the
     // modules that hold patched code; code caves get modules of their own.

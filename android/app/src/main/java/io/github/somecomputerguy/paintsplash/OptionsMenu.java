@@ -737,7 +737,6 @@ final class OptionsMenu extends Dialog {
     public boolean dispatchTouchEvent(android.view.MotionEvent e) { return closing || super.dispatchTouchEvent(e); }
 
     private boolean pausedGame;
-    private boolean onlyOnGamePad;
 
     private boolean otherShape;
     private OptionsMenu before;
@@ -762,18 +761,9 @@ final class OptionsMenu extends Dialog {
         if (otherShape && !closing && getWindow().getDecorView().hasWindowFocus()) a.menuAgain(this);
     }
 
-    void onlyOnGamePad(boolean on) {
-        onlyOnGamePad = on;
-        if (getWindow() == null) return;
-        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.alpha = on ? 0f : 1f;
-        getWindow().setAttributes(lp);
-    }
-
     @Override
     protected void onStart() {
         super.onStart();
-        if (onlyOnGamePad) onlyOnGamePad(true);
         MainActivity.dialogShown(this);
         a.menuPace();
         boolean fx = a.inFront() && before == null;
@@ -793,7 +783,6 @@ final class OptionsMenu extends Dialog {
     protected void onStop() {
         dropBefore();
         if (rows != null) rows.removeCallbacks(reloadSounds);
-        if (screens != null) screens.stop();
         MainActivity.dialogGone(this);
         a.menuShown(false, pausedGame);
         pausedGame = false;
@@ -1023,32 +1012,6 @@ final class OptionsMenu extends Dialog {
         return b;
     }
 
-    private void devicesPage() {
-        pageTitle(R.string.opt_page_devices);
-        note(a.getString(a.tv ? R.string.devices_note_tv : R.string.devices_note));
-        toggle(R.string.opt_pad_host, R.string.opt_pad_host_hint, a.prefs.getBoolean("pad_host", a.tv), a::setPadHost);
-        if (!a.tv) submenu(R.string.opt_pad_play, R.string.opt_pad_play_hint, "", a::becomePad);
-        submenu(R.string.opt_pad_screen, R.string.opt_pad_screen_hint, "", a::becomeScreen);
-        submenu(R.string.opt_pad_cast, R.string.opt_pad_cast_hint, "", () -> a.localNetwork.use(() -> openPage(castPage)));
-        toggle(R.string.opt_start_choice, R.string.opt_start_choice_hint, a.prefs.getBoolean(MainActivity.PREF_START_CHOICE, false),
-                on -> a.prefs.edit().putBoolean(MainActivity.PREF_START_CHOICE, on).apply());
-    }
-
-    private ScreenFinder screens;
-    private final Runnable castPage = this::castPage;
-
-    private void castPage() {
-        pageTitle(R.string.opt_pad_cast);
-        if (screens == null) screens = new ScreenFinder(getContext(), () -> { if (page == castPage) fill(); });
-        if (a.localNetwork.allowed()) screens.start();
-        java.util.List<ScreenFinder.Screen> l = screens.found();
-        note(a.getString(l.isEmpty() ? R.string.pad_cast_looking : R.string.pad_cast_pick));
-        for (ScreenFinder.Screen s : l)
-            driverRow(s.name, null, false, () -> a.inviteScreen(s, ok -> {
-                if (ok) dismiss();
-            }), null);
-    }
-
     private void note(String text) {
         TextView t = menuText(false);
         t.setText(text);
@@ -1134,7 +1097,6 @@ final class OptionsMenu extends Dialog {
         opens.clear();
         values.clear();
         onPacksPage = false;
-        if (screens != null && page != castPage) screens.stop();
         if (page != null) page.run();
         else if (tab == 0) saves();
         else if (tab == 1) graphics();
@@ -1405,7 +1367,7 @@ final class OptionsMenu extends Dialog {
                 a.setTvRole(i);
                 fill();
             });
-        if (a.drcShapeApplies()) {
+        if (a.padWindowWanted()) {
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
             choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
@@ -1432,8 +1394,6 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
                 a.screenOrientation(), a::setScreenOrientation);
-        if (BuildConfig.REMOTE_PLAY)
-            pageRow(R.string.opt_page_devices, R.string.opt_page_devices_hint, a.padHostState(), this::devicesPage);
     }
 
     private void advancedPage() {

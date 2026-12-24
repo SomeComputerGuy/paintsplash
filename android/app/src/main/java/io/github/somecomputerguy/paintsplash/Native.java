@@ -41,24 +41,8 @@ final class Native {
     static native boolean buildsGameCode();
     static native boolean needsCompile(String gameDir, String codeDir);
     static native String compileGame(String gameDir, String codeDir);
-    private static boolean loadedHere;
-
-    static synchronized boolean libraryHere(android.content.Context c) {
-        if (!loadedHere)
-            try {
-                System.loadLibrary("paintsplash");
-                loadedHere = buildsGameCode();
-            } catch (Throwable t) {
-                android.util.Log.w("paintsplash", "no game library here: " + t);
-            }
-        return loadedHere;
-    }
-
     static String installedFor(android.content.Context c) { return new java.io.File(c.getApplicationInfo().nativeLibraryDir).getName(); }
 
-    static native String cpuFeatures();
-    static native String cpuModel();
-    static native String compileGameFor(String gameDir, String codeDir, String features, String model);
     static native long[] compileProgress();
     static native void compileCancel();
     static native String gameRelease(String gameDir);
@@ -86,7 +70,6 @@ final class Native {
     static native void surfaceChanged(Object surface);
     static native void surfaceDestroyed();
     static native void drcSurfaceChanged(Object surface);
-    static native void tvOutSurfaceChanged(Object surface);
     static native void setLayout(float[] tv, float[] drc, boolean drcVisible);
     static native void setBackdropTv(boolean on);
 
@@ -146,8 +129,6 @@ final class Native {
     static native int[] saveStateResult();
     static native void applyFrameGen(boolean on, String dll, boolean quality, float flowScale, int multiplier, boolean uiDetection);
     static native float[] perfStats();
-
-    static native int takeRemoteAudio(int stream, short[] out);
 
     @SuppressWarnings("unused")
     static void rumble(byte[] pattern, int bits) {

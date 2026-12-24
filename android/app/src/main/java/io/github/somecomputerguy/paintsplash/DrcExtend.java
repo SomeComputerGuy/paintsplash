@@ -39,7 +39,7 @@ final class DrcExtend {
 
     static boolean gameAtTop(boolean menuButtonBelow) { return menuButtonBelow; }
 
-    static boolean applies(int shape, boolean tv, boolean remote) { return shape == DrcShape.EXTEND && !tv && !remote; }
+    static boolean applies(int shape, boolean tv) { return shape == DrcShape.EXTEND && !tv; }
 
     static boolean cover(float screen) { return screen >= 0; }
 

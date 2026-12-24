@@ -112,33 +112,6 @@ uint32_t g_aux_rmt_user[4][kAuxBuses] = {};
 uint32_t g_drc_aux_buf[2][kAuxBuses] = {};
 uint32_t g_drc_aux_ptrs = 0, g_drc_aux_info = 0;
 
-// Sound for other devices (the app's PadHost): bit 1 the TV sound goes to another device as the screen (this
-// device plays the GamePad's sounds only, as the GamePad), bit 2 the GamePad-only sounds go to another device as
-// the GamePad (this device leaves them out). Each stream is 48 kHz stereo s16, queued until the app takes it.
-std::atomic<int> g_remote_audio{0};
-struct RemoteQueue {
-    std::mutex m;
-    std::vector<int16_t> pcm;  // interleaved, oldest first
-    void push(const int16_t* p, int frames) {
-        std::lock_guard<std::mutex> lk(m);
-        pcm.insert(pcm.end(), p, p + frames * 2);
-        constexpr size_t kMax = 48000 / 5 * 2;  // at most 200 ms waiting: older sound is dropped (a stalled reader)
-        if (pcm.size() > kMax) pcm.erase(pcm.begin(), pcm.begin() + (pcm.size() - kMax));
-    }
-    int take(int16_t* out, int maxFrames) {
-        std::lock_guard<std::mutex> lk(m);
-        int n = std::min<int>(maxFrames, (int)(pcm.size() / 2));
-        std::copy(pcm.begin(), pcm.begin() + n * 2, out);
-        pcm.erase(pcm.begin(), pcm.begin() + n * 2);
-        return n;
-    }
-    void clear() {
-        std::lock_guard<std::mutex> lk(m);
-        pcm.clear();
-    }
-};
-RemoteQueue g_remote_tv, g_remote_pad;
-
 // ------------------------------------------------------------------ offsets
 uint32_t base_units(uint16_t fmt, uint32_t samples_ptr) {
     switch (fmt) {
@@ -497,33 +470,11 @@ void output_frame(Cpu* c) {
         for (int i = 0; i < kSamples; i++) in[i] = (int32_t)std::clamp(g_gamepad_only[ch][i], -2147483648.0f, 2147483520.0f);
         upsample(in, pad[ch], g_gamepad_only_hist[ch], 8);
     }
-    const int remote = g_remote_audio.load(std::memory_order_relaxed);
-    if (remote) {  // the streams for other devices
-        int16_t s[kSamples48 * 2];
-        if (remote & 1) {
-            for (int i = 0; i < kSamples48; i++) {
-                s[i * 2] = (int16_t)std::clamp(lr[0][i], -32768, 32767);
-                s[i * 2 + 1] = (int16_t)std::clamp(lr[1][i], -32768, 32767);
-            }
-            g_remote_tv.push(s, kSamples48);
-        }
-        if (remote & 2) {
-            for (int i = 0; i < kSamples48; i++) {
-                s[i * 2] = (int16_t)std::clamp(pad[0][i], -32768, 32767);
-                s[i * 2 + 1] = (int16_t)std::clamp(pad[1][i], -32768, 32767);
-            }
-            g_remote_pad.push(s, kSamples48);
-        }
-    }
-    // here: the TV sound unless another device plays it; the GamePad's own sounds when this device is the GamePad
-    // (the TV sound elsewhere) or with GamePad sounds on, unless another device as the GamePad plays them
-    const bool with_tv = !(remote & 1);
-    const bool with_pad = !(remote & 2) && ((remote & 1) || audio::gamepad_sounds());
-    const float pad_gain = with_pad ? audio::gamepad_sounds_volume() : 0.0f;
+    const float pad_gain = audio::gamepad_sounds() ? audio::gamepad_sounds_volume() : 0.0f;
     auto out = [](int32_t s) -> int16_t { return (int16_t)std::clamp(s, -32768, 32767); };
     for (int i = 0; i < kSamples48; i++) {
-        pcm[i * 2] = out((with_tv ? lr[0][i] : 0) + (int32_t)(pad[0][i] * pad_gain));
-        pcm[i * 2 + 1] = out((with_tv ? lr[1][i] : 0) + (int32_t)(pad[1][i] * pad_gain));
+        pcm[i * 2] = out(lr[0][i] + (int32_t)(pad[0][i] * pad_gain));
+        pcm[i * 2 + 1] = out(lr[1][i] + (int32_t)(pad[1][i] * pad_gain));
     }
     audio::push(pcm, kSamples48);
 }
@@ -900,14 +851,6 @@ static FILE* sound_trace_file() {  // g_ax_mutex held
     return g_sound_trace;
 }
 namespace ax {
-void set_remote_audio(int bits) {
-    int old = g_remote_audio.exchange(bits);
-    if (!(bits & 1) && (old & 1)) g_remote_tv.clear();
-    if (!(bits & 2) && (old & 2)) g_remote_pad.clear();
-}
-int take_remote_audio(int stream, int16_t* out, int maxFrames) {
-    return (stream == 1 ? g_remote_tv : g_remote_pad).take(out, maxFrames);
-}
 void start_sound_trace(const char* path, double seconds) {
     std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
     if (g_sound_trace) fclose(g_sound_trace);

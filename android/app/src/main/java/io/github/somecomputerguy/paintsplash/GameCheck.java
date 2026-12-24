@@ -6,6 +6,21 @@ import android.os.Looper;
 import java.io.File;
 
 final class GameCheck {
+    static final String[] TITLE_IDS = {"000500001F600900", "000500001F600A00", "000500001F600B00"};
+    static final String[] RELEASES = {"CS-JPN", "CS-USA", "CS-EUR"};
+
+    static String release(File game) {
+        try {
+            String x = new String(java.nio.file.Files.readAllBytes(new File(game, "meta/meta.xml").toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            java.util.regex.Matcher id = java.util.regex.Pattern.compile("<title_id[^>]*>([0-9A-Fa-f]+)<").matcher(x);
+            if (id.find())
+                for (int i = 0; i < TITLE_IDS.length; i++)
+                    if (id.group(1).equalsIgnoreCase(TITLE_IDS[i])) return RELEASES[i];
+        } catch (java.io.IOException ignored) {
+        }
+        return "";
+    }
+
     final boolean list, same, cancelled;
     final int listed, missing, damaged, changed;
 

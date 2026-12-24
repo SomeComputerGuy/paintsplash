@@ -10,9 +10,6 @@ def arm64 = appAbi == 'arm64-v8a'
 def shaderTemplate = file((project.findProperty('paintsplashShaderTemplate') ?: rootProject.file('../../private/shader-template/template.bin').path) as String)
 def templateAssets = layout.buildDirectory.dir('generated/shader-template').get().asFile
 def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.property('paintsplashPublicRelease').toString().toBoolean() : false
-// remote play (this device as another's GamePad or screen, others joining it, Show on a TV): not in published releases
-// yet (-PpaintsplashRemotePlay=true there too); test builds have it
-def remotePlay = project.hasProperty('paintsplashRemotePlay') ? project.property('paintsplashRemotePlay').toString().toBoolean() : !publicRelease
 def turnipAssets = layout.buildDirectory.dir('generated/turnip').get().asFile
 def turnipExplicit = project.findProperty('paintsplashTurnip')?.toString()
 def turnipZip = !arm64 || turnipExplicit == 'none' ? null
@@ -56,11 +53,6 @@ android {
             abiFilters appAbi
         }
         buildConfigField 'boolean', 'PUBLIC_RELEASE', publicRelease.toString()
-        // the screen-only app (module receiver) shares this code: false here
-        buildConfigField 'boolean', 'RECEIVER', 'false'
-        buildConfigField 'boolean', 'REMOTE_PLAY', remotePlay.toString()
-        // the icon's shortcuts (GamePad / screen for another device): only with remote play
-        manifestPlaceholders = [appShortcuts: remotePlay ? '@xml/shortcuts' : '@xml/shortcuts_none']
         externalNativeBuild {
             cmake {
                 targets 'paintsplash'
@@ -143,10 +135,6 @@ android {
         debug {
             if (privateAssets.isDirectory()) assets.srcDirs += [privateAssets]
         }
-        // without remote play its permissions taken out again
-        release {
-            if (!remotePlay) manifest.srcFile 'src/noremote/AndroidManifest.xml'
-        }
     }
 
     externalNativeBuild {
@@ -219,19 +207,4 @@ def debugSuffix = providers.gradleProperty('paintsplashDebugSuffix').getOrElse('
 if (!debugSuffix.isEmpty()) {
     if (!(debugSuffix ==~ /\.[a-z][a-z0-9_]*/)) throw new GradleException('paintsplashDebugSuffix must look like .labtest')
     android.buildTypes.debug.applicationIdSuffix = debugSuffix
-    def suffixDir = layout.buildDirectory.dir('generated/debug-suffix').get().asFile
-    android.sourceSets.debug.res.srcDir(new File(suffixDir, 'res'))
-    def generateSuffix = tasks.register('generateDebugSuffixResources') {
-        inputs.property('suffix', debugSuffix)
-        inputs.file('src/main/res/xml/shortcuts.xml')
-        outputs.dir(suffixDir)
-        doLast {
-            new File(suffixDir, 'res/xml').mkdirs()
-            new File(suffixDir, 'res/xml/shortcuts.xml').text = file('src/main/res/xml/shortcuts.xml').text
-                .replace('android:targetPackage="' + android.defaultConfig.applicationId + '"',
-                         'android:targetPackage="' + android.defaultConfig.applicationId + debugSuffix + '"')
-        }
-    }
-    tasks.matching { it.name in ['preDebugBuild', 'mergeDebugResources', 'generateDebugResources'] }
-        .configureEach { dependsOn generateSuffix }
 }

@@ -9,17 +9,12 @@ final class Pictures {
     static final float LOWER_WIDEST = 3f, LOWER_TALLEST = 1.14f, LEAST_GAME = 0.7f, GOOD_GAME = 0.8f;
 
     final int own, padOn, tv;
-    final boolean padJoined, gameJoined;
 
-    private Pictures(int own, int padOn, int tv, boolean padJoined, boolean gameJoined) {
+    private Pictures(int own, int padOn, int tv) {
         this.own = own;
         this.padOn = padOn;
         this.tv = tv;
-        this.padJoined = padJoined;
-        this.gameJoined = gameJoined;
     }
-
-    private Pictures(int own, int padOn, int tv) { this(own, padOn, tv, false, false); }
 
     static Pictures whole() { return new Pictures(ONE, NO_DISPLAY, NOTHING); }
 
@@ -37,14 +32,12 @@ final class Pictures {
 
     static int gameLines(int w, int h) { return Math.min(Math.round(w * 9 / 16f), h - (int) Math.ceil(w / LOWER_WIDEST)); }
 
-    static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean padJoined, boolean gameJoined, boolean single, int tvRole) {
-        return wanted(builtInSecond, tvThere, onTv, padJoined, gameJoined, single, tvRole, false);
+    static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean single, int tvRole) {
+        return wanted(builtInSecond, tvThere, onTv, single, tvRole, false);
     }
 
-    static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean padJoined, boolean gameJoined, boolean single, int tvRole, boolean below) {
+    static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean single, int tvRole, boolean below) {
         boolean second = second(builtInSecond, single, onTv), tv = tvThere && !onTv;
-        if (gameJoined) return new Pictures(PAD, NO_DISPLAY, NOTHING, padJoined, true);
-        if (padJoined) return new Pictures(GAME, NO_DISPLAY, NOTHING, true, false);
         if (tv && tvRole == Displays.PUT_DOWN) return new Pictures(DARK, NO_DISPLAY, ONE);
         if (tv && tvRole == Displays.IN_HAND) return second ? new Pictures(DARK, SECOND, GAME) : new Pictures(PAD, NO_DISPLAY, GAME);
         if (second) return new Pictures(GAME, SECOND, NOTHING);
@@ -52,8 +45,8 @@ final class Pictures {
         return below ? new Pictures(GAME, BELOW, NOTHING) : new Pictures(ONE, NO_DISPLAY, NOTHING);
     }
 
-    boolean possible(boolean builtInSecond, boolean tvThere, boolean padJoined, boolean gameJoined) {
-        return (padOn != SECOND || builtInSecond) && (padOn != TV && tv == NOTHING || tvThere) && this.padJoined == padJoined && this.gameJoined == gameJoined;
+    boolean possible(boolean builtInSecond, boolean tvThere) {
+        return (padOn != SECOND || builtInSecond) && (padOn != TV && tv == NOTHING || tvThere);
     }
 
     static Pictures next(Pictures was, Pictures wanted, boolean started, boolean wasPossible, boolean gameDrawsOne) {
@@ -82,11 +75,11 @@ final class Pictures {
     public boolean equals(Object o) {
         if (!(o instanceof Pictures)) return false;
         Pictures p = (Pictures) o;
-        return own == p.own && padOn == p.padOn && tv == p.tv && padJoined == p.padJoined && gameJoined == p.gameJoined;
+        return own == p.own && padOn == p.padOn && tv == p.tv;
     }
 
     @Override
-    public int hashCode() { return own + 8 * padOn + 32 * tv + (padJoined ? 256 : 0) + (gameJoined ? 512 : 0); }
+    public int hashCode() { return own + 8 * padOn + 32 * tv; }
 
     @Override
     public String toString() { return "own " + own + " pad on " + padOn + " tv " + tv; }

@@ -42,7 +42,6 @@ final class GameDialog extends Dialog {
 
     GameDialog(Context c) { super(c, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen); }
 
-    // (open dialogs: a remote GamePad's controller works the top one, MainActivity.padKey)
     @Override
     protected void onStart() {
         super.onStart();

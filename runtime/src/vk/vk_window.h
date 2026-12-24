@@ -24,8 +24,6 @@ void set_backdrop_tv(bool on);  // the TV picture in the GamePad picture's place
 // The GamePad picture on its own display (the second screen of dual-screen devices): its window
 // surface, or null. The main window's layout then usually leaves the GamePad picture out.
 void set_drc_window(ANativeWindow* w);
-// the TV picture for another device as the screen while the GamePad window serves a third (PadHost)
-void set_tv_out_window(ANativeWindow* w);
 float drc_picture_aspect();  // width / height of the GamePad picture the game sent last
 
 // write the Vulkan pipeline cache to disk (the app is going to the background)

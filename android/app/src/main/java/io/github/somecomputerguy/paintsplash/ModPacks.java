@@ -281,7 +281,7 @@ final class ModPacks {
     }
 
     private static String rulesText(String packName, String archiveName) {
-        return "[Definition]\ntitleIds = " + String.join(",", PadLink.TITLE_IDS) + "\nname = \"" + packName.replace("\"", "'")
+        return "[Definition]\ntitleIds = " + String.join(",", GameCheck.TITLE_IDS) + "\nname = \"" + packName.replace("\"", "'")
                 + "\"\ndescription = Game files from " + archiveName.replace("\n", " ") + "\nversion = 6\n";
     }
 

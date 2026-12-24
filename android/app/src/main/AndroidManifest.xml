@@ -6,20 +6,10 @@
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-    <!-- The local network: a phone or tablet as the GamePad of a TV running the app (PadHost, PadActivity:
-         found by DNS-SD, then one TCP connection between the two). -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Wi-Fi in its low-latency mode while another device is connected (PadLink.WifiAwake) -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- the GamePad / screen process stays connected in the background (PadService); the second one is what Android
-         asks of a connected-device service -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- a folder of the player's own (Game > Folders): asked for only when one is chosen -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
@@ -44,6 +34,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="false"
         android:fullBackupContent="@xml/full_backup_content"
+        android:banner="@drawable/tv_banner"
         android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -67,8 +58,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- long press on the icon: GamePad / screen for another device -->
-            <meta-data android:name="android.app.shortcuts" android:resource="${appShortcuts}" />
         </activity>
         <activity-alias
             android:name=".SafeMode"
@@ -103,19 +92,6 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
-        <!-- this device as a TV's GamePad: a process of its own, without the game -->
-        <activity
-            android:name=".PadActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
-            android:exported="false"
-            android:process=":pad"
-            android:screenOrientation="sensorLandscape"
-            android:taskAffinity="${applicationId}.pad" />
-        <service
-            android:name=".PadService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice"
-            android:process=":pad" />
         <activity
             android:name=".RestartActivity"
             android:exported="false"

@@ -1374,8 +1374,7 @@ struct Swapchain {
     bool stale = false;  // out of date: recreate before the next present
     bool fifo = false, covered = false;
     uint64_t shownId = 0;
-    // the extra windows: an image acquired with a fence, drawn into only once the fence says it is free (a video
-    // encoder may still read it: the GPU waiting on it held up the game's own frames, Tegra X1 21 instead of 29 fps)
+    // the GamePad's window: an image acquired with a fence, drawn into only once the fence says it is free
     VkFence acquireFence = VK_NULL_HANDLE;
     bool acquirePending = false;
     uint32_t acquiredIdx = 0;
@@ -1978,25 +1977,11 @@ bool present_frame(DrcPage* page = nullptr) {
 // The GamePad picture on its own display (dual-screen devices): once per game frame, after the main
 // window. It must never hold up the game: a short acquire timeout, mailbox where offered, and a
 // frame that can't be shown is skipped.
-std::vector<VkSemaphore> g_drc_acquire_free;
-// at most this many pictures a second to the GamePad's window (0: every frame). A phone as the GamePad
-// (PadHost): its video encoder gets no more than it sends
-std::atomic<int> g_drc_window_fps{0};
-std::atomic<int> g_tvout_window_fps{0};  // the same for the TV picture's window (a device as the screen)
-// the GamePad's window shows the TV picture instead (fit, with bars): a phone as the GamePad in its controller view
-// with the TV picture behind the buttons (PadActivity asks, PadHost sets it)
 std::atomic<bool> g_drc_window_tv{false}, g_drc_entry{false};
 float g_drc_entry_paper = 1;
-std::chrono::steady_clock::time_point g_drc_last_present;
-// a second extra window: the TV picture for another device as the screen while the GamePad's window has the
-// GamePad picture for a third (PadHost: three devices)
-Swapchain g_sc_tvout;
-std::atomic<bool> g_tvout_present_outdated{false};
-std::vector<VkSemaphore> g_tvout_acquire_free;
-std::chrono::steady_clock::time_point g_tvout_last_present;
 
-// the extra windows' cost on this thread (logged every 300 frames): time waiting for a free image, time handing the
-// picture over, pictures skipped for want of a free image (a video encoder still holding them)
+// the GamePad window's cost on this thread (logged every 300 frames): time waiting for a free image, time handing the
+// picture over, pictures skipped for want of a free image
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 
 drc_arrival::State look_for_drc_picture() {
@@ -2014,30 +1999,21 @@ drc_arrival::State look_for_drc_picture() {
 std::atomic<DrcPage*> g_drc_page{nullptr};
 std::atomic<DrcMarks*> g_drc_marks{nullptr};
 
-void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vector<VkSemaphore>& freeSems,
-                          std::chrono::steady_clock::time_point& last, bool tvPicture) {
-    if (!tvPicture && g_drc_unseen.load(std::memory_order_relaxed)) return;
-    if (int fps = (tvPicture ? g_tvout_window_fps : g_drc_window_fps).load(std::memory_order_relaxed); fps > 0 && sc.window) {
-        auto now = std::chrono::steady_clock::now();
-        // a quarter of a frame early still counts, and the rhythm is kept (the next one is due a frame after this
-        // one was due): the game's own frames come a few ms early or late, and a 2 ms allowance skipped every
-        // fourth one at the game's 30 fps (23 pictures a second); a faster game still gets every other one
-        auto period = std::chrono::microseconds(1000000 / fps);
-        if (now - last < period * 3 / 4) return;
-        last = now - last > period * 2 ? now : last + period;
-    }
-    if (outdated.exchange(false, std::memory_order_acquire)) sc.stale = true;
-    DrcPage* const page = tvPicture ? nullptr : g_drc_page.load(std::memory_order_acquire);
+void present_drc_window() {
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    Swapchain& sc = g_sc_drc;
+    if (g_drc_unseen.load(std::memory_order_relaxed)) return;
+    if (g_drc_present_outdated.exchange(false, std::memory_order_acquire)) sc.stale = true;
+    DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
     if (page && !page->changed() && !sc.stale && !(g_unshown & kDrcWindow)) return;
-    const uint32_t cut = tvPicture || !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
+    const uint32_t cut = !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
     const bool paper = cut & cut_top::kTop;
-    const bool entry = !tvPicture && !paper && R.tv.img.image && g_drc_entry.load(std::memory_order_relaxed);
-    bool tvInDrc = paper || entry || (!tvPicture && g_drc_window_tv.load(std::memory_order_relaxed));
+    const bool entry = !paper && R.tv.img.image && g_drc_entry.load(std::memory_order_relaxed);
+    const bool tvInDrc = paper || entry || g_drc_window_tv.load(std::memory_order_relaxed);
     const bool around = (cut & cut_top::kSheet) && !tvInDrc && g_drc_shape.load(std::memory_order_relaxed) == 2 && g_drc_spread_aspect.load(std::memory_order_relaxed) <= 0;
-    Screen& shown = tvPicture || tvInDrc ? R.tv : R.drc;
+    Screen& shown = tvInDrc ? R.tv : R.drc;
     if (!sc.window || !shown.img.image || !ensure_swapchain(sc, false)) return;
-    (void)freeSems;
-    const bool covered = !tvPicture && !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
+    const bool covered = !tvInDrc && !(cut & cut_top::kSheet) && g_drc_hidden.load(std::memory_order_relaxed);
     const uint32_t back = covered ? g_drc_back.load(std::memory_order_relaxed) : 0;
     if (covered && !page && sc.hiddenGeneration == sc.generation && sc.hiddenBack == back && !(g_unshown & kDrcWindow) &&
         look_for_drc_picture() == drc_arrival::kShown) return;
@@ -2072,7 +2048,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
         sc.acquirePending = true;
         sc.acquiredIdx = idx;
     }
-    // the image is ours once its fence is signalled (the encoder let go of it); until then later frames look again
+    // the image is ours once its fence is signalled; until then later frames look again
     r = vkGetFenceStatus(R.device, sc.acquireFence);
     auto t1 = std::chrono::steady_clock::now();
     g_extra_acquire_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count(), std::memory_order_relaxed);
@@ -2090,16 +2066,13 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     const float made = g_drc_spread_aspect.load(std::memory_order_relaxed);
-    const bool right = tvPicture || tvInDrc || card_layout::made_for(made, g_drc_spread_whole.load(std::memory_order_relaxed), (float)sc.extent.width, (float)sc.extent.height);
-    uint32_t timingId = 0;
-    if (!tvPicture) {
-        const uint32_t size = drc_physical();
-        look_for_drc_picture();
-        timingId = g_drc_arrival.presented(right && size == (sc.extent.width << 16 | sc.extent.height), size, sc.generation, frames_submitted() + 1, g_display_timing);
-    }
+    const bool right = tvInDrc || card_layout::made_for(made, g_drc_spread_whole.load(std::memory_order_relaxed), (float)sc.extent.width, (float)sc.extent.height);
+    const uint32_t size = drc_physical();
+    look_for_drc_picture();
+    const uint32_t timingId = g_drc_arrival.presented(right && size == (sc.extent.width << 16 | sc.extent.height), size, sc.generation, frames_submitted() + 1, g_display_timing);
     VkClearValue clear{};
     clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
-    if (!tvPicture && !covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
+    if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = sc.pass;
     bi.framebuffer = sc.fbs[idx];
@@ -2113,9 +2086,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
-    if (tvPicture) {
-        draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, g_tv_aspect.load(std::memory_order_relaxed));
-    } else if (entry) {
+    if (entry) {
         const float w = (float)sc.extent.width, h = (float)sc.extent.height, k = std::max(w / 16, h / 9);
         const ScreenRect all{(w - 16 * k) / 2, h - 9 * k, 16 * k, 9 * k};
         draw_screen(cmd, shown, all, sc.extent);
@@ -2137,7 +2108,7 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     vkCmdEndRenderPass(cmd);
     uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
     const uint64_t shownId = next_shown_id(sc);
-    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &outdated, false, shownId, timingId);
+    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &g_drc_present_outdated, false, shownId, timingId);
     else {
         wait_record_submitted(submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -2160,15 +2131,9 @@ void present_extra_window(Swapchain& sc, std::atomic<bool>& outdated, std::vecto
     }
     sc.hiddenGeneration = covered ? sc.generation : 0;
     sc.hiddenBack = back;
-    if (&sc == &g_sc_drc) g_unshown &= ~kDrcWindow;
+    g_unshown &= ~kDrcWindow;
     g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t1).count(),
                                  std::memory_order_relaxed);
-}
-
-void present_drc_window() {
-    std::lock_guard<std::mutex> wl(g_window_mutex);
-    present_extra_window(g_sc_drc, g_drc_present_outdated, g_drc_acquire_free, g_drc_last_present, false);
-    present_extra_window(g_sc_tvout, g_tvout_present_outdated, g_tvout_acquire_free, g_tvout_last_present, true);
 }
 
 // ---------------------------------------------------------------- frame generation
@@ -2797,8 +2762,6 @@ void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_rele
 void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
 void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order_release); }
 
-void set_drc_window_fps(int fps) { g_drc_window_fps.store(fps, std::memory_order_relaxed); }
-void set_tvout_window_fps(int fps) { g_tvout_window_fps.store(fps, std::memory_order_relaxed); }
 void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_relaxed); }
 bool vsync_usual() { return native_window::kCanTear && !g_has_mailbox.load(); }
 bool vsync_matters() { return g_has_mailbox.load() ? !native_window::mailbox_never_tears() : native_window::kCanTear && g_has_immediate.load(); }
@@ -2808,7 +2771,6 @@ void set_vsync(bool v) {
     LOG("[vk] VSync %s", v ? "on" : "automatic");
     g_present_outdated = true;  // the swapchains are made again with the new mode
     g_drc_present_outdated = true;
-    g_tvout_present_outdated = true;
 }
 
 
@@ -2843,8 +2805,9 @@ void set_window(ANativeWindow* w) {
     else g_unshown &= ~kMainWindow;
 }
 
-void set_extra_window(Swapchain& sc, ANativeWindow* w, const char* what) {
+static void attach_drc_window(ANativeWindow* w) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
+    Swapchain& sc = g_sc_drc;
     if (w == sc.window) {
         sc.stale = true;  // same window, new size
         return;
@@ -2858,7 +2821,7 @@ void set_extra_window(Swapchain& sc, ANativeWindow* w, const char* what) {
     if (sc.window) ANativeWindow_release(sc.window);
     sc.window = w;
     if (w) ANativeWindow_acquire(w);
-    LOG("[vk] %s %s", what, w ? "attached" : "detached");
+    LOG("[vk] GamePad display %s", w ? "attached" : "detached");
     // the main window's swapchain made again after it: on a Tegra X1 (Nvidia) one made before an extra window's
     // held the game at 20 fps (vsync off, a GamePad device joining while playing) until it was made again (the
     // VSync switch, a restart: 28-30 fps); not understood, but this is what helped
@@ -2866,13 +2829,10 @@ void set_extra_window(Swapchain& sc, ANativeWindow* w, const char* what) {
 }
 
 void set_drc_window(ANativeWindow* w) {
-    set_extra_window(g_sc_drc, w, "GamePad display");
+    attach_drc_window(w);
     if (w) show_soon(kDrcWindow);
     else g_unshown &= ~kDrcWindow;
 }
-
-// the TV picture for another device as the screen, besides the GamePad window (three devices)
-void set_tv_out_window(ANativeWindow* w) { set_extra_window(g_sc_tvout, w, "TV picture output"); }
 
 void request_frame_generation(bool on, const char* dll, bool quality, float flowScale, int multiplier, bool uiDetection) {
     std::lock_guard<std::mutex> lk(g_fg_req_mutex);
@@ -3104,7 +3064,7 @@ static uint64_t g_pending_tv_seq = 0;
 static std::atomic<bool> g_tv_shown_last{true};
 
 static bool tv_shown_now() {
-    return !R.tv.img.image || g_tv_rect.w >= 0 || backdrop_tv(g_tv_rect, g_drc_visible) || g_sc_tvout.window ||
+    return !R.tv.img.image || g_tv_rect.w >= 0 || backdrop_tv(g_tv_rect, g_drc_visible) ||
            (g_sc_drc.window && (g_drc_window_tv.load(std::memory_order_relaxed) || g_drc_entry.load(std::memory_order_relaxed)));
 }
 

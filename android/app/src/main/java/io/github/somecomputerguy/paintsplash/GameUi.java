@@ -1230,29 +1230,4 @@ final class GameUi {
             canvas.restore();
         }
     }
-
-    static LocalNetwork localNetwork(android.app.Activity a, Runnable denied) {
-        return new LocalNetwork(android.os.Build.VERSION.SDK_INT, new LocalNetwork.Access() {
-            @Override
-            public boolean granted() {
-                return a.checkSelfPermission(LocalNetwork.PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-            }
-
-            @Override
-            public void request(String permission, int code) {
-                a.requestPermissions(new String[] {permission}, code);
-            }
-
-            @Override
-            public void denied() {
-                if (denied != null) denied.run();
-                new GameDialog(a).title(R.string.opt_page_devices).message(R.string.local_network_denied)
-                        .button(R.string.opt_ok, null)
-                        .button(R.string.local_network_settings, () -> a.startActivity(new android.content.Intent(
-                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                android.net.Uri.fromParts("package", a.getPackageName(), null))))
-                        .show();
-            }
-        });
-    }
 }

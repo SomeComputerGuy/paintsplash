@@ -127,25 +127,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Backup.forgetOtherDevice(getSharedPreferences("settings", MODE_PRIVATE), android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID));
-        // the icon's shortcuts (res/xml/shortcuts.xml): this device as another's GamePad or screen, the game here
-        // not started at all
-        int padRole = BuildConfig.REMOTE_PLAY ? getIntent().getIntExtra(EXTRA_PAD_ROLE, 0) : 0;
-        if (padRole != 0 && !libraryLoaded) {
-            PadActivity.open(this, padRole);
-            finish();
-            return;
-        }
         boolean safe = state == null && SafeStart.asked(getIntent());
-        // Game > Other devices > Choose at the start: play here, the GamePad or the screen of another device (the start
-        // page in PadActivity's process: nothing of the game loaded for the other two); "play here" comes back with
-        // EXTRA_CHOSEN
-        if (BuildConfig.REMOTE_PLAY && !libraryLoaded && state == null && !safe && !getIntent().getBooleanExtra(EXTRA_CHOSEN, false)
-                && getSharedPreferences("settings", MODE_PRIVATE).getBoolean(PREF_START_CHOICE, false)
-                && Backup.pendingRemoval(getNoBackupFilesDir()) == null) {
-            PadActivity.open(this, PadActivity.ROLE_CHOOSE);
-            finish();
-            return;
-        }
         instance = this;
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         applyOrientation(this, prefs);
@@ -183,23 +165,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             ModPacks.writeEnabled(baseDir(), prefs);
             if (Os.getenv("PAINTSPLASH_DUMP_SHADERS") == null) Backup.deleteTree(new File(baseDir(), "shaders"));
             // the game's release (meta.xml) before the library loads: its address constants are worked out then
-            setenv("PAINTSPLASH_RELEASE", PadLink.release(PadLink.gameIdIn(new File(gameDir()))));
+            setenv("PAINTSPLASH_RELEASE", GameCheck.release(new File(gameDir())));
             System.loadLibrary("paintsplash");
             libraryLoaded = true;
         }
         tv = isTv(this) || (!BuildConfig.PUBLIC_RELEASE && "1".equals(Os.getenv("PAINTSPLASH_TV")));
         if (tv && GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB && "1".equals(Os.getenv("PAINTSPLASH_TV_1080"))) displayMode1080();
-        // saves a phone brought while the game ran here (PadHost): in place before the game reads them
-        Backup.deleteTree(new File(baseDir(), PadLink.RECEIVING));  // (a transfer that broke off: never used)
-        File syncIn = new File(baseDir(), PadLink.INCOMING);
-        if (syncIn.isDirectory()) {
-            try {
-                PadLink.applySaves(baseDir(), syncIn);
-            } catch (IOException e) {
-                Log.w(TAG, "saves from the phone not applied", e);
-            }
-        }
-        if (BuildConfig.REMOTE_PLAY && prefs.getBoolean("pad_host", tv)) startPadHost();  // (a TV by default; a phone or tablet when switched on)
         // the crash log's app section, kept current while settings change
         CrashLogs.updateInfo(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(crashInfoUpdater);
@@ -287,80 +258,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     File importDir() { return new File(baseDir(), "import"); }
 
-    // ------------------------------------------------------------------ a phone as the GamePad
-    // On a TV (PadHost): announced in the local network; a phone running the app (PadActivity) becomes the
-    // GamePad: its buttons and touches come in here, the GamePad picture goes to it as video, it brings the
-    // game files and saves. On a phone: Game > Play on a TV turns it into that GamePad.
-    private PadHost padHost;
-
-    final LocalNetwork localNetwork = GameUi.localNetwork(this, () -> prefs.edit().putBoolean("pad_host", false).apply());
-
-    void startPadHost() {
-        localNetwork.use(() -> {
-            if (!prefs.getBoolean("pad_host", tv) || isDestroyed()) return;
-            if (padHost == null) padHost = new PadHost(this);
-            padHost.start();
-        });
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(code, permissions, results);
-        localNetwork.onResult(code, results);
-    }
-
-    /** Game > Other devices' value: who is joined now, else whether others can join this device */
-    String padHostState() {
-        String who = padHost != null ? padHost.joined() : "";
-        if (!who.isEmpty()) return who;
-        return getString(prefs.getBoolean("pad_host", tv) ? R.string.opt_on : R.string.opt_off);
-    }
-
-    // the options opened from a GamePad device: shown there only (see-through here, OptionsMenu.onlyOnGamePad); here
-    // again if it leaves while they are open
-    private OptionsMenu padOnlyMenu;
-
-    private void padMenu() {
-        if (padMenuWaiting) return;
-        padMenuWaiting = true;
-        padMenuWait = afterGameSave(() -> {
-            padMenuWaiting = false;
-            padMenuWait = null;
-            if (!isFinishing() && !isDestroyed() && padOnlyMenu == null) padMenuNow();
-        });
-    }
-
-    private void padMenuNow() {
-        OptionsMenu m = new OptionsMenu(this);
-        m.onlyOnGamePad(true);
-        m.setOnDismissListener(x -> { if (padOnlyMenu == m) padOnlyMenu = null; });
-        padOnlyMenu = m;
-        m.show();
-    }
-
-    void setPadHost(boolean on) {
-        prefs.edit().putBoolean("pad_host", on).apply();
-        if (on) startPadHost();
-        else if (padHost != null) {
-            padHost.stop();
-            padHost = null;
-            padRemote(null);
-            padTvOut(null);
-            pushInput();
-        }
-    }
-
-    boolean gameStarted() { return started; }
-
     boolean hasGameFiles() { return Native.checkGame(gameDir()) == null; }
 
-    private int padButtons() { return padHost != null && topDialog() == null ? padHost.buttons : 0; }
-
-    /** a remote GamePad's stick, none while one of the app's dialogs has its controller */
-    private float padAxis(float v) { return padHost != null && topDialog() == null ? v : 0; }
-
-    // ---- the app's dialogs (OptionsMenu, GameDialog) open on this device, the newest last: a remote GamePad's
-    // controller works the top one as a controller connected here would (its game input waits meanwhile)
+    // ---- the app's dialogs (OptionsMenu, GameDialog) open on this device, the newest last
     private static final List<android.app.Dialog> openDialogs = new ArrayList<>();
     private static final java.util.Set<android.app.Dialog> focusWatched = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
@@ -380,11 +280,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         dialogsChanged();
     }
 
-    // the dialog on top goes to a remote GamePad too (PadUi), once it has settled
     private static void dialogsChanged() {
         MainActivity a = instance;
         if (a != null && a.putDown()) a.keyHandler.post(a::tvChanged);
-        if (a != null && a.padHost != null) a.keyHandler.post(() -> { if (a.padHost != null) a.padHost.ui.update(topDialog()); });
     }
 
     private boolean openedHere(android.app.Dialog d) {
@@ -399,187 +297,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return null;
     }
 
-    private boolean padSelectDown;
-    private boolean remoteController;
-    private final Runnable padSelectHeld = () -> {
-        if (padSelectDown) {
-            Log.i(TAG, "GamePad host: − held there: the options");
-            selectAction(true);
-        }
-        padSelectDown = false;
-    };
-
-    /**
-     * A controller key on a remote GamePad (PadLink.KEY): into the app's dialog on top if one is open (the options,
-     * the start-state choice...); else Home opens the options, and Select held for 0.6 s (as here; a short press
-     * is the GamePad's − like a controller's here, which went with its buttons).
-     */
-    void padKey(int action, int code, int repeat, boolean fromScreen) {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (KeyEvent.isGamepadButton(code) && action == KeyEvent.ACTION_DOWN) {
-            if (!remoteController) {
-                Log.i(TAG, "GamePad host: a controller there (" + KeyEvent.keyCodeToString(code) + ")");
-                remoteController = true;
-            }
-            if (started && topDialog() == null) controllerUsed();
-        }
-        android.app.Dialog d = topDialog();
-        if (d == null && manual != null) {
-            manual.key(new KeyEvent(now, now, action, code, repeat));
-            return;
-        }
-        if (d != null) {
-            // out of touch mode first, as a key from a controller connected here would be (else the d-pad finds no focus)
-            // and with a focus in it (its window needn't have the system's focus: the keys come from here)
-            View root = d.getWindow() != null ? d.getWindow().getDecorView() : null;
-            if (root != null && action == KeyEvent.ACTION_DOWN) {
-                View f = d.getCurrentFocus();
-                if (f != null && root.isInTouchMode()) f.requestFocusFromTouch();
-                else if (f == null) {
-                    root.requestFocusFromTouch();
-                    if (d.getCurrentFocus() == null) root.requestFocus(View.FOCUS_DOWN);
-                    if (d.getCurrentFocus() != null && code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT) return;
-                }
-            }
-            boolean used = d.dispatchKeyEvent(new KeyEvent(now, now, action, code, repeat, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,
-                    0, 0, InputDevice.SOURCE_GAMEPAD));
-            // the d-pad's focus moves are Android's input system's (before a window sees the key): done here
-            int dir = code == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : code == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
-                    : code == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : code == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : 0;
-            View f = d.getCurrentFocus();
-            if (!used && dir != 0 && action == KeyEvent.ACTION_DOWN && f != null) {
-                View next = f.focusSearch(dir);
-                if (next != null) next.requestFocus(dir);
-            }
-            return;
-        }
-        if (!started) return;
-        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0)
-            Log.i(TAG, "GamePad host: − " + (action == KeyEvent.ACTION_DOWN ? "down" : "up") + " on " + (fromScreen ? "the screen device" : "the GamePad device"));
-        if (code == KeyEvent.KEYCODE_BUTTON_MODE && action == KeyEvent.ACTION_UP) {
-            padMenu();  // (opened there: shown there only)
-        }
-        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && repeat == 0) {
-            padSelectDown = action == KeyEvent.ACTION_DOWN;
-            keyHandler.removeCallbacks(padSelectHeld);
-            if (padSelectDown) keyHandler.postDelayed(padSelectHeld, HOLD_MS);
-        }
-    }
-
-    /** the phone's buttons or sticks changed */
-    void padInput() { if (started) pushInput(); }
-
-    /** a touch on the phone's GamePad picture (0..1, 16:9) */
-    void padTouch(boolean down, float u, float v) {
-        if (!started) return;
-        Native.setDrcTouch(down, u, v);
-        float pa = Native.drcPictureAspect(), kx = pa > 16f / 9f ? pa / (16f / 9f) : 1f,
-                ky = pa > 0.1f && pa < 16f / 9f ? (16f / 9f) / pa : 1f;
-        ControlsView.fingerX = (u - 0.5f) * kx + 0.5f;
-        ControlsView.fingerY = (v - 0.5f) * ky + 0.5f;
-    }
-
-    /** the GamePad picture into another device's video (null: back here) */
-    void padRemote(android.view.Surface s) {
-        if (drcDisplay == null && s == null) return;
-        updateDrcDisplay();
-        drcDisplay.setRemote(s);
-        updateDrcDisplay();
-    }
-
-    private boolean tvOut;  // the TV picture goes to another device (its screen)
-
-    /** the TV picture into another device's video, its own output (null: only here again) */
-    void padTvOut(android.view.Surface s) {
-        Native.tvOutSurfaceChanged(s);
-        boolean was = tvOut;
-        tvOut = s != null;
-        updateDrcDisplay();
-        updateLayout();
-        if (was != tvOut && controls != null) applyControlsAppearance();  // (the game's buttons on the TV: hudContext)
-    }
-
-    /** another device shows the TV picture: this one shows the GamePad picture with the touch controls over it */
+    /** the TV shows the TV picture: this one shows the GamePad picture with the touch controls over it */
     boolean screenRemote() { return ownShows() == Pictures.PAD; }
-
-    void padGameReceived(boolean ok) {
-        if (!ok) {
-            padStatus(getString(R.string.pad_tv_game_failed));
-            return;
-        }
-        padStatus(null);
-        if (!started) checkAndStart();
-    }
-
-    /** another device became the GamePad or left: this one's touch controls go or come back */
-    void padConnectedChanged() {
-        if (remoteController && (padHost == null || (!padHost.connected() && !padHost.screenConnected()))) {
-            remoteController = false;
-        }
-        applyControlsAppearance();
-        if (padOnlyMenu != null && (padHost == null || !padHost.connected())) {
-            padOnlyMenu.onlyOnGamePad(false);
-            padOnlyMenu = null;
-        }
-        if (padHost != null) padHost.ui.update(topDialog());
-    }
-
-    private boolean padCodeArrived;
-
-    /** whether this device needs its game code (it has the game files): a phone can compile it instead (PadActivity) */
-    boolean padNeedsCode() {
-        if (!hasGameFiles()) return false;
-        return WorkService.Work.running() == WorkService.Work.COMPILE || Native.needsCompile(gameDir(), codeDir().getAbsolutePath());
-    }
-
-    /** the game code from a phone is in the code cache: this device's own compile stops, then the game starts */
-    void padCodeReceived() {
-        if (!hasGameFiles() || started) return;  // (no game files yet: they come next, padGameReceived starts it)
-        if (WorkService.Work.running() == WorkService.Work.COMPILE) {
-            padCodeArrived = true;
-            Native.compileCancel();
-        } else {
-            checkAndStart();
-        }
-    }
-
-    void padRestartForSaves() {
-        sessionOver = true;
-        padStatus(getString(R.string.pad_tv_restart));
-        keyHandler.postDelayed(this::restartApp, 1500);
-    }
-
-    private TextView padStatus;
-    private final Runnable padStatusHide = () -> { if (padStatus != null) padStatus.setVisibility(View.GONE); };
-
-    /** a line at the top of the screen for a few seconds, over whatever shows (null: away) */
-    void padStatus(String text) {
-        if (padStatus == null) {
-            padStatus = new TextView(this);
-            padStatus.setTextColor(0xFFFFFFFF);
-            padStatus.setTextSize(18);
-            padStatus.setBackgroundColor(0xC0102040);
-            int p = GameUi.px(this, 12);
-            padStatus.setPadding(2 * p, p, 2 * p, p);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            lp.topMargin = GameUi.px(this, 16);
-            ((FrameLayout) getWindow().getDecorView()).addView(padStatus, lp);
-        }
-        keyHandler.removeCallbacks(padStatusHide);
-        if (text == null) {
-            padStatus.setVisibility(View.GONE);
-            return;
-        }
-        padStatus.setText(text);
-        padStatus.setVisibility(View.VISIBLE);
-        padStatus.bringToFront();
-        keyHandler.postDelayed(padStatusHide, 5000);
-    }
-
-    /** a phone or tablet: the game here ends (saved as with Quit) and this device looks for a TV to be its GamePad */
-    static final String EXTRA_PAD_ROLE = "pad_role";
-    static final String EXTRA_CHOSEN = "start_chosen";  // the start page chose to play here (PadActivity.startGameHere)
-    static final String PREF_START_CHOICE = "start_choice";  // PadLink.ROLE_*: the icon's shortcuts
 
     @Override
     protected void onNewIntent(Intent i) {
@@ -588,50 +307,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             switchSafe(true);
             return;
         }
-        int role = i.getIntExtra(EXTRA_PAD_ROLE, 0);  // a shortcut while the game runs: it ends first (saved as with Quit)
-        if (BuildConfig.REMOTE_PLAY && role != 0 && started) becomePad(role);
-    }
-
-    void becomePad() { becomePad(PadLink.ROLE_PAD); }
-
-    /** the same as the screen of another device: the TV picture and sound only */
-    void becomeScreen() { becomePad(PadLink.ROLE_SCREEN); }
-
-    /** Show on a TV: a device waiting to be a screen invited (Others can join this device switched on first) */
-    void inviteScreen(ScreenFinder.Screen s, java.util.function.Consumer<Boolean> done) {
-        localNetwork.use(() -> sendInvite(s, done));
-    }
-
-    private void sendInvite(ScreenFinder.Screen s, java.util.function.Consumer<Boolean> done) {
-        if (padHost == null) setPadHost(true);
-        PadHost h = padHost;
-        padStatus(getString(R.string.pad_cast_sent, s.name));
-        new Thread(() -> {
-            int port = -1;
-            for (int i = 0; i < 30 && (port = h.port()) < 0; i++) {  // (just switched on: its socket opens in a moment)
-                try {
-                    Thread.sleep(100);
-                } catch (InterruptedException e) {
-                    return;
-                }
-            }
-            boolean ok = port > 0 && ScreenFinder.invite(s, PadHost.deviceName(this), port, h.ticket());
-            runOnUiThread(() -> {
-                if (!ok) padStatus(getString(R.string.pad_cast_failed, s.name));
-                done.accept(ok);
-            });
-        }, "paintsplash-invite").start();
-    }
-
-    private void becomePad(int role) {
-        boolean screen = role == PadLink.ROLE_SCREEN;
-        new GameDialog(this).title(screen ? R.string.pad_screen_title : R.string.pad_title)
-                .message(screen ? R.string.pad_screen_become_text : R.string.pad_become_text)
-                .button(R.string.opt_cancel, null)
-                .button(R.string.pad_become, () -> {
-                    onExit = () -> PadActivity.open(this, role);
-                    quitApp();
-                }).show();
     }
 
     /** A file chooser (ACTION_OPEN_DOCUMENT / CREATE_DOCUMENT); a device without one (many TVs) gets told
@@ -864,7 +539,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         MenuSounds.prepare(this);
         applyOptions();
         showGame();
-        if (padHost != null) padHost.gameStarted();
         showCacheLoading(art);
         if (goOn) continueWhereLeft(progress, saveKey);
         updateDrcDisplay();
@@ -1246,8 +920,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SetupArt.drop();
         setupMusic(null);
         if (drcDisplay != null) drcDisplay.setupArt(true);
-        SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv,
-                BuildConfig.REMOTE_PLAY);
+        SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
@@ -1268,18 +941,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder(), !picker));
         if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir(), !picker && !hasTreePicker()));
         if (present) box.addView(cardButton(getText(R.string.crash_start_game), v -> checkAndStart(), false));
-        // without game files too: this device as another's GamePad or screen (a TV: its screen only; a phone or
-        // tablet runs the game and is the GamePad, the TV needs no game files and no compile)
-        if (!tv && BuildConfig.REMOTE_PLAY)
-            box.addView(cardButton(getText(R.string.opt_pad_play), v -> {
-                PadActivity.open(this, PadLink.ROLE_PAD);
-                finish();
-            }, false));
-        if (BuildConfig.REMOTE_PLAY)
-            box.addView(cardButton(getText(R.string.opt_pad_screen), v -> {
-                PadActivity.open(this, PadLink.ROLE_SCREEN);
-                finish();
-            }, false));
         if (Backup.hasGameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()))
             box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
         View screen = corner(withInfo(bannerScreen(box), () -> showSetupDetails(notice, problem, extractFailed), true),
@@ -1372,7 +1033,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 case SETUP_TEXT: text.append(getString(R.string.setup_text, gameDir(), problem)); break;
                 case PROBLEM: text.append(extractFailed || hasGameFiles() ? problem : getString(R.string.setup_problem, problem)); break;
                 case TV_TEXT: text.append(getString(R.string.tv_setup_text, importDir().getAbsolutePath())); break;
-                case TV_SCREEN: text.append(getString(R.string.tv_setup_screen)); break;
             }
         }
         new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).button(R.string.opt_ok, null).show();
@@ -1677,10 +1337,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void applyControlsAppearance() {
         if (controls == null) return;
         // Controls > On-screen controls (back for #63; its own pref: the old switch's controls_visible stays ignored)
-        // (not while another device is the GamePad: it is the controller then)
         boolean off = tvShows() && drcOnOwnDisplay() && controllerConnected();
         controls.touchPage(touchPage());
-        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !(padHost != null && padHost.connected()) && !controls.touchPage;
+        boolean visible = !off && OnscreenControls.visible(prefs, tv, autoHidden) && onTv() == tv && !controls.touchPage;
         controls.setTouchless(onTv() || off);
         darkCover.cover(putDown() && tvShows());
         controls.setVisibility(picture || controls.editing() ? View.VISIBLE : View.INVISIBLE);
@@ -1688,7 +1347,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
         boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
         controls.setStyle(flexible);
-        controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (another device shows the TV picture: the TV picture behind the controls here)
+        controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (the TV shows the TV picture: the TV picture behind the controls here)
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
         if (drcDisplay != null) drcDisplay.setMenuPlace(menuPlace());
         if (!controls.editing()) controls.setLayoutString(nw ? controlsLayout() : "");
@@ -1733,18 +1392,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void routePictures() {
         if (!libraryLoaded) return;
-        boolean joined = drcDisplay != null && drcDisplay.joined();
-        boolean away = tvShows(), pad = away && ownSurface != null && !joined && ownShows() == Pictures.PAD, unseen = started && resumed && !away && ownSurface == null;
+        boolean away = tvShows(), pad = away && ownSurface != null && ownShows() == Pictures.PAD, unseen = started && resumed && !away && ownSurface == null;
         if (unseen != heldUnseen) {
             heldUnseen = unseen;
             if (unseen) holdMenuPause();
             else releaseMenuPause();
         }
         if (ownGamePad && !pad) {
-            if (!joined) {
-                Native.setOption("drc_window_tv", 0);
-                Native.drcSurfaceChanged(null);
-            }
+            Native.setOption("drc_window_tv", 0);
+            Native.drcSurfaceChanged(null);
             Native.setDrcPhysical(0, 0);
         }
         ownGamePad = pad;
@@ -1932,7 +1588,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private android.view.Display tvDisplay() { return Displays.tv(this, hereId()); }
 
     private Pictures wantedPictures() {
-        return Pictures.wanted(secondDisplay() != null, tvDisplay() != null, tvOutput.elsewhere(), drcDisplay.joined(), tvOut, singleSetting(), tvRole(), below());
+        return Pictures.wanted(secondDisplay() != null, tvDisplay() != null, tvOutput.elsewhere(), singleSetting(), tvRole(), below());
     }
 
     private boolean roomForBoth() {
@@ -1976,15 +1632,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     int drcShape() { return shapeHere(SafeStart.used("drc_shape", drcShapeSetting())); }
 
-    private int shapeHere(int shape) { return ownShows() == Pictures.PAD && !tvOut ? DrcShape.FIT : shape; }
+    private int shapeHere(int shape) { return ownShows() == Pictures.PAD ? DrcShape.FIT : shape; }
 
     int drcShapeSetting() { return MenuRules.shape(prefs.getInt("drc_shape", DrcShape.DEFAULT), drcExtendApplies()); }
 
     boolean drcExtendApplies() { return hasSecondDisplay() && android.os.Build.VERSION.SDK_INT >= 33; }
 
     boolean padWindowWanted() { return drcDisplay != null && wantedPictures().padOn != Pictures.NO_DISPLAY; }
-
-    boolean drcShapeApplies() { return padWindowWanted() || padHost != null; }
 
     private void sendDrcShape() {
         int shape = drcShape();
@@ -1996,7 +1650,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putInt("drc_shape", MenuRules.pick(shape, DrcShape.EXTEND + 1, DrcShape.DEFAULT)).apply();
         sendDrcShape();
         if (drcDisplay != null) drcDisplay.menuChanged();
-        if (padHost != null) padHost.drcShapeChanged();
     }
 
     boolean titleOnce() { return prefs.getBoolean("title_once", true); }
@@ -2021,7 +1674,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean cutOnTop() { return (Native.gameState & Native.STATE_CUT_TOP) != 0; }
 
-    boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false, drcDisplay.remote()); }
+    boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false); }
 
     void setLevelMap(String key, boolean on) {
         prefs.edit().putBoolean(key, on).apply();
@@ -2056,7 +1709,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.view.Display second = secondDisplay(), tv = tvDisplay();
         Pictures was = pictures, wanted = wantedPictures();
         if (was == null && started && wanted.padOn == Pictures.BELOW && (Native.gameState & Native.STATE_OFF_TV_OURS) != 0) was = Pictures.whole();
-        pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null, drcDisplay.joined(), tvOut) && (was.padOn != Pictures.BELOW || bothOffered()),
+        pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null) && (was.padOn != Pictures.BELOW || bothOffered()),
                 (Native.gameState & (wanted.one() ? Native.STATE_OFF_TV : Native.STATE_OFF_TV_OURS)) != 0);
         if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
         tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
@@ -2136,13 +1789,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         showMenuChoice();
     }
 
-    private boolean plusHeld, minusHeld, touchMinus, remoteMinus;
-    private long remoteMinusAt;
+    private boolean plusHeld, minusHeld, touchMinus;
 
     private void pushInput() {
         if (controls == null) return;
-        int remote = padButtons(), b = controls.buttons() | mapper.keyButtons;
-        boolean minus = ((mapper.keyButtons | mapper.padButtons) & Native.MINUS) != 0, far = (remote & Native.MINUS) != 0;
+        int b = controls.buttons() | mapper.keyButtons;
+        boolean minus = ((mapper.keyButtons | mapper.padButtons) & Native.MINUS) != 0;
         boolean touch = (controls.buttons() & Native.MINUS) != 0;
         if (touch != touchMinus) {
             touchMinus = touch;
@@ -2151,22 +1803,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (minus && !minusHeld) controls.post(this::selectTapped);
         minusHeld = minus;
-        if (far && !remoteMinus) remoteMinusAt = android.os.SystemClock.uptimeMillis();
-        if (!far && remoteMinus && android.os.SystemClock.uptimeMillis() - remoteMinusAt < HOLD_MS) controls.post(this::selectTapped);
-        remoteMinus = far;
-        b |= remote;
         boolean plus = (b & Native.PLUS) != 0;
         if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
         plusHeld = plus;
         // − is this app's (selectTapped): never sent
         b = (b & ~Native.PLUS | mapper.padButtons) & ~Native.MINUS;
-        float lx = pick(controls.stickX(0), mapper.lx, mapper.keyLX(), padHost != null ? padAxis(padHost.lx) : 0);
-        float ly = pick(controls.stickY(0), mapper.ly, mapper.keyLY(), padHost != null ? padAxis(padHost.ly) : 0);
-        float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX(), padHost != null ? padAxis(padHost.rx) : 0);
-        float ry = pick(controls.stickY(1), mapper.ry, mapper.keyRY(), padHost != null ? padAxis(padHost.ry) : 0);
+        float lx = pick(controls.stickX(0), mapper.lx, mapper.keyLX());
+        float ly = pick(controls.stickY(0), mapper.ly, mapper.keyLY());
+        float rx = pick(controls.stickX(1), mapper.rx, mapper.keyRX());
+        float ry = pick(controls.stickY(1), mapper.ry, mapper.keyRY());
         if (mapper.keyLX() != 0 && mapper.keyLY() != 0) { lx *= 0.7071f; ly *= 0.7071f; }
-        pointerX = mapper.rx + mapper.keyRX() + (padHost != null ? padAxis(padHost.rx) : 0);
-        pointerY = mapper.ry + mapper.keyRY() + (padHost != null ? padAxis(padHost.ry) : 0);
+        pointerX = mapper.rx + mapper.keyRX();
+        pointerY = mapper.ry + mapper.keyRY();
         pointerDown = (b & Native.A) != 0;
         int dirs = b & (Native.UP | Native.DOWN | Native.LEFT | Native.RIGHT);
         pointerWalk = StickPointer.moves(lx, ly) || dirs != 0;
@@ -2203,7 +1851,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void cutLine(boolean on) {
         if (on == pointer.line) return;
-        pointer.auto = on && (controllerConnected() || padHost != null && padHost.connected()) && !controls.controlsVisible();
+        pointer.auto = on && controllerConnected() && !controls.controlsVisible();
         pointer.line(on, pointer.auto ? Native.cutStart() : null);
         pushInput();
         runPointer();
@@ -2624,8 +2272,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void watchFaceDown() {
-        boolean here = atFront && started && !tv && !tvOut && prefs.getBoolean("face_down", false) && secondDisplay() == null && tvDisplay() == null
-                && !tvOutput.elsewhere() && (padHost == null || !padHost.connected() && !padHost.screenConnected());
+        boolean here = atFront && started && !tv && prefs.getBoolean("face_down", false) && secondDisplay() == null && tvDisplay() == null
+                && !tvOutput.elsewhere();
         if (faceDown == null && !here) return;
         faceDownOffered();
         faceDown.run(here);
@@ -2721,7 +2369,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (manual != null) manual.close();
         if (heldUnseen) releaseMenuPause();
-        if (padHost != null) padHost.stop();
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) tvOutput.release();
         android.view.Choreographer.getInstance().removeFrameCallback(pointerCallback);
@@ -2829,15 +2476,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    private boolean menuWaiting, padMenuWaiting;
-    private Runnable menuWait, padMenuWait;
+    private boolean menuWaiting;
+    private Runnable menuWait;
     private final android.os.Handler saveWait = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private void cancelMenuWaits() {
         if (menuWait != null) saveWait.removeCallbacks(menuWait);
-        if (padMenuWait != null) saveWait.removeCallbacks(padMenuWait);
-        menuWait = padMenuWait = null;
-        menuWaiting = padMenuWaiting = false;
+        menuWait = null;
+        menuWaiting = false;
     }
 
     Runnable afterGameSave(Runnable then) {
@@ -2968,7 +2614,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // buffers at 3840x2160 cost ~250 MB more than at 1080p, and opening the options (+145 MB at once) got
     // the game killed (user 2026-11-02). While the app is in front the display runs a 1080p mode (same
     // refresh rate if there is one); the TV enlarges it, and Android goes back to its own mode on leaving.
-    // Only this activity: as the screen of another device (PadActivity) the display keeps its own mode.
     private void displayMode1080() {
         android.view.Display d = getWindowManager().getDefaultDisplay();
         android.view.Display.Mode cur = d.getMode(), best = null;
@@ -3085,10 +2730,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, 200);
     }
 
-    private Runnable onExit;  // (becomePad: the GamePad screen opens as the game ends)
-
     private void exitNow() {
-        if (onExit != null) onExit.run();
         finishAndRemoveTask();
         System.exit(0);
     }
@@ -3396,11 +3038,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (stopDialog != null) {
             stopDialog.dismiss();
             stopDialog = null;
-        }
-        if (padCodeArrived && kind == WorkService.Work.COMPILE) {  // stopped for the code a phone made: it is ready now
-            padCodeArrived = false;
-            checkAndStart();
-            return;
         }
         if (kind == WorkService.Work.COPY) {
             folderPage.copied(err);
@@ -4140,10 +3777,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {Profiles.NEW_LOOK, "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_trying", "start_skip", "pad_host", "pad_tokens", "pad_address", "pad_last_tv", "pad_saves_to", "cs_packs_seeded", "pack_order"};
+            "fg_risk_ok", "start_trying", "start_skip", "cs_packs_seeded", "pack_order"};
 
     static boolean keptOnReset(String key) {
-        if (key.startsWith("pad_token@") || key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;
+        if (key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;
         for (String k : KEPT_ON_RESET) if (k.equals(key)) return true;
         return false;
     }
@@ -4236,7 +3873,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (book != null) {
             FrameLayout drc = drcDisplay == null ? null : drcDisplay.pictureWindow();
             try {
-                manual = new ManualView(this, book, page, drc, drc == null && drcOnOwnDisplay(), () -> {
+                manual = new ManualView(this, book, page, drc, () -> {
                     manual = null;
                     releaseMenuPause();
                 });
@@ -4350,7 +3987,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 });
         dlg.setOnDismissListener(d -> {
             if (!answered[0]) Native.textInputDone(false, "");
-            if (padHost != null) padHost.textClosed();
             hideSystemBars();
         });
         edit.setOnEditorActionListener((v, action, e) -> {  // the keyboard's ✓: OK
@@ -4361,10 +3997,5 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         dlg.show();
         edit.requestFocus();
-        if (padHost != null)  // a GamePad device: its own field and keyboard (PadActivity.askText)
-            padHost.askText(initial, maxLen, getString(R.string.text_message, maxLen), (ok, text) -> {
-                if (ok) edit.setText(text);
-                dlg.press(ok ? 1 : 0);
-            });
     }
 }
