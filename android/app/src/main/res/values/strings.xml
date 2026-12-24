@@ -219,8 +219,6 @@
     <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some devices, with slightly more input lag. Frame generation always uses it.</string>
-    <string name="opt_title_once">Draw the title scene once</string>
-    <string name="opt_title_once_hint">One picture for both screens instead of two. Turn it off if the title looks wrong.</string>
     <string name="opt_resolution">Rendering resolution</string>
     <string name="opt_rumble">Rumble</string>
     <string name="opt_rumble_hint">On the controller, or on this device when you play by touch or the controller can\'t rumble</string>

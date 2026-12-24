@@ -217,8 +217,6 @@
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
-    <string name="opt_title_once">Dessiner la scène du titre une seule fois</string>
-    <string name="opt_title_once_hint">Une image pour les deux écrans au lieu de deux. À désactiver si le titre s\'affiche mal.</string>
     <string name="opt_resolution">Résolution de rendu</string>
     <string name="opt_rumble">Vibrations</string>
     <string name="opt_rumble_hint">Sur la manette, ou sur cet appareil quand vous jouez au toucher ou que la manette ne peut pas vibrer</string>

@@ -217,8 +217,6 @@
     <string name="opt_record_thread_hint">描画処理を2つ目のCPUコアに分担します。多くの端末で速くなりますが、一部ではおそくなることがあります。</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。フレーム生成中は常にオンです。</string>
-    <string name="opt_title_once">タイトルの場面を一度だけ描く</string>
-    <string name="opt_title_once_hint">2つの画面に2枚ではなく1枚の絵を使います。タイトルの表示がおかしいときはオフにしてください。</string>
     <string name="opt_resolution">描画解像度</string>
     <string name="opt_rumble">振動</string>
     <string name="opt_rumble_hint">コントローラーを振動させます。タッチ操作中や非対応コントローラーでは端末が振動します。</string>
