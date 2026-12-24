@@ -149,8 +149,18 @@ bool dim(vec2 q, int k) {
  vec2 base = textureLod(baseImg, q, 0.0).rg;
  vec3 deep = 1.0 - textureLod(deepImg, q, 0.0).rgb;
  was = (1.0 - deep * base.r) * mix(1.0, spot.a, base.g);
- will = (1.0 - deep * mix(base.r, 1.0 - lit[k], smoothstep(0.02, 0.12, abs(lit[k] - lit.a)))) * mix(1.0, spot[k], base.g);
+ float then = lit[k] > lit.a ? base.r * (1.0 - lit[k]) / (1.0 - lit.a) : 1.0 - (1.0 - base.r) * lit[k] / max(lit.a, 0.001);
+ will = (1.0 - deep * then) * mix(1.0, spot[k], base.g);
  return true;
+}
+vec3 as_beside(vec3 c, vec2 q, float spot) {
+ vec2 size = vec2(textureSize(idImg, 0)), hop = 3.0 * max(1.0, size.y / 720.0) / size;
+ vec3 most = vec3(0.0);
+ for (int k = 0; k < 4; k++) {
+  vec2 b = q + (k < 2 ? vec2(float(2 * k - 1), 0.0) : vec2(0.0, float(2 * k - 5))) * hop;
+  if (textureLod(coverImg, b, 0.0).a > 0.99 && textureLod(idImg, b, 0.0).g == 0.0) most = max(most, textureLod(sceneImg, b, 0.0).rgb * spot / max(textureLod(spotImg, b, 0.0).a, 0.05));
+ }
+ return most == vec3(0.0) ? c : min(c, most);
 }
 )glsl"
 
@@ -170,7 +180,7 @@ layout(push_constant) uniform P { vec4 v[4]; vec4 inside; } p;
 float light = shaded ? texelFetch(baseImg, ivec2(uv * vec2(textureSize(baseImg, 0))), 0).g : 0.0;
 vec4 plain(vec2 q) {
  vec4 c = textureLod(sceneImg, q, 0.0);
- if (light > 0.0 && dim(q, 3)) c.rgb /= mix(vec3(1.0), max(was, vec3(0.05)), light);
+ if (light > 0.0 && dim(q, 3)) c.rgb = as_beside(c.rgb / mix(vec3(1.0), max(was, vec3(0.05)), light), q, 1.0);
  return c;
 }
 vec2 px = 1.0 / vec2(textureSize(sceneImg, 0));
@@ -336,6 +346,7 @@ vec3 scene(vec2 tv) {
   if (far > 0.0 && found)
    for (int k = 0; k < 4; k++) ids += textureGather(idImg, q + (vec2(k & 1, k >> 1) * 4.0 - 2.0) * p.size.zw, 1);
   if (far > 0.0 && ids == vec4(0.0)) at = mix(at, look(freeImg, q, vec4(textureSize(freeImg, 0), 1.0 / vec2(textureSize(freeImg, 0))), how) * will, far);
+  if (any(greaterThan(by, vec3(1.02)))) at = as_beside(at, q, textureLod(spotImg, q, 0.0)[which]);
  }
  return enc(at, srgb);
 }
