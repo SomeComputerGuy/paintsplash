@@ -1947,7 +1947,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         std::vector<const Placed*> hidden;
         for (const Placed& p : solids[id])
-            if (auto f = objects[id].find(p.name); (p.id.find("_HTA_") == 1 || p.id.find("_HTB_") == 1) && f != objects[id].end() && f->second >= 0 && hidden.size() < 4) hidden.push_back(&p);
+            if (auto f = objects[id].find(p.name); (p.id.find("_HTA_") == 1 || p.id.find("_HTB_") == 1) && f != objects[id].end() && f->second >= 0) hidden.push_back(&p);
         auto uncover = [&](const Ground& before, const When& when) {
             for (uint32_t set = 1u << hidden.size(); --set;) {
                 Ground now = before;
