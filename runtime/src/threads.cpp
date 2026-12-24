@@ -183,7 +183,6 @@ uint32_t current_thread() { return t_self ? t_self->guest : 0; }
 }  // namespace threads
 
 volatile int g_core_preempt[3];
-static const bool g_sched_on = getenv("PAINTSPLASH_NO_SCHED") == nullptr;
 // The device-recompiled code reads the running thread's copy (Cpu::preempt, one load from the Cpu at
 // hand): whatever sets a core's flag sets it in its owner's Cpu too, and the slow path (ppc_entry)
 // refreshes the thread's copy from the flags when it is done.
@@ -308,7 +307,7 @@ static std::unique_lock<std::mutex> core_queue(HostThread* t) {
 }
 
 static void core_acquire(HostThread* t) {
-    if (!g_sched_on || t->holds_core) return;
+    if (t->holds_core) return;
     auto lk = core_queue(t);
     core_wait(t, lk, 0, false);
 }
@@ -322,7 +321,7 @@ static void core_leave(CoreSched& k, HostThread* t) {
 }
 
 static void core_release(HostThread* t) {
-    if (!g_sched_on || !t->holds_core) return;
+    if (!t->holds_core) return;
     CoreSched& k = g_sched[t->held_core];
     {
         std::lock_guard<std::mutex> lk(k.m);
@@ -565,7 +564,7 @@ void block_end() {
     if (t_self && !t_self->retire.load() && !(legacy_freeze_attempts.size() && legacy_freeze_attempts.front().epoch)) core_acquire(t_self);  // (not while leaving its stack: no core needed)
 }
 bool ensure_core() {
-    if (!t_self || t_self->holds_core || !g_sched_on) return false;
+    if (!t_self || t_self->holds_core) return false;
     core_acquire(t_self);
     return true;
 }
@@ -762,7 +761,7 @@ void service_end() {
 // the parked place of a rebuilt thread: just before the innermost call of its saved chain, without
 // a core (the descent ran without one); the load waits for all of them to get here
 static void park_rebuilt(HostThread* t) {
-    if (!g_sched_on || t->holds_core) return park_here(t, 0);
+    if (t->holds_core) return park_here(t, 0);
     auto lk = core_queue(t);
     core_wait(t, lk, 0, true);
 }
@@ -829,18 +828,6 @@ static void* thread_main(void* p) {
     ht->has_self = true;
     platform::set_thread_high_priority();
     if (ht->is_main) platform::prefer_big_cores();  // the game's main thread
-    else if (const char* bt = getenv("PAINTSPLASH_BIG_THREADS")) {
-        for (const char* e = bt; *e;) {
-            const char* comma = strchr(e, ',');
-            std::string part(e, comma ? comma - e : strlen(e));
-            if (!part.empty() && name.find(part) != std::string::npos) {
-                platform::prefer_big_cores();
-                break;
-            }
-            if (!comma) break;
-            e = comma + 1;
-        }
-    }
     LOG("[thread] %s \"%s\" core %d prio %d affinity %X", ht->fate == FateRebuild ? "rebuild" : "start", name.c_str(), ht->core,
         (int)ld32(ht->guest + osthread::kBasePrio), ld32(ht->guest + osthread::kAffinity));
     uint32_t jump = 0;
@@ -1714,12 +1701,8 @@ struct HQueue {
     std::condition_variable cv;
     std::deque<std::array<uint32_t, 4>> msgs;
     uint32_t capacity = 0;
-    uint32_t receiver = 0;     // guest thread that last received
-    uint32_t self_streak = 0;  // consecutive messages sent by that same thread
-    uint64_t foreign = 0;      // messages sent by other threads (ends a throttled wait at once)
     std::atomic<int> waiters{0};
 };
-static const bool g_spin_throttle = getenv("PAINTSPLASH_SPIN_THROTTLE") != nullptr;
 static ObjTable<HQueue> g_queues;
 
 static bool guest_queue(uint32_t q) { return ld32(q + 0x2C) && ld32(q + 0x30); }
@@ -1765,9 +1748,6 @@ HLE(coreinit, OSSendMessage) {
             }
             if (flags & 2) q->msgs.push_front(msg); else q->msgs.push_back(msg);
         }
-        uint32_t self = threads::current_thread();
-        q->self_streak = (self && self == q->receiver) ? q->self_streak + 1 : 0;
-        if (!q->self_streak) q->foreign++;
         notify = q->waiters > 0;
     }
     if (notify) q->cv.notify_all();
@@ -1781,12 +1761,6 @@ HLE(coreinit, OSReceiveMessage) {
     bool notify = false;
     {
         std::unique_lock<std::mutex> lk(q->m);
-        if (g_spin_throttle && q->self_streak > 64 && q->receiver == threads::current_thread()) {
-            uint64_t foreign = q->foreign;
-            auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(16);
-            WaiterGuard wg(q->waiters);
-            park_wait(lk, q->cv, [&] { return q->foreign != foreign; }, W_MSG_RECV, arg(c, 0), &deadline);
-        }
         if (guest_queue(arg(c, 0))) {
             uint32_t qa = arg(c, 0);
             if (!ld32(qa + 0x38)) {
@@ -1798,7 +1772,6 @@ HLE(coreinit, OSReceiveMessage) {
             for (int i = 0; i < 4; i++) msg[i] = ld32(ld32(qa + 0x2C) + 16 * first + 4 * i);
             st32(qa + 0x34, (first + 1) % ld32(qa + 0x30));
             st32(qa + 0x38, ld32(qa + 0x38) - 1);
-            q->receiver = threads::current_thread();
         } else {
         if (q->msgs.empty()) {
             if (!(flags & 1)) { ret(c, 0); return; }
@@ -1807,7 +1780,6 @@ HLE(coreinit, OSReceiveMessage) {
         }
         msg = q->msgs.front();
         q->msgs.pop_front();
-        q->receiver = threads::current_thread();
         }
         notify = q->waiters > 0;
     }

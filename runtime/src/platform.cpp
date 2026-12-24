@@ -165,7 +165,6 @@ bool adpf_load() {
         log_line("[perf] performance hints off (PAINTSPLASH_PERF_HINT=0)");
         return false;
     }
-    if (const char* ms = getenv("PAINTSPLASH_PERF_HINT_MS")) g_adpf.targetNs = (int64_t)(atof(ms) * 1e6);
     void* lib = dlopen("libandroid.so", RTLD_NOW);
     if (!lib) return false;
     g_adpf.getManager = (decltype(g_adpf.getManager))dlsym(lib, "APerformanceHint_getManager");

@@ -263,7 +263,7 @@ static uint64_t g_fence_issued = 0, g_fence_done = 0;
 static void render_thread_main() {
     platform::set_thread_name("GX2 render");
     platform::set_thread_high_priority();
-    if (!getenv("PAINTSPLASH_RENDER_LITTLE")) platform::prefer_big_cores();
+    platform::prefer_big_cores();
     for (;;) {
         {
             std::unique_lock<std::mutex> lk(g_q_mutex);
