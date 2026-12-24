@@ -2,6 +2,7 @@
 
 #include <filesystem>
 
+#include "../unused_cards.h"
 #include "chooser.h"
 #include "desktop.h"
 #include "files_menu.h"
@@ -116,7 +117,8 @@ std::vector<Row> rows() {
     const int on = (int)std::count_if(packs.begin(), packs.end(), [](const mods::Pack& p) { return p.on; });
     Row open = page("opt_packs", text("opt_packs_hint"), packs_page);
     if (on) open.values = {text("packs_on_count", {std::to_string(on)})};
-    std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true)};
+    std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
+                             toggle("opt_unused_cards", "opt_unused_cards_hint", "unused_cards", unused_cards::kOnByDefault)};
     if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
     Row cheats = toggle("opt_cheats", "", "cheats", false);
     cheats.act = [](int on) {

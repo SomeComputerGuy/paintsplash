@@ -32,6 +32,7 @@ import java.util.Random;
 final class OptionsMenu extends Dialog {
     static int lastTab;
     static int slideSide = 1;
+    static final boolean UNUSED_CARDS = true;
     private static final Random SIDES = new Random();
 
     private static final int SLATE = GameUi.SLATE, INK = GameUi.INK;
@@ -1526,6 +1527,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_mods);
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
+        toggle(R.string.opt_unused_cards, R.string.opt_unused_cards_hint, a.prefs.getBoolean("unused_cards", UNUSED_CARDS), on -> a.setBool("unused_cards", on));
         if (a.cutTopApplies())
             toggle(R.string.opt_cut_top, R.string.opt_cut_top_hint, a.cutTopSetting(), a::setCutTop);
         group(R.string.opt_group_cheats);

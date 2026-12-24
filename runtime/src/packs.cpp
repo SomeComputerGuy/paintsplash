@@ -31,6 +31,7 @@
 #include "real60.h"
 #include "recomp/program.h"
 #include "runtime.h"
+#include "unused_cards.h"
 #include "paintsplash/gpack.h"
 
 namespace packs {
@@ -613,6 +614,7 @@ void init(const std::string& gameDir) {
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins kept by the cheat");
+    builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;

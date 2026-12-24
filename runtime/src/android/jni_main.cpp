@@ -43,6 +43,7 @@
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
+#include "../unused_cards.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
 #include "jni_bridge.h"
@@ -659,6 +660,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
     else if (n == "one_picture") one_picture::want(value != 0);
+    else if (n == "unused_cards") unused_cards::enable(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "drc_window_tv") gfx::set_drc_window_tv(value != 0);
     else if (n == "trim_memory") {

@@ -319,6 +319,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Mods
 
 - [x] Built-in performance fix ("CPU wait fix"), on by default
+- [ ] Keep unused cards, on by default: battle cards you chose but did not get to use come back to your deck with their paint (tested on a computer only)
 - [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
 - [ ] Cheats: 9999 coins, painted cards (in the app, untested)
