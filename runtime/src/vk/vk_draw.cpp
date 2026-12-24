@@ -418,76 +418,7 @@ static void widen_vertices(LatteFetchShader* fs, const uint32_t* strides) {
     }
 }
 
-constexpr uint32_t kFetchOurs = 0x57574653, kFetchCodeFree = 0x57574650;
-
-static std::vector<uint8_t> fetch_code_free(const LatteFetchShader* fs, uint64_t programHash) {
-    std::vector<uint32_t> w = {kFetchCodeFree, 0, (uint32_t)(programHash >> 32), (uint32_t)programHash,
-                               (uint32_t)fs->bufferGroups.size(), (uint32_t)fs->bufferGroupsInvalid.size(),
-                               fs->attributeBufferMask, 0};
-    for (auto* groups : {&fs->bufferGroups, &fs->bufferGroupsInvalid})
-        for (auto& g : *groups) {
-            w.push_back(g.attributeBufferIndex | (uint32_t)(uint8_t)g.attribCount << 8 | (uint32_t)g.hasVtxIndexAccess << 16 |
-                        (uint32_t)g.hasInstanceIndexAccess << 17);
-            w.push_back(g.minOffset);
-            w.push_back(g.totalAttribRangeSize);
-            for (int i = 0; i < g.attribCount; i++) {
-                const LatteParsedFetchShaderAttribute& a = g.attrib[i];
-                w.push_back(a.semanticId | ((uint32_t)a.format & 0xFF) << 8 | ((uint32_t)a.fetchType & 0xFF) << 16 | (uint32_t)a.nfa << 24);
-                w.push_back(a.isSigned | ((uint32_t)a.endianSwap & 0xFF) << 8 | (uint32_t)a.attributeBufferIndex << 16);
-                w.push_back(a.ds[0] | a.ds[1] << 8 | a.ds[2] << 16 | (uint32_t)a.ds[3] << 24);
-                w.push_back((uint32_t)a.aluDivisor);
-                w.push_back(a.offset);
-            }
-        }
-    w[1] = (uint32_t)w.size() * 4;
-    std::vector<uint8_t> out(w.size() * 4);
-    for (size_t i = 0; i < w.size(); i++)
-        for (int b = 0; b < 4; b++) out[i * 4 + b] = (uint8_t)(w[i] >> (24 - 8 * b));
-    return out;
-}
-
-// cacheHash: the key get_fetch_shader gives it (as LatteShaderRecompiler_createFetchShader gets it)
-static LatteFetchShader* fetch_from_code_free(uint32_t prog, uint64_t cacheHash) {
-    const uint32_t size = ld32(prog + 4), valid = ld32(prog + 16), invalid = ld32(prog + 20);
-    if (size < 32 || size > 0x1000 || valid > 16 || invalid > 256) return nullptr;
-    auto* fs = new LatteFetchShader();
-    fs->m_cacheHash = cacheHash;
-    fs->attributeBufferMask = ld32(prog + 24);
-    uint32_t at = prog + 32;
-    const uint32_t end = prog + size;
-    for (uint32_t gi = 0; gi < valid + invalid; gi++) {
-        if (at + 12 > end) { delete fs; return nullptr; }
-        const uint32_t w0 = ld32(at);
-        LatteParsedFetchShaderBufferGroup g{};
-        g.attributeBufferIndex = (uint8)(w0 & 0xFF);
-        g.attribCount = (sint8)((w0 >> 8) & 0x7F);
-        g.hasVtxIndexAccess = (w0 >> 16) & 1;
-        g.hasInstanceIndexAccess = (w0 >> 17) & 1;
-        g.minOffset = ld32(at + 4);
-        g.totalAttribRangeSize = ld32(at + 8);
-        at += 12;
-        if (at + g.attribCount * 20u > end) { delete fs; return nullptr; }
-        g.attrib = (LatteParsedFetchShaderAttribute*)calloc(std::max<int>(g.attribCount, 1), sizeof(LatteParsedFetchShaderAttribute));
-        for (int i = 0; i < g.attribCount; i++, at += 20) {
-            LatteParsedFetchShaderAttribute& a = g.attrib[i];
-            const uint32_t a0 = ld32(at), a1 = ld32(at + 4), a2 = ld32(at + 8);
-            a.semanticId = (uint8)(a0 & 0xFF);
-            a.format = (Latte::E_HWFMT)((a0 >> 8) & 0xFF);
-            a.fetchType = (LatteConst::VertexFetchType2)((a0 >> 16) & 0xFF);
-            a.nfa = (uint8)(a0 >> 24);
-            a.isSigned = (uint8)(a1 & 0xFF);
-            a.endianSwap = (LatteConst::VertexFetchEndianMode)((a1 >> 8) & 0xFF);
-            a.attributeBufferIndex = (uint8)((a1 >> 16) & 0xFF);
-            for (int k = 0; k < 4; k++) a.ds[k] = (uint8)(a2 >> (8 * k));
-            a.aluDivisor = (sint32)ld32(at + 12);
-            a.offset = ld32(at + 16);
-        }
-        (gi < valid ? fs->bufferGroups : fs->bufferGroupsInvalid).push_back(g);
-    }
-    LatteShader_calculateFSKey(fs);
-    fs->CalculateFetchShaderVkHash();
-    return fs;
-}
+constexpr uint32_t kFetchOurs = 0x57574653;
 
 // the previous draw's fetch shader (draws in a row mostly share it): within a frame, for the same
 // program address, size word and strides (the cache replay's scratch programs reset it)
@@ -508,12 +439,11 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
         *keyOut = L.key;
         return L.fs;
     }
-    // our compact encoding (from GX2InitFetchShaderEx), a code-free stand-in, or real fetch shader microcode
-    const uint32_t magic = ld32(prog);
-    const bool ours = magic == kFetchOurs, codeFree = magic == kFetchCodeFree;
-    uint32_t size = ours ? 16 + ld32(prog + 4) * 16 : codeFree ? ld32(prog + 4) : regs[mmSQ_PGM_START_FS + 1] << 3;
+    // our compact encoding (from GX2InitFetchShaderEx) or real fetch shader microcode
+    const bool ours = ld32(prog) == kFetchOurs;
+    uint32_t size = ours ? 16 + ld32(prog + 4) * 16 : regs[mmSQ_PGM_START_FS + 1] << 3;
     if (size > 0x1000) return nullptr;
-    uint64_t h = codeFree ? (uint64_t)ld32(prog + 8) << 32 | ld32(prog + 12) : program_hash(prog, size);
+    uint64_t h = program_hash(prog, size);
     // strides are part of the pipeline's vertex input state
     for (uint32_t b = 0; b < 16; b++) h = (h ^ strides[b]) * 1099511628211ull;
     *keyOut = h;
@@ -522,9 +452,8 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
     if (it != g_fetch.end()) {
         fs = it->second;
     } else {
-        fs = ours       ? gx2::build_fetch_shader(prog)
-             : codeFree ? fetch_from_code_free(prog, h)
-                        : LatteShaderRecompiler_createFetchShader(h, (uint32*)regs, (uint32*)mem::ptr(prog), size);
+        fs = ours ? gx2::build_fetch_shader(prog)
+                  : LatteShaderRecompiler_createFetchShader(h, (uint32*)regs, (uint32*)mem::ptr(prog), size);
         if (fs) {
             widen_vertices(fs, strides);
             fetch_words(fs, strides);
@@ -1323,7 +1252,7 @@ static uint64_t shader_key(const uint32_t* regs, bool vertex, uint64_t fsKey, co
     return key;
 }
 
-// Shader variants the game used this session (not the cache's or the head start's replays): the
+// Shader variants the game used this session (not the cache's replays): the
 // cache keeps the records of those used in its last few sessions (shader_use_save, cache_load)
 static std::vector<uint64_t> g_used_keys;
 static inline void mark_used(Shader* s) {
@@ -1946,7 +1875,6 @@ struct Pipeline {
     std::atomic<int> status{CS_PENDING};
     uint64_t lastUse = 0;                   // the frame a draw last asked for it (evict_pipelines)
     uint64_t recipe = 0;                    // hash of its PipelineRecipe (area tags)
-    std::vector<uint64_t> also;             // other recipes built ahead that came out as this pipeline
     uint64_t content = 0;
     uint32_t users = 1;
     bool ahead = false;
@@ -2066,18 +1994,6 @@ static VkPipeline finished_pipeline(void* what) {
 
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
-
-// Recipes whose shaders translate alike share one pipeline (get_pipeline): the template's ~46,000 are
-// ~13,000 pipelines. One built ahead that finds its pipeline already made is kept with it, so a draw
-// tags all of them, not only the first (else the others look untagged and the area head start leaves
-// them out of their areas).
-static uint64_t g_ahead_recipe = 0;  // the recipe build_pending_pipelines is making
-static inline void ahead_found(Pipeline* pl) {
-    if (!g_building_ahead || pl->recipe == g_ahead_recipe) return;
-    for (uint64_t r : pl->also)
-        if (r == g_ahead_recipe) return;
-    pl->also.push_back(g_ahead_recipe);
-}
 
 // everything vkCreateGraphicsPipelines points to, kept alive for a background compile
 struct PipelineDesc {
@@ -2364,14 +2280,12 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     h = hash_bytes(&st, sizeof st, h);
     if (Pipeline** p = g_pipe_hot.find(h)) {
         (*p)->lastUse = R.frame;
-        ahead_found(*p);
         return pipeline_usable(*p) ? *p : nullptr;
     }
     auto it = g_pipelines.find(h);
     if (it != g_pipelines.end()) {
         g_pipe_hot.put(h, it->second);
         it->second->lastUse = R.frame;
-        ahead_found(it->second);
         return pipeline_usable(it->second) ? it->second : nullptr;
     }
     const bool early = unfinished(vm) || unfinished(pm);
@@ -2522,7 +2436,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             Pipeline* made = same->second;
             made->users++;
             made->lastUse = R.frame;
-            made->also.push_back(pl->recipe);
             delete pl;
             g_pipelines[h] = made;
             g_pipe_hot.put(h, made);
@@ -3819,21 +3732,6 @@ struct PipelineRecipe {
 };
 std::vector<PipelineRecipe> g_pending_pipelines;
 
-// the area head start's state (see headstart_area_load)
-constexpr size_t kCommonAreas = 8;
-struct AreaHeadStart {
-    bool on = false;
-    std::vector<std::string> names;
-    std::unordered_map<std::string, uint32_t> index;
-    std::vector<std::vector<uint32_t>> links;          // by area, both ways
-    std::vector<std::vector<PipelineRecipe>> recipes;  // by area (the common ones are queued at the start)
-    std::unordered_map<uint64_t, std::vector<uint32_t>> tags;  // recipe hash -> areas
-    std::vector<uint8_t> active, queued;               // by area: current or a neighbour / queued since
-    int cur = -1;
-    std::string linksPath;
-    size_t evicted = 0;
-} g_ahs;
-
 std::string cache_path() {
     if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE")) return e;
     std::string dir = config::cache_dir.empty() ? "." : config::cache_dir;
@@ -3875,7 +3773,6 @@ uint32_t fetch_shader_size(const uint32_t* regs) {
     uint32_t prog = regs[mmSQ_PGM_START_FS] << 8;
     if (!prog) return 0;
     if (ld32(prog) == kFetchOurs) return 16 + ld32(prog + 4) * 16;
-    if (ld32(prog) == kFetchCodeFree) return ld32(prog + 4);
     return regs[mmSQ_PGM_START_FS + 1] << 3;
 }
 }  // namespace
@@ -3970,7 +3867,7 @@ void cache_progress(uint64_t out[4]) {
 }
 
 // load and replay the recipes; runs once on the render thread before the first draw
-// Translate one recorded state (cache or head start): regs hold its registers; the program and the
+// Translate one recorded state: regs hold its registers; the program and the
 // fetch shader go to guest memory so the normal translation path can read them. One host-only
 // scratch buffer is reused: translation keeps no pointer into it, and a buffer per record would run
 // out of guest memory for a large cache (100k+ variants). Null for a vertex shader without a usable
@@ -4016,292 +3913,9 @@ static ReplaySetup replay_setup(uint32_t* regs, bool vertex, const uint8_t* code
     r.ok = true;
     return r;
 }
-static Shader* replay_state(uint32_t* regs, bool vertex, const uint8_t* code, uint32_t size, const uint8_t* fsBytes,
-                            uint32_t fsSize, bool linked, uint32_t vsMask) {
-    ReplaySetup r = replay_setup(regs, vertex, code, size, fsBytes, fsSize, linked, vsMask);
-    return r.ok ? get_shader_uncached(regs, vertex, r.fs, r.fsKey, r.link) : nullptr;
-}
-
 namespace {
-struct ExportRec { long at; uint32_t type; };
-struct ExportPs { uint64_t key; long at; uint32_t regs[43]; };  // unlinked pixel shader records
-constexpr uint32_t kExportPsRegs[43] = {
-    mmSPI_PS_IN_CONTROL_0, mmSPI_VS_OUT_ID_0, mmSPI_VS_OUT_ID_0 + 1, mmSPI_VS_OUT_ID_0 + 2, mmSPI_VS_OUT_ID_0 + 3,
-    mmSPI_VS_OUT_ID_0 + 4, mmSPI_VS_OUT_ID_0 + 5, mmSPI_VS_OUT_ID_0 + 6, mmSPI_VS_OUT_ID_0 + 7, mmSPI_VS_OUT_ID_0 + 8,
-    mmSPI_VS_OUT_ID_0 + 9, mmSPI_PS_INPUT_CNTL_0, mmSPI_PS_INPUT_CNTL_0 + 1, mmSPI_PS_INPUT_CNTL_0 + 2,
-    mmSPI_PS_INPUT_CNTL_0 + 3, mmSPI_PS_INPUT_CNTL_0 + 4, mmSPI_PS_INPUT_CNTL_0 + 5, mmSPI_PS_INPUT_CNTL_0 + 6,
-    mmSPI_PS_INPUT_CNTL_0 + 7, mmSPI_PS_INPUT_CNTL_0 + 8, mmSPI_PS_INPUT_CNTL_0 + 9, mmSPI_PS_INPUT_CNTL_0 + 10,
-    mmSPI_PS_INPUT_CNTL_0 + 11, mmSPI_PS_INPUT_CNTL_0 + 12, mmSPI_PS_INPUT_CNTL_0 + 13, mmSPI_PS_INPUT_CNTL_0 + 14,
-    mmSPI_PS_INPUT_CNTL_0 + 15, mmSPI_PS_INPUT_CNTL_0 + 16, mmSPI_PS_INPUT_CNTL_0 + 17, mmSPI_PS_INPUT_CNTL_0 + 18,
-    mmSPI_PS_INPUT_CNTL_0 + 19, mmSPI_PS_INPUT_CNTL_0 + 20, mmSPI_PS_INPUT_CNTL_0 + 21, mmSPI_PS_INPUT_CNTL_0 + 22,
-    mmSPI_PS_INPUT_CNTL_0 + 23, mmSPI_PS_INPUT_CNTL_0 + 24, mmSPI_PS_INPUT_CNTL_0 + 25, mmSPI_PS_INPUT_CNTL_0 + 26,
-    mmSPI_PS_INPUT_CNTL_0 + 27, mmSPI_PS_INPUT_CNTL_0 + 28, mmSPI_PS_INPUT_CNTL_0 + 29, mmSPI_PS_INPUT_CNTL_0 + 30,
-    mmSPI_PS_INPUT_CNTL_0 + 31};
-struct Exporter {
-    std::unordered_map<uint64_t, ExportRec> byKey;  // first record that gave a key
-    std::unordered_map<uint64_t, uint32_t> linkMask;  // pixel shader keys found linked (old records)
-    std::vector<ExportPs> ps;
-};
-Exporter* g_export = nullptr;
-
 constexpr uint32_t kMaxCacheRecBytes = 32u << 20;
 
-bool read_record(FILE* f, long at, uint32_t& type, std::vector<uint8_t>& raw) {
-    uint32_t hdr[3];
-    if (fseek(f, at, SEEK_SET) != 0 || fread(hdr, sizeof hdr, 1, f) != 1) return false;
-    if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) return false;
-    std::vector<uint8_t> comp(hdr[2]);
-    raw.resize(hdr[1]);
-    if (fread(comp.data(), 1, hdr[2], f) != hdr[2]) return false;
-    uLongf rsize = hdr[1];
-    type = hdr[0];
-    return uncompress(raw.data(), &rsize, comp.data(), hdr[2]) == Z_OK && rsize == hdr[1];
-}
-
-template <class T> void put_le(std::vector<uint8_t>& v, T x) {
-    const uint8_t* p = (const uint8_t*)&x;
-    v.insert(v.end(), p, p + sizeof x);
-}
-}  // namespace
-
-// the parse results the translation uses (not vkPipelineHashFragment: unused, and it hashes padding)
-static bool same_fetch(const LatteFetchShader& a, const LatteFetchShader& b) {
-    if (a.key != b.key || a.attributeBufferMask != b.attributeBufferMask) return false;
-    auto same_groups = [](const std::vector<LatteParsedFetchShaderBufferGroup>& x, const std::vector<LatteParsedFetchShaderBufferGroup>& y) {
-        if (x.size() != y.size()) return false;
-        for (size_t g = 0; g < x.size(); g++) {
-            const auto &p = x[g], &q = y[g];
-            if (p.attributeBufferIndex != q.attributeBufferIndex || p.attribCount != q.attribCount ||
-                p.hasVtxIndexAccess != q.hasVtxIndexAccess || p.hasInstanceIndexAccess != q.hasInstanceIndexAccess ||
-                p.minOffset != q.minOffset || p.totalAttribRangeSize != q.totalAttribRangeSize)
-                return false;
-            for (int i = 0; i < p.attribCount; i++) {
-                const auto &s = p.attrib[i], &t = q.attrib[i];
-                if (s.attributeBufferIndex != t.attributeBufferIndex || s.semanticId != t.semanticId || s.format != t.format ||
-                    s.fetchType != t.fetchType || s.nfa != t.nfa || s.isSigned != t.isSigned || s.endianSwap != t.endianSwap ||
-                    memcmp(s.ds, t.ds, 4) || s.aluDivisor != t.aluDivisor || s.offset != t.offset)
-                    return false;
-            }
-        }
-        return true;
-    };
-    return same_groups(a.bufferGroups, b.bufferGroups) && same_groups(a.bufferGroupsInvalid, b.bufferGroupsInvalid);
-}
-
-static const char* template_export_request() {
-#ifdef PAINTSPLASH_PUBLIC_RELEASE
-    return nullptr;
-#else
-    return getenv("PAINTSPLASH_TEMPLATE_EXPORT");
-#endif
-}
-
-static void template_export(const std::string& cachePath) {
-    Exporter& E = *g_export;
-    double t0 = now_ms();
-    // the distinct pipeline recipes, and which of their shaders resolve
-    std::vector<PipelineRecipe> pipes;
-    {
-        std::unordered_set<std::string> seen;
-        for (auto& r : g_pending_pipelines)
-            if (seen.insert(std::string((const char*)&r, sizeof r)).second) pipes.push_back(r);
-    }
-    auto shader_ok = [&](uint64_t key) {
-        auto it = g_shaders.find(key);
-        return it != g_shaders.end() && shader_state(it->second) != CS_FAILED && E.byKey.count(key);
-    };
-    // pixel shaders recorded before kRecShaderLinked: their key here lacks the link. Find the record
-    // whose key with the pipeline's vertex shader's link is the wanted one.
-    std::unordered_map<uint32_t, std::unordered_set<uint64_t>> wanted;  // vertex output mask -> pixel shader keys
-    for (auto& r : pipes)
-        if (shader_ok(r.vsKey) && !shader_ok(r.psKey) && !E.byKey.count(r.psKey) && g_shaders[r.vsKey]->dec)
-            wanted[g_shaders[r.vsKey]->dec->outputParameterMask].insert(r.psKey);
-    size_t linkedFound = 0;
-    {
-        static std::vector<uint32_t> regs(0x10000);
-        for (auto& [mask, keys] : wanted)
-            for (auto& p : E.ps) {
-                for (int i = 0; i < 43; i++) regs[kExportPsRegs[i]] = p.regs[i];
-                PsLink link = ps_link_mask(regs.data(), mask);
-                if (!link.unfed) continue;
-                uint64_t key = p.key ^ link.key * 37;
-                if (!keys.count(key) || E.byKey.count(key)) continue;
-                E.byKey[key] = {p.at, kRecShader};
-                E.linkMask[key] = mask;
-                linkedFound++;
-            }
-    }
-    size_t noVs = 0, noPs = 0, noFs = 0;
-    std::vector<const PipelineRecipe*> good;
-    std::vector<uint64_t> keys;
-    std::unordered_set<uint64_t> keySet;
-    for (auto& r : pipes) {
-        bool vs = shader_ok(r.vsKey);
-        bool ps = E.linkMask.count(r.psKey) || shader_ok(r.psKey);
-        bool fs = g_fetch.count(r.fsKey) && g_fetch[r.fsKey];
-        noVs += !vs;
-        noPs += vs && !ps;
-        noFs += vs && ps && !fs;
-        if (!vs || !ps || !fs) continue;
-        good.push_back(&r);
-        for (uint64_t k : {r.vsKey, r.psKey})
-            if (keySet.insert(k).second) keys.push_back(k);
-    }
-    // the states
-    FILE* f = fopen(cachePath.c_str(), "rb");
-    if (!f) return;
-    std::vector<uint8_t> out;
-    std::vector<std::vector<uint8_t>> fetches;
-    std::map<std::vector<uint8_t>, int32_t> fetchIndex;
-    std::vector<uint8_t> states;
-    size_t nStates = 0, codeFree = 0, fetchMismatch = 0, bad = 0;
-    static std::vector<uint32_t> regs(0x10000);
-    uint32_t scratch = mem::host_alloc(0x2000, 0x100);
-    std::vector<uint8_t> raw;
-    for (uint64_t key : keys) {
-        const ExportRec& rec = E.byKey[key];
-        uint32_t type;
-        if (!read_record(f, rec.at, type, raw) || raw.size() < 16) { bad++; continue; }
-        uint32_t vertex, size, fsSize, n;
-        memcpy(&vertex, &raw[0], 4);
-        memcpy(&size, &raw[4], 4);
-        memcpy(&fsSize, &raw[8], 4);
-        memcpy(&n, &raw[12], 4);
-        if (16 + (size_t)size + fsSize + n * 8ull > raw.size() || fsSize > 0x1000) { bad++; continue; }
-        const uint8_t* code = &raw[16];
-        const uint8_t* fsBytes = code + size;
-        const uint8_t* rp = fsBytes + fsSize;
-        std::fill(regs.begin(), regs.end(), 0);
-        for (uint32_t i = 0; i < n; i++) {
-            uint32_t r, v;
-            memcpy(&r, rp + i * 8, 4);
-            memcpy(&v, rp + i * 8 + 4, 4);
-            regs[r & 0xFFFF] = v;
-        }
-        uint32_t mask = 0, kind = vertex ? 1 : 0;
-        if (type == kRecShaderLinked) {
-            memcpy(&mask, rp + n * 8, 4);
-            kind = 2;
-        } else if (E.linkMask.count(key)) {
-            mask = E.linkMask[key];
-            kind = 2;
-        }
-        int32_t fi = -1;
-        if (vertex && fsSize) {
-            std::vector<uint8_t> payload(fsBytes, fsBytes + fsSize);
-            if (((uint32_t)fsBytes[0] << 24 | fsBytes[1] << 16 | fsBytes[2] << 8 | fsBytes[3]) != kFetchOurs) {
-                // real microcode: parse it as get_fetch_shader would and keep only the result
-                memcpy(mem::ptr(scratch), fsBytes, fsSize);
-                regs[mmSQ_PGM_START_FS] = scratch >> 8;
-                const uint64_t ph = hash_bytes(fsBytes, fsSize);
-                LatteFetchShader* a = LatteShaderRecompiler_createFetchShader(ph, regs.data(), (uint32*)mem::ptr(scratch), fsSize);
-                payload = fetch_code_free(a, ph);
-                memcpy(mem::ptr(scratch), payload.data(), payload.size());
-                LatteFetchShader* b = fetch_from_code_free(scratch, ph);
-                if (!b || !same_fetch(*a, *b)) fetchMismatch++;
-                codeFree++;
-            }
-            auto it = fetchIndex.find(payload);
-            if (it == fetchIndex.end()) {
-                it = fetchIndex.emplace(payload, (int32_t)fetches.size()).first;
-                fetches.push_back(payload);
-            }
-            fi = it->second;
-        }
-        put_le(states, key);
-        put_le(states, hash_bytes(code, size));
-        put_le(states, size);
-        put_le(states, kind);
-        put_le(states, fi);
-        put_le(states, mask);
-        const size_t countAt = states.size();
-        put_le(states, (uint32_t)0);
-        uint32_t kept = 0;
-        for (uint32_t i = 0; i < n; i++) {
-            uint32_t r, v;
-            memcpy(&r, rp + i * 8, 4);
-            memcpy(&v, rp + i * 8 + 4, 4);
-            if (r == mmSQ_PGM_START_VS || r == mmSQ_PGM_START_PS || r == mmSQ_PGM_START_FS) continue;  // addresses
-            put_le(states, r);
-            put_le(states, v);
-            kept++;
-        }
-        memcpy(&states[countAt], &kept, 4);
-        nStates++;
-    }
-    fclose(f);
-    put_le(out, (uint32_t)fetches.size());
-    for (auto& p : fetches) {
-        put_le(out, (uint32_t)p.size());
-        out.insert(out.end(), p.begin(), p.end());
-    }
-    put_le(out, (uint32_t)nStates);
-    out.insert(out.end(), states.begin(), states.end());
-    put_le(out, (uint32_t)good.size());
-    put_le(out, (uint32_t)sizeof(PipelineRecipe));
-    for (auto* r : good) put_le(out, *r);
-    // the area tags: areas.bin read whole (recipe hash -> areas)
-    std::vector<std::string> areas;
-    std::unordered_map<uint64_t, std::vector<uint32_t>> tags;
-    size_t areaRecords = 0, tagged = 0;
-    {
-        std::unordered_map<std::string, uint32_t> areaIndex;
-        std::string ap = cachePath.substr(0, cachePath.find_last_of('/') + 1) + "areas.bin";
-        if (FILE* a = fopen(ap.c_str(), "rb")) {
-            char magic[4];
-            uint32_t len, n;
-            while (fread(magic, 4, 1, a) == 1 && !memcmp(magic, "PSHA", 4) && fread(&len, 4, 1, a) == 1 && len < 256) {
-                std::string name(len, '\0');
-                if (fread(name.data(), 1, len, a) != len || fread(&n, 4, 1, a) != 1 || n > (1u << 24)) break;
-                std::vector<uint64_t> h(n);
-                if (fread(h.data(), 8, n, a) != n) break;
-                auto it = areaIndex.emplace(name, (uint32_t)areas.size()).first;
-                if (it->second == areas.size()) areas.push_back(name);
-                for (uint64_t x : h) {
-                    auto& v = tags[x];
-                    if (std::find(v.begin(), v.end(), it->second) == v.end()) v.push_back(it->second);
-                }
-                areaRecords++;
-            }
-            fclose(a);
-        }
-    }
-    put_le(out, (uint32_t)areas.size());
-    for (auto& a : areas) {
-        put_le(out, (uint32_t)a.size());
-        out.insert(out.end(), a.begin(), a.end());
-    }
-    put_le(out, (uint32_t)tags.size());
-    for (auto& [h, v] : tags) {
-        put_le(out, h);
-        put_le(out, (uint32_t)v.size());
-        for (uint32_t i : v) put_le(out, i);
-    }
-    put_le(out, (uint32_t)0);  // links
-    for (auto* r : good) tagged += tags.count(recipe_hash(*r));
-    uLongf csize = compressBound(out.size());
-    std::vector<uint8_t> comp(csize);
-    if (compress2(comp.data(), &csize, out.data(), out.size(), 9) != Z_OK) return;
-    const char* to = template_export_request();
-    std::string path = to && strcmp(to, "1") ? std::string(to)
-                                             : cachePath.substr(0, cachePath.find_last_of('/') + 1) + "template.bin";
-    if (FILE* o = fopen(path.c_str(), "wb")) {
-        fwrite("PSHV", 4, 1, o);
-        uint32_t hdr[2] = {2, (uint32_t)out.size()};
-        fwrite(hdr, sizeof hdr, 1, o);
-        fwrite(comp.data(), 1, csize, o);
-        fclose(o);
-    }
-    LOG("[gfx] template export: area tags from %zu visits: %zu areas, %zu recipes (%zu of this cache's %zu)", areaRecords,
-        areas.size(), tags.size(), tagged, good.size());
-    LOG("[gfx] template export: %zu pipelines (%zu distinct): %zu kept, unresolved %zu vertex / %zu pixel / %zu fetch; "
-        "%zu linked pixel shaders found in old records; %zu states (%zu unreadable), %zu fetch shaders (%zu states with code-free "
-        "ones, %zu mismatches); %zu bytes raw, %lu written to %s (%.0f ms)",
-        g_pending_pipelines.size(), pipes.size(), good.size(), noVs, noPs, noFs, linkedFound, nStates, bad, fetches.size(),
-        codeFree, fetchMismatch, out.size(), (unsigned long)csize + 12, path.c_str(), now_ms() - t0);
-}
-
-namespace {
 std::unordered_map<uint64_t, uint32_t> g_use;  // key -> the counted session it was last used in
 uint32_t g_use_session = 0;                   // this session's number once it counts
 std::string g_use_path;
@@ -4404,7 +4018,7 @@ static void cache_load() {
     g_use_session = sessions + 1;
     size_t shaders = 0, pipelines = 0;
     // compaction: the records to keep (offset, bytes), the variants they give, what was dropped
-    const bool compact = cache_keep_sessions() && sessions >= cache_keep_sessions() && !template_export_request();
+    const bool compact = cache_keep_sessions() && sessions >= cache_keep_sessions();
     struct Kept { long at; uint32_t bytes; };
     std::vector<Kept> kept;
     std::vector<std::pair<PipelineRecipe, Kept>> pipeRecs;
@@ -4420,8 +4034,6 @@ static void cache_load() {
         static std::vector<uint32_t> regs(0x10000);
         g_cache_replaying = true;
         g_defer_compiles = true;
-        static Exporter exporter;
-        if (template_export_request()) g_export = &exporter;
         uint32_t hdr[3];
         long good = 0;
         for (long recAt = 0; good = recAt, fread(hdr, sizeof hdr, 1, f) == 1; recAt = ftell(f)) {
@@ -4470,16 +4082,8 @@ static void cache_load() {
                 }
                 kept.push_back({recAt, recBytes});
             }
-            Shader* s = get_shader_uncached(regs.data(), vertex != 0, rs.fs, rs.fsKey, rs.link);
+            get_shader_uncached(regs.data(), vertex != 0, rs.fs, rs.fsKey, rs.link);
             shaders++;
-            if (g_export && s) {
-                g_export->byKey.emplace(s->key, ExportRec{recAt, hdr[0]});
-                if (!vertex && hdr[0] == kRecShader) {
-                    ExportPs e{s->key, recAt, {}};
-                    for (int i = 0; i < 43; i++) e.regs[i] = regs[kExportPsRegs[i]];
-                    g_export->ps.push_back(e);
-                }
-            }
             if ((shaders & 255) == 0) {
                 g_cache_shaders = shaders;
                 long at = ftell(f);
@@ -4491,7 +4095,7 @@ static void cache_load() {
             truncate(path.c_str(), good);
         }
         if (compact) {
-            // pipelines: once each, and only with both shaders kept (or used lately: head-start states)
+            // pipelines: once each, and only with both shaders kept (or used lately)
             std::unordered_set<std::string> seen;
             size_t pipesKept = 0;
             for (auto& [r, rec] : pipeRecs) {
@@ -4535,15 +4139,10 @@ static void cache_load() {
             }
         }
         fclose(f);
-        if (g_export) {
-            template_export(path);
-            g_export = nullptr;
-            exporter = Exporter{};
-        }
         g_cache_replaying = false;
         g_defer_compiles = false;
     }
-    if (low_memory() && !g_ahs.on && !g_pending_pipelines.empty()) {  // no pipelines made ahead (the shaders are)
+    if (low_memory() && !g_pending_pipelines.empty()) {  // no pipelines made ahead (the shaders are)
         LOG("[gfx] low memory device: %zu cached pipelines made when first drawn, not ahead", g_pending_pipelines.size());
         g_pending_pipelines = {};
     }
@@ -4569,7 +4168,7 @@ static void cache_load() {
 // build queued pipelines whose shaders have finished compiling, at most `budget` of them and only
 // while fewer than `maxInFlight` compiles are running; recipes that can't be resolved are dropped
 static size_t g_recipes_built, g_recipes_dropped;
-// Each call checks at most kChecksPerCall recipes (unless the budget is unlimited) and resumes from a
+// Each call checks at most kChecksPerCall recipes and resumes from a
 // cursor on the next: the queue holds hundreds of thousands at startup, and walking all of it every
 // frame (three lookups each) was most of the render thread's time (from the original project).
 static void build_pending_pipelines(int budget, int maxInFlight) {
@@ -4577,7 +4176,7 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
     static std::vector<uint32_t> regs(0x10000);
     static size_t cursor = 0;
     constexpr size_t kChecksPerCall = 2048;
-    size_t checks = budget == INT_MAX ? g_pending_pipelines.size() : kChecksPerCall;  // unlimited: one pass
+    size_t checks = kChecksPerCall;
     g_cache_replaying = true;
     g_building_ahead = true;
     if (cursor >= g_pending_pipelines.size()) cursor = 0;
@@ -4599,7 +4198,6 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
         compile_deferred(pi->second);
         if (shader_state(vi->second) != CS_READY || shader_state(pi->second) != CS_READY) { i++; continue; }
         for (int k = 0; k < 16; k++) regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + k * 7 + 2] = r.strides[k];
-        g_ahead_recipe = recipe_hash(r);
         get_pipeline(regs.data(), vi->second, pi->second, fi->second, r.fsKey, r.st);
         g_pending_pipelines[i] = g_pending_pipelines.back();
         g_pending_pipelines.pop_back();
@@ -4637,82 +4235,10 @@ void cache_warm_held() {
 
 static void pipeline_budget_step();
 
-
-static uint32_t area_id(const std::string& name) {
-    auto it = g_ahs.index.find(name);
-    if (it != g_ahs.index.end()) return it->second;
-    uint32_t i = (uint32_t)g_ahs.names.size();
-    g_ahs.index[name] = i;
-    g_ahs.names.push_back(name);
-    g_ahs.links.emplace_back();
-    g_ahs.recipes.emplace_back();
-    g_ahs.active.push_back(0);
-    g_ahs.queued.push_back(0);
-    return i;
-}
-
-static bool area_link(uint32_t a, uint32_t b) {
-    if (a == b || std::find(g_ahs.links[a].begin(), g_ahs.links[a].end(), b) != g_ahs.links[a].end()) return false;
-    g_ahs.links[a].push_back(b);
-    g_ahs.links[b].push_back(a);
-    return true;
-}
-
-// cache_load (vk_headstart.cpp, render thread): the template's recipes by area; the common ones queued now,
-// the cache's own records dropped (made when drawn)
-void headstart_area_load(const uint8_t* pipes, uint32_t n, const std::vector<std::string>& areas,
-                         const std::unordered_map<uint64_t, std::vector<uint32_t>>& tags,
-                         const std::vector<std::pair<uint32_t, uint32_t>>& links) {
-    for (auto& a : areas) area_id(a);
-    for (auto& [a, b] : links) area_link(a, b);
-    std::string path = cache_path();
-    size_t slash = path.find_last_of('/');
-    g_ahs.linksPath = (slash == std::string::npos ? std::string(".") : path.substr(0, slash)) + "/area-links.txt";
-    size_t learned = 0;
-    if (FILE* f = fopen(g_ahs.linksPath.c_str(), "r")) {
-        char a[64], b[64];
-        while (fscanf(f, "%63s %63s", a, b) == 2) learned += area_link(area_id(a), area_id(b));
-        fclose(f);
-    }
-    g_pending_pipelines.clear();
-    size_t common = 0, byArea = 0, untagged = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        PipelineRecipe r;
-        memcpy(&r, pipes + (size_t)i * sizeof r, sizeof r);
-        const uint64_t h = recipe_hash(r);
-        auto it = tags.find(h);
-        if (it == tags.end()) { untagged++; continue; }
-        g_ahs.tags[h] = it->second;
-        if (it->second.size() >= kCommonAreas) {
-            g_pending_pipelines.push_back(r);
-            common++;
-            continue;
-        }
-        for (uint32_t a : it->second) g_ahs.recipes[a].push_back(r);
-        byArea++;
-    }
-    g_ahs.on = true;
-    LOG("[gfx] area head start: %u pipelines: %zu common (queued now), %zu by area (%zu areas, %zu links, %zu learned here), "
-        "%zu untagged (made when drawn)", n, common, byArea, g_ahs.names.size(), links.size(), learned, untagged);
-}
-
-
-static size_t area_evict();
 static std::atomic<int> g_mem_headroom{-1};
 void set_memory_headroom(int mb) { g_mem_headroom = mb; }
 int memory_headroom() { return g_mem_headroom.load(std::memory_order_relaxed); }
-static bool area_evict_now() {
-    static const int line = getenv("PAINTSPLASH_AREA_EVICT_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_AREA_EVICT_HEADROOM_MB")) : 768;
-    const int h = g_mem_headroom.load(std::memory_order_relaxed);
-    return h < 0 || h < line;
-}
-
-static void area_step() {
-    if (g_ahs.on && R.frame % 300 == 0 && area_evict_now()) area_evict();
-}
-
 void cache_warm_step() {
-    area_step();
     static const int maxInFlight = getenv("PAINTSPLASH_BG_COMPILES") ? atoi(getenv("PAINTSPLASH_BG_COMPILES"))
                                                               : std::max(1, (int)compile_threads() - 1);
     const double t0 = now_ms();
@@ -5019,42 +4545,6 @@ static size_t evict_pipelines(size_t keep, uint64_t minAge) {
     g_prep_key.valid = false;
     g_pipes_evicted += n;
     return n;
-}
-
-// area head start: the pipelines unused for 30 s that belong to areas, none of them active (not the common
-// ones; not those without tags either: what the tours never showed, e.g. the menus, stays once made)
-static size_t area_evict() {
-    std::vector<uint64_t> drop;
-    for (auto& [h, pl] : g_pipelines) {
-        if (pl->status.load(std::memory_order_acquire) != CS_READY || R.frame < pl->lastUse + 900) continue;
-        // its recipes' areas (it was made for one, others may have found it made): kept while any is
-        // active; untagged and common ones are kept
-        bool keep = false, tagged = false;
-        auto areasOf = [&](uint64_t r) {
-            auto it = g_ahs.tags.find(r);
-            if (it == g_ahs.tags.end()) return;
-            tagged = true;
-            if (it->second.size() >= kCommonAreas) keep = true;
-            for (uint32_t a : it->second) keep |= g_ahs.active[a] != 0;
-        };
-        areasOf(pl->recipe);
-        for (uint64_t r : pl->also) areasOf(r);
-        if (tagged && !keep) drop.push_back(h);
-    }
-    for (uint64_t h : drop) {
-        auto it = g_pipelines.find(h);
-        drop_pipeline(it->second);
-        g_pipelines.erase(it);
-        g_pipes_freed.insert(h);
-    }
-    if (!drop.empty()) {
-        g_pipe_hot.clear();
-        g_prep_key.valid = false;
-        g_ahs.evicted += drop.size();
-        LOG("[gfx] area head start: %zu pipelines of other areas freed, %zu kept (%zu freed, %zu made again so far)", drop.size(),
-            g_pipelines.size(), g_ahs.evicted, g_pipes_remade);
-    }
-    return drop.size();
 }
 
 static std::atomic<bool> g_trim{false};
@@ -6167,67 +5657,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (writes_color(i)) mark_drawn_one(colors[i]);
     if (writesDepth) mark_drawn_one(depth);
     record_draw(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices);
-}
-
-// ---------------------------------------------------------------- shader head start hooks (gfx/shader_headstart.cpp)
-// Translate one program from a head-start record: regs hold its state, with the program (and the
-// fetch shader) already placed in guest memory. Not recorded into the user cache. compileNow starts
-// the compile right away instead of deferring it to first use.
-bool headstart_translate(const uint32_t* regs, bool vertex, bool compileNow) {
-    bool replaying = g_cache_replaying, defer = g_defer_compiles;
-    g_cache_replaying = true;
-    g_defer_compiles = !compileNow;
-    uint64_t fsKey = 0;
-    LatteFetchShader* fs = vertex ? get_fetch_shader(regs, &fsKey) : nullptr;
-    Shader* s = (!vertex || fs) ? get_shader_uncached(regs, vertex, fs, fsKey) : nullptr;
-    if (s && compileNow) compile_deferred(s);
-    g_cache_replaying = replaying;
-    g_defer_compiles = defer;
-    return s && shader_state(s) != CS_FAILED;
-}
-
-// compiles (shaders and pipelines) that haven't finished yet
-size_t headstart_compiling() { return std::max(0, g_compiles_in_flight.load()); }
-
-// a pipeline recipe of this renderer (template head start); records of another size (the macOS
-// recipe format of gfx/shader_headstart.cpp) are refused
-bool headstart_queue_pipeline(const uint8_t* raw, size_t size) {
-    if (size != sizeof(PipelineRecipe)) return false;
-    PipelineRecipe r;
-    memcpy(&r, raw, sizeof r);
-    g_pending_pipelines.push_back(r);
-    return true;
-}
-size_t headstart_pipeline_size() { return sizeof(PipelineRecipe); }
-
-// ---- template head start (vk_headstart.cpp)
-uint64_t headstart_hash(const void* data, size_t n) { return hash_bytes(data, n); }  // as program_hash
-bool headstart_known(uint64_t key) { return g_shaders.count(key) != 0; }
-// translate a template state like a cache record (compiled on first use or in the background);
-// returns the key it got, 0 if it failed
-uint64_t headstart_replay(uint32_t* regs, bool vertex, const uint8_t* code, uint32_t size, const uint8_t* fsBytes,
-                          uint32_t fsSize, bool linked, uint32_t vsMask) {
-    bool replaying = g_cache_replaying, defer = g_defer_compiles;
-    g_cache_replaying = true;
-    g_defer_compiles = true;
-    Shader* s = replay_state(regs, vertex, code, size, fsBytes, fsSize, linked, vsMask);
-    g_cache_replaying = replaying;
-    g_defer_compiles = defer;
-    return s && shader_state(s) != CS_FAILED ? s->key : 0;
-}
-// the loading screen (cache_progress): state 3 while the head start is built from the game files
-void headstart_progress(int state, uint64_t done, uint64_t total, uint64_t shaders) {
-    g_cache_state = state;
-    g_cache_done = done;
-    g_cache_total = total;
-    g_cache_shaders = shaders;
-}
-
-size_t headstart_build_pipelines(int maxInFlight, size_t& built, size_t& dropped) {
-    build_pending_pipelines(INT_MAX, maxInFlight);
-    built = g_recipes_built;
-    dropped = g_recipes_dropped;
-    return g_pending_pipelines.size();
 }
 
 }  // namespace gfx
