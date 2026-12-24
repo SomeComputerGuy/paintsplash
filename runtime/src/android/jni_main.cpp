@@ -637,6 +637,7 @@ JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
 
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean paused) {
     ss::set_pause(ss::kPauseBackground, paused);
+    if (paused && g_started && gfx::low_memory()) ss::wait_left(300);
     if (paused && g_started) gfx::save_caches();
 }
 JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPauseMenu, on); }

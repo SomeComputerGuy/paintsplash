@@ -193,6 +193,7 @@ NoDestroy<std::condition_variable> g_hold_cv_store;
 std::condition_variable& g_hold_cv = g_hold_cv_store.value;
 std::atomic<int> g_hold{0};               // start_hold_state()
 std::atomic<int> g_pause{0};
+std::atomic<bool> g_left{false};
 std::atomic<bool> g_paused{false};
 std::atomic<int> g_writes{0};             // saves still being compressed / written (writes_pending)
 std::atomic<int> g_leaving{0};
@@ -1164,6 +1165,7 @@ void set_pause(int reason, bool on) {
     std::lock_guard<std::mutex> lk(g_mu);
     const int was = g_pause.load(), now = on ? was | reason : was & ~reason;
     g_pause = now;
+    if (!(now & kPauseBackground)) g_left = false;
     if (!was != !now) audio::set_paused(now != 0);
     g_hold_cv.notify_all();
 }
@@ -1172,6 +1174,10 @@ void look_again() {
     g_hold_cv.notify_all();
 }
 bool paused() { return g_paused.load(); }
+void wait_left(int ms) {
+    std::unique_lock<std::mutex> lk(g_mu);
+    if (!g_hold.load()) g_hold_cv.wait_for(lk, std::chrono::milliseconds(ms), [] { return g_left.load() || !(g_pause.load() & kPauseBackground); });
+}
 bool wait_while_paused() {
     std::unique_lock<std::mutex> lk(g_mu);
     if (!g_paused.load()) return false;
@@ -1276,14 +1282,19 @@ static void stand_still() {
     g_paused = true;
     LOG("[pause] the game stands still");
     std::unique_lock<std::mutex> lk(g_mu);
-    bool retry = false, left = false;
-    auto leaves = [&left] { return !left && (g_pause.load() & kPauseBackground); };
+    bool retry = false;
+    auto leaves = [] { return !g_left.load() && (g_pause.load() & kPauseBackground); };
     while (g_pause.load()) {
         if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
         else g_hold_cv.wait(lk, [&] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted() || leaves(); });
+        if (leaves()) {
+            lk.unlock();
+            gx2::leave();
+            lk.lock();
+            g_left = (g_pause.load() & kPauseBackground) != 0;
+            g_hold_cv.notify_all();
+        }
         lk.unlock();
-        if (leaves()) gx2::leave();
-        left = g_pause.load() & kPauseBackground;
         if (g_pause.load() && gfx::picture_wanted()) gx2::show_again();
         take_requests();
         lk.lock();
