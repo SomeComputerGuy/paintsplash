@@ -517,6 +517,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         setupMusic(null);
+        if (prepared) {
+            if (atFront) {
+                prepared = false;
+                prefs.edit().commit();
+                restartApp(false, null, safeStart);
+            }
+            return;
+        }
         // the last run ended unexpectedly: offer its log before the game starts (a game that closes
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
@@ -572,6 +580,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean startWaits, recreateWaits;
+    private static boolean prepared;
 
     static void setupEnded() {
         MainActivity a = instance;
@@ -2358,6 +2367,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         atFront = true;
         markFront();
         backToGame();
+        if (prepared) checkAndStart();
         watchFaceDown();
     }
 
@@ -3160,6 +3170,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else if (err.startsWith("cannot ") && extractSpaceShort()) showSetup("", false);
             else showSetup(getString(R.string.extract_failed, err), true);
         } else if (err == null && !cancelled) {
+            prepared = GraphicsPresets.ramMb(this) < LOW_MEMORY_MB;
             checkAndStart();
         } else {
             String full = err == null || err.equals("cancelled") ? null : compileSpaceText();
