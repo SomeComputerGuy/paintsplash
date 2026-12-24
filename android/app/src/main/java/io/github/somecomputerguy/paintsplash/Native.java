@@ -38,7 +38,6 @@ final class Native {
     static native int[] checkFiles(String gameDir, boolean read);
     static native long[] checkProgress();
     static native void checkCancel();
-    static native boolean buildsGameCode();
     static native boolean needsCompile(String gameDir, String codeDir);
     static native String compileGame(String gameDir, String codeDir);
     static String installedFor(android.content.Context c) { return new java.io.File(c.getApplicationInfo().nativeLibraryDir).getName(); }

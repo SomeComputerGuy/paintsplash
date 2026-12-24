@@ -1,5 +1,3 @@
-// The app bundles libpaintsplash.so, built by the repository's top-level CMakeLists.txt. That needs the
-// recompiled game code in build/gen (tools/recomp/recomp.py) first.
 plugins {
     id 'com.android.application'
 }
@@ -58,12 +56,6 @@ android {
                 targets 'paintsplash'
                 if (arm64) targets 'main_hook', 'hook_impl'  // libadrenotools' hooks (custom GPU drivers)
                 arguments '-DANDROID_STL=c++_static'
-                // -PpaintsplashGenDir=<dir>: recompiled code somewhere other than build/gen
-                if (project.hasProperty('paintsplashGenDir')) arguments "-DGEN_DIR=${project.property('paintsplashGenDir')}"
-                // -PpaintsplashGenObjects=<dir>: game code from the LLVM recompiler's objects (testing)
-                if (project.hasProperty('paintsplashGenObjects')) arguments "-DGEN_OBJECTS=${project.property('paintsplashGenObjects')}"
-                // -PpaintsplashDeviceRecomp: no game code in the APK; the app recompiles it on the device
-                if (project.hasProperty('paintsplashDeviceRecomp')) arguments '-DPAINTSPLASH_DEVICE_RECOMP=ON'
                 if (bundledTurnip) arguments '-DPAINTSPLASH_BUNDLED_TURNIP=ON'
                 if (project.hasProperty('paintsplashLlvmDir')) arguments "-DPAINTSPLASH_LLVM_DIR=${project.property('paintsplashLlvmDir')}"
                 // published releases (-PpaintsplashPublicRelease=true): developer exports such as
@@ -74,7 +66,7 @@ android {
         }
     }
 
-    // A release key for APKs you share (-PpaintsplashDeviceRecomp: no game code in them): android/keystore.properties
+    // A release key for APKs you share: android/keystore.properties
     // with storeFile, storePassword, keyAlias, keyPassword. Never commit it or the key; keep both backed
     // up (an app signed with another key can't update it).
     def keystoreProps = rootProject.file('keystore.properties')

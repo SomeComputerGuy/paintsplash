@@ -43,9 +43,7 @@ const char* gpu_name();
 #else
 #include <sys/prctl.h>
 #endif
-#ifdef PAINTSPLASH_DEVICE_RECOMP
 #include "recomp/loader.h"
-#endif
 
 void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end);
 void trace_dump(FILE* f, unsigned last);
@@ -336,15 +334,11 @@ void boot_runtime() {
 
     LoadedModule& m = g_module;
     std::string rpx = gameid::game_rpx_path(config::game_dir);
-#ifdef PAINTSPLASH_DEVICE_RECOMP
     packs::init(config::game_dir);  // mod packs: patched code (compiled with them) and data
     if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
     packs::apply_memory();
     std::string err;
     if (!recomp::load_game_code(gameid::game_rpx_path(config::game_dir), config::code_dir, err)) fatal("game code: %s", err.c_str());
-#else
-    if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
-#endif
     if (m.entry != g_recomp_entry_point) fatal("%s does not match the recompiled code", rpx.c_str());
     mem::set_game_loaded();
     release::select_id(gameid::dump_release(release::id(), gameid::title_id(config::game_dir)));

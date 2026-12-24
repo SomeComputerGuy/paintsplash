@@ -6,18 +6,15 @@ import java.util.List;
 final class SetupNotice {
     enum Line { CHOOSE, COPY, FILES_BAD, EXTRACT_FAILED }
 
-    enum Part { WELCOME, SETUP_TEXT, PROBLEM, TV_TEXT }
+    enum Part { WELCOME, PROBLEM, TV_TEXT }
 
     final Line line;
     final List<Part> details = new ArrayList<>();
 
-    SetupNotice(boolean buildsCode, boolean gameDirExists, boolean extractFailed, boolean picker, boolean tv) {
+    SetupNotice(boolean gameDirExists, boolean extractFailed, boolean picker, boolean tv) {
         line = extractFailed ? Line.EXTRACT_FAILED : gameDirExists ? Line.FILES_BAD : picker ? Line.CHOOSE : Line.COPY;
-        if (!buildsCode) details.add(Part.SETUP_TEXT);
-        else {
-            details.add(Part.WELCOME);
-            if (gameDirExists || extractFailed) details.add(Part.PROBLEM);
-        }
+        details.add(Part.WELCOME);
+        if (gameDirExists || extractFailed) details.add(Part.PROBLEM);
         if (tv || !picker) details.add(Part.TV_TEXT);
     }
 

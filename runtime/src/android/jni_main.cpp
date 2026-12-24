@@ -260,12 +260,7 @@ JNI_FN(jstring, checkGame)(JNIEnv* env, jclass, jstring gameDir) {
     fclose(f);
     if (n != sizeof h || memcmp(h, "\x7F" "ELF", 4) != 0) return env->NewStringUTF((path + " is not an RPX executable").c_str());
     uint32_t entry = gameid::entry_of((const char*)h);
-#ifdef PAINTSPLASH_DEVICE_RECOMP
     if (!release::known_entry(entry) && !gameid::by_sha256(gameid::sha256_file(path))) return env->NewStringUTF((path + " is not a supported version of the game").c_str());
-#else
-    std::string sha = gameid::sha256_file(path);
-    if (!gameid::by_sha256(sha) && entry != g_recomp_entry_point) return env->NewStringUTF((path + " does not match the recompiled code in this build").c_str());
-#endif
     return nullptr;
 }
 
@@ -499,16 +494,11 @@ JNI_FN(jlongArray, checkProgress)(JNIEnv* env, jclass) {
     return a;
 }
 JNI_FN(void, checkCancel)(JNIEnv*, jclass) { g_check_cancel = true; }
-#ifdef PAINTSPLASH_DEVICE_RECOMP
 #include "../recomp/build_code.h"
 #include "../recomp/compile.h"
 #include "../recomp/loader.h"
 using recomp::compile_code, recomp::g_compile_cancel, recomp::g_compile_progress, recomp::g_compile_total;
 
-#endif
-
-
-#ifdef PAINTSPLASH_DEVICE_RECOMP
 // ---- the game code, compiled on the device (runtime/src/recomp): the app checks the cache
 // before starting and runs the compile on a Java thread with a progress screen
 
@@ -578,20 +568,10 @@ JNI_FN(void, compileCancel)(JNIEnv*, jclass) {
     g_compile_cancel = true;
 }
 
-JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return true; }
-#else
-static void compile_early(const std::string&, const std::string&) {}
-JNI_FN(jboolean, needsCompile)(JNIEnv*, jclass, jstring, jstring) { return false; }
-JNI_FN(jstring, compileGame)(JNIEnv* env, jclass, jstring, jstring) { return env->NewStringUTF("not in this build"); }
-JNI_FN(jlongArray, compileProgress)(JNIEnv* env, jclass) { return env->NewLongArray(2); }
-JNI_FN(void, compileCancel)(JNIEnv*, jclass) {}
-JNI_FN(jboolean, buildsGameCode)(JNIEnv*, jclass) { return false; }
-#endif
 
 // boots the runtime and starts the game (once per process)
 JNI_FN(void, start)(JNIEnv* env, jclass, jstring gameDir, jstring saveDir, jstring cacheDir, jstring workDir) {
     if (g_started.exchange(true)) return;
-#ifdef PAINTSPLASH_DEVICE_RECOMP
     if (getenv("PAINTSPLASH_RECOMPILE_TEST")) {
         // measuring the first-start compile instead of starting the game
         std::string cache = jstr(env, cacheDir);
@@ -603,7 +583,6 @@ JNI_FN(void, start)(JNIEnv* env, jclass, jstring gameDir, jstring saveDir, jstri
         }).detach();
         return;
     }
-#endif
     config::game_dir = jstr(env, gameDir);
     config::save_dir = jstr(env, saveDir);
     config::cache_dir = jstr(env, cacheDir);

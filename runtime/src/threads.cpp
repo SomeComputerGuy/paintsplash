@@ -2422,12 +2422,8 @@ struct PlanItem {
 static std::vector<PlanItem> g_plan;
 
 static bool rebuild_allowed() {
-#ifdef PAINTSPLASH_DEVICE_RECOMP
     static const bool on = !getenv("PAINTSPLASH_STATE_REBUILD") || atoi(getenv("PAINTSPLASH_STATE_REBUILD")) != 0;
     return on;
-#else
-    return false;  // the code compiled at build time has no resume entries
-#endif
 }
 
 static int32_t sext_bits(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }

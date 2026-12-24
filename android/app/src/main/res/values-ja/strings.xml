@@ -318,7 +318,6 @@
         <item>十字ボタン右</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">ゲームファイルが見つからないか、このアプリのゲームコードと合いません。\n\n同じソフトから取り出したゲームファイルが必要です。「ゲームの.wuaを選ぶ」か「ゲームのフォルダを選ぶ」から、次の場所へ展開してください。\n\n%1$s\n\n原因：%2$s</string>
     <string name="setup_welcome">ようこそ！\n\nこのアプリにゲームファイルは入っていません。お持ちのWii U用ソフト「ペーパーマリオ カラースプラッシュ」（日本・アメリカ・ヨーロッパのいずれか）で遊べます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nゲームファイルを取り出し、この端末向けにゲームコードを準備します。最初の一度だけで、端末の性能により時間がかかります。</string>
     <string name="setup_problem">見つかったゲームファイルを使えません：%1$s</string>
     <string name="setup_copy">.wuaファイルをアプリのフォルダにコピーしてから、「アプリ内のファイルを使う」を選んでください。</string>

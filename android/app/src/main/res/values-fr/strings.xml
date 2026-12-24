@@ -323,7 +323,6 @@
         <item>Croix droite</item>
     </string-array>
     <!-- setup, dialogs and screens around the menu -->
-    <string name="setup_text">Les fichiers du jeu sont introuvables ou ne correspondent pas au code du jeu de cette app.\n\nL\'app a besoin des fichiers du jeu extraits de la même copie du jeu. Utilisez « Choisir le .wua du jeu » ou « Choisir le dossier du jeu » sur cet écran pour extraire votre archive .wua sur cet appareil dans :\n\n%1$s\n\nProblème : %2$s</string>
     <string name="setup_welcome">Bienvenue !\n\nCette application ne contient aucun fichier du jeu. Elle lance votre propre copie de Paper Mario: Color Splash pour Wii U (version américaine, européenne ou japonaise).\n\nChoisissez une archive Cemu de votre jeu (.wua).\n\nL\'application extrait alors les fichiers du jeu et prépare le code du jeu pour cet appareil. Cela se fait une seule fois et prend un moment, selon le processeur de l\'appareil.</string>
     <string name="setup_problem">Les fichiers du jeu trouvés ne fonctionnent pas : %1$s</string>
     <string name="setup_copy">Copiez votre archive .wua dans le dossier de l\'app, puis choisissez « Utiliser les fichiers du dossier de l\'app ».</string>

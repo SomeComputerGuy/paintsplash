@@ -920,7 +920,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SetupArt.drop();
         setupMusic(null);
         if (drcDisplay != null) drcDisplay.setupArt(true);
-        SetupNotice notice = new SetupNotice(Native.buildsGameCode(), new File(gameDir()).exists(), extractFailed, picker, tv);
+        SetupNotice notice = new SetupNotice(new File(gameDir()).exists(), extractFailed, picker, tv);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
@@ -1030,7 +1030,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (text.length() > 0) text.append("\n\n");
             switch (part) {
                 case WELCOME: text.append(getString(R.string.setup_welcome)); break;
-                case SETUP_TEXT: text.append(getString(R.string.setup_text, gameDir(), problem)); break;
                 case PROBLEM: text.append(extractFailed || hasGameFiles() ? problem : getString(R.string.setup_problem, problem)); break;
                 case TV_TEXT: text.append(getString(R.string.tv_setup_text, importDir().getAbsolutePath())); break;
             }

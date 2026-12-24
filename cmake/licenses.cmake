@@ -1,7 +1,5 @@
 set(lic "Paint Splash: an unofficial fan project, not affiliated with or endorsed by Nintendo.\n")
-if(PAINTSPLASH_DEVICE_RECOMP)
-  string(APPEND lic "This app contains no code or data from the game; it works with your own copy, from which it extracts the files and builds the game code on this device.\n")
-endif()
+string(APPEND lic "This app contains no code or data from the game; it works with your own copy, from which it extracts the files and builds the game code on this device.\n")
 string(APPEND lic "Source code: https://github.com/SomeComputerGuy/paintsplash (based on https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp and https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid)\n\nThis app contains:\n")
 foreach(part ${LIC_PARTS})
   string(REPLACE "|" ";" f "${part}")

@@ -64,7 +64,7 @@ jobs:
           PAINTSPLASH_KEYSTORE: ${{ runner.temp }}/ci.jks
           PAINTSPLASH_KEYSTORE_PASSWORD: ci-only-key
           PAINTSPLASH_KEY_ALIAS: ci
-        run: ./gradlew --no-daemon -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true -PpaintsplashAbi=${{ matrix.abi }} :app:assembleRelease
+        run: ./gradlew --no-daemon -PpaintsplashPublicRelease=true -PpaintsplashAbi=${{ matrix.abi }} :app:assembleRelease
 
       - name: Legal check of the APK
         run: |

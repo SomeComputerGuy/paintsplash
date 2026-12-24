@@ -49,7 +49,7 @@ set_source_files_properties(${CMAKE_BINARY_DIR}/recomp_data.S PROPERTIES OBJECT_
 
 target_sources(paintsplash PRIVATE runtime/src/recomp/loader.cpp)
 # the code cache's version: the recompiler's sources, the instruction semantics (ops.c, the
-# Cpu layout in ppc.h) and LLVM; the hook lists are hashed at runtime (loader.cpp)
+# Cpu layout in ppc.h) and LLVM
 set(RECOMP_VERSION_DEPENDS ${RECOMP_VERSION_FILES})
 list(TRANSFORM RECOMP_VERSION_DEPENDS PREPEND ${CMAKE_SOURCE_DIR}/)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/recomp_version.h
@@ -58,4 +58,3 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/recomp_version.h
   DEPENDS ${RECOMP_VERSION_DEPENDS} ${CMAKE_SOURCE_DIR}/cmake/recomp_version.cmake ${CMAKE_SOURCE_DIR}/cmake/recomp_inputs.cmake VERBATIM)
 set_source_files_properties(runtime/src/recomp/loader.cpp PROPERTIES
   INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS};${CMAKE_BINARY_DIR}" OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/recomp_version.h)
-target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_DEVICE_RECOMP=1)

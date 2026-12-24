@@ -256,7 +256,7 @@ bash tools/android/build-turnip.sh
 
 # the APK; contains no game code
 cd android
-./gradlew -PpaintsplashDeviceRecomp -PpaintsplashPublicRelease=true :app:assembleRelease
+./gradlew -PpaintsplashPublicRelease=true :app:assembleRelease
 ```
 
 Both scripts look for the NDK in `~/Android/Sdk/ndk/`; set `ANDROID_NDK` to point them elsewhere.

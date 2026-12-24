@@ -1,5 +1,4 @@
-// Recompiling the game executable to object files with LLVM: the device-side
-// replacement for tools/recomp/recomp.py + the C compiler. Used by the app (first start) and by
+// Recompiling the game executable to object files with LLVM. Used by the app (first start) and by
 // runtime/tools/recomp_llvm.cpp on a PC.
 #pragma once
 #include <atomic>
