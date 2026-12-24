@@ -1681,14 +1681,12 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_touch);
         choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
-        if (MainActivity.NEW_TOUCH_CONTROLS) {
-            String[] styles = {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)};
-            choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, styles, a.prefs.getInt("controls_style", 0), i -> {
-                a.prefs.edit().putInt("controls_style", i).apply();
-                a.applyControlsAppearance();
-            });
-            if (!touchLive()) dimLast();
-        }
+        String[] styles = {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)};
+        choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, styles, a.prefs.getInt("controls_style", 0), i -> {
+            a.prefs.edit().putInt("controls_style", i).apply();
+            a.applyControlsAppearance();
+        });
+        if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
         if (!a.tv && a.faceDownOffered()) toggle(R.string.opt_face_down, R.string.opt_face_down_hint, a.prefs.getBoolean("face_down", false), a::setFaceDown);
     }
@@ -1698,13 +1696,11 @@ final class OptionsMenu extends Dialog {
     private void touchPage() {
         pageTitle(R.string.opt_page_touch);
         boolean live = touchLive();
-        if (MainActivity.NEW_TOUCH_CONTROLS) {
-            submenu(R.string.opt_controls_edit, R.string.opt_controls_edit_hint, "", () -> {
-                a.editControls();
-                dismiss();
-            });
-            if (!live) dimLast();
-        }
+        submenu(R.string.opt_controls_edit, R.string.opt_controls_edit_hint, "", () -> {
+            a.editControls();
+            dismiss();
+        });
+        if (!live) dimLast();
         String[] sizes = new String[MainActivity.CONTROL_SIZES.length];
         int cur = 2;
         for (int i = 0; i < sizes.length; i++) {
@@ -1716,13 +1712,11 @@ final class OptionsMenu extends Dialog {
             a.applyControlsAppearance();
         });
         if (!live) dimLast();
-        if (MainActivity.NEW_TOUCH_CONTROLS) {
-            toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, a.prefs.getBoolean("stick_follows", true), on -> {
-                a.prefs.edit().putBoolean("stick_follows", on).apply();
-                a.applyControlsAppearance();
-            });
-            if (!live) dimLast();
-        }
+        toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, a.prefs.getBoolean("stick_follows", true), on -> {
+            a.prefs.edit().putBoolean("stick_follows", on).apply();
+            a.applyControlsAppearance();
+        });
+        if (!live) dimLast();
     }
 
     private void controllerPage() {

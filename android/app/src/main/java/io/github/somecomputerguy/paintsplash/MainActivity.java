@@ -40,11 +40,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static volatile MainActivity instance;
     private static boolean libraryLoaded, started;
 
-    // The redesigned touch controls (style "Flexible", context buttons, layout editor, HUD fades) and the
-    // screen layout "TV, GamePad on demand" are unfinished: hidden from the options, and saved settings
-    // of them are ignored, until this is true.
-    static final boolean NEW_TOUCH_CONTROLS = true;
-
     // screen layouts
     // "TV, GamePad on demand": the GamePad picture is shown instead of the TV picture (screen button)
 
@@ -1308,14 +1303,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setTouchless(onTv() || off);
         darkCover.cover(putDown() && tvShows());
         controls.setVisibility(picture || controls.editing() ? View.VISIBLE : View.INVISIBLE);
-        final boolean nw = NEW_TOUCH_CONTROLS;
-        controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), nw ? prefs.getFloat("controls_opacity", 0.45f) : 0.45f);
-        boolean flexible = nw && prefs.getInt("controls_style", 0) == 1;
+        controls.setAppearance(visible, prefs.getFloat("controls_scale", 1f), prefs.getFloat("controls_opacity", 0.45f));
+        boolean flexible = prefs.getInt("controls_style", 0) == 1;
         controls.setStyle(flexible);
         controls.setTvBackdrop(prefs.getInt("controls_tv_backdrop", 50) / 100f);  // (the TV shows the TV picture: the TV picture behind the controls here)
         controls.setStickFollows(prefs.getBoolean("stick_follows", true));
         if (drcDisplay != null) drcDisplay.setMenuPlace(menuPlace());
-        if (!controls.editing()) controls.setLayoutString(nw ? controlsLayout() : "");
+        if (!controls.editing()) controls.setLayoutString(controlsLayout());
         updateLayout();
     }
 
@@ -1946,7 +1940,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // Classic and Flexible each keep their own layout; Flexible starts from the layout both shared before
     private String controlsLayoutKey() {
-        return NEW_TOUCH_CONTROLS && prefs.getInt("controls_style", 0) == 1 ? "controls_layout_flex" : "controls_layout";
+        return prefs.getInt("controls_style", 0) == 1 ? "controls_layout_flex" : "controls_layout";
     }
 
     private String controlsLayout() {
