@@ -121,6 +121,7 @@ struct HostThread {
     int prio = 16;            // lower runs first; service threads (alarms, audio) use -1
     bool holds_core = false;
     bool below_runs = false;
+    bool queued = false;
     uint32_t held_core = 0;   // core actually held (affinity may change while holding)
     int irq_off = 0;          // OSDisableInterrupts: no preemption
     std::chrono::steady_clock::time_point ready_since;  // when it started waiting for its core
@@ -195,6 +196,7 @@ struct CoreSched {
     std::condition_variable cv;
     HostThread* owner = nullptr;
     std::deque<HostThread*> ready;  // FIFO among equal priorities
+    bool contended = false;
 };
 static NoDestroy<CoreSched[3]> g_sched_store;
 static CoreSched (&g_sched)[3] = g_sched_store.value;
@@ -206,6 +208,15 @@ static HostThread* best_ready(CoreSched& k) {  // k.m held
     for (HostThread* t : k.ready)  // priority, then those not parked, then FIFO
         if (!b || t->prio < b->prio || (t->prio == b->prio && b->wst.load() == kParked && t->wst.load() != kParked)) b = t;
     return b;
+}
+
+static void note_contention(CoreSched& k) {  // k.m held
+    bool on = false;
+    if (k.owner)
+        for (HostThread* t : k.ready) on |= t->queued && t->prio <= k.owner->prio;
+    if (on == k.contended) return;
+    k.contended = on;
+    g_tick.ready_delta(on ? 1 : -1);
 }
 
 static void sched_tick_thread();
@@ -225,6 +236,13 @@ static std::atomic<int> g_entry_parks{0};
 static bool entry_can_park(HostThread* t, uint32_t fn);
 static void park_here(HostThread* t, uint32_t fn);
 
+static void note_contention() {
+    for (CoreSched& k : g_sched) {
+        std::lock_guard<std::mutex> lk(k.m);
+        note_contention(k);
+    }
+}
+
 static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t fn, bool park) {
     static std::once_flag tick;
     std::call_once(tick, [] {
@@ -234,14 +252,17 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
     auto start = std::chrono::steady_clock::now();
     t->acquired = start;
     t->ready_since = start;
-    bool warned = false, queued = false;
+    bool warned = false;
+    t->queued = false;
     for (;;) {
         if (park || (fn && g_entry_parks.load())) {
             lk.unlock();
             if (park || entry_can_park(t, fn)) {
                 park = false;
-                if (queued) g_tick.ready_delta(-1);
-                queued = false;
+                lk.lock();
+                t->queued = false;
+                note_contention(g_sched[t->held_core]);
+                lk.unlock();
                 try {
                     park_here(t, fn);
                 } catch (const ThreadRetire&) {
@@ -259,9 +280,9 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
         const uint32_t core = t->held_core;
         CoreSched& k = g_sched[core];
         if (!k.owner && best_ready(k) == t) break;
-        if (!queued) {
-            queued = true;
-            g_tick.ready_delta(1);
+        if (!t->queued) {
+            t->queued = true;
+            note_contention(k);
             if (k.owner && t->prio < k.owner->prio) {
                 g_core_preempt[core] = 1;
                 set_cpu_preempt(k.owner->cpu, true);
@@ -288,8 +309,9 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
     const uint32_t core = t->held_core;
     CoreSched& k = g_sched[core];
     std::erase(k.ready, t);
-    if (queued) g_tick.ready_delta(-1);
+    t->queued = false;
     k.owner = t;
+    note_contention(k);
     t->holds_core = true;
     auto now = std::chrono::steady_clock::now();
     t->wait_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count();
@@ -316,6 +338,7 @@ static void core_acquire(HostThread* t) {
 
 static void core_leave(CoreSched& k, HostThread* t) {
     if (k.owner == t) k.owner = nullptr;
+    note_contention(k);
     t->holds_core = false;
     t->held_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
     g_core_preempt[t->held_core] = g_ppc_trace;
@@ -1134,7 +1157,10 @@ HLE(coreinit, OSSetThreadPriority) {
     uint32_t th = arg(c, 0);
     st32(th + osthread::kBasePrio, (uint32_t)prio);
     st32(th + osthread::kEffPrio, (uint32_t)prio);
-    if (HostThread* ht = host_thread(th)) ht->prio = prio;
+    if (HostThread* ht = host_thread(th)) {
+        ht->prio = prio;
+        note_contention();
+    }
     ret(c, 1);
 }
 HLE(coreinit, OSGetMainCoreId) { ret(c, 1); }
@@ -2127,6 +2153,7 @@ static void queue_by_core() {
         k.cv.notify_all();
     }
     for (HostThread* t : moved) core_queue(t);
+    note_contention();
 }
 
 void thaw() {
