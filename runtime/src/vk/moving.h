@@ -123,6 +123,12 @@ inline Step step_of(const uint8_t* now, uint8_t* other, uint32_t matrices, float
             for (int i = 0; i < 3 && other && off < 0.1f; i++) foot[i] = -way[i];
         }
         if (same) continue;
+        bool apart = false;
+        for (int c = 0; c < 3 && k && !flatFrom; c++) apart = apart || a.length(c) < 0.4f * b.length(c) || b.length(c) < 0.4f * a.length(c) || a.dot(b, c) < 0;
+        if (apart) {
+            std::memcpy(other + k * kMatrix, now + k * kMatrix, kMatrix);
+            continue;
+        }
         for (int i = 0; i < 12; i++)
             if (i % 4 < 3) b.m[i] = held ? a.m[i] : b.m[i] * (about[i % 4] ? -size[i % 4] : size[i % 4]);
             else if (flatFrom) b.m[i] += foot[i / 4];

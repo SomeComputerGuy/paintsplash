@@ -4642,7 +4642,6 @@ namespace moving {
 namespace {
 constexpr uint32_t kMost = 250;
 constexpr float kFar = 4;
-constexpr Box kSheet{{-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f}};
 
 struct Maker {
     std::atomic<int> state{CS_PENDING};
@@ -4663,7 +4662,7 @@ struct Thing {
     uint32_t vars = 0, varsSize = 0, blocks = 0, vertexBuffers = 0;
     VkViewport view{};
     float away = 0;
-    bool slow = false;
+    bool slow = false, figure = false;
     Block block[LATTE_NUM_MAX_UNIFORM_BUFFERS];
     uint8_t slot[LATTE_NUM_MAX_UNIFORM_BUFFERS]{};
     Vertices vertices[8];
@@ -4758,8 +4757,41 @@ VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRen
     return pipe;
 }
 
-Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology) {
-    const uint32_t sides = P.vs->dec->resourceMapping.uniformBuffersBindingPoint[kBones] >= 0 ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
+float from_half(uint16_t h) {
+    const float v = (h & 0x7C00) ? std::ldexp((float)((h & 0x3FF) | 0x400), (h >> 10 & 31) - 25) : std::ldexp((float)(h & 0x3FF), -24);
+    return h & 0x8000 ? -v : v;
+}
+
+const Box& box_of(const Thing& t) {
+    static std::unordered_map<uint64_t, Box> boxes;
+    if (boxes.size() > 4096) boxes.clear();
+    const auto [it, fresh] = boxes.emplace(t.mesh, Box{{-12, -12, -12}, {12, 12, 12}});
+    if (!fresh || !t.vertexBuffers) return it->second;
+    const auto& v = t.vertices[0];
+    const LatteParsedFetchShaderAttribute* place = nullptr;
+    for (auto& g : t.fs->bufferGroups)
+        for (int j = 0; j < g.attribCount && (uint32_t)g.attributeBufferIndex == v.slot; j++)
+            if (g.attrib[j].offset == 0) place = &g.attrib[j];
+    if (!place) return it->second;
+    const bool whole = place->format == Latte::E_HWFMT::HWFMT_32_32_32_FLOAT && place->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U32;
+    const bool half = place->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT && place->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16;
+    if ((!whole && !half) || v.stride < 8) return it->second;
+    Box b{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    const uint32_t count = v.size / v.stride, every = count / 4096 + 1;
+    for (uint32_t n = 0; n < count; n += every)
+        for (int c = 0; c < 3; c++) {
+            const uint32_t from = v.addr + n * v.stride;
+            const float at = whole ? gx2::bitsf(ld32(from + 4 * c)) : from_half(ld16(from + 2 * c));
+            if (!std::isfinite(at) || std::abs(at) > 1e4f) return it->second;
+            b.low[c] = std::min(b.low[c], at);
+            b.high[c] = std::max(b.high[c], at);
+        }
+    if (count) it->second = b;
+    return it->second;
+}
+
+Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure) {
+    const uint32_t sides = figure ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
     const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 8 + sides;
     if (auto it = g_makers.find(key); it != g_makers.end()) return it->second;
     static uint64_t last = ~0ull;
@@ -4855,8 +4887,6 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         if (uint32_t i = g.kcacheBankIdOffset / 28; i == kBones || i == kShape) take(i);
     if (!own || !whole) return;
     t.fs = P.fs;
-    t.maker = maker_for(regs, P, prim, topology);
-    if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
     t.mesh = ((uint64_t)indexAddr << 32 | count) * 0x9E3779B97F4A7C15ull;
     for (auto& g : P.fs->bufferGroups) {
         const uint32_t slot = (uint32_t)g.attributeBufferIndex, addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7], size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 1] + 1;
@@ -4864,6 +4894,10 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         if (!t.vertexBuffers) t.mesh = (t.mesh ^ addr) * 0x9E3779B97F4A7C15ull;
         t.vertices[t.vertexBuffers++] = {slot, addr, size, (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 2] >> 11) & 0xFFFF};
     }
+    const Box& box = box_of(t);
+    t.figure = std::count(t.slot, t.slot + t.blocks, kBones) && box.high[2] - box.low[2] < 1e-3f;
+    t.maker = maker_for(regs, P, prim, topology, t.figure);
+    if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
     for (uint32_t k = 0; k < t.blocks; k++) {
         Block& b = t.block[k];
         if (t.slot[k] != kBones && t.slot[k] != kShape) continue;
@@ -4895,30 +4929,6 @@ void scene_done(uint32_t depth) {
     g_done_depth = depth;
 }
 
-const Box& box_of(const Thing& t) {
-    static std::unordered_map<uint64_t, Box> boxes;
-    if (boxes.size() > 4096) boxes.clear();
-    const auto [it, fresh] = boxes.emplace(t.mesh, Box{{-12, -12, -12}, {12, 12, 12}});
-    if (!fresh || !t.vertexBuffers) return it->second;
-    const auto& v = t.vertices[0];
-    const LatteParsedFetchShaderAttribute* place = nullptr;
-    for (auto& g : t.fs->bufferGroups)
-        for (int j = 0; j < g.attribCount && (uint32_t)g.attributeBufferIndex == v.slot; j++)
-            if (g.attrib[j].offset == 0) place = &g.attrib[j];
-    if (!place || place->format != Latte::E_HWFMT::HWFMT_32_32_32_FLOAT || place->endianSwap != LatteConst::VertexFetchEndianMode::SWAP_U32 || v.stride < 12) return it->second;
-    Box b{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
-    const uint32_t count = v.size / v.stride, every = count / 4096 + 1;
-    for (uint32_t n = 0; n < count; n += every)
-        for (int c = 0; c < 3; c++) {
-            const float at = gx2::bitsf(ld32(v.addr + n * v.stride + 4 * c));
-            if (!std::isfinite(at) || std::abs(at) > 1e4f) return it->second;
-            b.low[c] = std::min(b.low[c], at);
-            b.high[c] = std::max(b.high[c], at);
-        }
-    if (count) it->second = b;
-    return it->second;
-}
-
 Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
     Found f;
     g_found.clear();
@@ -4948,10 +4958,10 @@ Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
             std::memcpy(other[AHEAD][which].data(), next, b.size);
             const bool stale = !std::memcmp(other[AHEAD][which].data(), was, matrices * kMatrix);
             for (int way = 0; way < ways; way++) {
-                const Step s = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), matrices, kFar, which ? nullptr : eye);
+                const Step s = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), matrices, kFar, t.figure && !which ? eye : nullptr);
                 known[way] = known[way] && s != UNKNOWN;
                 moves[way] = moves[way] || s == MOVES;
-                if (s == MOVES) gone[way] = std::max(gone[way], reach(now, other[way][which].data(), matrices, which ? box_of(t) : kSheet));
+                if (s == MOVES) gone[way] = std::max(gone[way], reach(now, other[way][which].data(), matrices, box_of(t)));
             }
         }
         for (int way = 0; way < ways; way++) moves[way] = moves[way] && known[way];
@@ -5017,15 +5027,14 @@ static void draw_all(VkCommandBuffer cmd, VkDescriptorSet inputs, Push& push, bo
     for (size_t k = 0; k < g_found.size(); k++) {
         const size_t n = picture && !figures ? g_found.size() - 1 - k : k;
         const Thing& t = *g_found[n];
-        const bool figure = std::count(t.slot, t.slot + t.blocks, kBones);
-        if (picture && figure != figures) continue;
+        if (picture && t.figure != figures) continue;
         DrawIndices indices;
         if (!draw_indices(t.prim, t.count, t.indexType, t.indexAddr, indices)) continue;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, picture ? t.maker->picturePipe : t.maker->idPipe);
         const VkDescriptorSet sets[2] = {t.sets[way], inputs};
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t.maker->layout, 0, 2, sets, 0, nullptr);
         push.v[5][1] = (float)(n + 1) / 255;
-        push.v[5][3] = figure ? 1 : t.slow ? 0 : 0.5f;
+        push.v[5][3] = t.figure ? 1 : t.slow ? 0 : 0.5f;
         vkCmdPushConstants(cmd, t.maker->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
         for (uint32_t k = 0; k < t.vertexBuffers; k++) {
             const LatteParsedFetchShaderBufferGroup* group = nullptr;
