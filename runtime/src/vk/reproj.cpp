@@ -608,13 +608,13 @@ struct State {
     struct Made { const char* src; VkRenderPass pass; VkPipeline pipe; };
     std::vector<Made> pipelines;
     VkSampler nearest = VK_NULL_HANDLE;
-    Target hudMask, nearer, tiles, tilesAround, ids, free, again, then;
+    Target hudMask, nearer, tiles, tilesAround, ids, free, again, then, held, need;
     Pair maps, lit, deep;
     Image light, normals, bare;
     uint64_t litFrame = ~0ull;
     std::vector<VkRect2D> litAreas;
     Grid kept;
-    VkRenderPass castPass = VK_NULL_HANDLE, litPass = VK_NULL_HANDLE, deepPass = VK_NULL_HANDLE;
+    VkRenderPass castPass = VK_NULL_HANDLE, litPass = VK_NULL_HANDLE, deepPass = VK_NULL_HANDLE, needPass = VK_NULL_HANDLE;
     Image order;
     VkImageView orderView = VK_NULL_HANDLE;
     uint64_t generated = 0, withCoverage = 0, skipped[SKIPS] = {};
@@ -713,6 +713,7 @@ void make_pass() {
     S.castPass = shade_pass(0, &kOrderFormat);
     S.litPass = shade_pass(2, kLitFormats);
     S.deepPass = shade_pass(2, kDeepFormats);
+    S.needPass = create_pass(VK_FORMAT_R8_UNORM, false, true);
     VkDescriptorSetLayoutBinding b[kInputs + 1];
     for (uint32_t i = 0; i < kInputs; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -1077,6 +1078,10 @@ static void drop_shading() {
         if (kept->image) retire_image(*kept);
         *kept = Image{};
     }
+    for (Target* t : {&S.held, &S.need}) {
+        if (t->img.image) on_complete([old = *t]() mutable { release_target(old); });
+        *t = Target{};
+    }
 }
 
 void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared) {
@@ -1357,7 +1362,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
                      freePipe = pipeline_for(kFree, S.scenePass), genPipe = pipeline_for(kGen, S.pass), genMoving = pipeline_for(kGenBehind, S.movingPass),
                      maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.pass);
-    for (auto [src, pass] : {std::pair{kCover, S.litPass}, {kSpot, S.litPass}, {kDeep, S.deepPass}, {kFreeShaded, S.scenePass}, {kGenBehindShaded, S.movingPass}})
+    for (auto [src, pass] : {std::pair{kCover, S.litPass}, {kSpot, S.litPass}, {kDeep, S.deepPass}, {kHeld, S.needPass}, {kNeed, S.needPass}, {kFreeShaded, S.scenePass}, {kGenBehindShaded, S.movingPass}})
         shade.on = pipeline_for(src, pass) && shade.on;
     if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return out;
     if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || !ensure_target(S.tiles, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) ||
@@ -1518,7 +1523,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
 
 void destroy() {
     release_images();
-    for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
+    for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then, &S.held, &S.need}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);
     for (Image* kept : {&S.scene, &S.depth, &S.light, &S.normals, &S.bare}) {
         if (kept->image) retire_image(*kept);

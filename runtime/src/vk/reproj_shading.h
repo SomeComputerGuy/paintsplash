@@ -2,7 +2,7 @@
 
 constexpr float kFall = 14;
 constexpr int kReal = 3;
-constexpr int kCell = 32, kRows = 80;
+constexpr int kCell = 32, kRows = 80, kBlock = 8, kFinest = 3072;
 
 struct Shadows {
     float clip[2][4][4], world[3][4], lens[4], dark[4], way[4], box[2][4], cell[4][4], atlas[4];
@@ -371,6 +371,8 @@ bool ensure_pair(Pair& p, uint32_t w, uint32_t h, const VkFormat* formats, bool 
 bool ensure_shading(const Shading& s, uint32_t w, uint32_t h) {
     auto whole = [](uint32_t n) { return std::max((n + 255) / 256 * 256, 256u); };
     if (s.w && !ensure_pair(S.maps, std::max(S.maps.width, whole(s.w)), std::max(S.maps.height, whole(s.h)), &kOrderFormat, true, S.castPass)) return false;
+    if (s.w && !ensure_target(S.held, S.maps.width / kBlock, S.maps.height / kBlock, VK_FORMAT_R8_UNORM, S.needPass)) return false;
+    if (!ensure_target(S.need, (w + kBlock - 1) / kBlock, (h + kBlock - 1) / kBlock, VK_FORMAT_R8_UNORM, S.needPass)) return false;
     return ensure_pair(S.lit, w, h, kLitFormats, false, S.litPass) && ensure_pair(S.deep, w, h, kDeepFormats, false, S.deepPass);
 }
 
@@ -403,7 +405,32 @@ void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::Vie
         vkCmdEndRenderPass(cmd);
     }
     Push p{};
-    const VkDescriptorSet cast = inputs({depth, ids, nearer, normals, depth, depth, depth, atlas}, &block, sizeof(Shadows));
+    const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    if (s.w) {
+        begin(cmd, S.needPass, S.held.fb, S.held.img.width, S.held.img.height);
+        const VkRect2D used{{0, 0}, {(s.w + kBlock - 1) / kBlock, (s.h + kBlock - 1) / kBlock}};
+        vkCmdSetScissor(cmd, 0, 1, &used);
+        cover(cmd, inputs({atlas}), {pipeline_for(kHeld, S.needPass), &p});
+        vkCmdEndRenderPass(cmd);
+    }
+    bool fine = true;
+    for (int m = 0; m < 2; m++) fine = fine && (!s.now.casters[m] || s.now.map[m]->img.width <= kFinest);
+    begin(cmd, S.needPass, S.need.fb, S.need.img.width, S.need.img.height);
+    if (s.w && fine) cover(cmd, inputs({depth, depth, nearer, depth, {S.held.view, R.linearClamp, read}}, &block, sizeof(Shadows)), {pipeline_for(kNeed, S.needPass), &p});
+    std::vector<VkClearRect> blocks;
+    if (!fine) blocks.push_back({{{0, 0}, {S.need.img.width, S.need.img.height}}, 0, 1});
+    for (const VkRect2D& spot : s.spots) {
+        const VkRect2D r = shared_of(spot, s.all);
+        if (!r.extent.width) continue;
+        const int x = r.offset.x / kBlock, y = r.offset.y / kBlock;
+        blocks.push_back({{{x, y}, {(uint32_t)((r.offset.x + (int)r.extent.width + kBlock - 1) / kBlock - x), (uint32_t)((r.offset.y + (int)r.extent.height + kBlock - 1) / kBlock - y)}}, 0, 1});
+    }
+    VkClearAttachment one{VK_IMAGE_ASPECT_COLOR_BIT, 0, {}};
+    one.clearValue.color = {{1, 1, 1, 1}};
+    if (!blocks.empty()) vkCmdClearAttachments(cmd, 1, &one, (uint32_t)blocks.size(), blocks.data());
+    vkCmdEndRenderPass(cmd);
+    const Input need{S.need.view, S.nearest, read};
+    const VkDescriptorSet cast = inputs({depth, ids, nearer, normals, depth, depth, depth, atlas, depth, depth, depth, depth, need}, &block, sizeof(Shadows));
     for (VkClearValue& c : clear) c.color = {{1, 1, 1, 1}};
     begin_in(cmd, S.litPass, S.lit, s.all, clear);
     if (s.w)
@@ -420,7 +447,7 @@ void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::Vie
     }
     vkCmdEndRenderPass(cmd);
     const Input lit{S.lit.view[0], S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, spots{S.lit.view[1], S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    const VkDescriptorSet deep = inputs({depth, ids, nearer, normals, lit, scene, light, bare, spots}, &block, sizeof(Shadows));
+    const VkDescriptorSet deep = inputs({depth, ids, nearer, normals, lit, scene, light, bare, spots, depth, depth, depth, need}, &block, sizeof(Shadows));
     clear[1].color = {{0, 0, 0, 0}};
     p = {{{(float)s.all.offset.x, (float)s.all.offset.y, (float)(s.all.offset.x + (int)s.all.extent.width - 1), (float)(s.all.offset.y + (int)s.all.extent.height - 1)}}};
     begin_in(cmd, S.deepPass, S.deep, s.all, clear);
