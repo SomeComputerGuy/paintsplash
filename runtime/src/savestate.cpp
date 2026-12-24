@@ -519,19 +519,13 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     if (ok) ok = mem && br.finish(why);
     if (!ok && why.empty()) why = "file is corrupt";
     if (ok && !s->parse_sections()) { ok = false; why = "file is corrupt"; }
-    if (ok && !s->sections.count(kSecFiles)) { ok = false; why = "incomplete state"; }
+    if (ok && (!s->sections.count(kSecFiles) || !s->sections.count(kSecPacks))) { ok = false; why = "incomplete state"; }
     if (ok && !check_file_section(s->section(kSecFiles), why)) ok = false;
-    if (ok && s->sections.count(kSecPacks)) {
-        if (s->pack_key() != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
-    }
+    if (ok && s->pack_key() != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
     fclose(f);
     if (!ok) return nullptr;
-    auto in_cave = [](uint32_t a) { return a >= packs::kCodeCave && a < packs::kCodeCaveEnd; };
-    const bool skip_cave = !s->sections.count(kSecPacks);
-    if (skip_cave) std::erase_if(s->regs, [&](const Region& g) { return in_cave(g.base); });
     s->chunks.reserve(refs.size());
     for (auto& r : refs) {
-        if (skip_cave && in_cave(r.addr)) continue;
         if (!s->chunks.emplace(r.addr, ChunkRef{s->blob.data() + r.off, r.comp}).second) { why = "file is corrupt"; return nullptr; }
     }
     why.clear();
@@ -870,7 +864,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     ok_out = false;
     std::string busy, why;
     auto t0 = std::chrono::steady_clock::now();
-    for (uint32_t tag : {kSecThreads, kSecHeaps, kSecFiles, kSecAudio, kSecGx2, kSecAllocs, kSecDispatch})
+    for (uint32_t tag : {kSecThreads, kSecHeaps, kSecFiles, kSecAudio, kSecGx2, kSecAllocs, kSecDispatch, kSecAxfx, kSecMovie})
         if (!s->sections.count(tag)) {
             message(Result::NotLoaded, s->slot, "%s: incomplete state", slot_label(s->slot, true).c_str());
             s->load_result.complete(false, "incomplete state");
@@ -964,8 +958,8 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     gx2_ss_load_surfaces(r);
     r = s->section(kSecBoss);
     boss_ss_load(r);
-    if (s->sections.count(kSecAxfx)) axfx_ss_load(s->section(kSecAxfx));
-    if (s->sections.count(kSecMovie)) h264_ss_load(s->section(kSecMovie));
+    axfx_ss_load(s->section(kSecAxfx));
+    h264_ss_load(s->section(kSecMovie));
     mic_ss_load(s->section(kSecMic));
     {  // the calendar clock continues from the state's (os_time::restored_bias)
         Reader t = s->section(kSecOsTime);
