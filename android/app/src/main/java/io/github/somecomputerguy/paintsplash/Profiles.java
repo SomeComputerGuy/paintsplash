@@ -11,7 +11,7 @@ final class Profiles {
     static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, COUNT = 3;
 
     static final Object[][] THOR = {
-            {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false}, {"fg_flow_scale", "1"},
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
@@ -20,7 +20,7 @@ final class Profiles {
     };
 
     static final Object[][] SHIELD = {
-            {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
     };
@@ -121,7 +121,7 @@ final class Profiles {
         if (next != now) p.edit().putInt(KEY, next).putBoolean(CHANGED, true).apply();
     }
 
-    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
+    static final String[] COSTLY = {"res_scale", "output_res", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
 
     static void resetPicture(SharedPreferences p, int device) {
         java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
@@ -151,6 +151,7 @@ final class Profiles {
         for (Object[] kv : profile == CUSTOM ? unpack(a.prefs.getString(OWN, "")) : values(profile)) {
             Object v = kv[1];
             switch ((String) kv[0]) {
+                case "output_res": a.setOutput((Integer) v); break;
                 case "res_scale": a.setResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "res_scale_drc": a.setDrcResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "dyn_res_min": a.setDynRes((Integer) v > 0); break;

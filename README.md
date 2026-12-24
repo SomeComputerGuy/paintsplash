@@ -94,6 +94,7 @@ Graphics > Profile > Shield TV Pro sets these. It is the default for a new insta
 Shield TV Pro (2019).
 
 - Rendering resolution: 720p
+- Output resolution: 720p
 - GamePad rendering resolution: Automatic
 - Dynamic resolution: Off
 - Edge smoothing, depth of field and sharper textures: On
