@@ -1383,6 +1383,7 @@ struct Swapchain {
     std::vector<VkImage> images;
     std::vector<VkImageView> views;
     std::vector<VkFramebuffer> fbs;
+    bool copied = false;
     std::vector<VkSemaphore> renderDone;  // per image
     VkRenderPass pass = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
@@ -1655,7 +1656,9 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     ci.imageColorSpace = fmt.colorSpace;
     ci.imageExtent = ext;
     ci.imageArrayLayers = 1;
-    ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    const bool tegra = R.props.vendorID == 0x10DE && R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    sc.copied = main && tegra && fmt.format == VK_FORMAT_R8G8B8A8_UNORM && (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (sc.copied ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0);
     ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
                                                                                         : caps.currentTransform;
@@ -2279,6 +2282,29 @@ void fg_read_shown() {
     if (n) refresh_clock::shown_at(g_fg_shown.at);
 }
 
+void copy_to_window(VkCommandBuffer cmd, VkImage from, VkImage window) {
+    VkMemoryBarrier written{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    written.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    written.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    VkImageMemoryBarrier to{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    to.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    to.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    to.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    to.srcQueueFamilyIndex = to.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    to.image = window;
+    to.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    const VkPipelineStageFlags writers = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    vkCmdPipelineBarrier(cmd, writers, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &written, 0, nullptr, 1, &to);
+    VkImageCopy c{};
+    c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    c.extent = {g_sc.extent.width, g_sc.extent.height, 1};
+    vkCmdCopyImage(cmd, from, VK_IMAGE_LAYOUT_GENERAL, window, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    std::swap(to.srcAccessMask, to.dstAccessMask);
+    to.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    to.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, writers, 0, 0, nullptr, 0, nullptr, 1, &to);
+}
+
 FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
@@ -2326,6 +2352,10 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     VK_CHECK(vkBeginCommandBuffer(cmd, &bi));
+    const bool copied = g_sc.copied && rp::enabled() && img->format == g_sc.format && img->width == g_sc.extent.width && img->height == g_sc.extent.height;
+    if (copied) {
+        copy_to_window(cmd, img->image, g_sc.images[idx]);
+    } else {
     // the image was written by work submitted earlier on this queue
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -2356,9 +2386,10 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     vkCmdDraw(cmd, 4, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
+    }
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-    VkPipelineStageFlags stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkPipelineStageFlags stage = copied ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     si.waitSemaphoreCount = 1;
     si.pWaitSemaphores = &ps.acquire;
     si.pWaitDstStageMask = &stage;
