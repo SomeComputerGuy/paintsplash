@@ -118,7 +118,6 @@ void set_asked(const Pad& pad) { options::set("pad_asked@" + pad.key, 1); }
 
 bool selects(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST); }
 bool goes_back(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH); }
-bool assignable(int code) { return code != SDL_GAMEPAD_BUTTON_GUIDE; }
 
 KeyMap usual_keys() {
     return {{SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,

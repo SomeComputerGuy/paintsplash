@@ -269,7 +269,6 @@ Surface* surface_from_depth_buffer(uint32_t gx2DepthBuffer, uint32_t* firstSlice
 // mip chain is built that far)
 Surface* sampled_texture(const uint32_t* texWords, bool isDepthSampler, uint32_t maxLevels = 16);
 void write_back_linear();  // GX2DrawDone: render results the CPU reads, to guest memory
-bool bg_left_out_in(uint32_t addr);
 void shader_cache_flush();
 void upload_surface(Surface* s);
 LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks);

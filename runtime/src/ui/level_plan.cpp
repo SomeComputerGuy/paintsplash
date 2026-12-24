@@ -382,7 +382,6 @@ void beyond(Plan& p, Raster& to, const Image& b, bool seen, const Image& from, P
 
 }  // namespace
 
-const Tones& area_tones(int area) { return kAreas[area]; }
 
 uint32_t mix(uint32_t a, uint32_t b, float t) {
     uint32_t out = 0;

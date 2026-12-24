@@ -72,14 +72,4 @@ bool sarc_each(const Bytes& b, const std::function<void(const char*, const uint8
     return true;
 }
 
-bool sarc_file(const Bytes& b, const char* name, Bytes& out) {
-    bool found = false;
-    sarc_each(b, [&](const char* n, const uint8_t* d, size_t size) {
-        if (found || strcmp(n, name) != 0) return;
-        out.assign(d, d + size);
-        found = true;
-    });
-    return found;
-}
-
 }  // namespace game_archive

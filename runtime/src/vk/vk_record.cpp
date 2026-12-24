@@ -126,10 +126,6 @@ struct Timestamp { VkPipelineStageFlagBits stage; VkQueryPool pool; uint32_t que
 struct BeginQuery { VkQueryPool pool; uint32_t query; VkQueryControlFlags flags; };
 struct EndQuery { VkQueryPool pool; uint32_t query; };
 
-template <class T> void clear_pnext(T* v, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++) v[i].pNext = nullptr;
-}
-
 }  // namespace
 
 bool enabled() {

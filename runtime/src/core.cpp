@@ -441,12 +441,6 @@ PpcFunc hle_find(const char* lib, const char* name) {
     return nullptr;
 }
 
-PpcFunc hle_find_any(const char* name) {
-    for (HleReg* r : hle_registry())
-        if (strcmp(name, r->name) == 0) return r->fn;
-    return nullptr;
-}
-
 extern "C" void hle_unimplemented(Cpu* c, const char* lib, const char* name) {
     static std::mutex m;
     static std::unordered_map<std::string, int> seen;
@@ -458,10 +452,4 @@ extern "C" void hle_unimplemented(Cpu* c, const char* lib, const char* name) {
                     c->r[6], c->lr);
     }
     c->r[3] = 0;
-}
-
-namespace mem {
-namespace { std::atomic<bool> g_game_loaded{false}; }
-bool game_loaded() { return g_game_loaded.load(std::memory_order_acquire); }
-void set_game_loaded() { g_game_loaded.store(true, std::memory_order_release); }
 }

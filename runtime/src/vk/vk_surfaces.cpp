@@ -1796,8 +1796,6 @@ static void guest_memory_written(uint32_t addr) {
     for (auto it = r.first; it != r.second; ++it) it->second->lastCheckedFrame = ~0ull;
 }
 
-bool bg_left_out_in(uint32_t addr) { return addr && bg_tracker().left_out_in(addr, R.frame); }
-
 void write_back_linear() {
     std::vector<uint8_t> texels;
     for (Surface* s : g_linear_targets) {

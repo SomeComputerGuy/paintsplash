@@ -46,7 +46,6 @@ void formats_init(VkPhysicalDevice pd);
 // isDepth: the surface is used as a depth buffer (selects depth formats)
 FormatInfo format_info(uint32_t gx2Format, bool isDepth);
 FormatInfo comparison_format_info(uint32_t gx2Format);
-bool bounded_color_format(VkFormat format);
 // uint vertex format for a Latte vertex fetch format (the shader byte-swaps and decodes)
 VkFormat vertex_format_raw(uint32_t hwFormat);
 VkFormat vertex_format(uint32_t hwFormat);

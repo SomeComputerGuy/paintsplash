@@ -340,7 +340,6 @@ void boot_runtime() {
     std::string err;
     if (!recomp::load_game_code(gameid::game_rpx_path(config::game_dir), config::code_dir, err)) fatal("game code: %s", err.c_str());
     if (m.entry != g_recomp_entry_point) fatal("%s does not match the recompiled code", rpx.c_str());
-    mem::set_game_loaded();
     release::select_id(gameid::dump_release(release::id(), gameid::title_id(config::game_dir)));
     LOG("[boot] game release: %s", release::name());
     LOG("[boot] %s (%s)", build::version(), build::commit());

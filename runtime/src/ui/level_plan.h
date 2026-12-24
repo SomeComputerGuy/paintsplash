@@ -18,7 +18,6 @@ constexpr float kNowhere = -1000, kLeast = -std::numeric_limits<float>::max(), k
 constexpr uint32_t kPaper = 0xE6D9B4, kPath = 0x826446;
 constexpr int kSteps = 9;
 using Tones = std::array<uint32_t, 3>;
-const Tones& area_tones(int area);
 
 inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
 uint32_t mix(uint32_t a, uint32_t b, float t);

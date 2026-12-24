@@ -32,17 +32,12 @@ void init();
 // only host code uses (shader copies, service thread stacks) through host_alloc.
 uint32_t runtime_alloc(uint32_t size, uint32_t align = 16);
 uint32_t host_alloc(uint32_t size, uint32_t align = 16);
-// fixed 0x100-byte guest buffer number `id` (lazily used features: same address in every session)
-enum FixedSlot : uint32_t { kFixInterpEye = 0, kFixInterpMtx, kFixFxMidPos, kFixLinkScratch, kFixShadowCam, kFixCount };
-inline uint32_t fixed_slot(FixedSlot id) { return kFixedStart + 0x100 * id; }
 uint32_t runtime_top();
 struct AllocRec { uint32_t addr, size; uint64_t tag; };
 void adopt_runtime_objects(uint32_t top, const std::vector<AllocRec>& recs);
 std::vector<AllocRec> runtime_alloc_log();  // sorted by address
 inline uint8_t* ptr(uint32_t ea) { return PPC_MEM_BASE + ea; }
 inline uint32_t guest(const void* p) { return (uint32_t)((const uint8_t*)p - PPC_MEM_BASE); }
-bool game_loaded();
-void set_game_loaded();
 std::string read_cstr(uint32_t ea);
 void write_cstr(uint32_t ea, const std::string& s, uint32_t max);
 }  // namespace mem
@@ -91,7 +86,6 @@ void set_service_core(uint32_t core);
 int disable_interrupts();
 void restore_interrupts(Cpu* c, int prev);
 void report_sched();  // log per-thread core usage
-uint32_t diagnostic_count();
 void dump_state();
 }  // namespace threads
 struct BlockingScope {
@@ -105,7 +99,6 @@ void init(const LoadedModule& m);
 void run_main(const LoadedModule& m, int argc, uint32_t argv);  // does not return until the game exits
 Cpu* current();          // Cpu of the calling host thread (null if not a guest thread)
 uint32_t current_thread();  // guest OSThread* of the calling thread
-bool current_stack_bounds(const Cpu* c, uint32_t& bottom, uint32_t& top);
 // a Cpu + guest stack for host-created threads that need to call guest code (alarms, audio)
 Cpu* make_service_cpu(const char* name, uint32_t stack_size = 0x10000);
 // service threads bracket their guest work (callbacks, guest memory access) with these, so a save
@@ -148,7 +141,6 @@ struct HleReg {
     HleReg(const char* l, const char* n, PpcFunc f);
 };
 PpcFunc hle_find(const char* lib, const char* name);  // null if not implemented
-PpcFunc hle_find_any(const char* name);
 uint32_t mem_default_alloc(uint32_t size, int32_t align);
 void mem_default_free(uint32_t p);
 void ghs_os_mutex_init(uint32_t addr);

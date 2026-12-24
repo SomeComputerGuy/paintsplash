@@ -105,8 +105,6 @@ enum State : uint8_t { NONE = 0, READY = 1, RUNNING = 2, WAITING = 4, MORIBUND =
 struct HostThread {
     uint32_t guest = 0;
     Cpu cpu{};
-    uint32_t stack_bottom = 0, stack_top = 0;
-    bool stack_bounds_valid = false;
     std::mutex m;
     std::condition_variable cv;
     int suspend = 1;
@@ -182,19 +180,6 @@ static uint16_t g_next_id = 1;
 namespace threads {
 Cpu* current() { return t_cpu; }
 uint32_t current_thread() { return t_self ? t_self->guest : 0; }
-bool current_stack_bounds(const Cpu* c, uint32_t& bottom, uint32_t& top) {
-    bottom = top = 0;
-    HostThread* const t = t_self;
-    if (!c || !t || t_cpu != c || c != &t->cpu || c->thread != t || !t->guest ||
-        !t->stack_bounds_valid)
-        return false;
-    const uint32_t sp = c->r[1];
-    if ((sp & 7) || uint64_t(sp) < uint64_t(t->stack_bottom) + 0x40 || sp > t->stack_top)
-        return false;
-    bottom = t->stack_bottom;
-    top = t->stack_top;
-    return true;
-}
 }  // namespace threads
 
 volatile int g_core_preempt[3];
@@ -975,14 +960,6 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
     auto* ht = new HostThread();
     ht->guest = t;
     ht->service = service;
-    const uint64_t bottom = uint64_t(stack_top) - stack_size;
-    const bool mem2 = stack_size && bottom >= mem::kMem2Start && stack_top <= mem::kMem2End;
-    const bool runtime = stack_size && bottom >= mem::kRuntimeStart && stack_top <= mem::kHostStart;
-    if ((mem2 || runtime) && bottom < stack_top) {
-        ht->stack_bottom = uint32_t(bottom);
-        ht->stack_top = stack_top;
-        ht->stack_bounds_valid = true;
-    }
     ht->entry = entry;
     ht->argc = argc;
     ht->argv = argv;
@@ -2104,10 +2081,6 @@ HLE(coreinit, OSTicksToCalendarTime) {
 // ---------------------------------------------------------------- save states
 
 namespace threads {
-uint32_t diagnostic_count() {
-    std::lock_guard<std::mutex> lock(g_threads_mutex);
-    return uint32_t(g_threads.size());
-}
 static std::string thread_name(HostThread* t) {
     uint32_t n = ld32(t->guest + osthread::kName);
     std::string s = n >= 0x10000 ? mem::read_cstr(n) : "";

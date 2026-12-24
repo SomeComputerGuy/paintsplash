@@ -42,7 +42,6 @@ bool asked(const Pad& pad);
 void set_asked(const Pad& pad);
 bool selects(const ButtonMap& map, int code);
 bool goes_back(const ButtonMap& map, int code);
-bool assignable(int code);
 
 KeyMap usual_keys();
 KeyMap keys();

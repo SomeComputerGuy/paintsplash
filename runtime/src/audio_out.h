@@ -16,6 +16,5 @@ void flush();                                   // drop what is queued (a save s
 void set_boost_db(int db);
 bool gamepad_sounds();
 float gamepad_sounds_volume();
-bool gamepad_sounds_from_env(); bool gamepad_sounds_volume_from_env();
 
 }  // namespace audio
