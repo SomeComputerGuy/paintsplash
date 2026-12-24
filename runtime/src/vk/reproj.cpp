@@ -839,7 +839,7 @@ bool resize(uint32_t w, uint32_t h) {
     S.sets = S.multiplier > 2 ? 2 : 3;
     for (int i = 0; i < S.sets; i++) {
         if (!create_image(S.real[i], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
+                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
             return false;
         S.realView[i] = make_view(S.real[i], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
         for (int k = 0; k < S.multiplier - 1; k++) {
@@ -853,6 +853,9 @@ bool resize(uint32_t w, uint32_t h) {
     S.h = h;
     return true;
 }
+
+int next_real() { return S.next; }
+std::vector<VkImageView> real_views() { return {S.realView, S.realView + S.sets}; }
 
 VkImageView view_of(const Image* img) {
     for (int i = 0; i < 3; i++) {
@@ -950,7 +953,7 @@ void hold(VkCommandBuffer cmd, const Image& from, const Image& to, const VkRect2
                   VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImageView compView, Screen& pic, const float picRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
+std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float picRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
     std::vector<const Image*> out;
     if (!S.w) return out;
     static uint64_t recorded = 0;
@@ -960,15 +963,8 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             (unsigned long long)S.skipped[NO_CAMERA], (unsigned long long)S.skipped[NO_SCENE], (unsigned long long)S.skipped[OTHER_PICTURE]);
     const int i = S.next;
     S.next = (S.next + 1) % S.sets;
-    // the real picture: a copy of the window picture (the composite is drawn again next frame)
-    image_barrier(cmd, S.real[i].image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
-                  VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
-    VkImageCopy c{};
-    c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    c.extent = {S.w, S.h, 1};
-    vkCmdCopyImage(cmd, comp.image, VK_IMAGE_LAYOUT_GENERAL, S.real[i].image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-    image_barrier(cmd, S.real[i].image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                  VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+    const Image& comp = S.real[i];
+    const VkImageView compView = S.realView[i];
     out.push_back(&S.real[i]);
     if (!generate) return out;
     make_pass();

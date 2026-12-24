@@ -2149,8 +2149,6 @@ void present_drc_window() {
 // it (lsfg.cpp); a present thread shows the generated frames and the game frame evenly spaced over
 // the game's frame interval. This delays the game frame by about one interval.
 struct Composite {
-    Image img;
-    VkImageView view = VK_NULL_HANDLE;
     VkRenderPass pass = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> fbs;
     uint32_t w = 0, h = 0;
@@ -2251,6 +2249,8 @@ void fg_read_shown() {
 FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
+    const VkImageView view = rp::enabled() ? rp::view_of(img) : fg::view_of(img);
+    if (!view) return FgShow::FAILED;
     const uint32_t ring = paced ? 12 : 3;
     g_fg_next %= ring;
     PresentSlot& ps = g_fg_slots[g_fg_next];
@@ -2273,8 +2273,6 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
         g_sc.stale = true;
     g_fg_next = (g_fg_next + 1) % ring;
     vkResetFences(R.device, 1, &ps.fence);
-    VkImageView view = rp::enabled() ? rp::view_of(img) : fg::view_of(img);
-    if (!view) view = g_comp.view;
     VkDescriptorSet& set = g_fg_sets[view];
     if (!set) {
         VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
@@ -2510,12 +2508,8 @@ void fg_wait_images() {
 
 void destroy_composite() {
     for (VkFramebuffer fb : g_comp.fbs) vkDestroyFramebuffer(R.device, fb, nullptr);
-    if (g_comp.view) vkDestroyImageView(R.device, g_comp.view, nullptr);
-    if (g_comp.img.image) vmaDestroyImage(R.vma, g_comp.img.image, g_comp.img.alloc);
     g_comp.fbs.clear();
     g_comp.w = g_comp.h = 0;
-    g_comp.view = VK_NULL_HANDLE;
-    g_comp.img = Image{};
 }
 
 bool create_composite(uint32_t w, uint32_t h) {
@@ -2553,11 +2547,8 @@ bool create_composite(uint32_t w, uint32_t h) {
     }
     std::vector<VkImageView> views;
     if (rp::enabled()) {
-        if (!create_image(g_comp.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                          VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, false, false, false))
-            return false;
-        g_comp.view = make_view(g_comp.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        views = {g_comp.view};
+        if (!rp::resize(w, h)) return false;
+        views = rp::real_views();
     } else {
         fg::resize(w, h);
         views = fg::inputs();
@@ -2660,7 +2651,6 @@ bool present_frame_fg() {
         vkResetDescriptorPool(R.device, g_fg_dpool, 0);
         destroy_composite();
         if (!create_composite(w, h)) return false;
-        if (rp::enabled()) rp::resize(w, h);
     }
     // the game's frame interval decides if generated frames fit the display's refresh rate
     static Clock::time_point last{};
@@ -2681,7 +2671,7 @@ bool present_frame_fg() {
     clear.color = {{0, 0, 0, 1}};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = g_comp.pass;
-    bi.framebuffer = g_comp.fbs[rp::enabled() ? 0 : fg::input()];
+    bi.framebuffer = g_comp.fbs[rp::enabled() ? rp::next_real() : fg::input()];
     bi.renderArea = {{0, 0}, {w, h}};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
@@ -2736,7 +2726,7 @@ bool present_frame_fg() {
             steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
             generate = steps > 1;
         }
-        job.images = rp::record(cmd, g_comp.img, g_comp.view, shown, rect, window, kUpscaleSharpness, generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : (R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut)), steps);
+        job.images = rp::record(cmd, shown, rect, window, kUpscaleSharpness, generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : (R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut)), steps);
         job.real = rp::real_slot((int)job.images.size());
         if (job.paced && !job.images.empty()) {
             const Image* real = job.images[job.images.size() > 1 ? job.real : 0];
