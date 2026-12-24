@@ -499,7 +499,7 @@ VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
 
 constexpr VkFormat kOrderFormat = VK_FORMAT_D32_SFLOAT;
 
-VkRenderPass create_pass(VkFormat format, bool cleared = false, bool ordered = false) {
+VkRenderPass create_pass(VkFormat format, bool shown, bool cleared = false, bool ordered = false) {
     VkAttachmentDescription both[2]{};
     VkAttachmentDescription& a = both[0];
     a.format = format;
@@ -508,7 +508,7 @@ VkRenderPass create_pass(VkFormat format, bool cleared = false, bool ordered = f
     a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    a.finalLayout = VK_IMAGE_LAYOUT_GENERAL;  // read by the present thread
+    a.finalLayout = shown ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // read by the present thread
     VkAttachmentDescription& z = both[1];
     z.format = kOrderFormat;
     z.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -528,7 +528,7 @@ VkRenderPass create_pass(VkFormat format, bool cleared = false, bool ordered = f
         {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0},
         // the sampled images were written by earlier passes and copies
-        {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
          VK_ACCESS_SHADER_READ_BIT, 0},
         {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
@@ -552,10 +552,10 @@ constexpr int kInputs = 8;
 
 void make_pass() {
     if (S.pass) return;
-    S.pass = create_pass(VK_FORMAT_R8G8B8A8_UNORM);
-    S.nearPass = create_pass(VK_FORMAT_R16_SFLOAT);
-    S.idPass = create_pass(VK_FORMAT_R8G8_UNORM, true);
-    S.movingPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, false, true);
+    S.pass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true);
+    S.nearPass = create_pass(VK_FORMAT_R16_SFLOAT, false);
+    S.idPass = create_pass(VK_FORMAT_R8G8_UNORM, false, true);
+    S.movingPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true, false, true);
     VkDescriptorSetLayoutBinding b[kInputs];
     for (uint32_t i = 0; i < kInputs; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -1016,7 +1016,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             });
             return true;
         });
-        S.scenePass = create_pass(S.scene.format);
+        S.scenePass = create_pass(S.scene.format, false);
         S.sceneFormat = S.scene.format;
     }
     const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
@@ -1077,7 +1077,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         on_complete([covView] { vkDestroyImageView(R.device, covView, nullptr); });
     }
     const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, general = VK_IMAGE_LAYOUT_GENERAL;
-    const Input depthIn{depthView, S.nearest, read}, sceneIn{sceneView, R.linearClamp, read}, nearIn{S.nearer.view, S.nearest, general}, idIn{S.ids.view, S.nearest, general};
+    const Input depthIn{depthView, S.nearest, read}, sceneIn{sceneView, R.linearClamp, read}, nearIn{S.nearer.view, S.nearest, read}, idIn{S.ids.view, S.nearest, read};
     if (!cov) {
         const Push limit{{{hudThreshold}}};
         run_pass(cmd, S.pass, S.hudMask, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {maskPipe, &limit});
@@ -1093,11 +1093,11 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         run_pass(cmd, S.nearPass, S.nearer, {depthIn}, {nearPipe, &lens});
     }
     run_pass(cmd, S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens});
-    run_pass(cmd, S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, general}}, {aroundPipe, &lens});
+    run_pass(cmd, S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens});
     const float size = picRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
     const Input compIn{compView, R.linearClamp, general}, covIn{cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general};
-    const VkDescriptorSet behind = inputs({compIn, covIn, sceneIn, nearIn, {S.tilesAround.view, S.nearest, general}, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, general} : sceneIn});
+    const VkDescriptorSet behind = inputs({compIn, covIn, sceneIn, nearIn, {S.tilesAround.view, S.nearest, read}, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn});
     const VkDescriptorSet before = found.count ? inputs({compIn, covIn, sceneIn, nearIn, depthIn, idIn}) : VK_NULL_HANDLE;
     for (int k = 0; k < made; k++) {
         if (!wanted[k]) continue;
