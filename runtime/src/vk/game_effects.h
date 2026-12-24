@@ -3,7 +3,7 @@
 
 namespace game_effects {
 
-enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD, EDGE_SMOOTHING, GLOW_BLUR, DARK_CORNERS };
+enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD, EDGE_SMOOTHING, GLOW_BLUR, DARK_CORNERS, CONTACT_SHADOW };
 
 inline Effect of_pixel_program(uint64_t hash) {
     switch (hash) {
@@ -16,6 +16,7 @@ inline Effect of_pixel_program(uint64_t hash) {
     case 0xb4ad3f6c36f5b964ull: return EDGE_SMOOTHING;
     case 0x0daca65844c8a09full: return GLOW_BLUR;
     case 0x46fa25e30cb7a300ull: return DARK_CORNERS;
+    case 0xd59ab6be04f9d8c5ull: return CONTACT_SHADOW;
     default: return NONE;
     }
 }
@@ -35,7 +36,7 @@ inline bool rewrites_own_picture(uint32_t targetBase, const uint32_t* texture) {
 }
 
 struct ShadowMaps {
-    static constexpr uint32_t kNearUnit = 10, kFarUnit = 11, kSize = 1024, kFloat32 = 0xE;
+    static constexpr uint32_t kNearUnit = 10, kFarUnit = 11, kSunBlock = 8, kSize = 1024, kFloat32 = 0xE;
     uint32_t nearMap = 0, farMap = 0;
     uint64_t nearDrawnFrame = ~0ull;
 

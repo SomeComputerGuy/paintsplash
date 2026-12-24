@@ -4801,6 +4801,7 @@ namespace moving {
 namespace {
 constexpr uint32_t kMost = 250;
 constexpr float kFar = 4;
+constexpr uint32_t kCamera = 7, kCameraSize = 112;
 
 struct Maker {
     std::atomic<int> state{CS_PENDING};
@@ -4810,6 +4811,7 @@ struct Maker {
     VkDescriptorSetLayout set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline idPipe = VK_NULL_HANDLE, picturePipe = VK_NULL_HANDLE;
+    bool cast = false;
 };
 
 struct Thing {
@@ -4820,8 +4822,10 @@ struct Thing {
     uint32_t prim = 0, count = 0, indexType = 0, indexAddr = 0, baseVertex = 0, instances = 0, depth = 0;
     uint32_t vars = 0, varsSize = 0, blocks = 0, vertexBuffers = 0;
     VkViewport view{};
-    float away = 0;
-    bool slow = false, figure = false;
+    float away = 0, place[3] = {}, goes[2][3] = {};
+    Box body{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    bool known[2] = {false, false};
+    bool slow = false, solid = false, figure = false, bones = false;
     Block block[LATTE_NUM_MAX_UNIFORM_BUFFERS];
     uint8_t slot[LATTE_NUM_MAX_UNIFORM_BUFFERS]{};
     Vertices vertices[8];
@@ -4831,8 +4835,22 @@ struct Thing {
 Passes g_passes;
 std::unordered_map<uint64_t, Maker*> g_makers;
 Held g_now, g_before;
-std::vector<Thing> g_things;
-std::vector<Thing*> g_found;
+std::vector<Thing> g_things, g_casters[2];
+std::vector<Thing*> g_found, g_cast[2];
+struct Sun {
+    game_effects::ShadowMaps maps;
+    Surface* map[2] = {};
+    uint32_t camera[2] = {};
+    float way[3] = {}, dark[3] = {}, reach[2] = {};
+    uint64_t frame = ~0ull;
+} g_sun;
+struct Contact {
+    uint32_t addr = 0, at = 0;
+};
+std::vector<Contact> g_contacts;
+Surface* g_lit[3] = {};
+constexpr uint64_t kContact = 0x636F6E74616374ull;
+constexpr uint32_t kContactBlock = 9, kContactSize = 256, kSunBlockSize = 560;
 std::unordered_map<uint64_t, uint32_t> g_kept;
 size_t g_done = 0;
 uint32_t g_done_depth = 0;
@@ -4872,7 +4890,7 @@ VkShaderModule compiled(const std::string& src, bool vertex) {
     return vkCreateShaderModule(R.device, &ci, nullptr, &m) == VK_SUCCESS ? m : VK_NULL_HANDLE;
 }
 
-VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRenderPass pass, bool picture) {
+VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRenderPass pass, bool ordered, bool layered) {
     VkShaderModule mods[2] = {compiled(vertex, true), compiled(fragment, false)};
     VkPipeline pipe = VK_NULL_HANDLE;
     if (mods[0] && mods[1]) {
@@ -4883,10 +4901,10 @@ VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRen
         d.rs.polygonMode = VK_POLYGON_MODE_FILL;
         d.rs.lineWidth = 1;
         d.ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-        d.ds.depthTestEnable = d.ds.depthWriteEnable = picture;
+        d.ds.depthTestEnable = d.ds.depthWriteEnable = ordered;
         d.ds.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
-        d.blend[0] = {picture, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD, 15};
-        d.cb.attachmentCount = 1;
+        d.blend[0] = {layered, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_OP_ADD, 15};
+        d.cb.attachmentCount = k.cast ? 0 : 1;
         d.cb.pAttachments = d.blend;
         d.dyn[0] = VK_DYNAMIC_STATE_VIEWPORT;
         d.dyn[1] = VK_DYNAMIC_STATE_SCISSOR;
@@ -4904,7 +4922,7 @@ VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRen
         d.pi.pDynamicState = &d.dy;
         d.pi.layout = k.layout;
         d.pi.renderPass = pass;
-        const uint64_t ids[2] = {hash_bytes(vertex.data(), vertex.size()), (uint64_t)picture};
+        const uint64_t ids[2] = {hash_bytes(vertex.data(), vertex.size()), (uint64_t)ordered + 2 * (ordered != layered)};
         const uint64_t journalId = compile_journal::pipeline_id(ids, 2);
         if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
             compile_journal::Scope journal(compile_journal::kPipeline, journalId);
@@ -4949,23 +4967,24 @@ const Box& box_of(const Thing& t) {
     return it->second;
 }
 
-Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure) {
+Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure, bool cast) {
     const uint32_t sides = figure ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
-    const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 8 + sides;
+    const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 16 + sides + 8 * cast;
     if (auto it = g_makers.find(key); it != g_makers.end()) return it->second;
-    static uint64_t last = ~0ull;
-    if (last == R.frame) return nullptr;
-    last = R.frame;
+    static uint64_t last[2] = {~0ull, ~0ull};
+    if (last[cast] == R.frame || (cast && last[0] + 1 == R.frame)) return nullptr;
+    last[cast] = R.frame;
     Maker* k = g_makers[key] = new Maker();
     const auto& rm = P.vs->dec->resourceMapping;
     const std::string src = prim == 0x11 ? std::string() : source_again(regs, P.vs, P.fs);
     const int bones = rm.uniformBuffersBindingPoint[kBones], shape = rm.uniformBuffersBindingPoint[kShape];
-    if (src.empty() || !two_places(src, bones, shape, rm.uniformVarsBufferBindingPoint, false, k->ids) ||
-        !two_places(src, bones, shape, rm.uniformVarsBufferBindingPoint, true, k->picture)) {
+    if (src.empty() || !two_places(src, bones, shape, rm.uniformVarsBufferBindingPoint, false, cast, k->ids) ||
+        !two_places(src, bones, shape, rm.uniformVarsBufferBindingPoint, true, cast, k->picture)) {
         k->state = CS_FAILED;
         return k;
     }
     k->vs = P.vs;
+    k->cast = cast;
     std::vector<VkDescriptorSetLayoutBinding> b;
     auto add = [&](int at, bool twice) {
         if (at < 0) return;
@@ -4992,8 +5011,8 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
     k->desc.rs.frontFace = sides & 4 ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
     g_compiles_in_flight++;
     push_job([k, passes = g_passes] {
-        k->idPipe = make(*k, k->ids, passes.idShader, passes.ids, false);
-        k->picturePipe = make(*k, k->picture, passes.pictureShader, passes.picture, true);
+        k->idPipe = make(*k, k->ids, k->cast ? passes.castShader : passes.idShader, k->cast ? passes.cast : passes.ids, k->cast, false);
+        k->picturePipe = make(*k, k->picture, k->cast ? passes.castAgainShader : passes.pictureShader, k->cast ? passes.cast : passes.picture, true, !k->cast);
         k->ids = k->picture = std::string();
         k->state.store(k->idPipe && k->picturePipe ? CS_READY : CS_FAILED, std::memory_order_release);
         g_compiles_in_flight--;
@@ -5009,17 +5028,53 @@ uint32_t keep_shared(uint32_t addr, uint32_t size) {
     return g_kept[key] = g_now.keep(mem::ptr(addr), size);
 }
 
+const float* floats_at(uint32_t addr, uint32_t size) { return addr && addr + (uint64_t)size <= 0x100000000ull ? (const float*)mem::ptr(addr) : nullptr; }
+
+void note_sun(const uint32_t* regs, const Prepared& P) {
+    using Maps = game_effects::ShadowMaps;
+    g_lit[0] = P.colors[0], g_lit[1] = P.colors[2], g_lit[2] = P.colors[3];
+    if (g_sun.frame == R.frame) return;
+    uint32_t units = 0;
+    for (uint8_t i = 0; i < P.ps->dec->textureUnitListCount; i++) units |= 1u << P.ps->dec->textureUnitList[i];
+    if (!(units >> Maps::kNearUnit & 1) || !(units >> Maps::kFarUnit & 1)) return;
+    const uint32_t* textures = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS];
+    g_sun.maps.learn(&textures[Maps::kNearUnit * 7], &textures[Maps::kFarUnit * 7]);
+    const float* sun = floats_at(regs[mmSQ_PS_UNIFORM_BLOCK_START + Maps::kSunBlock * 7], kSunBlockSize);
+    if (!sun) return;
+    std::copy_n(sun, 3, g_sun.way);
+    std::copy_n(sun + 12, 3, g_sun.dark);
+    g_sun.reach[0] = sun[135], g_sun.reach[1] = sun[136];
+    g_sun.frame = R.frame;
+}
+
+void note_contact(const uint32_t* regs) {
+    const uint32_t addr = regs[mmSQ_PS_UNIFORM_BLOCK_START + kContactBlock * 7];
+    if (!floats_at(addr, kContactSize) || g_contacts.size() >= 64) return;
+    const auto [it, fresh] = g_now.at.emplace(Held::key(kContact, addr), Kept{});
+    if (!fresh) return;
+    it->second = {g_now.keep(mem::ptr(addr), kContactSize), kContactSize};
+    g_contacts.push_back({addr, it->second.at});
+}
+
 void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
           uint32_t instances, VkPrimitiveTopology topology, const VkViewport& view, const std::vector<uint8_t>& vars) {
-    if (!g_passes.ids || !P.depth || P.depth->addr != R.mainDepthAddr || !P.colors[0] || (P.depthControl & 6) != 6 || P.w != P.depth->img.width || P.h != P.depth->img.height || g_things.size() >= 4096) return;
+    if (!g_passes.ids || !P.depth || !P.colors[0]) return;
+    const bool contact = P.ps->effect == game_effects::CONTACT_SHADOW, scene = P.depth->addr == R.mainDepthAddr && P.w == P.depth->img.width && P.h == P.depth->img.height;
+    const int map = P.colors[0]->addr == g_sun.maps.nearMap ? 0 : P.colors[0]->addr == g_sun.maps.farMap ? 1 : -1;
+    std::vector<Thing>& things = map < 0 ? g_things : g_casters[map];
+    if ((!scene && map < 0) || (!contact && (P.depthControl & 6) != 6) || things.size() >= 4096) return;
     if (g_now.frame != R.frame) {
         std::swap(g_now, g_before);
         g_now.begin(R.frame);
         g_kept.clear();
-        g_things.clear();
+        for (auto* list : {&g_things, &g_casters[0], &g_casters[1]}) list->clear();
+        g_contacts.clear();
+        std::fill_n(g_lit, 3, nullptr);
         g_done = 0;
     }
     if (g_done) return;
+    if (contact) return note_contact(regs);
+    if (map < 0 && P.colors[2] && P.colors[3]) note_sun(regs, P);
     Shader* vs = P.vs;
     const auto& rm = vs->dec->resourceMapping;
     Thing t;
@@ -5055,7 +5110,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     }
     const Box& box = box_of(t);
     t.figure = std::count(t.slot, t.slot + t.blocks, kBones) && box.high[2] - box.low[2] < 1e-3f;
-    t.maker = maker_for(regs, P, prim, topology, t.figure);
+    t.maker = maker_for(regs, P, prim, topology, t.figure, map >= 0);
     if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
     for (uint32_t k = 0; k < t.blocks; k++) {
         Block& b = t.block[k];
@@ -5070,7 +5125,13 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     t.prim = prim, t.count = count, t.indexType = indexType, t.indexAddr = indexAddr, t.baseVertex = baseVertex, t.instances = instances;
     t.depth = P.depth->addr;
     t.view = view;
-    g_things.push_back(t);
+    if (map >= 0) {
+        t.solid = !P.ps->dec->textureUnitListCount;
+        g_sun.map[map] = P.colors[0];
+        const uint32_t camera = regs[mmSQ_VTX_UNIFORM_BLOCK_START + kCamera * 7];
+        g_sun.camera[map] = floats_at(camera, kCameraSize) ? keep_shared(camera, kCameraSize) + 1 : 0;
+    }
+    things.push_back(t);
 }
 
 void write(VkWriteDescriptorSet* w, VkDescriptorBufferInfo* infos, uint32_t& n, VkDescriptorSet set, uint32_t at, const Upload& u, uint32_t size) {
@@ -5088,15 +5149,78 @@ void scene_done(uint32_t depth) {
     g_done_depth = depth;
 }
 
-Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
+using Uploads = std::unordered_map<uint32_t, Upload>;
+
+static void bind_poses(Thing& t, int ways, const bool moves[2], std::vector<uint8_t> (&other)[2][2], Uploads& uploads) {
+    const VkDeviceSize align = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
+    const auto& rm = t.maker->vs->dec->resourceMapping;
+    auto kept = [&](uint32_t at, uint32_t size) {
+        auto [it, fresh] = uploads.emplace(at, Upload{});
+        if (fresh) it->second = upload(g_now.bytes.data() + at, size, align);
+        return it->second;
+    };
+    std::vector<uint8_t> vars;
+    for (int way = 0; way < ways; way++) {
+        VkWriteDescriptorSet w[2 * LATTE_NUM_MAX_UNIFORM_BUFFERS + 2];
+        VkDescriptorBufferInfo infos[2 * LATTE_NUM_MAX_UNIFORM_BUFFERS + 2];
+        uint32_t count = 0;
+        VkDescriptorSet set = t.sets[way] = alloc_descriptor_set(t.maker->set);
+        for (uint32_t k = 0; k < t.blocks; k++) {
+            const int at = rm.uniformBuffersBindingPoint[t.slot[k]];
+            if (at < 0) continue;
+            const Upload now = kept(t.block[k].at, t.block[k].size);
+            write(w, infos, count, set, (uint32_t)at, now, t.block[k].size);
+            for (int which = 0; which < 2; which++)
+                if (t.slot[k] == (which ? kShape : kBones))
+                    write(w, infos, count, set, (uint32_t)at + kOther, moves[way] ? upload(other[way][which].data(), t.block[k].size, align) : now, t.block[k].size);
+        }
+        if (t.varsSize) {
+            const Upload now = kept(t.vars, t.varsSize);
+            write(w, infos, count, set, (uint32_t)rm.uniformVarsBufferBindingPoint, now, t.varsSize);
+            const auto* dec = t.maker->vs->dec;
+            Upload to = now;
+            if (dec->uniform.loc_remapped >= 0) {
+                vars.assign(g_now.bytes.data() + t.vars + dec->uniform.loc_remapped, g_now.bytes.data() + t.vars + t.varsSize);
+                for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+                    const uint32_t i = g.kcacheBankIdOffset / 28;
+                    const int which = i == kBones ? 0 : i == kShape ? 1 : -1;
+                    if (which < 0 || !moves[way]) continue;
+                    for (auto& e : g.entries)
+                        if (e.indexOffset + 16u <= other[way][which].size() && e.mappedIndexOffset + 16u <= vars.size())
+                            std::memcpy(vars.data() + e.mappedIndexOffset, other[way][which].data() + e.indexOffset, 16);
+                }
+                to = upload(vars.data(), vars.size(), align);
+            }
+            write(w, infos, count, set, (uint32_t)rm.uniformVarsBufferBindingPoint + kOther, to, dec->uniform.loc_remapped >= 0 ? (uint32_t)vars.size() : t.varsSize);
+        }
+        vkUpdateDescriptorSets(R.device, count, w, 0, nullptr);
+    }
+}
+
+static void grow(Box& body, const uint8_t* bytes, uint32_t matrices, const Box& box) {
+    for (uint32_t n = 0; n < matrices; n++) {
+        Matrix a;
+        std::memcpy(&a, bytes + n * kMatrix, kMatrix);
+        if (std::max({a.length(0), a.length(1), a.length(2)}) < 1e-4f) continue;
+        for (int r = 0; r < 3; r++) {
+            float middle = a.m[4 * r + 3], half = 0;
+            for (int c = 0; c < 3; c++) {
+                middle += a.m[4 * r + c] * 0.5f * (box.low[c] + box.high[c]);
+                half += std::abs(a.m[4 * r + c]) * 0.5f * (box.high[c] - box.low[c]);
+            }
+            body.low[r] = std::min(body.low[r], middle - half), body.high[r] = std::max(body.high[r], middle + half);
+        }
+    }
+}
+
+static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, std::vector<Thing*>& found, Uploads& uploads, uint64_t frame, const float eye[3], float pixel, int ways) {
     Found f;
-    g_found.clear();
+    found.clear();
     if (g_now.frame != frame || g_before.frame + 1 != frame) return f;
-    std::unordered_map<uint32_t, Upload> uploads;
-    std::vector<uint8_t> other[2][2], vars;
-    for (size_t n = 0; n < g_done && g_found.size() < kMost; n++) {
-        Thing& t = g_things[n];
-        if (t.depth != g_done_depth || t.maker->state.load(std::memory_order_acquire) != CS_READY) continue;
+    std::vector<uint8_t> other[2][2];
+    for (size_t n = 0; n < many && found.size() < kMost; n++) {
+        Thing& t = things[n];
+        if (t.depth != depth || t.maker->state.load(std::memory_order_acquire) != CS_READY) continue;
         bool moves[2] = {false, false}, known[2] = {true, true};
         float gone[2] = {};
         int block[2] = {-1, -1};
@@ -5140,53 +5264,189 @@ Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
         t.slow = most < 4;
         f.ahead |= moves[AHEAD];
         f.back |= moves[BACK];
-        const VkDeviceSize align = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
-        const auto& rm = t.maker->vs->dec->resourceMapping;
-        auto kept = [&](uint32_t at, uint32_t size) {
-            auto [it, fresh] = uploads.emplace(at, Upload{});
-            if (fresh) it->second = upload(g_now.bytes.data() + at, size, align);
-            return it->second;
-        };
-        for (int way = 0; way < ways; way++) {
-            VkWriteDescriptorSet w[2 * LATTE_NUM_MAX_UNIFORM_BUFFERS + 2];
-            VkDescriptorBufferInfo infos[2 * LATTE_NUM_MAX_UNIFORM_BUFFERS + 2];
-            uint32_t count = 0;
-            VkDescriptorSet set = t.sets[way] = alloc_descriptor_set(t.maker->set);
-            for (uint32_t k = 0; k < t.blocks; k++) {
-                const int at = rm.uniformBuffersBindingPoint[t.slot[k]];
-                if (at < 0) continue;
-                const Upload now = kept(t.block[k].at, t.block[k].size);
-                write(w, infos, count, set, (uint32_t)at, now, t.block[k].size);
-                for (int which = 0; which < 2; which++)
-                    if (block[which] == (int)k)
-                        write(w, infos, count, set, (uint32_t)at + kOther, moves[way] ? upload(other[way][which].data(), t.block[k].size, align) : now, t.block[k].size);
-            }
-            if (t.varsSize) {
-                const Upload now = kept(t.vars, t.varsSize);
-                write(w, infos, count, set, (uint32_t)rm.uniformVarsBufferBindingPoint, now, t.varsSize);
-                const auto* dec = t.maker->vs->dec;
-                Upload to = now;
-                if (dec->uniform.loc_remapped >= 0) {
-                    vars.assign(g_now.bytes.data() + t.vars + dec->uniform.loc_remapped, g_now.bytes.data() + t.vars + t.varsSize);
-                    for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
-                        const uint32_t i = g.kcacheBankIdOffset / 28;
-                        const int which = i == kBones ? 0 : i == kShape ? 1 : -1;
-                        if (which < 0 || block[which] < 0 || !moves[way]) continue;
-                        for (auto& e : g.entries)
-                            if (e.indexOffset + 16u <= other[way][which].size() && e.mappedIndexOffset + 16u <= vars.size())
-                                std::memcpy(vars.data() + e.mappedIndexOffset, other[way][which].data() + e.indexOffset, 16);
-                    }
-                    to = upload(vars.data(), vars.size(), align);
-                }
-                write(w, infos, count, set, (uint32_t)rm.uniformVarsBufferBindingPoint + kOther, to, dec->uniform.loc_remapped >= 0 ? (uint32_t)vars.size() : t.varsSize);
-            }
-            vkUpdateDescriptorSets(R.device, count, w, 0, nullptr);
+        const int root = block[0] >= 0 ? 0 : 1;
+        t.bones = !root;
+        for (int i = 0; i < 3; i++) t.place[i] = at.m[4 * i + 3];
+        const Block& own = t.block[block[root]];
+        const uint32_t matrices = root ? 1 : own.size / kMatrix;
+        grow(t.body, g_now.bytes.data() + own.at, matrices, box);
+        for (int way = 0; way < ways; way++)
+            if (moves[way]) grow(t.body, other[way][root].data(), matrices, box);
+        for (int way = 0; way < 2; way++) {
+            t.known[way] = way < ways && known[way];
+            Matrix to = at;
+            if (t.known[way] && moves[way]) std::memcpy(&to, other[way][root].data(), kMatrix);
+            for (int i = 0; i < 3; i++) t.goes[way][i] = to.m[4 * i + 3] - t.place[i];
         }
-        g_found.push_back(&t);
+        bind_poses(t, ways, moves, other, uploads);
+        found.push_back(&t);
     }
-    std::sort(g_found.begin(), g_found.end(), [](const Thing* a, const Thing* b) { return a->away > b->away; });
-    f.count = (uint32_t)g_found.size();
+    std::sort(found.begin(), found.end(), [](const Thing* a, const Thing* b) { return a->away > b->away; });
+    f.count = (uint32_t)found.size();
     return f;
+}
+
+Found gather(uint64_t frame, const float eye[3], float pixel, int ways) {
+    Uploads uploads;
+    return collect(g_things, g_done, g_done_depth, g_found, uploads, frame, eye, pixel, ways);
+}
+
+bool lit(Surface* const* colors, Surface* made[3]) {
+    if (g_now.frame != R.frame || !g_lit[1] || (colors[2] == g_lit[1] && colors[3] == g_lit[2])) return false;
+    std::copy_n(g_lit, 3, made);
+    std::fill_n(g_lit, 3, nullptr);
+    return true;
+}
+
+constexpr float kLongest = 15;
+
+constexpr uint64_t kRest = 60;
+
+static bool at_rest(uint32_t addr, bool moves) {
+    static std::unordered_map<uint32_t, uint64_t> last;
+    if (last.size() > 4096) last.clear();
+    if (moves) last[addr] = R.frame;
+    const auto it = last.find(addr);
+    return it == last.end() || R.frame - it->second > kRest;
+}
+
+std::vector<Box> may_cast(float along[3]) {
+    std::vector<Box> out;
+    const bool sun = g_sun.frame == R.frame;
+    for (int i = 0; i < 3; i++) along[i] = sun ? g_sun.way[i] : 0;
+    if (g_now.frame != R.frame || g_before.frame + 1 != R.frame) return out;
+    for (auto* list : {&g_casters[0], &g_casters[1], &g_things})
+        for (const Thing& t : *list) {
+            if (sun == (list == &g_things)) continue;
+            int root = -1;
+            for (uint32_t k = 0; k < t.blocks; k++)
+                if (t.slot[k] == kBones || (t.slot[k] == kShape && root < 0)) root = (int)k;
+            if (root < 0) continue;
+            const Block& b = t.block[root];
+            const bool bones = t.slot[root] == kBones;
+            const uint32_t addr = twin(g_before, g_now, t.mesh + t.slot[root], b), matrices = bones ? b.size / kMatrix : 1;
+            if (!addr) continue;
+            const uint8_t *now = g_now.bytes.data() + b.at, *was = g_before.bytes.data() + g_before.at[Held::key(t.mesh + t.slot[root], addr)].at;
+            const float step = std::min(reach(now, was, matrices, box_of(t)), kFar);
+            if (at_rest(std::min(addr, b.addr), step > 0) || (!bones && step == 0)) continue;
+            Box body{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+            grow(body, now, matrices, box_of(t));
+            if (body.low[0] > body.high[0]) continue;
+            for (int i = 0; i < 3; i++) body.low[i] -= 1.5f * step + 1, body.high[i] += 1.5f * step + 1;
+            out.push_back(body);
+        }
+    return out;
+}
+
+static bool left_alone(const Thing& caster) {
+    auto same = [&](const Thing& t) {
+        if (t.depth != g_done_depth) return false;
+        for (uint32_t k = 0; k < t.blocks; k++)
+            for (uint32_t c = 0; c < caster.blocks; c++)
+                if (t.slot[k] == caster.slot[c] && t.slot[k] == (caster.bones ? kBones : kShape) && t.block[k].addr == caster.block[c].addr) return true;
+        return false;
+    };
+    return std::none_of(g_found.begin(), g_found.end(), [&](const Thing* t) { return same(*t); }) && std::any_of(g_things.begin(), g_things.begin() + g_done, same);
+}
+
+static bool follows(const float* now, const float* to, Way way) {
+    float size = 0, step[3];
+    for (int i = 0; i < 3; i++) {
+        step[i] = to[24 + i] - now[24 + i];
+        for (int k = 0; k < 3; k++) size += now[4 * i + k] * now[4 * i + k];
+    }
+    const float slack = 0.05f + 0.5f * std::hypot(step[0], step[1], step[2]);
+    for (const Thing* t : g_found) {
+        const float *p = t->place, *g = t->goes[way];
+        if (t->bones && t->known[way] && std::hypot(p[0] - now[24], p[1] - now[25], p[2] - now[26]) < 0.5f * std::sqrt(size) && std::hypot(g[0] - step[0], g[1] - step[1], g[2] - step[2]) < slack) return true;
+    }
+    return false;
+}
+
+static void read_spot(const float* b, Spot& s) {
+    std::copy_n(b, 12, s.box[0]);
+    std::copy_n(b + 12, 12, s.at[0]);
+    std::copy_n(b + 24, 3, s.middle);
+    s.open = b[29], s.up = b[31];
+}
+
+Shades shades(uint64_t frame, const float eye[3], float pixel, int ways) {
+    Shades s;
+    if (g_now.frame != frame || g_before.frame + 1 != frame) return s;
+    const bool sun = g_sun.frame == frame;
+    std::copy_n(g_sun.way, 3, s.sun);
+    std::copy_n(g_sun.dark, 3, s.dark);
+    std::copy_n(g_sun.reach, 2, s.reach);
+    for (int m = 0; m < 2; m++) {
+        std::vector<Thing>& list = g_casters[m];
+        g_cast[m].clear();
+        if (!sun || list.empty() || !g_sun.camera[m]) continue;
+        s.map[m] = g_sun.map[m];
+        std::memcpy(s.clip[m], g_now.bytes.data() + g_sun.camera[m] - 1, sizeof s.clip[m]);
+        Matrix look;
+        std::memcpy(&look, g_now.bytes.data() + g_sun.camera[m] - 1 + sizeof s.clip[m], sizeof look);
+        float all[4][4];
+        for (int r = 0; r < 4; r++)
+            for (int c = 0; c < 4; c++) {
+                all[r][c] = c == 3 ? s.clip[m][r][3] : 0;
+                for (int k = 0; k < 3; k++) all[r][c] += s.clip[m][r][k] * look.m[4 * k + c];
+            }
+        std::memcpy(s.clip[m], all, sizeof all);
+        Uploads uploads;
+        collect(list, list.size(), list[0].depth, g_cast[m], uploads, frame, eye, pixel, ways);
+        std::erase_if(g_cast[m], [&](const Thing* t) { return left_alone(*t) || (m ? t->away + kLongest < s.reach[0] : t->away * 0.85f - kLongest > s.reach[0]); });
+        s.casters[m] = (uint32_t)g_cast[m].size();
+        for (const Thing* t : g_cast[m]) s.bodies[m].push_back(t->body);
+    }
+    for (const Contact& c : g_contacts) {
+        const uint32_t addr = twin(g_before, g_now, kContact, {c.addr, kContactSize, c.at});
+        if (!addr) continue;
+        const float *now = (const float*)(g_now.bytes.data() + c.at), *was = (const float*)(g_before.bytes.data() + g_before.at[Held::key(kContact, addr)].at), *next = (const float*)mem::ptr(addr);
+        if (now[30] >= 1) continue;
+        std::array<Spot, 3> spot;
+        read_spot(now, spot[0]);
+        spot[1] = spot[2] = spot[0];
+        bool moves = false;
+        for (int way = 0; way < ways; way++) {
+            const float* to = way == BACK ? was : next;
+            if (way == AHEAD && !std::memcmp(next, was, kContactSize)) continue;
+            float gone = 0, reach = 0;
+            bool fine = true;
+            for (int i = 0; i < 32; i++) fine = fine && std::isfinite(to[i]);
+            for (int i = 0; i < 3; i++) {
+                gone = std::max(gone, std::abs(to[24 + i] - now[24 + i]));
+                for (int k = 0; k < 4; k++) reach = std::max(reach, std::abs(to[4 * i + k] - now[4 * i + k]));
+            }
+            if (!fine || gone > kFar || reach < 1e-4f || !follows(now, to, (Way)way)) continue;
+            read_spot(to, spot[1 + way]);
+            moves = true;
+        }
+        for (Spot& p : spot) p.deep = std::min({g_sun.dark[0], g_sun.dark[1], g_sun.dark[2]}) * std::min({g_sun.dark[0], g_sun.dark[1], g_sun.dark[2]});
+        if (moves) s.spots.push_back(spot);
+    }
+    return s;
+}
+
+static void draw_one(VkCommandBuffer cmd, VkDescriptorSet inputs, const Push& push, const Thing& t, VkPipeline pipe, Way way) {
+    DrawIndices indices;
+    if (!draw_indices(t.prim, t.count, t.indexType, t.indexAddr, indices)) return;
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    const VkDescriptorSet sets[2] = {t.sets[way], inputs};
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t.maker->layout, 0, 2, sets, 0, nullptr);
+    vkCmdPushConstants(cmd, t.maker->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
+    for (uint32_t k = 0; k < t.vertexBuffers; k++) {
+        const LatteParsedFetchShaderBufferGroup* group = nullptr;
+        for (auto& g : t.fs->bufferGroups)
+            if ((uint32_t)g.attributeBufferIndex == t.vertices[k].slot) group = &g;
+        const Upload u = group && group->wide ? wide_vertex_buffer(*group->wide, t.vertices[k].addr, t.vertices[k].size, t.maker->vs->spareBones) : vertex_buffer(t.vertices[k].addr, t.vertices[k].size);
+        vkCmdBindVertexBuffers(cmd, t.vertices[k].slot, 1, &u.buf, &u.offset);
+    }
+    if (indices.n) {
+        vkCmdBindIndexBuffer(cmd, indices.u.buf, 0, indices.indexType);
+        vkCmdDrawIndexed(cmd, indices.n, t.instances, (uint32_t)(indices.u.offset / indices.elem), (int32_t)t.baseVertex, 0);
+    } else {
+        vkCmdDraw(cmd, t.count, t.instances, t.baseVertex, 0);
+    }
 }
 
 static void draw_all(VkCommandBuffer cmd, VkDescriptorSet inputs, Push& push, bool picture, Way way, bool figures) {
@@ -5194,27 +5454,27 @@ static void draw_all(VkCommandBuffer cmd, VkDescriptorSet inputs, Push& push, bo
         const size_t n = picture && !figures ? g_found.size() - 1 - k : k;
         const Thing& t = *g_found[n];
         if (picture && t.figure != figures) continue;
-        DrawIndices indices;
-        if (!draw_indices(t.prim, t.count, t.indexType, t.indexAddr, indices)) continue;
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, picture ? t.maker->picturePipe : t.maker->idPipe);
-        const VkDescriptorSet sets[2] = {t.sets[way], inputs};
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t.maker->layout, 0, 2, sets, 0, nullptr);
         push.v[5][1] = (float)(n + 1) / 255;
         push.v[5][3] = t.figure ? 1 : t.slow ? 0 : 0.5f;
-        vkCmdPushConstants(cmd, t.maker->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
-        for (uint32_t k = 0; k < t.vertexBuffers; k++) {
-            const LatteParsedFetchShaderBufferGroup* group = nullptr;
-            for (auto& g : t.fs->bufferGroups)
-                if ((uint32_t)g.attributeBufferIndex == t.vertices[k].slot) group = &g;
-            const Upload u = group && group->wide ? wide_vertex_buffer(*group->wide, t.vertices[k].addr, t.vertices[k].size, t.maker->vs->spareBones) : vertex_buffer(t.vertices[k].addr, t.vertices[k].size);
-            vkCmdBindVertexBuffers(cmd, t.vertices[k].slot, 1, &u.buf, &u.offset);
-        }
-        if (indices.n) {
-            vkCmdBindIndexBuffer(cmd, indices.u.buf, 0, indices.indexType);
-            vkCmdDrawIndexed(cmd, indices.n, t.instances, (uint32_t)(indices.u.offset / indices.elem), (int32_t)t.baseVertex, 0);
-        } else {
-            vkCmdDraw(cmd, t.count, t.instances, t.baseVertex, 0);
-        }
+        draw_one(cmd, inputs, push, t, picture ? t.maker->picturePipe : t.maker->idPipe, way);
+    }
+}
+
+void draw_casters(VkCommandBuffer cmd, VkDescriptorSet inputs, int map, Way way, float time, const int to[2], const int box[4], const std::vector<uint8_t>& seen) {
+    const VkRect2D inside{{box[0] + to[0], box[1] + to[1]}, {(uint32_t)(box[2] - box[0]), (uint32_t)(box[3] - box[1])}};
+    vkCmdSetScissor(cmd, 0, 1, &inside);
+    Push push{};
+    push.v[3][0] = (float)to[0], push.v[3][1] = (float)to[1];
+    push.v[5][0] = std::abs(time);
+    for (size_t n = 0; n < g_cast[map].size(); n++) {
+        if (!seen[n]) continue;
+        const Thing* t = g_cast[map][n];
+        VkViewport view = t->view;
+        push.v[4][0] = view.x, push.v[4][1] = view.y, push.v[4][2] = view.width, push.v[4][3] = view.height;
+        push.v[5][3] = t->solid ? 1 : 0;
+        view.x += (float)to[0], view.y += (float)to[1];
+        vkCmdSetViewport(cmd, 0, 1, &view);
+        draw_one(cmd, inputs, push, *t, time == 0 ? t->maker->idPipe : t->maker->picturePipe, way);
     }
 }
 
@@ -5557,6 +5817,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (auto& c : colors)
         if (c && (c->img.width != w || c->img.height != h)) { c = nullptr; g_skip[SK_DROPPED_COLOR]++; }
     if (!w) { g_skip[SK_NO_TARGET]++; return; }
+    if (Surface* made[3]; rp::enabled() && moving::lit(colors, made)) rp::lit(made[0], made[1], made[2]);
     // a HUD draw into the TV picture: its coverage too (hud_coverage_begin)
     bool hudCov = false;
     uint32_t covSlot = 0;

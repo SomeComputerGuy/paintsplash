@@ -152,7 +152,7 @@ inline bool replace_all(std::string& s, const std::string& from, const std::stri
 
 constexpr uint32_t kOther = 16;
 
-inline bool two_places(const std::string& src, int bonesAt, int shapeAt, int varsAt, bool both, std::string& out) {
+inline bool two_places(const std::string& src, int bonesAt, int shapeAt, int varsAt, bool both, bool cast, std::string& out) {
     const size_t main = src.find("void main()");
     if (main == std::string::npos) return false;
     std::string head = src.substr(0, main), body = src.substr(main + 11);
@@ -213,11 +213,13 @@ void main() {
  was = gl_Position;
  other_();
  stay = mix(was, gl_Position, moved.how.x);
+ gl_Position = stay;
+)glsl" + (cast ? "}\n" : R"glsl(
  vec3 v = vec3(stay.xy * moved.lens.xy, -stay.w) - vec3(moved.r0.w, moved.r1.w, moved.lens.z);
  vec3 g = moved.r0.xyz * v.x + moved.r1.xyz * v.y + cross(moved.r0.xyz, moved.r1.xyz) * v.z;
  gl_Position = vec4(g.xy / moved.lens.xy, -g.z - moved.how.z, -g.z);
 }
-)glsl";
+)glsl");
     return true;
 }
 
