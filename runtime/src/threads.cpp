@@ -122,6 +122,7 @@ struct HostThread {
     bool holds_core = false;
     bool below_runs = false;
     bool queued = false;
+    std::condition_variable turn;
     uint32_t held_core = 0;   // core actually held (affinity may change while holding)
     int irq_off = 0;          // OSDisableInterrupts: no preemption
     std::chrono::steady_clock::time_point ready_since;  // when it started waiting for its core
@@ -193,7 +194,6 @@ static inline void set_cpu_preempt(Cpu& c, bool v) { __atomic_store_n(&c.preempt
 
 struct CoreSched {
     std::mutex m;
-    std::condition_variable cv;
     HostThread* owner = nullptr;
     std::deque<HostThread*> ready;  // FIFO among equal priorities
     bool contended = false;
@@ -208,6 +208,10 @@ static HostThread* best_ready(CoreSched& k) {  // k.m held
     for (HostThread* t : k.ready)  // priority, then those not parked, then FIFO
         if (!b || t->prio < b->prio || (t->prio == b->prio && b->wst.load() == kParked && t->wst.load() != kParked)) b = t;
     return b;
+}
+
+static void wake_ready(CoreSched& k) {  // k.m held
+    for (HostThread* t : k.ready) t->turn.notify_one();
 }
 
 static void note_contention(CoreSched& k) {  // k.m held
@@ -272,7 +276,7 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
                 }
                 start = std::chrono::steady_clock::now();
                 lk = std::unique_lock<std::mutex>(g_sched[t->held_core].m);
-                g_sched[t->held_core].cv.notify_all();
+                wake_ready(g_sched[t->held_core]);
                 continue;
             }
             lk.lock();
@@ -288,7 +292,7 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
                 set_cpu_preempt(k.owner->cpu, true);
             }
         }
-        k.cv.wait_for(lk, std::chrono::seconds(2));
+        t->turn.wait_for(lk, std::chrono::seconds(2));
         if (!warned && std::chrono::steady_clock::now() - start > std::chrono::seconds(10)) {
             warned = true;
             std::string a = mem::read_cstr(ld32(t->guest + osthread::kName));
@@ -348,11 +352,13 @@ static void core_leave(CoreSched& k, HostThread* t) {
 static void core_release(HostThread* t) {
     if (!t->holds_core) return;
     CoreSched& k = g_sched[t->held_core];
+    HostThread* next;
     {
         std::lock_guard<std::mutex> lk(k.m);
         core_leave(k, t);
+        next = best_ready(k);
     }
-    k.cv.notify_all();
+    if (next) next->turn.notify_one();
 }
 
 // Like Cafe OS (and Cemu): strict priority, and equal-priority threads round-robin every time slice
@@ -472,9 +478,10 @@ static void core_yield(Cpu* c, uint32_t fn) {
     if (!park && !should_yield(k, t)) return;
     core_leave(k, t);
     const bool stays = t->core == t->held_core;
+    HostThread* next = best_ready(k);
     if (stays) k.ready.push_back(t);
     lk.unlock();
-    k.cv.notify_all();
+    if (next) next->turn.notify_one();
     if (stays) lk.lock();
     else lk = core_queue(t);
     core_wait(t, lk, fn, false);
@@ -2113,7 +2120,7 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
             for (int k = 0; k < 3; k++) g_core_preempt[k] = 1;  // running threads look at their next function entry
             for (CoreSched& k : g_sched) {
                 std::lock_guard<std::mutex> lk(k.m);
-                k.cv.notify_all();
+                wake_ready(k);
             }
             std::lock_guard<std::mutex> lk(g_threads_mutex);
             for (auto& [g, t] : g_threads) set_cpu_preempt(t->cpu, true);
@@ -2150,7 +2157,7 @@ static void queue_by_core() {
             moved.push_back(t);
             return true;
         });
-        k.cv.notify_all();
+        wake_ready(k);
     }
     for (HostThread* t : moved) core_queue(t);
     note_contention();
