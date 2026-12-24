@@ -1125,7 +1125,7 @@ final class GameUi {
                 || t.getHeight() > 0 && l.getHeight() > t.getHeight() - t.getExtendedPaddingTop() - t.getExtendedPaddingBottom());
     }
 
-    static final class OutlinedText extends TextView {
+    static final class OutlinedText extends TextView implements TextAhead.Text {
         int outline = CYAN_DARK;
         android.content.res.ColorStateList outlines;
         float gameFontScale, fit;
@@ -1195,11 +1195,23 @@ final class GameUi {
             return p;
         }
 
+        private int edge() { return outlines != null ? outlines.getColorForState(getDrawableState(), outline) : outline; }
+
+        @Override
+        public void ahead(java.util.List<Runnable> work) {
+            if (getText().length() == 0 || getWidth() == 0) return;
+            float k = fontScale();
+            if (!(k > 0)) return;
+            String s = shown();
+            int ink = getCurrentTextColor(), edge = edge();
+            if (GameFont.kept(GameFont.shown(s), s, ink, edge, 0, k) == null) work.add(() -> GameFont.label(s, ink, edge, k));
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             canvas.save();
             canvas.translate(getScrollX(), getScrollY());
-            int edge = outlines != null ? outlines.getColorForState(getDrawableState(), outline) : outline;
+            int edge = edge();
             RectF[] p = parts();
             Drawable[] d = getCompoundDrawables();
             for (int i = 0; i <= 2; i += 2) {

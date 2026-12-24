@@ -424,10 +424,12 @@ final class OptionsMenu extends Dialog {
         root.addView(info, ilp);
         setContentView(root);
         fitToWindow(root);
+        root.getViewTreeObserver().addOnPreDrawListener(() -> text.mayDraw(root));
         if (artPending > 0) {
             root.setVisibility(View.INVISIBLE);
             loading = new android.widget.ProgressBar(getContext());
-            if (before != null) loading.setAlpha(0);
+            loading.setAlpha(0);
+            if (before == null) loading.animate().alpha(1).setStartDelay(500);
             addContentView(loading, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         }
         WindowInsetsController ic = w.getInsetsController();
@@ -483,7 +485,11 @@ final class OptionsMenu extends Dialog {
         boolean move = t != tab;
         if (move) sound(MenuSounds.TAB);
         selectTab(t);
-        if (move && tab == t) slide(rows, dir * rows.getWidth(), 0, MenuRules.TAB_FRAMES, null);
+        if (move && tab == t) {
+            rows.animate().cancel();
+            rows.setTranslationX(dir * rows.getWidth());
+            text.whenShown(() -> slide(rows, dir * rows.getWidth(), 0, MenuRules.TAB_FRAMES, null));
+        }
         if (move && tab == t) repeek();
         if (move && artBg) MenuBackground.repose(a.getFilesDir(), () -> {
             MenuBackground.Art now = MenuBackground.get();
@@ -504,9 +510,9 @@ final class OptionsMenu extends Dialog {
     private int windowWidth() { return a.getWindowManager().getCurrentWindowMetrics().getBounds().width(); }
 
     private void slideIn() {
-        slide(root, root.getTranslationX(), 0, MenuRules.OPEN_FRAMES, () -> {
+        text.whenShown(() -> slide(root, root.getTranslationX(), 0, MenuRules.OPEN_FRAMES, () -> {
             if (cast != null) cast.invalidate();
-        });
+        }));
     }
 
     private boolean closing;
@@ -723,9 +729,9 @@ final class OptionsMenu extends Dialog {
         MenuMusic.fadeOut(MenuRules.frames(MenuRules.CLOSE_FRAMES));
         slideSide = MenuRules.side(SIDES);
         a.menuClosing();
-        slide(root, root.getTranslationX(), slideSide * windowWidth(), MenuRules.CLOSE_FRAMES, () -> {
+        text.whenShown(() -> slide(root, root.getTranslationX(), slideSide * windowWidth(), MenuRules.CLOSE_FRAMES, () -> {
             if (isShowing() && !a.isDestroyed()) dismiss();
-        });
+        }));
     }
 
     @Override
@@ -1084,8 +1090,11 @@ final class OptionsMenu extends Dialog {
         scroll.scrollTo(0, 0);
     }
 
+    private final TextAhead text = new TextAhead();
+
     private void fill() {
-        if (rows == null) return;
+        if (rows == null || loading != null) return;
+        text.changed();
         a.menuPace();
         int[] focusAt = page == filledPage && tab == filledTab ? focusPath(getCurrentFocus()) : null;
         rows.removeAllViews();

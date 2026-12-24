@@ -10,7 +10,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-final class MenuText extends TextView {
+final class MenuText extends TextView implements TextAhead.Text {
     private static final Paint ART = new Paint(Paint.FILTER_BITMAP_FLAG);
     private GameFont.Font font;
     private int fill, edge, style;
@@ -69,6 +69,20 @@ final class MenuText extends TextView {
         setMeasuredDimension(w, resolveSize(Math.max(h, getSuggestedMinimumHeight()), hSpec));
     }
 
+    private boolean ready(float k) { return drawn.size() == lines.size() && drawnAt == k; }
+
+    @Override
+    public void ahead(List<Runnable> work) {
+        GameFont.Font f = shown();
+        if (f == null || ready(scale(f))) return;
+        float k = scale(f);
+        for (String s : lines)
+            if (!s.isEmpty() && GameFont.kept(f, s, fill, edge, style, k) == null) {
+                int ink = fill, rim = edge, look = style;
+                work.add(() -> GameFont.label(f, s, ink, rim, look, k));
+            }
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         GameFont.Font f = shown();
@@ -84,10 +98,10 @@ final class MenuText extends TextView {
             d.draw(canvas);
             canvas.restore();
         }
-        if (drawn.size() != lines.size() || drawnAt != k) {
+        if (!ready(k)) {
             drawn.clear();
             drawnAt = k;
-            for (String s : lines) drawn.add(s.isEmpty() ? null : GameFont.render(f, s, fill, edge, style, k));
+            for (String s : lines) drawn.add(s.isEmpty() ? null : GameFont.label(f, s, fill, edge, style, k));
         }
         for (int i = 0; i < lines.size(); i++) {
             String s = lines.get(i);

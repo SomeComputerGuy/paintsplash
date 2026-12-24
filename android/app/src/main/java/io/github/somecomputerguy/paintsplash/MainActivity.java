@@ -2444,6 +2444,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final Runnable giveBackMemory = () -> {
         if (GraphicsPresets.ramMb(this) >= LOW_MEMORY_MB) return;
         OptionsMenu.forgetPictures();
+        GameFont.forgetLabels();
         new Thread(() -> {
             for (int i = 0; i < 2; i++) {
                 Runtime.getRuntime().gc();

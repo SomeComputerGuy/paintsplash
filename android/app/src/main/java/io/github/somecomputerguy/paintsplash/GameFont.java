@@ -16,6 +16,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,7 +51,9 @@ final class GameFont {
     private static final Map<String, Font> fonts = new HashMap<>();
     private static final List<Runnable> waiting = new ArrayList<>();
     private static boolean started;
-    private static final Map<String, Bitmap> labels = new HashMap<>();
+    private static final int KEPT_BYTES = 8 << 20;
+    private static final Map<String, Bitmap> labels = new LinkedHashMap<>(64, 0.75f, true);
+    private static int labelBytes;
 
     static File dir(File filesDir) { return new File(filesDir, "game_font/v" + VERSION); }
 
@@ -65,8 +68,13 @@ final class GameFont {
     static synchronized void forget() {
         font = null;
         fonts.clear();
-        labels.clear();
+        forgetLabels();
         started = false;
+    }
+
+    static synchronized void forgetLabels() {
+        labels.clear();
+        labelBytes = 0;
     }
 
     static synchronized void prepare(MainActivity a, Runnable whenDone) {
@@ -358,17 +366,30 @@ final class GameFont {
         return out;
     }
 
-    static synchronized Bitmap label(String s, int fill, int outline, float k) { return label(pick(font, s), s, fill, outline, 0, k); }
+    static Bitmap label(String s, int fill, int outline, float k) { return label(shown(s), s, fill, outline, 0, k); }
+
+    static synchronized Font shown(String s) { return pick(font, s); }
 
     static synchronized int labelLeft(String s) { return box(pick(font, s), s, 0)[2]; }
 
-    static synchronized Bitmap label(Font f, String s, int fill, int outline, int style, float k) {
-        String key = System.identityHashCode(f) + "|" + style + "|" + s + "|" + fill + "|" + outline + "|" + k;
-        Bitmap b = labels.get(key);
+    private static String key(Font f, String s, int fill, int outline, int style, float k) {
+        return System.identityHashCode(f) + "|" + style + "|" + s + "|" + fill + "|" + outline + "|" + k;
+    }
+
+    static synchronized Bitmap kept(Font f, String s, int fill, int outline, int style, float k) { return labels.get(key(f, s, fill, outline, style, k)); }
+
+    static Bitmap label(Font f, String s, int fill, int outline, int style, float k) {
+        Bitmap b = kept(f, s, fill, outline, style, k);
         if (b != null) return b;
         b = render(f, s, fill, outline, style, k);
-        if (labels.size() > 64) labels.clear();
-        labels.put(key, b);
+        synchronized (GameFont.class) {
+            Bitmap old = labels.put(key(f, s, fill, outline, style, k), b);
+            labelBytes += b.getByteCount() - (old == null ? 0 : old.getByteCount());
+            for (java.util.Iterator<Bitmap> i = labels.values().iterator(); labelBytes > KEPT_BYTES && labels.size() > 1; ) {
+                labelBytes -= i.next().getByteCount();
+                i.remove();
+            }
+        }
         return b;
     }
 

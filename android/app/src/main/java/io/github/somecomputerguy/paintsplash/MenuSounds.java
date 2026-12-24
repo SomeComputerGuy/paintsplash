@@ -99,10 +99,14 @@ final class MenuSounds {
     }
 
     static void play(MainActivity a, int sound) {
-        synchronized (MenuSounds.class) {
-            if (pool != null) pool.play(ids[sound], volumes[sound], volumes[sound], 1, 0, 1);
-        }
+        PLAY.execute(() -> {
+            synchronized (MenuSounds.class) {
+                if (pool != null) pool.play(ids[sound], volumes[sound], volumes[sound], 1, 0, 1);
+            }
+        });
     }
+
+    private static final java.util.concurrent.Executor PLAY = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "menu-sound"));
 
     private static final Object PARSE = new Object();
     private static ByteBuffer d;
