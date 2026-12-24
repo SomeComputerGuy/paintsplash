@@ -597,7 +597,8 @@ struct State {
     uint32_t w = 0, h = 0;
     Image scene, depth;
     bool rests = false;
-    uint64_t sceneFrame = ~0ull;
+    uint64_t sceneFrame = ~0ull, endingFrame = ~0ull;
+    Surface *endingColor = nullptr, *endingDepth = nullptr;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
     VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
     VkFormat sceneFormat = VK_FORMAT_UNDEFINED;
@@ -1077,10 +1078,9 @@ static void drop_shading() {
     }
 }
 
-void scene_done(const uint32_t* regs, Surface* depth, bool cleared) {
+void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared) {
     if (!S.enabled || S.sceneFrame == R.frame) return;
     drop_shading();
-    Surface* color = color_target(regs, 0);
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
         color->img.height != depth->img.height)
         return;
@@ -1090,8 +1090,18 @@ void scene_done(const uint32_t* regs, Surface* depth, bool cleared) {
     if (!(cleared && take(S.depth, depth->img)) && !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
     S.sceneFrame = R.frame;
     S.sceneAddr = color->addr;
-    moving::scene_done(depth->addr);
+    moving::scene_done(depth->addr, uncleared);
     hud_coverage_begin(color);
+}
+
+void scene_ends(Surface* color, Surface* depth) {
+    if (S.enabled && color && depth && depth->addr == R.mainDepthAddr) S.endingFrame = R.frame, S.endingColor = color, S.endingDepth = depth;
+}
+
+void scene_over() {
+    if (std::exchange(S.endingFrame, ~0ull) != R.frame || S.sceneFrame == R.frame) return;
+    scene_done(S.endingColor, S.endingDepth, false, true);
+    if (S.litFrame == R.frame) S.litFrame--;
 }
 
 bool resize(uint32_t w, uint32_t h) {

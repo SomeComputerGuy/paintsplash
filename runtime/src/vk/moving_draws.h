@@ -35,7 +35,7 @@ bool lit(Surface* const* colors, Surface* made[3]);
 Shades shades(uint64_t frame, const float eye[3], float pixel, int ways);
 void draw_casters(VkCommandBuffer cmd, VkDescriptorSet inputs, int map, Way way, float time, const int to[2], const int box[4], const std::vector<uint8_t>& seen);
 std::vector<Box> may_cast(float along[3]);
-void scene_done(uint32_t depth);
+void scene_done(uint32_t depth, bool uncleared);
 Found gather(uint64_t frame, const float eye[3], float pixel, int ways);
 void draw_ids(VkCommandBuffer cmd, VkDescriptorSet inputs, uint32_t w, uint32_t h);
 void draw_picture(VkCommandBuffer cmd, VkDescriptorSet inputs, Push push, Way way, float time, float w, float h, const VkViewport& shown, bool figures);

@@ -4883,6 +4883,7 @@ constexpr uint32_t kContactBlock = 9, kContactSize = 256, kSunBlockSize = 560;
 std::unordered_map<uint64_t, uint32_t> g_kept;
 size_t g_done = 0;
 uint32_t g_done_depth = 0;
+bool g_uncleared = false;
 
 std::string source_again(const uint32_t* regs, const Shader* vs, LatteFetchShader* fs) {
     LatteShader_UpdatePSInputs((uint32*)regs);
@@ -5188,13 +5189,21 @@ void write(VkWriteDescriptorSet* w, VkDescriptorBufferInfo* infos, uint32_t& n, 
 
 void use(const Passes& p) { g_passes = p; }
 
-void scene_done(uint32_t depth) {
+void scene_done(uint32_t depth, bool uncleared) {
     if (g_now.frame != R.frame) return;
+    g_uncleared = uncleared;
     g_done = g_things.size();
     g_done_depth = depth;
 }
 
 using Uploads = std::unordered_map<uint32_t, Upload>;
+
+static bool boneless(const Thing& t) {
+    uint32_t bones = 1;
+    const uint8_t *end = t.slot + t.blocks, *at = std::find(t.slot, end, kShape);
+    if (at != end && t.block[at - t.slot].size >= kMatrix + sizeof bones) std::memcpy(&bones, g_now.bytes.data() + t.block[at - t.slot].at + kMatrix, sizeof bones);
+    return !bones;
+}
 
 static void bind_poses(Thing& t, int ways, const bool moves[2], std::vector<uint8_t> (&other)[2][2], Uploads& uploads) {
     const VkDeviceSize align = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
@@ -5271,14 +5280,16 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
         bool moves[2] = {false, false}, known[2] = {true, true};
         float gone[2] = {};
         int block[2] = {-1, -1};
+        const bool unboned = g_uncleared && boneless(t);
         for (uint32_t k = 0; k < t.blocks; k++) {
             const int which = t.slot[k] == kBones ? 0 : t.slot[k] == kShape ? 1 : -1;
             if (which < 0) continue;
-            block[which] = (int)k;
             const Block& b = t.block[k];
             const uint8_t* now = g_now.bytes.data() + b.at;
             const uint32_t addr = twin(g_before, g_now, t.mesh + t.slot[k], b), matrices = which ? 1 : b.size / kMatrix;
             for (int way = 0; way < ways; way++) other[way][which].assign(now, now + b.size);
+            if (!which && unboned) continue;
+            block[which] = (int)k;
             if (!addr) {
                 known[AHEAD] = known[BACK] = false;
                 break;
@@ -5797,6 +5808,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
+    rp::scene_over();
+    if (ps->effect == game_effects::EDGE_SMOOTHING && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS])) rp::scene_ends(color_target(regs, 0), depth_target(regs));
     if (effect_off(regs, ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
     if (ps->effect == game_effects::DARK_CORNERS && !g_corners.redrawing && tall_picture()) {
         g_corners.regs.assign(regs, regs + kRegisters);

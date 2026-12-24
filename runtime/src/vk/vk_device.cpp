@@ -3085,7 +3085,7 @@ void clear_depth_stencil(const uint32_t* regs, uint32_t db, float depth, uint32_
     if ((flags & 1) && s && s->addr == R.mainDepthAddr && rp::enabled()) {
         static uint64_t lastFrame = ~0ull;
         static uint32_t lastAddr = 0;
-        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(regs, s, (flags & 2) || !s->fmt.stencil);
+        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(color_target(regs, 0), s, (flags & 2) || !s->fmt.stencil);
         lastFrame = R.frame;
         lastAddr = s->addr;
     }
@@ -3201,6 +3201,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     Surface* s = surface_from_color_buffer(cb);
     if (log_this_frame()) LOG("[scan] copy %08X (%ux%u) to %s", cb, s ? s->img.width : 0, s ? s->img.height : 0, (target & 1) ? "TV" : "DRC");
     if (!s || !s->img.image) return;
+    rp::scene_over();
     rp::picture_from(s->addr, target & 1);
     if (target & 1) g_tv_from = guest_place(s);
     hud_coverage_end(s);
