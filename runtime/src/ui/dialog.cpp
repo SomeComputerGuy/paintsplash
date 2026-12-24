@@ -10,9 +10,9 @@ namespace ui {
 namespace {
 
 constexpr Color kInk = 0xFF2B2E24, kPlainInk = 0xFF2E3D47, kDark = 0xFF1E1923, kGreenEdge = 0xFF2F7A22;
-constexpr float kSp = 0.85f, kFrame = 52 / 1.5375f, kWidest = 760, kLeast = 420, kSide = 64, kAway = 8, kTop = 28, kShare = 0.55f, kSpread = 1.1f;
+constexpr float kSp = 0.85f, kFrame = 52 / 1.5375f, kWidest = 760, kLeast = 420, kSide = 64, kAway = 8, kShare = 0.55f, kSpread = 1.1f;
 constexpr float kTitle56 = 56, kUnderTitle = 14, kOverButtons = 18, kButton = 56, kLeastButton = 44, kArtButton = 52, kGap = 16, kLeastWide = 130;
-constexpr float kWellX = 14, kWellY = 10, kReaderTall = 140, kReaderGap = 16, kReaderEms = 14, kLeastLines = 4, kField = 38, kFieldText = 24, kBox = 468 / 1080.0f;
+constexpr float kWellX = 14, kWellY = 10, kReaderTall = 140, kReaderGap = 16, kReaderEms = 14, kLeastLines = 4, kBox = 468 / 1080.0f;
 constexpr float kToggle = 54, kToggleGap = 8, kToggleLeft = 18, kToggleRight = 14, kSwitch = 92, kSwitchTall = 38, kOff = 0.4f, kGlide = 0.06f;
 
 int primary(const Dialog& q) {
@@ -23,24 +23,6 @@ int primary(const Dialog& q) {
 
 bool has(const Dialog& q, Button::Look look) {
     return std::any_of(q.buttons.begin(), q.buttons.end(), [&](const Button& b) { return b.look == look; });
-}
-
-void entry(Canvas& c, const Dialog::Field& field, Rect to, float size, float d) {
-    constexpr Color kWood = 0xFF8B5A2B, kPaper = 0xFFFFFBF0;
-    c.round(to, 8 * d, kWood);
-    const Rect in = to.inset(3 * d, 3 * d), room = in.inset(11 * d, 0);
-    c.round(in, 5 * d, kPaper);
-    const std::u32string before = wide(field.before), composing = wide(field.composing), after = wide(field.after);
-    const Font& f = font(kPlain, before + composing + after);
-    const float w0 = f.width(before, size), w1 = f.width(composing, size), all = w0 + w1 + f.width(after, size);
-    const float x = room.x - std::clamp(w0 + w1 - room.w * 0.8f, 0.0f, std::max(0.0f, all + 2 * d - room.w)), y = to.cy() - f.height(size) / 2;
-    c.push_clip(room.inset(-2 * d, 0));
-    f.draw(c, before, x, y, size, kPlainInk, kPlainInk, 0);
-    f.draw(c, composing, x + w0, y, size, kPlainInk, kPlainInk, 0);
-    if (w1 > 0) c.fill({x + w0, y + f.height(size), w1, 1.5f * d}, kWood);
-    f.draw(c, after, x + w0 + w1, y, size, kPlainInk, kPlainInk, 0);
-    c.fill({x + w0 + w1, y, 2 * d, f.height(size)}, kWood);
-    c.pop_clip();
 }
 
 void green_plate(Canvas& c, Rect b, float d) {
@@ -165,7 +147,7 @@ void DialogView::toggle(Canvas& c, const Dialog::Toggle& t, const GameArt* art, 
 void DialogView::draw(Canvas& c, const Dialog& q, const GameArt* art, float d, float seconds, float text_scale, Rect within) {
     d_ = d;
     if (from_ < 0) from_ = seconds;
-    const bool boxed = q.within && within.w > 0, game = !boxed && can_draw_dialogs(art), bare = q.text.empty() && !q.art && !q.field && q.toggles.empty(), well = game && (q.art || q.field || q.small);
+    const bool boxed = q.within && within.w > 0, game = !boxed && can_draw_dialogs(art), bare = q.text.empty() && !q.art && q.toggles.empty(), well = game && (q.art || q.small);
     const float sp = d * kSp;
     const NinePatch box = nine_patch("setup_box.9.png");
     float left = (kFrame + 20) * d, right = left, top = (kFrame + 12) * d, bottom = (kFrame + 14) * d;
@@ -248,10 +230,10 @@ void DialogView::draw(Canvas& c, const Dialog& q, const GameArt* art, float d, f
         const std::u32string label = wide(t.label);
         toggles_wide = std::max(toggles_wide, font(kPlain, label).width(label, 17 * sp) + (kToggleLeft + 6 + kSwitch + kToggleRight) * d);
     }
-    const float extra = (q.art ? q.art_height * d + (q.text.empty() ? 0 : 8 * d) : 0) + (q.field ? kField * d + 14 * d : 0);
+    const float extra = q.art ? q.art_height * d + (q.text.empty() ? 0 : 8 * d) : 0;
     const float want = std::max({words_.widest + 1, title_wide, buttons_wide, toggles_wide}) + 2 * well_x;
     float width = boxed ? most : bare ? std::min(most, want + left + right) : std::clamp(want + left + right, std::min(most, kLeast * d), most);
-    if (!q.art && !q.field && !boxed) {
+    if (!q.art && !boxed) {
         wide_ = std::max(wide_, width / d);
         width = std::min(wide_ * d, most);
     }
@@ -312,7 +294,7 @@ void DialogView::draw(Canvas& c, const Dialog& q, const GameArt* art, float d, f
     const float block = reader_wide > 0 ? std::max(shown, reader_tall) : shown, height = fixed() + block;
 
     const float x0 = boxed ? within.x : (c.width() - width) / 2;
-    const float y0 = boxed ? within.y + (within.h - height) / 2 : q.top ? std::min(kTop * d, std::max(kAway * d, c.height() - height - kAway * d)) : (c.height() - height) / 2;
+    const float y0 = boxed ? within.y + (within.h - height) / 2 : (c.height() - height) / 2;
     const Rect card{x0, y0, width, height};
     if (boxed) c.nine(box, card, kBox * d);
     else paper_.draw(c, card, d);
@@ -340,13 +322,7 @@ void DialogView::draw(Canvas& c, const Dialog& q, const GameArt* art, float d, f
         const float from = view.y + well_y - scroll_;
         c.push_clip(view.inset(0, well_y / 2));
         words(c, text_in, from, game && !q.small);
-        float under = from + words_.height();
-        if (q.field) {
-            field_ = {text_in.x, under + 14 * d, text_in.w, kField * d};
-            entry(c, *q.field, field_, kFieldText * sp * 0.9f, d);
-            under = field_.bottom();
-        }
-        if (q.art) q.art(c, {text_in.x, under + (q.text.empty() ? 0 : 8 * d), text_in.w, q.art_height * d});
+        if (q.art) q.art(c, {text_in.x, from + words_.height() + (q.text.empty() ? 0 : 8 * d), text_in.w, q.art_height * d});
         c.pop_clip();
         if (scrolls) scroll_bar(c, view, body(), scroll_, d);
         if (reader_wide > 0) c.image(reader, {in.right() - reader_wide, y + block - reader_tall, reader_wide, reader_tall});

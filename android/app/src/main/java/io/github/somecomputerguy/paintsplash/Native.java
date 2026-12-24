@@ -100,7 +100,6 @@ final class Native {
     static native boolean levelState(byte[] out);
     static native byte[] levelMap(String gameDir, String language, String course, float aspect);
     static native void setDrcTouch(boolean down, float u, float v);
-    static native void textInputDone(boolean ok, String text);
     static native void setPaused(boolean paused);
     static native void setMenuPause(boolean on);
 
@@ -158,16 +157,6 @@ final class Native {
     static void rumbleHold(boolean on) {
         MainActivity a = MainActivity.instance;
         if (a != null) a.rumbler().hold(on);
-    }
-
-    @SuppressWarnings("unused")
-    static void requestTextInput(String initial, int maxLen) {
-        MainActivity a = MainActivity.instance;
-        if (a == null) {
-            textInputDone(false, "");
-            return;
-        }
-        a.runOnUiThread(() -> a.showTextInput(initial, maxLen));
     }
 
     @SuppressWarnings("unused")

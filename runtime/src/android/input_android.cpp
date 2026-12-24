@@ -88,25 +88,5 @@ bool held(uint32_t bits) {
     return g_pad.buttons & bits;
 }
 
-static std::mutex g_prompt_mu;
-static std::function<void(bool, std::u16string)> g_prompt_done;
-
-void prompt_text(const std::u16string& initial, int max_len, std::function<void(bool ok, std::u16string text)> done) {
-    {
-        std::lock_guard<std::mutex> lk(g_prompt_mu);
-        g_prompt_done = std::move(done);
-    }
-    if (!jni::request_text_input(initial, max_len)) prompt_finished(false, u"");
-}
-
-void prompt_finished(bool ok, const std::u16string& text) {
-    std::function<void(bool, std::u16string)> done;
-    {
-        std::lock_guard<std::mutex> lk(g_prompt_mu);
-        done.swap(g_prompt_done);
-    }
-    if (done) done(ok, text);
-}
-
 }  // namespace input
 

@@ -480,8 +480,6 @@
     <string name="crash_subject">Registro de fallo de Paint Splash</string>
     <string name="clear_shaders_text">El juego se reinicia sin su caché de shaders, como en el primer inicio: la primera visita a cada escena carga más lento y puede dar tirones. Las partidas, los estados y los ajustes se mantienen. Se pierde el progreso no guardado.</string>
     <string name="clear_shaders_restart">Borrar y reiniciar</string>
-    <string name="text_title">Introduce un texto</string>
-    <string name="text_message">Hasta %1$d caracteres.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Tamaño −</string>
     <string name="edit_size_plus">Tamaño +</string>

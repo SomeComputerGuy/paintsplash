@@ -7,8 +7,6 @@ import android.graphics.RectF;
 import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
-import android.text.InputFilter;
-import android.text.InputType;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -22,7 +20,6 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -1084,21 +1081,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean onPadPlace(MotionEvent e) { return split && padPlace != null && e.getY() >= padPlace.getTop(); }
-
-    interface NameDone { void done(String name); }
-
-    /** A dialog with a text field (a preset's name); `done` gets the text when confirmed. */
-    void askName(String title, String initial, NameDone done) {
-        EditText edit = new EditText(this);
-        edit.setInputType(InputType.TYPE_CLASS_TEXT);
-        edit.setSingleLine(true);
-        edit.setText(initial);
-        edit.setSelection(edit.getText().length());
-        edit.setTextColor(GameUi.INK);
-        edit.setTextSize(20);
-        new GameDialog(this).title(title).content(edit).button(android.R.string.cancel, null)
-                .button(R.string.opt_ok, () -> done.done(edit.getText().toString().trim())).top().show();
-    }
 
     // The shader head start's template (assets/shader_template.bin, when the build has one) next to the
     // shader cache, where the runtime reads it (vk_headstart.cpp); a build without one removes an old copy
@@ -3938,61 +3920,5 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private FrameLayout pictureFrame() {
         FrameLayout tv = tvShows() && putDown() ? tvOutput.frame() : null;
         return tv != null ? tv : (FrameLayout) surface.getParent();
-    }
-
-    // ------------------------------------------------------------------ software keyboard
-    void showTextInput(String initial, int maxLen) {
-        mapper.reset();
-        pushInput();
-        EditText edit = new EditText(this);
-        edit.setInputType(InputType.TYPE_CLASS_TEXT);
-        edit.setSingleLine(true);
-        if (maxLen > 0) edit.setFilters(new InputFilter[] {new InputFilter.LengthFilter(maxLen)});
-        edit.setText(initial);
-        edit.setSelection(edit.getText().length());
-        // a field in the menus' style: light paper with a wooden frame
-        edit.setTextColor(GameUi.INK);
-        edit.setTextSize(24);
-        edit.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        int pad = GameUi.px(this, 14);
-        edit.setPadding(pad, pad / 2, pad, pad / 2);
-        android.graphics.drawable.GradientDrawable field = new android.graphics.drawable.GradientDrawable();
-        field.setColor(0xFFFFFBF0);
-        field.setCornerRadius(GameUi.px(this, 8));
-        field.setStroke(GameUi.px(this, 3), 0xFF8B5A2B);
-        edit.setBackground(field);
-        // cursor and selection in the field's colours (not the theme's, which may vanish on paper)
-        android.graphics.drawable.GradientDrawable cursor = new android.graphics.drawable.GradientDrawable();
-        cursor.setColor(0xFF8B5A2B);
-        cursor.setSize(GameUi.px(this, 2), GameUi.px(this, 24));
-        edit.setTextCursorDrawable(cursor);
-        edit.setHighlightColor(0x668B5A2B);
-        edit.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        LinearLayout box = new LinearLayout(this);
-        box.setPadding(0, GameUi.px(this, 14), 0, 0);
-        box.addView(edit, new LinearLayout.LayoutParams(-1, -2));
-        final boolean[] answered = {false};
-        GameDialog dlg = new GameDialog(this).top().title(R.string.text_title).message(getString(R.string.text_message, maxLen))
-                .content(box)
-                .button(R.string.opt_cancel, () -> {
-                    answered[0] = true;
-                    Native.textInputDone(false, "");
-                })
-                .button(R.string.opt_ok, () -> {
-                    answered[0] = true;
-                    Native.textInputDone(true, edit.getText().toString());
-                });
-        dlg.setOnDismissListener(d -> {
-            if (!answered[0]) Native.textInputDone(false, "");
-            hideSystemBars();
-        });
-        edit.setOnEditorActionListener((v, action, e) -> {  // the keyboard's ✓: OK
-            dlg.press(1);
-            return true;
-        });
-        dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-        dlg.show();
-        edit.requestFocus();
     }
 }

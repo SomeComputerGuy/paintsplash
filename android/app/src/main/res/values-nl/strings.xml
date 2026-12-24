@@ -475,8 +475,6 @@
     <string name="crash_subject">Paint Splash-crashlog</string>
     <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves, save states en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="clear_shaders_restart">Wissen en herstarten</string>
-    <string name="text_title">Tekst invoeren</string>
-    <string name="text_message">Tot %1$d tekens.</string>
     <string name="edit_size_minus">Grootte −</string>
     <string name="edit_size_plus">Grootte +</string>
     <string name="edit_hide">Verbergen</string>

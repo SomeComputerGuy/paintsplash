@@ -37,7 +37,6 @@
 #include "options.h"
 #include "overlay.h"
 #include "rows.h"
-#include "text_entry.h"
 
 
 namespace desktop::menu {
@@ -369,7 +368,6 @@ void draw() {
     page->begin((float)w, (float)h);
     g_view.draw(*page, *g_art, (SDL_GetTicks() - g_start) / 1000.0f);
     g_painter.show(std::move(page));
-    text_entry::drawn();
 }
 
 void press(ui::Input key, bool repeats) {
@@ -456,7 +454,7 @@ SDL_Window* window() { return g_window; }
 void want(Wish wish) { g_wish = wish; }
 
 Wish event(const SDL_Event& e) {
-    if (text_entry::event(e) || controls_menu::event(e)) return g_wish;
+    if (controls_menu::event(e)) return g_wish;
     const auto point = [&](float x, float y, bool down) {
         const float density = SDL_GetWindowPixelDensity(g_window);
         g_view.pointer(x * density, y * density, down, std::exchange(g_mouse_down, down));
@@ -533,10 +531,7 @@ Wish tick() {
     if (!is_open()) {
         watch_results();
         if (!g_art || !windows::shown() || ss::start_hold_state() != 0) return g_wish;
-        if (text_entry::wanted()) {
-            show(true);
-            if (is_open()) text_entry::open(g_window);
-        } else if (g_wanted) {
+        if (g_wanted) {
             g_wanted = false;
             show(!g_pending.empty());
             if (is_open() && !g_pending.empty()) tell_now(std::exchange(g_pending, ""));
@@ -581,7 +576,6 @@ void close(bool back_to_game) {
     }
     g_tab = g_view.tab();
     g_leaving = false;
-    text_entry::close();
     controls_menu::reset();
     files_menu::reset();
     g_dropped.clear();

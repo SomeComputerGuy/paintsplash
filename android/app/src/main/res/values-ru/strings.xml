@@ -466,8 +466,6 @@
     <string name="crash_subject">Журнал сбоя Paint Splash</string>
     <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры, сохранения состояния и настройки остаются. Несохранённый прогресс теряется.</string>
     <string name="clear_shaders_restart">Удалить и перезапустить</string>
-    <string name="text_title">Введите текст</string>
-    <string name="text_message">До %1$d символов.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Размер −</string>
     <string name="edit_size_plus">Размер +</string>

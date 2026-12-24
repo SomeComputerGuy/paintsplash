@@ -466,8 +466,6 @@
     <string name="crash_subject">Paint Splash crash log</string>
     <string name="clear_shaders_text">The game restarts without its shader cache, as on the first start: the first visit to each scene loads slower and may stutter. Game saves, save states and settings stay. Unsaved progress is lost.</string>
     <string name="clear_shaders_restart">Delete and restart</string>
-    <string name="text_title">Enter text</string>
-    <string name="text_message">Up to %1$d characters.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Size −</string>
     <string name="edit_size_plus">Size +</string>

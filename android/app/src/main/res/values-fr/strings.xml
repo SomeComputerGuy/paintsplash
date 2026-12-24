@@ -480,8 +480,6 @@
     <string name="crash_subject">Journal de plantage de Paint Splash</string>
     <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes du jeu, les états et les réglages restent. La progression non sauvegardée est perdue.</string>
     <string name="clear_shaders_restart">Supprimer et redémarrer</string>
-    <string name="text_title">Saisir un texte</string>
-    <string name="text_message">Jusqu\'à %1$d caractères.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Taille −</string>
     <string name="edit_size_plus">Taille +</string>

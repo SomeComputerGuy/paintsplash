@@ -53,7 +53,6 @@ public:
     void say(Dialog message);
     bool asking() const { return asking_; }
     void dismiss() { asking_ = false; }
-    Rect field_at() const { return dialog_.field_at(); }
 
     void input(Input key);
     void pointer(float x, float y, bool down, bool was_down);

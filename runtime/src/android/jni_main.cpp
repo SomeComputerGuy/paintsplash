@@ -138,7 +138,6 @@ void open_save_folders_to_group() {
 
 JavaVM* g_vm = nullptr;
 jclass g_native_class = nullptr;
-jmethodID g_request_text = nullptr;
 jmethodID g_rumble = nullptr, g_rumble_hold = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr;
 std::atomic<bool> g_started{false};
 
@@ -163,19 +162,6 @@ JNIEnv* env_for_thread() {
 }  // namespace
 
 namespace jni {
-bool request_text_input(const std::u16string& initial, int maxLen) {
-    JNIEnv* env = env_for_thread();
-    if (!env || !g_request_text) return false;
-    jstring s = env->NewString((const jchar*)initial.data(), (jsize)initial.size());
-    env->CallStaticVoidMethod(g_native_class, g_request_text, s, (jint)maxLen);
-    env->DeleteLocalRef(s);
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        return false;
-    }
-    return true;
-}
-
 void rumble(const uint8_t* pattern, int bits) {
     JNIEnv* env = env_for_thread();
     if (!env || !g_rumble) return;
@@ -235,7 +221,6 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     jclass c = env->FindClass("io/github/somecomputerguy/paintsplash/Native");
     if (!c) return JNI_ERR;
     g_native_class = (jclass)env->NewGlobalRef(c);
-    g_request_text = env->GetStaticMethodID(c, "requestTextInput", "(Ljava/lang/String;I)V");
     g_rumble = env->GetStaticMethodID(c, "rumble", "([BI)V");
     g_rumble_hold = env->GetStaticMethodID(c, "rumbleHold", "(Z)V");
     g_open_manual = env->GetStaticMethodID(c, "openManual", "(Ljava/lang/String;)V");
@@ -701,16 +686,6 @@ JNI_FN(jbyteArray, levelMap)(JNIEnv* env, jclass, jstring gameDir, jstring langu
 }
 JNI_FN(void, setDrcTouch)(JNIEnv*, jclass, jboolean down, jfloat u, jfloat v) {
     input::set_touch(down, u, v);
-}
-
-JNI_FN(void, textInputDone)(JNIEnv* env, jclass, jboolean ok, jstring text) {
-    std::u16string t;
-    if (text) {
-        const jchar* c = env->GetStringChars(text, nullptr);
-        t.assign((const char16_t*)c, env->GetStringLength(text));
-        env->ReleaseStringChars(text, c);
-    }
-    input::prompt_finished(ok, t);
 }
 
 JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean paused) {

@@ -1,8 +1,6 @@
 // Host input: keyboard and game controllers, read as a Wii U GamePad.
 #pragma once
 #include <cstdint>
-#include <functional>
-#include <string>
 
 namespace input {
 
@@ -34,10 +32,5 @@ void rumble_hold(bool on);
 
 PadState read();   // any thread
 bool held(uint32_t bits);  // now, without taking the presses read() still has to report
-
-// Ask the user for a line of text (software keyboard). Non-blocking: `done` runs on the
-// main thread with ok = false when cancelled. Text is UTF-16.
-void prompt_text(const std::u16string& initial, int max_len,
-                 std::function<void(bool ok, std::u16string text)> done);
 
 }  // namespace input

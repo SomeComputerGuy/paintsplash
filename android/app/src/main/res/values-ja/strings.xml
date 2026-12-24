@@ -475,8 +475,6 @@
     <string name="crash_subject">Paint Splash クラッシュログ</string>
     <string name="clear_shaders_text">シェーダーキャッシュを消してゲームを再起動します。初回と同じように、各場面の最初の読み込みがおそくなったりカクついたりします。セーブデータ、途中セーブ、設定は残りますが、セーブ前の進行状況は失われます。</string>
     <string name="clear_shaders_restart">削除して再起動</string>
-    <string name="text_title">文字を入力</string>
-    <string name="text_message">%1$d文字まで入力できます。</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">サイズ －</string>
     <string name="edit_size_plus">サイズ ＋</string>

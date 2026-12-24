@@ -480,8 +480,6 @@
     <string name="crash_subject">Registro dell\'arresto di Paint Splash</string>
     <string name="clear_shaders_text">Il gioco si riavvia senza la sua cache degli shader, come al primo avvio: la prima visita di ogni scena carica più lentamente e può scattare. Salvataggi del gioco, stati e impostazioni restano. I progressi non salvati vanno persi.</string>
     <string name="clear_shaders_restart">Elimina e riavvia</string>
-    <string name="text_title">Inserisci il testo</string>
-    <string name="text_message">Fino a %1$d caratteri.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Dimensione −</string>
     <string name="edit_size_plus">Dimensione +</string>

@@ -480,8 +480,6 @@
     <string name="crash_subject">Absturzprotokoll von Paint Splash</string>
     <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände, Speicherstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="clear_shaders_restart">Löschen und neu starten</string>
-    <string name="text_title">Text eingeben</string>
-    <string name="text_message">Bis zu %1$d Zeichen.</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Größe −</string>
     <string name="edit_size_plus">Größe +</string>

@@ -37,7 +37,6 @@ final class GameDialog extends Dialog {
     private final List<Object[]> toggles = new ArrayList<>();   // {label, boolean[] state, Toggle}
     private final List<Object[]> buttons = new ArrayList<>();   // {label, Runnable}, left to right
     private boolean cancelable = true;
-    private boolean top;  // in the upper part of the screen (above a soft keyboard)
     private android.graphics.Rect within;
 
     GameDialog(Context c) { super(c, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen); }
@@ -281,8 +280,6 @@ final class GameDialog extends Dialog {
         dismiss();
         c.got(code);
     }
-    GameDialog top() { top = true; return this; }
-
     GameDialog within(android.graphics.Rect r) { within = r; return this; }
 
     /** Presses the button at `index` (in the order added), as a tap would. */
@@ -331,9 +328,8 @@ final class GameDialog extends Dialog {
             card.getBackground().getPadding(pad);
             card.setPadding(pad.left + px(6), pad.top + px(2), pad.right + px(6), pad.bottom + px(4));
         }
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2,
-                top ? Gravity.CENTER_HORIZONTAL | Gravity.TOP : Gravity.CENTER);
-        clp.topMargin = top ? px(28) : px(8);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        clp.topMargin = px(8);
         clp.bottomMargin = px(8);  // (the card fits the screen: the scrolling part shrinks, the buttons stay in view)
         if (within != null) {
             FrameLayout slot = new FrameLayout(c);

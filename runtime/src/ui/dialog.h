@@ -1,6 +1,5 @@
 #pragma once
 #include <functional>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,9 +8,6 @@
 namespace ui {
 
 struct Dialog {
-    struct Field {
-        std::string before, composing, after;
-    };
     struct Toggle {
         std::string label;
         bool on;
@@ -21,10 +17,9 @@ struct Dialog {
     std::vector<Button> buttons;
     std::function<void(Canvas&, Rect)> art;
     float art_height = 0;
-    std::optional<Field> field;
     std::vector<Toggle> toggles;
     int first = -1, cancel = 0;
-    bool top = false, reader = false, small = false, within = false, to_end = false;
+    bool reader = false, small = false, within = false, to_end = false;
 
     int focus() const;
     bool flip(int target);
@@ -34,7 +29,6 @@ class DialogView : public Targets {
 public:
     void open(const Dialog& dialog);
     void draw(Canvas& c, const Dialog& dialog, const GameArt* art, float d, float seconds, float text_scale = 1, Rect within = {});
-    Rect field_at() const { return field_; }
     bool scroll(float lines);
     void glide() { glides_ = true; }
 
@@ -53,7 +47,6 @@ private:
 
     Words words_;
     Parchment paper_;
-    Rect field_;
     float wide_ = 0, scroll_ = 0, most_ = 0, d_ = 1, from_ = -1, seconds_ = 0;
     bool glides_ = false;
 };
