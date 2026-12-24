@@ -697,6 +697,30 @@ void prepare_read(Image& img, VkPipelineStageFlags stages) {
     transition(img, Use::SAMPLED, stages);
 }
 
+static void drop_unread_copy(Image& img) {
+    if (R.cmd && img.unreadCopy.commands == R.cmdSerial) rec::drop_copy(img.unreadCopy.at);
+    img.unreadCopy = {};
+}
+
+bool copy_whole(Image& from, Image& to) {
+    const auto one = [](const Image& i) { return i.type == VK_IMAGE_TYPE_2D && i.depth == 1 && i.layers == 1 && i.mips == 1; };
+    if (!one(from) || !one(to) || from.width != to.width || from.height != to.height || from.format != to.format) return false;
+    static uint64_t contents = 0;
+    if (from.contents && from.contents == to.contents && !from.pendingClear.on && !to.pendingClear.on) return true;
+    drop_unread_copy(to);
+    prepare(from, Use::COPY_SRC);
+    prepare(to, Use::COPY_DST);
+    VkImageCopy c{};
+    c.srcSubresource = {from.aspect, 0, 0, 1};
+    c.dstSubresource = {to.aspect, 0, 0, 1};
+    c.extent = {from.width, from.height, 1};
+    vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    if (!from.contents) from.contents = ++contents;
+    to.contents = from.contents;
+    if (rec::enabled()) to.unreadCopy = {R.cmdSerial, rec::last_copy()};
+    return true;
+}
+
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
     if (img.pendingClear.on) record_pending_clear(img);
@@ -720,6 +744,8 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     }
     end_pass();
     img.lastPass = {};
+    img.unreadCopy = {};
+    if (use == Use::COLOR || use == Use::COPY_DST) img.contents = 0;
     VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
     VkPipelineStageFlags srcStage = broad ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
                                     : img.use == Use::SAMPLED && img.readStages ? img.readStages
@@ -2956,6 +2982,7 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
         for (auto* a : R.passColor) attached |= a == s;
         if (attached) end_pass();
         c.on = true;
+        s->img.contents = 0;
         c.layer = firstSlice;
         c.aspects |= aspects;
         if (c.aspects == s->img.aspect) drop_last_store(s->img, firstSlice);

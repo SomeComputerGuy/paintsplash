@@ -2763,10 +2763,22 @@ static bool skip_shadow(const uint32_t* regs, const Shader* ps, const Surface* t
 
 static std::vector<Surface*> g_feedback_swaps;
 
+struct CopySwap {
+    Image *target, *copy;
+    Image::UnreadCopy unread;
+};
+static std::vector<CopySwap> g_copy_swaps;
+
 struct FeedbackSwapScope {
     ~FeedbackSwapScope() {
         for (Surface* s : g_feedback_swaps) std::swap(s->img, s->feedbackCopy->img);
         g_feedback_swaps.clear();
+        for (const CopySwap& c : g_copy_swaps) {
+            std::swap(*c.target, *c.copy);
+            c.copy->unreadCopy = c.unread;
+            c.copy->contents = c.target->contents;
+        }
+        g_copy_swaps.clear();
     }
 };
 
@@ -2774,6 +2786,17 @@ static bool interchangeable(const Image& a, const Image& b) {
     return a.image && b.image && a.type == b.type && a.format == b.format && a.usage == b.usage && a.cube == b.cube &&
            a.width == b.width && a.height == b.height && a.depth == 1 && b.depth == 1 && a.layers == 1 && b.layers == 1 &&
            a.mips == 1 && b.mips == 1;
+}
+
+static void take_copied_target(Image& target, Image& copy) {
+    if (!copy.contents || copy.contents != target.contents || !copy.unreadCopy.commands || copy.unreadCopy.commands != R.cmdSerial ||
+        !interchangeable(target, copy))
+        return;
+    end_pass();
+    g_copy_swaps.push_back({&target, &copy, copy.unreadCopy});
+    std::swap(target, copy);
+    target.unreadCopy = {};
+    target.contents = 0;
 }
 
 // a copy of `s` taken now, for sampling while `s` is a bound attachment (Vulkan forbids reading an
@@ -2984,6 +3007,9 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 kept |= !((replaced >> c) & 1);
             }
             if (attached) s = feedback_copy(s, !kept);
+            else
+                for (int c = 0; c < 8; c++)
+                    if ((replaced >> (8 + c)) & 1) take_copied_target(colors[c]->img, s->img);
         }
         Image* sharp = s ? sharp_letters(s->letters) : nullptr;
         VkImageView v = s && s->img.image ? texture_view(s, sharp ? *sharp : s->img, type, tw) : VK_NULL_HANDLE;
@@ -4733,9 +4759,12 @@ static uint32_t replaced_targets(const uint32_t* regs, Shader* vs, const Shader*
         if (!colors[i]) continue;
         if (((targetMask >> (4 * i)) & 0xF) == 0xF && !(colorControl & (0x100u << i))) replaced |= 1u << i;
     }
-    for (uint32_t i = 0; i < 8; i++)
-        if (((replaced >> i) & 1) && units_reading(regs, vs, true, colors[i]->addr) + units_reading(regs, ps, false, colors[i]->addr) > 1)
-            replaced &= ~(1u << i);
+    for (uint32_t i = 0; i < 8; i++) {
+        if (!((replaced >> i) & 1)) continue;
+        const uint32_t readers = units_reading(regs, vs, true, colors[i]->addr) + units_reading(regs, ps, false, colors[i]->addr);
+        if (readers > 1) replaced &= ~(1u << i);
+        if (!readers) replaced |= 0x100u << i;
+    }
     if (!replaced) return 0;
     const VkViewport vp = guest_viewport(regs, k, ky);
     const float top = std::min(vp.y, vp.y + vp.height), bottom = std::max(vp.y, vp.y + vp.height);
@@ -5677,6 +5706,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass)) { g_skip[SK_PASS]++; return; }
     g_feedback_swaps.clear();
+    for (const CopySwap& c : g_copy_swaps)
+        if (c.unread.commands == R.cmdSerial) rec::drop_copy(c.unread.at);
+    g_copy_swaps.clear();
+    if (depth && (st.depthControl & 5)) depth->img.contents = 0;
     P.fs = fs;
     P.vs = vs;
     P.ps = ps;

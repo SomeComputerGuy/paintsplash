@@ -1856,9 +1856,13 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         if (srcSlice >= src->img.layers || dstSlice >= dst->img.layers) return;
         if (dst == src) return;  // same image: only a slice-to-itself copy reaches here in practice
         src->sampledSinceWrite = true;
-        prepare(src->img, Use::COPY_SRC);
-        prepare(dst->img, Use::COPY_DST);
-        if (src->img.width == dst->img.width && src->img.height == dst->img.height) {
+        const bool copied = copy_whole(src->img, dst->img);
+        if (!copied) {
+            prepare(src->img, Use::COPY_SRC);
+            prepare(dst->img, Use::COPY_DST);
+        }
+        if (copied) {
+        } else if (src->img.width == dst->img.width && src->img.height == dst->img.height) {
             VkImageCopy c{};
             c.srcSubresource = {src->img.aspect, 0, srcSlice, 1};
             c.dstSubresource = {dst->img.aspect, 0, dstSlice, 1};

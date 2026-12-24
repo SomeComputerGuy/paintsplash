@@ -32,6 +32,7 @@ static_assert(sizeof(Header) == 8);
 // Only the GX2 render thread ever records to the virtual command buffer. Keeping its current
 // stream non-TLS avoids Android's dynamic TLS resolver on every vkCmd wrapper (thousands/frame).
 Stream g_stream;
+size_t g_last_copy = 0;
 std::mutex g_free_mutex;
 std::vector<Stream> g_free_streams;
 
@@ -164,6 +165,12 @@ void CmdBeginRenderPass(VkCommandBuffer cmd, const VkRenderPassBeginInfo* info, 
     w.put(copy); w.put(contents); w.array(info->pClearValues, info->clearValueCount);
 }
 size_t next_command() { return g_stream.data.size(); }
+size_t last_copy() { return g_last_copy; }
+void drop_copy(size_t begin) {
+    const size_t copy = align_up(begin + sizeof(Header), alignof(CopyImage));
+    const uint32_t none = 0;
+    memcpy(g_stream.data.data() + copy + offsetof(CopyImage, count), &none, sizeof none);
+}
 void replace_render_pass(size_t begin, VkRenderPass pass) {
     const size_t info = align_up(begin + sizeof(Header), alignof(VkRenderPassBeginInfo));
     memcpy(g_stream.data.data() + info + offsetof(VkRenderPassBeginInfo, renderPass), &pass, sizeof pass);
@@ -280,6 +287,7 @@ void CmdCopyImage(VkCommandBuffer cmd, VkImage src, VkImageLayout srcLayout, VkI
     } else {
         Writer w(Op::CopyImage, sizeof(CopyImage) + sizeof(VkImageCopy) * count);
         w.put(CopyImage{src, srcLayout, dst, dstLayout, count}); w.array(regions, count);
+        g_last_copy = w.start;
     }
     prof_op_end(cmd);
 }
@@ -557,7 +565,7 @@ void replay(const Stream& stream, VkCommandBuffer cmd) {
         case Op::PipelineBarrier: { auto v = r.get<PipelineBarrier>(); auto m = r.array<VkMemoryBarrier>(v.mem);
             auto b = r.array<VkBufferMemoryBarrier>(v.buf); auto i = r.array<VkImageMemoryBarrier>(v.img);
             vkCmdPipelineBarrier(cmd, v.src, v.dst, v.deps, v.mem, m, v.buf, b, v.img, i); break; }
-        case Op::CopyImage: { auto v = r.get<CopyImage>(); vkCmdCopyImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageCopy>(v.count)); break; }
+        case Op::CopyImage: { auto v = r.get<CopyImage>(); if (v.count) vkCmdCopyImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageCopy>(v.count)); break; }
         case Op::CopyImage2: { auto v = r.get<VkCopyImageInfo2>(); v.pRegions = r.array<VkImageCopy2>(v.regionCount); vkCmdCopyImage2(cmd, &v); break; }
         case Op::BlitImage: { auto v = r.get<BlitImage>(); vkCmdBlitImage(cmd, v.src, v.srcLayout, v.dst, v.dstLayout, v.count, r.array<VkImageBlit>(v.count), v.filter); break; }
         case Op::CopyBufferToImage: { auto v = r.get<CopyBufferImage>(); vkCmdCopyBufferToImage(cmd, v.buffer, v.image, v.layout, v.count, r.array<VkBufferImageCopy>(v.count)); break; }
