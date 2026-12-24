@@ -50,6 +50,7 @@ const Code kSites[] = {
     {0x0232E9D8, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232EA00, "bla import.paintsplash.Real60Add_13_13_30"},
     {0x023310BC, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.Real60Smooth_12_9_0_10"},
     {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0"},
+    {0x02352138, "bla import.paintsplash.Real60LoopedOver"}, {0x02352154, "bla import.paintsplash.Real60LoopedOver"},
     {0x0236DE74, "bla import.paintsplash.Real60AddPart_9_13_8_12"},
     {0x023D88D8, "bla import.paintsplash.Real60Smooth_0_13_29_0"}, {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9"},
     {0x024036F8, "bla import.paintsplash.Real60Up_0_9"}, {0x02415D28, "bla import.paintsplash.Real60Add_11_10_30"},
@@ -91,6 +92,7 @@ const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Add_6_12_13
 const Code kLeaves[] = {
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
     {0x0231C510, "import.paintsplash.Real60Down_0_12"},
+    {0x02358530, "import.paintsplash.Real60Looped"},
 };
 
 struct Rounds {
@@ -251,6 +253,8 @@ const release::Data kTimer{0x100B5F30};
 constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
 constexpr uint32_t kLimit = 216;
 constexpr int kLater = 10;
+constexpr uint32_t kLooped = 86;
+constexpr uint8_t kLoopedBefore = 2;
 
 bool g_on = false, g_inside = false;
 int g_nested = 0;
@@ -398,6 +402,16 @@ HLE(paintsplash, Real60ScriptStep) {
         step *= factor();
     }
     c->f[1].ps0 = c->f[1].ps1 = step;
+}
+
+HLE(paintsplash, Real60LoopedOver) {
+    const uint32_t at = c->r[31] + kLooped;
+    st8(at, ld8(at) == 1 && each() != 1.0f ? kLoopedBefore : 0);
+}
+
+HLE(paintsplash, Real60Looped) {
+    const uint8_t looped = ld8(c->r[12] + kLooped);
+    c->r[3] = looped == 1 || (looped == kLoopedBefore && g_inside);
 }
 
 HLE(paintsplash, Real60Damp) { c->f[31].ps0 = c->f[31].ps1 = (float)(c->f[31].ps0 * (1 - part(1 - c->f[0].ps0))); }
