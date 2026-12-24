@@ -62,6 +62,7 @@ struct Program {
     uint32_t funcOf(uint32_t a) const;   // entry of the function containing a (0 if none)
     uint32_t funcEnd(uint32_t start) const;  // next entry or the end of its code region
     int fixpointRounds = 0;
+    void forget_code();
 
 private:
     template <typename F>

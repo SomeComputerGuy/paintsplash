@@ -47,6 +47,7 @@ uint64_t thread_cpu_us(pthread_t t);
 bool map_fixed(void* addr, size_t size);
 void no_access(void* addr, size_t size);
 bool guard(void* addr, size_t size);
+void trim_heap();
 #ifdef _WIN32
 void touch(const void* addr, size_t size);
 bool ever_touched(const void* addr, size_t size);

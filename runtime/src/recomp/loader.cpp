@@ -37,6 +37,7 @@
 #include "../crash_info.h"
 #include "../disc/crypto.h"
 #include "../gameid.h"
+#include "../platform.h"
 #include "../release.h"
 #include "compile.h"
 #include "locals.h"
@@ -519,6 +520,8 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     g_recomp_imports = imports.data();
     g_recomp_import_count = (unsigned)imports.size();
     g_recomp_entry_point = prog.entry;
+    prog.forget_code();
+    platform::trim_heap();
     log_msg("[recomp] loaded %zu objects: %zu functions, %zu imports (%zu unimplemented); analysis %ld ms, total %ld ms", objects,
             funcs.size(), imports.size(), res.stubs, tAnalyze, ms());
     log_msg("[recomp] branches: %llu direct, %llu through a stub (out of range)", (unsigned long long)g_direct_branches.load(),

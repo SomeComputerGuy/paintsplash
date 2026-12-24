@@ -407,4 +407,15 @@ void Program::discover() {
     }
 }
 
+void Program::forget_code() {
+    words = {};
+    caveWords = {};
+    caveIsCode = {};
+    importCalls.clear();
+    undefCalls.clear();
+    immOverride.clear();
+    jumpTables.clear();
+    dataWords.clear();
+}
+
 }  // namespace recomp

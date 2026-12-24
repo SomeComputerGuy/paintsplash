@@ -653,7 +653,10 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
     else if (n == "drc_window_tv") gfx::set_drc_window_tv(value != 0);
-    else if (n == "trim_memory") gfx::trim_memory();
+    else if (n == "trim_memory") {
+        gfx::trim_memory();
+        std::thread([] { platform::trim_heap(); }).detach();
+    }
     else if (n == "memory_headroom") {
         ss::set_memory_headroom(value);
         gfx::set_memory_headroom(value);

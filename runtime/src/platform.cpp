@@ -32,6 +32,7 @@
 #else
 #include <sys/resource.h>
 #include <sys/syscall.h>
+#include <malloc.h>
 #include <unwind.h>
 #include <dlfcn.h>
 #endif
@@ -356,6 +357,14 @@ bool map_fixed(void* addr, size_t size) {
 }
 
 void no_access(void* addr, size_t size) { mprotect(addr, size, PROT_NONE); }
+
+void trim_heap() {
+#if defined(__ANDROID__)
+    mallopt(M_PURGE, 0);
+#elif defined(__GLIBC__)
+    malloc_trim(0);
+#endif
+}
 
 bool guard(void* addr, size_t size) {
 #ifdef __APPLE__
