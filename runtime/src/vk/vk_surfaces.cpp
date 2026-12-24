@@ -20,7 +20,6 @@
 #include "texture_swizzle.h"
 #include "vk.h"
 #include "resscale_core.h"
-#include "vk_background_classify.h"
 #include "vk_compile_journal.h"
 #include "vk_window.h"
 
@@ -1762,7 +1761,6 @@ void write_back_linear() {
         for (uint32_t y = 0; y < s->height; y++)
             memcpy(mem::ptr(s->addr + y * pitch * bytes), texels.data() + (size_t)y * s->width * bytes, (size_t)s->width * bytes);
         guest_memory_written(s->addr);
-        if (s->addr) bg_tracker().read_back(s->addr, R.frame);
         memw::mark(s->addr, s->height * pitch * bytes);  // (kept vertex copies, vk_draw.cpp)
         s->guest.written(s->writeSeq, mem::ptr(s->addr), s->width * bytes, pitch * bytes, s->height);
         static int logged = 0;
@@ -1781,7 +1779,6 @@ void write_back_linear() {
                 memcpy(mem::ptr(lc.base + o), texels.data() + ((size_t)y * lc.w + x) * bytes, bytes);
             }
         guest_memory_written(lc.base);
-        if (lc.s->addr) bg_tracker().read_back(lc.s->addr, R.frame);
         memw::mark(lc.base, (uint32_t)std::min<uint64_t>(lc.info.surfSize, 0xFFFFFFFFu));
         static int logged = 0;
         if (logged++ < 8) LOG("[gfx] linear copy %08X %ux%u (format %X) written to guest memory", lc.base, lc.w, lc.h, lc.s->format);
@@ -1880,7 +1877,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
             vkCmdBlitImage(command_buffer(), src->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->img.image,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
         }
-        if (src->addr) bg_tracker().copied(src->addr, R.frame);
         mark_gpu_written(dst);
         if (!dst->isDepth) {
             LinearCopy lc{};
@@ -1928,7 +1924,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
 
 // a save state was loaded: every surface may differ from guest memory now
 void ss_reset_surfaces() {
-    bg_tracker().forget();
     for (auto& [a, s] : R.surfaces) {
         s->dirty = true;
         s->lastCheckedFrame = ~0ull;

@@ -104,9 +104,7 @@ struct Surface {
     bool aliased = false;             // another colour surface of the same texel bits shares the address
     uint64_t writtenBackSeq = 0;      // linear render targets: writeSeq when last written to guest memory
     GuestPicture guest;
-    uint64_t lastDrawFrame = ~0ull;   // render targets: the last frame drawn into,
-    uint32_t drawStreak = 0;          // and in how many consecutive frames up to it
-    bool firstDrawFrame = false;      // lastDrawFrame is the first frame it was drawn into
+    uint64_t lastDrawFrame = ~0ull;   // render targets: the last frame drawn into
     uint64_t lastWriteFrame = ~0ull;
     uint32_t writeStreak = 0;
     bool sampledSinceWrite = false;

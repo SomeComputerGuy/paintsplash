@@ -30,7 +30,6 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "util/helpers/StringBuf.h"
 #include "vk.h"
 #include "vk_record.h"
-#include "vk_background_classify.h"
 #include "vk_compile_journal.h"
 #include "vk_compile_workers.h"
 #include "vk_pipeline_failure.h"
@@ -1874,7 +1873,7 @@ struct Pipeline {
     VkPipelineLayout layout = VK_NULL_HANDLE;
     std::atomic<int> status{CS_PENDING};
     uint64_t lastUse = 0;                   // the frame a draw last asked for it (evict_pipelines)
-    uint64_t recipe = 0;                    // hash of its PipelineRecipe (area tags)
+    uint64_t recipe = 0;                    // hash of its PipelineRecipe
     uint64_t content = 0;
     uint32_t users = 1;
     bool ahead = false;
@@ -1923,42 +1922,23 @@ static VkPipelineLayout get_pipeline_layout(Shader* vs, Shader* ps) {
 }
 
 static bool g_building_ahead = false;
-static bool g_wait_whole = false;
-static const int g_wait_policy = getenv("PAINTSPLASH_WAIT_POLICY") ? atoi(getenv("PAINTSPLASH_WAIT_POLICY")) : 2;
-// time waited, by target kind: 0 drawn in the last frame (streak < 3), 1 drawn before with a gap,
-// 2 drawn for the first time (reported with the skipped draws)
-static int g_wait_kind = 0;
-static double g_waited_ms[3];
-static uint64_t g_waited_n[3];
-static uint64_t g_bg_exact[kBgVerdicts];
+static double g_waited_ms;
+static uint64_t g_waited_n;
 static bool wait_compiled(const std::atomic<int>& st) {
-    static const double budgetMs = getenv("PAINTSPLASH_COMPILE_WAIT_MS") ? atof(getenv("PAINTSPLASH_COMPILE_WAIT_MS")) : 8.0;
     if (st.load(std::memory_order_acquire) == CS_READY) return true;
     if (g_building_ahead) return false;
-    auto pending = [&] { return st.load(std::memory_order_acquire) == CS_PENDING; };
-    if (g_wait_whole) {  // a safety limit only: compiles take milliseconds to a few hundred
-        double t0 = now_ms();
-        {
-            std::unique_lock<std::mutex> lk(g_compile_m);
-            g_compile_cv.wait_for(lk, std::chrono::seconds(g_slow_pipelines.on() ? 10 : 2), [&] { return !pending(); });
-        }
-        g_waited_ms[g_wait_kind] += now_ms() - t0;
-        g_waited_n[g_wait_kind]++;
-        return st.load(std::memory_order_acquire) == CS_READY;
-    }
-    static uint64_t frame = ~0ull;
-    static double spent = 0;
-    if (frame != R.frame) { frame = R.frame; spent = 0; }
     double t0 = now_ms();
-    if (pending() && spent < budgetMs) {
+    {  // a safety limit only: compiles take milliseconds to a few hundred
         std::unique_lock<std::mutex> lk(g_compile_m);
-        g_compile_cv.wait_for(lk, std::chrono::microseconds((int64_t)((budgetMs - spent) * 1000)), [&] { return !pending(); });
+        g_compile_cv.wait_for(lk, std::chrono::seconds(g_slow_pipelines.on() ? 10 : 2),
+                              [&] { return st.load(std::memory_order_acquire) != CS_PENDING; });
     }
-    spent += now_ms() - t0;
+    g_waited_ms += now_ms() - t0;
+    g_waited_n++;
     return st.load(std::memory_order_acquire) == CS_READY;
 }
 
-static bool draw_early() { return g_wait_whole && !g_building_ahead && !g_sync_shaders && g_slow_pipelines.on() && rec::enabled(); }
+static bool draw_early() { return !g_building_ahead && !g_sync_shaders && g_slow_pipelines.on() && rec::enabled(); }
 static bool unfinished(const Module* m) { return m->state.load(std::memory_order_acquire) == CS_PENDING; }
 static void needed_now(bool& ahead, const void* what) {
     if (!ahead || g_building_ahead || g_cache_replaying) return;
@@ -4271,7 +4251,6 @@ uint64_t g_draws_left_out = 0;
 static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no-fetch-shader", "shader-failed", "no-target",
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
                                            "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow", "effect-off"};
-// draws left out so far because their shader or pipeline was still compiling (the benchmark)
 
 void report_skips() {
     char buf[512];
@@ -4279,19 +4258,12 @@ void report_skips() {
     for (int i = 0; i < SK_COUNT; i++)
         if (g_skip[i]) n += snprintf(buf + n, sizeof buf - n, " %s=%llu", kSkipNames[i], (unsigned long long)g_skip[i]);
     if (n) LOG("[gfx] skipped draws:%s", buf);
-    if (g_waited_n[0] + g_waited_n[1] + g_waited_n[2])
-        LOG("[gfx] waited for compiles (policy %d): recent targets %llu draws %.0f ms, intermittent %llu draws %.0f ms, "
-            "new targets %llu draws %.0f ms", g_wait_policy, (unsigned long long)g_waited_n[0], g_waited_ms[0],
-            (unsigned long long)g_waited_n[1], g_waited_ms[1], (unsigned long long)g_waited_n[2], g_waited_ms[2]);
+    if (g_waited_n) LOG("[gfx] waited for compiles: %llu draws %.0f ms", (unsigned long long)g_waited_n, g_waited_ms);
     if (g_slow_pipelines.on()) {
         std::lock_guard<std::mutex> lk(g_recording_waited_m);
         LOG("[gfx] slow pipelines: new ones take %.0f ms; the recording waited for %llu of them, %.0f ms; %zu not made twice",
             g_slow_pipelines.average(), (unsigned long long)g_recording_waited_n, g_recording_waited_ms, g_pipelines_shared);
     }
-    if (g_bg_exact[kBgFirstFrame] || g_bg_exact[kBgReadBack] || g_bg_exact[kBgCopied])
-        LOG("[gfx] exact waits (background classify): first-frame %llu, readback/peek %llu, copied %llu",
-            (unsigned long long)g_bg_exact[kBgFirstFrame], (unsigned long long)g_bg_exact[kBgReadBack],
-            (unsigned long long)g_bg_exact[kBgCopied]);
     LOG("[gfx] %zu shaders (%zu distinct modules, %zu SPIR-V from disk, %zu freed, %zu made again), %zu pipelines; ms decompile "
         "%.0f, spirv %.0f, pipeline %.0f",
         g_shaders.size(), g_modules.size(), g_spv_disk_hits.load(), g_modules_freed, g_modules_remade, g_pipelines.size(), g_t_decompile,
@@ -5444,9 +5416,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         for (int i = 1; i < 8 && !off_tv_drawn(); i++) alone = alone && !colors[i];
         if (alone && ps->mod && g_slow_pipelines.on() && unfinished(ps->mod)) {
             needed_now(ps->mod->ahead, ps->mod);
-            g_wait_whole = true;
             wait_compiled(ps->mod->state);
-            g_wait_whole = false;
         }
         CovModule cm = alone && ps->mod ? coverage_module(ps->mod) : CovModule{VK_NULL_HANDLE, 0};
         if (cm.module && !colors[cm.location] && g_cov.img.width == w && g_cov.img.height == h && colors[0]->fmt.kind == FormatInfo::FLOAT) {
@@ -5466,48 +5436,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const uint32_t depthControl = regs[REGADDR::DB_DEPTH_CONTROL];
     const bool writesDepth =
         depth && !borrowedDepth && depth->addr && ((depthControl & 4) || ((depthControl & 1) && depth->fmt.stencil));
-    bool everyFrame = true;
-    int kind = 0;
-    auto preview = [&](Surface* s) {
-        if (!s || !s->addr) return;
-        int k = s->lastDrawFrame == ~0ull || (s->lastDrawFrame == R.frame && s->firstDrawFrame)
-                    ? 2
-                    : s->lastDrawFrame == R.frame || s->lastDrawFrame + 1 == R.frame ? 0 : 1;
-        uint32_t streak = s->lastDrawFrame == R.frame ? s->drawStreak : k == 0 ? s->drawStreak + 1 : 1;
-        if (streak < 3) everyFrame = false;
-        if (k == 2) kind = 2; else if (streak == 1) kind = std::max(kind, 1);
-    };
-    BgTargetFacts colorFacts[8];
-    int colorFactsN = 0;
-    for (int i = 0; i < 8; i++) {
-        if (!writes_color(i)) continue;
-        preview(colors[i]);
-        colorFacts[colorFactsN++] = bg_tracker().facts(colors[i]->addr, R.frame);
-    }
-    BgTargetFacts depthFacts;
-    if (writesDepth) {
-        preview(depth);
-        depthFacts = bg_tracker().facts(depth->addr, R.frame);
-        if (depth->addr == R.mainDepthAddr) depthFacts.peeked = true;
-    }
-    static const bool bgShadersOn = [] { const char* e = getenv("PAINTSPLASH_BG_SHADERS"); return e && strcmp(e, "fast") == 0; }();
-    static const bool bgShadersLegacy = [] { const char* e = getenv("PAINTSPLASH_BG_SHADERS"); return e && strcmp(e, "0") == 0; }();
-    BgVerdict verdict =
-        bgShadersOn ? bg_classify(colorFacts, colorFactsN, writesDepth ? &depthFacts : nullptr) : bgShadersLegacy ? kBgSkippable : kBgOff;
-    const bool compilePending = shader_state(vs) != CS_READY || shader_state(ps) != CS_READY;
-    if (verdict != kBgSkippable && compilePending) g_bg_exact[verdict]++;
-    struct WaitScope { ~WaitScope() { g_wait_whole = false; } } waitScope;
-    g_wait_kind = kind;
-    g_wait_whole = verdict != kBgSkippable || (g_wait_policy == 1 ? !everyFrame : g_wait_policy == 2 ? kind == 2 : false);
-    auto mark_left_out = [&] {
-        g_draws_left_out++;
-        for (int i = 0; i < 8; i++)
-            if (writes_color(i) && colors[i]->addr) bg_tracker().left_out(colors[i]->addr, R.frame);
-        if (writesDepth && depth->addr) bg_tracker().left_out(depth->addr, R.frame);
-    };
     if (!module_usable(vs) || !module_usable(ps)) {
-        mark_left_out();
-        g_wait_whole = false;
+        g_draws_left_out++;
         g_skip[SK_COMPILING]++;
         return;
     }
@@ -5585,9 +5515,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         st.pass.color[covSlot] = 0;
         pipe = get_pipeline(regs, vs, ps, fs, fsKey, st);
     }
-    g_wait_whole = false;
     if (!pipe) {
-        mark_left_out();
+        g_draws_left_out++;
         g_skip[SK_PIPE_COMPILING]++;
         return;
     }
@@ -5644,18 +5573,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     g_slow_draws++;
     // a new command buffer since the indices were uploaded (render pass changes): upload them again
     if (indices.n && R.cmdSerial != indicesSerial) draw_indices(prim, count, indexType, indexAddr, indices);
-    auto mark_drawn_one = [&](Surface* s) {
-        bg_tracker().drawn(s->addr, R.frame);
-        if (s->lastDrawFrame != R.frame) {
-            int k = s->lastDrawFrame == ~0ull ? 2 : s->lastDrawFrame + 1 == R.frame ? 0 : 1;
-            s->drawStreak = k == 0 ? s->drawStreak + 1 : 1;
-            s->lastDrawFrame = R.frame;
-            s->firstDrawFrame = k == 2;
-        }
-    };
     for (int i = 0; i < 8; i++)
-        if (writes_color(i)) mark_drawn_one(colors[i]);
-    if (writesDepth) mark_drawn_one(depth);
+        if (writes_color(i)) colors[i]->lastDrawFrame = R.frame;
+    if (writesDepth) depth->lastDrawFrame = R.frame;
     record_draw(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices);
 }
 

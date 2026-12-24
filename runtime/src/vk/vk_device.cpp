@@ -42,7 +42,6 @@
 #include "vk_window.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
 #include "vk_background_checkpoint.h"
-#include "vk_background_classify.h"
 #include "vk_compile_journal.h"
 #include "vk_spirv_cache.h"
 #include "vk_vsync.h"
