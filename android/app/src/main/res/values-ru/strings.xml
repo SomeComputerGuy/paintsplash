@@ -27,10 +27,10 @@
     <string name="gpu_driver_system">Системный драйвер</string>
     <string name="gpu_driver_system_hint">Драйвер, который шёл с устройством</string>
     <string name="gpu_driver_use">Использовать</string>
-    <string name="fps_native">%1$d нативно</string>
-    <string name="fps_builtin">Встроенный %1$d (%2$dx %3$d)</string>
+    <string name="fps_native">Нативно %1$d</string>
+    <string name="fps_builtin">Интерполяция %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">Нативно: игра сама рисует каждый кадр. Встроенный и Lossless (ваш Lossless.dll) добавляют сгенерированные кадры. Если 60 нативно не держится, игра какое-то время идёт в 30</string>
+    <string name="opt_interp_hint">Нативно: игра сама рисует каждый кадр. Интерполяция и Lossless (ваш Lossless.dll): промежуточные кадры вычисляются. Если «Нативно 60» не держится, возвращается 30</string>
     <string name="opt_aniso">Чёткие текстуры под углом</string>
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
     <string name="opt_bloom">Сила блуминга</string>
@@ -73,7 +73,7 @@
     <string name="cs_offer_later">Позже</string>
     <string name="cs_offer_yes">Настроить</string>
     <string name="cs_profile_title">Профиль устройства</string>
-    <string name="cs_profile_text">Это устройство — AYN Thor. Включить профиль AYN Thor? Он задаёт сделанные для него настройки графики, частоты кадров и экранов («Расширить» на нижнем экране, встроенные 60 кадр/с). Изменить можно позже в разделе Графика > Профиль.</string>
+    <string name="cs_profile_text">Это устройство — AYN Thor. Включить профиль AYN Thor? Он задаёт сделанные для него настройки графики, частоты кадров и экранов («Расширить» на нижнем экране, 60 кадр/с с интерполяцией). Изменить можно позже в разделе Графика > Профиль.</string>
     <string name="cs_profile_use">Включить AYN Thor</string>
     <string name="cs_profile_keep">Оставить мои настройки</string>
     <string name="cs_face_text">Как должны работать четыре кнопки справа?\n\nПо расположению: как на GamePad от Wii U — нижняя кнопка это B на Wii U, правая — A.\n\nПо буквам: A геймпада — это A в игре, B — B, X — X, Y — Y.</string>
@@ -275,7 +275,7 @@
     <string name="state_not_saved">%1$s: не сохранено, игра была занята. Повторите чуть позже.</string>
     <string name="state_not_written">%1$s: не сохранено. Достаточно ли свободного места?</string>
     <string name="game_not_saved">Игра не сохранена. Проверьте свободное место и сохранитесь ещё раз.</string>
-    <string name="native_60_failed">Устройство не держит здесь 60 нативно. Игра снова идёт в 30. Может помочь более низкое разрешение.</string>
+    <string name="native_60_failed">Устройство не держит здесь «Нативно 60». Игра снова идёт в 30. Может помочь более низкое разрешение.</string>
     <string name="state_not_loaded">%1$s: не удалось загрузить</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

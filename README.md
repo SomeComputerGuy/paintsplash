@@ -74,7 +74,7 @@ built and tested the app on macOS 26 without the game; the game itself has not b
 - Foldables: after unfolding, the lower picture can stay covered until Mario can walk again. If you
   unfold during a battle, one picture stays until the battle ends. The title shows a dark patch at
   the left edge of the lower picture.
-- Built-in frame generation: when Mario turns around, single pictures can show a thin strip beside
+- Interpolated 60 and 120: when Mario turns around, single pictures can show a thin strip beside
   him, or he is missing for one picture.
 
 ### Recommended settings (AYN Thor)
@@ -84,7 +84,7 @@ Graphics > Profile > AYN Thor sets these. It is the default for a new installati
 - Rendering resolution: 1080p
 - GamePad rendering resolution: Automatic
 - Dynamic resolution: Off
-- Frame rate: Built-in 60 (2x 30)
+- Frame rate: Interpolated 60 (2x 30)
 - Bottom screen shape: Extend, with Level map on
 - Cutouts on the top display: On
 
@@ -133,7 +133,7 @@ Checked on the AYN Thor:
 
 - The game plays, from first setup into gameplay.
 - Rendering at 1080p and 1440p.
-- 60 and 120 pictures a second with built-in frame generation, and with Lossless frame generation.
+- 60 and 120 pictures a second with our own interpolation, and with Lossless frame generation.
 - Single-screen mode, cutouts on the top display and the shops.
 - Save states made by this version.
 - GPU drivers: the Qualcomm system driver, the bundled Turnip driver and a Turnip driver installed
@@ -156,7 +156,7 @@ Not tested yet:
   phones with a Mali or Xclipse graphics chip.
 - The v0.3.1 fixes in the bundled Turnip driver for coloured lines or stripes on newer Snapdragon
   phones, such as the Galaxy S25+ and S23. Nobody has confirmed them on such a phone yet.
-- Built-in frame generation with one display on a real phone.
+- Interpolated 60 and 120 with one display on a real phone.
 - Both pictures at once on a real Samsung foldable or tablet.
 - A real TV. TV over USB-C has only run with simulated displays.
 - The `x86_64` APK on a real device. It runs on the system's GPU driver: it has no Turnip driver and
@@ -194,7 +194,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Frame rate
 
 - [ ] 60 native, off by default: the game itself draws 60 pictures a second. It needs a fast device; when 60 is not held, the game goes on at 30 for a while
-- [x] Built-in frame generation, 60 or 120 pictures a second: the camera and Mario move smoothly, other characters at 30
+- [x] Interpolated 60 or 120 pictures a second: the camera and Mario move smoothly, other characters at 30
 - [x] LSFG frame generation with your own `Lossless.dll`
 - [ ] Smooth motion for the other characters too
 
@@ -274,7 +274,7 @@ Paint Splash is licensed under the Mozilla Public License 2.0 (see `LICENSE`). I
 
 - [ZeldaWWHDRecomp](https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp) (MPL-2.0): the recompiler, the runtime and the renderer started from this project.
 - [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port this app started from.
-- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the built-in frame generation started from this project, and several renderer and GPU driver fixes.
+- [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the interpolation started from this project, and several renderer and GPU driver fixes.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver, built from commit 7f2a03c1b5 by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT): two tell it how newer Qualcomm chips store the picture, one stops an error the graphics chip reports for every picture on Adreno 7xx. Its notices are in `runtime/third_party/mesa-turnip/LICENSE`.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.

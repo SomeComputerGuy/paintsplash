@@ -27,10 +27,10 @@
     <string name="gpu_driver_system">システムドライバー</string>
     <string name="gpu_driver_system_hint">端末に標準で入っているドライバー</string>
     <string name="gpu_driver_use">使う</string>
-    <string name="fps_native">%1$d ネイティブ</string>
-    <string name="fps_builtin">内蔵 %1$d (%2$dx %3$d)</string>
+    <string name="fps_native">ネイティブ %1$d</string>
+    <string name="fps_builtin">補間 %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">「ネイティブ」はゲームが全フレームを描きます。「内蔵」と「Lossless」（Lossless.dll）は生成したフレームを補います。「60 ネイティブ」を保てないときは、しばらく30で動きます。</string>
+    <string name="opt_interp_hint">「ネイティブ」はゲームが全フレームを描きます。「補間」と「Lossless」（Lossless.dll）は間のフレームを計算して補います。「ネイティブ 60」を保てないときは、30に戻ります。</string>
     <string name="opt_aniso">ななめ面のくっきり表示</string>
     <string name="opt_aniso_hint">ななめから見た床や壁の模様もくっきり表示します。</string>
     <string name="opt_bloom">光の広がり</string>
@@ -73,7 +73,7 @@
     <string name="cs_offer_later">あとで</string>
     <string name="cs_offer_yes">設定する</string>
     <string name="cs_profile_title">端末プロファイル</string>
-    <string name="cs_profile_text">AYN Thorを検出しました。専用プロファイルを使いますか？下画面を「広げる」、フレームレートを「60 fps（内蔵）」など、この端末に合わせた設定になります。あとから「グラフィック › プロファイル」で変えられます。</string>
+    <string name="cs_profile_text">AYN Thorを検出しました。専用プロファイルを使いますか？下画面を「広げる」、フレームレートを「60 fps（補間）」など、この端末に合わせた設定になります。あとから「グラフィック › プロファイル」で変えられます。</string>
     <string name="cs_profile_use">AYN Thorを使う</string>
     <string name="cs_profile_keep">今の設定のまま</string>
     <string name="cs_face_text">右側の4つのボタンの押し方を選んでください。\n\n位置で合わせる：Wii U GamePadと同じ配置（下がB、右がA）\n\n文字で合わせる：ボタンに書かれたA・B・X・Yの通り</string>
@@ -284,7 +284,7 @@
     <string name="state_not_saved">%1$s：ゲームの処理中のため保存できませんでした。少し待ってやり直してください。</string>
     <string name="state_not_written">%1$s：保存できませんでした。空き容量を確認してください。</string>
     <string name="game_not_saved">セーブできませんでした。空き容量を確認して、もう一度セーブしてください。</string>
-    <string name="native_60_failed">この端末では「60 ネイティブ」を保てないため、30に戻しました。解像度を下げると改善することがあります。</string>
+    <string name="native_60_failed">この端末では「ネイティブ 60」を保てないため、30に戻しました。解像度を下げると改善することがあります。</string>
     <string name="state_not_loaded">%1$s：読み込めませんでした</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

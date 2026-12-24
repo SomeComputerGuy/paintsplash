@@ -24,10 +24,10 @@
     <string name="gpu_driver_system">Systeemdriver</string>
     <string name="gpu_driver_system_hint">De driver die bij het apparaat werd geleverd</string>
     <string name="gpu_driver_use">Gebruiken</string>
-    <string name="fps_native">%1$d native</string>
-    <string name="fps_builtin">Ingebouwd %1$d (%2$dx %3$d)</string>
+    <string name="fps_native">Native %1$d</string>
+    <string name="fps_builtin">Geïnterpoleerd %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">Native: het spel tekent elk beeld zelf. Ingebouwd en Lossless (je Lossless.dll) voegen gegenereerde beelden toe. Als 60 native niet wordt gehaald, draait het een tijdje op 30</string>
+    <string name="opt_interp_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend. Als Native 60 niet wordt gehaald, gaat het terug naar 30</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_bloom">Bloomsterkte</string>
@@ -69,7 +69,7 @@
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Instellen</string>
     <string name="cs_profile_title">Apparaatprofiel</string>
-    <string name="cs_profile_text">Dit apparaat is een AYN Thor. Het profiel AYN Thor gebruiken? Het zet de instellingen voor graphics, framerate en schermen die ervoor gemaakt zijn (Uitbreiden op het onderste scherm, 60 fps ingebouwd). Later te wijzigen bij Graphics > Profiel.</string>
+    <string name="cs_profile_text">Dit apparaat is een AYN Thor. Het profiel AYN Thor gebruiken? Het zet de instellingen voor graphics, framerate en schermen die ervoor gemaakt zijn (Uitbreiden op het onderste scherm, 60 fps geïnterpoleerd). Later te wijzigen bij Graphics > Profiel.</string>
     <string name="cs_profile_use">AYN Thor gebruiken</string>
     <string name="cs_profile_keep">Mijn instellingen houden</string>
     <string name="cs_face_text">Hoe moeten de vier knoppen rechts werken?\n\nOp positie: zoals op de Wii U GamePad. De onderste is de B van de Wii U, de rechter de A.\n\nOp letters: de A van je controller is de A van het spel, B is B, X is X en Y is Y.</string>
@@ -285,7 +285,7 @@
     <string name="state_not_saved">%1$s: niet opgeslagen, het spel was bezig. Probeer het zo opnieuw.</string>
     <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
     <string name="game_not_saved">Je spel is niet opgeslagen. Controleer de vrije ruimte en sla opnieuw op.</string>
-    <string name="native_60_failed">Dit apparaat haalt 60 native hier niet. Het spel draait weer op 30. Een lagere resolutie kan helpen.</string>
+    <string name="native_60_failed">Dit apparaat haalt Native 60 hier niet. Het spel draait weer op 30. Een lagere resolutie kan helpen.</string>
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

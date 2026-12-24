@@ -27,10 +27,10 @@
     <string name="gpu_driver_system">Systemtreiber</string>
     <string name="gpu_driver_system_hint">Der Treiber, der mit dem Gerät kam</string>
     <string name="gpu_driver_use">Verwenden</string>
-    <string name="fps_native">%1$d nativ</string>
-    <string name="fps_builtin">Integriert %1$d (%2$dx %3$d)</string>
+    <string name="fps_native">Nativ %1$d</string>
+    <string name="fps_builtin">Interpoliert %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">Nativ: Das Spiel zeichnet jedes Bild selbst. Integriert und Lossless (deine Lossless.dll) fügen generierte hinzu. Werden 60 nativ nicht gehalten, läuft es eine Weile mit 30</string>
+    <string name="opt_interp_hint">Nativ: Das Spiel zeichnet jedes Bild selbst. Interpoliert und Lossless (deine Lossless.dll): Zwischenbilder werden berechnet. Wird Nativ 60 nicht gehalten, geht es zurück auf 30</string>
     <string name="opt_aniso">Schärfere schräge Texturen</string>
     <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
     <string name="opt_bloom">Bloom-Stärke</string>
@@ -73,7 +73,7 @@
     <string name="cs_offer_later">Später</string>
     <string name="cs_offer_yes">Einrichten</string>
     <string name="cs_profile_title">Geräteprofil</string>
-    <string name="cs_profile_text">Dieses Gerät ist ein AYN Thor. Das Profil AYN Thor verwenden? Es setzt die dafür gemachten Grafik-, Bildraten- und Bildschirmeinstellungen (Erweitern auf dem unteren Bildschirm, 60 fps eingebaut). Später änderbar unter Grafik > Profil.</string>
+    <string name="cs_profile_text">Dieses Gerät ist ein AYN Thor. Das Profil AYN Thor verwenden? Es setzt die dafür gemachten Grafik-, Bildraten- und Bildschirmeinstellungen (Erweitern auf dem unteren Bildschirm, 60 fps interpoliert). Später änderbar unter Grafik > Profil.</string>
     <string name="cs_profile_use">AYN Thor verwenden</string>
     <string name="cs_profile_keep">Meine Einstellungen behalten</string>
     <string name="cs_face_text">Wie sollen die vier Tasten rechts belegt sein?\n\nNach Lage: wie auf dem Wii U GamePad. Die untere ist das B der Wii U, die rechte das A.\n\nNach Buchstaben: A deines Controllers ist das A des Spiels, B ist B, X ist X und Y ist Y.</string>
@@ -289,7 +289,7 @@
     <string name="state_not_saved">%1$s: nicht gespeichert, das Spiel war beschäftigt. Versuch es gleich noch einmal.</string>
     <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
     <string name="game_not_saved">Dein Spiel wurde nicht gespeichert. Prüfe den freien Speicherplatz und speichere noch einmal.</string>
-    <string name="native_60_failed">Dieses Gerät hält 60 nativ hier nicht. Das Spiel läuft wieder mit 30. Eine niedrigere Auflösung kann helfen.</string>
+    <string name="native_60_failed">Dieses Gerät hält Nativ 60 hier nicht. Das Spiel läuft wieder mit 30. Eine niedrigere Auflösung kann helfen.</string>
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

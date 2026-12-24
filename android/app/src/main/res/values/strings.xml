@@ -28,10 +28,10 @@
     <string name="gpu_driver_system">System driver</string>
     <string name="gpu_driver_system_hint">The driver that came with the device</string>
     <string name="gpu_driver_use">Use</string>
-    <string name="fps_native">%1$d native</string>
-    <string name="fps_builtin">Built-in %1$d (%2$dx %3$d)</string>
+    <string name="fps_native">Native %1$d</string>
+    <string name="fps_builtin">Interpolated %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">Native: the game draws every picture itself. Built-in and Lossless (your Lossless.dll) add generated ones. If 60 native is not held, it runs at 30 for a while</string>
+    <string name="opt_interp_hint">Native: the game draws every picture itself. Interpolated and Lossless (your Lossless.dll): pictures are calculated in between. If Native 60 cannot be held, it goes back to 30</string>
     <string name="opt_aniso">Sharper textures at an angle</string>
     <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
     <string name="opt_bloom">Bloom strength</string>
@@ -74,7 +74,7 @@
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Set up</string>
     <string name="cs_profile_title">Device profile</string>
-    <string name="cs_profile_text">This device is an AYN Thor. Use the AYN Thor profile? It sets the graphics, frame rate and display settings made for it (Extend on the bottom display, 60 fps built-in). You can change it later at Graphics > Profile.</string>
+    <string name="cs_profile_text">This device is an AYN Thor. Use the AYN Thor profile? It sets the graphics, frame rate and display settings made for it (Extend on the bottom display, 60 fps interpolated). You can change it later at Graphics > Profile.</string>
     <string name="cs_profile_use">Use AYN Thor</string>
     <string name="cs_profile_keep">Keep my settings</string>
     <string name="profile_ayn_thor" translatable="false">AYN Thor</string>
@@ -275,7 +275,7 @@
     <string name="state_not_saved">%1$s: not saved, the game was busy. Try again in a moment.</string>
     <string name="state_not_written">%1$s: not saved. Is there enough free space?</string>
     <string name="game_not_saved">Your game was not saved. Check the free storage, then save again.</string>
-    <string name="native_60_failed">This device cannot hold 60 native here. The game is back to 30. A lower resolution may help.</string>
+    <string name="native_60_failed">This device cannot hold Native 60 here. The game is back to 30. A lower resolution may help.</string>
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
