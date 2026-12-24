@@ -497,6 +497,9 @@ void init(const std::string& gameDir) {
     std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
     gpack::Module m = gpack::module_info(rpx);
     uint32_t cave = kCodeCave;
+    if (rpx.size() >= 0x1C)
+        if (const gameid::Build* build = gameid::by_entry(gameid::entry_of((const char*)rpx.data())))
+            release::select_id(gameid::dump_release(build->releaseId, gameid::title_id(gameDir)));
     auto builtin = [&](const char* file, const char* text, const char* what) {
         if (m.crc != 0x7467d6cf && m.crc != 0xca6b9a52) return false;
         std::vector<std::pair<std::string, std::string>> patches{{file, text}};
