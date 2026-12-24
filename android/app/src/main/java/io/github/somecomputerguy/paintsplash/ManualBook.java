@@ -1,6 +1,7 @@
 package io.github.somecomputerguy.paintsplash;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -62,13 +63,20 @@ final class ManualBook {
         return new String(b, at, end - at, StandardCharsets.UTF_8);
     }
 
+    private static byte[] read(ZipInputStream z, int most) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] part = new byte[1 << 16];
+        for (int n; out.size() < most && (n = z.read(part, 0, Math.min(part.length, most - out.size()))) > 0;) out.write(part, 0, n);
+        return out.toByteArray();
+    }
+
     private static ManualBook unpack(byte[] epub) throws IOException {
         ManualBook book = new ManualBook();
         int room = MAX_BOOK;
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(epub))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null;) {
                 if (e.isDirectory()) continue;
-                byte[] b = z.readNBytes(room + 1);
+                byte[] b = read(z, room + 1);
                 if (b.length > room) throw new IOException("the book is too large");
                 room -= b.length;
                 book.files.put(e.getName(), b);
