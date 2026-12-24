@@ -386,7 +386,7 @@
     <string name="backup_scanning">セーブを探しています…</string>
     <string name="backup_exporting">バックアップ中…</string>
     <string name="backup_exported">バックアップを保存しました：「%1$s」</string>
-    <string name="backup_import_how">このアプリで作ったバックアップ（Paint Splashで始まる.zip）を選んでください。</string>
+    <string name="backup_import_how">このアプリで作ったバックアップ（PaintSplash-で始まる.zip）を選んでください。</string>
     <string name="backup_import_more">セーブデータ（data00.bin、pr.bin）や途中セーブ（slot1–5.binと.png）のファイルも使えます。1つ目を長押しし、ほかをタップしてまとめて選びます。表示されない場合はDownloadフォルダへ直接置き、選択画面で「ダウンロード」を開いてください。</string>
     <string name="backup_choose_files">ファイルを選ぶ</string>
     <string name="backup_picked_files">選んだファイル</string>

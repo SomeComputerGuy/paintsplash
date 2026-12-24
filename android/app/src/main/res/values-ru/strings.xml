@@ -377,7 +377,7 @@
     <string name="backup_scanning">Поиск сохранений...</string>
     <string name="backup_exporting">Создание копии...</string>
     <string name="backup_exported">Копия сохранена: «%1$s»</string>
-    <string name="backup_import_how">Выберите резервную копию, сделанную здесь (Paint Splash...zip).</string>
+    <string name="backup_import_how">Выберите резервную копию, сделанную здесь (PaintSplash-...zip).</string>
     <string name="backup_import_more">Подойдут и отдельные файлы: файлы сохранения игры (data00.bin, pr.bin) или slot1–5.bin и .png слотов. Выбирайте их вместе: долгое нажатие на первый, затем коснитесь остальных. Если выбор файлов их не показывает, положите файлы прямо в Download и откройте там «Загрузки».</string>
     <string name="backup_choose_files">Выбрать файлы</string>
     <string name="backup_picked_files">выбранные файлы</string>

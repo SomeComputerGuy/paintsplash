@@ -48,7 +48,7 @@
     <string name="pc_keys_press">Press the key for %1$s (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
     <string name="pc_drop_file">The file chooser could not be opened. Drop the file on this window instead.</string>
     <string name="pc_not_deleted">Some files could not be deleted. Try it again.</string>
-    <string name="backup_import_how">Choose a backup (Paint Splash...zip) made here or by Paint Splash on Android, or drop it on this window. Single files work too: those of a game save (data00.bin, pr.bin), also from Cemu, or slot1–5.bin and .png of save states. Choose them together.</string>
+    <string name="backup_import_how">Choose a backup (PaintSplash-...zip) made here or by Paint Splash on Android, or drop it on this window. Single files work too: those of a game save (data00.bin, pr.bin), also from Cemu, or slot1–5.bin and .png of save states. Choose them together.</string>
     <string name="opt_remove_game_hint">Deletes what Paint Splash made from your game and frees that space. Your game save stays, and you can set up the game again.</string>
     <string name="remove_game_text">This deletes what Paint Splash made from your game: the copied game files, the prepared game code, your save states and the menu art and fonts taken from the game.\n\nYour own archive or game folder isn\'t touched. Also kept: your game save, backups, settings, mod packs and the shader cache.\n\nThe game stops and the setup opens, where you can set up the game again.</string>
     <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Change its number to move a pack.</string>

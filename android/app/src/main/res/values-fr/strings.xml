@@ -391,7 +391,7 @@
     <string name="backup_scanning">Recherche des sauvegardes...</string>
     <string name="backup_exporting">Sauvegarde...</string>
     <string name="backup_exported">Sauvegarde enregistrée : « %1$s »</string>
-    <string name="backup_import_how">Choisissez une sauvegarde créée ici (Paint Splash...zip).</string>
+    <string name="backup_import_how">Choisissez une sauvegarde créée ici (PaintSplash-...zip).</string>
     <string name="backup_import_more">Des fichiers seuls conviennent aussi : ceux d\'une sauvegarde du jeu (data00.bin, pr.bin), ou slot1–5.bin et .png des états. Choisissez-les ensemble : appui long sur le premier, puis touchez les autres. Si le sélecteur ne les montre pas, placez les fichiers directement dans Download et ouvrez Téléchargements.</string>
     <string name="backup_choose_files">Choisir des fichiers</string>
     <string name="backup_picked_files">les fichiers choisis</string>

@@ -378,7 +378,7 @@
     <string name="backup_scanning">Looking for saves...</string>
     <string name="backup_exporting">Backing up...</string>
     <string name="backup_exported">Backup saved: \"%1$s\"</string>
-    <string name="backup_import_how">Choose a backup made here (Paint Splash...zip).</string>
+    <string name="backup_import_how">Choose a backup made here (PaintSplash-...zip).</string>
     <string name="backup_import_more">Single files work too: those of a game save (data00.bin, pr.bin), or slot1–5.bin and .png of save states. Pick them together: long-press the first, then tap the others. If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
     <string name="backup_choose_files">Choose files</string>
     <string name="backup_picked_files">the files picked</string>
