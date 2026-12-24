@@ -20,25 +20,6 @@
 namespace gfx::rp {
 namespace {
 
-#define RP_CUBIC R"glsl(
-vec3 cubic(sampler2D tex, vec2 uv, float sharp) {
- ivec2 sz = textureSize(tex, 0);
- vec2 size = vec2(sz), tc = floor(uv * size - 0.5) + 0.5, f = uv * size - tc;
- vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
- vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
- vec2 t0 = (tc - 1.0) / size, t3 = (tc + 2.0) / size, t12 = (tc + w2 / w12) / size;
- float a = w12.x * w0.y, b = w0.x * w12.y, m = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
- vec3 c = (textureLod(tex, vec2(t12.x, t0.y), 0.0).rgb * a + textureLod(tex, vec2(t0.x, t12.y), 0.0).rgb * b +
-           textureLod(tex, t12, 0.0).rgb * m + textureLod(tex, vec2(t3.x, t12.y), 0.0).rgb * d +
-           textureLod(tex, vec2(t12.x, t3.y), 0.0).rgb * e) / (a + b + m + d + e);
- ivec2 i = clamp(ivec2(tc - 0.5), ivec2(0), sz - 2);
- vec3 p0 = texelFetch(tex, i, 0).rgb, p1 = texelFetch(tex, i + ivec2(1, 0), 0).rgb;
- vec3 p2 = texelFetch(tex, i + ivec2(0, 1), 0).rgb, p3 = texelFetch(tex, i + ivec2(1, 1), 0).rgb;
- c += sharp * (c - mix(mix(p0, p1, f.x), mix(p2, p3, f.x), f.y));
- return clamp(c, min(min(p0, p1), min(p2, p3)), max(max(p0, p1), max(p2, p3)));
-}
-)glsl"
-
 const char* kVertex = R"glsl(#version 450
 layout(location=0) out vec2 uv;
 void main() {
@@ -241,12 +222,20 @@ void main() {
 const char* kFree = RP_PLAIN RP_FREE;
 const char* kFreeShaded = RP_SHADED RP_FREE;
 
-#define RP_LOOK RP_CUBIC R"glsl(
-vec3 look(sampler2D img, vec2 q, float how) {
+#define RP_LOOK R"glsl(
+vec3 look(sampler2D img, vec2 q, vec4 size, float how) {
  if (how > 1.5) return textureLod(img, q, 0.0).rgb;
- vec2 f = fract(q * vec2(textureSize(img, 0)) - 0.5);
- f = 4.0 * f * (1.0 - f);
- return cubic(img, q, how > 0.0 ? how : max(f.x, f.y));
+ vec2 at = q * size.xy - 0.5, tc = floor(at), f = at - tc, r = 1.0 - f;
+ vec2 w0 = -0.5 * f * r * r, w3 = -0.5 * r * f * f, w12 = 1.0 - w0 - w3, m = f * (0.5 + f * (2.0 - 1.5 * f)) / w12;
+ vec2 t0 = (tc - 0.5) * size.zw, t3 = (tc + 2.5) * size.zw, t12 = (tc + 0.5 + m) * size.zw, mid = (tc + 1.0) * size.zw, g = 4.0 * f * r;
+ vec4 red = textureGather(img, mid, 0), green = textureGather(img, mid, 1), blue = textureGather(img, mid, 2);
+ float sharp = how > 0.0 ? how : max(g.x, g.y), all = (1.0 + sharp) / (w12.x + w12.y - w12.x * w12.y);
+ vec4 k = vec4(vec2(1.0 - m.x, m.x) * m.y, vec2(m.x, 1.0 - m.x) * (1.0 - m.y)) * (w12.x * w12.y * all) - vec4(vec2(r.x, f.x) * f.y, vec2(f.x, r.x) * r.y) * sharp;
+ vec3 c = textureLod(img, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y * all) + textureLod(img, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y * all) +
+          textureLod(img, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y * all) + textureLod(img, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y * all) + vec3(dot(red, k), dot(green, k), dot(blue, k));
+ vec3 low = vec3(min(min(red.x, red.y), min(red.z, red.w)), min(min(green.x, green.y), min(green.z, green.w)), min(min(blue.x, blue.y), min(blue.z, blue.w)));
+ vec3 high = vec3(max(max(red.x, red.y), max(red.z, red.w)), max(max(green.x, green.y), max(green.z, green.w)), max(max(blue.x, blue.y), max(blue.z, blue.w)));
+ return clamp(c, low, high);
 }
 )glsl"
 
@@ -258,26 +247,30 @@ layout(set=0,binding=3) uniform sampler2D nearImg;
 layout(set=0,binding=4) uniform sampler2D tileImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; vec4 inside; vec4 which; } p;
-vec2 moved(vec2 q, float w) {
- vec3 P = vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) - vec3(p.r0.w, p.r1.w, p.t.z) * w;
- vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + cross(p.r0.xyz, p.r1.xyz) * P.z;
- return g.z > -1e-3 ? q : vec2(g.x / p.t.x, -g.y / p.t.y) / -g.z * 0.5 + 0.5;
+layout(push_constant) uniform P { vec4 x; vec4 y; vec4 z; vec4 rect; vec4 inside; vec4 which; vec4 size; } p;
+bool tint = p.which.w > 7.5, srgb = mod(p.which.w, 8.0) > 3.5;
+float how = mod(p.which.w, 4.0);
+vec3 seen_from(vec2 q) { return vec3(p.x.x, p.y.x, p.z.x) * q.x + (vec3(p.x.y, p.y.y, p.z.y) * q.y + vec3(p.x.z, p.y.z, p.z.z)); }
+vec2 moved(vec2 q, vec3 from, float w) {
+ vec3 g = vec3(p.x.w, p.y.w, p.z.w) * w + from;
+ return g.z > -1e-3 ? q : g.xy / g.z;
 }
 float near(vec2 q) { return abs(textureLod(nearImg, q, 0.0).r); }
 vec2 source(vec2 to, out float w) {
  if (p.which.y > 0.5) { w = near(to); return to; }
- vec2 size = vec2(textureSize(sceneImg, 0));
  float was = textureLod(tileImg, to, 0.0).r;
- vec2 q = to + to - moved(to, was);
+ vec2 q = to + to - moved(to, seen_from(to), was);
  w = near(q);
- q += to - moved(q, w);
+ q += to - moved(q, seen_from(q), w);
  was = w;
  w = near(q);
- vec2 next = q + to - moved(q, w);
+ vec2 next = q + to - moved(q, seen_from(q), w);
  was = w;
  w = near(next);
- vec2 a = moved(next, w), b = moved(next, was), gap = abs(a - b) * size;
+ vec3 from = seen_from(next);
+ vec2 a = moved(next, from, w);
+ if (w == was) return next + to - a;
+ vec2 b = moved(next, from, was), gap = abs(a - b) * p.size.xy;
  if (max(gap.x, gap.y) > 0.7) {
   next += to - (w > was ? a : b);
   w = min(w, was);
@@ -289,8 +282,8 @@ vec2 source(vec2 to, out float w) {
 
 #define RP_SHOW R"glsl(
 void main() {
- vec2 tv = (uv - p.rect.xy) / p.rect.zw;
- float cov = any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0))) ? 1.0 : textureLod(covImg, tv, 0.0).r;
+ vec2 tv = uv * p.rect.xy + p.rect.zw;
+ float cov = tv != clamp(tv, 0.0, 1.0) ? 1.0 : textureLod(covImg, tv, 0.0).r;
  if (cov > 0.996) { result = textureLod(comp, uv, 0.0); return; }
  vec3 c = scene(tv);
  if (cov >= 0.004) c = clamp(textureLod(comp, uv, 0.0).rgb + (c - still(tv)) * (1.0 - cov), 0.0, 1.0);
@@ -299,9 +292,7 @@ void main() {
 )glsl"
 
 #define RP_GEN_ORDER RP_LOOK RP_ENC RP_GEN R"glsl(
-bool tint = p.t.w > 7.5, srgb = mod(p.t.w, 8.0) > 3.5;
-float how = mod(p.t.w, 4.0);
-vec3 seen(vec2 q) { return p.which.z > 0.5 ? texelFetch(sceneImg, ivec2(q * vec2(textureSize(sceneImg, 0))), 0).rgb : look(sceneImg, q, how); }
+vec3 seen(vec2 q) { return p.which.z > 0.5 ? texelFetch(sceneImg, ivec2(q * p.size.xy), 0).rgb : look(sceneImg, q, p.size, how); }
 )glsl"
 
 const char* kGen = R"glsl(#version 450
@@ -329,22 +320,22 @@ int which = int(p.which.x);
 vec3 scene(vec2 tv) {
  float w;
  vec2 q = source(tv, w);
- ivec2 hi = textureSize(idImg, 0) - 1, c = clamp(ivec2(q * vec2(hi + 1)), ivec2(0), hi);
- bool found = texelFetch(tileImg, min(c / 16, textureSize(tileImg, 0) - 1), 0).g > 0.0;
+ ivec2 c = clamp(ivec2(q * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1);
+ bool found = texelFetch(tileImg, c >> 4, 0).g > 0.0;
  if (found && (texelFetch(idImg, c, 0).g > 0.0 || beside_figure(c, 0.0))) {
   dim(q, which);
   return enc(textureLod(freeImg, q, 0.0).rgb * will, srgb);
  }
  bool edge = found && any(greaterThan(textureGather(idImg, q, 1), vec4(0.0)));
  vec3 at = edge ? texelFetch(sceneImg, c, 0).rgb : seen(q);
- if (dim(edge ? (vec2(c) + 0.5) / vec2(hi + 1) : q, which)) {
+ if (dim(edge ? (vec2(c) + 0.5) * p.size.zw : q, which)) {
   vec3 by = will / max(was, vec3(0.05)), off = abs(by - 1.0);
   at *= by;
   float far = smoothstep(0.1, 0.35, max(max(off.r, off.g), off.b));
   vec4 ids = vec4(0.0);
   if (far > 0.0 && found)
-   for (int k = 0; k < 4; k++) ids += textureGather(idImg, q + (vec2(k & 1, k >> 1) * 4.0 - 2.0) / vec2(hi + 1), 1);
-  if (far > 0.0 && ids == vec4(0.0)) at = mix(at, look(freeImg, q, how) * will, far);
+   for (int k = 0; k < 4; k++) ids += textureGather(idImg, q + (vec2(k & 1, k >> 1) * 4.0 - 2.0) * p.size.zw, 1);
+  if (far > 0.0 && ids == vec4(0.0)) at = mix(at, look(freeImg, q, vec4(textureSize(freeImg, 0), 1.0 / vec2(textureSize(freeImg, 0))), how) * will, far);
  }
  return enc(at, srgb);
 }
@@ -456,7 +447,7 @@ void main() {
  if (!clean && sum.a < 0.004) discard;
  bool srgb = mod(p.t.w, 8.0) > 3.5;
  float how = mod(p.t.w, 4.0);
- vec3 c = enc(clean || (sum.a > 0.99 && others == 0.0) ? look(sceneImg, at, how) : sum.rgb / sum.a, srgb);
+ vec3 c = enc(clean || (sum.a > 0.99 && others == 0.0) ? look(sceneImg, at, vec4(textureSize(sceneImg, 0), 1.0 / vec2(textureSize(sceneImg, 0))), how) : sum.rgb / sum.a, srgb);
  if (clean || p.how.w < 0.75) sum.a = 1.0;
  if (p.t.w > 7.5) c *= vec3(0.6, 1.0, 0.6);
  if (cov >= 0.004) c = clamp(texelFetch(comp, ivec2(gl_FragCoord.xy), 0).rgb + (c - enc(textureLod(stillImg, tv, 0.0).rgb, srgb)) * (1.0 - cov), 0.0, 1.0);
@@ -1447,10 +1438,18 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         const float go[3] = {step.move[0] * time, step.move[1] * time, step.move[2] * time};
         Push p{{{m[0][0], m[0][1], m[0][2], go[0]}, {m[1][0], m[1][1], m[1][2], go[1]}, {tanX, tanY, go[2], how + (pic.srgb ? 4.0f : 0.0f) + (tint ? 8.0f : 0.0f)},
                 {picRect[0], picRect[1], picRect[2], picRect[3]}}};
-        Push drawn = p;
+        Push drawn;
+        float over[3];
+        for (int i = 0; i < 3; i++) over[i] = m[0][(i + 1) % 3] * m[1][(i + 2) % 3] - m[0][(i + 2) % 3] * m[1][(i + 1) % 3];
+        float from[3][4];
+        for (int i = 0; i < 3; i++) from[i][0] = 2 * m[0][i] * tanX, from[i][1] = -2 * m[1][i] * tanY, from[i][2] = m[1][i] * tanY - m[0][i] * tanX - over[i], from[i][3] = -(m[0][i] * go[0] + m[1][i] * go[1] + over[i] * go[2]);
+        for (int c = 0; c < 4; c++) drawn.v[0][c] = 0.5f * (from[2][c] - from[0][c] / tanX), drawn.v[1][c] = 0.5f * (from[2][c] + from[1][c] / tanY), drawn.v[2][c] = from[2][c];
+        const float seen[4] = {1 / picRect[2], 1 / picRect[3], -picRect[0] / picRect[2], -picRect[1] / picRect[3]}, points[4] = {(float)tw, (float)th, 1 / (float)tw, 1 / (float)th};
+        std::copy_n(seen, 4, drawn.v[3]);
         std::copy_n(open.v[4], 4, drawn.v[4]);
+        std::copy_n(points, 4, drawn.v[6]);
         const bool still = m[0][0] == 1 && m[0][1] == 0 && m[0][2] == 0 && m[1][0] == 0 && m[1][1] == 1 && m[1][2] == 0 && go[0] == 0 && go[1] == 0 && go[2] == 0;
-        drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same;
+        drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same, drawn.v[5][3] = p.v[2][3];
         const ProfName name("picture in between");
         begin(cmd, found.count ? S.movingPass : S.pass, found.count ? S.movingFb[i][k] : S.genFb[i][k], S.w, S.h);
         if (found.count) {
