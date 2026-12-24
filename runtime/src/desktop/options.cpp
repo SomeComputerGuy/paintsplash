@@ -37,7 +37,7 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"cheats", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"cheats", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
 
