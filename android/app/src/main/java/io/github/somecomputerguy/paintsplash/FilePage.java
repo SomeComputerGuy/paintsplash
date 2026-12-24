@@ -104,8 +104,8 @@ final class FilePage {
 
     private boolean up() {
         if (at == null) return false;
-        File from = at;
-        at = at.equals(place(at)) ? null : at.getParentFile();
+        File from = at, top = place(at);
+        at = top == null || at.equals(top) ? null : at.getParentFile();
         fill(from);
         return true;
     }
