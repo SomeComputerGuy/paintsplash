@@ -287,7 +287,7 @@ static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
     case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_TITLE_SHOW: case OP_TITLE_PICTURE: case OP_TITLE_SHAPE: case OP_DRC_BLACK:
-    case OP_FRAMEGEN_CAMERA: case OP_SHOW_AGAIN: case OP_SHOW_PAGE:
+    case OP_FRAMEGEN_CAMERA: case OP_SHOW_AGAIN: case OP_SHOW_PAGE: case OP_LEAVE:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
     default:
@@ -385,6 +385,10 @@ void show_again() {
     render_sync();
 }
 void show_page() { emit_host(OP_SHOW_PAGE, {}); }
+void leave() {
+    emit_host(OP_LEAVE, {});
+    render_sync();
+}
 void sync_render() { BlockingScope b; render_sync(); }
 void drain_render() { BlockingScope b; emit_host(OP_DRAW_DONE, {}); render_sync(); }
 
@@ -565,6 +569,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     }
     case OP_WARM: gfx::cache_warm_held(); break;
     case OP_SHOW_AGAIN: gfx::show_again(); break;
+    case OP_LEAVE: gfx::leave(); break;
     case OP_SHOW_PAGE: gfx::show_page(); break;
     default: break;
     }

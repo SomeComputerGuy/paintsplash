@@ -1084,11 +1084,11 @@ static bool restore_evicted(Surface* s, bool forRendering) {
     return true;
 }
 
-void evict_unused_textures() {
-    mem_log();
+void evict_unused_textures(bool all) {
+    if (!all) mem_log();
     static const uint64_t idle = getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
     static const uint64_t budget = texture_budget();
-    if (!idle || R.frame % 300) return;
+    if (!all && (!idle || R.frame % 300)) return;
     static const int pressureLine = getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB")) : 768;
     const int headroom = memory_headroom();
     const uint64_t limit = headroom >= 0 && headroom < pressureLine ? 0 : budget;
@@ -1115,7 +1115,7 @@ void evict_unused_textures() {
     uint64_t freed = 0;
     for (auto& [last, s] : lru) {
         const uint64_t age = R.frame - last;
-        if (age <= 300 || (age <= idle && total - freed <= limit)) break;
+        if (!all && (age <= 300 || (age <= idle && total - freed <= limit))) break;
         drop.insert(s);
         freed += bytes_of(s);
     }

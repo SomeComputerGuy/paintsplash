@@ -51,6 +51,7 @@ enum Op : uint32_t {
     OP_TITLE_SHAPE,
     OP_SHOW_AGAIN,
     OP_SHOW_PAGE,
+    OP_LEAVE,
     OP_COUNT
 };
 
@@ -70,6 +71,7 @@ void set_regs(uint32_t first, const uint32_t* values, uint32_t count);
 void warm_while_held();
 void show_again();
 void show_page();
+void leave();
 void drain_render();
 void sync_render();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]);

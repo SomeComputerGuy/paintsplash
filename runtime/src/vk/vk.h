@@ -295,7 +295,8 @@ Surface* rescaled(Surface* s);
 // forget everything that refers to `old` and free it once the GPU is done with it
 void retire_image(const Image& old);
 void retire_images(const std::vector<Image>& olds);  // several at once (one cache flush)
-void evict_unused_textures();  // frame boundary: textures the game hasn't sampled for minutes
+void evict_unused_textures(bool all);  // frame boundary: textures the game hasn't sampled for minutes
+void give_back_made_again();
 int memory_headroom();  // MB above Android's low-memory line (set_memory_headroom), -1 when not known
 // 60 fps (generated, reproj.cpp): from the first layout on the TV picture each HUD draw also writes how
 // much it covers (vk_draw.cpp); the coverage of `frame`'s HUD if every HUD draw wrote it, else null

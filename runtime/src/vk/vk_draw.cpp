@@ -4409,21 +4409,25 @@ void report_stats(double frames) {
 }
 
 static const bool g_keep_vertices = g_track_writes && (!getenv("PAINTSPLASH_KEEP_VERTICES") || atoi(getenv("PAINTSPLASH_KEEP_VERTICES")) != 0);
+namespace keepvtx {
+struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint64_t gen, used; };
+struct Seen { uint64_t gen, frame; uint8_t drops; };
+std::unordered_map<uint64_t, Kept> kept;
+std::unordered_map<uint64_t, Seen> seen;
+void drop(const Kept& k) {  // (the caller updates the counts)
+    VkBuffer b = k.buf;
+    VmaAllocation a = k.alloc;
+    on_complete([b, a] { vmaDestroyBuffer(R.vma, b, a); });
+}
+}  // namespace keepvtx
+
 static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     handled = false;
     const bool on = g_keep_vertices;
     if (!on || size < 1024) return {};
-    struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint64_t gen, used; };
-    struct Seen { uint64_t gen, frame; uint8_t drops; };
-    static std::unordered_map<uint64_t, Kept> kept;
-    static std::unordered_map<uint64_t, Seen> seen;
+    using namespace keepvtx;
     static uint64_t lastSweep = 0;
     constexpr uint64_t kMaxBytes = 96ull << 20;
-    auto drop = [](const Kept& k) {  // (the caller updates the counts)
-        VkBuffer b = k.buf;
-        VmaAllocation a = k.alloc;
-        on_complete([b, a] { vmaDestroyBuffer(R.vma, b, a); });
-    };
     if (R.frame - lastSweep >= 256) {  // unused for ~20 s: freed; old candidates forgotten
         lastSweep = R.frame;
         for (auto it = kept.begin(); it != kept.end();) {
@@ -4600,6 +4604,13 @@ static size_t evict_pipelines(size_t keep, uint64_t minAge) {
 
 static std::atomic<bool> g_trim{false};
 void trim_memory() { g_trim = true; }
+
+void give_back_made_again() {
+    evict_unused_textures(true);
+    for (auto& [key, k] : keepvtx::kept) keepvtx::drop(k);
+    keepvtx::kept.clear();
+    g_keep_bytes = g_keep_count = 0;
+}
 
 static void pipeline_budget_step() {
     static const size_t budget = getenv("PAINTSPLASH_PIPELINE_BUDGET") ? (size_t)atoi(getenv("PAINTSPLASH_PIPELINE_BUDGET")) : 3000;

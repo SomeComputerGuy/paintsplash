@@ -2588,6 +2588,23 @@ std::mutex g_fg_req_mutex;
 bool g_fg_req_pending = false;
 FgRequest g_fg_req;
 
+void drop_composed() {
+    // the present thread finishes what it has; then nothing uses the network's images
+    wait_idle();
+    fg_wait_present(true);
+    {
+        std::lock_guard<std::mutex> lk(R.queueMutex);
+        vkQueueWaitIdle(R.queue);
+    }
+    if (!rec::enabled()) poll();
+    {
+        std::lock_guard<std::mutex> lk(g_fgq_mutex);
+        g_fg_sets.clear();
+        if (g_fg_dpool) vkResetDescriptorPool(R.device, g_fg_dpool, 0);
+    }
+    destroy_composite();
+}
+
 void apply_frame_generation() {
     FgRequest r;
     {
@@ -2597,20 +2614,7 @@ void apply_frame_generation() {
         g_fg_req_pending = false;
     }
     if (gen_on()) {
-        // the present thread finishes what it has; then nothing uses the network's images
-        wait_idle();
-        fg_wait_present(true);
-        {
-            std::lock_guard<std::mutex> lk(R.queueMutex);
-            vkQueueWaitIdle(R.queue);
-        }
-        if (!rec::enabled()) poll();
-        {
-            std::lock_guard<std::mutex> lk(g_fgq_mutex);
-            g_fg_sets.clear();
-            if (g_fg_dpool) vkResetDescriptorPool(R.device, g_fg_dpool, 0);
-        }
-        destroy_composite();
+        drop_composed();
         if (rp::enabled()) {
             rp::set_enabled(false);
             rp::destroy();
@@ -3614,9 +3618,35 @@ void show_again() {
     if (g_unshown & kDrcWindow) present_drc_window();
 }
 
+void leave() {
+    if (!low_memory()) return;
+    auto held = [] {
+        VmaTotalStatistics st;
+        vmaCalculateStatistics(R.vma, &st);
+        return st.total.statistics.blockBytes >> 20;
+    };
+    const auto before = held();
+    const auto t0 = std::chrono::steady_clock::now();
+    if (rp::enabled()) {
+        drop_composed();
+        rp::destroy();
+    }
+    command_buffer();
+    give_back_made_again();
+    wait_idle();
+    for (Chunk* c : g_chunk_free) {
+        vmaDestroyBuffer(R.vma, c->buf, c->alloc);
+        delete c;
+    }
+    g_chunk_free.clear();
+    platform::trim_heap();
+    LOG("[gfx] left the front: %llu of %llu MB of graphics memory given back in %.0f ms", (unsigned long long)(before - held()),
+        (unsigned long long)before, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+}
+
 void swap() {
     cache_warm_step();
-    evict_unused_textures();
+    evict_unused_textures(false);
     trim_upload_chunks();
     perf_frame();
     platform::perf_hint_frame();

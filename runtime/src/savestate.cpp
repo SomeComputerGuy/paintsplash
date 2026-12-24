@@ -1276,11 +1276,14 @@ static void stand_still() {
     g_paused = true;
     LOG("[pause] the game stands still");
     std::unique_lock<std::mutex> lk(g_mu);
-    bool retry = false;
+    bool retry = false, left = false;
+    auto leaves = [&left] { return !left && (g_pause.load() & kPauseBackground); };
     while (g_pause.load()) {
         if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
-        else g_hold_cv.wait(lk, [] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted(); });
+        else g_hold_cv.wait(lk, [&] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted() || leaves(); });
         lk.unlock();
+        if (leaves()) gx2::leave();
+        left = g_pause.load() & kPauseBackground;
         if (g_pause.load() && gfx::picture_wanted()) gx2::show_again();
         take_requests();
         lk.lock();
