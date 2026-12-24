@@ -552,8 +552,8 @@ Wish tick() {
     }
     const Uint64 now = SDL_GetTicks();
     if (g_repeat_at && now >= g_repeat_at) {
-        g_view.input(g_repeat);
-        g_repeat_at = now + kRepeatEvery;
+        handle(g_repeat);
+        g_repeat_at = g_same_page ? now + kRepeatEvery : 0;
     }
     watch_results();
     show_check();
