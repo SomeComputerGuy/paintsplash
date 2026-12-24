@@ -13,7 +13,7 @@ std::string code_base_key(const std::string& rpxPath);
 std::string code_cache_key(const std::string& rpxPath);
 // true if `dir` holds all code for `key`
 bool code_cache_ready(const std::string& dir, const std::string& key);
-// before compiling into `dir`: removes the files of the old cache layout (code_NNN.o)
+// before compiling into `dir`
 void begin_code_cache(const std::string& dir);
 bool finish_code_cache(const std::string& dir, const std::string& key, const std::vector<std::string>& objects, std::string& err);
 
