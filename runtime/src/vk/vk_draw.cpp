@@ -3128,6 +3128,17 @@ void retire_images(const std::vector<Image>& olds) {
     });
 }
 
+void drop_descriptor_sets() {
+    g_set_cache.clear();
+    g_set_hot.clear();
+    g_set_cache_epoch++;
+    std::vector<VkDescriptorPool> pools = g_set_pools.drop();
+    on_complete([pools] {
+        for (VkDescriptorPool p : pools) vkResetDescriptorPool(R.device, p, 0);
+        g_set_pools.reuse(pools);
+    });
+}
+
 // frame boundary (swap): bound the cache's memory by starting over when it gets large (rare)
 void descriptor_cache_trim() {
     if (g_set_cache.size() < 32768) return;

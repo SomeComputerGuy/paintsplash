@@ -106,6 +106,8 @@ VkDescriptorPool g_pool_cur = VK_NULL_HANDLE;
 
 static VkDeviceSize chunk_size() { return !low_memory() ? kChunkSize : g_chunk_used.empty() ? kSmallFirst : kSmallNext; }
 
+void drop_descriptor_sets();
+
 static void trim_upload_chunks() {
     const VkDeviceSize usual = low_memory() ? kSmallNext : kChunkSize, keep = 4 * usual;
     if (R.frame % 300) return;
@@ -122,6 +124,7 @@ static void trim_upload_chunks() {
         delete c;
         freed++;
     }
+    if (freed) drop_descriptor_sets();
     if (freed) LOG("[vk] gave back %zu upload chunks (%llu MB)", freed, (unsigned long long)(bytes >> 20));
 }
 
@@ -3664,6 +3667,7 @@ void leave() {
         delete c;
     }
     g_chunk_free.clear();
+    drop_descriptor_sets();
     platform::trim_heap();
     LOG("[gfx] left the front: %llu of %llu MB of graphics memory given back in %.0f ms", (unsigned long long)(before - held()),
         (unsigned long long)before, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
