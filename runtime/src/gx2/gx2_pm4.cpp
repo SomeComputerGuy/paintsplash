@@ -333,13 +333,15 @@ static const release::Code kPictureHandedOver{0x02384BC0};
 static void call_display_list(Cpu* c, bool direct) {
     uint32 addr = arg(c, 0), size = arg(c, 1) & ~3u;
     if (!addr || !size) return;
-    if (direct && c->lr == kPictureHandedOver)
+    const bool handedOver = direct && c->lr == kPictureHandedOver;
+    if (handedOver)
         if (const auto words = shadow_blocks::at_hand_over(); !words.empty()) gx2::emit_now(gx2::OP_SHADOW_BLOCKS, words.data(), (uint32)words.size());
     bool host = gx2::looks_like_host_dl(addr, size);
     uint32 pl[3] = {addr, size, 1};
     if (direct) gx2::emit_now(host ? gx2::OP_CALL : gx2::OP_CALL_PM4, pl, host ? 2 : 3);
     else if (host) gx2::emit(gx2::OP_CALL, {addr, size});
     else gx2::emit(gx2::OP_CALL_PM4, {addr, size, 1});
+    if (handedOver) gx2::emit_now(gx2::OP_SHADOW_BLOCKS, nullptr, 0);
 }
 HLE(gx2, GX2CallDisplayList) { call_display_list(c, false); }
 HLE(gx2, GX2DirectCallDisplayList) { call_display_list(c, true); }

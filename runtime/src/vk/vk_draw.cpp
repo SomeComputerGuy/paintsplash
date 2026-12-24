@@ -3205,11 +3205,13 @@ struct LastVars {
 };
 static LastVars g_last_vars[2];
 
+constexpr uint32_t kCameraBlock = 7;
+
 // binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
 static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
-                       const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect, bool shadowMap = false) {
-    const auto block = [&](uint32_t addr, uint32_t size) { return shadowMap ? shadow_blocks::read_for_map(addr, size) : mem::ptr(addr); };
+                       const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
+    const auto block = [&](uint32_t slot, uint32_t addr, uint32_t size) { return vertex && slot == kCameraBlock ? shadow_blocks::read_camera(addr, size) : mem::ptr(addr); };
     if (!sh->dsl || sh->bindings.empty()) return;
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
@@ -3277,7 +3279,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
                 if (!addr) continue;
                 uint32_t end = 0;
                 for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
-                const uint8_t* from = block(addr, end);
+                const uint8_t* from = block(g.kcacheBankIdOffset / 28, addr, end);
                 for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
                 if (title_texts::watching())
                     for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
@@ -3351,7 +3353,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         static SubmissionCopies blocks;
         Upload u;
         if (addr && addr + (uint64_t)size <= 0x100000000ull) {
-            u = copy_deduped(blocks, block(addr, size), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
+            u = copy_deduped(blocks, block(i, addr, size), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
         } else {
             u = upload_alloc(size, uboAlign);
             memset(u.ptr, 0, size);
@@ -4827,7 +4829,7 @@ namespace moving {
 namespace {
 constexpr uint32_t kMost = 250;
 constexpr float kFar = 4;
-constexpr uint32_t kCamera = 7, kCameraSize = 112;
+constexpr uint32_t kCamera = kCameraBlock, kCameraSize = 112;
 
 struct Maker {
     std::atomic<int> state{CS_PENDING};
@@ -5162,7 +5164,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         Block& b = t.block[k];
         if (t.slot[k] != kBones && t.slot[k] != kShape) continue;
         const auto [it, fresh] = g_now.at.emplace(Held::key(t.mesh + t.slot[k], b.addr), Kept{});
-        if (fresh) it->second = {g_now.keep(shadow_blocks::read(b.addr, b.size), b.size), b.size};
+        if (fresh) it->second = {g_now.keep(mem::ptr(b.addr), b.size), b.size};
         if (it->second.size != b.size) return;
         b.at = it->second.at;
     }
@@ -5661,8 +5663,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.vbOffset[slot] = off;
         }
     }
-    const bool shadowMap = colors[0] && colors[0]->width == game_effects::ShadowMaps::kSize && colors[0]->height == game_effects::ShadowMaps::kSize;
-    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect, shadowMap);
+    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
     bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
 
     static uint64_t drawInFrame = 0, lastFrame = 0;

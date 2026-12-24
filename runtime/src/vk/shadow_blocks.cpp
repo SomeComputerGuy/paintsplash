@@ -54,7 +54,7 @@ const uint8_t* read(uint32_t addr, uint32_t size) {
     return it != g_given.end() && size <= it->second.size ? (const uint8_t*)&g_words[it->second.at] : mem::ptr(addr);
 }
 
-const uint8_t* read_for_map(uint32_t addr, uint32_t size) {
+const uint8_t* read_camera(uint32_t addr, uint32_t size) {
     if (size && size <= kLargest && size % 4 == 0 && (g_seen.size() < kMost || g_seen.count(addr))) {
         const auto [it, fresh] = g_seen.try_emplace(addr, Seen{size, g_picture});
         if (fresh || it->second.size < size) it->second.size = size, g_changed = true;
