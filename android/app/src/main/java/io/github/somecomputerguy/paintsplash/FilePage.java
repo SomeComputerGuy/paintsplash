@@ -62,6 +62,7 @@ final class FilePage {
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setFocusable(true);
+        list.setDescendantFocusability(LinearLayout.FOCUS_AFTER_DESCENDANTS);
         list.setDefaultFocusHighlightEnabled(false);
         android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
         list.setMinimumWidth(Math.min(m.widthPixels, GameUi.px(a, 620)));
@@ -141,7 +142,6 @@ final class FilePage {
     }
 
     private void fill(List<Object[]> all, File from) {
-        if (list.hasFocus()) list.requestFocus();
         list.removeAllViews();
         dialog.setMessage(at == null ? " " : a.folderPage.shown(at));
         View focus = null;
