@@ -2569,6 +2569,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void menuShown(boolean open, boolean pause) {
         menusOpen += open ? 1 : -1;
+        menuPace();
         if (pause) menusPausing += open ? 1 : -1;
         Native.setMenuPause(menusPausing > 0);
         if (drcDisplay != null) drcDisplay.menuChanged();
@@ -3424,7 +3425,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }
 
-    void menuPace() { MenuArt.fps = FrameRate.menuFps(runRate(displayHz()), displayHz()); }
+    void menuPace() { MenuArt.fps = menuOpen() ? MenuArt.SETTINGS_FPS : FrameRate.menuFps(runRate(displayHz()), displayHz()); }
 
     private static float hz(android.view.Display d) {
         android.view.Display.Mode cur = d.getMode();

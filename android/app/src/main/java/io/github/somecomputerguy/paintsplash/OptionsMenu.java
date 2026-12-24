@@ -778,7 +778,6 @@ final class OptionsMenu extends Dialog {
     protected void onStart() {
         super.onStart();
         MainActivity.dialogShown(this);
-        a.menuPace();
         boolean fx = a.inFront() && before == null;
         if (fx) slideSide = MenuRules.side(SIDES);
         pausedGame = true;
@@ -1108,7 +1107,6 @@ final class OptionsMenu extends Dialog {
     private void fill() {
         if (rows == null || loading != null) return;
         text.changed();
-        a.menuPace();
         int[] focusAt = page == filledPage && tab == filledTab ? focusPath(getCurrentFocus()) : null;
         rows.removeAllViews();
         opens.clear();
@@ -1315,12 +1313,10 @@ final class OptionsMenu extends Dialog {
             a.setBuiltinRate(FrameRate.builtin(rates[i]) ? rates[i] : FrameRate.OFF);
             if (!FrameRate.lossless(rates[i])) {
                 if (a.frameGenSwitchedOn()) a.setFrameGen("fg_enabled", false);
-                a.menuPace();
                 return;
             }
             a.setFrameGenMultiplier(FrameRate.times(rates[i]));
             if (!a.frameGenSwitchedOn()) a.enableFrameGen(this::fill);
-            a.menuPace();
         });
         indentNext = true;
         pageRow(R.string.opt_framegen, !a.hasFrameGenDll() ? R.string.fg_not_installed

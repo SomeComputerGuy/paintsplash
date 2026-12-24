@@ -48,7 +48,7 @@ namespace {
 using Button = ui::Button;
 namespace fs = std::filesystem;
 
-constexpr int kFrame = 8, kStick = 20000, kRest = 8000, kPictureWidth = 336;
+constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
@@ -590,7 +590,7 @@ Wish tick() {
         g_view.refill();
     }
     if (g_leaving) close();
-    else if (g_wish == Wish::None && g_painter.taken() && now - g_drawn >= (Uint64)std::max(kFrame, (int)std::ceil(1000 / windows::refresh_rate()))) {
+    else if (g_wish == Wish::None && g_painter.taken() && now - g_drawn >= kFrame) {
         g_drawn = now;
         if (!(SDL_GetWindowFlags(g_window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) draw();
     }

@@ -373,7 +373,8 @@ final class MenuArt {
         @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 
-    static volatile int fps = 30;
+    static final int SETTINGS_FPS = 30;
+    static volatile int fps = SETTINGS_FPS;
 
     static int halved(int fps) { return fps >= 120 ? halved(fps / 2) : fps; }
 
