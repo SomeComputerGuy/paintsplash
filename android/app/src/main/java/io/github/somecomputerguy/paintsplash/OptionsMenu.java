@@ -133,7 +133,7 @@ final class OptionsMenu extends Dialog {
             art = MenuBackground.get();
             if (art != null) {
                 artBg = true;
-                if (!space) {
+                if (!space && art.bg != null) {
                     sheet.setBackground(new MenuBackground.Cover(art.bg));
                     sheet.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
                 }
@@ -274,8 +274,10 @@ final class OptionsMenu extends Dialog {
         MenuSounds.prepare(a);
         GameIcons.prepare(a, this::artDone);
         GameFont.prepare(a, this::artDone);
-        MenuArt.prepare(a, this::artDone);
-        MenuBackground.prepare(a.getFilesDir(), a.gameDir(), this::artDone);
+        MenuArt.prepare(a, () -> {
+            artDone();
+            MenuBackground.prepare(a.getFilesDir(), a.gameDir(), this::artDone);
+        });
         DrcExtend.peekers(a, list -> {
             peekers = list;
             repeek();
@@ -1234,6 +1236,12 @@ final class OptionsMenu extends Dialog {
 
     private static final java.util.HashMap<String, android.graphics.Bitmap> thumbs = new java.util.HashMap<>();
     private static final java.util.concurrent.ExecutorService thumbLoader = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    static void forgetPictures() {
+        synchronized (thumbs) {
+            thumbs.clear();
+        }
+    }
 
     private void thumbnail(int slot, ImageView pic) {
         java.io.File f = MainActivity.stateFile(a.baseDir(), slot, "png");

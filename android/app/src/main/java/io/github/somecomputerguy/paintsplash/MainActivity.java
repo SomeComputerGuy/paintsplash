@@ -1604,8 +1604,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.view.Display[] all = getSystemService(android.hardware.display.DisplayManager.class).getDisplays();
         int[][] sizes = new int[all.length][];
         for (int i = 0; i < all.length; i++) {
-            android.view.Display.Mode m = all[i].getMode();
-            sizes[i] = new int[] {m.getPhysicalWidth(), m.getPhysicalHeight()};
+            android.graphics.Point p = new android.graphics.Point();
+            all[i].getRealSize(p);
+            sizes[i] = new int[] {p.x, p.y};
         }
         return MenuBackground.cardSize(sizes);
     }
@@ -2436,7 +2437,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.menuChanged();
         keepScreenOn();
         menuMusic();
+        keyHandler.removeCallbacks(giveBackMemory);
+        if (menusOpen == 0) keyHandler.postDelayed(giveBackMemory, 1000);
     }
+
+    private final Runnable giveBackMemory = () -> {
+        if (GraphicsPresets.ramMb(this) >= LOW_MEMORY_MB) return;
+        OptionsMenu.forgetPictures();
+        new Thread(() -> {
+            for (int i = 0; i < 2; i++) {
+                Runtime.getRuntime().gc();
+                Runtime.getRuntime().runFinalization();
+            }
+            runOnUiThread(() -> getWindow().getDecorView().invalidate());
+            Native.setOption("trim_heap", 1);
+        }, "give-back-memory").start();
+    };
 
     void holdMenuPause() {
         menusPausing++;

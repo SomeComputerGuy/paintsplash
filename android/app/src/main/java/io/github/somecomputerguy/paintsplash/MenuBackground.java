@@ -129,8 +129,8 @@ final class MenuBackground {
         if (built(GameIcons.marker(dir), sourceKey(gameDir)) == null) return null;
         int[] n = poses(dir);
         for (int c : n) if (c == 0) return null;
-        Bitmap bg = read(new File(dir, "bg.img"), null);
-        if (bg == null) return null;
+        Bitmap bg = null;
+        if (!MenuArt.canDraw(MenuArt.get()) && (bg = read(new File(dir, "bg.img"), null)) == null) return null;
         return cast(dir, new Art(bg), n, r);
     }
 
