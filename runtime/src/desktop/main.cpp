@@ -159,11 +159,6 @@ void environment(const std::string& release) {
     if (SDL_GetSystemRAM() < kLowMemory) setenv("PAINTSPLASH_LOW_MEMORY", "1", 0);
 }
 
-void refresh_rate() {
-    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
-    if (mode && mode->refresh_rate > 0) setenv("PAINTSPLASH_DISPLAY_HZ", std::to_string(mode->refresh_rate).c_str(), 0);
-}
-
 void finish_saves() {
     using clock = std::chrono::steady_clock;
     ss::set_pause(ss::kPauseBackground, true);
@@ -398,7 +393,6 @@ int run(int argc, char** argv) {
         places::later("remove_game");
         return start_new();
     }
-    refresh_rate();
     lossless::use(data.string());
     mods::use((data / "packs").generic_string(), game);
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());

@@ -40,6 +40,9 @@ int32_t ANativeWindow_getHeight(ANativeWindow* w) { return w->height; }
 
 namespace gfx::native_window {
 
+static std::atomic<float> g_display_rate{60};
+double display_rate() { return g_display_rate; }
+
 #ifdef __APPLE__
 const char* vulkan_library() {
     static const std::string file = [] {
@@ -501,6 +504,7 @@ bool event(const SDL_Event& e) {
 }
 
 void tick() {
+    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) LOG("[window] the display shows %.2f pictures a second", hz);
     const Uint64 now = SDL_GetTicks();
     if (g_resized && now - g_resized >= kSizeSettles) {
         g_resized = 0;

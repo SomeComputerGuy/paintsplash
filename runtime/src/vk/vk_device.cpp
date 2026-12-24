@@ -2648,7 +2648,6 @@ bool present_frame_fg() {
         if (rp::enabled()) rp::resize(w, h);
     }
     // the game's frame interval decides if generated frames fit the display's refresh rate
-    static const double hz = getenv("PAINTSPLASH_DISPLAY_HZ") ? atof(getenv("PAINTSPLASH_DISPLAY_HZ")) : 60.0;
     static Clock::time_point last{};
     static double interval = 1.0 / 30;
     Clock::time_point now = Clock::now();
@@ -2657,7 +2656,7 @@ bool present_frame_fg() {
         if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
-    bool generate = gen_multiplier() / interval <= hz * 1.1;
+    bool generate = gen_multiplier() / interval <= native_window::display_rate() * 1.1;
 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
