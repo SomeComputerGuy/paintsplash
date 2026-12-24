@@ -17,6 +17,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "between_draws.h"
 #include "moving.h"
 #include "moving_draws.h"
+#include "real60.h"
 #include "reproj.h"
 #include "../../third_party/paintsplash_vk/sampler_filtering.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -4826,6 +4827,7 @@ struct Maker {
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline idPipe = VK_NULL_HANDLE, picturePipe = VK_NULL_HANDLE;
     bool cast = false;
+    bool wanted = false;
 };
 
 struct Thing {
@@ -4848,6 +4850,8 @@ struct Thing {
 
 Passes g_passes;
 std::unordered_map<uint64_t, Maker*> g_makers;
+std::chrono::steady_clock::time_point g_begun;
+uint64_t g_late = 0;
 Held g_now, g_before;
 std::vector<Thing> g_things, g_casters[2];
 std::vector<Thing*> g_found, g_cast[2];
@@ -4981,14 +4985,26 @@ const Box& box_of(const Thing& t) {
     return it->second;
 }
 
+bool may_make(bool first, bool cast) {
+    static const bool few = std::thread::hardware_concurrency() <= 4;
+    static uint64_t last[2] = {~0ull, ~0ull};
+    if (last[cast] == R.frame || (cast && last[0] + 1 == R.frame)) return false;
+    if (few && (g_compiles_in_flight > 0 || g_game_waiting > 0 || (cast && !rp::affordable()) || (!first && R.frame - g_late < 8))) return false;
+    last[cast] = R.frame;
+    return true;
+}
+
 Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure, bool cast) {
     const uint32_t sides = figure ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
     const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 16 + sides + 8 * cast;
-    if (auto it = g_makers.find(key); it != g_makers.end()) return it->second;
-    static uint64_t last[2] = {~0ull, ~0ull};
-    if (last[cast] == R.frame || (cast && last[0] + 1 == R.frame)) return nullptr;
-    last[cast] = R.frame;
-    Maker* k = g_makers[key] = new Maker();
+    Maker*& known = g_makers[key];
+    if (!known) {
+        known = new Maker();
+        known->state = CS_DEFERRED;
+    }
+    Maker* k = known;
+    if (k->state.load(std::memory_order_acquire) != CS_DEFERRED || !may_make(figure || k->wanted, cast)) return k;
+    k->state = CS_PENDING;
     const auto& rm = P.vs->dec->resourceMapping;
     const std::string src = prim == 0x11 ? std::string() : source_again(regs, P.vs, P.fs);
     const int bones = rm.uniformBuffersBindingPoint[kBones], shape = rm.uniformBuffersBindingPoint[kShape];
@@ -5078,6 +5094,8 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     std::vector<Thing>& things = map < 0 ? g_things : g_casters[map];
     if ((!scene && map < 0) || (!contact && (P.depthControl & 6) != 6) || things.size() >= 4096) return;
     if (g_now.frame != R.frame) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - std::exchange(g_begun, now) > std::chrono::duration<double>(1.2 / real60::pictures(30))) g_late = R.frame;
         std::swap(g_now, g_before);
         g_now.begin(R.frame);
         g_kept.clear();
@@ -5234,7 +5252,9 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
     std::vector<uint8_t> other[2][2];
     for (size_t n = 0; n < many && found.size() < kMost; n++) {
         Thing& t = things[n];
-        if (t.depth != depth || t.maker->state.load(std::memory_order_acquire) != CS_READY) continue;
+        if (t.depth != depth) continue;
+        const int made = t.maker->state.load(std::memory_order_acquire);
+        if (made != CS_READY && made != CS_DEFERRED) continue;
         bool moves[2] = {false, false}, known[2] = {true, true};
         float gone[2] = {};
         int block[2] = {-1, -1};
@@ -5275,6 +5295,10 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
         if (t.figure && t.away < 3) continue;
         const float most = std::max(moves[AHEAD] ? gone[AHEAD] : 0, moves[BACK] ? gone[BACK] : 0) / (pixel * t.away);
         if (most < 0.75f) continue;
+        if (made == CS_DEFERRED) {
+            t.maker->wanted = true;
+            continue;
+        }
         t.slow = most < 4;
         f.ahead |= moves[AHEAD];
         f.back |= moves[BACK];
