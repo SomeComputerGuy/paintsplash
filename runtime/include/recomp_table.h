@@ -1,5 +1,6 @@
-/* The recompiled game's function and import tables, filled at startup when its
- * code is loaded from the code cache (runtime/src/recomp/loader.cpp). */
+/* The recompiled game's function and import tables: emitted by tools/recomp/recomp.py
+ * (build/gen/table.c), or filled at startup when the game code was recompiled on the device and
+ * is loaded from the code cache (runtime/src/recomp/loader.cpp). */
 #pragma once
 #include "ppc.h"
 

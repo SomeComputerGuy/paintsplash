@@ -1,4 +1,5 @@
-// LLVM IR emission for recompiled guest functions (see emit.h).
+// LLVM IR emission for recompiled guest functions (see emit.h). Control flow follows
+// tools/recomp/recomp.py's Ctx callbacks and ppc2c.py's branch translation.
 #include "emit.h"
 
 #include "../release.h"
@@ -378,7 +379,7 @@ private:
         resumes[a + 4] = bb;
     }
 
-    // ---- control flow
+    // ---- control flow (recomp.py's Ctx callbacks)
     void branch(uint32_t addr, uint32_t tgt) {
         auto ic = P.importCalls.find(addr);
         if (ic != P.importCalls.end()) return tail(external(import_name(ic->second)));
