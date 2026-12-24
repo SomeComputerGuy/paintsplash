@@ -778,6 +778,23 @@ void run_pass(VkCommandBuffer cmd, VkRenderPass pass, const Target& to, const st
     vkCmdEndRenderPass(cmd);
 }
 
+bool take(Image& kept, Image& from) {
+    if (from.type != VK_IMAGE_TYPE_2D || from.depth != 1 || from.layers != 1 || from.mips != 1 || from.cube) return false;
+    if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format || kept.usage != from.usage)) {
+        retire_image(kept);
+        kept = Image{};
+    }
+    if (!kept.image && !create_image(kept, from.type, from.viewType, from.format, from.width, from.height, 1, 1, 1, from.usage, false, true,
+                                     (from.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
+        kept = Image{};
+        return false;
+    }
+    end_pass();
+    std::swap(kept, from);
+    kept.lastPass = from.lastPass = {};
+    return true;
+}
+
 bool keep(Image& kept, Image& from, VkImageAspectFlags aspect) {
     const bool depth = aspect == VK_IMAGE_ASPECT_DEPTH_BIT;
     if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format)) {
@@ -820,13 +837,14 @@ void note_camera(const scene_camera::View& v) {
 
 void picture_from(uint32_t addr, bool tv) { (tv ? S.tvAddr : S.drcAddr) = addr; }
 
-void scene_done(const uint32_t* regs, Surface* depth) {
+void scene_done(const uint32_t* regs, Surface* depth, bool cleared) {
     if (!S.enabled || S.sceneFrame == R.frame) return;
     Surface* color = color_target(regs, 0);
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
         color->img.height != depth->img.height)
         return;
-    if (!keep(S.scene, color->img, VK_IMAGE_ASPECT_COLOR_BIT) || !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
+    if (!keep(S.scene, color->img, VK_IMAGE_ASPECT_COLOR_BIT)) return;
+    if (!(cleared && take(S.depth, depth->img)) && !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
     S.sceneFrame = R.frame;
     S.sceneAddr = color->addr;
     moving::scene_done(depth->addr);

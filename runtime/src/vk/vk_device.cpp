@@ -3011,7 +3011,7 @@ void clear_depth_stencil(const uint32_t* regs, uint32_t db, float depth, uint32_
     if ((flags & 1) && s && s->addr == R.mainDepthAddr && rp::enabled()) {
         static uint64_t lastFrame = ~0ull;
         static uint32_t lastAddr = 0;
-        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(regs, s);
+        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(regs, s, (flags & 2) || !s->fmt.stencil);
         lastFrame = R.frame;
         lastAddr = s->addr;
     }
