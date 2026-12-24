@@ -39,7 +39,7 @@ final class TextAhead {
             List<Runnable> work = new ArrayList<>();
             collect(root, work);
             if (!work.isEmpty()) {
-                run(work);
+                run(root, work);
                 return false;
             }
         }
@@ -51,7 +51,7 @@ final class TextAhead {
         return true;
     }
 
-    private void run(List<Runnable> work) {
+    private void run(View root, List<Runnable> work) {
         changed = false;
         working = true;
         AtomicInteger left = new AtomicInteger(work.size());
@@ -62,7 +62,10 @@ final class TextAhead {
                 } catch (RuntimeException | OutOfMemoryError e) {
                     android.util.Log.w("paintsplash", "menu text: cannot draw ahead", e);
                 } finally {
-                    if (left.decrementAndGet() == 0) main.post(() -> working = false);
+                    if (left.decrementAndGet() == 0) main.post(() -> {
+                        working = false;
+                        root.invalidate();
+                    });
                 }
             });
     }
