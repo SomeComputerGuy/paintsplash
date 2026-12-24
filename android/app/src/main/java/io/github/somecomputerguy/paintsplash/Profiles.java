@@ -8,7 +8,7 @@ final class Profiles {
     private Profiles() {}
 
     static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", CHANGED = "profile_changed", NEW_LOOK = "new_look";
-    static final int CUSTOM = 0, AYN_THOR = 1, COUNT = 2;
+    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, COUNT = 3;
 
     static final Object[][] THOR = {
             {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
@@ -17,6 +17,12 @@ final class Profiles {
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
             {LevelHud.MAP, true}, {LevelHud.ALL, false},
             {"screen_orientation", MenuRules.ORIENT_LANDSCAPE},
+    };
+
+    static final Object[][] SHIELD = {
+            {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", true},
+            {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
@@ -57,19 +63,21 @@ final class Profiles {
         return out.toArray(new Object[0][]);
     }
 
-    static Object[][] values(int profile) { return profile == AYN_THOR ? THOR : new Object[0][]; }
+    static Object[][] values(int profile) { return profile == AYN_THOR ? THOR : profile == SHIELD_PRO ? SHIELD : new Object[0][]; }
 
     static boolean thor(String manufacturer, String model) {
         return "AYN".equalsIgnoreCase(manufacturer) && model != null && model.toLowerCase(java.util.Locale.ROOT).contains("thor");
     }
 
-    static boolean thisDevice() { return thor(android.os.Build.MANUFACTURER, android.os.Build.MODEL); }
+    static int made(String manufacturer, String model, String device) {
+        return thor(manufacturer, model) ? AYN_THOR : "NVIDIA".equalsIgnoreCase(manufacturer) && "mdarcy".equals(device) ? SHIELD_PRO : CUSTOM;
+    }
 
-    static int byDefault(boolean thor) { return thor ? AYN_THOR : CUSTOM; }
+    static int thisDevice() { return made(android.os.Build.MANUFACTURER, android.os.Build.MODEL, android.os.Build.DEVICE); }
 
-    static int current(Map<String, ?> prefs, boolean thor) {
+    static int current(Map<String, ?> prefs, int device) {
         Object v = prefs.get(KEY);
-        return v instanceof Integer && (Integer) v >= 0 && (Integer) v < COUNT ? (Integer) v : byDefault(thor);
+        return v instanceof Integer && (Integer) v >= 0 && (Integer) v < COUNT ? (Integer) v : device;
     }
 
     static int current(SharedPreferences p) { return current(p.getAll(), thisDevice()); }
@@ -98,7 +106,7 @@ final class Profiles {
         boolean known = p.contains(KEY);
         if (known && current(p) == AYN_THOR && !p.contains("fg_flow_scale")) p.edit().putString("fg_flow_scale", "1").commit();
         if (known && p.contains(NEW_LOOK)) return false;
-        int profile = existing ? CUSTOM : byDefault(thisDevice());
+        int profile = existing ? CUSTOM : thisDevice();
         SharedPreferences.Editor e = p.edit();
         if (!known) write(e, profile);
         if (existing && !p.contains(NEW_LOOK)) e.putInt("drc_shape", DrcShape.EXTEND).putBoolean(LevelHud.MAP, true);
@@ -115,12 +123,12 @@ final class Profiles {
 
     static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
 
-    static void resetPicture(SharedPreferences p, boolean thor) {
+    static void resetPicture(SharedPreferences p, int device) {
         java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
         SharedPreferences.Editor e = p.edit().remove(OWN_120).remove(FrontMark.ENDS);
         for (String k : COSTLY) e.remove(k);
-        if (thor) for (Object[] kv : THOR) if (costly.contains(kv[0])) put(e, kv);
-        if (!thor && current(p.getAll(), thor) == AYN_THOR) e.putInt(KEY, CUSTOM);
+        for (Object[] kv : values(device)) if (costly.contains(kv[0])) put(e, kv);
+        if (current(p.getAll(), device) != device) e.putInt(KEY, CUSTOM);
         if (p.contains(OWN)) {
             StringBuilder own = new StringBuilder();
             for (Object[] kv : unpack(p.getString(OWN, "")))

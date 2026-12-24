@@ -132,7 +132,7 @@ final class ControllerSetup {
                         : s(R.string.cs_try_only, markName(KeyEvent.KEYCODE_BUTTON_START)))
                 .content(box);
         if (asks) d.button(barLabel(R.string.cs_change, KeyEvent.KEYCODE_BUTTON_SELECT), then(this::layout));
-        d.button(barLabel(R.string.cs_done, KeyEvent.KEYCODE_BUTTON_START), InputMapper.odinThor(dev) && Profiles.thisDevice() && Profiles.current(a.prefs) != Profiles.AYN_THOR ? then(this::profile) : null);
+        d.button(barLabel(R.string.cs_done, KeyEvent.KEYCODE_BUTTON_START), InputMapper.odinThor(dev) && Profiles.thisDevice() == Profiles.AYN_THOR && Profiles.current(a.prefs) != Profiles.AYN_THOR ? then(this::profile) : null);
         // every button is being tried here, so the bar's buttons are pressed by holding one: Start or the button that
         // selects Done, Select Change
         Hold hold = new Hold(d);

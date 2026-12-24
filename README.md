@@ -88,6 +88,19 @@ Graphics > Profile > AYN Thor sets these. It is the default for a new installati
 - Bottom screen shape: Extend, with Level map on
 - Cutouts on the top display: On
 
+### Recommended settings (Shield TV Pro)
+
+Graphics > Profile > Shield TV Pro sets these. It is the default for a new installation on a
+Shield TV Pro (2019).
+
+- Rendering resolution: 720p
+- GamePad rendering resolution: Automatic
+- Dynamic resolution: Off
+- Edge smoothing, depth of field and sharper textures: On
+- Bloom strength: 100%
+- Shadows: Off
+- Frame rate: Interpolated 60 (2x 30)
+
 For Lossless, choose a Lossless frame rate, then under Lossless Scaling: Mode Performance, Motion
 detail 100%.
 
