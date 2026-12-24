@@ -1003,21 +1003,28 @@ void note_camera(const scene_camera::View& v) {
 
 void picture_from(uint32_t addr, bool tv) { (tv ? S.tvAddr : S.drcAddr) = addr; }
 
-static bool affordable() {
+static bool rests() {
     using Clock = std::chrono::steady_clock;
     static Clock::time_point last{}, until{};
     static double mean = 1.0 / 30, rest = 60;
     const Clock::time_point now = Clock::now();
     const double passed = std::chrono::duration<double>(now - last).count();
     last = now;
-    if (now < until) return false;
-    if (passed > 0.2) return true;
+    if (now < until) return true;
+    if (passed > 0.2) return false;
     mean += (std::min(passed, 0.05) - mean) * 0.01;
-    if (mean < 0.036) return true;
-    LOG("[framegen] %.1f real pictures a second: moving shadows rest for %.0f s", 1 / mean, rest);
+    if (mean < 0.036) return false;
+    LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest for %.0f s", 1 / mean, rest);
     until = now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(rest));
     mean = 1.0 / 30, rest = std::min(2 * rest, 3600.0);
-    return false;
+    return true;
+}
+
+bool affordable() {
+    static uint64_t frame = ~0ull;
+    static bool fine = true;
+    if (frame != R.frame) frame = R.frame, fine = !rests();
+    return fine;
 }
 
 void lit(Surface* picture, Surface* light, Surface* normals) {

@@ -9,6 +9,7 @@ namespace gfx::rp {
 bool enabled();
 void set_enabled(bool on, int multiplier = 2);
 int multiplier();
+bool affordable();
 int real_slot(int steps);
 void note_camera(const scene_camera::View& v);
 void lit(Surface* picture, Surface* light, Surface* normals);

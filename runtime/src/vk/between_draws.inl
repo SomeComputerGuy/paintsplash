@@ -295,7 +295,7 @@ static void close() {
 }
 
 static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surface* const* colors, Surface* depth, uint32_t depthControl, StageTextures& ptex, uint64_t mesh) {
-    if (!rp::enabled() || low_memory()) return;
+    if (!rp::enabled() || low_memory() || !rp::affordable()) return;
     const bool main = depth && depth->addr == R.mainDepthAddr;
     const bool blended = regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1;
     if (main && !blended && g_opened != R.frame && (depthControl & 6) == 6 && colors[0] && colors[1] && colors[2] && colors[3]) {
