@@ -520,9 +520,7 @@ void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t
 
 HLE(coreinit, MEMCreateExpHeapEx) {
     MemLock lk;
-    const uint32_t heap = exp_create(arg(c, 0), arg(c, 1), arg(c, 2));
-    if (heap) note_freed(heap, ld32(heap + 0x40), ld32(heap + 0x1C));
-    ret(c, heap);
+    ret(c, exp_create(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMDestroyExpHeap) {
     MemLock lk;
