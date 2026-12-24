@@ -1,10 +1,6 @@
 # game data (copyrighted, user-supplied)
 /game
-game.wux
-game.key
 *.rpx
-# upstream reference checkout
-/cemu/
 # generated / build output
 /build/
 out/
@@ -18,7 +14,6 @@ trace_dump.txt
 compile_commands.json
 .cache/
 frame_*.png
-failed_shader_*.metal
 shaders/
 !runtime/shaders/
 draw_*.png
@@ -33,16 +28,8 @@ android/keystore.properties
 *.wux
 *.iso
 *.rvz
-template.bin
-shaderprep_template.bin
-headstart.bin
 # logs and dumps (may contain game text or imagery)
 *.log
-*.metal
 *.tsv
 # Lossless Scaling DLL (user-supplied, proprietary)
 Lossless.dll
-# local coordination board
-/task.md
-# personal notes and to-do lists, not part of the repository
-/notes/

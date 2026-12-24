@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pc_folder">Or choose the folder of your game, with the folders code, content and meta. It is played from where it is.</string>
-    <string name="pc_choose">Choose a Cemu archive of your game (.wua) or the folder of your game, with the folders code, content and meta. You can also drop it on this window.</string>
     <string name="pc_not_found">This was not found: %1$s</string>
     <string name="pc_no_chooser">The file chooser could not be opened. Drop the archive or the folder on this window instead.</string>
     <string name="pc_folder_bad">There is no game in this folder. It needs the folders code, content and meta, or an archive (.wua).</string>
@@ -24,7 +23,6 @@
     <string name="pc_rumble_hint">On the controller you used last</string>
     <string name="pc_controller_note">Hold Start for the settings. Press Select for the Game Menu.</string>
     <string name="pc_keyboard">Keyboard</string>
-    <string name="pc_game_menu">Game Menu</string>
     <string name="pc_starting">The game is starting...</string>
     <string name="pc_slow_graphics">Paint Splash can\'t use your graphics card. Only slow software graphics was found (%1$s).\n\nInstall or update the driver of your graphics card. If it is up to date, check that your user account may use the graphics card, then start Paint Splash again.</string>
     <string name="compile_info">This gets the game ready for your computer. It can take several minutes, and some new versions of Paint Splash need it again.\n\nYou can use other programs in the meantime. If it gets interrupted, it picks up where it left off.</string>

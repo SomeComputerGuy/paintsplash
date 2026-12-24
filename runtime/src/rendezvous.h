@@ -6,8 +6,7 @@
 // whose own core is not in the mask still marks its core. Nothing clears the flags after a wait
 // (also not on timeout); only OSInitRendezvous does.
 //
-// threads.cpp holds this behind the HLE's mutex and parks waiters on a condition variable; the
-// logic is here so runtime/tools/rendezvous_test.cpp can check it without the guest runtime.
+// threads.cpp holds this behind the HLE's mutex and parks waiters on a condition variable.
 #pragma once
 #include <cstdint>
 

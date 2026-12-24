@@ -1,6 +1,5 @@
 // Full save state load check: is a parked guest thread at the same place as in the save?
-// (threads.cpp, threads_ss_check). Pure logic over two memory readers, so it can be tested alone
-// (runtime/tools/thread_chain_test.cpp).
+// (threads.cpp, threads_ss_check). Pure logic over two memory readers.
 //
 // A parked thread keeps its host call stack across a load: only its registers and guest memory are
 // put back. So its guest call chain (stack pointer, return address, and the back chain of saved

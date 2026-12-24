@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld.</string>
-    <string name="pc_choose">Kies een Cemu-archief van je spel (.wua) of de map van je spel, met de mappen code, content en meta. Je kunt het ook op dit venster slepen.</string>
     <string name="pc_not_found">Niet gevonden: %1$s</string>
     <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend. Sleep in plaats daarvan het archief of de map op dit venster.</string>
     <string name="pc_folder_bad">In deze map staat geen spel. Nodig zijn de mappen code, content en meta, of een archief (.wua).</string>
@@ -24,7 +23,6 @@
     <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
     <string name="pc_controller_note">Houd Start ingedrukt voor de instellingen. Druk op Select voor het spelmenu.</string>
     <string name="pc_keyboard">Toetsenbord</string>
-    <string name="pc_game_menu">Spelmenu</string>
     <string name="pc_starting">Het spel wordt gestart...</string>
     <string name="pc_slow_graphics">Paint Splash kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start Paint Splash opnieuw.</string>
     <string name="compile_info">Het spel wordt klaargemaakt voor je computer. Dat kan enkele minuten duren en is na sommige nieuwe versies van Paint Splash opnieuw nodig.\n\nJe kunt intussen andere programma\'s gebruiken. Als het wordt onderbroken, gaat het later verder waar het was gebleven.</string>

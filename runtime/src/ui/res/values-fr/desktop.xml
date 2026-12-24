@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pc_folder">Ou choisissez le dossier de votre jeu, avec les dossiers code, content et meta. Le jeu est lancé depuis cet endroit.</string>
-    <string name="pc_choose">Choisissez une archive Cemu de votre jeu (.wua) ou le dossier de votre jeu, avec les dossiers code, content et meta. Vous pouvez aussi les déposer sur cette fenêtre.</string>
     <string name="pc_not_found">Introuvable : %1$s</string>
     <string name="pc_no_chooser">Impossible d\'ouvrir le sélecteur de fichiers. Déposez plutôt l\'archive ou le dossier sur cette fenêtre.</string>
     <string name="pc_folder_bad">Ce dossier ne contient aucun jeu. Il faut les dossiers code, content et meta, ou une archive (.wua).</string>
@@ -24,7 +23,6 @@
     <string name="pc_rumble_hint">Sur la dernière manette utilisée</string>
     <string name="pc_controller_note">Maintenez Start pour ouvrir les paramètres. Appuyez sur Select pour le menu du jeu.</string>
     <string name="pc_keyboard">Clavier</string>
-    <string name="pc_game_menu">Menu du jeu</string>
     <string name="pc_starting">Le jeu démarre...</string>
     <string name="pc_slow_graphics">Paint Splash ne peut pas utiliser votre carte graphique. Seul un rendu logiciel lent a été trouvé (%1$s).\n\nInstallez ou mettez à jour le pilote de votre carte graphique. S\'il est à jour, vérifiez que votre compte utilisateur peut utiliser la carte graphique, puis relancez Paint Splash.</string>
     <string name="compile_info">Le jeu se prépare pour votre ordinateur. Cela peut prendre plusieurs minutes, et certaines nouvelles versions de Paint Splash le demandent à nouveau.\n\nVous pouvez utiliser d\'autres programmes en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>

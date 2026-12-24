@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pc_folder">Или выберите папку игры с папками code, content и meta. Игра запускается прямо оттуда.</string>
-    <string name="pc_choose">Выберите архив Cemu вашей игры (.wua) или папку игры с папками code, content и meta. Их также можно перетащить в это окно.</string>
     <string name="pc_not_found">Не найдено: %1$s</string>
     <string name="pc_no_chooser">Не удалось открыть выбор файлов. Перетащите архив или папку в это окно.</string>
     <string name="pc_folder_bad">В этой папке нет игры. Нужны папки code, content и meta или архив (.wua).</string>
@@ -24,7 +23,6 @@
     <string name="pc_rumble_hint">На геймпаде, который использовался последним</string>
     <string name="pc_controller_note">Удерживайте Start, чтобы открыть настройки. Нажмите Select, чтобы открыть меню игры.</string>
     <string name="pc_keyboard">Клавиатура</string>
-    <string name="pc_game_menu">Меню игры</string>
     <string name="pc_starting">Игра запускается...</string>
     <string name="pc_slow_graphics">Paint Splash не может использовать вашу видеокарту. Найдена только медленная программная графика (%1$s).\n\nУстановите или обновите драйвер видеокарты. Если он новый, проверьте, разрешено ли вашей учётной записи использовать видеокарту, и снова запустите Paint Splash.</string>
     <string name="compile_info">Игра готовится к запуску на вашем компьютере. Это может занять несколько минут, а после некоторых новых версий Paint Splash потребуется снова.\n\nПока можно пользоваться другими программами. Если подготовка прервётся, она продолжится с того же места.</string>

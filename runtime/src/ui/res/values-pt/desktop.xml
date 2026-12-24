@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pc_folder">Ou escolhe a pasta do teu jogo, com as pastas code, content e meta. É jogado a partir do sítio onde está.</string>
-    <string name="pc_choose">Escolhe um arquivo Cemu do teu jogo (.wua) ou a pasta do teu jogo, com as pastas code, content e meta. Também podes largá-lo nesta janela.</string>
     <string name="pc_not_found">Não encontrado: %1$s</string>
     <string name="pc_no_chooser">Não foi possível abrir o seletor de ficheiros. Larga antes o arquivo ou a pasta nesta janela.</string>
     <string name="pc_folder_bad">Não há nenhum jogo nesta pasta. São precisas as pastas code, content e meta, ou um arquivo (.wua).</string>
@@ -24,7 +23,6 @@
     <string name="pc_rumble_hint">No último comando que usaste</string>
     <string name="pc_controller_note">Mantém Start premido para abrir as definições. Prime Select para o menu do jogo.</string>
     <string name="pc_keyboard">Teclado</string>
-    <string name="pc_game_menu">Menu do jogo</string>
     <string name="pc_starting">O jogo está a iniciar...</string>
     <string name="pc_slow_graphics">O Paint Splash não consegue usar a tua placa gráfica. Só foram encontrados gráficos por software, que são lentos (%1$s).\n\nInstala ou atualiza o controlador da tua placa gráfica. Se estiver atualizado, verifica se a tua conta de utilizador pode usar a placa gráfica e inicia o Paint Splash de novo.</string>
     <string name="compile_info">O jogo está a ser preparado para o teu computador. Pode demorar vários minutos, e algumas versões novas do Paint Splash obrigam a repetir.\n\nEntretanto, podes usar outros programas. Se for interrompido, continua onde ficou.</string>
