@@ -35,8 +35,8 @@ struct GuestPicture {
 
     void written(uint64_t writeSeq, const uint8_t* base, uint32_t rowBytes, uint32_t pitchBytes, uint32_t rows) {
         seq = writeSeq;
-        hash = rows_hash(base, rowBytes, pitchBytes, rows);
         gen = memw::now();
+        hash = rows_hash(base, rowBytes, pitchBytes, rows);
     }
 
     bool cpu_replaced(uint64_t writeSeq, uint32_t addr, const uint8_t* base, uint32_t rowBytes, uint32_t pitchBytes, uint32_t rows) {
