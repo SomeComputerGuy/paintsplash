@@ -1,6 +1,5 @@
 package io.github.somecomputerguy.paintsplash;
 
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -48,8 +47,6 @@ final class SetupArt {
         return u != null ? u.getPath() : gameDir;
     }
 
-    static boolean supported() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU; }
-
     static File root(File noBackup) { return new File(noBackup, "setup_art"); }
 
     static String[] files() {
@@ -84,7 +81,7 @@ final class SetupArt {
             dir = new File(root(a.getNoBackupFilesDir()), String.valueOf(id));
         }
 
-        String dir() { return supported() ? dir.getAbsolutePath() : null; }
+        String dir() { return dir.getAbsolutePath(); }
 
         void ready() { WORK.execute(() -> complete = make(activity, id, dir)); }
 
@@ -112,9 +109,9 @@ final class SetupArt {
 
     static void show(MainActivity a) {
         int id;
-        boolean read = look() == null && supported() && built(a.getFilesDir(), a.gameDir());
+        boolean read = look() == null && built(a.getFilesDir(), a.gameDir());
         synchronized (SetupArt.class) {
-            if (look != null || !supported()) return;
+            if (look != null) return;
             id = begin();
             if (read) readBy = SystemClock.uptimeMillis() + READ_MS;
         }
@@ -143,7 +140,7 @@ final class SetupArt {
 
     static Future<Look> kept(MainActivity a) {
         Look now = look();
-        if (now != null || !supported()) return CompletableFuture.completedFuture(now);
+        if (now != null) return CompletableFuture.completedFuture(now);
         File files = a.getFilesDir();
         String game = a.gameDir();
         return WORK.submit(() -> {

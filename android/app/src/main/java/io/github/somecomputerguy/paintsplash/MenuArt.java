@@ -3,8 +3,12 @@ package io.github.somecomputerguy.paintsplash;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.BlendMode;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
@@ -67,6 +71,7 @@ final class MenuArt {
 
     static final class Space {
         Bitmap tint, mask;
+        Bitmap[] layers;
         float dx, dy;
         int step;
         final int[] frames;
@@ -160,7 +165,10 @@ final class MenuArt {
         File txt = new File(dir, "space.txt");
         if (txt.isFile()) {
             Space s = parse(Files.readAllLines(txt.toPath()));
-            if (s != null && (s.tint = read(new File(dir, "tint.img"))) != null && (s.mask = read(new File(dir, "mask.img"))) != null) a.space = s;
+            if (s != null && (s.tint = read(new File(dir, "tint.img"))) != null && (s.mask = read(new File(dir, "mask.img"))) != null) {
+                if (!SHADERS) s.layers = layers(s.tint, s.mask);
+                a.space = s;
+            }
         }
         a.paper = read(new File(dir, "paper.img"));
         a.paperEnd = read(new File(dir, "paper_end.img"));
@@ -244,7 +252,23 @@ final class MenuArt {
         return new float[] {(u - (float) Math.floor(u)) * s.tint.getWidth(), (v - (float) Math.floor(v)) * s.tint.getHeight()};
     }
 
-    static boolean canDraw(Art a) { return a != null && a.space != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU; }
+    static final boolean SHADERS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
+
+    static boolean canDraw(Art a) { return a != null && a.space != null && (SHADERS || a.space.layers != null); }
+
+    static Bitmap[] layers(Bitmap tint, Bitmap mask) {
+        if (mask.getWidth() != tint.getWidth() || mask.getHeight() != tint.getHeight()) return null;
+        return new Bitmap[] {times(tint, mask, -1, 255), times(tint, mask, 1, 0)};
+    }
+
+    private static Bitmap times(Bitmap tint, Bitmap mask, float red, float add) {
+        Bitmap b = tint.copy(Bitmap.Config.ARGB_8888, true);
+        Paint p = new Paint();
+        p.setBlendMode(BlendMode.MULTIPLY);
+        p.setColorFilter(new ColorMatrixColorFilter(new float[] {red, 0, 0, 0, add, red, 0, 0, 0, add, red, 0, 0, 0, add, 0, 0, 0, 0, 255}));
+        new Canvas(b).drawBitmap(mask, 0, 0, p);
+        return b;
+    }
 
     static final String SHADER = "uniform shader tint;\n"
             + "uniform shader mask;\n"
@@ -261,18 +285,70 @@ final class MenuArt {
             + "    return half4(mix(c, half3(1.0), light), 1.0);\n"
             + "}\n";
 
-    static final class SpaceDrawable extends Drawable {
-        private final Space s;
+    interface Fill {
+        void draw(Canvas canvas, Rect b, float[] c, float[] scroll, float scale);
+    }
+
+    static final class ShaderFill implements Fill {
         private final android.graphics.RuntimeShader shader = new android.graphics.RuntimeShader(SHADER);
         private final Paint paint = new Paint();
+
+        ShaderFill(Space s) {
+            shader.setInputShader("tint", SpaceDrawable.tiled(s.tint));
+            shader.setInputShader("mask", SpaceDrawable.tiled(s.mask));
+            paint.setShader(shader);
+        }
+
+        @Override
+        public void draw(Canvas canvas, Rect b, float[] c, float[] scroll, float scale) {
+            shader.setFloatUniform("a1", c[0], c[1], c[2]);
+            shader.setFloatUniform("a2", c[3], c[4], c[5]);
+            shader.setFloatUniform("scroll", scroll[0], scroll[1]);
+            shader.setFloatUniform("scale", scale);
+            shader.setFloatUniform("light", 0f);
+            canvas.drawRect(b, paint);
+        }
+    }
+
+    static final class LayerFill implements Fill {
+        private final BitmapShader[] shaders = new BitmapShader[2];
+        private final Paint[] paints = new Paint[2];
+        private final Matrix place = new Matrix();
+        private final ColorMatrix colours = new ColorMatrix();
+
+        LayerFill(Bitmap[] layers) {
+            for (int i = 0; i < 2; i++) {
+                shaders[i] = new BitmapShader(layers[i], Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+                paints[i] = new Paint(Paint.FILTER_BITMAP_FLAG);
+                paints[i].setShader(shaders[i]);
+            }
+            paints[1].setBlendMode(BlendMode.PLUS);
+        }
+
+        private static float shown(float c) { return (float) Math.pow(c, 1 / 2.2); }
+
+        @Override
+        public void draw(Canvas canvas, Rect b, float[] c, float[] scroll, float scale) {
+            place.setTranslate(-scroll[0], -scroll[1]);
+            place.postScale(1 / scale, 1 / scale);
+            for (int i = 0; i < 2; i++) {
+                shaders[i].setLocalMatrix(place);
+                colours.setScale(shown(c[3 * i]), shown(c[3 * i + 1]), shown(c[3 * i + 2]), 1);
+                paints[i].setColorFilter(new ColorMatrixColorFilter(colours));
+                canvas.drawRect(b, paints[i]);
+            }
+        }
+    }
+
+    static final class SpaceDrawable extends Drawable {
+        private final Space s;
+        private final Fill fill;
         private final float[] c = new float[6];
         private final Pacer pacer = new Pacer(this::invalidateSelf);
 
         SpaceDrawable(Space s) {
             this.s = s;
-            shader.setInputShader("tint", tiled(s.tint));
-            shader.setInputShader("mask", tiled(s.mask));
-            paint.setShader(shader);
+            fill = SHADERS ? new ShaderFill(s) : new LayerFill(s.layers);
         }
 
         static BitmapShader tiled(Bitmap b) {
@@ -288,12 +364,7 @@ final class MenuArt {
             float t = seconds(SystemClock.uptimeMillis());
             colour(s, t, HOLD, c);
             float[] at = scroll(s, t);
-            shader.setFloatUniform("a1", c[0], c[1], c[2]);
-            shader.setFloatUniform("a2", c[3], c[4], c[5]);
-            shader.setFloatUniform("scroll", at[0], at[1]);
-            shader.setFloatUniform("scale", 1080f / b.height());
-            shader.setFloatUniform("light", 0f);
-            canvas.drawRect(b, paint);
+            fill.draw(canvas, b, c, at, 1080f / b.height());
             pacer.next();
         }
 
