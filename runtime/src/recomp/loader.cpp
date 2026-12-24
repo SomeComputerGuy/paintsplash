@@ -246,13 +246,6 @@ bool code_cache_ready(const std::string& dir, const std::string& key) {
 
 void begin_code_cache(const std::string& dir) {
     mkdir(dir.c_str(), 0700);
-    if (DIR* d = opendir(dir.c_str())) {  // the old layout: code_NNN.o, complete, building
-        while (dirent* e = readdir(d)) {
-            std::string n = e->d_name;
-            if (n.rfind("code_", 0) == 0 || n == "complete" || n == "building") unlink((dir + "/" + n).c_str());
-        }
-        closedir(d);
-    }
 }
 
 bool finish_code_cache(const std::string& dir, const std::string& key, const std::vector<std::string>& objects, std::string& err) {

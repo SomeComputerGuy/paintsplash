@@ -835,22 +835,6 @@ static std::string pipeline_cache_path() {
     snprintf(name, sizeof name, "vk-%012llx.bin", (unsigned long long)(h >> 16));
     return pipeline_cache_dir() + "/" + name;
 }
-static std::string pipeline_cache_legacy_path(const char* prefix) {
-    uint32_t h = 2166136261u;
-    auto mix = [&](const void* p2, size_t n) {
-        for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p2)[i]) * 16777619u;
-    };
-    mix(&R.props.vendorID, 4);
-    mix(&R.props.deviceID, 4);
-    mix(R.props.pipelineCacheUUID, VK_UUID_SIZE);
-    char name[48];
-    snprintf(name, sizeof name, "/%s%08x.vkcache", prefix, h);
-    return pipeline_cache_dir() + name;
-}
-static std::vector<std::string> pipeline_cache_legacy_paths() {
-    return {pipeline_cache_dir() + "/pipelines.vkcache", pipeline_cache_legacy_path("pipelines3-"),
-            pipeline_cache_legacy_path("pipelines-"), pipeline_cache_legacy_path("pipelines2-")};
-}
 static bool compatible_pipeline_cache(const std::vector<uint8_t>& bytes) {
     if (bytes.size() < 16 + VK_UUID_SIZE) return false;
     auto word = [&](size_t offset) {
@@ -944,13 +928,6 @@ static void load_pipeline_cache() {
             if (unpack_pipeline_cache(file)) data = std::move(file);
             else LOG("[vk] pipeline cache failed its checks: starting empty");
         }
-        if (data.empty()) {
-            std::vector<uint8_t> legacy;
-            if (read_whole_file(pipeline_cache_legacy_path("pipelines3-"), legacy) && compatible_pipeline_cache(legacy)) {
-                LOG("[vk] pipeline cache: adopting pipelines3 cache as %s", pipeline_cache_path().c_str());
-                data = std::move(legacy);
-            }
-        }
     }
     if (getenv("PAINTSPLASH_NO_PIPELINE_CACHE")) {
         LOG("[vk] pipeline cache off (PAINTSPLASH_NO_PIPELINE_CACHE)");
@@ -987,11 +964,7 @@ static void save_pipeline_cache_work() {
     if (FILE* f = fopen(tmp.c_str(), "wb")) {
         bool ok = fwrite(packed.data(), 1, packed.size(), f) == packed.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
         ok = fclose(f) == 0 && ok;
-        if (ok && rename(tmp.c_str(), path.c_str()) == 0) {
-            for (auto& legacy : pipeline_cache_legacy_paths()) remove(legacy.c_str());
-        } else {
-            remove(tmp.c_str());
-        }
+        if (!ok || rename(tmp.c_str(), path.c_str()) != 0) remove(tmp.c_str());
     }
 }
 static BackgroundCheckpoint& pipeline_saver() {

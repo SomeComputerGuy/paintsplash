@@ -269,72 +269,10 @@ void spirv_cache_open(const std::string& dir, uint64_t fingerprint) {
     g_fp = fingerprint;
     g_path = dir + "/spirv5.bin";
     g_opened.store(true, std::memory_order_release);
-    remove((dir + "/spirv.bin").c_str());
-    remove((dir + "/spirv2.bin").c_str());
-    remove((dir + "/spirv3.bin").c_str());
     std::vector<uint8_t> bytes;
     std::vector<spirv_cache::Loc> mods;
     std::vector<spirv_cache::Rec> records;
-    const std::string legacy = dir + "/spirv4.bin";
-    bool have = read_file(g_path, bytes) && spirv_cache::parse(bytes, g_fp, mods, records);
-    if (have) remove(legacy.c_str());
-    if (!have) {
-        if (FILE* f = fopen(legacy.c_str(), "rb")) {
-            std::vector<std::vector<uint8_t>> packed;
-            std::vector<uint32_t> wordCounts;
-            std::unordered_map<uint64_t, uint32_t> byDigest;
-            std::unordered_set<uint64_t> seen;
-            records.clear();
-            size_t accTotal = spirv_cache::kHeaderBytes + 8, accDistinct = accTotal;
-            uint64_t h;
-            uint32_t n;
-            while (fread(&h, 8, 1, f) == 1 && fread(&n, 4, 1, f) == 1 && n >= 5 && n <= spirv_cache::kMaxSpirvWords) {
-                std::vector<uint32_t> words(n);
-                if (fread(words.data(), 4, n, f) != n) break;
-                if (!spirv_cache::spirv_valid(words) || !seen.insert(h).second) continue;
-                if (vk_full_precision()) strip_relaxed_precision(words);
-                n = uint32_t(words.size());
-                uint64_t digest = spirv_cache::words_digest(words.data(), words.size());
-                uint32_t module = 0;
-                bool found = false;
-                auto it = byDigest.find(digest);
-                if (it != byDigest.end() && wordCounts[it->second] == n) {
-                    std::vector<uint32_t> other;
-                    if (unpack_packed(packed[it->second].data(), packed[it->second].size(), n, other) && other == words) {
-                        module = it->second;
-                        found = true;
-                    }
-                }
-                const size_t padBytes = found ? 0 : 8 + ((size_t(compressBound(uLong(n * 4))) + 3) & ~size_t(3));
-                const size_t modBytes = found ? 0 : size_t(n) * 4;
-                if (records.size() >= spirv_cache::kMaxModules || accTotal + padBytes + spirv_cache::kRecordBytes > spirv_cache::kMaxBytes ||
-                    accDistinct + modBytes + spirv_cache::kRecordBytes > spirv_cache::kMaxBytes)
-                    continue;
-                accTotal += padBytes + spirv_cache::kRecordBytes;
-                accDistinct += modBytes + spirv_cache::kRecordBytes;
-                if (!found) {
-                    uLongf size = compressBound(uLong(n * 4));
-                    std::vector<uint8_t> comp(size);
-                    if (compress2(comp.data(), &size, reinterpret_cast<const Bytef*>(words.data()), uLong(n * 4), 1) != Z_OK)
-                        continue;
-                    comp.resize(size);
-                    module = uint32_t(packed.size());
-                    byDigest.emplace(digest, module);
-                    packed.push_back(std::move(comp));
-                    wordCounts.push_back(n);
-                }
-                records.push_back({h, module, false});
-            }
-            fclose(f);
-            std::vector<uint8_t> converted = spirv_cache::encode(packed, wordCounts, records, g_fp);
-            if (!records.empty() && !converted.empty() && write_atomic(g_path, converted)) {
-                LOG("[gfx] SPIR-V cache: converted spirv4.bin (%zu records) to spirv5.bin", records.size());
-                remove(legacy.c_str());
-                have = read_file(g_path, bytes) && spirv_cache::parse(bytes, g_fp, mods, records);
-            }
-        }
-    }
-    if (have) {
+    if (read_file(g_path, bytes) && spirv_cache::parse(bytes, g_fp, mods, records)) {
         install_index(std::move(mods), std::move(records));
         if (!g_index.empty()) LOG("[gfx] SPIR-V cache: %zu modules in %s", g_index.size(), g_path.c_str());
     }
