@@ -247,12 +247,12 @@ final class ModPacks {
             find(stage, rules, contents);
             if (!rules.isEmpty()) {
                 rules.sort((x, y) -> y.getAbsolutePath().length() - x.getAbsolutePath().length());
-                for (File r : rules) out.add(install(ctx, packs, r, r == stage ? base0 : clean(r.getName()), null));
+                for (File r : rules) out.add(install(ctx, packs, r, unused(out, r == stage ? base0 : clean(r.getName())), null));
             } else if (!contents.isEmpty()) {
                 for (File c : contents) {
                     File root = c.getParentFile();
                     String n = root.equals(stage) ? base0 : clean(root.getName());
-                    out.add(install(ctx, packs, root, n, rulesText(n, name)));
+                    out.add(install(ctx, packs, root, unused(out, n), rulesText(n, name)));
                 }
             } else {
                 File root = new File(stage, ".matched");
@@ -264,6 +264,12 @@ final class ModPacks {
             deleteTree(stage);
         }
         return out;
+    }
+
+    static String unused(List<String> taken, String wanted) {
+        String name = wanted;
+        for (int i = 2; taken.stream().anyMatch(name::equalsIgnoreCase); i++) name = wanted + "-" + i;
+        return name;
     }
 
     private static String clean(String n) {
