@@ -1024,11 +1024,12 @@ static bool rests() {
         return resting;
     }
     if (resting) return true;
+    if (waited_for_shaders()) return false;
     mean += (std::min(passed, 0.05) - mean) * 0.01;
     if (mean < 0.036) return false;
     LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest until the next place, at least %.0f s", 1 / mean, rest);
     until = now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(rest));
-    rest = std::min(2 * rest, 3600.0);
+    rest = std::min(2 * rest, 300.0);
     return resting = true;
 }
 

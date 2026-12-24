@@ -359,6 +359,11 @@ void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOr
     g_workers.push(std::move(fn), what, urgent, inOrder);
 }
 }  // namespace
+bool waited_for_shaders() {
+    static uint64_t before = 0;
+    const uint64_t jobs = g_game_jobs;
+    return std::exchange(before, jobs) != jobs || g_game_waiting > 0;
+}
 static void push_ready_build(WaitingBuild&& build) { push_job(std::move(build.fn), build.what, true, false); }
 
 // ---------------------------------------------------------------- fetch shaders
