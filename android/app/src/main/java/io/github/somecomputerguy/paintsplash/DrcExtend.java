@@ -500,6 +500,8 @@ final class DrcExtend {
         default boolean drawn() { return true; }
 
         default int passed() { return 0; }
+
+        default void alone(boolean on) {}
     }
 
     static final class Curtain {
@@ -638,7 +640,27 @@ final class DrcExtend {
             report(NONE);
         }
 
+        private static final int ALONE_MS = 500;
+        private long wholeSince;
+        private boolean alone;
+
+        void newSurface() {
+            wholeSince = 0;
+            alone = false;
+        }
+
+        private void alone(boolean whole) {
+            long now = SystemClock.uptimeMillis();
+            if (!whole) wholeSince = 0;
+            else if (wholeSince == 0) wholeSince = now;
+            boolean on = whole && now - wholeSince >= ALONE_MS;
+            if (on == alone) return;
+            alone = on;
+            settings.alone(on);
+        }
+
         private void report(int state) {
+            alone(state == WHOLE && !curtain.down() && !levelEntry.active());
             if (state == reported) return;
             reported = state;
             Native.drcCover(state);
@@ -703,6 +725,7 @@ final class DrcExtend {
         boolean wantsEdge() { return a != null && !behind && !curtain.down() && cards(Native.drcScreen()) && dark(Native.drcFade()) < BLACK; }
 
         void turned(Bitmap from, int oldW, int oldH) {
+            alone(false);
             if (a == null) return;
             if (!curtain.down()) {
                 edge = from;

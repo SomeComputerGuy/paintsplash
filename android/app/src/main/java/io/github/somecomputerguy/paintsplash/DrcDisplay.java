@@ -447,6 +447,11 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
 
                 @Override public int passed() { return Native.drcCovered(); }
 
+                @Override public void alone(boolean on) {
+                    android.view.SurfaceControl picture = v.getSurfaceControl();
+                    if (picture != null && picture.isValid()) new android.view.SurfaceControl.Transaction().setVisibility(picture, !on).apply();
+                }
+
                 @Override public boolean drawn() {
                     int state = Native.drcReady();
                     return state >= 0 && (latch.done(state == HANDED) || state == SHOWN);
@@ -473,7 +478,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         }
 
         @Override
-        public void surfaceCreated(SurfaceHolder holder) {}
+        public void surfaceCreated(SurfaceHolder holder) { extendView.newSurface(); }
 
         @Override
         public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
