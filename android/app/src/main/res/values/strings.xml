@@ -349,6 +349,8 @@
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatic</string>
     <string name="opt_resolution_hint">Automatic fits this screen. Higher is sharper and more demanding.</string>
+    <string name="opt_output">Output resolution</string>
+    <string name="opt_output_hint">The size of the finished picture; the display enlarges it. Lower is less work and softer. Never below the rendering resolution.</string>
     <string name="opt_drc_resolution">GamePad rendering resolution</string>
     <string name="res_restart_now">Restart now</string>
     <string name="res_restart_later">Later</string>

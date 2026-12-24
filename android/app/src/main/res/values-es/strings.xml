@@ -362,6 +362,8 @@
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automático</string>
     <string name="opt_resolution_hint">Automático se ajusta a esta pantalla. Más alto es más nítido y más exigente.</string>
+    <string name="opt_output">Resolución de salida</string>
+    <string name="opt_output_hint">El tamaño de la imagen terminada; la pantalla la amplía. Más bajo exige menos y es más suave. Nunca por debajo de la resolución de renderizado.</string>
     <string name="opt_drc_resolution">Resolución de renderizado del GamePad</string>
     <string name="res_restart_now">Reiniciar ahora</string>
     <string name="res_restart_later">Más tarde</string>

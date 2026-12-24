@@ -1328,10 +1328,22 @@ final class OptionsMenu extends Dialog {
     private void resolutionPage() {
         pageTitle(R.string.opt_page_res);
         resolutionRow(R.string.opt_resolution, "res_scale", 720, a.pictureLines(false), a::setResolution);
+        outputRow();
         resolutionRow(R.string.opt_drc_resolution, "res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
         boolean canDyn = Native.getOption("gpu_timestamps") != 0;
         toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
         if (!canDyn) dimLast();
+    }
+
+    private void outputRow() {
+        int full = a.fullLines(), cur = 0;
+        int[] shown = MenuRules.outputs(a.renderLines(), full);
+        String[] names = new String[shown.length];
+        for (int i = 0; i < shown.length; i++) {
+            names[i] = shown[i] == 0 ? a.getString(R.string.res_auto) : shown[i] + "p";
+            if (shown[i] == a.outputLines(full)) cur = i;
+        }
+        choice(R.string.opt_output, R.string.opt_output_hint, names, cur, i -> a.setOutput(shown[i]));
     }
 
     private void resolutionRow(int label, String key, int guestLines, int pictureLines, IntSetter set) {

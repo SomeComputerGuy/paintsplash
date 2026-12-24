@@ -114,8 +114,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final InputMapper mapper = new InputMapper();
     private boolean autoHidden;
     private int surfaceW, surfaceH;  // the game view's size (screen pixels)
-    private float bufScale = 1;      // buffer pixels per view pixel, as the surface has it now
-    private float bufRequested = 1;  // what was last asked for (setFixedSize)
+    private int bufW, bufH;          // what was last asked for (setFixedSize), 0 = the view's size
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -1111,7 +1110,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         FrameLayout root = gameRoot = new GameRoot(this);
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
-        bufScale = bufRequested = 1;
+        bufW = bufH = 0;
+        surface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (ownSurface != null && (r - l != surfaceW || b - t != surfaceH)) surfaceSized(r - l, b - t);
+        });
         root.addView(surface, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls = new ControlsView(this, this);
         controls.realTouch = pointer::hide;
@@ -1386,10 +1388,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int w, int h) {
         boolean laidOut = surface != null && surface.getWidth() > 0 && surface.getHeight() > 0;
-        surfaceW = laidOut ? surface.getWidth() : w;
-        surfaceH = laidOut ? surface.getHeight() : h;
-        bufScale = Math.min(1f, (float) h / surfaceH);
         ownSurface = holder.getSurface();
+        surfaceSized(laidOut ? surface.getWidth() : w, laidOut ? surface.getHeight() : h);
+    }
+
+    private void surfaceSized(int w, int h) {
+        surfaceW = w;
+        surfaceH = h;
         updateBufferSize();  // may ask for another size: surfaceChanged again
         updateLayout();
         routePictures();
@@ -1422,7 +1427,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Native.setTvPhysical(tvOutput.width(), tvOutput.height());
             Native.surfaceChanged(tvOutput.surface());
         } else if (ownSurface != null) {
-            Native.setTvPhysical(surfaceW, surfaceH);
+            Native.setTvPhysical(output(surfaceW), output(surfaceH));
             Native.surfaceChanged(ownSurface);
         } else {
             Native.setTvPhysical(0, 0);
@@ -1431,7 +1436,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (!pad) return;
         sendBackdropTv();
-        Native.setDrcPhysical(surfaceW, surfaceH);
+        Native.setDrcPhysical(output(surfaceW), output(surfaceH));
         Native.drcSurfaceChanged(ownSurface);
     }
 
@@ -1775,16 +1780,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         offTv = oneDisplay && (Native.gameState & Native.STATE_OFF_TV) != 0;
         controls.setDrcBackdrop(screenRemote());
         RectF tv = padShown ? new RectF(0, 0, -1, -1) : full, drc = padShown ? full : null;
-        float k = down ? 1 : bufScale;  // buffer pixels
-        RectF shownTv = tv, shownDrc = drc;
         sendBackdropTv();
-        if (tvShows() && !down) {
-            boolean pad = Pictures.padPicture(Pictures.GAME, Native.gameState, Native.STATE_OFF_TV);
-            Native.setLayout(pad ? new float[] {0, 0, -1, -1} : new float[4], pad ? new float[4] : null, pad);
-        }
-        else Native.setLayout(new float[] {shownTv.left * k, shownTv.top * k, shownTv.right < 0 ? -1 : shownTv.width() * k, shownTv.right < 0 ? -1 : shownTv.height() * k},
-                shownDrc == null ? null : new float[] {shownDrc.left * k, shownDrc.top * k, shownDrc.width() * k, shownDrc.height() * k}, shownDrc != null);
-        if (shownDrc != null && shown != Pictures.GAME && (!tvShows() || down)) Native.setDrcPhysical((int) shownDrc.width(), (int) shownDrc.height());
+        boolean pad = tvShows() && !down ? Pictures.padPicture(Pictures.GAME, Native.gameState, Native.STATE_OFF_TV) : padShown;
+        Native.setLayout(pad ? new float[] {0, 0, -1, -1} : new float[4], pad ? new float[4] : null, pad);
+        if (drc != null && shown != Pictures.GAME && (!tvShows() || down)) Native.setDrcPhysical(down ? (int) W : output(surfaceW), down ? (int) H : output(surfaceH));
         if (down && drc != null) drc = new RectF(drc.left * surfaceW / W, drc.top * surfaceH / H, drc.right * surfaceW / W, drc.bottom * surfaceH / H);
         padShown |= cut;
         controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc == null ? null : fit(drc, DRC_ASPECT));
@@ -2627,10 +2626,46 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // render targets switch to the new size as the game next draws into them
     void setResolution(int i) {
         if (RES_SCALES[i].equals(prefs.getString("res_scale", "auto"))) return;
-        prefs.edit().putString("res_scale", RES_SCALES[i]).commit();
+        int out = prefs.getInt("output_res", 0), lines = renderLines(RES_SCALES[i]);
+        SharedPreferences.Editor e = prefs.edit().putString("res_scale", RES_SCALES[i]);
+        if (out > 0 && lines > out) e.putInt("output_res", MenuRules.output(out, lines, fullLines()));
+        e.commit();
         SafeStart.option("res_scale", scalePercent(RES_SCALES[i]));
+        updateBufferSize();
         controls.resetPerfAverage();
     }
+
+    void setOutput(int lines) {
+        if (lines == prefs.getInt("output_res", 0)) return;
+        prefs.edit().putInt("output_res", lines).commit();
+        updateBufferSize();
+        controls.resetPerfAverage();
+    }
+
+    static int renderLines(String scale) { return 720 * scalePercent(scale) / 100; }
+
+    int renderLines() { return renderLines(prefs.getString("res_scale", "auto")); }
+
+    int fullLines() {
+        if (surfaceW <= 0 || surfaceH <= 0) return pictureLines(false);
+        return fullLines(Math.max(surfaceW, surfaceH), Math.min(surfaceW, surfaceH));
+    }
+
+    private int fullLines(int w, int h) {
+        int lines = Math.min(h, w * 9 / 16);
+        return GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB ? Math.min(1080, lines) : lines;
+    }
+
+    int outputLines(int full) { return MenuRules.output(SafeStart.used("output_res", prefs.getInt("output_res", 0)), renderLines(), full); }
+
+    private float outputScale() {
+        int lines = outputLines(fullLines(surfaceW, surfaceH));
+        return lines == 0 ? 1 : lines / Math.min(surfaceH, surfaceW * 9 / 16f);
+    }
+
+    private int output(int size) { return scaled(size, outputScale()); }
+
+    private static int scaled(int size, float k) { return k >= 1 ? size : Math.round(size * k / 2) * 2; }
 
     void setDrcResolution(int i) {
         if (RES_SCALES[i].equals(prefs.getString("res_scale_drc", "auto"))) return;
@@ -2734,10 +2769,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Log.i(TAG, "display mode asked for: " + (id == 0 ? "the display's own" : id + " (" + hz + " fps)"));
     }
 
-    /** the surface buffer's size (see bufScale) */
+    /** the surface buffer's size (see bufW) */
     void updateBufferSize() {
         if (surface == null || surfaceW <= 0 || surfaceH <= 0) return;
-        float k = 1;
+        float k = outputScale();
         String test = null;
         try {
             test = Os.getenv("PAINTSPLASH_SURFACE_SCALE");
@@ -2752,12 +2787,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // little memory: the game's picture at most 1080 lines (the screen enlarges it)
         if (test == null && GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB) k = Math.min(k, 1080f / Math.min(surfaceW, surfaceH));
         k = Math.max(0.25f, Math.min(1f, k));
-        if (k == bufRequested) return;
-        bufRequested = k;
+        int w = k >= 1 ? 0 : scaled(surfaceW, k), h = k >= 1 ? 0 : scaled(surfaceH, k);
+        if (w == bufW && h == bufH) return;
+        bufW = w;
+        bufH = h;
         SurfaceHolder holder = surface.getHolder();
         if (k >= 1) holder.setSizeFromLayout();
-        else holder.setFixedSize(Math.round(surfaceW * k / 2) * 2, Math.round(surfaceH * k / 2) * 2);
-        Log.i(TAG, "display resolution: buffer " + (k >= 1 ? "full" : Math.round(surfaceW * k / 2) * 2 + "x" + Math.round(surfaceH * k / 2) * 2)
+        else holder.setFixedSize(w, h);
+        Log.i(TAG, "display resolution: buffer " + (k >= 1 ? "full" : w + "x" + h)
                 + " for " + surfaceW + "x" + surfaceH);
     }
 

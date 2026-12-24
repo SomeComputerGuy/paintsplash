@@ -357,6 +357,8 @@
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="res_auto">自動</string>
     <string name="opt_resolution_hint">「自動」はこの画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="opt_output">出力解像度</string>
+    <string name="opt_output_hint">完成した映像の大きさです。画面側で拡大されます。低いほど負荷が下がり、やわらかい映像になります。描画解像度より低くはなりません。</string>
     <string name="opt_drc_resolution">GamePadの描画解像度</string>
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>

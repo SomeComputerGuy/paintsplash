@@ -348,6 +348,8 @@
     <string name="res_original">Исходное %1$s</string>
     <string name="res_auto">Авто</string>
     <string name="opt_resolution_hint">Авто подстраивается под этот экран. Выше — чётче, но тяжелее.</string>
+    <string name="opt_output">Разрешение вывода</string>
+    <string name="opt_output_hint">Размер готового изображения; экран увеличивает его. Ниже — меньше нагрузки, но мягче. Не бывает ниже разрешения рендера.</string>
     <string name="opt_drc_resolution">Разрешение рендеринга GamePad</string>
     <string name="res_restart_now">Перезапустить</string>
     <string name="res_restart_later">Позже</string>

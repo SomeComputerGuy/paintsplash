@@ -38,6 +38,17 @@ final class MenuRules {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    static final int[] OUTPUTS = {720, 1080, 1440};
+
+    static int output(int saved, int renderLines, int fullLines) {
+        if (saved > 0) for (int n : OUTPUTS) if (n >= saved && n >= renderLines) return n < fullLines ? n : 0;
+        return 0;
+    }
+
+    static int[] outputs(int renderLines, int fullLines) {
+        return java.util.stream.IntStream.concat(java.util.stream.IntStream.of(0), java.util.Arrays.stream(OUTPUTS).filter(n -> n >= renderLines && n < fullLines)).toArray();
+    }
+
     static int rumbleTest(boolean rumbleOn, boolean canVibrate) {
         return !canVibrate ? RUMBLE_ABSENT : rumbleOn ? RUMBLE_ACTIVE : RUMBLE_GREY;
     }

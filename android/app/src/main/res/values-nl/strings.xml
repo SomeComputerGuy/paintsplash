@@ -357,6 +357,8 @@
     <string name="res_original">Origineel %1$s</string>
     <string name="res_auto">Automatisch</string>
     <string name="opt_resolution_hint">Automatisch past op dit scherm. Hoger is scherper en zwaarder.</string>
+    <string name="opt_output">Uitvoerresolutie</string>
+    <string name="opt_output_hint">De grootte van het voltooide beeld; het scherm vergroot het. Lager is minder werk en zachter. Nooit onder de renderresolutie.</string>
     <string name="opt_drc_resolution">GamePad-renderresolutie</string>
     <string name="res_restart_now">Nu herstarten</string>
     <string name="res_restart_later">Later</string>
