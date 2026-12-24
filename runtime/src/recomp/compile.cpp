@@ -119,8 +119,6 @@ size_t work_of(const Program& prog, uint32_t f) {
     return n;
 }
 
-unsigned long long memory_of(size_t work) { return (kModuleKB + work * kWorkKB) << 10; }
-
 #if defined(_WIN32) || defined(__APPLE__)
 long proc_kb(pid_t pid, const char*) { return (long)(platform::child_memory(pid) >> 10); }
 double cpu_seconds(pid_t pid) { return platform::child_seconds(pid); }
@@ -129,6 +127,7 @@ double memory_stall_percent() { return platform::memory_short() ? 100 : 0; }
 #else
 double memory_stall_percent() { return 0; }
 #endif
+long private_kb(pid_t pid) { return proc_kb(pid, "VmRSS"); }
 #else
 long proc_kb(pid_t pid, const char* field) {
     std::ifstream f("/proc/" + std::to_string(pid) + "/status");
@@ -136,6 +135,16 @@ long proc_kb(pid_t pid, const char* field) {
     while (std::getline(f, line))
         if (line.rfind(want, 0) == 0) return strtol(line.c_str() + want.size(), nullptr, 10);
     return 0;
+}
+
+long private_kb(pid_t pid) {
+    std::ifstream f("/proc/" + std::to_string(pid) + "/smaps_rollup");
+    if (!f) f.open("/proc/" + std::to_string(pid) + "/smaps");
+    std::string line;
+    long sum = 0, v = 0;
+    while (std::getline(f, line))
+        if (sscanf(line.c_str(), "Private_Clean: %ld", &v) == 1 || sscanf(line.c_str(), "Private_Dirty: %ld", &v) == 1) sum += v;
+    return sum;
 }
 
 double cpu_seconds(pid_t pid) {
@@ -282,7 +291,7 @@ bool compile_part(const CompileOptions& opt, size_t index, const std::string& me
 
 bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& err) {
     auto t0 = std::chrono::steady_clock::now();
-    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency());
+    unsigned jobs = opt.jobs ? opt.jobs : choose_jobs(std::thread::hardware_concurrency(), opt.tv);
     res.jobs = jobs;
     Plan plan;
     if (!plan.make(opt, err)) return false;
@@ -294,13 +303,19 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     for (size_t i = 0; i < modules.size(); i++)
         if (!llvm::sys::fs::exists(opt.outDir + "/" + names[i] + ".o")) todo.push_back(i);
     if (opt.modulesTotal) *opt.modulesTotal = todo.size();
-    std::vector<unsigned long long> est(modules.size());
+    JobRules rules;
+    rules.tv = opt.tv;
+    rules.total = (long long)total_memory_bytes();
+#ifdef __ANDROID__
+    rules.quarter = !opt.tv;
+#endif
+    std::vector<long long> est(modules.size());
     std::vector<size_t> works(modules.size());
     size_t allWork = 0, doneWork = 0;
     for (size_t i = 0; i < modules.size(); i++) {
         size_t work = 0;
         for (uint32_t f : modules[i]) work += work_of(prog, f);
-        est[i] = memory_of(work);
+        est[i] = rules.needs(work);
         works[i] = work;
         allWork += work;
     }
@@ -335,7 +350,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::set<size_t> alone;
     size_t written = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0;
     bool failed = false;
-    unsigned cap = std::max(1u, jobs), most = 0;
+    unsigned cap = std::max(1u, jobs), most = 0, calm = 0, pause = 0;
 #ifdef _WIN32
     const pid_t self = 0;
 #else
@@ -364,19 +379,10 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
         most = std::max(most, (unsigned)running.size());
         return true;
     };
-    const unsigned long long total = total_memory_bytes(), reserve = std::min(3ull << 30, total / 5);
-    auto fits = [&](unsigned long long more) {
-        long long growth = 0;
-        [[maybe_unused]] long long use = 0;
-        for (auto& w : running) {
-            long long rss = (long long)proc_kb(w.pid, "VmRSS") << 10;
-            growth += std::max(0ll, (long long)est[w.module] - rss);
-            use += std::max((long long)est[w.module], rss);
-        }
-#ifdef __ANDROID__
-        if (use + (long long)more > (long long)(total / 4)) return false;
-#endif
-        return (long long)available_memory_bytes() - growth - (long long)reserve >= (long long)more;
+    auto fits = [&](long long more) {
+        std::vector<PartMemory> parts;
+        for (auto& w : running) parts.push_back({est[w.module], (long long)(opt.tv ? private_kb(w.pid) : proc_kb(w.pid, "VmRSS")) << 10});
+        return rules.fits((long long)available_memory_bytes(), parts, more);
     };
     while (!failed && (!queue.empty() || !running.empty())) {
 #ifdef __APPLE__
@@ -391,6 +397,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             }
             const Worker done = running[k];
             const size_t before = running.size();
+            pause = 0;
             running.erase(running.begin() + k);
             const ModuleSlot& s = slots[done.module];
             if (w == done.pid && WIFEXITED(status) && WEXITSTATUS(status) == 0) {
@@ -401,6 +408,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 ++written;
                 doneWork += works[done.module];
                 if (opt.modulesDone) ++*opt.modulesDone;
+                if (opt.tv && cap < jobs && ++calm >= cap) cap++, calm = 0;
             } else if (w == done.pid && WIFEXITED(status)) {
                 failed = true;
                 err = s.err[0] ? s.err : "failed";
@@ -410,6 +418,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 alone.insert(done.module);
                 queue.push_front(done.module);
                 cap = std::max(1u, (unsigned)before - 1);
+                calm = 0;
             } else {
                 failed = true;
                 err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
@@ -423,14 +432,20 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
             err = kStorageFull;
         }
         const bool stopping = std::any_of(running.begin(), running.end(), [](const Worker& w) { return w.stopped; });
-        if (!failed && !stopping && running.size() > 1 && (available_memory_bytes() < reserve || memory_stall_percent() > 10)) {
+        if (!failed && !stopping && running.size() > 1 && ((long long)available_memory_bytes() < rules.stop_below() || memory_stall_percent() > 10)) {
             kill(running.back().pid, SIGKILL);
             running.back().stopped = true;
             cap = std::max(1u, (unsigned)running.size() - 1);
+            calm = 0;
         }
-        while (!failed && !stopping && !queue.empty() && running.size() < cap) {
+        if (pause) pause--;
+        while (!failed && !stopping && !pause && !queue.empty() && running.size() < cap) {
             const size_t i = queue.front();
-            if (!running.empty() && (alone.count(i) || alone.count(running[0].module) || !fits(est[i]))) break;
+            if (!running.empty() && (alone.count(i) || alone.count(running[0].module))) break;
+            if (!running.empty() && !fits(est[i])) {
+                if (opt.tv) pause = 10;
+                break;
+            }
             if (!start(i)) {
                 if (running.empty()) failed = true, err = "cannot start the compile processes";
                 break;

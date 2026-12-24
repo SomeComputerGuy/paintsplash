@@ -146,6 +146,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (prefs.getBoolean("low_latency_audio", false)) setenv("PAINTSPLASH_AUDIO_LOW_LATENCY", "1");
             // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
             if (GraphicsPresets.ramMb(this) < LOW_MEMORY_MB) setenv("PAINTSPLASH_LOW_MEMORY", "1");
+            if (isTv(this)) setenv("PAINTSPLASH_TV", "1");
             applyEnvironment();
             CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
             ModPacks.writeEnabled(baseDir(), prefs);

@@ -40,7 +40,9 @@ std::string compile_code(const std::string& gameDir, const std::string& outDir, 
 #ifdef _WIN32
     opt.worker = {"--prepare-part", config::packs_dir, gameDir, outDir};
 #endif
-    opt.jobs = choose_jobs(std::thread::hardware_concurrency());
+    const char* tv = getenv("PAINTSPLASH_TV");
+    opt.tv = tv && atoi(tv) == 1;
+    opt.jobs = choose_jobs(std::thread::hardware_concurrency(), opt.tv);
     if (const char* j = getenv("PAINTSPLASH_RECOMPILE_JOBS")) {
         long jn = strtol(j, nullptr, 10);
         if (jn > 0) opt.jobs = (unsigned)(jn > INT_MAX ? INT_MAX : jn);

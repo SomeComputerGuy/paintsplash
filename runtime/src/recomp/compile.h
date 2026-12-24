@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "codegen.h"
+#include "jobs.h"
 
 namespace recomp {
 
@@ -20,6 +21,7 @@ struct CompileOptions {
     size_t moduleSize = 0;    // the most work (work_of, compile.cpp) in a module and object file; 0: kModuleSize
     int optLevel = kDefaultOptLevel;  // LLVM -O2 or -O3
     unsigned jobs = 0;
+    bool tv = false;
     std::atomic<size_t>* modulesDone = nullptr;   // progress (optional)
     std::atomic<size_t>* modulesTotal = nullptr;  // set once the executable is analyzed
     std::atomic<unsigned>* progress = nullptr;
@@ -38,12 +40,9 @@ struct CompileResult {
 };
 
 inline constexpr size_t kModuleSize = 16000;
-inline constexpr unsigned long long kModuleKB = 160 << 10, kWorkKB = 8;
 
 inline constexpr unsigned long long kFullBytes = 32ull << 20;
 inline constexpr const char* kStorageFull = "storage full";
-
-inline unsigned choose_jobs(unsigned cores) { return cores > 1 ? cores - 1 : 1; }
 
 unsigned long long available_memory_bytes();
 unsigned long long total_memory_bytes();
