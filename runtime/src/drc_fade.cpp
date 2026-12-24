@@ -5,6 +5,7 @@
 
 #include "drc_start.h"
 #include "game_state.h"
+#include "real60.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -46,7 +47,7 @@ uint32_t Fade::step(const Seen& s) {
         dark_ = s.kind == kIn ? 1 - done : s.kind == kOut ? done : 1;
         rgb_ = s.rgb;
     } else {
-        dark_ = std::clamp(dark_ + (s.kind == kIn ? -kPictureFade : kPictureFade), 0.0f, 1.0f);
+        dark_ = std::clamp(dark_ + (s.kind == kIn ? -1 : 1) * kPictureFade / real60::pictures(1), 0.0f, 1.0f);
         rgb_ = 0;
     }
     return (uint32_t)std::lround(255 * dark_) << 24 | rgb_;

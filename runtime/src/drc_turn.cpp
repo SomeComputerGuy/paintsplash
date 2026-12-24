@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstring>
 
+#include "real60.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -42,7 +43,7 @@ float Turn::step(const View& v, int cover) {
         return shown_ = v.raw;
     }
     if (v.field && (v.menu == kLeaving || v.menu == kClosing)) {
-        settle_ = kSettle;
+        settle_ = real60::pictures(kSettle);
         late_ = 0;
         return shown_ = 1;
     }
@@ -60,7 +61,7 @@ float Turn::step(const View& v, int cover) {
 }
 
 bool Turn::wait_to_close() {
-    return cover_ != kNone && whole_ < 2 && closing_++ < kPatience;
+    return cover_ != kNone && whole_ < 2 && closing_++ < real60::pictures(kPatience);
 }
 
 float Turn::spread(float opened, bool wanted, float by) {
@@ -72,7 +73,7 @@ float Turn::spread(float opened, bool wanted, float by) {
         shrinking_ = 0;
         return std::min(1.0f, opened + by);
     }
-    if (opened > 0 && cover_ != kNone && shown_ >= 0 && shrinking_++ < kPatience) return opened;
+    if (opened > 0 && cover_ != kNone && shown_ >= 0 && shrinking_++ < real60::pictures(kPatience)) return opened;
     return std::max(0.0f, opened - by);
 }
 

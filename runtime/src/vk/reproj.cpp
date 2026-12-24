@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "moving_draws.h"
+#include "real60.h"
 #include "runtime.h"
 #include "vk_compile_journal.h"
 
@@ -917,7 +918,7 @@ int real_slot(int steps) { return steps > 2 ? 1 : 0; }
 void set_enabled(bool on, int multiplier) {
     S.enabled = on;
     S.multiplier = multiplier > 2 ? 4 : 2;
-    LOG("[framegen] built-in %d fps generation %s", 30 * S.multiplier, on ? "on" : "off");
+    LOG("[framegen] built-in %d fps generation %s", real60::pictures(30) * S.multiplier, on ? "on" : "off");
 }
 
 void note_camera(const scene_camera::View& v) {

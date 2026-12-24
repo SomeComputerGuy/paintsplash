@@ -3,6 +3,7 @@
 #include <atomic>
 
 #include "game_state.h"
+#include "real60.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -25,7 +26,7 @@ std::atomic<uint64_t> g_until{0};
 bool wanted(bool shown) {
     using namespace game_state;
     if (!g_until.load(std::memory_order_relaxed)) return false;
-    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() & 2);
+    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() & real60::pictures(2));
     g_until = 0;
     return false;
 }
@@ -34,7 +35,7 @@ bool wanted(bool shown) {
 bool toggle() {
     using namespace game_state;
     if (now() & kMenuOpen) return true;
-    g_until = frames() + kFrames;
+    g_until = frames() + real60::pictures(kFrames);
     return false;
 }
 

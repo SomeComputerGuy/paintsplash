@@ -37,6 +37,7 @@
 #include "reproj.h"
 #include "deep_thread.h"
 #include "platform.h"
+#include "real60.h"
 #include "runtime.h"
 #include "savestate.h"
 #include "vk.h"
@@ -2749,7 +2750,7 @@ bool present_frame_fg() {
         }
         int steps = gen_multiplier();
         if (refresh_clock::Clock v; job.paced && refresh_clock::read(v)) {
-            steps = std::clamp(FgPacer::refreshes(33'366'667, v.period), 1, steps);
+            steps = std::clamp(FgPacer::refreshes(33'366'667 / real60::pictures(1), v.period), 1, steps);
             generate = steps > 1;
         }
         job.images = rp::record(cmd, shown, rect, window, kUpscaleSharpness, generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : (R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut)), steps);
