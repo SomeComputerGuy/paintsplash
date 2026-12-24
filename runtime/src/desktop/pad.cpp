@@ -28,7 +28,7 @@ constexpr int kTriggerDown = 16384;
 constexpr Uint64 kTap = 100;
 constexpr size_t kPatterns = 5;
 constexpr Uint16 kMotor = 0x8000;
-constexpr Uint32 kHold = 5000, kTest = 400;
+constexpr Uint32 kTest = 400;
 constexpr Uint64 kSettings = 600;
 
 struct Open {
@@ -334,12 +334,6 @@ void rumble(const uint8_t* pattern, int bits) {
         g_patterns.push_back(std::move(steps));
     }
     g_wake.notify_all();
-}
-
-void rumble_hold(bool on) {
-    using namespace desktop::pad;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    motor(on && g_rumble ? kMotor : 0, on && g_rumble ? kHold : 0);
 }
 
 }  // namespace jni

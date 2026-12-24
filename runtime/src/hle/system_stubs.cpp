@@ -59,10 +59,6 @@ HLE(vpad, VPADRead) {
     }
     static uint32_t last_hold = 0;
     input::PadState p = input::read();
-    if (input::pro_controller()) {  // GamePad on the table: screen and touch only
-        p.buttons = 0;
-        p.lx = p.ly = p.rx = p.ry = 0;
-    }
     menu_pad::read(c, p);
     uint32_t hold = p.buttons;
     auto stick_dirs = [&](float x, float y, uint32_t up, uint32_t down, uint32_t left, uint32_t right) {
@@ -125,7 +121,7 @@ HLE(vpad, VPADControlMotor) {
         LOG("[rumble] %u bits: %02X %02X %02X %02X ...", bits, ld8(pattern), ld8(pattern + 1), ld8(pattern + 2), ld8(pattern + 3));
     uint8_t buf[15] = {};
     for (uint32_t i = 0; pattern && i < (bits + 7) / 8; i++) buf[i] = ld8(pattern + i);
-    if (chan == 0 && !input::pro_controller()) input::rumble(pattern ? buf : nullptr, pattern ? (int)bits : 0);
+    if (chan == 0) input::rumble(pattern ? buf : nullptr, pattern ? (int)bits : 0);
     ret(c, 0);
 }
 HLE(vpad, VPADStopMotor) {

@@ -14,16 +14,15 @@ import java.util.ArrayDeque;
 /**
  * The GamePad's rumble on the controller in use, or on this device while playing by touch or with a
  * controller without rumble. The game sends patterns of up to one second (VPADControlMotor: one bit
- * per 1/120 s); like Cemu, up to five play one after another, in steps of 1/60 s. The Pro Controller's motor is just on or off.
+ * per 1/120 s); like Cemu, up to five play one after another, in steps of 1/60 s.
  */
 final class Rumble {
     private static final int QUEUE_MAX = 5;
-    private static final long HOLD_MS = 10_000;  // "on" until switched off (renewed while on)
 
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayDeque<long[]> queue = new ArrayDeque<>();
-    private boolean playing, holding, testing;
+    private boolean playing, testing;
     private InputDevice controller;  // in use, or null (touch)
     boolean enabled = true;
 
@@ -48,22 +47,10 @@ final class Rumble {
         });
     }
 
-    /** From the game (Pro Controller): motor on or off. Any thread. */
-    void hold(boolean on) {
-        main.post(() -> {
-            if (testing || on == holding) return;
-            holding = on;
-            for (Vibrator v : vibrators()) {
-                if (on && enabled) v.vibrate(VibrationEffect.createOneShot(HOLD_MS, VibrationEffect.DEFAULT_AMPLITUDE));
-                else v.cancel();
-            }
-        });
-    }
-
     void stop() {
         queue.clear();
         main.removeCallbacksAndMessages(null);
-        playing = holding = testing = false;
+        playing = testing = false;
         for (Vibrator v : vibrators()) v.cancel();
     }
 

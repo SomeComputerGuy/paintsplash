@@ -138,7 +138,7 @@ void open_save_folders_to_group() {
 
 JavaVM* g_vm = nullptr;
 jclass g_native_class = nullptr;
-jmethodID g_rumble = nullptr, g_rumble_hold = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr;
+jmethodID g_rumble = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr;
 std::atomic<bool> g_started{false};
 
 std::string jstr(JNIEnv* env, jstring s) {
@@ -170,13 +170,6 @@ void rumble(const uint8_t* pattern, int bits) {
     if (bytes) env->SetByteArrayRegion(a, 0, bytes, (const jbyte*)pattern);
     env->CallStaticVoidMethod(g_native_class, g_rumble, a, (jint)(bytes ? bits : 0));
     env->DeleteLocalRef(a);
-    if (env->ExceptionCheck()) env->ExceptionClear();
-}
-
-void rumble_hold(bool on) {
-    JNIEnv* env = env_for_thread();
-    if (!env || !g_rumble_hold) return;
-    env->CallStaticVoidMethod(g_native_class, g_rumble_hold, (jboolean)on);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
@@ -222,7 +215,6 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     if (!c) return JNI_ERR;
     g_native_class = (jclass)env->NewGlobalRef(c);
     g_rumble = env->GetStaticMethodID(c, "rumble", "([BI)V");
-    g_rumble_hold = env->GetStaticMethodID(c, "rumbleHold", "(Z)V");
     g_open_manual = env->GetStaticMethodID(c, "openManual", "(Ljava/lang/String;)V");
     g_mic_listening = env->GetStaticMethodID(c, "micListening", "(Z)V");
     g_game_state = env->GetStaticMethodID(c, "gameStateChanged", "(I)V");
@@ -758,7 +750,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
 
 // ---- save states (runtime/src/savestate.cpp): 5 slots, 2 auto slots (6, 7) and the last session (8),
 // the last 3 loaded only; saved and loaded at the next frame boundary
-// {used, compatible (2 = saved with other mod packs), time, area, controller ("", "gamepad" or "pro")} of slot 1..8
+// {used, compatible (2 = saved with other mod packs), time, area, unused, seconds, path, bytes, save key, order} of slot 1..8
 JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     ss::SlotInfo i = ss::slot_info(slot);
     jobjectArray a = env->NewObjectArray(10, env->FindClass("java/lang/String"), nullptr);
@@ -766,7 +758,6 @@ JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : i.other_packs ? "2" : "0"));
     env->SetObjectArrayElement(a, 2, env->NewStringUTF(i.when.c_str()));
     env->SetObjectArrayElement(a, 3, env->NewStringUTF(i.area.c_str()));
-    env->SetObjectArrayElement(a, 4, env->NewStringUTF(i.controller == 2 ? "pro" : i.controller == 1 ? "gamepad" : ""));
     env->SetObjectArrayElement(a, 5, env->NewStringUTF(std::to_string(i.created).c_str()));
     env->SetObjectArrayElement(a, 6, env->NewStringUTF(i.path.c_str()));
     env->SetObjectArrayElement(a, 7, env->NewStringUTF(std::to_string(i.bytes).c_str()));

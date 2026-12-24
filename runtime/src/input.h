@@ -22,13 +22,9 @@ struct PadState {
 
 void set_touch(bool down, float x, float y);  // mouse on the GamePad window
 
-bool pro_controller();
-void set_pro_controller(bool on);
-
 // GamePad rumble: a VPADControlMotor pattern (bit i = motor on during the i-th 1/120 s, least
-// significant bit first; bits == 0 stops), and the Pro Controller's motor on or off
+// significant bit first; bits == 0 stops)
 void rumble(const uint8_t* pattern, int bits);
-void rumble_hold(bool on);
 
 PadState read();   // any thread
 bool held(uint32_t bits);  // now, without taking the presses read() still has to report

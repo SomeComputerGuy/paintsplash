@@ -154,12 +154,6 @@ final class Native {
     }
 
     @SuppressWarnings("unused")
-    static void rumbleHold(boolean on) {
-        MainActivity a = MainActivity.instance;
-        if (a != null) a.rumbler().hold(on);
-    }
-
-    @SuppressWarnings("unused")
     static void openManual(String link) {
         MainActivity a = MainActivity.instance;
         if (a != null) a.runOnUiThread(() -> a.showManual(link));

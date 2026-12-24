@@ -70,7 +70,6 @@ struct SlotInfo {
     std::string when;  // local time of the save
     int64_t created = 0;  // ... as seconds since 1970 (the app shows it in the device's language)
     std::string area;  // stage name, if known
-    int controller = 0;  // controls when saved: 0 unknown (older states), 1 GamePad, 2 Pro Controller
     std::string path;
     uint64_t bytes = 0;
     uint64_t save_key = 0, order = 0;

@@ -43,7 +43,6 @@ void set_pad(uint32_t buttons, float lx, float ly, float rx, float ry) {
 }
 
 void rumble(const uint8_t* pattern, int bits) { jni::rumble(pattern, bits); }
-void rumble_hold(bool on) { jni::rumble_hold(on); }
 
 struct Press { uint64_t from, to; uint32_t bits; };
 static std::vector<Press> scripted() {
@@ -59,10 +58,6 @@ static std::vector<Press> scripted() {
     }
     return v;
 }
-
-static std::atomic<bool> g_pro{getenv("PAINTSPLASH_PRO_CONTROLLER") != nullptr};
-bool pro_controller() { return g_pro.load(std::memory_order_relaxed); }
-void set_pro_controller(bool on) { g_pro = on; LOG("[input] controls act as %s", on ? "Pro Controller" : "GamePad"); }
 
 PadState read() {
     static const std::vector<Press> script = scripted();

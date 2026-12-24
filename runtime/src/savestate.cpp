@@ -40,7 +40,6 @@
 
 #include "hle/os_time.h"
 #include "gx2/gx2_cmd.h"
-#include "input.h"
 #include "mem_writes.h"
 #include "state_id.h"
 #include "release.h"
@@ -770,7 +769,7 @@ bool do_save(int slot, bool quiet) {
     build_uuid(h.build);
     h.game_id = game_id();
     h.cpu_size = sizeof(Cpu);
-    h.controller = input::pro_controller() ? 2 : 1;
+    h.controller = 1;
     h.reserved = 0;
     if (use_streaming_save(save_path())) {
         g_writes++;
@@ -1094,7 +1093,6 @@ SlotInfo slot_info(int slot) {
         strftime(buf, sizeof buf, "%b %d %H:%M:%S", &tmv);
         info.when = buf;
         info.created = (int64_t)h.created;
-        info.controller = (int)h.controller;
     }
     return info;
 }
