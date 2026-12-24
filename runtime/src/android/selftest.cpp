@@ -9,6 +9,7 @@
 #include "gx2/gx2_regs.h"
 #include "gx2_texture_regs.h"
 #include "runtime.h"
+#include "vk/vk_window.h"
 
 extern "C" uint64_t g_shader_state_gen, g_draw_state_gen;
 
@@ -177,6 +178,7 @@ void run_selftest() {
         gfx::draw(r, 0x05, 4, 0, 0, 8, 1);
         gfx::copy_to_scan(cbStruct, 1);
         gfx::copy_to_scan(cbStruct, 4);
+        gfx::set_game_drawn(true);
         gfx::swap();
         if (frame % 300 == 0) LOG("[selftest] frame %llu, %llu completed", (unsigned long long)frame, (unsigned long long)gfx::frames_completed());
         std::this_thread::sleep_until(t0 + std::chrono::milliseconds(33));
