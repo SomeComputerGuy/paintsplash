@@ -7,6 +7,11 @@ namespace {
 constexpr uint32_t kPageBits = 12;
 std::atomic<uint64_t> g_pages[1u << (32 - kPageBits)];  // 8 MiB
 std::atomic<uint64_t> g_counter{1}, g_all{0};
+
+void raise(std::atomic<uint64_t>& to, uint64_t value) {
+    uint64_t was = to.load(std::memory_order_relaxed);
+    while (was < value && !to.compare_exchange_weak(was, value, std::memory_order_release, std::memory_order_relaxed)) {}
+}
 }  // namespace
 
 void mark(uint32_t addr, uint32_t size) {
@@ -18,10 +23,10 @@ void mark(uint32_t addr, uint32_t size) {
     if ((uint64_t)addr + size > 0x100000000ull) { mark_all(); return; }
     uint64_t c = g_counter.fetch_add(1, std::memory_order_release) + 1;
     uint32_t last = (uint32_t)(((uint64_t)addr + size - 1) >> kPageBits);
-    for (uint32_t p = addr >> kPageBits; p <= last; p++) g_pages[p].store(c, std::memory_order_release);
+    for (uint32_t p = addr >> kPageBits; p <= last; p++) raise(g_pages[p], c);
 }
 
-void mark_all() { g_all.store(g_counter.fetch_add(1, std::memory_order_release) + 1, std::memory_order_release); }
+void mark_all() { raise(g_all, g_counter.fetch_add(1, std::memory_order_release) + 1); }
 
 uint64_t now() { return g_counter.load(std::memory_order_acquire); }
 
