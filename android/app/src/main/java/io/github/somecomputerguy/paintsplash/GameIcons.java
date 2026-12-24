@@ -4,12 +4,12 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
-import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -131,10 +131,15 @@ final class GameIcons {
     private static void tint(Map<String, Bitmap> got, String from, String to, java.util.function.IntUnaryOperator colour) {
         Bitmap b = got.get(from);
         if (b == null) return;
-        int[] px = new int[b.getWidth() * b.getHeight()];
-        b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
-        for (int i = 0; i < px.length; i++) px[i] = colour.applyAsInt(px[i]);
-        got.put(to, Bitmap.createBitmap(px, b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888));
+        int w = b.getWidth();
+        int[] row = new int[w];
+        Bitmap out = Bitmap.createBitmap(w, b.getHeight(), Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < b.getHeight(); y++) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x++) row[x] = colour.applyAsInt(row[x]);
+            out.setPixels(row, 0, w, 0, y, w, 1);
+        }
+        got.put(to, out);
     }
 
     static int darkRed(int argb) {
@@ -174,18 +179,20 @@ final class GameIcons {
     static synchronized Bitmap get(String texture) { return loaded.get(texture); }
 
     static Bitmap loadRgba(File f) {
-        try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
-            byte[] hdr = new byte[8];
-            in.readFully(hdr);
-            ByteBuffer h = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN);
-            int w = h.getInt(), ht = h.getInt();
-            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096) return null;
-            byte[] px = new byte[w * ht * 4];
-            in.readFully(px);
-            int[] argb = new int[w * ht];
-            for (int i = 0; i < argb.length; i++)
-                argb[i] = (px[i * 4 + 3] & 0xFF) << 24 | (px[i * 4] & 0xFF) << 16 | (px[i * 4 + 1] & 0xFF) << 8 | (px[i * 4 + 2] & 0xFF);
-            return Bitmap.createBitmap(argb, w, ht, Bitmap.Config.ARGB_8888);
+        try (FileChannel in = FileChannel.open(f.toPath(), StandardOpenOption.READ)) {
+            ByteBuffer file = in.map(FileChannel.MapMode.READ_ONLY, 0, in.size()).order(ByteOrder.LITTLE_ENDIAN);
+            if (file.remaining() < 8) return null;
+            int w = file.getInt(), ht = file.getInt();
+            if (w <= 0 || ht <= 0 || w > 4096 || ht > 4096 || file.remaining() < w * ht * 4) return null;
+            java.nio.IntBuffer px = file.slice().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+            Bitmap b = Bitmap.createBitmap(w, ht, Bitmap.Config.ARGB_8888);
+            int[] row = new int[w];
+            for (int y = 0; y < ht; y++) {
+                px.get(row);
+                for (int x = 0; x < w; x++) row[x] = row[x] & 0xFF00FF00 | (row[x] & 0xFF) << 16 | row[x] >> 16 & 0xFF;
+                b.setPixels(row, 0, w, 0, y, w, 1);
+            }
+            return b;
         } catch (IOException e) {
             return null;
         }

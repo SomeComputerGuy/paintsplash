@@ -51,7 +51,7 @@ final class GameFont {
     private static final Map<String, Font> fonts = new HashMap<>();
     private static final List<Runnable> waiting = new ArrayList<>();
     private static boolean started;
-    private static final int KEPT_BYTES = 8 << 20;
+    private static final int KEPT_BYTES = 4 << 20;
     private static final Map<String, Bitmap> labels = new LinkedHashMap<>(64, 0.75f, true);
     private static int labelBytes;
 

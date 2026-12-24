@@ -188,20 +188,18 @@ final class OptionsMenu extends Dialog {
     }
 
     private static final Random PEEK = new Random();
-    private java.util.List<MenuLineup.Figure> peekers;
-    private final int[] peekWho = new int[2];
+    private MenuLineup.Figure[] peekers;
     private final float[] peekPos = new float[2];
     private long peekAt;
 
     private void repeek() {
-        if (peekers == null || peekers.isEmpty()) return;
-        int n = peekers.size();
-        peekWho[0] = PEEK.nextInt(n);
-        peekWho[1] = n > 1 ? (peekWho[0] + 1 + PEEK.nextInt(n - 1)) % n : peekWho[0];
-        peekPos[0] = PEEK.nextFloat();
-        peekPos[1] = PEEK.nextFloat();
-        peekAt = android.os.SystemClock.uptimeMillis();
-        if (cast != null) cast.invalidate();
+        DrcExtend.peekers(a, two -> {
+            peekers = two;
+            peekPos[0] = PEEK.nextFloat();
+            peekPos[1] = PEEK.nextFloat();
+            peekAt = android.os.SystemClock.uptimeMillis();
+            if (cast != null) cast.invalidate();
+        });
     }
 
     private final class Cast extends View {
@@ -211,10 +209,10 @@ final class OptionsMenu extends Dialog {
         Cast() { super(OptionsMenu.this.getContext()); }
 
         private void drawPeekers(android.graphics.Canvas canvas) {
-            if (peekers == null || peekers.isEmpty() || pageArea == null) return;
+            if (peekers == null || pageArea == null) return;
             float t = (android.os.SystemClock.uptimeMillis() - peekAt) / 1000f, room = Math.max(pageArea.left, getWidth() - pageArea.right);
             for (int side = 0; side < 2; side++) {
-                MenuLineup.Figure f = peekers.get(peekWho[side]);
+                MenuLineup.Figure f = peekers[side];
                 float s = Math.min(room / (0.6f * f.wide), 150 * unit / f.tall), fw = f.wide * s, fh = f.tall * s;
                 float[] p = DrcExtend.menuPeek(t, pageArea.top + fh, pageArea.bottom - fh, peekPos[side]);
                 boolean left = side == 0;
@@ -278,10 +276,7 @@ final class OptionsMenu extends Dialog {
             artDone();
             MenuBackground.prepare(a.getFilesDir(), a.gameDir(), this::artDone);
         });
-        DrcExtend.peekers(a, list -> {
-            peekers = list;
-            repeek();
-        });
+        repeek();
         dp = a.getResources().getDisplayMetrics().density;
         tab = lastTab;
         android.graphics.Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();

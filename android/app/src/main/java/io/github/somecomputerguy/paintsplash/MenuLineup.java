@@ -138,16 +138,18 @@ final class MenuLineup {
     }
 
     static boolean images(File dir, List<Figure> all) {
+        for (int i = 0; i < all.size(); i++) if (!images(dir, all.get(i), i)) return false;
+        return true;
+    }
+
+    static boolean images(File dir, Figure f, int i) {
         int[] box = new int[4];
-        for (int i = 0; i < all.size(); i++) {
-            Figure f = all.get(i);
-            for (int j = 0; j < f.img.length; j++) {
-                Bitmap b = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box);
-                if (b == null) return false;
-                f.img[j] = b;
-                f.wide = Math.max(f.wide, b.getWidth());
-                f.tall = Math.max(f.tall, b.getHeight() - box[1]);
-            }
+        for (int j = 0; j < f.img.length; j++) {
+            Bitmap b = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box);
+            if (b == null) return false;
+            f.img[j] = b;
+            f.wide = Math.max(f.wide, b.getWidth());
+            f.tall = Math.max(f.tall, b.getHeight() - box[1]);
         }
         return true;
     }

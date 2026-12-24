@@ -316,46 +316,42 @@ final class DrcExtend {
 
     static synchronized Art get() { return art; }
 
-    static List<MenuLineup.Figure> peekers(File dir) throws java.io.IOException {
+    private static MenuLineup.Figure[] pair(List<MenuLineup.Figure> all) {
+        int n = all.size(), one = (int) (Math.random() * n), other = n > 1 ? (one + 1 + (int) (Math.random() * (n - 1))) % n : one;
+        return new MenuLineup.Figure[] {all.get(one), all.get(other)};
+    }
+
+    static MenuLineup.Figure[] peekers(File dir) throws java.io.IOException {
         File txt = new File(dir, "drc.txt");
         if (!txt.isFile()) return null;
         List<String> lines = Files.readAllLines(txt.toPath());
         List<MenuLineup.Figure> all = MenuLineup.glow(lines) < 0 ? null : MenuLineup.figures(lines, 1, PEEKER);
         if (all == null) return null;
-        List<MenuLineup.Figure> out = new ArrayList<>();
-        int[] box = new int[4];
-        for (int i = 0; i < all.size(); i++) {
-            MenuLineup.Figure f = all.get(i);
-            if (f.row != PEEKER) continue;
-            for (int j = 0; j < f.img.length; j++) {
-                Bitmap b = MenuArt.read(new File(dir, "f" + i + "_" + j + ".img"), box);
-                if (b == null) return null;
-                f.img[j] = b;
-                f.wide = Math.max(f.wide, b.getWidth());
-                f.tall = Math.max(f.tall, b.getHeight() - box[1]);
-            }
-            out.add(f);
-        }
-        return out.isEmpty() ? null : out;
+        List<MenuLineup.Figure> some = new ArrayList<>(all);
+        some.removeIf(f -> f.row != PEEKER);
+        if (some.isEmpty()) return null;
+        MenuLineup.Figure[] two = pair(some);
+        for (MenuLineup.Figure f : two) if (!MenuLineup.images(dir, f, all.indexOf(f))) return null;
+        return two;
     }
 
-    static void peekers(MainActivity a, java.util.function.Consumer<List<MenuLineup.Figure>> got) {
+    static void peekers(MainActivity a, java.util.function.Consumer<MenuLineup.Figure[]> got) {
         Art now = get();
         if (now != null) {
-            got.accept(now.peekers);
+            got.accept(pair(now.peekers));
             return;
         }
         File files = a.getFilesDir();
         String game = a.gameDir();
         WORK.execute(() -> {
-            List<MenuLineup.Figure> list = null;
+            MenuLineup.Figure[] two = null;
             try {
-                if (ready(files, game)) list = peekers(dir(files));
+                if (ready(files, game)) two = peekers(dir(files));
             } catch (Throwable e) {
                 android.util.Log.w("paintsplash", "GamePad art: cannot load the peekers", e);
             }
-            if (list == null) return;
-            List<MenuLineup.Figure> done = list;
+            if (two == null) return;
+            MenuLineup.Figure[] done = two;
             new Handler(Looper.getMainLooper()).post(() -> got.accept(done));
         });
     }
