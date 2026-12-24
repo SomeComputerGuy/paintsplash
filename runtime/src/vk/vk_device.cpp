@@ -55,7 +55,7 @@ uint64_t current_frame() { return R.frame; }
 
 // ---------------------------------------------------------------- transient memory
 // Per-draw data comes from large host-visible buffers recycled once the GPU is done with them
-// (the Metal renderer reads guest memory directly; Android GPUs can't import it).
+// (Android GPUs can't import guest memory).
 namespace {
 struct Chunk {
     VkBuffer buf = VK_NULL_HANDLE;

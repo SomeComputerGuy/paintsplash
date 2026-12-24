@@ -5,7 +5,7 @@
 extern "C" uint64_t g_shader_state_gen;  // gx2_core.cpp: bumped by shader-relevant register changes
 extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data register change (draw fast path)
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
-// binding and primitive submission. Follows gfx/metal_draw.mm; binding conventions are those of
+// binding and primitive submission. Binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
 #include "../packs.h"
 #include "../title_texts.h"
@@ -1835,7 +1835,7 @@ static VkFramebuffer get_framebuffer(VkRenderPass rp, const VkImageView* views, 
 }
 
 // ---------------------------------------------------------------- pipelines
-// Pipeline state that Metal sets on the encoder but Vulkan bakes into the pipeline
+// State that Vulkan bakes into the pipeline
 struct PipelineState {
     PassFormats pass;
     uint32_t blend[8] = {}, colorControl = 0, targetMask = 0;
@@ -2727,7 +2727,7 @@ static bool interchangeable(const Image& a, const Image& b) {
 }
 
 // a copy of `s` taken now, for sampling while `s` is a bound attachment (Vulkan forbids reading an
-// attachment of the current render pass as a texture; Metal used framebuffer fetch instead)
+// attachment of the current render pass as a texture)
 static Surface* feedback_copy(Surface* s, bool replaced) {
     if (!s->feedbackCopy) {
         auto* c = new Surface();
@@ -3198,8 +3198,6 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         if (dec->uniform.loc_uniformRegister >= 0) memcpy(vars.data() + regAt, &regs[aluBase], regEnd - regAt);
         if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0) {
             float vw = 2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XSCALE]);
-            // same clip coordinates as the Metal renderer: both APIs map clip to window space identically
-            // with the viewports set below and in metal_draw.mm
             float vh = -2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]);
             float* v = at(dec->uniform.loc_windowSpaceToClipSpaceTransform);
             v[0] = vw != 0 ? 2.0f / vw : 0;
@@ -4189,9 +4187,6 @@ void cache_warm_held() {
 }
 
 // build cached pipelines whose shaders have finished compiling; a few per frame
-// the benchmark's measuring windows: no new background compiles (they would take CPU cores from the
-// game on CPU-bound devices); the game's own compiles go on
-
 static void pipeline_budget_step();
 
 static std::atomic<int> g_mem_headroom{-1};
@@ -5374,7 +5369,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
     // one framebuffer size (image size, which includes the resolution scale) for all attachments;
-    // drop mismatching ones (as the Metal renderer does)
+    // drop mismatching ones
     uint32_t w = 0, h = 0;
     float targetScale = 1.0f, targetScaleY = 1.0f;
     for (auto* c : colors)
