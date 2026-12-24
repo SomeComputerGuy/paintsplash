@@ -128,7 +128,7 @@ Settings > Graphics > Frame rate. The list only offers what your display can sho
 
 - Native 30: the game draws 30 pictures a second, as on the Wii U.
 - Native 60: the game itself draws 60 pictures a second. It is new, off at first, and needs a fast
-  device. If the device cannot hold 60, the game goes back to 30 and tells you.
+  device. It stays on until you change it: if the game does not run smoothly, choose Native 30.
 - Interpolated 60 and Interpolated 120: Paint Splash calculates pictures in between. "(2x 30)" in the
   name means two pictures shown for each of the game's 30.
 - Lossless 60, 90 and 120: the pictures in between come from Lossless Scaling. This needs
@@ -306,7 +306,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Frame rate
 
 - [x] Native 30
-- [ ] Native 60, off by default: the game itself draws 60 pictures a second; when 60 is not held, it goes back to 30 (new, not checked everywhere)
+- [ ] Native 60, off by default: the game itself draws 60 pictures a second (new, not checked everywhere)
 - [x] Interpolated 60 or 120: the camera, Mario, other characters, shadows, dust, water and see-through things move smoothly
 - [x] Lossless frame generation with your own `Lossless.dll`
 
