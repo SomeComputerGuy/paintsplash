@@ -46,6 +46,7 @@ const Code kSites[] = {
     {0x0232E9D8, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232EA00, "bla import.paintsplash.Real60Add_13_13_30"},
     {0x023310BC, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.Real60Smooth_12_9_0_10"},
     {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0"},
+    {0x0236DE74, "bla import.paintsplash.Real60AddPart_9_13_8_12"},
     {0x023D88D8, "bla import.paintsplash.Real60Smooth_0_13_29_0"}, {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9"},
     {0x024036F8, "bla import.paintsplash.Real60Up_0_9"}, {0x02415D28, "bla import.paintsplash.Real60Add_11_10_30"},
     {0x02415EA8, "bla import.paintsplash.Real60DownTest_6_6"}, {0x02415F40, "bla import.paintsplash.Real60Add_12_11_30"},
@@ -404,6 +405,10 @@ HLE(paintsplash, Real60Rise) {
     HLE(paintsplash, Real60Smooth_##to##_##gap##_##share##_##now) {                           \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[gap].ps0 * part(c->f[share].ps0) + c->f[now].ps0); \
     }
+#define REAL60_ADD_PART(to, now, share, one)                                                  \
+    HLE(paintsplash, Real60AddPart_##to##_##now##_##share##_##one) {                          \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[share].ps0 * c->f[one].ps0 * each()); \
+    }
 REAL60_ADD(0, 0, 24)
 REAL60_ADD(0, 8, 31)
 REAL60_ADD(0, 11, 8)
@@ -458,6 +463,7 @@ REAL60_ADD(13, 11, 13)
 REAL60_ADD(13, 13, 0)
 REAL60_ADD(13, 13, 30)
 REAL60_ADD(30, 8, 9)
+REAL60_ADD_PART(9, 13, 8, 12)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(30, 8, 11)
 REAL60_SMOOTH(0, 13, 29, 0)
