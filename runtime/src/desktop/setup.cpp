@@ -38,6 +38,13 @@ bool has_game_folders(const fs::path& p) {
     return fs::is_directory(p / "code", e) && fs::is_directory(p / "content", e) && fs::is_directory(p / "meta", e);
 }
 
+bool is_wua(const fs::path& file) {
+    fs::path::string_type end = file.extension().native();
+    for (auto& c : end)
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return fs::path(end) == ".wua";
+}
+
 fs::path find(const fs::path& in, bool archive) {
     std::error_code e;
     if (!archive && has_game_folders(in)) return in;
@@ -47,7 +54,7 @@ fs::path find(const fs::path& in, bool archive) {
         if (it->is_directory(ignored)) {
             if (!archive && has_game_folders(it->path())) found.push_back(it->path());
             if (it.depth() >= kSearchDepth) it.disable_recursion_pending();
-        } else if (archive && it->path().extension() == ".wua") found.push_back(it->path());
+        } else if (archive && is_wua(it->path())) found.push_back(it->path());
     }
     std::sort(found.begin(), found.end());
     for (const fs::path& p : found)
@@ -156,7 +163,7 @@ private:
     }
 
     std::string said(const std::string& error, const fs::path& archive) const {
-        if ((error.starts_with("not a Cemu") || error.ends_with("can't be read")) && archive.extension() != ".wua") return text("pc_not_wua");
+        if ((error.starts_with("not a Cemu") || error.ends_with("can't be read")) && !is_wua(archive)) return text("pc_not_wua");
         if (error.find("holds no game") != std::string::npos || error.find("is empty") != std::string::npos) return text("pc_wrong_game");
         if (error.starts_with("cannot")) return text("pc_cannot_write", {data_.string()});
         return text("pc_wua_bad");
