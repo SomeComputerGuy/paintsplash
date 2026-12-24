@@ -482,7 +482,8 @@ void mixed() {
  if (max(now.r, then.r) > 5e4 || now == then) return;
  vec3 lit = light, bare = now;
  for (int k = 0; k < 24; k++) {
-  ivec2 c = clamp(at + (ivec2(k % 5, k / 5) - 2) * 2 + (k >= 12 ? ivec2(1, 0) : ivec2(0)), ivec2(0), hi);
+  int j = k + (k >= 12 ? 1 : 0);
+  ivec2 c = clamp(at + (ivec2(j % 5, j / 5) - 2) * 2, ivec2(0), hi);
   vec3 a = texelFetch(nowImg, c, 0).rgb;
   if (a.r > 5e4) continue;
   lit += texelFetch(lightImg, c, 0).rgb;
