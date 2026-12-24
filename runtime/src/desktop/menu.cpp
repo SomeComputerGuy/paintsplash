@@ -76,7 +76,7 @@ MenuPainter g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<Check> g_check;
 Wish g_wish = Wish::None;
-bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false;
+bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true;
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0;
 ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0;
@@ -372,10 +372,17 @@ void draw() {
     g_painter.show(std::move(page));
 }
 
-void press(ui::Input key, bool repeats) {
+void handle(ui::Input key) {
+    const size_t depth = g_view.depth();
+    const bool asking = g_view.asking();
     g_view.input(key);
+    g_same_page = g_view.depth() == depth && g_view.asking() == asking;
+}
+
+void press(ui::Input key, bool repeats) {
+    handle(key);
     g_repeat = key;
-    g_repeat_at = repeats ? SDL_GetTicks() + kRepeatAfter : 0;
+    g_repeat_at = repeats && g_same_page ? SDL_GetTicks() + kRepeatAfter : 0;
 }
 
 int key_way(SDL_Scancode key) {
@@ -481,8 +488,8 @@ Wish event(const SDL_Event& e) {
         break;
     case SDL_EVENT_MOUSE_WHEEL: g_view.wheel(e.wheel.y); break;
     case SDL_EVENT_KEY_DOWN:
-        if (e.key.mod & SDL_KMOD_ALT) break;
-        if (const int way = key_way(e.key.scancode); way >= 0 && !(e.key.repeat && (way == (int)ui::Input::Ok || way == (int)ui::Input::Back))) g_view.input((ui::Input)way);
+        if ((e.key.mod & SDL_KMOD_ALT) || (e.key.repeat && !g_same_page)) break;
+        if (const int way = key_way(e.key.scancode); way >= 0 && !(e.key.repeat && (way == (int)ui::Input::Ok || way == (int)ui::Input::Back))) handle((ui::Input)way);
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         switch (e.gbutton.button) {

@@ -49,6 +49,7 @@ public:
         reveal_ = true;
     }
     void open(Rows page);
+    size_t depth() const { return pages_.size(); }
     void ask(Dialog question, std::function<void(int)> answer);
     void say(Dialog message);
     bool asking() const { return asking_; }
