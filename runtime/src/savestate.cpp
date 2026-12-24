@@ -937,6 +937,7 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
         threads_ss_retire();  // before anything changes: they leave their host stacks
     }
     restore_memory(*s);
+    mem_restored();
     load_dispatch();
     Reader r = s->section(kSecAllocs);
     {

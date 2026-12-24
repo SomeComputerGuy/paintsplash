@@ -989,6 +989,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         LOG("%s", buf);
     }
     wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
+    mem_on_swap();
     drc_screen::on_swap();
     level::on_swap();
     title_view::on_swap();

@@ -143,6 +143,8 @@ struct HleReg {
 PpcFunc hle_find(const char* lib, const char* name);  // null if not implemented
 uint32_t mem_default_alloc(uint32_t size, int32_t align);
 void mem_default_free(uint32_t p);
+void mem_on_swap();
+void mem_restored();
 void ghs_os_mutex_init(uint32_t addr);
 void ghs_os_mutex_lock(uint32_t addr);
 void ghs_os_mutex_unlock(uint32_t addr);

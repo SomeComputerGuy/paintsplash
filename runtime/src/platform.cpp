@@ -366,6 +366,8 @@ void trim_heap() {
 #endif
 }
 
+void give_back(void* addr, size_t size) { madvise(addr, size, MADV_DONTNEED); }
+
 bool guard(void* addr, size_t size) {
 #ifdef __APPLE__
     return map_fixed(addr, size) && mprotect(addr, size, PROT_NONE) == 0;

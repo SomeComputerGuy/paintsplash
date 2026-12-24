@@ -48,10 +48,10 @@ bool map_fixed(void* addr, size_t size);
 void no_access(void* addr, size_t size);
 bool guard(void* addr, size_t size);
 void trim_heap();
+void give_back(void* addr, size_t size);
 #ifdef _WIN32
 void touch(const void* addr, size_t size);
 bool ever_touched(const void* addr, size_t size);
-void give_back(void* addr, size_t size);
 void image_id(uint8_t out[16]);
 void on_fault(void (*report)(int signal, void* address, uintptr_t pc));
 void* share_memory(size_t size, std::string& name);

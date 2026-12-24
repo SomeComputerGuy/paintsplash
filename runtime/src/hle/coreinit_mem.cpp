@@ -1,7 +1,10 @@
+#include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <mutex>
 
 #include "../mem_writes.h"
+#include "../platform.h"
 #include "../runtime.h"
 
 namespace {
@@ -112,6 +115,51 @@ uint32_t chain_insert(uint32_t chain, uint32_t b, uint32_t prev) {
 
 uint32_t region_start(uint32_t b) { return b - ((ld32(b) >> 8) & 0x7FFFFF); }
 
+constexpr uint32_t kUnit = 0x10000, kFreedSwaps = 120, kGiveBackSwaps = 8, kGiveBackUnits = 128;
+uint32_t g_swaps = 1, g_freed_at[(mem::kMem2End - mem::kMem2Start) / kUnit];
+bool g_heap_lost = false;
+
+bool little_memory() {
+#if defined(_WIN32) || defined(__APPLE__)
+    return false;
+#else
+    static const bool on = [] {
+        const char* e = getenv("PAINTSPLASH_LOW_MEMORY");
+        return e && atoi(e) != 0;
+    }();
+    return on;
+#endif
+}
+
+void note_freed(uint32_t heap, uint32_t start, uint32_t end) {
+    if (!little_memory() || start < mem::kMem2Start || end > mem::kMem2End || start >= end) return;
+    for (uint32_t u = (start - mem::kMem2Start) / kUnit; u <= (end - 1 - mem::kMem2Start) / kUnit; u++) g_freed_at[u] = g_swaps;
+    if (end - start < 0x54) return;
+    for (uint32_t h = ld32(heap + 0xC); h && !g_heap_lost; h = ld32(h + 8))
+        if (h >= start && h < end) {
+            g_heap_lost = true;
+            LOG("[mem] heap %08X was freed without being destroyed: freed memory is kept", h);
+        }
+}
+
+void give_back_free(uint32_t heap, uint32_t& left) {
+    for (uint32_t h = ld32(heap + 0xC); h && left; h = ld32(h + 8)) give_back_free(h, left);
+    if (ld32(heap) != kExpMagic) return;
+    for (uint32_t f = ld32(heap + 0x40); f && left; f = ld32(f + 0xC)) {
+        const uint32_t start = f + 0x14, end = mb_end(f);
+        if (start < mem::kMem2Start || end > mem::kMem2End || end - start < kUnit) continue;
+        uint32_t u = (start - mem::kMem2Start + kUnit - 1) / kUnit;
+        const uint32_t last = (end - mem::kMem2Start) / kUnit;
+        while (u < last && left) {
+            uint32_t n = 0;
+            for (; u + n < last && n < left && g_freed_at[u + n] && g_swaps - g_freed_at[u + n] > kFreedSwaps; n++) g_freed_at[u + n] = 0;
+            if (n) platform::give_back(mem::ptr(mem::kMem2Start + u * kUnit), (size_t)n * kUnit);
+            left -= n;
+            u += n + 1;
+        }
+    }
+}
+
 bool recycle(uint32_t heap, uint32_t start, uint32_t end) {
     uint32_t chain = heap + 0x40, prev = 0, f = ld32(chain);
     while (f && f < start) {
@@ -172,6 +220,7 @@ uint32_t exp_alloc_locked(uint32_t heap, uint32_t size, int32_t align) {
 void exp_free_locked(uint32_t heap, uint32_t p) {
     uint32_t b = p - 0x14, start = region_start(b), end = mb_end(b);
     chain_remove(heap + 0x48, b);
+    note_freed(heap, start, end);
     recycle(heap, start, end);
 }
 
@@ -181,6 +230,7 @@ uint32_t exp_resize(uint32_t heap, uint32_t p, uint32_t size) {
     if (size == ds) return ds;
     if (size < ds) {
         st32(b + 4, size);
+        note_freed(heap, p + size, p + ds);
         if (!recycle(heap, p + size, p + ds)) st32(b + 4, ds);
         return ld32(b + 4);
     }
@@ -435,6 +485,16 @@ void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
     st32(g_alloc_func + 4, dispatch::register_host(allocator_exp_free, "MEMAllocatorExpHeapFree"));
     LOG("[mem] default heap %08X-%08X", start, mem2_end);
 }
+
+void mem_on_swap() {
+    if (!little_memory()) return;
+    MemLock lk;
+    if (++g_swaps % kGiveBackSwaps || g_heap_lost) return;
+    uint32_t left = kGiveBackUnits;
+    for (uint32_t h = ld32(g_lists + 0x18); h && left; h = ld32(h + 8)) give_back_free(h, left);
+}
+
+void mem_restored() { std::fill(std::begin(g_freed_at), std::end(g_freed_at), g_swaps); }
 
 uint32_t mem2_heap_start() { return g_default_heap; }
 
