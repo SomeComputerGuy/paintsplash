@@ -173,6 +173,7 @@ float dynres_scale(float setting) {
         w.busyMs = busyNs / 1e6;
         w.frames = g_frames;
         w.targetFps = 30.0 * real60::pictures(1);
+        if (real60::on()) w.budgetMs = 0.9 * 1000 / 60;
         g_window = now;
         g_frames = 0;
         const dynres::Decision d = g_ctl.decide(w);
