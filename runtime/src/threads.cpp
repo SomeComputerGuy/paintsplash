@@ -1013,6 +1013,8 @@ static HostThread* create_thread(uint32_t t, uint32_t entry, uint32_t argc, uint
 }
 
 static void thread_dump_loop(int secs);
+static uint32_t g_defaults[3];
+static std::mutex g_defaults_m;
 namespace threads {
 void init(const LoadedModule& m) {
     g_sda_base = m.sda_base;
@@ -1029,6 +1031,7 @@ void run_main(const LoadedModule& m, int argc, uint32_t argv) {
     uint32_t t = mem::runtime_alloc(osthread::kSize, 8);
     HostThread* ht = create_thread(t, m.entry, argc, argv, stack + stack_size, stack_size, 16, 0x2 /* core 1 */);
     ht->is_main = true;
+    g_defaults[1] = t;
     st32(t + osthread::kName, mem::runtime_alloc(16)); mem::write_cstr(ld32(t + osthread::kName), "{ Main thread }", 16);
     ht->suspend = 0;
     ht->started = true;
@@ -1174,8 +1177,6 @@ HLE(coreinit, OSSetThreadPriority) {
     ret(c, 1);
 }
 HLE(coreinit, OSGetMainCoreId) { ret(c, 1); }
-static uint32_t g_defaults[3];
-static std::mutex g_defaults_m;
 static void park_default(HostThread* ht) {
     ht->started = true;
     ht->service = true;
@@ -1211,6 +1212,7 @@ static void default_threads_ss_load() {
             if (mem::read_cstr(nm) == default_name(core)) found[core] = a.addr;
     }
     std::lock_guard<std::mutex> lk(g_defaults_m);
+    found[1] = g_defaults[1];
     for (uint32_t core = 0; core < 3; core++) {
         const uint32_t old = g_defaults[core];
         if (!old || old == found[core]) continue;
