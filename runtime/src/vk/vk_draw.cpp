@@ -657,8 +657,7 @@ static void compile_shader(Shader* sh, bool defer = false) {
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
     // moire on the ground). As the original project's Vulkan renderer (and Metal's [[invariant]]).
-    static const bool noInvariant = getenv("PAINTSPLASH_NO_INVARIANT") != nullptr;
-    if (sh->vertex && !noInvariant) {
+    if (sh->vertex) {
         if (size_t main = src.find("void main("); main != std::string::npos) src.insert(main, "invariant gl_Position;\n");
     }
     static const char* dumpKeys = getenv("PAINTSPLASH_DUMP_SHADER");
@@ -1099,19 +1098,9 @@ void regs_changed(uint32_t first, uint32_t n) {
 }
 const bool g_hooked = (g_shader_regs_changed = &regs_changed, true);
 // the digest of a stage's state (current registers)
-const bool g_check = getenv("PAINTSPLASH_KD_CHECK") != nullptr;
 uint64_t stage_digest(bool vertex) {
     const uint32_t* regs = gx2::regs();
     if (g.bulk != g_shader_bulk_gen) rebuild(regs);
-    const bool check = g_check;
-    if (check) {
-        static int bad = 0;
-        Digest saved = g;
-        rebuild(regs);
-        if ((saved.common != g.common || saved.tex[0] != g.tex[0] || saved.tex[1] != g.tex[1]) && bad++ < 20)
-            LOG("[gfx] shader-state digest out of date (common %d, vertex textures %d, pixel textures %d)", saved.common != g.common,
-                saved.tex[0] != g.tex[0], saved.tex[1] != g.tex[1]);
-    }
     uint64_t d = g.common * 0x9E3779B97F4A7C15ull + g.tex[vertex ? 0 : 1];
     return d ^ (vertex ? 0x5653ull : 0x5053ull);
 }
@@ -2498,7 +2487,7 @@ static VkSamplerAddressMode address_mode(uint32_t c) {
     }
 }
 
-static std::atomic<bool> g_aniso{[] { const char* e = getenv("PAINTSPLASH_ANISO"); return e && atoi(e) != 0; }()};
+static std::atomic<bool> g_aniso{false};
 bool aniso_enabled() { return g_aniso.load(std::memory_order_relaxed); }
 void set_aniso(bool v) { g_aniso = v; LOG("[gfx] anisotropic filtering %s", v ? "on" : "off"); }
 
@@ -2689,15 +2678,12 @@ static VkImageView texture_view(Surface* s, Image& img, VkImageViewType type, co
 }
 
 // Graphics > Picture quality > bloom strength (percent; 100 is the original game)
-static std::atomic<int> g_bloom_pct{[] {
-    const char* e = getenv("PAINTSPLASH_BLOOM_STRENGTH");
-    return e ? std::clamp((int)(atof(e) * 100.0f), 0, 100) : 100;
-}()};
+static std::atomic<int> g_bloom_pct{100};
 int bloom_strength() { return g_bloom_pct.load(std::memory_order_relaxed); }
 void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 100); LOG("[gfx] bloom strength %d%%", g_bloom_pct.load()); }
 // Graphics > Picture quality > distant shadows: the far of the game's two sun shadow maps is not
 // drawn at all (off, for weaker GPUs)
-static std::atomic<bool> g_distant_shadows{[] { const char* e = getenv("PAINTSPLASH_DISTANT_SHADOWS"); return !e || atoi(e) != 0; }()};
+static std::atomic<bool> g_distant_shadows{true};
 bool distant_shadows() { return g_distant_shadows.load(std::memory_order_relaxed); }
 void set_distant_shadows(bool v) { g_distant_shadows = v; LOG("[gfx] distant shadows %s", v ? "on" : "off"); }
 
