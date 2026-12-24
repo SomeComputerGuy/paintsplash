@@ -64,7 +64,7 @@ struct Chunk {
     uint8_t* ptr = nullptr;
     VkDeviceSize size = 0;
 };
-constexpr VkDeviceSize kChunkSize = 32ull << 20, kSmallFirst = 2ull << 20, kSmallNext = 8ull << 20;
+constexpr VkDeviceSize kChunkSize = 32ull << 20, kSmallFirst = 2ull << 20, kSmallNext = 4ull << 20;
 std::vector<Chunk*> g_chunk_free, g_chunk_used;
 Chunk* g_chunk_cur = nullptr;
 VkDeviceSize g_chunk_pos = 0;
