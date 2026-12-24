@@ -327,6 +327,7 @@ HLE(paintsplash, Real60Step) {
     if (g_on) {
         step = std::max(step, 1);
         const bool now = pace.step((float)c->f[12].ps0 - 0.1f, step);
+        if (now) step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
         if (slow.exchange(now, std::memory_order_relaxed) != now) {
             LOG("[real60] %s", now ? "60 not held, 30 for now" : "60 again");
             if (now && pace.given_up()) {
