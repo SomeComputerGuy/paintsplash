@@ -234,7 +234,7 @@ struct Cells {
         if (data.size() != plane() * planes * n) return false;
         uint32_t code;
         for (Glyph g; in >> code >> g.index >> g.left >> g.advance >> g.ink0 >> g.ink1;)
-            if (g.index >= 0 && g.index < n && g.advance >= 0 && g.ink1 < cell_w) glyphs[code] = g;
+            if (g.index >= 0 && g.index < n && g.advance >= 0 && g.ink0 <= g.ink1 && g.ink1 < cell_w) glyphs[code] = g;
         if (const auto space = glyphs.find(U' '); space != glyphs.end() && name != kJapanese) {
             const Glyph g = space->second;
             glyphs.emplace(U'\u00A0', g);
