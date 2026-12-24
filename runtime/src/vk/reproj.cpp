@@ -585,6 +585,7 @@ struct State {
     int next = 0, sets = 3, multiplier = 2;
     uint32_t w = 0, h = 0;
     Image scene, depth;
+    bool rests = false;
     uint64_t sceneFrame = ~0ull;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
     VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
@@ -1002,24 +1003,28 @@ void picture_from(uint32_t addr, bool tv) { (tv ? S.tvAddr : S.drcAddr) = addr; 
 static bool rests() {
     using Clock = std::chrono::steady_clock;
     static Clock::time_point last{}, until{};
+    static uint64_t frame = ~0ull;
     static double mean = 1.0 / 30, rest = 60;
+    static bool resting = false;
     const Clock::time_point now = Clock::now();
-    const double passed = std::chrono::duration<double>(now - last).count();
-    last = now;
-    if (now < until) return true;
-    if (passed > 0.2) return false;
+    const double passed = std::chrono::duration<double>(now - std::exchange(last, now)).count();
+    if (std::exchange(frame, R.frame) + 1 != R.frame) {
+        if (resting && now >= until) resting = false, mean = 1.0 / 30;
+        return resting;
+    }
+    if (resting) return true;
     mean += (std::min(passed, 0.05) - mean) * 0.01;
     if (mean < 0.036) return false;
-    LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest for %.0f s", 1 / mean, rest);
+    LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest until the next place, at least %.0f s", 1 / mean, rest);
     until = now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(rest));
-    mean = 1.0 / 30, rest = std::min(2 * rest, 3600.0);
-    return true;
+    rest = std::min(2 * rest, 3600.0);
+    return resting = true;
 }
 
 bool affordable() {
     static uint64_t frame = ~0ull;
     static bool fine = true;
-    if (frame != R.frame) frame = R.frame, fine = !rests();
+    if (frame != R.frame) frame = R.frame, fine = !S.rests;
     return fine;
 }
 
@@ -1053,6 +1058,7 @@ void scene_done(const uint32_t* regs, Surface* depth, bool cleared) {
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
         color->img.height != depth->img.height)
         return;
+    S.rests = rests();
     const ProfName name("3D picture");
     if (!keep(S.scene, color->img, VK_IMAGE_ASPECT_COLOR_BIT)) return;
     if (!(cleared && take(S.depth, depth->img)) && !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
