@@ -354,7 +354,6 @@
     <string name="res_group_pad">Изображение GamePad</string>
     <string name="res_group_top">Верхний экран</string>
     <string name="res_group_bottom">Нижний экран</string>
-    <string name="res_group_here">Этот экран</string>
     <string name="opt_page_res_hint_output">Разрешение рендера, разрешение вывода, динамическое разрешение</string>
     <string name="res_restart_now">Перезапустить</string>
     <string name="res_restart_later">Позже</string>

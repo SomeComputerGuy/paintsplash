@@ -363,7 +363,6 @@
     <string name="res_group_pad">GamePad画面</string>
     <string name="res_group_top">上画面</string>
     <string name="res_group_bottom">下画面</string>
-    <string name="res_group_here">この画面</string>
     <string name="opt_page_res_hint_output">描画解像度、出力解像度、動的解像度</string>
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>

@@ -368,7 +368,6 @@
     <string name="res_group_pad">GamePad-Bild</string>
     <string name="res_group_top">Oberer Bildschirm</string>
     <string name="res_group_bottom">Unterer Bildschirm</string>
-    <string name="res_group_here">Dieser Bildschirm</string>
     <string name="opt_page_res_hint_output">Renderauflösung, Ausgabeauflösung, dynamische Auflösung</string>
     <string name="res_restart_now">Jetzt neu starten</string>
     <string name="res_restart_later">Später</string>

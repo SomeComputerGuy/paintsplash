@@ -1338,12 +1338,10 @@ final class OptionsMenu extends Dialog {
         indentNext = true;
         toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
         if (!canDyn) dimLast();
-        if (two && outputHere()) outputRow();
+        if (outputHere() && !a.screenRemote()) outputRow();
         group(two ? R.string.res_group_bottom : R.string.res_group_pad);
         resolutionRow("res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
-        if (two || !outputHere()) return;
-        group(R.string.res_group_here);
-        outputRow();
+        if (outputHere() && a.screenRemote()) outputRow();
     }
 
     private boolean outputHere() { return MenuRules.outputs(0, a.fullLines()).length > 1; }

@@ -355,7 +355,6 @@
     <string name="res_group_pad">GamePad picture</string>
     <string name="res_group_top">Top screen</string>
     <string name="res_group_bottom">Bottom screen</string>
-    <string name="res_group_here">This screen</string>
     <string name="opt_page_res_hint_output">Rendering resolution, output resolution, dynamic resolution</string>
     <string name="res_restart_now">Restart now</string>
     <string name="res_restart_later">Later</string>
