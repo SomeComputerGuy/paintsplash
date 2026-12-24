@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 
 #include "release.h"
 #include "runtime.h"
@@ -184,7 +185,7 @@ stw r4, 0xC(r1)
 stw r5, 0x10(r1)
 stw r6, 0x14(r1)
 stfs f1, 0x18(r1)
-bl import.paintsplash.Real60ScriptsBegin
+bl import.paintsplash.Real60RoundBegin
 cmpwi r3, 0
 li r3, %d
 beq _Real60Skip%d
@@ -335,13 +336,14 @@ HLE(paintsplash, Real60Step) {
     memcpy(&c->f[12].ps0, &bits, sizeof bits);
 }
 
-HLE(paintsplash, Real60ScriptsBegin) {
+namespace {
+void begin(Cpu* c, bool run) {
     if (!g_on) return ret(c, 1);
     if (g_inside) {
         g_nested++;
         return ret(c, 1);
     }
-    if (!g_rounds) return ret(c, 0);
+    if (!run) return ret(c, 0);
     const uint32_t timer = ld32(kTimer);
     const float k = factor();
     for (size_t i = 0; i < std::size(kSteps); i++) {
@@ -350,6 +352,24 @@ HLE(paintsplash, Real60ScriptsBegin) {
     }
     g_inside = true;
     ret(c, 1);
+}
+
+bool starting(uint32_t function, uint32_t object) {
+    constexpr size_t kMost = 256;
+    static std::unordered_map<uint64_t, uint32_t> seen;
+    if (seen.size() > kMost) seen.clear();
+    const auto [at, added] = seen.try_emplace((uint64_t)function << 32 | object, g_picture);
+    const bool before = !added && g_picture - at->second <= 1;
+    at->second = g_picture;
+    return !before;
+}
+}
+
+HLE(paintsplash, Real60ScriptsBegin) { begin(c, g_rounds); }
+
+HLE(paintsplash, Real60RoundBegin) {
+    const bool first = g_on && starting(c->lr, arg(c, 0));
+    begin(c, g_rounds || first);
 }
 
 HLE(paintsplash, Real60ScriptsEnd) {
