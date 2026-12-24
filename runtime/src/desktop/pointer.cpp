@@ -33,6 +33,7 @@ constexpr float kMarkRadius = kMark * 0.375f;
 
 struct Shown {
     std::optional<menu_pad::Box> choice;
+    float held = 0;
     std::optional<StickPointer::Point> at;
     bool down = false;
 };
@@ -67,6 +68,13 @@ void corners(ui::Canvas& c, const menu_pad::Box& box, ui::Color orange) {
         }
 }
 
+void meter(ui::Canvas& c, const menu_pad::Box& box, float held) {
+    const float w = c.width(), h = c.height(), left = box.x0 * w, top = box.y0 * h, wide = (box.x1 - box.x0) * w, tall = (box.y1 - box.y0) * h;
+    c.push_clip({left, top, wide * held, tall});
+    c.round({left, top, wide, tall}, tall / 2, 0x80FFFFFF);
+    c.pop_clip();
+}
+
 class Marks : public gfx::DrcMarks, Quads {
 public:
     void draw(gfx::Image& picture, bool linear) override {
@@ -79,7 +87,8 @@ public:
         static const ui::ImagePtr kPictures[] = {mark(false), mark(true)};
         ui::Canvas c;
         c.begin((float)picture.width, (float)picture.height);
-        if (!now.at) corners(c, *now.choice, linear ? kOrangeLinear : kOrange);
+        if (now.choice && now.held > 0) meter(c, *now.choice, now.held);
+        else if (!now.at) corners(c, *now.choice, linear ? kOrangeLinear : kOrange);
         if (now.at) {
             const float size = c.height() * (now.down ? 0.018f : 0.026f) * kMark / kMarkRadius;
             c.image(kPictures[now.down], {(*now.at)[0] * c.width() - size / 2, (*now.at)[1] * c.height() - size / 2, size, size});
@@ -135,6 +144,7 @@ std::optional<StickPointer::Point> start() {
 void chosen(const menu_pad::Shown& s) {
     std::lock_guard lock(g_marks.mutex);
     g_marks.shown.choice = s.on ? std::optional(s.box) : std::nullopt;
+    g_marks.shown.held = s.held;
 }
 
 }  // namespace

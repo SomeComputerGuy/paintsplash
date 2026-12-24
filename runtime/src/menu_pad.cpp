@@ -15,12 +15,12 @@
 namespace menu_pad {
 namespace {
 constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220, kSellRow = 528, kSellRows = 265;
-constexpr int kTouchFrames = 5, kMissingFrames = 20;
+constexpr int kTouchFrames = 5, kMissingFrames = 20, kSpinFrames = 15;
 constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBuy = 0, kShopBack = 2, kShopNext = 3, kShopChosen = 0xFA, kCardName = 23, kDonate = 0x19A;
 constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
 constexpr uint32_t kSelling = 13, kSellReady = 14, kSellName = 6, kSellCard = 32, kPanelTouch = 5;
 constexpr uint32_t kBattleCards = 0x668, kBattleStep = 0x6D0, kBattleInfo = 0x6D4, kBattleAsks = 0x1F34, kChooses = 1, kPlays = 2, kBattleSpins = 0x38200;
-constexpr float kDonePainting = 500;
+constexpr float kDonePainting = 500, kSpinBelow = 130;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 enum Page { kStatus, kCards, kItems, kHelp };
@@ -46,12 +46,13 @@ struct Finger {
 
 std::atomic<void (*)(const Shown&)> g_listener{nullptr};
 Shown g_shown;
+Box g_spin_box;
 Repeat g_repeat;
 Finger g_finger;
 Target g_at{};
 uint32_t g_page = 0, g_buttons = 0;
-int g_tabs_due = 0, g_missing = 0;
-bool g_touch_used = false, g_on_card = true, g_on_bin = false, g_shared_a = false, g_kept_a = false, g_kept_way = false, g_by_finger = false;
+int g_tabs_due = 0, g_missing = 0, g_spin_held = 0;
+bool g_touch_used = false, g_on_card = true, g_on_bin = false, g_shared_a = false, g_kept_a = false, g_kept_way = false, g_by_finger = false, g_spin_waits = false;
 
 bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 && !(p & 3); }
 
@@ -225,12 +226,13 @@ bool card_box(uint32_t panel, Box& out) {
 
 bool seen(const Box& b, float top = kHeader) { return b.x() > 0 && b.x() < kWidth && b.y() > top && b.y() < kHeight; }
 
-void show(const Shown& now) {
+void show(Shown now) {
+    if (g_spin_waits) now = {true, g_spin_box, g_spin_held / (float)real60::pictures(kSpinFrames)};
     const Box &a = now.box, &b = g_shown.box;
     const float moved = std::max({std::fabs(a.x0 - b.x0), std::fabs(a.y0 - b.y0), std::fabs(a.x1 - b.x1), std::fabs(a.y1 - b.y1)});
-    if (now.on == g_shown.on && (!now.on || moved < (g_on_bin ? 0.5f : 3.0f))) return;
+    if (now.on == g_shown.on && now.held == g_shown.held && (!now.on || moved < (g_on_bin ? 0.5f : 3.0f))) return;
     g_shown = now;
-    if (auto f = g_listener.load()) f({now.on, {a.x0 / kWidth, a.y0 / kHeight, a.x1 / kWidth, a.y1 / kHeight}});
+    if (auto f = g_listener.load()) f({now.on, {a.x0 / kWidth, a.y0 / kHeight, a.x1 / kWidth, a.y1 / kHeight}, now.held});
 }
 
 const Target* chosen(const std::vector<Target>& all, float top = kHeader) {
@@ -498,6 +500,31 @@ std::vector<Target> battle_buttons(uint32_t ui) {
     return all;
 }
 
+bool spin_button(uint32_t ui, Box& out) {
+    bool found = false;
+    each_body([&](uint32_t b, uint32_t layout) {
+        Box box;
+        if (found || layout != ui || !is_shown(b) || ld32(b + 0x84) || !box_of(b, box)) return;
+        if (std::fabs(box.x() - kWidth / 2) < 40 && box.y() > 0 && box.y() < kSpinBelow) out = box, found = true;
+    });
+    return found;
+}
+
+void hold_to_spin(input::PadState& pad, uint32_t pressed, uint32_t state) {
+    constexpr uint32_t kStarts = input::kL | input::kR;
+    const uint32_t ui = ld32(kBattleUi);
+    if (!(state & game_state::kChoosing) || !ok(ui) || (ld32(ui + kBattleAsks) & kBattleSpins) || !(pad.buttons & kStarts)) {
+        g_spin_waits = false;
+        return;
+    }
+    if (pressed & kStarts) {
+        g_spin_waits = spin_button(ui, g_spin_box);
+        g_spin_held = 0;
+    }
+    if (g_spin_waits && ++g_spin_held >= real60::pictures(kSpinFrames)) g_spin_waits = false;
+    else pad.buttons &= ~kStarts;
+}
+
 void battle(input::PadState& pad, uint32_t pressed, uint32_t state) {
     const uint32_t ui = ld32(kBattleUi), step_now = ok(ui) ? ld32(ui + kBattleStep) : 0;
     const Dir held = direction(pad.buttons, pad.lx, pad.ly, g_repeat.last), dir = g_repeat.step(held);
@@ -623,6 +650,7 @@ void read(Cpu* c, input::PadState& pad) {
     if (g_kept_a) pad.buttons &= ~input::kA;
     const uint32_t menu = ld32(kMenu), state = game_state::now();
     const bool in_menu = ok(menu) && ld32(menu) == 2, one = state & game_state::kOffTv, fights = state & game_state::kBattle;
+    hold_to_spin(pad, pressed, state);
     if (pad.touch || (one && std::hypot(pad.rx, pad.ry) > 0.3f)) g_touch_used = true;
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
     if ((state & game_state::kTitle) || (fights && !one) || (!fights && !in_menu && (state & game_state::kReady))) {

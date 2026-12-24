@@ -154,7 +154,7 @@ static void game_state_changed(uint32_t state) {
 static void menu_choice(const menu_pad::Shown& s) {
     JNIEnv* env = env_for_thread();
     if (!env || !g_menu_choice) return;
-    env->CallStaticVoidMethod(g_native_class, g_menu_choice, (jboolean)s.on, s.box.x0, s.box.y0, s.box.x1, s.box.y1);
+    env->CallStaticVoidMethod(g_native_class, g_menu_choice, (jboolean)s.on, s.box.x0, s.box.y0, s.box.x1, s.box.y1, s.held);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 }  // namespace jni
@@ -171,7 +171,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     g_mic_listening = env->GetStaticMethodID(c, "micListening", "(Z)V");
     g_game_state = env->GetStaticMethodID(c, "gameStateChanged", "(I)V");
     game_state::set_listener(jni::game_state_changed);
-    g_menu_choice = env->GetStaticMethodID(c, "menuChoice", "(ZFFFF)V");
+    g_menu_choice = env->GetStaticMethodID(c, "menuChoice", "(ZFFFFF)V");
     menu_pad::set_listener(jni::menu_choice);
     return JNI_VERSION_1_6;
 }

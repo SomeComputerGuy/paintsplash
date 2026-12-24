@@ -64,6 +64,10 @@ final class PointerView extends View {
     }
 
     static void corners(Canvas canvas, RectF picture, float[] box) {
+        if (box[4] > 0) {
+            meter(canvas, picture, box);
+            return;
+        }
         float w = picture.width(), h = picture.height(), out = h * 0.012f, arm = h * 0.045f;
         float l = Math.max(picture.left + box[0] * w - out, picture.left + out), t = Math.max(picture.top + box[1] * h - out, picture.top + out);
         float r = Math.min(picture.left + box[2] * w + out, picture.right - out), b = Math.min(picture.top + box[3] * h + out, picture.bottom - out);
@@ -82,6 +86,16 @@ final class PointerView extends View {
         PAINT.setColor(0xFFFF5A00);
         PAINT.setStrokeWidth(h * 0.012f);
         canvas.drawPath(PATH, PAINT);
+    }
+
+    private static void meter(Canvas canvas, RectF picture, float[] box) {
+        float w = picture.width(), h = picture.height(), l = picture.left + box[0] * w, t = picture.top + box[1] * h, r = picture.left + box[2] * w, b = picture.top + box[3] * h;
+        PAINT.setStyle(Paint.Style.FILL);
+        PAINT.setColor(0x80FFFFFF);
+        canvas.save();
+        canvas.clipRect(l, t, l + (r - l) * box[4], b);
+        canvas.drawRoundRect(l, t, r, b, (b - t) / 2, (b - t) / 2, PAINT);
+        canvas.restore();
     }
 
     static void mark(Canvas canvas, RectF picture, boolean down, float u, float v) {

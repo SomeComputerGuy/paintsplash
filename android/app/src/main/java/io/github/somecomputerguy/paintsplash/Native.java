@@ -149,8 +149,8 @@ final class Native {
     static volatile float[] menuChoice;
 
     @SuppressWarnings("unused")
-    static void menuChoice(boolean on, float left, float top, float right, float bottom) {
-        menuChoice = on ? new float[] {left, top, right, bottom} : null;
+    static void menuChoice(boolean on, float left, float top, float right, float bottom, float held) {
+        menuChoice = on ? new float[] {left, top, right, bottom, held} : null;
         MainActivity a = MainActivity.instance;
         if (a != null) a.runOnUiThread(a::showMenuChoice);
     }
