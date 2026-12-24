@@ -244,7 +244,8 @@ void tick(SDL_Window* game) {
     }
     if (now < g_from) return;
     if (real60::failed.exchange(false)) {
-        options::set("frame_rate", options::number("frame_rate", 0) % lossless::kNative);
+        const int rate = options::number("frame_rate", 0) % lossless::kNative;
+        options::set("frame_rate", rate == 2 && windows::refresh_rate() * 1.1f >= 120 ? 4 : rate);
         g_failed_until = now + kFailed;
     }
     if (g_listening) g_hint.show(game, text("mic_hold"), kHint, kHintAt);

@@ -85,7 +85,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void showNative60Failure() {
         if (!started || menusOpen > 0 || !Native.native60Failed() || !prefs.getBoolean(FrameRate.KEY_60, false)) return;
         setNative60(false);
-        setFpsGenerated(prefs.getBoolean("fps_generated", false));
+        setBuiltinRate(!prefs.getBoolean("fps_generated", false) ? FrameRate.OFF : FrameRate.offers(120, displayHz()) ? FrameRate.BUILTIN_120 : FrameRate.BUILTIN);
         if (frameGenSwitchedOn()) frameGenChanged();
         menuPace();
         android.widget.Toast.makeText(this, R.string.native_60_failed, android.widget.Toast.LENGTH_LONG).show();

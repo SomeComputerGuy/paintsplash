@@ -1570,12 +1570,11 @@ static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_win
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
-    const int shown = 30;
+    const int shown = real60::on() ? 60 : 30;
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
-        // the built-in reprojection multiplies the game's own 30 fps; LSFG multiplies what is drawn
-        rate = (float)((rp::enabled() ? 30 : shown) * gen_multiplier());
+        rate = (float)(shown * gen_multiplier());
         compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
     } else {
         rate = no_60hz_request() ? 0.0f : (float)std::max(60, shown);
@@ -2314,6 +2313,7 @@ void copy_to_window(VkCommandBuffer cmd, VkImage from, VkImage window) {
 FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
+    request_display_rate(g_sc.window, false);
     const VkImageView view = rp::enabled() ? rp::view_of(img) : fg::view_of(img);
     if (!view) return FgShow::FAILED;
     const uint32_t ring = paced ? 12 : 3;
