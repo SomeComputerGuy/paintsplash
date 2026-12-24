@@ -3043,7 +3043,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (kind == WorkService.Work.EXTRACT) {
-            GameWidget.refresh(this);
             if (cancelled) err = null;
             if (err == null) GameCheck.afterSetup(this, this::checkAndStart);  // checks the extracted executable against this build
             else if (err.startsWith("cannot ") && extractSpaceShort()) showSetup("", false);
@@ -3834,7 +3833,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return getResources().getQuantityString(R.plurals.remove_failed, failed.size(), failed.size(),
                     android.text.TextUtils.join("\n", failed.subList(0, Math.min(8, failed.size()))));
         }, res -> {
-            if (!save) GameWidget.refresh(this);
             String msg = res.startsWith("!") ? getString(R.string.remove_error, res.substring(1))
                     : !res.isEmpty() ? res : getString(save ? R.string.delete_save_done : R.string.remove_game_done);
             new GameDialog(this).title(title).message(msg).cancelable(false).button(R.string.opt_ok, this::checkAndStart).show();

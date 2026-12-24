@@ -70,12 +70,6 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-initiated local extraction, translation and compilation of a user-owned game dump, with visible progress." />
         </service>
-        <receiver android:name=".GameWidget" android:exported="false" android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/game_widget_info" />
-        </receiver>
         <!-- crash logs, read only, for the app the user shares them with (CrashLogs) -->
         <provider
             android:name=".CrashLogProvider"

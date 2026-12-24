@@ -2,7 +2,6 @@
 <!-- The app's name and plural forms. The other texts are in strings.xml. -->
 <resources>
     <string name="app_name">Paint Splash</string>
-    <string name="game_widget">The game, with its own icon</string>
     <plurals name="packs_texture_rules">
         <item quantity="one">Changes texture filtering (%d rule)</item>
         <item quantity="other">Changes texture filtering (%d rules)</item>
