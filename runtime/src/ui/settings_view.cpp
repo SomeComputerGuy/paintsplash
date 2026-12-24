@@ -13,7 +13,7 @@ namespace {
 
 constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kWash = 0x78FFFFFF, kDim = 0x99203448;
 constexpr float kTitleSize = 22, kHintSize = 17, kHeadSize = 24, kHeadBig = 26, kRowGap = 8, kSectionGap = 16, kIndent = 28, kGutter = 25, kLine = 1.19f;
-constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSize = 0.42f, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
+constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
 constexpr float kPi = 3.14159265f;
 
 struct Look {
@@ -521,6 +521,7 @@ void SettingsView::draw_foot(Canvas& c, const GameArt& art, Rect page, float tal
         if (const ImagePtr plate = art.get(plates[i][0])) pill(c, plate, at);
         else c.fill(at, plain[i]);
         centred(c, t, kTitle, at.inset(tall * 0.2f, 0), cell, kWhite, edges[i]);
+        if (chosen) cursor(c, art, at.inset(-px(8), -px(5)), tall * kCursorSize);
     }
     float tallest = 0, widths = 0;
     if (poses_.size() != art.cast.size()) {

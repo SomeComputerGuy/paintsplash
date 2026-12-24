@@ -580,6 +580,7 @@ final class GameDialog extends Dialog {
                     if (kind == DialogLook.DISMISS) GameUi.gamePill(v, GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E);
                     else if (kind == DialogLook.DESTRUCTIVE) GameUi.gamePill(v, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
                     else GameUi.gameValue(v);
+                    GameUi.corners(v);
                     v.setMinHeight(0);
                 } else {
                     GameUi.artButton(v, i == primaryIndex());

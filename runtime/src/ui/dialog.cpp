@@ -343,8 +343,10 @@ void DialogView::draw(Canvas& c, const Dialog& q, const GameArt* art, float d, f
         at.y += y;
         const bool off = all_off && i == n - 1;
         if (!off) at_[i] = at;
-        if (game) game_button(c, *art, b, b.look == Button::Cancel || (b.look == Button::Close && !cancels), at, tall * 0.62f * grid.scale, chosen, down, off ? kOff : 1);
-        else {
+        if (game) {
+            game_button(c, *art, b, b.look == Button::Cancel || (b.look == Button::Close && !cancels), at, tall * 0.62f * grid.scale, chosen, down, off ? kOff : 1);
+            if (chosen) cursor(c, *art, at.inset(-8 * d, -5 * d), std::min(at.h, at.w / 3) * kCursorSize);
+        } else {
             Button plain = b;
             if (i == primary(q) && b.look != Button::Red) plain.look = Button::Main;
             art_button(c, plain, at, 17 * sp * grid.scale, d, chosen, down, off ? kOff : 1);

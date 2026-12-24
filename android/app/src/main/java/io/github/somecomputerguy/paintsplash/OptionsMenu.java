@@ -67,6 +67,7 @@ final class OptionsMenu extends Dialog {
         t.setFocusable(true);
         t.setDefaultFocusHighlightEnabled(false);
         t.setOnClickListener(v -> run.run());
+        GameUi.corners(t);
         t.setPadding(0, 0, 0, 0);
         return t;
     }

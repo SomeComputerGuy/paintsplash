@@ -8,7 +8,7 @@
 namespace ui {
 
 constexpr Color kLabelEdge = 0xFF3D3D3D, kStripEdge = 0xFF0D1A3A, kBackEdge = 0xFF1E1E1E, kRedEdge = 0xFF94291C, kFocusInk = 0xFF6E3A00;
-constexpr float kRest = 0.94f;
+constexpr float kRest = 0.94f, kCursorSize = 0.42f;
 
 struct Button {
     enum Look { Normal, Main, Cancel, Close, Red };

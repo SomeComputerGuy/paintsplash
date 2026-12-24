@@ -129,10 +129,26 @@ final class GameUi {
 
     static int px(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
+    static void corners(View v) {
+        Context c = v.getContext();
+        v.setForeground(new android.graphics.drawable.InsetDrawable(states(new android.graphics.drawable.ColorDrawable(0), new CursorCorners()), px(c, -8), px(c, -5), px(c, -8), px(c, -5)));
+        v.setDefaultFocusHighlightEnabled(false);
+        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View w) {
+                android.view.ViewParent p = w.getParent();
+                for (int i = 0; i < 2 && p instanceof android.view.ViewGroup; i++, p = p.getParent()) ((android.view.ViewGroup) p).setClipChildren(false);
+            }
+
+            @Override public void onViewDetachedFromWindow(View w) {}
+        });
+    }
+
     static OutlinedText barButton(Context c, String text, View.OnClickListener click) {
         OutlinedText b = new OutlinedText(c);
         b.setText(text);
         gameValue(b);
+        corners(b);
         b.setFocusable(true);
         b.setOnClickListener(click);
         return b;
