@@ -11,6 +11,10 @@ final class MenuRules {
         return wrap ? (to + n) % n : Math.max(0, Math.min(n - 1, to));
     }
 
+    static final long LATE_MS = 1000;
+
+    static long unanswered(long pressed, long now, long before) { return now - pressed > LATE_MS ? now : before; }
+
     static boolean vsyncLive(int rate) { return rate == FrameRate.OFF; }
 
     static final int PLACES = 6;

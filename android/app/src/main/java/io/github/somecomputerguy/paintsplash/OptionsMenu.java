@@ -521,6 +521,7 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime())) return true;
         int code = e.getKeyCode();
         boolean dpad = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -542,6 +543,13 @@ final class OptionsMenu extends Dialog {
         boolean r = super.dispatchKeyEvent(e);
         if (before != null && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
         return r;
+    }
+
+    private long unanswered = -1;
+
+    private boolean late(long pressed, long since) {
+        unanswered = MenuRules.unanswered(pressed, android.os.SystemClock.uptimeMillis(), unanswered);
+        return since <= unanswered;
     }
 
     private static int padDx(int code) { return code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0; }
@@ -730,7 +738,10 @@ final class OptionsMenu extends Dialog {
     }
 
     @Override
-    public boolean dispatchTouchEvent(android.view.MotionEvent e) { return closing || super.dispatchTouchEvent(e); }
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) late(e.getEventTime(), e.getDownTime());
+        return closing || e.getDownTime() <= unanswered || super.dispatchTouchEvent(e);
+    }
 
     private boolean pausedGame;
 
@@ -1881,7 +1892,10 @@ final class OptionsMenu extends Dialog {
         GameUi.sizeValue(pill, valueH());
         values.put(pill, new String[] {a.getString(R.string.opt_on), a.getString(R.string.opt_off)});
         r.addView(pill, new LinearLayout.LayoutParams(px(112), valueH()));
-        r.setOnClickListener(v -> { sound(MenuSounds.DECIDE); set.set(!on); fill(); });
+        r.setOnClickListener(v -> {
+            if (!text.shown()) return;
+            sound(MenuSounds.DECIDE); set.set(!on); fill();
+        });
     }
 
     private void choice(int label, int hint, String[] values, int cur, IntSetter set) {
@@ -1894,14 +1908,8 @@ final class OptionsMenu extends Dialog {
 
     private void choice(LinearLayout r, String[] values, int cur, boolean wrap, IntSetter set) {
         int idx = Math.max(0, Math.min(values.length - 1, cur));
-        Runnable dec = () -> {
-            int to = MenuRules.step(idx, values.length, -1, wrap);
-            if (!wrap && to == idx) return;
-            sound(MenuSounds.DECIDE); set.set(to); fill();
-        };
-        Runnable inc = () -> {
-            int to = MenuRules.step(idx, values.length, 1, wrap);
-            if (!wrap && to == idx) return;
+        java.util.function.IntConsumer go = to -> {
+            if (to == idx || !text.shown()) return;
             sound(MenuSounds.DECIDE); set.set(to); fill();
         };
         int h = valueH();
@@ -1913,13 +1921,12 @@ final class OptionsMenu extends Dialog {
         r.setOnClickListener(v -> {
             boolean back = at[0] >= 0 && at[0] < value.getWidth() / 2f;
             at[0] = -1;
-            (back ? dec : inc).run();
+            go.accept(MenuRules.step(idx, values.length, back ? -1 : 1, wrap));
         });
         r.setOnKeyListener((v, code, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
             int act = MenuRules.padKey(MenuRules.ROW_VALUE, padDx(code));
-            if (act == MenuRules.PAD_DEC) dec.run();
-            else if (act == MenuRules.PAD_INC) inc.run();
+            if (act == MenuRules.PAD_DEC || act == MenuRules.PAD_INC) go.accept(MenuRules.step(idx, values.length, act == MenuRules.PAD_DEC ? -1 : 1, false));
             return act != MenuRules.PAD_NONE;
         });
     }

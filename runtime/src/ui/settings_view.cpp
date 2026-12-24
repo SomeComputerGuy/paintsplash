@@ -283,7 +283,9 @@ void SettingsView::handle(Input key) {
         }
         if (row_ < 0 || row_ >= (int)rows_.size()) return;
         const Row& r = rows_[row_];
-        if (r.kind == Row::Choice) press(r, 0, way);
+        if (r.kind == Row::Choice) {
+            if (r.at + way >= 0 && r.at + way < (int)r.values.size()) press(r, 0, way);
+        }
         else if (r.kind == Row::Open && way > 0) press(r, 0, 0);
         else if (r.kind == Row::Title && way < 0) go_back();
         else if (r.kind == Row::Slot && (way > 0 ? r.second : r.first)) sub_ = way > 0;

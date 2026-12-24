@@ -28,6 +28,8 @@ final class TextAhead {
 
     void changed() { changed = true; }
 
+    boolean shown() { return !changed && !working; }
+
     void whenShown(Runnable r) {
         if (changed || working) waiting.add(r);
         else r.run();
