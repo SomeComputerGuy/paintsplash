@@ -100,7 +100,6 @@ if(APPLE)
 endif()
 list(APPEND RUNTIME_SOURCES ${PAINTSPLASH_BUILD_INFO})
 file(GLOB GX2_SOURCES CONFIGURE_DEPENDS runtime/src/gx2/*.cpp)
-set(SHARED_GFX_SOURCES runtime/src/gfx/shader_headstart.cpp)
 
 if(ANDROID)
   include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
@@ -119,7 +118,7 @@ if(ANDROID)
 
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
   file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
-  set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} ${SHARED_GFX_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
+  set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 
   # the runtime's own shaders (runtime/shaders), compiled to SPIR-V here with the NDK's glslc: the
   # sources include the words as numbers ("<name>.inc"), so no shader is compiled at start
@@ -128,7 +127,7 @@ if(ANDROID)
   include(cmake/own_shaders.cmake)
 
   add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES}
-                          ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
+                          ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
   add_dependencies(paintsplash paintsplash_build_info)
   target_include_directories(paintsplash PRIVATE runtime/include runtime/src runtime/src/gx2 ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}

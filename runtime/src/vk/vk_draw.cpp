@@ -4537,8 +4537,6 @@ static void cache_load() {
         g_cache_replaying = false;
         g_defer_compiles = false;
     }
-    void headstart_vk_load(const std::string& dir);  // vk_headstart.cpp
-    headstart_vk_load(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
     if (low_memory() && !g_ahs.on && !g_pending_pipelines.empty()) {  // no pipelines made ahead (the shaders are)
         LOG("[gfx] low memory device: %zu cached pipelines made when first drawn, not ahead", g_pending_pipelines.size());
         g_pending_pipelines = {};

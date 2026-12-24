@@ -5,8 +5,6 @@ plugins {
 def appAbi = project.findProperty('paintsplashAbi') ?: 'arm64-v8a'
 if (!(appAbi in ['arm64-v8a', 'x86_64'])) throw new GradleException("paintsplashAbi must be arm64-v8a or x86_64, not ${appAbi}")
 def arm64 = appAbi == 'arm64-v8a'
-def shaderTemplate = file((project.findProperty('paintsplashShaderTemplate') ?: rootProject.file('../../private/shader-template/template.bin').path) as String)
-def templateAssets = layout.buildDirectory.dir('generated/shader-template').get().asFile
 def publicRelease = project.hasProperty('paintsplashPublicRelease') ? project.property('paintsplashPublicRelease').toString().toBoolean() : false
 def turnipAssets = layout.buildDirectory.dir('generated/turnip').get().asFile
 def turnipExplicit = project.findProperty('paintsplashTurnip')?.toString()
@@ -112,20 +110,9 @@ android {
         }
     }
 
-    // Debug builds only: private assets from outside the repository, never in git or a release APK
-    // (e.g. story presets made from other people's saves, for your own testing: assets/presets/*.wwp).
-    // -PpaintsplashPrivateDir=<dir>; default: the folder "private" next to the repository.
-    def privateAssets = new File((project.findProperty('paintsplashPrivateDir') ?: rootProject.file('../../private').path) as String, 'assets')
-    // The shader head start's template (code-free: program hashes, registers, pipeline state; see
-    // notes/todo-shader-headstart.md), packaged as assets/shader_template.bin into every build when
-    // present. Kept outside the repository. -PpaintsplashShaderTemplate=<file>; default:
-    // private/shader-template/template.bin next to the repository.
     sourceSets {
         main {
-            assets.srcDirs += [templateAssets, turnipAssets]
-        }
-        debug {
-            if (privateAssets.isDirectory()) assets.srcDirs += [privateAssets]
+            assets.srcDirs += [turnipAssets]
         }
     }
 
@@ -148,13 +135,6 @@ android {
         }
     }
 }
-
-def copyShaderTemplate = tasks.register('copyShaderTemplate', Sync) {
-    from(shaderTemplate.exists() ? [shaderTemplate] : []) { rename { 'shader_template.bin' } }
-    into templateAssets
-    inputs.property('template', shaderTemplate.exists() ? shaderTemplate.path : '')
-}
-preBuild.dependsOn copyShaderTemplate
 
 def copyBundledTurnip = tasks.register('copyBundledTurnip', Sync) {
     if (bundledTurnip) {

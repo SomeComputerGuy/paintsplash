@@ -50,8 +50,7 @@ def check(name, data, problems, abi=None):
         if pat.search(n):
             problems.append(name + ": " + why)
             return
-    template = n == "assets/shader_template.bin"
-    if not data.startswith(b"PSHV") if template else data.startswith(CACHE_MAGIC):
+    if data.startswith(CACHE_MAGIC):
         problems.append(name + ": shader template, Vulkan cache or SPIR-V content")
     if len(data) >= 14:
         kind, raw, comp = struct.unpack_from("<III", data)

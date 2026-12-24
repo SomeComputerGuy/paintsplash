@@ -41,9 +41,9 @@ file(GLOB DESKTOP_SOURCES CONFIGURE_DEPENDS runtime/src/desktop/*.cpp)
 list(APPEND DESKTOP_SOURCES runtime/src/android/input_android.cpp runtime/src/android/game_check.cpp runtime/src/android/game_archive.cpp runtime/src/android/menu_bg.cpp
      runtime/src/android/ui_icons.cpp runtime/src/android/unpack.cpp runtime/src/android/level_map.cpp runtime/src/android/level_ground.cpp
      runtime/src/android/level_walk.cpp runtime/src/android/level_scene.cpp)
-set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${DESKTOP_SOURCES} ${SHARED_GFX_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
+set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${DESKTOP_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 add_executable(paintsplash ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES}
-                           ${DESKTOP_SOURCES} ${SHARED_GFX_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
+                           ${DESKTOP_SOURCES} ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
                            runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
 add_dependencies(paintsplash paintsplash_build_info)
 target_include_directories(paintsplash PRIVATE runtime/include runtime/src runtime/src/gx2 ${vma_SOURCE_DIR}/include ${glslang_SOURCE_DIR}
