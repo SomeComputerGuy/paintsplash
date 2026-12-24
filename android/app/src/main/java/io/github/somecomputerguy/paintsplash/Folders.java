@@ -24,7 +24,8 @@ final class Folders {
     private static final long WRITE_AFTER_MS = 500;
 
     private static final String[] chosen = new String[NAMES.length];
-    private static boolean job, loaded, settingsRead;
+    private static boolean loaded, settingsRead;
+    private static int job = -1;
 
     private Folders() {}
 
@@ -42,12 +43,12 @@ final class Folders {
     static synchronized void load(Context c) {
         loaded = true;
         java.util.Arrays.fill(chosen, null);
-        job = false;
+        job = -1;
         try {
             for (String line : new String(Files.readAllBytes(list(c).toPath()), StandardCharsets.UTF_8).split("\n"))
                 for (int k = 0; k < NAMES.length; k++) {
                     if (line.startsWith(NAMES[k] + "=")) chosen[k] = line.substring(NAMES[k].length() + 1);
-                    else if (line.startsWith("job=")) job = true;
+                    else if (line.startsWith("job=" + NAMES[k] + "|")) job = k;
                 }
         } catch (IOException none) {
             return;
@@ -56,7 +57,7 @@ final class Folders {
 
     static synchronized boolean custom(int kind) { return chosen[kind] != null; }
 
-    static synchronized boolean copyWaits() { return job; }
+    static synchronized int copyWaits() { return job; }
 
     static File in(int kind, File folder) { return new File(folder, NAMES[kind]); }
 

@@ -276,7 +276,7 @@ final class FolderPage {
                 }).show();
     }
 
-    void copy() {
+    void copy(int kind) {
         long from = SystemClock.elapsedRealtime();
         boolean runs = WorkService.Work.start(a, WorkService.Work.COPY, () -> {
             long[] r = Folders.copyNow(a.getApplicationContext());
@@ -284,7 +284,8 @@ final class FolderPage {
             if (took > PAGE_AFTER_MS) SystemClock.sleep(Math.max(0, PAGE_AFTER_MS + PAGE_STAYS_MS - took));
             Log.i("paintsplash", "folder copied: result " + r[0] + ", " + took + " ms");
             if (r[0] == Folders.DONE || r[0] == Folders.STOPPED) return null;
-            return r[0] == Folders.NO_SPACE ? a.spaceText(r[1], r[2]) : a.getString(r[0] == Folders.NOT_WRITTEN ? R.string.folder_not_written : R.string.folder_different);
+            return (r[0] == Folders.NO_SPACE ? a.spaceText(r[1], r[2]) : a.getString(r[0] == Folders.NOT_WRITTEN ? R.string.folder_not_written : R.string.folder_different))
+                    + "\n\n" + a.getString(R.string.folder_failed_text, shown(at(kind)));
         });
         if (runs) a.getWindow().getDecorView().postDelayed(() -> {
             if (WorkService.Work.running() == WorkService.Work.COPY && !a.isDestroyed()) a.showWorkScreen(WorkService.Work.COPY);
@@ -296,7 +297,7 @@ final class FolderPage {
             a.checkAndStart();
             return;
         }
-        new GameDialog(a).title(R.string.folder_failed_title).message(err + "\n\n" + a.getString(R.string.folder_failed_text, shown(a.baseDir())))
+        new GameDialog(a).title(R.string.folder_failed_title).message(err)
                 .cancelable(false).button(R.string.opt_ok, a::checkAndStart).show();
     }
 }

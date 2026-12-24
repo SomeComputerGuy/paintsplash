@@ -485,8 +485,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
         if (!foldersReady()) return;
-        if (Folders.copyWaits()) {
-            folderPage.copy();
+        if (Folders.copyWaits() >= 0) {
+            folderPage.copy(Folders.copyWaits());
             return;
         }
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
