@@ -2726,11 +2726,11 @@ static VkImageView texture_view(Surface* s, Image& img, VkImageViewType type, co
 static std::atomic<int> g_bloom_pct{100};
 int bloom_strength() { return g_bloom_pct.load(std::memory_order_relaxed); }
 void set_bloom_strength(int pct) { g_bloom_pct = std::clamp(pct, 0, 100); LOG("[gfx] bloom strength %d%%", g_bloom_pct.load()); }
-// Graphics > Picture quality > distant shadows: the far of the game's two sun shadow maps is not
-// drawn at all (off, for weaker GPUs)
-static std::atomic<bool> g_distant_shadows{true};
-bool distant_shadows() { return g_distant_shadows.load(std::memory_order_relaxed); }
-void set_distant_shadows(bool v) { g_distant_shadows = v; LOG("[gfx] distant shadows %s", v ? "on" : "off"); }
+// Graphics > Picture quality > shadows: 2 = both of the game's sun shadow maps, 1 = the far one is not
+// drawn at all, 0 = neither (for weaker GPUs)
+static std::atomic<int> g_shadows{2};
+int shadows() { return g_shadows.load(std::memory_order_relaxed); }
+void set_shadows(int v) { g_shadows = std::clamp(v, 0, 2); LOG("[gfx] shadows: %s", v >= 2 ? "all" : v == 1 ? "near only" : "off"); }
 
 static std::atomic<bool> g_depth_of_field{true};
 bool depth_of_field() { return g_depth_of_field.load(std::memory_order_relaxed); }
@@ -2749,7 +2749,7 @@ static bool effect_off(const uint32_t* regs, game_effects::Effect effect) {
     }
 }
 
-static bool skip_far_shadow(const uint32_t* regs, const Shader* ps, const Surface* target) {
+static bool skip_shadow(const uint32_t* regs, const Shader* ps, const Surface* target) {
     using Maps = game_effects::ShadowMaps;
     static Maps maps;
     uint32_t units = 0;
@@ -2758,7 +2758,7 @@ static bool skip_far_shadow(const uint32_t* regs, const Shader* ps, const Surfac
         const uint32_t* textures = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS];
         maps.learn(&textures[Maps::kNearUnit * 7], &textures[Maps::kFarUnit * 7]);
     }
-    return target && target->width == Maps::kSize && target->height == Maps::kSize && maps.skip_target(target->addr, R.frame);
+    return target && target->width == Maps::kSize && target->height == Maps::kSize && maps.skip_target(target->addr, R.frame, shadows() > 0);
 }
 
 static std::vector<Surface*> g_feedback_swaps;
@@ -4312,12 +4312,12 @@ void cache_warm_step() {
 }
 
 enum Skip { SK_GS, SK_RASTER_KILL, SK_NO_FETCH, SK_NO_SHADER, SK_NO_TARGET, SK_PRIM, SK_PASS, SK_PIPELINE, SK_CULL, SK_SCISSOR, SK_COMPILING,
-            SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_FAR_SHADOW, SK_EFFECT_OFF, SK_COUNT };
+            SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_SHADOW, SK_EFFECT_OFF, SK_COUNT };
 static uint64_t g_skip[SK_COUNT];
 uint64_t g_draws_left_out = 0;
 static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no-fetch-shader", "shader-failed", "no-target",
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
-                                           "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow", "effect-off"};
+                                           "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "shadow", "effect-off"};
 
 void report_stats(double frames) {
     char buf[512];
@@ -5446,7 +5446,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (int i = 0; i < 8; i++)
         if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i]);
     Surface* depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
-    if (!distant_shadows() && skip_far_shadow(regs, ps, colors[0])) { g_skip[SK_FAR_SHADOW]++; return; }
+    if (shadows() < 2 && skip_shadow(regs, ps, colors[0])) { g_skip[SK_SHADOW]++; return; }
     // attachments that can't be rendered to on this device (or images that aren't 2D) are dropped
     auto renderable = [](Surface* s) { return s->fmt.renderable && s->img.image && s->img.type == VK_IMAGE_TYPE_2D; };
     for (auto& c : colors)

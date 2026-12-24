@@ -35,8 +35,10 @@
     <string name="opt_bloom_hint">Gloed rond lichte delen. 100% komt overeen met het originele spel.</string>
     <string name="opt_depth_of_field">Scherptediepte</string>
     <string name="opt_depth_of_field_hint">Maakt in sommige scènes de achtergrond wazig, zoals in het originele spel. Uit: alles blijft scherp.</string>
-    <string name="opt_distant_shadows">Verre schaduwen</string>
-    <string name="opt_distant_shadows_hint">Schaduwen ver van de camera. Uit: minder werk voor zwakkere apparaten.</string>
+    <string name="opt_shadows">Schaduwen</string>
+    <string name="opt_shadows_all">Alle</string>
+    <string name="opt_shadows_near">Alleen dichtbij</string>
+    <string name="opt_shadows_hint">Alleen dichtbij: geen ver van de camera. Uit: helemaal geen. Beide zijn minder werk voor zwakkere apparaten.</string>
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
     <string name="opt_auto_slot">Automatisch opslaan %1$d</string>

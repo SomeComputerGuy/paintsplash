@@ -38,8 +38,10 @@
     <string name="opt_bloom_hint">Resplandor alrededor de las zonas brillantes. 100% coincide con el juego original.</string>
     <string name="opt_depth_of_field">Profundidad de campo</string>
     <string name="opt_depth_of_field_hint">Desenfoca el fondo en algunas escenas, como en el juego original. Desactivado: todo queda nítido.</string>
-    <string name="opt_distant_shadows">Sombras lejanas</string>
-    <string name="opt_distant_shadows_hint">Sombras lejos de la cámara. Desactivado: menos trabajo para dispositivos menos potentes.</string>
+    <string name="opt_shadows">Sombras</string>
+    <string name="opt_shadows_all">Todas</string>
+    <string name="opt_shadows_near">Solo cercanas</string>
+    <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. Desactivado: ninguna sombra. Ambas dan menos trabajo a dispositivos menos potentes.</string>
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_hint">16:9 mantiene la forma con bandas. Estirar llena la pantalla. Llenar corta los bordes.</string>
     <string name="opt_auto_slot">Guardado automático %1$d</string>

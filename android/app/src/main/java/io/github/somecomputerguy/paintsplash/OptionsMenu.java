@@ -1362,8 +1362,9 @@ final class OptionsMenu extends Dialog {
             }
             choice(R.string.opt_bloom, R.string.opt_bloom_hint, labels, cur, i -> a.setBloom(pcts[i]));
         }
-        toggle(R.string.opt_distant_shadows, R.string.opt_distant_shadows_hint, a.prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0),
-               on -> a.setBool("distant_shadows", on));
+        choice(R.string.opt_shadows, R.string.opt_shadows_hint,
+               new String[] {a.getString(R.string.opt_off), a.getString(R.string.opt_shadows_near), a.getString(R.string.opt_shadows_all)},
+               a.shadows(), a::setShadows);
         toggle(R.string.opt_aniso, R.string.opt_aniso_hint, a.prefs.getBoolean("aniso", Native.getOption("aniso") != 0), on -> a.setBool("aniso", on));
     }
 

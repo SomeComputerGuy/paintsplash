@@ -34,7 +34,7 @@
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia Paint Splash. Salvataggi, stati salvati, file del gioco e mod restano.</string>
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e finestre, e Paint Splash si riavvia. Salvataggi, stati salvati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
     <string name="opt_resolution_hint">Automatico si adatta alla finestra. Più alto è più nitido e più impegnativo.</string>
-    <string name="opt_distant_shadows_hint">Ombre lontane dalla telecamera. Disattivato: meno lavoro per i computer meno potenti.</string>
+    <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. Disattivato: nessuna ombra. Entrambe danno meno lavoro ai computer meno potenti.</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni computer, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
     <string name="pc_vsync_off_hint">No: meno ritardo dei comandi, ma l\'immagine può spezzarsi. La generazione di fotogrammi usa sempre il VSync.</string>
     <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altri programmi e riprova.</string>

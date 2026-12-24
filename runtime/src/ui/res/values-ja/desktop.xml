@@ -34,7 +34,7 @@
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してPaint Splashを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>
     <string name="reset_settings_text">操作、グラフィック、ウィンドウを含むすべての設定を初期値に戻し、Paint Splashを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。セーブしていない進行状況は失われます。</string>
     <string name="opt_resolution_hint">「自動」はウィンドウに合わせます。高いほどくっきりしますが負荷も上がります。</string>
-    <string name="opt_distant_shadows_hint">カメラから遠くにある影を表示します。オフにすると負荷が軽くなります。</string>
+    <string name="opt_shadows_hint">近くのみ：カメラから遠い影を表示しません。オフ：影を表示しません。どちらも負荷が軽くなります。</string>
     <string name="opt_vsync_hint">一部のパソコンで起きる強いカクつきをおさえますが、反応が少しおくれます。フレーム生成中は常にオンです。</string>
     <string name="pc_vsync_off_hint">オフにすると反応が早くなりますが、画面がずれて見えることがあります。フレーム生成中は常にオンです。</string>
     <string name="state_no_memory">%1$s：メモリ不足で保存できませんでした。ほかのソフトを閉じてやり直してください。</string>

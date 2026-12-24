@@ -182,7 +182,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 
 - [x] Vulkan renderer
 - [x] Rendering resolution per screen, from 0.5x up to what suits the display (at most 4x)
-- [x] Edge smoothing, depth of field, bloom and distant shadows can be changed
+- [x] Edge smoothing, depth of field, bloom and shadows can be changed
 - [ ] Dynamic resolution (in the app, untested)
 - [ ] Extend: the bottom screen filled with game art around the GamePad picture, with a map of the level (preliminary)
 - [ ] Single-screen mode: the whole game in one picture (preliminary)

@@ -34,7 +34,7 @@
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts Paint Splash. Your saves, save states, game files and mods stay.</string>
     <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and windows, and Paint Splash restarts. Your saves, save states, game files and mods stay. Unsaved progress is lost.</string>
     <string name="opt_resolution_hint">Automatic fits the window. Higher is sharper and more demanding.</string>
-    <string name="opt_distant_shadows_hint">Shadows far from the camera. Off: less work for slower computers.</string>
+    <string name="opt_shadows_hint">Near only: none far from the camera. Off: none at all. Both are less work for slower computers.</string>
     <string name="opt_vsync_hint">Fixes bad stutter on some computers, with slightly more input lag. Frame generation always uses it.</string>
     <string name="pc_vsync_off_hint">Off: less input lag, but the picture can tear. Frame generation always uses VSync.</string>
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other programs and try again.</string>

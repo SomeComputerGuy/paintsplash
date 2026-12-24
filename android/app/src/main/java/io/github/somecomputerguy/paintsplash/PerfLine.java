@@ -43,12 +43,12 @@ final class PerfLine {
         return String.join(SEP, s);
     }
 
-    static List<String> quality(boolean edgeSmoothing, boolean depthOfField, int bloom, boolean distantShadows, boolean aniso) {
+    static List<String> quality(boolean edgeSmoothing, boolean depthOfField, int bloom, int shadows, boolean aniso) {
         List<String> l = new ArrayList<>();
         if (!edgeSmoothing) l.add("FXAA off");
         if (!depthOfField) l.add("DoF off");
         if (bloom < 100) l.add("Bloom " + (bloom > 0 ? bloom + "%" : "off"));
-        if (!distantShadows) l.add("Far shadows off");
+        if (shadows < 2) l.add(shadows == 1 ? "Near shadows only" : "Shadows off");
         if (aniso) l.add("Aniso 16×");
         return l;
     }

@@ -38,8 +38,10 @@
     <string name="opt_bloom_hint">Leuchten um helle Bereiche. 100% entspricht dem Originalspiel.</string>
     <string name="opt_depth_of_field">Tiefenunschärfe</string>
     <string name="opt_depth_of_field_hint">Macht in manchen Szenen den Hintergrund unscharf, wie im Originalspiel. Aus: alles bleibt scharf.</string>
-    <string name="opt_distant_shadows">Ferne Schatten</string>
-    <string name="opt_distant_shadows_hint">Schatten weit weg von der Kamera. Aus: weniger Arbeit für schwächere Geräte.</string>
+    <string name="opt_shadows">Schatten</string>
+    <string name="opt_shadows_all">Alle</string>
+    <string name="opt_shadows_near">Nur nahe</string>
+    <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>

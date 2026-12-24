@@ -201,7 +201,7 @@ std::string figures() {
         if (!options::number("edge_smoothing", 1)) out.push_back("FXAA off");
         if (!options::number("depth_of_field", 1)) out.push_back("DoF off");
         if (const int b = options::number("bloom_strength", 100); b < 100) out.push_back("Bloom " + (b ? std::to_string(b) + "%" : "off"));
-        if (!options::number("distant_shadows", 1)) out.push_back("Far shadows off");
+        if (const int shadows = options::number("shadows", 2); shadows < 2) out.push_back(shadows == 1 ? "Near shadows only" : "Shadows off");
         if (options::number("aniso", 0)) out.push_back("Aniso 16×");
     }
     std::string line;

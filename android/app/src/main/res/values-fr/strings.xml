@@ -38,8 +38,10 @@
     <string name="opt_bloom_hint">Lueur autour des zones claires. 100% correspond au jeu original.</string>
     <string name="opt_depth_of_field">Profondeur de champ</string>
     <string name="opt_depth_of_field_hint">Rend le fond flou dans certaines scènes, comme dans le jeu original. Désactivé : tout reste net.</string>
-    <string name="opt_distant_shadows">Ombres lointaines</string>
-    <string name="opt_distant_shadows_hint">Ombres loin de la caméra. Désactivé : moins de travail pour les appareils modestes.</string>
+    <string name="opt_shadows">Ombres</string>
+    <string name="opt_shadows_all">Toutes</string>
+    <string name="opt_shadows_near">Proches</string>
+    <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Désactivé : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>

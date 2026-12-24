@@ -1315,11 +1315,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     }
 
+    int shadows() { return prefs.getInt("shadows", prefs.getBoolean("distant_shadows", true) ? 2 : 1); }
+
     private void applyOptions() {
         SafeStart.option("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
         SafeStart.option("edge_smoothing", prefs.getBoolean("edge_smoothing", true) ? 1 : 0);
         SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
-        SafeStart.option("distant_shadows", prefs.getBoolean("distant_shadows", Native.getOption("distant_shadows") != 0) ? 1 : 0);
+        SafeStart.option("shadows", shadows());
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         SafeStart.option("tv_aspect", prefs.getInt("tv_aspect", 0));
@@ -2007,7 +2009,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the overlay's settings lines: the picture quality settings not at their default (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
         return PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
-                Native.getOption("bloom_strength"), Native.getOption("distant_shadows") != 0, Native.getOption("aniso") != 0);
+                Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("aniso") != 0);
     }
 
     // "Qualcomm Adreno driver v762.24 (07/17/24)" -> "Qualcomm v762.24",
@@ -2639,6 +2641,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setBloom(int pct) {
         prefs.edit().putInt("bloom_strength", pct).apply();
         SafeStart.option("bloom_strength", pct);
+    }
+
+    void setShadows(int i) {
+        prefs.edit().putInt("shadows", i).apply();
+        SafeStart.option("shadows", i);
     }
 
     void setTvAspect(int i) {

@@ -50,7 +50,7 @@ namespace fs = std::filesystem;
 
 constexpr int kFrame = 8, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
-constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
+constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
 constexpr float kSlowDisplay = 45, kFastDisplay = 109;
 struct Language {
@@ -185,7 +185,7 @@ std::vector<Row> quality() {
     return {title("opt_page_quality"), toggle("opt_edge_smoothing", "opt_edge_smoothing_hint", "edge_smoothing", true),
             toggle("opt_depth_of_field", "opt_depth_of_field_hint", "depth_of_field", true),
             choice("opt_bloom", "opt_bloom_hint", "bloom_strength", kBloom, bloom, 100),
-            toggle("opt_distant_shadows", "opt_distant_shadows_hint", "distant_shadows", true), toggle("opt_aniso", "opt_aniso_hint", "aniso", false)};
+            choice("opt_shadows", "opt_shadows_hint", "shadows", kShadows, {text("opt_off"), text("opt_shadows_near"), text("opt_shadows_all")}, 2), toggle("opt_aniso", "opt_aniso_hint", "aniso", false)};
 }
 
 Row task_perf() {

@@ -38,8 +38,10 @@
     <string name="opt_bloom_hint">明るい部分の光の広がり具合です。100%で元のゲームと同じになります。</string>
     <string name="opt_depth_of_field">背景のぼかし</string>
     <string name="opt_depth_of_field_hint">元のゲームと同様に、一部の場面で背景をぼかします。オフにすると全体がくっきり見えます。</string>
-    <string name="opt_distant_shadows">遠くの影</string>
-    <string name="opt_distant_shadows_hint">カメラから遠くにある影を表示します。オフにすると負荷が軽くなります。</string>
+    <string name="opt_shadows">影</string>
+    <string name="opt_shadows_all">すべて</string>
+    <string name="opt_shadows_near">近くのみ</string>
+    <string name="opt_shadows_hint">近くのみ：カメラから遠い影を表示しません。オフ：影を表示しません。どちらも負荷が軽くなります。</string>
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「全画面」は端を切って表示します。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>

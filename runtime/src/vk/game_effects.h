@@ -48,9 +48,12 @@ struct ShadowMaps {
         nearMap = nearTexture[2] << 8;
         farMap = farTexture[2] << 8;
     }
-    bool skip_target(uint32_t target, uint64_t frame) {
+    bool skip_target(uint32_t target, uint64_t frame, bool keepNear) {
         if (!target) return false;
-        if (target == nearMap) nearDrawnFrame = frame;
+        if (target == nearMap) {
+            nearDrawnFrame = frame;
+            return !keepNear;
+        }
         return target == farMap && nearDrawnFrame == frame;
     }
 };

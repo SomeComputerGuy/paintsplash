@@ -57,8 +57,8 @@ void set_drc_window_tv(bool on);
 void set_vsync(bool v);
 int bloom_strength();
 void set_bloom_strength(int pct);
-bool distant_shadows();
-void set_distant_shadows(bool v);
+int shadows();
+void set_shadows(int v);
 bool edge_smoothing();
 void set_edge_smoothing(bool v);
 bool depth_of_field();
@@ -646,7 +646,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     if (n == "bloom_strength") gfx::set_bloom_strength(value);
     else if (n == "edge_smoothing") gfx::set_edge_smoothing(value != 0);
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
-    else if (n == "distant_shadows") gfx::set_distant_shadows(value != 0);
+    else if (n == "shadows") gfx::set_shadows(value);
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
@@ -690,7 +690,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "bloom_strength") return gfx::bloom_strength();
     if (n == "edge_smoothing") return gfx::edge_smoothing();
     if (n == "depth_of_field") return gfx::depth_of_field();
-    if (n == "distant_shadows") return gfx::distant_shadows();
+    if (n == "shadows") return gfx::shadows();
     if (n == "aniso") return gfx::aniso_enabled();
     if (n == "title_once") return title_view::once();
     if (n == "vsync") return gfx::vsync();

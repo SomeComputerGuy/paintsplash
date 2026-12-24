@@ -39,8 +39,10 @@
     <string name="opt_bloom_hint">Glow around bright areas. 100% matches the original game.</string>
     <string name="opt_depth_of_field">Depth of field</string>
     <string name="opt_depth_of_field_hint">Blurs the background in some scenes, as in the original game. Off: everything stays sharp.</string>
-    <string name="opt_distant_shadows">Distant shadows</string>
-    <string name="opt_distant_shadows_hint">Shadows far from the camera. Off: less work for weaker devices.</string>
+    <string name="opt_shadows">Shadows</string>
+    <string name="opt_shadows_all">All</string>
+    <string name="opt_shadows_near">Near only</string>
+    <string name="opt_shadows_hint">Near only: none far from the camera. Off: none at all. Both are less work for weaker devices.</string>
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_hint">16:9 keeps the shape with bars. Stretch fills the screen. Fill cuts off the edges.</string>
     <string name="opt_auto_slot">Auto save %1$d</string>

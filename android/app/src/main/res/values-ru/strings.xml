@@ -38,8 +38,10 @@
     <string name="opt_bloom_hint">Свечение вокруг ярких участков. 100% — как в оригинальной игре.</string>
     <string name="opt_depth_of_field">Глубина резкости</string>
     <string name="opt_depth_of_field_hint">Размывает фон в некоторых сценах, как в оригинальной игре. Выкл.: всё остаётся чётким.</string>
-    <string name="opt_distant_shadows">Дальние тени</string>
-    <string name="opt_distant_shadows_hint">Тени вдали от камеры. Выкл.: меньше нагрузки на слабых устройствах.</string>
+    <string name="opt_shadows">Тени</string>
+    <string name="opt_shadows_all">Все</string>
+    <string name="opt_shadows_near">Только вблизи</string>
+    <string name="opt_shadows_hint">Только вблизи: без теней вдали от камеры. Выкл.: совсем без теней. Оба варианта снижают нагрузку на слабых устройствах.</string>
     <string name="opt_aspect">Соотношение сторон</string>
     <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. Растянуть заполняет экран. Заполнить обрезает края.</string>
     <string name="opt_auto_slot">Автосохранение %1$d</string>
