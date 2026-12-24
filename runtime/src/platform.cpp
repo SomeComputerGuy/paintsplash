@@ -1,6 +1,7 @@
 // Host OS services: macOS (Mach) and Android/Linux implementations.
 #include "platform.h"
 #include "crash_info.h"
+#include "real60.h"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -81,9 +82,10 @@ struct Adpf {
     APerformanceHintSession* (*createSession)(APerformanceHintManager*, const int32_t*, size_t, int64_t);
     int (*reportActual)(APerformanceHintSession*, int64_t);
     int (*setThreads)(APerformanceHintSession*, const int32_t*, size_t);  // Android 14+, may be null
+    int (*setTarget)(APerformanceHintSession*, int64_t);
     APerformanceHintSession* session = nullptr;
     bool ok = false, failed = false;
-    int64_t targetNs = 26000000;  // per game frame at 30 fps
+    int64_t targetNs = 0;
 };
 Adpf g_adpf;
 std::mutex g_hint_mu;
@@ -171,7 +173,8 @@ bool adpf_load() {
     g_adpf.createSession = (decltype(g_adpf.createSession))dlsym(lib, "APerformanceHint_createSession");
     g_adpf.reportActual = (decltype(g_adpf.reportActual))dlsym(lib, "APerformanceHint_reportActualWorkDuration");
     g_adpf.setThreads = (decltype(g_adpf.setThreads))dlsym(lib, "APerformanceHint_setThreads");
-    if (!g_adpf.getManager || !g_adpf.createSession || !g_adpf.reportActual) {
+    g_adpf.setTarget = (decltype(g_adpf.setTarget))dlsym(lib, "APerformanceHint_updateTargetWorkDuration");
+    if (!g_adpf.getManager || !g_adpf.createSession || !g_adpf.reportActual || !g_adpf.setTarget) {
         log_line("[perf] performance hints unavailable (Android 12 or older)");
         return false;
     }
@@ -210,6 +213,8 @@ void perf_hint_frame() {
         g_hint_cpu[i] = *now;
         i++;
     }
+    const int64_t target = real60::on() ? 13000000 : 26000000;
+    const bool changed = std::exchange(g_adpf.targetNs, target) != target;
     if (!g_adpf.session) {
         APerformanceHintManager* m = g_adpf.getManager();
         g_adpf.session = m ? g_adpf.createSession(m, g_hint_tids.data(), g_hint_tids.size(), g_adpf.targetNs) : nullptr;
@@ -228,6 +233,7 @@ void perf_hint_frame() {
         g_hint_changed = false;
         return;
     }
+    if (changed) g_adpf.setTarget(g_adpf.session, target);
     if (g_hint_changed && g_adpf.setThreads) g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size());
     g_hint_changed = false;
     if (busiest > 0) g_adpf.reportActual(g_adpf.session, busiest);
