@@ -125,10 +125,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOrientation(this, prefs);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setDecorFitsSystemWindows(false);
-        // a new installation starts at the graphics preset guessed for this device (before the settings below are read)
-        File game = new File(gameDir());
-        boolean existing = GraphicsPresets.existing(prefs, game.exists());
-        GraphicsPresets.firstStart(this, prefs, game);
+        boolean existing = GraphicsPresets.existing(prefs, new File(gameDir()).exists());
+        GraphicsPresets.firstStart(prefs, existing);
         if (Profiles.firstStart(prefs, existing)) applyOrientation(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(profileWatch);
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(padWatch, null);
