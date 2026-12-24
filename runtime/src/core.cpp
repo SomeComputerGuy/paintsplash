@@ -21,7 +21,6 @@
 #include "recomp_table.h"
 #include "runtime.h"
 #include "log_queue.h"
-#include "native_text_startup_seal.h"
 #include "packs.h"
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -270,8 +269,6 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
 extern "C" PpcFunc* g_ppc_text_table = nullptr;
 
 namespace dispatch {
-static detail::StartupSeal native_text_seal;
-static PpcFunc* sealed_text_table = nullptr;
 static constexpr uint32_t kTextBase = guestmap::kTextTableBase;
 static constexpr uint32_t kTextSize = 0x01000000;
 static PpcFunc* g_text_table;                        // indexed by (addr - kTextBase) / 4
@@ -285,8 +282,6 @@ static std::atomic<uint32_t> g_next_host{mem::kHleFuncBase};
 static std::unordered_map<uint32_t, std::string> g_host_names;
 
 void init() {
-    auto mutation = native_text_seal.lock();
-    if (!native_text_seal.begin_initialize()) return;
     g_text_table = (PpcFunc*)calloc(kTextSize / 4, sizeof(PpcFunc));
     g_ppc_text_table = g_text_table;  // for the recompiled code's inline lookup (ppc.h)
     for (unsigned i = 0; i < g_recomp_func_count; i++) set(g_recomp_funcs[i].addr, g_recomp_funcs[i].fn);
@@ -297,8 +292,6 @@ void init() {
 
 void set(uint32_t addr, PpcFunc fn) {
     if (addr - kTextBase < kTextSize) {
-        auto mutation = native_text_seal.lock();
-        if (!native_text_seal.writable()) return;
         g_text_table[(addr - kTextBase) >> 2] = fn;
         return;
     }
@@ -308,16 +301,6 @@ void set(uint32_t addr, PpcFunc fn) {
     g_other[addr] = fn;
 }
 
-bool seal_native_text() noexcept { try {
-    auto mutation = native_text_seal.lock();
-    if (!g_text_table || !native_text_seal.seal()) return false;
-    if (!sealed_text_table) sealed_text_table = g_text_table;
-    return sealed_text_table == g_text_table;
-} catch (...) { return false; } }
-bool native_text_sealed() noexcept { try {
-    auto mutation = native_text_seal.lock();
-    return native_text_seal.current() && sealed_text_table && sealed_text_table == g_text_table;
-} catch (...) { return false; } }
 PpcFunc lookup(uint32_t addr) {
     if (addr - kTextBase < kTextSize) return g_text_table[(addr - kTextBase) >> 2];
     if (addr - guestmap::kSlotBase < guestmap::kSlotSize && !(addr & 3)) return g_slot_table[(addr - guestmap::kSlotBase) >> 2].load(std::memory_order_relaxed);

@@ -73,8 +73,6 @@ struct HostName {
     const char* name;
     HostName(const char* name, PpcFunc fn);
 };
-bool seal_native_text() noexcept;
-bool native_text_sealed() noexcept;
 }  // namespace dispatch
 
 // call a guest function from host code (on the current guest thread)

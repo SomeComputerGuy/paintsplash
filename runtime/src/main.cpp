@@ -353,8 +353,6 @@ void boot_runtime() {
     }
 
     dispatch::init();
-    if (!dispatch::seal_native_text()) LOG("[boot] dispatch seal failed");
-    else if (!dispatch::native_text_sealed()) LOG("[boot] dispatch seal not in effect");
     exception_report::sink.store(+[](const char* message) noexcept {
         LOG("[runtime error] %s", message);
     }, std::memory_order_release);
