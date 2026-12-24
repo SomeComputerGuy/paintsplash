@@ -137,7 +137,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (Profiles.firstStart(prefs, existing)) applyOrientation(this, prefs);
         prefs.registerOnSharedPreferenceChangeListener(profileWatch);
         getSystemService(android.hardware.input.InputManager.class).registerInputDeviceListener(padWatch, null);
-        ModPacks.dropSeededWorkarounds(baseDir(), prefs);
         boolean restartSafe = safe && libraryLoaded && canSwitchSafe();
         if (!libraryLoaded) {
             // static initializers in the library read these, so they must be set before it loads
@@ -471,11 +470,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String problem = Os.getenv("PAINTSPLASH_SELFTEST") != null ? null : Native.checkGame(gameDir());
         String release = problem == null ? release() : "";
         if (!release.equals(prefs.getString("game_release", ""))) {
-            prefs.edit().putString("game_release", release).remove("menu_language").commit();
+            prefs.edit().putString("game_release", release).commit();
             recreate();
             return;
         }
-        if (prefs.contains("menu_language")) prefs.edit().remove("menu_language").apply();
         if (problem != null) {
             showSetup(problem, false);
             return;
@@ -508,7 +506,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         installShaderTemplate();
         String failedDriver = applyGpuDriver();
         File play = baseDir();
-        dropOldSettings(prefs);
         setenv("PAINTSPLASH_STATE_DIR", Folders.states(play).getAbsolutePath());
         boolean goOn = leaveState() && hasStates(play);
         long progress = goOn ? progressTime(Folders.save(play)) : 0;
@@ -1296,19 +1293,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyGameOptions();
     }
 
-    static final int START_LAST = 2;
-    static final String[] OLD_SETTINGS = {"start_mode", "start_last_trying", "menu_button_look", "pro_controller", "slow_walk", "slow_walk_share", "controls_classic_face", "controls_filled",
-            "controls_grid", "controls_show_sticks", "rumble_on", "layout_presets", "upscale", "display_res", "gamepad_sounds", "preset_guess", "developer",
-            "l_drc_pages", "pad_zl_every", "touch_hints", "menu_screen", "drc_second_display", "second_display_game", "layout"};
-
-    static void dropOldSettings(SharedPreferences prefs) {
-        SharedPreferences.Editor e = prefs.edit();
-        if (prefs.getInt("start_mode", 0) == START_LAST) e.putBoolean("leave_state", true);
-        for (String k : OLD_SETTINGS) e.remove(k);
-        for (String k : prefs.getAll().keySet()) if (k.startsWith("pad_letters@") || k.startsWith("pad_places@")) e.remove(k);
-        e.apply();
-    }
-
     void applyGameOptions() {
         SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
         Native.setOption("save_path", prefs.getInt("save_path", 0));
@@ -1765,7 +1749,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.perfSettings = this::perfSettingsLines;
         controls.perfElsewhere = () -> drcDisplay != null && drcDisplay.perfHere();
         controls.perfChanged = () -> { if (drcDisplay != null) drcDisplay.perfChanged(); };
-        if (prefs.contains("perf_x")) prefs.edit().remove("perf_x").remove("perf_y").apply();
         controls.setPerfPosition(prefs.getFloat("perf_line_x", -1), prefs.getFloat("perf_line_y", -1));
         showMenuChoice();
     }
@@ -3757,7 +3740,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {Profiles.NEW_LOOK, "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_trying", "start_skip", "cs_packs_seeded", "pack_order"};
+            "fg_risk_ok", "start_trying", "start_skip", "pack_order"};
 
     static boolean keptOnReset(String key) {
         if (key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;

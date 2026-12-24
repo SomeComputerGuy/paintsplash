@@ -74,7 +74,7 @@ final class CrashLogs {
         if (logs.isEmpty()) return false;
         File newest = logs.get(0);
         if (newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
-        prefs.edit().putLong("crash_seen_ms", newest.lastModified()).remove("crash_seen").apply();
+        prefs.edit().putLong("crash_seen_ms", newest.lastModified()).apply();
         if (safe == null) return false;
         showOffer(a, prefs, logs, then, safe);
         return true;
@@ -472,7 +472,7 @@ final class CrashLogs {
     }
 
     // settings that say nothing about a problem
-    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("device_id", "perf_line_x", "perf_line_y", "crash_seen", "crash_seen_ms", "crash_shared", "exit_seen_ms", "asked_notifications"));
+    private static final java.util.Set<String> SKIP = new java.util.HashSet<>(Arrays.asList("device_id", "perf_line_x", "perf_line_y", "crash_seen_ms", "crash_shared", "exit_seen_ms", "asked_notifications"));
 
     /**
      * The crash log's "app" section (runtime/src/crash_info.h): app version, Android, device, screen,

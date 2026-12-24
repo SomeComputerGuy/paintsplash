@@ -197,14 +197,6 @@ final class ModPacks {
         }
     }
 
-    static void dropSeededWorkarounds(File base, SharedPreferences prefs) {
-        if (!prefs.getBoolean("cs_packs_seeded", false)) return;
-        SharedPreferences.Editor e = prefs.edit().remove("cs_packs_seeded");
-        for (String f : new String[] {"ColorSplash_GreenCharactersTint", "ColorSplash_InvisibleCharactersCutoutMode"}) e.remove(onKey(f));
-        e.commit();
-        writeEnabled(base, prefs);
-    }
-
     static int countOn(File base, SharedPreferences prefs) {
         int n = 0;
         for (String folder : list(base)) if (isOn(prefs, folder)) n++;

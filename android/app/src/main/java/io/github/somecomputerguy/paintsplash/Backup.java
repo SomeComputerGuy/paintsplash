@@ -39,7 +39,7 @@ final class Backup {
 
     private static final Pattern SAVE_FILE = Pattern.compile("(pr|data\\d\\d)\\.bin");
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
-    static final String KEY_TYPES = "|b:aniso|b:asked_notifications|i:audio_boost_db|b:auto_hide|i:auto_state|i:bloom_strength|s:controls_layout|s:controls_layout_flex|f:controls_opacity|f:controls_scale|i:controls_style|i:controls_tv_backdrop|b:depth_of_field|i:drc_shape|b:cut_top|b:level_map|b:level_map_all|b:distant_shadows|i:dyn_res_min|b:edge_smoothing|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_ui_detection|b:fps_generated|b:fps_generated_120|b:profile_custom_120|s:language|b:leave_state|s:menu_language|b:onscreen_controls|i:onscreen_mode|b:osd_builtin_off|b:pack_on_|b:pad_asked@|b:pad_auto|s:pad_map|s:pad_map@|s:pad_name@|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:record_thread|s:res_scale|b:rumble|i:screen_orientation|i:single_screen|b:stick_follows|i:tv_aspect|i:tv_role|b:vsync|s:preset_state|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:save_path|b:cs_packs_seeded|i:menu_place|b:plus_hint|i:menu_border|i:perf_screen|i:text_size|i:profile|s:profile_custom|b:profile_changed|b:title_once|b:new_look|b:face_down|";
+    static final String KEY_TYPES = "|b:aniso|b:asked_notifications|i:audio_boost_db|i:auto_state|i:bloom_strength|s:controls_layout|s:controls_layout_flex|f:controls_opacity|f:controls_scale|i:controls_style|i:controls_tv_backdrop|b:depth_of_field|i:drc_shape|b:cut_top|b:level_map|b:level_map_all|b:distant_shadows|i:dyn_res_min|b:edge_smoothing|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_ui_detection|b:fps_generated|b:fps_generated_120|b:profile_custom_120|s:language|b:leave_state|i:onscreen_mode|b:pack_on_|b:pad_asked@|b:pad_auto|s:pad_map|s:pad_map@|s:pad_name@|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:record_thread|s:res_scale|b:rumble|i:screen_orientation|i:single_screen|b:stick_follows|i:tv_aspect|i:tv_role|b:vsync|s:preset_state|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:save_path|i:menu_place|b:plus_hint|i:menu_border|i:perf_screen|i:text_size|i:profile|s:profile_custom|b:profile_changed|b:title_once|b:new_look|b:face_down|";
 
     static char type(String key) {
         char family = 0;
@@ -286,7 +286,6 @@ final class Backup {
             if (type(k) != v.charAt(0)) continue;
             try { if (v.startsWith("s:")) ed.putString(k, v.substring(2)); else if (v.startsWith("b:")) ed.putBoolean(k, Boolean.parseBoolean(v.substring(2))); else if (v.startsWith("i:")) ed.putInt(k, Integer.parseInt(v.substring(2))); else if (v.startsWith("l:")) ed.putLong(k, Long.parseLong(v.substring(2))); else if (v.startsWith("f:") && Float.isFinite(Float.parseFloat(v.substring(2)))) ed.putFloat(k, Float.parseFloat(v.substring(2))); } catch (RuntimeException ignored) {}
         }
-        if (("i:" + MainActivity.START_LAST).equals(p.getProperty("start_mode"))) ed.putBoolean("leave_state", true);
         if (!p.containsKey(Profiles.KEY)) ed.putInt(Profiles.KEY, Profiles.CUSTOM);
         if (!p.containsKey(Profiles.OWN)) ed.remove(Profiles.OWN);
         return ed.commit();
