@@ -401,6 +401,7 @@ int run(int argc, char** argv) {
     options::apply_all();
     crash_info::set("app", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")");
     last_session::prepare(config::save_dir);
+    start_begins();
     g_before_end = finish_saves;
     pthread_detach(platform::deep_thread([] {
         platform::set_thread_name("boot");
@@ -432,6 +433,7 @@ int run(int argc, char** argv) {
         pointer::tick();
         windows::tick();
         last_session::tick();
+        start_goes_on(windows::shown());
         if (windows::shown() && pad::settings_wanted()) menu::open();
         wish = menu::tick();
         if (windows::shown()) level_page::tick();
@@ -473,6 +475,7 @@ int run(int argc, char** argv) {
         windows::close();
         LOG("[exit] caches written in %llu ms, windows closed in %llu ms", (unsigned long long)(written - stopped), (unsigned long long)(SDL_GetTicks() - written));
     }
+    start_over();
     if (wish == Wish::Restart || wish == Wish::Plain) {
         if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
         else unsetenv(kSafeMode);

@@ -116,6 +116,10 @@ void set(const std::string& name, const std::string& value) {
 
 void set(const std::string& name, int value) { set(name, std::to_string(value)); }
 
+void forget(const std::string& name) {
+    if (g_values.erase(name)) save();
+}
+
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "distant_shadows", "aniso", "vsync",
                              "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "rumble", "detailed_log"})
