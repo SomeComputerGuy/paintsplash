@@ -18,4 +18,18 @@ inline uint64_t flip_executed(const Clock& c, int64_t& shift, uint64_t due, int6
     return at;
 }
 
+class CatchUp {
+    bool active = false;
+    int early = 0;
+public:
+    bool after_swap(bool overdue, int64_t waited, int64_t period) {
+        if (!waited) {
+            early = 0;
+            return active |= overdue;
+        }
+        if (waited >= period || ++early >= 60) active = false;
+        return active;
+    }
+};
+
 }

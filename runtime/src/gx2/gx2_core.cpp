@@ -727,9 +727,18 @@ static bool wait_for_flips(Reached reached, uint64_t until, bool guest) {
         else std::this_thread::sleep_until(next);
     }
 }
+static std::atomic<int64_t> g_scan_waited{0};
 static void wait_for_scan_buffer(uint32_t flips) {
+    const auto shown = [flips] { return (uint32)(g_flip_count + g_count_offset) >= flips; };
+    {
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        update_flips();
+        if (shown()) return;
+    }
     const frame_log::Timed timed(frame_log::g_scan);
-    wait_for_flips([flips] { return (uint32)(g_flip_count + g_count_offset) >= flips; }, UINT64_MAX, false);
+    const int64_t began = vsync_now_ns();
+    wait_for_flips(shown, UINT64_MAX, false);
+    g_scan_waited += vsync_now_ns() - began;
 }
 static uint32 g_scan_buffers[2] = {};
 static bool g_scan_copied = false;
@@ -1086,6 +1095,18 @@ HLE(gx2, GX2WaitForVsync) {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();
         return;
+    }
+    static uint64_t paced_swap = 0, paced_tick = 0;
+    struct Paced {
+        ~Paced() { paced_swap = g_swap_count, paced_tick = vsync_index(); }
+    } paced;
+    static vsync_pacing::CatchUp catch_up;
+    if (g_swap_count != paced_swap) {
+        std::lock_guard<std::mutex> lk(g_flip_mutex);
+        if (catch_up.after_swap(vsync_index() >= paced_tick + g_swap_interval, g_scan_waited.exchange(0), kVsyncPeriod.count())) {
+            update_flips();
+            return;
+        }
     }
     const auto deadline = vsync_time(vsync_index() + 1);
     if (wait_for_late_flip(deadline)) return;
