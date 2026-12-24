@@ -30,7 +30,7 @@ vec3 upscale(vec2 uv, float sharp) {
 }
 void main() {
     vec2 size = vec2(textureSize(tex, 0));
-    vec2 d = max(vec2(abs(dFdx(uv.x)), abs(dFdy(uv.y))) * size, vec2(1e-4));  // source texels per screen pixel
+    vec2 d = max(fwidth(uv) * size, vec2(1e-4));  // source texels per screen pixel
     bool enlarged = max(d.x, d.y) < 0.95;
     vec3 c = enlarged && pc.opts.y > 0.0 ? upscale(uv, pc.opts.y) : texture(tex, uv).rgb;
     c = clamp(c, 0.0, 1.0);

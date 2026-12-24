@@ -301,6 +301,8 @@ void record_thread_main() {
             }
             if ((r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) && job.presentFailed)
                 job.presentFailed->store(r, std::memory_order_release);
+            else if (VkResult none = VK_SUCCESS; r == VK_SUBOPTIMAL_KHR && job.presentFailed)
+                job.presentFailed->compare_exchange_strong(none, r);
             if (job.countPresent) count_present();
             {
                 std::lock_guard<std::mutex> lk(g_record_mutex);
@@ -1386,6 +1388,8 @@ struct Swapchain {
     VkSwapchainKHR sc = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkExtent2D extent{};
+    int turn = 0;
+    bool turnOnly = false;
     std::vector<VkImage> images;
     std::vector<VkImageView> views;
     std::vector<VkFramebuffer> fbs;
@@ -1452,7 +1456,7 @@ void create_present_objects() {
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 40};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1590,10 +1594,33 @@ static void request_display_rate(ANativeWindow* window, bool force) {
     LOG("[vk] display rate requested: %.0f Hz%s", rate, gen_on() ? " (frame generation)" : "");
 }
 
+bool turned_here() {
+    static const char* e = getenv("PAINTSPLASH_DRC_TURN");
+    return native_window::kTurned && !(e && *e && std::atoi(e) == 0);
+}
+int quarter_turns(const VkSurfaceCapabilitiesKHR& caps) {
+    if (!(caps.supportedTransforms & caps.currentTransform)) return 0;
+    return caps.currentTransform == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR ? 1 : caps.currentTransform == VK_SURFACE_TRANSFORM_ROTATE_180_BIT_KHR ? 2
+         : caps.currentTransform == VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR ? 3 : 0;
+}
+VkExtent2D turned(VkExtent2D e, int turn) { return turn & 1 ? VkExtent2D{e.height, e.width} : e; }
+VkRect2D turned(const VkRect2D& r, VkExtent2D window, int turn) {
+    const int32_t x = r.offset.x, y = r.offset.y;
+    const int32_t right = (int32_t)(window.width - r.extent.width) - x, below = (int32_t)(window.height - r.extent.height) - y;
+    const VkOffset2D at[4] = {{x, y}, {below, x}, {right, below}, {y, right}};
+    return {at[turn], turned(r.extent, turn)};
+}
+void look_for_turn(Swapchain& sc) {
+    if (!turned_here() || !sc.sc || sc.stale) return;
+    VkSurfaceCapabilitiesKHR caps{};
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.pd, sc.surface, &caps) == VK_SUCCESS && quarter_turns(caps) != sc.turn) sc.stale = sc.turnOnly = true;
+}
+
 // presents there); else the GamePad's own display
 bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (!sc.window) return false;
     if (sc.sc && !sc.stale) return true;
+    const bool turnOnly = std::exchange(sc.turnOnly, false);
     VkSwapchainKHR oldSc = VK_NULL_HANDLE;
     auto retireOld = [&] { if (oldSc) vkDestroySwapchainKHR(R.device, oldSc, nullptr); };
     if (sc.sc) {
@@ -1635,7 +1662,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             fmt = f;
             break;
         }
-    // the window's size in its current orientation; the compositor applies any rotation
+    // the window's size in its current orientation; the compositor applies any rotation not drawn here
     VkExtent2D ext = native_window::extent(sc.window, caps);
     if (!ext.width || !ext.height) { retireOld(); return false; }
     vkGetPhysicalDeviceSurfacePresentModesKHR(R.pd, sc.surface, &n, nullptr);
@@ -1659,7 +1686,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = fmt.format;
     ci.imageColorSpace = fmt.colorSpace;
-    ci.imageExtent = ext;
+    const int turn = !main && turned_here() ? quarter_turns(caps) : 0;
+    ci.imageExtent = turned(ext, turn);
     ci.imageArrayLayers = 1;
     const bool tegra = R.props.vendorID == 0x10DE && R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     sc.copied = main && tegra && fmt.format == VK_FORMAT_R8G8B8A8_UNORM && (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
@@ -1667,6 +1695,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
                                                                                         : caps.currentTransform;
+    if (turn) ci.preTransform = caps.currentTransform;
     ci.compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;  // Android often offers only INHERIT
     for (VkCompositeAlphaFlagBitsKHR a : {VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
                                           VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR})
@@ -1684,7 +1713,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         return false;
     }
     retireOld();
-    sc.generation++;
+    if (!turnOnly || ext.width != sc.extent.width || ext.height != sc.extent.height) sc.generation++;
     if (sc.format != fmt.format) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
         if (sc.pipeline) vkDestroyPipeline(R.device, sc.pipeline, nullptr);
@@ -1711,6 +1740,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         sc.format = fmt.format;
     }
     sc.extent = ext;
+    sc.turn = turn;
     vkGetSwapchainImagesKHR(R.device, sc.sc, &n, nullptr);
     sc.images.resize(n);
     vkGetSwapchainImagesKHR(R.device, sc.sc, &n, sc.images.data());
@@ -1727,8 +1757,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         fi.renderPass = sc.pass;
         fi.attachmentCount = 1;
         fi.pAttachments = &v;
-        fi.width = ext.width;
-        fi.height = ext.height;
+        fi.width = ci.imageExtent.width;
+        fi.height = ci.imageExtent.height;
         fi.layers = 1;
         VkFramebuffer fb;
         VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
@@ -1743,8 +1773,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     sc.stale = sc.covered = false;
     sc.fifo = mode == VK_PRESENT_MODE_FIFO_KHR;
     sc.shownId = 0;
-    LOG("[vk] %sswapchain %ux%u, %u images, format %d, %s, display transform %d, generation %llu", main ? "" : "GamePad display ", ext.width, ext.height, n, (int)fmt.format,
-        mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo", (int)caps.currentTransform, (unsigned long long)sc.generation);
+    LOG("[vk] %sswapchain %ux%u, %u images, format %d, %s, display transform %d%s, generation %llu", main ? "" : "GamePad display ", ext.width, ext.height, n, (int)fmt.format,
+        mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo", (int)caps.currentTransform, turn ? " (drawn turned)" : "", (unsigned long long)sc.generation);
     return true;
 }
 
@@ -1858,9 +1888,9 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0) {
     if (!scr.img.image) return;
-    float pc[10];
+    float pc[12];
     fit(r, aspect > 0 ? aspect : (float)scr.img.width / scr.img.height, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
@@ -1869,6 +1899,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
             int32_t x1 = std::min((int32_t)ext.width, (int32_t)(r.x + r.w)), y1 = std::min((int32_t)ext.height, (int32_t)(r.y + r.h));
             sc = {{x0, y0}, {(uint32_t)std::max(0, x1 - x0), (uint32_t)std::max(0, y1 - y0)}};
         }
+        sc = turned(sc, ext, turn);
         vkCmdSetScissor(cmd, 0, 1, &sc);
     }
     pc[4] = scr.srgb ? 1.0f : 0.0f;
@@ -1876,6 +1907,8 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     pc[6] = scr.dark;
     pc[7] = edges ? 1.0f : 0.0f;
     pc[8] = cut[0], pc[9] = cut[1];
+    constexpr float kTurn[4] = {1, 0, -1, 0};
+    pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (!scr.view) scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
@@ -1889,7 +1922,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     if (mode == 2) {
-        VkRect2D full{{0, 0}, ext};
+        VkRect2D full{{0, 0}, turned(ext, turn)};
         vkCmdSetScissor(cmd, 0, 1, &full);
     }
 }
@@ -1927,7 +1960,7 @@ DrcPage* page_over_game() {
 // record the window image and submit the frame; false if there is no window to present to
 bool present_frame(DrcPage* page = nullptr) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
-    if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r != VK_SUCCESS) swapchain_failed(g_sc, r);
+    if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
     if (!takes_picture(g_sc, kCoveredAfter)) return false;
@@ -2052,7 +2085,8 @@ void present_drc_window() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     Swapchain& sc = g_sc_drc;
     if (g_drc_unseen.load(std::memory_order_relaxed)) return;
-    if (const VkResult r = g_drc_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r != VK_SUCCESS) swapchain_failed(sc, r);
+    if (const VkResult r = g_drc_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(sc, r);
+    else if (r == VK_SUBOPTIMAL_KHR) look_for_turn(sc);
     DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
     if (page && !page->changed() && !sc.stale && !(g_unshown & kDrcWindow)) return;
     const uint32_t cut = !R.tv.img.image ? 0 : g_cut.load(std::memory_order_relaxed);
@@ -2123,15 +2157,16 @@ void present_drc_window() {
     VkClearValue clear{};
     clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
     if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
+    const VkExtent2D out = turned(sc.extent, sc.turn);
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = sc.pass;
     bi.framebuffer = sc.fbs[idx];
-    bi.renderArea = {{0, 0}, sc.extent};
+    bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
-    VkViewport vp{0, 0, (float)sc.extent.width, (float)sc.extent.height, 0, 1};
-    VkRect2D scissor{{0, 0}, sc.extent};
+    VkViewport vp{0, 0, (float)out.width, (float)out.height, 0, 1};
+    VkRect2D scissor{{0, 0}, out};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     if (sc.pipeline && !(page && page->covers())) {
@@ -2139,19 +2174,19 @@ void present_drc_window() {
     if (entry) {
         const float w = (float)sc.extent.width, h = (float)sc.extent.height, k = std::max(w / 16, h / 9);
         const ScreenRect all{(w - 16 * k) / 2, h - 9 * k, 16 * k, 9 * k};
-        draw_screen(cmd, shown, all, sc.extent);
+        draw_screen(cmd, shown, all, sc.extent, 0, 0, false, {}, sc.turn);
         if (const float edge = std::floor(all.x + all.w * g_drc_entry_paper); g_drc_entry_paper < 1 && edge < w) {
             const int32_t x = (int32_t)std::max(0.0f, edge);
-            scissor = {{x, 0}, {sc.extent.width - x, sc.extent.height}};
+            scissor = turned({{x, 0}, {sc.extent.width - x, sc.extent.height}}, sc.extent, sc.turn);
             vkCmdSetScissor(cmd, 0, 1, &scissor);
-            draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1);
+            draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1, 0, false, {}, sc.turn);
         }
     } else if (!right && !covered) {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true);
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true, {}, sc.turn);
     } else if (!covered) {
-        if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2);
+        if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2, 0, false, {}, sc.turn);
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, paper ? 2 : tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
-                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{});
+                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{}, sc.turn);
     }
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
@@ -2178,6 +2213,7 @@ void present_drc_window() {
             r = vkQueuePresentKHR(R.queue, &pi);
         }
         if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(sc, r);
+        else if (r == VK_SUBOPTIMAL_KHR) g_drc_present_failed = r;
     }
     sc.hiddenGeneration = covered ? sc.generation : 0;
     sc.hiddenBack = back;
@@ -2386,7 +2422,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[10] = {0, 0, 1, 1};  // the whole window; already display encoded
+    float pc[12] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);

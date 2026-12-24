@@ -20,7 +20,7 @@ inline int32_t ANativeWindow_setFrameRate(ANativeWindow*, float, int8_t) { retur
 namespace gfx::native_window {
 
 #ifdef __ANDROID__
-constexpr bool kHiddenBlocks = false, kCanTear = false;
+constexpr bool kHiddenBlocks = false, kCanTear = false, kTurned = true;
 inline bool mailbox_never_tears() { return false; }
 inline bool covered(ANativeWindow*) { return false; }
 inline int64_t slept() { return 0; }
@@ -39,7 +39,7 @@ inline VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR&)
     return {(uint32_t)ANativeWindow_getWidth(window), (uint32_t)ANativeWindow_getHeight(window)};
 }
 #else
-constexpr bool kHiddenBlocks = true, kCanTear = true;
+constexpr bool kHiddenBlocks = true, kCanTear = true, kTurned = false;
 bool mailbox_never_tears();
 bool covered(ANativeWindow* window);
 int64_t slept();
