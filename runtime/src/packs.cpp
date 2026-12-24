@@ -346,6 +346,20 @@ blr
 0x021175FC = bla _BuilderStops
 )ASM";
 
+const char* kCsBattleCameraAsm = R"ASM([BattleCameraCode]
+moduleMatches = 0xca6b9a52, 0x7467d6cf
+.origin = codecave
+_CameraUnitThere:
+lwz r11, 0x14(r31)
+lwz r12, 0x80(r11)
+lwz r12, 0x18(r12)
+cmpwi r12, 0
+beq _CameraWaits
+b 0x0212A110
+_CameraWaits:
+b 0x0212A65C
+0x0212A10C = b _CameraUnitThere
+)ASM";
 const char* kCsFilmEndAsm = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02434D48 = li r3, 1
@@ -596,6 +610,7 @@ void init(const std::string& gameDir) {
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
+    builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;
