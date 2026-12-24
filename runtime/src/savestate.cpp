@@ -1290,6 +1290,7 @@ static void stand_still() {
         if (leaves()) {
             lk.unlock();
             gx2::leave();
+            mem_on_leave();
             left = true;
             lk.lock();
             g_left = (g_pause.load() & kPauseBackground) != 0;

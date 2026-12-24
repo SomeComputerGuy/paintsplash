@@ -142,8 +142,8 @@ void note_freed(uint32_t heap, uint32_t start, uint32_t end) {
         }
 }
 
-void give_back_free(uint32_t heap, uint32_t& left) {
-    for (uint32_t h = ld32(heap + 0xC); h && left; h = ld32(h + 8)) give_back_free(h, left);
+void give_back_free(uint32_t heap, uint32_t& left, uint32_t age) {
+    for (uint32_t h = ld32(heap + 0xC); h && left; h = ld32(h + 8)) give_back_free(h, left, age);
     if (ld32(heap) != kExpMagic) return;
     for (uint32_t f = ld32(heap + 0x40); f && left; f = ld32(f + 0xC)) {
         const uint32_t start = f + 0x14, end = mb_end(f);
@@ -152,7 +152,7 @@ void give_back_free(uint32_t heap, uint32_t& left) {
         const uint32_t last = (end - mem::kMem2Start) / kUnit;
         while (u < last && left) {
             uint32_t n = 0;
-            for (; u + n < last && n < left && g_freed_at[u + n] && g_swaps - g_freed_at[u + n] > kFreedSwaps; n++) g_freed_at[u + n] = 0;
+            for (; u + n < last && n < left && g_freed_at[u + n] && g_swaps - g_freed_at[u + n] >= age; n++) g_freed_at[u + n] = 0;
             if (n) platform::give_back(mem::ptr(mem::kMem2Start + u * kUnit), (size_t)n * kUnit);
             left -= n;
             u += n + 1;
@@ -491,7 +491,14 @@ void mem_on_swap() {
     MemLock lk;
     if (++g_swaps % kGiveBackSwaps || g_heap_lost) return;
     uint32_t left = kGiveBackUnits;
-    for (uint32_t h = ld32(g_lists + 0x18); h && left; h = ld32(h + 8)) give_back_free(h, left);
+    for (uint32_t h = ld32(g_lists + 0x18); h && left; h = ld32(h + 8)) give_back_free(h, left, kFreedSwaps);
+}
+
+void mem_on_leave() {
+    if (!little_memory() || g_heap_lost || !g_mem_mutex.try_lock()) return;
+    uint32_t left = UINT32_MAX;
+    for (uint32_t h = ld32(g_lists + 0x18); h; h = ld32(h + 8)) give_back_free(h, left, 0);
+    g_mem_mutex.unlock();
 }
 
 void mem_restored() { std::fill(std::begin(g_freed_at), std::end(g_freed_at), g_swaps); }
