@@ -21,7 +21,7 @@ final class Profiles {
 
     static final Object[][] SHIELD = {
             {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
     };
 

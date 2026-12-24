@@ -186,7 +186,7 @@ a Shield TV Pro (2019).
 - Dynamic resolution: Off
 - Edge smoothing, depth of field and sharper textures: On
 - Bloom strength: 100%
-- Shadows: Off
+- Shadows: All
 - Frame rate: Interpolated 60 (2x 30)
 
 ## Game files
