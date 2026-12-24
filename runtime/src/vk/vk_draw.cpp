@@ -4832,7 +4832,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     Shader* vs = P.vs;
     const auto& rm = vs->dec->resourceMapping;
     Thing t;
-    bool own = false;
+    bool own = false, whole = true;
     auto take = [&](uint32_t i) {
         for (uint32_t k = 0; k < t.blocks; k++)
             if (t.slot[k] == i) return;
@@ -4841,7 +4841,10 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         uint32_t size = vs->blockRange[i];
         if (rm.uniformBuffersBindingPoint[i] < 0 || moving) size = game;
         else if (game > 16 && game < size) size = std::min(size, std::bit_ceil(std::max(game, 256u)));
-        if (!addr || !size || size > 0x10000 || addr + (uint64_t)size > 0x100000000ull) return;
+        if (!addr || size < (moving ? kMatrix : 1) || size > 0x10000 || addr + (uint64_t)size > 0x100000000ull) {
+            whole = false;
+            return;
+        }
         t.slot[t.blocks] = (uint8_t)i;
         t.block[t.blocks++] = {addr, size, moving ? 0 : keep_shared(addr, size)};
         own |= moving;
@@ -4850,7 +4853,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         if (rm.uniformBuffersBindingPoint[i] >= 0) take(i);
     for (auto& g : vs->dec->list_remappedUniformEntries_bufferGroups)
         if (uint32_t i = g.kcacheBankIdOffset / 28; i == kBones || i == kShape) take(i);
-    if (!own) return;
+    if (!own || !whole) return;
     t.fs = P.fs;
     t.maker = maker_for(regs, P, prim, topology);
     if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
