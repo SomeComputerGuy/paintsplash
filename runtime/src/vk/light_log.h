@@ -7,6 +7,7 @@
 
 #include "../runtime.h"
 #include "game_effects.h"
+#include "shadow_blocks.h"
 
 namespace gfx {
 
@@ -106,7 +107,7 @@ public:
         const int k = map_of(target);
         if (k < 0 || !addr || addr > 0xFFFFFFFFu - kCameraBytes) return;
         float v[kCameraBytes / 4];
-        std::memcpy(v, mem::ptr(addr), sizeof v);
+        std::memcpy(v, shadow_blocks::read(addr, sizeof v), sizeof v);
         now.casters.light[k] = camera(v);
         now.casters.addr[k] = addr, now.casters.known[k] = true;
     }

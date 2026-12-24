@@ -53,6 +53,7 @@ enum Op : uint32_t {
     OP_SHOW_PAGE,
     OP_LEAVE,
     OP_COME_BACK,
+    OP_SHADOW_BLOCKS,
     OP_COUNT
 };
 

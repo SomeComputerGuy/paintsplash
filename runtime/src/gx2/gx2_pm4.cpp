@@ -1,3 +1,5 @@
+#include "../vk/shadow_blocks.h"
+#include "../release.h"
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -327,9 +329,12 @@ HLE(gx2, GX2CopyDisplayList) {
         i += 1 + cnt;
     }
 }
+static const release::Code kPictureHandedOver{0x02384BC0};
 static void call_display_list(Cpu* c, bool direct) {
     uint32 addr = arg(c, 0), size = arg(c, 1) & ~3u;
     if (!addr || !size) return;
+    if (direct && c->lr == kPictureHandedOver)
+        if (const auto words = shadow_blocks::at_hand_over(); !words.empty()) gx2::emit_now(gx2::OP_SHADOW_BLOCKS, words.data(), (uint32)words.size());
     bool host = gx2::looks_like_host_dl(addr, size);
     uint32 pl[3] = {addr, size, 1};
     if (direct) gx2::emit_now(host ? gx2::OP_CALL : gx2::OP_CALL_PM4, pl, host ? 2 : 3);

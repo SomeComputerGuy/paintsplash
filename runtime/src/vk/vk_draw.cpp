@@ -12,6 +12,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "area_sample.h"
 #include "game_effects.h"
 #include "light_log.h"
+#include "shadow_blocks.h"
 #include "texture_swizzle.h"
 #include "hud_coverage.h"
 #include "between.h"
@@ -3203,7 +3204,8 @@ static LastVars g_last_vars[2];
 // binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
 static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
-                       const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
+                       const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect, bool shadowMap = false) {
+    const auto block = [&](uint32_t addr, uint32_t size) { return shadowMap ? shadow_blocks::read_for_map(addr, size) : mem::ptr(addr); };
     if (!sh->dsl || sh->bindings.empty()) return;
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
@@ -3269,7 +3271,10 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
             for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
                 uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
                 if (!addr) continue;
-                for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, mem::ptr(addr + e.indexOffset), 16);
+                uint32_t end = 0;
+                for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
+                const uint8_t* from = block(addr, end);
+                for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
                 if (title_texts::watching())
                     for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
             }
@@ -3342,7 +3347,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         static SubmissionCopies blocks;
         Upload u;
         if (addr && addr + (uint64_t)size <= 0x100000000ull) {
-            u = copy_deduped(blocks, mem::ptr(addr), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
+            u = copy_deduped(blocks, block(addr, size), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
         } else {
             u = upload_alloc(size, uboAlign);
             memset(u.ptr, 0, size);
@@ -5056,8 +5061,9 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
 uint32_t keep_shared(uint32_t addr, uint32_t size) {
     const uint64_t key = (uint64_t)addr << 32 | size;
     auto it = g_kept.find(key);
-    if (it != g_kept.end() && !std::memcmp(g_now.bytes.data() + it->second, mem::ptr(addr), size)) return it->second;
-    return g_kept[key] = g_now.keep(mem::ptr(addr), size);
+    const uint8_t* from = shadow_blocks::read(addr, size);
+    if (it != g_kept.end() && !std::memcmp(g_now.bytes.data() + it->second, from, size)) return it->second;
+    return g_kept[key] = g_now.keep(from, size);
 }
 
 const float* floats_at(uint32_t addr, uint32_t size) { return addr && addr + (uint64_t)size <= 0x100000000ull ? (const float*)mem::ptr(addr) : nullptr; }
@@ -5151,7 +5157,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         Block& b = t.block[k];
         if (t.slot[k] != kBones && t.slot[k] != kShape) continue;
         const auto [it, fresh] = g_now.at.emplace(Held::key(t.mesh + t.slot[k], b.addr), Kept{});
-        if (fresh) it->second = {g_now.keep(mem::ptr(b.addr), b.size), b.size};
+        if (fresh) it->second = {g_now.keep(shadow_blocks::read(b.addr, b.size), b.size), b.size};
         if (it->second.size != b.size) return;
         b.at = it->second.at;
     }
@@ -5653,7 +5659,8 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.vbOffset[slot] = off;
         }
     }
-    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
+    const bool shadowMap = colors[0] && colors[0]->width == game_effects::ShadowMaps::kSize && colors[0]->height == game_effects::ShadowMaps::kSize;
+    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect, shadowMap);
     bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
     if (platform::detailed_log()) log_light(regs, ps, colors[0]);
 

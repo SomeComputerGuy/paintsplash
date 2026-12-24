@@ -14,6 +14,7 @@
 #include "frame_log.h"
 #include "gx2.h"
 #include "gx2_cmd.h"
+#include "../vk/shadow_blocks.h"
 #include "gx2_regs.h"
 #include "gx2_texture_regs.h"
 #include "deep_thread.h"
@@ -291,7 +292,7 @@ static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
     case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_TITLE_SHOW: case OP_TITLE_PICTURE: case OP_TITLE_SHAPE: case OP_DRC_BLACK:
-    case OP_FRAMEGEN_CAMERA: case OP_SHOW_AGAIN: case OP_SHOW_PAGE: case OP_LEAVE: case OP_COME_BACK:
+    case OP_FRAMEGEN_CAMERA: case OP_SHOW_AGAIN: case OP_SHOW_PAGE: case OP_LEAVE: case OP_COME_BACK: case OP_SHADOW_BLOCKS:
     case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
         return false;  // their payload carries what they need (or host state only)
     default:
@@ -546,6 +547,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
 #endif
     case OP_SWAP:
 #ifdef ENABLE_VULKAN
+        shadow_blocks::picture_over();
         gfx::set_drc_spread(n ? u32_as_f32(p[0]) : 0, n > 4 && p[4]);
         if (n > 3) {
             const float cover = u32_as_f32(p[1]);
@@ -574,6 +576,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         break;
     }
     case OP_WARM: gfx::cache_warm_held(); break;
+    case OP_SHADOW_BLOCKS: shadow_blocks::given(p, n); break;
     case OP_SHOW_AGAIN: gfx::show_again(); break;
     case OP_LEAVE: gfx::leave(); break;
     case OP_COME_BACK: gfx::come_back(); break;
