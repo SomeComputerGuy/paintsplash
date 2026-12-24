@@ -2204,7 +2204,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void keepScreenOn() {
-        boolean lying = faceDown != null && faceDown.down(), on = lying || resumed && menusOpen == 0;
+        boolean down = faceDown != null && faceDown.down(), lying = down && !lyingLong, on = down ? lying : resumed && menusOpen == 0;
         for (android.app.Dialog d : openDialogs)
             if (d.getWindow() != null) d.getWindow().setFlags(lying ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFlags(on ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -2287,9 +2287,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean atFront;
     private FaceDown faceDown;
+    private static final long FACE_DOWN_AWAKE_MS = 10 * 60_000;
+    private boolean lyingLong;
+    private final Runnable faceDownSleep = () -> {
+        lyingLong = true;
+        keepScreenOn();
+    };
 
     boolean faceDownOffered() {
         if (faceDown == null) faceDown = new FaceDown(this, down -> {
+            keyHandler.removeCallbacks(faceDownSleep);
+            lyingLong = false;
+            if (down) keyHandler.postDelayed(faceDownSleep, FACE_DOWN_AWAKE_MS);
             if (!atFront) return;
             if (down) leaveGame();
             else backToGame();
