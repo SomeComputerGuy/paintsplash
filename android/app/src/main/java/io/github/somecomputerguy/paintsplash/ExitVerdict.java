@@ -27,7 +27,8 @@ final class ExitVerdict {
     private static final int REASON_USER_REQUESTED = 10;
 
     static boolean endedInFront(boolean marked, int reason, int importance) {
-        return marked && !(reason == REASON_USER_REQUESTED && importance <= IMPORTANCE_PERCEPTIBLE);
+        if (importance <= IMPORTANCE_PERCEPTIBLE) return marked && reason != REASON_USER_REQUESTED;
+        return marked && (reason == REASON_USER_REQUESTED || reason == REASON_CRASH || reason == REASON_CRASH_NATIVE || reason == REASON_ANR);
     }
 
     private static final int REASON_INITIALIZATION_FAILURE = 7;
