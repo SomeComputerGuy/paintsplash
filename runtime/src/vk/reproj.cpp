@@ -100,10 +100,11 @@ void main() {
   w = a > 0.0 && b > 0.0 ? min(a, b) : max(a, b);
   hop += max(1, hop / 3);
  }
- bool figure = false;
- for (int k = 0; k < 4; k++) figure = figure || any(greaterThan(textureGather(idImg, vec2(2 * c + 2 * ivec2(k & 1, k >> 1)) / vec2(textureSize(idImg, 0)), 1), vec4(0.75)));
+ vec4 ids = vec4(0.0);
+ for (int k = 0; k < 4; k++) ids = max(ids, textureGather(idImg, vec2(2 * c + 2 * ivec2(k & 1, k >> 1)) / vec2(textureSize(idImg, 0)), 1));
+ float most = max(max(ids.x, ids.y), max(ids.z, ids.w));
  w = open ? w : w > 0.0 ? min(w, own * 0.99) : own * 0.99;
- result = vec4(figure ? -w : w, 0.0, 0.0, 1.0);
+ result = vec4(most > 0.75 ? -w : w, most > 0.0 ? 1.0 : 0.0, 0.0, 1.0);
 }
 )glsl";
 
@@ -112,9 +113,9 @@ layout(set=0,binding=0) uniform sampler2D nearImg;
 layout(location=0) out vec4 result;
 void main() {
  ivec2 hi = textureSize(nearImg, 0) - 1, b = ivec2(gl_FragCoord.xy) * 8;
- float w = 0.0;
- for (int k = 0; k < 64; k++) w = max(w, abs(texelFetch(nearImg, min(b + ivec2(k & 7, k >> 3), hi), 0).r));
- result = vec4(w, 0.0, 0.0, 1.0);
+ vec2 w = vec2(0.0);
+ for (int k = 0; k < 64; k++) w = max(w, abs(texelFetch(nearImg, min(b + ivec2(k & 7, k >> 3), hi), 0).rg));
+ result = vec4(w, 0.0, 1.0);
 }
 )glsl";
 
@@ -123,9 +124,9 @@ layout(set=0,binding=0) uniform sampler2D tileImg;
 layout(location=0) out vec4 result;
 void main() {
  ivec2 hi = textureSize(tileImg, 0) - 1, c = ivec2(gl_FragCoord.xy);
- float w = 0.0;
- for (int k = 0; k < 9; k++) w = max(w, texelFetch(tileImg, clamp(c + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), hi), 0).r);
- result = vec4(w, 0.0, 0.0, 1.0);
+ vec2 w = vec2(0.0);
+ for (int k = 0; k < 9; k++) w = max(w, texelFetch(tileImg, clamp(c + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), hi), 0).rg);
+ result = vec4(w, 0.0, 1.0);
 }
 )glsl";
 
@@ -158,6 +159,7 @@ const char* kFree = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D sceneImg;
 layout(set=0,binding=1) uniform sampler2D idImg;
 layout(set=0,binding=2) uniform sampler2D nearImg;
+layout(set=0,binding=3) uniform sampler2D tileImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
 vec2 px = 1.0 / vec2(textureSize(sceneImg, 0));
@@ -168,7 +170,7 @@ bool near_one(vec2 q) {
 }
 void main() {
  result = textureLod(sceneImg, uv, 0.0);
- if (!near_one(uv)) return;
+ if (texelFetch(tileImg, ivec2(gl_FragCoord.xy) / 8, 0).g == 0.0 || !near_one(uv)) return;
  bool figure = textureLod(nearImg, uv, 0.0).r < 0.0;
  vec4 open = vec4(0.0);
  for (int k = 0; k < 4 && !figure; k++) {
@@ -220,7 +222,7 @@ layout(set=0,binding=3) uniform sampler2D nearImg;
 layout(set=0,binding=4) uniform sampler2D tileImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; } p;
+layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; vec4 which; } p;
 vec2 moved(vec2 q, float w) {
  vec3 P = vec3((q.x * 2.0 - 1.0) * p.t.x, (1.0 - q.y * 2.0) * p.t.y, -1.0) - vec3(p.r0.w, p.r1.w, p.t.z) * w;
  vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + cross(p.r0.xyz, p.r1.xyz) * P.z;
@@ -228,6 +230,7 @@ vec2 moved(vec2 q, float w) {
 }
 float near(vec2 q) { return abs(textureLod(nearImg, q, 0.0).r); }
 vec2 source(vec2 to, out float w) {
+ if (p.which.x > 0.5) { w = near(to); return to; }
  vec2 size = vec2(textureSize(sceneImg, 0));
  float was = textureLod(tileImg, to, 0.0).r;
  vec2 q = to + to - moved(to, was);
@@ -262,6 +265,7 @@ void main() {
 #define RP_GEN_ORDER RP_LOOK RP_ENC RP_GEN R"glsl(
 bool tint = p.t.w > 7.5, srgb = mod(p.t.w, 8.0) > 3.5;
 float how = mod(p.t.w, 4.0);
+vec3 seen(vec2 q) { return p.which.y > 0.5 ? texelFetch(sceneImg, ivec2(q * vec2(textureSize(sceneImg, 0))), 0).rgb : look(sceneImg, q, how); }
 )glsl"
 
 const char* kGen = R"glsl(#version 450
@@ -269,8 +273,7 @@ const char* kGen = R"glsl(#version 450
 vec3 still(vec2 tv) { return enc(textureLod(sceneImg, tv, 0.0).rgb, srgb); }
 vec3 scene(vec2 tv) {
  float w;
- vec2 q = source(tv, w);
- return enc(look(sceneImg, q, how), srgb);
+ return enc(seen(source(tv, w)), srgb);
 }
 )glsl" RP_SHOW;
 
@@ -285,8 +288,9 @@ vec3 scene(vec2 tv) {
  float w;
  vec2 q = source(tv, w);
  ivec2 hi = textureSize(idImg, 0) - 1, c = clamp(ivec2(q * vec2(hi + 1)), ivec2(0), hi);
- if (texelFetch(idImg, c, 0).g > 0.0 || beside_figure(c, 0.0)) return enc(textureLod(freeImg, q, 0.0).rgb, srgb);
- return enc(any(greaterThan(textureGather(idImg, q, 1), vec4(0.0))) ? texelFetch(sceneImg, c, 0).rgb : look(sceneImg, q, how), srgb);
+ bool found = texelFetch(tileImg, min(c / 16, textureSize(tileImg, 0) - 1), 0).g > 0.0;
+ if (found && (texelFetch(idImg, c, 0).g > 0.0 || beside_figure(c, 0.0))) return enc(textureLod(freeImg, q, 0.0).rgb, srgb);
+ return enc(found && any(greaterThan(textureGather(idImg, q, 1), vec4(0.0))) ? texelFetch(sceneImg, c, 0).rgb : seen(q), srgb);
 }
 )glsl" RP_SHOW;
 
@@ -553,7 +557,7 @@ constexpr int kInputs = 8;
 void make_pass() {
     if (S.pass) return;
     S.pass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true);
-    S.nearPass = create_pass(VK_FORMAT_R16_SFLOAT, false);
+    S.nearPass = create_pass(VK_FORMAT_R16G16_SFLOAT, false);
     S.idPass = create_pass(VK_FORMAT_R8G8_UNORM, false, true);
     S.movingPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true, false, true);
     VkDescriptorSetLayoutBinding b[kInputs];
@@ -1023,8 +1027,8 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
                      freePipe = pipeline_for(kFree, S.scenePass), genPipe = pipeline_for(kGen, S.pass), genMoving = pipeline_for(kGenBehind, S.movingPass),
                      maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.pass);
     if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return out;
-    if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16_SFLOAT, S.nearPass) || !ensure_target(S.tiles, bw, bh, VK_FORMAT_R16_SFLOAT, S.nearPass) ||
-        !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16_SFLOAT, S.nearPass) || (!cov && !ensure_target(S.hudMask, mw, mh, VK_FORMAT_R8G8B8A8_UNORM, S.pass)))
+    if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || !ensure_target(S.tiles, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) ||
+        !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || (!cov && !ensure_target(S.hudMask, mw, mh, VK_FORMAT_R8G8B8A8_UNORM, S.pass)))
         return out;
     if (found.count) {
         if (!ensure_target(S.ids, tw, th, VK_FORMAT_R8G8_UNORM, S.idPass) || !ensure_target(S.free, nw, nh, S.scene.format, S.scenePass)) return out;
@@ -1088,16 +1092,19 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         moving::draw_ids(cmd, inputs({depthIn}), tw, th);
         vkCmdEndRenderPass(cmd);
         run_pass(cmd, S.nearPass, S.nearer, {depthIn, idIn}, {nearFree, &lens});
-        run_pass(cmd, S.scenePass, S.free, {sceneIn, idIn, nearIn}, {freePipe, &lens});
     } else {
         run_pass(cmd, S.nearPass, S.nearer, {depthIn}, {nearPipe, &lens});
     }
     run_pass(cmd, S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens});
     run_pass(cmd, S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens});
+    const Input aroundIn{S.tilesAround.view, S.nearest, read};
+    if (found.count) run_pass(cmd, S.scenePass, S.free, {sceneIn, idIn, nearIn, aroundIn}, {freePipe, &lens});
     const float size = picRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
+    auto whole = [](float at) { return std::abs(at - std::round(at)) < 1e-3f; };
+    const bool same = picRect[2] * (float)S.w == (float)tw && picRect[3] * (float)S.h == (float)th && whole(picRect[0] * (float)S.w) && whole(picRect[1] * (float)S.h);
     const Input compIn{compView, R.linearClamp, general}, covIn{cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general};
-    const VkDescriptorSet behind = inputs({compIn, covIn, sceneIn, nearIn, {S.tilesAround.view, S.nearest, read}, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn});
+    const VkDescriptorSet behind = inputs({compIn, covIn, sceneIn, nearIn, aroundIn, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn});
     const VkDescriptorSet before = found.count ? inputs({compIn, covIn, sceneIn, nearIn, depthIn, idIn}) : VK_NULL_HANDLE;
     for (int k = 0; k < made; k++) {
         if (!wanted[k]) continue;
@@ -1111,6 +1118,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
         const float go[3] = {step.move[0] * time, step.move[1] * time, step.move[2] * time};
         Push p{{{m[0][0], m[0][1], m[0][2], go[0]}, {m[1][0], m[1][1], m[1][2], go[1]}, {tanX, tanY, go[2], how + (pic.srgb ? 4.0f : 0.0f) + (tint ? 8.0f : 0.0f)},
                 {picRect[0], picRect[1], picRect[2], picRect[3]}}};
+        const bool still = m[0][0] == 1 && m[0][1] == 0 && m[0][2] == 0 && m[1][0] == 0 && m[1][1] == 1 && m[1][2] == 0 && go[0] == 0 && go[1] == 0 && go[2] == 0;
+        Push drawn = p;
+        drawn.v[4][0] = still, drawn.v[4][1] = still && same;
         begin(cmd, found.count ? S.movingPass : S.pass, found.count ? S.movingFb[i][k] : S.genFb[i][k], S.w, S.h);
         if (found.count) {
             const VkViewport shown{picRect[0] * (float)S.w, picRect[1] * (float)S.h, picRect[2] * (float)S.w, picRect[3] * (float)S.h, 0, 1}, last{0, 0, (float)S.w, (float)S.h, 1, 1};
@@ -1121,10 +1131,10 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
             moving::draw_picture(cmd, before, q, way, time, (float)tw, (float)th, shown, false);
             vkCmdSetViewport(cmd, 0, 1, &last);
             vkCmdSetScissor(cmd, 0, 1, &all);
-            cover(cmd, behind, {genMoving, &p});
+            cover(cmd, behind, {genMoving, &drawn});
             moving::draw_picture(cmd, before, q, way, time, (float)tw, (float)th, shown, true);
         } else {
-            cover(cmd, behind, {genPipe, &p});
+            cover(cmd, behind, {genPipe, &drawn});
         }
         vkCmdEndRenderPass(cmd);
     }
