@@ -318,6 +318,7 @@ static unsigned compile_threads() {
     return n;
 }
 // the game's compiles over the report window (report_stats): count, time in the queue, time compiling
+static std::atomic<int> g_game_waiting{0};
 static std::atomic<uint64_t> g_game_jobs{0}, g_game_wait_us{0}, g_game_wait_max_us{0}, g_game_run_us{0}, g_game_run_max_us{0};
 static void atomic_max(std::atomic<uint64_t>& a, uint64_t v) {
     for (uint64_t cur = a.load(std::memory_order_relaxed); v > cur && !a.compare_exchange_weak(cur, v);) {}
@@ -336,10 +337,12 @@ void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOr
     });
     if (urgent) {
         auto queued = std::chrono::steady_clock::now();
+        g_game_waiting++;
         fn = [fn = std::move(fn), queued] {
             using namespace std::chrono;
             auto t0 = steady_clock::now();
             fn();
+            g_game_waiting--;
             uint64_t wait = (uint64_t)duration_cast<microseconds>(t0 - queued).count();
             uint64_t run = (uint64_t)duration_cast<microseconds>(steady_clock::now() - t0).count();
             g_game_jobs++;
@@ -504,6 +507,7 @@ struct Module {
     uint64_t hash = 0, key = 0;
     bool vertex = false;
     bool ahead = true;
+    bool built = false;
 };
 
 struct Shader {
@@ -1983,6 +1987,18 @@ static VkPipeline finished_pipeline(void* what) {
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 
+struct BuildTimes {
+    std::atomic<uint64_t> n{0}, us{0}, slow{0}, most{0};
+    void add(uint64_t took) {
+        n++;
+        us += took;
+        if (took >= 5000) slow++;
+        atomic_max(most, took);
+    }
+};
+enum BuiltKind { kNewShader, kNewPair, kKnownPair, kBuiltKinds };
+static BuildTimes g_built[kBuiltKinds];
+
 // everything vkCreateGraphicsPipelines points to, kept alive for a background compile
 struct PipelineDesc {
     VkPipelineShaderStageCreateInfo stages[3];
@@ -2433,7 +2449,12 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         pl->content = content;
     }
 
-    auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early] {
+    static std::unordered_set<uint64_t> pairs;
+    const Module* const pair[] = {vm, pm};
+    const bool newPair = pairs.insert(hash_bytes(pair, sizeof pair)).second, newShader = !vm->built || !pm->built;
+    vm->built = pm->built = true;
+    const BuiltKind kind = newShader ? kNewShader : newPair ? kNewPair : kKnownPair;
+    auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early, kind] {
         if (early) {
             if (vm->state.load(std::memory_order_acquire) != CS_READY || pm->state.load(std::memory_order_acquire) != CS_READY) {
                 pl->status.store(CS_FAILED, std::memory_order_release);
@@ -2458,6 +2479,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         }
         const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
         g_t_pipeline_us += (uint64_t)took;
+        g_built[kind].add((uint64_t)took);
         if (g_slow_pipelines.add(took / 1000.0f)) {
             more_workers();
             LOG("[gfx] this driver takes %.0f ms for a new pipeline: draws no longer wait for theirs one by one", g_slow_pipelines.average());
@@ -4265,8 +4287,12 @@ static std::atomic<int> g_mem_headroom{-1};
 void set_memory_headroom(int mb) { g_mem_headroom = mb; }
 int memory_headroom() { return g_mem_headroom.load(std::memory_order_relaxed); }
 void cache_warm_step() {
-    static const int maxInFlight = std::max(1, (int)compile_threads() - 1);
+    static const bool few = std::thread::hardware_concurrency() <= 4;
+    const int maxInFlight = !few ? std::max(1, (int)compile_threads() - 1) : g_game_waiting > 0 ? 0 : 1;
+    static bool queued = false;
+    if (!g_pending_pipelines.empty()) queued = true;
     const double t0 = platform::detailed_log() ? now_ms() : 0;
+    build_pending_pipelines(8, maxInFlight);
     g_cache_replaying = true;
     for (int n = 0; n < 8 && !g_deferred_modules.empty() && g_compiles_in_flight < maxInFlight;) {
         Module* m = g_deferred_modules.back();
@@ -4274,9 +4300,6 @@ void cache_warm_step() {
         if (m->state == CS_DEFERRED) { start_module(m); n++; }
     }
     g_cache_replaying = false;
-    static bool queued = false;
-    if (!g_pending_pipelines.empty()) queued = true;
-    build_pending_pipelines(8, maxInFlight);
     if (t0) g_t_warm += now_ms() - t0;
     if ((R.frame & 255) == 0) shader_use_save();
     if (g_pending_pipelines.empty()) free_modules();
@@ -4307,6 +4330,18 @@ void report_stats(double frames) {
         std::lock_guard<std::mutex> lk(g_recording_waited_m);
         LOG("[gfx] slow pipelines: new ones take %.0f ms; the recording waited for %llu of them, %.0f ms; %zu not made twice",
             g_slow_pipelines.average(), (unsigned long long)g_recording_waited_n, g_recording_waited_ms, g_pipelines_shared);
+    }
+    {
+        static const char* const names[kBuiltKinds] = {"with a new shader", "new pairs of known shaders", "known pairs in a new state"};
+        std::string line;
+        for (int i = 0; i < kBuiltKinds; i++) {
+            const BuildTimes& b = g_built[i];
+            char part[160];
+            snprintf(part, sizeof part, "%s%llu %s: %.0f ms (%llu over 5 ms, longest %.0f)", i ? "; " : "", (unsigned long long)b.n, names[i],
+                     b.us / 1000.0, (unsigned long long)b.slow, b.most / 1000.0);
+            line += part;
+        }
+        LOG("[gfx] pipelines built: %s", line.c_str());
     }
     LOG("[gfx] %zu shaders (%zu distinct modules, %zu SPIR-V from disk, %zu freed, %zu made again), %zu pipelines; ms decompile "
         "%.0f, spirv %.0f, pipeline %.0f",
