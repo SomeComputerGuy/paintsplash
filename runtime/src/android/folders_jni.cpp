@@ -99,7 +99,6 @@ JNI_FN(jboolean, folderDropOld)(JNIEnv* env, jclass, jstring file, jstring base,
 
 JNI_FN(jboolean, folderEmpty)(JNIEnv* env, jclass, jstring file, jstring base, jint kind) { return places(env, file, base).empty((Kind)kind); }
 JNI_FN(jboolean, folderRemoveGame)(JNIEnv* env, jclass, jstring file, jstring base) { return places(env, file, base).remove_game(); }
-JNI_FN(jboolean, folderRemove)(JNIEnv* env, jclass, jint kind, jstring at) { return folders::remove((Kind)kind, text(env, at)); }
 JNI_FN(jboolean, folderOurs)(JNIEnv* env, jclass, jstring file, jstring base, jstring game) { return places(env, file, base).ours(text(env, game)); }
 JNI_FN(jstring, folderBase)(JNIEnv* env, jclass, jint kind, jstring chosen) { return env->NewStringUTF(folders::base_of((Kind)kind, text(env, chosen)).string().c_str()); }
 JNI_FN(jboolean, folderHolds)(JNIEnv* env, jclass, jint kind, jstring at) { return folders::holds((Kind)kind, text(env, at)); }

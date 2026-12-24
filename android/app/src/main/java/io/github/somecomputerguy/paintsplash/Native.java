@@ -21,7 +21,6 @@ final class Native {
     static native boolean folderDropOld(String list, String base, int kind, String at);
     static native boolean folderEmpty(String list, String base, int kind);
     static native boolean folderRemoveGame(String list, String base);
-    static native boolean folderRemove(int kind, String at);
     static native boolean folderOurs(String list, String base, String game);
     static native String folderBase(int kind, String chosen);
     static native boolean folderHolds(int kind, String at);
