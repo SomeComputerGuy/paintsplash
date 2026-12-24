@@ -21,7 +21,7 @@ final class SafeStart {
             Map.entry("shadows", 2), Map.entry("aniso", 0),
             Map.entry(FrameRate.KEY_60, false), Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),
             Map.entry("auto_state", 0), Map.entry("leave_state", false), Map.entry("perf_hud", false), Map.entry("cheats", 0),
-            Map.entry("unused_cards", 0));
+            Map.entry("unused_cards", 0), Map.entry("card_upgrades", 0));
 
     static final Map<String, String> ENV = Map.of("PAINTSPLASH_FPS_GENERATED", "0", "PAINTSPLASH_RECORD_THREAD", "0", "PAINTSPLASH_AUDIO_LOW_LATENCY", "0");
 

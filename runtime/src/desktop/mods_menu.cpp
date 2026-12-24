@@ -117,23 +117,25 @@ std::vector<Row> rows() {
     const int on = (int)std::count_if(packs.begin(), packs.end(), [](const mods::Pack& p) { return p.on; });
     Row open = page("opt_packs", text("opt_packs_hint"), packs_page);
     if (on) open.values = {text("packs_on_count", {std::to_string(on)})};
-    std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
-                             toggle("opt_unused_cards", "opt_unused_cards_hint", "unused_cards", unused_cards::kOnByDefault)};
-    if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
     Row cheats = toggle("opt_cheats", "", "cheats", false);
     cheats.act = [](int on) {
         options::set("cheats", on);
         g_view.refill();
     };
-    rows.insert(rows.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats});
+    std::vector<Row> all = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
+                            toggle("opt_unused_cards", "opt_unused_cards_hint", "unused_cards", unused_cards::kOnByDefault),
+                            toggle("opt_card_upgrades", "opt_card_upgrades_hint", "card_upgrades", true)};
+    if (options::number("two_windows", windows::count() == 2)) all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
+    all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats});
     if (options::number("cheats", 0)) {
         for (const char* cheat : {"cheat_coins", "cheat_cards"}) {
-            rows.push_back(toggle((std::string("opt_") + cheat).c_str(), (std::string("opt_") + cheat + "_hint").c_str(), cheat, false));
-            rows.back().indent = true;
+            all.push_back(toggle((std::string("opt_") + cheat).c_str(), (std::string("opt_") + cheat + "_hint").c_str(), cheat, false));
+            all.back().indent = true;
         }
     }
-    rows.insert(rows.end(), {heading("opt_group_third_party"), open});
-    return rows;
+    all.push_back(heading("opt_group_third_party"));
+    all.push_back(open);
+    return all;
 }
 
 bool dropped(const std::vector<std::string>& files) {

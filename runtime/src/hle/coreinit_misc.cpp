@@ -362,6 +362,12 @@ static void system_language(uint32_t& language, uint32_t& country) {
     country = eur ? 110 : 49;
 }
 
+uint32_t system_language() {
+    uint32_t language, country;
+    system_language(language, country);
+    return language;
+}
+
 HLE(coreinit, UCReadSysConfig) {
     uint32_t count = arg(c, 1), items = arg(c, 2);
     for (uint32_t i = 0; i < count; i++) {

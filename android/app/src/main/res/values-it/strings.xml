@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">L\'immagine del titolo appare subito invece di comparire lentamente in dissolvenza. Ha effetto dopo un riavvio.</string>
     <string name="opt_unused_cards">Conserva le carte non usate</string>
     <string name="opt_unused_cards_hint">Le carte battaglia scelte ma non usate tornano nel tuo mazzo, con il loro colore.</string>
+    <string name="opt_card_upgrades">Carte migliorate</string>
+    <string name="opt_card_upgrades_hint">Con il mazzo pieno, una versione migliore di una carta sostituisce quella più debole che hai.</string>
     <string name="opt_cs_task_perf">Correzione attesa CPU</string>
     <string name="opt_cs_task_perf_hint">Evita che il gioco sprechi tempo di CPU mentre aspetta. Ha effetto dopo un riavvio.</string>
     <string name="cs_task_perf_ask">Con questa modifica, dopo un riavvio i tuoi stati non si potranno caricare. Se torni indietro, si caricano di nuovo. Il tuo salvataggio funziona in entrambi i casi.</string>

@@ -24,6 +24,7 @@
 #include "../state_id.h"
 #include "../state_save_mark.h"
 #include "../cheats.h"
+#include "../card_upgrades.h"
 #include "../crash_info.h"
 #include "../cut_top.h"
 #include "../drc_shown.h"
@@ -657,6 +658,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "shadows") gfx::set_shadows(value);
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
+    else if (n == "card_upgrades") card_upgrades::enable(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
     else if (n == "one_picture") one_picture::want(value != 0);

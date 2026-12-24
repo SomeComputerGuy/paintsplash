@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_unused_cards">Garder les cartes inutilisées</string>
     <string name="opt_unused_cards_hint">Les cartes de combat choisies mais non utilisées reviennent dans votre jeu de cartes, avec leur peinture.</string>
+    <string name="opt_card_upgrades">Cartes améliorées</string>
+    <string name="opt_card_upgrades_hint">Quand ton jeu de cartes est plein, une meilleure version d\'une carte remplace la plus faible que tu as.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
     <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
     <string name="cs_task_perf_ask">Avec ce changement, vos états ne pourront plus être chargés après un redémarrage. Revenez en arrière et ils se chargeront à nouveau. Votre sauvegarde fonctionne dans les deux cas.</string>

@@ -189,6 +189,8 @@ void log_crash_flush();
 void log_ring_write(int fd, void (*out)(int, const char*, size_t));
 #define TRACE(...) do { if (g_trace_hle) log_msg(__VA_ARGS__); } while (0)
 
+uint32_t system_language();
+
 // ---- configuration ----
 namespace config {
 extern std::string game_dir;   // extracted game root (contains code/, content/, meta/)

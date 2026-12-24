@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
     <string name="opt_unused_cards">Unbenutzte Karten behalten</string>
     <string name="opt_unused_cards_hint">Kampfkarten, die du gewählt, aber nicht benutzt hast, kommen samt Farbe zurück in dein Deck.</string>
+    <string name="opt_card_upgrades">Karten aufwerten</string>
+    <string name="opt_card_upgrades_hint">Ist dein Deck voll, ersetzt eine bessere Version einer Karte die schwächere, die du hast.</string>
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
     <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
     <string name="cs_task_perf_ask">Deine Speicherstände lassen sich nach einem Neustart mit dieser Änderung nicht laden. Stellst du sie zurück, gehen sie wieder. Dein Spielstand funktioniert in beiden Fällen.</string>

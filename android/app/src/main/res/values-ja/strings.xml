@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
     <string name="opt_unused_cards">使わなかったカードを戻す</string>
     <string name="opt_unused_cards_hint">バトルで選んだのに使わなかったカードが、塗ったペンキごと手元に戻ります。</string>
+    <string name="opt_card_upgrades">カードの入れ替え</string>
+    <string name="opt_card_upgrades_hint">カードがいっぱいのとき、同じ種類のより強いカードを手に入れると、弱いカードと入れ替わります。</string>
     <string name="opt_cs_task_perf">CPU待機の修正</string>
     <string name="opt_cs_task_perf_hint">待機中のむだなCPU負荷を減らします。再起動後に有効になります。</string>
     <string name="cs_task_perf_ask">この設定を変えて再起動すると、今ある途中セーブは読み込めません。元に戻せばまた読み込めます。ゲーム内のセーブデータはどちらでも使えます。</string>

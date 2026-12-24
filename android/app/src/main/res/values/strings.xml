@@ -161,6 +161,8 @@
     <string name="opt_skip_fade_hint">The title picture appears at once instead of slowly fading in. Applies after a restart.</string>
     <string name="opt_unused_cards">Keep unused cards</string>
     <string name="opt_unused_cards_hint">Battle cards you chose but did not use come back to your deck, with their paint.</string>
+    <string name="opt_card_upgrades">Card upgrades</string>
+    <string name="opt_card_upgrades_hint">With a full deck, a better version of a card replaces the weaker one you hold.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
     <string name="cs_task_perf_ask">The save states you have won\'t load after a restart with this change. Switch it back and they load again. Your game save works either way.</string>
