@@ -968,7 +968,7 @@ HLE(gx2, GX2DrawDone) {
     uint32 dbgOps = 0;
     if (lazy && g_render_thread) {
         std::lock_guard<std::mutex> lk(g_q_mutex);
-        wait = g_pending_reads;
+        wait = g_pending_reads || g_fence_done < g_fence_issued;
         dbgOps = g_pending_ops;
         g_pending_ops = 0;
     }
