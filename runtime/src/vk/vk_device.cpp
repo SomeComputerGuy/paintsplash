@@ -895,7 +895,7 @@ static bool compatible_pipeline_cache(const std::vector<uint8_t>& bytes) {
 }
 static constexpr size_t kPcWrapperSize = 32;
 static constexpr size_t kPcMaxBytes = 64u * 1024u * 1024u;
-static std::vector<uint8_t> pack_pipeline_cache(const std::vector<uint8_t>& bytes) {
+static std::vector<uint8_t> pipeline_cache_head(const std::vector<uint8_t>& bytes) {
     std::vector<uint8_t> out(kPcWrapperSize);
     memcpy(out.data(), "PSVKPC01", 8);
     auto put64 = [&](size_t at, uint64_t v) {
@@ -908,7 +908,6 @@ static std::vector<uint8_t> pack_pipeline_cache(const std::vector<uint8_t>& byte
     put64(16, spirv_cache::checksum(bytes.data(), bytes.size()));
     put32(24, R.props.driverVersion);
     put32(28, 1);
-    out.insert(out.end(), bytes.begin(), bytes.end());
     return out;
 }
 static bool unpack_pipeline_cache(std::vector<uint8_t>& file) {
@@ -967,6 +966,8 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
+static size_t g_pipeline_cache_saved = 0;
+
 static void load_pipeline_cache() {
     std::vector<uint8_t> data;
     if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE"); !(e && !strcmp(e, "0"))) {
@@ -988,6 +989,8 @@ static void load_pipeline_cache() {
         ci.pInitialData = nullptr;
         VK_CHECK(vkCreatePipelineCache(R.device, &ci, nullptr, &R.pipelineCache));
     }
+    size_t held = 0;
+    if (!data.empty() && vkGetPipelineCacheData(R.device, R.pipelineCache, &held, nullptr) == VK_SUCCESS) g_pipeline_cache_saved = held;
     if (!data.empty()) LOG("[vk] pipeline cache: %zu KiB", data.size() / 1024);
     if (serial_pipelines()) LOG("[vk] pipelines are created one at a time (%s)", R.driverInfo.c_str());
 }
@@ -999,7 +1002,7 @@ static void save_pipeline_cache_work() {
     {
         std::unique_lock lk(g_pipeline_mutex);
         size_t n = 0;
-        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE || n > kPcMaxBytes) return;
+        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE || n > kPcMaxBytes || n == g_pipeline_cache_saved) return;
         data.resize(n);
         if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, data.data()) != VK_SUCCESS) return;
         data.resize(n);
@@ -1007,11 +1010,12 @@ static void save_pipeline_cache_work() {
     }
     platform::LowPriority low;
     std::string path = pipeline_cache_path(), tmp = path + ".tmp";
-    std::vector<uint8_t> packed = pack_pipeline_cache(data);
+    const std::vector<uint8_t> head = pipeline_cache_head(data);
     if (FILE* f = fopen(tmp.c_str(), "wb")) {
-        bool ok = fwrite(packed.data(), 1, packed.size(), f) == packed.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
+        bool ok = fwrite(head.data(), 1, head.size(), f) == head.size() && fwrite(data.data(), 1, data.size(), f) == data.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
         ok = fclose(f) == 0 && ok;
-        if (!ok || rename(tmp.c_str(), path.c_str()) != 0) remove(tmp.c_str());
+        if (ok && rename(tmp.c_str(), path.c_str()) == 0) g_pipeline_cache_saved = data.size();
+        else remove(tmp.c_str());
     }
 }
 static BackgroundCheckpoint& pipeline_saver() {
