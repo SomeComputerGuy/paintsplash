@@ -426,7 +426,7 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
         Lines now = lines_;
         std::erase_if(now, [](const auto& l) { return l.first == kPart; });
         if (fs::exists(unfinished(made), e)) forget_unfinished(made);
-        else if (fs::exists(made, e)) note_copy(now, kind, made);
+        else if (kind == name(Kind::Game) && fs::exists(made, e)) note_copy(now, kind, made);
         if (!fs::exists(unfinished(made), e) && fs::exists(fs::path(made).parent_path(), e)) store(std::move(now));
     }
     for (const Kind kind : {Kind::Game, Kind::Save, Kind::States}) {
