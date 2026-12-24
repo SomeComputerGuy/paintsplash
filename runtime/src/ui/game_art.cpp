@@ -142,11 +142,12 @@ bool load_space(const fs::path& dir, GameArt& a) {
     return true;
 }
 
-void build(const std::string& game, const fs::path& dir) {
+bool build(const std::string& game, const fs::path& dir) {
     const std::string out = dir.string();
-    ui_icons::extract(game, out, wanted());
-    for (const char* f : kFonts) ui_icons::extract_font(game, out, f);
-    menu_bg::build_art(game, out);
+    std::error_code e;
+    bool ok = ui_icons::extract(game, out, wanted()) == (int)wanted().size();
+    for (const char* f : kFonts) ok = (ui_icons::extract_font(game, out, f) || !fs::exists(game + "/content/fonts/" + f + ".bffnt.lz", e)) && ok;
+    return menu_bg::build_art(game, out) && ok;
 }
 
 Color colour(const float c[3]) {
@@ -268,8 +269,7 @@ std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std:
     if (whole(dir / "done") != key) {
         fs::remove_all(dir, e);
         fs::create_directories(dir, e);
-        build(game, dir);
-        std::ofstream(dir / "done", std::ios::binary) << key;
+        if (build(game, dir)) std::ofstream(dir / "done", std::ios::binary) << key;
     }
     auto a = std::make_shared<GameArt>();
     int box[4];
@@ -282,8 +282,7 @@ std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std:
     if (!load_space(dir, *a)) a->space = a->space_mask = nullptr;
     if (!cast) return a;
     if (const std::string key = cast_key(game); whole(dir / "cast") != key) {
-        menu_bg::build(game, dir.string(), menu_bg::W, menu_bg::H);
-        std::ofstream(dir / "cast", std::ios::binary) << key;
+        if (menu_bg::build(game, dir.string(), menu_bg::W, menu_bg::H)) std::ofstream(dir / "cast", std::ios::binary) << key;
     }
     for (int i = 0; i < kCast; i++) {
         std::vector<GameArt::Figure> poses;
