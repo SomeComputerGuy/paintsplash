@@ -95,15 +95,6 @@ std::string day(int64_t at) {
 void load(const fs::path& data, const std::vector<fs::path>& closed) {
     g_data = data;
     all().load(data / "folders", data, closed, !portable().empty());
-    const fs::path before = data / "game-folder";
-    std::error_code e;
-    if (!fs::exists(before, e)) return;
-    std::string game;
-    {
-        std::ifstream in(before);
-        std::getline(in, game);
-    }
-    if (game.empty() || all().set(Kind::Game, game)) fs::remove(before, e);
 }
 
 bool lock() {

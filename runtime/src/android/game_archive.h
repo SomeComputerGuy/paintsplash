@@ -15,5 +15,4 @@ inline uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 bool yaz0(const Bytes& in, Bytes& out);
 // each named file of a SARC archive: (name, data, size); false if b isn't a SARC
 bool sarc_each(const Bytes& b, const std::function<void(const char* name, const uint8_t* data, size_t size)>& fn);
-// a file of a SARC archive by name
 }  // namespace game_archive
