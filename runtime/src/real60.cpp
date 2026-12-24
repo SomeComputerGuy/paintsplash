@@ -305,13 +305,14 @@ bool Pace::step(float ticks, int counted) {
 
 int whole_steps(float ticks, int limit) {
     static float rest = 0;
-    constexpr float kSteady = 0.15f;
+    constexpr float kSteady = 0.15f, kForget = 0.98f;
     int step = std::max((int)std::lround(ticks), 1);
     if (step > limit) {
         rest = 0;
         return step;
     }
     const float off = ticks - step;
+    if (std::fabs(off) < kSteady) rest *= kForget;
     if (std::fabs(off) >= kSteady) step = std::max((int)std::floor(ticks + rest + 0.5f), 1);
     else if (rest + off >= 1) step++;
     else if (rest + off <= -1 && step > 1) step--;
