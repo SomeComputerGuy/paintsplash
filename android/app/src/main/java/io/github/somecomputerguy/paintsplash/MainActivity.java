@@ -491,7 +491,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (offerGpuDriverAfterLoss(this::checkAndStart)) return;
         }
         File base = baseDir();
-        if (Os.getenv("PAINTSPLASH_CLEAR_SHADERS") != null) Backup.deleteTree(new File(getNoBackupFilesDir(), "shadercache"));
         java.util.concurrent.Future<SetupArt.Look> art = SetupArt.kept(this);
         String failedDriver = applyGpuDriver();
         File play = baseDir();
