@@ -63,7 +63,7 @@ struct Chunk {
     uint8_t* ptr = nullptr;
     VkDeviceSize size = 0;
 };
-constexpr VkDeviceSize kChunkSize = 32ull << 20;
+constexpr VkDeviceSize kChunkSize = 32ull << 20, kSmallFirst = 2ull << 20, kSmallNext = 8ull << 20;
 std::vector<Chunk*> g_chunk_free, g_chunk_used;
 Chunk* g_chunk_cur = nullptr;
 VkDeviceSize g_chunk_pos = 0;
@@ -102,14 +102,18 @@ std::vector<VkDescriptorPool> g_pool_free, g_pool_used;
 VkDescriptorPool g_pool_cur = VK_NULL_HANDLE;
 }  // namespace
 
+static VkDeviceSize chunk_size() { return !low_memory() ? kChunkSize : g_chunk_used.empty() ? kSmallFirst : kSmallNext; }
+
 static void trim_upload_chunks() {
-    constexpr size_t kKeep = 4;
+    const VkDeviceSize usual = low_memory() ? kSmallNext : kChunkSize, keep = 4 * usual;
     if (R.frame % 300) return;
     std::sort(g_chunk_free.begin(), g_chunk_free.end(), [](const Chunk* a, const Chunk* b) { return a->size < b->size; });
     size_t freed = 0;
-    VkDeviceSize bytes = 0;
-    while (!g_chunk_free.empty() && (g_chunk_free.size() > kKeep || g_chunk_free.back()->size > kChunkSize)) {
+    VkDeviceSize bytes = 0, held = 0;
+    for (const Chunk* c : g_chunk_free) held += c->size;
+    while (!g_chunk_free.empty() && (held > keep || g_chunk_free.back()->size > usual)) {
         Chunk* c = g_chunk_free.back();
+        held -= c->size;
         g_chunk_free.pop_back();
         bytes += c->size;
         vmaDestroyBuffer(R.vma, c->buf, c->alloc);
@@ -124,14 +128,15 @@ Upload upload_alloc(VkDeviceSize size, VkDeviceSize align) {
     VkDeviceSize start = g_chunk_cur ? (g_chunk_pos + align - 1) & ~(align - 1) : 0;
     if (!g_chunk_cur || start + size > g_chunk_cur->size) {
         if (g_chunk_cur) g_chunk_used.push_back(g_chunk_cur);
-        VkDeviceSize want = std::max(kChunkSize, size);
+        VkDeviceSize want = std::max(chunk_size(), size);
         g_chunk_cur = nullptr;
+        size_t best = g_chunk_free.size();
         for (size_t i = 0; i < g_chunk_free.size(); i++)
-            if (g_chunk_free[i]->size >= want) {
-                g_chunk_cur = g_chunk_free[i];
-                g_chunk_free.erase(g_chunk_free.begin() + i);
-                break;
-            }
+            if (g_chunk_free[i]->size >= want && (best == g_chunk_free.size() || g_chunk_free[i]->size < g_chunk_free[best]->size)) best = i;
+        if (best < g_chunk_free.size()) {
+            g_chunk_cur = g_chunk_free[best];
+            g_chunk_free.erase(g_chunk_free.begin() + best);
+        }
         if (!g_chunk_cur) g_chunk_cur = new_chunk(want);
         start = 0;
     }
