@@ -22,6 +22,7 @@
 #include "runtime.h"
 #include "game_clock.h"
 #include "scheduler_tick.h"
+#include "short_wait.h"
 #include "native_quiescence_audit.h"
 #include "savestate.h"
 #include "state_metadata_validation.h"
@@ -136,7 +137,7 @@ struct HostThread {
     std::atomic<int> wst{0};   // kRunning, kParked or kRequester
     uint8_t wait_kind = 0;     // WaitKind of the park
     uint32_t wait_obj = 0;     // guest address of the object waited on
-    bool woken = false;        // wakeup token of OSWaitEvent / OSSleepThread (guarded by the object's mutex)
+    std::atomic<bool> woken{false};  // wakeup token of OSWaitEvent / OSSleepThread (guarded by the object's mutex)
     // loading a save state: park at this function entry (thread saved there, see try_entry_park)
     bool has_target = false;
     uint32_t tgt_fn = 0, tgt_r1 = 0, tgt_lr = 0;
@@ -154,6 +155,7 @@ struct HostThread {
     bool resuming = false;                        // entering the chain (ppc_entry)
     uint32_t forward_to = 0;                      // after the chain: the function to enter (not one on the way)
     bool rejoin = false;                          // re-entering its saved wait: registered there already
+    threads::ShortWaits quick;
     uint8_t stage = 0;
     bool pending_exit = false;
 };
@@ -1624,7 +1626,7 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
     if (t && t->rejoin) {
         t->rejoin = false;
         WaiterGuard wg(ev->cv_waiters);
-        if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline)) return true;
+        if (park_wait(lk, ev->cv, [&] { return t->woken.load(); }, W_EVENT, addr, deadline, simulation_deadline)) return true;
         std::erase(ev->waiters, t);
         return false;
     }
@@ -1640,9 +1642,27 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
     }
     t->woken = false;
     ev->waiters.push_back(t);
+    const uint32_t place = t->cpu.lr;
+    const auto began = std::chrono::steady_clock::now();
+    if (!deadline && t->holds_core && t->quick.likely(place)) {
+        lk.unlock();
+        bool woken;
+        {
+            woken = threads::spin_until(t->woken, began + threads::ShortWaits::kLimit,
+                                        [&] { return __atomic_load_n(&t->cpu.preempt, __ATOMIC_RELAXED) != 0; });
+        }
+        if (woken) {
+            t->quick.note(place, true);
+            return true;
+        }
+        lk.lock();
+    }
     {
         WaiterGuard wg(ev->cv_waiters);
-        if (park_wait(lk, ev->cv, [&] { return t->woken; }, W_EVENT, addr, deadline, simulation_deadline)) return true;
+        if (park_wait(lk, ev->cv, [&] { return t->woken.load(); }, W_EVENT, addr, deadline, simulation_deadline)) {
+            if (!deadline) t->quick.note(place, std::chrono::steady_clock::now() - began < threads::ShortWaits::kLimit);
+            return true;
+        }
     }
     for (auto it = ev->waiters.begin(); it != ev->waiters.end(); ++it)  // timed out
         if (*it == t) { ev->waiters.erase(it); break; }
@@ -1812,7 +1832,7 @@ HLE(coreinit, OSSleepThread) {
         t->woken = false;
         q->waiters.push_back(t);
     }
-    park_wait(lk, q->cv, [&] { return t->woken; }, W_SLEEPQ, arg(c, 0));
+    park_wait(lk, q->cv, [&] { return t->woken.load(); }, W_SLEEPQ, arg(c, 0));
 }
 void os_wakeup_thread_queue(uint32_t queue) {
     HSleep* q = g_sleepq.get(queue);
