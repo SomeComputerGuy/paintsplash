@@ -1347,7 +1347,7 @@ final class OptionsMenu extends Dialog {
         int[] shown = MenuRules.outputs(a.renderLines(), full);
         String[] names = new String[shown.length];
         for (int i = 0; i < shown.length; i++) {
-            names[i] = shown[i] == 0 ? a.getString(R.string.res_auto) : shown[i] + "p";
+            names[i] = shown[i] == 0 ? a.getString(R.string.res_auto) + " (" + full + "p)" : shown[i] + "p";
             if (shown[i] == a.outputLines(full)) cur = i;
         }
         choice(R.string.opt_output, R.string.opt_output_hint, names, cur, i -> a.setOutput(shown[i]));
