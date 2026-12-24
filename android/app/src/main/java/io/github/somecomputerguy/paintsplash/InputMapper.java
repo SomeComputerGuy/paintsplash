@@ -186,7 +186,7 @@ final class InputMapper {
     String marks(InputDevice d) {
         if (d == null) return "";
         StringBuilder b = new StringBuilder();
-        for (int code : map) b.append(b.length() == 0 ? "" : ",").append(shortMark(code, isSony(d), isNintendo(d)));
+        for (int i = 0; i < map.length; i++) b.append(i == 0 ? "" : ",").append(shortMark(map[i], isSony(d), isNintendo(d)));
         return b.toString();
     }
 
