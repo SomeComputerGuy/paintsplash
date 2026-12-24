@@ -100,7 +100,10 @@ void main() {
   w = a > 0.0 && b > 0.0 ? min(a, b) : max(a, b);
   hop += max(1, hop / 3);
  }
- result = vec4(open ? w : w > 0.0 ? min(w, own * 0.99) : own * 0.99, 0.0, 0.0, 1.0);
+ bool figure = false;
+ for (int k = 0; k < 4; k++) figure = figure || any(greaterThan(textureGather(idImg, vec2(2 * c + 2 * ivec2(k & 1, k >> 1)) / vec2(textureSize(idImg, 0)), 1), vec4(0.75)));
+ w = open ? w : w > 0.0 ? min(w, own * 0.99) : own * 0.99;
+ result = vec4(figure ? -w : w, 0.0, 0.0, 1.0);
 }
 )glsl";
 
@@ -110,7 +113,7 @@ layout(location=0) out vec4 result;
 void main() {
  ivec2 hi = textureSize(nearImg, 0) - 1, b = ivec2(gl_FragCoord.xy) * 8;
  float w = 0.0;
- for (int k = 0; k < 64; k++) w = max(w, texelFetch(nearImg, min(b + ivec2(k & 7, k >> 3), hi), 0).r);
+ for (int k = 0; k < 64; k++) w = max(w, abs(texelFetch(nearImg, min(b + ivec2(k & 7, k >> 3), hi), 0).r));
  result = vec4(w, 0.0, 0.0, 1.0);
 }
 )glsl";
@@ -137,17 +140,15 @@ void main() {
 }
 )glsl";
 
-#define RP_TAKEN R"glsl(
-bool taken(vec2 q) {
- if (any(greaterThan(textureGather(idImg, q, 1), vec4(0.0)))) return true;
- vec2 px = 1.0 / vec2(textureSize(idImg, 0));
- ivec2 c = ivec2(q * vec2(textureSize(idImg, 0))), hi = textureSize(idImg, 0) - 1;
- vec2 at = (vec2(c) + 0.5) * px;
- if (all(lessThan(max(textureGather(idImg, at - 0.5 * px, 1), textureGather(idImg, at + 0.5 * px, 1)), vec4(0.75)))) return false;
+#define RP_BESIDE R"glsl(
+bool beside_figure(ivec2 c, float own) {
+ if (texelFetch(nearImg, c / 2, 0).r > 0.0) return false;
+ ivec2 hi = textureSize(idImg, 0) - 1;
  float d = texelFetch(depthImg, c, 0).r;
  for (int k = 0; k < 9; k++) {
   ivec2 n = clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), hi);
-  if (texelFetch(idImg, n, 0).g > 0.75 && texelFetch(depthImg, n, 0).r < d) return true;
+  vec2 id = texelFetch(idImg, n, 0).rg;
+  if (id.g > 0.75 && abs(id.r - own) > 0.002 && texelFetch(depthImg, n, 0).r < d) return true;
  }
  return false;
 }
@@ -168,22 +169,32 @@ bool near_one(vec2 q) {
 void main() {
  result = textureLod(sceneImg, uv, 0.0);
  if (!near_one(uv)) return;
+ bool figure = textureLod(nearImg, uv, 0.0).r < 0.0;
+ vec4 open = vec4(0.0);
+ for (int k = 0; k < 4 && !figure; k++) {
+  ivec2 c = min(2 * ivec2(gl_FragCoord.xy) + ivec2(k & 1, k >> 1), textureSize(idImg, 0) - 1);
+  if (texelFetch(idImg, c, 0).g == 0.0) open += vec4(texelFetch(sceneImg, c, 0).rgb, 1.0);
+ }
+ if (open.a > 0.0) { result = vec4(open.rgb / open.a, 1.0); return; }
  float hop = max(1.0, float(textureSize(sceneImg, 0).y) / 720.0);
+ float reach = abs(textureLod(nearImg, uv, 0.0).r) * 1.04;
  vec4 sum = vec4(0.0);
  for (int w = 0; w < 4 && (w < 2 || sum.a == 0.0); w++) {
   vec2 way = w < 2 ? vec2(float(2 * w - 1), 0.0) : vec2(0.0, float(2 * w - 5));
   for (float k = 2.0; k < 42.0; k *= 1.3) {
    vec2 at = uv + k * hop * way * px;
    if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) break;
-   if (textureLod(idImg, at, 0.0).g > 0.0) continue;
-   at += way * 2.0 * px;
-   if (near_one(at)) continue;
+   if (textureLod(idImg, at, 0.0).g > 0.0 || abs(textureLod(nearImg, at, 0.0).r) > reach) continue;
+   if (textureLod(nearImg, at, 0.0).r < 0.0) {
+    at += way * 2.0 * px;
+    if (near_one(at)) continue;
+   }
    vec4 from = vec4(textureLod(sceneImg, at, 0.0).rgb, 1.0);
    for (float n = -2.0; n < 3.0; n++) {
     vec2 b = at + (n * way.yx + way) * hop * px;
-    if (textureLod(idImg, b, 0.0).g == 0.0) from += vec4(textureLod(sceneImg, b, 0.0).rgb, 1.0);
+    if (textureLod(idImg, b, 0.0).g == 0.0 && (n == 0.0 || textureLod(nearImg, b, 0.0).r > 0.0)) from += vec4(textureLod(sceneImg, b, 0.0).rgb, 1.0);
    }
-   float far = 1.0 / (max(textureLod(nearImg, at, 0.0).r, 1e-4) * 40.0);
+   float far = 1.0 / (max(abs(textureLod(nearImg, at, 0.0).r), 1e-4) * 40.0);
    sum += vec4(from.rgb / from.a, 1.0) * pow(far, 12.0) / (k * k);
    break;
   }
@@ -215,7 +226,7 @@ vec2 moved(vec2 q, float w) {
  vec3 g = p.r0.xyz * P.x + p.r1.xyz * P.y + cross(p.r0.xyz, p.r1.xyz) * P.z;
  return g.z > -1e-3 ? q : vec2(g.x / p.t.x, -g.y / p.t.y) / -g.z * 0.5 + 0.5;
 }
-float near(vec2 q) { return textureLod(nearImg, q, 0.0).r; }
+float near(vec2 q) { return abs(textureLod(nearImg, q, 0.0).r); }
 vec2 source(vec2 to, out float w) {
  vec2 size = vec2(textureSize(sceneImg, 0));
  float was = textureLod(tileImg, to, 0.0).r;
@@ -268,12 +279,14 @@ const char* kGenBehind = R"glsl(#version 450
 layout(set=0,binding=5) uniform sampler2D idImg;
 layout(set=0,binding=6) uniform sampler2D depthImg;
 layout(set=0,binding=7) uniform sampler2D freeImg;
-)glsl" RP_TAKEN R"glsl(
+)glsl" RP_BESIDE R"glsl(
 vec3 still(vec2 tv) { return enc(textureLod(sceneImg, tv, 0.0).rgb, srgb); }
 vec3 scene(vec2 tv) {
  float w;
  vec2 q = source(tv, w);
- return enc(taken(q) ? textureLod(freeImg, q, 0.0).rgb : look(sceneImg, q, how), srgb);
+ ivec2 hi = textureSize(idImg, 0) - 1, c = clamp(ivec2(q * vec2(hi + 1)), ivec2(0), hi);
+ if (texelFetch(idImg, c, 0).g > 0.0 || beside_figure(c, 0.0)) return enc(textureLod(freeImg, q, 0.0).rgb, srgb);
+ return enc(any(greaterThan(textureGather(idImg, q, 1), vec4(0.0))) ? texelFetch(sceneImg, c, 0).rgb : look(sceneImg, q, how), srgb);
 }
 )glsl" RP_SHOW;
 
@@ -289,6 +302,7 @@ layout(location=0) in vec4 was;
 layout(location=1) in vec4 stay;
 layout(location=0) out vec4 result;
 layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; vec4 view; vec4 how; } p;
+)glsl" RP_BESIDE R"glsl(
 float rim = 0.5, front = 0.0;
 vec4 own(vec2 at, out float others) {
  others = 0.0;
@@ -298,7 +312,10 @@ vec4 own(vec2 at, out float others) {
  for (int k = 0; k < 4; k++) {
   ivec2 c = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hi);
   float id = texelFetch(idImg, c, 0).r;
-  if (abs(id - p.how.y) < 0.002) sum += vec4(texelFetch(sceneImg, c, 0).rgb, 1.0) * s[k];
+  if (abs(id - p.how.y) < 0.002) {
+   if (beside_figure(c, p.how.y)) others += s[k];
+   else sum += vec4(texelFetch(sceneImg, c, 0).rgb, 1.0) * s[k];
+  }
   else if (texelFetch(depthImg, c, 0).r < front) others += s[k];
   else if (p.how.w > 0.75) {
    vec4 a = textureGather(idImg, vec2(c) / size, 0), d = textureGather(idImg, vec2(c + 1) / size, 0);
@@ -313,7 +330,7 @@ vec4 own(vec2 at, out float others) {
  }
  return sum;
 }
-bvec4 mine(vec2 at) { return lessThan(abs(textureGather(idImg, at, 0) - p.how.y), vec4(0.002)); }
+bvec4 mine(vec2 at) { return lessThan(abs(textureGather(idImg, at, 0) - p.how.y), vec4(p.how.w < 0.75 && textureLod(nearImg, at, 0.0).r < 0.0 ? 0.0 : 0.002)); }
 vec4 whole_at(vec2 at) { return all(mine(at)) ? vec4(textureLod(sceneImg, at, 0.0).rgb, 1.0) : vec4(0.0); }
 void main() {
  vec2 tv = (gl_FragCoord.xy / vec2(textureSize(comp, 0)) - p.rect.xy) / p.rect.zw;
@@ -329,7 +346,7 @@ void main() {
  if (id.r == 0.0) {
   if (textureLod(depthImg, there, 0.0).r < z - 1e-6) discard;
  } else if (abs(id.r - p.how.y) > 0.002) {
-  float still = textureLod(nearImg, there, 0.0).r, other = 1.0 / stay.w + (z - textureLod(depthImg, there, 0.0).r) / p.how.z;
+  float still = abs(textureLod(nearImg, there, 0.0).r), other = 1.0 / stay.w + (z - textureLod(depthImg, there, 0.0).r) / p.how.z;
   if (still * (stay.w - 0.25) > 1.0 && still < 0.985 * other) discard;
   bool deep = max(id.g, p.how.w) < 0.75;
   for (int k = 0; k < 4 && deep; k++) {
@@ -337,7 +354,7 @@ void main() {
    vec2 i = textureLod(idImg, q, 0.0).rg;
    deep = i.r > 0.0 && i.g < 0.75 && abs(i.r - p.how.y) > 0.002 && textureLod(depthImg, q, 0.0).r < z - 5e-5;
   }
-  if (deep) discard;
+  if (deep && p.how.w < 0.1) discard;
  }
  if (thin) at = there;
  float others = 0.0, none;
