@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "frame_log.h"
 #include "gx2.h"
 #include "gx2_cmd.h"
 #include "gx2_regs.h"
@@ -721,6 +722,7 @@ static bool wait_for_flips(Reached reached, uint64_t until, bool guest) {
     }
 }
 static void wait_for_scan_buffer(uint32_t flips) {
+    const frame_log::Timed timed(frame_log::g_scan);
     wait_for_flips([flips] { return (uint32)(g_flip_count + g_count_offset) >= flips; }, UINT64_MAX, false);
 }
 static uint32 g_scan_buffers[2] = {};
@@ -942,6 +944,7 @@ HLE(gx2, GX2Flush) { emit_host(OP_FLUSH, {}); }
 // GX2DrawDone calls and the time the game spent in them, for the periodic frame report
 static std::atomic<uint64_t> g_drawdone_calls{0}, g_drawdone_us{0};
 HLE(gx2, GX2DrawDone) {
+    const frame_log::Timed timed(frame_log::g_draw_done);
     BlockingScope b;
     auto t0 = std::chrono::steady_clock::now();
     emit_host(OP_DRAW_DONE, {});
@@ -1070,6 +1073,7 @@ HLE(gx2, GX2SetSwapInterval) {
     g_swap_interval = std::max<uint32>(arg(c, 0), 1);
 }
 HLE(gx2, GX2WaitForVsync) {
+    const frame_log::Timed timed(frame_log::g_vsync);
     if (gx2::uncapped()) {
         BlockingScope b;
         render_sync();

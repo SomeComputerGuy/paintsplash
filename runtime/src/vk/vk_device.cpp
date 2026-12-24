@@ -1,5 +1,6 @@
 // Vulkan renderer: device, submission, transient memory, image layouts, presentation into the
 // Android window, clears, copies and debug image dumps.
+#include "frame_log.h"
 #include "vk.h"
 
 #if defined(__aarch64__) && defined(__ANDROID__)
@@ -2165,7 +2166,7 @@ struct FgJob {
     uint64_t frame = 0;
 };
 std::atomic<uint64_t> g_frames_completed{0}, g_frames_submitted{0};
-std::atomic<int64_t> g_frame_done_ns[16];
+std::atomic<int64_t> g_frame_done_ns[16], g_frame_sent_ns[16];
 int64_t ns_of(Clock::time_point t) { return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count(); }
 std::mutex g_fgq_mutex;
 std::condition_variable g_fgq_cv;
@@ -3420,6 +3421,7 @@ void frame_waiter_thread() {
         }
         vkResetFences(R.device, 1, &f);
         g_frame_done_ns[g_frames_completed.load() % 16] = ns_of(Clock::now());
+        frame_log::g_finished += ns_of(Clock::now()) - g_frame_sent_ns[g_frames_completed.load() % 16].load();
         count_frame(g_frames_completed);
         std::lock_guard<std::mutex> lk(g_fw_mutex);
         g_fw_free.push_back(f);
@@ -3657,6 +3659,7 @@ void swap() {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);
     }
+    g_frame_sent_ns[g_frames_submitted.load() % 16] = ns_of(Clock::now());
     signal_frame_end();
     {
         std::lock_guard<std::mutex> wl(g_window_mutex);
@@ -3686,6 +3689,7 @@ void swap() {
             LOG("[gfx] last %.0f frames: GX2 record %.1f ms/frame, stream %.1f KiB/frame, %.1f submits/frame", frames,
                 ns / frames / 1e6, bytes / frames / 1024.0, streams / frames);
         report_stats(frames);
+        frame_log::report(frames);
     }
     // keep the driver's compiled pipelines across launches (the app can be killed at any time)
     static size_t savedPipelines = 0;

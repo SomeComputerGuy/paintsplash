@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "frame_log.h"
 #include "platform.h"
 #include "runtime.h"
 #include "game_clock.h"
@@ -1685,11 +1686,13 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
                                         [&] { return __atomic_load_n(&t->cpu.preempt, __ATOMIC_RELAXED) != 0; });
         }
         if (woken) {
+            frame_log::g_spins++;
             t->quick.note(place, true);
             return true;
         }
         lk.lock();
     }
+    frame_log::g_sleeps++;
     {
         WaiterGuard wg(ev->cv_waiters);
         if (park_wait(lk, ev->cv, [&] { return t->woken.load(); }, W_EVENT, addr, deadline, simulation_deadline)) {

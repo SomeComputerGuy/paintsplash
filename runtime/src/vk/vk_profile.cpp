@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "frame_log.h"
 #include "runtime.h"
 #include "vk.h"
 
@@ -75,7 +76,7 @@ bool on() {
 }
 
 // timestamps at the command buffers' start and end: for the profile, dynamic resolution or the benchmark
-bool timing() { return on() || (g_timestamps && dynamic_resolution_on()); }
+bool timing() { return on() || (g_timestamps && (dynamic_resolution_on() || platform::detailed_log())); }
 // queries per pool: the profile's passes, or only the two
 uint32_t pool_queries() { return g_on ? kQueries : 2; }
 
@@ -116,6 +117,7 @@ void collect(const std::shared_ptr<CmdProf>& p) {
         uint64_t first = at(p->cmdBegin), last = at(p->used - 1);
         if (last > first) {
             g_busy_ns += (last - first) * g_period;
+            frame_log::g_gpu += (int64_t)((last - std::min(last, std::max(first, g_last_end))) * g_period);
             // dynamic resolution: only time no earlier command buffer covered (the next one's start
             // timestamp can come while the GPU still works on the previous one: the sum went past 100%)
             dynres_gpu_interval(first * g_period, last * g_period);
