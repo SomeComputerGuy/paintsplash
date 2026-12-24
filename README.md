@@ -267,9 +267,6 @@ Signing needs a key: set `PAINTSPLASH_KEYSTORE`, `PAINTSPLASH_KEYSTORE_PASSWORD`
 For a device with an x86_64 processor, run `ANDROID_ABI=x86_64 bash tools/android/build-llvm.sh`
 and add `-PpaintsplashAbi=x86_64` to the Gradle command. That APK has no Turnip driver.
 
-How the recompilation works: [docs/how-it-works.md](docs/how-it-works.md). It describes the
-desktop build first; the Android differences are at the end.
-
 ## Credits
 
 Paint Splash is licensed under the Mozilla Public License 2.0 (see `LICENSE`). It builds on:
@@ -280,7 +277,7 @@ Paint Splash is licensed under the Mozilla Public License 2.0 (see `LICENSE`). I
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver, built from commit 7f2a03c1b5 by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT): two tell it how newer Qualcomm chips store the picture, one stops an error the graphics chip reports for every picture on Adreno 7xx. Its notices are in `runtime/third_party/mesa-turnip/LICENSE`.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
-- Libraries: [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), LZMA SDK (public domain) and [metal-cpp](https://developer.apple.com/metal/cpp/) (Apache-2.0) in `runtime/third_party/`; glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM are downloaded by the build.
+- Libraries: [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and LZMA SDK (public domain) in `runtime/third_party/`; glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM are downloaded by the build.
 
 The app shows the full license texts under About and licenses.
 
