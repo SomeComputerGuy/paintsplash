@@ -310,7 +310,50 @@ final class GameDialog extends Dialog {
         Window w = getWindow();
         w.setBackgroundDrawable(new ColorDrawable(0x99203448));
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        root = build();
+        setContentView(root);
+        MainActivity.checkButtons("dialog " + title, root);
+        preselect(body, rows);
+        WindowInsetsController ic = w.getInsetsController();
+        if (ic != null) {
+            ic.hide(WindowInsets.Type.systemBars());
+            ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
+    }
 
+    private FrameLayout root;
+    private LinearLayout body;
+    private final List<View> rows = new ArrayList<>();
+    private View infoView;
+    private boolean themed;
+
+    void lookArrived(boolean fade) {
+        if (root == null || !isShowing() || within != null || themed || !gameArt()) return;
+        View focus = getCurrentFocus(), before = new View(getContext());
+        int button = buttonViews.indexOf(focus), row = rows.indexOf(focus), at = scroll == null ? 0 : scroll.getScrollY();
+        boolean words = focus != null && focus == scroll, about = focus != null && focus == infoView;
+        ViewGroup window = (ViewGroup) root.getParent();
+        if (fade) {
+            android.graphics.Picture old = new android.graphics.Picture();
+            root.draw(old.beginRecording(root.getWidth(), root.getHeight()));
+            old.endRecording();
+            before.setBackground(new android.graphics.drawable.PictureDrawable(old));
+            window.addView(before);
+        }
+        window.removeView(root);
+        root = build();
+        window.addView(root);
+        View next = button >= 0 ? buttonViews.get(button) : row >= 0 ? rows.get(row) : words ? scroll : about ? infoView : focus;
+        if (next != null) next.requestFocus();
+        ScrollView s = scroll;
+        if (s != null) s.post(() -> s.scrollTo(0, at));
+        if (fade) SetupArt.fadeIn(root, () -> before.animate().alpha(0).setDuration(150).withEndAction(() -> window.removeView(before)));
+    }
+
+    private FrameLayout build() {
+        if (content != null && content.getParent() != null) ((ViewGroup) content.getParent()).removeView(content);
+        buttonViews.clear();
+        rows.clear();
         Context c = getContext();
         boolean bare = message == null && content == null && toggles.isEmpty();
         FrameLayout root = new FrameLayout(c);
@@ -348,7 +391,7 @@ final class GameDialog extends Dialog {
             root.addView(slot, slp);
         } else root.addView(card, clp);
 
-        boolean game = within == null && gameArt();
+        boolean game = themed = within == null && gameArt();
         TextView m = null;
         if (message != null) {
             if (game) {
@@ -414,6 +457,7 @@ final class GameDialog extends Dialog {
                 } else head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
                 if (info != null) {
                     android.widget.ImageView i = new android.widget.ImageView(c);
+                    infoView = i;
                     i.setImageResource(R.drawable.setup_info);
                     i.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                     i.setFocusable(true);
@@ -433,7 +477,7 @@ final class GameDialog extends Dialog {
         }
 
         // message and content scroll together when they don't fit; the toggles and the buttons stay in view below
-        LinearLayout body = new LinearLayout(c);
+        body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         if (m != null && !inline) body.addView(m, new LinearLayout.LayoutParams(-1, -2));
         if (content != null) body.addView(content, new LinearLayout.LayoutParams(-1, -2));
@@ -459,7 +503,6 @@ final class GameDialog extends Dialog {
             scroll.setClipToPadding(true);
         }
         scroll.addView(body);
-        List<View> rows = new ArrayList<>();
         // (more than a few: they scroll with the message, else they and the buttons would not fit a phone held
         // sideways, the GamePad device's menu)
         boolean scrollToggles = toggles.size() > 3;
@@ -515,7 +558,7 @@ final class GameDialog extends Dialog {
                     v.outlines = GameUi.valueEdge(i == primaryIndex() && !drawRed.contains(i));
                 }
                 v.setMaxLines(1);
-                v.fit = 0.5f;
+                if (game || within != null) v.fit = 0.5f;
                 v.setPadding(v.getPaddingLeft(), 0, v.getPaddingRight(), 0);
                 if (game) v.setPadding(Math.round(buttonH() * 0.6f), 0, Math.round(buttonH() * 0.6f), 0);
                 v.setMinWidth(px(130));
@@ -567,14 +610,7 @@ final class GameDialog extends Dialog {
                     || figure.getMeasuredHeight() > ((View) figure.getParent()).getMeasuredHeight()) figure.setVisibility(View.GONE);
         }
         if (game && buttonRows != null && scrolls) moreRoom(root, card, clp, buttonRows, body, m, maxW, screenW, screenH);
-        setContentView(root);
-        MainActivity.checkButtons("dialog " + title, root);
-        preselect(body, rows);
-        WindowInsetsController ic = w.getInsetsController();
-        if (ic != null) {
-            ic.hide(WindowInsets.Type.systemBars());
-            ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        }
+        return root;
     }
 
     private static final int READER_GAP = 16, READER_EMS = 14, LEAST_LINES = 4;

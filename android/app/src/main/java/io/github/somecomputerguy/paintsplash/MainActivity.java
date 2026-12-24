@@ -2957,6 +2957,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             SetupArt.fadeIn(page, () -> window.removeView(before));
         });
         if (focused) workCancel.post(workCancel::requestFocus);
+        for (android.app.Dialog d : openDialogs) if (d instanceof GameDialog) ((GameDialog) d).lookArrived(fade);
     }
 
     void showWorkScreen(int kind) { showWorkScreen(kind, this::setContentView); }
