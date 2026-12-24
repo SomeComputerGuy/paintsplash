@@ -283,7 +283,8 @@
     <string name="perf_show">Afficher la superposition</string>
     <string name="preset_custom">Personnalisé</string>
     <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
-    <string name="state_saved">%1$s : enregistré</string>
+    <string name="state_saving">Enregistrement de l\'état...</string>
+    <string name="state_saved">État enregistré</string>
     <string name="state_loaded">%1$s : chargé</string>
     <string name="state_no_memory">%1$s : non enregistré, mémoire libre insuffisante. Fermez d\'autres applications et réessayez.</string>
     <string name="state_not_saved">%1$s : non enregistré, le jeu était occupé. Réessayez dans un instant.</string>

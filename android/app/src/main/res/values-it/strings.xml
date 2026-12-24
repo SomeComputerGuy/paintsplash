@@ -283,7 +283,8 @@
     <string name="perf_show">Mostra l\'overlay</string>
     <string name="preset_custom">Personalizzato</string>
     <string name="state_overwrite">Sostituire lo stato %1$d?</string>
-    <string name="state_saved">%1$s: salvato</string>
+    <string name="state_saving">Salvataggio dello stato...</string>
+    <string name="state_saved">Stato salvato</string>
     <string name="state_loaded">%1$s: caricato</string>
     <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altre app e riprova.</string>
     <string name="state_not_saved">%1$s: non salvato, il gioco era occupato. Riprova tra un attimo.</string>

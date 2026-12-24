@@ -269,7 +269,8 @@
     <string name="perf_show">Показывать оверлей</string>
     <string name="preset_custom">Свои</string>
     <string name="state_overwrite">Заменить сохранение %1$d?</string>
-    <string name="state_saved">%1$s: сохранено</string>
+    <string name="state_saving">Сохранение состояния...</string>
+    <string name="state_saved">Состояние сохранено</string>
     <string name="state_loaded">%1$s: загружено</string>
     <string name="state_no_memory">%1$s: не сохранено, мало свободной памяти. Закройте другие приложения и повторите.</string>
     <string name="state_not_saved">%1$s: не сохранено, игра была занята. Повторите чуть позже.</string>

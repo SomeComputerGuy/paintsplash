@@ -1229,8 +1229,7 @@ final class OptionsMenu extends Dialog {
                 pausedGame = false;
                 a.releaseMenuPause();
             }
-            Native.loadState(n);
-            a.showStateResult();
+            a.loadState(n);
             dismiss();
         });
         r.addView(load, new LinearLayout.LayoutParams(blp));

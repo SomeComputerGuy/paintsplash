@@ -1315,9 +1315,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 for (int i = 0; i < slots.length; i++) slots[i] = Native.saveSlotInfo(i + 1);
                 int slot = startSlot(prefs, slots, progress, save);
                 if (slot > 0) {
-                    Native.loadState(slot);
+                    loadState(slot);
                     android.widget.Toast.makeText(MainActivity.this, R.string.start_last_loading, android.widget.Toast.LENGTH_SHORT).show();
-                    showStateResult();
                     h.postDelayed(MainActivity.this::continued, 20000);
                     return;
                 }
@@ -2875,8 +2874,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ save states
     // 5 slots (runtime/src/savestate.cpp): the whole running game, kept in files/states
     void saveState(int slot) {
-        Native.saveState(slot);
-        showStateResult();
+        final GameDialog saving = new GameDialog(this).title(slotLabel(slot)).message(R.string.state_saving).cancelable(false);
+        saving.show();
+        whenStateDone(700, 30000, () -> Native.saveState(slot), r -> {
+            if (isFinishing() || isDestroyed()) return;
+            boolean saved = r[2] == 1;
+            GameDialog done = new GameDialog(this).message(stateResult(slot, r[2])).button(R.string.opt_ok, null);
+            if (saved) done.title(slotLabel(slot));
+            done.show();
+            saving.dismiss();
+        });
     }
 
     private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
@@ -2889,19 +2896,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // the save or load happens at the next frame boundary: show its result when it's there
-    void showStateResult() {
+    void loadState(int slot) {
+        whenStateDone(0, 15000, () -> Native.loadState(slot), r -> {
+            if (r[2] != 0) android.widget.Toast.makeText(this, stateResult(r[1], r[2]), android.widget.Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private static final int STATE_NOT_SAVED = 4;
+
+    private void whenStateDone(long atLeast, long atMost, Runnable start, java.util.function.Consumer<int[]> then) {
         final int before = Native.saveStateResult()[0];
-        final long until = android.os.SystemClock.uptimeMillis() + 15000;
+        final long begun = android.os.SystemClock.uptimeMillis();
+        start.run();
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 int[] r = Native.saveStateResult();
-                if (r[0] != before) {
-                    android.widget.Toast.makeText(MainActivity.this, stateResult(r[1], r[2]), android.widget.Toast.LENGTH_SHORT).show();
-                } else if (android.os.SystemClock.uptimeMillis() < until) {
-                    h.postDelayed(this, 200);
-                }
+                long passed = android.os.SystemClock.uptimeMillis() - begun;
+                if (r[0] == before ? passed < atMost : passed < atLeast) h.postDelayed(this, 200);
+                else then.accept(r[0] != before ? r : new int[] {before, 0, atLeast > 0 ? STATE_NOT_SAVED : 0});
             }
         }, 200);
     }

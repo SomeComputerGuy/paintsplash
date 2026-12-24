@@ -77,9 +77,9 @@ std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<Check> g_check;
 Wish g_wish = Wish::None;
 bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true;
-Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0;
+Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
-int g_axis = 0, g_tab = 0, g_result = 0;
+int g_axis = 0, g_tab = 0, g_result = 0, g_saving_slot = 0;
 
 std::string slot_name(int slot) {
     return slot == ss::kLastSlot ? text("opt_last_slot") : slot > ss::kSlots ? text("opt_auto_slot", {std::to_string(slot - ss::kSlots)}) : text("opt_slot", {std::to_string(slot)});
@@ -106,6 +106,13 @@ ui::ImagePtr slot_picture(const std::string& state) {
     return nullptr;
 }
 
+void save_state(int n) {
+    g_saving = SDL_GetTicks();
+    g_saving_slot = n;
+    ask_titled(slot_name(n), text("state_saving"), {}, nullptr);
+    ss::request_save(n);
+}
+
 Row slot(int n) {
     const ss::SlotInfo info = ss::slot_info(n);
     std::string about = !info.used ? text("opt_slot_empty") : info.area.empty() ? info.when : info.when + " · " + info.area;
@@ -116,9 +123,9 @@ Row slot(int n) {
                 if (load) {
                     ss::request_load(n);
                     g_leaving = true;
-                } else if (!used) ss::request_save(n);
+                } else if (!used) save_state(n);
                 else ask_titled(slot_name(n), text("state_overwrite", {std::to_string(n)}), {{text("opt_cancel"), Button::Cancel}, {text("opt_slot_save"), Button::Main}}, [n](int i) {
-                    if (i == 1) ss::request_save(n);
+                    if (i == 1) save_state(n);
                 });
             },
             .picture = info.used ? slot_picture(info.path) : nullptr, .first = n <= ss::kSlots, .second = loads};
@@ -422,8 +429,14 @@ int key_way(SDL_Scancode key) {
 }
 
 void watch_results() {
-    const ss::LastResult r = ss::last_result();
-    if (r.serial == g_result) return;
+    ss::LastResult r = ss::last_result();
+    if (g_saving) {
+        const Uint64 passed = SDL_GetTicks() - g_saving;
+        if (passed < (r.serial == g_result ? 30000 : 700)) return;
+        if (r.serial == g_result) r = {ss::Result::NotSaved, g_saving_slot, r.serial};
+        g_saving = 0;
+        if (r.result == ss::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
+    } else if (r.serial == g_result) return;
     g_result = r.serial;
     if (r.result == ss::Result::Loaded) return;
     if (r.result != ss::Result::Saved) {
@@ -594,6 +607,7 @@ void close(bool back_to_game) {
     }
     g_tab = g_view.tab();
     g_leaving = false;
+    g_saving = 0;
     controls_menu::reset();
     files_menu::reset();
     g_dropped.clear();

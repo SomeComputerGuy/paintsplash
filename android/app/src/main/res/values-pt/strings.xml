@@ -279,7 +279,8 @@
     <string name="perf_show">Mostrar a sobreposição</string>
     <string name="preset_custom">Personalizada</string>
     <string name="state_overwrite">Substituir o estado guardado %1$d?</string>
-    <string name="state_saved">%1$s: guardado</string>
+    <string name="state_saving">A guardar o estado...</string>
+    <string name="state_saved">Estado guardado</string>
     <string name="state_loaded">%1$s: carregado</string>
     <string name="state_no_memory">%1$s: não guardado, pouca memória livre. Fecha outras aplicações e tenta de novo.</string>
     <string name="state_not_saved">%1$s: não guardado, o jogo estava ocupado. Tenta de novo daqui a pouco.</string>

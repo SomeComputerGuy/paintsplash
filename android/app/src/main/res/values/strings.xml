@@ -270,7 +270,8 @@
     <string name="perf_show">Show the overlay</string>
     <string name="preset_custom">Custom</string>
     <string name="state_overwrite">Replace save state %1$d?</string>
-    <string name="state_saved">%1$s: saved</string>
+    <string name="state_saving">Saving state...</string>
+    <string name="state_saved">State saved</string>
     <string name="state_loaded">%1$s: loaded</string>
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other apps and try again.</string>
     <string name="state_not_saved">%1$s: not saved, the game was busy. Try again in a moment.</string>

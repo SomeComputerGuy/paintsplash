@@ -279,7 +279,8 @@
     <string name="perf_show">Weergave tonen</string>
     <string name="preset_custom">Aangepast</string>
     <string name="state_overwrite">Save state %1$d vervangen?</string>
-    <string name="state_saved">%1$s: opgeslagen</string>
+    <string name="state_saving">Save state opslaan...</string>
+    <string name="state_saved">Save state opgeslagen</string>
     <string name="state_loaded">%1$s: geladen</string>
     <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere apps en probeer opnieuw.</string>
     <string name="state_not_saved">%1$s: niet opgeslagen, het spel was bezig. Probeer het zo opnieuw.</string>

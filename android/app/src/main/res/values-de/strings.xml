@@ -283,7 +283,8 @@
     <string name="perf_show">Overlay anzeigen</string>
     <string name="preset_custom">Eigene</string>
     <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
-    <string name="state_saved">%1$s: gespeichert</string>
+    <string name="state_saving">Speicherstand wird angelegt...</string>
+    <string name="state_saved">Speicherstand angelegt</string>
     <string name="state_loaded">%1$s: geladen</string>
     <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Apps und versuch es noch einmal.</string>
     <string name="state_not_saved">%1$s: nicht gespeichert, das Spiel war beschäftigt. Versuch es gleich noch einmal.</string>
