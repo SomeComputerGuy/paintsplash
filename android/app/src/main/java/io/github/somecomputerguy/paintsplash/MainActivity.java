@@ -3007,13 +3007,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (started || WorkService.Work.running() == 0 || workCancel == null || !workCancel.isAttachedToWindow()) return;
         android.view.ViewGroup window = findViewById(android.R.id.content);
         View before = window.getChildAt(0);
-        boolean focused = workCancel.isFocused();
+        boolean stop = workCancel.isFocused(), setup = workSetup != null && workSetup.isFocused();
         showWorkScreen(WorkService.Work.running(), !fade ? this::setContentView : page -> {
             window.addView(page);
             page.requestApplyInsets();
             SetupArt.fadeIn(page, () -> window.removeView(before));
         });
-        if (focused) workCancel.post(workCancel::requestFocus);
+        if (stop || setup) workCancel.post((stop ? workCancel : workSetup)::requestFocus);
         for (android.app.Dialog d : openDialogs) if (d instanceof GameDialog) ((GameDialog) d).lookArrived(fade);
     }
 
