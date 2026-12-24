@@ -28,9 +28,10 @@ struct Label {
     const char* name;
     Button button;
     Font font;
+    Button also = kButtons;
 };
 constexpr Label kLabels[] = {
-    {"btlBtn_00", kZL, kRound}, {"btlBtn_01", kB, kRound}, {"btlBtn_02", kB, kRound}, {"btlBtn_03", kL, kBlock}, {"btlBtn_05", kUp, kBlock},
+    {"btlBtn_00", kZL, kRound}, {"btlBtn_01", kB, kRound}, {"btlBtn_02", kB, kRound}, {"btlBtn_03", kL, kBlock, kR}, {"btlBtn_05", kUp, kBlock},
     {"btlBtn_05_01", kUp, kBlock}, {"btlBtn_06", kUp, kBlock}, {"btlBtn_07", kZR, kRound}, {"btlBtn_08", kUp, kBlock}, {"btlBtn_11", kZL, kRound},
     {"btlBtn_12", kZL, kRound}, {"btlBtn_13", kB, kRound}, {"MainMenu_09", kY, kRound}, {"btlSlot_Front", kL, kBlock},
     {"btlSlot_Slow", kL, kBlock}, {"btlSlot_Stop", kA, kBlock},
@@ -160,6 +161,8 @@ HLE(battle_marks, Text) {
     c->r[5] = 0;
     std::u16string s = label ? drawn(g_marks[label->button], label->font) : u"";
     if (s.empty()) return;
+    if (label->also != kButtons)
+        if (const std::u16string other = drawn(g_marks[label->also], label->font); !other.empty()) s += u'/' + other;
     s += u' ';
     for (uint32_t p = game_text; s.size() < kLongest && ld16(p); p += 2) s += (char16_t)ld16(p);
     for (size_t i = 0; i <= s.size(); i++) st16(text + 2 * i, s.c_str()[i]);
