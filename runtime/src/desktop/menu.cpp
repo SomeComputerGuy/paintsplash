@@ -236,8 +236,8 @@ std::vector<Row> graphics() {
         int value, base, times;
     };
     static constexpr int kNative = lossless::kNative, kLossless = lossless::kRate;
-    static constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_native", kNative, 60, 1}, {"fps_builtin", 1, 30, 2}, {"fps_builtin", kNative + 1, 60, 2}, {"fps_builtin", 4, 30, 4},
-                                      {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kNative + kLossless + 2, 60, 2}, {"fps_lossless", kLossless + 4, 30, 4}};
+    static constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_builtin", 1, 30, 2}, {"fps_native", kNative, 60, 1}, {"fps_builtin", 4, 30, 4}, {"fps_builtin", kNative + 1, 60, 2},
+                                      {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kLossless + 4, 30, 4}, {"fps_lossless", kNative + kLossless + 2, 60, 2}};
     std::vector<int> rates;
     std::vector<std::string> names;
     const float hz = windows::refresh_rate();

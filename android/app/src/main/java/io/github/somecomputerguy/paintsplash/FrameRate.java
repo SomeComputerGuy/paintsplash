@@ -8,7 +8,7 @@ final class FrameRate {
     private FrameRate() {}
 
     static int[] values(boolean dll, float displayHz) {
-        int[] all = {OFF, NATIVE, BUILTIN, NATIVE + BUILTIN, BUILTIN_120, 2, 3, NATIVE + 2, 4};
+        int[] all = {OFF, BUILTIN, NATIVE, BUILTIN_120, NATIVE + BUILTIN, 2, 3, 4, NATIVE + 2};
         int[] out = new int[all.length];
         int n = 0;
         for (int r : all)
