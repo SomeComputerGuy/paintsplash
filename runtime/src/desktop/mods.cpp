@@ -292,7 +292,9 @@ std::vector<std::string> import(const std::string& archive, std::string& error) 
     fs::remove_all(stage, e);
     fs::create_directories(stage, e);
     std::vector<std::string> out;
-    const auto put = [&](const fs::path& dir, const std::string& name, const std::string& rules) {
+    const auto put = [&](const fs::path& dir, const std::string& wanted, const std::string& rules) {
+        std::string name = wanted;
+        for (int i = 2; std::any_of(out.begin(), out.end(), [&](const std::string& o) { return small(o) == small(name); }); i++) name = wanted + "-" + std::to_string(i);
         if (install(dir, name, rules)) out.push_back(name);
         else error = text("files_not_written");
     };
