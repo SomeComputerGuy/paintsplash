@@ -639,7 +639,7 @@ final class GameDialog extends Dialog {
                     || figure.getMeasuredHeight() > ((View) figure.getParent()).getMeasuredHeight()) figure.setVisibility(View.GONE);
         }
         if (game && buttonRows != null && scrolls) moreRoom(root, card, clp, buttonRows, body, m, maxW, screenW, screenH);
-        wordsOnly = rows.isEmpty() && !buttonViews.isEmpty() && body.getFocusables(View.FOCUS_DOWN).isEmpty();
+        wordsOnly = rows.isEmpty() && !buttonViews.isEmpty() && !body.hasFocusable();
         if (wordsOnly) scroll.setFocusable(false);
         return root;
     }
