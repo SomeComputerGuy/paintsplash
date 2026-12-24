@@ -98,7 +98,6 @@ struct LastResult {
     int slot = 0, serial = 0;
 };
 LastResult last_result();
-std::string last_message();             // short status for the title bar ("" when stale)
 // the app's save state picker at start: armed before the game starts, the game thread then waits at
 // the first frame boundary after the shader cache replay (before the intro) until a state loaded
 // (or failed to) or the hold is released; start_hold_state: 0 off, 1 armed, 2 the game is waiting

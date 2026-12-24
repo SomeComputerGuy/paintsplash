@@ -16,7 +16,7 @@ LatteFetchShader* build_fetch_shader(uint32_t program);  // from our encoded fet
 bool note_gx2_init();
 }  // namespace gx2
 
-// The renderer backend (Metal on macOS, Vulkan on Android). All calls come from the thread executing GX2
+// The renderer backend (Vulkan). All calls come from the thread executing GX2
 // commands, in submission order. Guest structures are passed by guest address.
 namespace gx2 {
 constexpr uint32_t kDepthSlicesReg = 0xA002;  // our convention (unused register): depth buffer array size
@@ -25,9 +25,8 @@ constexpr uint32_t kDepthSlicesReg = 0xA002;  // our convention (unused register
 enum : uint8_t { kShaderRegNever = 0, kShaderRegAlways = 1, kShaderRegCheck = 2 };
 
 namespace gfx {
-const char* backend_name();      // "Metal" or "Vulkan"
+const char* backend_name();      // "Vulkan"
 void init();                     // create device; call on the main thread before the game starts
-void run_main_loop();            // window/event loop; runs on the main thread, never returns
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr,
           uint32_t baseVertex, uint32_t instances);
 void clear_color(const uint32_t* regs, uint32_t colorBuffer, const float rgba[4]);
@@ -49,7 +48,6 @@ void cache_warm_held();          // the game holds without frames: more of the s
 // a render target of the TV picture's shape (not the GamePad's 854x480)
 bool target_is_tv(uint32_t w, uint32_t h);
 uint64_t frames_completed();
-void with_autorelease_pool(void (*fn)());  // render thread: drain Objective-C temporaries per batch
 void set_tv_format(uint32_t gx2Format, bool tv);  // GX2SetTVBuffer / GX2SetDRCBuffer
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size);
 void flush();                    // submit queued GPU work

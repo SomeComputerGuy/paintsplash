@@ -42,8 +42,6 @@ void set_pad(uint32_t buttons, float lx, float ly, float rx, float ry) {
     g_pad.ry = ry;
 }
 
-void init() {}
-
 void rumble(const uint8_t* pattern, int bits) { jni::rumble(pattern, bits); }
 void rumble_hold(bool on) { jni::rumble_hold(on); }
 

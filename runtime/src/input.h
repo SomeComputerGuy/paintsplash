@@ -32,12 +32,8 @@ void set_pro_controller(bool on);
 void rumble(const uint8_t* pattern, int bits);
 void rumble_hold(bool on);
 
-void init();       // main thread, after NSApplication exists
 PadState read();   // any thread
 bool held(uint32_t bits);  // now, without taking the presses read() still has to report
-void release_keys();                // forget held keys (another window took the keyboard)
-void controller_values(float* v);   // main thread: input_map::kPadCount host controller inputs, 0..1
-void held_keys(bool* keys);
 
 // Ask the user for a line of text (software keyboard). Non-blocking: `done` runs on the
 // main thread with ok = false when cancelled. Text is UTF-16.

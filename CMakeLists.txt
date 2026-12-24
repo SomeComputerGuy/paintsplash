@@ -1,16 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
-option(PAINTSPLASH_DESKTOP "Linux and macOS: the program (else only the tool recomp_llvm, or the older Metal program)" OFF)
+option(PAINTSPLASH_DESKTOP "Linux and macOS: the program (else only the tool recomp_llvm)" OFF)
 if(PAINTSPLASH_DESKTOP AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
   set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "oldest macOS")
 endif()
-if(APPLE AND NOT PAINTSPLASH_DESKTOP)
-  project(paintsplash_recomp C CXX OBJCXX)
-else()
-  project(paintsplash_recomp C CXX ASM)
-endif()
-if(APPLE AND NOT PAINTSPLASH_DESKTOP)
-  set(PAINTSPLASH_METAL ON)
-endif()
+project(paintsplash_recomp C CXX ASM)
 if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
   message(FATAL_ERROR "The recompiled game requires Clang (musttail support); select clang/clang++")
 endif()
@@ -89,21 +82,14 @@ if(PGO_FLAGS)
   endif()
 endif()
 
-# ---- vendored Cemu GPU pieces (MPL-2.0): address library + shader decompiler (MSL for Metal, GLSL for Vulkan)
+# ---- vendored Cemu GPU pieces (MPL-2.0): address library + shader decompiler (GLSL for Vulkan)
 set(CEMU_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/cemu)
 file(GLOB_RECURSE CEMU_SOURCES CONFIGURE_DEPENDS ${CEMU_DIR}/*.cpp)
-if(NOT PAINTSPLASH_METAL)
-  list(FILTER CEMU_SOURCES EXCLUDE REGEX "LatteDecompilerEmitMSL")
-endif()
+list(FILTER CEMU_SOURCES EXCLUDE REGEX "LatteDecompilerEmitMSL")
 add_library(cemu_latte STATIC ${CEMU_SOURCES})
 target_include_directories(cemu_latte PUBLIC ${CEMU_DIR} ${CEMU_DIR}/Cafe ${CMAKE_SOURCE_DIR}/runtime/third_party/fmt/include)
 target_compile_options(cemu_latte PRIVATE "SHELL:-include ${CEMU_DIR}/cemu_shim.h")
-if(PAINTSPLASH_METAL)
-  target_include_directories(cemu_latte PUBLIC ${CMAKE_SOURCE_DIR}/runtime/third_party/metal-cpp)
-  target_compile_definitions(cemu_latte PUBLIC ENABLE_METAL=1)
-else()
-  target_compile_definitions(cemu_latte PUBLIC ENABLE_VULKAN=1)
-endif()
+target_compile_definitions(cemu_latte PUBLIC ENABLE_VULKAN=1)
 target_compile_options(cemu_latte PRIVATE -w -O2)
 
 # ---- vendored zstd 1.5.7 (BSD): Cemu .wua archives (runtime/src/disc/wua.cpp) and save states
@@ -133,11 +119,7 @@ add_custom_target(paintsplash_build_info
 # GX2 and HLE sources are compiled into the final binary (not a static library) so their strong
 # definitions replace the generated weak import stubs.
 file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/hle/*.cpp runtime/src/disc/*.cpp)
-list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "audio_(out_(coreaudio|aaudio|sdl)|queue)\\.cpp$")
-# the macOS controls window's mapping (macOS key codes); Android maps input in runtime/src/android
-if(NOT PAINTSPLASH_METAL)
-  list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/input_map\\.cpp$")
-endif()
+list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "audio_(out_(aaudio|sdl)|queue)\\.cpp$")
 set(SYMBOL_PREFIX)
 if(WIN32)
   list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/platform\\.cpp$")
@@ -154,30 +136,7 @@ list(APPEND RUNTIME_SOURCES ${PAINTSPLASH_BUILD_INFO})
 file(GLOB GX2_SOURCES CONFIGURE_DEPENDS runtime/src/gx2/*.cpp)
 set(SHARED_GFX_SOURCES runtime/src/gfx/shader_headstart.cpp)
 
-if(PAINTSPLASH_METAL)
-  # ---- macOS: the game executable, native GX2 on Metal
-  file(GLOB GFX_SOURCES CONFIGURE_DEPENDS runtime/src/gfx/*.mm)
-  set_source_files_properties(${GX2_SOURCES} ${GFX_SOURCES} ${SHARED_GFX_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
-  set_source_files_properties(${GFX_SOURCES} PROPERTIES COMPILE_FLAGS "-fobjc-arc")
-
-  add_executable(paintsplash ${RUNTIME_SOURCES} runtime/src/audio_out_coreaudio.cpp ${GX2_SOURCES} ${GFX_SOURCES} ${SHARED_GFX_SOURCES})
-  add_dependencies(paintsplash paintsplash_build_info)
-  target_include_directories(paintsplash PRIVATE runtime/include runtime/src runtime/src/gx2)
-  target_compile_options(paintsplash PRIVATE -Wall -Wno-unused-function -Wno-unused-variable -ffp-contract=off)
-  find_package(ZLIB REQUIRED)
-  target_link_libraries(paintsplash PRIVATE gamecode cemu_latte ZLIB::ZLIB
-    "-framework Metal" "-framework QuartzCore" "-framework AppKit" "-framework Foundation" "-framework ImageIO" "-framework UniformTypeIdentifiers" "-framework GameController" "-framework Carbon" "-framework AudioToolbox" "-framework CoreAudio" compression)
-
-  add_executable(shadertest runtime/tools/shadertest.cpp runtime/src/gx2/gx2_shader_regs.cpp)
-  target_include_directories(shadertest PRIVATE runtime/include runtime/src runtime/src/gx2)
-  target_link_libraries(shadertest PRIVATE cemu_latte)
-  target_compile_options(shadertest PRIVATE "SHELL:-include ${CEMU_DIR}/cemu_shim.h")
-
-  # controls mapping unit tests (runtime/src/input_map.cpp)
-  add_executable(input_map_test runtime/tools/input_map_test.cpp runtime/src/input_map.cpp)
-  target_include_directories(input_map_test PRIVATE runtime/src)
-
-elseif(ANDROID)
+if(ANDROID)
   include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
   FetchContent_Declare(adrenotools GIT_REPOSITORY https://github.com/bylaws/libadrenotools.git
                        GIT_TAG 8fae8ce254dfc1344527e05301e43f37dea2df80 GIT_SUBMODULES_RECURSE TRUE

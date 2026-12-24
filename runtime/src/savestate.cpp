@@ -184,9 +184,7 @@ struct Snapshot {
 NoDestroy<std::mutex> g_mu_store;
 std::mutex& g_mu = g_mu_store.value;
 std::mutex g_io;  // one slot file operation at a time
-std::string g_message;
 LastResult g_result;
-std::chrono::steady_clock::time_point g_message_time;
 std::atomic<int> g_save_req{0};
 int g_done_slot = 0;
 std::function<void(bool, const std::string&)> g_done;
@@ -218,9 +216,7 @@ void message(Result r, int slot, const char* fmt, ...) {
     va_end(ap);
     LOG("[savestate] %s", buf);
     std::lock_guard<std::mutex> lk(g_mu);
-    g_message = buf;
     g_result = {r, slot, g_result.serial + 1};
-    g_message_time = std::chrono::steady_clock::now();
 }
 
 std::function<void(bool, const std::string&)> take_done(int slot) {
@@ -242,11 +238,7 @@ std::string state_dir() {
     static const std::string dir = [] {
         std::string d;
         if (const char* e = getenv("PAINTSPLASH_STATE_DIR")) d = e;
-#ifdef ENABLE_METAL
-        else d = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/Library/Application Support/paintsplash/states";
-#else
         else d = config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states";  // next to save/
-#endif
         make_dirs(d);
         return d;
     }();
@@ -648,9 +640,7 @@ void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer
     if (done) try { done(ok, ok ? std::string() : "write failed"); } catch (...) {}
     if (quiet && ok) return;
     std::lock_guard<std::mutex> lk(g_mu);
-    g_message = ok ? "Saved to " + slot_label(slot) : slot_label(slot, true) + ": write failed";
     g_result = {ok ? Result::Saved : Result::NotWritten, slot, g_result.serial + 1};
-    g_message_time = std::chrono::steady_clock::now();
 }
 
 std::atomic<int> g_headroom_mb{-1};
@@ -1275,12 +1265,6 @@ void save_on_leave() {
 LastResult last_result() {
     std::lock_guard<std::mutex> lk(g_mu);
     return g_result;
-}
-
-std::string last_message() {
-    std::lock_guard<std::mutex> lk(g_mu);
-    if (g_message.empty() || std::chrono::steady_clock::now() - g_message_time > std::chrono::seconds(4)) return "";
-    return g_message;
 }
 
 static unsigned g_load_count = 0;

@@ -1,5 +1,4 @@
-// Vulkan renderer internals (Android). Mirrors the Metal renderer (runtime/src/gfx/metal.h):
-// the same surface model and caches, on Vulkan objects.
+// Vulkan renderer internals.
 #pragma once
 #include <volk.h>  // Vulkan through function pointers (no prototypes; see create_device)
 

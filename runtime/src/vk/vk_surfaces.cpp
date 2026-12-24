@@ -4,8 +4,7 @@
 #include <tuple>
 #include <unistd.h>
 #include <unordered_set>
-// Guest surfaces <-> Vulkan images: render targets, depth buffers, sampled textures. Same rules as
-// the Metal renderer (gfx/metal_surfaces.mm); tiled layouts are decoded with the vendored LatteAddrLib.
+// Guest surfaces <-> Vulkan images: render targets, depth buffers, sampled textures. Tiled layouts are decoded with the vendored LatteAddrLib.
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"

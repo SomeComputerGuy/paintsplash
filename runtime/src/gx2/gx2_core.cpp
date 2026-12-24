@@ -86,7 +86,7 @@ static bool shader_irrelevant(uint32 reg) {
 }
 
 // The renderer may name exactly the register changes that alter its shader key (vk_draw.cpp);
-// without a filter every register outside shader_irrelevant counts (the Metal renderer).
+// without a filter every register outside shader_irrelevant counts.
 extern "C" { bool (*g_shader_reg_filter)(uint32 reg, uint32 oldv, uint32 newv) = nullptr; }
 // ... and which registers it needs to look at (by register: kShaderRegNever, kShaderRegAlways, or
 // kShaderRegCheck = ask the filter); null: ask the filter for every register
@@ -274,7 +274,7 @@ static void render_thread_main() {
         }
         {
             std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
-            gfx::with_autorelease_pool([] { execute(g_q_work.data(), (uint32)g_q_work.size()); });
+            execute(g_q_work.data(), (uint32)g_q_work.size());
         }
         g_q_work.clear();
     }

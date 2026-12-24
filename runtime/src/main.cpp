@@ -382,26 +382,3 @@ void start_game_thread() {
         end_process(0);
     }).detach();
 }
-
-#ifdef ENABLE_METAL
-int main(int argc, char** argv) {
-    bool warm_shaders = false;
-    for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--game") && i + 1 < argc) config::game_dir = argv[++i];
-        else if (!strcmp(argv[i], "--save") && i + 1 < argc) config::save_dir = argv[++i];
-        else if (!strcmp(argv[i], "--trace")) g_trace_hle = true;
-        else if (!strcmp(argv[i], "--warm-shaders")) warm_shaders = true;
-    }
-    boot_runtime();
-    // the game runs on its own threads; the process main thread belongs to the window system
-    gfx::init();
-    if (warm_shaders) {
-        // compile the shader head start once (fills the macOS Metal shader cache), then quit
-        int gfx_headstart_warm();
-        return gfx_headstart_warm();
-    }
-    start_game_thread();
-    gfx::run_main_loop();
-    return 0;
-}
-#endif

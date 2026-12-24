@@ -1,5 +1,5 @@
 // Vulkan renderer: device, submission, transient memory, image layouts, presentation into the
-// Android window, clears, copies and debug image dumps. Counterpart of gfx/metal_main.mm.
+// Android window, clears, copies and debug image dumps.
 #include "vk.h"
 
 #if defined(__aarch64__) && defined(__ANDROID__)
@@ -2952,10 +2952,6 @@ void init() {
     if (getenv("PAINTSPLASH_FPS_GENERATED") && atoi(getenv("PAINTSPLASH_FPS_GENERATED")))
         request_builtin_frame_generation(atoi(getenv("PAINTSPLASH_FPS_GENERATED")));
 }
-
-void run_main_loop() {}  // Android: the activity owns the main thread
-
-void with_autorelease_pool(void (*fn)()) { fn(); }
 
 static bool lazy_clears() {
     static const bool on = getenv("PAINTSPLASH_NO_LAZY_CLEARS") == nullptr;
