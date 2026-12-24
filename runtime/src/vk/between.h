@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <set>
+#include <string>
+#include <vector>
 
 namespace gfx::between {
 
@@ -95,6 +98,76 @@ inline bool mix_plain(const uint8_t* now, const uint8_t* other, uint32_t size, f
         any = true;
     }
     return any;
+}
+
+inline bool place_free_of(const std::string& src, const std::vector<std::string>& sources) {
+    const size_t main = src.find("void main()");
+    if (main == std::string::npos) return false;
+    std::set<std::string> touched;
+    auto word = [](char c) { return std::isalnum((unsigned char)c) || c == '_'; };
+    auto parts = [&](const std::string& s, auto&& each) {
+        for (size_t at = 0; at < s.size();) {
+            if (!word(s[at]) || std::isdigit((unsigned char)s[at])) {
+                at++;
+                continue;
+            }
+            size_t end = at;
+            while (end < s.size() && word(s[end])) end++;
+            std::string name = s.substr(at, end - at), sub;
+            if (end < s.size() && s[end] == '[') {
+                const size_t close = s.find(']', end);
+                if (close == std::string::npos) return;
+                name += s.substr(end, close + 1 - end);
+                end = close + 1;
+            }
+            if (end < s.size() && s[end] == '.') {
+                size_t e = end + 1;
+                while (e < s.size() && word(s[e])) e++;
+                sub = s.substr(end + 1, e - end - 1);
+                end = e;
+            }
+            each(name, sub);
+            at = end;
+        }
+    };
+    bool branch = false;
+    int depth = 0;
+    for (size_t at = src.find('\n', main) + 1; at < src.size();) {
+        size_t end = src.find('\n', at);
+        if (end == std::string::npos) end = src.size();
+        const std::string line = src.substr(at, end - at);
+        at = end + 1;
+        const size_t to = line.find(" = ");
+        depth += (int)std::count(line.begin(), line.end(), '{') - (int)std::count(line.begin(), line.end(), '}');
+        auto dirty = [&](const std::string& text) {
+            bool any = false;
+            parts(text, [&](const std::string& name, const std::string& sub) {
+                for (auto& s : sources) any |= name.starts_with(s);
+                if (sub.empty()) any |= touched.lower_bound(name + ".") != touched.end() && touched.lower_bound(name + ".")->starts_with(name + ".");
+                for (char c : sub) any |= touched.count(name + "." + c) != 0;
+                any |= touched.count(name) != 0;
+            });
+            return any;
+        };
+        if (line.find("SET_POSITION(") != std::string::npos && (branch || dirty(line))) return false;
+        if (to == std::string::npos) {
+            if (line.find("if") != std::string::npos || line.find("while") != std::string::npos) branch |= dirty(line);
+            continue;
+        }
+        const bool bad = branch || dirty(line.substr(to + 3));
+        parts(line.substr(0, to), [&](const std::string& name, const std::string& sub) {
+            if (name == "int" || name == "float" || name == "vec4" || name == "ivec4" || name == "bool") return;
+            if (sub.empty()) {
+                if (bad) touched.insert(name);
+                else if (depth <= 1) touched.erase(name);
+            }
+            for (char c : sub.empty() ? std::string("xyzw") : sub) {
+                if (bad && !sub.empty()) touched.insert(name + "." + c);
+                else if (!bad && depth <= 1) touched.erase(name + "." + c);
+            }
+        });
+    }
+    return true;
 }
 
 }

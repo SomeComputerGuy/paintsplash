@@ -12,9 +12,11 @@ struct Curve {
 };
 void drawn_from(const uint32_t* registers, uint32_t values);
 Found gather(uint64_t frame, int ways);
+bool draw_solids(VkCommandBuffer cmd, float time);
+bool any_over();
 void draw_over(VkCommandBuffer cmd, Image& light, float time, const std::function<void(VkRenderPass, uint32_t, Image*)>& ground);
 struct Pictures {
-    Image *before = nullptr, *after = nullptr;
+    Image *before = nullptr, *after = nullptr, *now = nullptr, *then = nullptr;
 };
 Pictures pictures();
 Curve curve();

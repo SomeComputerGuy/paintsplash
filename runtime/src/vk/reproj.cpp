@@ -468,9 +468,28 @@ void main() {
 
 #define RP_LIGHT R"glsl(
 layout(set=0,binding=0) uniform sampler2D lightImg;
+layout(set=0,binding=1) uniform sampler2D nowImg;
+layout(set=0,binding=2) uniform sampler2D thenImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-void mixed() { result = vec4(texelFetch(lightImg, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }
+layout(push_constant) uniform P { vec4 solid; } p;
+void mixed() {
+ ivec2 at = ivec2(gl_FragCoord.xy), hi = textureSize(lightImg, 0) - 1;
+ vec3 light = texelFetch(lightImg, at, 0).rgb;
+ result = vec4(light, 1.0);
+ if (p.solid.x == 0.0) return;
+ vec3 now = texelFetch(nowImg, at, 0).rgb, then = texelFetch(thenImg, at, 0).rgb;
+ if (max(now.r, then.r) > 5e4 || now == then) return;
+ vec3 lit = light, bare = now;
+ for (int k = 0; k < 24; k++) {
+  ivec2 c = clamp(at + (ivec2(k % 5, k / 5) - 2) * 2 + (k >= 12 ? ivec2(1, 0) : ivec2(0)), ivec2(0), hi);
+  vec3 a = texelFetch(nowImg, c, 0).rgb;
+  if (a.r > 5e4) continue;
+  lit += texelFetch(lightImg, c, 0).rgb;
+  bare += a;
+ }
+ result.rgb = max(light + (then - now) * lit / max(bare, vec3(1e-3)), 0.0);
+}
 )glsl"
 
 const char* kLight = R"glsl(#version 450
@@ -480,7 +499,7 @@ void main() { mixed(); }
 
 const char* kLightDeep = R"glsl(#version 450
 )glsl" RP_LIGHT R"glsl(
-layout(set=0,binding=1) uniform sampler2D depthImg;
+layout(set=0,binding=3) uniform sampler2D depthImg;
 void main() {
  mixed();
  gl_FragDepth = texelFetch(depthImg, ivec2(gl_FragCoord.xy), 0).r;
@@ -1161,7 +1180,7 @@ bool ensure_between(uint32_t w, uint32_t h) {
     const between::Pictures p = between::pictures();
     if (!p.before->image || p.before->width != w || p.before->height != h || p.before->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32) return false;
     if (!S.lightPass) S.lightPass = create_pass(VK_FORMAT_B10G11R11_UFLOAT_PACK32, false);
-    return pipeline_for(kThen, S.scenePass) && ensure_target(S.again, w, h, VK_FORMAT_B10G11R11_UFLOAT_PACK32, S.lightPass) &&
+    return pipeline_for(kLight, S.lightPass) && pipeline_for(kThen, S.scenePass) && ensure_target(S.again, w, h, VK_FORMAT_B10G11R11_UFLOAT_PACK32, S.lightPass) &&
            ensure_target(S.then, w, h, S.scene.format, S.scenePass);
 }
 
@@ -1174,9 +1193,12 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
         views.push_back(make_view(img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT));
         return Input{views.back(), S.nearest, read};
     };
-    std::vector<Input> parts{input(*p.before)};
+    const bool solid = between::draw_solids(cmd, time);
+    const Input before = input(*p.before);
+    std::vector<Input> parts{before, solid ? input(*p.now) : before, solid ? input(*p.then) : before};
     Image& light = S.again.img;
     const VkRect2D all{{0, 0}, {light.width, light.height}};
+    const Push how{{{solid ? 1.0f : 0.0f}}};
     auto ground = [&](VkRenderPass pass, uint32_t outputs, Image* depth) {
         const VkPipeline pipe = pipeline_for(depth ? kLightDeep : kLight, pass, outputs);
         const VkViewport view{0, 0, (float)light.width, (float)light.height, 0, 1};
@@ -1186,8 +1208,17 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
             views.push_back(make_view(*depth, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT));
             parts.push_back({views.back(), S.nearest, read});
         }
-        cover(cmd, inputs(parts), {pipe});
+        cover(cmd, inputs(parts), {pipe, &how});
     };
+    if (!between::any_over()) {
+        begin(cmd, S.lightPass, S.again.fb, light.width, light.height);
+        ground(S.lightPass, 1, nullptr);
+        vkCmdEndRenderPass(cmd);
+        image_barrier(cmd, light.image, read, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+        light.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        light.use = Use::COLOR;
+    }
     between::draw_over(cmd, light, time, ground);
     const between::Curve c = between::curve();
     const Push curve{{{c.exposure, c.white, c.key}}};

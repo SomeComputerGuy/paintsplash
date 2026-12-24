@@ -45,8 +45,9 @@ struct Again {
 };
 
 moving::Held g_now, g_before;
-std::vector<Again> g_over;
+std::vector<Again> g_solid, g_over;
 std::unordered_map<uint64_t, uint32_t> g_kept;
+std::unordered_map<uint64_t, bool> g_still;
 std::unordered_set<uint64_t> g_spoiled, g_scrolling;
 std::unordered_set<uint32_t> g_rewritten;
 struct Shot {
@@ -55,10 +56,10 @@ struct Shot {
     uint64_t seq = 0, frame = ~0ull;
 };
 Shot g_shots[6];
-Image g_l0, g_l1, g_d0, g_depth, g_side[7];
+Image g_l0, g_l1, g_d0, g_depth, g_solid_now, g_solid_then, g_side[7];
 Curve g_curve;
 Surface *g_light = nullptr, *g_scene_depth = nullptr;
-uint64_t g_depth_kept = ~0ull;
+uint64_t g_depth_kept = ~0ull, g_solid_drawn = ~0ull;
 uint64_t g_opened = ~0ull, g_closed = ~0ull, g_curved = ~0ull, g_lit = ~0ull, g_epoch = 0;
 bool g_broken = false;
 
@@ -67,6 +68,7 @@ void start() {
     std::swap(g_now, g_before);
     g_now.begin(R.frame);
     g_kept.clear();
+    g_solid.clear();
     g_over.clear();
     g_broken = false;
     g_epoch = g_set_cache_epoch;
@@ -161,6 +163,21 @@ void state_of(const uint32_t* regs, const Prepared& P, Again& a) {
     std::memcpy(a.stencil, g_ds.stencil, sizeof a.stencil);
     a.line = g_ds.lineWidth;
     a.deepens = (P.depthControl & 6) == 6;
+}
+
+bool place_stays(const uint32_t* regs, const Shader* vs, LatteFetchShader* fs) {
+    if (!uses(vs, kMaterial)) return true;
+    const uint64_t key = hash_bytes(&vs->mod, sizeof vs->mod);
+    if (auto it = g_still.find(key); it != g_still.end()) return it->second;
+    static uint64_t last = ~0ull;
+    if (last == R.frame) return false;
+    last = R.frame;
+    std::vector<std::string> names{"uf_blockVS9"};
+    for (auto& g : vs->dec->list_remappedUniformEntries_bufferGroups)
+        if (g.kcacheBankIdOffset / 28 == kMaterial)
+            for (auto& e : g.entries) names.push_back("uf_remappedVS[" + std::to_string(e.mappedIndexOffset / 16) + "]");
+    const std::string src = moving::source_again(regs, vs, fs);
+    return g_still[key] = !src.empty() && place_free_of(src, names);
 }
 }
 
@@ -292,7 +309,11 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
         if (!w.addr || g_curved == R.frame) return;
         std::memcpy(&g_curve, mem::ptr(w.addr), sizeof g_curve);
         g_curved = R.frame;
-        if (g_opened == R.frame && g_closed != R.frame) close();
+        if (g_opened != R.frame) {
+            if (g_solid.empty()) return;
+            open();
+        }
+        if (g_closed != R.frame) close();
         return;
     }
     if (colors[0] != g_light || g_closed == R.frame || g_curved == R.frame) return;
@@ -317,8 +338,9 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
     if (prim == 0x11) return;
     if (P.depth != g_scene_depth || P.colors[0] != g_light) return;
     const bool open = g_opened == R.frame && g_closed != R.frame;
-    const bool later = !open && g_opened != R.frame && (P.depthControl & 2) && (regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1);
-    if (!open && !later) return;
+    const bool solid = !open && g_opened != R.frame && !(regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1) && (P.depthControl & 6) == 6 && P.colors[1] && P.colors[0]->img.format == VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+    const bool later = !open && !solid && g_opened != R.frame && (P.depthControl & 2) && (regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1);
+    if (!open && !solid && !later) return;
     Again a;
     a.mesh = mesh_of(regs, P.fs, indexAddr, count);
     uint32_t others[2]{};
@@ -333,14 +355,16 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
         g_scrolling.insert(a.mesh);
     }
     if (later) return;
-    if (g_over.size() >= kMostDraws) {
+    if (solid && (!changed || !place_stays(regs, P.vs, P.fs))) return;
+    std::vector<Again>& list = solid ? g_solid : g_over;
+    if (list.size() >= kMostDraws) {
         g_broken = true;
         return;
     }
     a.fs = P.fs, a.pipe = P.pipe;
     a.prim = prim, a.count = count, a.indexType = indexType, a.indexAddr = indexAddr, a.baseVertex = baseVertex, a.instances = instances;
     a.view = view;
-    if (const Where w = block_of(regs, 0, kValues); w.addr && uses(P.vs, kValues)) {
+    if (const Where w = block_of(regs, 0, kValues); open && w.addr && uses(P.vs, kValues)) {
         std::lock_guard<std::mutex> lk(g_sources_mutex);
         if (auto it = g_sources.find(w.addr); it != g_sources.end()) a.source = it->second;
     }
@@ -359,14 +383,14 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
     }
     state_of(regs, P, a);
     if (!record(regs, P, a)) {
-        g_broken = true;
+        if (open) g_broken = true;
         return;
     }
     for (int s = 0; s < 2; s++) a.stage[s].other[0] = others[s];
     if (a.source.emitter)
         for (uint32_t k = 0; k < a.stage[0].blocks; k++)
             if (a.stage[0].slot[k] == kValues) g_now.at[moving::Held::key(a.source.emitter, ~0u)] = {a.stage[0].block[k].at, a.stage[0].block[k].size};
-    g_over.push_back(a);
+    list.push_back(a);
 }
 
 namespace {
@@ -595,15 +619,44 @@ VkRenderPass begin(VkCommandBuffer cmd, const PassFormats& f, Image& first, Imag
 Found gather(uint64_t frame, int ways) {
     Found f;
     if (g_now.frame != frame || g_before.frame + 1 != frame || g_closed != frame || g_curved != frame || g_broken || g_epoch != g_set_cache_epoch) return f;
-    if (!intact(g_over)) return f;
+    if (!intact(g_over) || !intact(g_solid)) return f;
     Mixed m;
-    for (Again& a : g_over)
-        for (int way = 0; way < ways; way++) {
-            a.moves[way] = mix(a, way ? -0.5f : 0.5f, m);
-            (way ? f.back : f.ahead) |= a.moves[way];
-        }
+    for (auto* list : {&g_solid, &g_over})
+        for (Again& a : *list)
+            for (int way = 0; way < ways; way++) {
+                a.moves[way] = mix(a, way ? -0.5f : 0.5f, m);
+                (way ? f.back : f.ahead) |= a.moves[way];
+            }
     if (!g_over.empty() && !g_over[0].source.emitter && !g_over[0].moves[0] && !g_over[0].moves[1]) g_scrolling.erase(g_over[0].mesh);
     return f;
+}
+
+bool draw_solids(VkCommandBuffer cmd, float time) {
+    const int way = time < 0;
+    if (std::none_of(g_solid.begin(), g_solid.end(), [&](const Again& a) { return a.moves[way]; })) return false;
+    read_all(g_solid);
+    Image* depth = &depth_then();
+    for (int then = g_solid_drawn == g_now.frame; then < 2; then++) {
+        Image& to = then ? g_solid_then : g_solid_now;
+        if (!side(to, g_l0.width, g_l0.height, g_l0.format)) return false;
+        const PassFormats* open = nullptr;
+        Mixed m;
+        for (const Again& a : g_solid) {
+            if (!a.moves[way] && (then || !a.moves[!way])) continue;
+            if (!open || std::memcmp(open, &a.formats, sizeof a.formats)) {
+                if (open) vkCmdEndRenderPass(cmd);
+                const VkClearValue bare{{{6e4f, 6e4f, 6e4f, 6e4f}}};
+                if (!begin(cmd, a.formats, to, depth, open ? nullptr : &bare, as_was(g_solid))) return false;
+                open = &a.formats;
+            }
+            if (then) mix(a, time, m);
+            again(cmd, a, then ? &m : nullptr);
+        }
+        vkCmdEndRenderPass(cmd);
+        prepare(to, Use::SAMPLED);
+        if (!then) g_solid_drawn = g_now.frame;
+    }
+    return true;
 }
 
 uint32_t colors_of(const PassFormats& f) {
@@ -612,7 +665,10 @@ uint32_t colors_of(const PassFormats& f) {
     return used;
 }
 
+bool any_over() { return !g_over.empty(); }
+
 void draw_over(VkCommandBuffer cmd, Image& light, float time, const std::function<void(VkRenderPass, uint32_t, Image*)>& ground) {
+    if (g_over.empty()) return;
     Image *depth = &depth_then(), *from = nullptr;
     if (deepened(g_over)) {
         if (!own_depth(*depth)) return;
@@ -647,7 +703,7 @@ void drop() {
         release(k.s);
         k = {};
     }
-    for (Image* img : {&g_l0, &g_l1, &g_d0, &g_depth}) {
+    for (Image* img : {&g_l0, &g_l1, &g_d0, &g_depth, &g_solid_now, &g_solid_then}) {
         if (img->image) retire_image(*img);
         *img = Image{};
     }
@@ -657,6 +713,6 @@ void drop() {
     }
 }
 
-Pictures pictures() { return {&g_l0, &g_l1}; }
+Pictures pictures() { return {&g_l0, &g_l1, &g_solid_now, &g_solid_then}; }
 Curve curve() { return g_curve; }
 }
