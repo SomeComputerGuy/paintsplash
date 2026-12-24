@@ -61,7 +61,7 @@ float pixels(std::array<float, 2> a, std::array<float, 2> b) { return std::hypot
 
 uint32_t course_at(float x, float y) {
     if (const uint32_t course = follow(follow(cut_step()) + kCourse); ok(course)) return course;
-    uint32_t course = follow(follow(follow(ld32(kCutouts) + kCourses) + 4));
+    uint32_t course = follow(follow(follow(ld32(kCutouts) + kCourses)));
     for (int n = 0; ok(course) && n < 32; course = ld32(course + 4), n++) {
         const uint32_t first = follow(ld32(course + 0x1C));
         if (ld8(course + 0xC) && ok(first) && pixels(piece_end(first, true), {x, y}) < kStartsHere) return course;
