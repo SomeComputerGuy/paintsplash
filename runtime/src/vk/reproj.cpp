@@ -1029,7 +1029,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, const Image& comp, VkImage
     if (found.count) {
         if (!ensure_target(S.ids, tw, th, VK_FORMAT_R8G8_UNORM, S.idPass) || !ensure_target(S.free, nw, nh, S.scene.format, S.scenePass)) return out;
         if (!S.order.image) {
-            if (!create_image(S.order, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kOrderFormat, S.w, S.h, 1, 1, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, false, true, false)) return out;
+            if (!create_image(S.order, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kOrderFormat, S.w, S.h, 1, 1, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT, false, true, false)) return out;
             S.orderView = make_view(S.order, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
         }
     }
