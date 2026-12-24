@@ -147,6 +147,7 @@ final class Profiles {
                 case "res_scale_drc": a.setDrcResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "dyn_res_min": a.setDynRes((Integer) v > 0); break;
                 case "bloom_strength": a.setBloom((Integer) v); break;
+                case "shadows": a.setShadows((Integer) v); break;
                 case "fps_generated": a.setFpsGenerated((Boolean) v); break;
                 case "fg_enabled":
                     if ((Boolean) v && a.hasFrameGenDll()) a.enableFrameGen(null);
