@@ -62,6 +62,7 @@ constexpr Glyph kGlyphs[] = {
     {"\u2715", 0xD7, 0xD7}, {"\u25CB", 0, 0x25CB}, {"\u25A1", 0, 0x25A1}, {"\u25B3", 0, 0x25B3},
     {"\u2191", 0x2191, 0x2191}, {"\u2193", 0x2193, 0x2193}, {"\u2190", 0x2190, 0x2190}, {"\u2192", 0x2192, 0x2192}};
 
+constexpr char16_t kShoulders = 0xE052, kLastShoulder = 0xE055;
 constexpr uint32_t kUiLayout = 0x288, kUiTurns = 0x190, kUiCards = 0x668, kUiCursor = 0x6C4, kUiLooking = 0x8DB, kUiBattle = 0x14;
 constexpr uint32_t kLongest = 120, kCallerSaved = 652;
 
@@ -113,7 +114,8 @@ const Label* label_of(uint32_t name, uint32_t caller) {
 std::u16string drawn(const std::string& mark, Font font) {
     for (const Glyph& g : kGlyphs) {
         if (mark != g.name) continue;
-        const char16_t c = font == kRound ? g.round : g.block;
+        const bool lacks = release::id() == release::Id::CS_JPN && g.round >= kShoulders && g.round <= kLastShoulder;
+        const char16_t c = font == kBlock ? g.block : lacks ? 0 : g.round;
         if (c) return {c};
         if ((uint8_t)mark[0] >= 0x80) return {};
     }
