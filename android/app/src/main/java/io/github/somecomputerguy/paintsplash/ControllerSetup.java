@@ -60,6 +60,7 @@ final class ControllerSetup {
         active = false;
         a.releaseMenuPause();
         if (done != null) done.run();
+        MainActivity.setupEnded();
     }
 
     /** shows a step; closing it any other way than next() ends the setup */
@@ -226,7 +227,7 @@ final class ControllerSetup {
     private void profile() {
         step(dialog().title(R.string.cs_profile_title).message(R.string.cs_profile_text)
                 .button(R.string.cs_profile_keep, null)
-                .button(R.string.cs_profile_use, () -> Profiles.apply(a, Profiles.AYN_THOR)));
+                .button(R.string.cs_profile_use, () -> a.onceStarted(b -> Profiles.apply(b, Profiles.AYN_THOR))));
     }
 
     private String gameNames(InputMapper m, int code) {

@@ -54,6 +54,8 @@ final class GameCheck {
         return keep;
     }
 
+    static synchronized boolean setupComplete() { return setup == null || setup.complete(); }
+
     static void afterSetup(MainActivity a, Runnable go) {
         GameCheck r;
         boolean k;

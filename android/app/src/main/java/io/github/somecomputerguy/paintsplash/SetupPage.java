@@ -102,14 +102,33 @@ final class SetupPage extends FrameLayout {
         addView(card, lp);
     }
 
-    static SetupPage work(Context c, SetupArt.Look look, String title, TextView detail, PaintProgressBar bar, GameUi.OutlinedText stop) {
+    static SetupPage work(Context c, SetupArt.Look look, String title, TextView detail, PaintProgressBar bar, GameUi.OutlinedText pad, GameUi.OutlinedText stop) {
         SetupPage p = new SetupPage(c, look);
         p.progress(detail, bar);
         p.title(title);
         stop.setTextSize(BUTTON_TEXT);
         GameUi.gamePill(stop, GameIcons.QUIT, GameIcons.QUIT_DOWN, GameUi.CORAL.dark);
-        p.card.addView(stop, p.button(2));
+        pad.setTextSize(BUTTON_TEXT);
+        p.card.addView(pair(c, pad, p.px(310), stop, p.px(190), p.px(48)), p.below(2));
         return p;
+    }
+
+    static LinearLayout pair(Context c, View first, int firstWide, View second, int secondWide, int tall) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(firstWide, tall);
+        int gap = GameUi.px(c, 12);
+        LinearLayout row = new LinearLayout(c) {
+            @Override
+            protected void onMeasure(int wSpec, int hSpec) {
+                boolean wide = MeasureSpec.getSize(wSpec) >= firstWide + gap + secondWide;
+                setOrientation(wide ? HORIZONTAL : VERTICAL);
+                lp.setMargins(0, 0, wide ? gap : 0, wide ? 0 : gap);
+                super.onMeasure(wSpec, hSpec);
+            }
+        };
+        row.setGravity(Gravity.CENTER);
+        row.addView(first, lp);
+        row.addView(second, new LinearLayout.LayoutParams(secondWide, tall));
+        return row;
     }
 
     static SetupPage loading(Context c, SetupArt.Look look, TextView detail, PaintProgressBar bar) {
@@ -173,12 +192,6 @@ final class SetupPage extends FrameLayout {
 
     private LinearLayout.LayoutParams below(float gap) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = px(gap);
-        return lp;
-    }
-
-    private LinearLayout.LayoutParams button(float gap) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(190), px(48));
         lp.topMargin = px(gap);
         return lp;
     }

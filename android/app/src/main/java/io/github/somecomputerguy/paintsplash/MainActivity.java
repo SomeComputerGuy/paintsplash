@@ -389,7 +389,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             PaintProgressBar bar = new PaintProgressBar(this);
             bar.setMax(1000);
             workCancel = GameUi.redButton(cardButton(getString(android.R.string.cancel), v -> askStopWork(extract ? WorkService.Work.EXTRACT : WorkService.Work.COMPILE, () -> {}), false));
-            setContentView(bannerScreen(box, workFooter(bar, workCancel)));
+            setContentView(bannerScreen(box, workFooter(bar, null, workCancel)));
             final long t0 = android.os.SystemClock.elapsedRealtime();
             final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
             h.post(new Runnable() {
@@ -452,7 +452,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showWorkScreen(WorkService.Work.running());
             return;
         }
-        if (WorkService.Work.takeFinished(this)) return;
+        if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
         if (!foldersReady()) return;
         if (Folders.copyWaits()) {
             folderPage.copy();
@@ -462,8 +462,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String release = problem == null ? release() : "";
         if (!release.equals(prefs.getString("game_release", ""))) {
             prefs.edit().putString("game_release", release).commit();
-            recreate();
-            return;
+            if (!ControllerSetup.active) {
+                recreate();
+                return;
+            }
+            recreateWaits = true;
         }
         if (problem != null) {
             showSetup(problem, false);
@@ -476,6 +479,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (Native.needsCompile(gameDir(), codeDir().getAbsolutePath())) {
             runCompile();
+            return;
+        }
+        if (ControllerSetup.active) {
+            startWaits = true;
             return;
         }
         setupMusic(null);
@@ -523,11 +530,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyOptions();
         showGame();
         showCacheLoading(art);
+        if (onStart != null) onStart.accept(this);
+        onStart = null;
         if (goOn) continueWhereLeft(progress, saveKey);
         updateDrcDisplay();
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver))
                     .button(R.string.opt_ok, null).show();
+    }
+
+    private boolean startWaits, recreateWaits;
+
+    static void setupEnded() {
+        MainActivity a = instance;
+        if (a == null || started || a.isFinishing() || a.isDestroyed()) return;
+        if (a.recreateWaits) a.recreate();
+        else if (a.startWaits || WorkService.Work.waits()) a.checkAndStart();
+    }
+
+    private static java.util.function.Consumer<MainActivity> onStart;
+
+    void onceStarted(java.util.function.Consumer<MainActivity> job) {
+        if (started) job.accept(this);
+        else onStart = job;
     }
 
     private boolean crashOffered;  // once per process: the offer before the game starts
@@ -836,7 +861,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return row;
     }
 
-    private LinearLayout workFooter(PaintProgressBar bar, TextView cancel) {
+    private LinearLayout workFooter(PaintProgressBar bar, TextView pad, TextView cancel) {
         float d = getResources().getDisplayMetrics().density;
         LinearLayout f = new LinearLayout(this);
         f.setOrientation(LinearLayout.VERTICAL);
@@ -845,10 +870,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         f.addView(bar, blp);
         cancel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
         cancel.setMinWidth((int) (130 * d));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, (int) (46 * d));
+        if (pad != null) pad.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        boolean both = pad != null && workSetup != null;
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(both ? -1 : -2, both ? -2 : (int) (46 * d));
         clp.gravity = Gravity.CENTER_HORIZONTAL;
         clp.topMargin = (int) (4 * d);
-        f.addView(cancel, clp);
+        f.addView(both ? SetupPage.pair(this, pad, (int) (220 * d), cancel, (int) (150 * d), (int) (46 * d)) : cancel, clp);
         return f;
     }
 
@@ -1425,6 +1452,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         public void onInputDeviceAdded(int id) {
             padThere = controllerConnected();
             if (padThere && padLost != null) padLost.dismiss();
+            showWorkSetup();
         }
 
         @Override public void onInputDeviceChanged(int id) {}
@@ -1432,6 +1460,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         @Override
         public void onInputDeviceRemoved(int id) {
             if (mapper.deviceGone(id)) pushInput();
+            if (lastController != null && lastController.getId() == id) inputSource(null);
+            showWorkSetup();
             boolean lost = padThere && !controllerConnected();
             padThere = controllerConnected();
             if (!lost || !started || !resumed || padLost != null || !putDown() && !tvOutput.elsewhere()) return;
@@ -2001,10 +2031,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (manual != null) return manual.key(e) || super.dispatchKeyEvent(e);
         if (!started) {  // the start page: a controller's A / B as in the menus; its back button does nothing (it left the app)
             boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
+            if (work && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) inputSource(e.getDevice());
             KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, work);
             if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                 if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();
-                workBackDown = k.getAction() == KeyEvent.ACTION_DOWN;
+                workBackDown = k.getAction() == KeyEvent.ACTION_DOWN && (workBackDown || k.getRepeatCount() == 0);
                 return true;
             }
             return k == null || super.dispatchKeyEvent(k);
@@ -2158,6 +2189,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onWindowFocusChanged(hasFocus);
         windowFocusMoved(hasFocus);
         if (hasFocus && notificationsPending) askNotifications();
+        if (hasFocus) offerWorkSetup();
         if (hasFocus) hideSystemBars();
         else if (started) {
             mapper.reset();
@@ -2357,13 +2389,36 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // a controller used for the first time (by its descriptor; pad_asked@... once set up or declined): the setup is
     // offered once per app start, in play or on the game's screens, not over the menu or another dialog
-    private final java.util.Set<String> setupOffered = new java.util.HashSet<>();
+    private static final java.util.Set<String> setupOffered = new java.util.HashSet<>();
 
     private void maybeOfferSetup(InputDevice d) {
-        if (!started || ControllerSetup.active || !hasWindowFocus()) return;
+        if (!started && !workGoesOn() || ControllerSetup.active || !hasWindowFocus()) return;
         String k = d.getDescriptor();
         if (prefs.getBoolean("pad_asked@" + k, false) || !setupOffered.add(k)) return;
         new ControllerSetup(this, d, null).offer();
+    }
+
+    private TextView workSetup;
+
+    private boolean workGoesOn() {
+        return !started && workSetup != null && workSetup.isAttachedToWindow() && WorkService.Work.running() != 0 && !WorkService.Work.stopping();
+    }
+
+    private void showWorkSetup() {
+        if (workSetup == null) return;
+        boolean show = workGoesOn() && controllerConnected(), was = workSetup.getVisibility() == View.VISIBLE;
+        if (show != was) {
+            boolean focused = workSetup.isFocused();
+            workSetup.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) workSetup.requestFocus();
+            else if (focused) workCancel.requestFocus();
+        }
+        offerWorkSetup();
+    }
+
+    private void offerWorkSetup() {
+        InputDevice d = !workGoesOn() || notificationsPending || notificationsOpen || topDialog() != null ? null : lastController != null ? lastController : firstController();
+        if (d != null) maybeOfferSetup(d);
     }
 
     /** Controls > Set up controller: the controller in use, else the first connected; false: none */
@@ -2885,7 +2940,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             page.requestApplyInsets();
             SetupArt.fadeIn(page, () -> window.removeView(before));
         });
-        if (focused) workCancel.requestFocus();
+        if (focused) workCancel.post(workCancel::requestFocus);
     }
 
     void showWorkScreen(int kind) { showWorkScreen(kind, this::setContentView); }
@@ -2909,19 +2964,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         };
         GameUi.OutlinedText cancel = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(kind, stop));
         workCancel = cancel;
+        GameUi.OutlinedText pad = GameUi.barButton(this, getString(R.string.cs_title), v -> startControllerSetup(null));
+        pad.setFocusedByDefault(true);
+        pad.setVisibility(!copy && !WorkService.Work.stopping() && controllerConnected() ? View.VISIBLE : View.GONE);
+        workSetup = copy ? null : pad;
         View screen;
         if (look == null) {
             box.addView(statusLine(t, detail));
             GameUi.redButton(cancel);
-            screen = bannerScreen(box, workFooter(bar, cancel));
+            GameUi.artButton(pad, false);
+            screen = bannerScreen(box, workFooter(bar, pad, cancel));
         } else {
-            screen = setupPage(SetupPage.work(this, look, t.getText().toString(), detail, bar, cancel));
-            if (tv) cancel.post(cancel::requestFocus);
+            screen = setupPage(SetupPage.work(this, look, t.getText().toString(), detail, bar, pad, cancel));
+            if (tv) cancel.post((pad.getVisibility() == View.VISIBLE ? pad : cancel)::requestFocus);
         }
         if (WorkService.Work.stopping()) showStopping();
         setupMusic(look == null ? null : screen);
         show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : copy ? R.string.folder_copy_info : R.string.compile_info), false));
         SetupArt.awaited(getWindow().getDecorView());
+        screen.post(this::offerWorkSetup);
         final View myRoot = screenRoot;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.post(new Runnable() {
@@ -2948,6 +3009,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         workCancel.setEnabled(false);
         workCancel.setAlpha(0.5f);
         workCancel.setText(R.string.compile_stopping);
+        showWorkSetup();
     }
 
     private View setupPage(SetupPage page) {
@@ -2994,7 +3056,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
 
     // the progress notification needs the permission on Android 13+ (the work runs without it); asked once
-    private boolean notificationsAsked, notificationsPending;
+    private boolean notificationsAsked, notificationsPending, notificationsOpen;
 
     private void askNotifications() {
         if (android.os.Build.VERSION.SDK_INT < 33 || notificationsAsked
@@ -3005,7 +3067,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         notificationsAsked = true;
         notificationsPending = false;
+        notificationsOpen = true;
         requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request != 7) return;
+        notificationsOpen = false;
+        offerWorkSetup();
     }
 
     private static final long COMPILE_SPACE = 150L << 20, SETUP_SPACE = 300L << 20;

@@ -43,6 +43,8 @@ public final class WorkService extends Service {
 
         static long elapsedSeconds() { return (SystemClock.elapsedRealtime() - startedAt) / 1000; }
 
+        static synchronized boolean waits() { return finished != 0; }
+
         static void markCancelled() { cancelled = true; }
 
         static boolean stopping() { return cancelled; }
@@ -82,13 +84,15 @@ public final class WorkService extends Service {
             return true;
         }
 
+        private static boolean goesOn() { return finished == EXTRACT && finishedErr == null && !finishedCancelled && GameCheck.setupComplete(); }
+
         /** Shows a finished job's result in `a` (once); false if there is none. */
         static boolean takeFinished(MainActivity a) {
             int kind;
             String err;
             boolean wasCancelled;
             synchronized (Work.class) {
-                if (finished == 0) return false;
+                if (finished == 0 || ControllerSetup.active && !goesOn()) return false;
                 kind = finished;
                 err = finishedErr;
                 wasCancelled = finishedCancelled;
