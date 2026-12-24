@@ -225,7 +225,6 @@ static bool entry_can_park(HostThread* t, uint32_t fn);
 static void park_here(HostThread* t, uint32_t fn);
 
 static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t fn, bool park) {
-    mainprof::Mark main_mark(&t->cpu, "core wait");
     static std::once_flag tick;
     std::call_once(tick, [] {
         std::thread(sched_tick_thread).detach();
@@ -317,9 +316,7 @@ static void core_acquire(HostThread* t) {
 static void core_leave(CoreSched& k, HostThread* t) {
     if (k.owner == t) k.owner = nullptr;
     t->holds_core = false;
-    const uint64_t held = (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
-    t->held_ns += held;
-    if (mainprof::on(&t->cpu)) mainprof::note_release(held);
+    t->held_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
     g_core_preempt[t->held_core] = g_ppc_trace;
     set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
 }
@@ -634,10 +631,6 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
         const bool virtual_wait = simulation_deadline && game_clock::shifted();
         if (virtual_wait ? timebase::simulation_now() >= *simulation_deadline :
             deadline && std::chrono::steady_clock::now() >= *deadline) return false;
-        static const char* const kWaitNames[] = {"wait", "wait: mutex", "wait: event", "wait: message send",
-                                                 "wait: message receive", "wait: sleep queue", "wait: join", "wait: rendezvous",
-                                                 "wait: sleep", "wait: service", "wait: entry"};
-        mainprof::Mark main_mark(t ? &t->cpu : nullptr, kind < 11 ? kWaitNames[kind] : "wait");
         if (t) {
             t->wait_kind = kind;
             t->wait_obj = obj;
@@ -850,7 +843,6 @@ static void* thread_main(void* p) {
     }
     LOG("[thread] %s \"%s\" core %d prio %d affinity %X", ht->fate == FateRebuild ? "rebuild" : "start", name.c_str(), ht->core,
         (int)ld32(ht->guest + osthread::kBasePrio), ld32(ht->guest + osthread::kAffinity));
-    if (ht->is_main) mainprof::start(&ht->cpu);
     uint32_t jump = 0;
     bool jump_set = false;
     bool gated = ht->fate == FateRebuild;
@@ -1754,8 +1746,6 @@ HLE(coreinit, OSSendMessage) {
     bool notify = false;
     {
         std::unique_lock<std::mutex> lk(q->m);
-        const bool profiled = mainprof::on(c);
-        if (profiled) mainprof::bump(mainprof::g_sends);
         if (guest_queue(arg(c, 0))) {
             uint32_t qa = arg(c, 0), n = ld32(qa + 0x30);
             if (ld32(qa + 0x38) >= n) {
@@ -1770,16 +1760,8 @@ HLE(coreinit, OSSendMessage) {
         } else {
             if (q->msgs.size() >= q->capacity) {
                 if (!(flags & 1)) { ret(c, 0); return; }
-                const auto full_since = profiled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-                {
-                    WaiterGuard wg(q->waiters);
-                    park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
-                }
-                if (profiled) {
-                    mainprof::bump(mainprof::g_send_full);
-                    mainprof::bump(mainprof::g_send_full_ns, (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                                                 std::chrono::steady_clock::now() - full_since).count());
-                }
+                WaiterGuard wg(q->waiters);
+                park_wait(lk, q->cv, [&] { return q->msgs.size() < q->capacity; }, W_MSG_SEND, arg(c, 0));
             }
             if (flags & 2) q->msgs.push_front(msg); else q->msgs.push_back(msg);
         }

@@ -9,7 +9,6 @@
 #include "guest_map.h"
 #include "ppc.h"
 #include "exception_report.h"
-#include "main_profile.h"
 
 // ---- guest memory layout ----
 namespace mem {
@@ -164,7 +163,6 @@ struct GuestExit : HlePassThrough { uint32_t value; };
 #define HLE(lib, name)                                                        \
     static void hle_impl_##lib##_##name(Cpu* c);                               \
     extern "C" void imp_##lib##_##name(Cpu* c) {                               \
-        mainprof::Mark main_mark_(c, #name);                                  \
         exception_report::boundary<HlePassThrough>("HLE " #lib "." #name, [&] { \
             hle_impl_##lib##_##name(c);                                       \
         });                                                                  \
