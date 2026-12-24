@@ -37,7 +37,7 @@ float f32(const Bytes& b, uint64_t at) {
     uint32_t v = u32(b, at);
     float f;
     memcpy(&f, &v, 4);
-    return std::isfinite(f) ? f : 0;
+    return std::fabs(f) < 1e6f ? f : 0;
 }
 std::string text(const Bytes& b, uint64_t at) {
     size_t end = at;
@@ -1880,7 +1880,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (as.empty()) as.push_back(std::move(who));
                 for (Person& o : as) {
                     if (o.when.empty()) continue;
-                    if (int team = o.when[0].empty() ? -1 : o.when[0][0].what - kRescue; team >= 0) o.kind = kTeamKind[team / 64];
+                    if (int team = o.when[0].empty() ? -1 : o.when[0][0].what - kRescue; team >= 0 && team < 64 * (int)std::size(kTeams)) o.kind = kTeamKind[team / 64];
                     if (!o.kind) o.kind = 'N';
                     room.people.push_back(std::move(o));
                 }
