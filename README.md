@@ -153,6 +153,8 @@ Near only and Off are less work for weaker devices.
   after you press Home. Save in the game first, or turn on "Continue where I left off" under
   Settings > Saves.
 - Native 60 is new: not every place in the game has been checked with it.
+- Interpolated 60 and 120: when Mario turns around, single pictures can show a thin strip beside him, or he is
+  missing for one picture.
 - Save states from earlier versions may not load.
 - Foldables: after unfolding, the lower picture can stay covered until Mario can walk again. If you
   unfold during a battle, one picture stays until the battle ends. The title shows a dark patch at
