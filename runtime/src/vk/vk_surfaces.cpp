@@ -1076,6 +1076,10 @@ static bool restore_evicted(Surface* s, bool forRendering) {
         s->evicted = true;
         return false;
     }
+    if (forRendering) {
+        s->img.pendingClear = {true, 0, s->img.aspect, {}};
+        if (s->img.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) s->img.pendingClear.value.depthStencil = {1.0f, 0};
+    }
     s->dirty = true;
     s->contentHash = 0;
     s->sparseHash = 0;
@@ -1084,8 +1088,60 @@ static bool restore_evicted(Surface* s, bool forRendering) {
     return true;
 }
 
+static uint32_t guest_bytes(const Surface* s, uint32_t tileMode) {
+    LatteAddrLib::AddrSurfaceInfo_OUT info{};
+    LatteAddrLib::GX2CalculateSurfaceInfo((Latte::E_GX2SURFFMT)s->format, s->width, s->height, s->slices, (Latte::E_DIM)s->dim,
+                                          Latte::MakeGX2TileMode((Latte::E_HWTILEMODE)tileMode), 0, 0, &info);
+    return (uint32_t)info.surfSize;
+}
+
+static void free_overwritten_targets() {
+    std::vector<Surface*> cleared, drop;
+    for (auto& [a, sp] : R.surfaces)
+        if (sp->clearSeq && sp->gpuWritten && sp->img.image) cleared.push_back(sp.get());
+    auto overwritten = [&](const Surface* s) {
+        uint64_t end = s->addr + (uint64_t)guest_bytes(s, s->tileMode);
+        if (s->isDepth) end = std::max(end, s->addr + (uint64_t)guest_bytes(s, (uint32_t)Latte::E_HWTILEMODE::TM_2D_TILED_THIN1));
+        for (const Surface* c : cleared)
+            if (c != s && c->clearSeq > s->writeSeq && c->addr <= s->addr && c->addr + (uint64_t)guest_bytes(c, c->tileMode) >= end) return true;
+        return false;
+    };
+    for (auto& [a, sp] : R.surfaces) {
+        Surface* s = sp.get();
+        if (!s->gpuWritten || !s->img.image || !s->fmt.renderable || s->mips != 1 || s->img.layers != 1 || tv_copy_waits(s)) continue;
+        bool used = false;
+        for (uint64_t f : {s->lastDrawFrame, s->lastWriteFrame, s->lastSampledFrame}) used |= f != ~0ull && R.frame - f <= 300;
+        if (!used && overwritten(s)) drop.push_back(s);
+    }
+    if (drop.empty()) return;
+    std::vector<Image> imgs;
+    uint64_t bytes = 0;
+    for (Surface* s : drop) {
+        VmaAllocationInfo ai;
+        vmaGetAllocationInfo(R.vma, s->img.alloc, &ai);
+        bytes += ai.size;
+        release_spares(s);
+        drop_derived(s->feedbackCopy);
+        drop_derived(s->volume);
+        imgs.push_back(s->img);
+        s->img = Image{};
+        s->evicted = true;
+        s->gpuWritten = false;
+        s->mipsInPlace = false;
+        s->mipChainLevels = 0;
+        s->writeSeq = s->clearSeq = 0;
+    }
+    retire_images(imgs);
+    next_write_seq();
+    surfaces_changed();
+    LOG("[gfx] freed %zu render targets others have overwritten (%llu MB)", drop.size(), (unsigned long long)(bytes >> 20));
+}
+
 void evict_unused_textures(bool all) {
-    if (!all) mem_log();
+    if (!all) {
+        mem_log();
+        if (low_memory() && R.frame % 300 == 0) free_overwritten_targets();
+    }
     static const uint64_t idle = getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
     static const uint64_t budget = texture_budget();
     if (!all && (!idle || R.frame % 300)) return;
@@ -2034,6 +2090,7 @@ void ss_load_surfaces(ss::Reader& r) {
             if (q.ok) leftOut.insert({a, w, h, f});
         }
     }
+    for (auto& [a, s] : R.surfaces) s->clearSeq = 0;
     for (auto& [a, s] : R.surfaces)
         if (state_picture_shape(s.get()) && !leftOut.count(picture_key(s.get()))) {
             s->gpuWritten = false;

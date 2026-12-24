@@ -2977,6 +2977,7 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
             for (int i = 0; i < 4; i++) c.value.color.uint32[i] = (uint32_t)rgba[i];
         }
         mark_gpu_written(s);
+        if (c.aspects == s->img.aspect && s->img.layers == 1) s->clearSeq = s->writeSeq;
         return;
     }
     prepare(s->img, Use::COPY_DST);
@@ -3149,6 +3150,8 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
     record_scan_copy(s, target);
     if (!(target & 1)) g_pad_from = guest_place(s);
 }
+
+bool tv_copy_waits(const Surface* s) { return s == g_pending_tv_s; }
 
 static void take_pending_tv(bool force) {
     if (!g_pending_tv_s) return;

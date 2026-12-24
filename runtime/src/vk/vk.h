@@ -89,6 +89,7 @@ struct Surface {
     uint64_t sparseHash = 0;   // cheap per-frame change check (a few hundred samples)
     uint64_t checkGen = 0;     // write tracking (mem_writes.h) when the contents were last compared
     uint32_t dataSize = 0;     // base level size in guest memory
+    uint64_t clearSeq = 0;
     bool dirty = true;         // new, or invalidated by the game: do a full check
     FormatInfo fmt;
     float rscale = 1.0f;              // resolution scale: image size / guest size (render targets only)
@@ -286,6 +287,7 @@ bool dynamic_resolution_on();
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
 void dynres_gpu_interval(double startNs, double endNs);
 bool low_memory();
+bool tv_copy_waits(const Surface* s);
 float dynres_scale(float setting);
 int dynamic_resolution_level();
 int dynamic_resolution_lowest();
