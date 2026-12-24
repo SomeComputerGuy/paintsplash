@@ -60,6 +60,7 @@
     <string name="pc_safe_restart_hint">Arranca desta vez o jogo original, sem geração de fotogramas nem mods. As definições próprias voltam no arranque seguinte.</string>
     <string name="portable_on">Modo portátil: tudo é guardado na pasta “portable” ao lado do programa.\n%1$s</string>
     <string name="portable_read_only">O Paint Splash não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
+    <string name="portable_hidden">Uma pasta “portable” ao lado do PaintSplash não é usada? Sai, move só o PaintSplash para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>
     <string name="folder_open">Abrir pasta</string>
     <string name="folder_no_chooser">Não foi possível abrir o seletor de pastas do sistema.</string>
     <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>

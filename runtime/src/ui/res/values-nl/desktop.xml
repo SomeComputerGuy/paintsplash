@@ -60,6 +60,7 @@
     <string name="pc_safe_restart_hint">Start deze ene keer het gewone spel, zonder framegeneratie en mods. Bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="portable_on">Draagbare modus: alles staat in de map “portable” naast het programma.\n%1$s</string>
     <string name="portable_read_only">Paint Splash kan niet naar zijn draagbare map schrijven:\n%1$s\n\nMaak de map beschrijfbaar, of hernoem hem om de standaardmappen te gebruiken.</string>
+    <string name="portable_hidden">Wordt een map “portable” naast PaintSplash niet gebruikt? Stop, verplaats alleen PaintSplash in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
     <string name="folder_open">Map openen</string>
     <string name="folder_no_chooser">De mapkiezer van je systeem kon niet worden geopend.</string>
     <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>

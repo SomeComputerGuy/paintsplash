@@ -68,6 +68,14 @@ const fs::path& portable() {
     return found;
 }
 
+bool from_hidden_copy() {
+#ifdef __APPLE__
+    return beside_program().string().find("/AppTranslocation/") != std::string::npos;
+#else
+    return false;
+#endif
+}
+
 std::string shown(const fs::path& path) { return fs::path(path).make_preferred().string(); }
 
 std::string label(Kind kind) {

@@ -60,6 +60,7 @@
     <string name="pc_safe_restart_hint">Один раз запускает обычную игру, без генерации кадров и модов. Ваши настройки вернутся при следующем запуске.</string>
     <string name="portable_on">Портативный режим: всё хранится в папке «portable» рядом с программой.\n%1$s</string>
     <string name="portable_read_only">Paint Splash не может писать в свою портативную папку:\n%1$s\n\nРазрешите запись в папку или переименуйте её, чтобы использовать стандартные папки.</string>
+    <string name="portable_hidden">Папка «portable» рядом с PaintSplash не используется? Выйдите, переместите в Finder только PaintSplash в другую папку, положите рядом «portable» и запустите снова.</string>
     <string name="folder_open">Открыть папку</string>
     <string name="folder_no_chooser">Не удалось открыть системный выбор папки.</string>
     <string name="folder_not_opened">Не удалось открыть папку. Откройте её в файловом менеджере.</string>

@@ -60,6 +60,7 @@
     <string name="pc_safe_restart_hint">今回だけ、フレーム生成やModなしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
     <string name="portable_on">ポータブルモード：すべてプログラムの隣の「portable」フォルダに保存されます。\n%1$s</string>
     <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
+    <string name="portable_hidden">PaintSplashの隣の「portable」フォルダが使われていませんか？終了し、FinderでPaintSplashだけを別のフォルダに移動して、その隣に「portable」を置き、もう一度起動してください。</string>
     <string name="folder_open">フォルダを開く</string>
     <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
     <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>

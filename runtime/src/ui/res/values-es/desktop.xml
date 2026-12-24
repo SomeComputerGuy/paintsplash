@@ -60,6 +60,7 @@
     <string name="pc_safe_restart_hint">Inicia esta vez el juego original, sin generación de fotogramas ni mods. Tus ajustes vuelven en el siguiente inicio.</string>
     <string name="portable_on">Modo portátil: todo se guarda en la carpeta «portable» junto al programa.\n%1$s</string>
     <string name="portable_read_only">Paint Splash no puede escribir en su carpeta portátil:\n%1$s\n\nPermite la escritura en la carpeta o cámbiale el nombre para usar las carpetas estándar.</string>
+    <string name="portable_hidden">¿No se usa una carpeta «portable» junto a PaintSplash? Sal, mueve solo PaintSplash a otra carpeta con el Finder, pon allí «portable» a su lado y vuelve a abrirlo.</string>
     <string name="folder_open">Abrir carpeta</string>
     <string name="folder_no_chooser">No se pudo abrir el selector de carpetas del sistema.</string>
     <string name="folder_not_opened">No se pudo abrir la carpeta. Ábrela en tu gestor de archivos.</string>

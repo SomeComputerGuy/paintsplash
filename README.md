@@ -218,7 +218,9 @@ compared first; the old ones stay until you delete them there. On Linux, `XDG_DA
 
 On a computer, a folder named `portable` beside the program (the .AppImage, `PaintSplash.exe`,
 `PaintSplash.app`) holds everything instead: game, save, save states, settings, mod packs and caches. Make it
-yourself, empty, to keep Paint Splash on a USB drive; nothing is moved into it for you.
+yourself, empty, to keep Paint Splash on a USB drive; nothing is moved into it for you. If a Mac
+does not use it, move `PaintSplash.app` by itself to another folder in Finder, put `portable` beside it there
+and start it again.
 
 On Android, uninstalling the app deletes the standard folders, including your game save, unless you tell Android
 to keep the data. A folder of your own stays: after installing again, choose it under Settings > Game > Folders.

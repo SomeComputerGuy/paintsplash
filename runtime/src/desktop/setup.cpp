@@ -115,7 +115,7 @@ private:
         ui::SetupPage p;
         p.words = problem_;
         p.problem = true;
-        p.info = text("setup_welcome") + "\n\n" + text("pc_folder");
+        p.info = text("setup_welcome") + "\n\n" + text("pc_folder") + (places::from_hidden_copy() ? "\n\n" + text("portable_hidden") : "");
         p.about = true;
         p.buttons = {{text("setup_extract_files"), Button::Main}, {text("setup_extract_folder"), Button::Normal}};
         const int pressed = stage_.ask(p);

@@ -60,6 +60,7 @@
     <string name="pc_safe_restart_hint">Starts the plain game this one time, without frame generation and mods. Your own settings come back at the next start.</string>
     <string name="portable_on">Portable mode: everything is kept in the folder “portable” beside the program.\n%1$s</string>
     <string name="portable_read_only">Paint Splash can\'t write to its portable folder:\n%1$s\n\nMake the folder writable, or rename it to use the standard folders.</string>
+    <string name="portable_hidden">Is a folder “portable” beside PaintSplash not used? Quit, move PaintSplash by itself to another folder in Finder, put “portable” beside it there and start it again.</string>
     <string name="folder_open">Open folder</string>
     <string name="folder_no_chooser">The folder chooser of your system could not be opened.</string>
     <string name="folder_not_opened">The folder could not be opened. Open it in your file manager.</string>
