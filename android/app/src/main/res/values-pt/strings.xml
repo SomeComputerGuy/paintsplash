@@ -471,6 +471,8 @@
     <string name="game_log_github_paste">O registo do jogo está na área de transferência. Mantenha premida a caixa de texto por baixo desta linha e escolha Colar. Descreva também o que aconteceu e o que esperava.</string>
     <string name="crash_start_game">Jogar</string>
     <string name="crash_safe_mode">Modo seguro</string>
+    <string name="crash_reset">Repor imagem</string>
+    <string name="crash_reset_text">«Repor imagem» repõe para sempre a resolução e os fotogramas nos valores iniciais. O jogo guardado e as outras definições ficam.</string>
     <string name="crash_subject">Registo de falha Paint Splash</string>
     <string name="clear_shaders_text">O jogo reinicia sem a cache de shaders, como no primeiro arranque: a primeira visita a cada cena carrega mais devagar e pode engasgar. Os jogos guardados, os estados guardados e as definições ficam. O progresso não guardado perde-se.</string>
     <string name="clear_shaders_restart">Apagar e reiniciar</string>

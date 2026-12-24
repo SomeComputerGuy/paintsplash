@@ -471,6 +471,8 @@
     <string name="game_log_github_paste">De spellog staat op het klembord. Houd het tekstvak onder deze regel ingedrukt en kies Plakken. Beschrijf ook wat er gebeurde en wat je verwachtte.</string>
     <string name="crash_start_game">Spel starten</string>
     <string name="crash_safe_mode">Veilige modus</string>
+    <string name="crash_reset">Beeld herstellen</string>
+    <string name="crash_reset_text">“Beeld herstellen” zet resolutie en framerate blijvend terug op de beginwaarden. Je opgeslagen spel en alle andere instellingen blijven.</string>
     <string name="crash_subject">Paint Splash-crashlog</string>
     <string name="clear_shaders_text">Het spel herstart zonder zijn shadercache, zoals bij de eerste start: het eerste bezoek aan elke scène laadt trager en kan haperen. Spel-saves, save states en instellingen blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="clear_shaders_restart">Wissen en herstarten</string>

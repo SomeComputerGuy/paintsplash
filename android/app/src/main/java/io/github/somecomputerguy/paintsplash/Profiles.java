@@ -82,14 +82,16 @@ final class Profiles {
     }
 
     static void write(SharedPreferences.Editor e, int profile) {
-        for (Object[] kv : values(profile)) {
-            String k = (String) kv[0];
-            Object v = kv[1];
-            if (v instanceof String) e.putString(k, (String) v);
-            else if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
-            else e.putInt(k, (Integer) v);
-        }
+        for (Object[] kv : values(profile)) put(e, kv);
         e.putInt(KEY, profile);
+    }
+
+    private static void put(SharedPreferences.Editor e, Object[] kv) {
+        String k = (String) kv[0];
+        Object v = kv[1];
+        if (v instanceof String) e.putString(k, (String) v);
+        else if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
+        else e.putInt(k, (Integer) v);
     }
 
     static boolean firstStart(SharedPreferences p, boolean existing) {
@@ -109,6 +111,23 @@ final class Profiles {
         int now = current(p);
         int next = afterChange(now, key, p.getAll().get(key));
         if (next != now) p.edit().putInt(KEY, next).putBoolean(CHANGED, true).apply();
+    }
+
+    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
+
+    static void resetPicture(SharedPreferences p, boolean thor) {
+        java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
+        SharedPreferences.Editor e = p.edit().remove(OWN_120).remove(FrontMark.ENDS);
+        for (String k : COSTLY) e.remove(k);
+        if (thor) for (Object[] kv : THOR) if (costly.contains(kv[0])) put(e, kv);
+        if (!thor && current(p.getAll(), thor) == AYN_THOR) e.putInt(KEY, CUSTOM);
+        if (p.contains(OWN)) {
+            StringBuilder own = new StringBuilder();
+            for (Object[] kv : unpack(p.getString(OWN, "")))
+                own.append(kv[0]).append('=').append(costly.contains(kv[0]) ? fallback((String) kv[0], k -> 0) : kv[1]).append('\n');
+            e.putString(OWN, own.toString());
+        }
+        e.commit();
     }
 
     static void apply(MainActivity a, int profile) {

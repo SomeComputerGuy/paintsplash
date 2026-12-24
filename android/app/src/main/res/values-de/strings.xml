@@ -476,6 +476,8 @@
     <string name="game_log_github_paste">Das Spielprotokoll ist in der Zwischenablage. Das Textfeld unter dieser Zeile lange drücken und Einfügen wählen. Bitte auch beschreiben, was passiert ist und was du erwartet hast.</string>
     <string name="crash_start_game">Spiel starten</string>
     <string name="crash_safe_mode">Sicherer Modus</string>
+    <string name="crash_reset">Bild zurücksetzen</string>
+    <string name="crash_reset_text">„Bild zurücksetzen“ stellt Auflösung und Bildrate dauerhaft auf die Startwerte zurück. Spielstand und alle anderen Einstellungen bleiben.</string>
     <string name="crash_subject">Absturzprotokoll von Paint Splash</string>
     <string name="clear_shaders_text">Das Spiel startet ohne seinen Shader-Cache neu, wie beim ersten Start: Der erste Besuch jeder Szene lädt langsamer und kann ruckeln. Spielstände, Speicherstände und Einstellungen bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="clear_shaders_restart">Löschen und neu starten</string>

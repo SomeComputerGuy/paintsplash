@@ -69,29 +69,34 @@ final class CrashLogs {
         return out;
     }
 
-    static boolean offerNew(Activity a, SharedPreferences prefs, Runnable then, Runnable safe) {
+    static boolean offerNew(Activity a, SharedPreferences prefs, boolean inFront, Runnable then, Runnable safe, Runnable reset) {
         List<File> logs = list(a, prefs);
         if (logs.isEmpty()) return false;
         File newest = logs.get(0);
-        if (newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
+        if (!inFront && newest.lastModified() <= prefs.getLong("crash_seen_ms", 0)) return false;
         prefs.edit().putLong("crash_seen_ms", newest.lastModified()).apply();
         if (safe == null) return false;
-        showOffer(a, prefs, logs, then, safe);
+        showOffer(a, prefs, logs, then, safe, reset);
         return true;
     }
 
-    private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable safe) {
-        GameDialog d = new GameDialog(a).title(R.string.crash_title).message(R.string.crash_text).cancelable(false).centred()
+    private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable safe, Runnable reset) {
+        boolean again = prefs.getInt(FrontMark.ENDS, 0) > 1;
+        String text = a.getString(R.string.crash_text), about = a.getString(R.string.crash_reset_text);
+        GameDialog d = new GameDialog(a).title(R.string.crash_title)
+                .message(again ? about + "\n\n" + text : text + "\n\n" + about).cancelable(false).centred()
                 .info(() -> details(a, R.string.crash_info))
                 .button(R.string.crash_start_game, then).primary()
                 .button(R.string.crash_safe_mode, safe)
-                .button(R.string.opt_check_files, () -> GameCheck.ask((MainActivity) a, () -> showOffer(a, prefs, logs, then, safe)))
+                .button(R.string.crash_reset, reset);
+        if (again) d.primary();
+        d.button(R.string.opt_check_files, () -> GameCheck.ask((MainActivity) a, () -> showOffer(a, prefs, logs, then, safe, reset)))
                 .button(R.string.crash_share, () -> {
                     share(a, prefs, logs.subList(0, 1));
                     then.run();
                 })
                 .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, () -> read(logs.get(0)), false,
-                        () -> showOffer(a, prefs, logs, then, safe), then));
+                        () -> showOffer(a, prefs, logs, then, safe, reset), then));
         d.show();
     }
 
@@ -172,12 +177,10 @@ final class CrashLogs {
      * reason with Android's description, the memory the app used, Android's trace for a hang, the
      * end of the previous run's log and the device context. Android 11 and newer.
      */
-    static void recordExit(Activity a, SharedPreferences prefs) {
-        if (Build.VERSION.SDK_INT < 30) return;
+    static boolean recordExit(Activity a, SharedPreferences prefs, boolean marked) {
+        boolean inFront = marked;
         try {
-            android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am == null) return;
-            List<android.app.ApplicationExitInfo> exits = am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 5);
+            List<android.app.ApplicationExitInfo> exits = exits(a);
             long seen = prefs.getLong("exit_seen_ms", 0);
             android.app.ApplicationExitInfo e = null;
             long newest = seen;
@@ -186,7 +189,14 @@ final class CrashLogs {
                 if (x.getTimestamp() > seen && !isRestarter(x) && (e == null || x.getTimestamp() > e.getTimestamp())) e = x;
             }
             if (newest > seen) prefs.edit().putLong("exit_seen_ms", newest).apply();
-            if (e == null || !unexpected(a, e) || restarted(e, exits)) return;
+            inFront = ExitVerdict.endedInFront(marked, e == null ? 0 : e.getReason(), e == null ? 0 : e.getImportance());
+            if (inFront) prefs.edit().putInt(FrontMark.ENDS, prefs.getInt(FrontMark.ENDS, 0) + 1).commit();
+            else if (e == null || !unexpected(a, e) || restarted(e, exits)) return false;
+            if (e == null) {
+                List<File> logs = list(a, prefs);
+                if (logs.isEmpty() || logs.get(0).lastModified() <= prefs.getLong("crash_seen_ms", 0)) writeExitLog(a, prefs, null);
+                return inFront;
+            }
             // our crash handler wrote a log for this one already: the run's log lines go into it (the
             // handler can't read them; they show e.g. the GPU driver's own messages before an abort)
             File[] own = dir(a).listFiles((d, n) -> isLogName(n));
@@ -194,12 +204,22 @@ final class CrashLogs {
                 for (File f : own)
                     if (Math.abs(f.lastModified() - e.getTimestamp()) < 120_000) {
                         appendRunLog(f, e);
-                        return;
+                        return inFront;
                     }
             writeExitLog(a, prefs, e);
         } catch (RuntimeException ignored) {
             // no exit record (some vendors): nothing to report
         }
+        return inFront;
+    }
+
+    private static List<android.app.ApplicationExitInfo> exits(Activity a) {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) return am.getHistoricalProcessExitReasons(a.getPackageName(), 0, 5);
+        } catch (RuntimeException ignored) {
+        }
+        return new ArrayList<>();
     }
 
     // RestartActivity's own process (it ends itself once the game is launched again)
@@ -232,12 +252,15 @@ final class CrashLogs {
         }
     }
 
-    private static boolean unexpected(Activity a, android.app.ApplicationExitInfo e) {
-        long updatedAt = 0;
+    static long updatedAt(Context a) {
         try {
-            updatedAt = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).lastUpdateTime;
-        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return 0;
         }
+    }
+
+    private static boolean unexpected(Activity a, android.app.ApplicationExitInfo e) {
         boolean trace = false;
         if (Build.VERSION.SDK_INT >= 31 && e.getReason() == android.app.ApplicationExitInfo.REASON_SIGNALED) {
             try (java.io.InputStream in = e.getTraceInputStream()) {
@@ -245,7 +268,7 @@ final class CrashLogs {
             } catch (java.io.IOException ignored) {
             }
         }
-        return ExitVerdict.isCrash(e.getReason(), e.getStatus(), e.getImportance(), e.getTimestamp(), updatedAt, trace);
+        return ExitVerdict.isCrash(e.getReason(), e.getStatus(), e.getImportance(), e.getTimestamp(), updatedAt(a), trace);
     }
 
     private static final String[] REASONS = {"unknown", "exit (self)", "signaled", "low memory", "crash (Java)", "crash (native)", "not responding (ANR)",
@@ -278,6 +301,12 @@ final class CrashLogs {
 
     private static void writeExitLog(Activity a, SharedPreferences prefs, android.app.ApplicationExitInfo e) {
         StringBuilder s = new StringBuilder();
+        if (e == null) {
+            s.append("EXIT: ended in front, no record of it\n  [app]\n    ").append(appInfo(a, prefs).replace("\n", "\n    ")).append('\n');
+            s.append("  [log]\n").append(logcat("-b main", RUN_LINES));
+            writeLog(a, System.currentTimeMillis(), s);
+            return;
+        }
         int r = e.getReason();
         s.append("EXIT: ").append(r >= 0 && r < REASONS.length ? REASONS[r] : "reason " + r).append(" (status ").append(e.getStatus()).append(")\n");
         s.append("  description: ").append(e.getDescription() != null ? e.getDescription() : "-").append('\n');
@@ -295,7 +324,11 @@ final class CrashLogs {
         s.append("  [log of the previous run]\n").append(logcat("--pid=" + e.getPid(), RUN_LINES));
         s.append("  [crash buffer]\n").append(logcat("-b crash", RUN_LINES));
         s.append(tombstone(e));
-        String when = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date(e.getTimestamp()));
+        writeLog(a, e.getTimestamp(), s);
+    }
+
+    private static void writeLog(Activity a, long at, CharSequence s) {
+        String when = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date(at));
         File f = new File(dir(a), "paintsplash_" + appVersion(a) + "_" + when + ".log");
         //noinspection ResultOfMethodCallIgnored
         f.getParentFile().mkdirs();

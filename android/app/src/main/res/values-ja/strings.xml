@@ -471,6 +471,8 @@
     <string name="game_log_github_paste">ゲームログをクリップボードにコピーしました。この行の下を長押しして「貼り付け」を選び、何が起きたか、本来どうなるはずだったかも書いてください。</string>
     <string name="crash_start_game">ゲームを起動</string>
     <string name="crash_safe_mode">セーフモード</string>
+    <string name="crash_reset">映像をリセット</string>
+    <string name="crash_reset_text">「映像をリセット」では、解像度とフレームレートを最初の値に戻し、次からもそのままにします。セーブデータとほかの設定は残ります。</string>
     <string name="crash_subject">Paint Splash クラッシュログ</string>
     <string name="clear_shaders_text">シェーダーキャッシュを消してゲームを再起動します。初回と同じように、各場面の最初の読み込みがおそくなったりカクついたりします。セーブデータ、途中セーブ、設定は残りますが、セーブ前の進行状況は失われます。</string>
     <string name="clear_shaders_restart">削除して再起動</string>

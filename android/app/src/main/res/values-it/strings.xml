@@ -476,6 +476,8 @@
     <string name="game_log_github_paste">Il registro del gioco è negli appunti. Tieni premuto il campo di testo sotto questa riga e scegli Incolla. Descrivi anche cosa è successo e cosa ti aspettavi.</string>
     <string name="crash_start_game">Gioca</string>
     <string name="crash_safe_mode">Modalità sicura</string>
+    <string name="crash_reset">Ripristina immagine</string>
+    <string name="crash_reset_text">«Ripristina immagine» riporta per sempre risoluzione e fotogrammi ai valori iniziali. Il salvataggio e le altre impostazioni restano.</string>
     <string name="crash_subject">Registro dell\'arresto di Paint Splash</string>
     <string name="clear_shaders_text">Il gioco si riavvia senza la sua cache degli shader, come al primo avvio: la prima visita di ogni scena carica più lentamente e può scattare. Salvataggi del gioco, stati e impostazioni restano. I progressi non salvati vanno persi.</string>
     <string name="clear_shaders_restart">Elimina e riavvia</string>

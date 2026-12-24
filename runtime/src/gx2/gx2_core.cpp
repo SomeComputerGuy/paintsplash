@@ -724,6 +724,8 @@ static uint32 g_scan_buffers[2] = {};
 static bool g_scan_copied = false;
 
 static std::atomic<uint64_t> g_watch_swaps{0};
+static std::atomic<bool> g_frozen{false};
+bool gx2::frozen() { return g_frozen.load(std::memory_order_relaxed); }
 static void watchdog_thread() {
     platform::set_thread_name("watchdog");
     platform::set_background_priority(platform::thread_id(), true);
@@ -742,8 +744,10 @@ static void watchdog_thread() {
             lastChange = now;
             nextReport = now + std::chrono::seconds(3);
             reports = 0;
+            g_frozen = false;
             continue;
         }
+        if (swaps && now - lastChange > std::chrono::seconds(10)) g_frozen = true;
         if (now < nextReport || reports >= 6) continue;
         reports++;
         nextReport = now + std::chrono::seconds(15);

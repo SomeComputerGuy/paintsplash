@@ -24,6 +24,12 @@ final class ExitVerdict {
         }
     }
 
+    private static final int REASON_USER_REQUESTED = 10;
+
+    static boolean endedInFront(boolean marked, int reason, int importance) {
+        return marked && !(reason == REASON_USER_REQUESTED && importance <= IMPORTANCE_PERCEPTIBLE);
+    }
+
     private static final int REASON_INITIALIZATION_FAILURE = 7;
 
     static boolean driverMayHaveFailed(int reason, int status) {

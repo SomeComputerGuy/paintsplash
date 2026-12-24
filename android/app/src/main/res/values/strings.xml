@@ -462,6 +462,8 @@
     <string name="game_log_github_paste">The game log is on the clipboard. Long-press in the text box below this line and choose Paste. Please also describe what happened and what you expected.</string>
     <string name="crash_start_game">Start game</string>
     <string name="crash_safe_mode">Safe mode</string>
+    <string name="crash_reset">Reset picture</string>
+    <string name="crash_reset_text">“Reset picture” sets the resolution and frame rate back to their starting values for good. Your game save and all other settings stay.</string>
     <string name="crash_subject">Paint Splash crash log</string>
     <string name="clear_shaders_text">The game restarts without its shader cache, as on the first start: the first visit to each scene loads slower and may stutter. Game saves, save states and settings stay. Unsaved progress is lost.</string>
     <string name="clear_shaders_restart">Delete and restart</string>

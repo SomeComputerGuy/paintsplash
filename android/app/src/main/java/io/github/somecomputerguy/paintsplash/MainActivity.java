@@ -490,8 +490,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
             crashOffered = true;
-            CrashLogs.recordExit(this, prefs);
-            if (CrashLogs.offerNew(this, prefs, this::checkAndStart, safeStart ? null : this::startSafe)) return;
+            boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
+            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, safeStart ? null : this::startSafe, this::startWithPictureReset)) return;
         }
         // the GPU driver lost the device last time (it hung): offer another driver before the game starts
         if (!gpuLostOffered) {
@@ -520,6 +520,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.start(gameDir(), Folders.save(play).getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
+        markFront();
         GameIcons.preload(this);
         GameFont.preload(this);
         MenuArt.prepare(this, () -> {});
@@ -569,6 +570,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         CrashLogs.updateInfo(this, prefs);
         ModPacks.writeNone(baseDir());
         checkAndStart();
+    }
+
+    private void startWithPictureReset() {
+        Profiles.resetPicture(prefs, Profiles.thisDevice());
+        setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));
+        for (String k : new String[] {"res_scale", "res_scale_drc"}) Native.setOption(k, scalePercent(prefs.getString(k, "auto")));
+        checkAndStart();
+    }
+
+    private void markFront() {
+        boolean front = started && atFront && topResumed && !sessionOver;
+        if (front || !started || sessionOver || Native.getOption("frozen") == 0) FrontMark.put(this, prefs, front);
     }
 
     private boolean switching;
@@ -2235,6 +2248,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onPause() {
         super.onPause();
         atFront = false;
+        markFront();
         watchFaceDown();
         leaveGame();
     }
@@ -2294,6 +2308,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onResume() {
         super.onResume();
         atFront = true;
+        markFront();
         backToGame();
         watchFaceDown();
     }
@@ -2722,6 +2737,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void exitNow() {
+        FrontMark.put(this, prefs, false);
         finishAndRemoveTask();
         System.exit(0);
     }
@@ -3768,6 +3784,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void restartNow(boolean clearShaders, File deleteAfter, boolean safe) {
         continued();
         sessionOver = true;
+        markFront();
         android.content.Intent i = new android.content.Intent(this, RestartActivity.class);
         i.putExtra(RestartActivity.EXTRA_PID, android.os.Process.myPid());
         i.putExtra(RestartActivity.EXTRA_CLEAR_SHADERS, clearShaders);
@@ -3911,6 +3928,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void onTopResumedActivityChanged(boolean top) {
         super.onTopResumedActivityChanged(top);
         topResumed = top;
+        markFront();
         keyHandler.removeCallbacks(awayCheck);
         keyHandler.postDelayed(awayCheck, AWAY_MS);
     }

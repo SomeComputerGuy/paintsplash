@@ -476,6 +476,8 @@
     <string name="game_log_github_paste">Le journal du jeu est dans le presse-papiers. Appuyez longuement sur la zone de texte sous cette ligne et choisissez Coller. Décrivez aussi ce qui s’est passé et ce que vous attendiez.</string>
     <string name="crash_start_game">Jouer</string>
     <string name="crash_safe_mode">Mode sans échec</string>
+    <string name="crash_reset">Réinitialiser l\'image</string>
+    <string name="crash_reset_text">« Réinitialiser l\'image » remet pour de bon la résolution et la fréquence d\'images à leurs valeurs de départ. Votre sauvegarde et les autres réglages restent.</string>
     <string name="crash_subject">Journal de plantage de Paint Splash</string>
     <string name="clear_shaders_text">Le jeu redémarre sans son cache de shaders, comme au premier démarrage : la première visite de chaque scène charge plus lentement et peut saccader. Les sauvegardes du jeu, les états et les réglages restent. La progression non sauvegardée est perdue.</string>
     <string name="clear_shaders_restart">Supprimer et redémarrer</string>

@@ -699,6 +699,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "gpu_timestamps") return gfx::dynamic_resolution_possible();
     if (n == "dyn_res_min") return (int)lroundf(gfx::dynamic_resolution_min() * 100);
     if (n == "fps_generated") return gfx::builtin_frame_generation() ? 1 : 0;
+    if (n == "frozen") return gx2::frozen();
     return 0;
 }
 
