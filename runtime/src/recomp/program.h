@@ -1,6 +1,6 @@
 // The game executable (RPX) as the recompiler sees it: code, symbols, relocations, imports, and
-// the function boundaries found by analysis. A port of tools/rpx.py, tools/recomp/analyze.py and
-// the analysis part of tools/recomp/recomp.py, for recompiling on the device.
+// the function boundaries found by analysis. A port of tools/rpx.py and
+// tools/recomp/analyze.py, for recompiling on the device.
 #pragma once
 #include <cstdint>
 #include <map>

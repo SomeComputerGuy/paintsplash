@@ -52,7 +52,7 @@
 
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
-// the tables of recomp_table.h, filled by load_game_code (no build/gen in this build)
+// the tables of recomp_table.h, filled by load_game_code
 extern "C" {
 const RecompEntry* g_recomp_funcs = nullptr;
 unsigned g_recomp_func_count = 0;
