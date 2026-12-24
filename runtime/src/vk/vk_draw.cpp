@@ -6009,6 +6009,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         mark_gpu_written(colors[0]);
         return;
     }
+    for (int i = 0; i < 8; i++)
+        if ((replaced >> (8 + i)) & 1) first_use(colors[i]->img, true);
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass)) { g_skip[SK_PASS]++; return; }
     g_feedback_swaps.clear();
     for (const CopySwap& c : g_copy_swaps)

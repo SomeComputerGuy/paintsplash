@@ -71,6 +71,8 @@ struct Image {
         size_t at = 0;
     } unreadCopy;
     uint64_t contents = 0;
+    uint64_t usedIn = 0;
+    uint32_t madeAnew = 0;
 };
 
 struct LetterSheet;
@@ -198,11 +200,16 @@ struct Renderer {
     // surfaces keyed by guest address (several may share an address with different shapes)
     std::unordered_multimap<uint32_t, std::unique_ptr<Surface>> surfaces;
 
-    uint64_t frame = 0;
+    uint64_t frame = 0, picture = 1;
     uint64_t drawCount = 0;
 };
 extern bool g_store_none;
 extern Renderer R;
+inline void first_use(Image& img, bool replaced) {
+    if (img.usedIn == R.picture) return;
+    img.usedIn = R.picture;
+    img.madeAnew = replaced ? img.madeAnew + 1 : 0;
+}
 inline void mark_gpu_written(Surface* s) {
     s->gpuWritten = true;
     s->writeSeq = next_write_seq();
@@ -312,6 +319,8 @@ void retire_image(const Image& old);
 void retire_images(const std::vector<Image>& olds);  // several at once (one cache flush)
 void evict_unused_textures(bool all);  // frame boundary: textures the game hasn't sampled for minutes
 void give_back_made_again();
+void give_back_redrawn();
+void make_redrawn();
 int memory_headroom();  // MB above Android's low-memory line (set_memory_headroom), -1 when not known
 // 60 fps (generated, reproj.cpp): from the first layout on the TV picture each HUD draw also writes how
 // much it covers (vk_draw.cpp); the coverage of `frame`'s HUD if every HUD draw wrote it, else null

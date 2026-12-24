@@ -713,6 +713,7 @@ bool copy_whole(Image& from, Image& to) {
     if (from.contents && from.contents == to.contents && !from.pendingClear.on && !to.pendingClear.on) return true;
     drop_unread_copy(to);
     prepare(from, Use::COPY_SRC);
+    first_use(to, true);
     prepare(to, Use::COPY_DST);
     VkImageCopy c{};
     c.srcSubresource = {from.aspect, 0, 0, 1};
@@ -727,6 +728,7 @@ bool copy_whole(Image& from, Image& to) {
 
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
+    first_use(img, false);
     if (img.pendingClear.on) record_pending_clear(img);
     // render passes order attachment writes among themselves (subpass dependencies); reads after reads need nothing
     if (img.use == use && (use == Use::COLOR || use == Use::DEPTH)) return;
@@ -3033,7 +3035,10 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
             for (int i = 0; i < 4; i++) c.value.color.uint32[i] = (uint32_t)rgba[i];
         }
         mark_gpu_written(s);
-        if (c.aspects == s->img.aspect && s->img.layers == 1) s->clearSeq = s->writeSeq;
+        if (c.aspects == s->img.aspect && s->img.layers == 1) {
+            s->clearSeq = s->writeSeq;
+            first_use(s->img, true);
+        }
         return;
     }
     prepare(s->img, Use::COPY_DST);
@@ -3693,6 +3698,7 @@ void leave() {
     }
     command_buffer();
     give_back_made_again();
+    give_back_redrawn();
     wait_idle();
     for (Chunk* c : g_chunk_free) {
         vmaDestroyBuffer(R.vma, c->buf, c->alloc);
@@ -3704,6 +3710,8 @@ void leave() {
     LOG("[gfx] left the front: %llu of %llu MB of graphics memory given back in %.0f ms", (unsigned long long)(before - held()),
         (unsigned long long)before, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
+
+void come_back() { make_redrawn(); }
 
 void swap() {
     cache_warm_step();
@@ -3811,6 +3819,7 @@ void swap() {
         if (pipelines_created() != savedPipelines) pipeline_saver().request();
         savedPipelines = pipelines_created();
     }
+    R.picture++;
 }
 
 extern uint64_t g_stat_invalidates, g_stat_invalidated_surfaces;

@@ -52,6 +52,7 @@ enum Op : uint32_t {
     OP_SHOW_AGAIN,
     OP_SHOW_PAGE,
     OP_LEAVE,
+    OP_COME_BACK,
     OP_COUNT
 };
 
@@ -72,6 +73,7 @@ void warm_while_held();
 void show_again();
 void show_page();
 void leave();
+void come_back();
 void drain_render();
 void sync_render();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]);

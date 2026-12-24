@@ -1282,17 +1282,22 @@ static void stand_still() {
     g_paused = true;
     LOG("[pause] the game stands still");
     std::unique_lock<std::mutex> lk(g_mu);
-    bool retry = false;
+    bool retry = false, left = false;
     auto leaves = [] { return !g_left.load() && (g_pause.load() & kPauseBackground); };
     while (g_pause.load()) {
         if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
-        else g_hold_cv.wait(lk, [&] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted() || leaves(); });
+        else g_hold_cv.wait(lk, [&] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted() || leaves() || (left && !g_left.load()); });
         if (leaves()) {
             lk.unlock();
             gx2::leave();
+            left = true;
             lk.lock();
             g_left = (g_pause.load() & kPauseBackground) != 0;
             g_hold_cv.notify_all();
+        }
+        if (left && !g_left.load()) {
+            left = false;
+            gx2::come_back();
         }
         lk.unlock();
         if (g_pause.load() && gfx::picture_wanted()) gx2::show_again();
@@ -1301,6 +1306,7 @@ static void stand_still() {
         if (g_load_ready) break;
         retry = g_save_req.load() != 0 || gfx::picture_wanted();
     }
+    if (left) gx2::come_back();
     g_paused = false;
     g_hold_cv.notify_all();
     lk.unlock();

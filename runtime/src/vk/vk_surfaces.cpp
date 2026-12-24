@@ -1063,6 +1063,8 @@ static void mem_log() {
         st.total.statistics.blockCount, (unsigned long long)(st.total.statistics.allocationBytes >> 20), st.total.statistics.allocationCount);
 }
 
+static constexpr uint32_t kRedrawnStreak = 8;
+
 static uint64_t texture_budget() {
     if (const char* e = getenv("PAINTSPLASH_TEXTURE_BUDGET_MB")) return strtoull(e, nullptr, 10) << 20;
     const uint64_t ram = (uint64_t)sysconf(_SC_PHYS_PAGES) * (uint64_t)sysconf(_SC_PAGESIZE);
@@ -1136,6 +1138,47 @@ static void free_overwritten_targets() {
     next_write_seq();
     surfaces_changed();
     LOG("[gfx] freed %zu render targets others have overwritten (%llu MB)", drop.size(), (unsigned long long)(bytes >> 20));
+}
+
+struct GivenBack {
+    Surface* s;
+    uint32_t madeAnew;
+};
+static std::vector<GivenBack> g_given_back;
+
+void give_back_redrawn() {
+    std::vector<Image> imgs;
+    release_all_spares();
+    for (auto& [a, sp] : R.surfaces) {
+        Surface* s = sp.get();
+        drop_derived(s->feedbackCopy);
+        drop_derived(s->volume);
+        s->volumeSeq = ~0ull;
+        const Image& img = s->img;
+        if (!s->gpuWritten || !img.image || !s->fmt.renderable || img.type != VK_IMAGE_TYPE_2D || img.layers != 1 || tv_copy_waits(s) ||
+            img.usedIn != R.picture || img.madeAnew < kRedrawnStreak)
+            continue;
+        imgs.push_back(img);
+        g_given_back.push_back({s, img.madeAnew});
+        s->img = Image{};
+        s->evicted = true;
+        s->mipsInPlace = false;
+        s->mipChainLevels = 0;
+    }
+    retire_images(imgs);
+}
+
+void make_redrawn() {
+    for (const GivenBack& g : g_given_back) {
+        Surface* s = g.s;
+        if (!s->evicted || !create_surface_image_at(s, true, s->rscale)) continue;
+        s->evicted = false;
+        s->img.madeAnew = g.madeAnew;
+        s->img.pendingClear = {true, 0, s->img.aspect, {}};
+        if (s->isDepth) s->img.pendingClear.value.depthStencil = {1.0f, 0};
+    }
+    g_given_back.clear();
+    next_write_seq();
 }
 
 void evict_unused_textures(bool all) {
@@ -1950,7 +1993,6 @@ void ss_reset_surfaces() {
 static constexpr uint64_t kStatePicturesCap = 32ull << 20;
 static constexpr uint64_t kUnsampledPicturesBudget = 256ull << 10;
 static constexpr uint64_t kSmallPicture = 64ull << 10;
-static constexpr uint32_t kRedrawnStreak = 8;
 static constexpr uint64_t kNewPictureFrames = 60;
 
 static uint64_t picture_bytes(const Surface* s) { return (uint64_t)s->width * s->height * s->fmt.bytesPerBlock; }
