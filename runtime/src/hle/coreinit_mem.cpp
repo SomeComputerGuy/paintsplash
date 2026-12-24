@@ -686,10 +686,10 @@ static void dc_mark(Cpu* c) {
     uint32_t end = (arg(c, 0) + arg(c, 1) + 31u) & ~31u;
     memw::mark(beg, end - beg);
 }
-HLE(coreinit, DCFlushRange) { dc_mark(c); }
+HLE(coreinit, DCFlushRange) { dc_mark(c); __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 HLE(coreinit, DCFlushRangeNoSync) { dc_mark(c); }
 HLE(coreinit, DCInvalidateRange) {}
-HLE(coreinit, DCStoreRange) { dc_mark(c); }
+HLE(coreinit, DCStoreRange) { dc_mark(c); __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 HLE(coreinit, DCStoreRangeNoSync) { dc_mark(c); }
 HLE(coreinit, DCZeroRange) {
     memset(mem::ptr(arg(c, 0) & ~31u), 0, ((arg(c, 0) & 31) + arg(c, 1) + 31) & ~31u);
