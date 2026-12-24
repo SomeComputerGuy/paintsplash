@@ -245,6 +245,7 @@ static void note_contention() {
     for (CoreSched& k : g_sched) {
         std::lock_guard<std::mutex> lk(k.m);
         note_contention(k);
+        wake_ready(k);
     }
 }
 
