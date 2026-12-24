@@ -296,29 +296,51 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    /** A file chooser (ACTION_OPEN_DOCUMENT / CREATE_DOCUMENT); a device without one (many TVs) gets told
-     *  where to copy files instead. False then. */
-    boolean startPicker(Intent i, int request) { return startPicker(i, request, null); }
+    /** A file chooser (ACTION_OPEN_DOCUMENT, CREATE_DOCUMENT, OPEN_DOCUMENT_TREE); without one (many TVs) our own list */
+    void startPicker(Intent i, int request) {
+        boolean tree = Intent.ACTION_OPEN_DOCUMENT_TREE.equals(i.getAction());
+        if (tree ? hasTreePicker() : hasPicker())
+            try {
+                startActivityForResult(i, request);
+                return;
+            } catch (android.content.ActivityNotFoundException e) {
+                Log.w(TAG, "no file chooser: " + e);
+            }
+        String name = Intent.ACTION_CREATE_DOCUMENT.equals(i.getAction()) ? i.getStringExtra(Intent.EXTRA_TITLE) : null;
+        boolean folder = tree || name != null;
+        chooseFile(folder ? R.string.folder_choose : request == PICK_ARCHIVE_FILES ? R.string.setup_extract_files : R.string.backup_choose_files,
+                folder ? null : endings(request), request != PICK_FOLDER, f -> onActivityResult(request, f == null ? RESULT_CANCELED : RESULT_OK,
+                        f == null ? null : new Intent().setData(android.net.Uri.fromFile(name == null ? f : new File(f, name)))));
+    }
 
-    /** as startPicker; `noChooser` runs after the notice when there is no chooser */
-    boolean startPicker(Intent i, int request, Runnable noChooser) {
-        try {
-            startActivityForResult(i, request);
-            return true;
-        } catch (android.content.ActivityNotFoundException e) {
-            Log.w(TAG, "no file chooser: " + e);
-            new GameDialog(this).title(R.string.tv_no_chooser_title)
-                    .message(getString(R.string.tv_no_chooser, importDir().getAbsolutePath()))
-                    .button(R.string.opt_ok, noChooser).show();
-            return false;
+    private static String[] endings(int request) {
+        switch (request) {
+            case PICK_ARCHIVE_FILES: return new String[] {".wua"};
+            case PICK_DLL: return new String[] {".dll"};
+            case PICK_PACKS: return new String[] {".zip", ".rar", ".7z"};
+            case PICK_IMPORT_FILES: return new String[] {".zip", ".bin", ".png"};
+            default: return new String[] {".zip"};
         }
     }
 
-    /** whether this device has a file chooser for other apps */
-    private boolean hasPicker() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        return i.resolveActivity(getPackageManager()) != null;
+    private FilePage filePage;
+
+    private void chooseFile(int title, String[] endings, boolean own, java.util.function.Consumer<File> done) {
+        filePage = new FilePage(this, title, endings, own, done);
+        filePage.ask();
     }
+
+    static boolean opens(android.content.Context c, Intent i) {
+        return i.resolveActivity(c.getPackageManager()) != null && !stub(c, i);
+    }
+
+    static boolean stub(android.content.Context c, Intent i) {
+        android.content.ComponentName n = i.resolveActivity(c.getPackageManager());
+        return n != null && n.getPackageName().contains("frameworkpackagestubs");
+    }
+
+    /** whether this device has a file chooser for other apps */
+    private boolean hasPicker() { return opens(this, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")); }
 
     private void extractFromImportDir() {
         File dir = importDir();
@@ -754,7 +776,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        startPicker(i, PICK_DRIVER, this::driverPickDone);
+        startPicker(i, PICK_DRIVER);
     }
 
     private void installDriver(android.net.Uri uri) {
@@ -852,10 +874,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             bannerDialogBox = new android.graphics.Rect(at[0] + (int) dlg[0], at[1] + (int) dlg[1], at[0] + (int) dlg[2], at[1] + (int) dlg[3]);
         });
         // a TV: the remote's d-pad starts on the first button (else its first press goes to the scrolling text)
-        if (onTv() && !buttons.isEmpty()) root.post(() -> buttons.get(0).requestFocus());
-        else if (onTv() && footer != null) root.post(() -> { java.util.List<View> f = footer.getFocusables(View.FOCUS_FORWARD); if (!f.isEmpty()) f.get(0).requestFocus(); });
+        if (onTv() && !buttons.isEmpty()) focusWhenLaidOut(buttons.get(0));
+        else if (onTv() && footer != null) focusWhenLaidOut(footer.getChildAt(footer.getChildCount() - 1));
         checkButtons("page", root);
         return root;
+    }
+
+    static void focusWhenLaidOut(View v) {
+        v.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View x, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r == l || b == t) return;
+                v.removeOnLayoutChangeListener(this);
+                v.post(v::requestFocusFromTouch);
+            }
+        });
     }
 
     /** the work screens' footer: the progress bar, below it the progress line and a small grey Cancel beside it
@@ -943,15 +976,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SetupArt.drop();
         setupMusic(null);
         if (drcDisplay != null) drcDisplay.setupArt(true);
-        SetupNotice notice = new SetupNotice(new File(gameDir()).exists(), extractFailed, picker, tv);
+        SetupNotice notice = new SetupNotice(new File(gameDir()).exists(), extractFailed, tv);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
         t.setTextSize(17);
         boolean present = hasGameFiles(), again = present && !extractFailed;
         if (notice.line != SetupNotice.Line.CHOOSE) {
-            t.setText(again ? R.string.check_choose : notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad
-                    : notice.line == SetupNotice.Line.FILES_BAD ? R.string.setup_files_bad : R.string.setup_copy);
+            t.setText(again ? R.string.check_choose : notice.line == SetupNotice.Line.EXTRACT_FAILED ? R.string.setup_extract_bad : R.string.setup_files_bad);
             box.addView(t);
         }
         if (tv || !picker) {
@@ -960,9 +992,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         // the files themselves, not their folder: some devices' folder picker lists nothing on the
         // internal storage (Android 16 with AOSP DocumentsUI, on a Snapdragon and a Unisoc device)
-        if (picker) box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()));
-        if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder(), !picker));
-        if (tv || !picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir(), !picker && !hasTreePicker()));
+        box.addView(cardButton(getText(R.string.setup_extract_files), v -> pickArchiveFiles()));
+        if (hasTreePicker()) box.addView(cardButton(getText(R.string.setup_extract_folder), v -> pickArchiveFolder(), false));
+        if (tv && picker) box.addView(cardButton(getText(R.string.tv_import_button), v -> extractFromImportDir(), false));
         if (present) box.addView(cardButton(getText(R.string.crash_start_game), v -> checkAndStart(), false));
         if (Backup.hasGameFiles(baseDir(), getFilesDir(), getNoBackupFilesDir()))
             box.addView(GameUi.redButton(cardButton(getText(R.string.opt_remove_game), v -> askRemoveGame(), false)));
@@ -2814,7 +2846,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + android.os.Environment.DIRECTORY_DOWNLOADS));
     }
 
-    boolean hasTreePicker() { return new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(getPackageManager()) != null; }
+    boolean hasTreePicker() { return opens(this, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)); }
 
     private void pickArchiveFolder() { startPicker(inDownload(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)), PICK_ARCHIVE_FOLDER); }
 
@@ -2844,7 +2876,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void startExtraction(List<android.net.Uri> uris) {
         List<String[]> files = new ArrayList<>();
         for (android.net.Uri u : uris)
-            try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if ("file".equals(u.getScheme())) files.add(new String[] {u.getLastPathSegment(), u.toString()});
+            else try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (c != null && c.moveToFirst() && c.getString(0) != null) files.add(new String[] {c.getString(0), u.toString()});
             }
         extractFrom(files);
@@ -3076,7 +3109,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean notificationsAsked, notificationsPending, notificationsOpen;
 
     private void askNotifications() {
-        if (android.os.Build.VERSION.SDK_INT < 33 || notificationsAsked
+        if (tv || android.os.Build.VERSION.SDK_INT < 33 || notificationsAsked
                 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
         if (!hasWindowFocus()) {
             notificationsPending = true;
@@ -3131,13 +3164,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         t.setTextSize(13);
         t.setTextColor(GameUi.INK);
         t.setLinkTextColor(0xFF1F5FA8);
-        t.setTextIsSelectable(true);
+        t.setTextIsSelectable(!tv);
         String copy = gameCopy();
         t.setText(getString(R.string.app_name) + " " + CrashLogs.versionAndBuild(this) + (copy.isEmpty() ? "" : "\n" + copy) + "\n\n" + Native.licenses());
-        android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
+        if (!tv) android.text.util.Linkify.addLinks(t, android.text.util.Linkify.WEB_URLS);
         GameDialog d = new GameDialog(this).title(R.string.menu_about).content(t).within(screenRoot != null ? bannerDialogBox : null);
         java.util.List<File> logs = CrashLogs.list(this, prefs);
-        d.button(R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs), !logs.isEmpty());
+        d.button(tv ? R.string.crash_save : R.string.crash_share_all, () -> CrashLogs.share(this, prefs, logs, () -> {}, () -> {}), !logs.isEmpty());
         d.button(R.string.game_log_share, () -> CrashLogs.askGameLog(this, prefs, Native.gameRelease(gameDir())));
         d.button(R.string.opt_ok, null).show();
     }
@@ -3378,7 +3411,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------------ import / export
     // the game save (files/save) and the save states (files/states) to and from a folder the user picks
-    static final int PICK_FOLDER = 14, ALLOW_FOLDERS = 15;
+    static final int PICK_FOLDER = 14, ALLOW_FOLDERS = 15, ALLOW_FILES = 16;
     static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12;
     private boolean exportSave = true, exportStates = true, exportSettings = true;
 
@@ -3489,7 +3522,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void restartForPacks() { restartFresh(); }
 
     void restore() {
-        new GameDialog(this).title(R.string.opt_import).message(R.string.backup_import_how)
+        new GameDialog(this).title(R.string.opt_import).message(getString(R.string.backup_import_how) + (hasPicker() ? " " + getString(R.string.backup_import_more) : ""))
                 .button(R.string.opt_cancel, null)
                 .button(R.string.backup_choose_files, () -> {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -3507,7 +3540,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         List<android.net.Uri> kept = new ArrayList<>();
         for (android.net.Uri u : uris)
             try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                if (c != null && c.moveToFirst() && c.getString(0) != null) {
+                if ("file".equals(u.getScheme())) {
+                    names.add(u.getLastPathSegment());
+                    kept.add(u);
+                } else if (c != null && c.moveToFirst() && c.getString(0) != null) {
                     names.add(c.getString(0));
                     kept.add(u);
                 }
@@ -3612,6 +3648,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, r -> info(r.startsWith("!") ? getString(R.string.backup_failed, r.substring(1)) : getString(R.string.backup_exported, r)));
     }
 
+    void saveFiles(List<File> files, Runnable saved, Runnable cancelled) {
+        chooseFile(R.string.folder_choose, null, true, folder -> {
+            if (folder == null) {
+                cancelled.run();
+                return;
+            }
+            withProgress(R.string.folder_copying, () -> {
+                for (File f : files)
+                    try (InputStream in = new java.io.FileInputStream(f); OutputStream out = new FileOutputStream(new File(folder, f.getName()))) {
+                        android.os.FileUtils.copy(in, out);
+                    } catch (IOException e) {
+                        Log.w(TAG, "copy " + f + " to " + folder, e);
+                        return "!";
+                    }
+                return folderPage.shown(folder);
+            }, r -> new GameDialog(this).title(R.string.backup_save_file)
+                    .message(r.startsWith("!") ? getString(R.string.folder_not_written) : getString(R.string.folder_now, r)).cancelable(false)
+                    .button(R.string.opt_ok, r.startsWith("!") ? cancelled : saved).show());
+        });
+    }
+
     private String displayName(android.net.Uri u) {
         try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
@@ -3677,6 +3734,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == ALLOW_FILES) {
+            if (filePage != null) filePage.show();
+            return;
+        }
         if (request == PICK_FOLDER || request == ALLOW_FOLDERS) {
             folderPage.back(request == PICK_FOLDER, result == RESULT_OK && data != null ? data.getData() : null);
             return;

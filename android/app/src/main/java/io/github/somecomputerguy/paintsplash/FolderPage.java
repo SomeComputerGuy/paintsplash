@@ -31,7 +31,7 @@ final class FolderPage {
     String shown(File f) {
         StorageVolume v = a.getSystemService(StorageManager.class).getStorageVolume(f);
         File top = v == null ? null : v.getDirectory();
-        return top != null && f.getPath().startsWith(top.getPath() + "/") ? v.getDescription(a) + f.getPath().substring(top.getPath().length()) : f.getPath();
+        return top != null && (f.equals(top) || f.getPath().startsWith(top.getPath() + "/")) ? v.getDescription(a) + f.getPath().substring(top.getPath().length()) : f.getPath();
     }
 
     private String day(long at) {
@@ -83,10 +83,6 @@ final class FolderPage {
     }
 
     private void choose(int kind) {
-        if (!a.hasTreePicker()) {
-            tell(R.string.folder_no_picker);
-            return;
-        }
         asked = kind;
         if (Folders.allowed()) pick();
         else new GameDialog(a).title(R.string.folder_allow_title).message(R.string.folder_allow_text)
@@ -97,15 +93,20 @@ final class FolderPage {
     private void pick() { a.startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.PICK_FOLDER); }
 
     void askAccess() {
+        if (!openAccess(MainActivity.ALLOW_FOLDERS)) tell(R.string.folder_no_access_page);
+    }
+
+    boolean openAccess(int request) {
         for (Intent i : new Intent[] {new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", a.getPackageName(), null)),
                 new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)})
             try {
-                a.startActivityForResult(i, MainActivity.ALLOW_FOLDERS);
-                return;
+                if (MainActivity.stub(a, i)) continue;
+                a.startActivityForResult(i, request);
+                return true;
             } catch (android.content.ActivityNotFoundException | SecurityException e) {
                 Log.w("paintsplash", "all files access: " + e);
             }
-        tell(R.string.folder_no_access_page);
+        return false;
     }
 
     void back(boolean picked, Uri tree) {
@@ -131,6 +132,7 @@ final class FolderPage {
     }
 
     private File path(Uri tree) {
+        if ("file".equals(tree.getScheme())) return new File(tree.getPath());
         String id = DocumentsContract.getTreeDocumentId(tree), from = tree.getAuthority();
         if ("com.android.providers.downloads.documents".equals(from)) {
             if (id.startsWith("raw:")) return new File(id.substring(4));

@@ -1037,11 +1037,12 @@ final class OptionsMenu extends Dialog {
         int bits = a.prefs.getInt("perf_items", PerfLine.ALL);
         for (int i = 0; i < MainActivity.PERF_BITS.length; i++) {
             int bit = MainActivity.PERF_BITS[i];
+            if (a.tv && MainActivity.PERF_LABELS[i] == R.string.perf_temp_bat) continue;
             indentNext = true;
             toggle(MainActivity.PERF_LABELS[i], 0, (bits & bit) != 0, on -> a.setPerfItem(bit, on));
             if (!a.prefs.getBoolean("perf_hud", false)) dimLast();
         }
-        if (!a.perfMovable()) return;
+        if (a.tv || !a.perfMovable()) return;
         submenu(R.string.opt_perf_move, R.string.opt_perf_move_hint, "", () -> {
             a.movePerfOverlay();
             dismiss();
@@ -1409,7 +1410,7 @@ final class OptionsMenu extends Dialog {
         if (bottom && a.drcShapeSetting() != DrcShape.EXTEND)
             choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
         choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
-        choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
+        if (!a.tv) choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
                 a.screenOrientation(), a::setScreenOrientation);
     }
 
@@ -1698,9 +1699,10 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
         InputDevice d = ControllerInfo.firstNotPassedOn();
         LinearLayout r = rowText(a.getString(R.string.opt_rumble),
-                d == null ? a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
+                d == null ? a.tv ? null : a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
         rumbleButton(r);
         toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
+        if (a.tv) return;
         group(R.string.opt_group_touch);
         choice(R.string.opt_onscreen, R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
@@ -1711,7 +1713,7 @@ final class OptionsMenu extends Dialog {
         });
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
-        if (!a.tv && a.faceDownOffered()) toggle(R.string.opt_face_down, R.string.opt_face_down_hint, a.prefs.getBoolean("face_down", false), a::setFaceDown);
+        if (a.faceDownOffered()) toggle(R.string.opt_face_down, R.string.opt_face_down_hint, a.prefs.getBoolean("face_down", false), a::setFaceDown);
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }

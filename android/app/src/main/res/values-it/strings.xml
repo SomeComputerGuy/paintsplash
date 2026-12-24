@@ -326,7 +326,6 @@
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_welcome">Benvenuto!\n\nQuesta app non contiene file del gioco. Avvia la tua copia di Paper Mario: Color Splash per Wii U (versione americana, europea o giapponese).\n\nScegli un archivio Cemu del tuo gioco (.wua).\n\nL\'app estrae poi i file del gioco e prepara il codice del gioco per questo dispositivo. Succede una sola volta e richiede un po\' di tempo, a seconda del processore del dispositivo.</string>
     <string name="setup_problem">I file del gioco trovati non funzionano: %1$s</string>
-    <string name="setup_copy">Copia il tuo archivio .wua nella cartella dell\'app, poi scegli “Usa i file nella cartella dell\'app”.</string>
     <string name="setup_files_bad">I file del gioco trovati non funzionano. Scegli di nuovo il tuo archivio .wua.</string>
     <string name="setup_extract_bad">Non è stato possibile estrarre l\'archivio. Scegli di nuovo il tuo archivio .wua.</string>
     <string name="setup_details">Dettagli</string>
@@ -372,7 +371,8 @@
     <string name="backup_scanning">Ricerca dei salvataggi...</string>
     <string name="backup_exporting">Backup in corso...</string>
     <string name="backup_exported">Backup salvato: «%1$s»</string>
-    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash...zip). Vanno bene anche file singoli: quelli di un salvataggio (data00.bin, pr.bin) o slot1–5.bin e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="backup_import_how">Scegli un backup fatto qui (Paint Splash...zip).</string>
+    <string name="backup_import_more">Vanno bene anche file singoli: quelli di un salvataggio (data00.bin, pr.bin) o slot1–5.bin e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
     <string name="backup_choose_files">Scegli i file</string>
     <string name="backup_picked_files">i file scelti</string>
     <string name="backup_nothing_files">Nessun salvataggio, stato o impostazione tra i file scelti.</string>
@@ -455,8 +455,10 @@
     <string name="gpu_driver_remove_active">Questo driver è in uso. Rimuoverlo e riavviare con il driver incluso nell\'app? I progressi non salvati vanno persi.</string>
     <string name="gpu_driver_failed">Il gioco non si è avviato con il driver GPU %1$s, quindi funziona di nuovo con il driver di sistema. Puoi scegliere di nuovo il driver in Grafica › Avanzate › Driver GPU.</string>
     <string name="crash_title">Il gioco si è chiuso inaspettatamente</string>
-    <string name="crash_text">È stato salvato un registro dell\'arresto anomalo: condividilo o segnala il problema su GitHub. «Modalità sicura» avvia il gioco originale senza le nostre aggiunte; le tue impostazioni tornano al prossimo avvio.</string>
+    <string name="crash_text_report">È stato salvato un registro dell\'arresto anomalo: condividilo o segnala il problema su GitHub.</string>
+    <string name="crash_text">«Modalità sicura» avvia il gioco originale senza le nostre aggiunte; le tue impostazioni tornano al prossimo avvio.</string>
     <string name="crash_info">È stato salvato un registro dell\'arresto anomalo. Se segnali il problema (per esempio con una issue su GitHub), allegalo. Mostra dove si è bloccato il gioco, la versione dell\'app, la versione del gioco, il modello del tuo dispositivo e le impostazioni in uso. Non contiene dati personali. «Modalità sicura» avvia questa volta il gioco originale, senza le nostre aggiunte come la generazione di fotogrammi, una risoluzione più alta, la mappa del livello e i pacchetti mod. Le tue impostazioni tornano al prossimo avvio. Se un pacchetto mod cambia il codice del gioco, un avvio in «Modalità sicura» e il successivo avvio normale richiedono ciascuno un po\' di più.</string>
+    <string name="crash_save">Salva registro</string>
     <string name="crash_share">Condividi registro</string>
     <string name="crash_github">Segnala su GitHub</string>
     <string name="crash_github_text">Apre una nuova issue su GitHub e copia il rapporto completo negli appunti.</string>
@@ -469,7 +471,9 @@
     <string name="game_log_share">Condividi i registri del gioco</string>
     <string name="game_log_subject">Registro del gioco Paint Splash</string>
     <string name="game_log_failed">Impossibile raccogliere il registro del gioco.</string>
-    <string name="game_log_text">Raccoglie il registro dell\'app di questa sessione, con ciò che serve per riprodurre un problema: versione dell\'app e del gioco, dispositivo, GPU e driver, e le impostazioni. Contiene solo le righe di questa app, niente di altre app e niente di personale: né nomi né account, né percorsi di cartelle, link, indirizzi email, indirizzi di rete o Bluetooth, né ID del dispositivo. Il file .zip va poi dove scegli nel menu di condivisione.\n\nCon l\'interruttore attivo vengono aggiunti anche i file di salvataggio: i tuoi progressi come salvati l\'ultima volta nel gioco.</string>
+    <string name="game_log_text">Raccoglie il registro dell\'app di questa sessione, con ciò che serve per riprodurre un problema: versione dell\'app e del gioco, dispositivo, GPU e driver, e le impostazioni. Contiene solo le righe di questa app, niente di altre app e niente di personale: né nomi né account, né percorsi di cartelle, link, indirizzi email, indirizzi di rete o Bluetooth, né ID del dispositivo.</string>
+    <string name="game_log_where">Il file .zip va poi dove scegli nel menu di condivisione.</string>
+    <string name="game_log_saves_text">Con l\'interruttore attivo vengono aggiunti anche i file di salvataggio: i tuoi progressi come salvati l\'ultima volta nel gioco.</string>
     <string name="game_log_saves">Includi i salvataggi</string>
     <string name="game_log_share_button">Condividi</string>
     <string name="game_log_github_info">Apre nel browser una nuova issue di Paint Splash su GitHub, con titolo e un breve riepilogo già compilati, per un problema che non era un arresto anomalo. Il registro del gioco di questa sessione mostrato sotto viene copiato negli appunti: su GitHub tieni premuto il campo di testo sotto il riepilogo, scegli Incolla e descrivi cosa è successo. Non viene inviato nulla finché non pubblichi la issue.\n\nIl registro non contiene dati personali: nessun ID del dispositivo, nomi o account, percorsi di cartelle o salvataggi.</string>
@@ -496,12 +500,10 @@
     <string name="edit_layout_flexible">Layout flessibile: le levette compaiono dove appoggi i pollici</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">Su una TV si gioca con un controller (Bluetooth o USB); il telecomando funziona nei menu. Se questa TV non ha un selettore di file, copia i file in questa cartella (con adb push o un file manager che possa aprirla) e scegli “Usa i file nella cartella dell\'app”:\n%1$s</string>
+    <string name="tv_setup_text">Su una TV si gioca con un controller (Bluetooth o USB); il telecomando funziona nei menu.\n\nMetti il tuo .wua su un\'unità USB o copialo in questa cartella della TV (ad esempio con adb push):\n%1$s</string>
     <string name="tv_import_button">Usa i file nella cartella dell\'app</string>
     <string name="tv_import_title">File nella cartella dell\'app</string>
     <string name="tv_import_empty">La cartella è vuota. Copia un archivio Cemu (.wua) del tuo gioco in:\n%1$s\n\nAd esempio da un computer: adb push MioGioco.wua %1$s/</string>
-    <string name="tv_no_chooser_title">Nessun selettore di file</string>
-    <string name="tv_no_chooser">Questo dispositivo non ha un selettore di file per le app (comune sulle TV). Installa un file manager che ne offra uno, o copia i file in questa cartella con adb push:\n%1$s</string>
     <string name="receiver_close">Chiudi</string>
     <string name="opt_delete_save">Elimina salvataggio</string>
     <string name="opt_delete_save_hint">Elimina il tuo salvataggio del gioco (i tuoi progressi). Stati, impostazioni e file del gioco restano.</string>
@@ -631,11 +633,11 @@
     <string name="folder_settings_back">Le impostazioni restano come sono e si trovano di nuovo dentro l\'app.\n\nQuesto file resta dov\'è, ma non viene più usato:\n%1$s</string>
     <string name="folder_allow_title">Android deve consentirlo</string>
     <string name="folder_allow_text">Per tenere i file in una tua cartella, Paint Splash deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nPaint Splash usa solo le cartelle che scegli qui. Senza permesso tutto resta com\'è.</string>
+    <string name="files_allow_text">Per mostrare i file di questo dispositivo e delle unità USB, Paint Splash deve poter accedere a tutti i file. Attiva l\'accesso nelle impostazioni di Android, che ora si aprono, e torna qui.\n\nSenza, si può usare solo la cartella dell\'app.</string>
     <string name="folder_allow">Consenti</string>
     <string name="folder_not_allowed">L\'accesso non è stato consentito. Non è cambiato nulla.</string>
     <string name="folder_no_access_page">Questo dispositivo non ha una pagina delle impostazioni per consentirlo. Resta in uso la cartella standard.</string>
     <string name="folder_missing_allow">Android non permette più a Paint Splash di usare le tue cartelle. Non è andato perso nulla: consenti di nuovo l\'accesso a tutti i file.</string>
-    <string name="folder_no_picker">Questo dispositivo non permette di scegliere una cartella. Resta in uso la cartella standard.</string>
     <string name="folder_not_local">Questa posizione non si può usare. Scegli una cartella su questo dispositivo o su una scheda di memoria.</string>
     <string name="folder_uninstall">Android lo elimina quando l\'app viene disinstallata.</string>
     <string name="folder_settings_bad">Questo file delle impostazioni non si può leggere. Non è cambiato nulla.</string>

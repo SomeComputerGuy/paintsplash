@@ -126,6 +126,35 @@ final class GameDialog extends Dialog {
 
     GameDialog reader() { reader = true; return this; }
 
+    private java.util.function.BooleanSupplier back;
+
+    GameDialog back(java.util.function.BooleanSupplier b) { back = b; return this; }
+
+    @Override
+    public void cancel() {
+        if (back == null || !back.getAsBoolean()) super.cancel();
+    }
+
+    void toTop() { if (scroll != null) scroll.scrollTo(0, 0); }
+
+    void enable(int index, boolean on) {
+        View v = buttonViews.get(index);
+        v.setEnabled(on);
+        v.setFocusable(on);
+        v.setAlpha(on ? 1 : 0.4f);
+    }
+
+    boolean selects() { return MainActivity.isTv(getContext()) || controllerConnected(); }
+
+    private boolean wordsOnly;
+
+    private boolean scrollWords(KeyEvent e) {
+        int code = e.getKeyCode(), dir = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
+        if (dir == 0 || !wordsOnly || scroll == null || !scroll.canScrollVertically(dir) || e.getAction() != KeyEvent.ACTION_DOWN) return false;
+        scroll.smoothScrollBy(0, dir * scroll.getHeight() / 3);
+        return true;
+    }
+
     private boolean centred;
 
     GameDialog centred() { centred = true; return this; }
@@ -167,7 +196,7 @@ final class GameDialog extends Dialog {
             return true;
         }
         if (capture == null || !(InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code)))
-            return super.dispatchKeyEvent(e);
+            return scrollWords(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (e.getAction() == KeyEvent.ACTION_UP) dismiss();
@@ -242,7 +271,7 @@ final class GameDialog extends Dialog {
 
     /** With a controller, the first row of the content / toggles, else the last enabled button (the green one). */
     private void preselect(View body, List<View> rows) {
-        if (capture != null || watch != null || !controllerConnected()) return;
+        if (capture != null || watch != null || !selects()) return;
         View target = null;
         ArrayList<View> f = body.getFocusables(View.FOCUS_DOWN);
         if (!f.isEmpty()) target = f.get(0);
@@ -610,6 +639,8 @@ final class GameDialog extends Dialog {
                     || figure.getMeasuredHeight() > ((View) figure.getParent()).getMeasuredHeight()) figure.setVisibility(View.GONE);
         }
         if (game && buttonRows != null && scrolls) moreRoom(root, card, clp, buttonRows, body, m, maxW, screenW, screenH);
+        wordsOnly = rows.isEmpty() && !buttonViews.isEmpty() && body.getFocusables(View.FOCUS_DOWN).isEmpty();
+        if (wordsOnly) scroll.setFocusable(false);
         return root;
     }
 

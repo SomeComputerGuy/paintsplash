@@ -326,7 +326,6 @@
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_welcome">Willkommen!\n\nDiese App enthält keine Spieldateien. Sie spielt deine eigene Kopie von Paper Mario: Color Splash für Wii U (US-, europäische oder japanische Version).\n\nWähle ein Cemu-Archiv deines Spiels (.wua).\n\nDie App entpackt dann die Spieldateien und bereitet den Spielcode für dieses Gerät vor. Das passiert einmal und dauert je nach Prozessor des Geräts eine Weile.</string>
     <string name="setup_problem">Die gefundenen Spieldateien funktionieren nicht: %1$s</string>
-    <string name="setup_copy">Kopiere dein .wua-Archiv in den App-Ordner und wähle dann „Dateien im App-Ordner verwenden“.</string>
     <string name="setup_files_bad">Die gefundenen Spieldateien funktionieren nicht. Wähle dein .wua-Archiv erneut.</string>
     <string name="setup_extract_bad">Das Archiv konnte nicht entpackt werden. Wähle dein .wua-Archiv erneut.</string>
     <string name="setup_details">Details</string>
@@ -372,7 +371,8 @@
     <string name="backup_scanning">Suche nach Spielständen...</string>
     <string name="backup_exporting">Wird gesichert...</string>
     <string name="backup_exported">Sicherung gespeichert: „%1$s“</string>
-    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash...zip). Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin) oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="backup_import_how">Wähle eine hier erstellte Sicherung (Paint Splash...zip).</string>
+    <string name="backup_import_more">Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin) oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="backup_choose_files">Dateien auswählen</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
     <string name="backup_nothing_files">Unter den gewählten Dateien sind weder Spielstand noch Speicherstände oder Einstellungen.</string>
@@ -455,8 +455,10 @@
     <string name="gpu_driver_remove_active">Dieser Treiber ist in Gebrauch. Entfernen und mit dem Treiber der App neu starten? Ungespeicherter Fortschritt geht verloren.</string>
     <string name="gpu_driver_failed">Das Spiel startete nicht mit dem GPU-Treiber %1$s, daher läuft es wieder mit dem Systemtreiber. Du kannst den Treiber unter Grafik › Erweitert › GPU-Treiber erneut wählen.</string>
     <string name="crash_title">Das Spiel wurde unerwartet beendet</string>
-    <string name="crash_text">Ein Absturzprotokoll wurde gespeichert: Teile es oder melde es auf GitHub. „Sicherer Modus“ startet das reine Spiel ohne unsere Zusätze; beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
+    <string name="crash_text_report">Ein Absturzprotokoll wurde gespeichert: Teile es oder melde es auf GitHub.</string>
+    <string name="crash_text">„Sicherer Modus“ startet das reine Spiel ohne unsere Zusätze; beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
     <string name="crash_info">Ein Absturzprotokoll wurde gespeichert. Wenn du das Problem meldest (zum Beispiel als Issue auf GitHub), hänge es bitte an. Es zeigt, wo das Spiel abstürzte, die App-Version, die Spielversion, dein Gerätemodell und die genutzten Einstellungen. Es enthält keine persönlichen Daten. „Sicherer Modus“ startet dieses eine Mal das reine Spiel ohne unsere Zusätze wie Bildgenerierung, höhere Auflösung, Levelkarte und Mod-Pakete. Beim nächsten Start gelten wieder deine eigenen Einstellungen. Ändert ein Mod-Paket Spielcode, dauern ein Start im „Sicherer Modus“ und der nächste normale Start jeweils etwas länger.</string>
+    <string name="crash_save">Absturzprotokoll speichern</string>
     <string name="crash_share">Protokoll teilen</string>
     <string name="crash_github">Auf GitHub melden</string>
     <string name="crash_github_text">Öffnet ein neues Issue auf GitHub und kopiert den vollständigen Bericht in die Zwischenablage.</string>
@@ -469,7 +471,9 @@
     <string name="game_log_share">Spielprotokolle teilen</string>
     <string name="game_log_subject">Paint Splash Spielprotokoll</string>
     <string name="game_log_failed">Das Spielprotokoll konnte nicht gesammelt werden.</string>
-    <string name="game_log_text">Sammelt das Protokoll der App aus dieser Sitzung, mit allem, was zum Nachstellen eines Problems nötig ist: App- und Spielversion, Gerät, GPU und Treiber sowie die Einstellungen. Es enthält nur die Zeilen dieser App, nichts von anderen Apps und nichts Persönliches: keine Namen oder Konten und keine Ordnerpfade, Links, E-Mail-Adressen, Netzwerk- oder Bluetooth-Adressen oder Geräte-IDs. Die .zip-Datei geht dann dorthin, wo du sie im Teilen-Menü hinschickst.\n\nMit dem Schalter an kommen auch die Speicherdateien dazu: dein Fortschritt, wie zuletzt im Spiel gespeichert.</string>
+    <string name="game_log_text">Sammelt das Protokoll der App aus dieser Sitzung, mit allem, was zum Nachstellen eines Problems nötig ist: App- und Spielversion, Gerät, GPU und Treiber sowie die Einstellungen. Es enthält nur die Zeilen dieser App, nichts von anderen Apps und nichts Persönliches: keine Namen oder Konten und keine Ordnerpfade, Links, E-Mail-Adressen, Netzwerk- oder Bluetooth-Adressen oder Geräte-IDs.</string>
+    <string name="game_log_where">Die .zip-Datei geht dann dorthin, wo du sie im Teilen-Menü hinschickst.</string>
+    <string name="game_log_saves_text">Mit dem Schalter an kommen auch die Speicherdateien dazu: dein Fortschritt, wie zuletzt im Spiel gespeichert.</string>
     <string name="game_log_saves">Spielstände anhängen</string>
     <string name="game_log_share_button">Teilen</string>
     <string name="game_log_github_info">Das öffnet im Browser ein neues Issue für Paint Splash auf GitHub, mit ausgefülltem Titel und einer kurzen Zusammenfassung, für ein Problem, das kein Absturz war. Das Spielprotokoll dieser Sitzung unten wird in die Zwischenablage kopiert: Auf GitHub das Textfeld unter der Zusammenfassung lange drücken, Einfügen wählen und dann beschreiben, was passiert ist. Erst wenn du das Issue dort abschickst, wird etwas gesendet.\n\nDas Protokoll enthält keine persönlichen Daten: keine Geräte-ID, keine Namen oder Konten, keine Ordnerpfade und keine Spielstände.</string>
@@ -496,12 +500,10 @@
     <string name="edit_layout_flexible">Flexibles Layout: die Sticks erscheinen dort, wo die Daumen aufsetzen</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">Auf einem Fernseher spielst du mit einem Controller (Bluetooth oder USB); die Fernbedienung geht in den Menüs. Hat dieser Fernseher keine Dateiauswahl, kopiere die Dateien in diesen Ordner (mit adb push oder einem Dateimanager, der ihn öffnen kann) und wähle „Dateien im App-Ordner verwenden“:\n%1$s</string>
+    <string name="tv_setup_text">Auf einem Fernseher spielst du mit einem Controller (Bluetooth oder USB); die Fernbedienung geht in den Menüs.\n\nLege deine .wua auf ein USB-Laufwerk oder kopiere sie in diesen Ordner auf dem Fernseher (zum Beispiel mit adb push):\n%1$s</string>
     <string name="tv_import_button">Dateien im App-Ordner verwenden</string>
     <string name="tv_import_title">Dateien im App-Ordner</string>
     <string name="tv_import_empty">Der Ordner ist leer. Kopiere ein Cemu-Archiv (.wua) deines Spiels hierhin:\n%1$s\n\nZum Beispiel von einem Computer: adb push MeinSpiel.wua %1$s/</string>
-    <string name="tv_no_chooser_title">Keine Dateiauswahl</string>
-    <string name="tv_no_chooser">Dieses Gerät hat keine Dateiauswahl für Apps (häufig bei Fernsehern). Installiere einen Dateimanager, der eine anbietet, oder kopiere die Dateien mit adb push in diesen Ordner:\n%1$s</string>
     <string name="receiver_close">Schließen</string>
     <string name="opt_delete_save">Spielstand löschen</string>
     <string name="opt_delete_save_hint">Löscht deinen Spielstand (deinen Fortschritt). Speicherstände, Einstellungen und Spieldateien bleiben.</string>
@@ -631,11 +633,11 @@
     <string name="folder_settings_back">Deine Einstellungen bleiben, wie sie sind, und liegen wieder in der App.\n\nDiese Datei bleibt, wo sie ist, wird aber nicht mehr benutzt:\n%1$s</string>
     <string name="folder_allow_title">Android muss das erlauben</string>
     <string name="folder_allow_text">Um Dateien in einem eigenen Ordner abzulegen, braucht Paint Splash Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nPaint Splash benutzt nur die Ordner, die du hier wählst. Ohne Erlaubnis bleibt alles, wie es ist.</string>
+    <string name="files_allow_text">Um die Dateien auf diesem Gerät und auf USB-Laufwerken zu zeigen, braucht Paint Splash Zugriff auf alle Dateien. Schalte ihn in den Android-Einstellungen ein, die gleich aufgehen, und komm zurück.\n\nOhne ihn geht nur der Ordner der App.</string>
     <string name="folder_allow">Erlauben</string>
     <string name="folder_not_allowed">Der Zugriff wurde nicht erlaubt. Es wurde nichts geändert.</string>
     <string name="folder_no_access_page">Dieses Gerät hat keine Einstellungsseite, um das zu erlauben. Der Standardordner bleibt in Benutzung.</string>
     <string name="folder_missing_allow">Android lässt Paint Splash deine Ordner nicht mehr benutzen. Es ist nichts verloren: Erlaube den Zugriff auf alle Dateien wieder.</string>
-    <string name="folder_no_picker">Auf diesem Gerät lässt sich kein Ordner auswählen. Der Standardordner bleibt in Benutzung.</string>
     <string name="folder_not_local">Dieser Ort geht nicht. Wähle einen Ordner auf diesem Gerät oder auf einer Speicherkarte.</string>
     <string name="folder_uninstall">Android löscht das, wenn die App deinstalliert wird.</string>
     <string name="folder_settings_bad">Diese Einstellungsdatei lässt sich nicht lesen. Es wurde nichts geändert.</string>

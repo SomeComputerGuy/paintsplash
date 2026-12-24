@@ -321,7 +321,6 @@
     </string-array>
     <string name="setup_welcome">Welkom!\n\nDeze app bevat geen spelbestanden. Hij speelt je eigen exemplaar van Paper Mario: Color Splash voor Wii U (VS-, Europese of Japanse versie).\n\nKies een Cemu-archief van je spel (.wua).\n\nDe app pakt dan de spelbestanden uit en bereidt de spelcode voor dit apparaat voor. Dat gebeurt eenmalig en duurt even, afhankelijk van de processor van het apparaat.</string>
     <string name="setup_problem">De gevonden spelbestanden werken niet: %1$s</string>
-    <string name="setup_copy">Kopieer je .wua-archief naar de map van de app en kies dan “Gebruik de bestanden in de map van de app”.</string>
     <string name="setup_files_bad">De gevonden spelbestanden werken niet. Kies je .wua-archief opnieuw.</string>
     <string name="setup_extract_bad">Het archief kon niet worden uitgepakt. Kies je .wua-archief opnieuw.</string>
     <string name="setup_details">Details</string>
@@ -367,7 +366,8 @@
     <string name="backup_scanning">Naar saves zoeken...</string>
     <string name="backup_exporting">Back-up maken...</string>
     <string name="backup_exported">Back-up opgeslagen: “%1$s”</string>
-    <string name="backup_import_how">Kies een hier gemaakte back-up (Paint Splash...zip). Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin), of slot1–5.bin en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere. Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
+    <string name="backup_import_how">Kies een hier gemaakte back-up (Paint Splash...zip).</string>
+    <string name="backup_import_more">Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin), of slot1–5.bin en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere. Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
     <string name="backup_choose_files">Bestanden kiezen</string>
     <string name="backup_picked_files">de gekozen bestanden</string>
     <string name="backup_nothing_files">Geen spel-save, save states of instellingen bij de gekozen bestanden.</string>
@@ -450,8 +450,10 @@
     <string name="gpu_driver_remove_active">Deze driver is in gebruik. Verwijderen en herstarten met de driver van de app? Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="gpu_driver_failed">Het spel startte niet met GPU-driver %1$s, dus draait hij weer op de systeemdriver. Je kunt de driver opnieuw kiezen bij Graphics › Geavanceerd › GPU-driver.</string>
     <string name="crash_title">Het spel sloot onverwacht</string>
-    <string name="crash_text">Een crashlog is opgeslagen: deel het of meld de crash op GitHub. “Veilige modus” start het gewone spel zonder onze toevoegingen; bij de volgende start gelden je eigen instellingen weer.</string>
+    <string name="crash_text_report">Een crashlog is opgeslagen: deel het of meld de crash op GitHub.</string>
+    <string name="crash_text">“Veilige modus” start het gewone spel zonder onze toevoegingen; bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="crash_info">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens. “Veilige modus” start deze ene keer het gewone spel, zonder onze toevoegingen zoals framegeneratie, een hogere resolutie, de levelkaart en modpakketten. Bij de volgende start gelden je eigen instellingen weer. Als een modpakket spelcode verandert, duren een start in “Veilige modus” en de volgende normale start elk iets langer.</string>
+    <string name="crash_save">Crashlog opslaan</string>
     <string name="crash_share">Crashlog delen</string>
     <string name="crash_github">Melden op GitHub</string>
     <string name="crash_github_text">Opent een nieuwe issue op GitHub en kopieert het volledige rapport naar het klembord.</string>
@@ -464,7 +466,9 @@
     <string name="game_log_share">Spellogs delen</string>
     <string name="game_log_subject">Paint Splash-spellog</string>
     <string name="game_log_failed">Het spellog kon niet worden verzameld.</string>
-    <string name="game_log_text">Verzamelt het logboek van de app van deze sessie, met wat nodig is om een probleem na te bootsen: app- en spelversie, apparaat, GPU en driver, en de instellingen. Het bevat alleen de eigen regels van deze app, niets van andere apps en niets persoonlijks: geen namen of accounts, en geen mappaden, links, e-mailadressen, netwerk- of Bluetooth-adressen of apparaat-ID\'s. Het .zip-bestand gaat daarna naar waar je kiest in het deelmenu.\n\nMet de schakelaar aan worden ook de savebestanden toegevoegd: je voortgang zoals laatst opgeslagen in het spel.</string>
+    <string name="game_log_text">Verzamelt het logboek van de app van deze sessie, met wat nodig is om een probleem na te bootsen: app- en spelversie, apparaat, GPU en driver, en de instellingen. Het bevat alleen de eigen regels van deze app, niets van andere apps en niets persoonlijks: geen namen of accounts, en geen mappaden, links, e-mailadressen, netwerk- of Bluetooth-adressen of apparaat-ID\'s.</string>
+    <string name="game_log_where">Het .zip-bestand gaat daarna naar waar je kiest in het deelmenu.</string>
+    <string name="game_log_saves_text">Met de schakelaar aan worden ook de savebestanden toegevoegd: je voortgang zoals laatst opgeslagen in het spel.</string>
     <string name="game_log_saves">Savebestanden meenemen</string>
     <string name="game_log_share_button">Delen</string>
     <string name="game_log_github_info">Dit opent in je browser een nieuwe issue voor Paint Splash op GitHub, met een titel en een korte samenvatting al ingevuld, voor een probleem dat geen crash was. De spellog van deze sessie hieronder wordt naar het klembord gekopieerd: houd op GitHub het tekstvak onder de samenvatting ingedrukt, kies Plakken en beschrijf wat er gebeurde. Er wordt niets verstuurd tot je de issue daar plaatst.\n\nDe log bevat geen persoonlijke gegevens: geen apparaat-ID, namen of accounts, mappaden of opgeslagen spellen.</string>
@@ -488,12 +492,10 @@
     <string name="edit_opacity_all">Dekking: alle besturingen (tik op een besturing voor alleen die)</string>
     <string name="edit_layout_classic">Klassieke indeling</string>
     <string name="edit_layout_flexible">Flexibele indeling: de sticks verschijnen waar je duimen landen</string>
-    <string name="tv_setup_text">Op een tv speel je met een gamecontroller (Bluetooth of USB); de afstandsbediening werkt in de menu\'s. Als deze tv geen bestandskiezer heeft, kopieer de bestanden naar deze map (met adb push, of een bestandsbeheerder die hem kan openen) en kies “Gebruik de bestanden in de map van de app”:\n%1$s</string>
+    <string name="tv_setup_text">Op een tv speel je met een gamecontroller (Bluetooth of USB); de afstandsbediening werkt in de menu\'s.\n\nZet je .wua op een USB-schijf of kopieer hem naar deze map op de tv (bijvoorbeeld met adb push):\n%1$s</string>
     <string name="tv_import_button">Gebruik de bestanden in de map van de app</string>
     <string name="tv_import_title">Bestanden in de map van de app</string>
     <string name="tv_import_empty">De map is leeg. Kopieer een Cemu-archief (.wua) van je spel in:\n%1$s\n\nBijvoorbeeld vanaf een computer: adb push MyGame.wua %1$s/</string>
-    <string name="tv_no_chooser_title">Geen bestandskiezer</string>
-    <string name="tv_no_chooser">Dit apparaat heeft geen bestandskiezer voor apps (vaak zo op tv\'s). Installeer een bestandsbeheerder die er een biedt, of kopieer de bestanden met adb push naar deze map:\n%1$s</string>
     <string name="receiver_close">Sluiten</string>
     <string name="opt_delete_save">Save verwijderen</string>
     <string name="opt_delete_save_hint">Verwijdert je spel-save (je voortgang). Save states, instellingen en spelbestanden blijven.</string>
@@ -622,11 +624,11 @@
     <string name="folder_settings_back">Je instellingen blijven zoals ze zijn en staan weer in de app.\n\nDit bestand blijft waar het is, maar wordt niet meer gebruikt:\n%1$s</string>
     <string name="folder_allow_title">Android moet dit toestaan</string>
     <string name="folder_allow_text">Om bestanden in een eigen map te bewaren, heeft Paint Splash toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nPaint Splash gebruikt alleen de mappen die je hier kiest. Zonder toestemming blijft alles zoals het is.</string>
+    <string name="files_allow_text">Om de bestanden op dit apparaat en op USB-schijven te tonen, heeft Paint Splash toegang tot alle bestanden nodig. Zet die aan in de Android-instellingen die nu opengaan en kom terug.\n\nZonder toegang werkt alleen de map van de app.</string>
     <string name="folder_allow">Toestaan</string>
     <string name="folder_not_allowed">De toegang is niet toegestaan. Er is niets veranderd.</string>
     <string name="folder_no_access_page">Dit apparaat heeft geen instellingenpagina om dit toe te staan. De standaardmap blijft in gebruik.</string>
     <string name="folder_missing_allow">Android laat Paint Splash je mappen niet meer gebruiken. Er is niets verloren: sta de toegang tot alle bestanden weer toe.</string>
-    <string name="folder_no_picker">Op dit apparaat kun je geen map kiezen. De standaardmap blijft in gebruik.</string>
     <string name="folder_not_local">Deze plek kan niet worden gebruikt. Kies een map op dit apparaat of op een geheugenkaart.</string>
     <string name="folder_uninstall">Android verwijdert dit als de app wordt verwijderd.</string>
     <string name="folder_settings_bad">Dit instellingenbestand kan niet worden gelezen. Er is niets veranderd.</string>

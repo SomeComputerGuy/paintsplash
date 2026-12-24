@@ -312,7 +312,6 @@
     <!-- setup, dialogs and screens around the menu -->
     <string name="setup_welcome">Welcome!\n\nThis app contains no game files. It plays your own copy of Paper Mario: Color Splash for Wii U (USA, European or Japanese version).\n\nChoose a Cemu archive of your game (.wua).\n\nThe app then extracts the game files and prepares the game code for this device. That happens once and takes a while, depending on the device\'s processor.</string>
     <string name="setup_problem">The game files found don\'t work: %1$s</string>
-    <string name="setup_copy">Copy your .wua archive into the app\'s folder, then choose “Use the files in the app\'s folder”.</string>
     <string name="setup_files_bad">The game files found don\'t work. Choose your .wua archive again.</string>
     <string name="setup_extract_bad">The archive could not be extracted. Choose your .wua archive again.</string>
     <string name="setup_details">Details</string>
@@ -358,7 +357,8 @@
     <string name="backup_scanning">Looking for saves...</string>
     <string name="backup_exporting">Backing up...</string>
     <string name="backup_exported">Backup saved: \"%1$s\"</string>
-    <string name="backup_import_how">Choose a backup made here (Paint Splash...zip). Single files work too: those of a game save (data00.bin, pr.bin), or slot1–5.bin and .png of save states. Pick them together: long-press the first, then tap the others. If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
+    <string name="backup_import_how">Choose a backup made here (Paint Splash...zip).</string>
+    <string name="backup_import_more">Single files work too: those of a game save (data00.bin, pr.bin), or slot1–5.bin and .png of save states. Pick them together: long-press the first, then tap the others. If the picker doesn\'t show them, put the files directly into Download and open Downloads there.</string>
     <string name="backup_choose_files">Choose files</string>
     <string name="backup_picked_files">the files picked</string>
     <string name="backup_nothing_files">No game save, save states or settings among the files picked.</string>
@@ -441,8 +441,10 @@
     <string name="gpu_driver_remove_active">This driver is in use. Remove it and restart with the driver that comes with the app? Unsaved progress is lost.</string>
     <string name="gpu_driver_failed">The game didn\'t start with the GPU driver %1$s, so it runs on the system driver again. You can choose the driver again at Graphics > Advanced > GPU driver.</string>
     <string name="crash_title">The game closed unexpectedly</string>
-    <string name="crash_text">A crash log was saved: share it or report it on GitHub. “Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
+    <string name="crash_text_report">A crash log was saved: share it or report it on GitHub.</string>
+    <string name="crash_text">“Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
     <string name="crash_info">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data. “Safe mode” starts the plain game this once, without our additions such as frame generation, a higher resolution, the level map and mod packs. Your own settings come back at the next start. If a mod pack changes game code, a start in “Safe mode” and the next normal start each take a little longer.</string>
+    <string name="crash_save">Save crash log</string>
     <string name="crash_share">Share crash log</string>
     <string name="crash_github">Report on GitHub</string>
     <string name="crash_github_text">Opens a new GitHub issue and copies the full report to your clipboard.</string>
@@ -455,7 +457,9 @@
     <string name="game_log_share">Share game logs</string>
     <string name="game_log_subject">Paint Splash game log</string>
     <string name="game_log_failed">The game log could not be collected.</string>
-    <string name="game_log_text">Collects the app\'s log of this session, with what is needed to reproduce a problem: app and game version, device, GPU and driver, and the settings. It contains only this app\'s own lines, nothing from other apps, and nothing personal: no names or accounts, and no folder paths, links, email addresses, network or Bluetooth addresses, or device IDs. The .zip file then goes where you choose in the share menu.\n\nWith the switch on, the save files are added too: your progress as last saved in the game.</string>
+    <string name="game_log_text">Collects the app\'s log of this session, with what is needed to reproduce a problem: app and game version, device, GPU and driver, and the settings. It contains only this app\'s own lines, nothing from other apps, and nothing personal: no names or accounts, and no folder paths, links, email addresses, network or Bluetooth addresses, or device IDs.</string>
+    <string name="game_log_where">The .zip file then goes where you choose in the share menu.</string>
+    <string name="game_log_saves_text">With the switch on, the save files are added too: your progress as last saved in the game.</string>
     <string name="game_log_saves">Include save files</string>
     <string name="game_log_share_button">Share</string>
     <string name="game_log_github_info">This opens a new issue for Paint Splash on GitHub in your browser, with a title and a short summary filled in, for a problem that was not a crash. The game log of this session shown below is copied to the clipboard: on GitHub, long-press the text box under the summary and choose Paste, then describe what happened. Nothing is sent until you submit the issue there.\n\nThe log contains no personal data: no device ID, names or accounts, folder paths or game saves.</string>
@@ -482,12 +486,10 @@
     <string name="edit_layout_flexible">Flexible layout: the sticks appear where your thumbs land</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">On a TV you play with a game controller (Bluetooth or USB); the remote works in the menus. If this TV has no file picker, copy the files into this folder (with adb push, or a file manager that can open it) and choose “Use the files in the app\'s folder”:\n%1$s</string>
+    <string name="tv_setup_text">On a TV you play with a game controller (Bluetooth or USB); the remote works in the menus.\n\nPut your .wua on a USB drive, or copy it into this folder on the TV (for example with adb push):\n%1$s</string>
     <string name="tv_import_button">Use the files in the app\'s folder</string>
     <string name="tv_import_title">Files in the app\'s folder</string>
     <string name="tv_import_empty">The folder is empty. Copy a Cemu archive (.wua) of your game into:\n%1$s\n\nFor example from a computer: adb push MyGame.wua %1$s/</string>
-    <string name="tv_no_chooser_title">No file picker</string>
-    <string name="tv_no_chooser">This device has no file picker for apps (common on TVs). Install a file manager that offers one, or copy the files into this folder with adb push:\n%1$s</string>
     <string name="receiver_close">Close</string>
     <string name="opt_delete_save">Delete save</string>
     <string name="opt_delete_save_hint">Deletes your game save (your progress). Save states, settings and game files stay.</string>
@@ -617,11 +619,11 @@
     <string name="folder_settings_back">Your settings stay as they are now and are kept inside the app again.\n\nThis file stays where it is, but is no longer used:\n%1$s</string>
     <string name="folder_allow_title">Android must allow this</string>
     <string name="folder_allow_text">To keep files in a folder of your own, Paint Splash needs access to all files. Turn it on in Android\'s settings, which open next, and come back.\n\nPaint Splash only uses the folders you choose here. If you don\'t allow it, everything stays as it is.</string>
+    <string name="files_allow_text">To show the files on this device and on USB drives, Paint Splash needs access to all files. Turn it on in Android\'s settings, which open next, and come back.\n\nWithout it, only the app\'s own folder can be used.</string>
     <string name="folder_allow">Allow</string>
     <string name="folder_not_allowed">Access was not allowed. Nothing was changed.</string>
     <string name="folder_no_access_page">This device has no settings page to allow this. The standard folder stays in use.</string>
     <string name="folder_missing_allow">Android no longer lets Paint Splash use your folders. Nothing is lost: allow access to all files again.</string>
-    <string name="folder_no_picker">This device has no way to choose a folder. The standard folder stays in use.</string>
     <string name="folder_not_local">This place can\'t be used. Choose a folder on this device or on a memory card.</string>
     <string name="folder_uninstall">Android deletes this when the app is uninstalled.</string>
     <string name="folder_settings_bad">This settings file can\'t be read. Nothing was changed.</string>

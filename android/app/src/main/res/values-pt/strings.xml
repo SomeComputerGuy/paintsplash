@@ -321,7 +321,6 @@
     </string-array>
     <string name="setup_welcome">Bem-vindo!\n\nEsta aplicação não contém ficheiros do jogo. Joga a tua própria cópia de Paper Mario: Color Splash para Wii U (versão americana, europeia ou japonesa).\n\nEscolhe um arquivo Cemu do teu jogo (.wua).\n\nA aplicação extrai então os ficheiros do jogo e prepara o código do jogo para este dispositivo. Isso acontece uma vez e demora, dependendo do processador do dispositivo.</string>
     <string name="setup_problem">Os ficheiros do jogo encontrados não funcionam: %1$s</string>
-    <string name="setup_copy">Copia o teu arquivo .wua para a pasta da aplicação e escolhe “Usar os ficheiros na pasta da aplicação”.</string>
     <string name="setup_files_bad">Os ficheiros do jogo encontrados não funcionam. Escolhe de novo o teu arquivo .wua.</string>
     <string name="setup_extract_bad">Não foi possível extrair o arquivo. Escolhe de novo o teu arquivo .wua.</string>
     <string name="setup_details">Detalhes</string>
@@ -367,7 +366,8 @@
     <string name="backup_scanning">A procurar guardados...</string>
     <string name="backup_exporting">A fazer a cópia...</string>
     <string name="backup_exported">Cópia guardada: “%1$s”</string>
-    <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (Paint Splash...zip). Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin), ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros. Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
+    <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (Paint Splash...zip).</string>
+    <string name="backup_import_more">Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin), ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros. Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
     <string name="backup_choose_files">Escolher ficheiros</string>
     <string name="backup_picked_files">os ficheiros escolhidos</string>
     <string name="backup_nothing_files">Não há jogo guardado, estados guardados nem definições entre os ficheiros escolhidos.</string>
@@ -450,8 +450,10 @@
     <string name="gpu_driver_remove_active">Este driver está em uso. Removê-lo e reiniciar com o driver incluído na aplicação? O progresso não guardado perde-se.</string>
     <string name="gpu_driver_failed">O jogo não arrancou com o driver da GPU %1$s, por isso corre outra vez no driver do sistema. Podes escolher o driver outra vez em Gráficos › Avançado › Driver da GPU.</string>
     <string name="crash_title">O jogo fechou inesperadamente</string>
-    <string name="crash_text">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub. «Modo seguro» arranca o jogo original sem os nossos acréscimos; as suas definições voltam no arranque seguinte.</string>
+    <string name="crash_text_report">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub.</string>
+    <string name="crash_text">«Modo seguro» arranca o jogo original sem os nossos acréscimos; as suas definições voltam no arranque seguinte.</string>
     <string name="crash_info">Foi guardado um registo de falha. Se relatar o problema (por exemplo como issue no GitHub), anexa-o. Mostra onde o jogo falhou, a versão da aplicação, a versão do jogo, o modelo do dispositivo e as definições em uso. Não contém dados pessoais. «Modo seguro» arranca desta vez o jogo original, sem os nossos acréscimos, como a geração de fotogramas, uma resolução mais alta, o mapa do nível e os pacotes de mods. As suas definições voltam no arranque seguinte. Se um pacote de mods mudar o código do jogo, um arranque em «Modo seguro» e o arranque normal seguinte demoram cada um um pouco mais.</string>
+    <string name="crash_save">Guardar registo de falha</string>
     <string name="crash_share">Partilhar registo</string>
     <string name="crash_github">Relatar no GitHub</string>
     <string name="crash_github_text">Abre uma nova issue no GitHub e copia o relatório completo para a área de transferência.</string>
@@ -464,7 +466,9 @@
     <string name="game_log_share">Partilhar registos do jogo</string>
     <string name="game_log_subject">Registo do jogo Paint Splash</string>
     <string name="game_log_failed">O registo do jogo não pôde ser recolhido.</string>
-    <string name="game_log_text">Junta o registo da aplicação desta sessão, com o que é preciso para reproduzir um problema: versão da aplicação e do jogo, dispositivo, GPU e driver, e as definições. Só contém as linhas desta aplicação, nada de outras aplicações e nada pessoal: sem nomes nem contas, nem caminhos de pastas, ligações, endereços de email, endereços de rede ou Bluetooth, nem IDs do dispositivo. O ficheiro .zip vai depois para onde escolheres no menu de partilha.\n\nCom o interruptor ligado, os ficheiros de gravação também são adicionados: o teu progresso tal como foi guardado pela última vez no jogo.</string>
+    <string name="game_log_text">Junta o registo da aplicação desta sessão, com o que é preciso para reproduzir um problema: versão da aplicação e do jogo, dispositivo, GPU e driver, e as definições. Só contém as linhas desta aplicação, nada de outras aplicações e nada pessoal: sem nomes nem contas, nem caminhos de pastas, ligações, endereços de email, endereços de rede ou Bluetooth, nem IDs do dispositivo.</string>
+    <string name="game_log_where">O ficheiro .zip vai depois para onde escolheres no menu de partilha.</string>
+    <string name="game_log_saves_text">Com o interruptor ligado, os ficheiros de gravação também são adicionados: o teu progresso tal como foi guardado pela última vez no jogo.</string>
     <string name="game_log_saves">Incluir ficheiros guardados</string>
     <string name="game_log_share_button">Partilhar</string>
     <string name="game_log_github_info">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos, para um problema que não foi uma falha. O registo do jogo desta sessão mostrado abaixo é copiado para a área de transferência: no GitHub, mantenha premida a caixa de texto por baixo do resumo, escolha Colar e descreva o que aconteceu. Nada é enviado até publicar a issue lá.\n\nO registo não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados.</string>
@@ -488,12 +492,10 @@
     <string name="edit_opacity_all">Opacidade: todos os controlos (toca num controlo para só esse)</string>
     <string name="edit_layout_classic">Disposição clássica</string>
     <string name="edit_layout_flexible">Disposição flexível: os sticks aparecem onde os teus polegares pousam</string>
-    <string name="tv_setup_text">Numa TV jogas com um comando (Bluetooth ou USB); o telecomando funciona nos menus. Se esta TV não tiver seletor de ficheiros, copia os ficheiros para esta pasta (com adb push, ou um gestor de ficheiros que a consiga abrir) e escolhe “Usar os ficheiros na pasta da aplicação”:\n%1$s</string>
+    <string name="tv_setup_text">Numa TV jogas com um comando (Bluetooth ou USB); o telecomando funciona nos menus.\n\nColoca o teu .wua numa unidade USB ou copia-o para esta pasta da TV (por exemplo com adb push):\n%1$s</string>
     <string name="tv_import_button">Usar os ficheiros na pasta da aplicação</string>
     <string name="tv_import_title">Ficheiros na pasta da aplicação</string>
     <string name="tv_import_empty">A pasta está vazia. Copia um arquivo Cemu (.wua) do teu jogo para:\n%1$s\n\nPor exemplo de um computador: adb push MyGame.wua %1$s/</string>
-    <string name="tv_no_chooser_title">Sem seletor de ficheiros</string>
-    <string name="tv_no_chooser">Este dispositivo não tem seletor de ficheiros para aplicações (comum nas TVs). Instala um gestor de ficheiros que ofereça um, ou copia os ficheiros para esta pasta com adb push:\n%1$s</string>
     <string name="receiver_close">Fechar</string>
     <string name="opt_delete_save">Apagar jogo guardado</string>
     <string name="opt_delete_save_hint">Apaga o teu jogo guardado (o teu progresso). Os estados guardados, as definições e os ficheiros do jogo ficam.</string>
@@ -622,11 +624,11 @@
     <string name="folder_settings_back">As tuas definições ficam como estão e voltam a ser guardadas dentro da aplicação.\n\nEste ficheiro fica onde está, mas deixa de ser usado:\n%1$s</string>
     <string name="folder_allow_title">O Android tem de permitir</string>
     <string name="folder_allow_text">Para guardar ficheiros numa pasta tua, o Paint Splash precisa de acesso a todos os ficheiros. Ativa-o nas definições do Android, que vão abrir, e volta.\n\nO Paint Splash só usa as pastas que escolheres aqui. Sem autorização, tudo fica como está.</string>
+    <string name="files_allow_text">Para mostrar os ficheiros deste dispositivo e de unidades USB, o Paint Splash precisa de acesso a todos os ficheiros. Ativa-o nas definições do Android, que vão abrir, e volta.\n\nSem ele, só dá para usar a pasta da aplicação.</string>
     <string name="folder_allow">Permitir</string>
     <string name="folder_not_allowed">O acesso não foi permitido. Nada mudou.</string>
     <string name="folder_no_access_page">Este dispositivo não tem uma página de definições para o permitir. A pasta padrão continua a ser usada.</string>
     <string name="folder_missing_allow">O Android já não deixa o Paint Splash usar as tuas pastas. Nada se perdeu: permite de novo o acesso a todos os ficheiros.</string>
-    <string name="folder_no_picker">Neste dispositivo não é possível escolher uma pasta. A pasta padrão continua a ser usada.</string>
     <string name="folder_not_local">Este local não pode ser usado. Escolhe uma pasta neste dispositivo ou num cartão de memória.</string>
     <string name="folder_uninstall">O Android apaga isto quando a aplicação é desinstalada.</string>
     <string name="folder_settings_bad">Não é possível ler este ficheiro de definições. Nada mudou.</string>

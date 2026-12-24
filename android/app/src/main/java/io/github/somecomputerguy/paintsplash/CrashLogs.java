@@ -81,8 +81,8 @@ final class CrashLogs {
     }
 
     private static void showOffer(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable safe, Runnable reset) {
-        boolean again = prefs.getInt(FrontMark.ENDS, 0) > 1;
-        String text = a.getString(R.string.crash_text), about = a.getString(R.string.crash_reset_text);
+        boolean again = prefs.getInt(FrontMark.ENDS, 0) > 1, tv = MainActivity.isTv(a);
+        String text = (tv ? "" : a.getString(R.string.crash_text_report) + " ") + a.getString(R.string.crash_text), about = a.getString(R.string.crash_reset_text);
         GameDialog d = new GameDialog(a).title(R.string.crash_title)
                 .message(again ? about + "\n\n" + text : text + "\n\n" + about).cancelable(false).centred()
                 .info(() -> details(a, R.string.crash_info))
@@ -91,11 +91,9 @@ final class CrashLogs {
                 .button(R.string.crash_reset, reset);
         if (again) d.primary();
         d.button(R.string.opt_check_files, () -> GameCheck.ask((MainActivity) a, () -> showOffer(a, prefs, logs, then, safe, reset)))
-                .button(R.string.crash_share, () -> {
-                    share(a, prefs, logs.subList(0, 1));
-                    then.run();
-                })
-                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, () -> read(logs.get(0)), false,
+                .button(tv ? R.string.crash_save : R.string.crash_share, () -> share(a, prefs, logs.subList(0, 1), then,
+                        () -> showOffer(a, prefs, logs, then, safe, reset)));
+        if (!tv) d.imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, () -> read(logs.get(0)), false,
                         () -> showOffer(a, prefs, logs, then, safe, reset), then));
         d.show();
     }
@@ -384,8 +382,12 @@ final class CrashLogs {
     }
 
     /** Android's share menu with these logs attached and the app and device in the text */
-    static void share(Activity a, SharedPreferences prefs, List<File> logs) {
+    static void share(Activity a, SharedPreferences prefs, List<File> logs, Runnable then, Runnable cancelled) {
         if (logs.isEmpty()) return;
+        if (MainActivity.isTv(a)) {
+            ((MainActivity) a).saveFiles(logs, then, cancelled);
+            return;
+        }
         ArrayList<Uri> uris = new ArrayList<>();
         ArrayList<String> names = new ArrayList<>();
         for (File f : logs) {
@@ -421,6 +423,7 @@ final class CrashLogs {
                 new Intent(ACTION_SHARED).setPackage(a.getPackageName()),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
         a.startActivity(Intent.createChooser(send, a.getString(R.string.crash_share), picked.getIntentSender()));
+        then.run();
     }
 
     /**
@@ -429,15 +432,16 @@ final class CrashLogs {
      */
     static void askGameLog(Activity a, SharedPreferences prefs, String release) {
         boolean[] saves = {false};
-        new GameDialog(a).title(R.string.game_log_share).message(R.string.game_log_text)
+        boolean tv = MainActivity.isTv(a);
+        GameDialog d = new GameDialog(a).title(R.string.game_log_share)
+                .message(a.getString(R.string.game_log_text) + (tv ? "" : " " + a.getString(R.string.game_log_where)) + "\n\n" + a.getString(R.string.game_log_saves_text))
                 .toggle(a.getString(R.string.game_log_saves), false, on -> saves[0] = on)
-                .button(R.string.opt_cancel, null).destructive()
-                .imageButton(R.string.crash_github, R.drawable.crash_github, () -> {
+                .button(R.string.opt_cancel, null).destructive();
+        if (!tv) d.imageButton(R.string.crash_github, R.drawable.crash_github, () -> {
                     String head = gameLogHead(a, prefs, release, false, false);
                     reportOnGitHub(a, prefs, () -> head, true, () -> askGameLog(a, prefs, release), () -> {});
-                })
-                .button(R.string.game_log_share_button, () -> shareGameLog(a, prefs, release, saves[0]))
-                .show();
+                });
+        d.button(tv ? R.string.backup_save_file : R.string.game_log_share_button, () -> shareGameLog(a, prefs, release, saves[0])).show();
     }
 
     private static String gameLogHead(Activity a, SharedPreferences prefs, String release, boolean saves, boolean zone) {
@@ -456,6 +460,10 @@ final class CrashLogs {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 if (zip == null) {
                     android.widget.Toast.makeText(a, R.string.game_log_failed, android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (MainActivity.isTv(a)) {
+                    ((MainActivity) a).saveFiles(List.of(zip), () -> {}, () -> {});
                     return;
                 }
                 Uri u = CrashLogProvider.uri(zip);
