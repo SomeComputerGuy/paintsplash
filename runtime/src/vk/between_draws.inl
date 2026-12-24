@@ -38,14 +38,14 @@ struct Again {
     uint64_t mesh = 0, gen = 0;
     Vertices vertices[8];
     Stage stage[2];
-    int rowsIn = -1;
+    int rowsIn = -1, light = -1;
     uint32_t rows = 0;
     Source source;
-    bool moves[2]{}, deepens = false;
+    bool moves[2]{}, deepens = false, added = false;
 };
 
 moving::Held g_now, g_before;
-std::vector<Again> g_solid, g_over;
+std::vector<Again> g_solid, g_over, g_full;
 std::unordered_map<uint64_t, uint32_t> g_kept;
 std::unordered_map<uint64_t, bool> g_still;
 std::unordered_set<uint64_t> g_spoiled, g_scrolling;
@@ -56,12 +56,13 @@ struct Shot {
     uint64_t seq = 0, frame = ~0ull;
 };
 Shot g_shots[6];
-Image g_l0, g_l1, g_d0, g_depth, g_solid_now, g_solid_then, g_side[7];
+Image g_l0, g_l1, g_d0, g_depth, g_solid_now, g_solid_then, g_side[7], g_mist[2][2];
 Curve g_curve;
-Surface *g_light = nullptr, *g_scene_depth = nullptr;
-uint64_t g_depth_kept = ~0ull, g_solid_drawn = ~0ull;
+Surface *g_light = nullptr, *g_scene_depth = nullptr, *g_tail = nullptr;
+uint64_t g_depth_kept = ~0ull, g_solid_drawn = ~0ull, g_mist_drawn = ~0ull;
+Image* g_mist_now = nullptr;
 uint64_t g_opened = ~0ull, g_closed = ~0ull, g_curved = ~0ull, g_lit = ~0ull, g_epoch = 0;
-bool g_broken = false;
+bool g_broken = false, g_mist_ends = false;
 
 void start() {
     if (g_now.frame == R.frame) return;
@@ -70,6 +71,7 @@ void start() {
     g_kept.clear();
     g_solid.clear();
     g_over.clear();
+    g_full.clear();
     g_broken = false;
     g_epoch = g_set_cache_epoch;
 }
@@ -288,6 +290,7 @@ static void before_depth_changes(bool main, uint32_t depthControl) {
 
 static void close() {
     g_closed = R.frame;
+    g_tail = g_light;
     if (!rp::copy_into(g_l1, light_now(), VK_IMAGE_ASPECT_COLOR_BIT)) g_broken = true;
 }
 
@@ -314,6 +317,14 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
             open();
         }
         if (g_closed != R.frame) close();
+        g_mist_ends = !g_full.empty() && read_of(ptex, g_tail) >= 0;
+        return;
+    }
+    if (const int at = read_of(ptex, g_closed == R.frame ? g_tail : g_light); !main && at >= 0 && g_curved != R.frame && colors[0] && colors[0]->img.width == g_light->img.width &&
+        colors[0]->img.height == g_light->img.height && colors[0]->img.format == g_light->img.format && !g_spoiled.count(ps->key)) {
+        if (g_opened != R.frame) open();
+        if (g_closed != R.frame) close();
+        hold(regs, ps, colors, depth, ptex, at);
         return;
     }
     if (colors[0] != g_light || g_closed == R.frame || g_curved == R.frame) return;
@@ -336,6 +347,33 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
         g_broken = true;
     }
     if (prim == 0x11) return;
+    if ((!P.depth || !(P.depthControl & 3)) && g_closed == R.frame && P.colors[0] && P.colors[0]->img.format == g_light->img.format && P.w == g_light->img.width && P.h == g_light->img.height && g_full.size() < 4) {
+        Again a;
+        a.light = read_of(P.ptex, g_tail);
+        a.added = regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1;
+        if (a.light < 0) return;
+        if (a.added && P.colors[0] != g_light) {
+            g_broken = true;
+            return;
+        }
+        a.mesh = P.ps->key * 0x9E3779B97F4A7C15ull;
+        a.fs = P.fs, a.pipe = P.pipe;
+        a.prim = prim, a.count = count, a.indexType = indexType, a.indexAddr = indexAddr, a.baseVertex = baseVertex, a.instances = instances;
+        a.view = view;
+        for (auto& g : P.fs->bufferGroups) {
+            const uint32_t slot = (uint32_t)g.attributeBufferIndex, at = mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7;
+            if (regs[at] && a.vertexBuffers < std::size(a.vertices)) a.vertices[a.vertexBuffers++] = {slot, regs[at], regs[at + 1] + 1, 0, ~0u};
+        }
+        state_of(regs, P, a);
+        for (int s = 0; s < 2; s++) {
+            moving::Block b;
+            a.stage[s].other[0] = material(regs, s ? P.ps : P.vs, s, a.mesh, b);
+        }
+        if (!record(regs, P, a)) return;
+        g_tail = P.colors[0];
+        g_full.push_back(a);
+        return;
+    }
     if (P.depth != g_scene_depth || P.colors[0] != g_light) return;
     const bool open = g_opened == R.frame && g_closed != R.frame;
     const bool solid = !open && g_opened != R.frame && !(regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1) && (P.depthControl & 6) == 6 && P.colors[1] && P.colors[0]->img.format == VK_FORMAT_B10G11R11_UFLOAT_PACK32;
@@ -544,6 +582,7 @@ bool intact(const std::vector<Again>& list) {
         fine = fine && a.pipe->status.load(std::memory_order_acquire) == CS_READY && a.pipe->pipeline;
         for (const Stage& t : a.stage)
             for (int i = 0; i < t.count; i++) {
+                if (&t == &a.stage[1] && i == a.light) continue;
                 if (t.surf[i] && t.surf[i]->gpuWritten && t.surf[i]->writeSeq != t.seq[i]) {
                     if (g_spoiled.size() > 1000) g_spoiled.clear();
                     if (&t == &a.stage[1] && t.surf[i]->addr && !g_rewritten.count(t.surf[i]->addr)) g_rewritten.insert(t.surf[i]->addr);
@@ -568,7 +607,7 @@ void read_all(const std::vector<Again>& list) {
     for (const Again& a : list)
         for (int s = 0; s < 2; s++)
             for (int i = 0; i < a.stage[s].count; i++)
-                if (a.stage[s].sampled[i]) prepare_read(*a.stage[s].sampled[i], s ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
+                if (a.stage[s].sampled[i] && !(s && i == a.light)) prepare_read(*a.stage[s].sampled[i], s ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
 }
 
 Image& depth_then() { return g_depth_kept == g_now.frame ? g_d0 : rp::scene_depth(); }
@@ -620,8 +659,9 @@ Found gather(uint64_t frame, int ways) {
     Found f;
     if (g_now.frame != frame || g_before.frame + 1 != frame || g_closed != frame || g_curved != frame || g_broken || g_epoch != g_set_cache_epoch) return f;
     if (!intact(g_over) || !intact(g_solid)) return f;
+    if (!g_mist_ends || !intact(g_full)) g_full.clear();
     Mixed m;
-    for (auto* list : {&g_solid, &g_over})
+    for (auto* list : {&g_solid, &g_over, &g_full})
         for (Again& a : *list)
             for (int way = 0; way < ways; way++) {
                 a.moves[way] = mix(a, way ? -0.5f : 0.5f, m);
@@ -698,12 +738,43 @@ void draw_over(VkCommandBuffer cmd, Image& light, float time, const std::functio
     if (open) vkCmdEndRenderPass(cmd);
 }
 
+Image& through_mist(VkCommandBuffer cmd, Image& light, float time) {
+    const bool then = time != 0;
+    Image *from = &light, *depth = &depth_then();
+    if (g_full.empty()) return *from;
+    if (!then && g_mist_drawn == g_now.frame) return *g_mist_now;
+    const VkClearValue bare{};
+    Mixed m;
+    read_all(g_full);
+    for (size_t k = 0; k < g_full.size(); k++) {
+        Again& a = g_full[k];
+        const bool own = a.added && from != &light;
+        Image& to = own ? light : g_mist[then][k & 1];
+        if (!own && !a.added && !side(to, light.width, light.height, light.format)) return *from;
+        if (a.added && !own && !rp::copy_into(to, light, VK_IMAGE_ASPECT_COLOR_BIT)) return *from;
+        prepare_read(*from, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        const VkImageView view = make_view(*from, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        on_complete([view] { vkDestroyImageView(R.device, view, nullptr); });
+        a.stage[1].images[a.light].imageView = view;
+        if (!begin(cmd, a.formats, to, a.formats.depth ? depth : nullptr, a.added ? nullptr : &bare, as_was(g_full))) return *from;
+        again(cmd, a, then && a.moves[time < 0] && mix(a, time, m) ? &m : nullptr);
+        vkCmdEndRenderPass(cmd);
+        from = &to;
+    }
+    if (!then) g_mist_now = from, g_mist_drawn = g_now.frame;
+    return *from;
+}
+
 void drop() {
     for (Shot& k : g_shots) {
         release(k.s);
         k = {};
     }
     for (Image* img : {&g_l0, &g_l1, &g_d0, &g_depth, &g_solid_now, &g_solid_then}) {
+        if (img->image) retire_image(*img);
+        *img = Image{};
+    }
+    for (Image* img : {&g_mist[0][0], &g_mist[0][1], &g_mist[1][0], &g_mist[1][1]}) {
         if (img->image) retire_image(*img);
         *img = Image{};
     }

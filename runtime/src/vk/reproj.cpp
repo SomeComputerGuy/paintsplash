@@ -1222,7 +1222,7 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
     between::draw_over(cmd, light, time, ground);
     const between::Curve c = between::curve();
     const Push curve{{{c.exposure, c.white, c.key}}};
-    run_pass(cmd, S.scenePass, S.then, {scene, input(*p.after), input(light)}, {pipeline_for(kThen, S.scenePass), &curve});
+    run_pass(cmd, S.scenePass, S.then, {scene, input(between::through_mist(cmd, *p.after, 0)), input(between::through_mist(cmd, light, time))}, {pipeline_for(kThen, S.scenePass), &curve});
     prepare(S.depth, Use::SAMPLED);
     on_complete([views] {
         for (VkImageView v : views) vkDestroyImageView(R.device, v, nullptr);
