@@ -3526,11 +3526,14 @@ struct DrawIndices {
 static uint64_t g_index_reused, g_index_built, g_index_kept;
 
 namespace keepidx {
-constexpr uint32_t kArenaBytes = 16u << 20, kMinClass = 8;  // 256-byte blocks at least
-struct Arena {
+constexpr uint32_t kArenaBytes = 16u << 20, kPieceBytes = 2u << 20, kMinClass = 8;  // 256-byte blocks at least
+struct Piece {
     VkBuffer buf = VK_NULL_HANDLE;
     VmaAllocation alloc = nullptr;
     uint8_t* ptr = nullptr;
+};
+struct Arena {
+    Piece pieces[kArenaBytes / kPieceBytes];
     uint32_t top = 0;
     std::vector<uint32_t> free[32];  // free blocks by size class (log2 of their size)
     bool tried = false;
@@ -3542,12 +3545,17 @@ std::unordered_map<uint64_t, Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
 uint64_t lastSweep = 0;
 const bool g_on = [] { const char* e = getenv("PAINTSPLASH_KEEP_INDICES"); return !e || atoi(e) != 0; }();
-bool arena() {
-    if (A.buf) return true;
+uint32_t piece_bytes() {
+    static const uint32_t bytes = low_memory() ? kPieceBytes : kArenaBytes;
+    return bytes;
+}
+uint8_t* at(uint32_t off) { return A.pieces[off / piece_bytes()].ptr + off % piece_bytes(); }
+Upload placed(uint32_t off) { return Upload{A.pieces[off / piece_bytes()].buf, off % piece_bytes(), at(off)}; }
+bool have_piece(Piece& p) {
+    if (p.buf) return true;
     if (A.tried) return false;
-    A.tried = true;
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = kArenaBytes;
+    bi.size = piece_bytes();
     bi.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
@@ -3555,12 +3563,13 @@ bool arena() {
     ai.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     ai.preferredFlags = VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
     VmaAllocationInfo info{};
-    if (vmaCreateBuffer(R.vma, &bi, &ai, &A.buf, &A.alloc, &info) != VK_SUCCESS) {
-        A.buf = VK_NULL_HANDLE;
+    if (vmaCreateBuffer(R.vma, &bi, &ai, &p.buf, &p.alloc, &info) != VK_SUCCESS) {
+        p.buf = VK_NULL_HANDLE;
+        A.tried = true;
         LOG("[gfx] kept indices: no buffer");
         return false;
     }
-    A.ptr = (uint8_t*)info.pMappedData;
+    p.ptr = (uint8_t*)info.pMappedData;
     return true;
 }
 bool alloc(uint32_t bytes, uint32_t& off, uint32_t& cls) {
@@ -3571,9 +3580,13 @@ bool alloc(uint32_t bytes, uint32_t& off, uint32_t& cls) {
         A.free[cls].pop_back();
         return true;
     }
-    if (A.top + (1u << cls) > kArenaBytes) return false;
-    off = A.top;
-    A.top += 1u << cls;
+    const uint32_t size = 1u << cls, piece = piece_bytes();
+    uint32_t start = A.top;
+    if (size > piece) return false;
+    if (start % piece + size > piece) start = (start / piece + 1) * piece;
+    if (start + size > kArenaBytes || !have_piece(A.pieces[start / piece])) return false;
+    off = start;
+    A.top = start + size;
     return true;
 }
 void release(const Kept& k) {  // once the GPU is done with the submissions that may still read it
@@ -3652,11 +3665,11 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
                 VkPrimitiveTopology t;
                 if (e.elem == 4) {
                     same = build_indices(prim, count, indexType, indexAddr, tmp, t) && tmp.size() == e.n &&
-                           memcmp(A.ptr + e.off, tmp.data(), (size_t)e.n * 4) == 0;
+                           memcmp(at(e.off), tmp.data(), (size_t)e.n * 4) == 0;
                 } else {
                     VkIndexType it;
                     same = build_indices_native(prim, count, indexType, indexAddr, tmpB, t, it) &&
-                           tmpB.size() == (size_t)e.n * e.elem && memcmp(A.ptr + e.off, tmpB.data(), tmpB.size()) == 0;
+                           tmpB.size() == (size_t)e.n * e.elem && memcmp(at(e.off), tmpB.data(), tmpB.size()) == 0;
                 }
                 if (!same) g_stale_reuses++;
                 else e.gen = gen;
@@ -3664,7 +3677,7 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
             if (same) {
                 e.used = R.frame;
                 g_index_kept++;
-                out = DrawIndices{Upload{A.buf, e.off, A.ptr + e.off}, e.n, e.type,
+                out = DrawIndices{placed(e.off), e.n, e.type,
                                   e.elem == 2 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32, e.elem};
                 cache[key] = {out, prim, indexType, e.gen};
                 return true;
@@ -3698,17 +3711,17 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
         auto sn = seen.find(key);
         if (sn == seen.end()) {
             seen[key] = {gen, R.frame, 0};
-        } else if (sn->second.drops < 2 && memw::unchanged_since(indexAddr, bytes, sn->second.gen) && arena()) {
+        } else if (sn->second.drops < 2 && memw::unchanged_since(indexAddr, bytes, sn->second.gen)) {
             uint32_t off, cls;
             if (auto old = kept.find(key); old != kept.end()) {  // (kept for another primitive type)
                 release(old->second);
                 kept.erase(old);
             }
             if (alloc(rawBytes, off, cls)) {
-                memcpy(A.ptr + off, raw, rawBytes);
+                memcpy(at(off), raw, rawBytes);
                 kept[key] = Kept{off, cls, out.n, gen, prim, indexType, out.type, R.frame, out.elem};
                 seen.erase(sn);
-                out.u = Upload{A.buf, off, A.ptr + off};
+                out.u = placed(off);
                 cache[key] = {out, prim, indexType, gen};
                 return true;
             }
