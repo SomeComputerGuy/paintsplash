@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "ppc.h"
-#include "save_path.h"
 
 namespace ss {
 
@@ -79,8 +78,6 @@ Fit fit(const std::string& file);
 SlotInfo slot_info(int slot);           // 1..kAllSlots
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
 void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
-SavePath save_path();
-void set_save_path(SavePath path);
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been
 // stopped and its state taken (the rest is written in the background), at most ~1 s
 void save_on_leave();

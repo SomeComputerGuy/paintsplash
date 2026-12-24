@@ -674,7 +674,6 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
-    else if (n == "save_path") ss::set_save_path(ss::SavePath(value));
 }
 
 // a mod pack for the menu (packs.h)

@@ -1288,7 +1288,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void applyGameOptions() {
         SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
-        Native.setOption("save_path", prefs.getInt("save_path", 0));
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
     }
 

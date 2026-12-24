@@ -642,6 +642,12 @@ void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer
     g_result = {ok ? Result::Saved : Result::NotWritten, slot, g_result.serial + 1};
 }
 
+#ifdef __ANDROID__
+constexpr bool kStreamSave = true;
+#else
+constexpr bool kStreamSave = false;
+#endif
+
 std::atomic<int> g_headroom_mb{-1};
 int min_headroom_mb() {
     static const int v = getenv("PAINTSPLASH_STATE_MIN_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_STATE_MIN_HEADROOM_MB")) : 96;
@@ -771,7 +777,7 @@ bool do_save(int slot, bool quiet) {
     h.cpu_size = sizeof(Cpu);
     h.controller = 1;
     h.reserved = 0;
-    if (use_streaming_save(save_path())) {
+    if (kStreamSave) {
         g_writes++;
         struct Done { ~Done() { g_writes--; } } guard;
         struct Plan { const Region* reg; std::vector<uint32_t> pages; };
@@ -1036,16 +1042,6 @@ uint32_t snap_ld32(uint32_t ea) {
     uint32_t v;
     memcpy(&v, buf.data() + (ea - base), 4);
     return __builtin_bswap32(v);
-}
-
-int g_save_path_setting = int(SavePath::Auto);
-SavePath save_path() {
-    std::lock_guard<std::mutex> lk(g_mu);
-    return SavePath(g_save_path_setting);
-}
-void set_save_path(SavePath path) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_save_path_setting = int(path);
 }
 
 Fit fit(const std::string& file) {
