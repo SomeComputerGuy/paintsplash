@@ -705,15 +705,18 @@ template <class Reached>
 static bool wait_for_flips(Reached reached, uint64_t until, bool guest) {
     for (;;) {
         std::chrono::steady_clock::time_point next;
+        uint64_t unfinished = 0;
         {
             std::lock_guard<std::mutex> lk(g_flip_mutex);
             update_flips();
             if (reached()) return true;
             const uint64_t now = vsync_index(), due = flip_due();
             if (now >= until) return false;
+            if (due <= now && !g_pending_flips.empty()) unfinished = g_pending_flips.front().swap;
             next = !gx2::uncapped() && due > now ? vsync_time(due) : std::chrono::steady_clock::now() + std::chrono::microseconds(250);
         }
         if (guest) threads::park_sleep_until(next);
+        else if (unfinished) gfx::wait_frames_completed(unfinished, std::chrono::milliseconds(1));
         else std::this_thread::sleep_until(next);
     }
 }
