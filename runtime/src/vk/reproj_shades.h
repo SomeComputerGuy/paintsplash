@@ -13,7 +13,7 @@ layout(set=0,binding=6) uniform sampler2D lightImg;
 layout(set=0,binding=7) uniform sampler2D bareImg;
 layout(set=0,binding=8) uniform sampler2D spotImg;
 struct Spot { vec4 at[12]; vec4 middle[4]; vec4 how[4]; };
-layout(set=0,binding=12) uniform Sun { vec4 clip[8]; vec4 world[3]; vec4 lens; vec4 dark; vec4 way; vec4 box[2]; vec4 cell[4]; vec4 atlas; uvec4 kept[80]; uvec4 held[16]; Spot spots[32]; } sun;
+layout(set=0,binding=13) uniform Sun { vec4 clip[8]; vec4 world[3]; vec4 lens; vec4 dark; vec4 way; vec4 box[2]; vec4 cell[4]; vec4 atlas; uvec4 kept[80]; uvec4 held[16]; Spot spots[32]; } sun;
 layout(push_constant) uniform P { vec4 what; } p;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;

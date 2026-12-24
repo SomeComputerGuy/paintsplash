@@ -302,12 +302,22 @@ HLE(gx2, GX2SetFetchShader) {
     set_regs(mmSQ_PGM_START_FS, v, 2);
 }
 
+#ifdef ENABLE_VULKAN
+namespace gfx::rp { bool enabled(); }
+namespace gfx::between { void drawn_from(const uint32_t* registers, uint32_t values); }
+#endif
+
 // ---------------------------------------------------------------- uniforms and attribute buffers
 static void uniform_block(uint32 blockStart, uint32 index, uint32 addr, uint32 size) {
     uint32 w[7] = {addr, size - 1, 0, 1, 0, 0, 0xC0000000};
     set_regs(blockStart + index * 7, w, 7);
 }
-HLE(gx2, GX2SetVertexUniformBlock) { uniform_block(mmSQ_VTX_UNIFORM_BLOCK_START, arg(c, 0), arg(c, 2), arg(c, 1)); }
+HLE(gx2, GX2SetVertexUniformBlock) {
+#ifdef ENABLE_VULKAN
+    if (arg(c, 0) == 3 && gfx::rp::enabled()) gfx::between::drawn_from(c->r, arg(c, 2));
+#endif
+    uniform_block(mmSQ_VTX_UNIFORM_BLOCK_START, arg(c, 0), arg(c, 2), arg(c, 1));
+}
 HLE(gx2, GX2SetPixelUniformBlock) { uniform_block(mmSQ_PS_UNIFORM_BLOCK_START, arg(c, 0), arg(c, 2), arg(c, 1)); }
 HLE(gx2, GX2SetGeometryUniformBlock) { uniform_block(mmSQ_GS_UNIFORM_BLOCK_START, arg(c, 0), arg(c, 2), arg(c, 1)); }
 

@@ -201,6 +201,7 @@ struct Renderer {
     uint64_t frame = 0;
     uint64_t drawCount = 0;
 };
+extern bool g_store_none;
 extern Renderer R;
 inline void mark_gpu_written(Surface* s) {
     s->gpuWritten = true;

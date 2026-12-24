@@ -3,7 +3,7 @@
 
 namespace game_effects {
 
-enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD, EDGE_SMOOTHING, GLOW_BLUR, DARK_CORNERS, CONTACT_SHADOW };
+enum Effect : uint8_t { NONE, BLOOM_EXTRACT, DEPTH_OF_FIELD, EDGE_SMOOTHING, GLOW_BLUR, DARK_CORNERS, CONTACT_SHADOW, TONE_CURVE };
 
 inline Effect of_pixel_program(uint64_t hash) {
     switch (hash) {
@@ -17,6 +17,7 @@ inline Effect of_pixel_program(uint64_t hash) {
     case 0x0daca65844c8a09full: return GLOW_BLUR;
     case 0x46fa25e30cb7a300ull: return DARK_CORNERS;
     case 0xd59ab6be04f9d8c5ull: return CONTACT_SHADOW;
+    case 0xedf675947edb339bull: return TONE_CURVE;
     default: return NONE;
     }
 }

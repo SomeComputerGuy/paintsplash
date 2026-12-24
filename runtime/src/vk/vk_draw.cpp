@@ -13,6 +13,8 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 #include "game_effects.h"
 #include "texture_swizzle.h"
 #include "hud_coverage.h"
+#include "between.h"
+#include "between_draws.h"
 #include "moving.h"
 #include "moving_draws.h"
 #include "reproj.h"
@@ -1761,6 +1763,7 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
 constexpr uint32_t kUnstored = 1u << 10;
+constexpr uint32_t kDepthAsWas = 1u << 24;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
     uint64_t h = hash_bytes(&pf, sizeof pf, hash_bytes(&clears, sizeof clears));
@@ -1790,7 +1793,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         a.format = (VkFormat)pf.depth;
         a.samples = VK_SAMPLE_COUNT_1_BIT;
         a.loadOp = clears & kClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.storeOp = clears & (kUnstored << kPassDepth) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+        a.storeOp = clears & kDepthAsWas ? VK_ATTACHMENT_STORE_OP_NONE_EXT : clears & (kUnstored << kPassDepth) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = !pf.stencil ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
                           : clears & kClearStencil ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
         a.stencilStoreOp = pf.stencil ? a.storeOp : VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -5501,6 +5504,8 @@ void draw_picture(VkCommandBuffer cmd, VkDescriptorSet inputs, Push push, Way wa
 }
 }
 
+#include "between_draws.inl"
+
 // Records a draw whose state is resolved (Prepared): dynamic state, vertex buffers, descriptors and
 // the draw itself, inside the current render pass.
 static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType,
@@ -5621,6 +5626,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
     if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0].data);
+    if (rp::enabled()) between::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, vp);
     if (title_texts::watching()) note_title_text(regs, ps, ptex);
     static uint64_t dumpFrame = ~0ull;
     static std::set<uint64_t> dumpDraws = [] {
@@ -5888,6 +5894,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
     note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
     note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    between::watch(regs, vs, ps, colors, depth, depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0, ptex, rp::enabled() ? between::mesh_of(regs, fs, indexAddr, count) : 0);
     prepare_sampled(vtex, true);
     prepare_sampled(ptex, false);
 

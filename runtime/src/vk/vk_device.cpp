@@ -1086,6 +1086,7 @@ static bool custom_driver_failed(const char* step, const std::string& cause) {
 static std::string vk_result_text(VkResult r) { return "VkResult " + std::to_string((int)r); }
 
 static bool g_display_timing = false, g_present_wait = false;
+bool g_store_none = false;
 static bool open_device() {
     load_vulkan();
     uint32_t apiVersion = VK_API_VERSION_1_0;
@@ -1250,6 +1251,8 @@ static bool open_device() {
         devExts.push_back(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME);
         R.mirrorClampToEdge = true;
     }
+    g_store_none = has_ext(exts, VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
+    if (g_store_none) devExts.push_back(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
     g_display_timing = has_ext(exts, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     if (g_display_timing) devExts.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     if (has_ext(exts, "VK_KHR_portability_subset")) devExts.push_back("VK_KHR_portability_subset");
