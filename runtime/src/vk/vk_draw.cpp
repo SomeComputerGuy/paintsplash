@@ -283,9 +283,29 @@ static uint64_t program_hash(uint32_t addr, uint32_t size) {
 // (from the original project): it wakes as soon as the compile finishes.
 static std::mutex g_compile_m;
 static std::condition_variable g_compile_cv;
+enum CompileState { CS_PENDING, CS_READY, CS_FAILED, CS_DEFERRED };  // deferred: translated from the cache, not compiled yet
+struct WaitingBuild {
+    const std::atomic<int>* parts[2];
+    std::function<void()> fn;
+    const void* what;
+    bool ready() const {
+        return parts[0]->load(std::memory_order_acquire) != CS_PENDING && parts[1]->load(std::memory_order_acquire) != CS_PENDING;
+    }
+};
+static std::vector<WaitingBuild> g_waiting_builds;
+static void push_ready_build(WaitingBuild&& build);
 static void compile_done() {
-    { std::lock_guard<std::mutex> lk(g_compile_m); }
+    std::vector<WaitingBuild> ready;
+    {
+        std::lock_guard<std::mutex> lk(g_compile_m);
+        for (size_t i = 0; i < g_waiting_builds.size();) {
+            if (!g_waiting_builds[i].ready()) { i++; continue; }
+            ready.push_back(std::move(g_waiting_builds[i]));
+            g_waiting_builds.erase(g_waiting_builds.begin() + i);
+        }
+    }
     g_compile_cv.notify_all();
+    for (auto build = ready.rbegin(); build != ready.rend(); ++build) push_ready_build(std::move(*build));
 }
 
 static bool g_cache_replaying = false;  // translating cache or head-start records, not the game's draws
@@ -304,9 +324,16 @@ static void atomic_max(std::atomic<uint64_t>& a, uint64_t v) {
 }
 namespace {
 CompileWorkers g_workers;
+void more_workers() {
+    const unsigned cores = std::max(std::thread::hardware_concurrency(), 1u), want = cores <= 4 ? cores - 1 : std::min(cores - 2, 6u);
+    if (want > compile_threads()) g_workers.more(want - compile_threads());
+}
 void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOrder) {
     static std::once_flag once;
-    std::call_once(once, [] { g_workers.start(compile_threads()); });
+    std::call_once(once, [] {
+        g_workers.start(compile_threads());
+        if (g_slow_pipelines.on()) more_workers();
+    });
     if (urgent) {
         auto queued = std::chrono::steady_clock::now();
         fn = [fn = std::move(fn), queued] {
@@ -324,11 +351,8 @@ void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOr
     }
     g_workers.push(std::move(fn), what, urgent, inOrder);
 }
-void more_workers() {
-    const unsigned cores = std::thread::hardware_concurrency(), want = std::min(cores > 2 ? cores - 2 : 0, 6u);
-    if (want > compile_threads()) g_workers.more(want - compile_threads());
-}
 }  // namespace
+static void push_ready_build(WaitingBuild&& build) { push_job(std::move(build.fn), build.what, true, false); }
 
 // ---------------------------------------------------------------- fetch shaders
 static std::unordered_map<uint64_t, LatteFetchShader*> g_fetch;
@@ -469,7 +493,6 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
 
 // ---------------------------------------------------------------- shaders
 static const bool g_sync_shaders = getenv("PAINTSPLASH_SYNC_SHADERS") != nullptr;
-enum CompileState { CS_PENDING, CS_READY, CS_FAILED, CS_DEFERRED };  // deferred: translated from the cache, not compiled yet
 
 // A compiled shader module, shared by every shader variant whose translation came out identical.
 // Shader keys include cross-stage state (a vertex shader is keyed by the pixel shader inputs it
@@ -2411,10 +2434,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
 
     auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early] {
         if (early) {
-            {
-                std::unique_lock<std::mutex> lk(g_compile_m);
-                g_compile_cv.wait(lk, [&] { return !unfinished(vm) && !unfinished(pm); });
-            }
             if (vm->state.load(std::memory_order_acquire) != CS_READY || pm->state.load(std::memory_order_acquire) != CS_READY) {
                 pl->status.store(CS_FAILED, std::memory_order_release);
                 compile_done();
@@ -2457,10 +2476,18 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     }
     g_compiles_in_flight++;
     pl->ahead = g_cache_replaying;
-    push_job([build] {
+    std::function<void()> job = [build] {
         build();
         g_compiles_in_flight--;
-    }, pl, !g_cache_replaying, g_slow_pipelines.on());
+    };
+    bool waits = false;
+    if (early) {
+        std::lock_guard<std::mutex> lk(g_compile_m);
+        WaitingBuild waiting{{&vm->state, &pm->state}, job, pl};
+        waits = !waiting.ready();
+        if (waits) g_waiting_builds.push_back(std::move(waiting));
+    }
+    if (!waits) push_job(std::move(job), pl, !g_cache_replaying, g_slow_pipelines.on());
     return pipeline_usable(pl) ? pl : nullptr;
 }
 

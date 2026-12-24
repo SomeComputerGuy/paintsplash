@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <mutex>
+#include <thread>
 
 namespace gfx {
 
@@ -27,7 +28,12 @@ private:
     int count_ = 0;
     const int forced_ = getenv("PAINTSPLASH_SLOW_PIPELINES") ? atoi(getenv("PAINTSPLASH_SLOW_PIPELINES")) : -1;
     std::atomic<float> average_{0.0f};
-    std::atomic<bool> on_{forced_ > 0};
+#ifdef __ANDROID__
+    static bool few_cores() { return std::thread::hardware_concurrency() <= 4; }
+#else
+    static bool few_cores() { return false; }
+#endif
+    std::atomic<bool> on_{forced_ > 0 || (forced_ < 0 && few_cores())};
 };
 inline SlowPipelines g_slow_pipelines;
 
