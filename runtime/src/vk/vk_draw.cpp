@@ -566,6 +566,7 @@ size_t pipelines_created() { return g_pipelines_created; }
 static double g_t_decompile;
 static double g_t_warm;  // the render thread's background warm-up steps (cache_warm_step)
 static std::atomic<uint64_t> g_t_spirv_us{0}, g_t_pipeline_us{0};
+uint64_t compile_ms() { return (g_t_spirv_us + g_t_pipeline_us) / 1000; }
 static double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 static void report_compile_error(const std::string& src, uint64_t key, const std::string& log) {
@@ -4278,7 +4279,6 @@ void cache_warm_step() {
     build_pending_pipelines(8, maxInFlight);
     if (t0) g_t_warm += now_ms() - t0;
     if ((R.frame & 255) == 0) shader_use_save();
-    if ((R.frame % 300) == 0 && spirv_cache_pending()) spirv_cache_request_save();
     if (g_pending_pipelines.empty()) free_modules();
     pipeline_budget_step();
     if (queued && g_pending_pipelines.empty()) {

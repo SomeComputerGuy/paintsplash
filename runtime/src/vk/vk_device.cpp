@@ -3448,6 +3448,7 @@ void cache_warm_step();
 const char* capture_begin_frame();
 void report_stats(double frames);
 size_t pipelines_created();
+uint64_t compile_ms();
 extern uint64_t g_draws_left_out;
 
 void descriptor_cache_trim();
@@ -3687,9 +3688,12 @@ void swap() {
         LOG("[gfx] memory: %zu surfaces (%zu rendered to), %.0f MB in their images; all Vulkan memory %.0f MB in %u blocks",
             n, targets, bytes / 1048576.0, vs.total.statistics.blockBytes / 1048576.0, vs.total.statistics.blockCount);
     }
-    if (R.frame % 1800 == 0 && pipelines_created() != savedPipelines) {
+    static uint64_t savedMs = 0;
+    if (R.frame % 1800 == 0 || (R.frame % 300 == 0 && compile_ms() > savedMs + 2000)) {
+        savedMs = compile_ms();
+        if (spirv_cache_pending()) spirv_cache_request_save();
+        if (pipelines_created() != savedPipelines) pipeline_saver().request();
         savedPipelines = pipelines_created();
-        pipeline_saver().request();
     }
 }
 

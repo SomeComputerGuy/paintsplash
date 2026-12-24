@@ -27,6 +27,7 @@ inline constexpr size_t kRecordBytes = 40;
 struct Loc {
     uint64_t offset = 0;
     uint32_t packed = 0, words = 0;
+    uint64_t digest = 0;
 };
 struct Rec {
     uint64_t key = 0;

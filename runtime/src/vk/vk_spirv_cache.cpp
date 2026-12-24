@@ -93,7 +93,7 @@ bool parse(const std::vector<uint8_t>& file, uint64_t fingerprint, std::vector<L
         if (uncompress(reinterpret_cast<Bytef*>(code.data()), &length, file.data() + pos, uLong(packed)) != Z_OK ||
             length != uLongf(words) * 4 || !spirv_valid(code))
             return false;
-        modules.push_back({pos, uint32_t(packed), uint32_t(words)});
+        modules.push_back({pos, uint32_t(packed), uint32_t(words), words_digest(code.data(), code.size())});
         pos += padded;
     }
     records.reserve(size_t(count));
@@ -189,23 +189,18 @@ void save_work() {
     std::vector<std::vector<uint8_t>> packed;
     std::vector<uint32_t> wordCounts;
     std::vector<spirv_cache::Rec> records;
-    std::vector<uint8_t> old;
-    if (read_file(g_path, old)) {
-        std::vector<spirv_cache::Loc> mods;
-        if (spirv_cache::parse(old, g_fp, mods, records)) {
-            for (auto& m : mods) {
-                packed.emplace_back(old.begin() + (long)m.offset, old.begin() + (long)(m.offset + m.packed));
-                wordCounts.push_back(m.words);
-            }
-        } else {
-            records.clear();
-        }
-    }
+    std::vector<spirv_cache::Loc> mods;
     std::unordered_map<uint64_t, uint32_t> byDigest;
-    for (size_t i = 0; i < packed.size(); ++i) {
-        std::vector<uint32_t> words;
-        if (unpack_packed(packed[i].data(), packed[i].size(), wordCounts[i], words))
-            byDigest.emplace(spirv_cache::words_digest(words.data(), words.size()), uint32_t(i));
+    {
+        std::lock_guard lk(g_m);
+        mods = g_mods;
+        for (auto& [k, r] : g_index) records.push_back(r);
+    }
+    for (size_t i = 0; i < mods.size(); ++i) {
+        packed.emplace_back(mods[i].packed);
+        if (pread(g_fd, packed.back().data(), mods[i].packed, (off_t)mods[i].offset) != (ssize_t)mods[i].packed) return;
+        wordCounts.push_back(mods[i].words);
+        byDigest.emplace(mods[i].digest, uint32_t(i));
     }
     std::unordered_set<uint64_t> haveKey;
     for (auto& r : records) haveKey.insert(r.key);
@@ -242,6 +237,7 @@ void save_work() {
             byDigest.emplace(digest, module);
             packed.push_back(std::move(comp));
             wordCounts.push_back(uint32_t(p.words.size()));
+            mods.push_back({0, 0, uint32_t(p.words.size()), digest});
         }
         accounted += cost;
         records.push_back({key, module, p.vertex});
@@ -250,11 +246,14 @@ void save_work() {
     }
     std::vector<uint8_t> bytes = spirv_cache::encode(packed, wordCounts, records, g_fp);
     if (bytes.empty() || !write_atomic(g_path, bytes)) return;
-    std::vector<spirv_cache::Loc> mods;
-    std::vector<spirv_cache::Rec> recs;
-    if (!spirv_cache::parse(bytes, g_fp, mods, recs)) return;
+    uint64_t offset = spirv_cache::kHeaderBytes + 8;
+    for (size_t i = 0; i < mods.size(); ++i) {
+        mods[i].offset = offset + 8;
+        mods[i].packed = uint32_t(packed[i].size());
+        offset = mods[i].offset + ((packed[i].size() + 3) & ~size_t(3));
+    }
     low.end();
-    if (!install_index(std::move(mods), std::move(recs))) return;
+    if (!install_index(std::move(mods), std::move(records))) return;
     std::lock_guard lk(g_m);
     for (uint64_t key : savedKeys) g_pending.erase(key);
 }
