@@ -3128,6 +3128,7 @@ static void record_scan_copy(Surface* s, uint32_t target) {
         g_pad_old = pad_left_out(s);
         if (g_pad_old) return;
     }
+    const ProfName name(target & 1 ? "TV" : "GamePad");
     if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format) {
         if (scr.img.image) {
             // the old image may still be in use by queued presents

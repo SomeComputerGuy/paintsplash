@@ -241,6 +241,12 @@ void prof_pass_end();
 void prof_draw(uint32_t ps);
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w = 0, uint32_t h = 0);
 void prof_op_end(VkCommandBuffer cmd);
+struct ProfName {
+    explicit ProfName(const char* name, uint32_t addr = 0);
+    ~ProfName();
+    const char* before;
+    uint32_t beforeAddr;
+};
 void prof_frame();
 bool gpu_timestamps();  // the GPU can time command buffers
 

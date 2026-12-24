@@ -929,7 +929,8 @@ void cover(VkCommandBuffer cmd, VkDescriptorSet set, const Draw& d) {
     vkCmdPushConstants(cmd, S.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof *d.push, d.push);
     vkCmdDraw(cmd, 3, 1, 0, 0);
 }
-void run_pass(VkCommandBuffer cmd, VkRenderPass pass, const Target& to, const std::vector<Input>& in, const Draw& d, const Upload* block = nullptr, VkDeviceSize size = 0) {
+void run_pass(VkCommandBuffer cmd, const char* what, VkRenderPass pass, const Target& to, const std::vector<Input>& in, const Draw& d, const Upload* block = nullptr, VkDeviceSize size = 0) {
+    const ProfName name(what);
     begin(cmd, pass, to.fb, to.img.width, to.img.height);
     cover(cmd, inputs(in, block, size), d);
     vkCmdEndRenderPass(cmd);
@@ -983,7 +984,11 @@ bool keep(Image& kept, Image& from, VkImageAspectFlags aspect, const std::vector
 
 bool enabled() { return S.enabled; }
 Image& scene_depth() { return S.depth; }
-bool copy_into(Image& kept, Image& from, VkImageAspectFlags aspect) { return keep(kept, from, aspect); }
+bool copy_into(Image& kept, Image& from, VkImageAspectFlags aspect) {
+    const between::Pictures p = between::pictures();
+    const ProfName name(&kept == p.before ? "light before" : &kept == p.after ? "light after" : aspect == VK_IMAGE_ASPECT_DEPTH_BIT ? "depth before" : "read by see-through things");
+    return keep(kept, from, aspect);
+}
 int multiplier() { return S.multiplier; }
 int real_slot(int steps) { return steps > 2 ? 1 : 0; }
 void set_enabled(bool on, int multiplier) {
@@ -1047,6 +1052,7 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
     }
     S.litAreas = areas_of(S.kept, w, h);
     if (S.litAreas.empty()) return;
+    const ProfName name("shadow parts");
     if (keep(S.bare, picture->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.light, light->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.normals, normals->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas)) S.litFrame = R.frame;
 }
 
@@ -1056,6 +1062,7 @@ void scene_done(const uint32_t* regs, Surface* depth, bool cleared) {
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
         color->img.height != depth->img.height)
         return;
+    const ProfName name("3D picture");
     if (!keep(S.scene, color->img, VK_IMAGE_ASPECT_COLOR_BIT)) return;
     if (!(cleared && take(S.depth, depth->img)) && !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
     S.sceneFrame = R.frame;
@@ -1201,7 +1208,10 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
         views.push_back(make_view(img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT));
         return Input{views.back(), S.nearest, read};
     };
-    const bool solid = between::draw_solids(cmd, time);
+    const bool solid = [&] {
+        const ProfName name("scrolling things");
+        return between::draw_solids(cmd, time);
+    }();
     const Input before = input(*p.before);
     std::vector<Input> parts{before, solid ? input(*p.now) : before, solid ? input(*p.then) : before};
     Image& light = S.again.img;
@@ -1218,6 +1228,7 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
         }
         cover(cmd, inputs(parts), {pipe, &how});
     };
+    const ProfName name("light in between");
     if (!between::any_over()) {
         begin(cmd, S.lightPass, S.again.fb, light.width, light.height);
         ground(S.lightPass, 1, nullptr);
@@ -1230,7 +1241,8 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
     between::draw_over(cmd, light, time, ground);
     const between::Curve c = between::curve();
     const Push curve{{{c.exposure, c.white, c.key}}};
-    run_pass(cmd, S.scenePass, S.then, {scene, input(between::through_mist(cmd, *p.after, 0)), input(between::through_mist(cmd, light, time))}, {pipeline_for(kThen, S.scenePass), &curve});
+    const ProfName mist("fog and blur");
+    run_pass(cmd, "3D picture in between", S.scenePass, S.then, {scene, input(between::through_mist(cmd, *p.after, 0)), input(between::through_mist(cmd, light, time))}, {pipeline_for(kThen, S.scenePass), &curve});
     prepare(S.depth, Use::SAMPLED);
     on_complete([views] {
         for (VkImageView v : views) vkDestroyImageView(R.device, v, nullptr);
@@ -1387,7 +1399,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const Input depthIn{depthView, S.nearest, read}, sceneIn{sceneView, R.linearClamp, read}, nearIn{S.nearer.view, S.nearest, read}, idIn{S.ids.view, S.nearest, read};
     if (!cov) {
         const Push limit{{{hudThreshold}}};
-        run_pass(cmd, S.pass, S.hudMask, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {maskPipe, &limit});
+        run_pass(cmd, "HUD", S.pass, S.hudMask, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {maskPipe, &limit});
     }
     const Push lens{{{tanX, tanY, znear, zfar}}};
     Push open = lens;
@@ -1399,18 +1411,19 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const Input other = shade.on ? Input{S.lit.view[0], R.linearClamp, read} : sceneIn;
     const Input shadeIn[4] = {other, shade.on ? Input{S.lit.view[1], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[0], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[1], R.linearClamp, read} : sceneIn};
     if (found.count) {
+        const ProfName name("figures");
         begin(cmd, S.idPass, S.ids.fb, tw, th);
         moving::draw_ids(cmd, inputs({depthIn}), tw, th);
         vkCmdEndRenderPass(cmd);
-        run_pass(cmd, S.nearPass, S.nearer, {depthIn, idIn}, {nearFree, &lens});
+        run_pass(cmd, "distance", S.nearPass, S.nearer, {depthIn, idIn}, {nearFree, &lens});
         if (shade.on) draw_shading(cmd, shade, now.view, mapIn, depthIn, idIn, nearIn, sceneIn, lightIn, bareIn, normalIn);
     } else {
-        run_pass(cmd, S.nearPass, S.nearer, {depthIn}, {nearPipe, &lens});
+        run_pass(cmd, "distance", S.nearPass, S.nearer, {depthIn}, {nearPipe, &lens});
     }
-    run_pass(cmd, S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens});
-    run_pass(cmd, S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens});
+    run_pass(cmd, "tiles", S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens});
+    run_pass(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens});
     const Input aroundIn{S.tilesAround.view, S.nearest, read};
-    if (found.count) run_pass(cmd, S.scenePass, S.free, {sceneIn, idIn, nearIn, aroundIn, sceneIn, sceneIn, sceneIn, sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3]}, {shade.on ? pipeline_for(kFreeShaded, S.scenePass) : freePipe, &open});
+    if (found.count) run_pass(cmd, "behind figures", S.scenePass, S.free, {sceneIn, idIn, nearIn, aroundIn, sceneIn, sceneIn, sceneIn, sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3]}, {shade.on ? pipeline_for(kFreeShaded, S.scenePass) : freePipe, &open});
     const float size = picRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
     auto whole = [](float at) { return std::abs(at - std::round(at)) < 1e-3f; };
@@ -1438,6 +1451,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         std::copy_n(open.v[4], 4, drawn.v[4]);
         const bool still = m[0][0] == 1 && m[0][1] == 0 && m[0][2] == 0 && m[1][0] == 0 && m[1][1] == 1 && m[1][2] == 0 && go[0] == 0 && go[1] == 0 && go[2] == 0;
         drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same;
+        const ProfName name("picture in between");
         begin(cmd, found.count ? S.movingPass : S.pass, found.count ? S.movingFb[i][k] : S.genFb[i][k], S.w, S.h);
         if (found.count) {
             const VkViewport shown{picRect[0] * (float)S.w, picRect[1] * (float)S.h, picRect[2] * (float)S.w, picRect[3] * (float)S.h, 0, 1}, last{0, 0, (float)S.w, (float)S.h, 1, 1};

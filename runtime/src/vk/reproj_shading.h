@@ -386,6 +386,7 @@ void begin_in(VkCommandBuffer cmd, VkRenderPass pass, const Pair& to, const VkRe
 }
 
 void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::View& v, const Input (&maps)[2], const Input& depth, const Input& ids, const Input& nearer, const Input& scene, const Input& light, const Input& bare, const Input& normals) {
+    const ProfName name("shadows");
     const Upload block = block_of(s, v);
     VkClearValue clear[2]{};
     const Input atlas = s.w ? Input{S.maps.view[0], S.nearest, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL} : depth;

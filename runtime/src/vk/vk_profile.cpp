@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "frame_log.h"
@@ -215,11 +216,18 @@ void prof_pass_end() {
     g_open = -1;
 }
 
+static const char* g_name = nullptr;
+static uint32_t g_name_addr = 0;
+ProfName::ProfName(const char* name, uint32_t addr) : before(std::exchange(g_name, name)), beforeAddr(std::exchange(g_name_addr, addr)) {}
+ProfName::~ProfName() { g_name = before, g_name_addr = beforeAddr; }
+
 // a transfer or compute command outside the render passes (vk_record.cpp wrappers): timed on its own
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w, uint32_t h) {
     if (!passes_timed() || cmd != R.cmd || g_open >= 0) return;
     std::string label = std::string("[") + kind + "]";
     if (w) label += " " + std::to_string(w) + "x" + std::to_string(h);
+    if (g_name) label += std::string(" ") + g_name;
+    if (char at[16]; g_name_addr) snprintf(at, sizeof at, " @%08X", g_name_addr), label += at;
     number(label);
     begin_timed(std::move(label), true);
 }

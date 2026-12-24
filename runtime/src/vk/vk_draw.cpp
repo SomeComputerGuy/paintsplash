@@ -2821,6 +2821,7 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
         if (!create_surface_image(c, true)) { delete c; return nullptr; }
         s->feedbackCopy = c;
     }
+    const ProfName name("read while drawn into", s->addr);
     Surface* c = s->feedbackCopy;
     if (replaced && interchangeable(s->img, c->img)) {
         end_pass();

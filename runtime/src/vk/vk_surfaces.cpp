@@ -625,6 +625,7 @@ static Surface* adopt_newer_alias(Surface* s) {
         if (!newest || o->writeSeq > newest->writeSeq) newest = o;
     }
     if (!newest) return s;
+    const ProfName name("other format", s->addr);
     prepare(newest->img, Use::COPY_SRC);
     prepare(s->img, Use::COPY_DST);
     VkImageCopy regions[16];
@@ -1856,6 +1857,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         if (srcSlice >= src->img.layers || dstSlice >= dst->img.layers) return;
         if (dst == src) return;  // same image: only a slice-to-itself copy reaches here in practice
         src->sampledSinceWrite = true;
+        const ProfName name("made by the game", sbase);
         const bool copied = copy_whole(src->img, dst->img);
         if (!copied) {
             prepare(src->img, Use::COPY_SRC);
