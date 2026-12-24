@@ -117,7 +117,7 @@ ImagePtr picture_file(const std::string& path, int width) {
     void* data = SDL_LoadFile(path.c_str(), &size);
     ImagePtr p = data ? png({(const char*)data, size}, nullptr, nullptr) : nullptr;
     SDL_free(data);
-    while (p && p->w >= 2 * width) p = std::make_shared<Image>(*p->smaller());
+    while (p && p->w >= 2 * width && p->h > 1) p = std::make_shared<Image>(*p->smaller());
     return p;
 }
 

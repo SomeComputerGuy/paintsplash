@@ -48,7 +48,8 @@ void choose_file() {
     chooser::save(window(), kZip, name, [name](bool opened, const std::vector<std::string>& files) {
         namespace fs = std::filesystem;
         if (opened && files.empty()) return;
-        fs::path to = opened ? fs::path(files[0]) : fs::path(SDL_GetUserFolder(SDL_FOLDER_HOME)) / name;
+        const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+        fs::path to = opened ? fs::path(files[0]) : (home ? fs::path(home) : places::all().at(folders::Kind::Save)) / name;
         if (to.extension() != ".zip") to += ".zip";
         write(to.string());
     });
