@@ -642,6 +642,13 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
 }
 }
 
+static void walk_world_map(input::PadState& pad) {
+    if (std::hypot(pad.lx, pad.ly) > 0.1f) return;
+    const auto way = [&](uint32_t plus, uint32_t minus) { return (pad.buttons & plus ? 1.0f : 0.0f) - (pad.buttons & minus ? 1.0f : 0.0f); };
+    pad.lx = way(input::kRight, input::kLeft);
+    pad.ly = pad.lx ? 0 : way(input::kUp, input::kDown);
+}
+
 void read(Cpu* c, input::PadState& pad) {
     const uint32_t pressed = pad.buttons & ~g_buttons;
     const Frame frame = std::exchange(g_frame, {});
@@ -650,6 +657,7 @@ void read(Cpu* c, input::PadState& pad) {
     if (g_kept_a) pad.buttons &= ~input::kA;
     const uint32_t menu = ld32(kMenu), state = game_state::now();
     const bool in_menu = ok(menu) && ld32(menu) == 2, one = state & game_state::kOffTv, fights = state & game_state::kBattle;
+    if ((state & game_state::kWorldMap) && !in_menu) walk_world_map(pad);
     hold_to_spin(pad, pressed, state);
     if (pad.touch || (one && std::hypot(pad.rx, pad.ry) > 0.3f)) g_touch_used = true;
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
