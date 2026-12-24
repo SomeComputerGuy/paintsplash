@@ -261,6 +261,7 @@ ui::Dialog checking() {
 }
 
 void start_check() {
+    if (g_check) return;
     g_check = std::make_unique<Check>();
     Check* c = g_check.get();
     c->thread = std::thread([c] {
@@ -278,13 +279,14 @@ void start_check() {
 void show_check() {
     if (!g_check) return;
     if (!g_check->finished) {
-        if (g_view.asking()) g_view.say(checking());
+        if (g_view.asking() && !g_check->stop) g_view.say(checking());
         return;
     }
     g_check->thread.join();
     const game_check::Result r = g_check->result;
+    const bool stopped = g_check->stop;
     g_check.reset();
-    if (r.cancelled) return;
+    if (stopped) return;
     g_view.dismiss();
     const std::string listed = std::to_string(r.listed);
     if (r.complete()) return tell_now(text(r.known || r.same ? "check_ok" : "check_changed", {listed}), "opt_check_files");
