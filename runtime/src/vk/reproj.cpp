@@ -1063,8 +1063,22 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
     if (keep(S.bare, picture->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.light, light->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.normals, normals->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas)) S.litFrame = R.frame;
 }
 
+static void drop_shading() {
+    if (!low_memory() || S.litFrame == ~0ull || R.frame - S.litFrame < 300) return;
+    S.litFrame = ~0ull;
+    for (Pair* p : {&S.maps, &S.lit, &S.deep}) {
+        if (p->img[0].image) on_complete([old = *p]() mutable { release_pair(old); });
+        *p = Pair{};
+    }
+    for (Image* kept : {&S.light, &S.normals, &S.bare}) {
+        if (kept->image) retire_image(*kept);
+        *kept = Image{};
+    }
+}
+
 void scene_done(const uint32_t* regs, Surface* depth, bool cleared) {
     if (!S.enabled || S.sceneFrame == R.frame) return;
+    drop_shading();
     Surface* color = color_target(regs, 0);
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
         color->img.height != depth->img.height)
