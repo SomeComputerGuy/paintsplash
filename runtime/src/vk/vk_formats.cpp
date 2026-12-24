@@ -15,12 +15,16 @@ namespace gfx {
 
 static VkPhysicalDevice g_pd = VK_NULL_HANDLE;
 static bool g_bcSupported = false;
+static bool g_tegra = false;
 
 void formats_init(VkPhysicalDevice pd) {
     g_pd = pd;
     VkPhysicalDeviceFeatures pf{};
     vkGetPhysicalDeviceFeatures(pd, &pf);
     g_bcSupported = pf.textureCompressionBC != VK_FALSE;
+    VkPhysicalDeviceProperties pr{};
+    vkGetPhysicalDeviceProperties(pd, &pr);
+    g_tegra = pr.vendorID == 0x10DE && pr.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
 }
 
 static VkFormatFeatureFlags features(VkFormat f) {
@@ -113,7 +117,7 @@ static FormatInfo compute(uint32_t fmt, bool isDepth) {
             f.bytesPerBlock = f.hostBytesPerBlock = 4;
             return f;
         case 0x11: case 0x12: case 0x13: case 0x14: {
-            const bool d32 = depth_renderable(VK_FORMAT_D32_SFLOAT_S8_UINT);
+            const bool d32 = depth_renderable(VK_FORMAT_D32_SFLOAT_S8_UINT) && !(g_tegra && depth_renderable(VK_FORMAT_D24_UNORM_S8_UINT));
             f.format = d32 ? VK_FORMAT_D32_SFLOAT_S8_UINT : VK_FORMAT_D24_UNORM_S8_UINT;
             f.stencil = true;
             f.convert = d32 ? Convert::D24S8 : Convert::NONE;
