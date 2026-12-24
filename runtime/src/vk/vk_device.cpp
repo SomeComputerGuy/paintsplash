@@ -681,8 +681,7 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages);
 void prepare(Image& img, Use use) { transition(img, use, use == Use::SAMPLED ? use_stages(Use::SAMPLED) : 0); }
 
 void prepare_read(Image& img, VkPipelineStageFlags stages) {
-    static const bool all = getenv("PAINTSPLASH_BROAD_SAMPLED") != nullptr;
-    transition(img, Use::SAMPLED, all ? use_stages(Use::SAMPLED) : stages);
+    transition(img, Use::SAMPLED, stages);
 }
 
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
@@ -3587,13 +3586,12 @@ void swap() {
         pendingCapture.clear();
     }
     if (const char* dir = capture_begin_frame()) pendingCapture = dir;
-    static const bool extraFirst = [] { const char* e = getenv("PAINTSPLASH_EXTRA_FIRST"); return !e || *e != '0'; }();
     {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
     }
     take_pending_tv(false);
-    if (extraFirst) present_drc_window();
+    present_drc_window();
     static uint64_t leftOut = 0;
     const bool whole = g_draws_left_out == leftOut;
     leftOut = g_draws_left_out;
@@ -3603,7 +3601,6 @@ void swap() {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);
     }
-    if (!extraFirst) present_drc_window();
     signal_frame_end();
     g_pending_tv_s = nullptr;
     g_pending_tv_addr = 0;

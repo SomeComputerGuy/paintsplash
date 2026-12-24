@@ -251,7 +251,7 @@ static void drop_derived(Surface*& c) {
 static void release_shape_spare(Surface* s) {
     Surface::ShapeSpare& k = s->shapeSpare;
     if (k.img.image) retire_image(k.img);
-    for (Surface** c : {&k.feedbackCopy, &k.mipChain, &k.volume}) drop_derived(*c);
+    for (Surface** c : {&k.feedbackCopy, &k.volume}) drop_derived(*c);
     k = {};
 }
 
@@ -269,7 +269,6 @@ static bool take_shape_spare(Surface* s, float scale, float ax, float ay) {
     std::swap(s->ax, k.ax);
     std::swap(s->ay, k.ay);
     std::swap(s->feedbackCopy, k.feedbackCopy);
-    std::swap(s->mipChain, k.mipChain);
     std::swap(s->volume, k.volume);
     return true;
 }
@@ -296,7 +295,7 @@ static bool to_flat(Surface* s, float scale) {
     if (!take_shape_spare(s, scale, 1.0f, 1.0f)) {
         Surface was = *s;
         s->img = Image{};
-        s->feedbackCopy = s->mipChain = s->volume = nullptr;
+        s->feedbackCopy = s->volume = nullptr;
         if (!create_surface_image(s, true)) {
             *s = was;
             return false;
@@ -308,7 +307,6 @@ static bool to_flat(Surface* s, float scale) {
         k.ax = was.ax;
         k.ay = was.ay;
         k.feedbackCopy = was.feedbackCopy;
-        k.mipChain = was.mipChain;
         k.volume = was.volume;
         g_shape_spares = true;
     }
@@ -411,7 +409,7 @@ Surface* rescaled(Surface* s) {
     } else {
         retire_image(old);
     }
-    for (Surface** c : {&s->feedbackCopy, &s->mipChain, &s->volume}) drop_derived(*c);  // recreated at the new size when next needed
+    for (Surface** c : {&s->feedbackCopy, &s->volume}) drop_derived(*c);  // recreated at the new size when next needed
     static int logged = 0;
     if (getenv("PAINTSPLASH_LOG_RESCALE") || logged++ < 3)
         LOG("[gfx] rescaled %08X %ux%u to %ux%u (%s)", s->addr, s->width, s->height, s->img.width, s->img.height,
@@ -494,7 +492,7 @@ static void dynres_precreate() {
             Surface tmp = *s;
             tmp.img = Image{};
             tmp.dynresSpares.clear();
-            tmp.feedbackCopy = tmp.mipChain = tmp.volume = nullptr;
+            tmp.feedbackCopy = tmp.volume = nullptr;
             tmp.shapeSpare = {};
             if (!create_surface_image_at(&tmp, true, want)) continue;
             for (uint32_t layer = 0; layer < tmp.img.layers; layer++) attachment_view(tmp.img, layer);
@@ -761,19 +759,16 @@ static Surface* game_level(const SurfaceDesc& d, uint32_t level) {
 }
 
 static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLevels) {
-    static const bool off = getenv("PAINTSPLASH_NO_RT_MIPS") != nullptr;
     uint32_t mips = d.mips;
-    static const bool separate = getenv("PAINTSPLASH_RT_MIPS_SEPARATE") != nullptr;
-    if (off || mips <= 1 || s->fmt.depth || s->fmt.compressed || s->img.type != VK_IMAGE_TYPE_2D || s->img.layers != 1 ||
-        (s->img.mips != 1 && (separate || !s->mipsInPlace)) || !s->img.image)
+    if (mips <= 1 || s->fmt.depth || s->fmt.compressed || s->img.type != VK_IMAGE_TYPE_2D || s->img.layers != 1 ||
+        (s->img.mips != 1 && !s->mipsInPlace) || !s->img.image)
         return s;
     const uint32_t w = s->img.width, h = s->img.height;
     uint32_t full = 1;
     while ((std::max(w, h) >> full) > 0) full++;
     mips = std::min(mips, full);
     if (mips <= 1) return s;
-    static const bool allLevels = getenv("PAINTSPLASH_RT_MIPS_ALL") != nullptr;
-    const uint32_t need = allLevels ? mips : std::min(mips, std::max(maxLevels, 1u));
+    const uint32_t need = std::min(mips, std::max(maxLevels, 1u));
     if (need <= 1) return s;
     static std::unordered_map<VkFormat, bool> blittable;
     auto bl = blittable.find(s->img.format);
@@ -796,80 +791,40 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         levels[l] = game_level(d, l);
         keys[l] = levels[l] ? (levels[l]->writeSeq + 1) * 0xC2B2AE3D27D4EB4Full ^ l : (keys[l - 1] ^ l) * 0xFF51AFD7ED558CCDull;
     }
-    Surface* c = separate ? s->mipChain : s;
-    if (!separate) {
-        if (s->img.mips != mips) {
-            if (s->img.mips != 1) return s;  // (another level count than it was given: as without a chain)
-            Image ni;
-            if (!create_image(ni, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, w, h, 1, 1, mips,
-                              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                                  VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-                              false, false, false))
-                return s;
-            prepare(s->img, Use::COPY_SRC);
-            prepare(ni, Use::COPY_DST);
-            VkImageCopy cp{};
-            cp.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            cp.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            cp.extent = {w, h, 1};
-            vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, ni.image,
-                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &cp);
-            retire_image(s->img);  // (views, framebuffers and descriptor sets of the old image are dropped)
-            s->img = std::move(ni);
-            s->mipsInPlace = true;
-            s->mipChainLevels = 0;
-        }
-    } else if (c && (c->img.mips != mips || c->img.width != w || c->img.height != h || c->img.format != s->img.format)) {
-        release_spares(c);
-        retire_image(c->img);
-        delete c;
-        c = s->mipChain = nullptr;
-    }
-    if (separate && !c) {
-        c = new Surface();
-        c->width = s->width;
-        c->height = s->height;
-        c->slices = 1;
-        c->mips = mips;
-        c->format = s->format;
-        c->dim = s->dim;
-        c->fmt = s->fmt;
-        c->rscale = s->rscale;
-        c->ax = s->ax;
-        c->ay = s->ay;
-        c->gpuWritten = true;
-        if (!create_image(c->img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, w, h, 1, 1, mips,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false,
-                          false, false)) {
-            delete c;
+    if (s->img.mips != mips) {
+        if (s->img.mips != 1) return s;  // (another level count than it was given: as without a chain)
+        Image ni;
+        if (!create_image(ni, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, w, h, 1, 1, mips,
+                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                              VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+                          false, false, false))
             return s;
-        }
-        s->mipChain = c;
+        prepare(s->img, Use::COPY_SRC);
+        prepare(ni, Use::COPY_DST);
+        VkImageCopy cp{};
+        cp.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        cp.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        cp.extent = {w, h, 1};
+        vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, ni.image,
+                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &cp);
+        retire_image(s->img);  // (views, framebuffers and descriptor sets of the old image are dropped)
+        s->img = std::move(ni);
+        s->mipsInPlace = true;
         s->mipChainLevels = 0;
     }
-    static const bool whole = getenv("PAINTSPLASH_RT_MIPS_WHOLE") != nullptr;
     uint32_t from = 0;  // the first level to build
     while (from < need && from < s->mipChainLevels && s->mipChainKey[from] == keys[from]) from++;
-    if (from >= need) return c;
-    if (whole) from = 0;
-    if (!separate && from == 0) {  // level 0 is the picture itself
+    if (from >= need) return s;
+    if (from == 0) {  // level 0 is the picture itself
         s->mipChainKey[0] = keys[0];
         from = 1;
     }
     for (uint32_t l = from; l < need; l++) s->mipChainKey[l] = keys[l];
     s->mipChainLevels = need;
-    if (from == 0) prepare(s->img, Use::COPY_SRC);
-    for (uint32_t l = std::max(from, 1u); l < need; l++)
+    for (uint32_t l = from; l < need; l++)
         if (levels[l]) prepare(levels[l]->img, Use::COPY_SRC);
-    prepare(c->img, Use::COPY_DST);  // all levels in TRANSFER_DST (the kept ones keep their contents)
+    prepare(s->img, Use::COPY_DST);  // all levels in TRANSFER_DST (the kept ones keep their contents)
     VkCommandBuffer cmd = command_buffer();
-    if (from == 0) {
-        VkImageCopy cp{};
-        cp.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        cp.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-        cp.extent = {w, h, 1};
-        vkCmdCopyImage(cmd, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &cp);
-    }
     auto to_src = [&](uint32_t level) {  // a finished level becomes the next blit's source
         VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
         b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -877,7 +832,7 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        b.image = c->img.image;
+        b.image = s->img.image;
         b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, level, 1, 0, 1};
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
     };
@@ -888,12 +843,12 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        b.image = c->img.image;
+        b.image = s->img.image;
         b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, from - 1, 0, 1};
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
     }
     uint32_t fromGame = 0;
-    for (uint32_t l = std::max(from, 1u); l < need; l++) {
+    for (uint32_t l = from; l < need; l++) {
         to_src(l - 1);
         VkImageBlit b{};
         b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1};
@@ -902,13 +857,13 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         if (g) {  // the game's own level (blitted: its image size may differ by rounding)
             b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
             b.srcOffsets[1] = {(int32_t)g->img.width, (int32_t)g->img.height, 1};
-            vkCmdBlitImage(cmd, g->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+            vkCmdBlitImage(cmd, g->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                            &b, VK_FILTER_LINEAR);
             fromGame++;
         } else {
             b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 0, 1};
             b.srcOffsets[1] = {(int32_t)std::max(w >> (l - 1), 1u), (int32_t)std::max(h >> (l - 1), 1u), 1};
-            vkCmdBlitImage(cmd, c->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+            vkCmdBlitImage(cmd, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                            &b, VK_FILTER_LINEAR);
         }
     }
@@ -920,17 +875,17 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        b.image = c->img.image;
+        b.image = s->img.image;
         b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, need, mips - need, 0, 1};
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
     }
-    c->img.layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;  // every level is now a transfer source
-    c->img.use = Use::COPY_SRC;
+    s->img.layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;  // every level is now a transfer source
+    s->img.use = Use::COPY_SRC;
     static int logged = 0;
     if (logged++ < 8)
         LOG("[gfx] mip chain for %08X %ux%u: levels %u-%u of %u built, %u of them the game's own", s->addr, w, h, from, need - 1, mips,
             fromGame);
-    return c;
+    return s;
 }
 
 static Surface* with_volume(Surface* s, const SurfaceDesc& d) {
@@ -1145,7 +1100,7 @@ void evict_unused_textures() {
     };
     auto evictable = [](const Surface* s) {
         return s->img.image && !s->evicted && !s->gpuWritten && !s->isDepth && !s->aliased && !s->feedbackCopy &&
-               !s->mipChain && !s->volume && s->img.width == s->width &&
+               !s->volume && s->img.width == s->width &&
                (s->img.type == VK_IMAGE_TYPE_1D || s->img.height == s->height);
     };
     std::vector<std::pair<uint64_t, Surface*>> lru;  // last sampled frame, texture

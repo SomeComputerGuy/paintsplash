@@ -180,7 +180,6 @@ static Upload copy_deduped(SubmissionCopies& c, const void* src, uint32_t addr, 
 }
 
 static const bool g_track_writes = [] { const char* e = getenv("PAINTSPLASH_TRACK_WRITES"); return !e || atoi(e) != 0; }();
-static const bool g_track_ubo_writes = g_track_writes && getenv("PAINTSPLASH_TRACK_UBO_WRITES") != nullptr;
 static Upload copy_tracked(SubmissionCopies& c, uint32_t addr, uint32_t size, VkDeviceSize align, uint64_t& copied, uint64_t& reused) {
     command_buffer();
     if (R.cmdSerial != c.serial) {  // transient memory is only valid within one submission
@@ -759,10 +758,9 @@ static bool ensure_module(Module* m) {
 }
 
 static void free_modules() {
-    static const bool keep = getenv("PAINTSPLASH_KEEP_MODULES") != nullptr;
     static double last = 0;
     const double now = now_ms();
-    if (keep || now - last < 5000 || g_compiles_in_flight != 0 || !g_deferred_modules.empty()) return;
+    if (now - last < 5000 || g_compiles_in_flight != 0 || !g_deferred_modules.empty()) return;
     last = now;
     size_t n = 0;
     for (auto& [hash, m] : g_modules) {
@@ -1146,10 +1144,8 @@ static PsLink ps_link(const uint32_t* regs, const Shader* vs) {
 
 static LatteDecompilerOptions translate_options() {
     LatteDecompilerOptions opt;
-    static const bool strictMul = !getenv("PAINTSPLASH_STRICT_MUL") || strcmp(getenv("PAINTSPLASH_STRICT_MUL"), "0");
-    opt.strictMul = strictMul;
-    static const bool nanGuard = !getenv("PAINTSPLASH_NAN_GUARD") || strcmp(getenv("PAINTSPLASH_NAN_GUARD"), "0");
-    opt.finiteColorOutputs = nanGuard;
+    opt.strictMul = true;
+    opt.finiteColorOutputs = true;
     swaps_bytes();
     return opt;
 }
@@ -1737,7 +1733,6 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
 constexpr uint32_t kUnstored = 1u << 10;
-static const int g_discard_loads = getenv("PAINTSPLASH_DISCARD_LOADS") ? atoi(getenv("PAINTSPLASH_DISCARD_LOADS")) : 0;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
     uint64_t h = hash_bytes(&pf, sizeof pf, hash_bytes(&clears, sizeof clears));
@@ -1753,7 +1748,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         VkAttachmentDescription a{};
         a.format = (VkFormat)pf.color[i];
         a.samples = VK_SAMPLE_COUNT_1_BIT;
-        a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : (g_discard_loads & 1) ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
         a.storeOp = clears & (kUnstored << i) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -1766,7 +1761,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         VkAttachmentDescription a{};
         a.format = (VkFormat)pf.depth;
         a.samples = VK_SAMPLE_COUNT_1_BIT;
-        a.loadOp = clears & kClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : (g_discard_loads & 2) ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a.loadOp = clears & kClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
         a.storeOp = clears & (kUnstored << kPassDepth) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = !pf.stencil ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
                           : clears & kClearStencil ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
@@ -3256,9 +3251,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         static SubmissionCopies blocks;
         Upload u;
         if (addr && addr + (uint64_t)size <= 0x100000000ull) {
-            const bool trackUbo = g_track_ubo_writes;
-            u = trackUbo ? copy_tracked(blocks, addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused)
-                               : copy_deduped(blocks, mem::ptr(addr), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
+            u = copy_deduped(blocks, mem::ptr(addr), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
         } else {
             u = upload_alloc(size, uboAlign);
             memset(u.ptr, 0, size);
@@ -4205,8 +4198,7 @@ static std::atomic<int> g_mem_headroom{-1};
 void set_memory_headroom(int mb) { g_mem_headroom = mb; }
 int memory_headroom() { return g_mem_headroom.load(std::memory_order_relaxed); }
 void cache_warm_step() {
-    static const int maxInFlight = getenv("PAINTSPLASH_BG_COMPILES") ? atoi(getenv("PAINTSPLASH_BG_COMPILES"))
-                                                              : std::max(1, (int)compile_threads() - 1);
+    static const int maxInFlight = std::max(1, (int)compile_threads() - 1);
     const double t0 = platform::detailed_log() ? now_ms() : 0;
     g_cache_replaying = true;
     for (int n = 0; n < 8 && !g_deferred_modules.empty() && g_compiles_in_flight < maxInFlight;) {
@@ -5342,8 +5334,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (depth && !renderable(depth)) depth = nullptr;
     uint32_t absentColors = 0;
     {
-        static const bool subsetOn = [] { const char* e = getenv("PAINTSPLASH_PASS_SUBSET"); return !e || atoi(e) != 0; }();
-        if (subsetOn && R.pass && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {
+        if (R.pass && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {
             bool ok = !depth || (R.passDepth == depth && R.passDepthSlice == depthSlice);
             uint32_t absent = 0;
             for (int i = 0; i < 8 && ok; i++) {
@@ -5365,8 +5356,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
     bool borrowedDepth = false;
-    static const bool splitDepthless = getenv("PAINTSPLASH_SPLIT_DEPTHLESS") != nullptr;
-    if (!depth && !splitDepthless && R.pass && R.passDepth) {
+    if (!depth && R.pass && R.passDepth) {
         bool same = false;
         for (int i = 0; i < 8; i++) {
             if (R.passColor[i] != colors[i] || (colors[i] && R.passColorSlice[i] != colorSlices[i])) { same = false; break; }
