@@ -3,6 +3,7 @@
 #include <filesystem>
 
 #include "chooser.h"
+#include "desktop.h"
 #include "files_menu.h"
 #include "mods.h"
 #include "rows.h"
@@ -115,7 +116,10 @@ std::vector<Row> rows() {
     const int on = (int)std::count_if(packs.begin(), packs.end(), [](const mods::Pack& p) { return p.on; });
     Row open = page("opt_packs", text("opt_packs_hint"), packs_page);
     if (on) open.values = {text("packs_on_count", {std::to_string(on)})};
-    return {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true), heading("opt_group_third_party"), open};
+    std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true)};
+    if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
+    rows.insert(rows.end(), {heading("opt_group_third_party"), open});
+    return rows;
 }
 
 bool dropped(const std::vector<std::string>& files) {

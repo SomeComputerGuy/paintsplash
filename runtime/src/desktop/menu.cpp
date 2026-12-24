@@ -261,7 +261,6 @@ std::vector<Row> graphics() {
     if (options::number("two_windows", windows::count() == 2)) {
         rows.push_back(refilling(toggle("opt_level_map", "pc_level_map_hint", "level_map", true)));
         if (level_page::wanted()) rows.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
-        rows.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
     }
     rows.push_back(page("opt_page_advanced", text("opt_page_advanced_hint"), advanced));
     return rows;
