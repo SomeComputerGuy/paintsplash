@@ -8,6 +8,7 @@
 #include <map>
 
 #include "../audio_out.h"
+#include "../game_menu.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -69,6 +70,7 @@ void apply(const std::string& name) {
         menu_audio::set_boost(number(name, 0));
     }
     else if (name == "cut_top") windows::options_changed();
+    else if (name == "easy_buttons") game_menu::set_easy(on(true));
     else if (name == "rumble") pad::set_rumble(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
 }
@@ -122,7 +124,7 @@ void forget(const std::string& name) {
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "rumble", "detailed_log"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

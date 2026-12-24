@@ -1725,6 +1725,7 @@ final class OptionsMenu extends Dialog {
         toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, a.inputMapper().mark(9), a.inputMapper().mark(8))),
                 a.easyButtons(), on -> {
                     a.prefs.edit().putBoolean("easy_buttons", on).apply();
+                    Native.setOption("easy_buttons", on ? 1 : 0);
                     fill();
                 });
         InputDevice d = ControllerInfo.firstNotPassedOn();

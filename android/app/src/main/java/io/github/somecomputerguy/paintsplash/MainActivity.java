@@ -1338,6 +1338,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
+        Native.setOption("easy_buttons", easyButtons() ? 1 : 0);
         SafeStart.option("title_once", 1);
         SafeStart.option("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();

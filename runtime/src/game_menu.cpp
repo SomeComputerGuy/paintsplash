@@ -1,6 +1,7 @@
 #include "game_menu.h"
 
 #include <atomic>
+#include <cstring>
 
 #include "game_state.h"
 #include "input.h"
@@ -13,16 +14,20 @@ const char* const kPatch = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02323690 = bla import.paintsplash.GameMenuInLevel
 0x0265D858 = bla import.paintsplash.GameMenuOnMap
+0x024389BC = bla import.paintsplash.GameMessage
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x0232376C = bla import.paintsplash.GameMenuInLevel
 0x0265D934 = bla import.paintsplash.GameMenuOnMap
+0x02438A98 = bla import.paintsplash.GameMessage
 )ASM";
 
 namespace {
 constexpr int kFrames = 30;
-const release::Code kTouchTest{0x024178C4};
+constexpr uint16_t kPlusSign = 0xE045, kMinusSign = 0xE046;
+const release::Code kTouchTest{0x024178C4}, kMessageText{0x0267C540};
 std::atomic<uint64_t> g_until{0};
+std::atomic<bool> g_easy{true};
 
 bool wanted(bool shown) {
     using namespace game_state;
@@ -44,6 +49,16 @@ uint32_t select() {
     using namespace game_state;
     if (!(now() & (kWorldMap | kMenuOpen))) return input::kPlus;
     return toggle() ? input::kB : 0;
+}
+
+void set_easy(bool on) { g_easy = on; }
+
+HLE(paintsplash, GameMessage) {
+    const uint32_t label = c->r[31], text = guest_call(c, kMessageText, {arg(c, 0), arg(c, 1)});
+    if (text && !strcmp((const char*)ppc_ptr(label), "Guide_SelectButton"))
+        for (uint32_t p = text; const uint16_t sign = ld16(p); p += sign == 0xE ? 8 + ld16(p + 6) : sign == 0xF ? 6 : 2)
+            if (sign == kPlusSign || sign == kMinusSign) st16(p, g_easy ? kMinusSign : kPlusSign);
+    ret(c, text);
 }
 
 HLE(paintsplash, GameMenuInLevel) {
