@@ -3,18 +3,22 @@
 ![Paint Splash](docs/banner.jpg)
 
 [<img src="https://img.shields.io/badge/Obtainium-Add%20to%20Obtainium-blueviolet?style=for-the-badge&logo=android" alt="Add to Obtainium" height="32">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/SomeComputerGuy/paintsplash)
-[<img src="https://img.shields.io/github/v/release/SomeComputerGuy/paintsplash?style=for-the-badge&label=Latest%20APK" alt="Latest release" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases/latest)
+[<img src="https://img.shields.io/github/v/release/SomeComputerGuy/paintsplash?style=for-the-badge&label=Latest%20release" alt="Latest release" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases/latest)
 [<img src="https://img.shields.io/github/downloads/SomeComputerGuy/paintsplash/total?style=for-the-badge&label=Downloads" alt="Total downloads" height="32">](https://github.com/SomeComputerGuy/paintsplash/releases)
 
-Paint Splash is a native Android port of Paper Mario: Color Splash (Wii U) for handhelds and
-phones with two displays or one. It is a static recompilation: the game's PowerPC code is recompiled
-to ARM code (x86-64 code on Intel and AMD devices), the Wii U system libraries the game uses are
-reimplemented, and the graphics run on Vulkan.
+Paint Splash is a native port of Paper Mario: Color Splash (Wii U) for Android, Windows, Linux and Mac.
+It is a static recompilation: the game's PowerPC code is recompiled to ARM code or x86-64 code, the
+Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan. It plays with
+two displays, as on the Wii U, or with one.
 
-**Beta.** v0.3.2 is the current release. It is playable on the AYN Thor, the device it is developed
-on, and has been played on Google Pixel phones (Pixel 10 and 11). Expect bugs.
+**Beta.** v0.3.2 is the current release; it is for Android phones and handhelds only. v0.4.0-rc1 is
+the release candidate of the next version, out for testing. This page describes v0.4.0-rc1: the
+versions for Windows, Linux, Mac and Android TV, and several settings named here, are new in it. Both
+are on the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases).
+[What works](#what-works) says what was checked and what was not. Expect bugs.
 
-**No game files are included.** You need your own dump of the game. Nothing here helps you get one.
+**No game files are included.** You need your own decrypted copy of the game. Nothing here helps you
+get one.
 
 ## Legal
 
@@ -34,64 +38,145 @@ third-party characters or artwork.
 
 ## Install
 
-You need:
+You need your own copy of the game as a decrypted Cemu archive (`.wua`), see [Game files](#game-files),
+and one of these devices. Download the file for yours from the
+[releases page](https://github.com/SomeComputerGuy/paintsplash/releases); `VERSION` stands for the
+version, for example `v0.4.0-rc1`.
 
-- An Android 11 or newer device with a 64-bit ARM processor. The AYN Thor (Adreno 740) and
-  Google Pixel phones (PowerVR graphics) have been used so far.
-- Or one with a 64-bit Intel or AMD processor. It has its own APK, which has only run in the Android
-  emulator on a PC so far.
-- Your own dump of the game as a decrypted Cemu archive (`.wua`). See [Game files](#game-files).
+| Your device | File |
+| --- | --- |
+| Android 11 or newer with a 64-bit ARM processor: almost every phone, handheld and TV box | `paintsplash-arm64-v8a-VERSION.apk` |
+| Android 11 or newer with an Intel or AMD processor | `paintsplash-x86_64-VERSION.apk` |
+| Windows 10 or 11 PC with an Intel or AMD processor | `paintsplash-windows-x86_64-VERSION.zip` |
+| Windows 11 PC with an ARM processor | `paintsplash-windows-aarch64-VERSION.zip` |
+| Linux PC with an Intel or AMD processor | `paintsplash-linux-x86_64-VERSION.AppImage` or `.tar.gz` |
+| Linux on a 64-bit ARM processor | `paintsplash-linux-aarch64-VERSION.AppImage` or `.tar.gz` |
+| Mac with Apple silicon (M1 or newer), macOS 13.3 or newer | `paintsplash-macos-arm64-VERSION.zip` |
 
-Steps:
+A computer needs a graphics driver with Vulkan. Linux means Ubuntu 22.04 or another system of that
+age or newer.
 
-1. Download the APK from the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases)
-   and install it: `arm64-v8a` for almost every device, `x86_64` only for Intel and AMD processors.
-2. Start the app and choose your `.wua` file, or the folder it is in.
-3. Wait while the app extracts the game and compiles its code on the device. This happens once,
-   and again after some app updates. An update from v0.2.0 is one of them; it does not need
-   the `.wua` again.
-4. Play. A device with two displays shows the game on top and the GamePad picture below. A device
-   with one display plays the whole game in one picture (Single-screen mode), with touch buttons
-   or a controller.
+1. Install or unpack it.
+   - Android phone or handheld: install the APK.
+   - Android TV: install the same APK the way your box installs apps from files, for example with
+     `adb install`. The app appears on the TV's home page. You play with a game controller (Bluetooth
+     or USB); the remote works in the menus.
+   - Windows: unpack the whole folder and start `PaintSplash.exe`. If Windows shows a blue warning,
+     choose More info, then Run anyway.
+   - Linux: make the AppImage executable and start it, or unpack the `.tar.gz` and start `paintsplash`.
+   - Mac: unpack it and open `PaintSplash`. The app is not notarized by Apple, so macOS refuses the
+     first time: choose Done, then Open Anyway in System Settings, Privacy & Security.
+2. Start it and choose your `.wua` file. On a TV, put the file on a USB drive, or copy it into the
+   folder the app names; the app has its own file list there. On a computer you can also drop the file
+   on the window.
+3. Wait while the game is extracted and its code is compiled for your device. This happens once. It
+   takes several minutes, on a slow device up to half an hour.
+4. Play. See [Displays](#displays) and [Controls](#controls).
 
-Windows: `paintsplash-windows-x86_64` is for PCs with an Intel or AMD processor,
-`paintsplash-windows-aarch64` for Windows 11 PCs with an ARM processor; the ARM one has not been
-tested on a real device yet.
+### Updating
 
-Linux (Ubuntu 22.04 or another system of that age or newer): `paintsplash-linux-x86_64` is for PCs
-with an Intel or AMD processor, `paintsplash-linux-aarch64` for computers with a 64-bit ARM
-processor. Both were tested with NVIDIA graphics, the first one with Intel graphics as well.
+- Android: install the new APK over the old one. On a computer: unpack or download the new version
+  and start it. If you use a `portable` folder, move it beside the new program.
+- Your game save, your settings and the extracted game stay. You do not need the `.wua` again.
+- After an update, only the parts of the game code that changed are compiled again.
+- Save states from earlier versions may not load. Save inside the game before you update; your game
+  save stays.
+- Android does not let you go back to an older version without uninstalling the app, and uninstalling
+  can delete your game save. Back it up first: Settings > Saves > Back up.
 
-Mac: `paintsplash-macos-arm64` is only for Macs with Apple silicon (M1 or newer) and needs macOS 13.3
-or newer. Unpack it and open `PaintSplash`; the app is not notarized by Apple, so macOS refuses the
-first time: choose Done, then Open Anyway in System Settings, Privacy & Security. GitHub's machines
-built and tested the app on macOS 26 without the game; the game itself has not been played on a Mac yet.
+### Displays
+
+- Two displays (AYN Thor and similar handhelds): the game is on top and the GamePad picture below.
+  Settings > Graphics sets the shape of the bottom picture: Fit, Stretch or Extend. Extend fills the
+  rest with game art, and Level map shows a map of the level there while you play. Show everything on
+  the map also shows areas and items you have not found yet.
+- One display (phones, TV boxes): the whole game is in one picture, like the game's Off-TV Play. You
+  play with touch buttons or a controller.
+- Computer: the game starts in one window, with the whole game in one picture. F10 (fn+F10 on a Mac)
+  opens a second window for the GamePad picture; the level map can be shown there. F11 or Alt+Enter
+  (Option+Return on a Mac) switches full screen.
+- A phone or handheld connected to a TV: "This device with a TV" under Settings > Graphics chooses
+  what the device does (GamePad, Play here, Put down). This has not been tried on a real TV.
+
+### Controls
+
+- Controller: press Start (+ on Nintendo controllers) for the Wii U's +, hold it for the settings.
+  Select (−) opens the Game Menu. The first time a controller is used, the app offers to set it up.
+- Battles can be played with a controller alone on one display: every battle button shows the
+  controller button that presses it, and the D-pad or the left stick reaches all of them. Battle Spin
+  starts when you hold L or R; the button fills up while you hold it.
+- On the world map, the D-pad moves Mario as the left stick does.
+- Touch: the Menu button on the picture or Android's Back gesture opens the settings.
+- Keyboard on a computer, as set at first; the mouse is the touch pen:
+
+| Keys | Wii U | Keys | Wii U |
+| --- | --- | --- | --- |
+| W A S D | Left stick | Arrow keys | Right stick |
+| K or Space, J, L, I | A, B, X, Y | 1, 2, 3, 4 | D-pad up, down, left, right |
+| Q, E | L, R | Left Shift, C | ZL, ZR |
+| Enter | + (held: settings) | Tab | Game Menu |
+| X, V | Stick clicks | Esc | Settings |
+
+Settings > Controls changes the controller buttons and the keys.
+
+### Frame rate
+
+Settings > Graphics > Frame rate. The list only offers what your display can show.
+
+- Native 30: the game draws 30 pictures a second, as on the Wii U.
+- Native 60: the game itself draws 60 pictures a second. It is new, off at first, and needs a fast
+  device. If the device cannot hold 60, the game goes back to 30 and tells you.
+- Interpolated 60 and Interpolated 120: Paint Splash calculates pictures in between. "(2x 30)" in the
+  name means two pictures shown for each of the game's 30.
+- Lossless 60, 90 and 120: the pictures in between come from Lossless Scaling. This needs
+  `Lossless.dll` from your own copy of Lossless Scaling. Choose the file under Lossless Scaling on the
+  same page; the Lossless rates are in the list after that. It was developed and tested with the DLL
+  from version 3.2.2 (7,521,280 bytes); the app warns about other versions.
+
+### Resolution and shadows
+
+Settings > Graphics > Resolution has one group for the TV picture and one for the GamePad picture.
+
+- Rendering resolution: the size the game is drawn at. Automatic fits the display or window. Higher
+  is sharper and more demanding.
+- Dynamic resolution: lowers the rendering resolution, down to 540p, when the game cannot keep its
+  frame rate, and raises it again when it can.
+- Output resolution (Android): the size of the finished picture; the display enlarges it. Lower is
+  less work and softer. It is never below the rendering resolution.
+
+Settings > Graphics > Picture quality > Shadows: All, Near only (none far from the camera) or Off.
+Near only and Off are less work for weaker devices.
 
 ### Known problems
 
-- Save states from v0.2.0 are not supported. Save inside the game before you update;
-  your game save stays.
+- Devices with 3 GB of memory, such as the NVIDIA Shield TV Pro: Android can end the game shortly
+  after you press Home. Save in the game first, or turn on "Continue where I left off" under
+  Settings > Saves.
+- Native 60 is new: not every place in the game has been checked with it.
+- Save states from earlier versions may not load.
 - Foldables: after unfolding, the lower picture can stay covered until Mario can walk again. If you
   unfold during a battle, one picture stays until the battle ends. The title shows a dark patch at
   the left edge of the lower picture.
-- Interpolated 60 and 120: when Mario turns around, single pictures can show a thin strip beside
-  him, or he is missing for one picture.
+- Windows on ARM and Mac: the game has not been played there yet. PCs with AMD graphics have not been
+  tested.
 
 ### Recommended settings (AYN Thor)
 
-Graphics > Profile > AYN Thor sets these. It is the default for a new installation on a Thor.
+Settings > Graphics > Profile > AYN Thor sets these. It is the default for a new installation on a
+Thor.
 
 - Rendering resolution, TV picture: 1080p
 - Rendering resolution, GamePad picture: Automatic
 - Dynamic resolution: Off
+- Shadows: All
 - Frame rate: Interpolated 60 (2x 30)
-- Bottom screen shape: Extend, with Level map on
+- Shape of the bottom picture: Extend, with Level map on
 - Cutouts on the top display: On
 
 ### Recommended settings (Shield TV Pro)
 
-Graphics > Profile > Shield TV Pro sets these. It is the default for a new installation on a
-Shield TV Pro (2019).
+Settings > Graphics > Profile > Shield TV Pro sets these. It is the default for a new installation on
+a Shield TV Pro (2019).
 
 - Rendering resolution, TV picture: 720p
 - Output resolution: 720p
@@ -102,16 +187,11 @@ Shield TV Pro (2019).
 - Shadows: Off
 - Frame rate: Interpolated 60 (2x 30)
 
-For Lossless, choose a Lossless frame rate, then under Lossless Scaling: Mode Performance, Motion
-detail 100%.
-
-Lossless frame generation needs `Lossless.dll` from your own copy of Lossless Scaling. It was
-developed and tested with the DLL from version 3.2.2 (7,521,280 bytes); the app warns about other
-versions.
-
 ## Game files
 
-Setup accepts one format: a decrypted Cemu archive (`.wua`) of your own dump.
+Setup accepts a decrypted Cemu archive (`.wua`) of your own copy. On a computer it also accepts a
+folder of the decrypted game with the folders `code`, `content` and `meta`; that one is played from
+where it is.
 
 | Release | Title ID | Version | SHA-256 of `code/main.rpx` | Status |
 | --- | --- | --- | --- | --- |
@@ -143,42 +223,47 @@ to keep the data. A folder of your own stays: after installing again, choose it 
 
 ## What works
 
-Checked on the AYN Thor:
+Played on real devices:
 
-- The game plays, from first setup into gameplay.
-- Rendering at 1080p and 1440p.
-- 60 and 120 pictures a second with our own interpolation, and with Lossless frame generation.
-- Single-screen mode, cutouts on the top display and the shops.
-- Save states made by this version.
-- GPU drivers: the Qualcomm system driver, the bundled Turnip driver and a Turnip driver installed
-  by the user.
-- The Thor's own controls, the controller setup and the performance overlay.
-- GamePad-only sounds play through the device speakers.
-- Backing up, restoring and deleting the game save; backing up and restoring the settings.
-- All three releases, in all their languages. A save from one release loads in the others.
+- AYN Thor (Android 13, two displays), the device Paint Splash is developed on: the game from first
+  setup into gameplay with all three releases, in all their languages; shops and cutouts; 1080p and
+  1440p; Interpolated 60 and 120, and Lossless frame generation; one display instead of two; save
+  states, backups and restores; the Qualcomm system driver, the bundled Turnip driver and a Turnip
+  driver installed by the user; the Thor's own controls, the controller setup and the performance
+  overlay. Test versions of v0.4.0 were played there too.
+- NVIDIA Shield TV Pro (2019, 3 GB of memory) with a controller: setup, play and battles on a TV at
+  720p with Interpolated 60. It did not hold Native 60.
+- Google Pixel phones (Pixel 10 and 11, PowerVR graphics) with the USA release and v0.3.0: the game
+  plays on one display. They have not been tried with v0.4.0.
+- A Windows PC with Intel graphics, with keyboard and mouse: an early test version of v0.4.0 started
+  and played at 1440p and 30 pictures a second. Battles, cutouts and a controller were not checked
+  there.
 
-Checked on Google Pixel phones (Pixel 10 and 11, PowerVR graphics) with the USA release and the
-release candidates of v0.3.0:
+Checked by our own test runs, not by a player:
 
-- The game plays, also in Single-screen mode.
-- Mario is no longer torn when he swings the hammer, the pictures in the Game Menu are in place, and
-  the game runs much more smoothly than in the first release candidate.
+- Linux: `x86_64` with Intel and NVIDIA graphics, `aarch64` with NVIDIA graphics.
+- Mac: GitHub's machines build the app and test it on macOS 26 without the game.
+- Windows on ARM: GitHub's machine builds the program and checks that it starts.
+- The `x86_64` APK, in the Android emulator on a PC.
 
 Not tested yet:
 
-- Any real device other than the AYN Thor and Google Pixel phones, including the AYANEO Pocket DS and
-  phones with a Mali or Xclipse graphics chip.
-- The v0.3.1 fixes in the bundled Turnip driver for coloured lines or stripes on newer Snapdragon
-  phones, such as the Galaxy S25+ and S23. Nobody has confirmed them on such a phone yet.
-- Interpolated 60 and 120 with one display on a real phone.
+- The game on a Mac and on a Windows PC with an ARM processor.
+- AMD graphics on any computer.
+- Lossless frame generation on Windows and on a Mac.
+- Native 60 in every place of the game.
+- Any real Android device other than the ones above, including the AYANEO Pocket DS, phones with a
+  Mali or Xclipse graphics chip and TV boxes other than the Shield TV Pro.
+- The fixes in the bundled Turnip driver for coloured lines or stripes on newer Snapdragon phones,
+  such as the Galaxy S25+ and S23. Nobody has confirmed them on such a phone yet.
 - Both pictures at once on a real Samsung foldable or tablet.
-- A real TV. TV over USB-C has only run with simulated displays.
+- A phone connected to a real TV over USB-C. This has only run with simulated displays.
 - The `x86_64` APK on a real device. It runs on the system's GPU driver: it has no Turnip driver and
   cannot use driver packages.
-- The fallback to the system GPU driver on a real device (tested only on a PC with fake drivers).
+- The fallback to the system GPU driver on a real device.
 - Two controllers connected at once, and sound over Bluetooth.
-- Dynamic resolution, changing single controller buttons, and graphic packs. These are in the app but
-  have not been checked on a real device.
+- Dynamic resolution, changing single controller buttons, "Face down = pause" and graphic packs.
+  These are in the app but have not been checked on a real device.
 
 ## Features
 
@@ -187,32 +272,38 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 ### Game
 
 - [x] Plays the recompiled game
-- [x] Compiles the game code on the device at first setup and after updates that need it
+- [x] Compiles the game code on the device at first setup; after an update only the parts that changed
 - [x] USA release
 - [x] Japanese and European releases, with German, Italian, Dutch, Russian and Portuguese from the European release
+- [x] Android, Windows and Linux
+- [x] Android TV with a controller; the remote works in the menus
+- [ ] Windows on ARM and Mac (the game has not been played there)
 - [ ] `x86_64` APK for Intel and AMD processors (untested on a real device)
 
 ### Graphics
 
 - [x] Vulkan renderer
-- [x] Rendering resolution per screen, from 0.5x up to what suits the display (at most 4x)
-- [x] Edge smoothing, depth of field, bloom and shadows can be changed
+- [x] Rendering resolution for each of the two pictures, from 0.5x up to what suits the display (at most 4x)
+- [x] Output resolution on Android
+- [x] Edge smoothing, depth of field and bloom can be changed; shadows: All, Near only or Off
+- [x] Graphics profiles for the AYN Thor and the Shield TV Pro
 - [ ] Dynamic resolution (in the app, untested)
-- [ ] Extend: the bottom screen filled with game art around the GamePad picture, with a map of the level (preliminary)
-- [ ] Single-screen mode: the whole game in one picture (preliminary)
-- [ ] Both screens at once on an unfolded foldable: the game above, the GamePad picture below (preliminary)
+- [ ] Extend: the bottom display filled with game art around the GamePad picture, with a map of the level (preliminary)
+- [ ] One display: the whole game in one picture (preliminary)
+- [x] Computer: a second window for the GamePad picture or the level map, and full screen
+- [ ] Both pictures at once on an unfolded foldable: the game above, the GamePad picture below (preliminary)
 - [x] Cutouts on the top display, large and sharp
 - [ ] TV over USB-C, with the device as the GamePad or put down (in the app, untested on a real TV)
 - [ ] FXAA and other post-processing
 
 ### Frame rate
 
-- [ ] 60 native, off by default: the game itself draws 60 pictures a second. It needs a fast device; when 60 is not held, the game goes on at 30 for a while
-- [x] Interpolated 60 or 120 pictures a second: the camera and Mario move smoothly, other characters at 30
-- [x] LSFG frame generation with your own `Lossless.dll`
-- [ ] Smooth motion for the other characters too
+- [x] Native 30
+- [ ] Native 60, off by default: the game itself draws 60 pictures a second; when 60 is not held, it goes back to 30 (new, not checked everywhere)
+- [x] Interpolated 60 or 120: the camera, Mario, other characters, shadows, dust, water and see-through things move smoothly
+- [x] Lossless frame generation with your own `Lossless.dll`
 
-### GPU drivers
+### GPU drivers (Android)
 
 - [x] Bundled Turnip driver for Adreno GPUs
 - [x] Install your own driver packages (AdrenoTools format)
@@ -220,25 +311,26 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 
 ### Mods
 
-- [x] Built-in performance fix, on by default
-- [ ] Cemu graphic packs (in the app, untested). Before v0.3.0, packs that change game code could be compiled wrongly
+- [x] Built-in performance fix ("CPU wait fix"), on by default
+- [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
 - [ ] Cheats
 
 ### Menu
 
-- [x] In-app menu that pauses the game, styled with art built from your game files, with the title music and the game's menu sounds (v0.2.0)
-- [x] Controller navigation of the menu (v0.2.0)
+- [x] In-app menu that pauses the game, styled with art built from your game files, with the title music and the game's menu sounds
+- [x] The menu works with touch, a controller, a TV remote, or mouse and keyboard
 - [x] Title music while the game is set up, with a Sound button to turn it off
 
 ### Saves and settings
 
 - [x] Back up, restore and delete the game save; a restore keeps the save it replaces
-- [x] Save states (v0.1.0; see Known problems)
+- [x] Save states
 - [x] Back up and Restore also take the save states and the settings
 - [x] Your own folders for the game files, the game save, the save states and the settings, also on a memory card
+- [x] Portable mode on a computer: everything in one folder beside the program
 - [x] Continue where I left off: saves your place when you leave the app and starts there next time
-- [x] Safe mode: starts the plain game once, without frame generation and mods; the app offers it after a crash
+- [x] Safe mode: starts the plain game once, without frame generation and mods; the app offers it after a crash, and offers to reset the picture settings
 
 ### Controls
 
@@ -247,20 +339,30 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [ ] Changing single controller buttons (in the app, untested)
 - [x] Touch controls
 - [x] Layout editor for the touch controls
+- [x] Keyboard and mouse on a computer; the keys can be changed
 - [x] The Game Menu, the card shop, the squeezing shop and cutting out with the D-pad and the sticks
+- [x] Battles with a controller alone on one display: marks on the battle buttons, D-pad to every button, Battle Spin by holding L or R
+- [x] The world map with the D-pad
 - [ ] The whole game with a controller alone on one display (preliminary)
+- [ ] Face down = pause: the game pauses and the display turns off while the device lies face down (in the app, untested)
 
 ### Audio and overlay
 
-- [x] GamePad speaker sounds through the device speakers
+- [x] GamePad speaker sounds through the device or computer speakers
 - [x] Performance overlay: frame rate, frame time, CPU and GPU load, temperatures, current settings
 - [ ] Master, music and effects volumes
 
 ## Build
 
-Releases are built by GitHub Actions (`.github/workflows/release.yml`); `android.yml` builds the
-same two APKs for every push. To build it yourself on Linux you need JDK 25 and the Android SDK with
-NDK 30.0.16248370.
+Releases are built by GitHub Actions: `release.yml` builds the two APKs and, through `linux.yml` and
+`windows.yml`, the Linux and Windows packages; `macos.yml` adds the Mac package. `android.yml` builds
+the two APKs for every push. The workflow files list the packages each system needs. No build
+contains game code.
+
+### Android, on Linux
+
+You need JDK 25 and the Android SDK with platform 37.2, build tools 37.0.0, CMake 4.1.2 and NDK
+30.0.16248370.
 
 ```sh
 # LLVM 20.1.8 for the on-device recompiler, into build/llvm/install
@@ -269,7 +371,7 @@ bash tools/android/build-llvm.sh
 # the bundled Turnip driver, into ~/.cache/paintsplash-turnip/out
 bash tools/android/build-turnip.sh
 
-# the APK; contains no game code
+# the APK
 cd android
 ./gradlew -PpaintsplashPublicRelease=true :app:assembleRelease
 ```
@@ -282,6 +384,57 @@ Signing needs a key: set `PAINTSPLASH_KEYSTORE`, `PAINTSPLASH_KEYSTORE_PASSWORD`
 For a device with an x86_64 processor, run `ANDROID_ABI=x86_64 bash tools/android/build-llvm.sh`
 and add `-PpaintsplashAbi=x86_64` to the Gradle command. That APK has no Turnip driver.
 
+### Linux
+
+On Ubuntu 22.04 or newer, on the processor you build for. You need clang and clang++ (the releases
+use clang 20 on ARM and the NDK's clang on x86_64), CMake, Ninja, NASM, pkg-config, `glslc` (the
+Android NDK has one for x86_64; `tools/linux/build-glslc.sh` builds it into `build/glslc-linux`) and
+the development packages listed in `linux.yml`.
+
+```sh
+export CC=clang CXX=clang++
+bash tools/linux/build-llvm.sh        # LLVM 20.1.8, into build/llvm-linux/install
+cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
+  -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC=/path/to/glslc
+ninja -C build/linux paintsplash
+tools/linux/package.sh build/linux out VERSION
+```
+
+The program is `build/linux/paintsplash`; `package.sh` makes the AppImage and the `.tar.gz` in `out`.
+
+### Windows
+
+In an MSYS2 shell on Windows, with CMake, Ninja, NASM, Python, ImageMagick and `glslc`. The compiler
+is llvm-mingw; `get-tools.sh` downloads it.
+
+```sh
+bash tools/windows/get-tools.sh build/llvm-mingw
+ROOT=$(cygpath -m "$PWD")
+export LLVM_MINGW=$ROOT/build/llvm-mingw PATH=$PWD/build/llvm-mingw/bin:$PATH
+bash tools/windows/build-llvm.sh      # into build/llvm-windows/install
+cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=$ROOT/cmake/mingw.cmake -DGLSLC=C:/path/to/glslc.exe
+ninja -C build/windows paintsplash
+bash tools/windows/package.sh build/windows out VERSION
+```
+
+For an ARM processor, set `WINDOWS_ARCH=aarch64` first and build on a Windows PC with an ARM
+processor; `tools/windows/build-glslc.sh` builds `glslc` there.
+
+### Mac
+
+On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 20 from Homebrew
+(`llvm@20`).
+
+```sh
+export MACOSX_DEPLOYMENT_TARGET=13.3
+LLVM_BUILD_DIR=$PWD/build/llvm-macos bash tools/linux/build-llvm.sh
+cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
+  -DGLSLC=/path/to/glslc
+ninja -C build/macos paintsplash
+tools/macos/package.sh build/macos out VERSION
+```
+
 ## Credits
 
 Paint Splash is licensed under the Mozilla Public License 2.0 (see `LICENSE`). It builds on:
@@ -292,7 +445,7 @@ Paint Splash is licensed under the Mozilla Public License 2.0 (see `LICENSE`). I
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver, built from commit 7f2a03c1b5 by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT): two tell it how newer Qualcomm chips store the picture, one stops an error the graphics chip reports for every picture on Adreno 7xx. Its notices are in `runtime/third_party/mesa-turnip/LICENSE`.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
-- Libraries: [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and LZMA SDK (public domain) in `runtime/third_party/`; glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM are downloaded by the build.
+- Libraries: [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and LZMA SDK (public domain) in `runtime/third_party/`; glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM are downloaded by the build, for computers also SDL (Zlib), FFmpeg (LGPL-2.1-or-later), stb_truetype and, for the Mac, MoltenVK (Apache-2.0).
 
 The app shows the full license texts under About and licenses.
 
