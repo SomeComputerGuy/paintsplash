@@ -11,10 +11,9 @@ It is a static recompilation: the game's PowerPC code is recompiled to ARM code 
 Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan. It plays with
 two displays, as on the Wii U, or with one.
 
-**Beta.** v0.3.2 is the current release; it is for Android phones and handhelds only. v0.4.0-rc1 is
-the release candidate of the next version, out for testing. This page describes v0.4.0-rc1: the
-versions for Windows, Linux, Mac and Android TV, and several settings named here, are new in it. Both
-are on the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases).
+**Beta.** v0.4.0 is the current release, on the
+[releases page](https://github.com/SomeComputerGuy/paintsplash/releases). The versions for Windows,
+Linux, Mac and Android TV are new in it.
 [What works](#what-works) says what was checked and what was not. Expect bugs.
 
 **No game files are included.** You need your own decrypted copy of the game. Nothing here helps you
@@ -41,7 +40,7 @@ third-party characters or artwork.
 You need your own copy of the game as a decrypted Cemu archive (`.wua`), see [Game files](#game-files),
 and one of these devices. Download the file for yours from the
 [releases page](https://github.com/SomeComputerGuy/paintsplash/releases); `VERSION` stands for the
-version, for example `v0.4.0-rc1`.
+version, for example `v0.4.0`.
 
 | Your device | File |
 | --- | --- |
@@ -156,6 +155,7 @@ Near only and Off are less work for weaker devices.
   after you press Home. Save in the game first, or turn on "Continue where I left off" under
   Settings > Saves.
 - Native 60 is new: not every place in the game has been checked with it.
+- Interpolated 60 and 120: when the device cannot keep up, shadows, dust and water move less smoothly for a while.
 - Interpolated 60 and 120: when Mario turns around, single pictures can show a thin strip beside him, or he is
   missing for one picture.
 - Save states from earlier versions may not load.
