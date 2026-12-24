@@ -1028,7 +1028,7 @@ bool affordable() {
 }
 
 void lit(Surface* picture, Surface* light, Surface* normals) {
-    if (!S.enabled || !picture || !picture->img.image || picture->img.type != VK_IMAGE_TYPE_2D || !light->img.image || !normals->img.image || light->img.type != VK_IMAGE_TYPE_2D || normals->img.type != VK_IMAGE_TYPE_2D) return;
+    if (!S.enabled || !affordable() || !picture || !picture->img.image || picture->img.type != VK_IMAGE_TYPE_2D || !light->img.image || !normals->img.image || light->img.type != VK_IMAGE_TYPE_2D || normals->img.type != VK_IMAGE_TYPE_2D) return;
     scene_camera::View view;
     {
         std::lock_guard<std::mutex> lk(S.mu);
@@ -1046,7 +1046,7 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
         add_cells(S.kept, points, view, w, h, 32 * std::max(1.0f, (float)h / 720.0f));
     }
     S.litAreas = areas_of(S.kept, w, h);
-    if (S.litAreas.empty() || !affordable()) return;
+    if (S.litAreas.empty()) return;
     if (keep(S.bare, picture->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.light, light->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.normals, normals->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas)) S.litFrame = R.frame;
 }
 

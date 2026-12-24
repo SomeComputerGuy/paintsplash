@@ -5093,6 +5093,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     const int map = P.colors[0]->addr == g_sun.maps.nearMap ? 0 : P.colors[0]->addr == g_sun.maps.farMap ? 1 : -1;
     std::vector<Thing>& things = map < 0 ? g_things : g_casters[map];
     if ((!scene && map < 0) || (!contact && (P.depthControl & 6) != 6) || things.size() >= 4096) return;
+    if ((map >= 0 || contact) && !rp::affordable()) return;
     if (g_now.frame != R.frame) {
         const auto now = std::chrono::steady_clock::now();
         if (now - std::exchange(g_begun, now) > std::chrono::duration<double>(1.2 / real60::pictures(30))) g_late = R.frame;
