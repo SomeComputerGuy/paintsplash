@@ -60,6 +60,7 @@ struct Press {
 };
 bool next(Press& press);
 controls::Pad last();
+bool used_last();
 controls::ButtonMap map_of(SDL_JoystickID id);
 void maps_changed();
 bool take_new(controls::Pad& pad);

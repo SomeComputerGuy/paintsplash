@@ -1144,7 +1144,7 @@ final class OptionsMenu extends Dialog {
     private void saves() {
         if (a.canGoToWorldMap()) {
             group(R.string.opt_group_level);
-            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, a.easyButtons() ? a.inputMapper().mark(8) : "Start"), "", a::goToWorldMap);
+            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, a.leaveMark()), "", a::goToWorldMap);
         }
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);

@@ -54,7 +54,7 @@ Uint64 g_tap_until = 0, g_hold_since = 0;
 uint32_t g_tap = 0, g_ignored = 0;
 int g_hold_code = controls::kNone;
 SDL_JoystickID g_hold_pad = 0, g_used = 0;
-bool g_held = false, g_settings = false, g_rumble = true;
+bool g_held = false, g_settings = false, g_rumble = true, g_used_last = false;
 
 Stick scaled(float x, float y) {
     const float length = std::hypot(x, y);
@@ -124,6 +124,11 @@ Open* find(SDL_JoystickID id) {
     return at == g_pads.end() ? nullptr : &*at;
 }
 
+void used_last(bool pad) {
+    g_used_last = pad;
+    game_menu::set_pad_last(pad);
+}
+
 void tell_marks() {
     const Open* p = find(g_last);
     battle_marks::set(p ? controls::short_marks(p->about, p->map) : "");
@@ -137,7 +142,10 @@ void pressed(Open& p, int code, bool down) {
         if (std::exchange(g_last, p.about.id) != p.about.id) tell_marks();
     } else p.down.erase(code);
     if (g_held) return g_presses.push_back({p.about.id, code, down});
-    if (down) g_used = p.about.id;
+    if (down) {
+        g_used = p.about.id;
+        used_last(true);
+    }
     if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
         g_settings |= down;
     } else if (controls::easy()) {
@@ -228,6 +236,7 @@ void event(const SDL_Event& e) {
     }
     case SDL_EVENT_KEY_DOWN:
         if (g_held || e.key.repeat) break;
+        used_last(false);
         if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
         else if (const int slot = g_keys.slot_of(e.key.scancode); (slot == controls::kGameMenu || slot == controls::kPlus) && !(e.key.mod & SDL_KMOD_ALT)) hold_begins(e.key.scancode, 0);
         break;
@@ -293,6 +302,8 @@ bool next(Press& p) {
     g_presses.pop_front();
     return true;
 }
+
+bool used_last() { return g_used_last; }
 
 controls::Pad last() {
     const Open* p = find(g_last);

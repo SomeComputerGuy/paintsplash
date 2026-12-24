@@ -1974,7 +1974,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyControlsAppearance();
     }
 
+    private boolean padLast;
+
+    private void padLast(boolean on) {
+        if (on == padLast) return;
+        padLast = on;
+        Native.setOption("pad_last", on ? 1 : 0);
+    }
+
+    String leaveMark() { return !padLast && controls.controlsVisible() ? "+" : easyButtons() ? mapper.mark(8) : "Start"; }
+
     private void controllerUsed() {
+        padLast(true);
         if (!autoHidden && OnscreenControls.mode(prefs, tv) == OnscreenControls.UNTIL_TOUCHED && controls != null && controls.controlsVisible()) {
             autoHidden = true;
             applyControlsAppearance();
@@ -2100,6 +2111,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             autoHidden = false;
             applyControlsAppearance();
         }
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) padLast(false);
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN && lastController != null) inputSource(null);  // playing by touch
         return super.dispatchTouchEvent(e);
     }
@@ -2143,6 +2155,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (mapper.onKey(e)) {
             if (controller) controllerUsed(e.getDevice());
+            else padLast(false);
             pushInput();
             return true;
         }

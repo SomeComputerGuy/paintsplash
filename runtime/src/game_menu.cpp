@@ -27,7 +27,7 @@ constexpr int kFrames = 30;
 constexpr uint16_t kPlusSign = 0xE045, kMinusSign = 0xE046;
 const release::Code kTouchTest{0x024178C4}, kMessageText{0x0267C540};
 std::atomic<uint64_t> g_until{0};
-std::atomic<bool> g_easy{true};
+std::atomic<bool> g_easy{true}, g_pad_last{false};
 
 bool wanted(bool shown) {
     using namespace game_state;
@@ -53,11 +53,13 @@ uint32_t select() {
 
 void set_easy(bool on) { g_easy = on; }
 
+void set_pad_last(bool on) { g_pad_last = on; }
+
 HLE(paintsplash, GameMessage) {
     const uint32_t label = c->r[31], text = guest_call(c, kMessageText, {arg(c, 0), arg(c, 1)});
     if (text && !strcmp((const char*)ppc_ptr(label), "Guide_SelectButton"))
         for (uint32_t p = text; const uint16_t sign = ld16(p); p += sign == 0xE ? 8 + ld16(p + 6) : sign == 0xF ? 6 : 2)
-            if (sign == kPlusSign || sign == kMinusSign) st16(p, g_easy ? kMinusSign : kPlusSign);
+            if (sign == kPlusSign || sign == kMinusSign) st16(p, g_easy && g_pad_last ? kMinusSign : kPlusSign);
     ret(c, text);
 }
 
