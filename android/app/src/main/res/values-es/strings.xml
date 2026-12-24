@@ -592,6 +592,8 @@
     <string name="opt_cheats">Activar trucos</string>
     <string name="opt_cheat_coins">9999 monedas</string>
     <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999.</string>
+    <string name="opt_cheat_cards">Cartas pintadas</string>
+    <string name="opt_cheat_cards_hint">Todas tus cartas están pintadas por completo.</string>
     <string name="opt_group_third_party">De terceros</string>
     <string name="opt_reset_settings">Restablecer todos los ajustes</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>

@@ -1538,6 +1538,8 @@ final class OptionsMenu extends Dialog {
         if (cheats) {
             indentNext = true;
             toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> a.setBool("cheat_coins", on));
+            indentNext = true;
+            toggle(R.string.opt_cheat_cards, R.string.opt_cheat_cards_hint, a.prefs.getBoolean("cheat_cards", false), on -> a.setBool("cheat_cards", on));
         }
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);

@@ -321,7 +321,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] Built-in performance fix ("CPU wait fix"), on by default
 - [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
-- [ ] Cheats: 9999 coins (in the app, untested)
+- [ ] Cheats: 9999 coins, painted cards (in the app, untested)
 
 ### Menu
 

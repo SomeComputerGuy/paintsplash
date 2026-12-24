@@ -688,6 +688,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "auto_state") ss::set_auto_interval(value);
     else if (n == "cheats") cheats::enable(value != 0);
     else if (n == "cheat_coins") cheats::keep_coins(value != 0);
+    else if (n == "cheat_cards") cheats::paint_cards(value != 0);
 }
 
 // a mod pack for the menu (packs.h)

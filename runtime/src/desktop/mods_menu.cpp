@@ -125,8 +125,10 @@ std::vector<Row> rows() {
     };
     rows.insert(rows.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats});
     if (options::number("cheats", 0)) {
-        rows.push_back(toggle("opt_cheat_coins", "opt_cheat_coins_hint", "cheat_coins", false));
-        rows.back().indent = true;
+        for (const char* cheat : {"cheat_coins", "cheat_cards"}) {
+            rows.push_back(toggle((std::string("opt_") + cheat).c_str(), (std::string("opt_") + cheat + "_hint").c_str(), cheat, false));
+            rows.back().indent = true;
+        }
     }
     rows.insert(rows.end(), {heading("opt_group_third_party"), open});
     return rows;

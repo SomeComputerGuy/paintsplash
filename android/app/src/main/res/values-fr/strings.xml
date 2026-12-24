@@ -592,6 +592,8 @@
     <string name="opt_cheats">Activer les triches</string>
     <string name="opt_cheat_coins">9999 pièces</string>
     <string name="opt_cheat_coins_hint">Vos pièces restent à 9999.</string>
+    <string name="opt_cheat_cards">Cartes peintes</string>
+    <string name="opt_cheat_cards_hint">Toutes vos cartes sont entièrement peintes.</string>
     <string name="opt_group_third_party">Tiers</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>

@@ -592,6 +592,8 @@
     <string name="opt_cheats">Cheats aktivieren</string>
     <string name="opt_cheat_coins">9999 Münzen</string>
     <string name="opt_cheat_coins_hint">Deine Münzen bleiben bei 9999.</string>
+    <string name="opt_cheat_cards">Eingefärbte Karten</string>
+    <string name="opt_cheat_cards_hint">Alle deine Karten sind vollständig eingefärbt.</string>
     <string name="opt_group_third_party">Drittanbieter</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>
