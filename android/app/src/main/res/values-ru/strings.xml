@@ -118,6 +118,8 @@
     <string name="opt_level_map_hint">Показывает карту уровня на нижнем экране во время игры. Выкл.: логотип игры.</string>
     <string name="opt_level_map_all">Показывать на карте всё</string>
     <string name="opt_level_map_all_hint">Показывает также места и предметы, которые вы ещё не нашли. Выкл.: они остаются скрытыми.</string>
+    <string name="opt_map_fps">Кадры карты в секунду</string>
+    <string name="opt_map_fps_hint">60 — плавнее. 30 экономит заряд.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>
     <string name="opt_dyn_res_hint">Снижает разрешение рендера, до 540p, когда игра не держит частоту кадров, и поднимает снова, когда может. Изображение GamePad не меняется.</string>
     <string name="opt_dyn_res_none">Не работает с этим графическим драйвером</string>

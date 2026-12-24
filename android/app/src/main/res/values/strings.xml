@@ -121,6 +121,8 @@
     <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
     <string name="opt_level_map_all">Show everything on the map</string>
     <string name="opt_level_map_all_hint">Also shows areas and items you have not found yet. Off: they stay hidden.</string>
+    <string name="opt_map_fps">Map pictures a second</string>
+    <string name="opt_map_fps_hint">60 moves more smoothly. 30 saves power.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>
     <string name="opt_dyn_res_hint">Lowers the rendering resolution, down to 540p, when the game can\'t keep its frame rate, and raises it again when it can. Does not change the GamePad picture.</string>
     <string name="opt_dyn_res_none">Does not work with this graphics driver</string>

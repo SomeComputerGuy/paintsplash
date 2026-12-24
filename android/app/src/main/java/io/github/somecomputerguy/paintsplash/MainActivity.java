@@ -3425,7 +3425,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }
 
-    void menuPace() { MenuArt.fps = menuOpen() ? MenuArt.SETTINGS_FPS : FrameRate.menuFps(runRate(displayHz()), displayHz()); }
+    static final int[] MAP_RATES = {60, 30};
+
+    int mapRate() { return prefs.getInt("map_fps", MAP_RATES[0]) == MAP_RATES[1] ? 1 : 0; }
+
+    void setMapRate(int i) {
+        prefs.edit().putInt("map_fps", MAP_RATES[i]).apply();
+        menuPace();
+    }
+
+    void menuPace() {
+        MenuArt.bottomFps = MAP_RATES[mapRate()];
+        MenuArt.fps = menuOpen() ? MenuArt.SETTINGS_FPS : FrameRate.menuFps(runRate(displayHz()), displayHz());
+    }
 
     private static float hz(android.view.Display d) {
         android.view.Display.Mode cur = d.getMode();

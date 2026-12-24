@@ -1424,6 +1424,8 @@ final class OptionsMenu extends Dialog {
             if (map) {
                 indentNext = true;
                 toggle(R.string.opt_level_map_all, R.string.opt_level_map_all_hint, LevelHud.all(a.prefs), on -> a.setLevelMap(LevelHud.ALL, on));
+                indentNext = true;
+                choice(R.string.opt_map_fps, R.string.opt_map_fps_hint, new String[] {"60", "30"}, a.mapRate(), a::setMapRate);
             }
         }
         if (bottom && a.drcShapeSetting() != DrcShape.EXTEND)

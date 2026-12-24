@@ -118,6 +118,8 @@
     <string name="opt_level_map_hint">プレイ中のコースのマップを下画面に表示します。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_all">マップにすべて表示</string>
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
+    <string name="opt_map_fps">マップの1秒あたりの描画回数</string>
+    <string name="opt_map_fps_hint">60はなめらかに動き、30は電池を節約します。</string>
     <string name="opt_dyn_res">動的解像度</string>
     <string name="opt_dyn_res_hint">フレームレートが下がりそうなときに自動で描画解像度を540pまで落とし、余裕ができたら元に戻します。GamePad画面は変わりません。</string>
     <string name="opt_dyn_res_none">このグラフィックドライバーでは使えません。</string>

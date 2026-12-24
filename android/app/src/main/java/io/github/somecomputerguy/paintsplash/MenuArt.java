@@ -376,7 +376,9 @@ final class MenuArt {
     static final int SETTINGS_FPS = 30;
     static volatile int fps = SETTINGS_FPS;
 
-    static int halved(int fps) { return fps >= 120 ? halved(fps / 2) : fps; }
+    static volatile int bottomFps = 60;
+
+    static int capped(int fps, int most) { return fps / ((fps + most - 1) / most); }
 
     static final long PACE_SLACK = 1_000_000;
 
@@ -390,13 +392,13 @@ final class MenuArt {
         private long next;
         private boolean posted;
 
-        private final boolean half;
+        private final boolean bottom;
 
         Pacer(Runnable draw) { this(draw, false); }
 
-        Pacer(Runnable draw, boolean half) {
+        Pacer(Runnable draw, boolean bottom) {
             this.draw = draw;
-            this.half = half;
+            this.bottom = bottom;
         }
 
         void next() {
@@ -408,7 +410,7 @@ final class MenuArt {
         @Override
         public void doFrame(long now) {
             posted = false;
-            long at = pace(next, now, 1_000_000_000L / (half ? halved(fps) : fps));
+            long at = pace(next, now, 1_000_000_000L / (bottom ? capped(fps, bottomFps) : fps));
             if (at < 0) {
                 next();
                 return;

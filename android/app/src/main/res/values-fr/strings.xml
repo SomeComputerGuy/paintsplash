@@ -118,6 +118,8 @@
     <string name="opt_level_map_hint">Affiche une carte du niveau sur l\'écran du bas pendant que vous jouez. Désactivé : le logo du jeu.</string>
     <string name="opt_level_map_all">Tout afficher sur la carte</string>
     <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Désactivé : ils restent cachés.</string>
+    <string name="opt_map_fps">Images de la carte par seconde</string>
+    <string name="opt_map_fps_hint">60 est plus fluide. 30 économise la batterie.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
     <string name="opt_dyn_res_hint">Baisse la résolution de rendu, jusqu\'à 540p, quand le jeu ne tient pas sa fréquence d\'images, et la remonte quand il peut. Ne change pas l\'image du GamePad.</string>
     <string name="opt_dyn_res_none">Ne fonctionne pas avec ce pilote graphique</string>
