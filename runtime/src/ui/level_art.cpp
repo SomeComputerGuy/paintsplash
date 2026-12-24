@@ -249,7 +249,7 @@ bool load(const std::string& game, const std::string& folder, const std::string&
     for (const char kind : kinds)
         if (const auto f = figure(kind)) {
             want.push_back(*f);
-            spare.insert(f->name());
+            if (f->name() != kSpot) spare.insert(f->name());
         }
 
     const fs::path dir = place(folder, course);
