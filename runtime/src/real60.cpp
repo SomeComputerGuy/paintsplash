@@ -40,6 +40,9 @@ const Code kSites[] = {
     {0x022A8248, "bla import.paintsplash.Real60Damp"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
     {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
     {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
+    {0x02311154, "bla import.paintsplash.Real60Add_1_1_12"}, {0x023111C0, "bla import.paintsplash.Real60Add_1_1_11"},
+    {0x02311930, "bla import.paintsplash.Real60Sub_0_1_30"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
+    {0x02311968, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7"},
     {0x0231BE54, "bla import.paintsplash.Real60Down_4_4"}, {0x02326B38, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x0232A2AC, "bla import.paintsplash.Real60Up_12_12"}, {0x0232B390, "bla import.paintsplash.Real60Up_12_12"},
@@ -103,6 +106,7 @@ const Rounds kRounds[] = {
     {0x0219001C, "stwu r1,-424(r1)", 1},
     {0x021A2D5C, "stwu r1,-288(r1)", 0},
     {0x022E2748, "mflr r0", 0},
+    {0x0230F158, "mflr r0", 0},
     {0x02314F18, "stwu r1,-344(r1)", 0},
     {0x02331394, "stwu r1,-104(r1)", 0},
     {0x02332674, "stwu r1,-576(r1)", 0},
@@ -438,6 +442,8 @@ HLE(paintsplash, Real60Letters) {
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[share].ps0 * c->f[one].ps0 * each()); \
     }
 REAL60_ADD(0, 0, 24)
+REAL60_ADD(1, 1, 11)
+REAL60_ADD(1, 1, 12)
 REAL60_ADD(0, 8, 31)
 REAL60_ADD(0, 11, 8)
 REAL60_ADD(0, 12, 31)
@@ -493,7 +499,9 @@ REAL60_ADD(13, 13, 0)
 REAL60_ADD(13, 13, 30)
 REAL60_ADD(30, 8, 9)
 REAL60_ADD_PART(9, 13, 8, 12)
+REAL60_SUB(0, 1, 30)
 REAL60_SUB(0, 13, 0)
+REAL60_SUB(1, 1, 30)
 REAL60_SUB(30, 8, 11)
 REAL60_SMOOTH(0, 13, 29, 0)
 REAL60_SMOOTH(1, 12, 30, 9)
