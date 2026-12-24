@@ -76,6 +76,7 @@ void leave();
 void come_back();
 void drain_render();
 void sync_render();
+bool draw_done_was_early();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]);
 
 // the live register file used for execution

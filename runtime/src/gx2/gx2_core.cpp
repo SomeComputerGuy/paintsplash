@@ -261,6 +261,9 @@ static std::vector<uint32>& g_q_pending = g_q_pending_store.value;
 static std::vector<uint32>& g_q_work = g_q_work_store.value;
 static bool g_q_waiting = false;
 static uint64_t g_fence_issued = 0, g_fence_done = 0;
+static std::atomic<uint32> g_draw_dones_over{0};
+static uint32 g_draw_dones_run = 0;
+bool draw_done_was_early() { return (int32_t)(g_draw_dones_over.load(std::memory_order_acquire) - g_draw_dones_run) > 0; }
 
 static void render_thread_main() {
     platform::set_thread_name("GX2 render");
@@ -392,7 +395,7 @@ void leave() {
 }
 void come_back() { emit_host(OP_COME_BACK, {}); }
 void sync_render() { BlockingScope b; render_sync(); }
-void drain_render() { BlockingScope b; emit_host(OP_DRAW_DONE, {}); render_sync(); }
+void drain_render() { BlockingScope b; emit_host(OP_DRAW_DONE, {}); render_sync(); g_draw_dones_over++; }
 
 void set_regs(uint32 first, const uint32* values, uint32 count) {
     if (count) emit2(OP_SET_REGS, true, first, values, count);
@@ -516,6 +519,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     }
     case OP_FLUSH: gfx::flush(); break;
     case OP_DRAW_DONE:
+        g_draw_dones_run++;
         if (n && p[0]) gfx::take_tv_dumps();
         gfx::draw_done(n && p[0]);
         break;
@@ -968,13 +972,22 @@ HLE(gx2, GX2DrawDone) {
     static const bool lazy = !getenv("PAINTSPLASH_LAZY_DRAWDONE") || atoi(getenv("PAINTSPLASH_LAZY_DRAWDONE")) != 0;
     bool wait = true;
     uint32 dbgOps = 0;
+    uint64_t behind = 0;
     if (lazy && g_render_thread) {
         std::lock_guard<std::mutex> lk(g_q_mutex);
         wait = g_pending_reads || g_fence_done < g_fence_issued;
+        if (!g_pending_reads && g_fence_done < g_fence_issued) behind = g_fence_issued;
         dbgOps = g_pending_ops;
         g_pending_ops = 0;
     }
+    if (behind && platform::detailed_log()) {
+        static uint32 lines = 0;
+        char name[32] = "?";
+        pthread_getname_np(pthread_self(), name, sizeof name);
+        if (lines++ < 100) LOG("[sun] GX2DrawDone found nothing to wait for while fence %llu was not done, thread %s, from %08X", (unsigned long long)behind, name, c->lr);
+    }
     if (wait) render_sync();
+    g_draw_dones_over++;
     static const int trace = getenv("PAINTSPLASH_TRACE_DRAWDONE") ? atoi(getenv("PAINTSPLASH_TRACE_DRAWDONE")) : 0;
     static uint64_t calls = 0;
     if (trace && calls++ % 600 < (uint64_t)trace) {
@@ -1174,6 +1187,7 @@ void ss_load_surfaces(ss::Reader& r);
 void gx2_ss_drain() {
     emit_host(OP_DRAW_DONE, {1});
     render_sync();
+    g_draw_dones_over++;
     for (int i = 0; i < 300; i++) {
         {
             std::lock_guard<std::mutex> lk(g_flip_mutex);
