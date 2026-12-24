@@ -2190,7 +2190,7 @@ void present_drc_window() {
 // it (lsfg.cpp); a present thread shows the generated frames and the game frame evenly spaced over
 // the game's frame interval. This delays the game frame by about one interval.
 struct Composite {
-    VkRenderPass pass = VK_NULL_HANDLE;
+    VkRenderPass pass = VK_NULL_HANDLE, passNoClear = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> fbs;
     uint32_t w = 0, h = 0;
     VkPipeline pipeline = VK_NULL_HANDLE;
@@ -2613,6 +2613,8 @@ bool create_composite(uint32_t w, uint32_t h) {
         rp.dependencyCount = 2;
         rp.pDependencies = deps;
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.pass));
+        a.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.passNoClear));
         g_comp.pipeline = create_present_pipeline(g_comp.pass);
     }
     std::vector<VkImageView> views;
@@ -2733,24 +2735,6 @@ bool present_frame_fg() {
     last = now;
     bool generate = gen_multiplier() / interval <= native_window::display_rate() * 1.1;
 
-    if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
-    if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
-    end_pass();
-    VkCommandBuffer cmd = command_buffer();
-    VkClearValue clear{};
-    clear.color = {{0, 0, 0, 1}};
-    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = g_comp.pass;
-    bi.framebuffer = g_comp.fbs[rp::enabled() ? rp::next_real() : fg::input()];
-    bi.renderArea = {{0, 0}, {w, h}};
-    bi.clearValueCount = 1;
-    bi.pClearValues = &clear;
-    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
-    VkViewport vp{0, 0, (float)w, (float)h, 0, 1};
-    VkRect2D sc{{0, 0}, {w, h}};
-    vkCmdSetViewport(cmd, 0, 1, &vp);
-    vkCmdSetScissor(cmd, 0, 1, &sc);
-    if (g_comp.pipeline) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_comp.pipeline);
     ScreenRect tvRect, drcRect;
     bool drcVisible;
     {
@@ -2770,6 +2754,28 @@ bool present_frame_fg() {
     const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn && !(cut && cut_slides()) &&
         trim_covers({quad_pixels(R.drc, drcRect, {w, h}, 0, false)},
                     quad_pixels(R.tv, tvRect, {w, h}, tvMode, true));
+    std::vector<TrimRect> drawnPx;
+    if (tvRect.w >= 0 && R.tv.img.image && !(hideTv && cut)) drawnPx.push_back(quad_pixels(R.tv, tvRect, {w, h}, tvMode, false));
+    if (secondDrawn) drawnPx.push_back(quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, 0, false));
+    const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
+    if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
+    if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    end_pass();
+    VkCommandBuffer cmd = command_buffer();
+    VkClearValue clear{};
+    clear.color = {{0, 0, 0, 1}};
+    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    bi.renderPass = covered ? g_comp.passNoClear : g_comp.pass;
+    bi.framebuffer = g_comp.fbs[rp::enabled() ? rp::next_real() : fg::input()];
+    bi.renderArea = {{0, 0}, {w, h}};
+    bi.clearValueCount = 1;
+    bi.pClearValues = &clear;
+    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    VkViewport vp{0, 0, (float)w, (float)h, 0, 1};
+    VkRect2D sc{{0, 0}, {w, h}};
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &sc);
+    if (g_comp.pipeline) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_comp.pipeline);
     if (g_comp.pipeline) {
         if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
