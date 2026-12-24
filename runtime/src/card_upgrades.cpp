@@ -7,6 +7,7 @@
 #include <iterator>
 #include <map>
 
+#include "cheats.h"
 #include "game_state.h"
 #include "release.h"
 #include "runtime.h"
@@ -81,7 +82,7 @@ Card card(Cpu* c, uint32_t number) {
     if (!ok(weapon, kWeaponSize)) return {};
     const bool worn = cstr(ld32(weapon + kWeaponAttack)) == "attack_small";
     return {cstr(ld32(weapon + kWeaponScript)) + (worn ? " worn" : ""), (ld32(weapon + kWeaponPower) + ld32(weapon + kWeaponPainted)) * ld32(weapon + kWeaponCount),
-            half(item + kItemRed) > 0 || half(item + kItemGreen) > 0 || half(item + kItemBlue) > 0};
+            cheats::paints_cards() || half(item + kItemRed) > 0 || half(item + kItemGreen) > 0 || half(item + kItemBlue) > 0};
 }
 
 int weaker(Cpu* c, uint32_t number) {

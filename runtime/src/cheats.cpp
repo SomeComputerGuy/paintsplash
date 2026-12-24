@@ -82,6 +82,7 @@ b 0x%08X
 void enable(bool on) { g_on = on; }
 void keep_coins(bool on) { g_coins = on; }
 void paint_cards(bool on) { g_cards = on; }
+bool paints_cards() { return cards(); }
 
 void on_swap() {
     using namespace game_state;
