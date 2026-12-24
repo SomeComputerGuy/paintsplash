@@ -93,6 +93,8 @@ const Code kLeaves[] = {
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
     {0x0231C510, "import.paintsplash.Real60Down_0_12"},
     {0x02358530, "import.paintsplash.Real60Looped"},
+    {0x0243BD34, "import.paintsplash.Real60Pressed"},
+    {0x0243BD50, "import.paintsplash.Real60Released"},
 };
 
 struct Rounds {
@@ -249,10 +251,11 @@ b 0x%08X
 }
 
 namespace {
-const release::Data kTimer{0x100B5F30};
+const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC};
 constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
 constexpr uint32_t kLimit = 216;
 constexpr int kLater = 10;
+constexpr uint32_t kPressed = 28, kReleased = 32;
 constexpr uint32_t kLooped = 86;
 constexpr uint8_t kLoopedBefore = 2;
 
@@ -261,6 +264,7 @@ int g_nested = 0;
 uint32_t g_ticks = 0;
 int g_step = 1, g_rounds = 0;
 uint32_t g_picture = 0, g_rise_picture = 0;
+uint32_t g_pressed = 0, g_released = 0, g_pad_picture = 0;
 double g_rise = 0;
 float g_kept[std::size(kSteps)];
 
@@ -351,7 +355,13 @@ void begin(Cpu* c, bool run) {
         g_nested++;
         return ret(c, 1);
     }
-    if (!run) return ret(c, 0);
+    if (!run) {
+        const uint32_t pad = ld32(kPad);
+        g_pressed = ld32(pad + kPressed);
+        g_released = ld32(pad + kReleased);
+        g_pad_picture = g_picture;
+        return ret(c, 0);
+    }
     const uint32_t timer = ld32(kTimer);
     const float k = factor();
     for (size_t i = 0; i < std::size(kSteps); i++) {
@@ -403,6 +413,13 @@ HLE(paintsplash, Real60ScriptStep) {
     }
     c->f[1].ps0 = c->f[1].ps1 = step;
 }
+
+namespace {
+uint32_t before(uint32_t buttons) { return g_inside && g_pad_picture + 1 == g_picture ? buttons : 0; }
+}
+
+HLE(paintsplash, Real60Pressed) { c->r[3] = ld32(c->r[12] + kPressed) | before(g_pressed); }
+HLE(paintsplash, Real60Released) { c->r[3] = ld32(c->r[12] + kReleased) | before(g_released); }
 
 HLE(paintsplash, Real60LoopedOver) {
     const uint32_t at = c->r[31] + kLooped;
