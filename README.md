@@ -344,7 +344,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [x] The handheld's built-in controls
 - [x] Controller setup, offered the first time a controller is used: it asks whether the face buttons work by letter or by position, where that differs, then lets you try them
 - [ ] Changing single controller buttons (in the app, untested)
-- [ ] Easy buttons: Start for the settings, Select for the Wii U's +, D-pad down and up for the Game Menu (in the app, untested)
+- [x] Easy buttons: Start for the settings, Select for the Wii U's +, D-pad down and up for the Game Menu
 - [x] Touch controls
 - [x] Layout editor for the touch controls
 - [x] Keyboard and mouse on a computer; the keys can be changed
