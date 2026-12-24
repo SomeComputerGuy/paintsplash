@@ -25,6 +25,7 @@ static CompileOptions options_for(const std::string& gameDir, const std::string&
     opt.opsBitcode.assign(paintsplash_ops_bc, paintsplash_ops_bc_end);
     opt.outDir = outDir;
     opt.baseKey = code_base_key(opt.rpxPath);
+    opt.partKey = code_part_key();
     if (const char* o = getenv("PAINTSPLASH_RECOMPILE_OPT")) opt.optLevel = atoi(o);
     return opt;
 }
@@ -72,12 +73,12 @@ std::string compile_code(const std::string& gameDir, const std::string& outDir, 
     progress.join();
     objects = res.objects;
     if (err == "cancelled") {
-        LOG("[recomp] cancelled: %zu of %zu modules compiled now in %.1f s with %u jobs, peak memory %ld MB", res.compiled, (size_t)g_compile_total.load(),
+        LOG("[recomp] cancelled: %zu of %zu modules done now in %.1f s with %u jobs, peak memory %ld MB", res.compiled, (size_t)g_compile_total.load(),
             res.seconds, res.jobs, peak.load() / 1024);
         return err;
     }
-    LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now), %zu instructions in %.1f s with %u jobs, peak memory %ld MB; registers in locals: %zu "
-        "functions, %zu kept in the struct (%s)%s%s", ok ? "done" : "FAILED", res.functions, res.modules, res.compiled, res.instructions, res.seconds,
+    LOG("[recomp] %s: %zu functions, %zu modules (%zu compiled now, %zu kept), %zu instructions in %.1f s with %u jobs, peak memory %ld MB; registers in locals: %zu "
+        "functions, %zu kept in the struct (%s)%s%s", ok ? "done" : "FAILED", res.functions, res.modules, res.compiled, res.kept, res.instructions, res.seconds,
         res.jobs, peak.load() / 1024, res.localized, res.localFallback, code_switches().c_str(), ok ? "" : ": ", ok ? "" : err.c_str());
     return ok ? "" : err.empty() ? "failed" : err;
 }

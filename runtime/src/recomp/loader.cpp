@@ -193,6 +193,8 @@ std::string code_base_key(const std::string& rpxPath) {
     return key;
 }
 
+std::string code_part_key() { return std::string("codegen ") + PAINTSPLASH_RECOMP_CODEGEN + "\n" + code_switches() + "\n"; }
+
 std::string code_cache_key(const std::string& rpxPath) {
     std::string key = code_base_key(rpxPath);
     if (key.empty()) return key;

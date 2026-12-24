@@ -1,6 +1,7 @@
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,7 @@ double module_share(const ModuleProgress& p, double seconds);
 
 bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions, const std::string& opsBitcode,
                     const std::string& name, const std::string& cpu, const std::string& features, const std::string& tune, int optLevel,
-                    const std::string& path, EmitStats& st, LocalsStats& ls, ModuleProgress& progress, std::string& err);
+                    const std::string& path, const std::function<bool(const std::string& ir)>& known, EmitStats& st, LocalsStats& ls,
+                    ModuleProgress& progress, std::string& err);
 
 }

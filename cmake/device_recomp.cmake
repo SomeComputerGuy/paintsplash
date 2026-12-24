@@ -16,7 +16,7 @@ elseif(NOT ANDROID)
   string(REPLACE "linux-android30" "${RECOMP_SYSTEM}" RECOMP_OPS_FLAGS "${RECOMP_OPS_FLAGS}")
   string(REPLACE "linux-android30" "${RECOMP_SYSTEM}" RECOMP_VERSION_EXTRA "${RECOMP_VERSION_EXTRA}")
 endif()
-set(PAINTSPLASH_LLVM_COMPONENTS core bitreader passes ${RECOMP_LLVM_TARGET} target mc
+set(PAINTSPLASH_LLVM_COMPONENTS core bitreader bitwriter passes ${RECOMP_LLVM_TARGET} target mc
     orcjit jitlink orcshared orctargetprocess executionengine)
 llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONENTS})
 target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp

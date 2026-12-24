@@ -1,6 +1,8 @@
 #include "codegen.h"
 
 #include <llvm/Analysis/ValueTracking.h>
+#include <llvm/Bitcode/BitcodeReader.h>
+#include <llvm/Bitcode/BitcodeWriter.h>
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Instructions.h>
@@ -168,7 +170,8 @@ double module_share(const ModuleProgress& p, double seconds) {
 
 bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions, const std::string& opsBitcode,
                     const std::string& name, const std::string& cpu, const std::string& features, const std::string& tune, int optLevel,
-                    const std::string& path, EmitStats& st, LocalsStats& ls, ModuleProgress& progress, std::string& err) {
+                    const std::string& path, const std::function<bool(const std::string& ir)>& known, EmitStats& st, LocalsStats& ls,
+                    ModuleProgress& progress, std::string& err) {
     static std::once_flag init;
     std::call_once(init, [] {
         init_target();
@@ -177,14 +180,6 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     const std::string triple = kTargetTriple;
     const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, err);
     if (!target) return false;
-    llvm::LLVMContext ctx;
-    std::string e;
-    auto m = emit_module(ctx, prog, hooks, functions, opsBitcode, name, st, e);
-    if (!m) {
-        err = name + ": " + e;
-        return false;
-    }
-    m->setTargetTriple(triple);
     llvm::TargetOptions to;
     to.AllowFPOpFusion = llvm::FPOpFusion::Strict;
 #ifdef PAINTSPLASH_TARGET_MACOS
@@ -193,18 +188,39 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     std::unique_ptr<llvm::TargetMachine> tm(target->createTargetMachine(
         triple, cpu, features, to, llvm::Reloc::PIC_, std::nullopt,
         optLevel >= 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default));
-    m->setDataLayout(tm->createDataLayout());
-    for (llvm::Function& f : *m) {
-        if (f.isDeclaration()) continue;
-        if (!tune.empty() && tune != "generic") f.addFnAttr("tune-cpu", tune);
-        f.setUWTableKind(llvm::UWTableKind::Async);
+    std::string ir;
+    {
+        llvm::LLVMContext ctx;
+        std::string e;
+        auto m = emit_module(ctx, prog, hooks, functions, opsBitcode, name, st, e);
+        if (!m) {
+            err = name + ": " + e;
+            return false;
+        }
+        m->setTargetTriple(triple);
+        m->setDataLayout(tm->createDataLayout());
+        for (llvm::Function& f : *m) {
+            if (f.isDeclaration()) continue;
+            if (!tune.empty() && tune != "generic") f.addFnAttr("tune-cpu", tune);
+            f.setUWTableKind(llvm::UWTableKind::Async);
+        }
+        std::string verr;
+        llvm::raw_string_ostream vs(verr);
+        if (llvm::verifyModule(*m, &vs)) {
+            err = name + ": invalid IR: " + verr.substr(0, 500);
+            return false;
+        }
+        llvm::raw_string_ostream out(ir);
+        llvm::WriteBitcodeToFile(*m, out, true);
     }
-    std::string verr;
-    llvm::raw_string_ostream vs(verr);
-    if (llvm::verifyModule(*m, &vs)) {
-        err = name + ": invalid IR: " + verr.substr(0, 500);
+    if (known(ir)) return true;
+    llvm::LLVMContext ctx;
+    auto read = llvm::parseBitcodeFile(llvm::MemoryBufferRef(ir, name), ctx);
+    if (!read) {
+        err = name + ": " + llvm::toString(read.takeError());
         return false;
     }
+    std::unique_ptr<llvm::Module> m = std::move(*read);
     llvm::LoopAnalysisManager lam;
     llvm::FunctionAnalysisManager fam;
     llvm::CGSCCAnalysisManager cgam;

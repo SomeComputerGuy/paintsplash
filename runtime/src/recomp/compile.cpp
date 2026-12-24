@@ -33,6 +33,7 @@
 #include <cstring>
 #include <deque>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <thread>
@@ -170,7 +171,54 @@ bool storage_full(const std::string& dir) {
 }
 #endif
 
+std::string sha1_hex(const std::string& s) {
+    uint8_t h[20];
+    disc::sha1((const uint8_t*)s.data(), s.size(), h);
+    char hex[41];
+    for (int k = 0; k < 20; k++) snprintf(hex + 2 * k, 3, "%02x", h[k]);
+    return hex;
+}
+
+std::string read_file(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+std::string object_name(const std::string& from, const std::string& content) {
+    return "m_" + from + "_" + sha1_hex(content).substr(0, 16) + ".o";
+}
+
+constexpr size_t kFromLength = 42, kNameLength = 61;
+
+bool object_whole(const std::string& dir, const std::string& name) {
+    if (name.size() != kNameLength || name.rfind("m_", 0) != 0) return false;
+    const std::string content = read_file(dir + "/" + name);
+    return !content.empty() && object_name(name.substr(2, 40), content) == name;
+}
+
+std::string find_object(const std::string& dir, const std::string& from) {
+    std::string found;
+    if (DIR* d = opendir(dir.c_str())) {
+        while (dirent* e = readdir(d)) {
+            const std::string n = e->d_name;
+            if (n.compare(0, kFromLength, "m_" + from) == 0 && object_whole(dir, n) && (found.empty() || n < found)) found = n;
+        }
+        closedir(d);
+    }
+    return found;
+}
+
+std::map<std::string, std::string> read_parts(const std::string& dir) {
+    std::map<std::string, std::string> parts;
+    std::istringstream in(read_file(dir + "/parts"));
+    for (std::string line; std::getline(in, line);)
+        if (line.size() == 41 + kNameLength && line[40] == ' ') parts[line.substr(0, 40)] = line.substr(41);
+    return parts;
+}
+
 struct ModuleSlot {
+    char object[64] = {};
+    bool kept = false;
     EmitStats st;
     LocalsStats ls;
     ModuleProgress progress;
@@ -255,11 +303,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
                 if (t != 0xFFFFFFFFu && (t < f || t >= end)) put(t), put(isEntry(t));
             }
         }
-        uint8_t h[20];
-        disc::sha1((const uint8_t*)d.data(), d.size(), h);
-        char hex[48] = "m_";
-        for (int k = 0; k < 20; k++) snprintf(hex + 2 + 2 * k, 3, "%02x", h[k]);
-        names[i] = hex;
+        names[i] = sha1_hex(d);
     }
     return true;
 }
@@ -267,12 +311,28 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
 bool Plan::compile(const CompileOptions& opt, size_t i, ModuleSlot& s) const {
     s.progress.share = 0;
     s.progress.generateFrom = 0;
-    std::string path = opt.outDir + "/" + names[i] + ".o", tmp = path + ".part", e;
-    bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, names[i], cpu, features, tune, opt.optLevel, tmp, s.st, s.ls, s.progress, e);
+    s.object[0] = 0;
+    s.kept = false;
+    std::string tmp = opt.outDir + "/" + names[i] + ".part", from, object, e;
+    char name[16];
+    snprintf(name, sizeof name, "part_%08X", modules[i][0]);
+    auto known = [&](const std::string& ir) {
+        from = sha1_hex(opt.partKey + "\ncpu " + cpu + " " + features + " " + tune + " -O" + std::to_string(opt.optLevel) + "\n" + ir);
+        if (!opt.partKey.empty()) object = find_object(opt.outDir, from);
+        return !object.empty();
+    };
+    bool ok = compile_module(prog, hooks, modules[i], opt.opsBitcode, name, cpu, features, tune, opt.optLevel, tmp, known, s.st, s.ls, s.progress, e);
+    if (ok && !object.empty()) {
+        snprintf(s.object, sizeof s.object, "%s", object.c_str());
+        s.kept = true;
+        return true;
+    }
     const int fd = ok ? open(tmp.c_str(), O_RDWR | O_CLOEXEC) : -1;
     ok = ok && fd >= 0 && fsync(fd) == 0;
     if (fd >= 0) close(fd);
-    if (e.empty() && (!ok || llvm::sys::fs::rename(tmp, path))) ok = false, e = "cannot write " + path;
+    if (ok) object = object_name(from, read_file(tmp));
+    if (e.empty() && (!ok || llvm::sys::fs::rename(tmp, opt.outDir + "/" + object))) ok = false, e = "cannot write " + tmp;
+    snprintf(s.object, sizeof s.object, "%s", object.c_str());
     snprintf(s.err, sizeof s.err, "%s", e.c_str());
     return ok;
 }
@@ -300,8 +360,15 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     const auto& names = plan.names;
     llvm::sys::fs::create_directories(opt.outDir);
     std::vector<size_t> todo;
-    for (size_t i = 0; i < modules.size(); i++)
-        if (!llvm::sys::fs::exists(opt.outDir + "/" + names[i] + ".o")) todo.push_back(i);
+    std::vector<std::string> objects(modules.size());
+    const auto parts = read_parts(opt.outDir);
+    for (size_t i = 0; i < modules.size(); i++) {
+        auto part = parts.find(names[i]);
+        if (part != parts.end() && object_whole(opt.outDir, part->second)) objects[i] = part->second;
+        else todo.push_back(i);
+    }
+    std::ofstream list(opt.outDir + "/parts", std::ios::binary | std::ios::app);
+    list << "\n";
     if (opt.modulesTotal) *opt.modulesTotal = todo.size();
     JobRules rules;
     rules.tv = opt.tv;
@@ -348,7 +415,7 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     std::vector<Worker> running;
     std::deque<size_t> queue(todo.begin(), todo.end());
     std::set<size_t> alone;
-    size_t written = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0;
+    size_t written = 0, kept = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0;
     bool failed = false;
     unsigned cap = std::max(1u, jobs), most = 0, calm = 0, pause = 0;
 #ifdef _WIN32
@@ -405,10 +472,12 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 localFallback += s.ls.fallback;
                 instructions += s.st.instructions;
                 unhandled += s.st.unhandled;
-                ++written;
+                ++(s.kept ? kept : written);
+                objects[done.module] = s.object;
+                list << names[done.module] << " " << s.object << "\n" << std::flush;
                 doneWork += works[done.module];
                 if (opt.modulesDone) ++*opt.modulesDone;
-                if (opt.tv && cap < jobs && ++calm >= cap) cap++, calm = 0;
+                if (opt.tv && !s.kept && cap < jobs && ++calm >= cap) cap++, calm = 0;
             } else if (w == done.pid && WIFEXITED(status)) {
                 failed = true;
                 err = s.err[0] ? s.err : "failed";
@@ -475,7 +544,16 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
     res.functions = prog.entries.size();
     res.modules = modules.size();
     res.compiled = written;
-    for (auto& n : names) res.objects.push_back(n + ".o");
+    res.kept = kept;
+    res.objects = objects;
+    list.close();
+    if (!failed) {
+        const std::string path = opt.outDir + "/parts", tmp = path + ".part";
+        std::ofstream all(tmp, std::ios::binary | std::ios::trunc);
+        for (size_t i = 0; i < modules.size(); i++) all << names[i] << " " << objects[i] << "\n";
+        all.close();
+        if (all) (void)llvm::sys::fs::rename(tmp, path);
+    }
     res.instructions = instructions;
     res.unhandled = unhandled;
     res.localized = localized;
@@ -490,7 +568,7 @@ struct ChildResult {
     std::atomic<size_t> done{0}, total{0};
     std::atomic<unsigned> progress{0};
     std::atomic<long> peak{0};
-    size_t functions = 0, modules = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0, compiled = 0;
+    size_t functions = 0, modules = 0, instructions = 0, unhandled = 0, localized = 0, localFallback = 0, compiled = 0, kept = 0;
     unsigned jobs = 0;
     double seconds = 0;
     char err[2048] = {};
@@ -543,7 +621,7 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
         std::string e;
         bool ok = compile_game(o, r, e);
         sh->functions = r.functions, sh->modules = r.modules, sh->instructions = r.instructions, sh->unhandled = r.unhandled;
-        sh->localized = r.localized, sh->localFallback = r.localFallback, sh->compiled = r.compiled, sh->jobs = r.jobs, sh->seconds = r.seconds;
+        sh->localized = r.localized, sh->localFallback = r.localFallback, sh->compiled = r.compiled, sh->kept = r.kept, sh->jobs = r.jobs, sh->seconds = r.seconds;
         snprintf(sh->err, sizeof sh->err, "%s", e.c_str());
         std::string names;
         for (auto& n : r.objects) names += n + "\n";
@@ -582,6 +660,7 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
     res.functions = sh->functions, res.modules = sh->modules, res.instructions = sh->instructions, res.unhandled = sh->unhandled;
     res.localized = sh->localized, res.localFallback = sh->localFallback, res.jobs = sh->jobs ? sh->jobs : opt.jobs;
     res.compiled = killed || !WIFEXITED(status) ? sh->done.load() : sh->compiled;
+    res.kept = sh->kept;
     res.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     bool ok = false;
     if (killed) {

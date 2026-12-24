@@ -181,7 +181,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   endif()
   set(PAINTSPLASH_RECOMP_TARGET aarch64 CACHE STRING "CPU recomp_llvm compiles for: aarch64 or x86_64")
   include(cmake/recomp_inputs.cmake)
-  llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS core bitreader passes ${RECOMP_LLVM_TARGET} target mc)
+  llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS core bitreader bitwriter passes ${RECOMP_LLVM_TARGET} target mc)
   file(WRITE ${CMAKE_BINARY_DIR}/recomp_maps.S
 "    .section .rodata
     .global paintsplash_release_cs_eur, paintsplash_release_cs_eur_end

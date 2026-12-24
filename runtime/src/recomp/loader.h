@@ -10,6 +10,7 @@ namespace recomp {
 
 std::string machine_name();
 std::string code_base_key(const std::string& rpxPath);
+std::string code_part_key();
 std::string code_cache_key(const std::string& rpxPath);
 // true if `dir` holds all code for `key`
 bool code_cache_ready(const std::string& dir, const std::string& key);

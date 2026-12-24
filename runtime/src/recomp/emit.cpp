@@ -617,6 +617,14 @@ std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program&
         f->removeFromParent();
         m->getFunctionList().push_back(f);
     }
+    for (bool more = true; more;) {
+        more = false;
+        auto unused = [](llvm::GlobalValue& v) { return v.use_empty() && (v.isDeclaration() || v.hasLocalLinkage()); };
+        for (llvm::Function& f : llvm::make_early_inc_range(*m))
+            if (unused(f)) f.eraseFromParent(), more = true;
+        for (llvm::GlobalVariable& g : llvm::make_early_inc_range(m->globals()))
+            if (unused(g)) g.eraseFromParent(), more = true;
+    }
     return m;
 }
 

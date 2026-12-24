@@ -15,8 +15,9 @@ struct CompileOptions {
     std::string rpxPath;
     std::string opsBitcode;   // ops.c as LLVM bitcode
     std::string hooksText;    // the hooks*.txt files, concatenated
-    std::string outDir;       // m_<hash>.o are written here (existing ones are kept: the hash names their content)
+    std::string outDir;       // the object files are written here, named by what they were made from and what they hold
     std::string baseKey;      // what the code depends on besides its own instructions (code_base_key, loader.h)
+    std::string partKey;      // what an object depends on besides its LLVM IR and target (code_part_key, loader.h); "": none is kept
     std::string cpu;          // target CPU ("" = the host's, e.g. on the device; "generic" for a PC build)
     size_t moduleSize = 0;    // the most work (work_of, compile.cpp) in a module and object file; 0: kModuleSize
     int optLevel = kDefaultOptLevel;  // LLVM -O2 or -O3
@@ -35,6 +36,7 @@ struct CompileResult {
     size_t localized = 0, localFallback = 0;  // functions with registers in locals, and those kept in the struct
     double seconds = 0;
     size_t compiled = 0;               // modules compiled now (the others were in the cache)
+    size_t kept = 0;                   // modules made again from changed sources with the same result
     unsigned jobs = 0;
     std::vector<std::string> objects;  // the object files of this code, in module order
 };
