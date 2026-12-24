@@ -1,0 +1,472 @@
+#include "real60.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "release.h"
+#include "runtime.h"
+
+namespace real60 {
+namespace {
+struct Code {
+    uint32_t usa;
+    const char* text;
+};
+const Code kSites[] = {
+    {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
+    {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x02333B48, "bla import.paintsplash.Real60Rise"},
+    {0x02126160, "bla import.paintsplash.Real60Add_11_11_13"}, {0x0213080C, "bla import.paintsplash.Real60Down_7_12"},
+    {0x02130948, "bla import.paintsplash.Real60DownTest_11_11"}, {0x02152C74, "bla import.paintsplash.Real60Down_0_12"},
+    {0x02155110, "bla import.paintsplash.Real60DownTest_7_7"}, {0x02159F78, "bla import.paintsplash.Real60Down_0_12"},
+    {0x0215A17C, "bla import.paintsplash.Real60DownTest_9_9"}, {0x0217C74C, "bla import.paintsplash.Real60Add_10_8_30"},
+    {0x0217D590, "bla import.paintsplash.Real60Down_0_6"}, {0x0217D9A8, "bla import.paintsplash.Real60Add_10_8_30"},
+    {0x0217EA24, "bla import.paintsplash.Real60Add_12_9_10"}, {0x0217F0C0, "bla import.paintsplash.Real60DownTest_10_10"},
+    {0x0217F8A8, "bla import.paintsplash.Real60Add_11_13_31"}, {0x0217F8FC, "bla import.paintsplash.Real60Add_3_12_31"},
+    {0x02183D48, "bla import.paintsplash.Real60Up_6_6"}, {0x02184C20, "bla import.paintsplash.Real60Down_9_9"},
+    {0x02184C34, "bla import.paintsplash.Real60Down_8_6"}, {0x02184D30, "bla import.paintsplash.Real60Add_9_0_31"},
+    {0x02196330, "bla import.paintsplash.Real60Add_8_10_13"}, {0x0219BC88, "bla import.paintsplash.Real60Add_13_11_13"},
+    {0x0219D718, "bla import.paintsplash.Real60Add_0_11_8"}, {0x021A4A10, "bla import.paintsplash.Real60Add_7_8_31"},
+    {0x021A4A64, "bla import.paintsplash.Real60Add_13_9_31"}, {0x021A4ABC, "bla import.paintsplash.Real60Add_11_0_31"},
+    {0x021A4B10, "bla import.paintsplash.Real60Add_10_6_31"}, {0x021A4B64, "bla import.paintsplash.Real60Add_10_7_31"},
+    {0x021A4BB8, "bla import.paintsplash.Real60Add_9_8_31"}, {0x021A58B4, "bla import.paintsplash.Real60Down_12_12"},
+    {0x021A8A94, "bla import.paintsplash.Real60Add_8_10_13"}, {0x021BDEC4, "bla import.paintsplash.Real60Add_0_0_24"},
+    {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
+    {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
+    {0x0229E580, "bla import.paintsplash.Real60Add_30_8_9"}, {0x0229E5AC, "bla import.paintsplash.Real60Sub_30_8_11"},
+    {0x022A8248, "bla import.paintsplash.Real60Damp"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
+    {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
+    {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
+    {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7"},
+    {0x0231BE54, "bla import.paintsplash.Real60Down_4_4"}, {0x02326B38, "bla import.paintsplash.Real60Add_13_13_0"},
+    {0x0232A2AC, "bla import.paintsplash.Real60Up_12_12"}, {0x0232B390, "bla import.paintsplash.Real60Up_12_12"},
+    {0x0232E8FC, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232E978, "bla import.paintsplash.Real60Add_13_13_30"},
+    {0x0232E9D8, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232EA00, "bla import.paintsplash.Real60Add_13_13_30"},
+    {0x023310BC, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.Real60Smooth_12_9_0_10"},
+    {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0"},
+    {0x023D88D8, "bla import.paintsplash.Real60Smooth_0_13_29_0"}, {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9"},
+    {0x024036F8, "bla import.paintsplash.Real60Up_0_9"}, {0x02415D28, "bla import.paintsplash.Real60Add_11_10_30"},
+    {0x02415EA8, "bla import.paintsplash.Real60DownTest_6_6"}, {0x02415F40, "bla import.paintsplash.Real60Add_12_11_30"},
+    {0x0241A174, "bla import.paintsplash.Real60Add_11_13_31"}, {0x0241E260, "bla import.paintsplash.Real60Add_8_10_13"},
+    {0x0241FF88, "bla import.paintsplash.Real60Add_8_10_13"}, {0x02422AB4, "bla import.paintsplash.Real60Add_12_0_30"},
+    {0x02424420, "bla import.paintsplash.Real60Add_3_9_31"}, {0x02424480, "bla import.paintsplash.Real60Add_8_11_31"},
+    {0x02424518, "bla import.paintsplash.Real60Add_12_7_31"}, {0x024245B8, "bla import.paintsplash.Real60Add_0_8_31"},
+    {0x02424610, "bla import.paintsplash.Real60Add_13_10_31"}, {0x02424668, "bla import.paintsplash.Real60Add_7_12_31"},
+    {0x024246C0, "bla import.paintsplash.Real60Add_12_7_31"}, {0x02424718, "bla import.paintsplash.Real60Add_3_9_31"},
+    {0x02429D2C, "bla import.paintsplash.Real60Up_11_11"}, {0x0242ABF4, "bla import.paintsplash.Real60Add_3_13_31"},
+    {0x0242C1E4, "bla import.paintsplash.Real60DownTest_8_8"}, {0x02430694, "bla import.paintsplash.Real60Up_5_5"},
+    {0x02430D50, "bla import.paintsplash.Real60Add_10_10_7"}, {0x02430D54, "bla import.paintsplash.Real60Add_6_8_13"},
+    {0x0243EC4C, "bla import.paintsplash.Real60Sub_0_13_0"}, {0x025E41F4, "bla import.paintsplash.Real60Add_12_10_13"},
+    {0x025E9B80, "bla import.paintsplash.Real60Down_8_6"}, {0x025E9DD0, "bla import.paintsplash.Real60DownTest_12_12"},
+    {0x025E9E00, "bla import.paintsplash.Real60DownTest_7_7"}, {0x025FACB0, "bla import.paintsplash.Real60Up_4_4"},
+    {0x025FAEB0, "bla import.paintsplash.Real60Add_13_9_30"}, {0x025FAF08, "bla import.paintsplash.Real60Add_11_10_30"},
+    {0x025FAF60, "bla import.paintsplash.Real60Add_3_11_30"}, {0x025FB38C, "bla import.paintsplash.Real60Add_9_12_29"},
+    {0x025FB7B8, "bla import.paintsplash.Real60Add_8_13_30"}, {0x02602BCC, "bla import.paintsplash.Real60Add_0_8_31"},
+    {0x02602C20, "bla import.paintsplash.Real60Add_8_12_31"}, {0x026048CC, "bla import.paintsplash.Real60DownTest_10_10"},
+    {0x02605900, "bla import.paintsplash.Real60Add_12_0_12"}, {0x026069CC, "bla import.paintsplash.Real60Down_10_5"},
+    {0x02606A1C, "bla import.paintsplash.Real60Add_12_10_0"}, {0x026086CC, "bla import.paintsplash.Real60DownTest_11_11"},
+    {0x0260A3F8, "bla import.paintsplash.Real60Add_10_0_31"}, {0x0260A458, "bla import.paintsplash.Real60Add_11_10_31"},
+    {0x0260A7B8, "bla import.paintsplash.Real60Down_12_9"}, {0x0260AA68, "bla import.paintsplash.Real60Down_6_5"},
+    {0x02611590, "bla import.paintsplash.Real60Add_13_8_12"}, {0x02611964, "bla import.paintsplash.Real60Up_6_6"},
+    {0x02612534, "bla import.paintsplash.Real60Add_12_7_30"}, {0x02614688, "bla import.paintsplash.Real60Add_8_10_13"},
+    {0x0261A048, "bla import.paintsplash.Real60Add_11_7_12"}, {0x0261B82C, "bla import.paintsplash.Real60Add_13_11_10"},
+    {0x026212B8, "bla import.paintsplash.Real60Add_0_12_31"}, {0x02621310, "bla import.paintsplash.Real60Add_3_0_31"},
+    {0x02621444, "bla import.paintsplash.Real60Down_12_9"}, {0x0262162C, "bla import.paintsplash.Real60Add_7_10_31"},
+    {0x02621690, "bla import.paintsplash.Real60Add_8_11_31"}, {0x02624660, "bla import.paintsplash.Real60Add_12_6_31"},
+    {0x026246D8, "bla import.paintsplash.Real60Add_3_7_31"}, {0x026247E0, "bla import.paintsplash.Real60Down_10_10"},
+    {0x02625128, "bla import.paintsplash.Real60Add_8_10_13"}, {0x0262B2D4, "bla import.paintsplash.Real60Add_10_9_28"},
+    {0x0262B32C, "bla import.paintsplash.Real60Add_13_10_28"}, {0x0262B384, "bla import.paintsplash.Real60Add_12_11_28"},
+    {0x0262B5D8, "bla import.paintsplash.Real60Add_3_13_31"}, {0x0262C0B0, "bla import.paintsplash.Real60Add_8_10_13"},
+};
+
+const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Add_6_12_13"}};
+const Code kLeaves[] = {
+    {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
+    {0x0231C510, "import.paintsplash.Real60Down_0_12"},
+};
+
+struct Rounds {
+    uint32_t usa;
+    const char* first;
+    int skipped;
+};
+const Rounds kRounds[] = {
+    {0x02170C84, "stwu r1,-72(r1)", 0},
+    {0x021714AC, "stwu r1,-112(r1)", 0},
+    {0x02175E50, "stwu r1,-408(r1)", 0},
+    {0x0217D604, "stwu r1,-200(r1)", 0},
+    {0x0219001C, "stwu r1,-424(r1)", 1},
+    {0x021A2D5C, "stwu r1,-288(r1)", 0},
+    {0x02314F18, "stwu r1,-344(r1)", 0},
+    {0x02331394, "stwu r1,-104(r1)", 0},
+    {0x02332674, "stwu r1,-576(r1)", 0},
+    {0x02336570, "mflr r0", 0},
+    {0x0260C7E4, "stwu r1,-112(r1)", 1},
+    {0x02611A34, "stwu r1,-176(r1)", 1},
+};
+}
+
+std::string patch() {
+    char line[96];
+    std::string out = R"ASM([Real60Code]
+moduleMatches = 0x7467d6cf, 0xca6b9a52
+.origin = codecave
+_Real60FirstBody:
+mflr r0
+b BODY1
+_Real60First:
+stwu r1, -0x18(r1)
+mflr r0
+stw r0, 0x1C(r1)
+stw r3, 8(r1)
+bl import.paintsplash.Real60ScriptsBegin
+cmpwi r3, 0
+beq _Real60FirstDone
+lwz r3, 8(r1)
+bl _Real60FirstBody
+bl import.paintsplash.Real60ScriptsEnd
+_Real60FirstDone:
+lwz r0, 0x1C(r1)
+mtlr r0
+addi r1, r1, 0x18
+blr
+_Real60LastBody:
+stwu r1, -0x20(r1)
+b BODY2
+_Real60Last:
+stwu r1, -0x18(r1)
+mflr r0
+stw r0, 0x1C(r1)
+stw r3, 8(r1)
+bl import.paintsplash.Real60ScriptsBegin
+cmpwi r3, 0
+beq _Real60LastDone
+lwz r3, 8(r1)
+bl _Real60LastBody
+bl import.paintsplash.Real60ScriptsEnd
+_Real60LastDone:
+lwz r0, 0x1C(r1)
+mtlr r0
+addi r1, r1, 0x18
+blr
+_Real60ScriptStep:
+stwu r1, -0x10(r1)
+mflr r0
+stw r0, 0x14(r1)
+bl import.paintsplash.Real60ScriptStep
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+blr
+)ASM";
+    for (const auto& [name, usa] : {std::pair{"BODY1", 0x0211A5F4u}, {"BODY2", 0x0211A720u}}) {
+        snprintf(line, sizeof line, "0x%08X", release::code(usa));
+        out.replace(out.find(name), 5, line);
+    }
+    int n = 0;
+    for (const Rounds& s : kRounds) {
+        char part[640];
+        snprintf(part, sizeof part, R"ASM(.origin = codecave
+_Real60Body%d:
+%s
+b 0x%08X
+_Real60Rounds%d:
+stwu r1, -0x28(r1)
+mflr r0
+stw r0, 0x2C(r1)
+stw r3, 8(r1)
+stw r4, 0xC(r1)
+stw r5, 0x10(r1)
+stw r6, 0x14(r1)
+stfs f1, 0x18(r1)
+bl import.paintsplash.Real60ScriptsBegin
+cmpwi r3, 0
+li r3, %d
+beq _Real60Skip%d
+lwz r3, 8(r1)
+lwz r4, 0xC(r1)
+lwz r5, 0x10(r1)
+lwz r6, 0x14(r1)
+lfs f1, 0x18(r1)
+bl _Real60Body%d
+stw r3, 8(r1)
+bl import.paintsplash.Real60ScriptsEnd
+lwz r3, 8(r1)
+_Real60Skip%d:
+lwz r0, 0x2C(r1)
+mtlr r0
+addi r1, r1, 0x28
+blr
+0x%08X = b _Real60Rounds%d
+)ASM", n, s.first, release::code(s.usa + 4), n, s.skipped, n, n, n, release::code(s.usa), n);
+        out += part;
+        n++;
+    }
+    for (const Code& s : kLeaves) {
+        char part[320];
+        const bool r0 = strstr(s.text, "_0_");
+        snprintf(part, sizeof part, R"ASM(.origin = codecave
+_Real60Leaf%d:
+stwu r1, -0x10(r1)
+stw r0, 8(r1)
+mflr r0
+stw r0, 0x14(r1)
+bl %s
+%slwz r0, 0x14(r1)
+mtlr r0
+lwz r0, 8(r1)
+addi r1, r1, 0x10
+b 0x%08X
+0x%08X = b _Real60Leaf%d
+)ASM", n, s.text, r0 ? "stw r0, 8(r1)\n" : "", release::code(s.usa + 4), release::code(s.usa), n);
+        out += part;
+        n++;
+    }
+    for (const Code& s : kSites) {
+        const uint32_t at = release::code(s.usa);
+        if (!at) continue;
+        snprintf(line, sizeof line, "0x%08X = %s\n", at, s.text);
+        out += line;
+    }
+    if (release::id() == release::Id::CS_EUR)
+        for (const Code& s : kSitesEur) {
+            snprintf(line, sizeof line, "0x%08X = %s\n", s.usa, s.text);
+            out += line;
+        }
+    return out;
+}
+
+namespace {
+const release::Data kTimer{0x100B5F30};
+constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
+constexpr uint32_t kLimit = 216;
+constexpr int kLater = 10;
+
+bool g_on = false, g_inside = false;
+int g_nested = 0;
+uint32_t g_ticks = 0;
+int g_step = 1, g_rounds = 0;
+uint32_t g_picture = 0, g_rise_picture = 0;
+double g_rise = 0;
+float g_kept[std::size(kSteps)];
+
+float each() { return !g_on || g_inside ? 1.0f : g_step / 2.0f; }
+uint32_t countUp(Cpu*, uint32_t v) { return v + (each() == 1.0f || g_rounds ? 1 : 0); }
+uint32_t countDown(Cpu*, uint32_t v) { return v - (each() == 1.0f || g_rounds ? 1 : 0); }
+uint32_t countDownTest(Cpu* c, uint32_t v) {
+    v = countDown(c, v);
+    cr0_rc(c, v);
+    return v;
+}
+double part(double share) {
+    const float n = each();
+    return n == 1.0f ? share : 1 - std::pow(1 - share, n);
+}
+float factor() { return 2.0f * std::max(g_rounds, 1) / g_step; }
+}
+
+bool Pace::step(float ticks, int counted) {
+    constexpr float kLateTicks = 1.11f, kWait = 180, kLongest = 900, kHeld = 600;
+    constexpr float kLongPicture = 4, kFades = 1 / 60.0f, kLate = 0.5f, kLost = 3;
+    constexpr int kRow = 3;
+    if (slow_) {
+        rest_ += ticks;
+        if (rest_ >= wait_) slow_ = false, held_ = lost_ = 0, late_ = 0;
+        return slow_;
+    }
+    held_ += ticks;
+    if (ticks > kLongPicture) return false;
+    late_ = ticks > kLateTicks ? late_ + 1 : 0;
+    lost_ = std::max(0.0f, lost_ * (1 - kFades) + std::max(ticks - counted, ticks > kLateTicks ? kLate : -1.0f));
+    if (late_ < kRow && lost_ < kLost) return false;
+    wait_ = held_ < kHeld && wait_ ? std::min(2 * wait_, kLongest) : kWait;
+    rest_ = 0;
+    return slow_ = true;
+}
+
+HLE(paintsplash, Real60Step) {
+    int step = (int)c->f[12].ps0;
+    g_on = on();
+    static Pace pace;
+    if (g_on) {
+        step = std::max(step, 1);
+        const bool now = pace.step((float)c->f[12].ps0 - 0.1f, step);
+        if (slow.exchange(now, std::memory_order_relaxed) != now) LOG("[real60] %s", now ? "60 not held, 30 for now" : "60 again");
+    } else {
+        pace = {};
+        slow = false;
+    }
+    const int limit = (int)ld32(c->r[29] + kLimit);
+    g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
+    g_rounds = (int)((g_ticks + g_step) / 2 - g_ticks / 2);
+    g_ticks += g_step;
+    g_picture++;
+    const uint64_t bits = 0xFFF8000000000000ull | (uint32_t)step;
+    memcpy(&c->f[12].ps0, &bits, sizeof bits);
+}
+
+HLE(paintsplash, Real60ScriptsBegin) {
+    if (!g_on) return ret(c, 1);
+    if (g_inside) {
+        g_nested++;
+        return ret(c, 1);
+    }
+    if (!g_rounds) return ret(c, 0);
+    const uint32_t timer = ld32(kTimer);
+    const float k = factor();
+    for (size_t i = 0; i < std::size(kSteps); i++) {
+        g_kept[i] = ldf32(timer + kSteps[i]);
+        stf32(timer + kSteps[i], g_kept[i] * k);
+    }
+    g_inside = true;
+    ret(c, 1);
+}
+
+HLE(paintsplash, Real60ScriptsEnd) {
+    if (!g_inside) return;
+    if (g_nested) {
+        g_nested--;
+        return;
+    }
+    g_inside = false;
+    const uint32_t timer = ld32(kTimer);
+    const float k = factor();
+    for (size_t i = 0; i < std::size(kSteps); i++) {
+        const float now = ldf32(timer + kSteps[i]);
+        stf32(timer + kSteps[i], now == g_kept[i] * k ? g_kept[i] : now / k);
+    }
+}
+
+HLE(paintsplash, Real60ScriptStep) {
+    const uint32_t own = ld32(arg(c, 0) + 100);
+    float step = ldf32(own ? own + 16 : ld32(kTimer) + 88);
+    if (g_on && !g_inside) {
+        step *= factor();
+    }
+    c->f[1].ps0 = c->f[1].ps1 = step;
+}
+
+HLE(paintsplash, Real60Damp) { c->f[31].ps0 = c->f[31].ps1 = (float)(c->f[31].ps0 * (1 - part(1 - c->f[0].ps0))); }
+
+HLE(paintsplash, Real60Rise) {
+    const double rise = c->f[30].ps0 - c->f[1].ps0, speed = c->f[31].ps0;
+    double seen = rise;
+    if (g_on && g_step == 1) {
+        if (!g_rounds) {
+            g_rise = rise;
+            g_rise_picture = g_picture;
+            seen = speed;
+        } else {
+            seen += g_rise_picture + 1 == g_picture ? g_rise : speed;
+        }
+    }
+    c->f[12].ps0 = c->f[12].ps1 = (float)seen;
+}
+
+#define REAL60_ADD(to, now, one)                                                              \
+    HLE(paintsplash, Real60Add_##to##_##now##_##one) {                                        \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 * each());        \
+    }
+#define REAL60_SUB(to, now, one)                                                              \
+    HLE(paintsplash, Real60Sub_##to##_##now##_##one) {                                        \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 - c->f[one].ps0 * each());        \
+    }
+#define REAL60_COUNT(kind, to, now)                                                           \
+    HLE(paintsplash, Real60##kind##_##to##_##now) { c->r[to] = count##kind(c, c->r[now]); }
+#define REAL60_SMOOTH(to, gap, share, now)                                                    \
+    HLE(paintsplash, Real60Smooth_##to##_##gap##_##share##_##now) {                           \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[gap].ps0 * part(c->f[share].ps0) + c->f[now].ps0); \
+    }
+REAL60_ADD(0, 0, 24)
+REAL60_ADD(0, 8, 31)
+REAL60_ADD(0, 11, 8)
+REAL60_ADD(0, 12, 31)
+REAL60_ADD(3, 0, 31)
+REAL60_ADD(3, 7, 31)
+REAL60_ADD(3, 9, 31)
+REAL60_ADD(3, 11, 30)
+REAL60_ADD(3, 12, 31)
+REAL60_ADD(3, 13, 31)
+REAL60_ADD(6, 8, 13)
+REAL60_ADD(6, 12, 13)
+REAL60_ADD(7, 8, 31)
+REAL60_ADD(7, 10, 31)
+REAL60_ADD(7, 12, 31)
+REAL60_ADD(8, 10, 13)
+REAL60_ADD(8, 11, 31)
+REAL60_ADD(8, 12, 31)
+REAL60_ADD(8, 13, 30)
+REAL60_ADD(9, 0, 31)
+REAL60_ADD(9, 8, 31)
+REAL60_ADD(9, 12, 29)
+REAL60_ADD(10, 0, 31)
+REAL60_ADD(10, 6, 31)
+REAL60_ADD(10, 7, 31)
+REAL60_ADD(10, 8, 30)
+REAL60_ADD(10, 9, 28)
+REAL60_ADD(10, 10, 7)
+REAL60_ADD(11, 0, 31)
+REAL60_ADD(11, 7, 12)
+REAL60_ADD(11, 10, 30)
+REAL60_ADD(11, 10, 31)
+REAL60_ADD(11, 11, 13)
+REAL60_ADD(11, 13, 31)
+REAL60_ADD(12, 0, 12)
+REAL60_ADD(12, 0, 30)
+REAL60_ADD(12, 6, 31)
+REAL60_ADD(12, 7, 30)
+REAL60_ADD(12, 7, 31)
+REAL60_ADD(12, 9, 10)
+REAL60_ADD(12, 10, 0)
+REAL60_ADD(12, 10, 13)
+REAL60_ADD(12, 11, 28)
+REAL60_ADD(12, 11, 30)
+REAL60_ADD(13, 8, 12)
+REAL60_ADD(13, 9, 30)
+REAL60_ADD(13, 9, 31)
+REAL60_ADD(13, 10, 28)
+REAL60_ADD(13, 10, 31)
+REAL60_ADD(13, 11, 10)
+REAL60_ADD(13, 11, 13)
+REAL60_ADD(13, 13, 0)
+REAL60_ADD(13, 13, 30)
+REAL60_ADD(30, 8, 9)
+REAL60_SUB(0, 13, 0)
+REAL60_SUB(30, 8, 11)
+REAL60_SMOOTH(0, 13, 29, 0)
+REAL60_SMOOTH(1, 12, 30, 9)
+REAL60_SMOOTH(7, 0, 13, 7)
+REAL60_SMOOTH(9, 8, 31, 0)
+REAL60_SMOOTH(10, 6, 31, 9)
+REAL60_SMOOTH(10, 13, 30, 10)
+REAL60_SMOOTH(11, 10, 8, 11)
+REAL60_SMOOTH(12, 9, 0, 10)
+REAL60_SMOOTH(13, 12, 8, 13)
+REAL60_COUNT(Down, 0, 6)
+REAL60_COUNT(Down, 0, 12)
+REAL60_COUNT(Down, 4, 4)
+REAL60_COUNT(Down, 6, 5)
+REAL60_COUNT(Down, 7, 12)
+REAL60_COUNT(Down, 8, 6)
+REAL60_COUNT(Down, 9, 9)
+REAL60_COUNT(Down, 10, 5)
+REAL60_COUNT(Down, 10, 10)
+REAL60_COUNT(Down, 12, 9)
+REAL60_COUNT(Down, 12, 12)
+REAL60_COUNT(DownTest, 6, 6)
+REAL60_COUNT(DownTest, 7, 7)
+REAL60_COUNT(DownTest, 8, 8)
+REAL60_COUNT(DownTest, 9, 9)
+REAL60_COUNT(DownTest, 10, 10)
+REAL60_COUNT(DownTest, 11, 11)
+REAL60_COUNT(DownTest, 12, 12)
+REAL60_COUNT(Up, 0, 9)
+REAL60_COUNT(Up, 4, 4)
+REAL60_COUNT(Up, 5, 5)
+REAL60_COUNT(Up, 6, 6)
+REAL60_COUNT(Up, 10, 10)
+REAL60_COUNT(Up, 11, 11)
+REAL60_COUNT(Up, 12, 12)
+}

@@ -26,6 +26,7 @@
 #include "drc_turn.h"
 #include "game_menu.h"
 #include "gameid.h"
+#include "real60.h"
 #include "recomp/program.h"
 #include "runtime.h"
 #include "paintsplash/gpack.h"
@@ -586,6 +587,7 @@ void init(const std::string& gameDir) {
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
+    builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second");
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");

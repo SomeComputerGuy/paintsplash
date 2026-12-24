@@ -31,6 +31,7 @@
 #include "../title_view.h"
 #include "../game_state.h"
 #include "../one_picture.h"
+#include "../real60.h"
 #include "../scene_camera.h"
 #include "../savestate.h"
 #include "../settings_button.h"
@@ -659,7 +660,7 @@ static bool uncapped() {
 }  // namespace gx2
 
 static uint64_t flip_due() {
-    return g_last_flip_vsync + g_swap_interval;
+    return g_last_flip_vsync + (real60::full() ? std::max<uint32>(g_swap_interval / 2, 1) : g_swap_interval);
 }
 
 static void update_flips() {  // g_flip_mutex held
