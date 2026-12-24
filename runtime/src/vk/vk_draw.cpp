@@ -3697,11 +3697,9 @@ std::string cache_path() {
 }
 
 // registers saved with a shader: everything except ALU constants and unused space
-bool cache_saves_reg(uint32_t r) {
-    return (r >= 0x2000 && r < 0x4000) || (r >= 0xA000 && r < 0xC000) || (r >= 0xE000 && r < 0x10000);
-}
+constexpr std::pair<uint32_t, uint32_t> kSavedRegs[] = {{0x2000, 0x4000}, {0xA000, 0xC000}, {0xE000, 0x10000}};
 
-void cache_write(uint32_t type, const std::vector<uint8_t>& raw) {
+void cache_write_now(uint32_t type, const std::vector<uint8_t>& raw) {
     uLongf csize = compressBound(raw.size());
     std::vector<uint8_t> comp(csize);
     if (compress2(comp.data(), &csize, raw.data(), raw.size(), 6) != Z_OK) return;
@@ -3714,6 +3712,50 @@ void cache_write(uint32_t type, const std::vector<uint8_t>& raw) {
     }
     g_cache_dirty = true;
 }
+
+class CacheWriter {
+public:
+    void push(uint32_t type, std::vector<uint8_t> raw) {
+        std::lock_guard<std::mutex> lk(m_);
+        if (!started_) {
+            started_ = true;
+            std::thread([this] { run(); }).detach();
+        }
+        jobs_.push_back({type, std::move(raw)});
+        work_.notify_one();
+    }
+    void finish() {
+        std::unique_lock<std::mutex> lk(m_);
+        idle_.wait_for(lk, std::chrono::seconds(2), [&] { return jobs_.empty() && !writing_; });
+    }
+
+private:
+    void run() {
+        platform::set_thread_name("shader records");
+        platform::LowPriority low;
+        std::unique_lock<std::mutex> lk(m_);
+        for (;;) {
+            work_.wait(lk, [&] { return !jobs_.empty(); });
+            auto job = std::move(jobs_.front());
+            jobs_.pop_front();
+            writing_ = true;
+            lk.unlock();
+            cache_write_now(job.first, job.second);
+            lk.lock();
+            writing_ = false;
+            if (jobs_.empty()) idle_.notify_all();
+        }
+    }
+    std::mutex m_;
+    std::condition_variable work_, idle_;
+    std::deque<std::pair<uint32_t, std::vector<uint8_t>>> jobs_;
+    bool started_ = false, writing_ = false;
+};
+CacheWriter& cache_writer() {
+    static CacheWriter* writer = new CacheWriter();
+    return *writer;
+}
+void cache_write(uint32_t type, std::vector<uint8_t> raw) { cache_writer().push(type, std::move(raw)); }
 
 template <class T> void put(std::vector<uint8_t>& v, const T& x) {
     const uint8_t* p = (const uint8_t*)&x;
@@ -3742,6 +3784,7 @@ void compile_journal_open_early() {
 }
 
 void shader_cache_flush() {
+    cache_writer().finish();
     std::lock_guard lk(g_cache_write_m);
     if (!g_cache_dirty.load()) return;
     if (g_cache_out && fflush(g_cache_out) == 0) {
@@ -3759,17 +3802,18 @@ static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink&
     put(v, (uint32_t)vertex);
     put(v, size);
     put(v, fsSize);
-    uint32_t n = 0;
-    for (uint32_t r = 0; r < 0x10000; r++)
-        if (regs[r] && cache_saves_reg(r)) n++;
-    put(v, n);
+    std::vector<uint32_t> saved;
+    saved.reserve(4096);
+    for (auto [first, end] : kSavedRegs)
+        for (uint32_t r = first; r < end; r++)
+            if (regs[r]) { saved.push_back(r); saved.push_back(regs[r]); }
+    put(v, (uint32_t)(saved.size() / 2));
     v.insert(v.end(), mem::ptr(addr), mem::ptr(addr) + size);
     if (fsSize) v.insert(v.end(), mem::ptr(fsAddr), mem::ptr(fsAddr) + fsSize);
-    for (uint32_t r = 0; r < 0x10000; r++)
-        if (regs[r] && cache_saves_reg(r)) { put(v, r); put(v, regs[r]); }
+    v.insert(v.end(), (const uint8_t*)saved.data(), (const uint8_t*)(saved.data() + saved.size()));
     bool linked = !vertex && link.unfed;
     if (linked) put(v, link.vsMask);
-    cache_write(linked ? kRecShaderLinked : kRecShader, v);
+    cache_write(linked ? kRecShaderLinked : kRecShader, std::move(v));
 }
 
 static PipelineRecipe make_recipe(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st) {
@@ -3787,7 +3831,7 @@ static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, 
     if (hud_cov_slot(st)) return;  // made from the module at draw time (coverage_module), never replayed
     std::vector<uint8_t> v;
     put(v, make_recipe(regs, vs, ps, fsKey, st));
-    cache_write(kRecPipelineVk, v);
+    cache_write(kRecPipelineVk, std::move(v));
 }
 
 static uint64_t recipe_hash(const PipelineRecipe& r) {
