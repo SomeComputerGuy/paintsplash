@@ -18,6 +18,8 @@ struct Code {
 };
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
+    {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
+    {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x02333B48, "bla import.paintsplash.Real60Rise"},
     {0x02126160, "bla import.paintsplash.Real60Add_11_11_13"}, {0x0213080C, "bla import.paintsplash.Real60Down_7_12"},
     {0x02130948, "bla import.paintsplash.Real60DownTest_11_11"}, {0x02152C74, "bla import.paintsplash.Real60Down_0_12"},
@@ -558,4 +560,5 @@ REAL60_COUNT(Up, 6, 6)
 REAL60_COUNT(Up, 10, 10)
 REAL60_COUNT(Up, 11, 11)
 REAL60_COUNT(Up, 12, 12)
+REAL60_COUNT(Up, 0, 12)
 }
