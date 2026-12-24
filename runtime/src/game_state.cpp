@@ -59,12 +59,15 @@ std::array<float, 2> piece_end(uint32_t piece, bool from) {
 
 float pixels(std::array<float, 2> a, std::array<float, 2> b) { return std::hypot((a[0] - b[0]) * 1280, (a[1] - b[1]) * 720); }
 
-uint32_t course_at(float x, float y) {
-    if (const uint32_t course = follow(follow(cut_step()) + kCourse); ok(course)) return course;
+uint32_t course_waiting() {
+    const uint32_t step = cut_step();
+    if (!step) return 0;
+    if (const uint32_t course = follow(follow(step) + kCourse); ok(course)) return course;
+    const std::array<float, 2> at{(float)ldf32(step + 0xC2C) / 1280, (float)ldf32(step + 0xC30) / 720};
     uint32_t course = follow(follow(follow(ld32(kCutouts) + kCourses)));
     for (int n = 0; ok(course) && n < 32; course = ld32(course + 4), n++) {
         const uint32_t first = follow(ld32(course + 0x1C));
-        if (ld8(course + 0xC) && ok(first) && pixels(piece_end(first, true), {x, y}) < kStartsHere) return course;
+        if (ld8(course + 0xC) && ok(first) && pixels(piece_end(first, true), at) < kStartsHere) return course;
     }
     return 0;
 }
@@ -137,7 +140,7 @@ bool cut_start(float& x, float& y) {
 std::vector<float> cut_line(bool back) {
     std::vector<float> line(2);
     if (!cut_start(line[0], line[1])) return {};
-    const uint32_t course = course_at(line[0], line[1]);
+    const uint32_t course = course_waiting();
     if (!course) return {};
     const uint32_t first = follow(ld32(course + 0x1C)), last = follow(ld32(course + 0x20));
     if (!ok(first) || !ok(last)) return {};
