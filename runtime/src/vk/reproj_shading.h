@@ -48,7 +48,8 @@ moving::Spot spot_at(const std::array<moving::Spot, 3>& s, float time) {
     const float t = std::abs(time);
     for (int i = 0; i < 3; i++) {
         r.middle[i] = between(a.middle[i], b.middle[i], t);
-        for (int k = 0; k < 4; k++) r.at[i][k] = between(a.at[i][k], b.at[i][k], t);
+        const float turned = std::inner_product(a.at[i], a.at[i] + 3, b.at[i], 0.0f) < 0 ? -1.0f : 1.0f;
+        for (int k = 0; k < 4; k++) r.at[i][k] = between(a.at[i][k], turned * b.at[i][k], t);
     }
     r.open = between(a.open, b.open, t), r.up = between(a.up, b.up, t);
     return r;
