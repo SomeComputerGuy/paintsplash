@@ -582,6 +582,7 @@ bool Places::take(Job& job) {
 Result Places::run(const Job& job, Copy& copy) {
     if (!job.copy) return make(job.kind, job.to) && set(job.kind, job.to) ? Result::Done : Result::NotWritten;
     std::error_code e;
+    if (job.kind == Kind::Game && fs::is_directory(fs::symlink_status(job.to, e))) fs::remove(job.to, e);
     if (job.kind == Kind::Game && fs::exists(job.to, e)) return Result::NotWritten;
     const fs::path from = at(job.kind);
     const std::string kind = name(job.kind), to = job.to.generic_string();
