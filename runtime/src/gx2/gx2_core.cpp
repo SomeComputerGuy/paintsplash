@@ -664,9 +664,9 @@ static bool uncapped() {
 }
 }  // namespace gx2
 
-static uint64_t flip_due() {
-    return g_last_flip_vsync + (real60::full() ? std::max<uint32>(g_swap_interval / 2, 1) : g_swap_interval);
-}
+static uint32 picture_vsyncs() { return real60::on() ? std::max<uint32>(g_swap_interval / 2, 1) : g_swap_interval; }
+
+static uint64_t flip_due() { return g_last_flip_vsync + picture_vsyncs(); }
 
 static void update_flips() {  // g_flip_mutex held
     uint64_t now = vsync_index();
@@ -1108,7 +1108,7 @@ HLE(gx2, GX2WaitForVsync) {
     static vsync_pacing::CatchUp catch_up;
     if (g_swap_count != paced_swap) {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
-        if (catch_up.after_swap(vsync_index() >= paced_tick + g_swap_interval, g_scan_waited.exchange(0), kVsyncPeriod.count())) {
+        if (catch_up.after_swap(vsync_index() >= paced_tick + picture_vsyncs(), g_scan_waited.exchange(0), kVsyncPeriod.count())) {
             update_flips();
             return;
         }

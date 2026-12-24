@@ -27,7 +27,7 @@
     <string name="fps_native">Native %1$d</string>
     <string name="fps_builtin">Geïnterpoleerd %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend. Als Native 60 niet wordt gehaald, gaat het terug naar 30</string>
+    <string name="opt_interp_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_bloom">Bloomsterkte</string>
@@ -292,7 +292,6 @@
     <string name="state_not_saved">%1$s: niet opgeslagen, het spel was bezig. Probeer het zo opnieuw.</string>
     <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
     <string name="game_not_saved">Je spel is niet opgeslagen. Controleer de vrije ruimte en sla opnieuw op.</string>
-    <string name="native_60_failed">Dit apparaat haalt Native 60 hier niet. Het spel draait weer op 30. Een lagere resolutie kan helpen.</string>
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

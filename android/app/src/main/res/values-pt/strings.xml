@@ -27,7 +27,7 @@
     <string name="fps_native">Nativo %1$d</string>
     <string name="fps_builtin">Interpolado %1$d (%2$dx %3$d)</string>
     <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
-    <string name="opt_interp_hint">Nativo: o jogo desenha cada fotograma. Interpolado e Lossless (o teu Lossless.dll): são calculados fotogramas intermédios. Se Nativo 60 não for mantido, volta a 30</string>
+    <string name="opt_interp_hint">Nativo: o jogo desenha cada fotograma. Interpolado e Lossless (o teu Lossless.dll): são calculados fotogramas intermédios</string>
     <string name="opt_aniso">Texturas inclinadas mais nítidas</string>
     <string name="opt_aniso_hint">Chão e paredes ficam nítidos vistos de lado</string>
     <string name="opt_bloom">Força do bloom</string>
@@ -292,7 +292,6 @@
     <string name="state_not_saved">%1$s: não guardado, o jogo estava ocupado. Tenta de novo daqui a pouco.</string>
     <string name="state_not_written">%1$s: não guardado. Há espaço livre suficiente?</string>
     <string name="game_not_saved">O jogo não foi guardado. Verifica o espaço livre e guarda de novo.</string>
-    <string name="native_60_failed">Este dispositivo não mantém Nativo 60 aqui. O jogo voltou a 30. Uma resolução mais baixa pode ajudar.</string>
     <string name="state_not_loaded">%1$s: não foi possível carregar</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

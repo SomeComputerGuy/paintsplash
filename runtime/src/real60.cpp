@@ -283,26 +283,6 @@ double part(double share) {
 float factor() { return 2.0f * std::max(g_rounds, 1) / g_step; }
 }
 
-bool Pace::step(float ticks, int counted) {
-    constexpr float kLateTicks = 1.11f, kWait = 180, kLongest = 900, kHeld = 600;
-    constexpr float kLongPicture = 4, kFades = 1 / 60.0f, kLate = 0.5f, kLost = 3;
-    constexpr int kRow = 3;
-    if (ticks > kLongPicture) return slow_;
-    if (slow_) {
-        rest_ += ticks;
-        if (rest_ >= wait_) slow_ = false, held_ = lost_ = 0, late_ = 0;
-        return slow_;
-    }
-    held_ += ticks;
-    late_ = ticks > kLateTicks ? late_ + 1 : 0;
-    lost_ = std::max(0.0f, lost_ * (1 - kFades) + std::max(ticks - counted, ticks > kLateTicks ? kLate : -1.0f));
-    if (late_ < kRow && lost_ < kLost) return false;
-    wait_ = held_ < kHeld && wait_ ? std::min(2 * wait_, kLongest) : kWait;
-    short_ = held_ < kHeld ? short_ + 1 : 0;
-    rest_ = 0;
-    return slow_ = true;
-}
-
 int whole_steps(float ticks, int limit) {
     static float rest = 0;
     constexpr float kSteady = 0.15f, kForget = 0.98f;
@@ -321,27 +301,8 @@ int whole_steps(float ticks, int limit) {
 }
 
 HLE(paintsplash, Real60Step) {
-    int step = (int)c->f[12].ps0;
-    const int limit = (int)ld32(c->r[29] + kLimit);
+    const int limit = (int)ld32(c->r[29] + kLimit), step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
-    static Pace pace;
-    if (g_on) {
-        step = std::max(step, 1);
-        const bool now = pace.step((float)c->f[12].ps0 - 0.1f, step);
-        if (now) step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
-        if (slow.exchange(now, std::memory_order_relaxed) != now) {
-            LOG("[real60] %s", now ? "60 not held, 30 for now" : "60 again");
-            if (now && pace.given_up()) {
-                LOG("[real60] 60 given up");
-                set(false);
-                failed = true;
-            }
-        }
-    } else {
-        pace = {};
-        slow = false;
-        step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
-    }
     g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
     g_rounds = (int)((g_ticks + g_step) / 2 - g_ticks / 2);
     g_ticks += g_step;

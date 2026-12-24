@@ -12,11 +12,9 @@
 #include <thread>
 
 #include "../android/jni_bridge.h"
-#include "../real60.h"
 #include "../ui/font.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
-#include "lossless.h"
 #include "rows.h"
 #include "sdl_painter.h"
 
@@ -27,7 +25,7 @@ namespace fs = std::filesystem;
 using namespace menu;
 
 enum Item { kFps = 1, kFrame = 2, kCpu = 4, kGpu = 8, kCpuHeat = 16, kGpuHeat = 32, kSettings = 128, kAll = 255 };
-constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kNotice = 1 / 36.0f, kFiguresAt = 0.01f, kHintAt = 0.12f;
+constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kFiguresAt = 0.01f, kHintAt = 0.12f;
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
 constexpr Uint64 kEvery = 1000, kGameFirst = 400;
 #ifdef __APPLE__
@@ -93,8 +91,7 @@ private:
 };
 
 Bubble g_figures, g_hint;
-Uint64 g_from = 0, g_next = 0, g_failed_until = 0;
-constexpr Uint64 kFailed = 8000;
+Uint64 g_from = 0, g_next = 0;
 float g_frames = -1, g_since = 0;
 
 float number(const fs::path& file) {
@@ -243,13 +240,7 @@ void tick(SDL_Window* game) {
         g_next = g_from + 2 * kEvery;
     }
     if (now < g_from) return;
-    if (real60::failed.exchange(false)) {
-        const int rate = options::number("frame_rate", 0) % lossless::kNative;
-        options::set("frame_rate", rate == 2 && windows::refresh_rate() * 1.1f >= 120 ? 4 : rate);
-        g_failed_until = now + kFailed;
-    }
     if (g_listening) g_hint.show(game, text("mic_hold"), kHint, kHintAt);
-    else if (now < g_failed_until) g_hint.show(game, text("native_60_failed"), kNotice, kHintAt);
     else g_hint.hide();
     if (!options::number("perf_hud", 0)) return g_figures.hide();
     if (now < g_next) return;
