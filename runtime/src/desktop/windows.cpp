@@ -421,12 +421,17 @@ void try_out() {
         gfx::set_page(nullptr);
         take_back();
     });
+    const auto speed = [](const char* window) {
+        const uint64_t before = gfx::frames_finished(), began = SDL_GetTicksNS();
+        SDL_Delay(4000);
+        const uint64_t frames = gfx::frames_finished() - before;
+        LOG("[selftest] %s: covered %d, %.1f frames a second", window, (int)g_game.covered.load(), frames * 1e9 / (SDL_GetTicksNS() - began));
+    };
     SDL_Delay(1000);
+    speed("visible");
     on_main([](void*) { SDL_MinimizeWindow(g_game.sdl); });
     SDL_Delay(2000);
-    const uint64_t before = gfx::frames_finished();
-    SDL_Delay(4000);
-    LOG("[selftest] minimised %d, %d frames in 4 seconds", (int)g_game.covered.load(), (int)(gfx::frames_finished() - before));
+    speed("minimised");
     on_main([](void*) { SDL_RestoreWindow(g_game.sdl); });
 }
 #endif

@@ -119,8 +119,13 @@ def drawing(run, home):
     if MAC:
         m = run.wait(r"\[selftest\] settings (\d+)x(\d+) in a window of (\d+)x(\d+)", 30)
         ok &= check("the settings fill the window", bool(m) and int(m[1]) > 1 and m.groups()[:2] == m.groups()[2:], m[0] if m else "silent")
-        m = run.wait(r"\[selftest\] minimised (\d), (\d+) frames in 4 seconds", 60)
-        ok &= check("the game keeps its speed while minimised", bool(m) and m[1] == "1" and int(m[2]) >= 60, m[0] if m else "silent")
+        speed = {}
+        for window, covered in (("visible", "0"), ("minimised", "1")):
+            m = run.wait(r"\[selftest\] %s: covered (\d), ([\d.]+) frames a second" % window, 60)
+            speed[window] = float(m[2]) if m and m[1] == covered else 0
+            print(m[0] if m else window + ": silent", flush=True)
+        ok &= check("the visible game runs", speed["visible"] >= 5)
+        ok &= check("the game keeps its speed while minimised", speed["minimised"] >= max(0.8 * speed["visible"], 4))
     print("".join(l + "\n" for l in run.text().splitlines() if re.search(r"\[selftest\] frame|\[vk\] (device: |.*swapchain|the window)|\[window\]|\[mvk", l)), end="")
     if not ok:
         run.show()
