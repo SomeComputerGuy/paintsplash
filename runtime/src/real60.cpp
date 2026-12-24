@@ -61,6 +61,7 @@ const Code kSites[] = {
     {0x02430D50, "bla import.paintsplash.Real60Add_10_10_7"}, {0x02430D54, "bla import.paintsplash.Real60Add_6_8_13"},
     {0x0243EC4C, "bla import.paintsplash.Real60Sub_0_13_0"}, {0x025E41F4, "bla import.paintsplash.Real60Add_12_10_13"},
     {0x025E9B80, "bla import.paintsplash.Real60Down_8_6"}, {0x025E9DD0, "bla import.paintsplash.Real60DownTest_12_12"},
+    {0x025E96A8, "bla import.paintsplash.Real60Letters"}, {0x025E9AB8, "bla import.paintsplash.Real60Add_11_11_0"},
     {0x025E9E00, "bla import.paintsplash.Real60DownTest_7_7"}, {0x025FACB0, "bla import.paintsplash.Real60Up_4_4"},
     {0x025FAEB0, "bla import.paintsplash.Real60Add_13_9_30"}, {0x025FAF08, "bla import.paintsplash.Real60Add_11_10_30"},
     {0x025FAF60, "bla import.paintsplash.Real60Add_3_11_30"}, {0x025FB38C, "bla import.paintsplash.Real60Add_9_12_29"},
@@ -391,6 +392,12 @@ HLE(paintsplash, Real60Rise) {
     c->f[12].ps0 = c->f[12].ps1 = (float)seen;
 }
 
+HLE(paintsplash, Real60Letters) {
+    constexpr uint32_t kWaits = 0, kWrites = 2;
+    const uint32_t doing = c->r[12];
+    c->r[12] = (doing == kWrites && each() != 1.0f && !g_rounds ? kWaits : doing) << 2;
+}
+
 #define REAL60_ADD(to, now, one)                                                              \
     HLE(paintsplash, Real60Add_##to##_##now##_##one) {                                        \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 * each());        \
@@ -441,6 +448,7 @@ REAL60_ADD(11, 0, 31)
 REAL60_ADD(11, 7, 12)
 REAL60_ADD(11, 10, 30)
 REAL60_ADD(11, 10, 31)
+REAL60_ADD(11, 11, 0)
 REAL60_ADD(11, 11, 13)
 REAL60_ADD(11, 13, 31)
 REAL60_ADD(12, 0, 12)
