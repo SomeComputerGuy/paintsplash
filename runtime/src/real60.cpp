@@ -52,6 +52,8 @@ const Code kSites[] = {
     {0x0232E9D8, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232EA00, "bla import.paintsplash.Real60Add_13_13_30"},
     {0x023310BC, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.Real60Smooth_12_9_0_10"},
     {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0"},
+    {0x02352048, "bla import.paintsplash.Real60AnimeTurn"}, {0x023520A0, "bla import.paintsplash.Real60AnimeStep_13_8"},
+    {0x0235214C, "bla import.paintsplash.Real60AnimeStep_0_10"},
     {0x02352138, "bla import.paintsplash.Real60LoopedOver"}, {0x02352154, "bla import.paintsplash.Real60LoopedOver"},
     {0x0236DE74, "bla import.paintsplash.Real60AddPart_9_13_8_12"},
     {0x023D88D8, "bla import.paintsplash.Real60Smooth_0_13_29_0"}, {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9"},
@@ -261,7 +263,7 @@ constexpr uint32_t kPressed = 28, kReleased = 32;
 constexpr uint32_t kLooped = 86;
 constexpr uint8_t kLoopedBefore = 2;
 
-bool g_on = false, g_inside = false;
+bool g_on = false, g_inside = false, g_one_picture = false;
 int g_nested = 0;
 uint32_t g_ticks = 0;
 int g_step = 1, g_rounds = 0;
@@ -369,6 +371,24 @@ HLE(paintsplash, Real60ScriptsEnd) {
         stf32(timer + kSteps[i], now == g_kept[i] * k ? g_kept[i] : now / k);
     }
 }
+
+HLE(paintsplash, Real60AnimeTurn) {
+    const uint32_t turn = c->r[31] + 100;
+    g_one_picture = g_inside && ld32(turn) + 1 == c->r[3];
+    st32(turn, c->r[3]);
+}
+
+namespace {
+float animeStep(uint32_t at) {
+    if (g_one_picture)
+        for (size_t i = 0; i < std::size(kSteps); i++)
+            if (at == ld32(kTimer) + kSteps[i]) return g_kept[i];
+    return ldf32(at);
+}
+}
+
+HLE(paintsplash, Real60AnimeStep_13_8) { c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[8] + 16); }
+HLE(paintsplash, Real60AnimeStep_0_10) { c->f[0].ps0 = c->f[0].ps1 = animeStep(c->r[10] + 16); }
 
 HLE(paintsplash, Real60ScriptStep) {
     const uint32_t own = ld32(arg(c, 0) + 100);
