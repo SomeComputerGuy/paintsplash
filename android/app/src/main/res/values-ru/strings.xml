@@ -574,6 +574,11 @@
     <string name="opt_group_controller">Геймпад</string>
     <string name="opt_group_text">Текст и меню</string>
     <string name="opt_group_mods">Изменения игры</string>
+    <string name="opt_group_cheats">Читы</string>
+    <string name="cheats_backup">Сделайте копию сохранения игры, прежде чем использовать читы.</string>
+    <string name="opt_cheats">Включить читы</string>
+    <string name="opt_cheat_coins">9999 монет</string>
+    <string name="opt_cheat_coins_hint">У вас всегда остаётся 9999 монет.</string>
     <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>

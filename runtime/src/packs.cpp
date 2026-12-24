@@ -21,6 +21,7 @@
 
 #include "disc/crypto.h"
 #include "battle_marks.h"
+#include "cheats.h"
 #include "cut_top.h"
 #include "drc_cards.h"
 #include "drc_shapes.h"
@@ -611,6 +612,7 @@ void init(const std::string& gameDir) {
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
+    builtin("patch_cheats.asm", cheats::patch().c_str(), "coins kept by the cheat");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;

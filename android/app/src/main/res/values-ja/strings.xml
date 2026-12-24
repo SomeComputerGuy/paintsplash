@@ -581,6 +581,11 @@
     <string name="opt_group_controller">コントローラー</string>
     <string name="opt_group_text">文字とメニュー</string>
     <string name="opt_group_mods">ゲームの調整</string>
+    <string name="opt_group_cheats">チート</string>
+    <string name="cheats_backup">チートを使う前に、セーブデータをバックアップしてください。</string>
+    <string name="opt_cheats">チートを有効にする</string>
+    <string name="opt_cheat_coins">コイン9999枚</string>
+    <string name="opt_cheat_coins_hint">コインがいつも9999枚になります。</string>
     <string name="opt_group_third_party">外部ツール</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>

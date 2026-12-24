@@ -578,6 +578,11 @@
     <string name="opt_group_controller">Comando</string>
     <string name="opt_group_text">Texto e menu</string>
     <string name="opt_group_mods">Alterações ao jogo</string>
+    <string name="opt_group_cheats">Batotas</string>
+    <string name="cheats_backup">Faz uma cópia de segurança do jogo guardado antes de usar batotas.</string>
+    <string name="opt_cheats">Ativar batotas</string>
+    <string name="opt_cheat_coins">9999 moedas</string>
+    <string name="opt_cheat_coins_hint">As tuas moedas ficam em 9999.</string>
     <string name="opt_group_third_party">De terceiros</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>

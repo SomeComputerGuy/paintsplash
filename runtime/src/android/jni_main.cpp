@@ -23,6 +23,7 @@
 #include "../gameid.h"
 #include "../state_id.h"
 #include "../state_save_mark.h"
+#include "../cheats.h"
 #include "../crash_info.h"
 #include "../cut_top.h"
 #include "../drc_shown.h"
@@ -685,6 +686,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
+    else if (n == "cheats") cheats::enable(value != 0);
+    else if (n == "cheat_coins") cheats::keep_coins(value != 0);
 }
 
 // a mod pack for the menu (packs.h)

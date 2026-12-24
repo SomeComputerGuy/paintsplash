@@ -8,6 +8,7 @@
 #include <map>
 
 #include "../audio_out.h"
+#include "../cheats.h"
 #include "../game_menu.h"
 #include "../platform.h"
 #include "../runtime.h"
@@ -34,7 +35,7 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}};
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"cheats", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
 
@@ -65,6 +66,8 @@ void apply(const std::string& name) {
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "frame_rate" || name.starts_with("fg_")) lossless::apply();
     else if (name == "auto_state") ss::set_auto_interval(number(name, 0));
+    else if (name == "cheats") cheats::enable(on(false));
+    else if (name == "cheat_coins") cheats::keep_coins(on(false));
     else if (name == "audio_boost_db") {
         audio::set_boost_db(number(name, 0));
         menu_audio::set_boost(number(name, 0));
@@ -124,7 +127,7 @@ void forget(const std::string& name) {
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

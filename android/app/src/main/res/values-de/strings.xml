@@ -587,6 +587,11 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text und Menü</string>
     <string name="opt_group_mods">Spieländerungen</string>
+    <string name="opt_group_cheats">Cheats</string>
+    <string name="cheats_backup">Sichere deinen Spielstand, bevor du Cheats benutzt.</string>
+    <string name="opt_cheats">Cheats aktivieren</string>
+    <string name="opt_cheat_coins">9999 Münzen</string>
+    <string name="opt_cheat_coins_hint">Deine Münzen bleiben bei 9999.</string>
     <string name="opt_group_third_party">Drittanbieter</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>

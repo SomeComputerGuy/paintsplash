@@ -23,6 +23,7 @@
 #include "../no_destroy.h"
 #include "../drc_cards.h"
 #include "../drc_fade.h"
+#include "../cheats.h"
 #include "../cut_top.h"
 #include "../drc_shown.h"
 #include "../drc_turn.h"
@@ -1023,6 +1024,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     level_entry::on_swap(c);
     cut_top::on_swap(c);
     game_state::on_swap();
+    cheats::on_swap();
     one_picture::on_swap();
 #ifdef ENABLE_VULKAN
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);

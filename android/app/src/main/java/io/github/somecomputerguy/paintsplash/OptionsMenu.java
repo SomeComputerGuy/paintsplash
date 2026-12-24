@@ -1528,6 +1528,17 @@ final class OptionsMenu extends Dialog {
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         if (a.cutTopApplies())
             toggle(R.string.opt_cut_top, R.string.opt_cut_top_hint, a.cutTopSetting(), a::setCutTop);
+        group(R.string.opt_group_cheats);
+        note(a.getString(R.string.cheats_backup));
+        boolean cheats = a.prefs.getBoolean("cheats", false);
+        toggle(R.string.opt_cheats, 0, cheats, on -> {
+            a.setBool("cheats", on);
+            fill();
+        });
+        if (cheats) {
+            indentNext = true;
+            toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> a.setBool("cheat_coins", on));
+        }
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
         pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",

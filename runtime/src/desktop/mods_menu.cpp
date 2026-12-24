@@ -118,6 +118,16 @@ std::vector<Row> rows() {
     if (on) open.values = {text("packs_on_count", {std::to_string(on)})};
     std::vector<Row> rows = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true)};
     if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
+    Row cheats = toggle("opt_cheats", "", "cheats", false);
+    cheats.act = [](int on) {
+        options::set("cheats", on);
+        g_view.refill();
+    };
+    rows.insert(rows.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheats});
+    if (options::number("cheats", 0)) {
+        rows.push_back(toggle("opt_cheat_coins", "opt_cheat_coins_hint", "cheat_coins", false));
+        rows.back().indent = true;
+    }
     rows.insert(rows.end(), {heading("opt_group_third_party"), open});
     return rows;
 }

@@ -574,6 +574,11 @@
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text and menu</string>
     <string name="opt_group_mods">Game changes</string>
+    <string name="opt_group_cheats">Cheats</string>
+    <string name="cheats_backup">Back up your game save before using cheats.</string>
+    <string name="opt_cheats">Enable cheats</string>
+    <string name="opt_cheat_coins">9999 coins</string>
+    <string name="opt_cheat_coins_hint">Your coins stay at 9999.</string>
     <string name="opt_group_third_party">Third-party</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>
