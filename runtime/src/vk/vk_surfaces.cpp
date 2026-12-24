@@ -1099,22 +1099,27 @@ static uint32_t guest_bytes(const Surface* s, uint32_t tileMode) {
 }
 
 static void free_overwritten_targets() {
-    std::vector<Surface*> cleared, drop;
+    std::vector<Surface*> written, drop;
     for (auto& [a, sp] : R.surfaces)
-        if (sp->clearSeq && sp->gpuWritten && sp->img.image) cleared.push_back(sp.get());
+        if (sp->gpuWritten && sp->img.image) written.push_back(sp.get());
+    auto last_use = [](const Surface* s) {
+        uint64_t last = 0;
+        for (uint64_t f : {s->lastDrawFrame, s->lastWriteFrame, s->lastSampledFrame})
+            if (f != ~0ull) last = std::max(last, f);
+        return last;
+    };
     auto overwritten = [&](const Surface* s) {
-        uint64_t end = s->addr + (uint64_t)guest_bytes(s, s->tileMode);
-        if (s->isDepth) end = std::max(end, s->addr + (uint64_t)guest_bytes(s, (uint32_t)Latte::E_HWTILEMODE::TM_2D_TILED_THIN1));
-        for (const Surface* c : cleared)
-            if (c != s && c->clearSeq > s->writeSeq && c->addr <= s->addr && c->addr + (uint64_t)guest_bytes(c, c->tileMode) >= end) return true;
+        const uint64_t end = s->addr + (uint64_t)guest_bytes(s, s->tileMode), last = last_use(s);
+        for (const Surface* c : written)
+            if (c != s && (c->clearSeq > s->writeSeq || (c->lastDrawFrame != ~0ull && c->lastDrawFrame > last)) && c->addr < end &&
+                c->addr + (uint64_t)guest_bytes(c, c->tileMode) > s->addr)
+                return true;
         return false;
     };
     for (auto& [a, sp] : R.surfaces) {
         Surface* s = sp.get();
         if (!s->gpuWritten || !s->img.image || !s->fmt.renderable || s->mips != 1 || s->img.layers != 1 || tv_copy_waits(s)) continue;
-        bool used = false;
-        for (uint64_t f : {s->lastDrawFrame, s->lastWriteFrame, s->lastSampledFrame}) used |= f != ~0ull && R.frame - f <= 300;
-        if (!used && overwritten(s)) drop.push_back(s);
+        if (R.frame - last_use(s) > 300 && overwritten(s)) drop.push_back(s);
     }
     if (drop.empty()) return;
     std::vector<Image> imgs;
@@ -1938,6 +1943,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
         }
         mark_gpu_written(dst);
+        if (copied) dst->clearSeq = dst->writeSeq;
         if (!dst->isDepth) {
             LinearCopy lc{};
             LatteAddrLib::GX2CalculateSurfaceInfo(d->format, d->width, d->height, d->depth, d->dim, d->tileMode, d->aa, dstMip, &lc.info);
