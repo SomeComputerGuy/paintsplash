@@ -542,6 +542,7 @@ final class OptionsMenu extends Dialog {
         }
         boolean r = super.dispatchKeyEvent(e);
         if (before != null && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
+        else if (before != null && !r) before.post(() -> { if (!closing && getCurrentFocus() != before) sound(MenuSounds.CURSOR); });
         return r;
     }
 
