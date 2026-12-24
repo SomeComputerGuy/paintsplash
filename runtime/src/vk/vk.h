@@ -229,7 +229,7 @@ void surfaces_changed();
 
 void prof_cmd_begin();
 void prof_cmd_end();
-void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth);
+void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nColors, VkFormat depth, uint32_t addr);
 void prof_pass_end();
 void prof_draw(uint32_t ps);
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w = 0, uint32_t h = 0);

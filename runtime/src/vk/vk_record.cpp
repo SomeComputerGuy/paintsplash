@@ -156,6 +156,7 @@ void recycle(Stream&& stream) {
 }
 
 void CmdBeginRenderPass(VkCommandBuffer cmd, const VkRenderPassBeginInfo* info, VkSubpassContents contents) {
+    prof_op_begin(cmd, "picture", info->renderArea.extent.width, info->renderArea.extent.height);
     if (!deferred(cmd)) return vkCmdBeginRenderPass(cmd, info, contents);
     VkRenderPassBeginInfo copy = *info;
     copy.pNext = nullptr; copy.pClearValues = nullptr;
@@ -168,8 +169,12 @@ void replace_render_pass(size_t begin, VkRenderPass pass) {
     memcpy(g_stream.data.data() + info + offsetof(VkRenderPassBeginInfo, renderPass), &pass, sizeof pass);
 }
 void CmdEndRenderPass(VkCommandBuffer cmd) {
-    if (!deferred(cmd)) return vkCmdEndRenderPass(cmd);
-    Writer w(Op::EndRenderPass);
+    if (!deferred(cmd)) {
+        vkCmdEndRenderPass(cmd);
+    } else {
+        Writer w(Op::EndRenderPass);
+    }
+    prof_op_end(cmd);
 }
 void CmdBindPipeline(VkCommandBuffer cmd, VkPipelineBindPoint point, VkPipeline pipeline) {
     if (!deferred(cmd)) return vkCmdBindPipeline(cmd, point, pipeline);

@@ -3653,7 +3653,6 @@ void swap() {
     trim_upload_chunks();
     perf_frame();
     platform::perf_hint_frame();
-    prof_frame();
     latch_resolution_scale();
     apply_frame_generation();
     descriptor_cache_trim();
@@ -3704,6 +3703,7 @@ void swap() {
     g_pending_tv_addr = 0;
     g_pending_tv_seq = 0;
     count_frame(g_frames_submitted);
+    prof_frame();
     static bool detailed = false;
     static uint64_t reported = 0;
     if (!platform::detailed_log()) detailed = false;

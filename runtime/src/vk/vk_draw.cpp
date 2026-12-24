@@ -3423,7 +3423,7 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
         uint32_t nc = 0;
         for (int i = 0; i < 8; i++)
             if (pf.color[i]) cf[nc++] = (VkFormat)pf.color[i];
-        prof_pass_begin(w, h, cf, nc, (VkFormat)pf.depth);
+        prof_pass_begin(w, h, cf, nc, (VkFormat)pf.depth, colors[0] ? colors[0]->addr : depth ? depth->addr : 0);
     }
     if (rec::enabled()) {
         const uint32_t pass = g_pass_stores.begin(R.cmdSerial, rec::next_command(), pf, clears);
