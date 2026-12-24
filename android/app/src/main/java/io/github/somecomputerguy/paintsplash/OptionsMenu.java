@@ -1402,6 +1402,7 @@ final class OptionsMenu extends Dialog {
                 on -> a.setTaskPerf(on, this::fill));
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
                 this::perfPage);
+        toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> a.setBool("detailed_log", on));
         if (a.debuggable())
             submenu(R.string.opt_capture, R.string.opt_capture_hint, "", () -> Native.setOption("capture", 1));
         group(R.string.opt_group_delete);

@@ -298,7 +298,7 @@ static unsigned compile_threads() {
     }();
     return n;
 }
-// the game's compiles over the report window (report_skips): count, time in the queue, time compiling
+// the game's compiles over the report window (report_stats): count, time in the queue, time compiling
 static std::atomic<uint64_t> g_game_jobs{0}, g_game_wait_us{0}, g_game_wait_max_us{0}, g_game_run_us{0}, g_game_run_max_us{0};
 static void atomic_max(std::atomic<uint64_t>& a, uint64_t v) {
     for (uint64_t cur = a.load(std::memory_order_relaxed); v > cur && !a.compare_exchange_weak(cur, v);) {}
@@ -4221,7 +4221,7 @@ int memory_headroom() { return g_mem_headroom.load(std::memory_order_relaxed); }
 void cache_warm_step() {
     static const int maxInFlight = getenv("PAINTSPLASH_BG_COMPILES") ? atoi(getenv("PAINTSPLASH_BG_COMPILES"))
                                                               : std::max(1, (int)compile_threads() - 1);
-    const double t0 = now_ms();
+    const double t0 = platform::detailed_log() ? now_ms() : 0;
     g_cache_replaying = true;
     for (int n = 0; n < 8 && !g_deferred_modules.empty() && g_compiles_in_flight < maxInFlight;) {
         Module* m = g_deferred_modules.back();
@@ -4232,7 +4232,7 @@ void cache_warm_step() {
     static bool queued = false;
     if (!g_pending_pipelines.empty()) queued = true;
     build_pending_pipelines(8, maxInFlight);
-    g_t_warm += now_ms() - t0;
+    if (t0) g_t_warm += now_ms() - t0;
     if ((R.frame & 255) == 0) shader_use_save();
     if ((R.frame % 300) == 0 && spirv_cache_pending()) spirv_cache_request_save();
     if (g_pending_pipelines.empty()) free_modules();
@@ -4252,7 +4252,7 @@ static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
                                            "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "far-shadow", "effect-off"};
 
-void report_skips() {
+void report_stats(double frames) {
     char buf[512];
     int n = 0;
     for (int i = 0; i < SK_COUNT; i++)
@@ -4274,12 +4274,12 @@ void report_skips() {
         static uint64_t lastTranslations = 0;
         uint64_t jobs = g_game_jobs.exchange(0), wait = g_game_wait_us.exchange(0), run = g_game_run_us.exchange(0);
         uint64_t waitMax = g_game_wait_max_us.exchange(0), runMax = g_game_run_max_us.exchange(0);
-        LOG("[gfx] last 300 frames, game compiles: %llu (queue wait avg %.1f max %.1f ms, compile avg %.1f max %.1f ms); render "
+        LOG("[gfx] last %.0f frames, game compiles: %llu (queue wait avg %.1f max %.1f ms, compile avg %.1f max %.1f ms); render "
             "thread: translating %llu shaders %.2f ms/frame, background warm-up %.2f ms/frame; narrow keys (mode %d): %llu "
-            "translations reused, %llu checked, %llu differ",
+            "translations reused, %llu checked, %llu differ", frames,
             (unsigned long long)jobs, jobs ? wait / 1000.0 / jobs : 0.0, waitMax / 1000.0, jobs ? run / 1000.0 / jobs : 0.0,
-            runMax / 1000.0, (unsigned long long)(g_translations - lastTranslations), (g_t_decompile - lastDecompile) / 300.0,
-            (g_t_warm - lastWarm) / 300.0, g_narrow_mode, (unsigned long long)g_narrow_reused, (unsigned long long)g_narrow_checked,
+            runMax / 1000.0, (unsigned long long)(g_translations - lastTranslations), (g_t_decompile - lastDecompile) / frames,
+            (g_t_warm - lastWarm) / frames, g_narrow_mode, (unsigned long long)g_narrow_reused, (unsigned long long)g_narrow_checked,
             (unsigned long long)g_narrow_differ);
         lastDecompile = g_t_decompile;
         lastWarm = g_t_warm;
@@ -4294,35 +4294,35 @@ void report_skips() {
         }
     }
     extern uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalidated_surfaces, g_stat_texture_stale;
-    LOG("[gfx] last 300 frames: %llu full texture checks, %llu uploads, %llu invalidates marking %llu surfaces; %llu texture "
-        "changes the write tracking missed",
+    LOG("[gfx] last %.0f frames: %llu full texture checks, %llu uploads, %llu invalidates marking %llu surfaces; %llu texture "
+        "changes the write tracking missed", frames,
         (unsigned long long)g_stat_full_checks, (unsigned long long)g_stat_uploads, (unsigned long long)g_stat_invalidates,
         (unsigned long long)g_stat_invalidated_surfaces, (unsigned long long)g_stat_texture_stale);
     g_stat_full_checks = g_stat_uploads = g_stat_invalidates = g_stat_invalidated_surfaces = g_stat_texture_stale = 0;
-    LOG("[gfx] last 300 frames, KiB/frame copied: vertices %.0f (+%.0f large, once per submission; %.0f reused), uniform blocks %.0f "
-        "(%.0f reused), uniform vars %.0f",
-        g_bytes_vtx / 300.0 / 1024, g_bytes_vtx_shared / 300.0 / 1024, g_bytes_vtx_reused / 300.0 / 1024, g_bytes_ubo / 300.0 / 1024,
-        g_bytes_ubo_reused / 300.0 / 1024, g_bytes_vars / 300.0 / 1024);
+    LOG("[gfx] last %.0f frames, KiB/frame copied: vertices %.0f (+%.0f large, once per submission; %.0f reused), uniform blocks %.0f "
+        "(%.0f reused), uniform vars %.0f", frames,
+        g_bytes_vtx / frames / 1024, g_bytes_vtx_shared / frames / 1024, g_bytes_vtx_reused / frames / 1024, g_bytes_ubo / frames / 1024,
+        g_bytes_ubo_reused / frames / 1024, g_bytes_vars / frames / 1024);
     g_bytes_vtx = g_bytes_vtx_shared = g_bytes_ubo = g_bytes_vars = g_bytes_vtx_reused = g_bytes_ubo_reused = 0;
-    LOG("[gfx] last 300 frames, draws/frame: %.0f with state reused, %.0f resolved; indices %.0f reused, %.0f kept, %.0f built "
-        "(%zu kept, %u KiB of the buffer)",
-        g_fast_draws / 300.0, g_slow_draws / 300.0, g_index_reused / 300.0, g_index_kept / 300.0, g_index_built / 300.0,
+    LOG("[gfx] last %.0f frames, draws/frame: %.0f with state reused, %.0f resolved; indices %.0f reused, %.0f kept, %.0f built "
+        "(%zu kept, %u KiB of the buffer)", frames,
+        g_fast_draws / frames, g_slow_draws / frames, g_index_reused / frames, g_index_kept / frames, g_index_built / frames,
         keepidx::kept.size(), keepidx::A.top / 1024);
     g_index_reused = g_index_built = g_index_kept = 0;
     {
         static uint64_t passes0 = 0;
-        LOG("[gfx] last 300 frames, render passes/frame: %.1f begun by draws; %.1f textures made ready before their pass, %.1f "
-            "first read inside one (ended it)", (g_pass_serial - passes0) / 300.0, g_pass_prefetched / 300.0, g_pass_splits_seen / 300.0);
+        LOG("[gfx] last %.0f frames, render passes/frame: %.1f begun by draws; %.1f textures made ready before their pass, %.1f "
+            "first read inside one (ended it)", frames, (g_pass_serial - passes0) / frames, g_pass_prefetched / frames, g_pass_splits_seen / frames);
         passes0 = g_pass_serial;
         g_pass_prefetched = g_pass_splits_seen = 0;
     }
-    LOG("[gfx] last 300 frames, program hashes/frame: %.0f looked up, %.0f from the map (%zu addresses); %llu changed unannounced",
-        g_program_lookups / 300.0, g_program_map_lookups / 300.0, g_program_hashes.size(), (unsigned long long)g_program_stale);
+    LOG("[gfx] last %.0f frames, program hashes/frame: %.0f looked up, %.0f from the map (%zu addresses); %llu changed unannounced", frames,
+        g_program_lookups / frames, g_program_map_lookups / frames, g_program_hashes.size(), (unsigned long long)g_program_stale);
     g_program_lookups = g_program_map_lookups = g_program_stale = 0;
-    LOG("[gfx] last 300 frames, shader keys/frame: %.0f looked up, %.0f from the map", g_shader_lookups / 300.0, g_shader_map_lookups / 300.0);
+    LOG("[gfx] last %.0f frames, shader keys/frame: %.0f looked up, %.0f from the map", frames, g_shader_lookups / frames, g_shader_map_lookups / frames);
     g_shader_lookups = g_shader_map_lookups = 0;
     LOG("[gfx] kept vertex buffers: %llu (%.1f MiB), %.0f KiB/frame reused", (unsigned long long)g_keep_count, g_keep_bytes / 1048576.0,
-        g_keep_reused / 300.0 / 1024);
+        g_keep_reused / frames / 1024);
     g_keep_reused = 0;
     if (g_stale_reuses) LOG("[gfx] write tracking: %llu reuses were outdated (written without a flush)", (unsigned long long)g_stale_reuses);
     g_stale_reuses = 0;

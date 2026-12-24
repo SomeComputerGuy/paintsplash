@@ -304,7 +304,8 @@ void record_thread_main() {
             }
             g_record_cv.notify_all();
         } else if (job.id) {
-            uint64_t cpu0 = thread_cpu_ns();
+            const bool counts = platform::detailed_log();
+            const uint64_t cpu0 = counts ? thread_cpu_ns() : 0;
             VkCommandBuffer cmd;
             if (!commands.empty()) {
                 cmd = commands.back();
@@ -349,9 +350,11 @@ void record_thread_main() {
                 VK_CHECK(vkQueueSubmit(R.queue, 1, &si, fence));
             }
             rec::crumbs_submitted();
-            g_record_cpu_ns.fetch_add(thread_cpu_ns() - cpu0, std::memory_order_relaxed);
-            g_record_stream_bytes.fetch_add(streamBytes, std::memory_order_relaxed);
-            g_record_streams.fetch_add(1, std::memory_order_relaxed);
+            if (counts) {
+                g_record_cpu_ns.fetch_add(thread_cpu_ns() - cpu0, std::memory_order_relaxed);
+                g_record_stream_bytes.fetch_add(streamBytes, std::memory_order_relaxed);
+                g_record_streams.fetch_add(1, std::memory_order_relaxed);
+            }
             uint64_t id = job.id;
             flights.push_back(RecordFlight{std::move(job), fence, cmd});
             {
@@ -1952,7 +1955,7 @@ bool present_frame(DrcPage* page = nullptr) {
 std::atomic<bool> g_drc_window_tv{false}, g_drc_entry{false};
 float g_drc_entry_paper = 1;
 
-// the GamePad window's cost on this thread (logged every 300 frames): time waiting for a free image, time handing the
+// the GamePad window's cost on this thread (the detailed log): time waiting for a free image, time handing the
 // picture over, pictures skipped for want of a free image
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 
@@ -1995,7 +1998,8 @@ void present_drc_window() {
     }
     uint32_t idx = 0;
     VkResult r;
-    auto t0 = std::chrono::steady_clock::now();
+    const auto clock = [counts = platform::detailed_log()] { return counts ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{}; };
+    auto t0 = clock();
     if (!sc.acquirePending) {
         if (!takes_picture(sc, 0)) {
             g_extra_skipped.fetch_add(1, std::memory_order_relaxed);
@@ -2022,7 +2026,7 @@ void present_drc_window() {
     }
     // the image is ours once its fence is signalled; until then later frames look again
     r = vkGetFenceStatus(R.device, sc.acquireFence);
-    auto t1 = std::chrono::steady_clock::now();
+    auto t1 = clock();
     g_extra_acquire_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count(), std::memory_order_relaxed);
     if (r != VK_SUCCESS) {
         g_extra_skipped.fetch_add(1, std::memory_order_relaxed);
@@ -2104,8 +2108,7 @@ void present_drc_window() {
     sc.hiddenGeneration = covered ? sc.generation : 0;
     sc.hiddenBack = back;
     g_unshown &= ~kDrcWindow;
-    g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t1).count(),
-                                 std::memory_order_relaxed);
+    g_extra_present_ns.fetch_add((uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(clock() - t1).count(), std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------- frame generation
@@ -3410,7 +3413,7 @@ void signal_frame_end() {
 
 void cache_warm_step();
 const char* capture_begin_frame();
-void report_skips();
+void report_stats(double frames);
 size_t pipelines_created();
 extern uint64_t g_draws_left_out;
 
@@ -3457,7 +3460,6 @@ static void perf_frame() {
     static int frames = 0, late = 0;
     static uint64_t presents0 = 0;
     static double totalFrames = 0, totalSec = 0;
-    static const bool logIt = getenv("PAINTSPLASH_PERF_LOG") != nullptr;
     clk::time_point now = clk::now();
     if (last != clk::time_point{}) {
         double ms = std::chrono::duration<double, std::milli>(now - last).count();
@@ -3486,7 +3488,7 @@ static void perf_frame() {
         g_perf[2] = (float)maxMs;
         g_perf[3] = (float)((p - presents0) / el);
         g_perf[4] = fg::loaded() ? fg::gpu_ms() : 0.0f;
-        if (logIt) LOG("[perf] game %.1f fps, frame %.1f ms, max %.1f, late %d", g_perf[0], g_perf[1], g_perf[2], late);
+        if (platform::detailed_log()) LOG("[perf] game %.1f fps, frame %.1f ms, max %.1f, late %d", g_perf[0], g_perf[1], g_perf[2], late);
         late = 0;
         presents0 = p;
         windowStart = now;
@@ -3607,20 +3609,24 @@ void swap() {
     g_pending_tv_addr = 0;
     g_pending_tv_seq = 0;
     g_frames_submitted++;
-    if (R.frame % 300 == 1) {
+    static bool detailed = false;
+    static uint64_t reported = 0;
+    if (!platform::detailed_log()) detailed = false;
+    else if (!detailed || R.frame % 300 == 1) {
+        const double frames = (double)std::max<uint64_t>(R.frame - reported, 1);
+        detailed = true;
+        reported = R.frame;
         LOG("[gfx] frame %llu, %llu draws so far", (unsigned long long)R.frame, (unsigned long long)R.drawCount);
         if (uint64_t shown = g_extra_shown.exchange(0), skipped = g_extra_skipped.exchange(0); shown || skipped)
-            LOG("[gfx] extra windows, last 300 frames: %llu pictures, %llu skipped (no free image); waiting %.2f ms/frame, handing over %.2f ms/frame",
-                (unsigned long long)shown, (unsigned long long)skipped, g_extra_acquire_ns.exchange(0) / 300.0 / 1e6,
-                g_extra_present_ns.exchange(0) / 300.0 / 1e6);
+            LOG("[gfx] extra windows, last %.0f frames: %llu pictures, %llu skipped (no free image); waiting %.2f ms/frame, handing over %.2f ms/frame",
+                frames, (unsigned long long)shown, (unsigned long long)skipped, g_extra_acquire_ns.exchange(0) / frames / 1e6,
+                g_extra_present_ns.exchange(0) / frames / 1e6);
         else g_extra_acquire_ns = g_extra_present_ns = 0;
-        if (rec::enabled()) {
-            uint64_t ns = g_record_cpu_ns.exchange(0), bytes = g_record_stream_bytes.exchange(0),
-                     streams = g_record_streams.exchange(0);
-            LOG("[gfx] last 300 frames: GX2 record %.1f ms/frame, stream %.1f KiB/frame, %.1f submits/frame",
-                ns / 300.0 / 1e6, bytes / 300.0 / 1024.0, streams / 300.0);
-        }
-        report_skips();
+        uint64_t ns = g_record_cpu_ns.exchange(0), bytes = g_record_stream_bytes.exchange(0), streams = g_record_streams.exchange(0);
+        if (streams)
+            LOG("[gfx] last %.0f frames: GX2 record %.1f ms/frame, stream %.1f KiB/frame, %.1f submits/frame", frames,
+                ns / frames / 1e6, bytes / frames / 1024.0, streams / frames);
+        report_stats(frames);
     }
     // keep the driver's compiled pipelines across launches (the app can be killed at any time)
     static size_t savedPipelines = 0;

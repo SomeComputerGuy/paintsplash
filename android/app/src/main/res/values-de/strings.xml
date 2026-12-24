@@ -205,6 +205,8 @@
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
     <string name="opt_perf">Leistungs-Overlay</string>
     <string name="opt_perf_hint">Bildrate, Last und Temperaturen</string>
+    <string name="opt_detailed_log">Ausführliches Protokoll</string>
+    <string name="opt_detailed_log_hint">Schreibt zusätzlich Leistungsdaten ins Protokoll. Nur nötig, wenn du ein Problem meldest.</string>
     <string name="opt_perf_move">Overlay verschieben</string>
     <string name="opt_perf_move_hint">Schließt das Menü: Zieh das Overlay mit dem Finger, tippe danach woanders hin</string>
     <string name="opt_perf_screen">Bildschirm des Overlays</string>

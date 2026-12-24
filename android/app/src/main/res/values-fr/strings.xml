@@ -205,6 +205,8 @@
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
     <string name="opt_perf">Superposition des performances</string>
     <string name="opt_perf_hint">Fréquence d\'images, charge et températures</string>
+    <string name="opt_detailed_log">Journal détaillé</string>
+    <string name="opt_detailed_log_hint">Ajoute des statistiques de performances au journal. Utile uniquement pour signaler un problème.</string>
     <string name="opt_perf_move">Déplacer la superposition</string>
     <string name="opt_perf_move_hint">Ferme le menu : faites glisser la superposition avec un doigt, puis touchez ailleurs</string>
     <string name="opt_perf_screen">Écran de la superposition</string>

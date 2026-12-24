@@ -205,6 +205,8 @@
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_perf">Оверлей производительности</string>
     <string name="opt_perf_hint">Частота кадров, нагрузка и температуры</string>
+    <string name="opt_detailed_log">Подробный журнал</string>
+    <string name="opt_detailed_log_hint">Добавляет в журнал статистику производительности. Нужно, только если вы сообщаете о проблеме.</string>
     <string name="opt_perf_move">Двигать оверлей</string>
     <string name="opt_perf_move_hint">Закрывает меню: тащите оверлей пальцем; коснитесь в другом месте, когда закончите</string>
     <string name="opt_perf_screen">Экран оверлея</string>

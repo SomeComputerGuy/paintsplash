@@ -658,6 +658,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
         ss::set_memory_headroom(value);
         gfx::set_memory_headroom(value);
     }
+    else if (n == "detailed_log") platform::set_detailed_log(value != 0);
     else if (n == "memory_threshold") gfx::set_memory_threshold(value);
     else if (n == "capture") gfx::request_capture();
     else if (n == "res_scale") gfx::set_resolution_scale(value / 100.0f);

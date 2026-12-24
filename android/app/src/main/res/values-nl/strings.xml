@@ -201,6 +201,8 @@
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_perf">Prestatieweergave</string>
     <string name="opt_perf_hint">Framerate, belasting en temperaturen</string>
+    <string name="opt_detailed_log">Uitgebreid logboek</string>
+    <string name="opt_detailed_log_hint">Voegt prestatiecijfers toe aan het logboek. Alleen nodig als je een probleem meldt.</string>
     <string name="opt_perf_move">Weergave verplaatsen</string>
     <string name="opt_perf_move_hint">Sluit het menu: sleep de weergave met een vinger, tik elders als je klaar bent</string>
     <string name="opt_perf_screen">Scherm van de weergave</string>

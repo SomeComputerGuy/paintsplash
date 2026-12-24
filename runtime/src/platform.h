@@ -2,13 +2,20 @@
 #pragma once
 #include <pthread.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <string>
 #include <vector>
 
 namespace platform {
+
+inline const bool g_always_detailed_log = getenv("PAINTSPLASH_PERF_LOG") != nullptr;
+inline std::atomic<bool> g_detailed_log{g_always_detailed_log};
+inline bool detailed_log() { return g_detailed_log.load(std::memory_order_relaxed); }
+inline void set_detailed_log(bool on) { g_detailed_log = on || g_always_detailed_log; }
 
 // name of the calling thread, as shown by debuggers and profilers (truncated to 15 characters on Linux)
 void set_thread_name(const char* name);

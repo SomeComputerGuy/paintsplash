@@ -231,9 +231,8 @@ void perf_hint_frame() {
     if (g_hint_changed && g_adpf.setThreads) g_adpf.setThreads(g_adpf.session, g_hint_tids.data(), g_hint_tids.size());
     g_hint_changed = false;
     if (busiest > 0) g_adpf.reportActual(g_adpf.session, busiest);
-    static const bool logIt = getenv("PAINTSPLASH_PERF_LOG") != nullptr;
     static int64_t sum = 0, n = 0;
-    if (!logIt) return;
+    if (!detailed_log()) return;
     sum += busiest;
     if (++n == 300) {
         char msg[80];

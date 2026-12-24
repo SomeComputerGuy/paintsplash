@@ -8,6 +8,7 @@
 #include <map>
 
 #include "../audio_out.h"
+#include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
 #include "../vk/vk_window.h"
@@ -69,6 +70,7 @@ void apply(const std::string& name) {
     }
     else if (name == "cut_top") windows::options_changed();
     else if (name == "rumble") pad::set_rumble(on(true));
+    else if (name == "detailed_log") platform::set_detailed_log(on(false));
 }
 
 }  // namespace
@@ -116,7 +118,7 @@ void set(const std::string& name, int value) { set(name, std::to_string(value));
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "distant_shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "rumble"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "rumble", "detailed_log"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

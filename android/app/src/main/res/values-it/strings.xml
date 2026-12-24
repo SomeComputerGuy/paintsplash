@@ -205,6 +205,8 @@
     <string name="opt_packs_hint">Pacchetti grafici Cemu e mod dei file del gioco, importati da file .zip, .rar e .7z</string>
     <string name="opt_perf">Overlay prestazioni</string>
     <string name="opt_perf_hint">Frame rate, carico e temperature</string>
+    <string name="opt_detailed_log">Registro dettagliato</string>
+    <string name="opt_detailed_log_hint">Aggiunge al registro statistiche sulle prestazioni. Serve solo se segnali un problema.</string>
     <string name="opt_perf_move">Sposta l\'overlay</string>
     <string name="opt_perf_move_hint">Chiude il menu: trascina l\'overlay con un dito, poi tocca altrove</string>
     <string name="opt_perf_screen">Schermo dell\'overlay</string>

@@ -201,6 +201,8 @@
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
     <string name="opt_perf">Sobreposição de desempenho</string>
     <string name="opt_perf_hint">Taxa de fotogramas, carga e temperaturas</string>
+    <string name="opt_detailed_log">Registo detalhado</string>
+    <string name="opt_detailed_log_hint">Acrescenta estatísticas de desempenho ao registo. Só é preciso para relatar um problema.</string>
     <string name="opt_perf_move">Mover a sobreposição</string>
     <string name="opt_perf_move_hint">Fecha o menu: arrasta a sobreposição com um dedo, toca noutro ponto quando acabares</string>
     <string name="opt_perf_screen">Ecrã da sobreposição</string>
