@@ -366,6 +366,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             // take a controller's B as Back and close itself)
             setCancelable(false);
             getWindow().addFlags((keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0) | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredRefreshRate = 60;
+            getWindow().setAttributes(lp);
             setContentView(content.root);
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             WindowInsetsController c = getWindow().getInsetsController();
