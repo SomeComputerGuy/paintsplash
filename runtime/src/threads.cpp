@@ -159,6 +159,7 @@ struct HostThread {
     uint32_t forward_to = 0;                      // after the chain: the function to enter (not one on the way)
     bool rejoin = false;                          // re-entering its saved wait: registered there already
     threads::ShortWaits quick;
+    bool woken_from_own_core = false;
     uint8_t stage = 0;
     bool pending_exit = false;
 };
@@ -1654,6 +1655,11 @@ static void wake_timed_events() {
     });
 }
 
+static void event_wake(HostThread* w) {
+    w->woken_from_own_core = t_self && t_self->core == w->core;
+    w->woken = true;
+}
+
 static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_point* deadline, const uint64_t* simulation_deadline = nullptr) {
     HEvent* ev = g_events.get(addr);
     HostThread* t = t_self;
@@ -1697,7 +1703,7 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
     {
         WaiterGuard wg(ev->cv_waiters);
         if (park_wait(lk, ev->cv, [&] { return t->woken.load(); }, W_EVENT, addr, deadline, simulation_deadline)) {
-            if (!deadline) t->quick.note(place, std::chrono::steady_clock::now() - began < threads::ShortWaits::kLimit);
+            if (!deadline) t->quick.note(place, !t->woken_from_own_core && std::chrono::steady_clock::now() - began < threads::ShortWaits::kLimit);
             return true;
         }
     }
@@ -1725,11 +1731,11 @@ HLE(coreinit, OSSignalEvent) {
     {
         std::lock_guard<std::mutex> lk(ev->m);
         if (ev->auto_reset && !ev->waiters.empty()) {
-            ev->waiters.front()->woken = true;
+            event_wake(ev->waiters.front());
             ev->waiters.pop_front();
         } else {
             ev->signaled = true;
-            for (HostThread* w : ev->waiters) w->woken = true;
+            for (HostThread* w : ev->waiters) event_wake(w);
             ev->waiters.clear();
         }
         notify = ev->cv_waiters > 0;
