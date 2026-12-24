@@ -16,11 +16,7 @@ namespace {
 
 using clk = std::chrono::steady_clock;
 
-std::atomic<float> g_min{[] {
-    const char* e = getenv("PAINTSPLASH_DYN_RES_MIN");
-    float v = e ? (float)atof(e) : 0.0f;
-    return v >= 0.25f && v <= 4.0f ? v : 0.0f;
-}()};
+std::atomic<float> g_min{0};
 
 dynres::Controller g_ctl;
 dynres::MemoryGuard g_mem;

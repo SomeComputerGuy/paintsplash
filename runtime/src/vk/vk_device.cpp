@@ -3674,17 +3674,6 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     // "invalidate everything" (sent several times per frame) carries no information about CPU writes;
     // changed textures are still caught by the per-frame sparse check and the periodic full check
     if (size >= 0x10000000) return;
-    static const bool scan = getenv("PAINTSPLASH_INVALIDATE_SCAN") != nullptr;
-    if (scan) {
-        for (auto& [a, s] : R.surfaces)
-            // MEM1 holds render targets; CPU-side surfaces there are views of GPU data, not CPU uploads
-            if (!s->gpuWritten && !(a >= 0xF4000000 && a < 0xF6000000) && a < addr + size && addr < a + surface_extent(s.get())) {
-                s->lastCheckedFrame = ~0ull;
-                s->dirty = true;
-                g_stat_invalidated_surfaces++;
-            }
-        return;
-    }
     if (g_inval_dirty) {
         g_inval_dirty = false;
         g_inval_index.clear();

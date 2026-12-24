@@ -100,7 +100,6 @@ __attribute__((constructor)) static void trace_init() {
         }
         g_ppc_trace = 1;
     }
-    if (getenv("PAINTSPLASH_NAN_PROBE")) g_ppc_trace = 1;
     if (getenv("PAINTSPLASH_TRACE_FUNCS")) {
         g_ppc_trace = 1;
 #ifdef SIGUSR1

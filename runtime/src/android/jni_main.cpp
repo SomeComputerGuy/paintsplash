@@ -663,9 +663,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "res_scale") gfx::set_resolution_scale(value / 100.0f);
     else if (n == "res_scale_drc") gfx::set_drc_resolution_scale(value / 100.0f);
     // dynamic resolution's lowest scale in percent, 0 = off (vk_dynres.cpp)
-    else if (n == "dyn_res_min") {
-        if (!getenv("PAINTSPLASH_DYN_RES_MIN")) gfx::set_dynamic_resolution_min(value / 100.0f);
-    }
+    else if (n == "dyn_res_min") gfx::set_dynamic_resolution_min(value / 100.0f);
     else if (n == "tv_aspect") gfx::set_tv_aspect(value);
     else if (n == "drc_shape") gfx::set_drc_shape(value);
     else if (n == "drc_asleep") gfx::set_drc_asleep(value != 0);

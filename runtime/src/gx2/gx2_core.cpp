@@ -643,8 +643,7 @@ static bool uncapped() {
     int v = g_uncapped.load(std::memory_order_relaxed);
     if (v < 0) {
         const char* any = getenv("PAINTSPLASH_UNCAPPED");
-        const char* vk = getenv("PAINTSPLASH_VK_UNCAPPED");
-        v = (any && !strcmp(any, "1")) || (vk && !strcmp(vk, "1") && !strcmp(gfx::backend_name(), "Vulkan")) ? 1 : 0;
+        v = any && !strcmp(any, "1") ? 1 : 0;
         int expected = -1;
         g_uncapped.compare_exchange_strong(expected, v);
         v = g_uncapped.load(std::memory_order_relaxed);

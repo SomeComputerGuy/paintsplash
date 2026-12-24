@@ -994,7 +994,6 @@ struct TexLookup {
 };
 static TexLookup g_tex_lookups[512];
 
-static const bool g_shadow_color_lookup = getenv("PAINTSPLASH_SHADOW_COLOR_LOOKUP") != nullptr;
 Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLevels) {
     uint64_t key = 0x9E3779B97F4A7C15ull;
     for (int i = 0; i < 7; i++) key = (key ^ w[i]) * 0xFF51AFD7ED558CCDull;
@@ -1049,8 +1048,7 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
     // A depth-compare (shadow) sampler looks for the depth surfaces at this address, as the original
     // project's renderer does: a GPU-written colour image aliasing the shadow map's memory must not
     // win over the cascade (the shadows alternated between two states).
-    const bool colorLookup = g_shadow_color_lookup;
-    if (isDepthSampler && !colorLookup) {
+    if (isDepthSampler) {
         Surface* renderedDepth = nullptr;
         auto range = R.surfaces.equal_range(d.addr);
         for (auto it = range.first; it != range.second; ++it) {
@@ -1072,7 +1070,7 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
             return renderedDepth;
         }
     }
-    d.isDepth = isDepthSampler && !colorLookup;
+    d.isDepth = isDepthSampler;
     Surface* s = find_or_create_surface(d, false);
     s = check_texture(s);
     memcpy(tl.w, w, sizeof tl.w);
@@ -1306,7 +1304,6 @@ static VkPipeline bc_decoder() {
     return g_bc.pipe;
 }
 
-static void bc_verify();
 static bool bc_self_test();
 static VkPipeline bc_decoder_checked() {
     static bool verified = false;
@@ -1324,7 +1321,6 @@ static VkPipeline bc_decoder_checked() {
                 p = VK_NULL_HANDLE;
             }
         }
-        if (p && getenv("PAINTSPLASH_BC_VERIFY")) bc_verify();
     }
     return p;
 }
@@ -1408,47 +1404,6 @@ static bool bc_self_test() {
     }
     LOG("[vk] BC compute decoder self-test passed (known-answer blocks, 7 formats)");
     return true;
-}
-
-static void bc_verify() {
-    uint32_t rng = 12345;
-    auto next = [&] { rng = rng * 1664525u + 1013904223u; return (uint8_t)(rng >> 24); };
-    const Convert modes[] = {Convert::BC1, Convert::BC2, Convert::BC3, Convert::BC4U, Convert::BC4S, Convert::BC5U, Convert::BC5S};
-    const uint32_t bw = 9, bh = 5, slices = 2;
-    int failed = 0;
-    for (Convert c : modes) {
-        FormatInfo f;
-        f.convert = c;
-        f.bytesPerBlock = (c == Convert::BC1 || c == Convert::BC4U || c == Convert::BC4S) ? 8 : 16;
-        f.hostBytesPerBlock = c <= Convert::BC3 ? 4 : (c <= Convert::BC4S ? 1 : 2);
-        std::vector<uint8_t> blocks((size_t)bw * bh * slices * f.bytesPerBlock);
-        for (size_t i = 0; i < blocks.size(); i++) blocks[i] = next();
-        // edge cases: equal endpoints, and -128 endpoints for the signed formats
-        memset(&blocks[0], 0x80, 4);
-        memcpy(&blocks[f.bytesPerBlock], &blocks[f.bytesPerBlock + 2], 2);
-        const uint32_t rowBytes = bw * 4 * f.hostBytesPerBlock, rows = bh * 4;
-        std::vector<uint8_t> cpu((size_t)rowBytes * rows * slices);
-        for (uint32_t z = 0; z < slices; z++)
-            for (uint32_t y = 0; y < bh; y++)
-                convert_row(c, &blocks[((size_t)z * bh + y) * bw * f.bytesPerBlock], &cpu[((size_t)z * rows + y * 4) * rowBytes], bw,
-                            rowBytes);
-        Upload out = bc_decode_gpu(f, blocks, bw, bh, slices);
-        VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-        vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, nullptr, 0,
-                             nullptr);
-        wait_idle();
-        size_t bad = 0, first = 0;
-        for (size_t i = 0; i < cpu.size(); i++)
-            if (cpu[i] != out.ptr[i] && !bad++) first = i;
-        if (bad) {
-            failed++;
-            LOG("[vk] BC verify: mode %d: %zu of %zu bytes differ (first at %zu: GPU %d, CPU %d)", (int)c - (int)Convert::BC1, bad,
-                cpu.size(), first, out.ptr[first], cpu[first]);
-        }
-    }
-    LOG("[vk] BC verify: %s", failed ? "MISMATCH" : "GPU and CPU decoders match for all 7 formats");
 }
 
 // ---------------------------------------------------------------- upload (detile + convert)
@@ -1883,16 +1838,11 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         // goes into a depth surface, e.g. a shadow cascade, instead of a colour one whose format never
         // matched and dropped the copy) and its own array shape, and the copy honours the slices
         // (every cascade landed in slice 0 before).
-        static const bool oldCopy = getenv("PAINTSPLASH_OLD_SURFACE_COPY") != nullptr;
-        if (!oldCopy) {
-            dd.swizzle = (uint32_t)d->swizzle;
-            dd.isDepth = src->isDepth;
-            dd.dim = (uint32_t)d->dim.value();
-            dd.slices = (dd.dim == (uint32_t)Latte::E_DIM::DIM_2D || dd.dim == (uint32_t)Latte::E_DIM::DIM_1D)
-                            ? 1 : std::max<uint32_t>((uint32_t)d->depth, 1);
-        } else {
-            srcSlice = dstSlice = 0;
-        }
+        dd.swizzle = (uint32_t)d->swizzle;
+        dd.isDepth = src->isDepth;
+        dd.dim = (uint32_t)d->dim.value();
+        dd.slices = (dd.dim == (uint32_t)Latte::E_DIM::DIM_2D || dd.dim == (uint32_t)Latte::E_DIM::DIM_1D)
+                        ? 1 : std::max<uint32_t>((uint32_t)d->depth, 1);
         Surface* dst = rescaled(find_or_create_surface(dd, true));
         if (!dst || dst->img.format != src->img.format) return;
         if (srcSlice >= src->img.layers || dstSlice >= dst->img.layers) return;
