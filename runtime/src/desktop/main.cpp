@@ -257,14 +257,15 @@ int run(int argc, char** argv) {
     const fs::path data = folder("data"), cache = folder("cache"), state = folder("state");
     std::error_code made;
     fs::create_directories(state, made);
-    platform::log_to((state / "log.txt").string());
+    fs::create_directories(data, made);
+    if (platform::lock_file((data / "lock").string(), false)) platform::log_to((state / "log.txt").string());
 #elif defined(__APPLE__)
     const fs::path data = folder("Application Support", "data"), cache = folder("Caches", "cache"), state = folder("Logs", "state");
-    log_to(state / "log.txt");
-    setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
-    setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
     std::error_code made;
     fs::create_directories(data, made);
+    if (platform::lock_file((data / "lock").string(), false)) log_to(state / "log.txt");
+    setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
+    setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
     if (!getenv("PAINTSPLASH_RELEASE") && platform::lock_file((data / "lock").string())) {
         places::load(data, {});
         options::load(places::all().at(Kind::Settings).string());
@@ -297,7 +298,8 @@ int run(int argc, char** argv) {
         fs::create_directories(p, e);
         if (e) return say(stage, a.windows, ui::text("pc_cannot_write", {p.string()}));
     }
-    if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_running"));
+    if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
+    if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
     std::vector<fs::path> closed = {data / "packs", cache, state};
     for (const char* own : {"game-extracting", "game-before-extract", "game-looking", "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
