@@ -1275,7 +1275,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const uint32_t picAddr = &pic == &R.tv ? S.tvAddr : S.drcAddr;
     const bool scene = S.sceneFrame + 1 == R.frame && S.scene.image && S.depth.image && pic.img.image;
     const moving::Found found = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? moving::gather(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1) : moving::Found{};
-    const between::Found mixed = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? between::gather(S.sceneFrame, time_of(0) < 0 ? 2 : 1) : between::Found{};
+    const between::Found mixed = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? between::gather(S.sceneFrame, time_of(0) < 0 ? 2 : 1, ahead.known && back.known) : between::Found{};
     Shading shade;
     if (found.count) {
         shade.now = moving::shades(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1);

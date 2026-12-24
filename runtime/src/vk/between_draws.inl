@@ -1,5 +1,6 @@
 namespace between {
 namespace {
+constexpr uint32_t kSeen = 1, kUnseenPictures = 10, kLate = 6;
 constexpr uint32_t kRowsAt = 776, kCountAt = 100, kValuesAt = 800, kValues = 3, kMaterial = 9, kAge = 32, kMostDraws = 1500, kSmall = 0x10000;
 
 uint32_t index_size(uint32_t type) { return type == 1 || type == 9 ? 4 : 2; }
@@ -41,7 +42,7 @@ struct Again {
     int rowsIn = -1, light = -1;
     uint32_t rows = 0;
     Source source;
-    bool moves[2]{}, deepens = false, added = false;
+    bool moves[2]{}, deepens = false, added = false, counted = false;
 };
 
 moving::Held g_now, g_before;
@@ -63,6 +64,36 @@ uint64_t g_depth_kept = ~0ull, g_solid_drawn = ~0ull, g_mist_drawn = ~0ull;
 Image* g_mist_now = nullptr;
 uint64_t g_opened = ~0ull, g_closed = ~0ull, g_curved = ~0ull, g_lit = ~0ull, g_epoch = 0;
 bool g_broken = false, g_mist_ends = false;
+std::unordered_map<uint64_t, uint32_t> g_unseen;
+uint32_t g_unseen_pictures = 0;
+uint64_t g_unseen_last = 0;
+bool g_counting = false;
+std::shared_ptr<uint64_t> g_pixels;
+
+uint64_t owner_of(const Again& a) { return a.source.emitter ? a.source.emitter : a.mesh; }
+
+void saw(uint64_t frame, uint64_t pixels, const std::vector<std::pair<uint64_t, uint32_t>>& drawn) {
+    if (pixels || frame != g_unseen_last + 1) g_unseen.clear(), g_unseen_pictures = 0;
+    g_unseen_last = frame;
+    if (pixels) return;
+    g_unseen_pictures++;
+    for (const auto& [owner, rows] : drawn) g_unseen[owner] = std::max(g_unseen[owner], rows);
+}
+
+bool unseen(uint64_t frame) {
+    return g_unseen_pictures >= kUnseenPictures && g_unseen_last + kLate >= frame && std::all_of(g_over.begin(), g_over.end(), [](const Again& a) {
+        if (!a.moves[0] && !a.moves[1]) return true;
+        const auto it = g_unseen.find(owner_of(a));
+        return a.counted && it != g_unseen.end() && a.source.count <= it->second;
+    });
+}
+
+void count_pixels(bool on) {
+    if (on == g_counting) return;
+    g_counting = on;
+    if (on) occlusion_begin(kSeen);
+    else if (!occlusion_end(kSeen, [sum = g_pixels](uint64_t pixels) { *sum += pixels; })) *g_pixels += 1;
+}
 
 void start() {
     if (g_now.frame == R.frame) return;
@@ -280,6 +311,8 @@ static void open() {
     start();
     g_opened = R.frame;
     if (!rp::copy_into(g_l0, light_now(), VK_IMAGE_ASPECT_COLOR_BIT)) g_broken = true;
+    count_pixels(false);
+    g_pixels = std::make_shared<uint64_t>(0);
 }
 
 static void before_depth_changes(bool main, uint32_t depthControl) {
@@ -292,6 +325,11 @@ static void close() {
     g_closed = R.frame;
     g_tail = g_light;
     if (!rp::copy_into(g_l1, light_now(), VK_IMAGE_ASPECT_COLOR_BIT)) g_broken = true;
+    std::vector<std::pair<uint64_t, uint32_t>> drawn;
+    for (const Again& a : g_over)
+        if (a.counted) drawn.emplace_back(owner_of(a), a.source.count);
+    count_pixels(false);
+    on_complete([frame = R.frame, sum = g_pixels, drawn = std::move(drawn)] { saw(frame, *sum, drawn); });
 }
 
 static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surface* const* colors, Surface* depth, uint32_t depthControl, StageTextures& ptex, uint64_t mesh) {
@@ -338,6 +376,7 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
         open();
         before_depth_changes(main, depthControl);
     }
+    if (over) count_pixels(may_move(regs, vs, mesh));
 }
 
 static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex, uint32_t instances,
@@ -428,6 +467,7 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
     if (a.source.emitter)
         for (uint32_t k = 0; k < a.stage[0].blocks; k++)
             if (a.stage[0].slot[k] == kValues) g_now.at[moving::Held::key(a.source.emitter, ~0u)] = {a.stage[0].block[k].at, a.stage[0].block[k].size};
+    a.counted = open && g_counting;
     list.push_back(a);
 }
 
@@ -655,8 +695,9 @@ VkRenderPass begin(VkCommandBuffer cmd, const PassFormats& f, Image& first, Imag
 }
 }
 
-Found gather(uint64_t frame, int ways) {
+Found gather(uint64_t frame, int ways, bool steady) {
     Found f;
+    if (!steady) g_unseen_pictures = 0;
     if (g_now.frame != frame || g_before.frame + 1 != frame || g_closed != frame || g_curved != frame || g_broken || g_epoch != g_set_cache_epoch) return f;
     if (!intact(g_over) || !intact(g_solid)) return f;
     if (!g_mist_ends || !intact(g_full)) g_full.clear();
@@ -667,6 +708,8 @@ Found gather(uint64_t frame, int ways) {
                 a.moves[way] = mix(a, way ? -0.5f : 0.5f, m);
                 (way ? f.back : f.ahead) |= a.moves[way];
             }
+    const auto moving = [](const std::vector<Again>& list) { return std::any_of(list.begin(), list.end(), [](const Again& a) { return a.moves[0] || a.moves[1]; }); };
+    if (!moving(g_solid) && !moving(g_full) && unseen(frame)) f = {};
     if (!g_over.empty() && !g_over[0].source.emitter && !g_over[0].moves[0] && !g_over[0].moves[1]) g_scrolling.erase(g_over[0].mesh);
     return f;
 }
