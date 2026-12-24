@@ -1325,6 +1325,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         SafeStart.option("tv_aspect", prefs.getInt("tv_aspect", 0));
+        Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
         SafeStart.option("title_once", 1);
@@ -1477,7 +1478,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void tvShown() {
         applyControlsAppearance();
         routePictures();
-        if (libraryLoaded) Native.setOption("fps_generated", builtinMultiplier());
+        if (!libraryLoaded) return;
+        Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
+        Native.setOption("fps_generated", builtinMultiplier());
     }
 
     private DarkCover darkCover;
@@ -3298,6 +3301,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setBuiltinRate(!on ? FrameRate.OFF : prefs.getBoolean(FrameRate.KEY_120, false) ? FrameRate.BUILTIN_120 : FrameRate.BUILTIN);
     }
 
+    void setNative60(boolean on) {
+        prefs.edit().putBoolean(FrameRate.KEY_60, on).apply();
+        Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
+    }
+
+    private boolean native60() { return SafeStart.used(FrameRate.KEY_60, prefs.getBoolean(FrameRate.KEY_60, false)) && FrameRate.offers(60, displayHz()); }
+
+    private int frameGenMultiplier() { return native60() ? 2 : prefs.getInt("fg_multiplier", 2); }
+
     void setBuiltinRate(int rate) {
         prefs.edit().putBoolean("fps_generated", FrameRate.builtin(rate)).putBoolean(FrameRate.KEY_120, rate == FrameRate.BUILTIN_120).apply();
         Native.setOption("fps_generated", builtinMultiplier());
@@ -3306,6 +3318,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int builtinMultiplier() {
         if (!SafeStart.used("fps_generated", prefs.getBoolean("fps_generated", false)) || displayHz() < 45) return 0;
+        if (native60()) return FrameRate.offers(120, displayHz()) ? 1 : 0;
         return prefs.getBoolean(FrameRate.KEY_120, false) && FrameRate.offers(120, displayHz()) ? 4 : 1;
     }
 
@@ -3316,14 +3329,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("PAINTSPLASH_LSFG_RISK_OK", prefs.getBoolean("fg_risk_ok", false) ? "1" : "0");
         if (!frameGenOn()) return;
         setenv("PAINTSPLASH_LSFG_DLL", frameGenDll(this).getAbsolutePath());
-        setenv("PAINTSPLASH_LSFG_MULTIPLIER", String.valueOf(prefs.getInt("fg_multiplier", 2)));
+        setenv("PAINTSPLASH_LSFG_MULTIPLIER", String.valueOf(frameGenMultiplier()));
         setenv("PAINTSPLASH_LSFG_QUALITY", prefs.getBoolean("fg_quality", false) ? "1" : "0");
         setenv("PAINTSPLASH_LSFG_FLOW_SCALE", flowScale());
         setenv("PAINTSPLASH_LSFG_UI_DETECTION", prefs.getBoolean("fg_ui_detection", true) ? "1" : "0");
     }
 
     int frameRate(int[] rates) {
-        return FrameRate.current(prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
+        return FrameRate.current(prefs.getBoolean(FrameRate.KEY_60, false), prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
     }
 
     private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }
@@ -3349,7 +3362,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the frame generation settings as they are now, applied from the game's next frame on */
     private void applyFrameGenNow() {
         Native.applyFrameGen(frameGenOn(), frameGenDll(this).getAbsolutePath(), prefs.getBoolean("fg_quality", false),
-                Float.parseFloat(flowScale()), prefs.getInt("fg_multiplier", 2),
+                Float.parseFloat(flowScale()), frameGenMultiplier(),
                 prefs.getBoolean("fg_ui_detection", true));
     }
 
@@ -3357,7 +3370,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!frameGenDll(this).exists()) return getString(R.string.fg_no_dll);
         if (!frameGenSwitchedOn()) return getString(R.string.opt_off);
         if (!Native.frameGenError().isEmpty()) return getString(R.string.fg_not_working);
-        return "×" + prefs.getInt("fg_multiplier", 2);
+        return "×" + frameGenMultiplier();
     }
 
     // ---- used by the frame generation page of OptionsMenu
@@ -3824,6 +3837,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         tmp.renameTo(frameGenDll(this));
         enableFrameGen(() -> {
             if (!frameGenSwitchedOn()) return;  // (the warning for this GPU declined)
+            setNative60(false);
             setFpsGenerated(false);
             setFrameGenMultiplier(FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz())));
             new GameDialog(this).title(R.string.fg_title)

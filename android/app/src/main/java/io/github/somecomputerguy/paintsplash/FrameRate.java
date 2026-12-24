@@ -1,25 +1,31 @@
 package io.github.somecomputerguy.paintsplash;
 
 final class FrameRate {
-    static final int OFF = 0, BUILTIN = 1, BUILTIN_120 = 120;
+    static final int OFF = 0, BUILTIN = 1, BUILTIN_120 = 120, NATIVE = 1000;
 
-    static final String KEY_120 = "fps_generated_120";
+    static final String KEY_120 = "fps_generated_120", KEY_60 = "native_60";
 
     private FrameRate() {}
 
     static int[] values(boolean dll, float displayHz) {
-        int[] out = new int[6];
+        int[] all = {OFF, NATIVE, BUILTIN, NATIVE + BUILTIN, BUILTIN_120, 2, 3, NATIVE + 2, 4};
+        int[] out = new int[all.length];
         int n = 0;
-        out[n++] = OFF;
-        out[n++] = BUILTIN;
-        if (offers(120, displayHz)) out[n++] = BUILTIN_120;
-        if (dll)
-            for (int m = 2; m <= 4; m++)
-                if (offers(30 * m, displayHz)) out[n++] = m;
+        for (int r : all)
+            if (r == OFF || r == BUILTIN || offers(fps(r), displayHz) && (dll || !lossless(r))) out[n++] = r;
         return java.util.Arrays.copyOf(out, n);
     }
 
     static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
+
+    static int current(boolean native60, boolean builtin, boolean fast, boolean lossless, int multiplier, int[] rates) {
+        if (native60) {
+            final int wanted = NATIVE + (builtin ? BUILTIN : lossless ? 2 : OFF);
+            for (int r : rates) if (r == wanted) return r;
+            for (int r : rates) if (r == NATIVE) return r;
+        }
+        return current(builtin, fast, lossless, multiplier, rates);
+    }
 
     static int current(boolean builtin, boolean fast, boolean lossless, int multiplier, int[] rates) {
         if (builtin && fast) for (int r : rates) if (r == BUILTIN_120) return r;
@@ -37,12 +43,18 @@ final class FrameRate {
         int best = multiplier;
         for (int r : rates) {
             if (r == multiplier) return multiplier;
-            if (lossless(r)) best = r;
+            if (lossless(r) && !native60(r)) best = r;
         }
         return best;
     }
 
-    static int fps(int rate) { return rate == BUILTIN_120 ? 120 : rate == BUILTIN ? 60 : lossless(rate) ? 30 * rate : 30; }
+    static boolean native60(int rate) { return rate >= NATIVE; }
+
+    static int base(int rate) { return native60(rate) ? 60 : 30; }
+
+    static int times(int rate) { return rate == BUILTIN_120 ? 4 : builtin(rate) ? 2 : lossless(rate) ? rate % NATIVE : 1; }
+
+    static int fps(int rate) { return base(rate) * times(rate); }
 
     static int displayMode(int rate, boolean shownHere) { return shownHere && fps(rate) > 60 ? fps(rate) : 0; }
 
@@ -51,7 +63,7 @@ final class FrameRate {
         return displayHz > 0 ? Math.max(1, Math.min(fps, Math.round(displayHz))) : fps;
     }
 
-    static boolean builtin(int rate) { return rate == BUILTIN || rate == BUILTIN_120; }
+    static boolean builtin(int rate) { return rate % NATIVE == BUILTIN || rate == BUILTIN_120; }
 
-    static boolean lossless(int rate) { return rate >= 2 && rate <= 4; }
+    static boolean lossless(int rate) { return rate % NATIVE >= 2 && rate % NATIVE <= 4; }
 }

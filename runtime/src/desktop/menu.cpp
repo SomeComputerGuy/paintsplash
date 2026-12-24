@@ -52,7 +52,7 @@ constexpr int kFrame = 8, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
-constexpr float kSlowDisplay = 45, kFastDisplay = 109;
+constexpr float kSlowDisplay = 45;
 struct Language {
     const char *code, *name;
 };
@@ -223,14 +223,22 @@ Row refilling(Row r) {
 }
 
 std::vector<Row> graphics() {
-    std::vector<int> rates = {0, 1, 4};
-    std::vector<std::string> names = {text("interp_off"), text("fps_builtin"), text("fps_builtin_120")};
+    struct Rate {
+        const char* name;
+        int value, base, times;
+    };
+    static constexpr int kNative = lossless::kNative, kLossless = lossless::kRate;
+    static constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_native", kNative, 60, 1}, {"fps_builtin", 1, 30, 2}, {"fps_builtin", kNative + 1, 60, 2}, {"fps_builtin", 4, 30, 4},
+                                      {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kNative + kLossless + 2, 60, 2}, {"fps_lossless", kLossless + 4, 30, 4}};
+    std::vector<int> rates;
+    std::vector<std::string> names;
     const float hz = windows::refresh_rate();
-    if (hz < kFastDisplay) rates.pop_back(), names.pop_back();
-    if (hz < kSlowDisplay) rates.pop_back(), names.pop_back();
-    for (int m = 2; m <= 4 && lossless::there() && 30 * m <= hz * 1.1f; m++) {
-        rates.push_back(lossless::kRate + m);
-        names.push_back(text("fps_lossless", {std::to_string(30 * m)}));
+    for (const Rate& r : kRates) {
+        const bool dll = r.value % kNative > kLossless;
+        if (dll && !lossless::there()) continue;
+        if (r.value == 1 ? hz < kSlowDisplay : r.value && r.base * r.times > hz * 1.1f) continue;
+        rates.push_back(r.value);
+        names.push_back(text(r.name, {std::to_string(r.base * r.times), std::to_string(r.times), std::to_string(r.base)}));
     }
     const auto at = std::find(rates.begin(), rates.end(), options::number("frame_rate", 0));
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),

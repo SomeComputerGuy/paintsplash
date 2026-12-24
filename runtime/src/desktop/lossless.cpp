@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <filesystem>
 
+#include "../real60.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
 #include "chooser.h"
@@ -24,7 +25,8 @@ const std::vector<SDL_DialogFileFilter> kDll = {{"Lossless.dll", "dll"}, {"*", "
 fs::path g_dll;
 bool g_tested = false;
 
-int rate() { return options::number("frame_rate", 0); }
+int chosen() { return options::number("frame_rate", 0); }
+int rate() { return chosen() % kNative; }
 bool on() { return rate() > kRate && there(); }
 
 void take(const std::string& file) {
@@ -45,7 +47,7 @@ void take(const std::string& file) {
     }
     if (!problem.empty()) return ask("fg_title", text("fg_bad_dll", {problem}), {{text("opt_ok"), ui::Button::Close}}, nullptr);
     g_tested = tested;
-    if (windows::refresh_rate() * 1.1f >= 60) options::set("frame_rate", on() ? rate() : kRate + 2);
+    if (windows::refresh_rate() * 1.1f >= 60) options::set("frame_rate", on() ? chosen() : kRate + 2);
     g_view.refill();
     ask("fg_title", text(tested ? "fg_dll_ok" : "fg_dll_untested"), {{text("opt_ok"), ui::Button::Close}}, nullptr);
 }
@@ -101,6 +103,7 @@ bool there() {
 }
 
 void apply() {
+    real60::set(chosen() >= kNative && windows::refresh_rate() * 1.1f >= 60);
     gfx::request_frame_generation(on(), g_dll.string().c_str(), options::number("fg_quality", 0), options::number("fg_flow", 50) / 100.0f, std::max(rate() - kRate, 2), options::number("fg_ui_detection", 1));
     gfx::request_builtin_frame_generation(rate() < kRate ? rate() : 0);
 }

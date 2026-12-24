@@ -84,7 +84,7 @@ Graphics > Profile > AYN Thor sets these. It is the default for a new installati
 - Rendering resolution: 1080p
 - GamePad rendering resolution: Automatic
 - Dynamic resolution: Off
-- Frame rate: 60 fps built-in
+- Frame rate: Built-in 60 (2x 30)
 - Bottom screen shape: Extend, with Level map on
 - Cutouts on the top display: On
 
@@ -193,6 +193,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 
 ### Frame rate
 
+- [ ] 60 native, off by default: the game itself draws 60 pictures a second. It needs a fast device; when 60 is not held, the game goes on at 30 for a while
 - [x] Built-in frame generation, 60 or 120 pictures a second: the camera and Mario move smoothly, other characters at 30
 - [x] LSFG frame generation with your own `Lossless.dll`
 - [ ] Smooth motion for the other characters too

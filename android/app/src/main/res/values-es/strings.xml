@@ -27,11 +27,10 @@
     <string name="gpu_driver_system">Controlador del sistema</string>
     <string name="gpu_driver_system_hint">El controlador que venía con el dispositivo</string>
     <string name="gpu_driver_use">Usar</string>
-    <string name="interp_off">30 fps</string>
-    <string name="fps_builtin">60 fps integrado</string>
-    <string name="fps_builtin_120">120 fps integrado</string>
-    <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Integrado añade fotogramas generados entre los del juego; Lossless usa tu Lossless.dll</string>
+    <string name="fps_native">%1$d nativo</string>
+    <string name="fps_builtin">Integrado %1$d (%2$dx %3$d)</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="opt_interp_hint">Nativo: el juego dibuja cada fotograma. Integrado y Lossless (tu Lossless.dll) añaden fotogramas generados. Si no se mantienen los 60 nativos, pasa a 30 durante un rato</string>
     <string name="opt_aniso">Texturas en ángulo más nítidas</string>
     <string name="opt_aniso_hint">Suelos y paredes siguen nítidos vistos en ángulo</string>
     <string name="opt_bloom">Intensidad del bloom</string>

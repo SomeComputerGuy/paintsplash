@@ -19,7 +19,7 @@ final class SafeStart {
             Map.entry("cut_top", false), Map.entry("both_below", false),
             Map.entry("bloom_strength", 100), Map.entry("edge_smoothing", 1), Map.entry("depth_of_field", 1),
             Map.entry("shadows", 2), Map.entry("aniso", 0),
-            Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),
+            Map.entry(FrameRate.KEY_60, false), Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),
             Map.entry("auto_state", 0), Map.entry("leave_state", false), Map.entry("perf_hud", false));
 
     static final Map<String, String> ENV = Map.of("PAINTSPLASH_FPS_GENERATED", "0", "PAINTSPLASH_RECORD_THREAD", "0", "PAINTSPLASH_AUDIO_LOW_LATENCY", "0");

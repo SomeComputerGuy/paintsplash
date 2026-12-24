@@ -27,6 +27,7 @@
 #include "../cut_top.h"
 #include "../drc_shown.h"
 #include "../drc_turn.h"
+#include "../real60.h"
 #include "../level.h"
 #include "../title_view.h"
 #include "../game_menu.h"
@@ -673,6 +674,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "drc_shape") gfx::set_drc_shape(value);
     else if (n == "drc_asleep") gfx::set_drc_asleep(value != 0);
     // 60 fps (generated, vk/reproj.cpp): the game at its own 30, every other frame made on the GPU
+    else if (n == "native_60") real60::set(value != 0);
     else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off

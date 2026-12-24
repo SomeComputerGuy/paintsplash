@@ -27,11 +27,10 @@
     <string name="gpu_driver_system">システムドライバー</string>
     <string name="gpu_driver_system_hint">端末に標準で入っているドライバー</string>
     <string name="gpu_driver_use">使う</string>
-    <string name="interp_off">30 fps</string>
-    <string name="fps_builtin">60 fps（内蔵）</string>
-    <string name="fps_builtin_120">120 fps（内蔵）</string>
-    <string name="fps_lossless">%1$d fps（Lossless）</string>
-    <string name="opt_interp_hint">「内蔵」はアプリ側でフレームを補います。「Lossless」はLossless.dllを使います。</string>
+    <string name="fps_native">%1$d ネイティブ</string>
+    <string name="fps_builtin">内蔵 %1$d (%2$dx %3$d)</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="opt_interp_hint">「ネイティブ」はゲームが全フレームを描きます。「内蔵」と「Lossless」（Lossless.dll）は生成したフレームを補います。「60 ネイティブ」を保てないときは、しばらく30で動きます。</string>
     <string name="opt_aniso">ななめ面のくっきり表示</string>
     <string name="opt_aniso_hint">ななめから見た床や壁の模様もくっきり表示します。</string>
     <string name="opt_bloom">光の広がり</string>

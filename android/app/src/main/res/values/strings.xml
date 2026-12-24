@@ -28,11 +28,10 @@
     <string name="gpu_driver_system">System driver</string>
     <string name="gpu_driver_system_hint">The driver that came with the device</string>
     <string name="gpu_driver_use">Use</string>
-    <string name="interp_off">30 fps</string>
-    <string name="fps_builtin">60 fps built-in</string>
-    <string name="fps_builtin_120">120 fps built-in</string>
-    <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Built-in adds generated frames between the game\'s own frames; Lossless uses your Lossless.dll</string>
+    <string name="fps_native">%1$d native</string>
+    <string name="fps_builtin">Built-in %1$d (%2$dx %3$d)</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="opt_interp_hint">Native: the game draws every picture itself. Built-in and Lossless (your Lossless.dll) add generated ones. If 60 native is not held, it runs at 30 for a while</string>
     <string name="opt_aniso">Sharper textures at an angle</string>
     <string name="opt_aniso_hint">Floors and walls stay sharp when seen at a low angle</string>
     <string name="opt_bloom">Bloom strength</string>

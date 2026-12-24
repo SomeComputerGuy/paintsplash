@@ -24,11 +24,10 @@
     <string name="gpu_driver_system">Systeemdriver</string>
     <string name="gpu_driver_system_hint">De driver die bij het apparaat werd geleverd</string>
     <string name="gpu_driver_use">Gebruiken</string>
-    <string name="interp_off">30 fps</string>
-    <string name="fps_builtin">60 fps ingebouwd</string>
-    <string name="fps_builtin_120">120 fps ingebouwd</string>
-    <string name="fps_lossless">%1$d fps Lossless</string>
-    <string name="opt_interp_hint">Ingebouwd voegt gegenereerde frames toe tussen de frames van het spel; Lossless gebruikt je Lossless.dll</string>
+    <string name="fps_native">%1$d native</string>
+    <string name="fps_builtin">Ingebouwd %1$d (%2$dx %3$d)</string>
+    <string name="fps_lossless">Lossless %1$d (%2$dx %3$d)</string>
+    <string name="opt_interp_hint">Native: het spel tekent elk beeld zelf. Ingebouwd en Lossless (je Lossless.dll) voegen gegenereerde beelden toe. Als 60 native niet wordt gehaald, draait het een tijdje op 30</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
     <string name="opt_bloom">Bloomsterkte</string>

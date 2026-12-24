@@ -1304,17 +1304,17 @@ final class OptionsMenu extends Dialog {
         int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];
         for (int i = 0; i < rates.length; i++)
-            rateNames[i] = rates[i] == FrameRate.OFF ? a.getString(R.string.interp_off)
-                    : rates[i] == FrameRate.BUILTIN ? a.getString(R.string.fps_builtin) : rates[i] == FrameRate.BUILTIN_120 ? a.getString(R.string.fps_builtin_120)
-                    : a.getString(R.string.fps_lossless, 30 * rates[i]);
+            rateNames[i] = a.getString(FrameRate.lossless(rates[i]) ? R.string.fps_lossless : FrameRate.builtin(rates[i]) ? R.string.fps_builtin : R.string.fps_native,
+                    FrameRate.fps(rates[i]), FrameRate.times(rates[i]), FrameRate.base(rates[i]));
         choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, indexOf(rates, rate), i -> {
+            a.setNative60(FrameRate.native60(rates[i]));
             a.setBuiltinRate(FrameRate.builtin(rates[i]) ? rates[i] : FrameRate.OFF);
             if (!FrameRate.lossless(rates[i])) {
                 if (a.frameGenSwitchedOn()) a.setFrameGen("fg_enabled", false);
                 a.menuPace();
                 return;
             }
-            a.setFrameGenMultiplier(rates[i]);
+            a.setFrameGenMultiplier(FrameRate.times(rates[i]));
             if (!a.frameGenSwitchedOn()) a.enableFrameGen(this::fill);
             a.menuPace();
         });

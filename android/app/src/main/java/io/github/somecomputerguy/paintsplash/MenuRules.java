@@ -15,7 +15,7 @@ final class MenuRules {
 
     static long unanswered(long pressed, long now, long before) { return now - pressed > LATE_MS ? now : before; }
 
-    static boolean vsyncLive(int rate) { return rate == FrameRate.OFF; }
+    static boolean vsyncLive(int rate) { return FrameRate.times(rate) == 1; }
 
     static final int PLACES = 6;
 
