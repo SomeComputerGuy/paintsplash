@@ -156,6 +156,8 @@ Near only and Off are less work for weaker devices.
   Settings > Saves.
 - Native 60 is new: not every place in the game has been checked with it.
 - Interpolated 60 and 120: when the device cannot keep up, shadows, dust and water move less smoothly for a while.
+- Interpolated 60 and 120: on devices with less than 4.5 GB of memory, such as the Shield TV Pro, dust, water, fog
+  and see-through things move at the game's own rate; the camera, characters and shadows are smooth.
 - Interpolated 60 and 120: when Mario turns around, single pictures can show a thin strip beside him, or he is
   missing for one picture.
 - Save states from earlier versions may not load.
