@@ -79,10 +79,11 @@
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posición</string>
     <string name="cs_try_title">Probar</string>
-    <string name="cs_try_text">Pulsa los botones del mando: cada uno se ilumina y muestra lo que hace en el juego. Mantén %1$s para Listo o %2$s para Cambiar. Para cambiar botones sueltos más tarde: Controles › Mando › Botones del mando.</string>
-    <string name="cs_try_only">Pulsa los botones del mando: cada uno se ilumina y muestra lo que hace en el juego. Mantén %1$s para Listo. Para cambiar botones sueltos más tarde: Controles › Mando › Botones del mando.</string>
+    <string name="cs_try_text">Pulsa cualquier botón para ver qué hace y mantén %1$s cuando termines, o %2$s para cambiar los botones.</string>
+    <string name="cs_try_only">Pulsa cualquier botón para ver qué hace y mantén %1$s cuando termines.</string>
     <string name="cs_change">Cambiar</string>
     <string name="cs_done">Listo</string>
+    <string name="cs_hold">%1$s (mantén %2$s)</string>
     <string name="cs_nothing">nada</string>
     <string name="cs_select_hold">mantenido: el menú de la app</string>
     <string name="cs_taken_off">Sin botón: %1$s</string>

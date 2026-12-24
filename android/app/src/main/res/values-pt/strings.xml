@@ -75,10 +75,11 @@
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posição</string>
     <string name="cs_try_title">Experimenta</string>
-    <string name="cs_try_text">Prime os botões do comando: cada um acende e mostra o que faz no jogo. Mantém %1$s premido para Concluído ou %2$s para Mudar. Para mudar botões individuais depois: Controlos › Comando › Botões do comando.</string>
-    <string name="cs_try_only">Prime os botões do comando: cada um acende e mostra o que faz no jogo. Mantém %1$s premido para Concluído. Para mudar botões individuais depois: Controlos › Comando › Botões do comando.</string>
+    <string name="cs_try_text">Prime qualquer botão para ver o que faz e mantém %1$s premido quando terminares, ou %2$s para mudar os botões.</string>
+    <string name="cs_try_only">Prime qualquer botão para ver o que faz e mantém %1$s premido quando terminares.</string>
     <string name="cs_change">Mudar</string>
     <string name="cs_done">Concluído</string>
+    <string name="cs_hold">%1$s (mantém %2$s)</string>
     <string name="cs_nothing">nada</string>
     <string name="cs_select_hold">mantido: o menu desta aplicação</string>
     <string name="cs_taken_off">Sem botão: %1$s</string>

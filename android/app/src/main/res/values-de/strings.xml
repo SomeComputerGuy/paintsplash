@@ -79,10 +79,11 @@
     <string name="cs_face_letters">Nach Buchstaben</string>
     <string name="cs_face_position">Nach Lage</string>
     <string name="cs_try_title">Ausprobieren</string>
-    <string name="cs_try_text">Drücke die Tasten des Controllers: Jede leuchtet auf und zeigt, was sie im Spiel tut. %1$s halten für Fertig oder %2$s für Ändern. Einzelne Tasten später ändern: Steuerung › Controller › Controller-Tasten.</string>
-    <string name="cs_try_only">Drücke die Tasten des Controllers: Jede leuchtet auf und zeigt, was sie im Spiel tut. %1$s halten für Fertig. Einzelne Tasten später ändern: Steuerung › Controller › Controller-Tasten.</string>
+    <string name="cs_try_text">Drücke eine beliebige Taste, um zu sehen, was sie tut, und halte %1$s, wenn du fertig bist, oder %2$s, um die Tasten zu ändern.</string>
+    <string name="cs_try_only">Drücke eine beliebige Taste, um zu sehen, was sie tut, und halte %1$s, wenn du fertig bist.</string>
     <string name="cs_change">Ändern</string>
     <string name="cs_done">Fertig</string>
+    <string name="cs_hold">%1$s (%2$s halten)</string>
     <string name="cs_nothing">nichts</string>
     <string name="cs_select_hold">gehalten: das Menü dieser App</string>
     <string name="cs_taken_off">Ohne Taste: %1$s</string>

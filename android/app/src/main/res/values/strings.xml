@@ -81,10 +81,11 @@
     <string name="cs_face_letters">By letters</string>
     <string name="cs_face_position">By position</string>
     <string name="cs_try_title">Try it</string>
-    <string name="cs_try_text">Press the controller\'s buttons: each one lights up and shows what it does in the game. Hold %1$s for Done or %2$s for Change. To change single buttons later: Controls > Controller > Controller buttons.</string>
-    <string name="cs_try_only">Press the controller\'s buttons: each one lights up and shows what it does in the game. Hold %1$s for Done. To change single buttons later: Controls > Controller > Controller buttons.</string>
+    <string name="cs_try_text">Press any button to see what it does, and hold %1$s when you are done or %2$s to change the buttons.</string>
+    <string name="cs_try_only">Press any button to see what it does, and hold %1$s when you are done.</string>
     <string name="cs_change">Change</string>
     <string name="cs_done">Done</string>
+    <string name="cs_hold">%1$s (hold %2$s)</string>
     <string name="cs_nothing">nothing</string>
     <string name="cs_select_hold">held: this app\'s menu</string>
     <string name="cs_taken_off">No button: %1$s</string>

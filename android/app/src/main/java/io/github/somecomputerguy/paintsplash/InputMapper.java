@@ -289,6 +289,7 @@ final class InputMapper {
         if (isController(dev) || KeyEvent.isGamepadButton(code)) {
             if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
             Pad p = pad(e.getDeviceId());
+            if (down && e.getRepeatCount() > 0 && !p.pressed.containsKey(code)) return true;
             if (bitFor(code) == 0 && !p.pressed.containsKey(code)) return false;
             press(p, code, down);
             recompute();

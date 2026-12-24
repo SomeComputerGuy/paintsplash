@@ -79,10 +79,11 @@
     <string name="cs_face_letters">По буквам</string>
     <string name="cs_face_position">По положению</string>
     <string name="cs_try_title">Проверка</string>
-    <string name="cs_try_text">Нажимайте кнопки геймпада: каждая подсвечивается и показывает, что делает в игре. Держите %1$s для «Готово» или %2$s для «Изменить». Изменить отдельные кнопки позже: «Управление › Геймпад › Кнопки геймпада».</string>
-    <string name="cs_try_only">Нажимайте кнопки геймпада: каждая подсвечивается и показывает, что делает в игре. Держите %1$s для «Готово». Изменить отдельные кнопки позже: «Управление › Геймпад › Кнопки геймпада».</string>
+    <string name="cs_try_text">Нажмите любую кнопку, чтобы увидеть, что она делает; когда закончите, удерживайте %1$s, а чтобы изменить кнопки — %2$s.</string>
+    <string name="cs_try_only">Нажмите любую кнопку, чтобы увидеть, что она делает, а когда закончите, удерживайте %1$s.</string>
     <string name="cs_change">Изменить</string>
     <string name="cs_done">Готово</string>
+    <string name="cs_hold">%1$s (удерживать %2$s)</string>
     <string name="cs_nothing">ничего</string>
     <string name="cs_select_hold">удержание: меню приложения</string>
     <string name="cs_taken_off">Нет кнопки: %1$s</string>

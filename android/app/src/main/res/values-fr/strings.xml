@@ -79,10 +79,11 @@
     <string name="cs_face_letters">Par lettres</string>
     <string name="cs_face_position">Par position</string>
     <string name="cs_try_title">Essayer</string>
-    <string name="cs_try_text">Appuyez sur les boutons de la manette : chacun s\'allume et montre ce qu\'il fait dans le jeu. Maintenez %1$s pour Terminé ou %2$s pour Modifier. Pour changer des boutons un par un plus tard : Commandes › Manette › Boutons de la manette.</string>
-    <string name="cs_try_only">Appuyez sur les boutons de la manette : chacun s\'allume et montre ce qu\'il fait dans le jeu. Maintenez %1$s pour Terminé. Pour changer des boutons un par un plus tard : Commandes › Manette › Boutons de la manette.</string>
+    <string name="cs_try_text">Appuyez sur un bouton pour voir ce qu\'il fait, puis maintenez %1$s quand vous avez terminé, ou %2$s pour changer les boutons.</string>
+    <string name="cs_try_only">Appuyez sur un bouton pour voir ce qu\'il fait, puis maintenez %1$s quand vous avez terminé.</string>
     <string name="cs_change">Modifier</string>
     <string name="cs_done">Terminé</string>
+    <string name="cs_hold">%1$s (maintenir %2$s)</string>
     <string name="cs_nothing">rien</string>
     <string name="cs_select_hold">maintenu : le menu de l\'app</string>
     <string name="cs_taken_off">Sans bouton : %1$s</string>

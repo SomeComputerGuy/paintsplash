@@ -75,10 +75,11 @@
     <string name="cs_face_letters">Op letters</string>
     <string name="cs_face_position">Op positie</string>
     <string name="cs_try_title">Probeer het</string>
-    <string name="cs_try_text">Druk op de knoppen van de controller: elk licht op en toont wat hij in het spel doet. Houd %1$s ingedrukt voor Klaar of %2$s voor Wijzigen. Losse knoppen later wijzigen: Besturing › Controller › Controllerknoppen.</string>
-    <string name="cs_try_only">Druk op de knoppen van de controller: elk licht op en toont wat hij in het spel doet. Houd %1$s ingedrukt voor Klaar. Losse knoppen later wijzigen: Besturing › Controller › Controllerknoppen.</string>
+    <string name="cs_try_text">Druk op een knop om te zien wat hij doet en houd %1$s ingedrukt als je klaar bent, of %2$s om de knoppen te wijzigen.</string>
+    <string name="cs_try_only">Druk op een knop om te zien wat hij doet en houd %1$s ingedrukt als je klaar bent.</string>
     <string name="cs_change">Wijzigen</string>
     <string name="cs_done">Klaar</string>
+    <string name="cs_hold">%1$s (%2$s ingedrukt houden)</string>
     <string name="cs_nothing">niets</string>
     <string name="cs_select_hold">ingehouden: het menu van deze app</string>
     <string name="cs_taken_off">Geen knop: %1$s</string>

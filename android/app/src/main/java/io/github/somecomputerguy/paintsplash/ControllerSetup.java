@@ -6,6 +6,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
@@ -128,23 +130,15 @@ final class ControllerSetup {
                 .message(asks ? s(R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT))
                         : s(R.string.cs_try_only, markName(KeyEvent.KEYCODE_BUTTON_START)))
                 .content(box);
-        if (asks) d.button(R.string.cs_change, then(this::layout));
-        d.button(R.string.cs_done, InputMapper.odinThor(dev) && Profiles.thisDevice() && Profiles.current(a.prefs) != Profiles.AYN_THOR ? then(this::profile) : null);
-        // every button is being tried here, so the bar's buttons are pressed by holding one: Start Done, Select Change
-        // (shown pressed while held; 0.8 s)
-        Runnable[] hold = {null};
-        d.watchKeys((code, down) -> {
-            int bar = code == KeyEvent.KEYCODE_BUTTON_START ? (asks ? 1 : 0) : asks && code == KeyEvent.KEYCODE_BUTTON_SELECT ? 0 : -1;
-            if (bar >= 0) {
-                View v = d.buttonView(bar);
-                if (hold[0] != null) pic.removeCallbacks(hold[0]);
-                hold[0] = null;
-                if (v != null) v.setPressed(down);
-                if (down && v != null) {
-                    hold[0] = () -> { v.setPressed(false); d.press(bar); };
-                    pic.postDelayed(hold[0], 800);
-                }
-            }
+        if (asks) d.button(barLabel(R.string.cs_change, KeyEvent.KEYCODE_BUTTON_SELECT), then(this::layout));
+        d.button(barLabel(R.string.cs_done, KeyEvent.KEYCODE_BUTTON_START), InputMapper.odinThor(dev) && Profiles.thisDevice() && Profiles.current(a.prefs) != Profiles.AYN_THOR ? then(this::profile) : null);
+        // every button is being tried here, so the bar's buttons are pressed by holding one: Start or the button that
+        // selects Done, Select Change
+        Hold hold = new Hold(d);
+        d.watchKeys((code, down, at) -> {
+            boolean change = asks && code == KeyEvent.KEYCODE_BUTTON_SELECT;
+            if (change || code == KeyEvent.KEYCODE_BUTTON_START || code == InputMapper.menuSelect(dev))
+                if (hold.key(code, down, at, change || !asks ? 0 : 1)) return;
             if (down) held.add(code);
             else held.remove(code);
             pic.invalidate();
@@ -155,6 +149,78 @@ final class ControllerSetup {
             }
         });
         step(d);
+    }
+
+    private String barLabel(int label, int code) { return s(R.string.cs_hold, s(label), markName(code)); }
+
+    private static final class Hold extends Drawable implements Runnable {
+        private static final long TIME = 600, FACE = 1200, REST = 150;
+        private final GameDialog dialog;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path pill = new Path();
+        private View button;
+        private int code, index;
+        private long since, seen, time;
+
+        Hold(GameDialog dialog) {
+            this.dialog = dialog;
+            paint.setColor(0x66FFFFFF);
+        }
+
+        boolean key(int key, boolean down, long at, int bar) {
+            if (!down && (key != code || button == null)) return false;
+            boolean full = !down && at - since >= time;
+            stop();
+            if (full) dialog.press(index);
+            if (!down || dialog.buttonView(bar) == null) return full;
+            code = key;
+            index = bar;
+            since = at;
+            seen = SystemClock.uptimeMillis();
+            time = key == KeyEvent.KEYCODE_BUTTON_START || key == KeyEvent.KEYCODE_BUTTON_SELECT ? TIME : FACE;
+            button = dialog.buttonView(bar);
+            button.setForeground(this);
+            button.postOnAnimation(this);
+            return false;
+        }
+
+        private void stop() {
+            if (button == null) return;
+            button.removeCallbacks(this);
+            button.setForeground(null);
+            button = null;
+        }
+
+        private long held() { return SystemClock.uptimeMillis() - since; }
+
+        @Override
+        public void run() {
+            if (button == null || !dialog.isShowing()) return;
+            if (held() >= time && SystemClock.uptimeMillis() - seen >= REST) {
+                stop();
+                dialog.press(index);
+                return;
+            }
+            invalidateSelf();
+            button.postOnAnimation(this);
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            long t = held();
+            if (t < REST) return;
+            android.graphics.Rect b = getBounds();
+            pill.rewind();
+            pill.addRoundRect(new RectF(b), b.height() / 2f, b.height() / 2f, Path.Direction.CW);
+            c.save();
+            c.clipPath(pill);
+            c.drawRect(b.left, b.top, b.left + b.width() * Math.min(1f, (float) t / time), b.bottom, paint);
+            c.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private void profile() {
@@ -184,19 +250,30 @@ final class ControllerSetup {
                 case KeyEvent.KEYCODE_BUTTON_B: return "○";
                 case KeyEvent.KEYCODE_BUTTON_X: return "□";
                 case KeyEvent.KEYCODE_BUTTON_Y: return "△";
-                case KeyEvent.KEYCODE_BUTTON_SELECT: return "Create / Share";
+                case KeyEvent.KEYCODE_BUTTON_SELECT: return "Create";
                 case KeyEvent.KEYCODE_BUTTON_START: return "Options";
             }
         }
-        String f = PadPicture.faceLetter(code, InputMapper.isNintendo(dev));
+        boolean nintendo = InputMapper.isNintendo(dev);
+        String f = PadPicture.faceLetter(code, nintendo);
         if (f != null) return f;
+        if (nintendo) {
+            switch (code) {
+                case KeyEvent.KEYCODE_BUTTON_L1: return "L";
+                case KeyEvent.KEYCODE_BUTTON_R1: return "R";
+                case KeyEvent.KEYCODE_BUTTON_L2: return "ZL";
+                case KeyEvent.KEYCODE_BUTTON_R2: return "ZR";
+                case KeyEvent.KEYCODE_BUTTON_SELECT: return "−";
+                case KeyEvent.KEYCODE_BUTTON_START: return "+";
+            }
+        }
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_L1: return "L1 / LB";
             case KeyEvent.KEYCODE_BUTTON_R1: return "R1 / RB";
             case KeyEvent.KEYCODE_BUTTON_L2: return "L2 / LT";
             case KeyEvent.KEYCODE_BUTTON_R2: return "R2 / RT";
-            case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select / View";
-            case KeyEvent.KEYCODE_BUTTON_START: return "Start / Menu";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select";
+            case KeyEvent.KEYCODE_BUTTON_START: return "Start";
             case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
             case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
             case KeyEvent.KEYCODE_DPAD_UP: return "↑";
@@ -230,6 +307,8 @@ final class ControllerSetup {
             }
         }
 
+        private String plate(int code, String other) { return InputMapper.isNintendo(dev) ? markName(code) : other; }
+
         private String tag(int code) {
             InputMapper m = a.inputMapper();
             String[] shortWiiu = {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "−", "+", "L3", "R3", "▲", "▼", "◀", "▶"};
@@ -262,10 +341,10 @@ final class ControllerSetup {
             p.setColor(GameUi.INK);
             c.drawPath(body, p);
 
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_L2, 150, 30, sony ? "L2" : "LT", true);
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_L1, 150, 84, sony ? "L1" : "LB", true);
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_R2, 670, 30, sony ? "R2" : "RT", false);
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_R1, 670, 84, sony ? "R1" : "RB", false);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_L2, 150, 30, plate(KeyEvent.KEYCODE_BUTTON_L2, sony ? "L2" : "LT"), true);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_L1, 150, 84, plate(KeyEvent.KEYCODE_BUTTON_L1, sony ? "L1" : "LB"), true);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_R2, 670, 30, plate(KeyEvent.KEYCODE_BUTTON_R2, sony ? "R2" : "RT"), false);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_R1, 670, 84, plate(KeyEvent.KEYCODE_BUTTON_R1, sony ? "R1" : "RB"), false);
             // d-pad
             dpad(c, KeyEvent.KEYCODE_DPAD_UP, 250, 235, 0, -1);
             dpad(c, KeyEvent.KEYCODE_DPAD_DOWN, 250, 325, 0, 1);
@@ -281,8 +360,8 @@ final class ControllerSetup {
                 }
             }
             // Select / Start
-            small(c, KeyEvent.KEYCODE_BUTTON_SELECT, 440, 200, sony ? "Create" : "Select");
-            small(c, KeyEvent.KEYCODE_BUTTON_START, 560, 200, sony ? "Options" : "Start");
+            small(c, KeyEvent.KEYCODE_BUTTON_SELECT, 440, 200, markName(KeyEvent.KEYCODE_BUTTON_SELECT));
+            small(c, KeyEvent.KEYCODE_BUTTON_START, 560, 200, markName(KeyEvent.KEYCODE_BUTTON_START));
             // sticks
             stick(c, KeyEvent.KEYCODE_BUTTON_THUMBL, 400, 370, "L3");
             stick(c, KeyEvent.KEYCODE_BUTTON_THUMBR, 600, 370, "R3");
@@ -390,7 +469,7 @@ final class ControllerSetup {
             c.drawRoundRect(r, 16 * k, 16 * k, p);
             outline();
             c.drawRoundRect(r, 16 * k, 16 * k, p);
-            text(c, mark, X(ux), Y(uy + 42), 22, GameUi.INK, false);
+            text(c, mark, X(ux), Y(uy + 42), mark.length() == 1 ? 40 : 22, GameUi.INK, false);
             tagAt(c, code, ux, uy - 50);
         }
 

@@ -79,10 +79,11 @@
     <string name="cs_face_letters">Per lettere</string>
     <string name="cs_face_position">Per posizione</string>
     <string name="cs_try_title">Prova</string>
-    <string name="cs_try_text">Premi i tasti del controller: ognuno si illumina e mostra cosa fa nel gioco. Tieni premuto %1$s per Fatto o %2$s per Cambia. Per cambiare singoli tasti dopo: Comandi › Controller › Tasti del controller.</string>
-    <string name="cs_try_only">Premi i tasti del controller: ognuno si illumina e mostra cosa fa nel gioco. Tieni premuto %1$s per Fatto. Per cambiare singoli tasti dopo: Comandi › Controller › Tasti del controller.</string>
+    <string name="cs_try_text">Premi un tasto qualsiasi per vedere cosa fa e tieni premuto %1$s quando hai finito, o %2$s per cambiare i tasti.</string>
+    <string name="cs_try_only">Premi un tasto qualsiasi per vedere cosa fa e tieni premuto %1$s quando hai finito.</string>
     <string name="cs_change">Cambia</string>
     <string name="cs_done">Fatto</string>
+    <string name="cs_hold">%1$s (tieni premuto %2$s)</string>
     <string name="cs_nothing">niente</string>
     <string name="cs_select_hold">tenuto: il menu dell\'app</string>
     <string name="cs_taken_off">Senza tasto: %1$s</string>

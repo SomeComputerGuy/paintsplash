@@ -79,10 +79,11 @@
     <string name="cs_face_letters">文字で合わせる</string>
     <string name="cs_face_position">位置で合わせる</string>
     <string name="cs_try_title">ためし押し</string>
-    <string name="cs_try_text">ボタンを押すと光って、ゲーム内でのはたらきが表示されます。%1$sの長押しで完了、%2$sの長押しでやり直します。個別に変えたいときは「操作 › コントローラー › ボタン割り当て」を開いてください。</string>
-    <string name="cs_try_only">ボタンを押すと光って、ゲーム内でのはたらきが表示されます。%1$sの長押しで完了します。個別に変えたいときは「操作 › コントローラー › ボタン割り当て」を開いてください。</string>
+    <string name="cs_try_text">ボタンを押してはたらきを確かめ、終わったら%1$s、ボタンを変えるときは%2$sを長押ししてください。</string>
+    <string name="cs_try_only">ボタンを押してはたらきを確かめ、終わったら%1$sを長押ししてください。</string>
     <string name="cs_change">やり直す</string>
     <string name="cs_done">完了</string>
+    <string name="cs_hold">%1$s（%2$s長押し）</string>
     <string name="cs_nothing">なし</string>
     <string name="cs_select_hold">長押し：アプリメニュー</string>
     <string name="cs_taken_off">未割り当て：%1$s</string>

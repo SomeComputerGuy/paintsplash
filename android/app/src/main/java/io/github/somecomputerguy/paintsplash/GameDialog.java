@@ -145,7 +145,7 @@ final class GameDialog extends Dialog {
      */
     GameDialog captureButton(Capture c) { capture = c; return this; }
 
-    interface KeyWatch { void key(int keyCode, boolean down); }
+    interface KeyWatch { void key(int keyCode, boolean down, long at); }
     private KeyWatch watch;
     private final java.util.Set<Integer> analogHeld = new java.util.HashSet<>();
 
@@ -162,8 +162,8 @@ final class GameDialog extends Dialog {
             if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
             if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
                 if (e.getAction() == KeyEvent.ACTION_UP) dismiss();
-            } else if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) watch.key(code, true);
-            else if (e.getAction() == KeyEvent.ACTION_UP) watch.key(code, false);
+            } else if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) watch.key(code, true, e.getEventTime());
+            else if (e.getAction() == KeyEvent.ACTION_UP) watch.key(code, false, e.isCanceled() ? 0 : e.getEventTime());
             return true;
         }
         if (capture == null || !(InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code)))
@@ -184,9 +184,9 @@ final class GameDialog extends Dialog {
         if (watch != null && InputMapper.isController(e.getDevice())) {
             java.util.List<Integer> held = InputMapper.analogButtons(e);
             for (Integer c : new java.util.ArrayList<>(analogHeld))
-                if (!held.contains(c)) { analogHeld.remove(c); watch.key(c, false); }
+                if (!held.contains(c)) { analogHeld.remove(c); watch.key(c, false, e.getEventTime()); }
             for (int c : held)
-                if (analogHeld.add(c)) watch.key(c, true);
+                if (analogHeld.add(c)) watch.key(c, true, e.getEventTime());
             return true;
         }
         if (capture == null && InputMapper.isController(e.getDevice()) && e.getAction() == android.view.MotionEvent.ACTION_MOVE)
