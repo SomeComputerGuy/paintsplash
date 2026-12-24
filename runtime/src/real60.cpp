@@ -287,8 +287,25 @@ bool Pace::step(float ticks, int counted) {
     return slow_ = true;
 }
 
+int whole_steps(float ticks, int limit) {
+    static float rest = 0;
+    constexpr float kSteady = 0.15f;
+    int step = std::max((int)std::lround(ticks), 1);
+    if (step > limit) {
+        rest = 0;
+        return step;
+    }
+    const float off = ticks - step;
+    if (std::fabs(off) >= kSteady) step = std::max((int)std::floor(ticks + rest + 0.5f), 1);
+    else if (rest + off >= 1) step++;
+    else if (rest + off <= -1 && step > 1) step--;
+    rest = std::clamp(rest + ticks - step, -1.0f, 1.0f);
+    return step;
+}
+
 HLE(paintsplash, Real60Step) {
     int step = (int)c->f[12].ps0;
+    const int limit = (int)ld32(c->r[29] + kLimit);
     g_on = on();
     static Pace pace;
     if (g_on) {
@@ -305,8 +322,8 @@ HLE(paintsplash, Real60Step) {
     } else {
         pace = {};
         slow = false;
+        step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     }
-    const int limit = (int)ld32(c->r[29] + kLimit);
     g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
     g_rounds = (int)((g_ticks + g_step) / 2 - g_ticks / 2);
     g_ticks += g_step;
