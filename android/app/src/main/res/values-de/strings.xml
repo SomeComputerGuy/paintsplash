@@ -289,6 +289,7 @@
     <string name="state_not_saved">%1$s: nicht gespeichert, das Spiel war beschäftigt. Versuch es gleich noch einmal.</string>
     <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
     <string name="game_not_saved">Dein Spiel wurde nicht gespeichert. Prüfe den freien Speicherplatz und speichere noch einmal.</string>
+    <string name="native_60_failed">Dieses Gerät hält 60 nativ hier nicht. Das Spiel läuft wieder mit 30. Eine niedrigere Auflösung kann helfen.</string>
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

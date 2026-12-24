@@ -82,11 +82,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.widget.Toast.makeText(this, R.string.game_not_saved, android.widget.Toast.LENGTH_LONG).show();
     }
 
+    private void showNative60Failure() {
+        if (!started || menusOpen > 0 || !Native.native60Failed() || !prefs.getBoolean(FrameRate.KEY_60, false)) return;
+        setNative60(false);
+        setFpsGenerated(prefs.getBoolean("fps_generated", false));
+        if (frameGenSwitchedOn()) frameGenChanged();
+        menuPace();
+        android.widget.Toast.makeText(this, R.string.native_60_failed, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private final Runnable frontPoll = new Runnable() {
         @Override
         public void run() {
             checkMemory();
             showSaveFailure();
+            showNative60Failure();
             if (lastController == null) usePadMap(firstController());  // (the one the menu's buttons page edits)
             showPlusHint();
             frontHandler.postDelayed(this, 250);

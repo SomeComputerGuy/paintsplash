@@ -737,6 +737,7 @@ JNI_FN(jint, startHoldState)(JNIEnv*, jclass) { return ss::start_hold_state(); }
 JNI_FN(void, saveStateOnLeave)(JNIEnv*, jclass) { if (g_started) ss::save_on_leave(); }
 JNI_FN(jint, stateWritesPending)(JNIEnv*, jclass) { return ss::writes_pending(); }
 JNI_FN(jboolean, saveWriting)(JNIEnv*, jclass) { return fs_save_busy(std::chrono::steady_clock::now()); }
+JNI_FN(jboolean, native60Failed)(JNIEnv*, jclass) { return real60::failed.exchange(false); }
 JNI_FN(jint, saveFailures)(JNIEnv*, jclass) { return fs_save_failures(); }
 JNI_FN(jint, leaveStateOutcome)(JNIEnv*, jclass) { return ss::leave_outcome(); }
 // the latest save state result: {serial, slot, result (savestate.h)}

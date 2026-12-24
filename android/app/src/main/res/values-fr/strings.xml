@@ -289,6 +289,7 @@
     <string name="state_not_saved">%1$s : non enregistré, le jeu était occupé. Réessayez dans un instant.</string>
     <string name="state_not_written">%1$s : non enregistré. Reste-t-il assez d\'espace libre ?</string>
     <string name="game_not_saved">Votre partie n\'a pas été sauvegardée. Vérifiez l\'espace libre, puis réessayez.</string>
+    <string name="native_60_failed">Cet appareil ne tient pas le 60 natif ici. Le jeu revient à 30. Une résolution plus basse peut aider.</string>
     <string name="state_not_loaded">%1$s : chargement impossible</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

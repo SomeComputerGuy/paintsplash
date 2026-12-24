@@ -275,6 +275,7 @@
     <string name="state_not_saved">%1$s: not saved, the game was busy. Try again in a moment.</string>
     <string name="state_not_written">%1$s: not saved. Is there enough free space?</string>
     <string name="game_not_saved">Your game was not saved. Check the free storage, then save again.</string>
+    <string name="native_60_failed">This device cannot hold 60 native here. The game is back to 30. A lower resolution may help.</string>
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
     <string-array name="aspect_modes">
         <item>16:9</item>

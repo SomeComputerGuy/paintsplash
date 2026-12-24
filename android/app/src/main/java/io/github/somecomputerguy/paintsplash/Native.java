@@ -124,6 +124,7 @@ final class Native {
     static native int stateWritesPending();
     static native boolean saveWriting();
     static native int saveFailures();
+    static native boolean native60Failed();
     static native int leaveStateOutcome();
     static native int[] saveStateResult();
     static native void applyFrameGen(boolean on, String dll, boolean quality, float flowScale, int multiplier, boolean uiDetection);

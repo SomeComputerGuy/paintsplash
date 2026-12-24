@@ -282,6 +282,7 @@ bool Pace::step(float ticks, int counted) {
     lost_ = std::max(0.0f, lost_ * (1 - kFades) + std::max(ticks - counted, ticks > kLateTicks ? kLate : -1.0f));
     if (late_ < kRow && lost_ < kLost) return false;
     wait_ = held_ < kHeld && wait_ ? std::min(2 * wait_, kLongest) : kWait;
+    short_ = held_ < kHeld ? short_ + 1 : 0;
     rest_ = 0;
     return slow_ = true;
 }
@@ -293,7 +294,14 @@ HLE(paintsplash, Real60Step) {
     if (g_on) {
         step = std::max(step, 1);
         const bool now = pace.step((float)c->f[12].ps0 - 0.1f, step);
-        if (slow.exchange(now, std::memory_order_relaxed) != now) LOG("[real60] %s", now ? "60 not held, 30 for now" : "60 again");
+        if (slow.exchange(now, std::memory_order_relaxed) != now) {
+            LOG("[real60] %s", now ? "60 not held, 30 for now" : "60 again");
+            if (now && pace.given_up()) {
+                LOG("[real60] 60 given up");
+                set(false);
+                failed = true;
+            }
+        }
     } else {
         pace = {};
         slow = false;
