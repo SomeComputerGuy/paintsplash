@@ -132,7 +132,7 @@ inline Step step_of(const uint8_t* now, uint8_t* other, const uint8_t* past, uin
             if (flatFrom && (std::min({a.length(0), a.length(1), b.length(0), b.length(1)}) < 1e-4f || a.dot(b, 1) < 0)) return UNKNOWN;
             const float cosines = a.dot(b, 0) * a.length(2) * b.length(2) + a.dot(b, 2) * a.length(0) * b.length(0);
             about[0] = about[2] = flatFrom && cosines < 0;
-            for (int c = 0; c < 3; c++) held = held || a.length(c) < 0.4f * b.length(c) || b.length(c) < 0.4f * a.length(c) || (about[c] ? a.dot(b, c) > 0 : a.dot(b, c) < 0);
+            for (int c = 0; c < 3; c++) held = held || a.length(c) < 0.5f * b.length(c) || b.length(c) < 0.5f * a.length(c) || (about[c] ? a.dot(b, c) > 0 : a.dot(b, c) < 0);
             if (held && !flatFrom) return UNKNOWN;
             anew = flatFrom && redrawn(a, b);
             held = held || anew || (flatFrom && !same && edge_on(a, flatFrom));
