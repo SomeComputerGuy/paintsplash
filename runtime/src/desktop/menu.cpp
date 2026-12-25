@@ -217,14 +217,14 @@ Row task_perf() {
 }
 
 std::vector<Row> advanced() {
-    std::vector<Row> rows = {title("opt_page_advanced"), overlay::row(), toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()), task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
+    std::vector<Row> rows = {title("opt_page_advanced"), toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()), task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
                      g_wish = Wish::Restart;
                  });
              }}};
-    if (!gfx::vsync_matters()) rows.erase(rows.begin() + 2);
+    if (!gfx::vsync_matters()) rows.erase(rows.begin() + 1);
     return rows;
 }
 
@@ -262,13 +262,15 @@ std::vector<Row> graphics() {
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     std::vector<Row> rows = {heading("opt_group_picture"), rate, lossless::row(), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
-            page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "pc_page_advanced_hint"), advanced), heading("opt_page_screen"),
+            overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
             two};
     if (options::number("two_windows", windows::count() == 2)) {
         rows.push_back(refilling(toggle("opt_level_map", "pc_level_map_hint", "level_map", true)));
         if (level_page::wanted()) rows.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
     }
+    rows.push_back(heading("opt_group_more"));
+    rows.push_back(page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "pc_page_advanced_hint"), advanced));
     return rows;
 }
 

@@ -1327,8 +1327,11 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         choice(R.string.opt_aspect, a.padOnSecond() ? R.string.opt_aspect_hint_top : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
                 a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
-        pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, "", this::advancedPage);
+        pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
+                this::perfPage);
         screens();
+        group(R.string.opt_group_more);
+        pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, "", this::advancedPage);
     }
 
     private void resolutionPage() {
@@ -1441,8 +1444,6 @@ final class OptionsMenu extends Dialog {
 
     private void advancedPage() {
         pageTitle(R.string.opt_page_advanced);
-        pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
-                this::perfPage);
         if (GpuDrivers.supported())
             pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, a.gpuDriverLabel(), this::gpuDriverPage);
         boolean vsync = MenuRules.vsyncLive(frameRate(frameRates()));

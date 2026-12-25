@@ -192,10 +192,11 @@
     <string name="opt_page_quality_hint">Bordi, profondità di campo, bloom, ombre, filtro delle texture</string>
     <string name="opt_page_screen">Schermi</string>
     <string name="opt_page_advanced">Avanzate</string>
+    <string name="opt_group_more">Altro</string>
     <string name="opt_page_states">Stati</string>
     <string name="opt_group_delete">Elimina dati</string>
-    <string name="opt_page_advanced_hint">Overlay prestazioni, VSync, registro, cache degli shader</string>
-    <string name="opt_page_advanced_hint_driver">Overlay prestazioni, driver GPU, VSync, registro, cache degli shader</string>
+    <string name="opt_page_advanced_hint">VSync, rendering multithread, correzione attesa CPU, registro, cache degli shader</string>
+    <string name="opt_page_advanced_hint_driver">Driver GPU, VSync, rendering multithread, correzione attesa CPU, registro, cache degli shader</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto Start.</string>
     <string name="opt_onscreen_hint_easy">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o con Start.</string>

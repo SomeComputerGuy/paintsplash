@@ -192,10 +192,11 @@
     <string name="opt_page_quality_hint">Suavizado de bordes, profundidad de campo, bloom, sombras, filtrado de texturas</string>
     <string name="opt_page_screen">Pantallas</string>
     <string name="opt_page_advanced">Avanzado</string>
+    <string name="opt_group_more">Más</string>
     <string name="opt_page_states">Estados</string>
     <string name="opt_group_delete">Borrar datos</string>
-    <string name="opt_page_advanced_hint">Superposición de rendimiento, VSync, registro, caché de shaders</string>
-    <string name="opt_page_advanced_hint_driver">Superposición de rendimiento, controlador de GPU, VSync, registro, caché de shaders</string>
+    <string name="opt_page_advanced_hint">VSync, renderizado multihilo, corrección de espera de CPU, registro, caché de shaders</string>
+    <string name="opt_page_advanced_hint_driver">Controlador de GPU, VSync, renderizado multihilo, corrección de espera de CPU, registro, caché de shaders</string>
     <string name="opt_onscreen">Controles en pantalla</string>
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o manteniendo pulsado Start.</string>
     <string name="opt_onscreen_hint_easy">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o con Start.</string>

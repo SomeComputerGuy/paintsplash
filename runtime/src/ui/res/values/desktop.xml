@@ -20,7 +20,8 @@
     <string name="pc_level_map_hint">Shows a map of the level in the GamePad window while you play. Off: the GamePad picture of the game.</string>
     <string name="pc_cut_top">Cutouts in the game window</string>
     <string name="pc_cut_top_hint">While cutting out, the picture you draw on is in the game window. Off: it stays in the GamePad window.</string>
-    <string name="pc_page_advanced_hint">Performance overlay, log, shader cache</string>
+    <string name="pc_page_advanced_hint">CPU wait fix, log, shader cache</string>
+    <string name="opt_page_advanced_hint">VSync, CPU wait fix, log, shader cache</string>
     <string name="pc_rumble_hint">On the controller you used last</string>
     <string name="pc_controller_note">Hold Start for the settings. Press Select for the Game Menu.</string>
     <string name="pc_keyboard">Keyboard</string>

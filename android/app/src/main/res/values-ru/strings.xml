@@ -192,10 +192,11 @@
     <string name="opt_page_quality_hint">Сглаживание краёв, глубина резкости, свечение, тени, фильтрация текстур</string>
     <string name="opt_page_screen">Экраны</string>
     <string name="opt_page_advanced">Дополнительно</string>
+    <string name="opt_group_more">Ещё</string>
     <string name="opt_page_states">Слоты сохранений</string>
     <string name="opt_group_delete">Удаление данных</string>
-    <string name="opt_page_advanced_hint">Оверлей производительности, VSync, журнал, кэш шейдеров</string>
-    <string name="opt_page_advanced_hint_driver">Оверлей производительности, драйвер GPU, VSync, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием Start.</string>
     <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой Start.</string>

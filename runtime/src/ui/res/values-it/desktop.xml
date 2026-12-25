@@ -20,7 +20,8 @@
     <string name="pc_level_map_hint">Mostra una mappa del livello nella finestra del GamePad mentre giochi. Disattivato: l\'immagine del GamePad del gioco.</string>
     <string name="pc_cut_top">Ritagli nella finestra del gioco</string>
     <string name="pc_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è nella finestra del gioco. Disattivato: resta nella finestra del GamePad.</string>
-    <string name="pc_page_advanced_hint">Overlay prestazioni, registro, cache degli shader</string>
+    <string name="pc_page_advanced_hint">Correzione attesa CPU, registro, cache degli shader</string>
+    <string name="opt_page_advanced_hint">VSync, correzione attesa CPU, registro, cache degli shader</string>
     <string name="pc_rumble_hint">Sull\'ultimo controller usato</string>
     <string name="pc_controller_note">Tieni premuto Start per aprire le impostazioni. Premi Select per il menu di gioco.</string>
     <string name="pc_keyboard">Tastiera</string>

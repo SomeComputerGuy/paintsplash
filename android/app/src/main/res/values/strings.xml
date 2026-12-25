@@ -195,10 +195,11 @@
     <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, texture filtering</string>
     <string name="opt_page_screen">Screens</string>
     <string name="opt_page_advanced">Advanced</string>
+    <string name="opt_group_more">More</string>
     <string name="opt_page_states">Save states</string>
     <string name="opt_group_delete">Delete data</string>
-    <string name="opt_page_advanced_hint">Performance overlay, VSync, log, shader cache</string>
-    <string name="opt_page_advanced_hint_driver">Performance overlay, GPU driver, VSync, log, shader cache</string>
+    <string name="opt_page_advanced_hint">VSync, multithreaded rendering, CPU wait fix, log, shader cache</string>
+    <string name="opt_page_advanced_hint_driver">GPU driver, VSync, multithreaded rendering, CPU wait fix, log, shader cache</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or by holding Start.</string>
     <string name="opt_onscreen_hint_easy">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or with Start.</string>

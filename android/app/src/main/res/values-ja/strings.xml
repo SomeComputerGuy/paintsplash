@@ -192,10 +192,11 @@
     <string name="opt_page_quality_hint">ふちのなめらかさ、背景のぼかし、光の広がり、影、テクスチャ</string>
     <string name="opt_page_screen">画面</string>
     <string name="opt_page_advanced">詳細</string>
+    <string name="opt_group_more">その他</string>
     <string name="opt_page_states">途中セーブ</string>
     <string name="opt_group_delete">データの削除</string>
-    <string name="opt_page_advanced_hint">パフォーマンス表示、VSync、ログ、シェーダーキャッシュ</string>
-    <string name="opt_page_advanced_hint_driver">パフォーマンス表示、GPUドライバー、VSync、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint">VSync、マルチスレッド描画、CPU待機の修正、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、マルチスレッド描画、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartの長押しで設定を開きます。</string>
     <string name="opt_onscreen_hint_easy">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartで設定を開きます。</string>

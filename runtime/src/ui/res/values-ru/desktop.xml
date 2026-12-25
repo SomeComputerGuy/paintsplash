@@ -20,7 +20,8 @@
     <string name="pc_level_map_hint">Во время игры показывает карту уровня в окне GamePad. Выкл.: изображение GamePad из игры.</string>
     <string name="pc_cut_top">Вырезание в окне игры</string>
     <string name="pc_cut_top_hint">При вырезании картинка, на которой вы рисуете, находится в окне игры. Выкл.: она остаётся в окне GamePad.</string>
-    <string name="pc_page_advanced_hint">Оверлей производительности, журнал, кэш шейдеров</string>
+    <string name="pc_page_advanced_hint">Исправление ожидания CPU, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint">VSync, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="pc_rumble_hint">На геймпаде, который использовался последним</string>
     <string name="pc_controller_note">Удерживайте Start, чтобы открыть настройки. Нажмите Select, чтобы открыть меню игры.</string>
     <string name="pc_keyboard">Клавиатура</string>
