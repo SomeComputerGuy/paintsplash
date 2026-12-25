@@ -8,7 +8,7 @@ The releases are built on GitHub by the [workflow files](../.github/workflows), 
 
 ## Android, on Linux
 
-You need JDK 25 and the Android SDK with platform 37.2, build tools 37.0.0, CMake 4.1.2 and NDK 30.0.16248370.
+You need JDK 25 and the Android SDK with platform 37.2, build tools 37.0.0, CMake 4.4.5 and NDK 30.0.16248370.
 
 ```sh
 # LLVM 20.1.8 for the on-device recompiler, into build/llvm/install

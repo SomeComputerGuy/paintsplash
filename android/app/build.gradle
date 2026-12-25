@@ -116,7 +116,7 @@ android {
     externalNativeBuild {
         cmake {
             path file('../../CMakeLists.txt')
-            version = '4.1.2'
+            version = '4.4.5'
             buildStagingDirectory file((project.findProperty('paintsplashBuildStagingDir') ?: file('../../build/android-cxx').path) as String)
         }
     }
