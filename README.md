@@ -189,9 +189,9 @@ Too slow? Lower the rendering resolution, or set the shadows to Near only or Off
 <details>
 <summary><b>Mods and cheats</b></summary>
 
-**On from the start**, under Settings > Mods: "Keep unused cards" brings back battle cards you chose but didn't get to use, with their paint. "Card upgrades" swaps a basic card for a better version when your deck is full, and the card shop takes the weaker one in trade.
+**On from the start**, under Settings > Mods: "Keep unused cards" brings back battle cards you chose but didn't get to use, with their paint. "Card upgrades" swaps a basic card for a better version when your deck is full, and the card shop takes the weaker one in trade. "Skip the opening fade" shows the title picture at once.
 
-**Under Settings > Graphics > Advanced**, also on from the start: "CPU wait fix" stops the game from wasting processor time, and "Skip the opening fade" does what it says.
+**Under Settings > Graphics > Advanced**, also on from the start: "CPU wait fix" stops the game from wasting processor time.
 
 **Your own mods:** Mod packs takes Cemu graphic packs, also ones that change the game's code, and mods that replace game files.
 
