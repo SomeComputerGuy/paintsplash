@@ -1312,7 +1312,11 @@ void record(VkCommandBuffer cmd, const Shown& to) {
             (unsigned long long)S.skipped[NO_CAMERA], (unsigned long long)S.skipped[NO_SCENE], (unsigned long long)S.skipped[OTHER_PICTURE]);
     if (to.steps < 2) return;
     make_pass(to.format);
-    if (S.windowFormat != to.format) return;
+    if (S.windowFormat != to.format) {
+        static bool said = false;
+        if (!std::exchange(said, true)) LOG("[framegen] the window's format changed from %d to %d: no in-between frames until the next start", (int)S.windowFormat, (int)to.format);
+        return;
+    }
     Screen& pic = *to.picture;
     const float* const picRect = to.rect;
     const uint32_t w = to.size.width, h = to.size.height;

@@ -1729,7 +1729,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         if ((f.format == VK_FORMAT_R8G8B8A8_UNORM || f.format == VK_FORMAT_B8G8R8A8_UNORM) &&
             f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
             fmt = f;
-            break;
+            if (sc.format == VK_FORMAT_UNDEFINED || f.format == sc.format) break;
         }
     // the window's size in its current orientation; the compositor applies any rotation not drawn here
     VkExtent2D ext = native_window::extent(sc.window, caps);
