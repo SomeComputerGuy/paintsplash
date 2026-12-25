@@ -71,6 +71,7 @@ void apply(const std::string& name) {
     else if (name == "cheats") cheats::enable(on(false));
     else if (name == "cheat_coins") cheats::keep_coins(on(false));
     else if (name == "cheat_paint") cheats::keep_paint(on(false));
+    else if (name == "cheat_shop") cheats::free_shop(on(false));
     else if (name == "cheat_cards") cheats::paint_cards(on(false));
     else if (name == "cheat_things") cheats::paint_real_things(on(false));
     else if (name == "cheat_kamek") cheats::keep_kamek_away(on(false));
@@ -135,7 +136,7 @@ void forget(const std::string& name) {
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_paint", "cheat_cards", "cheat_kamek", "cheat_things", "unused_cards", "card_upgrades"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_cards", "cheat_kamek", "cheat_things", "unused_cards", "card_upgrades"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

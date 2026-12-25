@@ -598,6 +598,8 @@
     <string name="opt_cheat_coins_hint">Vos pièces restent à 9999.</string>
     <string name="opt_cheat_paint">Peinture illimitée</string>
     <string name="opt_cheat_paint_hint">Votre peinture reste toujours au maximum.</string>
+    <string name="opt_cheat_shop">Magasin de cartes gratuit</string>
+    <string name="opt_cheat_shop_hint">Chaque carte du magasin de cartes coûte 0 pièce.</string>
     <string name="opt_cheat_cards">Cartes peintes</string>
     <string name="opt_cheat_cards_hint">Toutes vos cartes sont entièrement peintes.</string>
     <string name="opt_cheat_things">Aussi les vrais objets</string>

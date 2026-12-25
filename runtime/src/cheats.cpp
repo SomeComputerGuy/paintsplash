@@ -10,6 +10,7 @@
 #include "game_state.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 
 namespace cheats {
 namespace {
@@ -20,10 +21,15 @@ constexpr uint32_t kItemPaint = 24, kItemPaintSize = 8;
 constexpr uint32_t kPaint = 260, kMostPaint = 276, kColours = 3;
 constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SMPL_";
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false};
+constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
+const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
+const release::Code kSetText{0x02633A30};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false};
 struct Thing {
     uint32_t real, replica, painted;
 };
+bool g_free = false;
+unsigned g_loads = 0;
 std::vector<uint16_t> g_painted;
 std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
@@ -91,6 +97,18 @@ void colour_in(uint32_t card) {
     for (uint32_t end = card + kCardPlaces * 2; card < end; card += 2)
         if (const uint32_t number = ld16(card); number < g_painted.size() && g_painted[number]) st16(card, g_painted[number]);
 }
+
+bool shop() { return g_on.load(std::memory_order_relaxed) && g_shop.load(std::memory_order_relaxed); }
+
+void show_prices(Cpu* c, uint32_t shop) {
+    static const uint32_t name = mem::host_alloc(16);
+    const uint32_t first = ld32(shop + kShopFirst), count = first ? (ld32(shop + kShopEnd) - first) / 4 : 0;
+    for (uint32_t n = 0; n < count && n < kShopPlaces; n++) {
+        mem::write_cstr(name, ("l_Price" + std::to_string(n)).c_str(), 16);
+        c->f[1].ps0 = c->f[1].ps1 = 0;
+        guest_call(c, kSetText, {ld32(shop + kShopPrices), name, kPriceText, kPriceLabel, ld32(kAlign), 0, 0, (uint32_t)shop_price(ld32(ld32(first + 4 * n) + kOfferItem))});
+    }
+}
 }
 
 std::string patch() {
@@ -137,14 +155,21 @@ b 0x%08X
 0x%08X = b _PaintShown
 0x%08X = b _PaintUsed
 0x%08X = b _KamekComes
+0x%08X = bla import.paintsplash.ShopRuns
+0x%08X = bla import.paintsplash.ShopShows
+0x%08X = bla import.paintsplash.ShopChecks
+0x%08X = bla import.paintsplash.ShopTakes
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x0221222C), release::code(0x02212290),
-             release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464));
+             release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
+             release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0));
     return text;
 }
 
 void enable(bool on) { g_on = on; }
 void keep_coins(bool on) { g_coins = on; }
 void keep_paint(bool on) { g_paint = on; }
+void free_shop(bool on) { g_shop = on; }
+int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPrice); }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -181,4 +206,17 @@ HLE(paintsplash, PaintFree) {
 HLE(paintsplash, KamekComes) {
     if (g_on.load(std::memory_order_relaxed) && g_no_kamek.load(std::memory_order_relaxed)) c->r[3] = 0;
 }
+
+HLE(paintsplash, ShopRuns) {
+    const uint32_t shop_task = c->r[31] = c->r[3];
+    const bool free = shop(), loaded = g_loads != ss::load_count();
+    if (free == g_free && !loaded) return;
+    g_free = free;
+    g_loads = ss::load_count();
+    if (ld32(shop_task + kShopState) >= kShopOpens) show_prices(c, shop_task);
+}
+
+HLE(paintsplash, ShopShows) { c->r[10] = shop_price(c->r[12]); }
+HLE(paintsplash, ShopChecks) { c->r[9] = shop_price(c->r[7]); }
+HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
 }

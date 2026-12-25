@@ -16,7 +16,7 @@
 namespace card_upgrades {
 namespace {
 constexpr uint32_t kSlots = 99, kCoins = 252, kDeck = 280, kPouchSize = 2520;
-constexpr uint32_t kItemSize = 88, kItemWeapon = 8, kItemPrice = 20, kItemSells = 22, kItemRed = 26, kItemGreen = 28, kItemBlue = 30, kItemName = 36, kItemNumber = 80, kItemFlags = 84;
+constexpr uint32_t kItemSize = 88, kItemWeapon = 8, kItemSells = 22, kItemRed = 26, kItemGreen = 28, kItemBlue = 30, kItemName = 36, kItemNumber = 80, kItemFlags = 84;
 constexpr uint32_t kBattleCard = 4;
 constexpr uint32_t kWeaponSize = 272, kWeaponCount = 12, kWeaponPower = 60, kWeaponPainted = 64, kWeaponScript = 240, kWeaponAttack = 244;
 constexpr uint32_t kShopCards = 144, kShopCursor = 160, kWindowMessage = 17, kWindowText = 168;
@@ -115,7 +115,7 @@ Trade trade(Cpu* c, uint32_t shop) {
     return coins > 0 ? Trade{slot, (uint32_t)coins} : Trade{};
 }
 
-bool can_pay(Cpu* c, uint32_t shop) { return (int32_t)ld32(pouch() + kCoins) >= half(ld32(offered(c, shop) + 16) + kItemPrice); }
+bool can_pay(Cpu* c, uint32_t shop) { return (int32_t)ld32(pouch() + kCoins) >= cheats::shop_price(ld32(offered(c, shop) + 16)); }
 
 void ask(Cpu* c, const Trade& t) {
     const char16_t* const* question = kQuestions[system_language()];

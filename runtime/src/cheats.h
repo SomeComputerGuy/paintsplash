@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 
 namespace cheats {
@@ -6,6 +7,8 @@ std::string patch();
 void enable(bool on);
 void keep_coins(bool on);
 void keep_paint(bool on);
+void free_shop(bool on);
+int shop_price(uint32_t item);
 void paint_cards(bool on);
 void paint_real_things(bool on);
 bool paints_cards();

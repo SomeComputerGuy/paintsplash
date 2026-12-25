@@ -589,6 +589,8 @@
     <string name="opt_cheat_coins_hint">As tuas moedas ficam em 9999.</string>
     <string name="opt_cheat_paint">Tinta ilimitada</string>
     <string name="opt_cheat_paint_hint">A tua tinta está sempre no máximo.</string>
+    <string name="opt_cheat_shop">Loja de Cartas grátis</string>
+    <string name="opt_cheat_shop_hint">Todas as cartas da Loja de Cartas custam 0 moedas.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>
     <string name="opt_cheat_cards_hint">Todas as suas cartas ficam totalmente pintadas.</string>
     <string name="opt_cheat_things">Também os objetos reais</string>
