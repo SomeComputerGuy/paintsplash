@@ -24,7 +24,7 @@
     <string name="pc_controller_note">Startを長押しすると設定、Selectを押すとゲームメニューが開きます。</string>
     <string name="pc_keyboard">キーボード</string>
     <string name="pc_starting">ゲームを起動しています...</string>
-    <string name="pc_slow_graphics">Paint Splashがグラフィックカードを使えません。遅いソフトウェア描画（%1$s）しか見つかりませんでした。\n\nグラフィックカードのドライバを入れるか新しくしてください。すでに最新の場合は、お使いのユーザーがグラフィックカードを使えるか確認してから、もう一度Paint Splashを起動してください。</string>
+    <string name="pc_slow_graphics">Paint Splashがグラフィックカードを使えません。ソフトウェア描画（%1$s）しか見つかりませんでした。\n\nグラフィックカードのドライバを入れるか新しくしてください。すでに最新の場合は、お使いのユーザーがグラフィックカードを使えるか確認してから、もう一度Paint Splashを起動してください。</string>
     <string name="compile_info">ゲームをこのパソコンで遊べるように準備しています。数分かかることがあります。Paint Splashを新しくした後に、もう一度必要になる場合もあります。\n\n待っている間は、ほかのソフトを使えます。途中で止まっても、次回は続きから再開します。</string>
     <string name="setup_welcome">ようこそ！\n\nPaint Splashにゲームファイルは入っていません。お持ちのWii U用ソフト「ペーパーマリオ カラースプラッシュ」（日本・アメリカ・ヨーロッパのいずれか）で遊べます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nゲームファイルを取り出し、このパソコン向けにゲームコードを準備します。最初の一度だけで、パソコンの性能により時間がかかります。</string>
     <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
@@ -48,7 +48,7 @@
     <string name="pc_keys_press">%1$sに割り当てるキーを押してください（現在：%2$s）。\n\nEscかキャンセルでそのままにします。</string>
     <string name="pc_drop_file">ファイル選択画面を開けませんでした。代わりに、ファイルをこのウィンドウにドロップしてください。</string>
     <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
-    <string name="backup_import_how">ここやAndroid版Paint Splashで作ったバックアップ（PaintSplash-で始まる.zip）を選ぶか、このウィンドウにドロップしてください。セーブデータ（data00.bin、pr.bin。Cemuのものも可）や途中セーブ（slot1–5.binと.png）のファイルも使えます。まとめて選んでください。</string>
+    <string name="backup_import_how">ここやAndroidのPaint Splashで作ったバックアップ（PaintSplash-で始まる.zip）を選ぶか、このウィンドウにドロップしてください。セーブデータ（data00.bin、pr.bin。Cemuのものも可）や途中セーブ（slot1–5.binと.png）のファイルも使えます。まとめて選んでください。</string>
     <string name="opt_remove_game_hint">Paint Splashがゲームから作ったファイルを消して空き容量を増やします。セーブデータは残り、いつでも再セットアップできます。</string>
     <string name="remove_game_text">Paint Splashがゲームから作ったデータ（コピーしたゲームファイル、準備したゲームコード、途中セーブ、ゲームから取り出したメニューの絵・フォント）を削除します。\n\nお手持ちのアーカイブやゲームのフォルダーはそのままです。ほかに残るもの：セーブデータ、バックアップ、設定、Modパック、シェーダーキャッシュ。\n\nゲームを終了してセットアップ画面に戻ります。あとから再びセットアップできます。</string>
     <string name="packs_order_note">上から順に読み込み、同じ部分を変えるパックは下にある方が優先されます。番号を変えると並べ替えられます。</string>
@@ -56,11 +56,11 @@
     <string name="pc_manual">説明書がウェブブラウザで開きます。開かないときは、Paint Splashの実行中にブラウザで次のアドレスを開いてください。\n\n%1$s</string>
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、このパソコンにウェブブラウザがありません。</string>
     <string name="perf_settings">設定（解像度、効果）</string>
-    <string name="pc_crash_text">クラッシュログを保存しました。GitHubで報告するときは、このファイルを添付してください。\n%1$s\n\n「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
+    <string name="pc_crash_text">クラッシュログを保存しました。GitHubで報告するときは、このファイルもいっしょに送ってください。\n%1$s\n\n「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
     <string name="pc_safe_restart_hint">今回だけ、フレーム生成やModなしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
-    <string name="portable_on">ポータブルモード：すべてプログラムの隣の「portable」フォルダに保存されます。\n%1$s</string>
+    <string name="portable_on">ポータブルモード：すべてプログラムのとなりの「portable」フォルダに保存されます。\n%1$s</string>
     <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
-    <string name="portable_hidden">PaintSplashの隣の「portable」フォルダが使われていませんか？終了し、FinderでPaintSplashだけを別のフォルダに移動して、その隣に「portable」を置き、もう一度起動してください。</string>
+    <string name="portable_hidden">PaintSplashのとなりの「portable」フォルダが使われていませんか？終了し、FinderでPaintSplashだけを別のフォルダに移動して、そのとなりに「portable」を置き、もう一度起動してください。</string>
     <string name="folder_open">フォルダを開く</string>
     <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
     <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>

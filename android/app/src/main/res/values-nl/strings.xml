@@ -606,7 +606,7 @@
     <string name="opt_cheat_hp">Onbeperkte HP</string>
     <string name="opt_cheat_hp_hint">Je HP blijven altijd op het maximum.</string>
     <string name="opt_cheat_keep">Nooit kaarten verliezen</string>
-    <string name="opt_cheat_keep_hint">Kaarten die je gebruikt of aan het museum geeft, komen terug in je deck. Vijanden kunnen ze niet stelen.</string>
+    <string name="opt_cheat_keep_hint">Kaarten die je gebruikt of aan het museum geeft, komen terug in je deck. Vijanden kunnen ze niet stelen. Kaarten die Kamek pakt, komen alleen terug als je wint.</string>
     <string name="opt_group_third_party">Van derden</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
