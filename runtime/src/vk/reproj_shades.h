@@ -19,11 +19,16 @@ layout(push_constant) uniform P { vec4 what; } p;
 layout(location=0) in vec2 uv;
 ivec2 here = ivec2(gl_FragCoord.xy);
 bool behind = false;
-bool moves() { return !behind && texelFetch(idImg, here, 0).r > 0.0; }
+vec2 id = vec2(-1.0);
+vec2 own_id() {
+ if (id.r < 0.0) id = texelFetch(idImg, here, 0).rg;
+ return id;
+}
+bool moves() { return !behind && own_id().r > 0.0; }
 void find_figure() {
  if ((int(texelFetch(tileImg, here >> 4, 0).g) & 1) == 0) return;
- vec2 id = texelFetch(idImg, here, 0).rg, px = 1.0 / vec2(textureSize(idImg, 0));
- behind = id.g > 0.0 || (id.r == 0.0 && textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0));
+ vec2 px = 1.0 / vec2(textureSize(idImg, 0));
+ behind = own_id().g > 0.0 || (id.r == 0.0 && textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0));
 }
 vec4 place() {
  float n = behind ? textureLod(nearImg, uv, 0.0).r : sun.lens.x + sun.lens.y * texelFetch(depthImg, here, 0).r;
@@ -120,12 +125,13 @@ float covered(ivec2 at) { return at == clamp(at, ivec2(p.what.xy), ivec2(p.what.
 void main() {
  result = vec4(1.0);
  more = vec4(0.0);
- if (all(greaterThan(texelFetch(coverImg, here, 0), vec4(0.98))) && (sun.atlas.x == 0.0 || all(greaterThan(texelFetch(spotImg, here, 0), vec4(0.99))))) return;
+ vec4 lit = texelFetch(coverImg, here, 0);
+ if (all(greaterThan(lit, vec4(0.98))) && (sun.atlas.x == 0.0 || all(greaterThan(texelFetch(spotImg, here, 0), vec4(0.99))))) return;
  find_figure();
  if (moves()) return;
- float c = covered(here), over = behind ? 0.0 : veil(here);
+ float c = 1.0 - lit.a, over = behind ? 0.0 : veil(here);
  if (over > 0.5) return;
- vec3 dark = sun.dark.rgb, own = texelFetch(lightImg, here, 0).rgb;
+ vec3 dark = sun.dark.rgb, own = behind ? vec3(1.0) : texelFetch(lightImg, here, 0).rgb;
  vec4 sum = vec4(0.0);
  float all = 0.0, same = 0.0;
  if (!behind && c < 0.02) {
@@ -136,10 +142,11 @@ void main() {
   vec3 n = normal();
   for (int w = 0; w < 4; w++) {
    vec2 way = w < 2 ? vec2(float(2 * w - 1), 0.0) : vec2(0.0, float(2 * w - 5));
-   bool past = !behind, met = false;
+   bool past = !behind, met = !behind;
    for (float k = 1.5; k < 130.0; k *= 1.35) {
     ivec2 at = here + ivec2(round(way * k * hop));
     if (at != clamp(at, ivec2(0), hi) || !kept(at)) break;
+    if (met && covered(at) > 0.006) continue;
     if (texelFetch(idImg, at, 0).r > 0.0) continue;
     if (!past) {
      past = true;
@@ -148,14 +155,15 @@ void main() {
     }
     float there = 1.0 / (sun.lens.x + sun.lens.y * texelFetch(depthImg, at, 0).r);
     float gap = 0.02 * far * (1.0 + k / (behind ? 5.0 : 20.0));
-    if (behind && !met) {
+    bool level = abs(there - far) <= gap;
+    if (!met) {
      float weight = pow(there / 40.0, 12.0) / (k * k);
      all += weight;
-     if (abs(there - far) <= gap && texelFetch(normalImg, at, 0).g > 1.8 && veil(at) < 0.5) same += weight;
+     if (level && texelFetch(normalImg, at, 0).g > 1.8 && veil(at) < 0.5) same += weight;
      met = true;
+     if (level && covered(at) > 0.006) continue;
     }
-    if (covered(at) > 0.006) continue;
-    if (abs(there - far) > gap) continue;
+    if (!level) continue;
     if (!behind && dot(texelFetch(normalImg, at, 0).rgb - 1.0, n) < 0.9) continue;
     sum += vec4(texelFetch(lightImg, at, 0).rgb, 1.0) / (k * k);
     break;
