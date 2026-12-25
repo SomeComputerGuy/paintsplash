@@ -25,7 +25,7 @@ std::mutex g_mutex;
 Clock g_clock;
 std::atomic<bool> g_want{false};
 std::atomic<ALooper*> g_looper{nullptr};
-bool g_posted = false;
+bool g_posted = false, g_seen = false;
 int g_learn = 0;
 int64_t g_last_frame = 0, g_measured = 0;
 PostVsync g_post_vsync = nullptr;
@@ -55,7 +55,7 @@ void on_frame(int64_t frameTime, void* c) {
         std::lock_guard<std::mutex> lk(g_mutex);
         tick(frameTime);
         if (!g_clock.period && !g_learn) g_clock.period = g_measured;
-        if (!g_post_vsync && !g_clock.at) g_clock.at = frameTime;
+        if (!g_post_vsync && !g_seen) g_clock.at = frameTime;
     }
     if (!g_want.load()) return;
     if (g_post_vsync) g_post_vsync((AChoreographer*)c, on_vsync, nullptr);
@@ -109,6 +109,7 @@ void want(bool on) {
     if (on) {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_clock.at = 0;
+        g_seen = false;
     }
     static std::once_flag once;
     if (on) std::call_once(once, [] { std::thread(run).detach(); });
@@ -127,6 +128,7 @@ void shown_at(int64_t ns) {
     if (g_post_vsync || ns <= 0) return;
     std::lock_guard<std::mutex> lk(g_mutex);
     g_clock.at = ns;
+    g_seen = true;
 }
 
 }  // namespace gfx::refresh_clock
