@@ -550,6 +550,7 @@
     <string name="remove_error">La suppression s\'est arrêtée : %1$s</string>
     <string name="remove_busy">Le jeu est en cours d\'import ou son code en cours de compilation. Réessayez quand ce sera fini.</string>
     <string name="opt_group_files">Fichiers du jeu</string>
+    <string name="opt_group_trouble">En cas de problème</string>
     <string name="opt_check_files">Vérifier les fichiers du jeu</string>
     <string name="opt_check_files_hint">Lit tous les fichiers du jeu et indique s\'il en manque ou s\'ils sont abîmés. Cela peut prendre quelques minutes ; vous pouvez l\'arrêter.</string>
     <string name="opt_safe_restart">Redémarrer en mode sans échec</string>

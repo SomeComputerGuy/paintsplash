@@ -550,6 +550,7 @@
     <string name="remove_error">La rimozione si è interrotta: %1$s</string>
     <string name="remove_busy">Il gioco è in importazione o il suo codice in compilazione. Riprova quando ha finito.</string>
     <string name="opt_group_files">File del gioco</string>
+    <string name="opt_group_trouble">In caso di problemi</string>
     <string name="opt_check_files">Controlla i file del gioco</string>
     <string name="opt_check_files_hint">Legge tutti i file del gioco e mostra se ne mancano o se sono danneggiati. Può richiedere qualche minuto; puoi interromperlo.</string>
     <string name="opt_safe_restart">Riavvia in modalità sicura</string>

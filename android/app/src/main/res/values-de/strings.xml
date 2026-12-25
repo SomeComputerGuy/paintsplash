@@ -550,6 +550,7 @@
     <string name="remove_error">Das Entfernen wurde abgebrochen: %1$s</string>
     <string name="remove_busy">Das Spiel wird gerade importiert oder sein Code übersetzt. Versuche es wieder, wenn das fertig ist.</string>
     <string name="opt_group_files">Spieldateien</string>
+    <string name="opt_group_trouble">Bei Problemen</string>
     <string name="opt_check_files">Spieldateien prüfen</string>
     <string name="opt_check_files_hint">Liest alle Spieldateien und zeigt, ob welche fehlen oder beschädigt sind. Das kann einige Minuten dauern; du kannst es anhalten.</string>
     <string name="opt_safe_restart">Im sicheren Modus neu starten</string>

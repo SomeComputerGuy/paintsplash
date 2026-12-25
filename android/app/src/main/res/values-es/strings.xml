@@ -550,6 +550,7 @@
     <string name="remove_error">Se detuvo la eliminación: %1$s</string>
     <string name="remove_busy">Se está importando el juego o compilando su código. Inténtalo de nuevo cuando termine.</string>
     <string name="opt_group_files">Archivos del juego</string>
+    <string name="opt_group_trouble">Si algo va mal</string>
     <string name="opt_check_files">Comprobar archivos del juego</string>
     <string name="opt_check_files_hint">Lee todos los archivos del juego y muestra si falta alguno o está dañado. Puede tardar unos minutos; puedes detenerlo.</string>
     <string name="opt_safe_restart">Reiniciar en modo seguro</string>

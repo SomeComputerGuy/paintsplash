@@ -544,6 +544,7 @@
     <string name="remove_error">削除を中止しました：%1$s</string>
     <string name="remove_busy">ゲームの読み込みまたはコード準備の実行中です。終わってからもう一度お試しください。</string>
     <string name="opt_group_files">ゲームファイル</string>
+    <string name="opt_group_trouble">困ったときは</string>
     <string name="opt_check_files">ゲームファイルを確認</string>
     <string name="opt_check_files_hint">すべてのゲームファイルを読み、足りないものや壊れたものがないか調べます。数分かかることがあり、途中で止められます。</string>
     <string name="opt_safe_restart">セーフモードで再起動</string>

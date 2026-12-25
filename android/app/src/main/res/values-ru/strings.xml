@@ -538,6 +538,7 @@
     <string name="remove_error">Удаление остановлено: %1$s</string>
     <string name="remove_busy">Игра сейчас импортируется или её код компилируется. Повторите, когда это закончится.</string>
     <string name="opt_group_files">Файлы игры</string>
+    <string name="opt_group_trouble">Если что-то не так</string>
     <string name="opt_check_files">Проверить файлы игры</string>
     <string name="opt_check_files_hint">Читает все файлы игры и показывает, нет ли недостающих или повреждённых. Это может занять несколько минут; проверку можно остановить.</string>
     <string name="opt_safe_restart">Перезапустить в безопасном режиме</string>

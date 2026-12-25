@@ -542,6 +542,7 @@
     <string name="remove_error">Het verwijderen is gestopt: %1$s</string>
     <string name="remove_busy">Het spel wordt geïmporteerd of de code ervan gecompileerd. Probeer het opnieuw als dat klaar is.</string>
     <string name="opt_group_files">Spelbestanden</string>
+    <string name="opt_group_trouble">Bij problemen</string>
     <string name="opt_check_files">Spelbestanden controleren</string>
     <string name="opt_check_files_hint">Leest alle spelbestanden en laat zien of er iets ontbreekt of beschadigd is. Dit kan een paar minuten duren; je kunt het stoppen.</string>
     <string name="opt_safe_restart">Herstarten in veilige modus</string>

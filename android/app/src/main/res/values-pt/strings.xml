@@ -542,6 +542,7 @@
     <string name="remove_error">A remoção parou: %1$s</string>
     <string name="remove_busy">O jogo está a ser importado ou o seu código a ser compilado. Tenta de novo quando terminar.</string>
     <string name="opt_group_files">Ficheiros do jogo</string>
+    <string name="opt_group_trouble">Em caso de problemas</string>
     <string name="opt_check_files">Verificar ficheiros do jogo</string>
     <string name="opt_check_files_hint">Lê todos os ficheiros do jogo e mostra se falta algum ou se está danificado. Pode demorar alguns minutos; podes parar.</string>
     <string name="opt_safe_restart">Reiniciar em modo seguro</string>

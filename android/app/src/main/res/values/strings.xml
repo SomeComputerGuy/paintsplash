@@ -537,6 +537,7 @@
     <string name="remove_error">The removal stopped: %1$s</string>
     <string name="remove_busy">The game is being imported or its code compiled. Try again when that has finished.</string>
     <string name="opt_group_files">Game files</string>
+    <string name="opt_group_trouble">If something goes wrong</string>
     <string name="opt_check_files">Check game files</string>
     <string name="opt_check_files_hint">Reads all game files and shows whether any are missing or damaged. This can take a few minutes; you can stop it.</string>
     <string name="opt_safe_restart">Restart in safe mode</string>

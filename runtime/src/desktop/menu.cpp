@@ -165,7 +165,7 @@ std::vector<Row> saves() {
     std::vector<Row> usual = {heading("opt_group_saving"), page("opt_page_states", "", states),
             choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
             toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
-            files_menu::delete_save(), reset_settings()};
+            files_menu::delete_save()};
     rows.insert(rows.end(), usual.begin(), usual.end());
     return rows;
 }
@@ -350,7 +350,7 @@ std::vector<Row> game() {
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
     return {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
             volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, heading("opt_group_text"), language, heading("opt_group_files"),
-            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), safe_mode(), heading("opt_group_delete"),
+            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
             files_menu::remove_game()};
 }
 
