@@ -1558,6 +1558,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         }
         to.over(cmd, pass);
         vkCmdEndRenderPass(cmd);
+        cmd = to.done(cmd, k);
         S.generated++;
         if (cov) S.withCoverage++;
     }

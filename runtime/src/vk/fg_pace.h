@@ -17,9 +17,9 @@ struct FgPacer {
     static int refreshes(int64_t span, int64_t period) { return (int)((span + period / 2) / period); }
     static int away(int room, int k, int slots) { return (2 * room * std::abs(k) + slots - 1) / (2 * slots); }
 
-    int64_t made(int64_t ahead, int64_t period, int slots, int real) const {
-        const int room = (int)(((real ? step : ahead) + period / 4) / period), first = away(room, real ? real : 1, slots);
-        return first >= room ? ahead : (real ? -first : first) * period;
+    int64_t made(int64_t ahead, int64_t period, int slots, int from) const {
+        const int room = (int)(((from < 0 ? step : ahead) + period / 4) / period), by = away(room, from, slots);
+        return by >= room ? ahead : (from < 0 ? -by : by) * period;
     }
 
     void finished(int64_t early, int64_t spare, int64_t movedThen) {

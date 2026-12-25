@@ -507,7 +507,7 @@ void poll(bool wait = false) {
     }
 }
 
-uint64_t submit(std::vector<VkSemaphore> waits = {}, std::vector<VkSemaphore> signals = {}) {
+uint64_t submit(std::vector<VkSemaphore> waits = {}, std::vector<VkSemaphore> signals = {}, bool goesOn = false) {
     end_pass();
     if (!R.cmd) {
         if (waits.empty() && signals.empty()) return 0;
@@ -520,6 +520,7 @@ uint64_t submit(std::vector<VkSemaphore> waits = {}, std::vector<VkSemaphore> si
         job.waits = std::move(waits);
         job.signals = std::move(signals);
         R.cmd = VK_NULL_HANDLE;
+        if (goesOn) return enqueue_record(std::move(job));
         if (g_chunk_cur) {
             g_chunk_used.push_back(g_chunk_cur);
             g_chunk_cur = nullptr;
@@ -2570,11 +2571,11 @@ void fg_count_present(bool generatedFrame) {
 
 struct FgPaced {
     struct Waiting {
-        uint64_t frame, record;
-        int64_t arrival, real, made, moved, spare;
+        uint64_t frame, record, early;
+        int64_t arrival, real, first, made, moved, spare;
     };
     FgPacer pacer;
-    FgLatency real, whole;
+    FgLatency real, first, whole;
     std::deque<Waiting> waiting;
 };
 
@@ -2585,14 +2586,16 @@ bool fg_plan(FgPaced& s, int64_t arrival, uint64_t frame, uint64_t record, int64
         const FgPaced::Waiting w = s.waiting.front();
         s.waiting.pop_front();
         if (w.frame + 12 <= done) continue;
-        const int64_t whole = g_frame_done_ns[w.frame % 16].load(), first = w.record ? g_record_done_ns[w.record % 128].load() : whole;
+        const int64_t whole = g_frame_done_ns[w.frame % 16].load(), real = w.record ? g_record_done_ns[w.record % 128].load() : whole;
+        const int64_t early = w.early ? g_record_done_ns[w.early % 128].load() : whole;
         s.whole.add(whole - w.arrival);
-        s.real.add(first - w.arrival);
-        s.pacer.finished(std::min(w.real - first, w.made - whole) - blit - v.lead, w.spare, w.moved);
+        s.first.add(early - w.arrival);
+        s.real.add(real - w.arrival);
+        s.pacer.finished(std::min({w.real - real, w.first - early, w.made - whole}) - blit - v.lead, w.spare, w.moved);
     }
-    const int64_t ahead = g_game_step, made = s.pacer.made(ahead, v.period, n, real);
-    s.pacer.plan(arrival + std::max(s.real.typical(), s.whole.typical() - made) + blit + v.lead, ahead, v.at, v.period, n, real, at, time);
-    s.waiting.push_back({frame, record, arrival, s.pacer.due, s.pacer.due + made, s.pacer.moved, s.pacer.slack});
+    const int64_t ahead = g_game_step, first = s.pacer.made(ahead, v.period, n, real ? -real : 1), made = real + 1 < n ? s.pacer.made(ahead, v.period, n, 1) : first;
+    s.pacer.plan(arrival + std::max({s.real.typical(), s.first.typical() - first, s.whole.typical() - made}) + blit + v.lead, ahead, v.at, v.period, n, real, at, time);
+    s.waiting.push_back({frame, record, 0, arrival, s.pacer.due, s.pacer.due + first, s.pacer.due + made, s.pacer.moved, s.pacer.slack});
     return true;
 }
 
@@ -2998,13 +3001,13 @@ bool present_frame_between() {
     const bool direct = g_display_timing && (int)atOnce >= gen_multiplier();
     auto show = [&](std::vector<FgShot> shots) {
         if (direct) {
-            if (!wl.owns_lock()) wl = window_for_drawing();
+            std::unique_lock<std::mutex> here;
+            if (!wl.owns_lock()) here = window_for_drawing();
             for (FgShot& s : shots) {
                 if (g_sc.life != s.picture.life) continue;
                 s.after = show_drawn(g_sc, s.picture.image, s.picture.submitId, g_present_failed, true, s.timingId = ++g_fg_present_id, s.desired);
                 g_unshown &= ~kMainWindow;
             }
-            wl.unlock();
         }
         FgJob job;
         job.shots = std::move(shots);
@@ -3037,8 +3040,8 @@ bool present_frame_between() {
     auto shot = [&](const WindowPicture& p, int slot) {
         return FgShot{p, time_of(slot), planned ? at[slot] - clock.period / 2 : 0, slot == realAt, planned && generate};
     };
-    const bool first = realAt == 0;
-    if (first) show({shot(real, 0)});
+    bool shown = realAt == 0;
+    if (shown) show({shot(real, 0)});
 
     std::vector<std::pair<int, WindowPicture>> drawn;
     rp::Shown to{};
@@ -3089,9 +3092,24 @@ bool present_frame_between() {
     to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
         if (on.second_drawn && !padOnly) draw_over(cmd, pass, on);
     };
+    std::vector<VkSemaphore> frees, dones;
+    auto hand_in = [&](const WindowPicture& p) {
+        frees.push_back(p.free), dones.push_back(g_sc.renderDone[p.image]);
+        on_complete([free = p.free] { g_acquire_free.push_back(free); });
+    };
+    to.done = [&](VkCommandBuffer cmd, int k) {
+        if (own || shown || k >= realAt || drawn.size() < 2 || !rec::enabled()) return cmd;
+        auto [slot, p] = drawn.front();
+        drawn.erase(drawn.begin());
+        hand_in(p);
+        p.submitId = submit(std::exchange(frees, {}), std::exchange(dones, {}), true);
+        if (planned) pacing.waiting.back().early = p.submitId;
+        show({shot(p, slot), shot(real, realAt)});
+        shown = true;
+        return command_buffer();
+    };
     if (own) vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr, 0, nullptr);
     if (generate) rp::record(command_buffer(), to);
-    std::vector<VkSemaphore> frees, dones;
     for (const auto& [slot, p] : drawn) {
         if (p.own) {
             VkImageMemoryBarrier done{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_GENERAL,
@@ -3099,13 +3117,11 @@ bool present_frame_between() {
             vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &done);
             continue;
         }
-        frees.push_back(p.free), dones.push_back(g_sc.renderDone[p.image]);
-        on_complete([free = p.free] { g_acquire_free.push_back(free); });
+        hand_in(p);
     }
     const uint64_t submitId = generate ? submit(frees, dones) : 0;
     for (auto& [slot, p] : drawn) p.submitId = submitId;
-    if (!direct && wl.owns_lock()) wl.unlock();
-    if (!first) drawn.push_back({realAt, real});
+    if (!shown) drawn.push_back({realAt, real});
     std::sort(drawn.begin(), drawn.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     std::vector<FgShot> shots;
     for (const auto& [slot, p] : drawn) shots.push_back(shot(p, slot));

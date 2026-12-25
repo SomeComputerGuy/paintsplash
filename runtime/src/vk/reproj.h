@@ -30,6 +30,7 @@ struct Shown {
     float time[3];
     std::function<void(const bool (&wanted)[3], VkImageView (&to)[3])> take;
     std::function<void(VkCommandBuffer cmd, VkRenderPass pass)> over;
+    std::function<VkCommandBuffer(VkCommandBuffer cmd, int made)> done;
 };
 void record(VkCommandBuffer cmd, const Shown& to);
 void destroy();
