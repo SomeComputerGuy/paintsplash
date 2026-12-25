@@ -37,7 +37,7 @@ jobs:
           java-version: "25"
 
       - name: Validate the Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v4
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Gradle downloads (cached)
         uses: ./.github/actions/gradle-cache
