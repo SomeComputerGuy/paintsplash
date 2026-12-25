@@ -250,6 +250,7 @@ std::deque<RecordJob> g_record_jobs;
 std::deque<RecordDone> g_record_done;
 uint64_t g_record_next_id = 0, g_record_submitted_id = 0, g_record_finished_id = 0, g_record_complete_id = 0;
 uint64_t g_record_present_next = 0, g_record_present_done = 0;
+std::chrono::steady_clock::time_point g_record_submitted_at[128];
 std::atomic<uint64_t> g_record_cpu_ns{0}, g_record_stream_bytes{0}, g_record_streams{0};
 
 uint64_t thread_cpu_ns() {
@@ -370,6 +371,7 @@ void record_thread_main() {
             {
                 std::lock_guard<std::mutex> lk(g_record_mutex);
                 g_record_submitted_id = id;
+                g_record_submitted_at[id % 128] = std::chrono::steady_clock::now();
             }
             g_record_cv.notify_all();
             wait_for_gpu(fence, id);
@@ -467,10 +469,11 @@ void enqueue_record_frame_end(VkFence f) {
     g_record_cv.notify_all();
 }
 
-void wait_record_submitted(uint64_t id) {
-    if (!id) return;
+std::chrono::steady_clock::time_point wait_record_submitted(uint64_t id) {
+    if (!id) return std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> lk(g_record_mutex);
     g_record_cv.wait(lk, [=] { return g_record_submitted_id >= id; });
+    return g_record_submitted_at[id % 128];
 }
 
 void wait_record_idle(bool drain = true) {
@@ -1471,6 +1474,10 @@ struct Swapchain {
 Swapchain g_sc;
 Swapchain g_sc_drc;  // the GamePad picture on a second display (dual-screen devices), if the app gives one
 std::mutex g_window_mutex;  // g_sc, g_sc_drc and the layout; held by the render thread while presenting
+std::unique_lock<std::mutex> window_for_drawing() {
+    const frame_log::Timed timed(frame_log::g_window);
+    return std::unique_lock<std::mutex>(g_window_mutex);
+}
 ANativeWindow* present_window_snapshot() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (g_sc.window) ANativeWindow_acquire(g_sc.window);
@@ -2008,7 +2015,7 @@ bool g_pad_left_out = false, g_pad_old = false;
 bool keep_last_picture() {
     constexpr int kPatience = 30;
     static int kept = 0;
-    std::lock_guard<std::mutex> wl(g_window_mutex);
+    const std::unique_lock<std::mutex> wl = window_for_drawing();
     if (g_off_tv_drawn == g_off_tv_layout && !(g_pad_old && (g_drc_visible || (g_cut.load(std::memory_order_relaxed) & cut_top::kTop)))) kept = 0;
     else if (kept < kPatience) return ++kept;
     return false;
@@ -2121,7 +2128,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
 }
 
 bool present_frame(DrcPage* page = nullptr) {
-    std::lock_guard<std::mutex> wl(g_window_mutex);
+    const std::unique_lock<std::mutex> wl = window_for_drawing();
     WindowPicture picture;
     if (!draw_window(picture, 100 * 1000000ull, "to the display", page)) return false;
     const uint32_t idx = picture.image;
@@ -2176,7 +2183,7 @@ std::atomic<DrcPage*> g_drc_page{nullptr};
 std::atomic<DrcMarks*> g_drc_marks{nullptr};
 
 void present_drc_window() {
-    std::lock_guard<std::mutex> wl(g_window_mutex);
+    const std::unique_lock<std::mutex> wl = window_for_drawing();
     Swapchain& sc = g_sc_drc;
     if (g_drc_unseen.load(std::memory_order_relaxed)) return;
     if (const VkResult r = g_drc_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(sc, r);
@@ -2343,13 +2350,13 @@ struct FgJob {
     Clock::time_point arrival;
     bool paced = false;
     int real = 0;
-    uint64_t frame = 0;
+    uint64_t frame = 0, submission = 0;
     bool timed = false, planned = false;
     int64_t at[FgPacer::kMaxSlots] = {};
     refresh_clock::Clock clock;
 };
 std::atomic<uint64_t> g_frames_completed{0}, g_frames_submitted{0};
-std::atomic<int64_t> g_frame_done_ns[16], g_frame_sent_ns[16], g_record_done_ns[128];
+std::atomic<int64_t> g_frame_done_ns[16], g_record_done_ns[128];
 int64_t ns_of(Clock::time_point t) { return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count(); }
 std::mutex g_fgq_mutex;
 std::condition_variable g_fgq_cv;
@@ -2757,10 +2764,11 @@ void fg_present_paced(const FgJob& job) {
 void fg_show_drawn(const FgJob& job) {
     if (job.paced) fg_read_shown();
     for (const FgShot& shot : job.shots) {
+        const int64_t handed = ns_of(wait_record_submitted(shot.picture.submitId));
         fg_seen(shot.at);
         std::this_thread::sleep_until(shot.at);
         if (shot.picture.own) {
-            fg_present_by(shot.picture.own, false, shot.desired, std::max(shot.desired, ns_of(shot.at)), {shot.real, shot.near, ns_of(job.arrival)});
+            fg_present_by(shot.picture.own, false, shot.desired, std::max(shot.desired, ns_of(shot.at)), {shot.real, shot.near, handed});
             continue;
         }
         {
@@ -2768,7 +2776,7 @@ void fg_show_drawn(const FgJob& job) {
             if (!g_sc.sc || g_sc.life != shot.picture.life) continue;
             fg_show(shot.picture.image, job.paced, shot.desired);
         }
-        g_fg_sent[g_fg_present_id % 64] = {shot.real, shot.near, ns_of(job.arrival), &g_record_done_ns[shot.picture.submitId % 128], 0, ns_of(Clock::now())};
+        g_fg_sent[g_fg_present_id % 64] = {shot.real, shot.near, handed, &g_record_done_ns[shot.picture.submitId % 128], 0, ns_of(Clock::now())};
         fg_count_present(!shot.real);
     }
 }
@@ -2787,6 +2795,7 @@ void fg_present_thread() {
             g_fgq.pop_front();
             g_fg_busy = true;
         }
+        if (job.submission) job.arrival = wait_record_submitted(job.submission);
         if (last != Clock::time_point{}) {
             double d = std::chrono::duration<double>(job.arrival - last).count();
             if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
@@ -3010,7 +3019,7 @@ bool present_frame_between() {
         fg_wait_present(false);
         for (;;) {
             {
-                std::lock_guard<std::mutex> wl(g_window_mutex);
+                const std::unique_lock<std::mutex> wl = window_for_drawing();
                 if (!g_sc.window) return false;
                 if (draw_window(real, 0, "real picture", nullptr, &on)) {
                     size = g_sc.extent, format = g_sc.format, atOnce = g_sc.atOnce;
@@ -3021,10 +3030,6 @@ bool present_frame_between() {
             if (Clock::now() - now > std::chrono::milliseconds(100)) return false;
             std::this_thread::sleep_for(std::chrono::microseconds(500));
         }
-    }
-    {
-        const frame_log::Timed timed(frame_log::g_submitting);
-        wait_record_submitted(real.submitId);
     }
     const Clock::time_point arrival = Clock::now();
     auto show = [&](std::vector<FgShot> shots) {
@@ -3063,7 +3068,7 @@ bool present_frame_between() {
     if (first) show({shot(real, 0)});
 
     std::vector<std::pair<int, WindowPicture>> drawn;
-    std::unique_lock<std::mutex> wl(g_window_mutex, std::defer_lock);
+    std::unique_lock<std::mutex> wl;
     rp::Shown to{};
     to.picture = padOnly ? &R.drc : &R.tv;
     to.size = size;
@@ -3076,7 +3081,7 @@ bool present_frame_between() {
     }
     if (generate) fit(padOnly ? on.second : on.first, (float)to.picture->img.width / std::max(1u, to.picture->img.height), to.rect, size, padOnly ? 0 : on.tvMode);
     to.take = [&](const bool (&wanted)[3], VkImageView (&views)[3]) {
-        wl.lock();
+        wl = window_for_drawing();
         for (int k = 0; k + 1 < steps; k++) {
             const int slot = k < realAt ? k : k + 1;
             if (!wanted[k]) continue;
@@ -3095,8 +3100,11 @@ bool present_frame_between() {
             while (g_sc.sc && !g_sc.stale && g_sc.life == real.life && !(got = take_window_picture(p, 0)) && drawn.empty() &&
                    Clock::now() < (planned ? Clock::time_point(std::chrono::nanoseconds(at[slot])) : time_of(slot))) {
                 wl.unlock();
-                std::this_thread::sleep_for(std::chrono::microseconds(500));
-                wl.lock();
+                {
+                    const frame_log::Timed timed(frame_log::g_display);
+                    std::this_thread::sleep_for(std::chrono::microseconds(500));
+                }
+                wl = window_for_drawing();
             }
             if (!got) {
                 g_fg_dropped++;
@@ -3125,10 +3133,6 @@ bool present_frame_between() {
     const uint64_t submitId = generate ? submit(frees, dones) : 0;
     for (auto& [slot, p] : drawn) p.submitId = submitId;
     if (wl.owns_lock()) wl.unlock();
-    {
-        const frame_log::Timed timed(frame_log::g_submitting);
-        wait_record_submitted(submitId);
-    }
     if (!first) drawn.push_back({realAt, real});
     std::sort(drawn.begin(), drawn.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     std::vector<FgShot> shots;
@@ -3142,11 +3146,7 @@ bool present_frame_fg() {
     start_present_thread();
     uint32_t w, h;
     {
-        std::unique_lock<std::mutex> wl(g_window_mutex, std::defer_lock);
-        {
-            const frame_log::Timed timed(frame_log::g_display);
-            wl.lock();
-        }
+        const std::unique_lock<std::mutex> wl = window_for_drawing();
         if (!g_sc.window) return false;
         w = (uint32_t)ANativeWindow_getWidth(g_sc.window);
         h = (uint32_t)ANativeWindow_getHeight(g_sc.window);
@@ -3189,7 +3189,7 @@ bool present_frame_fg() {
     ScreenRect tvRect, drcRect;
     bool drcVisible;
     {
-        std::lock_guard<std::mutex> wl(g_window_mutex);
+        const std::unique_lock<std::mutex> wl = window_for_drawing();
         tvRect = g_tv_rect;
         drcRect = g_drc_rect;
         drcVisible = g_drc_visible;
@@ -3255,11 +3255,7 @@ bool present_frame_fg() {
             job.real = gen_multiplier() - 1;
         }
     }
-    uint64_t submitId = submit();
-    {
-        const frame_log::Timed timed(frame_log::g_submitting);
-        wait_record_submitted(submitId);  // the present thread also submits to R.queue
-    }
+    job.submission = submit();
     job.arrival = Clock::now();
     {
         const frame_log::Timed timed(frame_log::g_display);
@@ -3719,7 +3715,7 @@ static void take_pending_tv(bool force) {
 
 static void take_shown_tv() {
     {
-        std::lock_guard<std::mutex> wl(g_window_mutex);
+        const std::unique_lock<std::mutex> wl = window_for_drawing();
         g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
     }
     take_pending_tv(false);
@@ -3949,7 +3945,7 @@ static void count_frame(std::atomic<uint64_t>& frames) {
 namespace {
 std::mutex g_fw_mutex;
 std::condition_variable g_fw_cv;
-struct GpuWait { VkFence fence; uint64_t record; };
+struct GpuWait { VkFence fence; uint64_t record; int64_t sent; };
 std::deque<GpuWait> g_fw_pending;
 std::vector<VkFence> g_fw_free;
 
@@ -3958,11 +3954,13 @@ void frame_waiter_thread() {
     for (;;) {
         VkFence f;
         uint64_t record;
+        int64_t sent;
         {
             std::unique_lock<std::mutex> lk(g_fw_mutex);
             g_fw_cv.wait(lk, [] { return !g_fw_pending.empty(); });
             f = g_fw_pending.front().fence;
             record = g_fw_pending.front().record;
+            sent = g_fw_pending.front().sent;
             g_fw_pending.pop_front();
         }
         wait_fence(f);
@@ -3977,7 +3975,7 @@ void frame_waiter_thread() {
         }
         vkResetFences(R.device, 1, &f);
         g_frame_done_ns[g_frames_completed.load() % 16] = ns_of(Clock::now());
-        frame_log::g_finished += ns_of(Clock::now()) - g_frame_sent_ns[g_frames_completed.load() % 16].load();
+        frame_log::g_finished += ns_of(Clock::now()) - sent;
         count_frame(g_frames_completed);
         std::lock_guard<std::mutex> lk(g_fw_mutex);
         g_fw_free.push_back(f);
@@ -3991,7 +3989,7 @@ void start_frame_waiter() {
 
 void wait_for_gpu(VkFence f, uint64_t record) {
     std::lock_guard<std::mutex> lk(g_fw_mutex);
-    g_fw_pending.push_back({f, record});
+    g_fw_pending.push_back({f, record, ns_of(Clock::now())});
     g_fw_cv.notify_one();
 }
 
@@ -4237,13 +4235,12 @@ void swap() {
     const unsigned window = g_first_picture.window();
     if (page_over_game() || keep_last_picture() || !present()) submit();
     else {
-        std::lock_guard<std::mutex> wl(g_window_mutex);
+        const std::unique_lock<std::mutex> wl = window_for_drawing();
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);
     }
-    g_frame_sent_ns[g_frames_submitted.load() % 16] = ns_of(Clock::now());
     signal_frame_end();
     {
-        std::lock_guard<std::mutex> wl(g_window_mutex);
+        const std::unique_lock<std::mutex> wl = window_for_drawing();
         const DrcPage* const page = g_drc_page.load(std::memory_order_acquire);
         g_pad_left_out = (g_drc_hidden.load(std::memory_order_relaxed) || (page && page->stays())) && !g_drc_visible && !g_off_tv_drawn && g_pad_from != g_tv_from &&
                          !g_cut.load(std::memory_order_relaxed) && !g_drc_entry.load(std::memory_order_relaxed) && pendingCapture.empty();

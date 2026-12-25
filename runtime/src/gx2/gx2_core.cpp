@@ -272,6 +272,7 @@ static void render_thread_main() {
         {
             std::unique_lock<std::mutex> lk(g_q_mutex);
             g_q_waiting = true;
+            const frame_log::Timed timed(frame_log::g_commands);
             g_q_cv.wait(lk, [] { return !g_q_pending.empty(); });
             g_q_waiting = false;
             g_q_work.swap(g_q_pending);

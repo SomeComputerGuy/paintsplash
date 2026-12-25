@@ -7,7 +7,7 @@
 #include "platform.h"
 
 namespace frame_log {
-inline std::atomic<int64_t> g_draw_done{0}, g_vsync{0}, g_scan{0}, g_finished{0}, g_gpu{0}, g_display{0}, g_submitting{0};
+inline std::atomic<int64_t> g_draw_done{0}, g_vsync{0}, g_scan{0}, g_finished{0}, g_gpu{0}, g_display{0}, g_window{0}, g_commands{0};
 inline std::atomic<uint64_t> g_spins{0}, g_sleeps{0};
 
 class Timed {
