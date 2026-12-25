@@ -29,6 +29,8 @@ const release::Code kSetText{0x02633A30};
 constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
 const release::Data kDealerLabel{0x10091540};
 const release::Code kSetDigits{0x026284E0};
+constexpr int kPlenty = 100000;
+constexpr uint32_t kTag = 14, kTagSize = 4, kTalkTag = 3, kAsks = 0, kLine = 0x102, kLineAt = 0x19EC;
 constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
 const release::Data kBattles{0x100B5F40}, kPeople{0x100B5F00};
@@ -53,6 +55,7 @@ unsigned g_loads = 0;
 bool g_free_spin = false, g_spin_shown_free = false;
 unsigned g_spin_loads = 0;
 int g_healed = 0;
+int g_seen_coins = 0;
 std::vector<uint16_t> g_painted;
 std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
@@ -122,6 +125,7 @@ void colour_in(uint32_t card) {
 }
 
 bool shop() { return g_on.load(std::memory_order_relaxed) && g_shop.load(std::memory_order_relaxed); }
+bool buying() { return shop() && !(game_state::read() & game_state::kBattle); }
 
 void show_prices(Cpu* c, uint32_t shop) {
     static const uint32_t name = mem::host_alloc(16);
@@ -139,6 +143,32 @@ void show_dealer_prices(Cpu* c, uint32_t dealer) {
     for (uint32_t n = 0; n < kDealerPlaces && page + n < count; n++)
         guest_call(c, kSetDigits, {ld32(cells + 4 * n), kDealerLabel, (uint32_t)shop_price(ld32(things + 4 * ld32(first + 4 * (page + n)))), kGamePad});
     if (const int32_t thing = ld32(dealer + kDealerThing); thing >= 0) st32(dealer + kDealerPrice, shop_price(ld32(things + 4 * thing)));
+}
+
+char16_t zero(char16_t c) { return c >= u'0' && c <= u'9' ? u'0' : c >= u'\uFF10' && c <= u'\uFF19' ? u'\uFF10' : 0; }
+
+uint32_t say_zero(uint32_t line, bool price) {
+    std::u16string said;
+    size_t from = 0, digits = 0;
+    const auto free = [&] {
+        if (digits > 1) said.replace(from, digits, 1, zero(said[from]));
+        digits = 0;
+    };
+    for (uint32_t at = line; const char16_t c = ld16(at);) {
+        uint32_t size = 1;
+        if (c == kTag) {
+            size = kTagSize + ld16(at + 6) / 2;
+            if (ld16(at + 2) == kTalkTag && ld16(at + 4) == kAsks) free();
+        } else if (zero(c)) {
+            for (char16_t n; zero(n = ld16(at + 2 * size)) || ((n == u',' || n == u' ') && zero(ld16(at + 2 * size + 2)));) size++;
+            from = said.size();
+            digits = size;
+        }
+        for (const uint32_t end = at + 2 * size; at < end; at += 2) said += ld16(at);
+    }
+    if (price) free();
+    for (size_t i = 0; i <= said.size(); i++) st16(line + 2 * i, said[i]);
+    return said.size();
 }
 
 bool prices_change() {
@@ -271,6 +301,11 @@ b 0x%08X
 0x%08X = bla import.paintsplash.DealerShows
 0x%08X = bla import.paintsplash.DealerAsks
 0x%08X = bla import.paintsplash.DealerAsks
+0x%08X = bla import.paintsplash.CoinsSeen
+0x%08X = bla import.paintsplash.CoinsLeft
+0x%08X = bla import.paintsplash.CoinsPaid
+0x%08X = bla import.paintsplash.LineSaid
+0x%08X = bla import.paintsplash.PriceSaid
 0x%08X = bla import.paintsplash.HeartShows
 0x%08X = bla import.paintsplash.HeartHeals
 0x%08X = bla import.paintsplash.MushroomHeals
@@ -288,6 +323,7 @@ b 0x%08X
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
              release::code(0x026298DC), release::code(0x02628A64), release::code(0x02628B80), release::code(0x02629D4C), release::code(0x02629E10),
+             release::code(0x0247563C), release::code(0x02475658), release::code(0x02475698), release::code(0x025E9214), release::code(0x025E3D58),
              release::code(0x022C4DF0), release::code(0x022C7354),
              release::code(0x0213D0E8),
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
@@ -400,6 +436,20 @@ HLE(paintsplash, SpinRuns) {
 }
 
 HLE(paintsplash, HueyPays) { c->r[31] = g_free_spin && spin_lesson() ? kHueysCoins : c->r[3]; }
+
+HLE(paintsplash, CoinsSeen) { c->r[3] = (g_seen_coins = ld32(c->r[12] + kCoins)) + (buying() ? kPlenty : 0); }
+HLE(paintsplash, CoinsLeft) { c->r[4] = (int)c->r[3] >= kPlenty / 2 ? std::max((int)c->r[3] - kPlenty, g_seen_coins) : c->r[3]; }
+HLE(paintsplash, CoinsPaid) { c->r[4] = (int)c->r[3] < 0 && buying() ? 0 : c->r[3]; }
+
+HLE(paintsplash, LineSaid) {
+    if (shop()) say_zero(c->r[29] + kLine, false);
+    st32(c->r[29] + kLineAt, c->r[30]);
+}
+
+HLE(paintsplash, PriceSaid) {
+    if (shop()) c->r[3] = say_zero(ld32(c->r[28] + c->r[21]), true);
+    c->r[0] = c->r[3] + 1;
+}
 
 HLE(paintsplash, HeartHeals) { c->r[4] = g_healed = filled((int8_t)c->r[4]); }
 HLE(paintsplash, HeartShows) { c->r[5] = std::max((int)(int8_t)c->r[5], std::exchange(g_healed, 0)); }

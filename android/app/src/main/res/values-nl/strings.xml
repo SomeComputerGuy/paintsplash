@@ -591,8 +591,8 @@
     <string name="opt_cheat_coins_hint">Je munten blijven op 9999.</string>
     <string name="opt_cheat_paint">Onbeperkt verf</string>
     <string name="opt_cheat_paint_hint">Je verf blijft altijd vol.</string>
-    <string name="opt_cheat_shop">Gratis kaartenwinkel</string>
-    <string name="opt_cheat_shop_hint">Elke kaart in de kaartenwinkel kost 0 munten.</string>
+    <string name="opt_cheat_shop">Gratis winkels</string>
+    <string name="opt_cheat_shop_hint">Alles wat je kunt kopen kost 0 munten.</string>
     <string name="opt_cheat_scraps">Hamer-EP</string>
     <string name="opt_cheat_scraps_hint">Alle hamer-EP telt zo vaak mee, zodat er sneller meer verf in je hamer past.</string>
     <string name="opt_cheat_cards">Ingekleurde kaarten</string>

@@ -600,8 +600,8 @@
     <string name="opt_cheat_coins_hint">Deine Münzen bleiben bei 9999.</string>
     <string name="opt_cheat_paint">Unbegrenzt Farbe</string>
     <string name="opt_cheat_paint_hint">Deine Farbe bleibt immer voll.</string>
-    <string name="opt_cheat_shop">Kartenladen gratis</string>
-    <string name="opt_cheat_shop_hint">Jede Karte im Kartenladen kostet 0 Münzen.</string>
+    <string name="opt_cheat_shop">Alles gratis kaufen</string>
+    <string name="opt_cheat_shop_hint">Alles, was du kaufen kannst, kostet 0 Münzen.</string>
     <string name="opt_cheat_scraps">Hammerpappen</string>
     <string name="opt_cheat_scraps_hint">Jede Hammerpappe zählt so oft. So passt schneller mehr Farbe in deinen Hammer.</string>
     <string name="opt_cheat_cards">Eingefärbte Karten</string>

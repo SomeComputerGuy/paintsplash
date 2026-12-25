@@ -591,8 +591,8 @@
     <string name="opt_cheat_coins_hint">As tuas moedas ficam em 9999.</string>
     <string name="opt_cheat_paint">Tinta ilimitada</string>
     <string name="opt_cheat_paint_hint">A tua tinta está sempre no máximo.</string>
-    <string name="opt_cheat_shop">Loja de Cartas grátis</string>
-    <string name="opt_cheat_shop_hint">Todas as cartas da Loja de Cartas custam 0 moedas.</string>
+    <string name="opt_cheat_shop">Lojas grátis</string>
+    <string name="opt_cheat_shop_hint">Tudo o que podes comprar custa 0 moedas.</string>
     <string name="opt_cheat_scraps">Martelos EXP</string>
     <string name="opt_cheat_scraps_hint">Cada martelo EXP conta estas vezes, e o máximo de tinta sobe mais depressa.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>

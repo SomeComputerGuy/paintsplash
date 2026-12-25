@@ -594,8 +594,8 @@
     <string name="opt_cheat_coins_hint">コインがいつも9999枚になります。</string>
     <string name="opt_cheat_paint">ペンキ無限</string>
     <string name="opt_cheat_paint_hint">ペンキがいつも満タンになります。</string>
-    <string name="opt_cheat_shop">カード屋が無料</string>
-    <string name="opt_cheat_shop_hint">カード屋のカードがすべて0コインになります。</string>
+    <string name="opt_cheat_shop">買い物が無料</string>
+    <string name="opt_cheat_shop_hint">買えるものがすべて0コインになります。</string>
     <string name="opt_cheat_scraps">ハンマープレート</string>
     <string name="opt_cheat_scraps_hint">ハンマープレート1枚が何枚分になるかを選びます。ペンキの最大量が早く増えます。</string>
     <string name="opt_cheat_cards">色がぬられたカード</string>

@@ -600,8 +600,8 @@
     <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999.</string>
     <string name="opt_cheat_paint">Pintura ilimitada</string>
     <string name="opt_cheat_paint_hint">Tu pintura siempre está al máximo.</string>
-    <string name="opt_cheat_shop">Tienda de cartas gratis</string>
-    <string name="opt_cheat_shop_hint">Todas las cartas de la tienda de cartas cuestan 0 monedas.</string>
+    <string name="opt_cheat_shop">Tiendas gratis</string>
+    <string name="opt_cheat_shop_hint">Todo lo que puedes comprar cuesta 0 monedas.</string>
     <string name="opt_cheat_scraps">Mejoras de martillo</string>
     <string name="opt_cheat_scraps_hint">Cada mejora de martillo cuenta tantas veces, y el máximo de pintura sube antes.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>
