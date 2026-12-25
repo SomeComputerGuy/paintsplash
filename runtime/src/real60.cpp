@@ -262,7 +262,8 @@ b 0x%08X
 }
 
 namespace {
-const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC};
+const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC}, kRoom{0x100B5EF8};
+constexpr uint32_t kRoomState = 8, kRoomFills = 1, kRoomWaits = 2;
 constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
 constexpr uint32_t kLimit = 216;
 constexpr int kLater = 10;
@@ -346,6 +347,11 @@ void begin(Cpu* c, bool run) {
     ret(c, 1);
 }
 
+bool room_fills() {
+    const uint32_t room = ld32(kRoom), state = room ? ld32(room + kRoomState) : 0;
+    return state == kRoomFills || state == kRoomWaits;
+}
+
 bool starting(uint32_t function, uint32_t object) {
     constexpr size_t kMost = 256;
     static std::unordered_map<uint64_t, uint32_t> seen;
@@ -357,7 +363,10 @@ bool starting(uint32_t function, uint32_t object) {
 }
 }
 
-HLE(paintsplash, Real60ScriptsBegin) { begin(c, g_rounds); }
+HLE(paintsplash, Real60ScriptsBegin) {
+    if (!g_inside && room_fills()) return ret(c, 1);
+    begin(c, g_rounds);
+}
 
 HLE(paintsplash, Real60RoundBegin) {
     const bool first = g_on && starting(c->lr, arg(c, 0));
