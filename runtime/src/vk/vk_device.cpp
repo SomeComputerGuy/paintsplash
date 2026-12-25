@@ -3885,13 +3885,10 @@ void come_back() { make_redrawn(); }
 
 void swap() {
     cache_warm_step();
-    evict_unused_textures(false);
-    trim_upload_chunks();
     perf_frame();
     platform::perf_hint_frame();
     latch_resolution_scale();
     apply_frame_generation();
-    descriptor_cache_trim();
     static bool sync_gpu = getenv("PAINTSPLASH_SYNC_GPU") != nullptr;
     if (sync_gpu) wait_idle();
     end_pass();
@@ -3982,6 +3979,9 @@ void swap() {
         if (pipelines_created() != savedPipelines) pipeline_saver().request();
         savedPipelines = pipelines_created();
     }
+    evict_unused_textures(false);
+    trim_upload_chunks();
+    descriptor_cache_trim();
     R.picture++;
 }
 
