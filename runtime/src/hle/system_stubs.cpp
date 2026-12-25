@@ -1,6 +1,7 @@
 // Libraries the game uses for system integration and online features.
 // Online services (Miiverse, SpotPass, accounts) report "unavailable".
 #include "../battle_marks.h"
+#include "../fast_scene.h"
 #include "../game_menu.h"
 #include "../menu_pad.h"
 #include "../runtime.h"
@@ -53,6 +54,7 @@ HLE(vpad, VPADRead) {
     }
     static uint32_t last_hold = 0;
     input::PadState p = input::read();
+    fast_scene::read(p);
     menu_pad::read(c, p);
     battle_marks::update(c, menu_pad::buttons_used());
     game_menu::update(c);

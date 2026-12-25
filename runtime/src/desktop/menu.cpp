@@ -13,6 +13,7 @@
 #include "../android/game_check.h"
 #include "../android/jni_bridge.h"
 #include "../platform.h"
+#include "../fast_scene.h"
 #include "../game_state.h"
 #include "../input.h"
 #include "../runtime.h"
@@ -151,7 +152,12 @@ Row reset_settings() {
 
 std::vector<Row> saves() {
     std::vector<Row> rows;
-    if (windows::count() == 1 && (game_state::now() & game_state::kCanLeave))
+    if (fast_scene::offered())
+        rows = {heading("opt_group_scene"), {.kind = Row::Open, .label = text("opt_fast_scene"), .hint = text("opt_fast_scene_hint"), .act = [](int) {
+                    fast_scene::start();
+                    leave_menu();
+                }}};
+    else if (windows::count() == 1 && (game_state::now() & game_state::kCanLeave))
         rows = {heading("opt_group_level"), {.kind = Row::Open, .label = text("opt_world_map"), .hint = text("opt_world_map_hint", {!pad::used_last() ? controls::key_name(controls::keys().code[controls::kPlus]) : controls::easy() ? controls::short_mark(pad::last(), pad::map_of(pad::last().id).code[controls::kGameMenu]) : "Start"}), .act = [](int) {
                     g_world_map = true;
                     leave_menu();
@@ -372,7 +378,7 @@ void show(bool bare = false) {
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.ask(about(), nullptr); };
     g_view.bare = bare;
-    g_view.start(g_tab);
+    g_view.start(!bare && fast_scene::offered() ? 0 : g_tab);
     g_start = SDL_GetTicks();
     g_axis = 0;
     g_repeat_at = g_refill_at = 0;

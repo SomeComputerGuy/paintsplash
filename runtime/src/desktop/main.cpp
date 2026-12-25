@@ -25,6 +25,7 @@
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
+#include "../fast_scene.h"
 #include "../gameid.h"
 #include "../gx2/gx2.h"
 #include "../packs.h"
@@ -111,6 +112,8 @@ std::string folder(const char* variable, const char* below_home, const char* nam
     return (base / "paintsplash").string();
 }
 #endif
+
+bool presses(Uint32 event) { return event == SDL_EVENT_KEY_DOWN || event == SDL_EVENT_MOUSE_BUTTON_DOWN || event == SDL_EVENT_FINGER_DOWN || event == SDL_EVENT_GAMEPAD_BUTTON_DOWN; }
 
 Arguments read(int argc, char** argv) {
     Arguments a;
@@ -424,6 +427,10 @@ int run(int argc, char** argv) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : pointer::runs() ? 5 : windows::shown() && !level_page::shown() ? 50 : 15)) {
             do {
+                if (fast_scene::armed() && presses(event.type)) {
+                    fast_scene::stop_by_player();
+                    continue;
+                }
                 pad::event(event);
                 if (menu::is_open()) menu::event(event);
                 open &= windows::event(event) && stage.pass(event);

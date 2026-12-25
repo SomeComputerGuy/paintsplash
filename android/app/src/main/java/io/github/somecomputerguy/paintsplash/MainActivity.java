@@ -1667,6 +1667,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.settingsWanted();
         updateDrcDisplay();
         updateLayout();
+        showFastScene();
         if (controls != null) {
             boolean line = (Native.gameState & Native.STATE_CUT_LINE) != 0;
             controls.cutting = padShown && (line || cutOnTop());
@@ -2118,8 +2119,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            awayTouch = awayHint.shown();
+            awayTouch = awayHint.shown() || fastSceneRuns();
             setAway(false);
+            if (fastSceneRuns()) Native.fastScene(false);
         }
         if (awayTouch) return true;
         if (putDown()) return super.dispatchTouchEvent(e);
@@ -2149,6 +2151,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return k == null || super.dispatchKeyEvent(k);
         }
+        if (stopsFastScene(e)) return true;
         int code = e.getKeyCode();
         boolean controller = InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code);
         if (code == KeyEvent.KEYCODE_BACK && !controller) {  // the menu's shortcut, in the + menu a step back instead
@@ -2676,6 +2679,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean worldMapWanted;
+
+    boolean sceneRuns() { return started && Native.sceneRuns(); }
+
+    void fastScene() {
+        if (openMenu == null) return;
+        Native.fastScene(true);
+        openMenu.closeToGame();
+    }
+
+    private boolean fastSceneRuns() { return started && (Native.gameState & Native.STATE_FAST) != 0; }
+
+    private int fastSceneKey;
+
+    private boolean stopsFastScene(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (down && fastSceneRuns() && code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            Native.fastScene(false);
+            fastSceneKey = code;
+        }
+        if (fastSceneKey == 0 || code != fastSceneKey) return false;
+        if (!down) fastSceneKey = 0;
+        return true;
+    }
 
     private void showMenu(OptionsMenu m) {
         m.setOnDismissListener(x -> {
@@ -4199,6 +4226,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the game listens to the GamePad's microphone, or stopped */
     void micListening(boolean on) {
         if (surface != null && surface.getParent() instanceof FrameLayout) micHint.show(pictureFrame(), on ? getString(R.string.mic_hold) : null);
+    }
+
+    private final MicHint fastHint = new MicHint();
+
+    private void showFastScene() {
+        if (fastSceneRuns() == fastHint.shown() || surface == null || !(surface.getParent() instanceof FrameLayout)) return;
+        fastHint.show(pictureFrame(), fastSceneRuns() ? getString(R.string.fast_scene_on) : null);
     }
 
     private FrameLayout pictureFrame() {

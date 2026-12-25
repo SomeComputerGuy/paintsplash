@@ -10,6 +10,7 @@
 #include "cut_top.h"
 #include "drc_fade.h"
 #include "drc_screen.h"
+#include "fast_scene.h"
 #include "one_picture.h"
 #include "release.h"
 #include "runtime.h"
@@ -21,7 +22,7 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine | kCardsLeaving | kCutTop); }
+uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine | kCardsLeaving | kCutTop | kFastScene); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
     kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
@@ -106,6 +107,7 @@ void on_swap() {
     if (cut_top::next().parts & cut_top::kTop) s |= kCutTop;
     if (drc_fade::next()) s |= kFading;
     if (settings_button::scene() == 'C') s |= kWorldMap;
+    if (fast_scene::armed()) s |= kFastScene;
     uint32_t before = g_now.exchange(s, std::memory_order_relaxed);
     if (auto changed = g_listener.load(std::memory_order_relaxed); changed && reported(s) != reported(before)) changed(s);
     static const bool log = getenv("PAINTSPLASH_TRACE_GAME_STATE") != nullptr;

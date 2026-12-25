@@ -36,6 +36,7 @@
 #include <unordered_map>
 
 #include "audio_out.h"
+#include "fast_scene.h"
 #include "packs.h"
 #include "platform.h"
 #include "runtime.h"
@@ -1094,6 +1095,7 @@ void set_pause(int reason, bool on) {
     std::lock_guard<std::mutex> lk(g_mu);
     const int was = g_pause.load(), now = on ? was | reason : was & ~reason;
     g_pause = now;
+    if (on) fast_scene::stop();
     if (!(now & kPauseBackground)) g_left = false;
     if (!was != !now) audio::set_paused(now != 0);
     g_hold_cv.notify_all();

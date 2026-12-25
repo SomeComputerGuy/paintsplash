@@ -27,6 +27,7 @@
 
 #include "card_layout.h"
 #include "cut_top.h"
+#include "../fast_scene.h"
 #include "drc_arrival.h"
 #include "native_window.h"
 #include "first_picture.h"
@@ -3256,7 +3257,13 @@ bool present_frame_fg() {
     g_fgq_cv.notify_all();
     return true;
 }
-bool present() { return rp::enabled() ? present_frame_between() : gen_on() ? present_frame_fg() : present_frame(); }
+bool present() {
+    if (fast_scene::on()) {
+        if (gen_on()) fg_wait_present(true);
+        return present_frame();
+    }
+    return rp::enabled() ? present_frame_between() : gen_on() ? present_frame_fg() : present_frame();
+}
 }  // namespace
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }

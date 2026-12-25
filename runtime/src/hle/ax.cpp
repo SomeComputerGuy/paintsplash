@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "../audio_out.h"
+#include "../fast_scene.h"
 #include "../platform.h"
 #include "../release.h"
 #include "../runtime.h"
@@ -338,7 +339,8 @@ struct GuestBuffers {
     uint32_t tv48 = 0, tv_ptrs = 0, tv_param = 0;     // 6 channels x 144 int32
     uint32_t drc48 = 0, drc_ptrs = 0, drc_param = 0;  // 8 channels x 144 int32
 } G;
-int g_aux_frame = 0;
+int g_aux_frame = 0, g_silent = 0;
+constexpr int kEchoFrames = 1500;
 float g_up_hist[kTvChannels] = {};
 
 void init_buffers() {
@@ -363,6 +365,7 @@ void init_buffers() {
 
 // aux effects run one frame behind: process the buffers stored last frame
 void run_aux_callbacks(Cpu* c) {
+    if (g_silent > kEchoFrames) return;
     uint32_t tv_cb[kAuxBuses], tv_user[kAuxBuses], drc_cb[2][kAuxBuses], drc_user[2][kAuxBuses];
     { std::lock_guard<std::mutex> lk(g_ax_mutex);
       memcpy(tv_cb, g_aux_cb, sizeof tv_cb); memcpy(tv_user, g_aux_user, sizeof tv_user);
@@ -394,7 +397,7 @@ void store_aux_input() {
         if (!aux_cb[b]) continue;
         uint32_t buf = G.aux[g_aux_frame][b];
         for (int ch = 0; ch < kTvChannels; ch++)
-            for (int i = 0; i < kSamples; i++) st32(buf + 4 * (ch * kSamples + i), (uint32_t)((int32_t)g_tv_bus[b + 1][ch][i] >> 8));
+            for (int i = 0; i < kSamples; i++) st32(buf + 4 * (ch * kSamples + i), g_silent ? 0 : (uint32_t)((int32_t)g_tv_bus[b + 1][ch][i] >> 8));
     }
 }
 
@@ -483,6 +486,13 @@ void output_frame(Cpu* c) {
         pcm[i * 2] = out(lr[0][i] + (int32_t)(pad[0][i] * pad_gain));
         pcm[i * 2 + 1] = out(lr[1][i] + (int32_t)(pad[1][i] * pad_gain));
     }
+    if (const bool fast = fast_scene::on(); fast || g_silent) {
+        if (fast && g_silent) memset(pcm, 0, sizeof pcm);
+        else for (int i = 0; i < kSamples48; i++)
+            for (int ch = 0; ch < 2; ch++) pcm[i * 2 + ch] = (int16_t)(pcm[i * 2 + ch] * (fast ? kSamples48 - 1 - i : i) / kSamples48);
+        g_silent = fast ? std::min(g_silent, kEchoFrames) + 1 : 0;
+        if (fast && audio::buffered_frames() > audio::target_frames()) return;
+    }
     audio::push(pcm, kSamples48);
 }
 
@@ -516,9 +526,10 @@ void frame_thread() {
         if (took) threads::release_core();
         g_aux_frame = 1 - g_aux_frame;
         threads::service_end();
-        std::this_thread::sleep_until(next);
+        if (fast_scene::on()) fast_scene::wait_for_sound(next);
+        else std::this_thread::sleep_until(next);
         auto now = std::chrono::steady_clock::now();
-        if (now - next > std::chrono::milliseconds(30)) next = now;  // don't try to catch up after a stall
+        if (fast_scene::on() || now - next > std::chrono::milliseconds(30)) next = now;  // don't try to catch up after a stall
     }
 }
 

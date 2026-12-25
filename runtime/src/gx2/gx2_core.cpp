@@ -31,6 +31,7 @@
 #include "../level.h"
 #include "../level_entry.h"
 #include "../title_view.h"
+#include "../fast_scene.h"
 #include "../game_state.h"
 #include "../one_picture.h"
 #include "../real60.h"
@@ -663,7 +664,7 @@ static bool uncapped() {
         g_uncapped.compare_exchange_strong(expected, v);
         v = g_uncapped.load(std::memory_order_relaxed);
     }
-    return v == 1;
+    return v == 1 || fast_scene::hurries();
 }
 }  // namespace gx2
 
@@ -1008,6 +1009,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     level_entry::on_swap(c);
     cut_top::on_swap(c);
     game_state::on_swap();
+    fast_scene::on_swap(c);
     cheats::on_swap();
     one_picture::on_swap();
 #ifdef ENABLE_VULKAN

@@ -149,6 +149,10 @@
     <string name="opt_single_hint">Tutto il gioco in una sola immagine, come la modalità senza TV del gioco. L\'altro schermo non viene usato. Durante il gioco, cambia quando Mario può camminare.</string>
     <string name="opt_both">Entrambi gli schermi insieme</string>
     <string name="opt_both_hint">In alto lo schermo della TV, sotto quello del GamePad. Durante il gioco, cambia quando Mario può camminare.</string>
+    <string name="opt_group_scene">Scena</string>
+    <string name="opt_fast_scene">Avanti veloce in questa scena</string>
+    <string name="opt_fast_scene_hint">Mostra il resto della scena il più velocemente possibile, senza audio. Un pulsante qualsiasi o un tocco ferma l\'avanzamento.</string>
+    <string name="fast_scene_on">Avanti veloce. Un pulsante o un tocco lo ferma.</string>
     <string name="opt_group_level">Livello</string>
     <string name="opt_world_map">Vai alla mappa del mondo</string>
     <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Premere %1$s fa lo stesso.</string>

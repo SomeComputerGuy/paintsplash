@@ -152,6 +152,10 @@
     <string name="opt_single_hint">The whole game in one picture, like the game\'s Off-TV Play. The other screen is not used. While playing, it changes once Mario can walk.</string>
     <string name="opt_both">Both screens at once</string>
     <string name="opt_both_hint">The TV screen above, the GamePad screen below it. While playing, it changes once Mario can walk.</string>
+    <string name="opt_group_scene">Scene</string>
+    <string name="opt_fast_scene">Fast-forward this scene</string>
+    <string name="opt_fast_scene_hint">Shows the rest of the scene as fast as possible, without sound. Any button or a tap stops it.</string>
+    <string name="fast_scene_on">Fast forward. Any button or a tap stops it.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Go to the world map</string>
     <string name="opt_world_map_hint">Leaves this level; the game asks first. Pressing %1$s does the same.</string>

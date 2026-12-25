@@ -20,6 +20,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "../fast_scene.h"
 #include "../mem_writes.h"
 #include "../one_picture.h"
 #include "../packs.h"
@@ -264,6 +265,7 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     }
     std::string final_host, part;
     if (writable && save) {
+        fast_scene::stop();
         unlink((hp + ".own").c_str());
         if ((part = prepare_temp(final_host = hp, mode[0] != 'w')).empty()) {
             note_save_failure(final_host);

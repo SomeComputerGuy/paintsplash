@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "fast_scene.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -323,7 +324,7 @@ int whole_steps(float ticks, int limit) {
 }
 
 HLE(paintsplash, Real60Step) {
-    const int limit = (int)ld32(c->r[29] + kLimit), step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
+    const int limit = (int)ld32(c->r[29] + kLimit), step = fast_scene::on() ? 2 / pictures(1) : whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
     g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
     g_taken = g_step;
