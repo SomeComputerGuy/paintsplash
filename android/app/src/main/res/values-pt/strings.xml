@@ -14,7 +14,7 @@
     <string name="opt_fg_network_hint">Qualidade fica mais fluida e é mais exigente</string>
     <string name="gpu_driver_about">Em dispositivos com GPU Adreno, o jogo pode usar um driver gráfico diferente do do sistema. Um driver Turnip vem incluído na aplicação e é usado por predefinição em GPUs Adreno. Aqui podes mudar para o driver do sistema ou instalar o teu próprio pacote de driver: um .zip no formato AdrenoTools, como usam outros emuladores. Um driver novo aplica-se depois de reiniciar. Se o jogo não arrancar com ele, o arranque seguinte volta ao driver do sistema.</string>
     <string name="gpu_driver_bundled">incluído na app</string>
-    <string name="gpu_driver_fell_back">Não foi possível carregar %1$s, por isso corre o driver do sistema. O arranque seguinte volta a ele.</string>
+    <string name="gpu_driver_fell_back">%1$s não funcionou, por isso corre o driver do sistema. O arranque seguinte tenta de novo com %1$s.</string>
     <string name="gpu_driver_install">Instalar pacote de driver</string>
     <string name="gpu_driver_install_hint">Um .zip de driver no formato AdrenoTools</string>
     <string name="gpu_driver_remove">Remover</string>
@@ -66,7 +66,7 @@
     <string name="cs_no_controller">Nenhum comando ligado. Liga um (ou prime um dos botões dele) e tenta outra vez.</string>
     <string name="cs_buttons_for">Para: %1$s</string>
     <string name="cs_offer_title">Novo comando</string>
-    <string name="cs_offer_text">%1$s está ligado.\n\nConfigurá-lo? Vês o que os botões dele fazem no jogo e podes experimentá-los. Podes mudá-los depois em Controlos › Comando › Configurar comando.</string>
+    <string name="cs_offer_text">%1$s está ligado.\n\nConfigurá-lo? Vês o que os botões dele fazem no jogo e podes experimentá-los. Podes mudá-los depois em Controlos › Configurar botões › Configurar comando.</string>
     <string name="cs_offer_never">Não perguntar</string>
     <string name="cs_offer_later">Mais tarde</string>
     <string name="cs_offer_yes">Configurar</string>
@@ -109,7 +109,8 @@
     <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
     <string name="opt_drc_shape">Forma do ecrã inferior</string>
     <string name="opt_drc_shape_pad">Forma da imagem do GamePad</string>
-    <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo.</string>
+    <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo. O mapa do nível precisa de Expandir.</string>
+    <string name="opt_drc_shape_hint_plain">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo.</string>
     <string name="opt_cut_top">Recortes no ecrã superior</string>
     <string name="opt_cut_top_hint">Durante um recorte, a imagem em que desenha está no ecrã superior em resolução total. Desativado: fica no ecrã inferior.</string>
     <string name="opt_cut_top_pad">Recortes na imagem da TV</string>
@@ -175,12 +176,12 @@
     <string name="opt_mods">Mods</string>
     <string name="opt_off">DESLIGADO</string>
     <string name="opt_on">LIGADO</string>
-    <string name="opt_page_touch">Toque</string>
-    <string name="opt_page_touch_hint">Disposição, tamanho, sticks</string>
+    <string name="opt_page_touch">Disposição dos controlos no ecrã</string>
+    <string name="opt_page_touch_hint">Mover, redimensionar ou esconder botões; stick esquerdo</string>
     <string name="opt_face_down">Virado para baixo = pausa</string>
     <string name="opt_face_down_hint">Com o dispositivo pousado de ecrã para baixo, o jogo fica em pausa e o ecrã desliga-se. Pega nele para continuar. Não faz nada enquanto houver uma TV ou outro ecrã ligado.</string>
-    <string name="opt_page_controller">Comando</string>
-    <string name="opt_page_controller_hint">Configurar, botões</string>
+    <string name="opt_page_controller">Configurar botões</string>
+    <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o</string>
     <string name="opt_easy_buttons">Botões fáceis</string>
     <string name="opt_easy_buttons_hint">%1$s abre as definições; %2$s sai de um nível concluído ou, no mapa do mundo, abre o menu do jogo. Num nível, D-pad para baixo abre o menu do jogo e D-pad para cima fecha-o.</string>
     <string name="opt_page_res">Resolução</string>
@@ -385,7 +386,7 @@
     <string name="work_stop">Parar</string>
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automática</string>
-    <string name="opt_resolution_hint">Automática cabe neste ecrã. Mais alta é mais nítida e mais exigente.</string>
+    <string name="opt_resolution_hint">Automática adapta-se ao ecrã. Mais alta é mais nítida e mais exigente.</string>
     <string name="opt_output">Resolução de saída</string>
     <string name="opt_output_hint">O tamanho da imagem final; o ecrã amplia-a. Mais baixa é menos exigente e mais suave. Nunca abaixo da resolução de renderização.</string>
     <string name="res_group_tv">Imagem da TV</string>
@@ -396,7 +397,7 @@
     <string name="res_restart_now">Reiniciar agora</string>
     <string name="res_restart_later">Mais tarde</string>
     <string name="backup_title">Cópia de segurança e reposição</string>
-    <string name="backup_settings">Definições (os telemóveis emparelhados e as listas de dispositivos ficam neste dispositivo)</string>
+    <string name="backup_settings">Definições</string>
     <string name="backup_save">Jogo guardado (o teu progresso)</string>
     <string name="backup_states">Estados guardados 1 a 5 (%1$d MB)</string>
     <string name="backup_save_file">Guardar como ficheiro</string>
@@ -554,7 +555,7 @@
     <string name="opt_check_files">Verificar ficheiros do jogo</string>
     <string name="opt_check_files_hint">Lê todos os ficheiros do jogo e mostra se falta algum ou se está danificado. Pode demorar alguns minutos; podes parar.</string>
     <string name="opt_safe_restart">Reiniciar em modo seguro</string>
-    <string name="opt_safe_restart_hint">Arranca desta vez o jogo original: sem geração de fotogramas, sem mods, imagem do GamePad em Ajustar. As definições próprias voltam no arranque seguinte.</string>
+    <string name="opt_safe_restart_hint">Arranca desta vez o jogo original: resolução original, 30 fps, sem mods, sem batotas e sem os nossos outros acréscimos. As tuas definições voltam no arranque seguinte.</string>
     <string name="opt_normal_restart">Reiniciar normalmente</string>
     <string name="opt_normal_restart_hint">O modo seguro está ativo. Arranca o jogo de novo com as definições próprias.</string>
     <string name="safe_restart_text">O progresso não guardado perde-se.</string>
@@ -643,7 +644,7 @@
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>
     <string name="reset_settings_title">Repor todas as definições?</string>
-    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a app reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo, mods e dispositivos emparelhados ficam. O progresso não guardado perde-se.</string>
+    <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a aplicação reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam. O progresso não guardado perde-se.</string>
     <string name="reset_settings_go">Repor</string>
     <string name="manual_missing">Não é possível abrir o manual: falta na tua cópia do jogo ou este dispositivo não tem WebView.</string>
     <string name="mic_hold">Mantém A premido para gritar!</string>
@@ -697,7 +698,7 @@
     <string name="folder_newer_files">%1$s\nEram mais recentes do que os escolhidos</string>
     <string name="folder_not_saved">Não foi possível guardar a alteração. Verifica o espaço livre.</string>
     <string name="folder_in_app">Dentro da aplicação</string>
-    <string name="folder_settings_info">A aplicação lê este ficheiro em cada arranque e escreve nele cada alteração. Os dispositivos emparelhados e algumas definições próprias deste dispositivo ficam na aplicação.</string>
+    <string name="folder_settings_info">A aplicação lê este ficheiro em cada arranque e escreve nele cada alteração. Algumas definições próprias deste dispositivo ficam na aplicação.</string>
     <string name="folder_settings_back">As tuas definições ficam como estão e voltam a ser guardadas dentro da aplicação.\n\nEste ficheiro fica onde está, mas deixa de ser usado:\n%1$s</string>
     <string name="folder_allow_title">O Android tem de permitir</string>
     <string name="folder_allow_text">Para guardar ficheiros numa pasta tua, o Paint Splash precisa de acesso a todos os ficheiros. Ativa-o nas definições do Android, que vão abrir, e volta.\n\nO Paint Splash só usa as pastas que escolheres aqui. Sem autorização, tudo fica como está.</string>

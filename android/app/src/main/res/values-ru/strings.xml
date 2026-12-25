@@ -17,7 +17,7 @@
     <string name="opt_fg_network_hint">Качество плавнее, но тяжелее</string>
     <string name="gpu_driver_about">На устройствах с GPU Adreno игра может использовать другой графический драйвер, а не системный. С приложением поставляется драйвер Turnip, на GPU Adreno он используется по умолчанию. Здесь можно переключиться на системный драйвер или установить свой пакет драйвера: .zip в формате AdrenoTools, как в других эмуляторах. Новый драйвер применяется после перезапуска. Если игра с ним не запускается, следующий запуск вернётся к системному драйверу.</string>
     <string name="gpu_driver_bundled">входит в приложение</string>
-    <string name="gpu_driver_fell_back">%1$s не заработал, поэтому работает системный драйвер. Следующий запуск вернётся к нему.</string>
+    <string name="gpu_driver_fell_back">%1$s не заработал, поэтому работает системный драйвер. Следующий запуск снова попробует %1$s.</string>
     <string name="gpu_driver_install">Установить пакет драйвера</string>
     <string name="gpu_driver_install_hint">.zip драйвера в формате AdrenoTools</string>
     <string name="gpu_driver_remove">Удалить</string>
@@ -70,7 +70,7 @@
     <string name="cs_no_controller">Геймпад не подключён. Подключите его (или нажмите любую его кнопку) и попробуйте снова.</string>
     <string name="cs_buttons_for">Для: %1$s</string>
     <string name="cs_offer_title">Новый геймпад</string>
-    <string name="cs_offer_text">%1$s подключён.\n\nНастроить его? Вы увидите, что делают его кнопки в игре, и сможете их попробовать. Изменить их можно позже в «Управление › Геймпад › Настройка геймпада».</string>
+    <string name="cs_offer_text">%1$s подключён.\n\nНастроить его? Вы увидите, что делают его кнопки в игре, и сможете их попробовать. Изменить их можно позже в «Управление › Настройка кнопок › Настройка геймпада».</string>
     <string name="cs_offer_never">Не спрашивать</string>
     <string name="cs_offer_later">Позже</string>
     <string name="cs_offer_yes">Настроить</string>
@@ -113,7 +113,8 @@
     <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
     <string name="opt_drc_shape_pad">Форма изображения GamePad</string>
-    <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
+    <string name="opt_drc_shape_hint">Вписать: изображение GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры. Для карты уровня нужно «Расширить».</string>
+    <string name="opt_drc_shape_hint_plain">Вписать: изображение GamePad 16:9 с полосами. Растянуть: на весь экран.</string>
     <string name="opt_cut_top">Вырезание на верхнем экране</string>
     <string name="opt_cut_top_hint">Во время вырезания картинка, на которой вы рисуете, показана на верхнем экране в полном разрешении. Выкл.: она остаётся на нижнем экране.</string>
     <string name="opt_cut_top_pad">Вырезание на изображении телевизора</string>
@@ -179,12 +180,12 @@
     <string name="opt_mods">Моды</string>
     <string name="opt_off">ВЫКЛ</string>
     <string name="opt_on">ВКЛ</string>
-    <string name="opt_page_touch">Сенсор</string>
-    <string name="opt_page_touch_hint">Раскладка, размер, стики</string>
+    <string name="opt_page_touch">Раскладка кнопок на экране</string>
+    <string name="opt_page_touch_hint">Перемещение, размер и скрытие кнопок; левый стик</string>
     <string name="opt_face_down">Экраном вниз = пауза</string>
     <string name="opt_face_down_hint">Если положить устройство экраном вниз, игра встаёт на паузу, а экран гаснет. Поднимите его, чтобы продолжить. Не работает, пока подключён телевизор или другой экран.</string>
-    <string name="opt_page_controller">Геймпад</string>
-    <string name="opt_page_controller_hint">Настройка, кнопки</string>
+    <string name="opt_page_controller">Настройка кнопок</string>
+    <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
     <string name="opt_easy_buttons">Простые кнопки</string>
     <string name="opt_easy_buttons_hint">%1$s открывает настройки; %2$s выводит из пройденного уровня, а на карте мира открывает меню игры. На уровне крестовина вниз открывает меню игры, крестовина вверх закрывает его.</string>
     <string name="opt_page_res">Разрешение</string>
@@ -376,7 +377,7 @@
     <string name="work_stop">Остановить</string>
     <string name="res_original">Исходное %1$s</string>
     <string name="res_auto">Авто</string>
-    <string name="opt_resolution_hint">Авто подстраивается под этот экран. Выше — чётче, но тяжелее.</string>
+    <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
     <string name="opt_output">Разрешение вывода</string>
     <string name="opt_output_hint">Размер готового изображения; экран увеличивает его. Ниже — меньше нагрузки, но мягче. Не бывает ниже разрешения рендера.</string>
     <string name="res_group_tv">Изображение телевизора</string>
@@ -387,7 +388,7 @@
     <string name="res_restart_now">Перезапустить</string>
     <string name="res_restart_later">Позже</string>
     <string name="backup_title">Резервная копия и восстановление</string>
-    <string name="backup_settings">Настройки (сопряжённые телефоны и списки устройств остаются на этом устройстве)</string>
+    <string name="backup_settings">Настройки</string>
     <string name="backup_save">Сохранение игры (ваш прогресс)</string>
     <string name="backup_states">Слоты 1–5 (%1$d МБ)</string>
     <string name="backup_save_file">Сохранить как файл</string>
@@ -550,7 +551,7 @@
     <string name="opt_check_files">Проверить файлы игры</string>
     <string name="opt_check_files_hint">Читает все файлы игры и показывает, нет ли недостающих или повреждённых. Это может занять несколько минут; проверку можно остановить.</string>
     <string name="opt_safe_restart">Перезапустить в безопасном режиме</string>
-    <string name="opt_safe_restart_hint">Один раз запускает обычную игру: без генерации кадров и модов, с картинкой GamePad в режиме «Вписать». Ваши настройки вернутся при следующем запуске.</string>
+    <string name="opt_safe_restart_hint">Один раз запускает обычную игру: исходное разрешение, 30 кадр/с, без модов, читов и других наших дополнений. Ваши настройки вернутся при следующем запуске.</string>
     <string name="opt_normal_restart">Перезапустить как обычно</string>
     <string name="opt_normal_restart_hint">Включён безопасный режим. Перезапускает игру с вашими настройками.</string>
     <string name="safe_restart_text">Несохранённый прогресс теряется.</string>
@@ -639,7 +640,7 @@
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>
-    <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения, состояния, файлы игры, моды и связанные устройства останутся. Несохранённый прогресс теряется.</string>
+    <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения игры, слоты сохранений, файлы игры и моды останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>
     <string name="manual_missing">Не удалось открыть руководство: его нет в вашей копии игры или на устройстве нет WebView.</string>
     <string name="mic_hold">Удерживайте A, чтобы крикнуть!</string>
@@ -693,7 +694,7 @@
     <string name="folder_newer_files">%1$s\nБыли новее выбранных файлов</string>
     <string name="folder_not_saved">Не удалось сохранить изменение. Проверьте свободное место.</string>
     <string name="folder_in_app">Внутри приложения</string>
-    <string name="folder_settings_info">Приложение читает этот файл при каждом запуске и записывает в него каждое изменение. Связанные устройства и некоторые настройки только для этого устройства остаются в приложении.</string>
+    <string name="folder_settings_info">Приложение читает этот файл при каждом запуске и записывает в него каждое изменение. Некоторые настройки только для этого устройства остаются в приложении.</string>
     <string name="folder_settings_back">Настройки останутся прежними и снова будут храниться в приложении.\n\nЭтот файл останется на месте, но больше не используется:\n%1$s</string>
     <string name="folder_allow_title">Нужно разрешение Android</string>
     <string name="folder_allow_text">Чтобы хранить файлы в вашей папке, Paint Splash нужен доступ ко всем файлам. Включите его в настройках Android, которые сейчас откроются, и вернитесь.\n\nPaint Splash использует только папки, выбранные здесь. Без разрешения всё останется как есть.</string>

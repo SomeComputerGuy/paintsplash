@@ -32,6 +32,7 @@
     <string name="language_restart">O jogo e o Paint Splash usam o novo idioma após reiniciar. O progresso não guardado perde-se.</string>
     <string name="opt_aspect_hint">Só muda algo se a janela não for 16:9. 16:9 mantém a forma com barras. Esticar preenche a janela. Encher corta as bordas. Não altera a imagem do GamePad.</string>
     <string name="opt_language_hint">O idioma da tua cópia do jogo, para o jogo e o Paint Splash; aplica-se após reiniciar</string>
+    <string name="opt_group_text">Idioma</string>
     <string name="opt_leave_state_hint">Guarda onde estás quando fechas o Paint Splash e começa aí da próxima vez. Se o jogo gravou depois disso, começa como sempre.</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia o Paint Splash. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>
     <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e janelas, e o Paint Splash reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam. O progresso não guardado perde-se.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">Não é possível abrir o manual: falta na tua cópia do jogo ou este computador não tem navegador web.</string>
     <string name="perf_settings">Definições (resolução, efeitos)</string>
     <string name="pc_crash_text">Foi guardado um registo de falha. Se relatar o problema no GitHub, anexe-o:\n%1$s\n\n«Modo seguro» arranca o jogo original sem os nossos acréscimos; as suas definições voltam no arranque seguinte.</string>
-    <string name="pc_safe_restart_hint">Arranca desta vez o jogo original, sem geração de fotogramas nem mods. As definições próprias voltam no arranque seguinte.</string>
     <string name="portable_on">Modo portátil: tudo é guardado na pasta “portable” ao lado do programa.\n%1$s</string>
     <string name="portable_read_only">O Paint Splash não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
     <string name="portable_hidden">Uma pasta “portable” ao lado do PaintSplash não é usada? Sai, move só o PaintSplash para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>

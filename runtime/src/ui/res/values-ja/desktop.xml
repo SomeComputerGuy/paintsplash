@@ -32,6 +32,7 @@
     <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
     <string name="opt_aspect_hint">ウィンドウが16:9でないときだけ変わります。「16:9」は黒帯付き、「引き伸ばし」はウィンドウいっぱい、「ズーム」は端を切って表示します。GamePad画面は変わりません。</string>
     <string name="opt_language_hint">ゲームとPaint Splashで使う言語です。再起動後に有効になります。</string>
+    <string name="opt_group_text">言語</string>
     <string name="opt_leave_state_hint">Paint Splashを閉じるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してPaint Splashを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>
     <string name="reset_settings_text">操作、グラフィック、ウィンドウを含むすべての設定を初期値に戻し、Paint Splashを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。セーブしていない進行状況は失われます。</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、このパソコンにウェブブラウザがありません。</string>
     <string name="perf_settings">設定（解像度、効果）</string>
     <string name="pc_crash_text">クラッシュログを保存しました。GitHubで報告するときは、このファイルもいっしょに送ってください。\n%1$s\n\n「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
-    <string name="pc_safe_restart_hint">今回だけ、フレーム生成やModなしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
     <string name="portable_on">ポータブルモード：すべてプログラムのとなりの「portable」フォルダに保存されます。\n%1$s</string>
     <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
     <string name="portable_hidden">PaintSplashのとなりの「portable」フォルダが使われていませんか？終了し、FinderでPaintSplashだけを別のフォルダに移動して、そのとなりに「portable」を置き、もう一度起動してください。</string>

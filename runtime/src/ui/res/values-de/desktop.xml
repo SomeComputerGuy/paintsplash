@@ -32,9 +32,10 @@
     <string name="language_restart">Das Spiel und Paint Splash verwenden die neue Sprache nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="opt_aspect_hint">Nur wichtig, wenn das Fenster nicht 16:9 ist. 16:9 behält die Form, mit Balken. Strecken füllt das Fenster. Füllen schneidet die Ränder ab. Das GamePad-Bild ändert sich nicht.</string>
     <string name="opt_language_hint">Die Sprache deiner Spielkopie, für das Spiel und Paint Splash; gilt nach einem Neustart</string>
+    <string name="opt_group_text">Sprache</string>
     <string name="opt_leave_state_hint">Merkt sich beim Schließen von Paint Splash, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet Paint Splash neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>
-    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Fenster, und Paint Splash startet neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben. Ungespeicherter Fortschritt geht verloren.</string>
+    <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Fenster, und Paint Splash startet neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="opt_resolution_hint">Automatisch passt zum Fenster. Höher ist schärfer und anspruchsvoller.</string>
     <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für langsamere Computer.</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Computern, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">Die Anleitung lässt sich nicht öffnen: Sie fehlt in deiner Spielkopie, oder dieser Computer hat keinen Webbrowser.</string>
     <string name="perf_settings">Einstellungen (Auflösung, Effekte)</string>
     <string name="pc_crash_text">Ein Absturzprotokoll wurde gespeichert. Bitte hänge es an, wenn du das Problem auf GitHub meldest:\n%1$s\n\n„Sicherer Modus“ startet das reine Spiel ohne unsere Zusätze; beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
-    <string name="pc_safe_restart_hint">Startet dieses eine Mal das reine Spiel, ohne Bildgenerierung und Mods. Beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
     <string name="portable_on">Portabler Modus: Alles liegt im Ordner „portable“ neben dem Programm.\n%1$s</string>
     <string name="portable_read_only">Paint Splash kann nicht in seinen portablen Ordner schreiben:\n%1$s\n\nMach den Ordner beschreibbar oder benenne ihn um, um die Standardordner zu benutzen.</string>
     <string name="portable_hidden">Wird ein Ordner „portable“ neben PaintSplash nicht benutzt? Beende das Spiel, bewege PaintSplash allein im Finder in einen anderen Ordner, lege „portable“ dort daneben und starte es neu.</string>

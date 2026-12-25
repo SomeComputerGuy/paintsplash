@@ -32,9 +32,10 @@
     <string name="language_restart">Het spel en Paint Splash gebruiken de nieuwe taal na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="opt_aspect_hint">Maakt alleen verschil als het venster niet 16:9 is. 16:9 houdt de vorm, met balken. Uitrekken vult het venster. Vullen snijdt de randen af. Het GamePad-beeld verandert niet.</string>
     <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en Paint Splash; geldt na een herstart</string>
+    <string name="opt_group_text">Taal</string>
     <string name="opt_leave_state_hint">Onthoudt waar je bent als je Paint Splash sluit en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start Paint Splash opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
-    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en vensters, en Paint Splash start opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven. Niet-opgeslagen voortgang gaat verloren.</string>
+    <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en vensters, en Paint Splash start opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="opt_resolution_hint">Automatisch past bij het venster. Hoger is scherper en zwaarder.</string>
     <string name="opt_shadows_hint">Alleen dichtbij: geen ver van de camera. Uit: helemaal geen. Beide zijn minder werk voor tragere computers.</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige computers, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">De handleiding kan niet worden geopend: ze ontbreekt in je spelkopie of deze computer heeft geen webbrowser.</string>
     <string name="perf_settings">Instellingen (resolutie, effecten)</string>
     <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s\n\n“Veilige modus” start het gewone spel zonder onze toevoegingen; bij de volgende start gelden je eigen instellingen weer.</string>
-    <string name="pc_safe_restart_hint">Start deze ene keer het gewone spel, zonder framegeneratie en mods. Bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="portable_on">Draagbare modus: alles staat in de map “portable” naast het programma.\n%1$s</string>
     <string name="portable_read_only">Paint Splash kan niet naar zijn draagbare map schrijven:\n%1$s\n\nMaak de map beschrijfbaar, of hernoem hem om de standaardmappen te gebruiken.</string>
     <string name="portable_hidden">Wordt een map “portable” naast PaintSplash niet gebruikt? Stop, verplaats alleen PaintSplash in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>

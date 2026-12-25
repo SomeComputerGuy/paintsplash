@@ -32,6 +32,7 @@
     <string name="language_restart">The game and Paint Splash use the new language after a restart. Unsaved progress is lost.</string>
     <string name="opt_aspect_hint">Only matters if the window is not 16:9. 16:9 keeps the shape with bars. Stretch fills the window. Fill cuts off the edges. Does not change the GamePad picture.</string>
     <string name="opt_language_hint">The language of your copy of the game, used for the game and Paint Splash; applies after a restart</string>
+    <string name="opt_group_text">Language</string>
     <string name="opt_leave_state_hint">Saves your place when you close Paint Splash and starts there next time. If the game itself saved later, it starts as usual.</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts Paint Splash. Your saves, save states, game files and mods stay.</string>
     <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and windows, and Paint Splash restarts. Your saves, save states, game files and mods stay. Unsaved progress is lost.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">The manual can\'t be opened: your game copy has none, or this computer has no web browser.</string>
     <string name="perf_settings">Settings (resolution, effects)</string>
     <string name="pc_crash_text">A crash log was saved. Please attach it if you report the problem on GitHub:\n%1$s\n\n“Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
-    <string name="pc_safe_restart_hint">Starts the plain game this one time, without frame generation and mods. Your own settings come back at the next start.</string>
     <string name="portable_on">Portable mode: everything is kept in the folder “portable” beside the program.\n%1$s</string>
     <string name="portable_read_only">Paint Splash can\'t write to its portable folder:\n%1$s\n\nMake the folder writable, or rename it to use the standard folders.</string>
     <string name="portable_hidden">Is a folder “portable” beside PaintSplash not used? Quit, move PaintSplash by itself to another folder in Finder, put “portable” beside it there and start it again.</string>

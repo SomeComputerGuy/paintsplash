@@ -17,7 +17,7 @@
     <string name="opt_fg_network_hint">「画質優先」はなめらかですが負荷も高めです。</string>
     <string name="gpu_driver_about">Adreno GPUの端末では、標準とは別のグラフィックドライバーを使えます。通常は付属のTurnipドライバーを使いますが、システムドライバーに切り替えたり、ほかのエミュレーターと同じAdrenoTools形式の.zipを追加したりできます。新しいドライバーは再起動後に有効になり、起動できなかった場合は次回システムドライバーに戻ります。</string>
     <string name="gpu_driver_bundled">アプリ付属</string>
-    <string name="gpu_driver_fell_back">%1$sが動作しなかったため、システムドライバーで動かしています。次回の起動時に再び切り替えます。</string>
+    <string name="gpu_driver_fell_back">%1$sが動作しなかったため、システムドライバーで動かしています。次回の起動時にもう一度%1$sを試します。</string>
     <string name="gpu_driver_install">ドライバーを追加</string>
     <string name="gpu_driver_install_hint">AdrenoTools形式の.zipファイル</string>
     <string name="gpu_driver_remove">削除</string>
@@ -70,7 +70,7 @@
     <string name="cs_no_controller">コントローラーが接続されていません。接続するか、いずれかのボタンを押してからもう一度お試しください。</string>
     <string name="cs_buttons_for">対象：%1$s</string>
     <string name="cs_offer_title">新しいコントローラー</string>
-    <string name="cs_offer_text">%1$sが接続されました。\n\n設定しますか？ゲーム内でのボタンのはたらきを確認して、ためし押しできます。あとから「操作 › コントローラー › コントローラーの設定」でも変えられます。</string>
+    <string name="cs_offer_text">%1$sが接続されました。\n\n設定しますか？ゲーム内でのボタンのはたらきを確認して、ためし押しできます。あとから「操作 › ボタンの設定 › コントローラーの設定」でも変えられます。</string>
     <string name="cs_offer_never">今後聞かない</string>
     <string name="cs_offer_later">あとで</string>
     <string name="cs_offer_yes">設定する</string>
@@ -113,7 +113,8 @@
     <string name="pad_lost_text">もう一度電源を入れると続けられます。</string>
     <string name="opt_drc_shape">下画面の表示</string>
     <string name="opt_drc_shape_pad">GamePad画面の表示</string>
-    <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。</string>
+    <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。コースマップには「広げる」が必要です。</string>
+    <string name="opt_drc_shape_hint_plain">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げます。</string>
     <string name="opt_cut_top">切り取りを上画面に表示</string>
     <string name="opt_cut_top_hint">切り取り中は、線をなぞる画面を上画面にフル解像度で表示します。オフにすると下画面のままです。</string>
     <string name="opt_cut_top_pad">切り取りをテレビ画面に表示</string>
@@ -179,12 +180,12 @@
     <string name="opt_mods">Mod</string>
     <string name="opt_off">オフ</string>
     <string name="opt_on">オン</string>
-    <string name="opt_page_touch">タッチ</string>
-    <string name="opt_page_touch_hint">配置、大きさ、スティック</string>
+    <string name="opt_page_touch">タッチボタンの配置</string>
+    <string name="opt_page_touch_hint">ボタンの移動、大きさ、表示、Lスティック</string>
     <string name="opt_face_down">裏返すとポーズ</string>
     <string name="opt_face_down_hint">画面を下にして置くと、ゲームがポーズして画面が消えます。持ち上げると続きから遊べます。テレビや別の画面をつないでいる間ははたらきません。</string>
-    <string name="opt_page_controller">コントローラー</string>
-    <string name="opt_page_controller_hint">設定、ボタン割り当て</string>
+    <string name="opt_page_controller">ボタンの設定</string>
+    <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます</string>
     <string name="opt_easy_buttons">かんたんボタン</string>
     <string name="opt_easy_buttons_hint">%1$sで設定を開きます。%2$sでクリア済みのコースを出ます（ワールドマップではゲームメニューを開きます）。コースでは十字ボタン下でゲームメニューを開き、十字ボタン上で閉じます。</string>
     <string name="opt_page_res">解像度</string>
@@ -385,7 +386,7 @@
     <string name="work_stop">止める</string>
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="res_auto">自動</string>
-    <string name="opt_resolution_hint">「自動」はこの画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
     <string name="opt_output">出力解像度</string>
     <string name="opt_output_hint">完成した映像の大きさです。画面側で大きく表示されます。低いほど負荷が下がり、やわらかい映像になります。描画解像度より低くはなりません。</string>
     <string name="res_group_tv">テレビ画面</string>
@@ -396,7 +397,7 @@
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>
     <string name="backup_title">バックアップと復元</string>
-    <string name="backup_settings">設定（ペアリング情報と端末リストは含めません）</string>
+    <string name="backup_settings">設定</string>
     <string name="backup_save">セーブデータ（進行状況）</string>
     <string name="backup_states">途中セーブ 1～5（%1$d MB）</string>
     <string name="backup_save_file">ファイルに保存</string>
@@ -556,7 +557,7 @@
     <string name="opt_check_files">ゲームファイルを確認</string>
     <string name="opt_check_files_hint">すべてのゲームファイルを読み、足りないものや壊れたものがないか調べます。数分かかることがあり、途中で止められます。</string>
     <string name="opt_safe_restart">セーフモードで再起動</string>
-    <string name="opt_safe_restart_hint">今回だけ、フレーム生成やModなし、GamePadの画面は「フィット」で、元のゲームのまま起動します。次の起動からは、また自分の設定で遊べます。</string>
+    <string name="opt_safe_restart_hint">今回だけ、元の解像度と30 fpsで、Modやチートなどの追加機能なしの元のゲームのまま起動します。次の起動からは、また自分の設定で遊べます。</string>
     <string name="opt_normal_restart">通常どおり再起動</string>
     <string name="opt_normal_restart_hint">今はセーフモードです。自分の設定でゲームを起動し直します。</string>
     <string name="safe_restart_text">セーブしていない進行状況は失われます。</string>
@@ -646,7 +647,7 @@
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>
-    <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Mod、ペアリング済み端末は残ります。セーブしていない進行状況は失われます。</string>
+    <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、この端末にWebViewがありません。</string>
     <string name="mic_hold">Aを押し続けて大声を出そう！</string>
@@ -700,7 +701,7 @@
     <string name="folder_newer_files">%1$s\n選んだファイルより新しかったファイル</string>
     <string name="folder_not_saved">へんこうを保存できませんでした。空き容量を確認してください。</string>
     <string name="folder_in_app">アプリの中</string>
-    <string name="folder_settings_info">アプリは起動のたびにこのファイルを読み、変わるたびに書き込みます。ペアリングした機器と、この機器だけの一部の設定はアプリの中に残ります。</string>
+    <string name="folder_settings_info">アプリは起動のたびにこのファイルを読み、変わるたびに書き込みます。この端末だけの一部の設定はアプリの中に残ります。</string>
     <string name="folder_settings_back">設定は今のままで、またアプリの中に保存されます。\n\nこのファイルはそのまま残りますが、もう使われません：\n%1$s</string>
     <string name="folder_allow_title">Androidの許可が必要です</string>
     <string name="folder_allow_text">自分のフォルダにファイルを置くには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\nPaint Splashが使うのは、ここで選んだフォルダだけです。許可しなければ、何も変わりません。</string>

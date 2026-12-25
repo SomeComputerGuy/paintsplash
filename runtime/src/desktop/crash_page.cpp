@@ -40,7 +40,7 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
     if (!stage.is_open() && !stage.open(options)) return AfterCrash::Start;
     ui::Dialog question;
     question.title = ui::text("crash_title");
-    question.text = (log.empty() ? ui::text("crash_safe_mode") + ": " + ui::text("pc_safe_restart_hint") : ui::text("pc_crash_text", {log})) + "\n\n" + ui::text("crash_reset_text");
+    question.text = (log.empty() ? ui::text("crash_safe_mode") + ": " + ui::text("opt_safe_restart_hint") : ui::text("pc_crash_text", {log})) + "\n\n" + ui::text("crash_reset_text");
     question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_reset")}, {ui::text("crash_github"), ui::Button::Normal, "crash_github.png"}};
     question.cancel = -1;
     if (options::number(kFailed, 0) > 1) question.first = 2;

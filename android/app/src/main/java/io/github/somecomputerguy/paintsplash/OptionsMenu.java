@@ -1447,7 +1447,7 @@ final class OptionsMenu extends Dialog {
         if (a.padWindowWanted()) {
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
-            choice(a.padOnBottom() ? R.string.opt_drc_shape : R.string.opt_drc_shape_pad, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
+            choice(a.padOnBottom() ? R.string.opt_drc_shape : R.string.opt_drc_shape_pad, a.drcExtendApplies() ? R.string.opt_drc_shape_hint : R.string.opt_drc_shape_hint_plain, shapes, a.drcShapeSetting(), i -> {
                 a.setDrcShape(i);
                 fill();
             });
@@ -1835,6 +1835,7 @@ final class OptionsMenu extends Dialog {
         });
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
+        if (!touchLive()) dimLast();
         if (a.menuButtonMoves())
             choice(R.string.opt_menu_place, a.padOnBottom() ? R.string.menu_button_bottom : R.string.menu_button_pad, a.getResources().getStringArray(R.array.menu_places),
                     a.menuPlace(), a::setMenuPlace);

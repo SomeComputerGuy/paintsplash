@@ -321,8 +321,8 @@ void show_check() {
 
 Row safe_mode() {
     const bool on = options::is_plain();
-    return {.kind = Row::Open, .label = text(on ? "opt_normal_restart" : "opt_safe_restart"), .hint = text(on ? "opt_normal_restart_hint" : "pc_safe_restart_hint"), .act = [on](int) {
-                ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "pc_safe_restart_hint") + "\n\n" + text("safe_restart_text"),
+    return {.kind = Row::Open, .label = text(on ? "opt_normal_restart" : "opt_safe_restart"), .hint = text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint"), .act = [on](int) {
+                ask(on ? "opt_normal_restart" : "crash_safe_mode", text(on ? "opt_normal_restart_hint" : "opt_safe_restart_hint") + "\n\n" + text("safe_restart_text"),
                     {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [on](int i) {
                         if (i == 1) g_wish = on ? Wish::Restart : Wish::Plain;
                     });

@@ -17,7 +17,7 @@
     <string name="opt_fg_network_hint">Calidad se ve más fluido y es más exigente</string>
     <string name="gpu_driver_about">En dispositivos con GPU Adreno, el juego puede usar un controlador gráfico distinto al del sistema. La app incluye un controlador Turnip que se usa por defecto en las GPU Adreno. Aquí puedes cambiar al controlador del sistema o instalar tu propio paquete de controlador: un .zip en formato AdrenoTools, como usan otros emuladores. Un controlador nuevo se aplica tras reiniciar. Si el juego no arranca con él, el siguiente inicio vuelve al controlador del sistema.</string>
     <string name="gpu_driver_bundled">incluido en la app</string>
-    <string name="gpu_driver_fell_back">%1$s no funcionó, así que se usa el controlador del sistema. El próximo inicio volverá a cambiar a él.</string>
+    <string name="gpu_driver_fell_back">%1$s no funcionó, así que se usa el controlador del sistema. El próximo inicio lo intentará de nuevo con %1$s.</string>
     <string name="gpu_driver_install">Instalar paquete de controlador</string>
     <string name="gpu_driver_install_hint">Un .zip de controlador en formato AdrenoTools</string>
     <string name="gpu_driver_remove">Quitar</string>
@@ -70,7 +70,7 @@
     <string name="cs_no_controller">No hay ningún mando conectado. Conecta uno (o pulsa uno de sus botones) y vuelve a intentarlo.</string>
     <string name="cs_buttons_for">Para: %1$s</string>
     <string name="cs_offer_title">Mando nuevo</string>
-    <string name="cs_offer_text">%1$s está conectado.\n\n¿Configurarlo? Verás qué hacen sus botones en el juego y podrás probarlos. Puedes cambiarlos luego en Controles › Mando › Configurar mando.</string>
+    <string name="cs_offer_text">%1$s está conectado.\n\n¿Configurarlo? Verás qué hacen sus botones en el juego y podrás probarlos. Puedes cambiarlos luego en Controles › Configurar botones › Configurar mando.</string>
     <string name="cs_offer_never">No preguntar</string>
     <string name="cs_offer_later">Más tarde</string>
     <string name="cs_offer_yes">Configurar</string>
@@ -113,7 +113,8 @@
     <string name="pad_lost_text">Vuelve a encenderlo para seguir jugando.</string>
     <string name="opt_drc_shape">Forma de la pantalla inferior</string>
     <string name="opt_drc_shape_pad">Forma de la imagen del GamePad</string>
-    <string name="opt_drc_shape_hint">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla. Ampliar: llena el resto con arte del juego.</string>
+    <string name="opt_drc_shape_hint">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla. Ampliar: llena el resto con arte del juego. El mapa del nivel necesita Ampliar.</string>
+    <string name="opt_drc_shape_hint_plain">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla.</string>
     <string name="opt_cut_top">Recortes en la pantalla superior</string>
     <string name="opt_cut_top_hint">Al recortar, la imagen en la que dibujas está en la pantalla superior a resolución completa. Desactivado: sigue en la pantalla inferior.</string>
     <string name="opt_cut_top_pad">Recortes en la imagen del televisor</string>
@@ -179,12 +180,12 @@
     <string name="opt_mods">Mods</string>
     <string name="opt_off">NO</string>
     <string name="opt_on">SÍ</string>
-    <string name="opt_page_touch">Táctil</string>
-    <string name="opt_page_touch_hint">Diseño, tamaño, sticks</string>
+    <string name="opt_page_touch">Disposición de los controles en pantalla</string>
+    <string name="opt_page_touch_hint">Mover, cambiar de tamaño u ocultar botones; stick izquierdo</string>
     <string name="opt_face_down">Boca abajo = pausa</string>
     <string name="opt_face_down_hint">Si dejas el dispositivo boca abajo, el juego se pausa y la pantalla se apaga. Levántalo para seguir. No hace nada mientras haya una tele u otra pantalla conectada.</string>
-    <string name="opt_page_controller">Mando</string>
-    <string name="opt_page_controller_hint">Configurar, botones</string>
+    <string name="opt_page_controller">Configurar botones</string>
+    <string name="opt_page_controller_hint">Mira y prueba qué hace cada botón, o cámbialo</string>
     <string name="opt_easy_buttons">Botones fáciles</string>
     <string name="opt_easy_buttons_hint">%1$s abre los ajustes; %2$s sale de un nivel superado o, en el mapa del mundo, abre el menú del juego. En un nivel, cruceta abajo abre el menú del juego y cruceta arriba lo cierra.</string>
     <string name="opt_page_res">Resolución</string>
@@ -390,7 +391,7 @@
     <string name="work_stop">Detener</string>
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automático</string>
-    <string name="opt_resolution_hint">Automático se ajusta a esta pantalla. Más alto es más nítido y más exigente.</string>
+    <string name="opt_resolution_hint">Automático se ajusta a la pantalla. Más alto es más nítido y más exigente.</string>
     <string name="opt_output">Resolución de salida</string>
     <string name="opt_output_hint">El tamaño de la imagen terminada; la pantalla la amplía. Más bajo exige menos y es más suave. Nunca por debajo de la resolución de renderizado.</string>
     <string name="res_group_tv">Imagen del televisor</string>
@@ -401,7 +402,7 @@
     <string name="res_restart_now">Reiniciar ahora</string>
     <string name="res_restart_later">Más tarde</string>
     <string name="backup_title">Copia y restauración</string>
-    <string name="backup_settings">Ajustes (los móviles emparejados y las listas de dispositivos se quedan en este dispositivo)</string>
+    <string name="backup_settings">Ajustes</string>
     <string name="backup_save">Partida (tu progreso)</string>
     <string name="backup_states">Estados 1 a 5 (%1$d MB)</string>
     <string name="backup_save_file">Guardar como archivo</string>
@@ -562,7 +563,7 @@
     <string name="opt_check_files">Comprobar archivos del juego</string>
     <string name="opt_check_files_hint">Lee todos los archivos del juego y muestra si falta alguno o está dañado. Puede tardar unos minutos; puedes detenerlo.</string>
     <string name="opt_safe_restart">Reiniciar en modo seguro</string>
-    <string name="opt_safe_restart_hint">Inicia esta vez el juego original: sin generación de fotogramas, sin mods y con la imagen del GamePad en Ajustar. Tus ajustes vuelven en el siguiente inicio.</string>
+    <string name="opt_safe_restart_hint">Inicia esta vez el juego original: resolución original, 30 fps, sin mods, sin trucos y sin nuestros demás añadidos. Tus ajustes vuelven en el siguiente inicio.</string>
     <string name="opt_normal_restart">Reiniciar normalmente</string>
     <string name="opt_normal_restart_hint">El modo seguro está activado. Inicia el juego de nuevo con tus ajustes.</string>
     <string name="safe_restart_text">Se pierde el progreso no guardado.</string>
@@ -652,7 +653,7 @@
     <string name="opt_reset_settings">Restablecer todos los ajustes</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>
     <string name="reset_settings_title">¿Restablecer todos los ajustes?</string>
-    <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las pantallas, y la app se reinicia. Se conservan tus partidas, estados guardados, archivos del juego, mods y dispositivos vinculados. Se pierde el progreso no guardado.</string>
+    <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las pantallas, y la app se reinicia. Se conservan tus partidas, estados guardados, archivos del juego y mods. Se pierde el progreso no guardado.</string>
     <string name="reset_settings_go">Restablecer</string>
     <string name="manual_missing">No se puede abrir el manual: falta en tu copia del juego o este dispositivo no tiene WebView.</string>
     <string name="mic_hold">¡Mantén A para gritar!</string>
@@ -706,7 +707,7 @@
     <string name="folder_newer_files">%1$s\nEran más recientes que los elegidos</string>
     <string name="folder_not_saved">No se pudo guardar el cambio. Comprueba el espacio libre.</string>
     <string name="folder_in_app">Dentro de la aplicación</string>
-    <string name="folder_settings_info">La aplicación lee este archivo en cada inicio y guarda en él cada cambio. Los dispositivos vinculados y algunos ajustes propios de este dispositivo se quedan en la aplicación.</string>
+    <string name="folder_settings_info">La app lee este archivo en cada inicio y guarda en él cada cambio. Algunos ajustes propios de este dispositivo se quedan en la app.</string>
     <string name="folder_settings_back">Tus ajustes se quedan como están y vuelven a guardarse dentro de la aplicación.\n\nEste archivo se queda donde está, pero ya no se usa:\n%1$s</string>
     <string name="folder_allow_title">Android tiene que permitirlo</string>
     <string name="folder_allow_text">Para guardar archivos en una carpeta tuya, Paint Splash necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.\n\nPaint Splash solo usa las carpetas que elijas aquí. Si no lo permites, todo se queda como está.</string>

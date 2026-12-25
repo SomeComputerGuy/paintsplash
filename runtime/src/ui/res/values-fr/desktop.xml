@@ -32,6 +32,7 @@
     <string name="language_restart">Le jeu et Paint Splash utilisent la nouvelle langue après un redémarrage. La progression non sauvegardée est perdue.</string>
     <string name="opt_aspect_hint">Ne change quelque chose que si la fenêtre n\'est pas en 16:9. 16:9 garde la forme avec des bandes. Étirer remplit la fenêtre. Remplir coupe les bords. Ne change pas l\'image du GamePad.</string>
     <string name="opt_language_hint">La langue de votre copie du jeu, pour le jeu et Paint Splash ; s\'applique après un redémarrage</string>
+    <string name="opt_group_text">Langue</string>
     <string name="opt_leave_state_hint">Retient où vous en êtes quand vous fermez Paint Splash et y reprend la fois suivante. Si le jeu a sauvegardé après, il démarre comme d\'habitude.</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre Paint Splash. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
     <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les fenêtres, et Paint Splash redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés. La progression non sauvegardée est perdue.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">Impossible d\'ouvrir le mode d\'emploi : il manque dans votre copie du jeu, ou cet ordinateur n\'a pas de navigateur web.</string>
     <string name="perf_settings">Réglages (résolution, effets)</string>
     <string name="pc_crash_text">Un journal de plantage a été enregistré. Joignez-le si vous signalez le problème sur GitHub :\n%1$s\n\n« Mode sans échec » lance le jeu d\'origine sans nos ajouts ; vos réglages reviennent au prochain lancement.</string>
-    <string name="pc_safe_restart_hint">Lance cette fois le jeu d\'origine, sans génération d\'images ni mods. Vos réglages reviennent au prochain lancement.</string>
     <string name="portable_on">Mode portable : tout est gardé dans le dossier « portable » à côté du programme.\n%1$s</string>
     <string name="portable_read_only">Paint Splash ne peut pas écrire dans son dossier portable :\n%1$s\n\nAutorisez l\'écriture dans ce dossier ou renommez-le pour utiliser les dossiers standard.</string>
     <string name="portable_hidden">Un dossier « portable » à côté de PaintSplash n\'est pas utilisé ? Quittez, déplacez PaintSplash seul dans un autre dossier avec le Finder, placez-y « portable » à côté, puis relancez-le.</string>

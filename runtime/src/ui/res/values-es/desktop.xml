@@ -32,6 +32,7 @@
     <string name="language_restart">El juego y Paint Splash usan el nuevo idioma tras reiniciar. Se pierde el progreso no guardado.</string>
     <string name="opt_aspect_hint">Solo cambia algo si la ventana no es 16:9. 16:9 mantiene la forma con bandas. Estirar llena la ventana. Llenar corta los bordes. No cambia la imagen del GamePad.</string>
     <string name="opt_language_hint">El idioma de tu copia del juego, para el juego y Paint Splash; se aplica tras reiniciar</string>
+    <string name="opt_group_text">Idioma</string>
     <string name="opt_leave_state_hint">Guarda dónde estás al cerrar Paint Splash y empieza ahí la próxima vez. Si el juego guardó después, empieza como siempre.</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia Paint Splash. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>
     <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las ventanas, y Paint Splash se reinicia. Se conservan tus partidas, estados guardados, archivos del juego y mods. Se pierde el progreso no guardado.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">No se puede abrir el manual: falta en tu copia del juego o este ordenador no tiene navegador web.</string>
     <string name="perf_settings">Ajustes (resolución, efectos)</string>
     <string name="pc_crash_text">Se guardó un registro del fallo. Adjúntalo si informas del problema en GitHub:\n%1$s\n\n«Modo seguro» inicia el juego original sin nuestros añadidos; tus ajustes vuelven en el siguiente inicio.</string>
-    <string name="pc_safe_restart_hint">Inicia esta vez el juego original, sin generación de fotogramas ni mods. Tus ajustes vuelven en el siguiente inicio.</string>
     <string name="portable_on">Modo portátil: todo se guarda en la carpeta «portable» junto al programa.\n%1$s</string>
     <string name="portable_read_only">Paint Splash no puede escribir en su carpeta portátil:\n%1$s\n\nPermite la escritura en la carpeta o cámbiale el nombre para usar las carpetas estándar.</string>
     <string name="portable_hidden">¿No se usa una carpeta «portable» junto a PaintSplash? Sal, mueve solo PaintSplash a otra carpeta con el Finder, pon allí «portable» a su lado y vuelve a abrirlo.</string>

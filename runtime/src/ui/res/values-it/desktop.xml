@@ -32,9 +32,10 @@
     <string name="language_restart">Il gioco e Paint Splash usano la nuova lingua dopo un riavvio. I progressi non salvati vanno persi.</string>
     <string name="opt_aspect_hint">Cambia qualcosa solo se la finestra non è 16:9. 16:9 mantiene la forma con bande. Allunga riempie la finestra. Riempi taglia i bordi. Non cambia l\'immagine del GamePad.</string>
     <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e Paint Splash; vale dopo un riavvio</string>
+    <string name="opt_group_text">Lingua</string>
     <string name="opt_leave_state_hint">Memorizza dove sei quando chiudi Paint Splash e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia Paint Splash. Salvataggi, stati salvati, file del gioco e mod restano.</string>
-    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e finestre, e Paint Splash si riavvia. Salvataggi, stati salvati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
+    <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e finestre, e Paint Splash si riavvia. Salvataggi, stati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
     <string name="opt_resolution_hint">Automatico si adatta alla finestra. Più alto è più nitido e più impegnativo.</string>
     <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. Disattivato: nessuna ombra. Entrambe danno meno lavoro ai computer meno potenti.</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni computer, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
@@ -59,7 +60,6 @@
     <string name="manual_missing">Impossibile aprire il manuale: manca nella tua copia del gioco oppure questo computer non ha un browser web.</string>
     <string name="perf_settings">Impostazioni (risoluzione, effetti)</string>
     <string name="pc_crash_text">È stato salvato un registro dell\'arresto anomalo. Allegalo se segnali il problema su GitHub:\n%1$s\n\n«Modalità sicura» avvia il gioco originale senza le nostre aggiunte; le tue impostazioni tornano al prossimo avvio.</string>
-    <string name="pc_safe_restart_hint">Avvia questa volta il gioco originale, senza generazione di fotogrammi e senza mod. Le tue impostazioni tornano al prossimo avvio.</string>
     <string name="portable_on">Modalità portatile: tutto si trova nella cartella «portable» accanto al programma.\n%1$s</string>
     <string name="portable_read_only">Paint Splash non può scrivere nella sua cartella portatile:\n%1$s\n\nRendi scrivibile la cartella oppure rinominala per usare le cartelle standard.</string>
     <string name="portable_hidden">Una cartella «portable» accanto a PaintSplash non viene usata? Esci, sposta solo PaintSplash in un\'altra cartella con il Finder, metti lì accanto «portable» e riavvialo.</string>
