@@ -17,7 +17,7 @@ runs:
         echo "TURNIP_OUT=$GITHUB_WORKSPACE/build/turnip/out" >> "$GITHUB_ENV"
 
     - id: restore
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: build/turnip/out
         key: ${{ steps.pins.outputs.key }}
@@ -45,7 +45,7 @@ runs:
         echo "$PIN  build/turnip/out/libvulkan_freedreno.stripped.so" | sha256sum -c -
 
     - if: steps.need.outputs.build == 'true' && steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: build/turnip/out
         key: ${{ steps.pins.outputs.key }}

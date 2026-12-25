@@ -61,7 +61,7 @@ jobs:
         run: sh tools/windows/get-tools.sh build/llvm-mingw
 
       - id: llvm
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: build/llvm-windows/install
           key: windows-llvm-v1-${{ matrix.arch }}-${{ hashFiles('tools/windows/build-llvm.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}
@@ -72,7 +72,7 @@ jobs:
 
       - id: glslc
         if: matrix.arch == 'aarch64'
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: build/glslc-windows/glslc.exe
           key: windows-glslc-v1-${{ matrix.arch }}-${{ hashFiles('tools/build-glslc.sh', 'tools/windows/build-glslc.sh', 'tools/windows/get-tools.sh', 'cmake/mingw.cmake') }}

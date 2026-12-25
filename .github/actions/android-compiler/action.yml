@@ -27,7 +27,7 @@ runs:
         echo "key=android-llvm-v1-$CPU-$ImageOS-llvm-$LLVM-ndk-$NDK-${{ hashFiles('tools/android/build-llvm.sh') }}" >> "$GITHUB_OUTPUT"
 
     - id: restore
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@v6
       with:
         path: |
           ${{ steps.pins.outputs.dir }}/install
@@ -61,7 +61,7 @@ runs:
         (cd "$DIR/install" && [ -s ../manifest.txt ] && [ "$(find . -type f -print0 | tr -cd '\0' | wc -c)" = "$(wc -l < ../manifest.txt)" ] && sha256sum -c ../manifest.txt > /dev/null)
 
     - if: steps.need.outputs.build == 'true' && steps.restore.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
+      uses: actions/cache/save@v6
       with:
         path: |
           ${{ steps.pins.outputs.dir }}/install

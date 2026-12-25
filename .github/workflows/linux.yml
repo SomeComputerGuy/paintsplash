@@ -68,7 +68,7 @@ jobs:
           "$bin/clang" --version
 
       - id: llvm
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: build/llvm-linux/install
           key: linux-llvm-v1-${{ matrix.cpu }}-ubuntu-22.04-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
@@ -79,7 +79,7 @@ jobs:
 
       - id: glslc
         if: matrix.cpu == 'aarch64'
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: build/glslc-linux/glslc
           key: linux-glslc-v1-aarch64-ubuntu-22.04-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/build-glslc.sh', 'tools/linux/build-glslc.sh') }}

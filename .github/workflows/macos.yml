@@ -56,7 +56,7 @@ jobs:
           echo "OPS_CLANG=$OPS_CLANG" >> "$GITHUB_ENV"
 
       - id: llvm
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: build/llvm-macos/install
           key: macos-llvm-v1-arm64-13.3-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
@@ -66,7 +66,7 @@ jobs:
         run: LLVM_BUILD_DIR="$PWD/build/llvm-macos" bash tools/linux/build-llvm.sh
 
       - if: steps.llvm.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: build/llvm-macos/install
           key: ${{ steps.llvm.outputs.cache-primary-key }}
