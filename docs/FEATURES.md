@@ -68,7 +68,7 @@
 
 - [x] In-app menu that pauses the game, styled with art built from your game files, with the title music and the game's menu sounds
 - [x] The menu works with touch, a controller, a TV remote, or mouse and keyboard
-- [x] Music while the game is set up: arrangements of the main theme from your game files, one after the other, with a Sound button to turn it off
+- [x] Music during setup: four tracks from your game files play while you wait, with a Sound button to turn them off
 
 ## Saves and settings
 
@@ -99,4 +99,4 @@
 
 - [x] GamePad speaker sounds through the device or computer speakers
 - [x] Performance overlay: frame rate, frame time, CPU and GPU load, temperatures, current settings
-- [x] Music and effects volumes
+- [x] Separate volume sliders for music and sound effects
