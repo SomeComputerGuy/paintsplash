@@ -12,8 +12,28 @@ final class SetupMusic {
     private SetupMusic() {}
 
     private static final String KEY = "setup_music";
-    static final String[] SONGS = {MenuMusic.TRACK, "content/sound/stream/BGM_FLD_R1_ch1_aac.aac",
-            "content/sound/stream/BGM_SYS_Title_Rag_aac.aac", "content/sound/stream/BGM_FLD_R1_ch0_aac.aac"};
+    static final String[] SONGS = {MenuMusic.TRACK,
+            "content/sound/stream/BGM_FLD_R1_ch1_aac.aac",
+            "content/sound/stream/BGM_SYS_Title_Rag_aac.aac",
+            "content/sound/stream/BGM_FLD_TN_ch0_aac.aac",
+            "content/sound/stream/BGM_FLD_Y1_aac.aac",
+            "content/sound/stream/BGM_FLD_G1_aac.aac",
+            "content/sound/stream/BGM_FLD_O1_aac.aac",
+            "content/sound/stream/BGM_FLD_B1_aac.aac",
+            "content/sound/stream/BGM_FLD_V1_aac.aac",
+            "content/sound/stream/BGM_FLD_R2_aac.aac",
+            "content/sound/stream/BGM_FLD_Y2_aac.aac",
+            "content/sound/stream/BGM_FLD_G2_aac.aac",
+            "content/sound/stream/BGM_FLD_O2_aac.aac",
+            "content/sound/stream/BGM_FLD_B2_aac.aac",
+            "content/sound/stream/BGM_FLD_V2_aac.aac",
+            "content/sound/stream/BGM_FLD_R3_aac.aac",
+            "content/sound/stream/BGM_FLD_Y3_aac.aac",
+            "content/sound/stream/BGM_FLD_G4_aac.aac",
+            "content/sound/stream/BGM_FLD_O3_aac.aac",
+            "content/sound/stream/BGM_FLD_B3_ch0_aac.aac",
+            "content/sound/stream/BGM_FLD_V3_ch0_aac.aac",
+            "content/sound/stream/BGM_FLD_O4_aac.aac"};
     private static final int FADE_MS = 400, TAIL_MS = 300;
 
     private static MenuMusic.Player player;
