@@ -44,15 +44,7 @@ HLE(vpad, VPADRead) {
     static int trace = getenv("PAINTSPLASH_TRACE_VPAD") ? atoi(getenv("PAINTSPLASH_TRACE_VPAD")) : 0;
     if (trace > 0) {
         trace--;
-        char buf[256];
-        int n = snprintf(buf, sizeof buf, "[vpad] read from lr=%08X", c->lr);
-        for (uint32_t sp = c->r[1], i = 0; i < 8 && sp; i++) {
-            uint32_t prev = ld32(sp);
-            if (!prev || prev <= sp) break;
-            n += snprintf(buf + n, sizeof buf - n, " <- %08X", ld32(prev + 4));
-            sp = prev;
-        }
-        LOG("%s", buf);
+        LOG("[vpad] read from %s", guest_backtrace(c).c_str());
     }
     if (chan != 0 || !st || (int32_t)count <= 0) {
         if (err) st32(err, (uint32_t)-2);  // VPAD_READ_INVALID_CONTROLLER

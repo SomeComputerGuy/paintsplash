@@ -188,6 +188,7 @@ extern void (*g_before_end)();
 void log_crash_flush();
 void log_ring_write(int fd, void (*out)(int, const char*, size_t));
 #define TRACE(...) do { if (g_trace_hle) log_msg(__VA_ARGS__); } while (0)
+std::string guest_backtrace(const Cpu* c, int max_frames = 8);
 
 uint32_t system_language();
 

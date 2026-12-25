@@ -931,15 +931,7 @@ HLE(snd_core, AXAcquireVoiceEx) {
         static int trace = getenv("PAINTSPLASH_TRACE_VOICE") ? atoi(getenv("PAINTSPLASH_TRACE_VOICE")) : 0;
         if (trace > 0) {
             trace--;
-            char buf[256];
-            int n = snprintf(buf, sizeof buf, "[ax] acquire voice lr=%08X", c->lr);
-            for (uint32_t sp = c->r[1], i = 0; i < 7 && sp; i++) {
-                uint32_t prev = ld32(sp);
-                if (!prev || prev <= sp) break;
-                n += snprintf(buf + n, sizeof buf - n, " <- %08X", ld32(prev + 4));
-                sp = prev;
-            }
-            LOG("%s", buf);
+            LOG("[ax] acquire voice %s", guest_backtrace(c, 7).c_str());
         }
     }
     uint32_t vpb = ax_acquire(c, arg(c, 0), 0, arg(c, 1), arg(c, 2));

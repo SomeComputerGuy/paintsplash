@@ -235,6 +235,20 @@ void write_cstr(uint32_t ea, const std::string& s, uint32_t max) {
 }
 }  // namespace mem
 
+std::string guest_backtrace(const Cpu* c, int max_frames) {
+    char buf[16];
+    snprintf(buf, sizeof buf, "lr=%08X", c->lr);
+    std::string out = buf;
+    for (uint32_t sp = c->r[1], i = 0; i < (uint32_t)max_frames && sp; i++) {
+        uint32_t prev = ld32(sp);
+        if (!prev || prev <= sp) break;
+        snprintf(buf, sizeof buf, " <- %08X", ld32(prev + 4));
+        out += buf;
+        sp = prev;
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------- loader
 bool load_rpx(const std::string& path, LoadedModule& out) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);

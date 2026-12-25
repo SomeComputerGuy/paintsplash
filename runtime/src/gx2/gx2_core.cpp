@@ -983,19 +983,10 @@ HLE(gx2, GX2DrawDone) {
     if (wait) render_sync();
     static const int trace = getenv("PAINTSPLASH_TRACE_DRAWDONE") ? atoi(getenv("PAINTSPLASH_TRACE_DRAWDONE")) : 0;
     static uint64_t calls = 0;
-    if (trace && calls++ % 600 < (uint64_t)trace) {
-        char buf[256];
-        int n = snprintf(buf, sizeof buf, "[gx2] DrawDone %s %.2f ms (ops %X), from lr=%08X", wait ? "waited" : "no wait",
-                         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), dbgOps, c->lr);
-        uint32_t sp = c->r[1];
-        for (int i = 0; i < 8 && sp; i++) {
-            uint32_t prev = ld32(sp);
-            if (!prev || prev <= sp) break;
-            n += snprintf(buf + n, sizeof buf - n, " <- %08X", ld32(prev + 4));
-            sp = prev;
-        }
-        LOG("%s", buf);
-    }
+    if (trace && calls++ % 600 < (uint64_t)trace)
+        LOG("[gx2] DrawDone %s %.2f ms (ops %X), from %s", wait ? "waited" : "no wait",
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), dbgOps,
+            guest_backtrace(c).c_str());
     g_drawdone_calls++;
     g_drawdone_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
     ret(c, 1);
@@ -1006,16 +997,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     static int trace = getenv("PAINTSPLASH_TRACE_SWAP") ? atoi(getenv("PAINTSPLASH_TRACE_SWAP")) : 0;
     if (trace > 0) {
         trace--;
-        char buf[256];
-        int n = snprintf(buf, sizeof buf, "[gx2] swap from lr=%08X", c->lr);
-        uint32_t sp = c->r[1];
-        for (int i = 0; i < 8 && sp; i++) {
-            uint32_t prev = ld32(sp);
-            if (!prev || prev <= sp) break;
-            n += snprintf(buf + n, sizeof buf - n, " <- %08X", ld32(prev + 4));
-            sp = prev;
-        }
-        LOG("%s", buf);
+        LOG("[gx2] swap from %s", guest_backtrace(c).c_str());
     }
     wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
     mem_on_swap();
