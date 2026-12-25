@@ -594,7 +594,7 @@
     <string name="opt_rumble_test">Prova vibrazione</string>
     <string name="quit_confirm">Uscire dal gioco adesso?</string>
     <string name="opt_text_size">Dimensione del testo</string>
-    <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre schermate al prossimo avvio.</string>
+    <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre pagine al prossimo avvio.</string>
     <string name="opt_orientation">Orientamento dello schermo</string>
     <string name="opt_orientation_hint">Automatico capovolge l\'immagine quando capovolgi il dispositivo.</string>
     <string-array name="orientation_modes">

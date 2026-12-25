@@ -581,7 +581,7 @@
     <string name="opt_rumble_test">Проверить вибрацию</string>
     <string name="quit_confirm">Выйти из игры сейчас?</string>
     <string name="opt_text_size">Размер текста</string>
-    <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные экраны — при следующем запуске.</string>
+    <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные страницы — при следующем запуске.</string>
     <string name="opt_orientation">Ориентация экрана</string>
     <string name="opt_orientation_hint">«Авто» переворачивает изображение, когда вы переворачиваете устройство.</string>
     <string-array name="orientation_modes">

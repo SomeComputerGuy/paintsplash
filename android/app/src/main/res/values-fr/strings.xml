@@ -594,7 +594,7 @@
     <string name="opt_rumble_test">Tester les vibrations</string>
     <string name="quit_confirm">Quitter le jeu maintenant ?</string>
     <string name="opt_text_size">Taille du texte</string>
-    <string name="opt_text_size_hint">Taille des textes de l\'appli, pas de ceux du jeu. Le menu change tout de suite, les autres écrans au prochain démarrage.</string>
+    <string name="opt_text_size_hint">Taille des textes de l\'appli, pas de ceux du jeu. Le menu change tout de suite, les autres pages au prochain démarrage.</string>
     <string name="opt_orientation">Orientation de l\'écran</string>
     <string name="opt_orientation_hint">Automatique retourne l\'image quand vous retournez l\'appareil.</string>
     <string-array name="orientation_modes">

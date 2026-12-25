@@ -71,7 +71,7 @@
     <string name="cs_offer_later">Mais tarde</string>
     <string name="cs_offer_yes">Configurar</string>
     <string name="cs_profile_title">Perfil do dispositivo</string>
-    <string name="cs_profile_text">Este dispositivo é um AYN Thor. Usar o perfil AYN Thor? Aplica as definições de gráficos, fotogramas e ecrãs feitas para ele (Expandir no ecrã de baixo, 60 fps interpolado). Pode mudar depois em Gráficos > Perfil.</string>
+    <string name="cs_profile_text">Este dispositivo é um AYN Thor. Usar o perfil AYN Thor? Aplica as definições de gráficos, fotogramas e ecrãs feitas para ele (Expandir no ecrã inferior, 60 fps interpolado). Pode mudar depois em Gráficos > Perfil.</string>
     <string name="cs_profile_use">Usar AYN Thor</string>
     <string name="cs_profile_keep">Manter minhas configurações</string>
     <string name="cs_face_text">Como devem funcionar os quatro botões da direita?\n\nPor posição: como no GamePad da Wii U. O de baixo é o B da Wii U, o da direita o A.\n\nPor letras: o A do teu comando é o A do jogo, B é B, X é X e Y é Y.</string>
@@ -235,7 +235,7 @@
     <string name="opt_perf_screen_hint">Em cima: uma linha que pode mover. Em baixo: até 3 linhas na barra preta acima ou abaixo da imagem do GamePad.</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="opt_profile">Perfil</string>
-    <string name="opt_profile_hint">Aplica de uma vez as configurações de gráficos, taxa de quadros e telas feitas para um dispositivo. Mudar uma delas passa a Personalizada. Voltar a Personalizada repõe as suas definições.</string>
+    <string name="opt_profile_hint">Aplica de uma vez as definições de gráficos, taxa de fotogramas e ecrãs feitas para um dispositivo. Mudar uma delas passa a Personalizada. Voltar a Personalizada repõe as suas definições.</string>
     <string name="opt_quit">Sair</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>
@@ -585,7 +585,7 @@
     <string name="opt_rumble_test">Testar vibração</string>
     <string name="quit_confirm">Sair do jogo agora?</string>
     <string name="opt_text_size">Tamanho do texto</string>
-    <string name="opt_text_size_hint">Tamanho dos textos da app, não dos do jogo. O menu muda logo; os outros ecrãs, no próximo arranque.</string>
+    <string name="opt_text_size_hint">Tamanho dos textos da app, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
     <string name="opt_orientation">Orientação do ecrã</string>
     <string name="opt_orientation_hint">Automática vira a imagem quando viras o dispositivo ao contrário.</string>
     <string-array name="orientation_modes">

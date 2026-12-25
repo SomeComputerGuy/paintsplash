@@ -585,7 +585,7 @@
     <string name="opt_rumble_test">Trilfunctie testen</string>
     <string name="quit_confirm">Het spel nu stoppen?</string>
     <string name="opt_text_size">Tekstgrootte</string>
-    <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere schermen bij de volgende start.</string>
+    <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere pagina\'s bij de volgende start.</string>
     <string name="opt_orientation">Schermstand</string>
     <string name="opt_orientation_hint">Automatisch draait het beeld om als je het apparaat omdraait.</string>
     <string-array name="orientation_modes">

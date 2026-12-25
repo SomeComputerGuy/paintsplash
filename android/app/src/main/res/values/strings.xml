@@ -76,7 +76,7 @@
     <string name="cs_offer_later">Later</string>
     <string name="cs_offer_yes">Set up</string>
     <string name="cs_profile_title">Device profile</string>
-    <string name="cs_profile_text">This device is an AYN Thor. Use the AYN Thor profile? It sets the graphics, frame rate and display settings made for it (Extend on the bottom display, 60 fps interpolated). You can change it later at Graphics > Profile.</string>
+    <string name="cs_profile_text">This device is an AYN Thor. Use the AYN Thor profile? It sets the graphics, frame rate and screen settings made for it (Extend on the bottom screen, 60 fps interpolated). You can change it later at Graphics > Profile.</string>
     <string name="cs_profile_use">Use AYN Thor</string>
     <string name="cs_profile_keep">Keep my settings</string>
     <string name="profile_ayn_thor" translatable="false">AYN Thor</string>
@@ -116,8 +116,8 @@
     <string name="pad_lost_text">Switch it on again to go on playing.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
     <string name="opt_drc_shape_hint">Fit: 16:9 GamePad picture with bars. Stretch: fills the screen. Extend: fills the rest with game art.</string>
-    <string name="opt_cut_top">Cutouts on the top display</string>
-    <string name="opt_cut_top_hint">While cutting out, the game picture you draw on is on the top display at full resolution. Off: it stays on the bottom display.</string>
+    <string name="opt_cut_top">Cutouts on the top screen</string>
+    <string name="opt_cut_top_hint">While cutting out, the game picture you draw on is on the top screen at full resolution. Off: it stays on the bottom screen.</string>
     <string name="opt_level_map">Level map</string>
     <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
     <string name="opt_level_map_hint_tv">Shows a map of the level on the TV while you play. Off: the game logo.</string>
@@ -182,7 +182,7 @@
     <string name="opt_page_touch">Touch</string>
     <string name="opt_page_touch_hint">Layout, size, sticks</string>
     <string name="opt_face_down">Face down = pause</string>
-    <string name="opt_face_down_hint">When the device lies face down, the game pauses and the display turns off. Pick it up to go on. Does nothing while a TV or another display is connected.</string>
+    <string name="opt_face_down_hint">When the device lies face down, the game pauses and the screen turns off. Pick it up to go on. Does nothing while a TV or another screen is connected.</string>
     <string name="opt_page_controller">Controller</string>
     <string name="opt_page_controller_hint">Set up, buttons</string>
     <string name="opt_easy_buttons">Easy buttons</string>
@@ -242,7 +242,7 @@
     <string name="opt_perf_screen_hint">Top: one line you can move. Bottom: up to 3 rows in the black bar above or below the GamePad picture.</string>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="opt_profile">Profile</string>
-    <string name="opt_profile_hint">Sets the graphics, frame rate and display settings made for a device at once. Changing one of them makes it Custom. Going back to Custom brings back your own settings.</string>
+    <string name="opt_profile_hint">Sets the graphics, frame rate and screen settings made for a device at once. Changing one of them makes it Custom. Going back to Custom brings back your own settings.</string>
     <string name="opt_quit">Quit</string>
     <string name="opt_record_thread">Multithreaded rendering</string>
     <string name="opt_record_thread_hint">Shares the drawing work with a second CPU core. Faster on most devices, slower on a few.</string>
@@ -374,7 +374,7 @@
     <string name="res_auto">Automatic</string>
     <string name="opt_resolution_hint">Automatic fits this screen. Higher is sharper and more demanding.</string>
     <string name="opt_output">Output resolution</string>
-    <string name="opt_output_hint">The size of the finished picture; the display enlarges it. Lower is less work and softer. Never below the rendering resolution.</string>
+    <string name="opt_output_hint">The size of the finished picture; the screen enlarges it. Lower is less work and softer. Never below the rendering resolution.</string>
     <string name="res_group_tv">TV picture</string>
     <string name="res_group_pad">GamePad picture</string>
     <string name="res_group_top">Top screen</string>
@@ -581,7 +581,7 @@
     <string name="opt_rumble_test">Test rumble</string>
     <string name="quit_confirm">Quit the game now?</string>
     <string name="opt_text_size">Text size</string>
-    <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other screens at the next start.</string>
+    <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other pages at the next start.</string>
     <string name="opt_orientation">Screen orientation</string>
     <string name="opt_orientation_hint">Automatic turns the picture over when you turn the device over.</string>
     <string-array name="orientation_modes">
@@ -634,7 +634,7 @@
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>
     <string name="reset_settings_title">Reset all settings?</string>
-    <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and displays, and the app restarts. Your saves, save states, game files, mods and paired devices stay. Unsaved progress is lost.</string>
+    <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and screens, and the app restarts. Your saves, save states, game files, mods and paired devices stay. Unsaved progress is lost.</string>
     <string name="reset_settings_go">Reset</string>
     <string name="manual_missing">The manual can\'t be opened: your game copy has none, or this device has no WebView.</string>
     <string name="mic_hold">Hold A to shout!</string>

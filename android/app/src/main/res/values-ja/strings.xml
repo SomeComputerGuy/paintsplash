@@ -588,7 +588,7 @@
     <string name="opt_rumble_test">振動テスト</string>
     <string name="quit_confirm">ゲームを終わりますか？</string>
     <string name="opt_text_size">文字の大きさ</string>
-    <string name="opt_text_size_hint">アプリの文字の大きさです（ゲーム内の文字は変わりません）。メニューはすぐ、ほかの画面は次回起動から反映されます。</string>
+    <string name="opt_text_size_hint">アプリの文字の大きさです（ゲーム内の文字は変わりません）。メニューはすぐ、ほかのページは次回起動から反映されます。</string>
     <string name="opt_orientation">画面の向き</string>
     <string name="opt_orientation_hint">「自動」にすると、端末の上下を逆さにしたとき画面も回転します。</string>
     <string-array name="orientation_modes">
