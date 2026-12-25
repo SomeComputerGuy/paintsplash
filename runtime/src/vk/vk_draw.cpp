@@ -2783,10 +2783,10 @@ static std::vector<CopySwap> g_copy_swaps;
 
 struct FeedbackSwapScope {
     ~FeedbackSwapScope() {
-        for (Surface* s : g_feedback_swaps) std::swap(s->img, s->feedbackCopy->img);
+        for (Surface* s : g_feedback_swaps) swap_images(s->img, s->feedbackCopy->img);
         g_feedback_swaps.clear();
         for (const CopySwap& c : g_copy_swaps) {
-            std::swap(*c.target, *c.copy);
+            swap_images(*c.target, *c.copy);
             c.copy->unreadCopy = c.unread;
             c.copy->contents = c.target->contents;
         }
@@ -2812,7 +2812,8 @@ static bool take_copied_target(Image& target, Image& copy) {
         return false;
     end_pass();
     g_copy_swaps.push_back({&target, &copy, copy.unreadCopy});
-    std::swap(target, copy);
+    before_write(copy);
+    swap_images(target, copy);
     target.unreadCopy = {};
     target.contents = 0;
     return true;
@@ -2841,7 +2842,7 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
     Surface* c = s->feedbackCopy;
     if (replaced && interchangeable(s->img, c->img)) {
         end_pass();
-        std::swap(s->img, c->img);
+        swap_images(s->img, c->img);
         g_feedback_swaps.push_back(s);
         return c;
     }
@@ -3126,6 +3127,7 @@ void retire_images(const std::vector<Image>& olds) {
     std::vector<VkImageView> views;
     std::unordered_set<VkImage> images;
     for (const Image& old : olds) {
+        forget_image(old);
         images.insert(old.image);
         for (VkImageView v : old.attachViews)
             if (v) views.push_back(v);
@@ -3432,6 +3434,10 @@ static uint64_t g_pass_serial = 0;  // render passes begun by draws (the fast pa
 
 static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Surface* depth, uint32_t depthSlice, uint32_t w,
                         uint32_t h, const PassFormats& pf, bool depthRead, bool depthWritten) {
+    if (depth && depthWritten) {
+        before_write(depth->img);
+        if (depth == g_depth_copy.from) g_depth_copy.made = false;
+    }
     if (R.pass) {
         bool same = R.passDepth == depth && (!depth || R.passDepthSlice == depthSlice) && !(R.passDepthRead ? depthWritten : depthRead);
         for (int i = 0; i < 8 && same; i++)
@@ -6229,10 +6235,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (auto& c : colors)
         if (c && (c->img.width != w || c->img.height != h)) { c = nullptr; g_skip[SK_DROPPED_COLOR]++; }
     if (!w) { g_skip[SK_NO_TARGET]++; return; }
-    if (Surface* made[3]; rp::enabled()) {
-        if (moving::lit(colors, made)) rp::lit(made[0], made[1], made[2]);
-        rp::drawn_into(colors);
-    }
+    if (Surface* made[3]; rp::enabled() && moving::lit(colors, made)) rp::lit(made[0], made[1], made[2]);
     // a HUD draw into the TV picture: its coverage too (hud_coverage_begin)
     bool hudCov = false;
     uint32_t covSlot = 0;
@@ -6313,10 +6316,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);
     const bool depthWritten = depth && !borrowedDepth && regs[REGADDR::DB_DEPTH_CONTROL] & 4;
     if (depth && depth == g_depth_copy.to) g_depth_copy.usedOtherwise = true;
-    if (depthWritten && depth == g_depth_copy.from) {
-        if (!g_depth_copy.kept) make_depth_copy();
-        g_depth_copy.made = false;
-    }
+    if (depthWritten && depth == g_depth_copy.from && !g_depth_copy.kept) make_depth_copy();
     FeedbackSwapScope unswap;
     if (page && take_copied_target(colors[0]->img, R.drc.img)) R.drc.viewed = VK_NULL_HANDLE;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
@@ -6404,7 +6404,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         return;
     }
     for (int i = 0; i < 8; i++)
-        if ((replaced >> (8 + i)) & 1) first_use(colors[i]->img, true);
+        if ((replaced >> (8 + i)) & 1) before_write(colors[i]->img, true), first_use(colors[i]->img, true);
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass, depthRead, depthWritten)) { g_skip[SK_PASS]++; return; }
     g_feedback_swaps.clear();
     for (const CopySwap& c : g_copy_swaps)

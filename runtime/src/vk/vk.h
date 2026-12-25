@@ -244,6 +244,19 @@ void make_depth_copy();
 void forget_depth_copy();
 void keep_left_depth(Image& kept, const Image& from);
 bool interchangeable(const Image& a, const Image& b);
+struct KeptImage {
+    Image own;
+    Image* at = nullptr;
+    uint64_t frame = ~0ull;
+    std::vector<VkRect2D> areas;
+    const char* name = "";
+};
+void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas = {});
+Image* kept_in(KeptImage& k, uint64_t frame);
+void forget(KeptImage& k);
+void forget_image(const Image& old);
+void before_write(Image& img, bool replaced = false);
+void swap_images(Image& a, Image& b);
 // for sampling by these shader stages only (VK_PIPELINE_STAGE_VERTEX/FRAGMENT_SHADER_BIT): the GPU
 // can still overlap the other stages' work with the write before
 void prepare_read(Image& img, VkPipelineStageFlags stages);

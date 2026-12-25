@@ -719,6 +719,99 @@ void prepare_read(Image& img, VkPipelineStageFlags stages) {
     transition(img, Use::SAMPLED, stages);
 }
 
+static std::vector<KeptImage*> g_kept;
+
+void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas) {
+    if (from.pendingClear.on) prepare(from, Use::SAMPLED);
+    end_pass();
+    from.unreadCopy = {};
+    if (std::find(g_kept.begin(), g_kept.end(), &k) == g_kept.end()) g_kept.push_back(&k);
+    k.at = &from;
+    k.frame = R.frame;
+    k.areas = std::move(areas);
+    k.name = name;
+}
+
+Image* kept_in(KeptImage& k, uint64_t frame) { return k.frame == frame && k.at && k.at->image ? k.at : nullptr; }
+
+void forget(KeptImage& k) {
+    std::erase(g_kept, &k);
+    k.at = nullptr;
+    if (k.own.image) retire_image(std::exchange(k.own, Image{}));
+}
+
+void forget_image(const Image& old) {
+    for (KeptImage* k : g_kept)
+        if (k->at && (!k->at->image || k->at->image == old.image)) k->at = nullptr;
+}
+
+void swap_images(Image& a, Image& b) {
+    std::swap(a, b);
+    for (KeptImage* k : g_kept) k->at = k->at == &a ? &b : k->at == &b ? &a : k->at;
+}
+
+static Image* same_elsewhere(const Image& img) {
+    if (const DepthCopy& d = g_depth_copy; d.made && !d.usedOtherwise && &img == &d.from->img) return &d.to->img;
+    if (!img.contents) return nullptr;
+    for (Surface* s : {g_game_copy.first, g_game_copy.second, g_depth_copy.from, g_depth_copy.to})
+        if (s && &s->img != &img && s->img.image && s->img.contents == img.contents && !s->img.pendingClear.on) return &s->img;
+    return nullptr;
+}
+
+void before_write(Image& img, bool replaced) {
+    std::vector<KeptImage*> waiting;
+    for (KeptImage* k : g_kept) {
+        if (k->at != &img) continue;
+        if (k->frame == R.frame) waiting.push_back(k);
+        else k->at = nullptr;
+    }
+    if (waiting.empty()) return;
+    if (Image* same = same_elsewhere(img)) {
+        same->unreadCopy = {};
+        for (KeptImage* k : waiting) k->at = same;
+        return;
+    }
+    end_pass();
+    std::stable_partition(waiting.begin(), waiting.end(), [](const KeptImage* k) { return k->areas.empty(); });
+    KeptImage* whole = nullptr;
+    for (KeptImage* k : waiting) {
+        if (whole) {
+            k->at = &whole->own;
+            continue;
+        }
+        if (!interchangeable(k->own, img)) {
+            if (k->own.image) retire_image(std::exchange(k->own, Image{}));
+            if (!create_image(k->own, img.type, img.viewType, img.format, img.width, img.height, img.depth, img.layers, img.mips, img.usage, img.cube, img.aspect != VK_IMAGE_ASPECT_COLOR_BIT, (img.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
+                k->own = Image{};
+                k->at = nullptr;
+                continue;
+            }
+        }
+        before_write(k->own, true);
+        if (replaced && interchangeable(k->own, img)) {
+            std::swap(k->own, img);
+            k->own.lastPass = img.lastPass = {};
+            img.unreadCopy = {};
+            k->at = &k->own;
+            whole = k;
+            continue;
+        }
+        if (k->areas.empty()) whole = k;
+        const ProfName name(k->name);
+        prepare(img, Use::COPY_SRC);
+        prepare(k->own, Use::COPY_DST);
+        std::vector<VkImageCopy> parts;
+        for (const VkRect2D& a : whole ? std::vector<VkRect2D>{{{0, 0}, {img.width, img.height}}} : k->areas) {
+            VkImageCopy& c = parts.emplace_back();
+            c.srcSubresource = c.dstSubresource = {img.aspect & ~(VkImageAspectFlags)VK_IMAGE_ASPECT_STENCIL_BIT, 0, 0, 1};
+            c.srcOffset = c.dstOffset = {a.offset.x, a.offset.y, 0};
+            c.extent = {a.extent.width, a.extent.height, 1};
+        }
+        vkCmdCopyImage(command_buffer(), img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, k->own.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)parts.size(), parts.data());
+        k->at = &k->own;
+    }
+}
+
 static void drop_unread_copy(Image& img) {
     if (R.cmd && img.unreadCopy.commands == R.cmdSerial) rec::drop_copy(img.unreadCopy.at);
     img.unreadCopy = {};
@@ -729,6 +822,7 @@ bool copy_whole(Image& from, Image& to) {
     if (!one(from) || !one(to) || from.width != to.width || from.height != to.height || from.format != to.format) return false;
     static uint64_t contents = 0;
     if (from.contents && from.contents == to.contents && !from.pendingClear.on && !to.pendingClear.on) return true;
+    before_write(to, true);
     drop_unread_copy(to);
     prepare(from, Use::COPY_SRC);
     first_use(to, true);
@@ -762,6 +856,7 @@ bool leave_depth_copy(Surface* from, Surface* to) {
         d.kept = nullptr;
         return false;
     }
+    before_write(to->img, true);
     drop_unread_copy(to->img);
     to->img.pendingClear = {};
     to->img.contents = 0;
@@ -792,6 +887,7 @@ void keep_left_depth(Image& kept, const Image& from) {
 
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
+    if (use == Use::COLOR || use == Use::COPY_DST) before_write(img);
     if (use == Use::COPY_DST && g_depth_copy.made && (&img == &g_depth_copy.from->img || &img == &g_depth_copy.to->img)) g_depth_copy.made = false;
     if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == (g_depth_copy.kept ? g_depth_copy.kept : &g_depth_copy.from->img) && use == Use::COPY_DST))) make_depth_copy();
     first_use(img, false);
@@ -3461,11 +3557,12 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
             g_depth_copy.kept = nullptr;
             if (s == g_depth_copy.from) {
                 end_pass();
-                std::swap(s->img, g_depth_copy.to->img);
+                swap_images(s->img, g_depth_copy.to->img);
                 s->img.contents = g_depth_copy.to->img.contents = 0;
             }
         }
     }
+    before_write(s->img);
     uint32_t layers = std::min(numSlices, s->img.layers - std::min(firstSlice, s->img.layers - 1));
     if (lazy_clears() && layers == 1) {
         VkImageAspectFlags aspects = s->isDepth ? (clearDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) |

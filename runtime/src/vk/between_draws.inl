@@ -11,6 +11,13 @@ struct Source {
 std::mutex g_sources_mutex;
 std::unordered_map<uint32_t, Source> g_sources;
 
+struct Held {
+    KeptImage kept;
+    VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
+    uint32_t words[7]{};
+    bool holds(const Image* img, uint64_t frame) { return kept_in(kept, frame) == img; }
+};
+
 struct Stage {
     Shader* sh = nullptr;
     int count = 0;
@@ -19,6 +26,7 @@ struct Stage {
     Surface* surf[LATTE_NUM_MAX_TEX_UNITS];
     VkImage image[LATTE_NUM_MAX_TEX_UNITS];
     uint64_t seq[LATTE_NUM_MAX_TEX_UNITS];
+    Held* held[LATTE_NUM_MAX_TEX_UNITS];
     uint32_t vars = 0, blocks = 0;
     moving::Block block[LATTE_NUM_MAX_UNIFORM_BUFFERS];
     uint8_t slot[LATTE_NUM_MAX_UNIFORM_BUFFERS]{};
@@ -70,11 +78,12 @@ std::unordered_set<uint64_t> g_spoiled, g_scrolling;
 std::unordered_set<uint32_t> g_rewritten;
 struct Shot {
     Surface* s = nullptr;
-    const Surface* of = nullptr;
-    uint64_t seq = 0, frame = ~0ull;
+    uint64_t frame = ~0ull;
 };
 Shot g_shots[6];
-Image g_l0, g_l1, g_d0, g_depth, g_solid_now, g_solid_then, g_side[7], g_mist[2][2];
+Held g_held[6];
+KeptImage g_l0, g_l1, g_d0;
+Image g_depth, g_solid_now, g_solid_then, g_side[7], g_mist[2][2];
 Curve g_curve;
 Surface *g_light = nullptr, *g_scene_depth = nullptr, *g_tail = nullptr;
 uint64_t g_depth_kept = ~0ull, g_solid_drawn = ~0ull, g_mist_drawn = ~0ull;
@@ -208,6 +217,8 @@ bool record(const uint32_t* regs, const Prepared& P, Again& a) {
             t.surf[i] = tex.surf[i];
             t.image[i] = tex.sampled[i] ? tex.sampled[i]->image : VK_NULL_HANDLE;
             t.seq[i] = tex.surf[i] ? tex.surf[i]->writeSeq : 0;
+            const auto held = std::find_if(std::begin(g_held), std::end(g_held), [&](Held& h) { return tex.sampled[i] && h.holds(tex.sampled[i], R.frame) && texture_view(tex.surf[i], *tex.sampled[i], h.type, h.words) == tex.view[i]; });
+            t.held[i] = held == std::end(g_held) ? nullptr : held;
         }
         const auto& rm = t.sh->dec->resourceMapping;
         for (uint32_t i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++) {
@@ -305,41 +316,36 @@ static bool hold(const uint32_t* regs, const Shader* ps, Surface* const* colors,
         for (int c = 0; c < 8; c++)
             if (colors[c] && colors[c]->feedbackCopy == s) owner = colors[c];
         if (!owner && !g_rewritten.count(s->addr)) continue;
-        const Surface* of = owner ? owner : s;
-        Shot *kept = nullptr, *free = nullptr;
+        const int unit = ps->dec->resourceMapping.getRelativeTextureUnitFromRelativeBindingPoint(i);
+        const VkImageViewType type = shader_view_type(ps->dec->textureUnitDim[unit]);
+        const uint32_t* words = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7];
+        if (!owner) {
+            Held* free = nullptr;
+            const bool held = std::any_of(std::begin(g_held), std::end(g_held), [&](Held& h) {
+                if (!kept_in(h.kept, R.frame)) free = &h;
+                return h.holds(&s->img, R.frame) && h.type == type && !std::memcmp(h.words, words, sizeof h.words);
+            });
+            if (held) continue;
+            if (!free) return false;
+            free->type = type;
+            std::memcpy(free->words, words, sizeof free->words);
+            keep_later(free->kept, s->img, "read by see-through things");
+            continue;
+        }
+        Shot* free = nullptr;
         bool mine = false;
         for (Shot& k : g_shots) {
             mine |= k.s == s;
-            if (!owner && k.frame == R.frame && k.of == of && k.seq == of->writeSeq) kept = &k;
             if (k.frame != R.frame && (!free || (k.s && interchangeable(k.s->img, s->img)))) free = &k;
         }
         if (mine) continue;
-        if (!kept) {
-            if (!free) return false;
-            if (free->s && !interchangeable(free->s->img, s->img)) release(free->s);
-            if (owner) {
-                std::swap(owner->feedbackCopy, free->s);
-            } else {
-                if (!free->s) {
-                    free->s = new Surface();
-                    for (auto field : {&Surface::width, &Surface::height, &Surface::slices, &Surface::mips, &Surface::format, &Surface::dim, &Surface::tileMode}) free->s->*field = s->*field;
-                    free->s->fmt = s->fmt;
-                    free->s->isDepth = s->isDepth;
-                    free->s->gpuWritten = true;
-                    if (!create_surface_image(free->s, true) || !interchangeable(free->s->img, s->img)) {
-                        release(free->s);
-                        return false;
-                    }
-                }
-                if (!rp::copy_into(free->s->img, s->img, s->img.aspect)) return false;
-            }
-            free->of = of, free->seq = of->writeSeq, free->frame = R.frame;
-            kept = free;
-        }
-        const int unit = ps->dec->resourceMapping.getRelativeTextureUnitFromRelativeBindingPoint(i);
-        const VkImageView view = texture_view(kept->s, kept->s->img, shader_view_type(ps->dec->textureUnitDim[unit]), &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7]);
+        if (!free) return false;
+        if (free->s && !interchangeable(free->s->img, s->img)) release(free->s);
+        std::swap(owner->feedbackCopy, free->s);
+        free->frame = R.frame;
+        const VkImageView view = texture_view(free->s, free->s->img, type, words);
         if (!view) return false;
-        tex.view[i] = view, tex.surf[i] = kept->s, tex.sampled[i] = &kept->s->img;
+        tex.view[i] = view, tex.surf[i] = free->s, tex.sampled[i] = &free->s->img;
     }
     return true;
 }
@@ -371,7 +377,7 @@ static bool may_move(const uint32_t* regs, const Shader* vs, uint64_t mesh) {
 static void open() {
     start();
     g_opened = R.frame;
-    if (!rp::copy_into(g_l0, light_now(), VK_IMAGE_ASPECT_COLOR_BIT)) g_broken = true;
+    keep_later(g_l0, light_now(), "light before");
     count_pixels(false);
     g_pixels = std::make_shared<uint64_t>(0);
 }
@@ -379,13 +385,13 @@ static void open() {
 static void before_depth_changes(bool main, uint32_t depthControl) {
     if (g_opened != R.frame || g_depth_kept == R.frame || !main || (depthControl & 6) != 6) return;
     g_depth_kept = R.frame;
-    if (!rp::copy_into(g_d0, g_scene_depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) g_broken = true;
+    keep_later(g_d0, g_scene_depth->img, "depth before");
 }
 
 static void close() {
     g_closed = R.frame;
     g_tail = g_light;
-    if (!rp::copy_into(g_l1, light_now(), VK_IMAGE_ASPECT_COLOR_BIT)) g_broken = true;
+    keep_later(g_l1, light_now(), "light after");
     std::vector<std::pair<uint64_t, uint32_t>> drawn;
     for (const Again& a : g_over)
         if (a.counted) drawn.emplace_back(owner_of(a), a.source.count);
@@ -671,12 +677,12 @@ void again(VkCommandBuffer cmd, const Again& a, const Mixed* m) {
     }
 }
 
-bool intact(const std::vector<Again>& list) {
+bool intact(std::vector<Again>& list) {
     bool fine = true;
     auto same = [&](const Again& a, uint32_t addr, uint32_t size, uint32_t at) {
         return at != ~0u ? !std::memcmp(g_now.bytes.data() + at, mem::ptr(addr), size) : !g_track_writes || memw::unchanged_since(addr, size, a.gen);
     };
-    for (const Again& a : list) {
+    for (Again& a : list) {
         for (uint32_t k = 0; k < a.vertexBuffers && fine; k++) {
             if ((int)k == a.rowsIn) continue;
             const auto wide = [&](auto& g) { return g.wide && (uint32_t)g.attributeBufferIndex == a.vertices[k].slot; };
@@ -684,9 +690,16 @@ bool intact(const std::vector<Again>& list) {
         }
         if (fine && a.indexAddr) fine = same(a, a.indexAddr, a.count * index_size(a.indexType), a.indexAt);
         fine = fine && a.pipe->status.load(std::memory_order_acquire) == CS_READY && a.pipe->pipeline;
-        for (const Stage& t : a.stage)
+        for (Stage& t : a.stage)
             for (int i = 0; i < t.count; i++) {
                 if (&t == &a.stage[1] && i == a.light) continue;
+                if (t.held[i]) {
+                    Image* at = kept_in(t.held[i]->kept, g_now.frame);
+                    if (at && at->image != t.image[i]) t.images[i].imageView = texture_view(t.surf[i], *at, t.held[i]->type, t.held[i]->words), t.image[i] = at->image;
+                    t.sampled[i] = at;
+                    fine = fine && at && t.images[i].imageView;
+                    continue;
+                }
                 if (t.surf[i] && t.surf[i]->gpuWritten && t.surf[i]->writeSeq != t.seq[i]) {
                     if (g_spoiled.size() > 1000) g_spoiled.clear();
                     if (&t == &a.stage[1] && t.surf[i]->addr && !g_rewritten.count(t.surf[i]->addr)) g_rewritten.insert(t.surf[i]->addr);
@@ -714,7 +727,7 @@ void read_all(const std::vector<Again>& list) {
                 if (a.stage[s].sampled[i] && !(s && i == a.light)) prepare_read(*a.stage[s].sampled[i], s ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
 }
 
-Image& depth_then() { return g_depth_kept == g_now.frame ? g_d0 : rp::scene_depth(); }
+Image& depth_then() { return g_depth_kept == g_now.frame ? *kept_in(g_d0, g_now.frame) : rp::scene_depth(); }
 
 bool own_depth(const Image& like) {
     if (g_depth.image && g_depth.width == like.width && g_depth.height == like.height && g_depth.format == like.format) return true;
@@ -763,6 +776,7 @@ Found gather(uint64_t frame, int ways, bool steady) {
     Found f;
     if (!steady) g_unseen_pictures = 0;
     if (g_now.frame != frame || g_before.frame + 1 != frame || g_closed != frame || g_curved != frame || g_broken || g_epoch != g_set_cache_epoch) return f;
+    if (!kept_in(g_l0, frame) || !kept_in(g_l1, frame) || (g_depth_kept == frame && !kept_in(g_d0, frame))) return f;
     if (!intact(g_over) || !intact(g_solid)) return f;
     if (!g_mist_ends || !intact(g_full)) g_full.clear();
     Mixed m;
@@ -782,10 +796,10 @@ bool draw_solids(VkCommandBuffer cmd, float time) {
     const int way = time < 0;
     if (std::none_of(g_solid.begin(), g_solid.end(), [&](const Again& a) { return a.moves[way]; })) return false;
     read_all(g_solid);
-    Image* depth = &depth_then();
+    Image *depth = &depth_then(), *light = kept_in(g_l0, g_now.frame);
     for (int then = g_solid_drawn == g_now.frame; then < 2; then++) {
         Image& to = then ? g_solid_then : g_solid_now;
-        if (!side(to, g_l0.width, g_l0.height, g_l0.format)) return false;
+        if (!side(to, light->width, light->height, light->format)) return false;
         const PassFormats* open = nullptr;
         Mixed m;
         for (const Again& a : g_solid) {
@@ -855,7 +869,7 @@ Image& through_mist(VkCommandBuffer cmd, Image& light, float time) {
     read_all(g_full);
     for (size_t k = 0; k < g_full.size(); k++) {
         Again& a = g_full[k];
-        const bool own = a.added && from != &light;
+        const bool own = then && a.added && from != &light;
         Image& to = own ? light : g_mist[then][k & 1];
         if (!own && !a.added && !side(to, light.width, light.height, light.format)) return *from;
         if (a.added && !own && !rp::copy_into(to, light, VK_IMAGE_ASPECT_COLOR_BIT)) return *from;
@@ -877,7 +891,9 @@ void drop() {
         release(k.s);
         k = {};
     }
-    for (Image* img : {&g_l0, &g_l1, &g_d0, &g_depth, &g_solid_now, &g_solid_then}) {
+    for (KeptImage* k : {&g_l0, &g_l1, &g_d0}) forget(*k);
+    for (Held& h : g_held) forget(h.kept);
+    for (Image* img : {&g_depth, &g_solid_now, &g_solid_then}) {
         if (img->image) retire_image(*img);
         *img = Image{};
     }
@@ -891,6 +907,6 @@ void drop() {
     }
 }
 
-Pictures pictures() { return {&g_l0, &g_l1, &g_solid_now, &g_solid_then}; }
+Pictures pictures() { return {kept_in(g_l0, g_now.frame), kept_in(g_l1, g_now.frame), &g_solid_now, &g_solid_then}; }
 Curve curve() { return g_curve; }
 }

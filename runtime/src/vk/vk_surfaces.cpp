@@ -263,7 +263,7 @@ static void release_old_shapes() {
 static bool take_shape_spare(Surface* s, float scale, float ax, float ay) {
     Surface::ShapeSpare& k = s->shapeSpare;
     if (!k.img.image || std::fabs(k.rscale - scale) >= 1e-3f || k.ax != ax || k.ay != ay) return false;
-    std::swap(s->img, k.img);
+    swap_images(s->img, k.img);
     std::swap(s->rscale, k.rscale);
     std::swap(s->ax, k.ax);
     std::swap(s->ay, k.ay);
@@ -336,6 +336,7 @@ Surface* rescaled(Surface* s) {
     target_shape(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
     forget_depth_copy();
+    before_write(s->img);
     if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;

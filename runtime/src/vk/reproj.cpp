@@ -614,14 +614,6 @@ struct Motion {
     Skip why = NO_CAMERA;
 };
 
-struct Part {
-    Surface* from = nullptr;
-    uint64_t seq = 0;
-    Image copy;
-    bool copied = false;
-    Image* now() { return copied ? &copy : from && from->img.image && !from->evicted && from->writeSeq == seq ? &from->img : nullptr; }
-};
-
 struct State {
     std::atomic<bool> enabled{false};
     std::mutex mu;
@@ -642,8 +634,7 @@ struct State {
     VkSampler nearest = VK_NULL_HANDLE;
     Target hudMask, nearer, tiles, tilesAround, ids, free, again, then;
     Pair maps, lit, deep;
-    Part light, normals;
-    Image bare;
+    KeptImage light, normals, bare;
     uint64_t litFrame = ~0ull;
     std::vector<VkRect2D> litAreas;
     Grid kept;
@@ -1035,8 +1026,7 @@ bool keep(Image& kept, Image& from, VkImageAspectFlags aspect, const std::vector
 bool enabled() { return S.enabled; }
 Image& scene_depth() { return S.depth; }
 bool copy_into(Image& kept, Image& from, VkImageAspectFlags aspect) {
-    const between::Pictures p = between::pictures();
-    const ProfName name(&kept == p.before ? "light before" : &kept == p.after ? "light after" : aspect == VK_IMAGE_ASPECT_DEPTH_BIT ? "depth before" : "read by see-through things");
+    const ProfName name("fog and blur");
     return keep(kept, from, aspect);
 }
 int multiplier() { return S.multiplier; }
@@ -1103,20 +1093,8 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
     for (const moving::Cast& c : moving::may_cast(along)) add_cells(S.kept, c, along, view, w, h, 32 * std::max(1.0f, (float)h / 720.0f));
     S.litAreas = areas_of(S.kept, w, h);
     if (S.litAreas.empty()) return;
-    const ProfName name("shadow parts");
-    if (!keep(S.bare, picture->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas)) return;
-    S.light.from = light, S.light.seq = light->writeSeq, S.light.copied = false;
-    S.normals.from = normals, S.normals.seq = normals->writeSeq, S.normals.copied = false;
+    for (auto [kept, from] : {std::pair{&S.bare, picture}, {&S.light, light}, {&S.normals, normals}}) keep_later(*kept, from->img, "shadow parts", S.litAreas);
     S.litFrame = R.frame;
-}
-
-void drawn_into(Surface* const* colors) {
-    if (S.litFrame != R.frame) return;
-    for (Part* p : {&S.light, &S.normals}) {
-        if (p->copied || std::find(colors, colors + 8, p->from) == colors + 8) continue;
-        const ProfName name("shadow parts");
-        p->copied = keep(p->copy, p->from->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas);
-    }
 }
 
 static void drop_shading() {
@@ -1126,10 +1104,7 @@ static void drop_shading() {
         if (p->img[0].image) on_complete([old = *p]() mutable { release_pair(old); });
         *p = Pair{};
     }
-    for (Image* kept : {&S.light.copy, &S.normals.copy, &S.bare}) {
-        if (kept->image) retire_image(*kept);
-        *kept = Image{};
-    }
+    for (KeptImage* kept : {&S.light, &S.normals, &S.bare}) forget(*kept);
 }
 
 void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared) {
@@ -1236,7 +1211,7 @@ void time_end(VkCommandBuffer cmd, int slot) {
 
 bool ensure_between(uint32_t w, uint32_t h) {
     const between::Pictures p = between::pictures();
-    if (!p.before->image || p.before->width != w || p.before->height != h || p.before->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32) return false;
+    if (!p.before || !p.after || p.before->width != w || p.before->height != h || p.before->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32) return false;
     if (!S.lightPass) S.lightPass = create_pass(VK_FORMAT_B10G11R11_UFLOAT_PACK32, false);
     return pipeline_for(kLight, S.lightPass) && pipeline_for(kThen, S.scenePass) && ensure_target(S.again, w, h, VK_FORMAT_B10G11R11_UFLOAT_PACK32, S.lightPass) &&
            ensure_target(S.then, w, h, S.scene.format, S.scenePass);
@@ -1340,11 +1315,11 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     const moving::Found found = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? moving::gather(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1) : moving::Found{};
     const between::Found mixed = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? between::gather(S.sceneFrame, time_of(0) < 0 ? 2 : 1, ahead.known && back.known) : between::Found{};
     Shading shade;
-    Image *const light = S.light.now(), *const normals = S.normals.now();
+    Image *const light = kept_in(S.light, S.sceneFrame), *const normals = kept_in(S.normals, S.sceneFrame), *const bare = kept_in(S.bare, S.sceneFrame);
     auto fits_scene = [&](const Image* i) { return i && i->width == S.scene.width && i->height == S.scene.height; };
     if (found.count) {
         shade.now = moving::shades(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1);
-        shade.on = R.features.independentBlend && shade.now.any() && S.litFrame == S.sceneFrame && fits_scene(light) && fits_scene(normals) && fits_scene(&S.bare);
+        shade.on = R.features.independentBlend && shade.now.any() && S.litFrame == S.sceneFrame && fits_scene(light) && fits_scene(normals) && fits_scene(bare);
     }
     ahead.on |= ahead.known && (found.ahead || mixed.ahead);
     back.on |= back.known && (found.back || mixed.back);
@@ -1430,7 +1405,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     };
     Input lightIn{}, normalIn{}, bareIn{}, mapIn[2]{};
     if (shade.on) {
-        lightIn = view_now(*light), normalIn = view_now(*normals), bareIn = view_now(S.bare);
+        lightIn = view_now(*light), normalIn = view_now(*normals), bareIn = view_now(*bare);
         for (int m = 0; m < 2; m++)
             if (shade.now.casters[m]) mapIn[m] = view_now(shade.now.map[m]->img);
     }
@@ -1570,10 +1545,11 @@ void destroy() {
     release_order();
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);
-    for (Image* kept : {&S.scene, &S.depth, &S.light.copy, &S.normals.copy, &S.bare}) {
+    for (Image* kept : {&S.scene, &S.depth}) {
         if (kept->image) retire_image(*kept);
         *kept = Image{};
     }
+    for (KeptImage* kept : {&S.light, &S.normals, &S.bare}) forget(*kept);
     between::drop();
 }
 
