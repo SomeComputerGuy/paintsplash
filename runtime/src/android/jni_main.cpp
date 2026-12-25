@@ -707,6 +707,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cheat_mushrooms") cheats::fill_by_mushrooms(value != 0);
     else if (n == "cheat_hp") cheats::keep_hp(value != 0);
     else if (n == "cheat_keep") cheats::keep_cards(value != 0);
+    else if (n == "cheat_attack") cheats::perfect_attacks(value != 0);
 }
 
 // a mod pack for the menu (packs.h)

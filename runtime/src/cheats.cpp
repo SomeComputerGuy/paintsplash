@@ -29,7 +29,9 @@ const release::Code kSetText{0x02633A30};
 constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
 const release::Data kBattles{0x100B5F40};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false};
+const release::Data kRating{0x100B34A0}, kRatingIsSet{0x100B34A8};
+constexpr uint32_t kExcellent = 7;
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -140,6 +142,13 @@ void refill(uint32_t pouch, bool battle) {
     if (unit && ldf32(unit + kUnitHp) > 0) raise(unit + kUnitHp, ld32(unit + kUnitMostHp));
 }
 
+void set_rating() {
+    const bool on = g_on.load(std::memory_order_relaxed) && g_attacks.load(std::memory_order_relaxed);
+    if (on == (ld8(kRatingIsSet) != 0)) return;
+    st32(kRating, on ? kExcellent : 0);
+    st8(kRatingIsSet, on);
+}
+
 void hurt(uint32_t unit, double hp) { stf32(unit + kUnitHp, unlimited() && unit == mario() ? ldf32(unit + kUnitMostHp) : hp); }
 }
 
@@ -222,6 +231,7 @@ void fill_by_mushrooms(bool on) { g_fill_by_mushrooms = on; }
 void keep_hp(bool on) { g_keep_hp = on; }
 void multiply_scraps(int times) { g_scraps = times == 2 || times == 5 || times == 10 ? times : 1; }
 void keep_cards(bool on) { g_keep = on; }
+void perfect_attacks(bool on) { g_attacks = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -230,6 +240,7 @@ void keep_kamek_away(bool on) { g_no_kamek = on; }
 
 void on_swap() {
     using namespace game_state;
+    set_rating();
     const uint32_t state = now(), pouch = ld32(kPouch);
     if (state & kTitle || !ok(pouch, kPouchSize)) return;
     if (coins() && state & (kPlaying | kBattle | kWorldMap)) {

@@ -616,6 +616,8 @@
     <string name="opt_cheat_hp_hint">Vos PV restent toujours au maximum.</string>
     <string name="opt_cheat_keep">Ne jamais perdre de cartes</string>
     <string name="opt_cheat_keep_hint">Les cartes utilisées ou données au musée reviennent dans votre jeu de cartes. Les ennemis ne peuvent pas les voler. Celles que prend Kamek ne reviennent que si vous gagnez.</string>
+    <string name="opt_cheat_attack">Attaques parfaites</string>
+    <string name="opt_cheat_attack_hint">Chaque attaque est « Excellent », sans appuyer sur rien.</string>
     <string name="opt_group_third_party">Tiers</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>

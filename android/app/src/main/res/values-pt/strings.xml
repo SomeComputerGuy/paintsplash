@@ -607,6 +607,8 @@
     <string name="opt_cheat_hp_hint">Os teus PV ficam sempre no máximo.</string>
     <string name="opt_cheat_keep">Nunca perder cartas</string>
     <string name="opt_cheat_keep_hint">As cartas que usas ou dás ao museu voltam ao teu baralho. Os inimigos não as podem roubar. As que o Kamek tira só voltam se ganhares.</string>
+    <string name="opt_cheat_attack">Ataques perfeitos</string>
+    <string name="opt_cheat_attack_hint">Todos os ataques são Excelentes, sem premires nada.</string>
     <string name="opt_group_third_party">De terceiros</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>

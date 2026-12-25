@@ -1567,6 +1567,8 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, a.prefs.getBoolean("cheat_keep", false), on -> a.setBool("cheat_keep", on));
             indentNext = true;
+            toggle(R.string.opt_cheat_attack, R.string.opt_cheat_attack_hint, a.prefs.getBoolean("cheat_attack", false), on -> a.setBool("cheat_attack", on));
+            indentNext = true;
             toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> a.setBool("cheat_kamek", on));
         }
         group(R.string.opt_group_third_party);
